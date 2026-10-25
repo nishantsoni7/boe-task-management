@@ -5,6 +5,7 @@ import {
   authenticateMinopWebhook,
   captureMinopWebhookBody,
 } from '@/lib/minop/webhook'
+import { recordMinopPunches } from '@/lib/minop/punches'
 
 export const runtime = 'nodejs'
 
@@ -90,8 +91,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid webhook payload' }, { status: 400 })
   }
 
-  // Collection-only: the delivery is stored and nothing else happens. No
-  // attendance processing runs from this route (see src/lib/minop/collectionMode.ts).
+  // Collection-only: the delivery is stored and no attendance processing runs
+  // from this route (see src/lib/minop/collectionMode.ts). The only extra step
+  // is the best-effort shadow record of its punches, which never throws and
+  // never changes the acknowledgement.
+  await recordMinopPunches(svc, data.id, capture.payload)
 
   // Minop's callback protocol requires this exact success shape. If status "1"
   // is not returned, Minop documents that it will retry the request.

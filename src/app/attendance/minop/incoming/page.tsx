@@ -114,6 +114,8 @@ export default function IncomingMinopDataPage() {
   const [result, setResult] = useState<ListResponse | null>(null)
   const [error, setError] = useState('')
   const [exporting, setExporting] = useState<'csv' | 'raw' | null>(null)
+  // Minop IDs that have punched but are not set as any employee's Minop ID.
+  const [unmapped, setUnmapped] = useState<{ minopUserId: string; punchCount: number; lastPunchLocal: string }[]>([])
 
   const [q, setQ] = useState('')
   const [from, setFrom] = useState('')
@@ -150,6 +152,12 @@ export default function IncomingMinopDataPage() {
       if (seq === requestSeq.current) setError('Could not reach the server. Check your connection and try again.')
     }
     if (seq === requestSeq.current) setFetching(false)
+    // Best-effort side panel: a failure here never hides the register.
+    try {
+      const res = await fetch('/api/attendance/minop-unmapped', { headers: { Authorization: `Bearer ${token}` } })
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && Array.isArray(json.unmapped)) setUnmapped(json.unmapped)
+    } catch { /* ignore */ }
   }, [token, query, page])
 
   useEffect(() => {
@@ -251,6 +259,12 @@ export default function IncomingMinopDataPage() {
     >
       <div className={ui.stack}>
         {error && <Notice kind="error">{error}</Notice>}
+        {unmapped.length > 0 && (
+          <Notice kind="warning">
+            Minop IDs with no employee: {unmapped.map(u => `${u.minopUserId} (${u.punchCount} punch${u.punchCount === 1 ? '' : 'es'}, last ${u.lastPunchLocal})`).join(', ')}.
+            Set each person&rsquo;s Minop ID in Employee Master.
+          </Notice>
+        )}
         {result?.truncated && (
           <Notice kind="warning">
             More messages are retained than this view can read at once. Only the newest are shown and exported.

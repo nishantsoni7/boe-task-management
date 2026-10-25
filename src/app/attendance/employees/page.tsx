@@ -24,6 +24,7 @@ type EmployeeRow = Pick<
   | 'monthly_salary'
   | 'office_timing'
   | 'fingerprint_employee_code'
+  | 'minop_user_id'
   | 'payroll_active'
   | 'employment_type'
   | 'payroll_notes'
@@ -34,6 +35,7 @@ type EmployeeRow = Pick<
 type EditState = {
   employee_code: string
   fingerprint_employee_code: string
+  minop_user_id: string
   joining_date: string
   monthly_salary: string
   office_timing: string
@@ -231,6 +233,7 @@ function EditModal({
   const [form, setForm] = useState<EditState>({
     employee_code:             emp.employee_code             ?? '',
     fingerprint_employee_code: emp.fingerprint_employee_code ?? '',
+    minop_user_id:             emp.minop_user_id             ?? '',
     joining_date:              emp.joining_date              ?? '',
     monthly_salary:            emp.monthly_salary != null ? String(emp.monthly_salary) : '',
     office_timing:             emp.office_timing             ?? '',
@@ -268,6 +271,7 @@ function EditModal({
           id:                        emp.id,
           employee_code:             form.employee_code,
           fingerprint_employee_code: form.fingerprint_employee_code,
+          minop_user_id:             form.minop_user_id,
           joining_date:              form.joining_date,
           monthly_salary:            form.monthly_salary,
           office_timing:             form.office_timing,
@@ -284,6 +288,7 @@ function EditModal({
       onSaved({
         employee_code:             form.employee_code             || null,
         fingerprint_employee_code: form.fingerprint_employee_code || null,
+        minop_user_id:             form.minop_user_id.trim()      || null,
         joining_date:              form.joining_date              || null,
         monthly_salary:            form.monthly_salary !== '' ? Number(form.monthly_salary) : null,
         office_timing:             form.office_timing             || null,
@@ -322,6 +327,13 @@ function EditModal({
       <div className={ui.field}>
         <label className={ui.label} htmlFor="edit-fp">Fingerprint code</label>
         <input id="edit-fp" className={ui.input} value={form.fingerprint_employee_code} onChange={set('fingerprint_employee_code')} placeholder="e.g. 0014" />
+        <div className={ui.hint}>Old machine code, used by the Excel import.</div>
+      </div>
+
+      <div className={ui.field}>
+        <label className={ui.label} htmlFor="edit-minop">Minop ID</label>
+        <input id="edit-minop" className={ui.input} value={form.minop_user_id} onChange={set('minop_user_id')} placeholder="e.g. 1" />
+        <div className={ui.hint}>The ID on the new Minop machine, exactly as the device shows it (&ldquo;1&rdquo; is not &ldquo;01&rdquo;).</div>
       </div>
 
       <div className={ui.field}>

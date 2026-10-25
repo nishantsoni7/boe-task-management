@@ -35,7 +35,14 @@ export type MinopRawDeliveryRow = MinopWebhookCapture & {
 export type MinopPathTokenDeps = {
   configuredToken: string | undefined
   /** Insert one row into public.minop_webhook_deliveries. */
-  insertDelivery: (row: MinopRawDeliveryRow) => Promise<{ ok: boolean }>
+  insertDelivery: (row: MinopRawDeliveryRow) => Promise<{ ok: boolean; id?: string }>
+  /**
+   * Optional, best-effort: record the punches of a delivery that is already
+   * stored (shadow table). It should not throw; if it does anyway the error is
+   * swallowed here, because the raw delivery is safe and Minop's
+   * acknowledgement never depends on this derived data.
+   */
+  recordPunches?: (deliveryId: string, payload: unknown) => Promise<void>
 }
 
 /** After the token is proven, failures answer in Minop's own vocabulary. */
@@ -92,6 +99,14 @@ export async function handleMinopPathTokenWebhook(
   // Invalid JSON is preserved but not acknowledged as accepted, exactly as the
   // header-authenticated route treats it.
   if (capture.processing_status !== 'received') return refuse(400)
+
+  if (deps.recordPunches && stored.id) {
+    try {
+      await deps.recordPunches(stored.id, capture.payload)
+    } catch {
+      // Derived data only; never changes what Minop is told.
+    }
+  }
 
   return NextResponse.json({ status: 1 })
 }

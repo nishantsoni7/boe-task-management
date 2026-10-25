@@ -1,6 +1,6 @@
 # Minop shadow mode and the "my punch" banner (Phases 1-2)
 
-Status: PROPOSAL - for owner sign-off. No code or migration is written. Date: 2026-10-25.
+Status: Phase 1 BUILT on branch docs/minop-shadow-mode-spec (migrations NOT applied); Phase 2 (daily pairs, comparison tab, banner) still proposal. Date: 2026-10-25.
 Related dossiers: `modules/03-attendance.md`, `modules/04-minop-device-integration.md`, `modules/07-*` (issues). Code is the truth; every claim below marked (verified) was checked against production read-only on 2026-10-25 or against the code.
 
 ## 1. Goal
@@ -43,11 +43,11 @@ States: banner hidden when no punch, punch older than 30 min, user unmapped, or 
 
 ## 5. Data design
 
-Migration `20270415000000_minop_punches_shadow.sql` (later than the latest `20270410000100`; one concern; self-asserting block executed in rehearsal).
+Migration `20270421000000_minop_punches_shadow.sql` (later than the latest `20270410000100`; one concern; self-asserting block executed in rehearsal).
 
 `public.minop_punches`
-- `id uuid pk`, `delivery_id uuid fk minop_webhook_deliveries(id)`, `dvc_id text`, `txn_id text`, `minop_user_id text` (as sent, stringified), `punch_local timestamp` (exactly as sent, no zone), `punch_at timestamptz` (derived assuming IST; see C2), `mode text`, `first_seen_at timestamptz default now()`, `seen_count int` (replays).
-- `UNIQUE (dvc_id, txn_id)`; insert is `on conflict do update set seen_count = seen_count + 1` (replays only bump the counter).
+- `id uuid pk`, `dvc_id text`, `txn_id text`, `minop_user_id text` (as sent, stringified), `punch_local timestamp` (exactly as sent, no zone), `punch_at timestamptz` (derived assuming IST; see C2), `mode text`, `first_seen_at timestamptz` (earliest carrying delivery).
+- `UNIQUE (dvc_id, txn_id)`. Every delivery that carried a punch is recorded in `minop_punch_sightings (punch_id, delivery_id)` (primary key, so recording is idempotent); the replay count is derived from it, and `first_seen_at` is the earliest carrying delivery's `received_at`. Written only by the `minop_record_punches` RPC (service role).
 - Mapping is resolved at read time from `users.fingerprint_employee_code` (exact string match, same rule as the CSV importer - `"0014" != "14"`), so fixing Employee Master corrects history automatically. The mapped employee is therefore NOT stored on the punch in v1 (removes a stale-data trap).
 - RLS on, no policies, `REVOKE ALL FROM anon, authenticated`, `GRANT ALL TO service_role`; only the service-role routes read it (same pattern as `minop_webhook_deliveries`).
 - Index `(punch_at)` and `(minop_user_id, punch_at)`.
@@ -81,7 +81,7 @@ Rollback: revert the PR; the table is additive and can stay or be dropped by a l
 
 ## 9. Test plan
 
-- Unit: dedupe (replay bumps `seen_count`, no second row), numeric `punchId`, missing `txnId` (fallback key `dvc|punchId|txnDateTime`), daily-pair rules (single punch, <5 min apart, many punches, midnight boundary in IST), comparison statuses, banner window/late logic (10:15 boundary, 29:59 vs 30:00, unmapped, Sunday, holiday).
+- Unit: dedupe (replay adds a sighting, no second row), numeric `punchId`, missing `txnId` (fallback key `dvc|punchId|txnDateTime`), daily-pair rules (single punch, <5 min apart, many punches, midnight boundary in IST), comparison statuses, banner window/late logic (10:15 boundary, 29:59 vs 30:00, unmapped, Sunday, holiday).
 - Route: self-only isolation (employee A cannot read B), admin gating, failure of the shadow upsert does not alter the webhook response (extend `pathTokenWebhook.test.ts`), the collection-only guard still throws.
 - Migration: executed rehearsal; ledger test updated for the new filename.
 - Existing suites that must stay green: `src/lib/minop/*.test.ts`, `monthAvailability.test.ts`, nav test, `npm run permissions:check`, tsc, lint, build.
@@ -90,11 +90,11 @@ Rollback: revert the PR; the table is additive and can stay or be dropped by a l
 ## 10. Owner decisions (2026-10-25)
 
 - D1. Device is online (owner). BUT production still shows 197 deliveries, none after 13 Oct 2026 (checked 11:10 UTC on 25 Oct). Online on the device does not mean BOE receives pushes: C1 must pass before the build is useful.
-- D2. Late delivery: the banner's 30-minute window starts when BOE RECEIVES the punch (`first_seen_at`); the displayed punch time is the actual punch time. This replaces the "hide if late" default in section 7. A replayed old punch (`seen_count` > 1) never re-triggers a banner, and a backfilled punch whose `punch_at` is not today (IST) is not shown.
+- D2. Late delivery: the banner's 30-minute window starts when BOE RECEIVES the punch (`first_seen_at`); the displayed punch time is the actual punch time. This replaces the "hide if late" default in section 7. A replayed old punch (more than one sighting) never re-triggers a banner, and a backfilled punch whose `punch_at` is not today (IST) is not shown.
 - D3. Time zone: PENDING the owner's test-punch check (C2). The build keeps the IST assumption in ONE constant so it can change.
 - D4. Late = after 10:15 IST (`GRACE_END_MINUTES`).
 - D5. Comparison tab: admin only.
-- D6. Separate `users.minop_user_id` column (second migration, `20270415000100_users_minop_user_id.sql`), unique where not null. Mapping uses it and never `fingerprint_employee_code`. Admin edits it in Employee Master.
+- D6. Separate `users.minop_user_id` column (second migration, `20270421000100_users_minop_user_id.sql`), unique where not null. Mapping uses it and never `fingerprint_employee_code`. Admin edits it in Employee Master.
 
 ## 11. Original risks and questions (answered in section 10 except where noted)
 
@@ -110,8 +110,8 @@ Rollback: revert the PR; the table is additive and can stay or be dropped by a l
 
 - C1: one test punch appears in `/attendance/minop/incoming` within ~2 minutes. Expected: yes. If not, stop and fix the Minop dashboard push.
 - C2: the displayed `txnDateTime` equals the wall clock to within 1 minute. Expected: yes, IST.
-- C3: after backfill, `minop_punches` has exactly 14 rows (today's data) and `sum(seen_count) = 196`.
-- C4: replaying a delivery via the simulator leaves the row count unchanged and `seen_count` +1.
+- C3: after backfill, `minop_punches` has exactly 14 rows (today's data) and `minop_punch_sightings` has 196 rows.
+- C4: replaying a delivery via the simulator leaves the punch count unchanged and adds one sighting.
 - C5: banner shows for a mapped test employee for 30 min and then hides; late punch (>10:15) shows the review button.
 - C6: unmapped ID appears in the admin "Unmapped punches" list; mapping it removes it.
 - C7: comparison for a day with a known Excel row reports Match/Differs correctly.

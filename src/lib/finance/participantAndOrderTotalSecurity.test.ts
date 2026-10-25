@@ -1136,6 +1136,9 @@ describe('the applied migrations are frozen', () => {
       '20270419000000_finance_bank_add_confirmed_payment.sql',
       // Customize image learning: attempts, house rules, approved examples. APPLIED 2026-10-25.
       '20270420000000_orders_customize_image_learning.sql',
+      // Minop shadow mode: de-duplicated punches table and users.minop_user_id. NOT APPLIED.
+      '20270421000000_minop_punches.sql',
+      '20270421000100_users_minop_user_id.sql',
     ])
   })
 
@@ -1523,6 +1526,9 @@ describe('the applied migrations are frozen', () => {
       '20270419000000_finance_bank_add_confirmed_payment.sql',
       // Customize image learning: attempts, house rules, approved examples. APPLIED 2026-10-25.
       '20270420000000_orders_customize_image_learning.sql',
+      // Minop shadow mode: de-duplicated punches table and users.minop_user_id. NOT APPLIED.
+      '20270421000000_minop_punches.sql',
+      '20270421000100_users_minop_user_id.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
