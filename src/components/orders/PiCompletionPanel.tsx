@@ -30,6 +30,7 @@ export const COMPLETION_LOCKED_HINT = 'Locked while this PI is with management.'
 export const COMPLETION_SUBTITLE = 'Everything Submit for approval needs'
 export const COMPLETION_LOCKED_SUBTITLE = 'What Sales submitted'
 export const COMPLETION_LOCKED_CHIP = 'Locked while with management'
+export const COMPLETION_AMEND_CHIP = 'Locked for Sales'
 export const SUBMIT_CARD_TITLE = 'Submit for approval'
 
 /**
@@ -98,18 +99,20 @@ export function PiCompletionFacts({ title, facts, editLabel, canEdit, locked, on
  *
  *   complete  the viewer can submit: "N needed to submit" or "Ready to submit"
  *   locked    the PI is with management: every section legible, editing muted
+ *   amend     the same PI for an active admin: locked for Sales, open for them
  *   read      anybody else: the same sections, read-only, no status
  *
  * The Submit control is NOT here: it is the Submit card's, beside the payment.
  */
 export function PiCompletionPanel({ mode, neededCount, groups }: {
-  mode: 'complete' | 'locked' | 'read'
+  mode: 'complete' | 'locked' | 'amend' | 'read'
   /** Items Submit still waits for, from piCompletion's requiredMissing. */
   neededCount: number
   /** The grouped sections: Client, Order details, Supporting details. */
   groups: React.ReactNode
 }) {
   const locked = mode === 'locked'
+  const withManagement = locked || mode === 'amend'
   const title = locked ? COMPLETION_LOCKED_TITLE : COMPLETION_TITLE
   const Icon = locked ? Lock : mode === 'complete' ? ClipboardCheck : FileText
   return (
@@ -123,9 +126,9 @@ export function PiCompletionPanel({ mode, neededCount, groups }: {
         <Icon size={18} aria-hidden="true" style={{ color: locked ? colors.blue : mode === 'complete' ? colors.brand : colors.secondary }} />
         <h2 className="pi-completion-title">{title}</h2>
         {mode !== 'read' && (
-          <span className="pi-completion-subtitle">{locked ? COMPLETION_LOCKED_SUBTITLE : COMPLETION_SUBTITLE}</span>
+          <span className="pi-completion-subtitle">{withManagement ? COMPLETION_LOCKED_SUBTITLE : COMPLETION_SUBTITLE}</span>
         )}
-        {locked && <SectionChip tone="blue">{COMPLETION_LOCKED_CHIP}</SectionChip>}
+        {withManagement && <SectionChip tone="blue">{locked ? COMPLETION_LOCKED_CHIP : COMPLETION_AMEND_CHIP}</SectionChip>}
         {mode === 'complete' && (neededCount > 0
           ? <SectionChip tone="amber">{neededCount} needed to submit</SectionChip>
           : <SectionChip tone="green">Ready to submit</SectionChip>)}

@@ -170,8 +170,9 @@ function BillingCell({ supabase, submissionId, row, rowVersion, canEdit, grandTo
  * THE INTERNAL ORDER DETAILS, on the saved PI Draft — what Sales owns about the
  * order, seen and entered together. See salesOrderDetails.ts for where each
  * value lives and which RPC saves it. PRESENTATION AND ORCHESTRATION ONLY:
- * `canEdit` is the page's can_edit_order_submission answer and every RPC
- * re-derives it; a failure part-way through says what was saved and what was not.
+ * `canEdit` is the page's answer (the owner rule, or an active admin on a PI with
+ * management) and every RPC re-derives it; a failure part-way through says what
+ * was saved and what was not.
  *
  * The read view is four columns over two rows. The billing percentage is saved
  * from its own inline control there (and from the form, when it is open). Billing
@@ -181,7 +182,7 @@ function BillingCell({ supabase, submissionId, row, rowVersion, canEdit, grandTo
  */
 export function PiOrderDetailsSection({
   supabase, submissionId, row, rowVersion, canEdit, salesDetailsAvailable, people, grandTotal, fabricCost,
-  focus, onSaved, locked = false, billingValue = null,
+  focus, onSaved, locked = false, requireReason = false, billingValue = null,
 }: {
   supabase: SupabaseClient
   submissionId: string
@@ -203,6 +204,12 @@ export function PiOrderDetailsSection({
    * the reader can see that editing exists and why it is not available.
    */
   locked?: boolean
+  /**
+   * An active admin changing a PI with management: the form asks one reason, every
+   * door records it, and the billing percentage is changed in the form so that it
+   * has one too.
+   */
+  requireReason?: boolean
   /** The billed amount, formatted, shown under a declared percentage. Null when there is none to show. */
   billingValue?: string | null
 }) {
@@ -211,6 +218,7 @@ export function PiOrderDetailsSection({
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [attempted, setAttempted] = useState(false)
+  const [reason, setReason] = useState('')
   const sectionRef = useRef<HTMLElement | null>(null)
 
   const review = useMemo(() => orderDetailsReview(row, people), [row, people])
@@ -218,10 +226,11 @@ export function PiOrderDetailsSection({
   const gaps = useMemo(() => new Set(orderDetailsSubmissionGaps(row).map(g => g.key)), [row])
   const errors = orderDetailsErrors(form, grandTotal)
   const shapeOk = Object.keys(errors).length === 0
-  const plan = orderDetailsSavePlan(row, form)
+  const plan = orderDetailsSavePlan(row, form, requireReason ? reason.trim() || null : null)
+  const reasonMissing = requireReason && reason.trim() === '' && plan.length > 0
   const restricted = row.commission_restricted === true
 
-  const open = () => { setForm(orderDetailsForm(row)); setFailure(null); setAttempted(false); setEditing(true) }
+  const open = () => { setForm(orderDetailsForm(row)); setReason(''); setFailure(null); setAttempted(false); setEditing(true) }
 
   // The checklist's "Add": open the form on the record and put the cursor in the field.
   // The billing percentage answers to the same request from its inline control, so
@@ -246,7 +255,7 @@ export function PiOrderDetailsSection({
 
   const save = async () => {
     setAttempted(true)
-    if (!shapeOk || saving) return
+    if (!shapeOk || saving || reasonMissing) return
     if (plan.length === 0) { setEditing(false); return }
     setSaving(true)
     setFailure(null)
@@ -323,13 +332,13 @@ export function PiOrderDetailsSection({
             {cells(ROW_TWO_BEFORE_BILLING)}
             <BillingCell
               supabase={supabase} submissionId={submissionId} row={row} rowVersion={rowVersion}
-              canEdit={canEdit && !locked} grandTotal={grandTotal} billingValue={billingValue}
+              canEdit={canEdit && !locked && !requireReason} grandTotal={grandTotal} billingValue={billingValue}
               focus={focus} onSaved={onSaved}
             />
             {cells(ROW_TWO_AFTER_BILLING)}
           </dl>
           {row.internal_details_confirmed_at && (
-            <span className="pi-form-help">Confirmed {formatIsoDay(row.internal_details_confirmed_at)}. A change clears the confirmation until Submit for Approval asks for it again.</span>
+            <span className="pi-form-help">Confirmed {formatIsoDay(row.internal_details_confirmed_at)}.{requireReason ? '' : ' A change clears the confirmation until Submit for Approval asks for it again.'}</span>
           )}
         </div>
       ) : (
@@ -485,6 +494,18 @@ export function PiOrderDetailsSection({
                   )}
                 </FormGrid>
               </div>
+            )}
+
+            {requireReason && (
+              <FormField id="od-reason" label="Reason for this change" required
+                help="Kept in this PI's history. Leave commission figures out of it."
+                error={attempted && reasonMissing ? 'Say why this is being changed.' : undefined}>
+                <textarea id="od-reason" rows={2} maxLength={500} className="pi-form-input"
+                  value={reason} disabled={saving}
+                  aria-required="true" aria-invalid={attempted && reasonMissing ? true : undefined}
+                  aria-describedby={describedBy('od-reason', true, attempted && reasonMissing)}
+                  onChange={e => { setReason(e.target.value); setFailure(null) }} />
+              </FormField>
             )}
           </FormGrid>
 

@@ -248,21 +248,26 @@ export type OrderDetailsSaveStep = {
  * details stamp is not cleared by a save that did not touch it). The internal
  * details go last: a draft save that changes them clears the confirmation, which
  * Submit for Approval then asks for again.
+ *
+ * `reason` is an admin's one reason for changing a PI with management, sent to
+ * every door (20270511000000). The two doors that only learned to take it there
+ * are called exactly as before when there is none.
  */
-export function orderDetailsSavePlan(row: OrderDetailsRow, form: OrderDetailsForm): OrderDetailsSaveStep[] {
+export function orderDetailsSavePlan(row: OrderDetailsRow, form: OrderDetailsForm, reason: string | null = null): OrderDetailsSaveStep[] {
   const before = orderDetailsForm(row)
   const steps: OrderDetailsSaveStep[] = []
+  const reasonArg = reason ? { p_reason: reason } : {}
 
   if (form.salesperson_id !== before.salesperson_id || form.lead_source !== before.lead_source) {
     steps.push({
       rpc: 'set_order_submission_sales_details', label: 'Salesperson and lead source', versioned: true,
-      args: { p_salesperson_id: blankToNull(form.salesperson_id), p_lead_source: blankToNull(form.lead_source) },
+      args: { p_salesperson_id: blankToNull(form.salesperson_id), p_lead_source: blankToNull(form.lead_source), ...reasonArg },
     })
   }
   if (form.fabric_responsibility !== before.fabric_responsibility) {
     steps.push({
       rpc: 'update_order_submission_pi_terms', label: FABRIC_RESPONSIBILITY_LABEL, versioned: true,
-      args: { p_fields: { fabric_responsibility: blankToNull(form.fabric_responsibility) }, p_reason: null },
+      args: { p_fields: { fabric_responsibility: blankToNull(form.fabric_responsibility) }, p_reason: reason },
     })
   }
   // ONE call for both terms: update_order_submission_schedule_terms takes only the keys sent,
@@ -275,7 +280,7 @@ export function orderDetailsSavePlan(row: OrderDetailsRow, form: OrderDetailsFor
       rpc: 'update_order_submission_schedule_terms', versioned: true,
       label: 'billing_terms' in termsChanged && 'payment_terms' in termsChanged ? 'Payment and billing terms'
         : 'payment_terms' in termsChanged ? 'Payment terms' : 'Billing terms',
-      args: { p_fields: termsChanged, p_reason: null },
+      args: { p_fields: termsChanged, p_reason: reason },
     })
   }
   const nextBilling = form.billing_percentage.trim() === '' ? null : Number(form.billing_percentage.trim().replace(/%$/, ''))
@@ -283,14 +288,14 @@ export function orderDetailsSavePlan(row: OrderDetailsRow, form: OrderDetailsFor
   if (nextBilling !== prevBilling) {
     steps.push({
       rpc: 'set_order_submission_billing_percentage', label: 'Billing percentage', versioned: false,
-      args: { p_percentage: nextBilling, p_reason: null },
+      args: { p_percentage: nextBilling, p_reason: reason },
     })
   }
   const nextInternal = internalDetailsPayload(form)
   if (JSON.stringify(nextInternal) !== JSON.stringify(internalDetailsPayload(before))) {
     steps.push({
       rpc: 'save_order_submission_internal_details', label: 'Order dates and middleman commission', versioned: true,
-      args: { p_details: nextInternal, p_confirm: false },
+      args: { p_details: nextInternal, p_confirm: false, ...reasonArg },
     })
   }
   return steps

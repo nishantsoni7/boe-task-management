@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
+  COMPLETION_AMEND_CHIP,
   COMPLETION_LOCKED_CHIP,
   COMPLETION_LOCKED_HINT,
   COMPLETION_LOCKED_SUBTITLE,
@@ -201,6 +202,14 @@ describe('the PI details card: a title row, then the sections', () => {
     assert.ok(html.includes('data-testid="groups"'))
   })
 
+  test('an active admin: what Sales submitted, locked for Sales and not for them', () => {
+    const html = draw({ mode: 'amend' })
+    assert.ok(html.includes('data-locked="false"'))
+    assert.ok(text(html).includes(COMPLETION_LOCKED_SUBTITLE) && text(html).includes(COMPLETION_AMEND_CHIP))
+    assert.ok(!text(html).includes(COMPLETION_LOCKED_CHIP))
+    assert.ok(html.includes('data-testid="groups"'))
+  })
+
   test('anybody else: the same card, read-only, with no status', () => {
     const html = draw({ mode: 'read', neededCount: 3 })
     assert.ok(!html.includes('pi-chip'))
@@ -214,7 +223,7 @@ describe('the PI details card: a title row, then the sections', () => {
     assert.ok(body.indexOf('title="Client"') < body.indexOf('<PiOrderDetailsSection'))
     assert.ok(body.indexOf('<PiOrderDetailsSection') < body.indexOf('{supportingDetails}'))
     assert.ok(!body.includes('PI terms') && !body.includes('Edit PI terms'))
-    assert.ok(page.includes("mode={actions.canSubmit ? 'complete' : isLocked ? 'locked' : 'read'}"), 'one card for every viewer')
+    assert.ok(page.includes("mode={actions.canSubmit ? 'complete' : adminUnderReview ? 'amend' : isLocked ? 'locked' : 'read'}"), 'one card for every viewer')
   })
 
   test('each section carries its own status beside its title', () => {
@@ -248,9 +257,9 @@ describe('the locked notice', () => {
     assert.equal(OWNER, 'You cannot edit this PI while it is with management. You can request a change from management.')
   })
 
-  test('an administrator is told the amendment route that still exists, with its reason — not that nothing can be done', () => {
+  test('an administrator is told they can still change it (locked for Sales only, owner 2026-10-30) — not that nothing can be done', () => {
     const admin = describeLockedNotice(viewer({ canAdminAmend: true, canReview: true }))
-    assert.ok(admin.includes('you can still amend it from Edit PI, with a reason'))
+    assert.ok(admin.includes('you can still change it here or from Edit PI'))
     assert.ok(admin.includes('approve it, send it back for changes, or reject it'))
     assert.ok(!admin.includes('request a change'), 'an admin amends; they do not ask')
     // The owner who is also an admin is told the admin truth, not the owner's.

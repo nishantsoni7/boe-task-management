@@ -341,6 +341,18 @@ export function sentWithPi(rows: readonly PersistedDocumentSubmission[]): {
   return { submission: pending, owner: currentOwnerLabel(pending, () => null), next: nextActionLabel(pending) }
 }
 
+/** Said on a set an admin took off a PI with management (20270511000000, same words). */
+export const PI_DOCUMENTS_REPLACED_REASON = 'Replaced by an administrator while the PI was with management.'
+
+/**
+ * What a returned PI offers again: the files of the last set sent back with it.
+ * A set an admin replaced is not one of those, so files they removed stay removed.
+ */
+export function filesToCarryForward(last: PersistedDocumentSubmission | undefined): PersistedDocumentFile[] {
+  if (!last || last.admin_reason === PI_DOCUMENTS_REPLACED_REASON) return []
+  return last.files ?? []
+}
+
 /** Rejected submissions not yet superseded by a correction. */
 export function uncorrectedRejections(rows: readonly PersistedDocumentSubmission[]): PersistedDocumentSubmission[] {
   const corrected = new Set(rows.map(r => r.resubmission_of).filter((x): x is string => !!x))

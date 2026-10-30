@@ -129,6 +129,7 @@ import {
 } from '@/components/orders/PiCompletionPanel'
 import { SectionChip } from '@/components/orders/PiFormParts'
 import {
+  PI_LOCKED_FOR_SALES_TITLE,
   PI_LOCKED_TITLE,
   buildCompletionFacts,
   buildSubmitChecks,
@@ -2408,6 +2409,14 @@ function PiDraftDetailPageInner() {
   // disagree about what is missing. It is not the enforcement: the database
   // re-derives every required item when the PI is sent.
   const isLocked = submission.status === 'submitted'
+  /**
+   * LOCKED FOR SALES, NOT FOR AN ADMIN (owner, 2026-10-30). An active admin keeps
+   * every editor on a PI with management, so a mistake can be put right without
+   * sending it back. A courtesy: can_amend_order_submission_under_review decides.
+   */
+  const adminUnderReview = isLocked && canAdminAmend && !piIsOrder
+  const lockedForViewer = isLocked && !adminUnderReview
+  const canEditDetails = canEditInternalDetails || adminUnderReview
   const completion = buildPiCompletion({
     readiness: withOrderDetailsRequirements(submissionReadiness, detailsRow),
     details: detailsRow,
@@ -2453,7 +2462,7 @@ function PiDraftDetailPageInner() {
   /**
    * SUPPORTING DETAILS, above Internal order details: Client PO and Design Files,
    * the Order highlight and the billing percentage, all optional. Locked, the
-   * same parts read-only.
+   * same parts read-only, and open to an active admin.
    */
   const supportingDetails = (
     <PiSupportingDetails
@@ -2463,6 +2472,7 @@ function PiDraftDetailPageInner() {
       canEditFiles={canEditInternalDetails}
       canEditHighlight={canEditSubmission}
       locked={isLocked}
+      canAmend={adminUnderReview}
       supporting={supporting}
       submittedAt={submission.submitted_at ?? null}
       onSaved={() => loadDraft({ quiet: true })}
@@ -2644,12 +2654,12 @@ function PiDraftDetailPageInner() {
         {justSaved && <PiSavedStrip />}
 
         {/* ── THE LOCK, said first. A PI with management is read-only for
-            everybody; its owner is shown the one way back. Enforced by the
-            database (can_edit_order_submission is false once submitted, and
-            every editing RPC asks it again) — this only says so. ── */}
+            everybody but an active admin; its owner is shown the one way back.
+            Enforced by the database (can_edit_order_submission is false once
+            submitted, and every editing RPC asks it again) — this only says so. ── */}
         {isLocked && (
           <PiLockedNotice
-            title={PI_LOCKED_TITLE}
+            title={adminUnderReview ? PI_LOCKED_FOR_SALES_TITLE : PI_LOCKED_TITLE}
             body={describeLockedNotice({ ownsSubmission, canAdminAmend, canEdit: canEditSubmission, canReview, canAddPayment })}
             onRequestChange={requestChangeAction}
           />
@@ -2735,15 +2745,15 @@ function PiDraftDetailPageInner() {
         <div className="pi-zone">
           <div className="pi-zone-grid">
             <PiCompletionPanel
-              mode={actions.canSubmit ? 'complete' : isLocked ? 'locked' : 'read'}
+              mode={actions.canSubmit ? 'complete' : adminUnderReview ? 'amend' : isLocked ? 'locked' : 'read'}
               neededCount={completion.requiredMissing.length}
               groups={<>
                 <PiCompletionFacts
                   title="Client"
                   facts={completionFacts}
                   editLabel="Edit client details"
-                  canEdit={canEditInternalDetails}
-                  locked={isLocked}
+                  canEdit={canEditDetails}
+                  locked={lockedForViewer}
                   onEdit={() => { setClientFailure(null); setEditSection('client') }}
                   chip={actions.canSubmit ? (clientNeeded > 0
                     ? <SectionChip tone="amber">{clientNeeded} needed</SectionChip>
@@ -2752,15 +2762,17 @@ function PiDraftDetailPageInner() {
                 {/* ── INTERNAL ORDER DETAILS ── what Sales owns about the order,
                     seen and entered together; each value saved by the RPC that
                     already owns it. Editable exactly where can_edit_order_submission
-                    says; read-only for everybody else, and locked with management.
+                    says, and by an active admin with management, with a reason;
+                    read-only for everybody else, and locked with management.
                     Back in the one place, beside the payment (owner, 2026-10-30). */}
                 <PiOrderDetailsSection
                   supabase={supabase}
                   submissionId={submissionId}
                   row={detailsRow}
                   rowVersion={rowVersion}
-                  canEdit={canEditInternalDetails}
-                  locked={isLocked}
+                  canEdit={canEditDetails}
+                  locked={lockedForViewer}
+                  requireReason={adminUnderReview}
                   salesDetailsAvailable={salesDetails.available}
                   people={salespeople}
                   grandTotal={grandTotalValue}

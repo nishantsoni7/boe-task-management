@@ -28,6 +28,7 @@ import {
   SUPPORTING_DOCUMENTS_NOTE,
   SUPPORTING_DOCUMENTS_TITLE,
   describeDocumentFailure,
+  filesToCarryForward,
   missingSupporting,
   piDocumentObjectPath,
   sentWithPi,
@@ -87,8 +88,7 @@ export function usePiSupportingDocuments(supabase: SupabaseClient, piSubmissionI
           .order('uploaded_at', { ascending: true }),
       ])
       if (!live) return
-      const last = ((data ?? []) as unknown as PersistedDocumentSubmission[])[0]
-      const carried = last?.files ?? []
+      const carried = filesToCarryForward(((data ?? []) as unknown as PersistedDocumentSubmission[])[0])
       // A staged file whose staging id has since been SENT belongs to that
       // submission now, and is not offered again as unsent.
       const sent = new Set(((sentIds.data ?? []) as { id: string }[]).map(r => r.id))
@@ -259,7 +259,8 @@ const LABEL: React.CSSProperties = {
 /**
  * What a SUBMITTED PI carries, read-only, and who acts next — shown until the
  * Order exists, after which the Order page's Documents section takes over.
- * `refreshKey` is the PI's submitted_at, so a resubmission re-reads it.
+ * `refreshKey` changes when the set does: a resubmission or an admin's change
+ * re-reads it.
  */
 export function useSentWithPi(supabase: SupabaseClient, piSubmissionId: string, refreshKey: string | null) {
   const [rows, setRows] = useState<PersistedDocumentSubmission[]>([])
@@ -277,6 +278,79 @@ export function useSentWithPi(supabase: SupabaseClient, piSubmissionId: string, 
   }, [supabase, piSubmissionId, refreshKey])
 
   return sentWithPi(rows)
+}
+
+export type SentDocumentsAmend = ReturnType<typeof useAmendSentDocuments>
+
+/**
+ * AN ADMIN CHANGING THE FILES OF A PI WITH MANAGEMENT (20270511000000).
+ *
+ * Each change sends the WHOLE new set to one RPC, which retires the set on show
+ * and records the new one, so nothing is erased and the old files stay in the
+ * history. New files go under a new document id, the key the upload rule admits
+ * for an active admin. The set is then decided with the PI, exactly as Sales' is.
+ */
+export function useAmendSentDocuments(
+  supabase: SupabaseClient,
+  piSubmissionId: string,
+  shown: ReturnType<typeof sentWithPi>,
+  onChanged: () => void | Promise<void>,
+) {
+  const [busy, setBusy] = useState(false)
+  const current = shown?.submission ?? null
+  const onShow = current?.files ?? []
+  const carried = onShow.map(f => ({ path: f.storage_path, file_name: f.file_name }))
+
+  const send = async (id: string | null, files: { path: string; file_name: string }[]): Promise<string | null> => {
+    const { error } = await supabase.rpc('amend_order_submission_documents', {
+      p_submission_id: piSubmissionId,
+      p_replaces: current?.id ?? null,
+      p_document_submission_id: id,
+      p_files: files,
+    })
+    if (error) return describeDocumentFailure(error)
+    await onChanged()
+    return null
+  }
+
+  const add = async (list: FileList | null, category: DocumentCategory): Promise<string | null> => {
+    const chosen = Array.from(list ?? [])
+    if (chosen.length === 0) return null
+    const bad = chosen.map(validateDocumentFile).find(Boolean)
+    if (bad) return bad
+    const max = category === 'design_files' ? MAX_DESIGN_FILES : MAX_CLIENT_PO_FILES
+    if (onShow.filter(f => f.category === category).length + chosen.length > max) {
+      return `At most ${max} ${CATEGORY_LABEL[category]} files.`
+    }
+    setBusy(true)
+    try {
+      const id = crypto.randomUUID()
+      const added: { path: string; file_name: string }[] = []
+      for (const file of chosen) {
+        const path = piDocumentObjectPath({
+          piSubmissionId, submissionId: id, category, fileId: crypto.randomUUID(), mime: file.type,
+        })
+        const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false })
+        if (upErr) return `${file.name} could not be uploaded. Nothing was changed.`
+        added.push({ path, file_name: file.name.slice(0, 200) })
+      }
+      return await send(id, [...carried, ...added])
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = async (path: string): Promise<string | null> => {
+    const rest = carried.filter(f => f.path !== path)
+    setBusy(true)
+    try {
+      return await send(rest.length > 0 ? crypto.randomUUID() : null, rest)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return { busy, add, remove }
 }
 
 export function PiSentDocuments({ supabase, piSubmissionId, refreshKey }: {
@@ -329,6 +403,28 @@ async function openPiDocument(supabase: SupabaseClient, path: string): Promise<s
   return null
 }
 
+/** The one Add control of a column. The file types and size limit live on it. */
+function AddFilesControl({ category, count, busy, onChoose }: {
+  category: (typeof ATTACH_ORDER)[number]
+  count: number
+  busy: boolean
+  onChoose: (list: FileList | null) => void
+}) {
+  const many = category === 'design_files'
+  const addLabel = count === 0 ? (many ? 'Add files' : 'Add file') : (many ? 'Add more' : 'Add another')
+  return (
+    <label className="boe-btn boe-btn-ghost pi-attach-add" title={DRAFT_ATTACHMENT_RESTRICTIONS}
+           style={{ cursor: busy ? 'default' : 'pointer' }}>
+      {busy ? 'Uploading…' : addLabel}
+      <input type="file" multiple={many} accept={DOCUMENT_ACCEPT_ATTR}
+             disabled={busy}
+             className="pi-attach-input"
+             aria-label={`Add ${CATEGORY_LABEL[category]}. ${DRAFT_ATTACHMENT_RESTRICTIONS}`}
+             onChange={e => { onChoose(e.target.files); e.target.value = '' }} />
+    </label>
+  )
+}
+
 /**
  * CLIENT PO AND DESIGN FILES ON THE DRAFT (20270114000000), as two columns of
  * the Supporting details row.
@@ -368,8 +464,6 @@ function PiAttachmentColumn({ supabase, state, canEdit, category }: {
 }) {
   const [failure, setFailure] = useState<string | null>(null)
   const files = state.staged.filter(s => s.category === category)
-  const many = category === 'design_files'
-  const addLabel = files.length === 0 ? (many ? 'Add files' : 'Add file') : (many ? 'Add more' : 'Add another')
 
   return (
     <div
@@ -406,15 +500,8 @@ function PiAttachmentColumn({ supabase, state, canEdit, category }: {
         </ul>
       )}
       {canEdit && (
-        <label className="boe-btn boe-btn-ghost pi-attach-add" title={DRAFT_ATTACHMENT_RESTRICTIONS}
-               style={{ cursor: state.staging ? 'default' : 'pointer' }}>
-          {state.staging ? 'Uploading…' : addLabel}
-          <input type="file" multiple={many} accept={DOCUMENT_ACCEPT_ATTR}
-                 disabled={state.staging}
-                 className="pi-attach-input"
-                 aria-label={`Add ${CATEGORY_LABEL[category]}. ${DRAFT_ATTACHMENT_RESTRICTIONS}`}
-                 onChange={e => { const list = e.target.files; void state.stage(list, category).then(setFailure); e.target.value = '' }} />
-        </label>
+        <AddFilesControl category={category} count={files.length} busy={state.staging}
+                         onChoose={list => void state.stage(list, category).then(setFailure)} />
       )}
       </div>
       {failure && <div role="alert" className="pi-form-error">{failure}</div>}
@@ -425,27 +512,30 @@ function PiAttachmentColumn({ supabase, state, canEdit, category }: {
 /**
  * The same two columns for a PI that is with management: what it was sent with.
  * Every file opens, because the approver decides on them (read by anyone who can
- * open the PI, can_read_pi_document_file); nothing is offered to add or remove.
+ * open the PI, can_read_pi_document_file). Only an active admin is offered to add
+ * or remove (`amend`); for everybody else the files are locked.
  */
-export function PiSentColumns({ supabase, shown }: {
+export function PiSentColumns({ supabase, shown, amend = null }: {
   supabase: SupabaseClient
   shown: ReturnType<typeof sentWithPi>
+  amend?: SentDocumentsAmend | null
 }) {
   const files = shown?.submission.files ?? []
   return (
     <>
       {ATTACH_ORDER.map(category => (
-        <PiSentColumn key={category} supabase={supabase} category={category}
+        <PiSentColumn key={category} supabase={supabase} category={category} amend={amend}
                       files={files.filter(f => f.category === category)} />
       ))}
     </>
   )
 }
 
-function PiSentColumn({ supabase, category, files }: {
+function PiSentColumn({ supabase, category, files, amend }: {
   supabase: SupabaseClient
   category: (typeof ATTACH_ORDER)[number]
   files: readonly PersistedDocumentFile[]
+  amend: SentDocumentsAmend | null
 }) {
   const [failure, setFailure] = useState<string | null>(null)
   return (
@@ -465,9 +555,21 @@ function PiSentColumn({ supabase, category, files }: {
                       onClick={() => void openPiDocument(supabase, f.storage_path).then(setFailure)}>
                 {f.file_name}
               </button>
+              {amend && (
+                <button type="button" className="pi-attach-remove"
+                        disabled={amend.busy}
+                        aria-label={`Remove ${f.file_name}`}
+                        onClick={() => void amend.remove(f.storage_path).then(setFailure)}>
+                  Remove
+                </button>
+              )}
             </li>
           ))}
         </ul>
+      )}
+      {amend && (
+        <AddFilesControl category={category} count={files.length} busy={amend.busy}
+                         onChoose={list => void amend.add(list, category).then(setFailure)} />
       )}
       </div>
       {failure && <div role="alert" className="pi-form-error">{failure}</div>}

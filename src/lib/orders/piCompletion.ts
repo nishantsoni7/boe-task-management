@@ -288,6 +288,8 @@ export function buildCompletionFacts(row: CompletionFactsRow): CompletionFact[] 
 // ── The locked state, in words ──────────────────────────────────────────────
 
 export const PI_LOCKED_TITLE = 'Submitted — this PI is locked'
+/** A PI with management is locked for Sales, not for an admin (owner, 2026-10-30). */
+export const PI_LOCKED_FOR_SALES_TITLE = 'Submitted — locked for Sales'
 /** What this viewer is doing on a PI that is with management — every fact from an answer the page already holds. */
 export type LockedViewer = {
   /** created_by or submitted_by. */
@@ -310,7 +312,7 @@ export type LockedViewer = {
  * screen is not also offering — or deny one it is.
  *
  *   owner            cannot edit; may request a change from management
- *   active admin     may still amend, from Edit PI, with a reason
+ *   active admin     may still change it, on this page or from Edit PI
  *   management       may approve, send back or reject, and may not edit
  *   anybody else     reads it
  *
@@ -320,7 +322,7 @@ export type LockedViewer = {
 export function describeLockedNotice(viewer: LockedViewer): string {
   const parts: string[] = []
   if (viewer.canAdminAmend) {
-    parts.push('It is with management for review. As an administrator you can still amend it from Edit PI, with a reason.')
+    parts.push('It is with management for review. As an administrator you can still change it here or from Edit PI.')
   } else if (viewer.ownsSubmission && !viewer.canEdit) {
     parts.push(PI_LOCKED_OWNER_SENTENCE)
   } else {
