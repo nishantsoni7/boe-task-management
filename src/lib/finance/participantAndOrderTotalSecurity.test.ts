@@ -1276,6 +1276,10 @@ describe('the applied migrations are frozen', () => {
       '20270705000000_scoreboard_top5_switch.sql',
       // Sales, a Visit / Meeting stage and the ClickUp Important Bulk / Bulk leads moved to Potential Clients: stage CHECK widened, four functions re-issued, one data move.
       '20270710000000_sales_visit_meeting_stage.sql',
+      // Sales, what a move asks for: the project value and the expected timeline, never the quantity: one function re-issued, no table.
+      '20270711000000_sales_value_timeline_gates.sql',
+      // Quotations, the builder redesign: client email, company name, GSTIN and one dimensions unit per quotation (four columns), the product note for the client copied into Remarks, quotation_save and quotation_client_doc re-issued.
+      '20270712000000_quotation_builder_fields.sql',
     ])
   })
 
@@ -1789,6 +1793,9 @@ describe('the applied migrations are frozen', () => {
       '20270704000000_day_close_team_switch.sql',
       '20270705000000_scoreboard_top5_switch.sql',
       '20270710000000_sales_visit_meeting_stage.sql',
+      '20270711000000_sales_value_timeline_gates.sql',
+      // Quotations, the builder redesign: client email, company name, GSTIN and one dimensions unit per quotation (four columns), the product note for the client copied into Remarks, quotation_save and quotation_client_doc re-issued.
+      '20270712000000_quotation_builder_fields.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
