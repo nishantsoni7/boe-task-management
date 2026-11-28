@@ -72,6 +72,7 @@ const PI = {
   order: '10000000-0000-0000-0000-000000000003',
   returned: '10000000-0000-0000-0000-000000000004',
   bare: '10000000-0000-0000-0000-000000000005',
+  rejected: '10000000-0000-0000-0000-000000000006',
 }
 const ORDER = '20000000-0000-0000-0000-000000000001'
 const SET = (n) => `30000000-0000-0000-0000-00000000000${n}`
@@ -192,7 +193,7 @@ await db.query(`insert into public.orders (id) values ($1)`, [ORDER])
 const stamp = '2026-10-30T05:00:00Z'
 for (const [id, status, order] of [
   [PI.submitted, 'submitted', null], [PI.draft, 'draft', null], [PI.order, 'approved', ORDER],
-  [PI.returned, 'needs_changes', null], [PI.bare, 'submitted', null],
+  [PI.returned, 'needs_changes', null], [PI.bare, 'submitted', null], [PI.rejected, 'rejected', null],
 ]) {
   await db.query(`insert into public.order_submissions
     (id, status, order_id, created_by, submitted_by, order_confirmation_date, due_date, internal_details_confirmed_at, internal_details_confirmed_by, lead_source)
@@ -274,6 +275,9 @@ ok('an admin on a returned PI passes the owner rule as before, no reason asked')
 await refused(highlight(PI.order, 'x'), 'ORDER_SUBMISSION_NOT_EDITABLE', 'a PI that is an Order refuses the highlight')
 await refused(salesDetails(PI.order, 'reference', 'because'), 'ORDER_SUBMISSION_NOT_EDITABLE', 'and the lead source')
 await refused(internal(PI.order, details, 'because'), 'ORDER_SUBMISSION_NOT_EDITABLE', 'and the dates: an Order changes as a new version')
+await refused(highlight(PI.rejected, 'x'), 'ORDER_SUBMISSION_NOT_EDITABLE', 'a closed PI is not with management either')
+assert.equal((await one('select public.can_amend_order_submission_under_review($1) as v', [PI.rejected])).v, false)
+ok('and the authority says so')
 
 // ═══ The upload rule ════════════════════════════════════════════════════════
 const canUpload = async (path) => (await one('select public.can_upload_pi_document_file($1) as v', [path])).v
@@ -297,6 +301,10 @@ const PO = key(PI.submitted, SET(1), 'client_po', 1)
 const PLAN = key(PI.submitted, SET(1), 'design_files', 2)
 await sendSet(PI.submitted, SET(1), [PO, PLAN])
 const carried = [{ path: PO, file_name: 'po.pdf' }, { path: PLAN, file_name: 'plan.pdf' }]
+
+await as(U.admin)
+assert.equal(await canUpload(key(PI.submitted, SET(1), 'client_po', 9)), false)
+ok('a set already recorded stays sealed, even to an admin')
 
 await as(U.sales)
 await refused(amend(PI.submitted, SET(1), SET(2), carried), 'ORDER_SUBMISSION_NOT_EDITABLE', 'Sales cannot change the files of a PI with management')

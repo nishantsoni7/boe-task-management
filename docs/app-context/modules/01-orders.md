@@ -229,7 +229,7 @@ Admin role: all true **except** `canApproveOrderSubmission`, which is resolved f
 | Action | Gate |
 | --- | --- |
 | Upload PI / create draft | `orders.create` (admin passes) |
-| Edit draft | owner while `draft`/`needs_changes`; `can_admin_edit_order_submission` for admins (submitted PIs) |
+| Edit draft | owner while `draft`/`needs_changes`; `can_admin_edit_order_submission` for admins (submitted PIs); since 20270511000000 an active admin keeps every editor on a PI with management (`can_amend_order_submission_under_review`), see the last section |
 | Submit for review | owner; internal details must be confirmed; payment route chosen by DB |
 | Return / reject / approve PI, convert to Order | `orders.approve_order` (+ admin only if also granted) |
 | Decide PI advance exception | `orders.approve_advance_exception` or admin |
@@ -528,4 +528,13 @@ Read first, in this order:
 
 
 ## Client PO and Design Files on a submitted PI (2026-10-30, no SQL)
-- Every viewer of a PI with management can open its files: `PiSentColumns` draws each name as the `.pi-attach-name` button and `openPiDocument` asks for a 60-second signed link. Nothing is offered to add or remove. Storage already allowed this; only the screen did not.
+- Every viewer of a PI with management can open its files: `PiSentColumns` draws each name as the `.pi-attach-name` button and `openPiDocument` asks for a 60-second signed link. Storage already allowed this; only the screen did not.
+
+## A PI with management is locked for Sales, not for an admin (2026-10-30, migration 20270511000000)
+- **Owner decision.** "The PI should be locked for sales team only and not for admin." An active admin can put a submitted PI right without sending it back. Everybody else sees the lock as before.
+- **Authority.** `can_amend_order_submission_under_review` = `can_admin_edit_order_submission` and status `submitted` and no Order. **`can_edit_order_submission` stays the owner rule** (20260927000000 forbids widening it). A reviewer who is not an admin gets nothing new. The moment the PI leaves `submitted` the door closes.
+- **Doors.** Already open to an admin with a reason: client details, `update_order_submission_pi_terms`, `update_order_submission_schedule_terms`, billing percentage. Opened here: `save_order_submission_internal_details` and `set_order_submission_sales_details` (reason required; both gained `p_reason text default null`, old signatures dropped so exactly one of each exists), `set_order_submission_highlight_remark` and `set_order_submission_sample_type` (no reason, owner's decision). The reason goes to the activity note; `orderDetailsSavePlan(row, form, reason)` sends it to every door and leaves the owner's calls unchanged.
+- **Confirmation.** An admin's change keeps Sales' `internal_details_confirmed_*`; a draft save by the owner still clears it.
+- **Files.** `can_upload_pi_document_file` admits the admin under a new document id. `amend_order_submission_documents(pi, replaces, new id, files)` takes the WHOLE new set: `order_document_submission_files` is append-only, so the set on show moves to `rejected_admin` with `PI_DOCUMENTS_REPLACED_REASON` and the new set is the pending initial submission (`resubmission_of` the old). Empty set: nothing pending is left. `p_replaces` must match the set on show (`ORDER_DOCUMENT_STALE`). `filesToCarryForward` keeps a set an admin replaced from being offered again when the PI is returned. Decided with the PI as before: approval sends it to Operations, a return rejects it.
+- **Screen.** `adminUnderReview` on the PI page. `PiCompletionPanel` mode `amend` (chip "Locked for Sales"), notice title `PI_LOCKED_FOR_SALES_TITLE`, `PiOrderDetailsSection requireReason` (one reason box; the inline billing control is hidden, billing is changed in the form), `PiSupportingDetails canAmend`, `useAmendSentDocuments`.
+- **Traps.** Keep commission figures out of the reason: the activity trail is readable by everyone who can see the Order (the form says so). The two doors' signatures changed, so release order is migration first. Restated bodies are pinned line by line in `piAdminEditUnderReview.test.ts`; the real migration runs in `supabase/tests/order_submission_admin_edit_under_review_pglite.mjs`.

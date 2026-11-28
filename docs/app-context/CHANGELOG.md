@@ -4,6 +4,15 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state) · backup taken (UTC stamp)`
 
+## 2026-10-30 — Orders: a PI with management is locked for Sales, not for an admin (PR open) · 20270511000000 → NOT APPLIED
+- **Owner decision.** "The PI should be locked for sales team only and not for admin."
+- **What.** An active admin keeps every editor on a submitted PI until the Order exists: client details, internal details, highlight, sample, and Add / Remove on the Client PO and Design Files. Everybody else sees the lock as before.
+- **Reason.** Asked for client, commercial, date, commission, salesperson and lead source changes. Not for the highlight, sample or files; the trail records who and when.
+- **Migration.** New `can_amend_order_submission_under_review` and `amend_order_submission_documents`; four doors restated; `save_order_submission_internal_details` and `set_order_submission_sales_details` gain `p_reason`, old signatures dropped; `can_upload_pi_document_file` admits the admin. `can_edit_order_submission` untouched.
+- **Apply order.** Backup, apply 20270511000000, then merge. Before the migration the new controls would be refused.
+- **Rollback.** Revert the PR, then restate the four doors and `can_upload_pi_document_file` from their earlier migrations and drop the two new functions. No row needs changing.
+- **Proof.** PGlite 58 checks on the real migration and real guards (`order_submission_admin_edit_under_review_pglite.mjs`); `piAdminUnderReview.dom.test.tsx` in a DOM; `piAdminEditUnderReview.test.ts` pins the restated bodies line by line.
+
 ## 2026-10-30 — Orders: Client PO and Design Files open on a submitted PI (PR open) · no migration
 - **Owner request.** On a PI waiting for approval the Client PO and Design Files could not be opened, so there was nothing to approve it on.
 - **Why.** `PiSentColumns` drew the names as plain text. Storage already allowed the read: `can_read_pi_document_file` admits anyone who can open the PI.

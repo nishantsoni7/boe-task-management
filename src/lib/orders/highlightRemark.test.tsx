@@ -120,7 +120,10 @@ describe('where the remark is read and written', () => {
     const page = read(DRAFT_PAGE)
     assert.ok(page.includes('canEditHighlight={canEditSubmission}'), 'the page hands the section the RPC-backed answer')
     const section = read('src/components/orders/PiSupportingDetails.tsx')
-    assert.match(section, /<PiHighlightRemark\s+supabase=\{supabase\}\s+submissionId=\{submissionId\}\s+canEdit=\{canEditHighlight && !locked\}\s+rowVersion=\{rowVersion\}\s+onSaved=\{\(\) => \{ void onSaved\(\) \}\}/, 'and never offers Save once locked')
+    assert.match(section, /<PiHighlightRemark\s+supabase=\{supabase\}\s+submissionId=\{submissionId\}\s+canEdit=\{canEditNotes\}\s+rowVersion=\{rowVersion\}\s+onSaved=\{\(\) => \{ void onSaved\(\) \}\}/)
+    // Owner, 2026-10-30: locked for Sales, not for an admin (canAmend, the page's
+    // can_amend_order_submission_under_review answer). Nobody else is offered Save.
+    assert.ok(section.includes('const canEditNotes = (canEditHighlight && !locked) || canAmend'), 'and never offers Save once locked, but to an active admin')
   })
 
   test('the Confirmed Order reads it from its own PI row, near the top', () => {
