@@ -423,11 +423,12 @@ describe('it is display only, and wired where identity is decided', () => {
     assert.match(ctx, /displayReady: !idPending && data !== undefined/)
   })
 
-  test('the launcher paints from displayReady but redirects and fetches on ready', () => {
+  test('the launcher paints and starts its reads from displayReady, but redirects on ready', () => {
     const page = src('src/app/modules/page.tsx')
     assert.match(page, /const loading = !permsDisplayReady \|\| modVisPending \|\| orderLoading/)
     assert.match(page, /if \(permsReady && userId === null\) router\.push\('\/login'\)/)
-    assert.match(page, /const mayOpenTask\s+= permsReady && /)
+    assert.match(page, /const readsMayStart = permsDisplayReady/)
+    assert.match(page, /const mayOpenTask\s+= readsMayStart && /)
   })
 
   test('the identity boundary restores for the signed-in person, and wipes on sign-out and on a different person', () => {

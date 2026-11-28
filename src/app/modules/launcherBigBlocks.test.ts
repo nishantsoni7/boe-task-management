@@ -167,12 +167,12 @@ describe('the page: a count on every tile that has one', () => {
     assert.match(PAGE, /useUnreadCountState\('sales', mayOpenSales\)/)
     assert.match(PAGE, /useUnreadCountState\('asset', mayOpenAssets\)/)
     assert.match(PAGE, /useUnreadCountState\('inventory', mayOpenInventory\)/)
-    assert.match(PAGE, /useUnreadCountState\('attendance_payroll', permsReady && \(canSeeAttendance \|\| canSeePayroll\)\)/)
-    assert.match(PAGE, /const mayOpenSales\s+= permsReady && canOpenModule\('sales'\)/)
+    assert.match(PAGE, /useUnreadCountState\('attendance_payroll', readsMayStart && \(canSeeAttendance \|\| canSeePayroll\)\)/)
+    assert.match(PAGE, /const mayOpenSales\s+= readsMayStart && canOpenModule\('sales'\)/)
   })
 
   test('Review Workflow asks only for a verifier, whose feed it is; anybody else is told "No alerts"', () => {
-    assert.match(PAGE, /const mayVerifyReviews = permsReady && deriveCustomerReviewCapabilities\([\s\S]*?\)\.canVerify/)
+    assert.match(PAGE, /const mayVerifyReviews = readsMayStart && deriveCustomerReviewCapabilities\([\s\S]*?\)\.canVerify/)
     assert.match(PAGE, /useUnreadCountState\('review', mayVerifyReviews\)/)
     assert.ok(PAGE.includes('notificationCount: mayVerifyReviews ? reviewCount.count : null'))
   })

@@ -500,8 +500,8 @@ describe('a disabled module never starts its count request', () => {
   test('every gate flag is still the module gate itself', () => {
     for (const [moduleKey, , flag] of [...SHARED_COUNTS, ...LOCAL_COUNTS]) {
       assert.ok(
-        new RegExp(`const ${flag}\\s*=\\s*permsReady && canOpenModule\\('${moduleKey}'\\)`).test(launcher),
-        `${flag} must be defined as permsReady && canOpenModule('${moduleKey}')`,
+        new RegExp(`const ${flag}\\s*=\\s*readsMayStart && canOpenModule\\('${moduleKey}'\\)`).test(launcher),
+        `${flag} must be defined as readsMayStart && canOpenModule('${moduleKey}')`,
       )
     }
   })
@@ -594,8 +594,9 @@ describe('a disabled module never starts its count request', () => {
     assert.ok(flagAt    < loadAt, 'the flags must precede the count requests')
 
     // Belt and braces: the effect that issues them refuses to start at all until
-    // there is an answer, so an unresolved gate cannot leak a request either.
-    const effectGuardAt = launcher.indexOf('if (!permsReady || !userId) return')
+    // there is an answer (since 2026-11-28 a saved one counts: readsMayStart is permsDisplayReady), so an
+    // unresolved gate cannot leak a request either.
+    const effectGuardAt = launcher.indexOf('if (!readsMayStart || !userId) return')
     assert.ok(
       effectGuardAt > -1 && effectGuardAt < loadAt,
       'the counts effect must refuse to run before permissions resolve',
