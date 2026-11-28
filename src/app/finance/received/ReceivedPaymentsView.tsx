@@ -495,17 +495,12 @@ function ReceivedPaymentsViewInner(
     // fetchLegacyCustodyFields — so they are read separately, by the same ids,
     // before the page paints. Bounded exactly as the list is: at most 50 ids.
     const rows = (data ?? []) as unknown as Omit<PaymentRequest, keyof LegacyCustodyFields>[]
-    const custody = await fetchLegacyCustodyFields(supabase, rows.map(r => r.id))
-    if (token !== loadToken.current) return
-    const mapped: PaymentRequest[] = rows.map(r => ({
+    const withCustody = (custody: ReadonlyMap<string, LegacyCustodyFields>): PaymentRequest[] => rows.map(r => ({
       ...r,
       ...(custody.get(r.id) ?? NO_LEGACY_CUSTODY),
       submitted_by_name: r.submitted_by_name ?? undefined,
       approved_by_name:  r.approved_by_name  ?? undefined,
     }))
-    setRequests(mapped)
-    setTotal(count ?? null)
-    setListLoading(false)
 
     // ── HOW MUCH OF EACH PAYMENT HAS A HOME ──
     //
@@ -515,10 +510,22 @@ function ReceivedPaymentsViewInner(
     // in the details modal, and blocking the whole list on it would trade a
     // visible table for a spinner.
     //
+    // STARTED ALONGSIDE THE CUSTODY READ, not after it. Both allocation reads use
+    // only the projection's own columns (id, amount and the order fields), never
+    // the five custody columns, so they need not queue behind that read.
+    //
     // ONE QUERY FOR THE PAGE, never one per row, and bounded twice over: the
     // page is at most 50 ids, and the read is anchored to exactly those.
-    loadAllocations(mapped, token)
-    if (surface === 'confirmed') void loadAllocationTargets(mapped, token)
+    const forAllocations = withCustody(new Map())
+    loadAllocations(forAllocations, token)
+    if (surface === 'confirmed') void loadAllocationTargets(forAllocations, token)
+
+    const custody = await fetchLegacyCustodyFields(supabase, rows.map(r => r.id))
+    if (token !== loadToken.current) return
+    const mapped = withCustody(custody)
+    setRequests(mapped)
+    setTotal(count ?? null)
+    setListLoading(false)
   }
 
   /**

@@ -339,7 +339,13 @@ describe('the list builds the column from the complete read, and only from it', 
   })
 
   test('Payments to Verify does not call it', () => {
-    assert.ok(view.includes("if (surface === 'confirmed') void loadAllocationTargets(mapped, token)"))
+    assert.ok(view.includes("if (surface === 'confirmed') void loadAllocationTargets(forAllocations, token)"))
+  })
+
+  test('the allocation reads start alongside the custody read, not after it', () => {
+    const start = view.indexOf('loadAllocations(forAllocations, token)')
+    const custody = view.indexOf('const custody = await fetchLegacyCustodyFields(supabase, rows.map(r => r.id))')
+    assert.ok(start > 0 && custody > start, 'both allocation reads are issued before the custody read is awaited')
   })
 })
 
