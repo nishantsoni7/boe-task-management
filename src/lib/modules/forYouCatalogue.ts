@@ -212,7 +212,7 @@ export const FOR_YOU_ITEMS = [
     // Price Brain v2 phase 4 (owner decision D7, 23 Nov 2026): steel every 30 days, wood every 90 (src/lib/pricing/rateReview.ts).
     key: 'pricing_rates_due',
     label: 'Rates to review',
-    meaning: 'A wood or metal rate is due for review.',
+    meaning: 'A wood, metal or chair rate is due for review.',
     audience: 'People who teach prices in Pricing',
     forWhom: 'for people who teach prices in Pricing',
     defaultMode: 'optional',

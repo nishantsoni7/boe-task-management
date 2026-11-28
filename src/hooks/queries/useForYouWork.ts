@@ -156,10 +156,13 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
     enabled: wanted('pricing_rates_due'),
     queryFn: async () => {
       const s = createClient()
-      const [woods, metals] = await Promise.all([s.rpc('pricing_woods_list'), s.rpc('pricing_metals_list')])
+      const [woods, metals, parts] = await Promise.all([s.rpc('pricing_woods_list'), s.rpc('pricing_metals_list'), s.rpc('pricing_part_rates_list')])
       const error = woods.error ?? metals.error
       if (error) throw new Error(error.message || 'Could not load the rates.')
-      const rows = dueRates((woods.data ?? []) as RateRow[], (metals.data ?? []) as RateRow[])
+      // The chair's own rates (20270829000000): a failed read here leaves them out and keeps the wood and metal reminders. A rate
+      // is named with its detail, because two share a name ("Polish, armchair").
+      const partRows = ((parts.error ? [] : parts.data) ?? []) as (RateRow & { detail?: string })[]
+      const rows = dueRates((woods.data ?? []) as RateRow[], (metals.data ?? []) as RateRow[], Date.now(), partRows.map(r => ({ ...r, name: r.detail ? `${r.name} (${r.detail})` : r.name })))
       return { rows, total: rows.length }
     },
     staleTime: 5 * 60_000,

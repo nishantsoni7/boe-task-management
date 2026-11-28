@@ -5,9 +5,10 @@
 // open on the arrow. Overhead and margin are not rows here: they are the two boxes of the price build-up (boxes.ts).
 // Nothing here saves anything.
 
-import { ChevronDown, Trash2 } from 'lucide-react'
+import { ChevronDown, Tag, Trash2 } from 'lucide-react'
 import { formatINR } from '@/lib/currency'
-import { KIND_LABEL, structureRest, usesQuantity, type Kind, type Line } from '@/lib/pricing/training/doc'
+import { REVIEW_DAYS } from '@/lib/pricing/rateReview'
+import { KIND_LABEL, num, structureRest, usesQuantity, type Kind, type Line } from '@/lib/pricing/training/doc'
 import { CALC_LABEL, newCalc, type CalcType, type Size, type Worked } from '@/lib/pricing/training/calc'
 import type { Metal, Wood } from '@/lib/pricing/training/api'
 import { CalcEditor } from './CalcEditors'
@@ -36,6 +37,9 @@ export function ElementRow({ i, line: l, worked, size, woods, metals, open, onTo
   const amount = worked?.amount ?? 0
   const rest = structureRest(l)
   const subline = [l.material, l.reasoning].filter(Boolean).join(' · ')
+  // A row filled from Pricing > Rates says so, says when its rate is old, and says when it was changed for this case.
+  const from = l.rate_from
+  const changedHere = !!from && num(l.rate) !== from.rate
   return (
     <div className={`${t.el} ${l.calc ? t.elCalc : ''}`}>
       <span className={t.n} aria-hidden>{n}</span>
@@ -72,7 +76,10 @@ export function ElementRow({ i, line: l, worked, size, woods, metals, open, onTo
         <button type="button" className={t.iconBtn} aria-expanded={open} aria-controls={detailsId} aria-label={`Details of element ${n}`} onClick={onToggle}><ChevronDown size={16} aria-hidden className={open ? t.flip : undefined} /></button>
         <button type="button" className={`${t.iconBtn} ${t.iconDel}`} onClick={onRemove} aria-label={`Remove element ${n}`}><Trash2 size={16} aria-hidden /></button>
       </div>
-      {(subline || l.from_ai) && <div className={t.subline}>{l.from_ai && <span className={t.fromAi}>read by AI</span>}{subline && <span className={t.tx}>{subline}</span>}</div>}
+      {(subline || l.from_ai || from) && <div className={t.subline}>{l.from_ai && <span className={t.fromAi}>read by AI</span>}{subline && <span className={t.tx}>{subline}</span>}
+        {from && <span className={`${t.rateNote} ${changedHere || from.days >= REVIEW_DAYS.part ? t.rateNoteWarn : ''}`}><Tag size={12} aria-hidden />
+          {changedHere ? <>Changed for this case. Rates say {formatINR(from.rate)}. <button type="button" className="boe-btn boe-btn-text" onClick={() => onChange({ rate: String(from.rate) })}>Reset</button></>
+            : from.days >= REVIEW_DAYS.part ? <>From Rates, last saved {from.days} days ago. Check it on the Rates page.</> : <>From Rates</>}</span>}</div>}
       {open && (
         <div className={t.more} id={detailsId}>
           {l.kind === 'structure'
