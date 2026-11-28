@@ -4,7 +4,7 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
-## 2026-11-28 — Modules: the "All modules" names are never cut (PR #1049, open; no SQL) · no migration
+## 2026-11-28 — Modules: the "All modules" names are never cut (PR #1049, merged as `e8bd53dc` 2026-11-28 19:50 IST, production deployment succeeded 19:52 IST; not checked signed in; no SQL, nothing to apply) · no migration
 
 - **Why.** Owner, 28 Nov 2026, with a screenshot: "Look at how the text is getting cut in the bottom section modules name ... redesign so it looks correct for big and small names in big and small screens." "Attendance & Payroll" read "Attendanc / e & Payroll".
 - **Cause.** At his launcher width (about 1130 px) the grid drew six 183 px tiles, a name had about 110 px (75 px beside a count), and `.title` had `overflow-wrap: anywhere`.
