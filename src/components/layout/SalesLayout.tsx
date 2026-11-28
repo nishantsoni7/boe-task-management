@@ -2,10 +2,12 @@
 
 import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { BarChart3, Columns3, Home, ListChecks, Users } from 'lucide-react'
+import { BarChart3, BookOpen, Columns3, Home, ListChecks, Users } from 'lucide-react'
+import { GUIDE_PAGE } from '@/lib/guides/guides'
 import { useSalesAccess } from '@/hooks/useSalesAccess'
 import { useSalesUnreadNotifications } from '@/hooks/queries/useUnreadNotifications'
 import { NotificationsNavItem } from './NotificationsNavItem'
+import { ShellNavLink } from './ModuleShellControls'
 import type { UserProfile } from '@/lib/types'
 import { ViewModeBanner, ViewModeSidebarSection } from '@/components/layout/AdminViewModeControls'
 import { BoeBrandIcon } from './BoeBrandIcon'
@@ -97,6 +99,15 @@ export function SalesLayout({ profile, title, subtitle, actions, onSignOut, fill
             )
           })}
           <NotificationsNavItem onNavigate={() => setSidebarOpen(false)} count={unread} href={`${BASE}/notifications`} />
+          {/* WORKING GUIDE (owner, 2026-11-16): the Lead Management guide as a page, with its PDF. In the side menu only:
+              the phone's bottom bar is for the screens used all day, and a fifth or sixth item would crowd it. */}
+          <ShellNavLink
+            href={GUIDE_PAGE.lead}
+            label="Working Guide"
+            icon={<BookOpen size={15} strokeWidth={1.8} />}
+            active={pathname === GUIDE_PAGE.lead}
+            onNavigate={() => setSidebarOpen(false)}
+          />
         </div>
 
         <div className="boe-sidebar-foot">

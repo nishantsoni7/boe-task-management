@@ -49,7 +49,8 @@ export function activeOrdersNav(pathname: string): OrdersNavKey | null {
   // Draft Orders (ClickUp), 20270713000000: the list, an order, the import.
   if (section === 'clickup') return 'clickup'
   // customize-learning sits under Resources (admin), not among the destinations.
-  if (section === 'notifications' || section === 'requests' || section === 'customize-learning') return null
+  // guide is the Working Guide (Resources): its own entry lights itself.
+  if (section === 'notifications' || section === 'requests' || section === 'customize-learning' || section === 'guide') return null
   // Anything else directly under /orders is an Order record.
   return 'confirmed'
 }
@@ -112,6 +113,7 @@ export function pendingModuleTitle(pathname: string): string {
     if (section === 'import') return 'Upload PI'
     if (section === 'notifications') return 'Notifications'
     if (section === 'requests') return 'Order Requests'
+    if (section === 'guide') return 'Working Guide'
     // The same words the Draft Orders (ClickUp) pages say once they land.
     if (section === 'clickup') return id === 'import' ? 'Import from ClickUp backup' : id ? 'Draft order' : 'Draft Orders (ClickUp)'
     return 'Confirmed Order'

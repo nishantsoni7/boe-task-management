@@ -2,7 +2,8 @@
 
 import { useState, useCallback } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
-import { ArrowLeftRight, LayoutDashboard, List, FileText, Bell, GraduationCap, Archive, ClipboardList } from 'lucide-react'
+import { ArrowLeftRight, LayoutDashboard, List, FileText, Bell, GraduationCap, Archive, ClipboardList, BookOpen } from 'lucide-react'
+import { GUIDE_PAGE } from '@/lib/guides/guides'
 import { LEARNING_PATH, canTrainCustomizeImage } from '@/lib/orders/customizationLearning'
 import { deriveOrdersCapabilities } from '@/lib/permissions/orders'
 import type { UserProfile } from '@/lib/types'
@@ -257,6 +258,14 @@ export function OrdersLayout({
             <SidebarPinButton pinned={railPinned} onToggle={toggleRailPinned} />
             <div className="boe-sidebar-resources-label boe-rail-ghost">Resources</div>
             <PiFormatNavLink quiet onNavigate={() => setSidebarOpen(false)} />
+            {/* WORKING GUIDE (owner, 2026-11-16): the Order Management guide as a page, with its PDF. A page, so it lights. */}
+            <ShellNavLink
+              href={GUIDE_PAGE.order}
+              label="Working Guide"
+              icon={<BookOpen size={14} strokeWidth={1.8} />}
+              active={pathname === GUIDE_PAGE.order}
+              onNavigate={() => setSidebarOpen(false)}
+            />
             {canTrain && (
               <ShellNavLink
                 href={LEARNING_PATH}
