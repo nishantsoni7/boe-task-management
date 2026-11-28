@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `f5700dbb` — Teach panel: copy the line's picture through the builder's picture helper (the full suite caught the direct bucket call)
-- Commits on this branch: 1603
+- Commit: `ef34820f` — Merge remote-tracking branch 'origin/main' into feat/price-why-and-teach
+- Commits on this branch: 1607
 - Pages (`page.tsx`): 211   API routes (`route.ts`): 226
 - Migrations: 508 (first `20260530_create_positions.sql`, latest `20270828000000_quotation_choices_any_name.sql`)
 - Tables ever created: 274 (dropped at some point: 8)   SQL functions: 1112   Enums: 0
@@ -14,8 +14,12 @@
 
 ## Latest 25 commits
 
+- `ef34820f` 2026-11-28 Merge remote-tracking branch 'origin/main' into feat/price-why-and-teach
 - `f5700dbb` 2026-11-28 Teach panel: copy the line's picture through the builder's picture helper (the full suite caught the direct bucket call)
+- `bd289e59` 2026-11-28 Docs: #1047 merged and live (2026-11-28 17:13 IST) (#1048)
 - `84fb7795` 2026-11-28 Pricing: Why this price and Teach my price on a quotation line (no SQL)
+- `ec4bd550` 2026-11-28 Loading screen on every move to another page, and a thin bar while a first read is slow (#1047)
+- `1faf540b` 2026-11-28 Docs: #1045 merged and live (2026-11-28 16:52 IST) (#1046)
 - `c4710d87` 2026-11-28 Quotations: no second red line inside the Price and Quantity boxes when focused (#1045)
 - `c637b653` 2026-11-28 Docs: #1043 merged and live (2026-11-28 16:20 IST) (#1044)
 - `1751b8f9` 2026-11-28 Quotations: the Products / Fabric and packing tabs no longer draw scroll bars (#1043)
@@ -35,10 +39,6 @@
 - `b1eaf0b6` 2026-11-25 Docs: #1027 merged and live (2026-11-25 06:53 IST) (#1029)
 - `8c746d30` 2026-11-25 Quotations: the page redesigned, ONE status (the lead's), one products card, a floating bar (#1028)
 - `ffcb0080` 2026-11-25 Order page top: a facts line and ONE card, folded detail rows, PI card without the Main PI heading (#1027)
-- `52b12d79` 2026-11-24 Docs: #1023 merged and live (2026-11-24 20:18 IST) (#1024)
-- `d0b8cc70` 2026-11-24 Quotations: the builder's top is ONE panel, the lead is the status, no price-limits block (#1025)
-- `e7318db1` 2026-11-24 Quotations: no price hint at all for people outside the pricing desk (#1023)
-- `15175abf` 2026-11-24 Docs: #1020 merged and live (2026-11-24 19:11 IST) (#1022)
 
 ## Pages by top-level area
 
