@@ -163,13 +163,13 @@ describe('the photo reading', () => {
 describe('the Training screens follow the house rules', () => {
   test('AppLink only, every CSS class exists, and nothing reads the closed tables directly', () => {
     const css = readFileSync('src/components/pricing/training/training.module.css', 'utf8')
-    for (const f of ['TrainingList.tsx', 'TrainingCase.tsx', 'ElementRow.tsx', 'PriceBuildUp.tsx', 'WoodRates.tsx', 'CalcEditors.tsx']) {
+    for (const f of ['TrainingList.tsx', 'TrainingCase.tsx', 'ElementRow.tsx', 'PriceBuildUp.tsx', 'WoodRates.tsx', 'PartRates.tsx', 'CalcEditors.tsx']) {
       const src = readFileSync(`src/components/pricing/training/${f}`, 'utf8')
       assert.doesNotMatch(src, /from 'next\/link'|router\.prefetch|prefetch=\{true\}/, f)
       assert.doesNotMatch(src, /\.from\('pricing_training/, f)
       for (const m of src.matchAll(/\bt\.([A-Za-z0-9_]+)/g)) assert.ok(new RegExp(`\\.${m[1]}\\b`).test(css), `${f}: .${m[1]} is not in training.module.css`)
     }
     const shell = readFileSync('src/components/layout/ComingSoonModule.tsx', 'utf8')
-    assert.match(shell, /pricing: \[\{ href: '\/pricing\/training', label: 'Training' \}, \{ href: '\/pricing\/woods', label: 'Wood and metal rates' \}, \{ href: '\/pricing\/logic', label: 'Price logic' \}\]/)
+    assert.match(shell, /pricing: \[\{ href: '\/pricing\/training', label: 'Training' \}, \{ href: '\/pricing\/woods', label: 'Rates' \}, \{ href: '\/pricing\/logic', label: 'Price logic' \}\]/)
   })
 })

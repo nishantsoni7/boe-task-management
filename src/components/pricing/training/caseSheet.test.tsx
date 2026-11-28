@@ -72,3 +72,26 @@ describe('the price build-up', () => {
     assert.ok(!h.includes('<input id="box-overhead"') && h.includes('20%') && h.includes('15%'))
   })
 })
+
+describe('a row filled from Pricing > Rates (28 Nov 2026)', () => {
+  const filled = (rate: string, days: number) => line({ element: 'Cane weaving', quantity: '1.5', unit: 'sq ft', rate, rate_from: { key: 'cane', rate: 350, days } })
+  it('says it came from Rates', () => {
+    const h = row(filled('350', 5))
+    assert.ok(h.includes('From Rates') && !h.includes('Changed for this case') && !h.includes('days ago'))
+    assert.ok(h.includes('₹525'))
+  })
+  it('says how old the rate is once it is due for review, and where to check it', () => {
+    const h = row(filled('350', 75))
+    assert.ok(h.includes('From Rates, last saved 75 days ago') && h.includes('Check it on the Rates page'))
+    assert.ok(!row(filled('350', 59)).includes('days ago'))
+  })
+  it('says when the rate was changed for this case, with what Rates say and a Reset', () => {
+    const h = row(filled('400', 5))
+    assert.ok(h.includes('Changed for this case. Rates say ₹350.') && h.includes('>Reset<') && !h.includes('From Rates<'))
+    assert.ok(h.includes('₹600'))
+  })
+  it('a row typed by hand has no such note', () => {
+    const h = row(line({ element: 'Cane weaving', quantity: '1.5', unit: 'sq ft', rate: '350' }))
+    assert.ok(!h.includes('From Rates') && !h.includes('Changed for this case'))
+  })
+})

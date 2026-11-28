@@ -23,7 +23,10 @@ export type Line = { element: string; kind: Kind; material: string; quantity: st
   /** Only on a Wooden structure row: how much of its amount is the wood itself (optional). The rest is labour and hardware. */
   wood: string
   /** How the row is worked out, when it is more than an amount or quantity × rate. */
-  calc: Calc | null }
+  calc: Calc | null
+  /** On screen only, never saved: the Pricing > Rates entry this row's rate was filled from, so the row can say where the rate came
+   * from, how old it is, and when it was changed for this case. `days` is how long ago that rate was last saved. */
+  rate_from?: { key: string; rate: number; days: number } }
 export type CaseForm = { name: string; variant: string; width_in: string; depth_in: string; height_in: string; sold_price: string; notes: string; image_path: string | null; ai_reading: Reading | null
   price_level: PriceLevel; includes: Include[]
   /** Blank: the price is per piece. A number: the price is for a set of that many pieces. */
