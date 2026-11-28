@@ -15,7 +15,7 @@ Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 - **Tests.** `whyChain.test.ts` (the chain closes on exactly the price shown, for sized, unsized, bulk and unseen-material lines; the plain suggestion's keys are unchanged; closest prices), `learning.dom.test.tsx` (the card, the popup with real clicks: three opinions, chain, switch, hand-over of the note), `match.test.ts` (`taughtNow`), `boxes.test.ts` (`startBoxes`), `closeNotes.test.ts`, `priceWhyPanel.test.ts` (wiring and stylesheet classes), `teach.test.ts` (no new tab; the embedded form).
 - **Not seen signed in or in a browser.** The AI drafting of rows and the photo reading were not run; the popup and the panel were rendered by the test harness, not looked at with the real stylesheet.
 
-## 2026-11-28 — Modules: the "All modules" names are never cut (PR #1049, open; no SQL) · no migration
+## 2026-11-28 — Modules: the "All modules" names are never cut (PR #1049, merged as `e8bd53dc` 2026-11-28 19:50 IST, production deployment succeeded 19:52 IST; not checked signed in; no SQL, nothing to apply) · no migration
 
 - **Why.** Owner, 28 Nov 2026, with a screenshot: "Look at how the text is getting cut in the bottom section modules name ... redesign so it looks correct for big and small names in big and small screens." "Attendance & Payroll" read "Attendanc / e & Payroll".
 - **Cause.** At his launcher width (about 1130 px) the grid drew six 183 px tiles, a name had about 110 px (75 px beside a count), and `.title` had `overflow-wrap: anywhere`.
