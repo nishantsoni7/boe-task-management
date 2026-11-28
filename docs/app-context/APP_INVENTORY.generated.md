@@ -5,21 +5,19 @@
 
 ## Snapshot
 
-- Commit: `006c330b` — Merge remote-tracking branch 'origin/main' into feat/price-why-and-teach
-- Commits on this branch: 1609
+- Commit: `3503764c` — Pricing: Why this price and Teach my price on a quotation line (no SQL) (#1050)
+- Commits on this branch: 1607
 - Pages (`page.tsx`): 211   API routes (`route.ts`): 226
 - Migrations: 508 (first `20260530_create_positions.sql`, latest `20270828000000_quotation_choices_any_name.sql`)
 - Tables ever created: 274 (dropped at some point: 8)   SQL functions: 1112   Enums: 0
-- Test files: 961   Next.js 16.2.6, React 19.2.4
+- Test files: 962   Next.js 16.2.6, React 19.2.4
 
 ## Latest 25 commits
 
-- `006c330b` 2026-11-28 Merge remote-tracking branch 'origin/main' into feat/price-why-and-teach
+- `3503764c` 2026-11-28 Pricing: Why this price and Teach my price on a quotation line (no SQL) (#1050)
+- `d36b8544` 2026-11-28 Docs: #1049 merged and live (2026-11-28 19:52 IST) (#1051)
 - `e8bd53dc` 2026-11-28 Modules: All modules names are never cut (tiles never narrower than their names need) (#1049)
-- `ef34820f` 2026-11-28 Merge remote-tracking branch 'origin/main' into feat/price-why-and-teach
-- `f5700dbb` 2026-11-28 Teach panel: copy the line's picture through the builder's picture helper (the full suite caught the direct bucket call)
 - `bd289e59` 2026-11-28 Docs: #1047 merged and live (2026-11-28 17:13 IST) (#1048)
-- `84fb7795` 2026-11-28 Pricing: Why this price and Teach my price on a quotation line (no SQL)
 - `ec4bd550` 2026-11-28 Loading screen on every move to another page, and a thin bar while a first read is slow (#1047)
 - `1faf540b` 2026-11-28 Docs: #1045 merged and live (2026-11-28 16:52 IST) (#1046)
 - `c4710d87` 2026-11-28 Quotations: no second red line inside the Price and Quantity boxes when focused (#1045)
@@ -39,6 +37,8 @@
 - `792b5436` 2026-11-25 Quotations: the page redesign of #1028 taken back, the builder is the page of #1025 again (#1031)
 - `02a7e806` 2026-11-25 Docs: #1028 merged and live (2026-11-25 07:02 IST) (#1030)
 - `b1eaf0b6` 2026-11-25 Docs: #1027 merged and live (2026-11-25 06:53 IST) (#1029)
+- `8c746d30` 2026-11-25 Quotations: the page redesigned, ONE status (the lead's), one products card, a floating bar (#1028)
+- `ffcb0080` 2026-11-25 Order page top: a facts line and ONE card, folded detail rows, PI card without the Main PI heading (#1027)
 
 ## Pages by top-level area
 

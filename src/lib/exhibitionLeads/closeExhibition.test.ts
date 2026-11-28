@@ -40,7 +40,7 @@ describe('wiring', () => {
   test('the launcher gates the quick link on module access AND an open exhibition', () => {
     const page = read('src/app/modules/page.tsx')
     assert.match(page, /const canAddExhibitionLead = canOpenExhibitionLeads\s*&& showQuickLink\(intakeState\(exhibitionsRead\.data\), exhibitionsRead\.isError\)/)
-    assert.match(page, /enabled: permsReady && canOpenExhibitionLeads/)
+    assert.match(page, /enabled: readsMayStart && canOpenExhibitionLeads/)
   })
   test('the module layout hides the Add Lead item and bar when closed', () => {
     const layout = read('src/components/layout/ExhibitionLeadsLayout.tsx')
