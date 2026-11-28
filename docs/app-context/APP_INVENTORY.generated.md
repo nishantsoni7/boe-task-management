@@ -5,7 +5,7 @@
 
 ## Snapshot
 
-- Commit: `aead3691` — Docs: Modules "All modules" names never break (dossier 08, app context, changelog)
+- Commit: `e8bd53dc` — Modules: All modules names are never cut (tiles never narrower than their names need) (#1049)
 - Commits on this branch: 1605
 - Pages (`page.tsx`): 211   API routes (`route.ts`): 226
 - Migrations: 508 (first `20260530_create_positions.sql`, latest `20270828000000_quotation_choices_any_name.sql`)
@@ -14,8 +14,8 @@
 
 ## Latest 25 commits
 
-- `aead3691` 2026-11-28 Docs: Modules "All modules" names never break (dossier 08, app context, changelog)
-- `c1910493` 2026-11-28 Modules: "All modules" tiles are never narrower than their names need
+- `e8bd53dc` 2026-11-28 Modules: All modules names are never cut (tiles never narrower than their names need) (#1049)
+- `bd289e59` 2026-11-28 Docs: #1047 merged and live (2026-11-28 17:13 IST) (#1048)
 - `ec4bd550` 2026-11-28 Loading screen on every move to another page, and a thin bar while a first read is slow (#1047)
 - `1faf540b` 2026-11-28 Docs: #1045 merged and live (2026-11-28 16:52 IST) (#1046)
 - `c4710d87` 2026-11-28 Quotations: no second red line inside the Price and Quantity boxes when focused (#1045)
