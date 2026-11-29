@@ -24,9 +24,9 @@ export type Line = { element: string; kind: Kind; material: string; quantity: st
   wood: string
   /** How the row is worked out, when it is more than an amount or quantity × rate. */
   calc: Calc | null
-  /** On screen only, never saved: the Pricing > Rates entry this row's rate was filled from, so the row can say where the rate came
-   * from, how old it is, and when it was changed for this case. `days` is how long ago that rate was last saved. */
-  rate_from?: { key: string; rate: number; days: number } }
+  /** The Pricing > Rates entry this row follows ('' = none). A quantity x rate row follows a rate; an overhead or margin percentage follows a
+   * percentage. Typing a different rate on the row clears it. Saved (20270830000000), so a quotation and a re-price can use today's rate. */
+  rate_key: string }
 export type CaseForm = { name: string; variant: string; width_in: string; depth_in: string; height_in: string; sold_price: string; notes: string; image_path: string | null; ai_reading: Reading | null
   price_level: PriceLevel; includes: Include[]
   /** Blank: the price is per piece. A number: the price is for a set of that many pieces. */
@@ -35,7 +35,7 @@ export type CaseForm = { name: string; variant: string; width_in: string; depth_
 export type ReadMaterial = { part: string; material: string; note: string; confidence: number }
 export type Reading = { category: string; variant: string; confidence: number; materials: ReadMaterial[]; cannot_see: string }
 
-export const emptyLine = (): Line => ({ element: '', kind: 'material', material: '', quantity: '', unit: '', rate: '', amount: '', reasoning: '', from_ai: false, wood: '', calc: null })
+export const emptyLine = (): Line => ({ element: '', kind: 'material', material: '', quantity: '', unit: '', rate: '', amount: '', reasoning: '', from_ai: false, wood: '', calc: null, rate_key: '' })
 export const emptyForm = (): CaseForm => ({ name: '', variant: '', width_in: '', depth_in: '', height_in: '', sold_price: '', notes: '', image_path: null, ai_reading: null, price_level: 'selling', includes: [], per_set: '' })
 
 /** A typed number, or null when the box is empty or not a number ("1,800" and " 0.9 " are numbers). */
@@ -128,6 +128,8 @@ export function saveDoc(form: CaseForm, lines: readonly Line[]) {
         reasoning: l.reasoning.trim() || null, from_ai: l.from_ai,
         wood_amount: l.kind !== 'structure' ? null : l.calc?.type === 'wood' ? w.wood ?? null : l.calc ? null : n(l.wood),
         calc: packCalc(l.calc),
+        // Only a plain quantity x rate row or a percentage can follow a rate; a worked-out row (wood, metal, area) never does.
+        rate_key: !l.calc || l.calc.type === 'percent' ? l.rate_key.trim() || null : null,
       }
     }),
   }
@@ -162,11 +164,11 @@ export function readingToLines(r: Reading): Line[] {
 }
 
 /** A saved row (numbers) back into a typed row (text). */
-export function toLine(l: { element: string; kind: string; material: string | null; quantity: number | null; unit: string | null; rate: number | null; amount: number; reasoning: string | null; from_ai: boolean; wood_amount?: number | null; calc?: unknown }): Line {
+export function toLine(l: { element: string; kind: string; material: string | null; quantity: number | null; unit: string | null; rate: number | null; amount: number; reasoning: string | null; from_ai: boolean; wood_amount?: number | null; calc?: unknown; rate_key?: string | null }): Line {
   const s = (v: number | null) => (v === null || v === undefined ? '' : String(Number(v)))
   const both = l.quantity !== null && l.rate !== null
   const calc = unpackCalc(l.calc)
-  return { element: l.element, kind: (KINDS as readonly string[]).includes(l.kind) ? (l.kind as Kind) : 'other', material: l.material ?? '', quantity: calc ? '' : s(l.quantity), unit: calc ? '' : l.unit ?? '', rate: calc ? '' : s(l.rate), amount: both || calc ? '' : s(l.amount), reasoning: l.reasoning ?? '', from_ai: l.from_ai, wood: calc ? '' : s(l.wood_amount ?? null), calc }
+  return { element: l.element, kind: (KINDS as readonly string[]).includes(l.kind) ? (l.kind as Kind) : 'other', material: l.material ?? '', quantity: calc ? '' : s(l.quantity), unit: calc ? '' : l.unit ?? '', rate: calc ? '' : s(l.rate), amount: both || calc ? '' : s(l.amount), reasoning: l.reasoning ?? '', from_ai: l.from_ai, wood: calc ? '' : s(l.wood_amount ?? null), calc, rate_key: l.rate_key ?? '' }
 }
 
 /** A saved case's price level, inclusions and set size back into the form (old cases: selling price, per piece). */

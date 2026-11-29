@@ -11,6 +11,8 @@ import { productType } from '@/lib/pricing/features'
 
 export type BoxKind = 'overhead' | 'margin'
 export const BOX_KINDS: readonly BoxKind[] = ['overhead', 'margin']
+/** The Pricing > Rates percentage each box can follow. */
+export const BOX_RATE_KEY: Record<BoxKind, string> = { overhead: 'oh', margin: 'mg' }
 /** Each box is the row it saves as. A blank percentage means no row. */
 export type Boxes = Record<BoxKind, Line>
 

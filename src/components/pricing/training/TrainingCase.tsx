@@ -15,7 +15,7 @@ import { LoadingScreen } from '@/components/ui/atoms'
 import { createClient } from '@/lib/supabase/client'
 import { formatINR } from '@/lib/currency'
 import { INCLUDES, INCLUDE_LABEL, KIND_LABEL, PRICE_LEVELS, PRICE_LEVEL_LABEL, caseTerms, emptyForm, emptyLine, newWoods, num, parseReading, problems, readingToLines, shortDate, sizeOf, statusLabel, statusText, structureRest, toLine, usesQuantity, workCase, type CaseForm, type Include, type Line, type PriceLevel } from '@/lib/pricing/training/doc'
-import { BOX_KINDS, boxIsSet, boxProblems, buildUp, emptyBoxes, mergeBoxes, splitBoxes, startBoxes, withOf, withPct, type BoxKind, type Boxes } from '@/lib/pricing/training/boxes'
+import { BOX_KINDS, BOX_RATE_KEY, boxIsSet, boxProblems, buildUp, emptyBoxes, mergeBoxes, splitBoxes, startBoxes, withOf, withPct, type BoxKind, type Boxes } from '@/lib/pricing/training/boxes'
 import { CALC_LABEL } from '@/lib/pricing/training/calc'
 import { draftFromNote, fetchAccess, fetchCase, fetchMetals, fetchPartRates, fetchStandards, fetchWoods, saveWood, photoUrl, readPhoto, saveCase, sendMessage, submitCase, trainingKeys, uploadPhoto, type TrainingError } from '@/lib/pricing/training/api'
 import { chairRecipe, ORDER_SIZE_LABEL, type OrderSize } from '@/lib/pricing/partRates'
@@ -50,6 +50,8 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   // The chair's own rates (Pricing > Rates): "Start from Rates" fills a chair's rows from them. A failed read just hides the button.
   const partRates = useQuery({ queryKey: trainingKeys.partRates, queryFn: () => fetchPartRates(supabase), enabled: access.isSuccess, retry: false })
   const [order, setOrder] = useState<OrderSize>('upto40')
+  // When this page opened: how old a rate is, counted from here.
+  const [now] = useState(() => Date.now())
   // The standard sizes (Pricing > Standards): "Standard size" fills width, depth and height only when chosen. A failed read hides the choice.
   const standards = useQuery({ queryKey: trainingKeys.standards, queryFn: () => fetchStandards(supabase), enabled: access.isSuccess, retry: false })
   const sizePicks = useMemo(() => pickList(standards.data ?? []), [standards.data])
@@ -130,7 +132,12 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
 
   const edit = (patch: Partial<CaseForm>) => { setForm(f => ({ ...f, ...patch })); setDirty(true) }
   const editLine = (i: number, patch: Partial<Line>) => { setLines(ls => ls.map((l, n) => (n === i ? { ...l, ...patch } : l))); setDirty(true) }
-  const setPct = (kind: BoxKind, value: string) => { setBoxes(b => ({ ...b, [kind]: withPct(b[kind], value) })); setDirty(true) }
+  // Typing a percentage ends the link to Rates; "Use Rates" puts it back at today's percentage.
+  const setPct = (kind: BoxKind, value: string) => { setBoxes(b => ({ ...b, [kind]: { ...withPct(b[kind], value), rate_key: '' } })); setDirty(true) }
+  const followBox = (kind: BoxKind) => {
+    const r = (partRates.data ?? []).find(x => x.key === BOX_RATE_KEY[kind] && x.rate !== null)
+    if (r) { setBoxes(b => ({ ...b, [kind]: { ...withPct(b[kind], String(Number(r.rate))), rate_key: BOX_RATE_KEY[kind] } })); setDirty(true) }
+  }
   const setBase = (of: 'cost' | 'above') => { setBoxes(b => ({ ...b, margin: withOf(b.margin, of) })); setDirty(true) }
   const toggleInclude = (x: Include) => edit({ includes: form.includes.includes(x) ? form.includes.filter(y => y !== x) : [...form.includes, x] })
   // A new element opens its details so the first thing typed has somewhere to go; a removed one shifts the rest.
@@ -207,9 +214,10 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   // "Start from Rates": a chair with a cane back and a cushion seat, every row and the overhead and margin filled from the rates
   // (partRates.ts). Only on a case with no rows yet, so nothing typed is lost; every rate can still be changed on its row.
   function fillFromRates() {
-    const r = chairRecipe(partRates.data ?? [], order, Date.now())
+    const r = chairRecipe(partRates.data ?? [], order)
     setLines(r.lines)
-    setBoxes(b => ({ overhead: r.overhead === null ? b.overhead : withPct(b.overhead, r.overhead), margin: r.margin === null ? b.margin : withPct(b.margin, r.margin) }))
+    const follows = (kind: BoxKind, b: Boxes, pct: string | null): Line => (pct === null ? b[kind] : { ...withPct(b[kind], pct), rate_key: BOX_RATE_KEY[kind] })
+    setBoxes(b => ({ overhead: follows('overhead', b, r.overhead), margin: follows('margin', b, r.margin) }))
     setOpenRows([]); setDirty(true); setNotice('')
     setError(r.missing.length ? `No rate is entered yet for ${r.missing.join(', ')}. Enter it in Pricing → Rates, or type it on its row.` : '')
   }
@@ -360,7 +368,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
           {editable ? <>
             {lines.length > 0 && <div className={t.sheetHead} aria-hidden><span /><span>Element</span><span>Kind</span><span>Quantity</span><span className={t.right}>Rate</span><span className={t.right}>Amount</span><span /></div>}
             {lines.map((l, i) => (
-              <ElementRow key={i} i={i} line={l} worked={work[i]} size={size} woods={woods.data ?? []} metals={metals.data ?? []} open={openRows.includes(i)} onToggle={() => toggleRow(i)} onChange={patch => editLine(i, patch)} onRemove={() => removeLine(i)} />
+              <ElementRow key={i} i={i} line={l} worked={work[i]} size={size} woods={woods.data ?? []} metals={metals.data ?? []} open={openRows.includes(i)} onToggle={() => toggleRow(i)} onChange={patch => editLine(i, patch)} onRemove={() => removeLine(i)} rates={partRates.data} now={now} />
             ))}
             {removed && <div className={t.cardB}><div className={t.row} role="status"><span className={t.muted}>Removed {removed.line.element || 'an element'}.</span><button type="button" className="boe-btn boe-btn-text" onClick={undoRemove}>Undo</button></div></div>}
             <button type="button" className={t.addRow} onClick={addLine}><Plus size={16} aria-hidden /> Add an element</button>
@@ -377,7 +385,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
           ))}
         </section>
 
-        <PriceBuildUp editable={editable} build={build} boxes={boxes} sold={sold} onPct={setPct} onBase={setBase} />
+        <PriceBuildUp editable={editable} build={build} boxes={boxes} sold={sold} onPct={setPct} onBase={setBase} rates={partRates.data} onFollow={followBox} />
       </div>
 
       {c && (

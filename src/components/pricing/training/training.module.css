@@ -225,6 +225,7 @@
 .recipe { display: grid; gap: 6px; padding: 12px 16px; border-bottom: 1px solid #E4DED7; background: #FBFAF8; }
 .rateNote { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font: 500 12px var(--boe-font-body); color: #276247; }
 .rateNoteWarn { color: #805B0D; }
+.pctNote { display: inline-flex; align-items: center; gap: 4px; margin: -4px 0 0; font: 500 12px var(--boe-font-body); color: #276247; }
 
 /* Pricing > Standards: one row per standard, up to three sizes (28 Nov 2026). */
 .std { display: grid; grid-template-columns: minmax(0, 1.1fr) repeat(3, minmax(0, 118px)) minmax(0, 1.6fr) auto; gap: 12px; align-items: end; padding: 12px 16px; border-top: 1px solid #E4DED7; }
