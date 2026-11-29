@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `e1e993ed` — Quotations: typing in one product no longer redraws all the others (#963 brought to main) (#1061)
-- Commits on this branch: 1619
+- Commit: `3903a583` — Pricing: a taught row can follow an entry of Rates, and a quotation's taught price follows today's rates
+- Commits on this branch: 1620
 - Pages (`page.tsx`): 212   API routes (`route.ts`): 226
 - Migrations: 511 (first `20260530_create_positions.sql`, latest `20270830000000_pricing_training_rate_key.sql`)
 - Tables ever created: 278 (dropped at some point: 8)   SQL functions: 1122   Enums: 0
@@ -14,6 +14,7 @@
 
 ## Latest 25 commits
 
+- `3903a583` 2026-11-29 Pricing: a taught row can follow an entry of Rates, and a quotation's taught price follows today's rates
 - `e1e993ed` 2026-11-29 Quotations: typing in one product no longer redraws all the others (#963 brought to main) (#1061)
 - `0d8ce39b` 2026-11-29 Docs: the database and hosting moved from Tokyo to Mumbai (29 Nov 2026) (#1060)
 - `68593b8d` 2026-11-29 DO NOT MERGE before the database move (Sun 29 Nov): server functions region Tokyo to Mumbai (hnd1 to bom1) (#1003)
@@ -38,7 +39,6 @@
 - `96ea6604` 2026-11-25 Docs: #1041 merged and live (2026-11-25 15:46 IST) (#1042)
 - `265214cc` 2026-11-25 Quotations: client choices with any name, as cards, Copy to… and a Client choices bar (step 3 of 3, has SQL) (#1041)
 - `295dff2f` 2026-11-25 Docs: #1039 merged and live (2026-11-25 12:38 IST) (#1040)
-- `f8cc4c67` 2026-11-25 Docs: #1033 merged and live (2026-11-25 10:31 IST) (#1038)
 
 ## Pages by top-level area
 
