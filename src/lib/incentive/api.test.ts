@@ -155,7 +155,7 @@ describe('the routes, pinned in the source', () => {
     assert.ok(!/body\.shortPayment|short_payment_paise: body/.test(note))
   })
   test('the browser never gets the rules: no screen imports the engine or the month builder as code', () => {
-    for (const f of ['MyIncentiveScreen', 'OrderBreakdownScreen', 'DetailsFormScreen', 'HowItWorksScreen', 'incentiveClient']) {
+    for (const f of ['MyIncentiveScreen', 'OrderBreakdownScreen', 'DetailsFormScreen', 'HowItWorksScreen', 'ApprovalsScreen', 'HelpRequestsScreen', 'incentiveClient']) {
       const src = read(`src/components/incentive/${f}.${f === 'incentiveClient' ? 'ts' : 'tsx'}`)
       for (const m of src.matchAll(/^import (?!type\b)[^\n]*from '(@\/lib\/incentive\/[a-zA-Z]+)'/gm)) {
         assert.ok(['@/lib/incentive/format', '@/lib/incentive/glossary'].includes(m[1]), `${f} imports ${m[1]} as code`)
