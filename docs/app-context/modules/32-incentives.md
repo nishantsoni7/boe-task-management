@@ -1,6 +1,6 @@
 # 32. Sales Incentives (monthly incentive on net order value)
 
-Verified against `origin/main` at `df6c024a` (2026-11-29). **Status: pieces 1, 2, 3a and 3b of 6. The calculation engine (merged), the module's records, permissions and the reader of BOE One's Orders (merged, and the two migrations APPLIED to production on 29 Nov 2026 at 22:15 IST), the salesperson's screens (piece 3a, PR #1076), and the approver's page and the helping senior's confirmation (piece 3b, this branch, with a third migration that is written and rehearsed but NOT YET APPLIED).** The module is hidden and nobody holds a permission, so staff see nothing until the owner loads the real rules and grants access.
+Verified against `origin/main` at `df6c024a` (2026-11-29). **Status: pieces 1, 2, 3a and 3b of 6. The calculation engine (merged), the module's records, permissions and the reader of BOE One's Orders (merged, and the two migrations APPLIED to production on 29 Nov 2026 at 22:15 IST), the salesperson's screens (piece 3a, PR #1076, merged 29 Nov 2026 at 23:37 IST), and the approver's page and the helping senior's confirmation (piece 3b, PR #1077, merged at 23:48 IST; its third migration was APPLIED to production at 23:41 IST).** The module is hidden and nobody holds a permission, so staff see nothing until the owner loads the real rules and grants access.
 
 ## 1. Purpose & users
 
@@ -14,8 +14,8 @@ Verified against `origin/main` at `df6c024a` (2026-11-29). **Status: pieces 1, 2
 |---|---|
 | 1. Calculation engine + the spec's ten test cases | **Built** (PR #1072, code only, no SQL) |
 | 2. Database, permissions, the hidden module, the reader of BOE One's Orders, per-order notes and their approval | **Built, merged (PR #1073) and APPLIED** (29 Nov 2026, 22:15 IST, Mumbai) |
-| 3a. The salesperson's screens: My Incentive, one order step by step, the details form, How it works | **Built** (branch `feat/incentive-screens`; no migration) |
-| 3b. The approver's page (queue, flags, effect, approve or return, approve all clean), the helping senior's confirmation, Help requests page | **Built** (branch `feat/incentive-approvals`; migration `20270901000000` NOT YET APPLIED) |
+| 3a. The salesperson's screens: My Incentive, one order step by step, the details form, How it works | **Built and merged** (PR #1076, 23:37 IST; no migration) |
+| 3b. The approver's page (queue, flags, effect, approve or return, approve all clean), the helping senior's confirmation, Help requests page | **Built, merged (PR #1077, 23:48 IST) and APPLIED** (migration `20270901000000`, 23:41 IST) |
 | 3c. "Waiting for you" cards on the Modules page, the pod overview, notifications | Not built |
 | 4. Admin dashboard, payouts, payments, adjustments, month locking | Not built |
 | 5. Rules editor with versions and impact preview, simulator | Not built |
@@ -50,7 +50,7 @@ Two migrations, **APPLIED to production on 29 Nov 2026 at 22:15 IST** (owner: "A
 
 Note: `app_modules.route_path` for `incentives` is `/incentives`, but the pages live at `/my-incentive`; the launcher card goes to the right place. Align the row (a one-line migration) or leave it: `route_path` is only shown in Control Center.
 
-**A third migration (piece 3b), `20270901000000_incentives_approvals_and_help.sql`, NOT YET APPLIED** (the owner's yes, a backup first): adds `assist_response` and `assist_responded_at` to the notes (check constraints: both or neither; an answer needs a named helper); recreates `incentive_order_note_save` and `incentive_order_note_decide` with the named edits (same text as the applied versions otherwise); drops and recreates `incentive_order_facts` (its result grew by the two columns); adds three doors: `incentive_assist_respond(order, confirm)` (only the named senior), `incentive_approval_queue()` (approve_incentives only; never the approver's own sales; commission components by the usual rule; includes `earlier_orders_same_client`, a name match shown as a hint, never a rule) and `incentive_help_requests()` (the caller's own requests and the last twenty answered; no commission component). Rehearsed on the live schema in a rolled-back transaction: `REHEARSAL OK` with every new check executed, and a read-only look afterwards found nothing left behind.
+**A third migration (piece 3b), `20270901000000_incentives_approvals_and_help.sql`, APPLIED to production on 29 Nov 2026 at 23:41 IST** (owner: "Apply the migrations now"; the last full backup had finished at 22:20 and none was running; applied with `db query --linked --file` on the file as merged, byte-identical to the rehearsed one, then `migration repair --status applied`; before, only it was pending, after, none, and no other history entry changed; 22 read-only checks afterwards all matched): adds `assist_response` and `assist_responded_at` to the notes (check constraints: both or neither; an answer needs a named helper); recreates `incentive_order_note_save` and `incentive_order_note_decide` with the named edits (same text as the applied versions otherwise); drops and recreates `incentive_order_facts` (its result grew by the two columns); adds three doors: `incentive_assist_respond(order, confirm)` (only the named senior), `incentive_approval_queue()` (approve_incentives only; never the approver's own sales; commission components by the usual rule; includes `earlier_orders_same_client`, a name match shown as a hint, never a rule) and `incentive_help_requests()` (the caller's own requests and the last twenty answered; no commission component). Rehearsed on the live schema in a rolled-back transaction: `REHEARSAL OK` with every new check executed, and a read-only look afterwards found nothing left behind.
 
 **Tables** (seven; every one closed to every client role: RLS on, no policy, no grant; the functions below are the only door):
 - `incentive_profiles`: who earns incentive (senior or junior), an optional structure override (always with a reason). The joining date is read from `users`, never copied.
@@ -218,13 +218,13 @@ supabase db query --linked --file <out.sql>     # Windows path, MSYS_NO_PATHCONV
 
 **Piece 3b defaults, 29 Nov 2026 (the owner approved the plan: "Yes, build 3b").** (1) A senior who has not answered blocks the approval; there is no timeout. (2) The approver may correct the client kind, new or repeat, and enter short payment on a submitted note before approving (every change is logged by the doors). (3) "Approve all clean" takes only rows with no flag of either kind, shows the list, and asks first; the server re-checks. (4) The earlier-orders count is a name match, a hint only.
 
-**To put it live** (state at 29 Nov 2026, 22:20 IST):
+**To put it live** (state at 29 Nov 2026, 23:55 IST):
 1. DONE: PR #1072 merged 21:22 IST, PR #1073 merged 22:11 IST, production deployment succeeded.
 2. DONE: both migrations applied to production at 22:15 IST (see section 4).
 3. THE OWNER: apply the private `load-rules.sql` in the SQL editor (the real rules; decision 11). Until then every month reads "not live".
 4. THE OWNER: add the missing joining dates (9 of 13 active people have none; the page says so in words) and grant the Incentives permissions in Control Center → Access → Incentives to the people who need them.
 5. Merge the piece 3a pull request (no migration, nothing changes for anybody who holds no grant).
-6. Piece 3b: after 3a is merged, the owner says yes, then a backup, then apply migration `20270901000000` (`supabase db query --linked --file`, then `migration repair --status applied`), then merge the 3b pull request. The 3b code does no harm before the migration (its pages would show an error; the module is hidden).
+6. DONE (29 Nov 2026): PR #1076 merged 23:37 IST; migration `20270901000000` applied 23:41 IST; PR #1077 merged 23:48 IST. Steps 3 and 4 are still the owner's.
 
 Nothing is reachable by staff until step 4: the module is hidden and nobody holds a permission. **Pieces 3 to 6 must keep every real figure out of git** (decision 9).
 
