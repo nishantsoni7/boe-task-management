@@ -73,7 +73,7 @@ export const rateText = (r: Pick<PartRate, 'unit' | 'rate'>, inr: (n: number) =>
 export const partKey = (name: string): string => 'x_' + name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 36).replace(/^_+|_+$/g, '')
 
 /** One row that followed a Rates entry and was worked again: the rate it had, and the rate today. */
-export type Followed = { element: string; was: number | null; now: number; percent: boolean }
+export type Followed = { key: string; element: string; was: number | null; now: number; percent: boolean }
 
 /**
  * The rows that follow a Rates entry, worked at today's rates (29 Nov 2026). A plain quantity x rate row takes today's rate; an overhead or
@@ -88,13 +88,13 @@ export function followRates(lines: readonly Line[], book: RateBook): { lines: Li
     if (l.calc?.type === 'percent') {
       const was = num(l.calc.pct)
       if (was === today) return l
-      changes.push({ element: l.element, was, now: today, percent: true })
+      changes.push({ key: l.rate_key, element: l.element, was, now: today, percent: true })
       return { ...l, calc: { ...l.calc, pct: String(today) } }
     }
     if (l.calc || !usesQuantity(l)) return l
     const was = num(l.rate)
     if (was === today) return l
-    changes.push({ element: l.element, was, now: today, percent: false })
+    changes.push({ key: l.rate_key, element: l.element, was, now: today, percent: false })
     return { ...l, rate: String(today) }
   })
   return { lines: out, changes }

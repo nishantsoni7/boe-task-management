@@ -1392,6 +1392,8 @@ describe('the applied migrations are frozen', () => {
       '20270829000100_pricing_standards.sql',
       // Pricing: a taught row can follow an entry of Rates (one nullable column rate_key on pricing_training_lines; pricing_training_save re-created with it, same signature and grants; no row changes). APPLIED 2026-11-29 14:58 IST.
       '20270830000000_pricing_training_rate_key.sql',
+      // Pricing: part 2 of the re-price list (one nullable column rates_checked_at on pricing_training_cases and two new functions, pricing_training_followers and pricing_training_keep; no existing function or row changes).
+      '20270830000100_pricing_training_reprice.sql',
     ])
   })
 
@@ -1995,6 +1997,8 @@ describe('the applied migrations are frozen', () => {
       '20270829000100_pricing_standards.sql',
       // Pricing: a taught row can follow an entry of Rates (one nullable column rate_key on pricing_training_lines; pricing_training_save re-created with it, same signature and grants; no row changes). APPLIED 2026-11-29 14:58 IST.
       '20270830000000_pricing_training_rate_key.sql',
+      // Pricing: part 2 of the re-price list (one nullable column rates_checked_at on pricing_training_cases and two new functions, pricing_training_followers and pricing_training_keep; no existing function or row changes).
+      '20270830000100_pricing_training_reprice.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

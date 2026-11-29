@@ -12,6 +12,7 @@ import { num, shortDate } from '@/lib/pricing/training/doc'
 import { fetchAccess, fetchMetals, fetchPartRateHistory, fetchRateHistory, fetchWoods, removeMetal, removeWood, saveMetal, saveWood, trainingKeys, type Metal, type TrainingError, type Wood } from '@/lib/pricing/training/api'
 import { isDue, REVIEW_DAYS, type RateKind } from '@/lib/pricing/rateReview'
 import { PartRates } from './PartRates'
+import { RepriceList } from './RepriceList'
 import t from './training.module.css'
 
 const inr = (v: number) => `₹${v.toLocaleString('en-IN')}`
@@ -162,6 +163,7 @@ export function WoodRates() {
       )}
 
       <PartRates ready={access.isSuccess} may={may} />
+      <RepriceList ready={access.isSuccess} may={may} />
 
       {changes.length > 0 && (
         <div className={t.card}>

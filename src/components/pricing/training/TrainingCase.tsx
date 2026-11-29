@@ -14,11 +14,12 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { createClient } from '@/lib/supabase/client'
 import { formatINR } from '@/lib/currency'
-import { INCLUDES, INCLUDE_LABEL, KIND_LABEL, PRICE_LEVELS, PRICE_LEVEL_LABEL, caseTerms, emptyForm, emptyLine, newWoods, num, parseReading, problems, readingToLines, shortDate, sizeOf, statusLabel, statusText, structureRest, toLine, usesQuantity, workCase, type CaseForm, type Include, type Line, type PriceLevel } from '@/lib/pricing/training/doc'
+import { INCLUDES, INCLUDE_LABEL, KIND_LABEL, PRICE_LEVELS, PRICE_LEVEL_LABEL, caseForm, emptyForm, emptyLine, newWoods, num, problems, readingToLines, shortDate, sizeOf, statusLabel, statusText, structureRest, toLine, usesQuantity, workCase, type CaseForm, type Include, type Line, type PriceLevel } from '@/lib/pricing/training/doc'
 import { BOX_KINDS, BOX_RATE_KEY, boxIsSet, boxProblems, buildUp, emptyBoxes, mergeBoxes, splitBoxes, startBoxes, withOf, withPct, type BoxKind, type Boxes } from '@/lib/pricing/training/boxes'
 import { CALC_LABEL } from '@/lib/pricing/training/calc'
 import { draftFromNote, fetchAccess, fetchCase, fetchMetals, fetchPartRates, fetchStandards, fetchWoods, saveWood, photoUrl, readPhoto, saveCase, sendMessage, submitCase, trainingKeys, uploadPhoto, type TrainingError } from '@/lib/pricing/training/api'
 import { chairRecipe, ORDER_SIZE_LABEL, type OrderSize } from '@/lib/pricing/partRates'
+import { behindRates, changeText, keepCase, repriceCase } from '@/lib/pricing/training/reprice'
 import { pickList, sizeLine, trainingSize } from '@/lib/pricing/standards'
 import { clearPrefill, prefillForm, takePrefill, type Prefill } from '@/lib/pricing/training/prefill'
 import { draftForm, draftToLines } from '@/lib/pricing/training/draft'
@@ -26,8 +27,6 @@ import { setFeedbackStatus } from '@/lib/pricing/learning/api'
 import { ElementRow } from './ElementRow'
 import { PriceBuildUp } from './PriceBuildUp'
 import t from './training.module.css'
-
-const str = (v: number | null) => (v === null || v === undefined ? '' : String(Number(v)))
 
 /**
  * The same form inside the "Teach my price" panel on a quotation (28 Nov 2026, owner approved the mockup): always a NEW case that starts from the
@@ -71,7 +70,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   const [draftMissing, setDraftMissing] = useState<string[]>([])
   const [tab, setTab] = useState<'talk' | 'history'>('talk')
   const photoCopied = useRef(false)
-  const [busy, setBusy] = useState<'' | 'photo' | 'reading' | 'save' | 'send' | 'decide' | 'message' | 'draft'>('')
+  const [busy, setBusy] = useState<'' | 'photo' | 'reading' | 'save' | 'send' | 'decide' | 'message' | 'draft' | 'rates'>('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [issues, setIssues] = useState<string[]>([])
@@ -85,7 +84,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   if (saved.data && saved.data.updated_at !== loadedAt) {
     const d = saved.data
     setLoadedAt(d.updated_at)
-    const f: CaseForm = { name: d.name, variant: d.variant ?? '', width_in: str(d.width_in), depth_in: str(d.depth_in), height_in: str(d.height_in), sold_price: str(d.sold_price), notes: d.notes ?? '', image_path: d.image_path, ai_reading: parseReading(d.ai_reading), ...caseTerms(d) }
+    const f: CaseForm = caseForm(d)
     setForm(f)
     // Overhead and margin rows move into their boxes only when that changes no figure of the case.
     const split = splitBoxes(d.lines.map(toLine), sizeOf(f))
@@ -129,6 +128,8 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   const work = useMemo(() => workCase(all, size), [all, size])
   const build = useMemo(() => buildUp(lines, boxes, size), [lines, boxes, size])
   const sold = num(form.sold_price)
+  // Rates changed since this case was taught: re-price it, or keep it as taught until one of its rates changes again (reprice.ts).
+  const behind = useMemo(() => (c && c.status === 'submitted' && !dirty ? behindRates(c, partRates.data ?? []) : null), [c, dirty, partRates.data])
 
   const edit = (patch: Partial<CaseForm>) => { setForm(f => ({ ...f, ...patch })); setDirty(true) }
   const editLine = (i: number, patch: Partial<Line>) => { setLines(ls => ls.map((l, n) => (n === i ? { ...l, ...patch } : l))); setDirty(true) }
@@ -242,6 +243,16 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
     } catch (e) { fail(e) } finally { setBusy('') }
   }
 
+  async function ratesAct(what: 'reprice' | 'keep') {
+    if (!behind) return
+    setError(''); setNotice(''); setBusy('rates')
+    try {
+      if (what === 'reprice') { const r = await repriceCase(supabase, routeId, partRates.data ?? []); setNotice(`Re-priced and submitted: ${formatINR(r.before)} → ${formatINR(r.after)}.`) }
+      else { await keepCase(supabase, routeId, behind.changes); setNotice('Kept as taught. It is listed again only when one of these rates changes.') }
+      await qc.invalidateQueries({ queryKey: ['pricing', 'training'] })
+    } catch (e) { fail(e) } finally { setBusy('') }
+  }
+
   async function post() {
     if (!reply.trim()) return
     setError(''); setBusy('message')
@@ -274,6 +285,16 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
 
       {isNew && origin && !embedded && <div className="boe-callout boe-callout-info" role="status">Started from {origin.feedbackId ? 'feedback' : 'a quotation line'}{origin.quoteNo ? ` on ${origin.quoteNo}` : ''}: the product, its size and the price are filled in{origin.photoUrl ? ' and its photo is being copied' : ''}. {origin.note ? 'Your note is below: draft the elements from it, then check them.' : 'Add what the price is made of, then save.'}</div>}
       {c && !dirty && <div className={`boe-callout ${c.status === 'submitted' ? 'boe-callout-success' : 'boe-callout-info'}`} role="status">{statusText(c)}</div>}
+      {behind && <div className="boe-callout boe-callout-warning" role="status"><div>
+        <span className="boe-callout-title">Rates have changed since this case was taught.</span>
+        <p style={{ margin: '4px 0 8px' }}>{behind.changes.map(changeText).join(' · ')}. At today&apos;s Rates this case comes to {formatINR(behind.after)}; it was taught at {formatINR(behind.before)}.</p>
+        {editable
+          ? <div className={t.row}>
+            <button type="button" className="boe-btn boe-btn-primary" disabled={busy !== ''} onClick={() => ratesAct('reprice')}>{busy === 'rates' ? 'Working…' : 'Re-price this case'}</button>
+            <button type="button" className="boe-btn boe-btn-secondary" disabled={busy !== ''} onClick={() => ratesAct('keep')}>Keep as taught</button>
+          </div>
+          : <span className={t.muted}>Someone who may teach cases can re-price it.</span>}
+      </div></div>}
       {error && <div className="boe-callout boe-callout-error" role="alert">{error}</div>}
       {notice && <div className="boe-callout boe-callout-info" role="status">{notice}</div>}
       {issues.length > 0 && <div className="boe-callout boe-callout-warning" role="alert"><div><span className="boe-callout-title">Fix these first</span><ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{issues.map(x => <li key={x}>{x}</li>)}</ul></div></div>}

@@ -10,7 +10,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Info, Plus, Save, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { num, shortDate } from '@/lib/pricing/training/doc'
-import { fetchPartRates, removePartRate, savePartRate, trainingKeys, type TrainingError } from '@/lib/pricing/training/api'
+import { fetchFollowers, fetchPartRates, removePartRate, savePartRate, trainingKeys, type TrainingError } from '@/lib/pricing/training/api'
+import { followNow } from '@/lib/pricing/training/reprice'
 import { isDue, REVIEW_DAYS } from '@/lib/pricing/rateReview'
 import { partKey, rateBook, rateText, recipeEffect, type PartRate } from '@/lib/pricing/partRates'
 import t from './training.module.css'
@@ -33,6 +34,8 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
   const supabase = useMemo(() => client ?? createClient(), [client])
   const qc = useQueryClient()
   const rates = useQuery({ queryKey: trainingKeys.partRates, queryFn: () => fetchPartRates(supabase), enabled: ready, retry: false })
+  // The taught cases that follow a rate (20270830000000): the bar says which ones a typed change would put behind Rates.
+  const followers = useQuery({ queryKey: trainingKeys.followers, queryFn: () => fetchFollowers(supabase), enabled: ready, retry: false })
   const [typed, setTyped] = useState<Record<string, string>>({})
   const [add, setAdd] = useState({ name: '', unit: 'each', rate: '' })
   const [busy, setBusy] = useState(false)
@@ -52,6 +55,8 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
   }
   const changed = Object.keys(changes)
   const effect = changed.length ? recipeEffect(book, changes) : null
+  const taught = followers.isSuccess && Array.isArray(followers.data) ? followers.data : null
+  const reach = changed.length ? (taught ?? []).flatMap(c => { const w = followNow(c, changes); return w.changes.length ? [{ c, diff: w.after - w.before }] : [] }) : []
 
   const refresh = () => Promise.all([trainingKeys.partRates, trainingKeys.partRateHistory, ['for-you', 'work', 'pricing_rates_due']].map(queryKey => qc.invalidateQueries({ queryKey })))
   async function run(work: () => Promise<unknown>) {
@@ -132,7 +137,10 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
               ? <>A chair like Chair #3 does not use {changed.length > 1 ? 'these rates' : 'this rate'}, so it stays <b>{inr(Math.round(effect.before))}</b>.</>
               : <>A chair like Chair #3 <span className={t.muted}>(40 pieces or fewer, 1.5 sq ft of cane)</span>: {inr(Math.round(effect.before))} → <b>{inr(Math.round(effect.after))}</b> <b className={t.barUp}>{effect.diff > 0 ? '+' : '−'}{inr(Math.round(Math.abs(effect.diff)))}</b></>}</div>
           )}
-          <span className={t.muted}>Chairs already taught keep the price they were taught. A chair started from these rates uses the new rate from the moment you save.</span>
+          {taught && (reach.length
+            ? <div className={t.barEff}><b>{reach.length} of {taught.length} taught case{taught.length === 1 ? '' : 's'}</b> {taught.length === 1 ? 'follows' : 'follow'} {changed.length > 1 ? 'these rates' : 'this rate'}: {reach.map(r => <span key={r.c.id}>#{r.c.case_no} {r.c.name} <b className={r.diff >= 0 ? t.barUp : undefined}>{r.diff >= 0 ? '+' : '−'}{inr(Math.round(Math.abs(r.diff)))}</b>{' '}</span>)}</div>
+            : <div className={t.barEff}>No taught case follows {changed.length > 1 ? 'these rates' : 'this rate'}, so none will be behind.</div>)}
+          <span className={t.muted}>Saving re-prices nothing: a case that follows a changed rate is listed on this page as behind Rates and you choose which to re-price. A chair started from these rates uses the new rate from the moment you save.</span>
           <div className={t.barActs}>
             <button type="button" className="boe-btn boe-btn-secondary" disabled={busy} onClick={() => setTyped({})}>Cancel</button>
             <button type="button" className="boe-btn boe-btn-primary" disabled={busy} onClick={saveAll}><Save size={16} aria-hidden /> {busy ? 'Saving…' : changed.length > 1 ? `Save ${changed.length} rates` : 'Save rate'}</button>

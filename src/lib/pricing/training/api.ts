@@ -7,7 +7,7 @@ import { parseDraft, type Draft } from './draft'
 
 type Supabase = ReturnType<typeof createClient>
 export const TRAINING_BUCKET = 'pricing-training'
-export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, standards: ['pricing', 'standards'] as const, standardHistory: ['pricing', 'standards', 'history'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
+export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, followers: ['pricing', 'training', 'followers'] as const, standards: ['pricing', 'standards'] as const, standardHistory: ['pricing', 'standards', 'history'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
 
 export type Status = 'draft' | 'submitted'
 export type Access = { uid: string; admin: boolean; create: boolean }
@@ -17,7 +17,11 @@ export type Message = { id: string; body: string; created_at: string; created_by
 export type CaseEvent = { what: 'saved' | 'submitted'; created_at: string; created_by: string; created_by_name: string | null; total: number }
 export type CaseFull = Omit<CaseRow, 'total' | 'line_count'> & { width_in: number | null; depth_in: number | null; height_in: number | null; notes: string | null; ai_reading: unknown; updated_by_name: string | null; may_edit: boolean; lines: SavedLine[]; messages: Message[]; events: CaseEvent[]
   /** 20270823000000; absent until that migration is applied. */
-  price_level?: unknown; includes?: unknown; per_set?: unknown }
+  price_level?: unknown; includes?: unknown; per_set?: unknown
+  /** 20270830000100: when a person last said "keep as taught"; absent until that migration is applied. */
+  rates_checked_at?: string | null }
+/** A submitted case with a row that follows Rates, with every row (20270830000100). */
+export type Follower = { id: string; case_no: number; name: string; variant: string | null; status: Status; width_in: number | null; depth_in: number | null; height_in: number | null; rates_checked_at: string | null; updated_at: string; lines: SavedLine[] }
 
 export class TrainingError extends Error {
   constructor(public kind: 'not_set_up' | 'forbidden' | 'invalid' | 'locked' | 'not_found' | 'network' | 'unknown', message: string) { super(message) }
@@ -109,6 +113,8 @@ export type RateChange = { kind: 'wood' | 'metal'; name: string; rate: number | 
 export const fetchRateHistory = (s: Supabase) => call<RateChange[]>(() => s.rpc('pricing_rate_history_list'))
 /** The chair's own rates (cane, cushion, polish, structure, percentages; 20270829000000) and their history. Saving a listed key changes its
  *  rate (unchanged is "still right"); a new name adds a rate. Only a rate added by the owner can be removed. */
+export const fetchFollowers = (s: Supabase) => call<Follower[]>(() => s.rpc('pricing_training_followers'))
+export const keepCaseRpc = (s: Supabase, id: string) => call<null>(() => s.rpc('pricing_training_keep', { p_id: id }))
 export const fetchPartRates = (s: Supabase) => call<import('@/lib/pricing/partRates').PartRate[]>(() => s.rpc('pricing_part_rates_list'))
 export const fetchPartRateHistory = (s: Supabase) => call<import('@/lib/pricing/partRates').PartRateChange[]>(() => s.rpc('pricing_part_rate_history_list'))
 export const savePartRate = (s: Supabase, rate: { key: string | null; name?: string; detail?: string; unit?: string; rate: number }) =>
