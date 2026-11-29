@@ -162,5 +162,5 @@ test('the register page offers no employee-linking, approve, process or retry ac
   const page = source.replace(/^\s*\/\/.*$/gm, '')
   assert.doesNotMatch(page, /method:\s*'(POST|PUT|PATCH|DELETE)'/)
   assert.doesNotMatch(page, />\s*(Retry|Approve|Process|Link employee|Map)\b/i)
-  assert.match(source, /Punches from 1 November 2026 become attendance for linked employees\./)
+  assert.match(source, /Punches from 1 December 2026 become attendance for linked employees\./)
 })

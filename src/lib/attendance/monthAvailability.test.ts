@@ -230,12 +230,13 @@ describe('the not-uploaded empty state names the month', () => {
 })
 
 describe('a month the machine supplies', () => {
-  // 11:00 IST on Tuesday 3 November 2026.
-  const tuesdayMorning = new Date('2026-11-03T05:30:00.000Z')
+  // 11:00 IST on Tuesday 8 December 2026.
+  const tuesdayMorning = new Date('2026-12-08T05:30:00.000Z')
 
-  test('it starts with November 2026; earlier months stay with the Excel upload', () => {
+  test('it starts with December 2026; earlier months stay with the Excel upload', () => {
     assert.equal(isMachineMonth(2026, 10), false)
-    assert.equal(isMachineMonth(2026, 11), true)
+    assert.equal(isMachineMonth(2026, 11), false)
+    assert.equal(isMachineMonth(2026, 12), true)
     assert.equal(isMachineMonth(2027, 1), true)
   })
 
@@ -244,20 +245,20 @@ describe('a month the machine supplies', () => {
   })
 
   test('today is never covered, so nobody reads as absent while the day is going', () => {
-    const latest = machineLatestDate('2026-11-03', tuesdayMorning)
-    assert.equal(latest, '2026-11-02')
-    assert.equal(attendanceCoverageThrough(2026, 11, latest, tuesdayMorning), '2026-11-02')
+    const latest = machineLatestDate('2026-12-08', tuesdayMorning)
+    assert.equal(latest, '2026-12-07')
+    assert.equal(attendanceCoverageThrough(2026, 12, latest, tuesdayMorning), '2026-12-07')
   })
 
   test('a machine that went quiet leaves its days unprocessed, not absent', () => {
-    const friday = new Date('2026-11-06T05:30:00.000Z')
-    assert.equal(machineLatestDate('2026-11-03', friday), '2026-11-03')
+    const friday = new Date('2026-12-11T05:30:00.000Z')
+    assert.equal(machineLatestDate('2026-12-08', friday), '2026-12-08')
   })
 
   test('a finished month is covered to its last day', () => {
-    const december = new Date('2026-12-10T05:30:00.000Z')
-    const latest = machineLatestDate('2026-11-30', december)
-    assert.equal(attendanceCoverageThrough(2026, 11, latest, december), '2026-11-30')
+    const january = new Date('2027-01-10T05:30:00.000Z')
+    const latest = machineLatestDate('2026-12-31', january)
+    assert.equal(attendanceCoverageThrough(2026, 12, latest, january), '2026-12-31')
   })
 
   test('on the 1st, yesterday is last month, so this month shows no days at all', () => {
@@ -267,9 +268,9 @@ describe('a month the machine supplies', () => {
   })
 
   test('the wording names the machine, not an upload, and still denies the absence reading', () => {
-    assert.doesNotMatch(machineMonthEmptyMessage('November 2026'), /upload/i)
-    const notice = machineCoverageNoticeMessage('02 Nov, Mon')
-    assert.match(notice, /02 Nov, Mon/)
+    assert.doesNotMatch(machineMonthEmptyMessage('December 2026'), /upload/i)
+    const notice = machineCoverageNoticeMessage('07 Dec, Mon')
+    assert.match(notice, /07 Dec, Mon/)
     assert.match(notice, /none of them count as an absence/i)
     assert.doesNotMatch(notice, /upload/i)
   })

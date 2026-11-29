@@ -239,7 +239,7 @@ export default function IncomingMinopDataPage() {
     <AttendancePayrollLayout
       profile={profile}
       title="Incoming Minop data"
-      subtitle="Everything received from the machine, exactly as it arrived. Punches from 1 November 2026 become attendance for linked employees."
+      subtitle="Everything received from the machine, exactly as it arrived. Punches from 1 December 2026 become attendance for linked employees."
       onSignOut={handleSignOut}
       actions={
         <HeaderActions items={[{ key: 'reload', label: 'Reload the incoming data', onSelect: () => void load() }]}>

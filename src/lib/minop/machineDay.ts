@@ -20,8 +20,13 @@
 
 import { isArrivalByDivider, type PunchDirectionSource } from '../attendance/punchDirection'
 
-/** The first date the machine is the attendance source. Owner decision, 2026-10-30. */
-export const MACHINE_ATTENDANCE_FROM = '2026-11-01'
+/**
+ * The first date the machine is the attendance source. Owner decision, 2026-11-29:
+ * 1 December 2026, once every BOE person is enrolled under their ERP code (it was
+ * 1 November, 2026-10-30). Days already written before this stay as they are; the
+ * November merge with the old machine is a separate, later decision.
+ */
+export const MACHINE_ATTENDANCE_FROM = '2026-12-01'
 
 /** Punches closer together than this are one punch, not an arrival and a departure. */
 export const DOUBLE_TAP_MINUTES = 5

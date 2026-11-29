@@ -4,6 +4,14 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-11-29 — Attendance machine: the start date moves from 1 November to 1 December 2026, and the office staff's Machine IDs become their ERP codes (branch `fix/machine-attendance-starts-1-dec`; PR pending) · no migration, no SQL in the code
+
+- **Why.** Owner, 29 Nov 2026: the office staff have not punched on the new machine since 8 Nov and are being re-registered under the ERP's employee codes; the machine counts as the attendance source from 1 Dec ("new machine only" for everyone in BOE). The merge of the old and new machine for November is a separate, later decision.
+- **Code.** One constant, `MACHINE_ATTENDANCE_FROM` 2026-11-01 → 2026-12-01 (`src/lib/minop/machineDay.ts`), which drives the writer, the nightly sync, the Today tab's first day, the punch strip, the stopped-machine alert and `isMachineMonth`. So 30 Nov is not a machine day (no red strip, no row), November is an Excel month again (upload and preview allowed; the 40 machine days written for 1-8 Nov stay), and the wording on Today, Attendance Sync, Incoming Minop data and the upload refusal says December. The Performance scoreboard keeps its own `SCOREBOARD_PUNCHES_FROM = 2026-11-01` so November's attendance and punctuality parts do not change mid-vote. Eight test files re-dated to December (weekdays kept) and their boundary tests rewritten.
+- **Data (done by hand the same evening, not by a migration).** Twelve `users.minop_user_id` values saved in production to the ERP codes, in one guarded statement (12 people, 12 distinct IDs, read back); the leaver who held ID 1 was cleared first. Raw punches under the old IDs are untouched.
+- **Rollback.** Put the constant back to 2026-11-01 (and `SCOREBOARD_PUNCHES_FROM` is unaffected). The Machine IDs are data: the old values are in the project memory.
+- **Open.** November 8-29 for the nine payroll staff and the per-day merge rule; December holidays are not entered (`payroll_holidays` has no row between 2026-11-20 and 2027-01-05).
+
 ## 2026-11-29 — Pricing: taught cases that are behind Rates are listed, with Re-price and Keep as taught (branch `feat/reprice-list`; PR #1070, merged as `b3a41926` 2026-11-29 16:51 IST, production deployment succeeded 16:53 IST; SQL: one column added and two new functions, migration 20270830000100 APPLIED 2026-11-29 16:18 IST after a verified backup) · migration `20270830000100_pricing_training_reprice` (APPLIED 2026-11-29 16:18 IST)
 
 - **Why.** Owner, 29 Nov 2026, "Yes, start it" (part 2 of the plan; part 1 was #1065): when a rate on the Rates page changes, a taught case that follows it must be re-priced on purpose, not silently. He answered the open questions: a re-priced case is submitted straight away so the estimator learns it, and "Keep as taught" lasts until that rate changes again.

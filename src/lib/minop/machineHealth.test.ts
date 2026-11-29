@@ -31,9 +31,9 @@ const reached = (date: string, clock: string): LatestPunch => ({
 })
 
 // 3 Nov 2026 is a Tuesday, 8 Nov a Sunday.
-const TUESDAY = '2026-11-03'
-const MONDAY = '2026-11-02'
-const SUNDAY = '2026-11-08'
+const TUESDAY = '2026-12-08'
+const MONDAY = '2026-12-07'
+const SUNDAY = '2026-12-13'
 
 const stateAt = (now: Date, lastPunch: LatestPunch | null, isHoliday = false) =>
   judgeMachineHealth({ now, lastPunch, isHoliday }).state
@@ -87,13 +87,13 @@ test('only a full-day holiday is a day off', () => {
 
 test('a punch reads by its clock today and by its date on any other day', () => {
   assert.match(formatPunchMoment(punchAt(TUESDAY, '10:42'), TUESDAY), /^10:42 am$/i)
-  assert.match(formatPunchMoment(punchAt(MONDAY, '18:52'), TUESDAY), /^Mon 2 Nov, 06:52 pm$/i)
+  assert.match(formatPunchMoment(punchAt(MONDAY, '18:52'), TUESDAY), /^Mon 7 Dec, 06:52 pm$/i)
 })
 
 test('the delay reads in plain words at every size', () => {
   const lag = (minutes: number) => punchLagLabel({
-    punchAt: '2026-11-03T05:00:00.000Z',
-    reachedAt: new Date(Date.parse('2026-11-03T05:00:00.000Z') + minutes * 60_000).toISOString(),
+    punchAt: '2026-12-08T05:00:00.000Z',
+    reachedAt: new Date(Date.parse('2026-12-08T05:00:00.000Z') + minutes * 60_000).toISOString(),
   })
   assert.equal(lag(0), 'within a minute')
   assert.equal(lag(1), '1 minute later')
@@ -143,7 +143,7 @@ test('the message says when the last punch was and what to check', () => {
   const health = judgeMachineHealth({ now: ist(TUESDAY, '11:05'), lastPunch: reached(MONDAY, '18:52'), isHoliday: false })
   const { title, body } = machineStoppedMessage(health)
   assert.equal(title, 'Machine has stopped sending')
-  assert.match(body, /^No punch has reached BOE today\. Last one Mon 2 Nov, 06:52 pm\./i)
+  assert.match(body, /^No punch has reached BOE today\. Last one Mon 7 Dec, 06:52 pm\./i)
   assert.match(body, /power and Wi-Fi/)
   assert.match(body, /Minop subscription/)
 })
