@@ -7,7 +7,7 @@ import { parseDraft, type Draft } from './draft'
 
 type Supabase = ReturnType<typeof createClient>
 export const TRAINING_BUCKET = 'pricing-training'
-export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
+export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
 
 export type Status = 'draft' | 'submitted'
 export type Access = { uid: string; admin: boolean; create: boolean }
@@ -26,8 +26,8 @@ type RpcError = { message?: string; code?: string } | null
 function classify(e: NonNullable<RpcError>): TrainingError {
   const m = e.message ?? ''
   const said = m.replace(/^.*PRICING_TRAINING_[A-Z_]+:\s*/, '')
-  if (/PRICING_(WOODS|METALS)_FORBIDDEN/.test(m)) return new TrainingError('forbidden', m.replace(/^.*PRICING_(WOODS|METALS)_[A-Z_]+:\s*/, ''))
-  if (/PRICING_(WOODS|METALS)_INVALID/.test(m)) return new TrainingError('invalid', m.replace(/^.*PRICING_(WOODS|METALS)_[A-Z_]+:\s*/, ''))
+  if (/PRICING_(WOODS|METALS|RATES)_FORBIDDEN/.test(m)) return new TrainingError('forbidden', m.replace(/^.*PRICING_(WOODS|METALS|RATES)_[A-Z_]+:\s*/, ''))
+  if (/PRICING_(WOODS|METALS|RATES)_INVALID/.test(m)) return new TrainingError('invalid', m.replace(/^.*PRICING_(WOODS|METALS|RATES)_[A-Z_]+:\s*/, ''))
   if (/PRICING_TRAINING_FORBIDDEN/.test(m)) return new TrainingError('forbidden', said)
   if (/PRICING_TRAINING_LOCKED/.test(m)) return new TrainingError('locked', said)
   if (/PRICING_TRAINING_INVALID/.test(m)) return new TrainingError('invalid', said)
@@ -107,6 +107,13 @@ export const removeMetal = (s: Supabase, name: string) => call<null>(() => s.rpc
 /** Every rate ever set, newest first: a rate is never lost when it changes. */
 export type RateChange = { kind: 'wood' | 'metal'; name: string; rate: number | null; set_at: string; set_by_name: string | null }
 export const fetchRateHistory = (s: Supabase) => call<RateChange[]>(() => s.rpc('pricing_rate_history_list'))
+/** The chair's own rates (cane, cushion, polish, structure, percentages; 20270829000000) and their history. Saving a listed key changes its
+ *  rate (unchanged is "still right"); a new name adds a rate. Only a rate added by the owner can be removed. */
+export const fetchPartRates = (s: Supabase) => call<import('@/lib/pricing/partRates').PartRate[]>(() => s.rpc('pricing_part_rates_list'))
+export const fetchPartRateHistory = (s: Supabase) => call<import('@/lib/pricing/partRates').PartRateChange[]>(() => s.rpc('pricing_part_rate_history_list'))
+export const savePartRate = (s: Supabase, rate: { key: string | null; name?: string; detail?: string; unit?: string; rate: number }) =>
+  call<string>(() => s.rpc('pricing_part_rate_save', { p_key: rate.key, p_name: rate.name ?? null, p_detail: rate.detail ?? null, p_unit: rate.unit ?? null, p_rate: rate.rate }))
+export const removePartRate = (s: Supabase, key: string) => call<null>(() => s.rpc('pricing_part_rate_remove', { p_key: key }))
 /** Submitted cases for the quotation screen to pick from (20270726000000). Open to Quotations people too. */
 export const fetchLibrary = (s: Supabase) => call<import('./match').Library>(() => s.rpc('pricing_training_library'))
 /** Priced quotation lines that picked a taught product (20270729000000). Pricing people only. */

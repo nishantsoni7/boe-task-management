@@ -4,17 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchLibrary, fetchRework, photoUrl, trainingKeys, type ReworkAsk } from '@/lib/pricing/training/api'
-import { lineWood, pickedCaseNo } from '@/lib/pricing/training/match'
-import { sendFeedback, type FeedbackDoc } from '@/lib/pricing/learning/api'
+import { fetchAccess, fetchLibrary, fetchRework, photoUrl, trainingKeys, type ReworkAsk } from '@/lib/pricing/training/api'
+import { lineWood, pickedCaseNo, withPick } from '@/lib/pricing/training/match'
+import { closeNotesFor, sendFeedback, type FeedbackDoc } from '@/lib/pricing/learning/api'
 import type { DiffersReport } from '@/components/pricing/training/TaughtPrice'
-import { Check, ChevronRight, FileUp, Plus, Save, Trash2, X } from 'lucide-react'
-import { draftDetailHref } from '@/lib/orders/draftsView'
+import { Check, ChevronRight, FileUp, LayoutGrid, Palette, Plus, Save, Trash2, X } from 'lucide-react'
 import { saveProblem } from '@/lib/quotations/saveCheck'
 import { fetchVersions, issuedAt } from '@/lib/quotations/versions'
 import { askBeforeLeaving } from '@/lib/navigation/leaveGuard'
-import { conversionProblems } from '@/lib/quotations/piWorkbook'
-import { extrasLeftOutText, makePiDraft, type PiStage } from '@/lib/quotations/toPiDraft'
 import { stateOfCity } from '@/lib/quotations/cities'
 import { QuotationsLayout } from '@/components/layout/QuotationsLayout'
 import { ModulePageSkeleton } from '@/components/layout/ModulePageSkeleton'
@@ -26,38 +23,38 @@ import { formatINR } from '@/lib/currency'
 import { istDateOf } from '@/lib/istDate'
 import {
   STATUS_LABEL, errorKind, errorText, fetchQuotation, fetchPictureMark, pictureMarkKey, pictureSrc, quotationKeys, setPictureMark, saveDoc, saveQuotation,
-  setStatus as setStatusRpc, shareQuotation, fetchHints, requestPriceApproval, decidePrice, type PriceHint, uploadPicture, type Header, type Quotation, type QuotationStatus,
+  setStatus as setStatusRpc, shareQuotation, fetchHints, type PriceHint, uploadPicture, type Header, type Quotation, type QuotationStatus,
   fetchSuggestionSettings, suggestionsKey, fetchPaymentDetails, deleteCheckKey, fetchDeleteCheck,
 } from '@/lib/quotations/api'
-import { historyOnly } from '@/lib/quotations/suggestions'
 import {
-  DIMENSION_UNITS, SUPPLY_STATES, computeTotals, costingSums, formatDateIN, gstModeForState, validUntil,
-  type QuoteArea, type QuoteLine,
+  DIMENSION_UNITS, MAX_CHOICES, SUPPLY_STATES, choiceCounts, choiceLabel, computeTotals, copyChoiceTo, costingSums, formatDateIN, gstModeForState, validUntil,
+  type ChoiceKey, type QuoteArea, type QuoteLine,
 } from '@/lib/quotations/math'
 import { CLOSING, DEFAULT_CLIENT_NOTE, EXPECTATIONS, EXPECTATIONS_TITLE, TERMS } from '@/lib/quotations/terms'
-import { needsYou, REQUEST_CARD_ID } from '@/lib/quotations/needsYou'
+import { REQUEST_CARD_ID } from '@/lib/quotations/needsYou'
 import { ImportDialog } from './ImportDialog'
 import { WANTS } from '@/lib/quotations/importBoq'
 import { lineDetails } from '@/lib/quotations/pictureStudio'
-import { StatusPill } from './ListScreen'
 import { StudioDialog } from './StudioDialog'
+import { TeachPanel } from './TeachPanel'
 import { VersionsCard } from './VersionsCard'
 import { RequestCard } from './RequestCard'
-import { AskCard } from './AskCard'
 import { PriceBrief } from './PriceBrief'
 import { DeleteQuotationDialog } from './DeleteQuotationDialog'
-import { LeadCard } from './LeadCard'
 import { LineRow } from './ProductLine'
+import { CopyChoiceDialog } from './ChoicesPanel'
 import { CostingPage } from './CostingPage'
 import { effectiveLeadTime } from './LeadTime'
-import { StatusCard, LOCKED } from './StatusCard'
-import { ShareCard } from './ShareCard'
+import { TopPanel, LOCKED } from './TopPanel'
 import { ClientCard } from './ClientCard'
+import { AREA_SUGGESTIONS, tintStyle } from './areaTint'
 import { PictureViewer, viewerItemsOf } from './PictureViewer'
 import { MyDetailsReminder } from './MyDetails'
 import { productType } from '@/lib/pricing/features'
 import { priceLine, type Fit, type ModelSuggestion } from '@/lib/pricing/model'
 import { fetchPool, poolWords } from '@/lib/pricing/pool'
+import { compareEngines } from '@/lib/pricing/exam'
+import { fetchFactsFor } from '@/lib/pricing/photoFactsApi'
 import s from './quotations.module.css'
 
 const newKey = () => `n${Math.random().toString(36).slice(2, 10)}`
@@ -77,6 +74,10 @@ export default function BuilderScreen() {
   const subject = useDisplaySubject()
   const seesWhy = subject.ready && canAccessManagementModule({ role: subject.subjectRole, moduleKey: 'pricing', isModuleActive: true, permissions: subject.subjectPermissionsByModule.get('pricing') ?? [] })
   const qc = useQueryClient()
+  // "Teach my price" (28 Nov 2026): for the people who see "Why?" and may also teach (Pricing: Create, or Admin), as a panel over this page.
+  const teachAccessQ = useQuery({ queryKey: trainingKeys.access, queryFn: () => fetchAccess(supabase), enabled: seesWhy, staleTime: 300_000, retry: false })
+  const mayTeach = seesWhy && !!teachAccessQ.data?.create
+  const [teachFor, setTeachFor] = useState<{ key: string; note: string } | null>(null)
   // THE FIRST READS DO NOT WAIT FOR ACCESS (23 Nov 2026): the database answers each one as the signed-in person and refuses what they may not
   // see, so they start with the page (or at the click that opened it, openQuotation.ts) instead of after the profile and access reads. The
   // screen below still waits for `accessLoaded` before it draws, so nothing that depends on access flickers in.
@@ -95,19 +96,19 @@ export default function BuilderScreen() {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<Msg>(null)
-  const [lostNote, setLostNote] = useState<string | null>(null)
-  const [lostReason, setLostReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [piStage, setPiStage] = useState<PiStage | null>(null)
   const [studioFor, setStudioFor] = useState<string | null>(null)
   const [viewing, setViewing] = useState<string | null>(null)
   const [advOpen, setAdvOpen] = useState(false)
-  // Products, or the Fabric, finish and packing page (21 Nov 2026); both edit the same lines.
+  // Products, or the Fabric and packing sheet (21 Nov 2026); both edit the same lines.
   const [tab, setTab] = useState<'products' | 'costing'>('products')
   // The price brief (20 Nov 2026): asked of the owner / pricing desk when they send a quotation back or share it; always optional.
   const [briefing, setBriefing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  // Client choices (step 3, 25 Nov 2026): which products have theirs open (the bar opens or closes them all), and the choice being copied.
+  const [chOpen, setChOpen] = useState<ReadonlySet<string>>(() => new Set())
+  const [copying, setCopying] = useState<{ from: string; key: ChoiceKey } | null>(null)
   const isDesk = access.admin || (access.edit && access.view_all)
   // Delete (20270817000000): whether this person may now delete it is the database's answer (an unsent draft they made, or anything for an
   // administrator), asked again whenever the quotation is read again (a request to a senior, a share or a price request changes it).
@@ -117,15 +118,20 @@ export default function BuilderScreen() {
   // Price hints for the names on screen, asked for once typing pauses.
   const [hintNames, setHintNames] = useState('')
   // WHO SEES THE SUGGESTED PRICES (owner, 18 Nov 2026; Control Center › Sales › Quotation price approval): off for this person,
-  // the suggestion, its model and the taught-price picker are left out and only the history (last ordered / quoted) shows. A
+  // the whole price hint is left out: no suggestion, no model, no taught-price picker, and no history either (last ordered / quoted;
+  // owner, 24 Nov 2026: the history is matched by product name only, so it misled the sales candidates being trained). A
   // database without 20270731000000 answers with an error, which keeps them on, as before. Off until the answer is in.
   const suggQ = useQuery({ queryKey: suggestionsKey, queryFn: () => fetchSuggestionSettings(supabase), enabled: !notSetUp, staleTime: 300_000, retry: false })
   const suggestOn = suggQ.isError ? true : !!suggQ.data?.for_me
-  const hintsQ = useQuery({ queryKey: ['quotations', 'hints', id, hintNames], queryFn: () => fetchHints(supabase, hintNames.split('\n'), id), enabled: accessLoaded && !notSetUp && hintNames !== '', staleTime: 300_000, retry: false })
+  const hintsQ = useQuery({ queryKey: ['quotations', 'hints', id, hintNames], queryFn: () => fetchHints(supabase, hintNames.split('\n'), id), enabled: accessLoaded && !notSetUp && suggestOn && hintNames !== '', staleTime: 300_000, retry: false })
   const hintFor = useMemo(() => new Map<string, PriceHint>((hintsQ.data ?? []).map(h => [h.name, h])), [hintsQ.data])
   // Pricing model v2: one pool for every product type on screen, then each line priced for its own parameters.
   const typeWords = useMemo(() => poolWords(hintNames.split('\n').map(productType).filter((t): t is string => !!t)).join(' '), [hintNames])
   const poolQ = useQuery({ queryKey: ['quotations', 'pool', id, typeWords], queryFn: () => fetchPool(supabase, typeWords.split(' '), id), enabled: accessLoaded && !notSetUp && suggestOn && typeWords !== '', staleTime: 300_000, retry: false })
+  // Engine v3 (Price Brain v2, phase 3C): the facts of each line's photo, once Pricing has read it. Until 20270826000000 is applied
+  // the read fails and every line is priced as before.
+  const photoKeysOn = useMemo(() => [...new Set(lines.flatMap(l => (l.image_path ? [`quotation-images/${l.image_path}`] : [])))].sort().slice(0, 200).join('\n'), [lines])
+  const factsQ = useQuery({ queryKey: ['pricing', 'facts-for', photoKeysOn], queryFn: () => fetchFactsFor(supabase, photoKeysOn.split('\n')), enabled: accessLoaded && !notSetUp && suggestOn && photoKeysOn !== '', staleTime: 300_000, retry: false })
   // Pricing > Training: the submitted cases a line can be told it is. Until 20270726000000 is applied the read fails and nothing shows.
   const libraryQ = useQuery({ queryKey: trainingKeys.library, queryFn: () => fetchLibrary(supabase), enabled: accessLoaded && !notSetUp && suggestOn, staleTime: 300_000, retry: false })
   // The reason for a price that differs from the taught one also goes to the Price learning inbox. If that send fails the reason is
@@ -176,16 +182,37 @@ export default function BuilderScreen() {
   // One fit per product type for as long as the pool is the same: typing in a line re-prices every line, and refitting the
   // model for each of them on every keystroke made typing in Material and Remarks take ~140 ms (20 Nov 2026).
   const fits = useMemo(() => (poolQ.data ? new Map<string, Fit | null>() : null), [poolQ.data])
+  // Which engine prices each product type: v3 only where it beat v2 on the blind test of this pool (exam.ts), worked out once per type per pool.
+  const leaders = useMemo(() => (poolQ.data ? new Map<string, boolean>() : null), [poolQ.data])
   const modelFor = useMemo(() => {
     const m = new Map<string, ModelSuggestion | null>()
-    if (!poolQ.data || !fits || !totals) return m
-    for (const l of lines) m.set(l.key, priceLine(poolQ.data, { name: l.name, size: l.size_text, material: l.material, finish: l.finish, spec: l.spec, qty: totals.lineQty[l.key], clientType: h?.client_type }, undefined, fits))
+    const pool = poolQ.data
+    if (!pool || !fits || !leaders || !totals) return m
+    // Nothing read and nothing taught in this pool: v3 is v2, so no exam is run.
+    const anyV3 = pool.some(p => p.f || p.k === 'taught')
+    const useFacts = (type: string) => { if (!anyV3) return false; if (!leaders.has(type)) leaders.set(type, compareEngines(pool, type).leader === 'v3'); return leaders.get(type)! }
+    for (const l of lines) {
+      const facts = l.image_path ? factsQ.data?.[`quotation-images/${l.image_path}`] ?? null : null
+      m.set(l.key, priceLine(pool, { name: l.name, size: l.size_text, material: l.material, finish: l.finish, spec: l.spec, qty: totals.lineQty[l.key], clientType: h?.client_type }, undefined, fits, { facts, useFacts }))
+    }
     return m
-  }, [poolQ.data, fits, lines, totals, h?.client_type])
+  }, [poolQ.data, fits, leaders, factsQ.data, lines, totals, h?.client_type])
   const touch = () => { setDirty(true); setMsg(m => (m?.tone === 'ok' ? null : m)) }
   const updH = <K extends keyof Header>(k: K, v: Header[K]) => { setH(p => (p ? { ...p, [k]: v } : p)); touch() }
   const updArea = (key: string, patch: Partial<QuoteArea>) => { setAreas(p => p.map(a => (a.key === key ? { ...a, ...patch } : a))); touch() }
   const updLine = (key: string, patch: Partial<QuoteLine>) => { setLines(p => p.map(l => (l.key === key ? { ...l, ...patch } : l))); touch() }
+  // The case was taught from a line (28 Nov 2026): the line picks it and takes its price, the taught list, the rework and the price pool are read
+  // again NOW (they are kept for five minutes otherwise), and the notes sent from this product about its price are answered with the case.
+  const taughtDone = async (r: { id: string; caseNo: number; price: number }) => {
+    const line = lines.find(x => x.key === teachFor?.key)
+    setTeachFor(null)
+    if (!line) return
+    const price = Math.round(r.price)
+    updLine(line.key, { internal_note: withPick(line.internal_note, r.caseNo), unit_price: price })
+    await Promise.all([trainingKeys.library, ['quotations', 'pool'], ['pricing', 'rework'], ['pricing', 'pool']].map(queryKey => qc.invalidateQueries({ queryKey })))
+    const closed = await closeNotesFor(supabase, id, line.name, r.caseNo)
+    setMsg({ tone: 'ok', text: `Taught as #${r.caseNo}. ${line.name.trim() || 'This product'} now uses ${formatINR(price)}.${closed ? ` ${closed === 1 ? 'Your earlier note on it was' : `Your ${closed} earlier notes on it were`} closed.` : ''} Save the quotation to keep it.` })
+  }
 
   // Everything is billed at 18% (owner, 18 Nov 2026), so there is no GST rate to pick: the total shows one GST line.
   const startRate = 18
@@ -237,22 +264,6 @@ export default function BuilderScreen() {
   }
   const moveTo = (status: QuotationStatus, note?: string, reason?: string) => act(() => setStatusRpc(supabase, id, status, note, reason), `Marked ${STATUS_LABEL[status]}.`)
 
-  // Confirm → PI draft, from the SAVED quotation (the button waits for Save).
-  const confirmToPi = async () => {
-    if (!base || busy) return
-    setBusy(true); setMsg(null)
-    try {
-      const r = await makePiDraft(supabase, base, setPiStage)
-      // Some of the client's extra pictures did not fit: say so here (and stay) rather than lose the note on the way to the draft.
-      if (!r.linkError && !r.extrasLeftOut) { router.push(draftDetailHref(r.submissionId)); return }
-      setMsg({ tone: 'warn', text: r.linkError
-        ? `The PI draft was made (Orders → PI Drafts), but this quotation could not be linked to it: ${r.linkError}`
-        : `The PI draft was made (Orders → PI Drafts). ${extrasLeftOutText(r.extrasLeftOut)}` })
-      await quoteQ.refetch()
-    } catch (e) {
-      setMsg({ tone: 'bad', text: errorText(e) })
-    } finally { setBusy(false); setPiStage(null) }
-  }
 
   const layout = (title: string, body: React.ReactNode, subtitle?: string, actions?: React.ReactNode) => (
     <QuotationsLayout profile={profile} access={access} onSignOut={signOut} title={title} subtitle={subtitle} actions={actions} contentMaxWidth={1360}>{body}</QuotationsLayout>
@@ -270,7 +281,7 @@ export default function BuilderScreen() {
   const waText = `Hello${h.contact_name ? ' ' + h.contact_name.split(' ')[0] : ''}, here is our quotation ${base.quote_no} for ${h.project_name || h.client_name}: ${formatINR(totals.grand)} including GST, valid until ${formatDateIN(validUntil(issued, h.valid_days))}.\nView it with pictures and save the PDF here: ${link}\n– ${profile?.full_name ?? ''}, Best of Exports`
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1800) }
-    catch { (document.getElementById('q-link') as HTMLInputElement | null)?.select() }
+    catch { setMsg({ tone: 'warn', text: `Copy this link: ${link}` }) }
   }
   // The Excel of the saved quotation for the client (owner, 18 Nov 2026): styled, a picture beside each product, live formulas for editing; never the internal PI sheet.
   const downloadExcel = async () => {
@@ -325,11 +336,32 @@ export default function BuilderScreen() {
   const unit = h.dimension_unit
   const viewerItems = viewerItemsOf(groups.flatMap(g => g.lines), unit)
   const viewerAt = viewing ? viewerItems.findIndex(x => x.key === viewing) : -1
-  const waiting = needsYou(base)
-  // Confirm → PI draft lives in the Status bar (the PI draft card is gone, owner 18 Nov 2026). It works on the SAVED quotation.
-  const piProblems = conversionProblems(base.areas, base.lines)
-  const canConfirm = base.may_edit && !base.pi && (base.status === 'sent' || base.status === 'negotiating')
-  const priceBlocked = !!base.price?.blocked
+  // The running number of each product on the page (its badge), area after area as the page shows them.
+  const pageLines = groups.flatMap(g => g.lines)
+  const lineNo = new Map(pageLines.map((l, i) => [l.key, i + 1] as const))
+  // The Client choices bar (owner, 25 Nov 2026, "when there are around 50 products"): how many products have choices, how many wait.
+  const withChoices = pageLines.filter(l => choiceCounts(l.choices).total > 0)
+  const waitingChoices = pageLines.filter(l => choiceCounts(l.choices).open > 0)
+  const openChoices = (key: string, open: boolean) => setChOpen(p => { const n = new Set(p); if (open) n.add(key); else n.delete(key); return n })
+  const copyChoice = (to: ReadonlySet<string>) => {
+    if (!copying) return
+    const before = lines
+    const src = lines.find(l => l.key === copying.from)?.choices?.[copying.key]
+    const r = copyChoiceTo(lines, copying.from, copying.key, to)
+    setCopying(null)
+    if (!r.copied && !r.full) return
+    setLines(r.lines); touch()
+    const name = src ? choiceLabel(copying.key, src) : 'The choice'
+    // 'ok' on purpose: the next edit clears it, so its Undo can never roll back later work
+    setMsg({
+      tone: 'ok',
+      text: `${name} copied to ${r.copied} product${r.copied === 1 ? '' : 's'}.${r.full ? ` ${r.full} already had ${MAX_CHOICES} choices and were left as they were.` : ''}`,
+      undo: () => { setLines(before); setMsg(null) },
+    })
+  }
+  const addLine = (areaKey: string | null) => { setLines(p => [...p, blankLine(areaKey, startRate)]); touch() }
+  // An area starts with one empty product, as a room type did.
+  const addArea = () => { const k = newKey(); setAreas(p => [...p, { key: k, name: `Area ${p.length + 1}`, style: '', multiplier: 1, unit_label: 'rooms' }]); setLines(p => [...p, blankLine(k, startRate)]); touch() }
   // A city the list knows fills in the state, and with it the tax; any other city leaves the state as it is.
   const setCity = (v: string) => {
     const st = stateOfCity(v)
@@ -338,11 +370,8 @@ export default function BuilderScreen() {
   const setState = (v: string) => {
     setH(p => (p ? { ...p, supply_state: v, gst_mode: SUPPLY_STATES.some(x => x.toLowerCase() === v.trim().toLowerCase()) ? gstModeForState(v) : p.gst_mode } : p)); touch()
   }
-  const hasRequest = !!profile && !!base.request
-
   const actions = (
     <>
-      <span className={s.hideOnPhone}><StatusPill status={base.status} /></span>
       {dirty ? <span className={`${s.dirty} ${s.saveState}`}>Unsaved changes</span> : <span className={`${s.small} ${s.muted} ${s.saveState} ${s.hideOnPhone}`}><Check size={13} aria-hidden /> Saved</span>}
       {editable && <button className={`${s.btn} ${s.btnPrimary}`} onClick={save} disabled={!dirty || saving}><Save size={15} aria-hidden /> {saving ? 'Saving…' : 'Save'}</button>}
     </>
@@ -358,91 +387,125 @@ export default function BuilderScreen() {
       {/* until the owner has filled in the details their quotations print (20270801000000) */}
       {base.may_edit && profile?.id === base.owner_id && <MyDetailsReminder supabase={supabase} />}
       {!base.may_edit && <div className={s.notice}>You can read this quotation. Only its owner, or someone with Edit and See all, can change it.</div>}
-      {base.may_edit && LOCKED.includes(base.status) && <div className={`${s.notice} ${s.noticeWarn}`}>This quotation is {STATUS_LABEL[base.status].toLowerCase()} and cannot be changed. {base.status !== 'confirmed' || access.admin ? 'Reopen it from the Status card to edit.' : 'Only an administrator can reopen it.'}</div>}
+      {base.may_edit && LOCKED.includes(base.status) && (
+        <div className={`${s.notice} ${s.noticeWarn}`}><div className={s.row}>
+          <span>This quotation is {STATUS_LABEL[base.status].toLowerCase()} and cannot be changed.{base.status === 'confirmed' && !access.admin ? ' Only an administrator can reopen it.' : ''}</span>
+          {(base.status !== 'confirmed' || access.admin) && <button type="button" className={`${s.btn} ${s.btnSm}`} disabled={busy} onClick={() => moveTo('negotiating')}>Reopen</button>}
+        </div></div>
+      )}
 
+      {teachFor && (() => {
+        const l = lines.find(x => x.key === teachFor.key)
+        return l ? <TeachPanel lineName={l.name.trim() || 'This product'} onClose={() => setTeachFor(null)} onTaught={taughtDone}
+          prefill={{ name: l.name.trim() || 'A product', size: l.size_text || null, material: l.material || null, qty: totals?.lineQty[l.key] ?? l.qty, price: l.unit_price, note: teachFor.note.trim() || null,
+            photoUrl: l.image_path ? picSrc(l.image_path) : null, feedbackId: null, quoteNo: base?.quote_no ?? null }} /> : null
+      })()}
       {briefing && <PriceBrief supabase={supabase} quotationId={id} lines={lines} onClose={n => { setBriefing(false); if (n > 0) setMsg({ tone: 'ok', text: `Saved the price brief for ${n} product${n === 1 ? '' : 's'}.` }) }} />}
       {deleting && <DeleteQuotationDialog supabase={supabase} onClose={() => setDeleting(false)}
         target={{ id, quote_no: base.quote_no, client_name: h.client_name, project_name: h.project_name || null, status: base.status }}
         onDeleted={() => { dirtyRef.current = false; router.push('/quotations') }} />}
 
-      {/* the top row (owner-approved layout, 18 Nov 2026; tidied 23 Nov 2026): the request, where the quotation is (with the price approval), and sharing, as compact cards */}
-      <div className={`${s.band} ${hasRequest ? '' : s.bandTwo}`}>
+      {/* the top panel (owner, 25 Nov 2026, version 2): the request when there is one, then ONE card of slim rows (Status from the lead, Lead, Senior, Share) */}
+      <div className={s.topStack}>
         {profile && <RequestCard id={REQUEST_CARD_ID} supabase={supabase} base={base} userId={profile.id} dirty={dirty} onDone={text => { setMsg({ tone: 'ok', text }); quoteQ.refetch() }} />}
-        <StatusCard base={base} dirty={dirty} busy={busy} isAdmin={access.admin} canConfirm={canConfirm} piProblems={piProblems} priceBlocked={priceBlocked} piStage={piStage}
-          lostNote={lostNote} setLostNote={setLostNote} lostReason={lostReason} setLostReason={setLostReason} onMove={moveTo} onConfirm={confirmToPi}
+        <TopPanel supabase={supabase} id={id} base={base} dirty={dirty} busy={busy}
+          lineCount={lines.length} phone={h.contact_phone} waText={waText} copied={copied}
+          markOn={markQ.data} onMark={on => act(async () => { await setPictureMark(supabase, id, on); qc.setQueryData(pictureMarkKey(id), on) }, on ? 'The Best of Exports logo is on the pictures.' : 'The pictures are clean, without the logo.')}
+          onCopy={copy} onExcel={downloadExcel} onShare={on => act(async () => { await shareQuotation(supabase, id, on); if (on && isDesk) setBriefing(true) }, on ? 'The client link is on.' : 'The client link is off.')}
           canDelete={delQ.data?.may === true} onDelete={() => setDeleting(true)}
-          needs={waiting} onAskPrice={() => act(() => requestPriceApproval(supabase, id), 'Sent to the pricing desk.')}
-          onDecidePrice={(approve, note) => act(() => decidePrice(supabase, id, approve, note), approve ? 'Prices approved.' : 'Sent back to the salesperson.')} />
-        <ShareCard id={id} base={base} dirty={dirty} busy={busy} lineCount={lines.length} phone={h.contact_phone} link={link} waText={waText} copied={copied}
-          onCopy={copy} onExcel={downloadExcel} markOn={markQ.data}
-          onMark={on => act(async () => { await setPictureMark(supabase, id, on); qc.setQueryData(pictureMarkKey(id), on) }, on ? 'The Best of Exports logo is on the pictures.' : 'The pictures are clean, without the logo.')} onShare={on => act(async () => { await shareQuotation(supabase, id, on); if (on && isDesk) setBriefing(true) }, on ? 'The client link is on.' : 'The client link is off.')} />
+          onChanged={() => { quoteQ.refetch() }} onSentBack={() => { if (isDesk) setBriefing(true) }} />
       </div>
 
-      {/* Lead | Ask a senior: one strip of two halves; each half draws nothing when it has nothing to say, and then the strip is :empty and hidden */}
-      <div className={s.strip}>
-        <LeadCard supabase={supabase} base={base} dirty={dirty} onChanged={() => { quoteQ.refetch() }} />
-        <AskCard supabase={supabase} base={base} dirty={dirty} onChanged={() => { quoteQ.refetch() }} onSentBack={() => { if (isDesk) setBriefing(true) }} />
-      </div>
-
-      <ClientCard h={h} areas={areas} editable={editable} advOpen={advOpen} onAdv={() => setAdvOpen(o => !o)} onField={updH}
-        onPatch={patch => { setH(p => (p ? { ...p, ...patch } : p)); touch() }} onCity={setCity} onState={setState} />
-
-      {/* Products, or the page where fabric, finish and packing are priced per piece (21 Nov 2026) */}
-      <div className={s.cpTabs} role="tablist" aria-label="Products and costing">
-        <button type="button" role="tab" id="q-tab-products" aria-selected={tab === 'products'} className={s.cpTab} onClick={() => setTab('products')}>Products</button>
-        <button type="button" role="tab" id="q-tab-costing" aria-selected={tab === 'costing'} className={s.cpTab} onClick={() => setTab('costing')}>
-          Fabric, finish and packing{costSums.waiting.length > 0 ? ` · ${costSums.waiting.length} to price` : ''}
-        </button>
-      </div>
-      {tab === 'costing' && (
-        <section className={s.card} aria-labelledby="q-costing">
-          <div className={s.cardHead}><h2 id="q-costing">Fabric, finish and packing</h2><span className={s.chip}>{lines.length} {lines.length === 1 ? 'product' : 'products'}</span></div>
-          <CostingPage groups={groups} areas={areas} lines={lines} editable={editable} qtyOf={k => totals.lineQty[k] ?? 0} url={picSrc}
-            onChange={(key, patch) => updLine(key, patch)}
-            onUploadSwatch={f => (profile ? uploadPicture(supabase, profile.id, f) : Promise.reject(new Error('Sign in again to add a picture')))} />
-        </section>
-      )}
-
-      <section className={s.card} aria-labelledby="q-products" hidden={tab !== 'products'}>
-        <div className={s.cardHead}>
-          <h2 id="q-products">Products</h2><span className={s.chip}>{lines.length} lines · {totals.pieces.toLocaleString('en-IN')} pieces</span>
-          <span className={`${s.chip} ${s.phoneOnly}`}>Total {formatINR(totals.grand)}</span><span className={s.spacer} />
-          <span className={s.segLab} id="q-unit-label">Dimensions in</span>
-          <span className={s.seg} role="group" aria-labelledby="q-unit-label">
-            {DIMENSION_UNITS.map(u => (
-              <button key={u.value} type="button" aria-pressed={unit === u.value} disabled={!editable} onClick={() => unit !== u.value && updH('dimension_unit', u.value)}>{u.label}</button>
-            ))}
-          </span>
-          {editable && <button className={`${s.btn} ${s.btnSm}`} onClick={() => { const k = newKey(); setAreas(p => [...p, { key: k, name: `Room type ${p.length + 1}`, style: '', multiplier: 1, unit_label: 'rooms' }]); setLines(p => [...p, blankLine(k, startRate)]); touch() }}><Plus size={14} aria-hidden /> Room type</button>}
-          {editable && profile && <button className={`${s.btn} ${s.btnSm} ${base?.request && !lines.some(l => l.name.trim()) ? s.btnPrimary : ''}`} onClick={() => setImporting(true)}><FileUp size={14} aria-hidden /> Import client file</button>}
-        </div>
-        {groups.map((g, gi) => (g.area || g.lines.length > 0 || areas.length === 0) && (
-          <div key={g.area?.key ?? `none${gi}`}>
-            <div className={s.areaHead}>
-              {g.area ? (
-                <>
-                  <input aria-label="Room type name" className={s.input} style={{ maxWidth: 220, fontWeight: 700 }} value={g.area.name} onChange={e => updArea(g.area!.key, { name: e.target.value })} disabled={!editable} />
-                  <input aria-label="Style" className={s.input} style={{ maxWidth: 150 }} placeholder="Style (e.g. Boho)" value={g.area.style} onChange={e => updArea(g.area!.key, { style: e.target.value })} disabled={!editable} />
-                  <span className={s.small}>×</span>
-                  <input aria-label={`Number of ${g.area.unit_label}`} className={`${s.input} ${s.mult}`} type="number" min={1} value={g.area.multiplier || ''} onChange={e => updArea(g.area!.key, { multiplier: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} disabled={!editable} />
-                  <input aria-label="Unit" className={s.input} style={{ maxWidth: 90 }} value={g.area.unit_label} onChange={e => updArea(g.area!.key, { unit_label: e.target.value })} onBlur={e => { if (!e.target.value.trim()) updArea(g.area!.key, { unit_label: 'rooms' }) }} disabled={!editable} />
-                </>
-              ) : <b>{areas.length ? 'Not in a room type' : 'Products'}</b>}
-              <span className={s.spacer} />
-              <b className={s.num}>{formatINR(totals.areaTotal[g.area?.key ?? ''] ?? 0)}</b>
-              {editable && <button className={`${s.btn} ${s.btnSm}`} onClick={() => { setLines(p => [...p, blankLine(g.area?.key ?? null, startRate)]); touch() }}><Plus size={14} aria-hidden /> Product</button>}
-              {editable && g.area && <button className={s.iconBtn} onClick={() => removeArea(g.area!.key)} aria-label={`Remove room type ${g.area.name}`} title="Remove the room type (its products stay, outside any room type)"><Trash2 size={15} /></button>}
-            </div>
-            {g.lines.map((l, li) => (
-              <LineRow key={l.key} l={l} area={g.area} unit={unit} editable={editable} qty={totals.lineQty[l.key] ?? 0} total={totals.lineTotal[l.key] ?? 0}
-                first={li === 0} last={li === g.lines.length - 1} url={picSrc}
-                onChange={patch => updLine(l.key, patch)} onUpload={f => upload(l.key, f)} onUploadSwatch={f => (profile ? uploadPicture(supabase, profile.id, f) : Promise.reject(new Error("Sign in again to add a picture")))} onImprove={() => setStudioFor(l.key)} onView={() => setViewing(l.key)}
-                hint={suggestOn ? hintFor.get(l.name.trim()) : historyOnly(hintFor.get(l.name.trim()))} model={suggestOn ? modelFor.get(l.key) : null} taught={suggestOn ? taught : undefined} onRemove={() => removeLine(l.key)}
-                feedbackCtx={seesWhy ? { clientType: h?.client_type ?? null, quotationId: id, isDesk: access.admin || (access.edit && access.view_all) } : undefined}
-                onMove={dir => moveLine(l.key, dir)} onDuplicate={() => { setLines(p => { const i = p.findIndex(x => x.key === l.key); const n = [...p]; n.splice(i + 1, 0, { ...l, key: newKey() }); return n }); touch() }} />
-            ))}
+      {/* Products and the Fabric and packing sheet: ONE card whose head is the two tabs (owner, 25 Nov 2026: the separate tab strip and the
+          card's own "Products" heading read as two headings). Areas (were "room types") are optional and each gets a light tint of its own. */}
+      <section className={`${s.card} ${s.tabCard}`} aria-label="Products and costing">
+        <div className={s.tabHead}>
+          <div className={s.tabs2} role="tablist" aria-label="Products and costing">
+            <button type="button" role="tab" id="q-tab-products" aria-controls="q-tabpanel" aria-selected={tab === 'products'} className={s.tab2} onClick={() => setTab('products')}>
+              Products <span className={`${s.chip} ${s.tabChip}`}>{lines.length} lines · {totals.pieces.toLocaleString('en-IN')} pieces</span>
+            </button>
+            <button type="button" role="tab" id="q-tab-costing" aria-controls="q-tabpanel" aria-selected={tab === 'costing'} className={s.tab2} onClick={() => setTab('costing')}>
+              Fabric and packing{costSums.waiting.length > 0 && <span className={`${s.chip} ${s.chWait}`}>{costSums.waiting.length} to price</span>}
+            </button>
           </div>
-        ))}
+          {tab === 'products' ? (
+            <div className={s.tabTools}>
+              <span className={s.segLab} id="q-unit-label">Dimensions in</span>
+              <span className={s.seg} role="group" aria-labelledby="q-unit-label">
+                {DIMENSION_UNITS.map(u => (
+                  <button key={u.value} type="button" aria-pressed={unit === u.value} disabled={!editable} onClick={() => unit !== u.value && updH('dimension_unit', u.value)}>{u.label}</button>
+                ))}
+              </span>
+              {editable && <button className={`${s.btn} ${s.btnSm}`} onClick={addArea}><LayoutGrid size={14} aria-hidden /> Add area</button>}
+              {editable && profile && <button className={`${s.btn} ${s.btnSm} ${base?.request && !lines.some(l => l.name.trim()) ? s.btnPrimary : ''}`} onClick={() => setImporting(true)}><FileUp size={14} aria-hidden /> Import client file</button>}
+            </div>
+          ) : <div className={s.tabTools}><span className={`${s.small} ${s.muted}`}>Added to the totals below</span></div>}
+        </div>
+        <div id="q-tabpanel" role="tabpanel" aria-labelledby={tab === 'products' ? 'q-tab-products' : 'q-tab-costing'}>
+          {tab === 'costing' ? (
+            <CostingPage groups={groups} areas={areas} lines={lines} editable={editable} qtyOf={k => totals.lineQty[k] ?? 0} url={picSrc}
+              onChange={(key, patch) => updLine(key, patch)} />
+          ) : (
+            <>
+              {withChoices.length > 0 && (
+                <div className={s.chBar} role="group" aria-label="Client choices of all products">
+                  <Palette size={15} aria-hidden /><b>Client choices</b>
+                  <span className={s.muted}>{withChoices.length} of {pageLines.length} products</span>
+                  {waitingChoices.length > 0 ? <span className={`${s.chip} ${s.chWait}`}>{waitingChoices.length} to confirm</span> : <span className={`${s.chip} ${s.chDone}`}>all confirmed</span>}
+                  <span className={s.spacer} />
+                  {waitingChoices.length > 0 && <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => setChOpen(new Set(waitingChoices.map(l => l.key)))}>Open only “to confirm”</button>}
+                  <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => setChOpen(new Set(pageLines.map(l => l.key)))}>Open all</button>
+                  {chOpen.size > 0 && <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnQuiet}`} onClick={() => setChOpen(new Set())}>Close all</button>}
+                </div>
+              )}
+              {groups.map((g, gi) => (g.area || g.lines.length > 0) && (
+                <div key={g.area?.key ?? `none${gi}`} className={g.area ? s.agroup : undefined} style={g.area ? tintStyle(areas.findIndex(a => a.key === g.area!.key)) : undefined}>
+                  {g.area ? (
+                    <div className={s.areaBand}>
+                      <span className={s.areaDot} aria-hidden />
+                      <input aria-label="Area name" list="q-area-names" className={`${s.input} ${s.areaName}`} placeholder="Area, e.g. Outdoor" value={g.area.name} onChange={e => updArea(g.area!.key, { name: e.target.value })} disabled={!editable} />
+                      <input aria-label="Style" className={`${s.input} ${s.areaStyle}`} placeholder="Style (optional)" value={g.area.style} onChange={e => updArea(g.area!.key, { style: e.target.value })} disabled={!editable} />
+                      <span className={s.small} aria-hidden>×</span>
+                      <span className={s.areaCount}>
+                        <input aria-label={`Number of ${g.area.unit_label}`} className={s.areaMult} type="number" min={1} value={g.area.multiplier || ''} onChange={e => updArea(g.area!.key, { multiplier: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} disabled={!editable} />
+                        <input aria-label="Of what (rooms, areas, floors)" className={s.areaUnit} value={g.area.unit_label} onChange={e => updArea(g.area!.key, { unit_label: e.target.value })} onBlur={e => { if (!e.target.value.trim()) updArea(g.area!.key, { unit_label: 'rooms' }) }} disabled={!editable} />
+                      </span>
+                      <span className={s.atot}><span>Area total</span><b className={s.num}>{formatINR(totals.areaTotal[g.area.key] ?? 0)}</b></span>
+                      {editable && <button className={s.iconBtn} onClick={() => removeArea(g.area!.key)} aria-label={`Remove area ${g.area.name}`} title="Remove the area (its products stay, outside any area)"><Trash2 size={15} /></button>}
+                    </div>
+                  ) : areas.length > 0 ? (
+                    <div className={s.areaBand}>
+                      <b className={s.areaNone}>Not in an area</b>
+                      <span className={s.atot}><span>Total</span><b className={s.num}>{formatINR(totals.areaTotal[''] ?? 0)}</b></span>
+                      {editable && <button className={`${s.btn} ${s.btnSm}`} onClick={() => addLine(null)}><Plus size={14} aria-hidden /> Add product</button>}
+                    </div>
+                  ) : null}
+                  {g.lines.map((l, li) => (
+                    <LineRow key={l.key} l={l} n={lineNo.get(l.key) ?? li + 1} area={g.area} unit={unit} editable={editable} qty={totals.lineQty[l.key] ?? 0} total={totals.lineTotal[l.key] ?? 0}
+                      first={li === 0} last={li === g.lines.length - 1} url={picSrc}
+                      choicesOpen={chOpen.has(l.key)} onChoicesOpen={open => openChoices(l.key, open)} onCopyChoice={editable && lines.length > 1 ? k => setCopying({ from: l.key, key: k }) : undefined}
+                      onChange={patch => updLine(l.key, patch)} onUpload={f => upload(l.key, f)} onUploadSwatch={f => (profile ? uploadPicture(supabase, profile.id, f) : Promise.reject(new Error("Sign in again to add a picture")))} onImprove={() => setStudioFor(l.key)} onView={() => setViewing(l.key)}
+                      hint={suggestOn ? hintFor.get(l.name.trim()) : undefined} model={suggestOn ? modelFor.get(l.key) : null} taught={suggestOn ? taught : undefined} onRemove={() => removeLine(l.key)}
+                      feedbackCtx={seesWhy ? { clientType: h?.client_type ?? null, quotationId: id, isDesk: access.admin || (access.edit && access.view_all) } : undefined}
+                      onTeach={mayTeach && editable ? note => setTeachFor({ key: l.key, note }) : undefined}
+                      onMove={dir => moveLine(l.key, dir)} onDuplicate={() => { setLines(p => { const i = p.findIndex(x => x.key === l.key); const n = [...p]; n.splice(i + 1, 0, { ...l, key: newKey() }); return n }); touch() }} />
+                  ))}
+                  {g.area && editable && (
+                    <div className={s.listFoot}><button type="button" className={s.addLine} onClick={() => addLine(g.area!.key)}><Plus size={15} aria-hidden /> Add product to {g.area.name.trim() || 'this area'}</button></div>
+                  )}
+                </div>
+              ))}
+              <div className={s.listFoot}>
+                {editable && (areas.length
+                  ? <button type="button" className={s.addLine} onClick={addArea}><Plus size={15} aria-hidden /> Add another area</button>
+                  : <button type="button" className={s.addLine} onClick={() => addLine(null)}><Plus size={15} aria-hidden /> Add product</button>)}
+                <span className={s.listTotal}><span>Products total</span><b className={s.num}>{formatINR(totals.subtotal)}</b></span>
+              </div>
+              <datalist id="q-area-names">{AREA_SUGGESTIONS.map(n => <option key={n} value={n} />)}</datalist>
+              {copying && <CopyChoiceDialog lines={pageLines} from={copying.from} choiceKey={copying.key} url={picSrc} onCopy={copyChoice} onClose={() => setCopying(null)} />}
+            </>
+          )}
+        </div>
       </section>
 
       <section className={s.card} aria-labelledby="q-extra">
@@ -472,6 +535,10 @@ export default function BuilderScreen() {
           </div>
         </div>
       </section>
+
+      {/* the Client, below the totals (owner, 25 Nov 2026) */}
+      <ClientCard h={h} areas={areas} editable={editable} advOpen={advOpen} onAdv={() => setAdvOpen(o => !o)} onField={updH}
+        onPatch={patch => { setH(p => (p ? { ...p, ...patch } : p)); touch() }} onCity={setCity} onState={setState} />
 
       <div className={s.pair}>
       <section className={s.card} aria-labelledby="q-terms">

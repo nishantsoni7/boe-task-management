@@ -9,7 +9,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { num, shortDate } from '@/lib/pricing/training/doc'
-import { fetchAccess, fetchMetals, fetchRateHistory, fetchWoods, removeMetal, removeWood, saveMetal, saveWood, trainingKeys, type Metal, type TrainingError, type Wood } from '@/lib/pricing/training/api'
+import { fetchAccess, fetchMetals, fetchPartRateHistory, fetchRateHistory, fetchWoods, removeMetal, removeWood, saveMetal, saveWood, trainingKeys, type Metal, type TrainingError, type Wood } from '@/lib/pricing/training/api'
+import { isDue, REVIEW_DAYS, type RateKind } from '@/lib/pricing/rateReview'
+import { PartRates } from './PartRates'
 import t from './training.module.css'
 
 const inr = (v: number) => `₹${v.toLocaleString('en-IN')}`
@@ -21,6 +23,12 @@ export function WoodRates() {
   const woods = useQuery({ queryKey: trainingKeys.woods, queryFn: () => fetchWoods(supabase), enabled: access.isSuccess, retry: false })
   const metals = useQuery({ queryKey: trainingKeys.metals, queryFn: () => fetchMetals(supabase), enabled: access.isSuccess, retry: false })
   const history = useQuery({ queryKey: trainingKeys.rateHistory, queryFn: () => fetchRateHistory(supabase), enabled: access.isSuccess, retry: false })
+  const partHistory = useQuery({ queryKey: trainingKeys.partRateHistory, queryFn: () => fetchPartRateHistory(supabase), enabled: access.isSuccess, retry: false })
+  // Every change to a wood, a metal or one of the chair's rates, newest first, in one list.
+  const changes = useMemo(() => [
+    ...(history.data ?? []).map(h => ({ name: h.name, what: `${inr(Number(h.rate))} per ${h.kind === 'wood' ? 'cu ft' : 'kg'}`, set_at: h.set_at, set_by_name: h.set_by_name })),
+    ...(partHistory.data ?? []).map(h => ({ name: h.name, what: h.unit === '%' ? `${Number(h.rate)}%` : `${inr(Number(h.rate))} ${h.unit}`, set_at: h.set_at, set_by_name: h.set_by_name })),
+  ].sort((a, b) => b.set_at.localeCompare(a.set_at)), [history.data, partHistory.data])
   const [typed, setTyped] = useState<Record<string, string>>({})
   const [name, setName] = useState('')
   const [rate, setRate] = useState('')
@@ -35,7 +43,7 @@ export function WoodRates() {
     setError(''); setBusy(true)
     try {
       await work()
-      await Promise.all([trainingKeys.woods, trainingKeys.metals, trainingKeys.rateHistory].map(queryKey => qc.invalidateQueries({ queryKey })))
+      await Promise.all([trainingKeys.woods, trainingKeys.metals, trainingKeys.rateHistory, ['for-you', 'work', 'pricing_rates_due']].map(queryKey => qc.invalidateQueries({ queryKey })))
     } catch (e) { setError((e as TrainingError)?.message || 'Something went wrong. Try again.') } finally { setBusy(false) }
   }
   const add = () => {
@@ -50,6 +58,15 @@ export function WoodRates() {
     return run(async () => { await saveWood(supabase, w.name, num(v)); setTyped(x => { const y = { ...x }; delete y[w.name]; return y }) })
   }
   const remove = (w: Wood) => run(async () => { await removeWood(supabase, w.name); setRemoved({ wood: w }) })
+  // Rate reminders (phase 4, D7): saving a rate unchanged stamps its date, which is what "reviewed" means (rateReview.ts).
+  const [now] = useState(() => Date.now())
+  const stillRight = (kind: RateKind, r: Wood | Metal) => run(() => (kind === 'wood' ? saveWood(supabase, r.name, Number(r.rate)) : saveMetal(supabase, r.name, null, Number(r.rate))))
+  const saved = (kind: RateKind, r: Wood | Metal) => (
+    <>
+      Last saved {shortDate(r.updated_at)}{r.updated_by_name ? ` by ${r.updated_by_name}` : ''}
+      {may && isDue(kind, r, now) && <> · <b>due for review</b> (every {REVIEW_DAYS[kind]} days) <button type="button" className="boe-btn boe-btn-text" disabled={busy} onClick={() => stillRight(kind, r)}>Still right</button></>}
+    </>
+  )
 
   // Metals: the typed boxes are keyed "<name>|density" and "<name>|rate".
   const metalKey = (m: Metal, k: 'density' | 'rate') => `metal:${m.name}|${k}`
@@ -82,8 +99,8 @@ export function WoodRates() {
     <div className={t.wrap}>
       <div className={t.head}>
         <div>
-          <h1 className={t.h1}>Wood and metal rates</h1>
-          <p className={t.sub}>What you pay for each wood per cubic foot and for each metal per kg. Training uses them to work out a cut list or a metal frame; a taught price in another wood changes only its wood share. Every change is kept with its date.</p>
+          <h1 className={t.h1}>Rates</h1>
+          <p className={t.sub}>What you pay for each wood per cubic foot and for each metal per kg, and the rates of a chair&apos;s structure, cane, cushion, polish and fittings. Training uses them to work out a cut list, a metal frame or a chair; a taught price in another wood changes only its wood share. Every change is kept with its date.</p>
         </div>
       </div>
       {err && <div className={`boe-callout ${err.kind === 'not_set_up' ? 'boe-callout-warning' : 'boe-callout-error'}`} role="alert">{err.message}</div>}
@@ -100,7 +117,7 @@ export function WoodRates() {
               {may
                 ? <label className={t.field}><span className="boe-input-label">Rate per cu ft (₹)</span><input className="boe-input" inputMode="decimal" value={typed[w.name] ?? (w.rate === null ? '' : String(Number(w.rate)))} placeholder="Not entered yet" onChange={e => setTyped(x => ({ ...x, [w.name]: e.target.value }))} onBlur={() => change(w)} onKeyDown={e => { if (e.key === 'Enter') change(w) }} /></label>
                 : <span>{w.rate === null ? 'Not entered yet' : `${inr(Number(w.rate))} per cu ft`}</span>}
-              <span className={t.muted}>{w.rate === null ? 'No rate yet: a price in this wood cannot be worked out' : `Changed ${shortDate(w.updated_at)}${w.updated_by_name ? ` by ${w.updated_by_name}` : ''}`}</span>
+              <span className={t.muted}>{w.rate === null ? 'No rate yet: a price in this wood cannot be worked out' : saved('wood', w)}</span>
               {may && <button type="button" className={t.iconBtn} disabled={busy} onClick={() => remove(w)} aria-label={`Remove ${w.name}`}><Trash2 size={16} aria-hidden /></button>}
             </div>
           ))}
@@ -128,7 +145,7 @@ export function WoodRates() {
               {may
                 ? <label className={t.field}><span className="boe-input-label">Rate per kg (₹)</span><input className="boe-input" inputMode="decimal" value={typed[metalKey(m, 'rate')] ?? (m.rate === null ? '' : String(Number(m.rate)))} placeholder="Not entered yet" onChange={e => setTyped(x => ({ ...x, [metalKey(m, 'rate')]: e.target.value }))} onBlur={() => changeMetal(m, 'rate')} onKeyDown={e => { if (e.key === 'Enter') changeMetal(m, 'rate') }} /></label>
                 : <span>{m.rate === null ? 'Not entered yet' : `${inr(Number(m.rate))} per kg`}</span>}
-              <span className={t.muted}>{m.rate === null ? 'No rate yet' : `Changed ${shortDate(m.updated_at)}${m.updated_by_name ? ` by ${m.updated_by_name}` : ''}`}</span>
+              <span className={t.muted}>{m.rate === null ? 'No rate yet' : saved('metal', m)}</span>
               {may && <button type="button" className={t.iconBtn} disabled={busy} onClick={() => dropMetal(m)} aria-label={`Remove ${m.name}`}><Trash2 size={16} aria-hidden /></button>}
             </div>
           ))}
@@ -144,12 +161,14 @@ export function WoodRates() {
         </div>
       )}
 
-      {history.isSuccess && history.data.length > 0 && (
+      <PartRates ready={access.isSuccess} may={may} />
+
+      {changes.length > 0 && (
         <div className={t.card}>
           <div className={t.cardH}>Every rate change</div>
           <div className={t.cardB}>
-            <div>{history.data.slice(0, 40).map((h, i) => (
-              <div key={i} className={t.msg}><span><b>{h.name}</b> {inr(Number(h.rate))} per {h.kind === 'wood' ? 'cu ft' : 'kg'} <span className={t.muted}>from {shortDate(h.set_at)}{h.set_by_name ? `, set by ${h.set_by_name}` : ''}</span></span></div>
+            <div>{changes.slice(0, 40).map((h, i) => (
+              <div key={i} className={t.msg}><span><b>{h.name}</b> {h.what} <span className={t.muted}>from {shortDate(h.set_at)}{h.set_by_name ? `, set by ${h.set_by_name}` : ''}</span></span></div>
             ))}</div>
           </div>
         </div>

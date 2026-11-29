@@ -319,7 +319,7 @@ describe('one key, one request, mutations included', () => {
 
   test('14. Finance is not regressed — same endpoint, same gate, same shape', () => {
     assert.ok(HOOK.includes('`/api/notifications?count=1&category=${category}`'))
-    assert.ok(MODULES.includes("const mayOpenFinance = permsReady && canOpenModule('finance')"))
+    assert.ok(MODULES.includes("const mayOpenFinance = readsMayStart && canOpenModule('finance')"))
     // Authorization is unchanged: a module the employee cannot open still makes
     // no request, because `enabled` is the same gate the fetch was guarded by.
     assert.ok(MODULES.includes("useUnreadCountState('finance', mayOpenFinance)"))

@@ -9,6 +9,7 @@ import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
 import { useUnclosedFunds } from '@/hooks/queries/useCashJourneys'
 import { deriveFinanceCapabilities } from '@/lib/permissions/finance'
 import { deriveOrdersCapabilities } from '@/lib/permissions/orders'
+import { isAdminRole } from '@/lib/permissions/moduleVisibility'
 import {
   isItemOn,
   readForYouModes,
@@ -70,12 +71,22 @@ export function useForYouChoices(userId: string | null | undefined) {
   })
 }
 
-/** Which items can reach the person on screen. Grants nothing: the reads still decide. */
+/**
+ * Which items can reach the person on screen. Grants nothing: the reads still decide.
+ *
+ * `ready` is `displayReady` (2026-11-28, page speed): on a revisit the column's reads start from the permission copy
+ * saved at the last visit, with the cards drawn from it, instead of waiting about half a second for an answer from
+ * this visit. A read is only asked for; RLS decides what comes back, and an item the fresh answer takes away stops
+ * (`wanted` in useForYouWork). While previewing somebody else `displayReady` is `ready`: nothing starts from a saved copy.
+ */
 export function useForYouAccess(): { ready: boolean; viewMode: boolean; access: ForYouAccess } {
-  const { ready, actorRole, subjectRole, subjectPermissionsByModule, viewMode } = useDisplaySubject()
+  const { displayReady: ready, actorRole, subjectRole, subjectPermissionsByModule, viewMode } = useDisplaySubject()
   const funds = useUnclosedFunds()
   const finance = deriveFinanceCapabilities(subjectRole, subjectPermissionsByModule.get('finance') ?? [])
   const orders = deriveOrdersCapabilities(subjectRole, subjectPermissionsByModule.get('orders') ?? [])
+  // The same rule as pricing_training_actor().p_create: admin, or Pricing view and create.
+  const pricing = subjectPermissionsByModule.get('pricing') ?? []
+  const allows = (action: string) => pricing.some(p => p.actionKey === action && p.allowed)
   return {
     ready,
     viewMode,
@@ -88,6 +99,7 @@ export function useForYouAccess(): { ready: boolean; viewMode: boolean; access: 
       decidesOwnPayments: finance.canDecideOwnPayment,
       approvesPis: orders.canApproveOrderSubmission,
       seesAllCash: funds.data?.scope === 'all',
+      teachesPrices: isAdminRole(subjectRole) || (allows('view') && allows('create')),
     },
   }
 }

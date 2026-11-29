@@ -1364,7 +1364,7 @@ describe('the applied migrations are frozen', () => {
       '20270816000000_quotation_start_contact_role.sql',
       // Quotations: delete (one new table closed to the browser, three functions, quotation_list replaced with one more field, the price-review trigger now fires on a direct change only); no rows change.
       '20270817000000_quotation_delete.sql',
-      // Orders: pi_submissions_payment_summaries, the approver's payment chips in one call (a read-only wrapper over pi_submission_payment_summary; no table or data changes). NOT APPLIED YET: waits for the owner.
+      // Orders: pi_submissions_payment_summaries, the approver's payment chips in one call (a read-only wrapper over pi_submission_payment_summary; no table or data changes). APPLIED 2026-11-24 18:37 IST.
       '20270818000000_pi_payment_summaries_batch.sql',
       // Quotations: fabric and packing costed per product (one nullable-free column with a default and two checker functions; quotation_save and quotation_line_choices_ok re-created; no existing row changes).
       '20270819000000_quotation_line_costing.sql',
@@ -1378,8 +1378,16 @@ describe('the applied migrations are frozen', () => {
       '20270823000000_pricing_calculators.sql',
       // Pricing: the echo guard (pricing_used_suggestion; pricing_pool and pricing_all_points re-created to leave out a line still at the price a suggestion's Use set; no table or row changes). APPLIED 2026-11-23 21:20 IST.
       '20270824000000_pricing_echo_guard.sql',
-      // Pricing: photo facts (new closed table pricing_photo_facts; queue, list, save and correct functions; no existing row changes). NOT APPLIED.
+      // Pricing: photo facts (new closed table pricing_photo_facts; queue, list, save and correct functions; no existing row changes). APPLIED 2026-11-23 22:55 IST.
       '20270825000000_pricing_photo_facts.sql',
+      // Pricing: engine v3's inputs (pricing_pool re-created with each price's photo facts and the submitted selling-price Training cases; new pricing_photo_facts_for; no table or row changes). APPLIED 2026-11-24 00:15 IST.
+      '20270826000000_pricing_engine_v3.sql',
+      // Tasks: the hourly stale flag counts an update as progress and takes the flag down once there is one (one function replaced; no table or row changes). APPLIED 2026-11-24 14:46 IST.
+      '20270827000000_task_health_check_updates_count_as_progress.sql',
+      // Quotations: client choices with any name (quotation_line_choices_ok re-created, same signature and grants: an x_ key with a label, at most 12 per product; no table or row changes). APPLIED 2026-11-25 13:45 IST.
+      '20270828000000_quotation_choices_any_name.sql',
+      // Pricing: the chair's own rates (new closed tables pricing_part_rates and pricing_part_rate_history, a history trigger and four functions; no existing table, function or row changes). APPLIED 2026-11-28 22:33 IST.
+      '20270829000000_pricing_part_rates.sql',
     ])
   })
 
@@ -1955,7 +1963,7 @@ describe('the applied migrations are frozen', () => {
       '20270816000000_quotation_start_contact_role.sql',
       // Quotations: delete (one new table closed to the browser, three functions, quotation_list replaced with one more field, the price-review trigger now fires on a direct change only); no rows change.
       '20270817000000_quotation_delete.sql',
-      // Orders: pi_submissions_payment_summaries, the approver's payment chips in one call (a read-only wrapper over pi_submission_payment_summary; no table or data changes). NOT APPLIED YET: waits for the owner.
+      // Orders: pi_submissions_payment_summaries, the approver's payment chips in one call (a read-only wrapper over pi_submission_payment_summary; no table or data changes). APPLIED 2026-11-24 18:37 IST.
       '20270818000000_pi_payment_summaries_batch.sql',
       // Quotations: fabric and packing costed per product (one nullable-free column with a default and two checker functions; quotation_save and quotation_line_choices_ok re-created; no existing row changes).
       '20270819000000_quotation_line_costing.sql',
@@ -1969,8 +1977,16 @@ describe('the applied migrations are frozen', () => {
       '20270823000000_pricing_calculators.sql',
       // Pricing: the echo guard (pricing_used_suggestion; pricing_pool and pricing_all_points re-created to leave out a line still at the price a suggestion's Use set; no table or row changes). APPLIED 2026-11-23 21:20 IST.
       '20270824000000_pricing_echo_guard.sql',
-      // Pricing: photo facts (new closed table pricing_photo_facts; queue, list, save and correct functions; no existing row changes). NOT APPLIED.
+      // Pricing: photo facts (new closed table pricing_photo_facts; queue, list, save and correct functions; no existing row changes). APPLIED 2026-11-23 22:55 IST.
       '20270825000000_pricing_photo_facts.sql',
+      // Pricing: engine v3's inputs (pricing_pool re-created with each price's photo facts and the submitted selling-price Training cases; new pricing_photo_facts_for; no table or row changes). APPLIED 2026-11-24 00:15 IST.
+      '20270826000000_pricing_engine_v3.sql',
+      // Tasks: the hourly stale flag counts an update as progress and takes the flag down once there is one (one function replaced; no table or row changes). APPLIED 2026-11-24 14:46 IST.
+      '20270827000000_task_health_check_updates_count_as_progress.sql',
+      // Quotations: client choices with any name (quotation_line_choices_ok re-created, same signature and grants: an x_ key with a label, at most 12 per product; no table or row changes). APPLIED 2026-11-25 13:45 IST.
+      '20270828000000_quotation_choices_any_name.sql',
+      // Pricing: the chair's own rates (new closed tables pricing_part_rates and pricing_part_rate_history, a history trigger and four functions; no existing table, function or row changes). APPLIED 2026-11-28 22:33 IST.
+      '20270829000000_pricing_part_rates.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

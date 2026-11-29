@@ -1,142 +1,146 @@
 /**
- * The builder's top row (owner-approved layout, 18 Nov 2026; tidied 23 Nov 2026): the Status card (a four-step tracker, one main action, the reason
- * it waits, the More menu for the rarer outcomes) and the Share card, drawn for real from their props, one state at a time. The menu and the price
- * approval block are driven in statusMore.dom.test.tsx.
+ * The builder's top panel, version 2 (owner, 25 Nov 2026): a Status row, the Lead row, the Senior row and the Share row, drawn for real from their
+ * props, one state at a time. Nothing in the panel changes a status any more: Confirm → PI draft, the amber "what is missing" row, Confirmed no PI,
+ * Mark as lost, Archive, the Lost box and Reopen are gone (a PI draft is made in Lead Management; Reopen sits in the builder's lock notice).
+ * With a lead the Status row is the lead's stage (leadCard.dom.test.tsx); here the database answers nothing, so it shows the quotation's own.
+ * The ⋯ menu is driven in statusMore.dom.test.tsx.
  *
  * Run: npm run test:file -- src/components/quotations/topRow.test.tsx
  */
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import '@/lib/testing/cssModuleStub'
-import { StatusCard, waitsFor } from './StatusCard'
-import { ShareCard } from './ShareCard'
-import type { Quotation, QuotationStatus } from '@/lib/quotations/api'
-import type { ConversionProblem } from '@/lib/quotations/piWorkbook'
+import { waitsFor } from './TopPanel'
+import { panel, quote, type PanelOver } from './topPanel.testkit'
+import type { QuotationStatus } from '@/lib/quotations/api'
 
-const quote = (o: Partial<Quotation> = {}) => ({ id: 'q1', quote_no: 'QT-1', status: 'sent' as QuotationStatus, may_edit: true, pi: null, price: null, share_token: null, ...o }) as Quotation
+const ALL: QuotationStatus[] = ['draft', 'sent', 'negotiating', 'confirmed', 'lost', 'archived']
 const names = (n: number) => Array.from({ length: n }, (_, i) => `Chair ${i + 1}`)
-type Over = Partial<Parameters<typeof StatusCard>[0]>
-const status = (base: Quotation, o: Over = {}) => renderToStaticMarkup(
-  <StatusCard base={base} dirty={false} busy={false} isAdmin={false} canConfirm={false} piProblems={[]} priceBlocked={false} piStage={null}
-    lostNote={null} setLostNote={() => {}} lostReason="" setLostReason={() => {}} onMove={() => {}} onConfirm={() => {}}
-    needs={[]} onAskPrice={() => {}} onDecidePrice={() => {}} {...o} />)
+const draw = (base: ReturnType<typeof quote>, o: PanelOver = {}) => renderToStaticMarkup(panel(base, o))
 const button = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>(?:(?!</button>).)*${label}[^<]*</button>`))?.[0] ?? null
-const SENT_OK: Over = { canConfirm: true }
+/** One row of the panel, by its group name. */
+const row = (html: string, name: string) => {
+  const at = html.indexOf(`aria-label="${name}"`)
+  const next = html.indexOf('role="group"', at + 1)
+  return at < 0 ? '' : html.slice(at, next < 0 ? undefined : next)
+}
 
-describe('the Status card: where the quotation is', () => {
-  test('four steps; the ones before the current are done, the current is marked for a screen reader, the rest are plain', () => {
-    const html = status(quote({ status: 'sent' }))
-    assert.match(html, /<ol class="steps" data-s="sent"/)
-    assert.equal((html.match(/<li class="step/g) ?? []).length, 4)
-    assert.match(html, /<li class="step stepDone"[^>]*><span class="dot"><svg/, 'Draft is ticked')
-    assert.match(html, /<li class="step stepCur" aria-current="step"><span class="dot"><\/span>Sent</)
-    assert.match(html, /<li class="step "[^>]*><span class="dot"><\/span>Negotiating</)
-    assert.match(status(quote({ status: 'confirmed' })), /<li class="step stepCur" aria-current="step"><span class="dot"><\/span>Confirmed</)
+describe('the Status row: with no lead to follow, the quotation\'s own status, read only', () => {
+  test('every status shows as its pill, with how to follow the lead\'s status instead; there is no button in the row', () => {
+    for (const status of ALL) {
+      const st = row(draw(quote({ status })), 'Status')
+      assert.ok(st.includes(`pill st_${status}`), status)
+      assert.match(st, /Link a lead to follow its status here\./, status)
+      assert.ok(!st.includes('<button') && !st.includes('Open in Lead Management'), status)
+    }
   })
-  test('a lost or archived quotation is not on the usual steps: one pill instead of the tracker', () => {
-    const html = status(quote({ status: 'lost' }))
-    assert.ok(!html.includes('<ol') && html.includes('pill st_lost'))
+  test('the Status row comes first and the Share row last; the quotation\'s pill is no longer in the Share row', () => {
+    const html = draw(quote({ status: 'lost' }))
+    assert.ok(html.indexOf('aria-label="Status"') < html.indexOf('aria-label="Share"'))
+    assert.ok(!row(html, 'Share').includes('pill st_'))
+  })
+  test('with no lead information there is no Lead row (it needs the database\'s answer)', () => {
+    assert.ok(!draw(quote()).includes('aria-label="Lead"'))
   })
 })
 
-describe('the Status card: what can be done', () => {
-  test('a draft offers Mark sent (main) and Negotiating; no Confirm yet', () => {
-    const html = status(quote({ status: 'draft' }))
-    assert.ok(button(html, 'Mark sent')?.includes('btnPrimary') && button(html, 'Negotiating') && !html.includes('Confirm → make PI draft'))
+describe('nothing in the panel changes a status any more', () => {
+  test('no Confirm → PI draft, no Confirmed no PI, Mark as lost, Archive, Lost box or Reopen, whatever the status and whoever looks', () => {
+    for (const status of ALL) {
+      for (const may_edit of [true, false]) {
+        const html = draw(quote({ status, may_edit }))
+        for (const w of ['Confirm → PI', 'Confirmed, no PI', 'Mark as lost', 'Mark lost', 'Archive<', 'Why was it lost', 'Reopen', 'Mark sent', '<ol', '<select'])
+          assert.ok(!html.includes(w), `${status} ${may_edit}: ${w}`)
+      }
+    }
   })
-  test('a sent quotation offers Confirm → make PI draft (main), Negotiating, and a More menu for the other outcomes (no "Other outcome" row)', () => {
-    const html = status(quote({ status: 'sent' }), SENT_OK)
-    assert.ok(button(html, 'Confirm → make PI draft')?.includes('btnPrimary'))
-    assert.ok(!/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Confirm/.test(html), 'nothing is missing, so it is ready')
-    assert.ok(!html.includes('Other outcome') && !html.includes('Archive'), 'the outcomes are behind More, not a row of buttons')
-    assert.match(html, /<button[^>]*aria-haspopup="menu"[^>]*>More<svg/)
-    assert.match(html, /Nothing is sent to anyone: the PI stays a Draft/)
+  test('no amber "what is missing" row: the panel is not told what a PI would need', () => {
+    const html = draw(quote({ status: 'sent' }))
+    assert.ok(!html.includes('before this can become a PI') && !html.includes('hintBody') && !html.includes('Show which'))
   })
-  test('while the main action waits: it is off, one line says what is missing, six names show and the rest are counted', () => {
-    const problems: ConversionProblem[] = [{ code: 'PRICE_MISSING', lines: names(15) }]
-    const html = status(quote({ status: 'sent' }), { canConfirm: true, piProblems: problems })
-    assert.match(button(html, 'Confirm → make PI draft') ?? '', /disabled/)
-    assert.match(html, /15 products need a price above ₹0 before this can become a PI\./)
-    assert.match(html, /Show which/)
-    assert.equal((html.match(/<span class="chip">Chair \d+<\/span>/g) ?? []).length, 6)
-    assert.match(html, /<span class="chip">\+ 9 more<\/span>/)
-    assert.ok(!html.includes('Nothing is sent to anyone'))
-  })
-  test('the line is worded for one product, for none, and for several things at once', () => {
+  test('the "what Orders still needs" line is still exported from the panel, worded for one product, for none, and for several things at once', () => {
     assert.equal(waitsFor([{ code: 'NAME_MISSING', lines: ['Line 3'] }]), '1 product needs a name before this can become a PI.')
     assert.equal(waitsFor([{ code: 'NO_LINES', lines: [] }]), 'Add at least one product that is not optional.')
     assert.equal(waitsFor([{ code: 'PRICE_MISSING', lines: names(2) }, { code: 'PICTURE_MISSING', lines: names(1) }]), '2 things to fix before this can become a PI.')
-    const html = status(quote(), { canConfirm: true, piProblems: [{ code: 'PRICE_MISSING', lines: names(2) }, { code: 'PICTURE_MISSING', lines: names(1) }] })
-    assert.match(html, /<b>Price needed:<\/b>/); assert.match(html, /<b>Picture needed:<\/b>/)
-  })
-  test('price approval can hold it too, and says so', () => {
-    const html = status(quote({ status: 'sent' }), { canConfirm: true, priceBlocked: true })
-    assert.match(button(html, 'Confirm → make PI draft') ?? '', /disabled/)
-    assert.match(html, /Waiting for price approval/)
-  })
-  test('unsaved edits switch every status button off with "Save first", and say so', () => {
-    const html = status(quote({ status: 'sent' }), { canConfirm: true, dirty: true })
-    for (const w of ['Confirm → make PI draft', 'Negotiating']) assert.match(button(html, w) ?? '', /disabled="" title="Save first"|title="Save first"[^>]*disabled=""|disabled=""[^>]*title="Save first"/, w)
-    // the items of the More menu wait too: statusMore.dom.test.tsx
-    assert.match(html, /Save your changes before confirming\./)
-  })
-  test('the made PI shows beside Open the PI draft; a confirmed quotation has no More menu, and only an administrator can reopen it', () => {
-    const base = quote({ status: 'confirmed', pi: { id: 'p1', draft_reference: 'DR-1042', status: 'under_review' } as never })
-    const html = status(base)
-    assert.match(html, /Confirmed into PI draft <b>DR-1042<\/b> \(under review\)/)
-    assert.match(html, /<a class="btn btnPrimary" href="[^"]*p1[^"]*">/)
-    assert.ok(!html.includes('aria-haspopup') && !html.includes('Reopen'))
-    assert.ok(status(base, { isAdmin: true }).includes('Reopen'))
-  })
-  test('a lost quotation can be reopened, not lost again (its menu is in statusMore.dom.test.tsx); Mark as lost… opens the box that asks why', () => {
-    const html = status(quote({ status: 'lost' }))
-    assert.ok(html.includes('Reopen') && !html.includes('Mark lost'))
-    const asking = status(quote({ status: 'sent' }), { lostNote: '' })
-    assert.match(asking, /Why was it lost\?/); assert.match(button(asking, 'Mark lost') ?? '', /disabled/, 'a reason must be chosen first')
-  })
-  test('the Lost box asks for one of the lead\'s eleven reasons; only "Other" needs words', () => {
-    const asking = status(quote({ status: 'sent' }), { lostNote: '' })
-    assert.equal((asking.match(/<option /g) ?? []).length, 12, 'a prompt and the eleven reasons')
-    assert.match(asking, /Price too high/); assert.match(asking, /Chose another supplier/); assert.match(asking, /Other \(say why\)/)
-    assert.match(asking, /Note \(optional\)/)
-    assert.doesNotMatch(button(status(quote({ status: 'sent' }), { lostNote: '', lostReason: 'price_too_high' }), 'Mark lost') ?? '', /disabled/, 'a reason alone is enough')
-    const other = status(quote({ status: 'sent' }), { lostNote: '', lostReason: 'other' })
-    assert.match(other, /Note \(required\)/); assert.match(button(other, 'Mark lost') ?? '', /disabled/)
-    assert.doesNotMatch(button(status(quote({ status: 'sent' }), { lostNote: 'Client sold the hotel', lostReason: 'other' }), 'Mark lost') ?? '', /disabled/)
-  })
-  test('a reader who may not edit sees where it is, and no buttons', () => {
-    const html = status(quote({ status: 'sent', may_edit: false }))
-    assert.ok(html.includes('<ol') && !html.includes('<button'))
   })
 })
 
-describe('the Share card', () => {
-  const share = (base: Quotation, o: Partial<Parameters<typeof ShareCard>[0]> = {}) => renderToStaticMarkup(
-    <ShareCard id="q1" base={base} dirty={false} busy={false} lineCount={3} phone="98290 12345" link="https://x.example/q/abc" waText="Hello" copied={false}
-      onCopy={() => {}} onExcel={() => {}} onShare={() => {}} {...o} />)
-  test('before a link: the two downloads, one line about the link, and Create client link (an outline button, not the main one)', () => {
-    const html = share(quote())
-    assert.ok(html.includes('Download PDF') && html.includes('Download Excel') && html.includes('One link with the pictures and a Save as PDF button'))
-    assert.ok(!html.includes('id="q-link"'))
-    assert.ok(button(html, 'Create client link') && !button(html, 'Create client link')!.includes('btnPrimary'))
+describe('the Share row: what can be done', () => {
+  test('a PI draft made from the quotation shows its reference and state beside Open the PI draft (the main button); none, none', () => {
+    const html = draw(quote({ status: 'confirmed', pi: { id: 'p1', draft_reference: 'DR-1042', status: 'under_review' } as never }))
+    const share = row(html, 'Share')
+    assert.match(share, /PI draft <b>DR-1042<\/b> · under review/)
+    assert.match(share, /<a class="btn btnPrimary pnext" href="[^"]*p1[^"]*">/)
+    assert.match(share, /Open the PI draft/)
+    for (const status of ALL) assert.ok(!draw(quote({ status })).includes('PI draft'), status)
   })
-  test('with a link: the link, WhatsApp with the number, and Turn the link off', () => {
-    const html = share(quote({ share_token: 'abc' }))
-    assert.match(html, /id="q-link"[^>]*value="https:\/\/x\.example\/q\/abc"/)
-    assert.match(html, /<a class="btn btnPrimary" href="https:\/\/wa\.me\/[^"]*"/)
-    assert.match(html, /WhatsApp opens with the text ready for 98290 12345/)
-    assert.ok(button(html, 'Turn the link off'))
+  test('unsaved edits switch the downloads and the client link off with "Save first", and say so once, beside the buttons', () => {
+    const html = draw(quote({ status: 'sent' }), { dirty: true })
+    for (const w of ['Download PDF', 'Download Excel', 'Create client link']) {
+      assert.match(button(html, w) ?? '', /disabled="" title="Save first"|title="Save first"[^>]*disabled=""|disabled=""[^>]*title="Save first"/, w)
+    }
+    assert.equal((html.match(/<span class="dirty">Save first<\/span>/g) ?? []).length, 1)
+    // the items of the ⋯ menu wait too: statusMore.dom.test.tsx
   })
-  test('unsaved edits: the downloads, WhatsApp and the link button all wait, and the card says why', () => {
-    const html = share(quote({ share_token: 'abc' }), { dirty: true })
+  test('a reader who may not edit sees the downloads and nothing that changes the quotation: no client link to create, no ⋯ menu', () => {
+    const html = draw(quote({ status: 'sent', may_edit: false }))
+    assert.ok(html.includes('Download PDF') && html.includes('Download Excel'))
+    assert.ok(!html.includes('Create client link') && !html.includes('aria-label="More actions"') && !html.includes('Save first'))
+  })
+  test('no ⋯ button when there is nothing to put in it (no client link and no Delete)', () => {
+    for (const status of ALL) assert.ok(!draw(quote({ status })).includes('aria-label="More actions"'), status)
+    assert.ok(draw(quote({ share_token: 'abc' })).includes('aria-label="More actions"'))
+    assert.ok(draw(quote(), { canDelete: true, onDelete: () => {} }).includes('aria-label="More actions"'))
+  })
+})
+
+describe('the Share row: sharing', () => {
+  test('before a link: the two downloads and Create client link (an outline button, not the main one), whose tooltip says what it does', () => {
+    const html = draw(quote())
+    assert.ok(html.includes('Download PDF') && html.includes('Download Excel'))
+    assert.ok(!html.includes('Copy link') && !html.includes('WhatsApp') && !html.includes('id="q-link"'))
+    const create = button(html, 'Create client link') ?? ''
+    assert.ok(create && !create.includes('btnPrimary'))
+    assert.match(create, /title="One link with the pictures and a Save as PDF button; no login\. Turning it on marks a draft as Sent\."/)
+  })
+  test('with a link: Copy link and WhatsApp (to the number) replace Create client link, and the link is no longer a box on the page', () => {
+    const html = draw(quote({ share_token: 'abc' }))
+    assert.ok(button(html, 'Copy link') && !html.includes('Create client link') && !html.includes('id="q-link"'))
+    assert.match(html, /<a class="btn" href="https:\/\/wa\.me\/[^"]*"[^>]*title="WhatsApp opens with the text ready for 98290 12345; you press send\./)
+    assert.match(draw(quote({ share_token: 'abc' }), { copied: true }), /Copied/)
+  })
+  test('unsaved edits: the downloads and WhatsApp wait; no products, or an archived quotation: no link yet', () => {
+    const html = draw(quote({ share_token: 'abc' }), { dirty: true })
     assert.match(button(html, 'Download PDF') ?? '', /disabled/); assert.match(button(html, 'Download Excel') ?? '', /disabled/)
-    assert.match(button(html, 'save first') ?? '', /disabled/)
-    assert.match(html, /Save first: the PDF, the Excel and the link all use the saved quotation\./)
+    assert.match(button(html, 'WhatsApp') ?? '', /disabled/)
+    assert.match(button(draw(quote(), { lineCount: 0 }), 'Create client link') ?? '', /disabled/)
+    assert.match(button(draw(quote({ status: 'archived' })), 'Create client link') ?? '', /disabled/)
   })
-  test('no products, a price held for approval, or an archived quotation: no link yet', () => {
-    assert.match(button(share(quote(), { lineCount: 0 }), 'Create client link') ?? '', /disabled/)
-    assert.match(button(share(quote({ price: { blocked: true } as never })), 'Create client link') ?? '', /disabled="" title="Waiting for price approval"|title="Waiting for price approval"[^>]*disabled/)
-    assert.match(button(share(quote({ status: 'archived' })), 'Create client link') ?? '', /disabled/)
+  test('a price the database still calls blocked no longer holds the link back (the approval is not drawn)', () => {
+    assert.doesNotMatch(button(draw(quote({ price: { blocked: true } as never })), 'Create client link') ?? '', /disabled/)
+  })
+  test('the logo switch: one switch, on unless it was turned off, for people who may edit', () => {
+    const on = draw(quote(), { onMark: () => {}, markOn: true })
+    assert.match(on, /<input type="checkbox" role="switch" id="q-mark" checked=""/)
+    assert.match(on, /Logo on pictures/)
+    assert.doesNotMatch(draw(quote(), { onMark: () => {}, markOn: false }), /id="q-mark" checked/)
+    assert.match(draw(quote({ may_edit: false }), { onMark: () => {}, markOn: true }), /id="q-mark" disabled="" checked=""/)
+    assert.ok(!draw(quote()).includes('q-mark'), 'no switch without a handler')
+  })
+})
+
+describe('Reopen moved to the builder\'s lock notice', () => {
+  const page = readFileSync('src/components/quotations/BuilderScreen.tsx', 'utf8').replace(/\r/g, '')
+  const notice = page.slice(page.indexOf('{base.may_edit && LOCKED.includes(base.status) && ('), page.indexOf('{briefing &&'))
+  test('a locked quotation (confirmed, lost or archived) that the person may edit says it cannot be changed, and Reopen moves it to Negotiating', () => {
+    assert.ok(notice.length > 0, 'the lock notice is on the page')
+    assert.match(notice, /This quotation is \{STATUS_LABEL\[base\.status\]\.toLowerCase\(\)\} and cannot be changed\./)
+    assert.match(notice, /onClick=\{\(\) => moveTo\('negotiating'\)\}>Reopen<\/button>/)
+  })
+  test('lost and archived reopen for anyone who may edit; a confirmed quotation only for an administrator, and anyone else is told so', () => {
+    assert.match(notice, /\{\(base\.status !== 'confirmed' \|\| access\.admin\) && <button/)
+    assert.match(notice, /base\.status === 'confirmed' && !access\.admin \? ' Only an administrator can reopen it\.' : ''/)
   })
 })

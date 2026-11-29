@@ -1,5 +1,6 @@
 'use client'
 
+import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useMemo, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { usePathname, useRouter } from 'next/navigation'
@@ -18,7 +19,7 @@ import s from './comingSoonModule.module.css'
 // A module that has grown a second page lists its pages here; the first one keeps the navLabel it was given.
 // Pricing: the Price book, and Training (20270720000000), where a product's price is taught element by element.
 const MORE_PAGES: Record<string, { href: string; label: string }[]> = {
-  pricing: [{ href: '/pricing/training', label: 'Training' }, { href: '/pricing/woods', label: 'Wood and metal rates' }, { href: '/pricing/logic', label: 'Price logic' }],
+  pricing: [{ href: '/pricing/training', label: 'Training' }, { href: '/pricing/woods', label: 'Rates' }, { href: '/pricing/logic', label: 'Price logic' }],
 }
 
 const BADGE_CLASS = `boe-badge boe-badge-waiting ${s.badge}`
@@ -121,6 +122,7 @@ export function ComingSoonModule({ moduleKey, title, navLabel = 'Overview', chil
       <div className="boe-main-content">
         <div className="boe-page-header">
           <button className="boe-menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="Open menu">☰</button>
+          <PageBackButton />
           <div className="boe-page-title-group">
             <div className="boe-page-title">{title}</div>
           </div>
