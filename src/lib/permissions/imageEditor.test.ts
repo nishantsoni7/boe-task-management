@@ -354,9 +354,11 @@ describe('the /modules launcher card', () => {
     // module on another branch. It is NAMED here rather than admitted by
     // loosening the assertion, so a card appearing from anywhere else still
     // fails — which is the whole point of pinning the set.
+    // 'incentives' is the Sales Incentives card (29 Nov 2026), drawn only for a person who may open that
+    // hidden module; it is named here for the same reason.
     assert.deepEqual(keys, [
       'assets', 'attendance_payroll', 'control_center', 'customer_reviews', 'exhibition_leads',
-      'finance', 'image_editor', 'inventory', 'marketing', 'meetings', 'members', 'orders',
+      'finance', 'image_editor', 'incentives', 'inventory', 'marketing', 'meetings', 'members', 'orders',
       'pricing', 'quotations', 'sales', 'samples', 'seo', 'showroom', 'tasks', 'vendors',
     ])
     // Exactly one Image Editor card. It no longer carries an accent colour of

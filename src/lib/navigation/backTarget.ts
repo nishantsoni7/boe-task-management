@@ -41,6 +41,8 @@ const PARENT_OVERRIDES: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\/handover\/[^/]+$/, '/finance'],
   [/^\/payroll\/results\/[^/]+$/, '/payroll'],
   [/^\/samples\/dispatch\/[^/]+$/, '/samples'],
+  // An incentive order's working goes back to My Incentive (there is no /my-incentive/orders list).
+  [/^\/my-incentive\/orders\/[^/]+$/, '/my-incentive'],
   [/^\/showroom-admin\/inquiry\/[^/]+$/, '/showroom-admin'],
   [/^\/showroom-admin\/products\/[^/]+\/edit$/, '/showroom-admin/products'],
   [/^\/super-admin\/view-user\/[^/]+$/, '/super-admin'],
