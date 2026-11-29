@@ -1386,6 +1386,8 @@ describe('the applied migrations are frozen', () => {
       '20270827000000_task_health_check_updates_count_as_progress.sql',
       // Quotations: client choices with any name (quotation_line_choices_ok re-created, same signature and grants: an x_ key with a label, at most 12 per product; no table or row changes). APPLIED 2026-11-25 13:45 IST.
       '20270828000000_quotation_choices_any_name.sql',
+      // Pricing: the chair's own rates (new closed tables pricing_part_rates and pricing_part_rate_history, a history trigger and four functions; no existing table, function or row changes). APPLIED 2026-11-28 22:33 IST.
+      '20270829000000_pricing_part_rates.sql',
     ])
   })
 
@@ -1983,6 +1985,8 @@ describe('the applied migrations are frozen', () => {
       '20270827000000_task_health_check_updates_count_as_progress.sql',
       // Quotations: client choices with any name (quotation_line_choices_ok re-created, same signature and grants: an x_ key with a label, at most 12 per product; no table or row changes). APPLIED 2026-11-25 13:45 IST.
       '20270828000000_quotation_choices_any_name.sql',
+      // Pricing: the chair's own rates (new closed tables pricing_part_rates and pricing_part_rate_history, a history trigger and four functions; no existing table, function or row changes). APPLIED 2026-11-28 22:33 IST.
+      '20270829000000_pricing_part_rates.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

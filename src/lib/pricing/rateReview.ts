@@ -3,7 +3,9 @@
 // saves it unchanged, which stamps its date). Shown to people who may teach in Pricing, on For you, until every rate is
 // reviewed. Pure: the lists in, what is due out.
 
-export const REVIEW_DAYS = { wood: 90, metal: 30 } as const
+// The chair's own rates (cane, cushion, polish, structure, percentages; Pricing > Rates, 28 Nov 2026) are reviewed every 60 days:
+// cane moves faster than wood, so 90 felt too slow, and steel's 30 too often.
+export const REVIEW_DAYS = { wood: 90, metal: 30, part: 60 } as const
 const DAY = 86_400_000
 
 export type RateKind = keyof typeof REVIEW_DAYS
@@ -19,10 +21,10 @@ export function isDue(kind: RateKind, r: RateRow, now: number): boolean {
 }
 
 /** Every rate due for review: missing rates first, then the oldest. */
-export function dueRates(woods: readonly RateRow[], metals: readonly RateRow[], now = Date.now()): DueRate[] {
+export function dueRates(woods: readonly RateRow[], metals: readonly RateRow[], now = Date.now(), parts: readonly RateRow[] = []): DueRate[] {
   const due = (kind: RateKind, rows: readonly RateRow[]) => rows.filter(r => isDue(kind, r, now))
     .map((r): DueRate => ({ kind, name: r.name, days: r.rate === null ? null : daysSince(r.updated_at, now) }))
-  return [...due('metal', metals), ...due('wood', woods)]
+  return [...due('metal', metals), ...due('part', parts), ...due('wood', woods)]
     .sort((a, b) => (a.days === null ? -1 : 0) - (b.days === null ? -1 : 0) || (b.days ?? 0) - (a.days ?? 0) || a.name.localeCompare(b.name))
 }
 

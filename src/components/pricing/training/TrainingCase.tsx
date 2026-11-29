@@ -17,7 +17,8 @@ import { formatINR } from '@/lib/currency'
 import { INCLUDES, INCLUDE_LABEL, KIND_LABEL, PRICE_LEVELS, PRICE_LEVEL_LABEL, caseTerms, emptyForm, emptyLine, newWoods, num, parseReading, problems, readingToLines, shortDate, sizeOf, statusLabel, statusText, structureRest, toLine, usesQuantity, workCase, type CaseForm, type Include, type Line, type PriceLevel } from '@/lib/pricing/training/doc'
 import { BOX_KINDS, boxIsSet, boxProblems, buildUp, emptyBoxes, mergeBoxes, splitBoxes, startBoxes, withOf, withPct, type BoxKind, type Boxes } from '@/lib/pricing/training/boxes'
 import { CALC_LABEL } from '@/lib/pricing/training/calc'
-import { draftFromNote, fetchAccess, fetchCase, fetchMetals, fetchWoods, saveWood, photoUrl, readPhoto, saveCase, sendMessage, submitCase, trainingKeys, uploadPhoto, type TrainingError } from '@/lib/pricing/training/api'
+import { draftFromNote, fetchAccess, fetchCase, fetchMetals, fetchPartRates, fetchWoods, saveWood, photoUrl, readPhoto, saveCase, sendMessage, submitCase, trainingKeys, uploadPhoto, type TrainingError } from '@/lib/pricing/training/api'
+import { chairRecipe, ORDER_SIZE_LABEL, type OrderSize } from '@/lib/pricing/partRates'
 import { clearPrefill, prefillForm, takePrefill, type Prefill } from '@/lib/pricing/training/prefill'
 import { draftForm, draftToLines } from '@/lib/pricing/training/draft'
 import { setFeedbackStatus } from '@/lib/pricing/learning/api'
@@ -45,6 +46,9 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   const access = useQuery({ queryKey: trainingKeys.access, queryFn: () => fetchAccess(supabase), retry: false })
   const woods = useQuery({ queryKey: trainingKeys.woods, queryFn: () => fetchWoods(supabase), enabled: access.isSuccess, retry: false })
   const metals = useQuery({ queryKey: trainingKeys.metals, queryFn: () => fetchMetals(supabase), enabled: access.isSuccess, retry: false })
+  // The chair's own rates (Pricing > Rates): "Start from Rates" fills a chair's rows from them. A failed read just hides the button.
+  const partRates = useQuery({ queryKey: trainingKeys.partRates, queryFn: () => fetchPartRates(supabase), enabled: access.isSuccess, retry: false })
+  const [order, setOrder] = useState<OrderSize>('upto40')
   const saved = useQuery({ queryKey: trainingKeys.one(routeId), queryFn: () => fetchCase(supabase, routeId), enabled: !isNew && access.isSuccess, retry: false })
 
   // "Teach this price": a new case may start from a feedback card or a quotation line (prefill.ts). Read once, on the
@@ -196,6 +200,16 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
     } catch (e) { fail(e) } finally { setBusy('') }
   }
 
+  // "Start from Rates": a chair with a cane back and a cushion seat, every row and the overhead and margin filled from the rates
+  // (partRates.ts). Only on a case with no rows yet, so nothing typed is lost; every rate can still be changed on its row.
+  function fillFromRates() {
+    const r = chairRecipe(partRates.data ?? [], order, Date.now())
+    setLines(r.lines)
+    setBoxes(b => ({ overhead: r.overhead === null ? b.overhead : withPct(b.overhead, r.overhead), margin: r.margin === null ? b.margin : withPct(b.margin, r.margin) }))
+    setOpenRows([]); setDirty(true); setNotice('')
+    setError(r.missing.length ? `No rate is entered yet for ${r.missing.join(', ')}. Enter it in Pricing → Rates, or type it on its row.` : '')
+  }
+
   // "In your words": the note becomes rows to check. They are added below what is there (or replace rows that are only
   // names read from a photo), and blanks on the case (size, set, price) are filled from the note. An overhead or margin
   // percentage in the note goes to its box when the box is empty (the person's own boxes are put last, so they stay).
@@ -316,6 +330,18 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
                 <span className={t.muted}>The AI only copies the numbers out of your note into rows; this page does every sum. Check the rows below: nothing counts until you save and submit.</span>
               </div>
               {draftMissing.length > 0 && <div className="boe-callout boe-callout-warning" role="status"><div><span className="boe-callout-title">Not in the note</span><ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{draftMissing.map(m => <li key={m}>{m}</li>)}</ul></div></div>}
+            </div>
+          )}
+          {editable && lines.length === 0 && partRates.isSuccess && partRates.data.length > 0 && (
+            <div className={t.recipe}>
+              <div className={t.row}>
+                <span className="boe-input-label">Start from Rates</span>
+                <select className="boe-input" style={{ width: 'auto' }} aria-label="Size of the order" value={order} onChange={e => setOrder(e.target.value as OrderSize)}>
+                  {(Object.keys(ORDER_SIZE_LABEL) as OrderSize[]).map(o => <option key={o} value={o}>{ORDER_SIZE_LABEL[o]}</option>)}
+                </select>
+                <button type="button" className="boe-btn boe-btn-secondary" onClick={fillFromRates}>Chair: cane back, cushion seat</button>
+              </div>
+              <span className={t.muted}>Fills the rows, and the overhead and margin, from Pricing → Rates. The cane is 1.5 sq ft, as in Chair #3: type its area on the row. Every rate can still be changed for this case.</span>
             </div>
           )}
           <datalist id="training-woods">{(woods.data ?? []).map(w => <option key={w.name} value={w.name} />)}</datalist>

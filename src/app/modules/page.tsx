@@ -225,6 +225,15 @@ export default function BoeOsHomePage() {
     viewMode,
   } = useDisplaySubject()
 
+  // READS MAY START FROM THE SAVED COPY (2026-11-28, page speed). The counts, the For you reads and the other
+  // launcher reads used to wait for `permsReady` (an answer fetched in THIS visit, about half a second in), so they
+  // all started in a second wave. On a revisit the cards are already drawn from the copy saved at the last visit
+  // (`permsDisplayReady`); the reads for those same cards now start with them. A read is only asked for: the
+  // server and RLS still decide what comes back, and a card the fresh answer takes away goes with its read.
+  // What DECIDES still waits for `permsReady`: the sign-in redirect, the quick-add and customer-review cards.
+  // While previewing somebody else, `permsDisplayReady` is `permsReady` (nothing is painted from a saved copy).
+  const readsMayStart = permsDisplayReady
+
   // Counts belong to the user they were fetched for. If the signed-in user has
   // changed, the previous user's numbers are discarded in this very render —
   // the cards fall back to the unresolved (empty) footer line rather than
@@ -397,7 +406,7 @@ export default function BoeOsHomePage() {
   const canOpenExhibitionLeads = canOpenModule('exhibition_leads')
   const exhibitionsRead = useQuery({
     ...exhibitionsQuery(supabase),
-    enabled: permsReady && canOpenExhibitionLeads,
+    enabled: readsMayStart && canOpenExhibitionLeads,
     initialData: () => readCachedExhibitions()?.data,
     initialDataUpdatedAt: () => readCachedExhibitions()?.at,
   })
@@ -462,10 +471,10 @@ export default function BoeOsHomePage() {
   // because a card needs the number: `enabled` is the same `mayOpen…` test the
   // fetch was guarded by, so a module this employee cannot open still issues no
   // request.
-  const mayOpenTask    = permsReady && canOpenModule('task_management')
-  const mayOpenSample  = permsReady && canOpenModule('sample_tracking')
-  const mayOpenFinance = permsReady && canOpenModule('finance')
-  const mayOpenOrders  = permsReady && canOpenModule('orders')
+  const mayOpenTask    = readsMayStart && canOpenModule('task_management')
+  const mayOpenSample  = readsMayStart && canOpenModule('sample_tracking')
+  const mayOpenFinance = readsMayStart && canOpenModule('finance')
+  const mayOpenOrders  = readsMayStart && canOpenModule('orders')
 
   const taskCount    = useUnreadCountState('task',    mayOpenTask)
   const financeCount = useUnreadCountState('finance', mayOpenFinance)
@@ -479,10 +488,10 @@ export default function BoeOsHomePage() {
   //     only when the person resolves `verify`), so the count waits for `verify`.
   //   - Attendance & Payroll's card is one for both halves; its feed is the
   //     admin's raised issues and the employee's outcomes.
-  const mayOpenSales     = permsReady && canOpenModule('sales')
-  const mayOpenAssets    = permsReady && canOpenModule('assets_access')
-  const mayOpenInventory = permsReady && canOpenModule('inventory')
-  const mayVerifyReviews = permsReady && deriveCustomerReviewCapabilities(
+  const mayOpenSales     = readsMayStart && canOpenModule('sales')
+  const mayOpenAssets    = readsMayStart && canOpenModule('assets_access')
+  const mayOpenInventory = readsMayStart && canOpenModule('inventory')
+  const mayVerifyReviews = readsMayStart && deriveCustomerReviewCapabilities(
     subjectRole,
     subjectPermissions.get('customer_review_requests') ?? [],
   ).canVerify
@@ -491,13 +500,13 @@ export default function BoeOsHomePage() {
   const assetCount      = useUnreadCountState('asset', mayOpenAssets)
   const inventoryCount  = useUnreadCountState('inventory', mayOpenInventory)
   const reviewCount     = useUnreadCountState('review', mayVerifyReviews)
-  const attendanceCount = useUnreadCountState('attendance_payroll', permsReady && (canSeeAttendance || canSeePayroll))
+  const attendanceCount = useUnreadCountState('attendance_payroll', readsMayStart && (canSeeAttendance || canSeePayroll))
 
   // Quotations has no feed: its sidebar badge is the number of requests waiting
   // for THIS person to answer (an RPC on auth.uid()). Not while previewing
   // somebody else, because the number would be the administrator's, shown under
   // the employee's name.
-  const mayOpenQuotations = permsReady && canOpenModule('quotations')
+  const mayOpenQuotations = readsMayStart && canOpenModule('quotations')
   const quotationWaiting = useQuery<number>({
     queryKey: QUOTATION_WAITING_KEY,
     enabled: mayOpenQuotations && !viewMode,
@@ -855,7 +864,7 @@ export default function BoeOsHomePage() {
   // than awaited together, so one slow endpoint no longer holds the other three.
 
   useEffect(() => {
-    if (!permsReady || !userId) return
+    if (!readsMayStart || !userId) return
     // Guards against a response for the PREVIOUS user landing after the switch:
     // cleanup runs before the next effect, so that run's `active` is already
     // false and its `store` calls become no-ops.
@@ -894,7 +903,7 @@ export default function BoeOsHomePage() {
     load(mayOpenSample, '/api/samples/notifications?count=1', 'sample')
 
     return () => { active = false }
-  }, [permsReady, userId, mayOpenSample])
+  }, [readsMayStart, userId, mayOpenSample])
 
   // NO PREFETCH OF A MODULE'S PAGE, neither on load nor on hover: it loads when
   // the card is clicked (owner, 2026-11-12; see src/components/ui/AppLink.tsx).
@@ -955,9 +964,9 @@ export default function BoeOsHomePage() {
   // PAINTED FROM A SAVED COPY WHEN THERE IS ONE (2026-11-15, persisted cache). The cards are drawn from
   // `permsDisplayReady` (any answer: the copy saved at the last visit, or a fresh one), so a revisit shows the
   // launcher at once and the fresh answer replaces it a moment later (a card the person has lost disappears then).
-  // Everything that FETCHES or DECIDES still waits for `permsReady` (an answer from this visit): the redirect
-  // to /login, every count and every For you read are gated on it above, and a module's own guard re-checks
-  // access when it opens.
+  // What DECIDES still waits for `permsReady` (an answer from this visit): the redirect to /login, the quick-add
+  // and customer-review cards. The reads for the cards drawn here (every count, every For you read) start from the
+  // same copy (`readsMayStart`, 2026-11-28), and a module's own guard re-checks access when it opens.
   const loading = !permsDisplayReady || modVisPending || orderLoading
 
   return (

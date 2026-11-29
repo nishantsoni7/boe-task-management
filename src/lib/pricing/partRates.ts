@@ -1,0 +1,74 @@
+// Pricing > Rates: the chair's own rates, the ones that are not wood or metal (owner, 28 Nov 2026). A chair is priced from a
+// wooden structure (one price per kind of chair), polish, cane by area, a cushion, Rs 200 miscellaneous, then factory expense and
+// margin as percentages of the cost: Chair #3 is 1,900 + 450 + 1.5 sq ft x 350 + 350 + 200 = 3,425, then 20% and 20% on the
+// cost, Rs 4,795. The rates live in one dated list (20270829000000) instead of being typed again in every case.
+// Pure: no network, no React.
+
+import { daysSince } from '@/lib/pricing/rateReview'
+import { emptyLine, type Kind, type Line } from '@/lib/pricing/training/doc'
+
+export type PartRate = { key: string; name: string; detail: string; unit: string; grp: 'structure' | 'parts' | 'percent'; seeded: boolean; rate: number | null; updated_at: string; updated_by_name: string | null }
+export type PartRateChange = { id: number; key: string; name: string; unit: string; rate: number; set_at: string; set_by_name: string | null }
+/** Every entered rate by its key. */
+export type RateBook = Record<string, number>
+
+export const rateBook = (rows: readonly Pick<PartRate, 'key' | 'rate'>[]): RateBook =>
+  Object.fromEntries(rows.filter(r => r.rate !== null).map(r => [r.key, Number(r.rate)]))
+
+/** The wooden structure is cheaper above 40 pieces (owner, 28 Nov 2026: 1,900 up to 40, 1,700 above). */
+export type OrderSize = 'upto40' | 'above40'
+export const ORDER_SIZE_LABEL: Record<OrderSize, string> = { upto40: '40 pieces or fewer', above40: 'More than 40 pieces' }
+/** The back panel of the chair he prices by area: 1.5 sq ft in Chair #3. It is typed over on the row when a chair differs. */
+export const RECIPE_CANE_SQFT = 1.5
+
+type Part = { key: string; element: string; kind: Kind; quantity: number; unit: string }
+const recipeParts = (order: OrderSize, caneSqFt: number): Part[] => [
+  { key: order === 'above40' ? 'struct_gt40' : 'struct_le40', element: 'Wooden structure', kind: 'structure', quantity: 1, unit: 'frame' },
+  { key: 'polish', element: 'Finish', kind: 'material', quantity: 1, unit: 'chair' },
+  { key: 'cane', element: 'Cane weaving', kind: 'material', quantity: caneSqFt, unit: 'sq ft' },
+  { key: 'cushion', element: 'Seat cushion', kind: 'material', quantity: 1, unit: 'chair' },
+  { key: 'misc', element: 'Miscellaneous', kind: 'other', quantity: 1, unit: 'chair' },
+]
+const label = (r: Pick<PartRate, 'name' | 'detail'>) => (r.detail ? `${r.name} (${r.detail})` : r.name)
+
+/**
+ * The rows of "a chair with a cane back and a cushion seat", each filled from the rates, with Overhead and Margin from the
+ * percentages. A rate that is not entered leaves its row without a rate and is named in `missing`. Rows carry `rate_from`
+ * (on screen only) so a row can say where its rate came from and when someone changed it for this case.
+ */
+export function chairRecipe(rows: readonly PartRate[], order: OrderSize, now: number, caneSqFt = RECIPE_CANE_SQFT): { lines: Line[]; overhead: string | null; margin: string | null; missing: string[] } {
+  const by = new Map(rows.map(r => [r.key, r]))
+  const missing: string[] = []
+  const lines = recipeParts(order, caneSqFt).map((p): Line => {
+    const r = by.get(p.key)
+    const base: Line = { ...emptyLine(), element: p.element, kind: p.kind, quantity: String(p.quantity), unit: p.unit }
+    if (!r || r.rate === null) { missing.push(r ? label(r) : p.element); return base }
+    return { ...base, rate: String(Number(r.rate)), rate_from: { key: p.key, rate: Number(r.rate), days: daysSince(r.updated_at, now) } }
+  })
+  const pct = (k: string) => { const r = by.get(k); return r && r.rate !== null ? String(Number(r.rate)) : null }
+  return { lines, overhead: pct('oh'), margin: pct('mg'), missing }
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100
+
+/** What the recipe comes to: the cost of the rows, then overhead and margin each on the cost. Null when a rate it needs is not entered. */
+export function recipeTotal(book: RateBook, order: OrderSize = 'upto40', caneSqFt = RECIPE_CANE_SQFT): number | null {
+  const keys = [...recipeParts(order, caneSqFt).map(p => p.key), 'oh', 'mg']
+  if (keys.some(k => book[k] === undefined)) return null
+  const cost = recipeParts(order, caneSqFt).reduce((s, p) => s + p.quantity * book[p.key], 0)
+  return round2(cost * (1 + (book.oh + book.mg) / 100))
+}
+
+/** What a set of changed rates does to that recipe (a chair like Chair #3). Null when the recipe cannot be worked out. */
+export function recipeEffect(book: RateBook, changes: RateBook): { before: number; after: number; diff: number } | null {
+  const before = recipeTotal(book), after = recipeTotal({ ...book, ...changes })
+  if (before === null || after === null) return null
+  return { before, after, diff: round2(after - before) }
+}
+
+/** "₹350 per sq ft", "20%". */
+export const rateText = (r: Pick<PartRate, 'unit' | 'rate'>, inr: (n: number) => string): string =>
+  r.rate === null ? 'Not entered yet' : r.unit === '%' ? `${Number(r.rate)}%` : `${inr(Number(r.rate))} ${r.unit}`
+
+/** The key a new rate's name would get on the server (pricing_part_rate_save), so the page can tell when a name is already listed. */
+export const partKey = (name: string): string => 'x_' + name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 36).replace(/^_+|_+$/g, '')

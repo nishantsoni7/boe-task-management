@@ -1,0 +1,142 @@
+// Pricing > Rates, the chair's own rates (28 Nov 2026): the chair recipe worked from them, what a price rise does to it, and
+// the pieces the page and the server must agree on. The numbers are the owner's: Chair #3 = 1,900 + 450 + 1.5 sq ft x 350
+// + 350 + 200 = 3,425, then 20% overhead and 20% margin each on the cost = Rs 4,795 (case #3, 28 Nov 2026).
+import { describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { chairRecipe, partKey, rateBook, rateText, recipeEffect, recipeTotal, type PartRate } from './partRates'
+import { buildUp, emptyBoxes, withPct } from './training/boxes'
+import { saveDoc, emptyForm, workCase } from './training/doc'
+import { dueRates, REVIEW_DAYS } from './rateReview'
+
+const NOW = Date.parse('2026-11-29T10:00:00Z')
+const ago = (d: number) => new Date(NOW - d * 86_400_000).toISOString()
+const R = (key: string, name: string, detail: string, unit: string, grp: PartRate['grp'], rate: number | null, days = 5): PartRate =>
+  ({ key, name, detail, unit, grp, seeded: true, rate, updated_at: ago(days), updated_by_name: null })
+const SEED: PartRate[] = [
+  R('struct_le40', 'Chair without arms', 'up to 40 pieces', 'each', 'structure', 1900), R('struct_gt40', 'Chair without arms', 'above 40 pieces', 'each', 'structure', 1700),
+  R('struct_arm', 'Armchair', '', 'each', 'structure', 2200), R('cane', 'Cane weaving', 'by area', 'per sq ft', 'parts', 350, 75),
+  R('cushion', 'Seat cushion', 'chair', 'each', 'parts', 350), R('polish', 'Polish', 'chair without arms', 'each', 'parts', 450),
+  R('misc', 'Miscellaneous', '', 'per chair', 'parts', 200), R('oh', 'Overhead', '', '%', 'percent', 20), R('mg', 'Margin', '', '%', 'percent', 20),
+]
+
+describe('a chair filled from the rates', () => {
+  test('is your Chair #3: five rows, 3,425 of cost, then 20% and 20% on the cost = 4,795', () => {
+    const r = chairRecipe(SEED, 'upto40', NOW)
+    assert.deepEqual(r.lines.map(l => [l.element, l.quantity, l.unit, l.rate]), [
+      ['Wooden structure', '1', 'frame', '1900'], ['Finish', '1', 'chair', '450'], ['Cane weaving', '1.5', 'sq ft', '350'], ['Seat cushion', '1', 'chair', '350'], ['Miscellaneous', '1', 'chair', '200']])
+    assert.deepEqual(r.lines.map(l => l.kind), ['structure', 'material', 'material', 'material', 'other'])
+    assert.equal(r.overhead, '20'); assert.equal(r.margin, '20'); assert.deepEqual(r.missing, [])
+    let b = emptyBoxes(); b = { overhead: withPct(b.overhead, r.overhead!), margin: withPct(b.margin, r.margin!) }
+    const size = { width: null, depth: null, height: null }
+    const up = buildUp(r.lines, b, size)
+    assert.equal(up.cost, 3425); assert.equal(up.overhead, 685); assert.equal(up.margin, 685); assert.equal(up.total, 4795)
+    assert.equal(recipeTotal(rateBook(SEED)), 4795)
+  })
+
+  test('above 40 pieces the structure is the cheaper rate', () => {
+    const r = chairRecipe(SEED, 'above40', NOW)
+    assert.equal(r.lines[0].rate, '1700')
+    assert.equal(recipeTotal(rateBook(SEED), 'above40'), 4515)
+  })
+
+  test('every row remembers its rate and how old it is (on screen only), and a rate that was never entered is named', () => {
+    const r = chairRecipe(SEED, 'upto40', NOW)
+    assert.deepEqual(r.lines[2].rate_from, { key: 'cane', rate: 350, days: 75 })
+    assert.equal(r.lines[0].rate_from?.days, 5)
+    const gap = chairRecipe(SEED.map(x => (x.key === 'cane' ? { ...x, rate: null } : x)), 'upto40', NOW)
+    assert.equal(gap.lines[2].rate, ''); assert.equal(gap.lines[2].rate_from, undefined)
+    assert.deepEqual(gap.missing, ['Cane weaving (by area)'])
+    assert.equal(recipeTotal(rateBook(SEED.filter(x => x.key !== 'oh'))), null)
+  })
+
+  test('what is saved is the same as for a typed case: the on-screen note is never sent', () => {
+    const r = chairRecipe(SEED, 'upto40', NOW)
+    const doc = saveDoc({ ...emptyForm(), name: 'Chair' }, r.lines)
+    assert.ok(!JSON.stringify(doc).includes('rate_from'))
+    assert.deepEqual(doc.lines.map(l => [l.quantity, l.rate, l.amount]), [[1, 1900, 1900], [1, 450, 450], [1.5, 350, 525], [1, 350, 350], [1, 200, 200]])
+    assert.equal(workCase(r.lines, { width: null, depth: null, height: null }).reduce((s, w) => s + w.amount, 0), 3425)
+  })
+})
+
+describe('what a price rise does to that chair', () => {
+  test('cane from 350 to 380 makes it 4,858, 63 more', () => {
+    assert.deepEqual(recipeEffect(rateBook(SEED), { cane: 380 }), { before: 4795, after: 4858, diff: 63 })
+  })
+  test('overhead from 20 to 25 percent, and the two rates together', () => {
+    assert.deepEqual(recipeEffect(rateBook(SEED), { oh: 25 }), { before: 4795, after: 4966.25, diff: 171.25 })
+    assert.equal(recipeEffect(rateBook(SEED), { cane: 380, cushion: 400 })?.after, 4858 + 70)
+  })
+  test('a rate the recipe does not use changes nothing; one it cannot work out is null', () => {
+    assert.equal(recipeEffect({ ...rateBook(SEED), caps: 100 }, { caps: 120 })?.diff, 0)
+    assert.equal(recipeEffect({ cane: 350 }, { cane: 380 }), null)
+  })
+})
+
+describe('the pieces the page and the server must agree on', () => {
+  test('a new rate gets the key the server derives from its name', () => {
+    assert.equal(partKey('Foam, per cushion'), 'x_foam_per_cushion')
+    assert.equal(partKey('  Brass  Caps! '), 'x_brass_caps')
+    assert.equal(partKey('a'.repeat(50)).length, 2 + 36)
+    const sql = readFileSync('supabase/migrations/20270829000000_pricing_part_rates.sql', 'utf8')
+    assert.match(sql, /'x_' \|\| trim\(both '_' from left\(regexp_replace\(lower\(v_name\), '\[\^a-z0-9\]\+', '_', 'g'\), 36\)\)/)
+  })
+  test('a rate reads as the owner writes it', () => {
+    const inr = (n: number) => `₹${n}`
+    assert.equal(rateText({ unit: 'per sq ft', rate: 350 }, inr), '₹350 per sq ft')
+    assert.equal(rateText({ unit: '%', rate: 20 }, inr), '20%')
+    assert.equal(rateText({ unit: 'each', rate: null }, inr), 'Not entered yet')
+  })
+  test('the chair rates are reviewed every 60 days, with the wood and metal reminders', () => {
+    assert.equal(REVIEW_DAYS.part, 60)
+    const due = dueRates([], [], NOW, [{ name: 'Cane weaving (by area)', rate: 350, updated_at: ago(75) }, { name: 'Seat cushion (chair)', rate: 350, updated_at: ago(59) }, { name: 'Brass caps', rate: null, updated_at: ago(1) }])
+    assert.deepEqual(due.map(d => [d.kind, d.name, d.days]), [['part', 'Brass caps', null], ['part', 'Cane weaving (by area)', 75]])
+  })
+})
+
+describe('the migration (20270829000000) only adds, and closes what it adds', () => {
+  const sql = readFileSync('supabase/migrations/20270829000000_pricing_part_rates.sql', 'utf8')
+  test('creates two closed tables and four functions, and changes no existing object', () => {
+    assert.equal((sql.match(/^create table /gm) ?? []).length, 2)
+    assert.equal((sql.match(/^alter table public\.pricing_part_rate/gm) ?? []).length, 2) // only to enable row level security on its own tables
+    assert.doesNotMatch(sql, /alter table public\.(pricing_woods|pricing_metals|pricing_rate_history|pricing_training)/)
+    assert.doesNotMatch(sql, /^\s*drop /im) // the only drops are in the rollback comment
+    assert.doesNotMatch(sql, /create or replace function public\.(pricing_woods|pricing_metals|pricing_training|pricing_rate_history_)/)
+    for (const t of ['pricing_part_rates', 'pricing_part_rate_history']) assert.match(sql, new RegExp(`revoke all on public\\.${t} from public, anon, authenticated`))
+    for (const f of ['pricing_part_rates_list()', 'pricing_part_rate_save(text, text, text, text, numeric)', 'pricing_part_rate_remove(text)', 'pricing_part_rate_history_list()'])
+      assert.ok(sql.includes(`revoke all on function public.${f} from public, anon;`) && sql.includes(`grant execute on function public.${f} to authenticated;`), f)
+  })
+  test('every function checks Pricing access; changing needs create; a rate the recipe reads cannot be removed', () => {
+    assert.equal((sql.match(/pricing_training_actor\(\)/g) ?? []).length, 4)
+    assert.equal((sql.match(/if not a\.p_create then/g) ?? []).length, 2)
+    assert.match(sql, /PRICING_RATES_INVALID: this rate is read by the chair recipe/)
+  })
+  test('starts with the owner\'s twelve rates, and each starts its history', () => {
+    for (const row of ["'struct_le40'", "'struct_gt40'", "'struct_arm'", "'cane'", "'cushion'", "'uph_arm'", "'polish'", "'polish_arm'", "'caps'", "'misc'", "'oh'", "'mg'"]) assert.ok(sql.includes(`(${row},`), row)
+    assert.match(sql, /\('cane',\s+'Cane weaving',\s+'by area of the panel',\s+'per sq ft', 'parts',\s+10, true, 350\)/)
+    assert.match(sql, /create trigger pricing_part_rates_history after insert or update of rate on public\.pricing_part_rates/)
+    assert.match(sql, /expected 12 seeded rates and 12 history rows/)
+  })
+})
+
+describe('"Start from Rates" in the Training form (source pins; the form needs a router and a session to run)', () => {
+  const src = readFileSync('src/components/pricing/training/TrainingCase.tsx', 'utf8')
+  test('is offered only on a case with no rows, so nothing typed is lost, and reads the rates the page reads', () => {
+    assert.match(src, /editable && lines\.length === 0 && partRates\.isSuccess && partRates\.data\.length > 0/)
+    assert.match(src, /queryKey: trainingKeys\.partRates, queryFn: \(\) => fetchPartRates\(supabase\)/)
+  })
+  test('fills the rows and the two percentage boxes, and names a rate that is not entered', () => {
+    assert.match(src, /chairRecipe\(partRates\.data \?\? \[\], order, Date\.now\(\)\)/)
+    assert.match(src, /setLines\(r\.lines\)/)
+    assert.match(src, /overhead: r\.overhead === null \? b\.overhead : withPct\(b\.overhead, r\.overhead\)/)
+    assert.match(src, /No rate is entered yet for \$\{r\.missing\.join\(', '\)\}/)
+  })
+  test('the Rates page and the For you reminder read the same list, and a failed chair-rate read keeps the wood and metal reminders', () => {
+    const hook = readFileSync('src/hooks/queries/useForYouWork.ts', 'utf8')
+    assert.match(hook, /s\.rpc\('pricing_part_rates_list'\)/)
+    assert.match(hook, /parts\.error \? \[\] : parts\.data/)
+    const page = readFileSync('src/components/pricing/training/WoodRates.tsx', 'utf8')
+    assert.match(page, /<PartRates ready=\{access\.isSuccess\} may=\{may\} \/>/)
+    assert.match(page, /<h1 className=\{t\.h1\}>Rates<\/h1>/)
+  })
+})
