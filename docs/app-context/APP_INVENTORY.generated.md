@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `13fac959` — Incentives: fix what the review found, before anything is applied
-- Commits on this branch: 1636
+- Commit: `975d8cba` — Docs: Incentives dossier records the decisions on the eight review questions
+- Commits on this branch: 1638
 - Pages (`page.tsx`): 212   API routes (`route.ts`): 226
 - Migrations: 514 (first `20260530_create_positions.sql`, latest `20270831000100_incentives_orders_and_facts.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1143   Enums: 0
@@ -14,6 +14,8 @@
 
 ## Latest 25 commits
 
+- `975d8cba` 2026-11-29 Docs: Incentives dossier records the decisions on the eight review questions
+- `0daf3631` 2026-11-29 Docs: regenerate the app inventory after the Incentives amendment
 - `13fac959` 2026-11-29 Incentives: fix what the review found, before anything is applied
 - `f1e39b0a` 2026-11-29 Docs: Incentives piece 2 is PR #1073 (changelog entry and module table row)
 - `e80980e5` 2026-11-29 Docs: Incentives piece 2 (dossier, changelog entry, module table row, inventory)
@@ -37,8 +39,6 @@
 - `d23bd2df` 2026-11-29 Docs: the #1052 live check was at about 10:56 IST, not 05:30 (#1058)
 - `21ca2699` 2026-11-29 Docs: #1056 merged, migration 20270829000100 applied, live (2026-11-29 11:34 IST) (#1059)
 - `f43d46a4` 2026-11-29 Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only) (#1056)
-- `906eaccb` 2026-11-29 Docs: #1052 merged and live (2026-11-28 20:49 IST) (#1057)
-- `58c83deb` 2026-11-29 Docs: #1050 merged and live (2026-11-28 20:17 IST) (#1053)
 
 ## Pages by top-level area
 

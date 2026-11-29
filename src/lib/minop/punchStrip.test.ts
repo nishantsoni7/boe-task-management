@@ -22,8 +22,8 @@ import {
   type PunchStripPunch,
 } from './punchStrip'
 
-const TUESDAY = '2026-11-03'
-const SUNDAY = '2026-11-08'
+const TUESDAY = '2026-12-08'
+const SUNDAY = '2026-12-13'
 
 const ist = (date: string, clock: string) => new Date(`${date}T${clock}:00+05:30`)
 
@@ -154,10 +154,10 @@ test('silent when there is nobody to say it to', () => {
   assert.equal(judge({ at, person: { ...linked, minop_user_id: null } }).tone, null, 'no Machine ID')
   assert.equal(judge({ at, person: { ...linked, is_active: false } }).tone, null, 'inactive')
   assert.equal(judge({ at, person: { ...linked, is_deleted: true } }).tone, null, 'deleted')
-  assert.equal(judge({ at, person: { ...linked, joining_date: '2026-11-04' } }).tone, null, 'not yet joined')
+  assert.equal(judge({ at, person: { ...linked, joining_date: '2026-12-09' } }).tone, null, 'not yet joined')
   assert.equal(judge({ at, person: { ...linked, joining_date: TUESDAY } }).tone, 'missing', 'joined today')
   assert.equal(judge({ at, person: { ...linked, exit_date: TUESDAY } }).tone, null, 'left today')
-  assert.equal(judge({ at, person: { ...linked, exit_date: '2026-11-04' } }).tone, 'missing', 'leaves tomorrow')
+  assert.equal(judge({ at, person: { ...linked, exit_date: '2026-12-09' } }).tone, 'missing', 'leaves tomorrow')
 })
 
 test('silent on a Sunday, a holiday, and with an approved request', () => {
@@ -170,13 +170,13 @@ test('silent when the machine has stopped sending: its fault, not theirs', () =>
   assert.equal(judge({ at: '12:00', machineStopped: true }).tone, null)
 })
 
-test('silent before the machine is the source of attendance (1 Nov 2026)', () => {
-  assert.equal(judge({ at: '12:00', date: '2026-10-30' }).tone, null)
+test('silent before the machine is the source of attendance (1 Dec 2026)', () => {
+  assert.equal(judge({ at: '12:00', date: '2026-11-30' }).tone, null)
 })
 
 test('the date answered is the IST date, even in the small hours', () => {
   // 00:30 IST on Wednesday is still Tuesday in UTC.
-  assert.equal(judge({ at: '00:30', date: '2026-11-04' }).today, '2026-11-04')
+  assert.equal(judge({ at: '00:30', date: '2026-12-09' }).today, '2026-12-09')
 })
 
 // ── readPunchStrip on the in-memory database ─────────────────────────────────

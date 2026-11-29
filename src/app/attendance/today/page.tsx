@@ -251,7 +251,7 @@ export default function AttendanceTodayPage() {
 
             {view.date < MACHINE_ATTENDANCE_FROM && (
               <Notice kind="info">
-                The machine becomes the attendance source on 1 November 2026. Until then this page only shows its punches.
+                The machine becomes the attendance source on 1 December 2026. Until then this page only shows its punches.
               </Notice>
             )}
 

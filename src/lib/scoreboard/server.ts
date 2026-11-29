@@ -8,7 +8,7 @@
 import type { Caller, ServiceClient } from '@/lib/security/attendancePayrollApiAuth'
 import { fetchAllRows, unwrapPagedRows } from '@/lib/supabasePaging'
 import { istAddDays, istDayEndUtc, istDayStartUtc, istToday } from '@/lib/istDate'
-import { buildMachineDay, machineDateOf, MACHINE_ATTENDANCE_FROM } from '@/lib/minop/machineDay'
+import { buildMachineDay, machineDateOf } from '@/lib/minop/machineDay'
 import { isPlausiblePunchTime } from '@/lib/minop/punches'
 import { fetchActiveSettings } from '@/lib/payroll/settingsStore'
 import { readSettings as readDayCloseSettings, scoreboardIsLive } from '@/lib/dayClose/server'
@@ -25,6 +25,11 @@ import {
 export type Result = { status: number; body: Record<string, unknown> }
 const ok = (body: Record<string, unknown>, status = 200): Result => ({ status, body })
 const fail = (status: number, error: string): Result => ({ status, body: { error } })
+
+// Punctuality is read from raw punches from the day the machine first counted. It does NOT follow
+// MACHINE_ATTENDANCE_FROM (1 Dec 2026): moving that would silently drop November's attendance and
+// punctuality parts from a month already being voted on. Revisit with the November merge.
+const SCOREBOARD_PUNCHES_FROM = '2026-11-01'
 
 const CHUNK = 150
 const chunks = <T,>(xs: T[]) => Array.from({ length: Math.ceil(xs.length / CHUNK) }, (_, i) => xs.slice(i * CHUNK, (i + 1) * CHUNK))
@@ -157,7 +162,7 @@ export async function scoreEveryone(svc: ServiceClient, date: string, dayComplet
   return people.map(p => {
     const t = targets.get(p.id)
     const track: Track = t?.track === 'sales' ? 'sales' : 'general'
-    const firstDay = [month, p.joining_date ?? month, MACHINE_ATTENDANCE_FROM].sort().at(-1) as string
+    const firstDay = [month, p.joining_date ?? month, SCOREBOARD_PUNCHES_FROM].sort().at(-1) as string
     const workingDates = monthWorking.filter(d => d >= firstDay && d <= date)
 
     const leaveDates = new Set<string>()
