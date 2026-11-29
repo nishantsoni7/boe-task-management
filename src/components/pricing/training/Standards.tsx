@@ -133,7 +133,7 @@ export function Standards({ client }: { client?: ReturnType<typeof createClient>
       {may && (changes.length > 0 || wrong.length > 0) && (
         <div className={t.bar} role="region" aria-label="Standards to save">
           <b className={t.barH}><Info size={16} aria-hidden /> {changes.length + wrong.length === 1 ? '1 standard changed' : `${changes.length + wrong.length} standards changed`}</b>
-          {changes.map(c => <div key={c.std.key}><b>{full(c.std)}</b> {sizesOf(c.std).every(v => v === null) ? 'new' : `${sizeLine(sizesOf(c.std).filter((v): v is number => v !== null))} in`} → {c.values.every(v => v === null) ? 'cleared' : `${sizeLine(c.values.filter((v): v is number => v !== null))} in`}</div>)}
+          <div className={t.barList}>{changes.map(c => <div key={c.std.key}><b>{full(c.std)}</b> {sizesOf(c.std).every(v => v === null) ? 'new' : `${sizeLine(sizesOf(c.std).filter((v): v is number => v !== null))} in`} → {c.values.every(v => v === null) ? 'cleared' : `${sizeLine(c.values.filter((v): v is number => v !== null))} in`}</div>)}</div>
           <span className={t.muted}>Lines and cases that already have their size keep it. A new line or case takes the size when someone chooses this standard.</span>
           <div className={t.barActs}>
             <button type="button" className="boe-btn boe-btn-secondary" disabled={busy} onClick={() => setTyped({})}>Cancel</button>
