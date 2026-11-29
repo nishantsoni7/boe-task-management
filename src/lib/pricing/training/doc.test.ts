@@ -170,6 +170,11 @@ describe('the Training screens follow the house rules', () => {
       for (const m of src.matchAll(/\bt\.([A-Za-z0-9_]+)/g)) assert.ok(new RegExp(`\\.${m[1]}\\b`).test(css), `${f}: .${m[1]} is not in training.module.css`)
     }
     const shell = readFileSync('src/components/layout/ComingSoonModule.tsx', 'utf8')
-    assert.match(shell, /pricing: \[\{ href: '\/pricing\/training', label: 'Training' \}, \{ href: '\/pricing\/woods', label: 'Rates' \}, \{ href: '\/pricing\/standards', label: 'Standards' \}, \{ href: '\/pricing\/logic', label: 'Price logic' \}\]/)
+    assert.match(shell, /pricing: \[\{ href: '\/pricing\/training', label: 'Training', icon: GraduationCap \}, \{ href: '\/pricing\/woods', label: 'Rates', icon: IndianRupee \}, \{ href: '\/pricing\/standards', label: 'Standards', icon: Ruler \}, \{ href: '\/pricing\/logic', label: 'Price logic', icon: Scale \}\]/)
+    // Owner, 29 Nov 2026: every page showed the same icon. Each has its own, and none repeats the first page's LayoutDashboard.
+    const icons = [...(shell.match(/pricing: \[.*\]/)?.[0] ?? '').matchAll(/icon: (\w+)/g)].map(m => m[1])
+    assert.equal(icons.length, 4)
+    assert.equal(new Set([...icons, 'LayoutDashboard']).size, 5, `icons repeat: ${icons.join(', ')}`)
+    assert.match(shell, /<m\.icon size=\{15\}/)
   })
 })

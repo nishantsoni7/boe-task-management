@@ -101,7 +101,7 @@ describe('the pieces the screens must agree on (source pins; the builder and the
   })
   test('Standards is a page of the Pricing module with its own route and sidebar entry, and the estimator is not touched', () => {
     assert.match(read('src/app/pricing/standards/page.tsx'), /<Standards \/>/)
-    assert.match(read('src/components/layout/ComingSoonModule.tsx'), /\{ href: '\/pricing\/standards', label: 'Standards' \}/)
+    assert.match(read('src/components/layout/ComingSoonModule.tsx'), /\{ href: '\/pricing\/standards', label: 'Standards', icon: Ruler \}/)
     assert.doesNotMatch(read('src/lib/pricing/model.ts'), /standards/)
   })
 })
