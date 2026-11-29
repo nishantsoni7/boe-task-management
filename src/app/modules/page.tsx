@@ -25,7 +25,7 @@ import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
 import { buildQuickActions, QuickActionList } from '@/components/layout/QuickActions'
 import { exhibitionsQuery, readCachedExhibitions } from '@/lib/exhibitionLeads/queries'
 import { intakeState, showQuickLink } from '@/lib/exhibitionLeads/intake'
-import { Armchair, ArrowUpRight, ChartNoAxesCombined, ChevronRight, ContactRound, Factory, FileText, Image as ImageIcon, Megaphone, Search, Star, Tag } from 'lucide-react'
+import { Armchair, ArrowUpRight, ChartNoAxesCombined, ChevronRight, Coins, ContactRound, Factory, FileText, Image as ImageIcon, Megaphone, Search, Star, Tag } from 'lucide-react'
 import {
   TaskIcon, BoxIcon, CalIcon, AssetIcon, MembersIcon, ControlCenterIcon, FinanceIcon,
   OrdersIcon, ReviewOutreachIcon, MeetingsIcon, ShowroomIcon,
@@ -687,6 +687,17 @@ export default function BoeOsHomePage() {
       // Requests waiting for this person to answer, not an inbox (see countLabel).
       notificationCount: quotationWaiting.data,
       countLabel: 'waiting' as const,
+    }] : []),
+    // Incentives (hidden until the owner grants it to a person): the salesperson's own month. The route sends the person home
+    // if the grant is missing, and every database door re-checks the caller anyway.
+    ...(canOpenModule('incentives') ? [{
+      key: 'incentives',
+      title: 'Incentives',
+      // The registered module description, verbatim.
+      description: 'Monthly sales incentive: targets, bands, per-order caps and payouts.',
+      href: '/my-incentive',
+      icon: <Coins size={26} strokeWidth={1.8} />,
+      notificationCount: null,
     }] : []),
     ...(canOpenModule('marketing') ? [{
       key: 'marketing',

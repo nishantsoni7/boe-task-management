@@ -5,24 +5,19 @@
 
 ## Snapshot
 
-- Commit: `975d8cba` — Docs: Incentives dossier records the decisions on the eight review questions
-- Commits on this branch: 1638
-- Pages (`page.tsx`): 212   API routes (`route.ts`): 226
+- Commit: `5c06b71b` — Incentives: piece 3a, the salesperson screens (work in progress: not yet type-checked or tested)
+- Commits on this branch: 1633
+- Pages (`page.tsx`): 216   API routes (`route.ts`): 229
 - Migrations: 514 (first `20260530_create_positions.sql`, latest `20270831000100_incentives_orders_and_facts.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1143   Enums: 0
-- Test files: 973   Next.js 16.2.6, React 19.2.4
+- Test files: 976   Next.js 16.2.6, React 19.2.4
 
 ## Latest 25 commits
 
-- `975d8cba` 2026-11-29 Docs: Incentives dossier records the decisions on the eight review questions
-- `0daf3631` 2026-11-29 Docs: regenerate the app inventory after the Incentives amendment
-- `13fac959` 2026-11-29 Incentives: fix what the review found, before anything is applied
-- `f1e39b0a` 2026-11-29 Docs: Incentives piece 2 is PR #1073 (changelog entry and module table row)
-- `e80980e5` 2026-11-29 Docs: Incentives piece 2 (dossier, changelog entry, module table row, inventory)
-- `4694e648` 2026-11-29 Incentives: piece 2, the module's records, its permissions and the reader of BOE One's Orders
-- `809203af` 2026-11-29 Docs: Incentives dossier records the owner's four decisions of 29 Nov 2026
-- `b1bb3b2e` 2026-11-29 Docs: Incentives engine is PR #1072 (changelog entry and module table row)
-- `f4591aa2` 2026-11-29 Incentives: the calculation engine, piece 1 of 6 (no SQL, nothing wired)
+- `5c06b71b` 2026-11-29 Incentives: piece 3a, the salesperson screens (work in progress: not yet type-checked or tested)
+- `2cf8a036` 2026-11-29 Incentives: piece 2, the module's records, its permissions and the reader of BOE One's Orders (migrations NOT applied) (#1073)
+- `41066b9b` 2026-11-29 Incentives: the calculation engine, piece 1 of 6 (no SQL, nothing wired) (#1072)
+- `ff574973` 2026-11-29 Attendance machine: the start date moves from 1 November to 1 December 2026 (#1074)
 - `df6c024a` 2026-11-29 Docs: #1070 merged, migration 20270830000100 applied, live (2026-11-29 16:51 IST) (#1071)
 - `b3a41926` 2026-11-29 Pricing: taught cases behind Rates are listed, with Re-price and Keep as taught (#1070)
 - `f7069c78` 2026-11-29 Docs: #1065 merged, migration 20270830000000 applied, live (2026-11-29 15:08 IST) (#1069)
@@ -39,6 +34,11 @@
 - `d23bd2df` 2026-11-29 Docs: the #1052 live check was at about 10:56 IST, not 05:30 (#1058)
 - `21ca2699` 2026-11-29 Docs: #1056 merged, migration 20270829000100 applied, live (2026-11-29 11:34 IST) (#1059)
 - `f43d46a4` 2026-11-29 Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only) (#1056)
+- `906eaccb` 2026-11-29 Docs: #1052 merged and live (2026-11-28 20:49 IST) (#1057)
+- `58c83deb` 2026-11-29 Docs: #1050 merged and live (2026-11-28 20:17 IST) (#1053)
+- `d895c97c` 2026-11-29 Docs: #1054 merged, migration 20270829000000 applied, live (2026-11-28 22:27 IST) (#1055)
+- `0186e3fb` 2026-11-29 Docs: #1025 merged and live (2026-11-24 22:30 IST merged, 22:33 IST production deployment succeeded) (#1026)
+- `f5f4863f` 2026-11-28 Pricing: editable chair rates on the Rates page, and Start from Rates in Training (new tables only) (#1054)
 
 ## Pages by top-level area
 
@@ -64,6 +64,7 @@
 - **modules** (1): `/modules`
 - **my-attendance** (1): `/my-attendance`
 - **my-credits** (3): `/my-credits`, `/my-credits/how-it-works`, `/my-credits/leaderboard`
+- **my-incentive** (4): `/my-incentive`, `/my-incentive/how-it-works`, `/my-incentive/orders/[orderId]`, `/my-incentive/orders/[orderId]/details`
 - **my-issues** (2): `/my-issues`, `/my-issues/notifications`
 - **my-payroll** (2): `/my-payroll`, `/my-payroll/[periodId]`
 - **notifications** (1): `/notifications`
@@ -113,6 +114,7 @@
 - **image-credits** (4): `/allowance [POST]`, `/me [GET]`, `/report [GET]`, `/settings [POST]`
 - **image-editor** (5): `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
 - **impersonation** (3): `/end [POST]`, `/members [GET]`, `/start [POST]`
+- **incentives** (3): `/month [GET]`, `/orders/[orderId]/note [POST]`, `/orders/[orderId]/preview [POST]`
 - **integrations** (7): `/meta/review [GET]`, `/meta/sync [GET]`, `/minop/partner/punches [GET]`, `/minop/webhook [POST]`, `/minop/webhook/[token] [POST]`, `/seo/decisions [GET]`, `/seo/ingest [POST]`
 - **meetings** (5): `/delete [POST]`, `/import [POST]`, `/import-pi [POST]`, `/import-pi/confirm [POST]`, `/template [GET]`
 - **notifications** (5): ` [DELETE,GET]`, `/[id] [DELETE]`, `/counts [GET]`, `/delete-selected [POST]`, `/mark-read [POST]`
@@ -159,7 +161,7 @@
 - `src/lib/finance` — 60 source, 75 test
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
-- `src/lib/incentive` — 4 source, 2 test
+- `src/lib/incentive` — 8 source, 5 test
 - `src/lib/inventory` — 7 source, 3 test
 - `src/lib/meetings` — 16 source, 18 test
 - `src/lib/meta` — 11 source, 8 test

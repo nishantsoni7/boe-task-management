@@ -1,6 +1,6 @@
 # 32. Sales Incentives (monthly incentive on net order value)
 
-Verified against `origin/main` at `df6c024a` (2026-11-29). **Status: pieces 1 and 2 of 6. The calculation engine (PR #1072), and the module's records, permissions and the reader of BOE One's Orders (two migrations, written and rehearsed but NOT YET APPLIED). No page, route, notification or launcher card exists yet**, and nothing imports the engine, so staff see no change.
+Verified against `origin/main` at `df6c024a` (2026-11-29). **Status: pieces 1, 2 and 3a of 6. The calculation engine (merged), the module's records, permissions and the reader of BOE One's Orders (merged, and the two migrations APPLIED to production on 29 Nov 2026 at 22:15 IST), and the salesperson's screens (piece 3a, this branch).** The module is hidden and nobody holds a permission, so staff see nothing until the owner loads the real rules and grants access.
 
 ## 1. Purpose & users
 
@@ -13,8 +13,9 @@ Verified against `origin/main` at `df6c024a` (2026-11-29). **Status: pieces 1 an
 | Piece | State |
 |---|---|
 | 1. Calculation engine + the spec's ten test cases | **Built** (PR #1072, code only, no SQL) |
-| 2. Database, permissions, the hidden module, the reader of BOE One's Orders, per-order notes and their approval | **Built; the two migrations are NOT YET APPLIED** (branch `feat/incentive-foundation`) |
-| 3. Order entry, CSV import, deductions, stages, My Incentive, order breakdown | Not built |
+| 2. Database, permissions, the hidden module, the reader of BOE One's Orders, per-order notes and their approval | **Built, merged (PR #1073) and APPLIED** (29 Nov 2026, 22:15 IST, Mumbai) |
+| 3a. The salesperson's screens: My Incentive, one order step by step, the details form, How it works | **Built** (branch `feat/incentive-screens`; no migration) |
+| 3b. Approvals queue, the senior's pod view and confirmation, "waiting for you" cards (needs one migration), notifications | Not built |
 | 4. Admin dashboard, payouts, payments, adjustments, month locking | Not built |
 | 5. Rules editor with versions and impact preview, simulator | Not built |
 | 6. Exports, audit log, phone checks | Not built |
@@ -24,11 +25,24 @@ Owner agreed on 29 Nov 2026 to start with piece 1, then answered where incentive
 
 ## 3. Pages and API routes
 
-None yet.
+**Pages** (all under one guarded layout, `src/app/my-incentive/layout.tsx`: signed in, then `ModuleGuard moduleKey="incentives"`; a hidden module draws a launcher card only for a person who may open it):
+- `/my-incentive` — the salesperson's month: the money in three honest states (ready, coming, coming but not final), the target, the band and the cap in plain words, the next band, credits (for a senior), the order list with filters, and every bad-day state (not live, not on the scheme, no joining date, a gap in the rules, loading, error).
+- `/my-incentive/orders/[orderId]?month=` — one order step by step (value, target held back, rate, cap, the senior's help), the result first.
+- `/my-incentive/orders/[orderId]/details?month=` — the details form: client kind, new or repeat, senior help, a "preview, not final" with and without help, Send for approval, Save draft. Short payment is not on it (the approver's).
+- `/my-incentive/how-it-works` — the idea in four steps and the words explained (`glossary.ts`).
+
+**API routes** (all as the signed-in person through the cookie session client, never the service role; `Cache-Control: no-store`):
+- `GET /api/incentives/month?month=YYYY-MM` — reads `incentive_config_read` and `incentive_order_facts`, works the month out on the server and returns only the person's own view. There is no parameter for anybody else's month. The rule table never reaches the browser.
+- `POST /api/incentives/orders/[orderId]/note` — `incentive_order_note_save` with `p_short_payment_paise` always 0.
+- `POST /api/incentives/orders/[orderId]/preview` — the month worked out again with a choice in place, with and without the senior; nothing is saved.
+
+**View As is not supported:** the doors read `auth.uid()`, so an administrator previewing someone sees their OWN incentive; the page says so in a notice (My Payroll behaves the same way).
 
 ## 4. Database
 
-Two migrations, **NOT YET APPLIED** (the owner applies them, see section 11): `20270831000000_incentives_foundation.sql` and `20270831000100_incentives_orders_and_facts.sql`. They change no existing table, function or row and seed nothing.
+Two migrations, **APPLIED to production on 29 Nov 2026 at 22:15 IST** (owner: "Apply the migrations now"; applied with `db query --linked --file` on the files as merged, then `migration repair --status applied`; before: exactly these two pending, after: none, no other history entry changed; a full backup had finished its database export just before): `20270831000000_incentives_foundation.sql` and `20270831000100_incentives_orders_and_facts.sql`. They change no existing table, function or row (they insert the module's registration rows) and seed nothing. Checked read-only afterwards: 7 tables with RLS and no client grant, 19 incentive functions with pinned search paths, the module hidden, 5 actions default off, no person or role grant, no rule version, no audit row, anon refused, internal helpers closed to signed-in users.
+
+Note: `app_modules.route_path` for `incentives` is `/incentives`, but the pages live at `/my-incentive`; the launcher card goes to the right place. Align the row (a one-line migration) when 3b adds the approver's pages, or leave it.
 
 **Tables** (seven; every one closed to every client role: RLS on, no policy, no grant; the functions below are the only door):
 - `incentive_profiles`: who earns incentive (senior or junior), an optional structure override (always with a reason). The joining date is read from `users`, never copied.
@@ -91,6 +105,11 @@ All of these are inputs (`IncentiveRules`), not constants; the engine is handed 
 - `src/lib/incentive/engine.test.ts` — the engine's tests.
 - `src/lib/incentive/orderFacts.ts` — the type of one reader row, its column list (pinned to the SQL by a test) and `clientTypeIdFor`.
 - `src/lib/incentive/foundation.test.ts` — source-pinned checks of the migrations, the registry and the reader contract.
+- `src/lib/incentive/monthView.ts` — (3a) THE mapper: `incentive_config_read` + `incentive_order_facts` to an engine input, and the engine's answer to a view. Pure. An order with no client kind (or a returned one) counts for band and target but earns nothing: it is priced at 0% with a stand-in client type that exists only inside a copy of the rules. A submitted or draft-with-kind order is priced but "not final". An order the engine cannot take (no value, no date, a stage the rules lack) is left out and said so, never guessed at. An approved order keeps its FIXED month even if its live date moved. A senior's credits come from the orders that name them as helper. The next band, its cap and "how much more" come straight from the rules.
+- `src/lib/incentive/api.ts` — (3a) the reads and the refusal wording (`mapIncentiveError`: `INCENTIVE_FORBIDDEN` is said in words, never as a permission key; anything unknown is a plain 500), `loadMonthView` (the subject is always the signed-in person), `previewChoice`.
+- `src/lib/incentive/format.ts`, `glossary.ts` — (3a) display helpers (Indian grouping, lakhs, months, state labels) and the glossary. Both are safe for the browser; nothing a screen imports as code pulls in the engine.
+- `src/components/incentive/*`, `src/components/layout/IncentivesLayout.tsx`, `src/hooks/useIncentiveSession.ts`, `src/app/my-incentive/*`, `src/app/api/incentives/*` — (3a) the screens and routes of section 3.
+- Optional client-kind wording lives in the RULE DATA (`clientKinds` in the payload: label and description per kind), so the real kind names stay out of git; without it a kind shows as its id made tidy.
 - `supabase/migrations/20270831000000_incentives_foundation.sql` and `20270831000100_incentives_orders_and_facts.sql`.
 - `supabase/tests/incentives_rehearsal_footer.sql` — the executed rehearsal (section 10).
 - Outside git, in `%USERPROFILE%\BOE-Development\private\incentive\`: `load-rules.sql` (the owner's real rules as two rule versions, generated by `make-load-sql.ts`).
@@ -151,6 +170,8 @@ npx tsx --test src/lib/incentive/engine.test.ts
 
 The same ten cases with the owner's real numbers run privately (decision 9) and passed on 29 Nov 2026. Re-run that check after any change to the engine; it is the only place the real figures are proven.
 
+**Piece 3a.** `monthView.test.ts` (the states, what each order is and earns on the fictional rules, orders the month cannot take, the fixed month, a senior's credit, the band and the next band), `api.test.ts` (refusal wording, the reads, the subject is always the signed-in person, the preview, formatting, the routes pinned in the source: session client only, no service role, no way to ask for another person's month, short payment never sent, no screen imports the engine as code) and `screens.test.ts` (the guarded layout, the launcher card, the layout standard, the View As notice, the words, no digits in the glossary, payment on request). 51 tests.
+
 **Piece 2.** `src/lib/incentive/foundation.test.ts` (25 tests, source-pinned: tables closed, search paths pinned, doors and helpers granted correctly, no seeded permission, no door looking at `users.role`, the rule table never seeded by a migration, the value and commission defined in ONE function, commission components masked by Orders' own rule, the month fixed at approval and released on return, approval fixing new/repeat and refusing a missing value or incomplete commission, help tied to the pod, an approver acting as salesperson on their own Order, the slice of the rules, the reader's SQL column list equal to `INCENTIVE_ORDER_FACT_COLUMNS`, the registry equal to the migration). These do not run the SQL. **The executed proof is `supabase/tests/incentives_rehearsal_footer.sql`**, run on 29 Nov 2026 against the live schema (project `axgygvxbtujkhgevwzim`) inside a transaction that was rolled back: both migrations, then a real Order with its real payments, seven commission shapes (declared no, a fixed amount, a percentage of each of the four PI figures, no declaration), every door driven as a salesperson, a senior, an approver, a person who may only look and an administrator holding no grant (refused every door), the closed tables refused to a person holding every right, anon refused, append-only history refused even to the owner of the database. Result `REHEARSAL OK`; a read-only look afterwards found no table, row, function or grant left behind. It also caught one real defect (decision 13) before any migration was applied. **Re-run on 29 Nov 2026 (evening) after the amendment**, with the new checks, all executed (none skipped): a pod senior is shown no commission component but does see the order value; the approver sees them; an incomplete commission (said yes, no figure) leaves the value null and is refused at approval; a never-declared commission is flagged but approvable; help refused when no pod exists, for a non-senior, and for a senior who does not lead the junior's pod; the named senior refused as approver; an approver who is the salesperson locked out of their own approved note; the approved month stays put when Finance's payment date is moved afterwards (with triggers switched off inside the rolled-back transaction) and is flagged as drift, and the Order does not appear in its live month; the resolved new/repeat does not follow a changed lead source; a plain viewer's slice of the rules lacks the other structure and any tenure year beyond theirs plus one, while the approver gets the whole rules. The fixture people are chosen not to be the PI's creator, submitter or reviewer and not to hold `view_pi_commission` (a first run showed such a person CAN read it, as designed). Re-run it after any change to either migration:
 
 ```powershell
@@ -182,13 +203,16 @@ supabase db query --linked --file <out.sql>     # Windows path, MSYS_NO_PATHCONV
 7. **The approver enters short payment** (BUILT). **The owner fills in the missing joining dates before go-live** (9 of 13 active people have none, and the engine refuses a person without one). **One backup approver is named**, so approvals never wait on a single person (an owner step in Control Center).
 8. **Orders from before BOE One (the Google Sheets era) stay in the Sheets. An order counts here when its first confirmed payment falls on or after 1 December 2026.** LATER (piece 3 mapper and piece 4: the cut-off belongs in the rules, not in code).
 
-**To put piece 2 live** (the owner, in this order; none of it done yet):
-1. Merge PR #1072 (the engine) and then this pull request.
-2. Apply migration `20270831000000`, then `20270831000100` (`supabase db push --dry-run` first: only these two may be pending; confirm with `supabase migration list --linked` that `remote` is filled). They create new tables and insert four registration rows into the permission tables, so take a backup first.
-3. Apply the private `load-rules.sql` in the SQL editor (the real rules; decision 11).
-4. In Control Center → Access → Incentives, grant the permissions to the people who need them.
+**Two more decisions of 29 Nov 2026 (evening), for piece 3.** (a) **There is NO fixed pay day.** An incentive is paid when it is ready and the salesperson asks for it, so the screens say "Ready to be paid: ask for it when you want it" and show no date. A request-payment flow, who pays it and how it is recorded belong to piece 4. (b) **The scheme's words stay** (band, cap, credit), each explained in one line on screen and on the How it works page; the owner left the wording to Claude.
 
-Applying early is safe (the module is hidden and nobody holds a permission), but until piece 3 adds screens nothing is reachable by staff, so the migrations may wait until piece 3 is ready. **Pieces 3 to 6 must keep every real figure out of git** (decision 9).
+**To put it live** (state at 29 Nov 2026, 22:20 IST):
+1. DONE: PR #1072 merged 21:22 IST, PR #1073 merged 22:11 IST, production deployment succeeded.
+2. DONE: both migrations applied to production at 22:15 IST (see section 4).
+3. THE OWNER: apply the private `load-rules.sql` in the SQL editor (the real rules; decision 11). Until then every month reads "not live".
+4. THE OWNER: add the missing joining dates (9 of 13 active people have none; the page says so in words) and grant the Incentives permissions in Control Center → Access → Incentives to the people who need them.
+5. Merge the piece 3a pull request (no migration, nothing changes for anybody who holds no grant).
+
+Nothing is reachable by staff until step 4: the module is hidden and nobody holds a permission. **Pieces 3 to 6 must keep every real figure out of git** (decision 9).
 
 **Not in the engine, by design or for later:**
 - The spec's "junior's full order counts towards own target and band" toggle: the spec does not say what the alternative is, so only the default (full order counts) exists. Ask before adding.
