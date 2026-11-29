@@ -4,6 +4,14 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-11-29 — Sales Incentives: the calculation engine, piece 1 of 6 (branch `feat/incentive-engine`; PR pending; code only, no SQL) · migrations: none
+
+- **Why.** Owner, 29 Nov 2026: build the Sales Incentive module from his spec and start with the engine. The spec stays outside the repository, and so do the real numbers (the repository is public and the scheme is pay information): owner chose "keep numbers out of git". Plan of six pull requests agreed; this is the first.
+- **What.** `src/lib/incentive/`: the pure function `calculateMonth` (one employee, one sales month: structure, tenure year, target, band, per-order cap, target absorbed oldest order first, client-type %, junior multiplier, senior credit, half-up rounding to the rupee), its types, a fictional example rule set (`exampleRules.ts`, invented figures) and 54 tests built on it. The real scheme and a private copy of the spec's ten cases live outside git, in `BOE-Development\private\incentive\`. Money is integer paise, rates are basis points, products are BigInt.
+- **Nothing is wired.** No page, route, table, permission, notification or launcher card; nothing imports the engine, so production behaviour is unchanged. New dossier `modules/32-incentives.md` (where the engine deliberately differs from the spec's pseudo-code, and the owner answers still owed).
+- **Proof.** The spec's ten cases pass exactly on the real scheme (private check) and the same ten scenarios pass on the fictional one in the repo, with every expected value derived by hand; five deliberate engine bugs each fail the suite; `tsc`, ESLint and the test-discovery guard are clean. `next build` not run locally (nothing in the app imports the engine); CI's Vercel build covers it.
+- **Rollback.** Delete `src/lib/incentive/` and the dossier; nothing depends on them.
+
 ## 2026-11-29 — Pricing: taught cases that are behind Rates are listed, with Re-price and Keep as taught (branch `feat/reprice-list`; PR #1070, merged as `b3a41926` 2026-11-29 16:51 IST, production deployment succeeded 16:53 IST; SQL: one column added and two new functions, migration 20270830000100 APPLIED 2026-11-29 16:18 IST after a verified backup) · migration `20270830000100_pricing_training_reprice` (APPLIED 2026-11-29 16:18 IST)
 
 - **Why.** Owner, 29 Nov 2026, "Yes, start it" (part 2 of the plan; part 1 was #1065): when a rate on the Rates page changes, a taught case that follows it must be re-priced on purpose, not silently. He answered the open questions: a re-priced case is submitted straight away so the estimator learns it, and "Keep as taught" lasts until that rate changes again.
