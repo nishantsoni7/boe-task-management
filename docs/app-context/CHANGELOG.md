@@ -4,6 +4,14 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-11-29 — Sales Incentives: the calculation engine, piece 1 of 6 (branch `feat/incentive-engine`; PR #1072; code only, no SQL) · migrations: none
+
+- **Why.** Owner, 29 Nov 2026: build the Sales Incentive module from his spec and start with the engine. The spec stays outside the repository, and so do the real numbers (the repository is public and the scheme is pay information): owner chose "keep numbers out of git". Plan of six pull requests agreed; this is the first.
+- **What.** `src/lib/incentive/`: the pure function `calculateMonth` (one employee, one sales month: structure, tenure year, target, band, per-order cap, target absorbed oldest order first, client-type %, junior multiplier, senior credit, half-up rounding to the rupee), its types, a fictional example rule set (`exampleRules.ts`, invented figures) and 54 tests built on it. The real scheme and a private copy of the spec's ten cases live outside git, in `BOE-Development\private\incentive\`. Money is integer paise, rates are basis points, products are BigInt.
+- **Nothing is wired.** No page, route, table, permission, notification or launcher card; nothing imports the engine, so production behaviour is unchanged. New dossier `modules/32-incentives.md` (where the engine deliberately differs from the spec's pseudo-code, and the owner answers still owed).
+- **Proof.** The spec's ten cases pass exactly on the real scheme (private check) and the same ten scenarios pass on the fictional one in the repo, with every expected value derived by hand; five deliberate engine bugs each fail the suite; `tsc`, ESLint and the test-discovery guard are clean. `next build` not run locally (nothing in the app imports the engine); CI's Vercel build covers it.
+- **Rollback.** Delete `src/lib/incentive/` and the dossier; nothing depends on them.
+
 ## 2026-11-29 — Attendance machine: the start date moves from 1 November to 1 December 2026, and the office staff's Machine IDs become their ERP codes (branch `fix/machine-attendance-starts-1-dec`; PR pending) · no migration, no SQL in the code
 
 - **Why.** Owner, 29 Nov 2026: the office staff have not punched on the new machine since 8 Nov and are being re-registered under the ERP's employee codes; the machine counts as the attendance source from 1 Dec ("new machine only" for everyone in BOE). The merge of the old and new machine for November is a separate, later decision.
