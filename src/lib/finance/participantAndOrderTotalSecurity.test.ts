@@ -1390,7 +1390,7 @@ describe('the applied migrations are frozen', () => {
       '20270829000000_pricing_part_rates.sql',
       // Pricing: the standard sizes (new closed tables pricing_standards and pricing_standard_history, a history trigger and four functions; the list is readable by Quotations people; no existing table, function or row changes). APPLIED 2026-11-29 11:22 IST.
       '20270829000100_pricing_standards.sql',
-      // Pricing: a taught row can follow an entry of Rates (one nullable column rate_key on pricing_training_lines; pricing_training_save re-created with it, same signature and grants; no row changes).
+      // Pricing: a taught row can follow an entry of Rates (one nullable column rate_key on pricing_training_lines; pricing_training_save re-created with it, same signature and grants; no row changes). APPLIED 2026-11-29 14:58 IST.
       '20270830000000_pricing_training_rate_key.sql',
     ])
   })
@@ -1993,7 +1993,7 @@ describe('the applied migrations are frozen', () => {
       '20270829000000_pricing_part_rates.sql',
       // Pricing: the standard sizes (new closed tables pricing_standards and pricing_standard_history, a history trigger and four functions; the list is readable by Quotations people; no existing table, function or row changes). APPLIED 2026-11-29 11:22 IST.
       '20270829000100_pricing_standards.sql',
-      // Pricing: a taught row can follow an entry of Rates (one nullable column rate_key on pricing_training_lines; pricing_training_save re-created with it, same signature and grants; no row changes).
+      // Pricing: a taught row can follow an entry of Rates (one nullable column rate_key on pricing_training_lines; pricing_training_save re-created with it, same signature and grants; no row changes). APPLIED 2026-11-29 14:58 IST.
       '20270830000000_pricing_training_rate_key.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been

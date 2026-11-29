@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `9293efaf` — Merge remote-tracking branch 'origin/main' into feat/rows-follow-rates
-- Commits on this branch: 1628
+- Commit: `6d379e44` — Pricing: a taught row can follow an entry of Rates, and a quotation's taught price follows today's rates (#1065)
+- Commits on this branch: 1625
 - Pages (`page.tsx`): 212   API routes (`route.ts`): 226
 - Migrations: 511 (first `20260530_create_positions.sql`, latest `20270830000000_pricing_training_rate_key.sql`)
 - Tables ever created: 278 (dropped at some point: 8)   SQL functions: 1122   Enums: 0
@@ -14,14 +14,11 @@
 
 ## Latest 25 commits
 
-- `9293efaf` 2026-11-29 Merge remote-tracking branch 'origin/main' into feat/rows-follow-rates
+- `6d379e44` 2026-11-29 Pricing: a taught row can follow an entry of Rates, and a quotation's taught price follows today's rates (#1065)
+- `43b85f6c` 2026-11-29 Docs: #1064 merged and live (2026-11-29 14:45 IST), the owner's 19 standards saved (#1067)
 - `aaba21fc` 2026-11-29 Pricing: the Save box on Standards and Rates is no longer cut off (no SQL) (#1064)
-- `dd3a0eeb` 2026-11-29 Merge remote-tracking branch 'origin/main' into feat/rows-follow-rates
 - `0feb66df` 2026-11-29 Docs: #1063 merged and live (2026-11-29 14:17 IST) (#1066)
-- `c9739047` 2026-11-29 Merge main into feat/rows-follow-rates (docs only: changelog, rows 24 and 29, dossier 24, inventory)
 - `9c36be4b` 2026-11-29 Pricing: each page in the left menu has its own icon (#1063)
-- `f26b9620` 2026-11-29 Merge main into feat/rows-follow-rates (docs only: changelog, row 29, inventory)
-- `3903a583` 2026-11-29 Pricing: a taught row can follow an entry of Rates, and a quotation's taught price follows today's rates
 - `2fb0b391` 2026-11-29 Docs: #1061 merged and live (2026-11-29 13:42 IST) (#1062)
 - `e1e993ed` 2026-11-29 Quotations: typing in one product no longer redraws all the others (#963 brought to main) (#1061)
 - `0d8ce39b` 2026-11-29 Docs: the database and hosting moved from Tokyo to Mumbai (29 Nov 2026) (#1060)
@@ -39,6 +36,9 @@
 - `d36b8544` 2026-11-28 Docs: #1049 merged and live (2026-11-28 19:52 IST) (#1051)
 - `e8bd53dc` 2026-11-28 Modules: All modules names are never cut (tiles never narrower than their names need) (#1049)
 - `bd289e59` 2026-11-28 Docs: #1047 merged and live (2026-11-28 17:13 IST) (#1048)
+- `ec4bd550` 2026-11-28 Loading screen on every move to another page, and a thin bar while a first read is slow (#1047)
+- `1faf540b` 2026-11-28 Docs: #1045 merged and live (2026-11-28 16:52 IST) (#1046)
+- `c4710d87` 2026-11-28 Quotations: no second red line inside the Price and Quantity boxes when focused (#1045)
 
 ## Pages by top-level area
 
