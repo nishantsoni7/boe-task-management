@@ -1,0 +1,147 @@
+// Pricing > Rates, the chair's own rates (28 Nov 2026; 20270829000000), run for real in jsdom: the three groups, a price rise shown
+// before it is saved, "still right", adding and removing a rate, and who may change one.
+// Run: npm run test:file -- src/components/pricing/training/PartRates.dom.test.tsx
+import { mount } from '@/lib/testing/domHarness'
+import '@/lib/testing/cssModuleStub'
+import { afterEach, describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createElement } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { PartRates } from './PartRates'
+import type { PartRate } from '@/lib/pricing/partRates'
+
+let cleanup: (() => void) | null = null
+afterEach(() => { cleanup?.(); cleanup = null })
+
+const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString()
+const R = (key: string, name: string, detail: string, unit: string, grp: PartRate['grp'], rate: number, daysAgo = 5, seeded = true): PartRate =>
+  ({ key, name, detail, unit, grp, seeded, rate, updated_at: iso(daysAgo), updated_by_name: null })
+const SEED: PartRate[] = [
+  R('struct_le40', 'Chair without arms', 'up to 40 pieces', 'each', 'structure', 1900), R('struct_gt40', 'Chair without arms', 'above 40 pieces', 'each', 'structure', 1700),
+  R('struct_arm', 'Armchair', 'any number of pieces', 'each', 'structure', 2200),
+  R('cane', 'Cane weaving', 'by area of the panel', 'per sq ft', 'parts', 350, 75), R('cushion', 'Seat cushion', 'chair', 'each', 'parts', 350),
+  R('uph_arm', 'Seat upholstery', 'armchair', 'each', 'parts', 650), R('polish', 'Polish', 'chair without arms', 'each', 'parts', 450),
+  R('polish_arm', 'Polish', 'armchair', 'each', 'parts', 700), R('caps', 'Brass caps', 'four on a chair', 'each', 'parts', 100),
+  R('misc', 'Miscellaneous', 'standard for every chair', 'per chair', 'parts', 200),
+  R('oh', 'Overhead (factory expense)', 'chairs, on the cost', '%', 'percent', 20), R('mg', 'Margin', 'chairs, on the cost', '%', 'percent', 20),
+]
+
+async function open(o: { may?: boolean; rows?: PartRate[]; error?: { code?: string; message: string } } = {}) {
+  const calls: { fn: string; args: Record<string, unknown> }[] = []
+  const client = { rpc: async (fn: string, args: Record<string, unknown>) => {
+    calls.push({ fn, args })
+    if (fn === 'pricing_part_rates_list') return o.error ? { data: null, error: o.error } : { data: o.rows ?? SEED, error: null }
+    return { data: null, error: null }
+  } }
+  const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false }, mutations: { gcTime: Infinity } } })
+  const ui = mount(createElement(QueryClientProvider, { client: qc }, createElement(PartRates, { ready: true, may: o.may ?? true, client: client as never })))
+  cleanup = () => ui.unmount()
+  // The list arrives a moment after the mount; wait for it (or for the refusal) so no test depends on timing.
+  for (let i = 0; i < 20 && !/Cane, cushion|being set up/.test(ui.text()); i++) await ui.settle()
+  return { ui, calls }
+}
+const field = (ui: ReturnType<typeof mount>, label: string) => ui.one<HTMLInputElement>(`input[aria-label="${label}"]`)
+
+describe('the chair rates on the Rates page', () => {
+  test('shows the three groups with the rates in your notes, and no remove button on a rate the recipe reads', async () => {
+    const { ui } = await open()
+    await ui.settle()
+    const text = ui.text()
+    for (const s of ['Wooden chair structure', 'Cane, cushion, polish and fittings', 'Starting percentages for a chair', 'Armchair', 'Brass caps', 'Miscellaneous', 'Overhead (factory expense)']) assert.ok(text.includes(s), s)
+    assert.equal(field(ui, 'Cane weaving, by area of the panel, rate in rupees').value, '350')
+    assert.equal(field(ui, 'Margin, chairs, on the cost, percentage').value, '20')
+    assert.equal(ui.all('button[aria-label^="Remove"]').length, 0)
+  })
+
+  test('a rate not reviewed for 60 days is due, with "Still right", which saves it unchanged', async () => {
+    const { ui, calls } = await open()
+    await ui.settle()
+    assert.match(ui.text(), /due for review \(every 60 days\)/)
+    ui.click(ui.button('Still right'))
+    await ui.settle(); await ui.settle()
+    assert.deepEqual(calls.find(c => c.fn === 'pricing_part_rate_save')?.args, { p_key: 'cane', p_name: null, p_detail: null, p_unit: null, p_rate: 350 })
+  })
+
+  test('typing a higher cane rate shows what it does to a chair like Chair #3 before anything is saved', async () => {
+    const { ui, calls } = await open()
+    await ui.settle()
+    ui.type(field(ui, 'Cane weaving, by area of the panel, rate in rupees'), '380')
+    const text = ui.text()
+    assert.match(text, /What this changes/)
+    assert.match(text, /₹350 per sq ft → ₹380 per sq ft/)
+    assert.match(text, /₹4,795 → ₹4,858/)
+    assert.match(text, /\+₹63/)
+    assert.match(text, /Was ₹350 per sq ft · not saved yet/)
+    assert.equal(calls.filter(c => c.fn === 'pricing_part_rate_save').length, 0)
+  })
+
+  test('Save writes the changed rate by its key; Cancel puts it back and writes nothing', async () => {
+    const { ui, calls } = await open()
+    await ui.settle()
+    ui.type(field(ui, 'Cane weaving, by area of the panel, rate in rupees'), '380')
+    ui.click(ui.button('Cancel'))
+    assert.ok(!/What this changes/.test(ui.text()))
+    assert.equal(field(ui, 'Cane weaving, by area of the panel, rate in rupees').value, '350')
+    assert.equal(calls.filter(c => c.fn === 'pricing_part_rate_save').length, 0)
+    ui.type(field(ui, 'Cane weaving, by area of the panel, rate in rupees'), '380')
+    ui.click(ui.button('Save rate'))
+    await ui.settle(); await ui.settle()
+    assert.deepEqual(calls.filter(c => c.fn === 'pricing_part_rate_save').map(c => c.args), [{ p_key: 'cane', p_name: null, p_detail: null, p_unit: null, p_rate: 380 }])
+    assert.match(ui.text(), /Cane weaving, by area of the panel is now ₹380 per sq ft/)
+  })
+
+  test('a rate the recipe does not use says so, and a rate that is not a number is refused', async () => {
+    const { ui, calls } = await open()
+    await ui.settle()
+    ui.type(field(ui, 'Brass caps, four on a chair, rate in rupees'), '120')
+    assert.match(ui.text(), /does not use this rate, so it stays ₹4,795/)
+    ui.click(ui.button('Cancel'))
+    ui.type(field(ui, 'Cane weaving, by area of the panel, rate in rupees'), 'abc')
+    ui.type(field(ui, 'Polish, chair without arms, rate in rupees'), '460')
+    ui.click(ui.button('Save rate'))
+    await ui.settle()
+    assert.match(ui.text(), /must be a number above zero/)
+    assert.equal(calls.filter(c => c.fn === 'pricing_part_rate_save').length, 0)
+  })
+
+  test('adds a rate by name and unit', async () => {
+    const { ui, calls } = await open()
+    await ui.settle()
+    ui.type(ui.one<HTMLInputElement>('input[placeholder="e.g. Foam"]'), 'Foam')
+    ui.type(ui.one<HTMLInputElement>('input[placeholder="Rate"]'), '120')
+    ui.click(ui.button('Add'))
+    await ui.settle(); await ui.settle()
+    assert.deepEqual(calls.find(c => c.fn === 'pricing_part_rate_save')?.args, { p_key: null, p_name: 'Foam', p_detail: '', p_unit: 'each', p_rate: 120 })
+  })
+
+  test('says when the name is already listed, and writes nothing', async () => {
+    const { ui, calls } = await open({ rows: [...SEED, R('x_foam', 'Foam', '', 'each', 'parts', 120, 5, false)] })
+    await ui.settle()
+    ui.type(ui.one<HTMLInputElement>('input[placeholder="e.g. Foam"]'), 'foam')
+    ui.type(ui.one<HTMLInputElement>('input[placeholder="Rate"]'), '130')
+    ui.click(ui.button('Add'))
+    await ui.settle()
+    assert.match(ui.text(), /foam is already listed/)
+    assert.equal(calls.filter(c => c.fn === 'pricing_part_rate_save').length, 0)
+  })
+
+  test('a rate the owner added can be removed; people without Create see the rates as text, with no boxes or buttons', async () => {
+    const { ui, calls } = await open({ rows: [...SEED, R('x_foam', 'Foam', '', 'each', 'parts', 120, 5, false)] })
+    await ui.settle()
+    ui.click(ui.one('button[aria-label="Remove Foam"]'))
+    await ui.settle(); await ui.settle()
+    assert.deepEqual(calls.find(c => c.fn === 'pricing_part_rate_remove')?.args, { p_key: 'x_foam' })
+    ui.unmount()
+    const read = await open({ may: false })
+    await read.ui.settle()
+    assert.match(read.ui.text(), /₹350 per sq ft/)
+    assert.equal(read.ui.all('input').length, 0)
+    assert.ok(!/Still right|Add a rate/.test(read.ui.text()))
+  })
+
+  test('before the database part is applied it says so instead of an empty page', async () => {
+    const { ui } = await open({ error: { code: 'PGRST202', message: 'Could not find the function public.pricing_part_rates_list' } })
+    await ui.settle()
+    assert.match(ui.text(), /being set up: their database part has not been applied yet/)
+  })
+})

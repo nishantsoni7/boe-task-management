@@ -31,7 +31,7 @@ export function ratesDueCard(due: readonly DueRate[]): WorkCard[] {
     key: itemKeys.work('rates-due', due.map(d => `${d.kind}/${d.name}`).join('|'), String(due.length)),
     label: `Rates to review · ${due.length}`,
     brief: names,
-    detail: `Steel every ${REVIEW_DAYS.metal} days, wood every ${REVIEW_DAYS.wood}. "Still right" keeps a rate as it is.`,
+    detail: `Steel every ${REVIEW_DAYS.metal} days, chair rates such as cane and cushion every ${REVIEW_DAYS.part}, wood every ${REVIEW_DAYS.wood}. "Still right" keeps a rate as it is.`,
     action: 'Review rates',
     href: '/pricing/woods',
   }]

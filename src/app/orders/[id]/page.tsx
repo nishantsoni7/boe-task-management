@@ -22,7 +22,6 @@ import {
   OrderPaymentListDialog,
   OrderSummaryPanel,
   ADD_PAYMENT_ACTION_LABEL,
-  PAYMENT_SECTION_TITLE,
   PaymentSummaryFigures,
   SECTION_HEADER_STYLE,
   SectionSkeleton,
@@ -31,6 +30,8 @@ import {
   type OrderActivityItem,
 } from './OrderWorkspace'
 import { OrderDatesTimelineCard, OrderInternalDetailsCard, OrderStatusStrip } from './OrderRedesign'
+import { OrderDetailSections, OrderTermsAndMoney, type SectionKey, type SectionRequest } from './OrderDetailSections'
+import { orderBarGates } from '@/lib/orders/orderBarGates'
 import { orderDatesTimeline } from '@/lib/orders/orderDatesTimeline'
 import { firstPiMilestones } from '@/lib/orders/orderPiMilestones'
 import { isKeyActivityEvent, isMainActivityEvent } from '@/lib/orders/orderActivityImportance'
@@ -60,7 +61,6 @@ import {
   type WorkspaceTone,
 } from '@/lib/orders/orderWorkspace'
 import {
-  ORDER_COMMERCIAL_TITLE,
   orderCommercialLines,
   orderStoredCommercialLines,
 } from '@/lib/orders/orderCommercial'
@@ -924,6 +924,8 @@ export default function OrderDetailPage() {
    * draws no marks at all.
    */
   const [newSince, setNewSince] = useState<string | null>(null)
+  /** The facts line's request to scroll to a section below the products (the Advance cell asks for Payment). */
+  const [sectionRequest, setSectionRequest] = useState<SectionRequest | null>(null)
   const [handoffReady, setHandoffReady] = useState(false)
   const changeRequestsRef = useRef<HTMLDivElement | null>(null)
   // The startup gate's resolver, parked here by the startup path and released
@@ -3313,7 +3315,19 @@ export default function OrderDetailPage() {
     />
   )
 
-  // PENDENCIES (the former Fabric & Finish card), the third column of the top band (owner, 2026-10-26).
+  // ══ THE FACTS LINE AND THE OPEN DETAIL SECTIONS (Nitish / Operations, 24 Nov 2026; owner, 25 Nov 2026) ══
+  // The line under the order number says the facts that decide whether production can
+  // start; the sections below the products carry everything else, all open. The two gates
+  // on the line are WORDED by lib/orders/orderBarGates from values this page already
+  // holds: nothing here formats or derives a figure.
+  const scrollToSection = (key: SectionKey) => setSectionRequest(r => ({ key, nonce: (r?.nonce ?? 0) + 1 }))
+  const barGates = orderBarGates({
+    advance,
+    dueDate: order.due_date ? fmtDate(order.due_date) : null,
+    daysToDue: datesTimeline.daysToDue,
+  })
+
+  // PENDENCIES (the former Fabric & Finish card): at the foot of Internal details and terms (owner, 25 Nov 2026).
   const pendenciesCard = (
   <OrderFabricFinishCard
     standing={approvalView}
@@ -3328,114 +3342,120 @@ export default function OrderDetailPage() {
   />
   )
 
-  // PAYMENT, NOW BESIDE DOCUMENTS (owner, 2026-10-26): same card, same figures, same buttons —
-  // only where it is drawn changed.
-  const paymentCard = (
-          <div className="order-docs-pay">
-            {/* ══ 5. PAYMENT ══
-                THE ONLY PAYMENT SURFACE ON THE PAGE, and four lines long.
+  // PAYMENT, IN ITS OWN OPEN SECTION (owner, 25 Nov 2026; beside Documents from 2026-10-26 to 24 Nov): the same
+  // figures, the same buttons, the same dialogs. Only where it is drawn changed: the heading's controls go in the
+  // section's heading, the figures in its body, and the "Payment plan" link that used to be a row of its own
+  // between the products and the details sits next to the heading (same gate, same page).
+  const showPaymentPlanLink = !!order.source_order_submission_id && ordersCaps.canViewPaymentPlan && !viewAsUserId
+  const paymentActions = (
+    <>
+      {showPaymentPlanLink && (
+        <button type="button" className="order-section-link" onClick={() => router.push(`/orders/${order.id}/payment-plan`)}>
+          Payment plan <span aria-hidden="true">→</span>
+        </button>
+      )}
+      {/* ── Add payment ──
+          A DOOR INTO FINANCE’S OWN ENTRY FORM, and nothing else. It opens record_payment_with_allocations’
+          one flow, seeded with this Order, and this page contains no payment form, no validation and no
+          write of its own.
 
-                IT USED TO BE THE TALLEST SECTION HERE. A headline, two metric
-                blocks, a bar, a legend naming the bar's three shares, a grid of
-                three more captioned figures — one of which was the order value the
-                headline had just stated and another the sum of the two metrics —
-                and, underneath all of it, a permanently open table of every payment
-                with a paragraph explaining the table. The same rupees were on the
-                screen up to three times.
+          DRAWN ON THE SAME RULE FINANCE DRAWS ITS OWN Record Payment button on — finance.allocate with
+          module entry — plus the Order not being cancelled, which the RPC refuses anyway. A reader without
+          it is offered no control at all, not a disabled one: the RPC would refuse them and a dead button
+          only asks them to find that out. */}
+      {recordsReady && mayRecordPayment && (
+        <button type="button" onClick={() => setRecordingPayment(true)} className="boe-btn boe-btn-ghost order-section-btn">
+          {ADD_PAYMENT_ACTION_LABEL}
+        </button>
+      )}
+    </>
+  )
+  const paymentBody = (
+    <div className="order-docs-pay">
+      {/* ══ PAYMENT ══
+          THE ONLY PAYMENT SURFACE ON THE PAGE. A reader asks how much is verified (the headline, and the
+          Verified button), how much is with Finance (the Awaiting verification button), how much remains
+          (the Balance line) and what share that is (the headline percentage). The per-payment rows are
+          behind the two buttons.
 
-                WHAT A READER ASKS, AND WHERE EACH ANSWER IS NOW: how much is
-                verified (the headline, and the Verified button); how much is with
-                Finance (the Awaiting verification button); how much remains (the
-                Balance line); what share that is (the headline percentage). The
-                per-payment rows are behind the two buttons, which is where somebody
-                who wants them goes and where nobody else has to scroll past them.
+          EVERY FIGURE IS STILL buildOrderFinancePosition'S. No amount, no percentage, no status rule and
+          no allocation rule changed here. */}
+      {/* WHAT FINANCE JUST RECORDED, above the figures it changed. It names the payment and says plainly
+          that verification has not happened — recording money is not the same as its having arrived, and
+          this page must not let the two read alike. */}
+      {paymentNotice && (
+        <div className="order-pay-notice" role="status">
+          <span>{paymentNotice}</span>
+          <button
+            type="button"
+            onClick={() => setPaymentNotice(null)}
+            aria-label="Dismiss"
+            style={{
+              background: 'none', border: 'none', cursor: 'pointer',
+              color: colors.muted, fontSize: '14px', lineHeight: 1, padding: 0,
+            }}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      <PaymentSummaryFigures
+        finance={finance}
+        loaded={recordsReady}
+        onOpenList={setPaymentList}
+        facts={orderPaymentFacts({
+          orderValue: finance.orderValue,
+          advance,
+          formatMoney,
+        })}
+      />
+      {/* THE 40% ADVANCE ON THE AMENDED VALUE (20270116000000): stated here, with the rest of the payment
+          position, and nowhere above. */}
+      <AdvanceGatePanel
+        readiness={advance}
+        versionNumber={mainPi.kind === 'ready' ? mainPi.version.versionNumber : null}
+        isAdmin={mayApproveBelowAdvance}
+        approverName={advance?.exception?.approved_by ? piNames.get(advance.exception.approved_by) ?? null : null}
+        formatWhen={iso => (iso ? fmtDateTime(iso) : '—')}
+        onApprove={async reason => {
+          const { error } = await supabase.rpc('approve_order_advance_exception', { p_order_id: id, p_reason: reason })
+          if (!error) await reloadOrderRow()
+          return { error }
+        }}
+      />
+    </div>
+  )
 
-                EVERY FIGURE IS STILL buildOrderFinancePosition'S. No amount, no
-                percentage, no status rule and no allocation rule changed here. */}
-            <PiCard>
-              <PiCardHeader
-                title={PAYMENT_SECTION_TITLE}
-                style={SECTION_HEADER_STYLE}
-                right={recordsReady ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    {/* ── Add payment ──
-                        A DOOR INTO FINANCE’S OWN ENTRY FORM, and nothing else. It
-                        opens record_payment_with_allocations’ one flow, seeded with
-                        this Order, and this page contains no payment form, no
-                        validation and no write of its own.
-
-                        DRAWN ON THE SAME RULE FINANCE DRAWS ITS OWN Record Payment
-                        button on — finance.allocate with module entry — plus the
-                        Order not being cancelled, which the RPC refuses anyway. A
-                        reader without it is offered no control at all, not a
-                        disabled one: the RPC would refuse them and a dead button
-                        only asks them to find that out.
-
-                        UNCHANGED IN THIS PASS: the same gate, the same label, the
-                        same modal, the same refresh. Only the payment COUNT that
-                        used to sit beside it has gone — each figure now states its
-                        own count on its own button. */}
-                    {mayRecordPayment && (
-                      <button
-                        type="button"
-                        onClick={() => setRecordingPayment(true)}
-                        className="boe-btn boe-btn-ghost"
-                        style={{ padding: '4px 11px', fontSize: '12px', flexShrink: 0 }}
-                      >
-                        {ADD_PAYMENT_ACTION_LABEL}
-                      </button>
-                    )}
-                  </div>
-                ) : undefined}
+  // INTERNAL DETAILS AND TERMS (Pendencies at its foot) BESIDE THE COMMERCIAL BREAKDOWN: the foot of the Products card
+  // (owner, 25 Nov 2026). Drawn once, inside the products wrapper when there are products, else as a card of its own.
+  const productsShown = !!piProductsCard || (!handoffReady && !!order.source_order_submission_id)
+  const termsAndMoney = (
+    <OrderTermsAndMoney
+      attached={productsShown}
+      terms={(handoffReady || !order.source_order_submission_id) ? (
+              <OrderInternalDetailsCard
+                title={ORDER_INTERNAL_DETAILS_TITLE}
+                rows={piInternalRows}
+                termsPoints={commercialTermsPoints(piTerms.terms)}
+                sample={{
+                  value: sampleType,
+                  canEdit: mayRecordApproval && order.status !== 'cancelled',
+                  saving: sampleSaving,
+                  failure: sampleError,
+                  onChange: next => { void changeSampleType(next) },
+                }}
               />
-              <div style={{ padding: '11px 16px 13px' }}>
-                {/* WHAT FINANCE JUST RECORDED, above the figures it changed. It
-                    names the payment and says plainly that verification has not
-                    happened — recording money is not the same as its having
-                    arrived, and this page must not let the two read alike. */}
-                {paymentNotice && (
-                  <div className="order-pay-notice" role="status">
-                    <span>{paymentNotice}</span>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentNotice(null)}
-                      aria-label="Dismiss"
-                      style={{
-                        background: 'none', border: 'none', cursor: 'pointer',
-                        color: colors.muted, fontSize: '14px', lineHeight: 1, padding: 0,
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
+            ) : <SectionSkeleton rows={3} label="Loading internal details" />}
+      pendencies={pendenciesCard}
+      totals={(
+              <div className="order-commercial">
+                <OrderCommercialBreakdown lines={commercialLines} embedded />
+                {!handoffReady && order.source_order_submission_id && (
+                  <div style={{ marginTop: '10px' }}><SkeletonBlock w="100%" h={92} /></div>
                 )}
-                <PaymentSummaryFigures
-                  finance={finance}
-                  loaded={recordsReady}
-                  onOpenList={setPaymentList}
-                  facts={orderPaymentFacts({
-                    orderValue: finance.orderValue,
-                    advance,
-                    formatMoney,
-                  })}
-                />
-                {/* THE 40% ADVANCE ON THE AMENDED VALUE (20270116000000): stated here,
-                    with the rest of the payment position, and nowhere above. */}
-                <AdvanceGatePanel
-                  readiness={advance}
-                  versionNumber={mainPi.kind === 'ready' ? mainPi.version.versionNumber : null}
-                  isAdmin={mayApproveBelowAdvance}
-                  approverName={advance?.exception?.approved_by ? piNames.get(advance.exception.approved_by) ?? null : null}
-                  formatWhen={iso => (iso ? fmtDateTime(iso) : '—')}
-                  onApprove={async reason => {
-                    const { error } = await supabase.rpc('approve_order_advance_exception', { p_order_id: id, p_reason: reason })
-                    if (!error) await reloadOrderRow()
-                    return { error }
-                  }}
-                />
               </div>
-            </PiCard>
-          </div>
+            )}
+    />
   )
 
   return (
@@ -3550,6 +3570,20 @@ export default function OrderDetailPage() {
             its right. They replaced the Operations review card, whose facts the
             strip, the Production row and the Documents box already state. The
             notification and action-queue links land on this strip. */}
+        {/* THE FACTS LINE (owner, 25 Nov 2026: "too many boxes and cards on top ... classy and professional"):
+            ERP, Production, Order type, Due and Advance are ONE line of plain text under the order number,
+            not cells. Under it, ONE card (.order-top) holds the notices as quiet rows and the PI card
+            (columns, then the Sales highlight and the Notes) ruled by single lines; nothing inside it is a card. */}
+        <OrderStatusStrip
+          erp={{ label: summaryView.sales.production.label, tone: summaryView.sales.production.tone, line: summaryView.sales.production.line }}
+          production={{ label: STATUS_META[order.status]?.label ?? order.status, tone: statusTone }}
+          isSample={sampleType === 'sample_order'}
+          sampleLabel={sampleType ? SAMPLE_TYPE_LABEL[sampleType] : null}
+          fullNote={sampleType === 'sampling_needed' ? 'sampling first' : null}
+          bar={{ ...barGates, onOpen: scrollToSection }}
+        />
+
+        <div className="order-top">
         <OrderAttentionBar
           id={operationsReviewOpen ? OPERATIONS_REVIEW_ANCHOR : undefined}
           items={attention}
@@ -3607,74 +3641,8 @@ export default function OrderDetailPage() {
           ) : undefined}
         />
 
-        <OrderStatusStrip
-          erp={{ label: summaryView.sales.production.label, tone: summaryView.sales.production.tone, line: summaryView.sales.production.line }}
-          production={{ label: STATUS_META[order.status]?.label ?? order.status, tone: statusTone }}
-          isSample={sampleType === 'sample_order'}
-          sampleLabel={sampleType ? SAMPLE_TYPE_LABEL[sampleType] : null}
-          fullNote={sampleType === 'sampling_needed' ? 'sampling first' : null}
-          dispatch={dispatchLedger && dispatchLedger.ordered > 0 ? {
-            text: `${dispatchLedger.dispatched.toLocaleString('en-IN')} of ${dispatchLedger.ordered.toLocaleString('en-IN')} pcs`,
-            percent: dispatchLedger.percent,
-            onOpen: () => {
-              switchProductView('dispatch')
-              document.getElementById('order-products')?.scrollIntoView({ block: 'start' })
-            },
-          } : null}
-        />
-
-        {/* ══ 1b. THE ORDER HIGHLIGHT (20270210000000) ══
-            The internal remark Sales wrote on the PI before approval, read from
-            that PI row under this viewer's own RLS, in its own failure-tolerant
-            query. Labelled internal; never on a client document. Nothing is
-            drawn when there is none. */}
-        <OrderHighlightRemark
-          supabase={supabase}
-          submissionId={order.source_order_submission_id ?? null}
-          refreshKey={order.updated_at}
-        />
-
-        {/* ══ 2. THE SUMMARY PANEL ══
-            THREE GROUPS, ONE SURFACE, in the order a reader asks them: who the
-            client is and what the order is worth; who owns the sale and
-            whether production has been aligned; and the dates.
-
-            IT ABSORBED Record information. The salesperson, the lead source
-            and production used to sit in their own block BELOW the payment
-            section, which meant a reader told "Production not aligned" by the
-            attention strip had to scroll past the money to find the field that
-            said so. They are in group 2 now, from the same columns and the
-            same builder, and that block is gone.
-
-            THE CLIENT'S CONTACT IS NEW TO THIS PAGE and to nothing else: it is
-            the number the approved PI already carried and the PI card already
-            printed, resolved by that card's own builder.
-
-            THE ORIGINATING REQUEST NUMBER AND THE AUDIT TIMESTAMPS ARE STILL
-            OFF THE PAGE, for the reason they left it: nobody plans against
-            either.
-
-            RAISED BY IS NOT DRAWN. A DISPLAY REMOVAL ONLY: orders.requested_by
-            is still read, still carried on the row, still the column the PI
-            revision rule reads to find the PI's owner, and the activity trail
-            still names who did what. Nothing was dropped from a select and
-            nothing was dropped from the database. */}
-        <OrderSummaryPanel
-          view={summaryView}
-          client={piHandoff.kind === 'ready' ? piHandoff.client : null}
-          pendenciesSlot={pendenciesCard}
-          datesSlot={(
-            <OrderDatesTimelineCard
-              title={SUMMARY_GROUP_TITLE.dates}
-              confirm={order.confirm_date ? fmtDate(order.confirm_date) : null}
-              upload={piFirstUploadedAtIso ? fmtDateTime(piFirstUploadedAtIso) : piUploadedAt}
-              approved={piApprovedAtIso ? fmtDateTime(piApprovedAtIso) : null}
-              due={order.due_date ? fmtDate(order.due_date) : null}
-              timeline={datesTimeline}
-              overdue={!!isOverdue}
-            />
-          )}
-        />
+        {/* ══ 2. THE CLIENT, THE DATES AND PENDENCIES have rows of their own below the products
+            (Nitish, 24 Nov 2026); the Order bar above carries what Operations needs of them. ══ */}
 
         {/* ══ 3. FABRIC & FINISH, THEN DOCUMENTS ══
             BOTH FULL WIDTH, STACKED. They used to share a two-thirds / one-third
@@ -3686,7 +3654,7 @@ export default function OrderDetailPage() {
             THE DOCUMENTS CARD ANSWERS TWO QUESTIONS, IN THIS ORDER: is anything
             changing (a panel drawn only when something is pending or rejected,
             each submission once, with its owner and this reader's one control),
-            and what is current (Main PI · V1 with its two dates and View PI, then
+            and what is current (PI · V1 with its two dates and View PI, then
             the accepted Design Files and Client PO, which open on a click).
 
             EVERY FORMER ACTION STILL HAS A ROUTE: Download PI and PI history in
@@ -3697,20 +3665,28 @@ export default function OrderDetailPage() {
             ADVANCE RECEIVED IS STILL GONE, and did not move: every figure it drew
             is in the Payment section below the products. */}
         <OrderDocumentsRow>
-          {paymentCard}
-          {/* ── Notes ──
-              OPERATIONAL CONTENT, and the one thing on Record Information that
-              was never metadata: somebody typed it about this Order for somebody
-              else to read. It keeps its own quiet block rather than following
-              that section out. */}
-          {order.notes && (
-            <section className="order-notes" aria-label="Order notes">
-              <div className="order-notes-head">Notes</div>
-              <div className="order-notes-body">{order.notes}</div>
-            </section>
-          )}
-
           <OrderDocumentsPanel
+            /* THE FOOTER OF THE PI CARD (Nitish / Operations, 24 Nov 2026): the internal remark Sales
+               wrote on the PI (read from that PI row under this viewer's own RLS, in its own
+               failure-tolerant query; labelled internal, never on a client document; nothing is drawn
+               when there is none) and the Order's notes (operational content: somebody typed it about
+               this Order for somebody else to read). They were two more cards above and below it. */
+            footer={(
+              <>
+                <OrderHighlightRemark
+                  supabase={supabase}
+                  submissionId={order.source_order_submission_id ?? null}
+                  refreshKey={order.updated_at}
+                  bare
+                />
+                {order.notes && (
+                  <section className="order-notes" aria-label="Order notes">
+                    <div className="order-notes-head">Notes</div>
+                    <div className="order-notes-body">{order.notes}</div>
+                  </section>
+                )}
+              </>
+            )}
             mainPi={mainPi}
             clientPo={clientPo}
             onDownload={v => { void openVersionFile(v, 'download') }}
@@ -3771,6 +3747,7 @@ export default function OrderDetailPage() {
             } : undefined}
           />
         </OrderDocumentsRow>
+        </div>
         {pendingUploadSettled && (
           <RunOnce run={() => {
             setPendingUpload(null)
@@ -3803,47 +3780,17 @@ export default function OrderDetailPage() {
             FULL CONTENT WIDTH and the most prominent operational section: nine
             columns need the whole width to show every permitted column without
             a horizontal scroll at ordinary desktop widths. */}
-        {(piProductsCard || (!handoffReady && order.source_order_submission_id)) && (
-          <div className="order-products">
+        {productsShown && (
+          <div className="order-products order-products--joined">
             {!handoffReady && order.source_order_submission_id && (
               <SectionSkeleton rows={4} label="Loading products" />
             )}
             {piProductsCard}
+            {termsAndMoney}
           </div>
         )}
 
-        {/* ══ 4b. PAYMENT PLAN ══ (20270428000000) Its own page (owner, 2026-10-29); the Order only links
-            to it, drawn only for holders of view_payment_plan. */}
-        {order.source_order_submission_id && ordersCaps.canViewPaymentPlan && !viewAsUserId && (
-          <button type="button" className="opp-entry" onClick={() => router.push(`/orders/${order.id}/payment-plan`)}>
-            <span className="opp-entry-text">
-              <strong>Payment plan</strong>
-              <span>What the client must pay before the next dispatch, and the dispatch lots</span>
-            </span>
-            <span className="opp-entry-go" aria-hidden="true">Open →</span>
-          </button>
-        )}
-
-        {/* ══ THE LOWER WORKSPACE ══
-            Everything that follows the product list: the record on the left,
-            the money on the extreme right. The commercial column is the ONLY
-            place on the page any of these figures appear. */}
-        <div className="order-lower">
-        <div className="order-lower-main">
-
-        {/* ══ ORDER RECORDS WAS HERE, AND EVERY FACT IT HELD IS STILL ON THIS
-            PAGE. It carried one thing: the source PI, named, with a Download.
-            The PI in force — which for a converted Order IS that document —
-            is the Main PI card in Current Status, with its own View, Download
-            and View history, all signed through the reader's own session.
-
-            NOTHING UNDERNEATH IT WAS TOUCHED. orders.source_order_submission_id
-            is unchanged and still frozen, the PI's own row, its files and its
-            version history are untouched, PI History still opens every version,
-            the merged chronology below still interleaves the PI's activity
-            trail, and the RLS door can_view_order_submission_via_order
-            (20260924000000) still stands. */}
-
+        {/* ══ NOTICES ABOUT THE PI ══ (unchanged: an Order says something about its PI, even when there is none to read) */}
         {/* EVERY ORDER SAYS SOMETHING ABOUT ITS PI. "This Order has no PI" and
             "the feature is not deployed" are indistinguishable from the
             outside, so the absence is stated rather than left silent. */}
@@ -3914,85 +3861,69 @@ export default function OrderDetailPage() {
           </div>
         )}
 
-        {/* ══ INTERNAL ORDER DETAILS AND GENERAL TERMS ══
-            The left column of the bottom band. Internal details were inside the
-            Documents card; they are their own card now. Activity moved under the
-            commercial breakdown on the right. */}
-        {(handoffReady || !order.source_order_submission_id) && (
-          <OrderInternalDetailsCard
-            title={ORDER_INTERNAL_DETAILS_TITLE}
-            rows={piInternalRows}
-            termsPoints={commercialTermsPoints(piTerms.terms)}
-            sample={{
-              value: sampleType,
-              canEdit: mayRecordApproval && order.status !== 'cancelled',
-              saving: sampleSaving,
-              failure: sampleError,
-              onChange: next => { void changeSampleType(next) },
-            }}
-          />
-        )}
-
-        </div>
-
-        {/* ══ 9. COMMERCIAL ══
-            THE EXTREME RIGHT, BELOW PRODUCTS, and THE ONLY PLACE ANY OF THESE
-            FIGURES APPEAR. A `Product value` / `Order value` totals block used
-            to sit above the breakdown and restate its own first and last lines
-            under different captions — the same rupees twice, four lines apart.
-            Both figures are now the two ends of the one working that connects
-            them, and this column has ONE heading rather than a column head and
-            a section title saying nearly the same word.
-
-            NOTHING ON THIS PAGE RECOMPUTES A TOTAL. Every amount below is
-            literally the string the approved PI screen prints. */}
-        <aside className="order-lower-aside" aria-label={ORDER_COMMERCIAL_TITLE}>
-          <div className="order-lower-aside-inner">
-
-            <div className="order-commercial">
-              <OrderCommercialBreakdown lines={commercialLines} embedded />
-              {!handoffReady && order.source_order_submission_id && (
-                <div style={{ marginTop: '10px' }}><SkeletonBlock w="100%" h={92} /></div>
-              )}
-            </div>
-          </div>
-        </aside>
-
-        </div>
-
-        {/* ══ 7. ACTIVITY ══ the complete trail, last: the current state is
-            understood before the history that produced it. */}
-        {!recordsReady ? (
-          <SectionSkeleton rows={3} label="Loading activity" />
-        ) : (
-          /* ONE CHRONOLOGY, TWO TRAILS. The Order's own events and the source
-             PI's, interleaved newest first. Every entry is worded HERE,
-             exactly as before; the list only decides how many are on screen —
-             the latest five until it is expanded. */
-          <OrderActivityList items={history.map((entry): OrderActivityItem => {
-            const orderEntry = entry.source === 'order'
-              ? orderEntryById.get(entry.key.slice('order:'.length)) ?? null
-              : null
-            return {
-              key: entry.key,
-              label: entry.label,
-              detail: entry.detail,
-              lines: orderEntry ? amendmentLines(orderEntry) : [],
-                  important: isKeyActivityEvent({ source: entry.source, label: entry.label, eventType: orderEntry?.event_type ?? null }),
-                  minor: !isMainActivityEvent({ source: entry.source, label: entry.label, eventType: orderEntry?.event_type ?? null }),
-              category: activityCategory({ source: entry.source, label: entry.label, eventType: orderEntry?.event_type ?? null }),
-              actor: entry.actor,
-              when: entry.createdAtIso ? fmtDateTime(entry.createdAtIso) : '—',
-              dot: orderEntry ? <ActivityDot event_type={orderEntry.event_type} /> : <HistoryDot tone={entry.tone} />,
-              fromPi: entry.source === 'pi',
-              // NEW SINCE THIS READER'S LAST VISIT. `newSince` is the timestamp
-              // of their oldest unread update, captured on open before those
-              // rows were marked read, so everything at or after it is what
-              // they have not seen. Null — the ordinary case — marks nothing.
-              isNew: !!newSince && !!entry.createdAtIso && entry.createdAtIso >= newSince,
-            }
-          })} />
-        )}
+        {/* ══ ORDER DETAILS, ALL OPEN (owner, 25 Nov 2026; folded rows from 24 Nov) ══
+            Payment beside Dates over Client and sale, then Activity, in a card of their own below the
+            products, none folded. Internal details and terms (Pendencies at its foot) and the Commercial
+            breakdown are the FOOT OF THE PRODUCTS CARD above ("part of the product section only, with some
+            minimal separation"); only an Order with no products to join them to draws them here, as a card.
+            Every body is the page's own card, mounted from the start, so no read moved and the cards that
+            load themselves still load once. Each fact is stated in full in its section; the facts line is a
+            view of the same values. */}
+        {!productsShown && termsAndMoney}
+        <OrderDetailSections
+          request={sectionRequest}
+          payment={{ actions: paymentActions, body: paymentBody }}
+          dates={(
+              <OrderDatesTimelineCard
+                title={SUMMARY_GROUP_TITLE.dates}
+                confirm={order.confirm_date ? fmtDate(order.confirm_date) : null}
+                upload={piFirstUploadedAtIso ? fmtDateTime(piFirstUploadedAtIso) : piUploadedAt}
+                approved={piApprovedAtIso ? fmtDateTime(piApprovedAtIso) : null}
+                due={order.due_date ? fmtDate(order.due_date) : null}
+                timeline={datesTimeline}
+                overdue={!!isOverdue}
+                bare
+              />
+            )}
+          client={(
+              <OrderSummaryPanel
+                view={summaryView}
+                client={piHandoff.kind === 'ready' ? piHandoff.client : null}
+                groups="client"
+              />
+            )}
+          activity={!recordsReady ? (
+                  <SectionSkeleton rows={3} label="Loading activity" />
+                ) : (
+                  /* ONE CHRONOLOGY, TWO TRAILS. The Order's own events and the source
+                     PI's, interleaved newest first. Every entry is worded HERE,
+                     exactly as before; the list only decides how many are on screen —
+                     the latest five until it is expanded. */
+                  <OrderActivityList items={history.map((entry): OrderActivityItem => {
+                    const orderEntry = entry.source === 'order'
+                      ? orderEntryById.get(entry.key.slice('order:'.length)) ?? null
+                      : null
+                    return {
+                      key: entry.key,
+                      label: entry.label,
+                      detail: entry.detail,
+                      lines: orderEntry ? amendmentLines(orderEntry) : [],
+                          important: isKeyActivityEvent({ source: entry.source, label: entry.label, eventType: orderEntry?.event_type ?? null }),
+                          minor: !isMainActivityEvent({ source: entry.source, label: entry.label, eventType: orderEntry?.event_type ?? null }),
+                      category: activityCategory({ source: entry.source, label: entry.label, eventType: orderEntry?.event_type ?? null }),
+                      actor: entry.actor,
+                      when: entry.createdAtIso ? fmtDateTime(entry.createdAtIso) : '—',
+                      dot: orderEntry ? <ActivityDot event_type={orderEntry.event_type} /> : <HistoryDot tone={entry.tone} />,
+                      fromPi: entry.source === 'pi',
+                      // NEW SINCE THIS READER'S LAST VISIT. `newSince` is the timestamp
+                      // of their oldest unread update, captured on open before those
+                      // rows were marked read, so everything at or after it is what
+                      // they have not seen. Null — the ordinary case — marks nothing.
+                      isNew: !!newSince && !!entry.createdAtIso && entry.createdAtIso >= newSince,
+                    }
+                  })} />
+                )}
+        />
 
       </div>
 

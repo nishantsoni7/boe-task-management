@@ -15,9 +15,10 @@ import { LoadingScreen } from '@/components/ui/atoms'
 import { createClient } from '@/lib/supabase/client'
 import { formatINR } from '@/lib/currency'
 import { INCLUDES, INCLUDE_LABEL, KIND_LABEL, PRICE_LEVELS, PRICE_LEVEL_LABEL, caseTerms, emptyForm, emptyLine, newWoods, num, parseReading, problems, readingToLines, shortDate, sizeOf, statusLabel, statusText, structureRest, toLine, usesQuantity, workCase, type CaseForm, type Include, type Line, type PriceLevel } from '@/lib/pricing/training/doc'
-import { BOX_KINDS, boxIsSet, boxProblems, buildUp, emptyBoxes, mergeBoxes, splitBoxes, withOf, withPct, type BoxKind, type Boxes } from '@/lib/pricing/training/boxes'
+import { BOX_KINDS, boxIsSet, boxProblems, buildUp, emptyBoxes, mergeBoxes, splitBoxes, startBoxes, withOf, withPct, type BoxKind, type Boxes } from '@/lib/pricing/training/boxes'
 import { CALC_LABEL } from '@/lib/pricing/training/calc'
-import { draftFromNote, fetchAccess, fetchCase, fetchMetals, fetchWoods, saveWood, photoUrl, readPhoto, saveCase, sendMessage, submitCase, trainingKeys, uploadPhoto, type TrainingError } from '@/lib/pricing/training/api'
+import { draftFromNote, fetchAccess, fetchCase, fetchMetals, fetchPartRates, fetchWoods, saveWood, photoUrl, readPhoto, saveCase, sendMessage, submitCase, trainingKeys, uploadPhoto, type TrainingError } from '@/lib/pricing/training/api'
+import { chairRecipe, ORDER_SIZE_LABEL, type OrderSize } from '@/lib/pricing/partRates'
 import { clearPrefill, prefillForm, takePrefill, type Prefill } from '@/lib/pricing/training/prefill'
 import { draftForm, draftToLines } from '@/lib/pricing/training/draft'
 import { setFeedbackStatus } from '@/lib/pricing/learning/api'
@@ -27,25 +28,36 @@ import t from './training.module.css'
 
 const str = (v: number | null) => (v === null || v === undefined ? '' : String(Number(v)))
 
-export function TrainingCase() {
+/**
+ * The same form inside the "Teach my price" panel on a quotation (28 Nov 2026, owner approved the mockup): always a NEW case that starts from the
+ * quotation line, saved and submitted in one go, with no change of page. The panel is told when it is taught.
+ */
+export type EmbeddedCase = { prefill: Prefill; onTaught: (r: { id: string; caseNo: number; price: number }) => void; onCancel: () => void }
+
+export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
   const qc = useQueryClient()
-  const routeId = String(useParams<{ id: string }>()?.id ?? 'new')
+  const params = useParams<{ id: string }>()
+  // On a quotation the route's own id is the quotation's: the panel is always a new case.
+  const routeId = embedded ? 'new' : String(params?.id ?? 'new')
   const isNew = routeId === 'new'
 
   const access = useQuery({ queryKey: trainingKeys.access, queryFn: () => fetchAccess(supabase), retry: false })
   const woods = useQuery({ queryKey: trainingKeys.woods, queryFn: () => fetchWoods(supabase), enabled: access.isSuccess, retry: false })
   const metals = useQuery({ queryKey: trainingKeys.metals, queryFn: () => fetchMetals(supabase), enabled: access.isSuccess, retry: false })
+  // The chair's own rates (Pricing > Rates): "Start from Rates" fills a chair's rows from them. A failed read just hides the button.
+  const partRates = useQuery({ queryKey: trainingKeys.partRates, queryFn: () => fetchPartRates(supabase), enabled: access.isSuccess, retry: false })
+  const [order, setOrder] = useState<OrderSize>('upto40')
   const saved = useQuery({ queryKey: trainingKeys.one(routeId), queryFn: () => fetchCase(supabase, routeId), enabled: !isNew && access.isSuccess, retry: false })
 
   // "Teach this price": a new case may start from a feedback card or a quotation line (prefill.ts). Read once, on the
   // first render of New case; the form is only drawn after the access check, so the server and the browser agree.
-  const [origin] = useState<Prefill | null>(() => (isNew ? takePrefill() : null))
+  const [origin] = useState<Prefill | null>(() => (embedded ? embedded.prefill : isNew ? takePrefill() : null))
   const [form, setForm] = useState<CaseForm>(() => (origin ? { ...emptyForm(), ...prefillForm(origin) } : emptyForm()))
   // The elements, and apart from them the Overhead and Margin boxes. Worked out and saved together (boxes.ts).
   const [lines, setLines] = useState<Line[]>([])
-  const [boxes, setBoxes] = useState<Boxes>(emptyBoxes)
+  const [boxes, setBoxes] = useState<Boxes>(() => (origin ? startBoxes(origin.name) : emptyBoxes()))
   const [openRows, setOpenRows] = useState<number[]>([])
   const [dirty, setDirty] = useState(!!origin)
   const [note, setNote] = useState(origin?.note ?? '')
@@ -84,7 +96,7 @@ export function TrainingCase() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  useEffect(() => { if (origin) clearPrefill() }, [origin])
+  useEffect(() => { if (origin && !embedded) clearPrefill() }, [origin, embedded])
 
   const a = access.data
   // The quotation line's photo is copied into Training once the person is known (it goes into their own folder).
@@ -178,9 +190,24 @@ export function TrainingCase() {
         const feedbackId = origin.feedbackId
         void fetchCase(supabase, id).then(saved => setFeedbackStatus(supabase, feedbackId, 'done', `Taught in Training as case #${saved.case_no}`)).catch(() => null)
       }
+      if (embedded) {
+        const made = await fetchCase(supabase, id)
+        embedded.onTaught({ id, caseNo: made.case_no, price: build.total })
+        return
+      }
       if (isNew) router.replace(`/pricing/training/${id}`)
       else setNotice(send ? 'Submitted to the price estimator.' : 'Saved. Submit it when the prices are right.')
     } catch (e) { fail(e) } finally { setBusy('') }
+  }
+
+  // "Start from Rates": a chair with a cane back and a cushion seat, every row and the overhead and margin filled from the rates
+  // (partRates.ts). Only on a case with no rows yet, so nothing typed is lost; every rate can still be changed on its row.
+  function fillFromRates() {
+    const r = chairRecipe(partRates.data ?? [], order, Date.now())
+    setLines(r.lines)
+    setBoxes(b => ({ overhead: r.overhead === null ? b.overhead : withPct(b.overhead, r.overhead), margin: r.margin === null ? b.margin : withPct(b.margin, r.margin) }))
+    setOpenRows([]); setDirty(true); setNotice('')
+    setError(r.missing.length ? `No rate is entered yet for ${r.missing.join(', ')}. Enter it in Pricing → Rates, or type it on its row.` : '')
   }
 
   // "In your words": the note becomes rows to check. They are added below what is there (or replace rows that are only
@@ -210,8 +237,8 @@ export function TrainingCase() {
   }
 
   const loadErr = (access.error ?? saved.error) as TrainingError | null
-  if (loadErr) return <div className={t.wrap}><Link href="/pricing/training" className="boe-btn boe-btn-secondary" style={{ justifySelf: 'start' }}><ArrowLeft size={16} aria-hidden /> Training</Link><div className={`boe-callout ${loadErr.kind === 'not_set_up' ? 'boe-callout-warning' : 'boe-callout-error'}`} role="alert">{loadErr.message}</div></div>
-  if (access.isLoading || (!isNew && saved.isLoading)) return <LoadingScreen cheer={false} />
+  if (loadErr) return <div className={t.wrap}>{!embedded && <Link href="/pricing/training" className="boe-btn boe-btn-secondary" style={{ justifySelf: 'start' }}><ArrowLeft size={16} aria-hidden /> Training</Link>}<div className={`boe-callout ${loadErr.kind === 'not_set_up' ? 'boe-callout-warning' : 'boe-callout-error'}`} role="alert">{loadErr.message}</div></div>
+  if (access.isLoading || (!isNew && saved.isLoading)) return embedded ? <p className={t.muted} role="status">Loading…</p> : <LoadingScreen cheer={false} />
   if (isNew && a && !a.create) return <div className={t.wrap}><div className="boe-callout boe-callout-info">To teach a case, ask an admin for Create on Pricing.</div></div>
 
   const reading = form.ai_reading
@@ -219,19 +246,21 @@ export function TrainingCase() {
   const unchanged = !!c && c.status === 'submitted' && !dirty
 
   return (
-    <div className={`${t.wrap} ${t.casePage}`}>
-      <div className={t.head}>
-        <div className={t.row}>
-          <Link href="/pricing/training" className="boe-btn boe-btn-secondary" aria-label="Back to Training"><ArrowLeft size={16} aria-hidden /></Link>
-          <div>
-            <h1 className={t.h1}>{isNew ? 'New case' : form.name || 'Case'}</h1>
-            <p className={t.sub}>{c ? `#${c.case_no} · taught by ${c.created_by === a?.uid ? 'you' : c.created_by_name ?? 'someone'} · ${shortDate(c.created_at)}` : 'A photo, then what the price is made of, then submit it.'}</p>
+    <div className={`${t.wrap} ${t.casePage} ${embedded ? t.embedded : ''}`}>
+      {!embedded && (
+        <div className={t.head}>
+          <div className={t.row}>
+            <Link href="/pricing/training" className="boe-btn boe-btn-secondary" aria-label="Back to Training"><ArrowLeft size={16} aria-hidden /></Link>
+            <div>
+              <h1 className={t.h1}>{isNew ? 'New case' : form.name || 'Case'}</h1>
+              <p className={t.sub}>{c ? `#${c.case_no} · taught by ${c.created_by === a?.uid ? 'you' : c.created_by_name ?? 'someone'} · ${shortDate(c.created_at)}` : 'A photo, then what the price is made of, then submit it.'}</p>
+            </div>
           </div>
+          <span className={`boe-badge ${badge.badge}`}>{dirty ? 'Changes not saved' : badge.label}</span>
         </div>
-        <span className={`boe-badge ${badge.badge}`}>{dirty ? 'Changes not saved' : badge.label}</span>
-      </div>
+      )}
 
-      {isNew && origin && <div className="boe-callout boe-callout-info" role="status">Started from {origin.feedbackId ? 'feedback' : 'a quotation line'}{origin.quoteNo ? ` on ${origin.quoteNo}` : ''}: the product, its size and the price are filled in{origin.photoUrl ? ' and its photo is being copied' : ''}. {origin.note ? 'Your note is below: draft the elements from it, then check them.' : 'Add what the price is made of, then save.'}</div>}
+      {isNew && origin && !embedded && <div className="boe-callout boe-callout-info" role="status">Started from {origin.feedbackId ? 'feedback' : 'a quotation line'}{origin.quoteNo ? ` on ${origin.quoteNo}` : ''}: the product, its size and the price are filled in{origin.photoUrl ? ' and its photo is being copied' : ''}. {origin.note ? 'Your note is below: draft the elements from it, then check them.' : 'Add what the price is made of, then save.'}</div>}
       {c && !dirty && <div className={`boe-callout ${c.status === 'submitted' ? 'boe-callout-success' : 'boe-callout-info'}`} role="status">{statusText(c)}</div>}
       {error && <div className="boe-callout boe-callout-error" role="alert">{error}</div>}
       {notice && <div className="boe-callout boe-callout-info" role="status">{notice}</div>}
@@ -303,6 +332,18 @@ export function TrainingCase() {
               {draftMissing.length > 0 && <div className="boe-callout boe-callout-warning" role="status"><div><span className="boe-callout-title">Not in the note</span><ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{draftMissing.map(m => <li key={m}>{m}</li>)}</ul></div></div>}
             </div>
           )}
+          {editable && lines.length === 0 && partRates.isSuccess && partRates.data.length > 0 && (
+            <div className={t.recipe}>
+              <div className={t.row}>
+                <span className="boe-input-label">Start from Rates</span>
+                <select className="boe-input" style={{ width: 'auto' }} aria-label="Size of the order" value={order} onChange={e => setOrder(e.target.value as OrderSize)}>
+                  {(Object.keys(ORDER_SIZE_LABEL) as OrderSize[]).map(o => <option key={o} value={o}>{ORDER_SIZE_LABEL[o]}</option>)}
+                </select>
+                <button type="button" className="boe-btn boe-btn-secondary" onClick={fillFromRates}>Chair: cane back, cushion seat</button>
+              </div>
+              <span className={t.muted}>Fills the rows, and the overhead and margin, from Pricing → Rates. The cane is 1.5 sq ft, as in Chair #3: type its area on the row. Every rate can still be changed for this case.</span>
+            </div>
+          )}
           <datalist id="training-woods">{(woods.data ?? []).map(w => <option key={w.name} value={w.name} />)}</datalist>
           {lines.length === 0 && <div className={t.cardB}><p className={t.muted} style={{ margin: 0 }}>{editable ? 'List every element in your own way: the wooden structure as one price, then weaving, upholstery, finish, hardware. Type a quantity and a rate, or just the amount. Overhead and margin go in the price build-up, as percentages.' : 'No elements.'}</p></div>}
           {editable ? <>
@@ -355,10 +396,19 @@ export function TrainingCase() {
       {editable && (
         <div className={t.foot}>
           <span className={t.footTotal}><span className={t.muted}>Selling price</span><b>{formatINR(build.total)}</b></span>
-          <span className={t.muted}>{dirty ? `Changes not saved yet.${c && c.submit_count > 0 ? ' After saving, resubmit so the estimator uses the new prices.' : ''}` : c ? statusText(c) : 'Nothing saved yet.'}</span>
+          <span className={t.muted}>{embedded ? 'Saved as a case in Pricing → Training and submitted, so the estimator learns it now. The line then uses it.' : dirty ? `Changes not saved yet.${c && c.submit_count > 0 ? ' After saving, resubmit so the estimator uses the new prices.' : ''}` : c ? statusText(c) : 'Nothing saved yet.'}</span>
           <span className={t.spacer} />
-          <button type="button" className="boe-btn boe-btn-secondary" disabled={busy !== ''} onClick={() => save(false)}>{busy === 'save' ? 'Saving…' : 'Save'}</button>
-          <button type="button" className="boe-btn boe-btn-primary" disabled={busy !== '' || unchanged} title={unchanged ? 'Nothing has changed since it was submitted' : undefined} onClick={() => save(true)}><Send size={16} aria-hidden /> {busy === 'send' ? 'Submitting…' : c && c.submit_count > 0 ? 'Resubmit to the price estimator' : 'Submit to the price estimator'}</button>
+          {embedded ? (
+            <>
+              <button type="button" className="boe-btn boe-btn-secondary" disabled={busy === 'send'} onClick={embedded.onCancel}>Cancel</button>
+              <button type="button" className="boe-btn boe-btn-primary" disabled={busy !== ''} onClick={() => save(true)}><Send size={16} aria-hidden /> {busy === 'send' ? 'Teaching…' : 'Save and teach'}</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="boe-btn boe-btn-secondary" disabled={busy !== ''} onClick={() => save(false)}>{busy === 'save' ? 'Saving…' : 'Save'}</button>
+              <button type="button" className="boe-btn boe-btn-primary" disabled={busy !== '' || unchanged} title={unchanged ? 'Nothing has changed since it was submitted' : undefined} onClick={() => save(true)}><Send size={16} aria-hidden /> {busy === 'send' ? 'Submitting…' : c && c.submit_count > 0 ? 'Resubmit to the price estimator' : 'Submit to the price estimator'}</button>
+            </>
+          )}
         </div>
       )}
     </div>
