@@ -4,7 +4,7 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
-## 2026-11-29 — Quotations: typing in one product no longer redraws all the others (branch `perf/quotation-rows-memo-main`, PR #—; brings #963 to main) · no migration
+## 2026-11-29 — Quotations: typing in one product no longer redraws all the others (branch `perf/quotation-rows-memo-main`, PR #1061; brings #963 to main) · no migration
 - **Why.** The owner's Vercel toolbar (20 Nov 2026) showed 33 to 72 ms of input work plus 11 to 16 ms of render on every keystroke in a product's Material and Remarks boxes: every product row was drawn again on each keystroke. #963 fixed it but was merged into its base branch `fix/quotation-typing-lag` only, never into main (found 23 Nov).
 - **What.** `ProductLine.tsx` exports `ProductRow` = `memo(Row, sameRow)`: a row is drawn again only when its own line, or something it shows or calls, changes. New `rowActions.ts`: `useRowActions` gives the rows one never-changing set of actions that always calls the builder's newest functions (Remove's Undo still keeps the lines as they were at the click). `BuilderScreen.tsx`: the row handlers moved above the early returns; `picSrc` and `uploadSwatch` are `useCallback`; Copy to… and Teach my price show exactly as before (`canCopyChoice`, `canTeach`).
 - **Since #963.** Also covers what the rows gained after 20 Nov: client choices and Copy to…, the swatch upload, Teach my price, Standard size picks.
