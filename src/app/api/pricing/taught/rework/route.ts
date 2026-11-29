@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { adminClient } from '@/lib/supabase/admin'
+import { rateBook as partBook } from '@/lib/pricing/partRates'
 import { learnedWeight, rateBook, rework, type LearnedWeight, type ReworkCase, type Reworked, type SavedRow } from '@/lib/pricing/training/rework'
 
 // Price Brain v2, phase 2: the taught price of a picked case, worked out again for each quotation line (its size, its
@@ -52,14 +53,17 @@ export async function POST(req: NextRequest) {
   const cases = await db.from('pricing_training_cases').select('id, case_no, name, width_in, depth_in, height_in, per_set').eq('status', 'submitted').in('case_no', caseNos)
   if (cases.error) { console.error('taught rework: cases', cases.error.code); return reply({ ok: false, error: 'The taught cases could not be read. Try again.' }, 502) }
   const ids = (cases.data ?? []).map(c => c.id as string)
-  const [rows, woods, metals] = await Promise.all([
-    ids.length ? db.from('pricing_training_lines').select('case_id, position, element, kind, material, quantity, unit, rate, amount, wood_amount, calc').in('case_id', ids).order('position') : Promise.resolve({ data: [], error: null }),
+  const [rows, woods, metals, parts] = await Promise.all([
+    ids.length ? db.from('pricing_training_lines').select('case_id, position, element, kind, material, quantity, unit, rate, amount, wood_amount, calc, rate_key').in('case_id', ids).order('position') : Promise.resolve({ data: [], error: null }),
     db.from('pricing_woods').select('name, rate'),
     db.from('pricing_metals').select('name, rate'),
+    db.from('pricing_part_rates').select('key, rate'),
   ])
-  if (rows.error || woods.error || metals.error) { console.error('taught rework: rows or rates'); return reply({ ok: false, error: 'The taught cases could not be read. Try again.' }, 502) }
+  if (rows.error || woods.error || metals.error || parts.error) { console.error('taught rework: rows or rates'); return reply({ ok: false, error: 'The taught cases could not be read. Try again.' }, 502) }
 
   const book = rateBook(woods.data ?? [], metals.data ?? [])
+  // The chair's own rates (Pricing > Rates): a row that follows one is priced at today's rate.
+  const partRates = partBook((parts.data ?? []).map(p => ({ key: String(p.key), rate: p.rate === null ? null : Number(p.rate) })))
   // Weighed frames, step two: what the scale usually says against the calculator, from the metal frames that were weighed.
   // Asked only when a picked case has a metal frame, and best effort: a failed read prices the frame as taught.
   let learned: LearnedWeight | null = null
@@ -78,7 +82,7 @@ export async function POST(req: NextRequest) {
   const results = asks.flatMap((a): ReworkAnswer[] => {
     const c = byNo.get(a.caseNo)
     if (!c) return []
-    const w = rework(c, { size: a.size, wood: a.wood }, book, learned)
+    const w = rework(c, { size: a.size, wood: a.wood }, book, learned, partRates)
     const base = { key: a.key, caseNo: w.caseNo, taught: w.taught, price: w.price, sized: w.sized, wood: w.wood }
     return [sees ? { ...base, rows: w.rows, changes: w.changes } : base]
   })

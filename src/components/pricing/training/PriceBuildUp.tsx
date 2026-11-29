@@ -5,25 +5,33 @@
 // the PI. The margin is worked on the cost only, unless the case says "cost plus overhead" (owner, 24 Nov 2026).
 // Nothing here saves anything.
 
+import { Tag } from 'lucide-react'
 import { formatINR } from '@/lib/currency'
-import { KINDS, KIND_LABEL } from '@/lib/pricing/training/doc'
+import type { PartRate } from '@/lib/pricing/partRates'
+import { KINDS, KIND_LABEL, num } from '@/lib/pricing/training/doc'
 import { priceCheck } from '@/lib/pricing/training/draft'
-import { boxOf, boxPct, type BoxKind, type Boxes, type BuildUp } from '@/lib/pricing/training/boxes'
+import { BOX_RATE_KEY, boxOf, boxPct, type BoxKind, type Boxes, type BuildUp } from '@/lib/pricing/training/boxes'
 import t from './training.module.css'
 
 type Props = {
   editable: boolean; build: BuildUp; boxes: Boxes; sold: number | null
   onPct: (kind: BoxKind, value: string) => void; onBase: (of: 'cost' | 'above') => void
+  /** Pricing > Rates, so a percentage can say it follows Rates, or offer to (29 Nov 2026). Without them the boxes say nothing about Rates. */
+  rates?: readonly PartRate[]; onFollow?: (kind: BoxKind) => void
 }
 
 const share = (part: number, whole: number) => (whole > 0 ? Math.round(part / whole * 100) : 0)
 
-export function PriceBuildUp({ editable, build: b, boxes, sold, onPct, onBase }: Props) {
+export function PriceBuildUp({ editable, build: b, boxes, sold, onPct, onBase, rates = [], onFollow }: Props) {
   const cost = b.total - b.overhead - b.margin
   const check = priceCheck(b.total, sold)
   const pctRow = (kind: BoxKind, label: string, amount: number) => {
     const text = boxPct(boxes[kind])
+    const entry = rates.find(r => r.key === BOX_RATE_KEY[kind] && r.rate !== null)
+    const today = entry ? Number(entry.rate) : null
+    const following = boxes[kind].rate_key === BOX_RATE_KEY[kind] && num(text) === today
     return (
+      <>
       <div className={t.pct}>
         {editable ? <label htmlFor={`box-${kind}`}>{label}</label> : <span>{label}</span>}
         {editable
@@ -31,6 +39,10 @@ export function PriceBuildUp({ editable, build: b, boxes, sold, onPct, onBase }:
           : <span className={t.num} id={`box-${kind}`}>{text ? `${text}%` : '—'}</span>}
         <span className={t.num} id={`box-${kind}-amount`}>{amount > 0 ? `+ ${formatINR(amount)}` : '—'}</span>
       </div>
+      {editable && today !== null && (following
+        ? <span className={t.pctNote}><Tag size={12} aria-hidden /> From Rates</span>
+        : <span className={t.pctNote}><button type="button" className="boe-btn boe-btn-text" onClick={() => onFollow?.(kind)}>Use Rates ({today}%)</button></span>)}
+      </>
     )
   }
   return (

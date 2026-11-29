@@ -7,17 +7,18 @@ import { PriceBuildUp } from './PriceBuildUp'
 import { emptyLine, workCase, type Line } from '@/lib/pricing/training/doc'
 import { buildUp, emptyBoxes, withPct, withOf, type Boxes } from '@/lib/pricing/training/boxes'
 import { newCalc, type Size } from '@/lib/pricing/training/calc'
+import type { PartRate } from '@/lib/pricing/partRates'
 
 const NO_SIZE: Size = { width: null, depth: null, height: null }
 const line = (o: Partial<Line>): Line => ({ ...emptyLine(), ...o })
-const row = (l: Line, open = false) => renderToStaticMarkup(
-  <ElementRow i={0} line={l} worked={workCase([l], NO_SIZE)[0]} size={NO_SIZE} woods={[]} metals={[]} open={open} onToggle={() => {}} onChange={() => {}} onRemove={() => {}} />)
+const row = (l: Line, open = false, rates?: PartRate[], now?: number) => renderToStaticMarkup(
+  <ElementRow i={0} line={l} worked={workCase([l], NO_SIZE)[0]} size={NO_SIZE} woods={[]} metals={[]} open={open} onToggle={() => {}} onChange={() => {}} onRemove={() => {}} rates={rates} now={now} />)
 
 const CHAIR = [line({ element: 'Structure', kind: 'structure', amount: '1700' }), line({ element: 'Finish', amount: '500' }), line({ element: 'Weaving', amount: '1100' }), line({ element: 'Other', kind: 'other', amount: '200' })]
 const boxes = (o: string, m: string, of: 'cost' | 'above' = 'cost'): Boxes => { const b = emptyBoxes(); return { overhead: withPct(b.overhead, o), margin: withOf(withPct(b.margin, m), of) } }
-const card = (o: { b?: Boxes; sold?: number | null; editable?: boolean }) => {
+const card = (o: { b?: Boxes; sold?: number | null; editable?: boolean; rates?: PartRate[] }) => {
   const b = o.b ?? emptyBoxes()
-  return renderToStaticMarkup(<PriceBuildUp editable={o.editable ?? true} build={buildUp(CHAIR, b, NO_SIZE)} boxes={b} sold={o.sold ?? null} onPct={() => {}} onBase={() => {}} />)
+  return renderToStaticMarkup(<PriceBuildUp editable={o.editable ?? true} build={buildUp(CHAIR, b, NO_SIZE)} boxes={b} sold={o.sold ?? null} onPct={() => {}} onBase={() => {}} rates={o.rates} onFollow={() => {}} />)
 }
 
 describe('one element is one line of the sheet', () => {
@@ -73,25 +74,59 @@ describe('the price build-up', () => {
   })
 })
 
-describe('a row filled from Pricing > Rates (28 Nov 2026)', () => {
-  const filled = (rate: string, days: number) => line({ element: 'Cane weaving', quantity: '1.5', unit: 'sq ft', rate, rate_from: { key: 'cane', rate: 350, days } })
-  it('says it came from Rates', () => {
-    const h = row(filled('350', 5))
-    assert.ok(h.includes('From Rates') && !h.includes('Changed for this case') && !h.includes('days ago'))
+const NOW = Date.parse('2026-11-29T10:00:00Z')
+const entry = (key: string, name: string, unit: string, rate: number | null, days = 5, detail = ''): PartRate =>
+  ({ key, name, detail, unit, grp: unit === '%' ? 'percent' : 'parts', seeded: true, rate, updated_at: new Date(NOW - days * 86_400_000).toISOString(), updated_by_name: null })
+const cane = (rate: number | null, days = 5) => entry('cane', 'Cane weaving', 'per sq ft', rate, days, 'by area')
+
+describe('a row that follows Pricing > Rates (28-29 Nov 2026)', () => {
+  const follows = (rate: string) => line({ element: 'Cane weaving', quantity: '1.5', unit: 'sq ft', rate, rate_key: 'cane' })
+  it('says it follows Rates', () => {
+    const h = row(follows('350'), false, [cane(350)], NOW)
+    assert.ok(h.includes('From Rates') && !h.includes('Rates now say') && !h.includes('days ago'))
     assert.ok(h.includes('₹525'))
   })
   it('says how old the rate is once it is due for review, and where to check it', () => {
-    const h = row(filled('350', 75))
+    const h = row(follows('350'), false, [cane(350, 75)], NOW)
     assert.ok(h.includes('From Rates, last saved 75 days ago') && h.includes('Check it on the Rates page'))
-    assert.ok(!row(filled('350', 59)).includes('days ago'))
+    assert.ok(!row(follows('350'), false, [cane(350, 59)], NOW).includes('days ago'))
   })
-  it('says when the rate was changed for this case, with what Rates say and a Reset', () => {
-    const h = row(filled('400', 5))
-    assert.ok(h.includes('Changed for this case. Rates say ₹350.') && h.includes('>Reset<') && !h.includes('From Rates<'))
-    assert.ok(h.includes('₹600'))
+  it('says what Rates say now when they changed after the case was taught, with a button to take it', () => {
+    const h = row(follows('350'), false, [cane(380)], NOW)
+    assert.ok(h.includes('Rates now say ₹380.') && h.includes('>Use it<') && !h.includes('From Rates<'))
+    assert.ok(h.includes('₹525'))
   })
-  it('a row typed by hand has no such note', () => {
-    const h = row(line({ element: 'Cane weaving', quantity: '1.5', unit: 'sq ft', rate: '350' }))
-    assert.ok(!h.includes('From Rates') && !h.includes('Changed for this case'))
+  it('a row typed by hand, or one whose Rates entry has no rate, has no note', () => {
+    const typed = line({ element: 'Cane weaving', quantity: '1.5', unit: 'sq ft', rate: '350' })
+    assert.ok(!row(typed, false, [cane(350)], NOW).includes('From Rates'))
+    assert.ok(!row(follows('350'), false, [cane(null)], NOW).includes('From Rates'))
+    assert.ok(!row(follows('350'), false, [], NOW).includes('Rates now say'))
+  })
+  it('offers "Follows Rates" in its details, with the rates that have a value and are not percentages', () => {
+    const h = row(follows('350'), true, [cane(350), entry('oh', 'Overhead', '%', 20), entry('misc', 'Miscellaneous', 'per chair', null)], NOW)
+    assert.ok(h.includes('Follows Rates') && h.includes('Cane weaving (by area) · ₹350 per sq ft') && h.includes('Not from Rates'))
+    assert.ok(!h.includes('>Overhead') && !h.includes('Miscellaneous'))
+    assert.ok(!row(line({ element: 'Top', calc: newCalc('area') }), true, [cane(350)], NOW).includes('Follows Rates'))
+    assert.ok(!row(follows('350'), true, [], NOW).includes('Follows Rates'))
+  })
+})
+
+describe('the Overhead and Margin boxes and Rates', () => {
+  const rates = [entry('oh', 'Overhead', '%', 20), entry('mg', 'Margin', '%', 25)]
+  const linked = (key: string, pct: string): Boxes => { const b = boxes('', ''); return { overhead: { ...withPct(b.overhead, pct), rate_key: key }, margin: b.margin } }
+  it('a box at the Rates percentage that follows it says so', () => {
+    const h = card({ b: linked('oh', '20'), rates })
+    assert.ok(h.includes('From Rates'))
+  })
+  it('a box that follows nothing, or follows an old percentage, offers Use Rates with today\'s percentage', () => {
+    const h = card({ b: boxes('15', '25'), rates })
+    assert.ok(h.includes('Use Rates (20%)') && h.includes('Use Rates (25%)'))
+    const old = card({ b: linked('oh', '15'), rates })
+    assert.ok(old.includes('Use Rates (20%)'))
+  })
+  it('says nothing about Rates without them, when a rate is not entered, or to a person who may only read', () => {
+    assert.ok(!card({ b: boxes('15', '25') }).includes('Rates'))
+    assert.ok(!card({ b: boxes('15', '25'), rates: [entry('oh', 'Overhead', '%', null)] }).includes('Use Rates'))
+    assert.ok(!card({ b: boxes('15', '25'), rates, editable: false }).includes('Use Rates'))
   })
 })

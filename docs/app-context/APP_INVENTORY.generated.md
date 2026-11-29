@@ -5,15 +5,16 @@
 
 ## Snapshot
 
-- Commit: `0d8ce39b` — Docs: the database and hosting moved from Tokyo to Mumbai (29 Nov 2026) (#1060)
-- Commits on this branch: 1618
+- Commit: `e1e993ed` — Quotations: typing in one product no longer redraws all the others (#963 brought to main) (#1061)
+- Commits on this branch: 1619
 - Pages (`page.tsx`): 212   API routes (`route.ts`): 226
-- Migrations: 510 (first `20260530_create_positions.sql`, latest `20270829000100_pricing_standards.sql`)
+- Migrations: 511 (first `20260530_create_positions.sql`, latest `20270830000000_pricing_training_rate_key.sql`)
 - Tables ever created: 278 (dropped at some point: 8)   SQL functions: 1122   Enums: 0
-- Test files: 968   Next.js 16.2.6, React 19.2.4
+- Test files: 969   Next.js 16.2.6, React 19.2.4
 
 ## Latest 25 commits
 
+- `e1e993ed` 2026-11-29 Quotations: typing in one product no longer redraws all the others (#963 brought to main) (#1061)
 - `0d8ce39b` 2026-11-29 Docs: the database and hosting moved from Tokyo to Mumbai (29 Nov 2026) (#1060)
 - `68593b8d` 2026-11-29 DO NOT MERGE before the database move (Sun 29 Nov): server functions region Tokyo to Mumbai (hnd1 to bom1) (#1003)
 - `d23bd2df` 2026-11-29 Docs: the #1052 live check was at about 10:56 IST, not 05:30 (#1058)
@@ -38,7 +39,6 @@
 - `265214cc` 2026-11-25 Quotations: client choices with any name, as cards, Copy to… and a Client choices bar (step 3 of 3, has SQL) (#1041)
 - `295dff2f` 2026-11-25 Docs: #1039 merged and live (2026-11-25 12:38 IST) (#1040)
 - `f8cc4c67` 2026-11-25 Docs: #1033 merged and live (2026-11-25 10:31 IST) (#1038)
-- `43ed6667` 2026-11-25 Quotations: the page, version 2 (status from the lead, the lead's brief, tabs as the card head, areas, a calmer product block, a simpler Fabric and packing tab) (#1039)
 
 ## Pages by top-level area
 
@@ -529,7 +529,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270806000100_quotation_delivery_city.sql`
 - `20270806000200_quotation_picture_mark_switch.sql`
 - `20270807000000_quotation_payment_and_desk.sql`
 - `20270808000000_picture_wallet.sql`
@@ -559,6 +558,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270828000000_quotation_choices_any_name.sql`
 - `20270829000000_pricing_part_rates.sql`
 - `20270829000100_pricing_standards.sql`
+- `20270830000000_pricing_training_rate_key.sql`
 
 ## All SQL function names
 
