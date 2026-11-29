@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `3903a583` — Pricing: a taught row can follow an entry of Rates, and a quotation's taught price follows today's rates
-- Commits on this branch: 1620
+- Commit: `f26b9620` — Merge main into feat/rows-follow-rates (docs only: changelog, row 29, inventory)
+- Commits on this branch: 1622
 - Pages (`page.tsx`): 212   API routes (`route.ts`): 226
 - Migrations: 511 (first `20260530_create_positions.sql`, latest `20270830000000_pricing_training_rate_key.sql`)
 - Tables ever created: 278 (dropped at some point: 8)   SQL functions: 1122   Enums: 0
@@ -14,7 +14,9 @@
 
 ## Latest 25 commits
 
+- `f26b9620` 2026-11-29 Merge main into feat/rows-follow-rates (docs only: changelog, row 29, inventory)
 - `3903a583` 2026-11-29 Pricing: a taught row can follow an entry of Rates, and a quotation's taught price follows today's rates
+- `2fb0b391` 2026-11-29 Docs: #1061 merged and live (2026-11-29 13:42 IST) (#1062)
 - `e1e993ed` 2026-11-29 Quotations: typing in one product no longer redraws all the others (#963 brought to main) (#1061)
 - `0d8ce39b` 2026-11-29 Docs: the database and hosting moved from Tokyo to Mumbai (29 Nov 2026) (#1060)
 - `68593b8d` 2026-11-29 DO NOT MERGE before the database move (Sun 29 Nov): server functions region Tokyo to Mumbai (hnd1 to bom1) (#1003)
@@ -37,8 +39,6 @@
 - `c637b653` 2026-11-28 Docs: #1043 merged and live (2026-11-28 16:20 IST) (#1044)
 - `1751b8f9` 2026-11-28 Quotations: the Products / Fabric and packing tabs no longer draw scroll bars (#1043)
 - `96ea6604` 2026-11-25 Docs: #1041 merged and live (2026-11-25 15:46 IST) (#1042)
-- `265214cc` 2026-11-25 Quotations: client choices with any name, as cards, Copy to… and a Client choices bar (step 3 of 3, has SQL) (#1041)
-- `295dff2f` 2026-11-25 Docs: #1039 merged and live (2026-11-25 12:38 IST) (#1040)
 
 ## Pages by top-level area
 
