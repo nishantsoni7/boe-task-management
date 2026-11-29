@@ -5,7 +5,7 @@
 
 ## Snapshot
 
-- Commit: `200cacad` — Merge remote-tracking branch 'origin/main' into feat/pricing-standards
+- Commit: `f43d46a4` — Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only) (#1056)
 - Commits on this branch: 1614
 - Pages (`page.tsx`): 212   API routes (`route.ts`): 226
 - Migrations: 510 (first `20260530_create_positions.sql`, latest `20270829000100_pricing_standards.sql`)
@@ -14,10 +14,10 @@
 
 ## Latest 25 commits
 
-- `200cacad` 2026-11-29 Merge remote-tracking branch 'origin/main' into feat/pricing-standards
+- `f43d46a4` 2026-11-29 Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only) (#1056)
+- `906eaccb` 2026-11-29 Docs: #1052 merged and live (2026-11-28 20:49 IST) (#1057)
+- `58c83deb` 2026-11-29 Docs: #1050 merged and live (2026-11-28 20:17 IST) (#1053)
 - `d895c97c` 2026-11-29 Docs: #1054 merged, migration 20270829000000 applied, live (2026-11-28 22:27 IST) (#1055)
-- `38461f65` 2026-11-29 Merge remote-tracking branch 'origin/main' into feat/pricing-standards
-- `ad966464` 2026-11-29 Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only)
 - `0186e3fb` 2026-11-29 Docs: #1025 merged and live (2026-11-24 22:30 IST merged, 22:33 IST production deployment succeeded) (#1026)
 - `f5f4863f` 2026-11-28 Pricing: editable chair rates on the Rates page, and Start from Rates in Training (new tables only) (#1054)
 - `52d9e396` 2026-11-28 Modules: the launcher's reads start from the saved permission copy, with the cards (#1052)
