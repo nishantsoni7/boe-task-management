@@ -4,6 +4,11 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-11-29 — Pricing: each page in the left menu has its own icon (branch `fix/pricing-nav-icons`, PR #1063) · no migration
+- **Why.** Owner, 29 Nov 2026, with a screenshot: Training, Rates, Standards and Price logic all showed the same graduation cap ("should not be the case").
+- **What.** `ComingSoonModule.tsx`: each `MORE_PAGES` entry carries its own lucide icon: Training `GraduationCap`, Rates `IndianRupee`, Standards `Ruler`, Price logic `Scale`; Price book keeps `LayoutDashboard`.
+- **Tests.** `doc.test.ts` checks the four icons differ from each other and from the first page's; `standards.test.ts` updated. 53 tests in the three files that read the shell pass; tsc 0 errors; eslint clean. Not seen signed in.
+
 ## 2026-11-29 — Pricing: the Save box on Standards and Rates is no longer cut off (branch `fix/pricing-save-bar-cut-off`, PR open) · no migration
 - **Why.** The owner typed 19 sizes on Pricing → Standards (29 Nov) and found no Save button: the "19 standards changed" box showed as a thin strip with its words cut. #1054 (28 Nov) added the sticky save box as `.bar` in `training.module.css`, which already had a `.bar`: the 10 px cost / overhead / margin strip on a Training case (#1007). One CSS module merges both rules, so the save box took `height: 10px; overflow: hidden` and hid its list, Cancel and Save, and the strip took the box's white card, border, shadow and sticky place. Pricing → Rates ("What this change does") had the same cut box.
 - **What.** The Training case strip is now `.split` (`training.module.css`, `PriceBuildUp.tsx`); the save box keeps `.bar`. `doc.test.ts` now fails when a class is defined twice at the top level of `training.module.css` (`.taughtLink`'s deliberate second rule from #1039 is allowed).
