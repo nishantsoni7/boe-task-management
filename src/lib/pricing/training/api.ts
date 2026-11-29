@@ -7,7 +7,7 @@ import { parseDraft, type Draft } from './draft'
 
 type Supabase = ReturnType<typeof createClient>
 export const TRAINING_BUCKET = 'pricing-training'
-export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
+export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, standards: ['pricing', 'standards'] as const, standardHistory: ['pricing', 'standards', 'history'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
 
 export type Status = 'draft' | 'submitted'
 export type Access = { uid: string; admin: boolean; create: boolean }
@@ -26,8 +26,8 @@ type RpcError = { message?: string; code?: string } | null
 function classify(e: NonNullable<RpcError>): TrainingError {
   const m = e.message ?? ''
   const said = m.replace(/^.*PRICING_TRAINING_[A-Z_]+:\s*/, '')
-  if (/PRICING_(WOODS|METALS|RATES)_FORBIDDEN/.test(m)) return new TrainingError('forbidden', m.replace(/^.*PRICING_(WOODS|METALS|RATES)_[A-Z_]+:\s*/, ''))
-  if (/PRICING_(WOODS|METALS|RATES)_INVALID/.test(m)) return new TrainingError('invalid', m.replace(/^.*PRICING_(WOODS|METALS|RATES)_[A-Z_]+:\s*/, ''))
+  if (/PRICING_(WOODS|METALS|RATES|STANDARDS)_FORBIDDEN/.test(m)) return new TrainingError('forbidden', m.replace(/^.*PRICING_(WOODS|METALS|RATES|STANDARDS)_[A-Z_]+:\s*/, ''))
+  if (/PRICING_(WOODS|METALS|RATES|STANDARDS)_INVALID/.test(m)) return new TrainingError('invalid', m.replace(/^.*PRICING_(WOODS|METALS|RATES|STANDARDS)_[A-Z_]+:\s*/, ''))
   if (/PRICING_TRAINING_FORBIDDEN/.test(m)) return new TrainingError('forbidden', said)
   if (/PRICING_TRAINING_LOCKED/.test(m)) return new TrainingError('locked', said)
   if (/PRICING_TRAINING_INVALID/.test(m)) return new TrainingError('invalid', said)
@@ -114,6 +114,13 @@ export const fetchPartRateHistory = (s: Supabase) => call<import('@/lib/pricing/
 export const savePartRate = (s: Supabase, rate: { key: string | null; name?: string; detail?: string; unit?: string; rate: number }) =>
   call<string>(() => s.rpc('pricing_part_rate_save', { p_key: rate.key, p_name: rate.name ?? null, p_detail: rate.detail ?? null, p_unit: rate.unit ?? null, p_rate: rate.rate }))
 export const removePartRate = (s: Supabase, key: string) => call<null>(() => s.rpc('pricing_part_rate_remove', { p_key: key }))
+/** The standard sizes (20270829000100): chairs, beds, sofas, booth sofa, heights. The list is open to anyone for whom Quotations or Pricing is open;
+ *  the history and every change need Pricing. A key with its sizes (an empty size is cleared); no key and seats add a booth capacity. */
+export const fetchStandards = (s: Supabase) => call<import('@/lib/pricing/standards').Standard[]>(() => s.rpc('pricing_standards_list'))
+export const fetchStandardHistory = (s: Supabase) => call<import('@/lib/pricing/standards').StandardChange[]>(() => s.rpc('pricing_standard_history_list'))
+export const saveStandard = (s: Supabase, std: { key: string | null; a?: number | null; b?: number | null; c?: number | null; seats?: number | null }) =>
+  call<string>(() => s.rpc('pricing_standard_save', { p_key: std.key, p_a: std.a ?? null, p_b: std.b ?? null, p_c: std.c ?? null, p_seats: std.seats ?? null }))
+export const removeStandard = (s: Supabase, key: string) => call<null>(() => s.rpc('pricing_standard_remove', { p_key: key }))
 /** Submitted cases for the quotation screen to pick from (20270726000000). Open to Quotations people too. */
 export const fetchLibrary = (s: Supabase) => call<import('./match').Library>(() => s.rpc('pricing_training_library'))
 /** Priced quotation lines that picked a taught product (20270729000000). Pricing people only. */
