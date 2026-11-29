@@ -163,6 +163,9 @@ describe('the photo reading', () => {
 describe('the Training screens follow the house rules', () => {
   test('AppLink only, every CSS class exists, and nothing reads the closed tables directly', () => {
     const css = readFileSync('src/components/pricing/training/training.module.css', 'utf8')
+    // Two top-level rules for one class merge silently: #1054's save box took the 10 px price strip's height and hid Save (29 Nov). .taughtLink's second rule is a deliberate override.
+    const twice = [...css.matchAll(/^\.([A-Za-z0-9_]+) \{/gm)].map(m => m[1]).filter((c, i, all) => all.indexOf(c) !== i && c !== 'taughtLink')
+    assert.deepEqual(twice, [], 'a class is defined twice at the top of training.module.css')
     for (const f of ['TrainingList.tsx', 'TrainingCase.tsx', 'ElementRow.tsx', 'PriceBuildUp.tsx', 'WoodRates.tsx', 'PartRates.tsx', 'Standards.tsx', 'CalcEditors.tsx']) {
       const src = readFileSync(`src/components/pricing/training/${f}`, 'utf8')
       assert.doesNotMatch(src, /from 'next\/link'|router\.prefetch|prefetch=\{true\}/, f)
