@@ -147,7 +147,7 @@ describe('the gated registry', () => {
     for (const key of [...MIGRATED, ...CONTROLS]) {
       assert.ok(isEngineGatedModule(key), `${key} must be engine-gated`)
     }
-    assert.equal(ENGINE_GATED_MODULE_KEYS.length, 18) // + inventory (20270313000000), vendors (20270426000000), sales, marketing, pricing (20270515000000), seo (20270518000000)
+    assert.equal(ENGINE_GATED_MODULE_KEYS.length, 19) // + inventory (20270313000000), vendors (20270426000000), sales, marketing, pricing (20270515000000), seo (20270518000000), quotations (20270614000000), incentives (20270831000000)
   })
 
   test('Attendance and Payroll are deliberately excluded', () => {

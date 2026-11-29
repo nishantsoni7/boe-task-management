@@ -224,6 +224,9 @@ export const PROTECTED_ACTIONS: ReadonlySet<string> = new Set([
   // dashboards (is_eligible_order_assignee, 20260697000000). Re-registered on
   // the owner's decision of 2026-10-29; granted per person, never by a preset.
   'can_be_order_assignee',
+  // Verifying and approving what a salesperson entered about an Order's incentive (20270831000100). Protected:
+  // it decides what people are paid, so nobody acquires it by picking a level.
+  'approve_incentives',
 ])
 
 export function isProtectedAction(actionKey: string): boolean {
@@ -288,6 +291,8 @@ export const ACTION_DEPENDENCIES: Readonly<Record<string, string>> = {
   // A sales candidate's standing is exercised on the Orders dashboards, which
   // the person must be able to open.
   can_be_order_assignee: 'view',
+  // An approver has to see what they are approving: every salesperson's numbers.
+  approve_incentives: 'view_all',
   // Customer Review Outreach expresses module entry as `use`, not `view` (it
   // registers no `view` at all — see modules.ts). A verifier who cannot open
   // the module cannot verify anything, so ticking Verify in Custom brings Use
