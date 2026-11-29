@@ -4,7 +4,7 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
-## 2026-11-29 — Pricing: each page in the left menu has its own icon (branch `fix/pricing-nav-icons`, PR #—) · no migration
+## 2026-11-29 — Pricing: each page in the left menu has its own icon (branch `fix/pricing-nav-icons`, PR #1063) · no migration
 - **Why.** Owner, 29 Nov 2026, with a screenshot: Training, Rates, Standards and Price logic all showed the same graduation cap ("should not be the case").
 - **What.** `ComingSoonModule.tsx`: each `MORE_PAGES` entry carries its own lucide icon: Training `GraduationCap`, Rates `IndianRupee`, Standards `Ruler`, Price logic `Scale`; Price book keeps `LayoutDashboard`.
 - **Tests.** `doc.test.ts` checks the four icons differ from each other and from the first page's; `standards.test.ts` updated. 53 tests in the three files that read the shell pass; tsc 0 errors; eslint clean. Not seen signed in.
