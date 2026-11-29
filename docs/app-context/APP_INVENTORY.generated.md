@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `f7069c78` — Docs: #1065 merged, migration 20270830000000 applied, live (2026-11-29 15:08 IST) (#1069)
-- Commits on this branch: 1627
+- Commit: `b3a41926` — Pricing: taught cases behind Rates are listed, with Re-price and Keep as taught (#1070)
+- Commits on this branch: 1628
 - Pages (`page.tsx`): 212   API routes (`route.ts`): 226
 - Migrations: 512 (first `20260530_create_positions.sql`, latest `20270830000100_pricing_training_reprice.sql`)
 - Tables ever created: 278 (dropped at some point: 8)   SQL functions: 1124   Enums: 0
@@ -14,6 +14,7 @@
 
 ## Latest 25 commits
 
+- `b3a41926` 2026-11-29 Pricing: taught cases behind Rates are listed, with Re-price and Keep as taught (#1070)
 - `f7069c78` 2026-11-29 Docs: #1065 merged, migration 20270830000000 applied, live (2026-11-29 15:08 IST) (#1069)
 - `fdf4101d` 2026-11-29 Pricing: a long list in the Save box scrolls inside it (no SQL) (#1068)
 - `6d379e44` 2026-11-29 Pricing: a taught row can follow an entry of Rates, and a quotation's taught price follows today's rates (#1065)
@@ -38,7 +39,6 @@
 - `d36b8544` 2026-11-28 Docs: #1049 merged and live (2026-11-28 19:52 IST) (#1051)
 - `e8bd53dc` 2026-11-28 Modules: All modules names are never cut (tiles never narrower than their names need) (#1049)
 - `bd289e59` 2026-11-28 Docs: #1047 merged and live (2026-11-28 17:13 IST) (#1048)
-- `ec4bd550` 2026-11-28 Loading screen on every move to another page, and a thin bar while a first read is slow (#1047)
 
 ## Pages by top-level area
 
