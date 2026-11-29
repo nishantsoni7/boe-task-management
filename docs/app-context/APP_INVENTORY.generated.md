@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `9fb84af8` — Incentives: account for migration 20270901000000 in both migration ledgers
-- Commits on this branch: 1640
+- Commit: `6a1048e1` — Incentives: piece 3b, the approver's page and the helping senior's confirmation (one migration, NOT applied; stacked on #1076) (#1077)
+- Commits on this branch: 1635
 - Pages (`page.tsx`): 218   API routes (`route.ts`): 235
 - Migrations: 515 (first `20260530_create_positions.sql`, latest `20270901000000_incentives_approvals_and_help.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1146   Enums: 0
@@ -14,14 +14,9 @@
 
 ## Latest 25 commits
 
-- `9fb84af8` 2026-11-29 Incentives: account for migration 20270901000000 in both migration ledgers
-- `1093f3d9` 2026-11-29 Incentives: piece 3b, the approver's page and the helping senior's confirmation
-- `09967a20` 2026-11-29 Incentives: piece 3b work in progress (migration 3, approvals and help libraries and routes)
-- `c540e85d` 2026-11-29 Merge remote-tracking branch 'origin/main' into feat/incentive-screens
-- `a2b3655f` 2026-11-29 Incentives: register the new pages in the three guard tests
+- `6a1048e1` 2026-11-29 Incentives: piece 3b, the approver's page and the helping senior's confirmation (one migration, NOT applied; stacked on #1076) (#1077)
+- `00e53d3f` 2026-11-29 Incentives: piece 3a, the salesperson's screens (no migration) (#1076)
 - `6806a550` 2026-11-29 Docs: #1074 merged, machine start date 1 December live (2026-11-29 21:16 IST) (#1075)
-- `28e90968` 2026-11-29 Incentives: piece 3a, the salesperson screens, tests and docs
-- `5c06b71b` 2026-11-29 Incentives: piece 3a, the salesperson screens (work in progress: not yet type-checked or tested)
 - `2cf8a036` 2026-11-29 Incentives: piece 2, the module's records, its permissions and the reader of BOE One's Orders (migrations NOT applied) (#1073)
 - `41066b9b` 2026-11-29 Incentives: the calculation engine, piece 1 of 6 (no SQL, nothing wired) (#1072)
 - `ff574973` 2026-11-29 Attendance machine: the start date moves from 1 November to 1 December 2026 (#1074)
@@ -39,6 +34,11 @@
 - `0d8ce39b` 2026-11-29 Docs: the database and hosting moved from Tokyo to Mumbai (29 Nov 2026) (#1060)
 - `68593b8d` 2026-11-29 DO NOT MERGE before the database move (Sun 29 Nov): server functions region Tokyo to Mumbai (hnd1 to bom1) (#1003)
 - `d23bd2df` 2026-11-29 Docs: the #1052 live check was at about 10:56 IST, not 05:30 (#1058)
+- `21ca2699` 2026-11-29 Docs: #1056 merged, migration 20270829000100 applied, live (2026-11-29 11:34 IST) (#1059)
+- `f43d46a4` 2026-11-29 Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only) (#1056)
+- `906eaccb` 2026-11-29 Docs: #1052 merged and live (2026-11-28 20:49 IST) (#1057)
+- `58c83deb` 2026-11-29 Docs: #1050 merged and live (2026-11-28 20:17 IST) (#1053)
+- `d895c97c` 2026-11-29 Docs: #1054 merged, migration 20270829000000 applied, live (2026-11-28 22:27 IST) (#1055)
 
 ## Pages by top-level area
 
