@@ -29,7 +29,9 @@ describe('the builder offers Teach only to people who may, on a quotation that c
   const screen = read('src/components/quotations/BuilderScreen.tsx')
   test('who may teach: Pricing, and Create on it (the database asks the same)', () => {
     assert.match(screen, /const mayTeach = seesWhy && !!teachAccessQ\.data\?\.create/)
-    assert.match(screen, /onTeach=\{mayTeach && editable \? note => setTeachFor\(\{ key: l\.key, note \}\) : undefined\}/)
+    // The rows are memoized (29 Nov 2026): the builder says whether a row may teach, and the row's Teach goes through its actions.
+    assert.match(screen, /canTeach=\{mayTeach && editable\}/)
+    assert.match(screen, /teach: \(key, note\) => setTeachFor\(\{ key, note \}\)/)
   })
   test('once taught, the line picks the case and takes its price, and the estimator, the taught list and the rework are read again at once', () => {
     assert.match(screen, /updLine\(line\.key, \{ internal_note: withPick\(line\.internal_note, r\.caseNo\), unit_price: price \}\)/)

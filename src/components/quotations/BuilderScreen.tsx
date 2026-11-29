@@ -42,7 +42,8 @@ import { VersionsCard } from './VersionsCard'
 import { RequestCard } from './RequestCard'
 import { PriceBrief } from './PriceBrief'
 import { DeleteQuotationDialog } from './DeleteQuotationDialog'
-import { LineRow } from './ProductLine'
+import { ProductRow } from './ProductLine'
+import { useRowActions } from './rowActions'
 import { CopyChoiceDialog } from './ChoicesPanel'
 import { CostingPage } from './CostingPage'
 import { effectiveLeadTime } from './LeadTime'
@@ -86,7 +87,8 @@ export default function BuilderScreen() {
   // The logo mark on pictures (owner, 18 Nov 2026): on unless somebody who may edit this quotation turned it off.
   const markQ = useQuery({ queryKey: pictureMarkKey(id), queryFn: () => fetchPictureMark(supabase, id), staleTime: OPEN_FRESH_MS, retry: false })
   const markOn = markQ.data !== false
-  const picSrc = (p: string) => pictureSrc(supabase, p, { markOn, quotationId: id })
+  // The same function until the mark or the quotation changes: the product rows are memoized and take it as a prop.
+  const picSrc = useCallback((p: string) => pictureSrc(supabase, p, { markOn, quotationId: id }), [supabase, markOn, id])
   // The same read (and key) as the Versions card, so it costs no extra call: the newest sent version dates the quotation.
   const versionsQ = useQuery({ queryKey: ['quotations', 'versions', id, quoteQ.data?.updated_at], queryFn: () => fetchVersions(supabase, id), enabled: accessLoaded && !!quoteQ.data, retry: false })
 
@@ -269,8 +271,42 @@ export default function BuilderScreen() {
   }
   const moveTo = (status: QuotationStatus, note?: string, reason?: string) => act(() => setStatusRpc(supabase, id, status, note, reason), `Marked ${STATUS_LABEL[status]}.`)
 
+  // What the product rows ask of the builder. They are above the early returns because the hook below must be, and the rows are memoized
+  // (typing in one product used to redraw them all): `rowActions` is one object that never changes, and each call goes to the
+  // newest of these, so `removeLine` still keeps the lines of the render it was called in, for its Undo.
+  const upload = async (key: string, file: File | undefined) => {
+    if (!file || !profile) return
+    setMsg({ tone: 'warn', text: 'Uploading the picture…' })
+    try { const path = await uploadPicture(supabase, profile.id, file); updLine(key, { image_path: path }); setMsg({ tone: 'warn', text: 'Picture added. Save to keep it.' }) }
+    catch (e) { setMsg({ tone: 'bad', text: errorText(e) }) }
+  }
+  const removeLine = (key: string) => {
+    const before = lines
+    setLines(p => p.filter(l => l.key !== key)); touch()
+    setMsg({ tone: 'warn', text: 'Product removed.', undo: () => { setLines(before); setMsg(null) } })
+  }
+  const moveLine = (key: string, dir: -1 | 1) => {
+    setLines(p => {
+      const i = p.findIndex(l => l.key === key)
+      let j = i + dir
+      while (j >= 0 && j < p.length && p[j].area_key !== p[i].area_key) j += dir
+      if (j < 0 || j >= p.length) return p
+      const next = [...p]; [next[i], next[j]] = [next[j], next[i]]; return next
+    })
+    touch()
+  }
+  const duplicateLine = (key: string) => {
+    setLines(p => { const i = p.findIndex(x => x.key === key); if (i < 0) return p; const n = [...p]; n.splice(i + 1, 0, { ...p[i], key: newKey() }); return n })
+    touch()
+  }
+  const openChoices = (key: string, open: boolean) => setChOpen(p => { const n = new Set(p); if (open) n.add(key); else n.delete(key); return n })
+  const rowActions = useRowActions({
+    change: updLine, upload, improve: setStudioFor, view: setViewing, remove: removeLine, move: moveLine, duplicate: duplicateLine,
+    choicesOpen: openChoices, copyChoice: (key, choice) => setCopying({ from: key, key: choice }), teach: (key, note) => setTeachFor({ key, note }),
+  })
+  const uploadSwatch = useCallback((f: File) => (profile ? uploadPicture(supabase, profile.id, f) : Promise.reject(new Error('Sign in again to add a picture'))), [supabase, profile])
 
-  const layout = (title: string, body: React.ReactNode, subtitle?: string, actions?: React.ReactNode) => (
+  const layout =(title: string, body: React.ReactNode, subtitle?: string, actions?: React.ReactNode) => (
     <QuotationsLayout profile={profile} access={access} onSignOut={signOut} title={title} subtitle={subtitle} actions={actions} contentMaxWidth={1360}>{body}</QuotationsLayout>
   )
   // While the quotation is on its way the Quotations frame stays and the body is a skeleton (the same one src/app/quotations/[id]/loading.tsx
@@ -307,28 +343,7 @@ export default function BuilderScreen() {
     } catch (e) { setMsg({ tone: 'bad', text: errorText(e) }) }
     finally { setBusy(false) }
   }
-  const upload = async (key: string, file: File | undefined) => {
-    if (!file || !profile) return
-    setMsg({ tone: 'warn', text: 'Uploading the picture…' })
-    try { const path = await uploadPicture(supabase, profile.id, file); updLine(key, { image_path: path }); setMsg({ tone: 'warn', text: 'Picture added. Save to keep it.' }) }
-    catch (e) { setMsg({ tone: 'bad', text: errorText(e) }) }
-  }
-  const removeLine = (key: string) => {
-    const before = lines
-    setLines(p => p.filter(l => l.key !== key)); touch()
-    setMsg({ tone: 'warn', text: 'Product removed.', undo: () => { setLines(before); setMsg(null) } })
-  }
-  const moveLine = (key: string, dir: -1 | 1) => {
-    setLines(p => {
-      const i = p.findIndex(l => l.key === key)
-      let j = i + dir
-      while (j >= 0 && j < p.length && p[j].area_key !== p[i].area_key) j += dir
-      if (j < 0 || j >= p.length) return p
-      const next = [...p]; [next[i], next[j]] = [next[j], next[i]]; return next
-    })
-    touch()
-  }
-  const removeArea = (key: string) => {
+  const removeArea =(key: string) => {
     setAreas(p => p.filter(a => a.key !== key))
     setLines(p => p.map(l => (l.area_key === key ? { ...l, area_key: null } : l)))
     touch()
@@ -347,8 +362,7 @@ export default function BuilderScreen() {
   // The Client choices bar (owner, 25 Nov 2026, "when there are around 50 products"): how many products have choices, how many wait.
   const withChoices = pageLines.filter(l => choiceCounts(l.choices).total > 0)
   const waitingChoices = pageLines.filter(l => choiceCounts(l.choices).open > 0)
-  const openChoices = (key: string, open: boolean) => setChOpen(p => { const n = new Set(p); if (open) n.add(key); else n.delete(key); return n })
-  const copyChoice = (to: ReadonlySet<string>) => {
+  const copyChoice =(to: ReadonlySet<string>) => {
     if (!copying) return
     const before = lines
     const src = lines.find(l => l.key === copying.from)?.choices?.[copying.key]
@@ -486,15 +500,12 @@ export default function BuilderScreen() {
                     </div>
                   ) : null}
                   {g.lines.map((l, li) => (
-                    <LineRow key={l.key} l={l} n={lineNo.get(l.key) ?? li + 1} area={g.area} unit={unit} editable={editable} qty={totals.lineQty[l.key] ?? 0} total={totals.lineTotal[l.key] ?? 0}
-                      first={li === 0} last={li === g.lines.length - 1} url={picSrc}
-                      choicesOpen={chOpen.has(l.key)} onChoicesOpen={open => openChoices(l.key, open)} onCopyChoice={editable && lines.length > 1 ? k => setCopying({ from: l.key, key: k }) : undefined}
-                      onChange={patch => updLine(l.key, patch)} onUpload={f => upload(l.key, f)} onUploadSwatch={f => (profile ? uploadPicture(supabase, profile.id, f) : Promise.reject(new Error("Sign in again to add a picture")))} onImprove={() => setStudioFor(l.key)} onView={() => setViewing(l.key)}
-                      hint={suggestOn ? hintFor.get(l.name.trim()) : undefined} model={suggestOn ? modelFor.get(l.key) : null} taught={suggestOn ? taught : undefined} onRemove={() => removeLine(l.key)}
+                    <ProductRow key={l.key} l={l} n={lineNo.get(l.key) ?? li + 1} area={g.area} unit={unit} editable={editable} qty={totals.lineQty[l.key] ?? 0} total={totals.lineTotal[l.key] ?? 0}
+                      first={li === 0} last={li === g.lines.length - 1} url={picSrc} actions={rowActions} onUploadSwatch={uploadSwatch}
+                      choicesOpen={chOpen.has(l.key)} canCopyChoice={editable && lines.length > 1} canTeach={mayTeach && editable}
+                      hint={suggestOn ? hintFor.get(l.name.trim()) : undefined} model={suggestOn ? modelFor.get(l.key) : null} taught={suggestOn ? taught : undefined}
                       feedbackCtx={seesWhy ? { clientType: h?.client_type ?? null, quotationId: id, isDesk: access.admin || (access.edit && access.view_all) } : undefined}
-                      onTeach={mayTeach && editable ? note => setTeachFor({ key: l.key, note }) : undefined}
-                      sizePicks={editable ? sizePicks : undefined}
-                      onMove={dir => moveLine(l.key, dir)} onDuplicate={() => { setLines(p => { const i = p.findIndex(x => x.key === l.key); const n = [...p]; n.splice(i + 1, 0, { ...l, key: newKey() }); return n }); touch() }} />
+                      sizePicks={editable ? sizePicks : undefined} />
                   ))}
                   {g.area && editable && (
                     <div className={s.listFoot}><button type="button" className={s.addLine} onClick={() => addLine(g.area!.key)}><Plus size={15} aria-hidden /> Add product to {g.area.name.trim() || 'this area'}</button></div>

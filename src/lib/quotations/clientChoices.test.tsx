@@ -159,14 +159,17 @@ describe('the builder wiring', () => {
     const row = read('src/components/quotations/ProductLine.tsx')
     assert.match(row, /aria-expanded=\{choicesOpen\}[^\n]*\n\s*<Palette[^>]*\/> Client choices <ChoicesSummary choices=\{l\.choices\} \/>/)
     assert.match(row, /\{choicesOpen && \(\s*<ChoicesPanel choices=\{l\.choices\}/)
-    assert.match(read('src/components/quotations/BuilderScreen.tsx'), /onUploadSwatch=\{f => \(profile \? uploadPicture\(supabase, profile\.id, f\)/)
+    // The upload function is made once (the product rows are memoized and take it as a prop), then handed to every row.
+    const screen = read('src/components/quotations/BuilderScreen.tsx')
+    assert.match(screen, /const uploadSwatch = useCallback\(\(f: File\) => \(profile \? uploadPicture\(supabase, profile\.id, f\)/)
+    assert.match(screen, /onUploadSwatch=\{uploadSwatch\}/)
   })
   test('the builder holds which products have their choices open, so one bar over the list opens or closes them all; Copy to… is its dialog', () => {
     const b = read('src/components/quotations/BuilderScreen.tsx')
-    assert.ok(b.includes('choicesOpen={chOpen.has(l.key)} onChoicesOpen={open => openChoices(l.key, open)}'))
+    assert.ok(b.includes('choicesOpen={chOpen.has(l.key)}') && b.includes('choicesOpen: openChoices'), 'the row opens and closes them through the builder')
     assert.ok(b.includes('{withChoices.length > 0 && (') && b.includes('{withChoices.length} of {pageLines.length} products'))
     for (const s of ['Open only “to confirm”', '>Open all<', '>Close all<', 'setChOpen(new Set(waitingChoices.map(l => l.key)))', '<CopyChoiceDialog lines={pageLines}']) assert.ok(b.includes(s), s)
-    assert.ok(b.includes("onCopyChoice={editable && lines.length > 1 ?"), 'Copy to… only where there is another product and the page can be edited')
+    assert.ok(b.includes('canCopyChoice={editable && lines.length > 1}') && b.includes('copyChoice: (key, choice) => setCopying({ from: key, key: choice })'), 'Copy to… only where there is another product and the page can be edited')
   })
   test('the client views draw the choices from step 2 on (migration 20270809000000): the document, the Excel sheet and the shared helpers, never the note', () => {
     assert.ok(read('src/components/quotations/QuotationDocument.tsx').includes('choiceRowsOf(doc.areas, doc.lines)'))
