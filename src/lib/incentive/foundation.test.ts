@@ -69,7 +69,7 @@ describe('the two migrations', () => {
     // A function's head is everything before its body: the text up to "as $".
     const head = (text: string) => text.slice(0, text.search(/\bas \$/))
     const definers = functionBlocks(both).filter(b => /security definer/.test(head(b.text)))
-    assert.equal(definers.length, 13, 'nine in part 1 (four helpers, four management doors, one read) and four in part 2')
+    assert.equal(definers.length, 17, 'nine in part 1 (four helpers, four management doors, one read) and eight in part 2 (two doors, the reader, five internal helpers)')
     for (const b of definers) assert.match(head(b.text), /set search_path = public, pg_temp/, `${b.name} must pin search_path`)
   })
 
@@ -85,6 +85,7 @@ describe('the two migrations', () => {
     const helpers = [
       'incentive_month_ok', 'incentive_forbid_change', 'incentive_assert_entry', 'incentive_assert_action',
       'incentive_log', 'incentive_people_in_scope', 'incentive_first_advance',
+      'incentive_order_values', 'incentive_rules_for', 'incentive_assert_client_type', 'incentive_assert_assist',
     ]
     for (const h of helpers) {
       assert.match(both, new RegExp(`revoke all on function public\\.${h}\\([^)]*\\)\\s+from public, (anon, )?authenticated`), `${h}: closed to clients`)
@@ -138,20 +139,102 @@ describe('the rules of the doors, pinned in the source', () => {
   })
 
   test('the value is the Orders "Product Value" rule, and the commission reads all four named PI figures', () => {
+    const values = functionBlocks(orders).find(b => b.name === 'incentive_order_values')
+    assert.ok(values)
+    assert.match(values.text, /s\.subtotal_after_discount/)
+    assert.match(values.text, /round\(s\.grand_total \* 100\) = round\(o\.total_value \* 100\)/)
+    assert.match(values.text, /o\.total_product_value/)
+    for (const figure of ['gross_product_amount', 'subtotal_after_discount', 'total_before_gst', 'grand_total']) {
+      assert.ok(values.text.includes(`when '${figure}'`), `commission percent of ${figure}`)
+    }
     const reader = functionBlocks(orders).find(b => b.name === 'incentive_order_facts')
     assert.ok(reader)
-    assert.match(reader.text, /s\.subtotal_after_discount/)
-    assert.match(reader.text, /round\(s\.grand_total \* 100\) = round\(o\.total_value \* 100\)/)
-    assert.match(reader.text, /o\.total_product_value/)
-    for (const figure of ['gross_product_amount', 'subtotal_after_discount', 'total_before_gst', 'grand_total']) {
-      assert.ok(reader.text.includes(`when '${figure}'`), `commission percent of ${figure}`)
-    }
     assert.match(reader.text, /to_char\(coalesce\(fa\.first_advance, o\.confirm_date\), 'YYYY-MM'\)/)
     assert.match(reader.text, /coalesce\(o\.is_test_data, false\) = false/)
   })
 
-  test('the reader is the only place that works out the sale\'s month and the commission', () => {
+  test('the value and the commission are worked out in ONE place, read by the reader and by the approver\'s door', () => {
     assert.ok(!/middleman_commission_percent/.test(foundation), 'part 1 knows nothing about commission')
+    const holders = functionBlocks(orders).filter(b => /middleman_commission_percent/.test(b.text)).map(b => b.name)
+    assert.deepEqual(holders, ['incentive_order_values'])
+    for (const name of ['incentive_order_facts', 'incentive_order_note_decide']) {
+      const block = functionBlocks(orders).find(b => b.name === name)
+      assert.ok(block && /incentive_order_values\(/.test(block.text), `${name} reads incentive_order_values`)
+    }
+  })
+
+  test('COMMISSION: the components reach only people who may read the PI\'s commission (Orders\' own rule) or hold view_all', () => {
+    const reader = functionBlocks(orders).find(b => b.name === 'incentive_order_facts')
+    assert.ok(reader)
+    assert.match(reader.text, /v_all or public\.can_read_order_submission_commission\(o\.source_order_submission_id\)/)
+    assert.match(reader.text, /case when k\.can and v\.product_value is not null then round\(v\.product_value \* 100\)::bigint end/)
+    assert.match(reader.text, /case when k\.can then round\(coalesce\(v\.commission, 0\) \* 100\)::bigint end/)
+    assert.match(reader.text, /case when k\.can then v\.commission_state end/)
+  })
+
+  test('the month is FIXED at approval and released on return; the reader returns the fixed month and flags drift', () => {
+    assert.match(orders, /sales_month\s+text check/)
+    assert.match(orders, /constraint incentive_order_notes_month_when_approved/)
+    const decide = functionBlocks(orders).find(b => b.name === 'incentive_order_note_decide')
+    assert.ok(decide)
+    assert.match(decide.text, /sales_month\s+= case when v_status = 'approved' then v_month end/)
+    assert.match(decide.text, /sales_month_source = case when v_status = 'approved' then v_src end/)
+    const reader = functionBlocks(orders).find(b => b.name === 'incentive_order_facts')
+    assert.ok(reader)
+    assert.match(reader.text, /coalesce\(n\.sales_month, to_char\(coalesce\(fa\.first_advance, o\.confirm_date\), 'YYYY-MM'\)\) as sales_month/)
+    assert.match(reader.text, /and m\.sales_month = p_month/)
+    assert.match(reader.text, /m\.live_month is distinct from n\.sales_month/)
+  })
+
+  test('approval FIXES what it vouches for: new/repeat is resolved, the value must be known, the client type must exist', () => {
+    const decide = functionBlocks(orders).find(b => b.name === 'incentive_order_note_decide')
+    assert.ok(decide)
+    assert.match(decide.text, /client_repeat\s+= case when v_status = 'approved' then v_repeat else client_repeat end/)
+    assert.match(decide.text, /INCENTIVE_NO_VALUE/)
+    assert.match(decide.text, /v_val\.commission_state = 'incomplete'/)
+    assert.match(decide.text, /INCENTIVE_COMMISSION_INCOMPLETE/)
+    assert.match(decide.text, /incentive_assert_client_type\(v_month, v_n\.client_kind, v_repeat\)/)
+    // an approver's change to an approved note is held to the same type check, in its fixed month
+    const save = functionBlocks(orders).find(b => b.name === 'incentive_order_note_save')
+    assert.ok(save)
+    assert.match(save.text, /incentive_assert_client_type\(v_n\.sales_month, v_kind, v_repeat\)/)
+  })
+
+  test('HELP is for a junior of a pod, from that pod\'s senior; the named senior cannot approve it', () => {
+    const assist = functionBlocks(orders).find(b => b.name === 'incentive_assert_assist')
+    assert.ok(assist)
+    assert.match(assist.text, /INCENTIVE_ASSIST_SELF/)
+    assert.match(assist.text, /j\.role = 'junior'/)
+    assert.match(assist.text, /pd\.senior_id = p_senior/)
+    assert.match(assist.text, /pd\.effective_from <= p_month/)
+    assert.match(assist.text, /INCENTIVE_ASSIST_NOT_IN_POD/)
+    for (const name of ['incentive_order_note_save', 'incentive_order_note_decide']) {
+      const block = functionBlocks(orders).find(b => b.name === name)
+      assert.ok(block && /incentive_assert_assist\(/.test(block.text), `${name} checks the help`)
+    }
+    const decide = functionBlocks(orders).find(b => b.name === 'incentive_order_note_decide')
+    assert.ok(decide)
+    assert.match(decide.text, /INCENTIVE_ASSIST_OWN/)
+  })
+
+  test('an approver who is the Order\'s own salesperson acts as the salesperson; two first saves cannot race', () => {
+    const save = functionBlocks(orders).find(b => b.name === 'incentive_order_note_save')
+    assert.ok(save)
+    assert.match(save.text, /v_as_approver := v_approver and v_o\.assigned_to is distinct from v_actor/)
+    assert.ok(!/if v_approver then/.test(save.text), 'the approver branch is v_as_approver')
+    for (const name of ['incentive_order_note_save', 'incentive_order_note_decide']) {
+      const block = functionBlocks(orders).find(b => b.name === name)
+      assert.ok(block && /pg_advisory_xact_lock\(hashtext\('incentive_note:'/.test(block.text), `${name} serialises on the Order`)
+    }
+  })
+
+  test('a plain viewer gets a SLICE of the rules, never another structure\'s caps or a higher tenure year', () => {
+    const config = functionBlocks(foundation).find(b => b.name === 'incentive_config_read')
+    assert.ok(config)
+    assert.match(config.text, /if not v_all and v_payload is not null then/)
+    assert.match(config.text, /s\.key = any\(v_structs\)/)
+    assert.match(config.text, /'rules_complete', v_all/)
+    assert.match(config.text, /least\(coalesce\(\(v_payload ->> 'maxTenureYear'\)::int, 1\), v_years \+ 1\)/)
   })
 })
 
@@ -169,7 +252,7 @@ describe('the reader contract with TypeScript', () => {
     assert.equal(clientTypeIdFor({ client_kind: 'zz', is_repeat: false }), 'zz_new')
     assert.equal(clientTypeIdFor({ client_kind: 'zz', is_repeat: true }), 'zz_repeat')
     assert.equal(clientTypeIdFor({ client_kind: null, is_repeat: true }), null)
-    assert.match(orders, /v_n\.client_kind \|\| '_' \|\| v_repeat/)
+    assert.match(orders, /p_kind \|\| '_' \|\| p_repeat/)
     assert.match(orders, /case when v_o\.lead_source = 'repeat_customer' then 'repeat' else 'new' end/)
   })
 })

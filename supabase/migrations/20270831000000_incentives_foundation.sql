@@ -509,7 +509,10 @@ $fn$;
 -- ═══ 6. Read door ═══════════════════════════════════════════════════════════════════════════════════════
 
 -- Everything the engine needs for one sales month besides the orders: the rule version in force, the people,
--- their custom targets and the pods. view_all or manage: everyone. Plain view: yourself, and your pod's juniors.
+-- their custom targets and the pods. view_all or manage: everyone, and the whole rule payload.
+-- Plain view: yourself and your pod's juniors, and ONLY THE SLICE OF THE RULES THEY NEED: the caps of the
+-- structures those people are in, and the default targets and caps for tenure years up to theirs (plus one, a
+-- margin that covers either way of counting tenure). A colleague's target is never derivable from it (spec 7).
 create or replace function public.incentive_config_read(p_month text)
 returns jsonb
 language plpgsql
@@ -518,8 +521,14 @@ security definer
 set search_path = public, pg_temp
 as $fn$
 declare
-  v_actor uuid := public.incentive_assert_entry();
-  v_all   boolean := public.actor_has_permission('incentives', 'view_all') or public.actor_has_permission('incentives', 'manage');
+  v_actor    uuid := public.incentive_assert_entry();
+  v_all      boolean := public.actor_has_permission('incentives', 'view_all') or public.actor_has_permission('incentives', 'manage');
+  v_rule_id  uuid;
+  v_from     text;
+  v_payload  jsonb;
+  v_asof     date;
+  v_structs  text[];
+  v_years    int;
 begin
   if not public.incentive_month_ok(p_month) then
     raise exception 'INCENTIVE_MONTH: months are written like 2026-12' using errcode = '22023';
@@ -528,15 +537,53 @@ begin
     raise exception 'INCENTIVE_FORBIDDEN: incentives.view is required' using errcode = '42501';
   end if;
 
+  select r.id, r.effective_from, r.payload into v_rule_id, v_from, v_payload
+    from public.incentive_rule_versions r
+   where r.effective_from <= p_month
+   order by r.effective_from desc, r.created_at desc
+   limit 1;
+
+  if not v_all and v_payload is not null then
+    v_asof := (to_date(p_month || '-01', 'YYYY-MM-DD') + interval '1 month - 1 day')::date;
+    -- The structure each person in scope is in (the engine's own rule: an admin override, else the entry with the
+    -- latest joinedOnOrAfter that is not after the joining date, null meaning from the beginning of time) and
+    -- the highest tenure year among them.
+    select coalesce(array_agg(distinct x.structure_id) filter (where x.structure_id is not null), '{}'),
+           coalesce(max(x.years), 1)
+      into v_structs, v_years
+      from (
+        select coalesce(p.structure_override,
+                 (select e ->> 'structureId'
+                    from jsonb_array_elements(coalesce(v_payload -> 'structures', '[]'::jsonb)) e
+                   where e ->> 'joinedOnOrAfter' is null or (e ->> 'joinedOnOrAfter')::date <= u.joining_date
+                   order by (e ->> 'joinedOnOrAfter')::date desc nulls last
+                   limit 1)) as structure_id,
+               date_part('year', age(v_asof, u.joining_date))::int + 1 as years
+          from public.incentive_profiles p
+          join public.users u on u.id = p.user_id
+         where p.user_id in (select s.user_id from public.incentive_people_in_scope(v_actor, p_month) s)
+           and u.joining_date is not null) x;
+    v_years := least(coalesce((v_payload ->> 'maxTenureYear')::int, 1), v_years + 1);
+    v_payload := v_payload || jsonb_build_object(
+      'caps', coalesce((
+        select jsonb_object_agg(s.key,
+                 (select coalesce(jsonb_object_agg(y.key, y.value), '{}'::jsonb)
+                    from jsonb_each(s.value) y
+                   where case when y.key ~ '^[0-9]+$' then y.key::int end <= v_years))
+          from jsonb_each(coalesce(v_payload -> 'caps', '{}'::jsonb)) s
+         where s.key = any(v_structs)), '{}'::jsonb),
+      'defaultTargets', coalesce((
+        select jsonb_object_agg(t.key, t.value)
+          from jsonb_each(coalesce(v_payload -> 'defaultTargets', '{}'::jsonb)) t
+         where case when t.key ~ '^[0-9]+$' then t.key::int end <= v_years), '{}'::jsonb));
+  end if;
+
   return jsonb_build_object(
     'month', p_month,
     'all_people', v_all,
-    'rules', (
-      select jsonb_build_object('id', r.id, 'effective_from', r.effective_from, 'payload', r.payload)
-        from public.incentive_rule_versions r
-       where r.effective_from <= p_month
-       order by r.effective_from desc, r.created_at desc
-       limit 1),
+    'rules_complete', v_all,
+    'rules', case when v_rule_id is null then null
+                  else jsonb_build_object('id', v_rule_id, 'effective_from', v_from, 'payload', v_payload) end,
     'profiles', (
       select coalesce(jsonb_agg(jsonb_build_object(
                'user_id', p.user_id, 'full_name', u.full_name, 'employee_code', u.employee_code,
