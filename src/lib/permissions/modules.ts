@@ -566,3 +566,24 @@ registerModule({
     { actionKey: 'approve', displayName: 'Approve' },
   ],
 })
+
+// Incentives: the monthly sales incentive (targets, bands, per-order caps, payouts). Registered by 20270831000000
+// and 20270831000100. NOBODY holds anything by default and the Admin role is not let in by role: pay information,
+// explicit grants only (the same rule as Founders' payouts). Every write and read is a checked database function.
+registerModule({
+  moduleKey: 'incentives',
+  displayName: 'Incentives',
+  description: 'Monthly sales incentive: targets, bands, per-order caps and payouts.',
+  actions: [
+    // view: open the module; see your own numbers (a senior also sees the juniors of their pod).
+    { actionKey: 'view', displayName: 'View' },
+    // edit: enter the incentive details (client kind, assisted-by) of your own orders.
+    { actionKey: 'edit', displayName: 'Edit' },
+    // view_all: see every salesperson's numbers, including middleman commission amounts. Protected.
+    { actionKey: 'view_all', displayName: 'View All' },
+    // manage: people, targets, pods and rule versions. Protected.
+    { actionKey: 'manage', displayName: 'Manage' },
+    // approve_incentives: verify and approve what a salesperson entered. Protected; nobody approves their own sale.
+    { actionKey: 'approve_incentives', displayName: 'Approve Incentive Details' },
+  ],
+})

@@ -151,7 +151,7 @@ describe('the administrator convention is preserved', () => {
 describe('registration', () => {
   test('the module is engine-gated', () => {
     assert.ok((ENGINE_GATED_MODULE_KEYS as readonly string[]).includes(IMAGE_EDITOR_MODULE_KEY))
-    assert.equal(ENGINE_GATED_MODULE_KEYS.length, 18) // + inventory (20270313000000), vendors (20270426000000), sales, marketing, pricing (20270515000000), seo (20270518000000)
+    assert.equal(ENGINE_GATED_MODULE_KEYS.length, 19) // + inventory (20270313000000), vendors (20270426000000), sales, marketing, pricing (20270515000000), seo (20270518000000), quotations (20270614000000), incentives (20270831000000)
   })
 
   test('the key is spelled once and shared', () => {

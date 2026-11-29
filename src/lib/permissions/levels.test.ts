@@ -268,8 +268,12 @@ describe('Manager never receives a protected action', () => {
     // founders' own money paid into the partners' and their families'
     // accounts. Granted to the owner account only, and the database door has
     // no admin branch, so no preset and no role may reach it.
+    // And by one more in 20270831000100: `incentives.approve_incentives`, the
+    // verification of what a salesperson entered about an Order's incentive.
+    // It decides what people are paid, so it is granted per person and never by
+    // a preset; the database doors ask for the explicit grant (no admin branch).
     assert.deepEqual([...PROTECTED_ACTIONS].sort(), [
-      'admin', 'align_production', 'allocate', 'allocate_correct', 'approve_advance_exception',
+      'admin', 'align_production', 'allocate', 'allocate_correct', 'approve_advance_exception', 'approve_incentives',
       'approve_order', 'assign', 'can_be_order_assignee', 'close', 'delete',
       'dispatch', 'edit_payment_plan', 'founder_payouts', 'manage', 'manage_access_records', 'manage_asset_catalogue', 'manage_quotations',
       'mark_lost', 'receive', 'receive_quotations', 'reconcile', 'record_dispatch', 'reimburse', 'train_customize_image', 'verify', 'verify_own_payment',

@@ -1394,6 +1394,10 @@ describe('the applied migrations are frozen', () => {
       '20270830000000_pricing_training_rate_key.sql',
       // Pricing: part 2 of the re-price list (one nullable column rates_checked_at on pricing_training_cases and two new functions, pricing_training_followers and pricing_training_keep; no existing function or row changes). APPLIED 2026-11-29 16:18 IST.
       '20270830000100_pricing_training_reprice.sql',
+      // Incentives, part 1: the module's own records (six new tables closed to the browser, an append-only audit and rule history, the Incentives module registered hidden with five permissions nobody holds, nine functions); no existing table, function or row changes and NOTHING is seeded. NOT APPLIED.
+      '20270831000000_incentives_foundation.sql',
+      // Incentives, part 2: the per-order notes and their approval, and the reader of BOE One's Orders (one new closed table and four functions; reads Orders and Finance, changes neither). NOT APPLIED.
+      '20270831000100_incentives_orders_and_facts.sql',
     ])
   })
 
@@ -1999,6 +2003,10 @@ describe('the applied migrations are frozen', () => {
       '20270830000000_pricing_training_rate_key.sql',
       // Pricing: part 2 of the re-price list (one nullable column rates_checked_at on pricing_training_cases and two new functions, pricing_training_followers and pricing_training_keep; no existing function or row changes). APPLIED 2026-11-29 16:18 IST.
       '20270830000100_pricing_training_reprice.sql',
+      // Incentives, part 1: the module's own records (six new tables closed to the browser, an append-only audit and rule history, the Incentives module registered hidden with five permissions nobody holds, nine functions); no existing table, function or row changes and NOTHING is seeded. NOT APPLIED.
+      '20270831000000_incentives_foundation.sql',
+      // Incentives, part 2: the per-order notes and their approval, and the reader of BOE One's Orders (one new closed table and four functions; reads Orders and Finance, changes neither). NOT APPLIED.
+      '20270831000100_incentives_orders_and_facts.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
