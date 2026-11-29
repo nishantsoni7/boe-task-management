@@ -55,7 +55,7 @@ export function PriceBuildUp({ editable, build: b, boxes, sold, onPct, onBase }:
         <div className={t.price}><span>Selling price</span><b aria-live="polite">{formatINR(b.total)}</b></div>
         {b.total > 0 && (
           <>
-            <div className={t.bar} aria-hidden>
+            <div className={t.split} aria-hidden>
               <i style={{ width: `${cost / b.total * 100}%`, background: 'var(--boe-text)' }} />
               <i style={{ width: `${b.overhead / b.total * 100}%`, background: 'var(--boe-text-muted)' }} />
               <i style={{ width: `${b.margin / b.total * 100}%`, background: 'var(--boe-border-strong)' }} />
