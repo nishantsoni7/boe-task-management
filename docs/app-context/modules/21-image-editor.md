@@ -12,7 +12,7 @@ Verified against checkout `852e0493`. Module key `image_editor`, route `/image-e
 
 - SHIPPED as a "prototype", visually accepted for an application trial on a live Irvine chair run (doc). Registered module (`20261020000000`) and result history (`20261022000000`).
 - Daily cleanup cron is configured in `vercel.json` (`/api/image-editor/cleanup` at `0 3 * * *`, i.e. 03:00 UTC). Whether `CRON_SECRET` and `FAL_KEY` are set in Vercel production, and whether the reference PNG is uploaded to the private `image-editor` bucket, is not verifiable from the repo (unverified).
-- `vercel.json` also pins `regions: ["hnd1"]` (Tokyo, near Supabase).
+- `vercel.json` also pins `regions: ["bom1"]` (Mumbai, near Supabase; hnd1 until 29 Nov 2026).
 
 ## 3. Pages and API routes
 
