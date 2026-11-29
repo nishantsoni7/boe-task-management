@@ -1,6 +1,6 @@
 # 32. Sales Incentives (monthly incentive on net order value)
 
-Verified against `origin/main` at `df6c024a` (2026-11-29). **Status: the calculation engine only (PR 1 of 6). No page, route, table, permission, notification or launcher card exists yet.** Nothing imports the engine, so production behaviour is unchanged.
+Verified against `origin/main` at `df6c024a` (2026-11-29). **Status: pieces 1 and 2 of 6. The calculation engine (PR #1072), and the module's records, permissions and the reader of BOE One's Orders (two migrations, written and rehearsed but NOT YET APPLIED). No page, route, notification or launcher card exists yet**, and nothing imports the engine, so staff see no change.
 
 ## 1. Purpose & users
 
@@ -12,15 +12,15 @@ Verified against `origin/main` at `df6c024a` (2026-11-29). **Status: the calcula
 
 | Piece | State |
 |---|---|
-| 1. Calculation engine + the spec's ten test cases | **Built** (this PR, code only, no SQL) |
-| 2. Database, access rules, permissions, hidden launcher card, seed rules | Not built |
+| 1. Calculation engine + the spec's ten test cases | **Built** (PR #1072, code only, no SQL) |
+| 2. Database, permissions, the hidden module, the reader of BOE One's Orders, per-order notes and their approval | **Built; the two migrations are NOT YET APPLIED** (branch `feat/incentive-foundation`) |
 | 3. Order entry, CSV import, deductions, stages, My Incentive, order breakdown | Not built |
 | 4. Admin dashboard, payouts, payments, adjustments, month locking | Not built |
 | 5. Rules editor with versions and impact preview, simulator | Not built |
 | 6. Exports, audit log, phone checks | Not built |
 | Later: BOE One order sync, notifications | Not built |
 
-Owner agreed on 29 Nov 2026 to start with piece 1. The answers to the open questions in section 11 are not yet given.
+Owner agreed on 29 Nov 2026 to start with piece 1, then answered where incentives get their orders (section 11), then said "Yes, start piece 2" to a plan that stated his remaining three answers.
 
 ## 3. Pages and API routes
 
@@ -28,11 +28,33 @@ None yet.
 
 ## 4. Database
 
-None yet. Planned (spec section 6): employee incentive profile, pods, custom targets, client types, orders, deductions, credits, rule versions, month results, payout lines, payments, audit log. Decisions already taken for it: money as integer paise (`bigint`), rates as basis points, every configuration table versioned by effective-from month, writes through `SECURITY DEFINER` functions.
+Two migrations, **NOT YET APPLIED** (the owner applies them, see section 11): `20270831000000_incentives_foundation.sql` and `20270831000100_incentives_orders_and_facts.sql`. They change no existing table, function or row and seed nothing.
+
+**Tables** (seven; every one closed to every client role: RLS on, no policy, no grant; the functions below are the only door):
+- `incentive_profiles`: who earns incentive (senior or junior), an optional structure override (always with a reason). The joining date is read from `users`, never copied.
+- `incentive_custom_targets`: an individual monthly target (paise) for a window of months.
+- `incentive_pods` and `incentive_pod_members`: a senior with juniors for a window of months; a junior is in one pod at a time.
+- `incentive_rule_versions`: the engine's whole rule set as json from an effective month. **Append only; created EMPTY** (decision 11). A correction is a newer version.
+- `incentive_audit`: append-only history of every change made through a door.
+- `incentive_order_notes`: one row per Order: client kind, new/repeat correction, short payment (paise), assisted-by and when it was asked, and its status (draft, submitted, approved, returned) with who decided and why.
+
+**Functions** (all `SECURITY DEFINER`, search path pinned). Doors, open to signed-in users and each re-checking the caller: `incentive_profile_save`, `incentive_custom_target_save`, `incentive_pod_save`, `incentive_rule_version_add` (manage); `incentive_order_note_save` (edit, or an approver), `incentive_order_note_decide` (approve_incentives); readers `incentive_config_read(month)` (rules in force, people, targets, pods) and `incentive_order_facts(month, user)` (the Orders of a month). Internal helpers with no client grant: `incentive_assert_entry`, `incentive_assert_action`, `incentive_log`, `incentive_people_in_scope`, `incentive_first_advance`, `incentive_month_ok`, `incentive_forbid_change`. Money is `bigint` paise; months are `YYYY-MM` text.
+
+Still to come (spec section 6): payout lines, payments, adjustments, month results and the month lock (piece 4).
 
 ## 5. Permissions & access
 
-None yet. Plan: a new permission module, **nobody holds it by default**, grants per employee (never role inheritance, see dossier 09), a self-service `/my-incentive` pinned to the signed-in person (as `/my-payroll` is), and the launcher card hidden until the owner opens it.
+Module `incentives` (registered in `src/lib/permissions/modules.ts`, an `app_modules` row that is **hidden**, engine-gated, claimed "enforced" in `enforcement.ts`). Five actions, **none allowed by default and none granted to anybody, the Admin role included**: every door asks for an explicit grant, because `actor_has_permission` has no administrator branch (the same rule as Founders' payouts, dossier 02). An administrator keeps only module entry.
+
+| Action | What it opens |
+|---|---|
+| `view` | Open the module; your own numbers, the juniors of a pod you lead that month, and Orders you were named on as the assisting senior. |
+| `edit` | Enter the incentive details of your OWN Orders. |
+| `view_all` (protected) | Every salesperson's numbers, **including middleman commission amounts**: granting it reveals them. |
+| `manage` (protected) | Profiles, custom targets, pods, rule versions. |
+| `approve_incentives` (protected, a NEW action key; depends on `view_all`) | Verify and approve what a salesperson entered; may also enter short payment. Nobody approves their own sale. |
+
+The owner grants these in Control Center → Access → Incentives; no migration does it. A salesperson's own screen will be a self-service page pinned to the signed-in person (as `/my-payroll` is) in piece 3.
 
 ## 6. Business rules (as built in the engine)
 
@@ -49,6 +71,15 @@ All of these are inputs (`IncentiveRules`), not constants; the engine is handed 
 - **Senior credit.** A credit is the configured share of the parent order's net value, half-up to the paisa; it follows the parent's stage (a cancelled parent removes it); it counts for the senior's target and band by setting; it earns a percentage only if the setting says so (default: no), at the parent's client-type %.
 - **Pod scheme off for the month.** An assisted flag is ignored and credits do not exist.
 - **Net order value.** Gross minus every deduction, never below 0 (`netOrderValue`). Where the figures come from for real orders is decided in section 11 (owner decisions, 29 Nov 2026): the Orders "Product Value" minus the middleman commission.
+**From BOE One's Orders to the engine (piece 2: the reader `incentive_order_facts`).** One row per Order of a sales month, as SOURCE FACTS, not an answer:
+- **Which Orders:** not test data; the sale's month (below) is the month asked for. Cancelled Orders are returned too (the engine shows them as excluded).
+- **Salesperson:** `orders.assigned_to`. An Order with none is returned only to `view_all` holders and cannot take a note.
+- **Value:** the Orders list's "Product Value" rule: the source PI's `subtotal_after_discount` while that PI's grand total IS the Order's value, otherwise the Order's own `total_product_value`. The middleman commission is returned beside it, already worked out (an amount, or a percentage of one of four named PI figures) with its state: `none` (declared no), `known`, `incomplete` (said yes, no figure) or `unknown` (never declared). The caller subtracts commission and any short payment to get the engine's net value.
+- **Sale's month:** the earliest `payment_date` of a Finance-verified, ACTIVE allocation to the Order (`incentive_first_advance`: the same "verified" as the 40% advance gate, test payments never count), else the Order's `confirm_date`; each row says which (`advance_source`).
+- **New or repeat:** the note's correction, else `lead_source = repeat_customer`. **The engine's client type id** is the client kind, an underscore, and `new` or `repeat` (`clientTypeIdFor` in `orderFacts.ts`); the rules name their client types the same way.
+- **Stage:** the Order's own status, unchanged. `ready_for_dispatch` has no stage in the spec, so the rules must map it (the private loader maps it like Running).
+- **The note's life:** the salesperson saves (draft) and sends (submitted); an approver approves it, or returns it with words (returned; the salesperson fixes it and sends again). A sent or approved note is locked to the salesperson. Approving needs a rule version in force for the month that has the order's client type. Short payment is the approver's to enter. Nobody approves their own sale.
+
 - **Not the engine's job:** dispatch month, what is payable now, what has been paid, adjustments and clawbacks. An order's sales month fixes its band, cap, target and tenure for ever; when it is paid is the payout layer's decision (piece 4).
 
 ## 7. Key components & lib files
@@ -56,7 +87,12 @@ All of these are inputs (`IncentiveRules`), not constants; the engine is handed 
 - `src/lib/incentive/types.ts` — every shape in and out; units stated at the top.
 - `src/lib/incentive/engine.ts` — `calculateMonth` plus the exported helpers `structureFor`, `tenureYearFor`, `completedMonths`, `targetFor`, `bandFor`, `netOrderValue`, `creditNetValue`, `salesMonthOf`, and `IncentiveInputError`.
 - `src/lib/incentive/exampleRules.ts` — a FICTIONAL rule set (`EXAMPLE_RULES`) for tests and demos, same shape as a real one, every figure invented. Not the owner's scheme; never "correct" it towards the real one.
-- `src/lib/incentive/engine.test.ts` — the tests.
+- `src/lib/incentive/engine.test.ts` — the engine's tests.
+- `src/lib/incentive/orderFacts.ts` — the type of one reader row, its column list (pinned to the SQL by a test) and `clientTypeIdFor`.
+- `src/lib/incentive/foundation.test.ts` — source-pinned checks of the migrations, the registry and the reader contract.
+- `supabase/migrations/20270831000000_incentives_foundation.sql` and `20270831000100_incentives_orders_and_facts.sql`.
+- `supabase/tests/incentives_rehearsal_footer.sql` — the executed rehearsal (section 10).
+- Outside git, in `%USERPROFILE%\BOE-Development\private\incentive\`: `load-rules.sql` (the owner's real rules as two rule versions, generated by `make-load-sql.ts`).
 
 Every line of a result carries its working (absorbed, eligible, rate, uncapped, cap, cap applied, multiplier, final, status) so a screen can explain each rupee.
 
@@ -79,6 +115,10 @@ Where the engine differs from the spec's pseudo-code (section 5 of the spec), on
    ```
 
    Never put a real figure (rate, cap, band edge, target, multiplier, credit share, cut-off date) into code, tests, docs, comments, migrations, commit messages or PR text.
+10. **Explicit grants only; administrators are not let in by role** (piece 2). It is pay information, so every door asks `actor_has_permission` (no administrator branch) after module entry, the same rule as Founders' payouts. `approve_incentives` is a new protected action key rather than a reuse of `approve`, because `approve` is a standard action in other modules and making it protected would change them.
+11. **The rule table starts empty and the real scheme arrives from a private file.** A migration with the figures in it would publish them. The owner applies `load-rules.sql` (private folder) in the SQL editor after the migrations: two versions, one for November 2026 without the pod scheme (only to compare against the Google Sheets) and one from December 2026 with it, `ready_for_dispatch` mapped like Running. It was round-tripped through the engine (parsed json calculates exactly as the typed rules) and rehearsed (applied inside a rolled-back transaction).
+12. **Orders and the PI form are not changed.** What Orders lacks lives in `incentive_order_notes`; the reader reads Orders and Finance and writes neither.
+13. **A refusal reveals nothing.** The caller's right is checked before the Order is even looked up. The rehearsal caught an earlier order of checks that told a person with no right whether the salesperson was on the scheme.
 
 ## 9. Known traps, gotchas, unfixed defects
 
@@ -88,6 +128,13 @@ Where the engine differs from the spec's pseudo-code (section 5 of the spec), on
 - An employee on the older structure cannot be in Year 2 in a sales month this long after the cut-off (everyone on it has served more than two years by then), so the engine test for "the other structure" uses the admin override. This is correct, not a bug.
 - Do not "simplify" the BigInt arithmetic to `number`; the exactness only matters on very large orders, so it would pass every ordinary test and fail in production later.
 - The spec file, and every real figure in it, stay outside the repository on purpose (decision 9). Do not copy them in, not even as a "just an example" in a comment.
+- **Order of application:** migration `20270831000000`, then `20270831000100`, then the private `load-rules.sql`. The loader before the migrations fails (no table); approving a note before the rules are loaded fails (`INCENTIVE_NO_RULES`).
+- Granting `view_all` reveals middleman commission amounts for EVERY Order; they are otherwise private to the PI's salesperson, the reviewer and `view_pi_commission` holders.
+- An Order whose salesperson has no active incentive profile cannot take a note (`INCENTIVE_NO_PROFILE`); an Order with no salesperson cannot either, and the module cannot give it one (`assigned_to` is not amendable in Orders).
+- The sale's month ignores allocations made to an OLD order number that is not in the system (`legacy_order_no`); those orders have no salesperson or stage here.
+- `users.role` is a database enum: write `u.role is distinct from 'admin'`, never `coalesce(u.role, '')`.
+- The reader runs `incentive_first_advance()` over every Order on each call (one aggregate pass, fine at today's size; revisit if Orders grow into the tens of thousands).
+- The rehearsal picks its Order and people at run time, so every "sees only" check is "sees nothing that is not theirs", never a row count (a fixture person may own other Orders that month).
 - A mutation check found that no test failed when a senior wrongly earned a percentage on a credit: in the spec's own case the credit is fully used up by the target, so it earns 0 either way. A test where the credit sits after the target now covers it. When adding a rule, check a test can fail for it.
 
 ## 10. Tests that guard it
@@ -100,17 +147,34 @@ npx tsx --test src/lib/incentive/engine.test.ts
 
 The same ten cases with the owner's real numbers run privately (decision 9) and passed on 29 Nov 2026. Re-run that check after any change to the engine; it is the only place the real figures are proven.
 
+**Piece 2.** `src/lib/incentive/foundation.test.ts` (19 tests, source-pinned: tables closed, search paths pinned, doors and helpers granted correctly, no seeded permission, no door looking at `users.role`, the rule table never seeded by a migration, the reader's SQL column list equal to `INCENTIVE_ORDER_FACT_COLUMNS`, the registry equal to the migration). These do not run the SQL. **The executed proof is `supabase/tests/incentives_rehearsal_footer.sql`**, run on 29 Nov 2026 against the live schema (project `axgygvxbtujkhgevwzim`) inside a transaction that was rolled back: both migrations, then a real Order with its real payments, seven commission shapes (declared no, a fixed amount, a percentage of each of the four PI figures, no declaration), every door driven as a salesperson, a senior, an approver, a person who may only look and an administrator holding no grant (refused every door), the closed tables refused to a person holding every right, anon refused, append-only history refused even to the owner of the database. Result `REHEARSAL OK`; a read-only look afterwards found no table, row, function or grant left behind. It also caught one real defect (decision 13) before any migration was applied. Re-run it after any change to either migration:
+
+```powershell
+# join the two migrations into one file, then:
+node scripts/dev/rehearse-migration.mjs <both-migrations.sql> supabase/tests/incentives_rehearsal_footer.sql <out.sql>
+supabase db query --linked --file <out.sql>     # Windows path, MSYS_NO_PATHCONV=1; the last row must say REHEARSAL OK
+```
+
 ## 11. Open items / next planned work
 
 **Owner decisions, 29 Nov 2026** (they shape piece 2):
 1. **Incentives read BOE One's own Orders** (option B), not a separate order list. Nothing is typed twice, and the PI form and the Orders module are NOT changed. What Orders does not hold lives in the incentive module's own per-order record: client kind (the kinds are rule data, kept with the real scheme outside git), new/repeat correction, short payment, and "assisted by" a senior.
 2. **The value that counts is the Orders "Product Value"** (products minus discount, `orderListSubtotal` in `src/lib/orders/orderListValue.ts`), **minus the middleman commission**. Fabric, packing, transport and GST never count. Worked example: products 10,00,000, discount 50,000, commission 40,000 gives 9,10,000 (not the other way, which would keep transport in). Short payment, when entered, is a further deduction. The middleman commission is an amount OR a percentage of one of four named PI figures (`order_submission_middleman_commissions`: `gross_product_amount`, `subtotal_after_discount`, `total_before_gst`, `grand_total`), so the reader works the rupee amount out.
 3. **The sale's month is the month of the first advance payment Finance has confirmed** (earliest `payment_date` of a verified, active payment allocation to the Order or its source PI). When an old Order has no payment entered, the `orders.confirm_date` Sales typed is used.
-4. **The salesperson enters the client kind and "assisted by" on a small incentive screen for their own orders; the owner, as an administrator, verifies and approves it.** What an order counts for until it is approved is not decided yet (see below).
+4. **The salesperson enters the client kind and "assisted by" on a small incentive screen for their own orders; the owner, as an administrator, verifies and approves it.** What an order counts for until it is approved: see item 7.
+5. **Incentives is its own module** (hidden until the owner opens it), not a section of Sales. Accepted 29 Nov 2026 with "Yes, start piece 2", to a plan that stated it as my suggestion.
+6. **The first live month is December 2026.** The November Google Sheets history is used only to compare against the system, not paid from it. Accepted the same way.
+7. **Until it is approved, an order shows the salesperson a provisional figure marked "not final" and is never paid.** Accepted the same way; screens and payouts (pieces 3 and 4) build it.
 
-**Owner answers still owed:** (a) a new "Incentives" module, or a section inside Sales; (b) which month goes live first, and whether the November Google Sheets history is imported; (c) what an order that is not yet approved does (counts provisionally and shows "awaiting approval", or does not count at all). The six defaults in spec section 14 stand unless he says otherwise (Running counts like On Hold; junior multiplier after the cap; senior earns no percentage on the credit; clawback on; tenure counted on the first of the month; only Accounts/Operations change stage and deductions).
+**Nothing is owed by the owner for piece 2.** The six defaults in spec section 14 stand unless he says otherwise (Running counts like On Hold; junior multiplier after the cap; senior earns no percentage on the credit; clawback on; tenure counted on the first of the month; only Accounts/Operations change stage and deductions).
 
-**Piece 2 must get the real rule version into the database WITHOUT committing it** (decision 9): a migration with the real figures in it would publish them. Options to settle with the owner before writing it: the migration creates empty tables and the owner applies a private SQL file from the private folder; or the real values are typed through the rules editor (piece 5, which would then have to come first). Do not seed the real scheme from a committed file.
+**To put piece 2 live** (the owner, in this order; none of it done yet):
+1. Merge PR #1072 (the engine) and then this pull request.
+2. Apply migration `20270831000000`, then `20270831000100` (`supabase db push --dry-run` first: only these two may be pending; confirm with `supabase migration list --linked` that `remote` is filled). They create new tables and insert four registration rows into the permission tables, so take a backup first.
+3. Apply the private `load-rules.sql` in the SQL editor (the real rules; decision 11).
+4. In Control Center → Access → Incentives, grant the permissions to the people who need them.
+
+Applying early is safe (the module is hidden and nobody holds a permission), but until piece 3 adds screens nothing is reachable by staff, so the migrations may wait until piece 3 is ready. **Pieces 3 to 6 must keep every real figure out of git** (decision 9).
 
 **Not in the engine, by design or for later:**
 - The spec's "junior's full order counts towards own target and band" toggle: the spec does not say what the alternative is, so only the default (full order counts) exists. Ask before adding.
@@ -123,5 +187,6 @@ The same ten cases with the owner's real numbers run privately (decision 9) and 
 - Re-read the spec and the owner's answers to section 11 first, and run the private real-number check (section 8, decision 9) after touching the engine.
 - Before every commit, search the diff for real figures (see decision 9); a public repository cannot take them back.
 - `git fetch origin`; read from `origin/main` (the primary checkout can be hundreds of commits behind).
-- Before piece 2: the latest migration timestamp, the permission registry (`src/lib/permissions/modules.ts`), the launcher card list, `resolveModuleAccess`, and dossier 09 and 05 (payroll has an `incentive` adjustment category: decide whether a paid incentive ever feeds payroll; the spec puts payroll out of scope).
+- Before piece 3: the launcher's card list (cards are drawn from a fixed list in `src/app/modules/page.tsx`; a hidden `app_modules` row draws none), `resolveModuleAccess`, the Control Center access screens (`accessCatalog.ts`) now that `incentives` is registered, and dossier 05 (payroll has an `incentive` adjustment category: decide whether a paid incentive ever feeds payroll; the spec puts payroll out of scope).
+- Rehearse any change to either migration with the recipe in section 10 before it is applied: the rehearsal found a real defect in this piece.
 - Show the owner a finished-looking mock-up of "My Incentive" before building piece 3.
