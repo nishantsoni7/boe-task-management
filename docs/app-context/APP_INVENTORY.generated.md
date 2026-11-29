@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `52d9e396` — Modules: the launcher's reads start from the saved permission copy, with the cards (#1052)
-- Commits on this branch: 1608
+- Commit: `b08cda50` — Docs: #1052 merged and live (2026-11-28 20:49 IST)
+- Commits on this branch: 1613
 - Pages (`page.tsx`): 211   API routes (`route.ts`): 226
 - Migrations: 509 (first `20260530_create_positions.sql`, latest `20270829000000_pricing_part_rates.sql`)
 - Tables ever created: 276 (dropped at some point: 8)   SQL functions: 1117   Enums: 0
@@ -14,6 +14,11 @@
 
 ## Latest 25 commits
 
+- `b08cda50` 2026-11-29 Docs: #1052 merged and live (2026-11-28 20:49 IST)
+- `58c83deb` 2026-11-29 Docs: #1050 merged and live (2026-11-28 20:17 IST) (#1053)
+- `d895c97c` 2026-11-29 Docs: #1054 merged, migration 20270829000000 applied, live (2026-11-28 22:27 IST) (#1055)
+- `0186e3fb` 2026-11-29 Docs: #1025 merged and live (2026-11-24 22:30 IST merged, 22:33 IST production deployment succeeded) (#1026)
+- `f5f4863f` 2026-11-28 Pricing: editable chair rates on the Rates page, and Start from Rates in Training (new tables only) (#1054)
 - `52d9e396` 2026-11-28 Modules: the launcher's reads start from the saved permission copy, with the cards (#1052)
 - `3503764c` 2026-11-28 Pricing: Why this price and Teach my price on a quotation line (no SQL) (#1050)
 - `d36b8544` 2026-11-28 Docs: #1049 merged and live (2026-11-28 19:52 IST) (#1051)
@@ -34,11 +39,6 @@
 - `f4dbb798` 2026-11-25 Docs: #1034 merged and live (2026-11-25 10:42 IST) (#1035)
 - `4556b7e5` 2026-11-25 Order page: details open below the products, terms and breakdown at the foot of the Products card; PI strip 30/30/20/20 with separators (#1034)
 - `592bea9f` 2026-11-25 Login as member: the floating button can be dragged out of the way (#1033)
-- `7056118b` 2026-11-25 Login as member: a switch, and Return to admin, stay on the page you were on (#1032)
-- `792b5436` 2026-11-25 Quotations: the page redesign of #1028 taken back, the builder is the page of #1025 again (#1031)
-- `02a7e806` 2026-11-25 Docs: #1028 merged and live (2026-11-25 07:02 IST) (#1030)
-- `b1eaf0b6` 2026-11-25 Docs: #1027 merged and live (2026-11-25 06:53 IST) (#1029)
-- `8c746d30` 2026-11-25 Quotations: the page redesigned, ONE status (the lead's), one products card, a floating bar (#1028)
 
 ## Pages by top-level area
 
