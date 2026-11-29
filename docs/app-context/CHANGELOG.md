@@ -4,6 +4,11 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-11-29 — Pricing: each page in the left menu has its own icon (branch `fix/pricing-nav-icons`, PR #—) · no migration
+- **Why.** Owner, 29 Nov 2026, with a screenshot: Training, Rates, Standards and Price logic all showed the same graduation cap ("should not be the case").
+- **What.** `ComingSoonModule.tsx`: each `MORE_PAGES` entry carries its own lucide icon: Training `GraduationCap`, Rates `IndianRupee`, Standards `Ruler`, Price logic `Scale`; Price book keeps `LayoutDashboard`.
+- **Tests.** `doc.test.ts` checks the four icons differ from each other and from the first page's; `standards.test.ts` updated. 53 tests in the three files that read the shell pass; tsc 0 errors; eslint clean. Not seen signed in.
+
 ## 2026-11-29 — Quotations: typing in one product no longer redraws all the others (branch `perf/quotation-rows-memo-main`, PR #1061 merged as `e1e993ed` 2026-11-29 13:40 IST, live 13:42 IST; brings #963 to main) · no migration
 - **Why.** The owner's Vercel toolbar (20 Nov 2026) showed 33 to 72 ms of input work plus 11 to 16 ms of render on every keystroke in a product's Material and Remarks boxes: every product row was drawn again on each keystroke. #963 fixed it but was merged into its base branch `fix/quotation-typing-lag` only, never into main (found 23 Nov).
 - **What.** `ProductLine.tsx` exports `ProductRow` = `memo(Row, sameRow)`: a row is drawn again only when its own line, or something it shows or calls, changes. New `rowActions.ts`: `useRowActions` gives the rows one never-changing set of actions that always calls the builder's newest functions (Remove's Undo still keeps the lines as they were at the click). `BuilderScreen.tsx`: the row handlers moved above the early returns; `picSrc` and `uploadSwatch` are `useCallback`; Copy to… and Teach my price show exactly as before (`canCopyChoice`, `canTeach`).

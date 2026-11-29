@@ -4,7 +4,7 @@ import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useMemo, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { usePathname, useRouter } from 'next/navigation'
-import { GraduationCap, Home, LayoutDashboard } from 'lucide-react'
+import { GraduationCap, Home, IndianRupee, LayoutDashboard, Ruler, Scale, type LucideIcon } from 'lucide-react'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { createClient } from '@/lib/supabase/client'
 import { ModuleIcon } from '@/components/modules/ModuleIcons'
@@ -18,8 +18,9 @@ import s from './comingSoonModule.module.css'
 
 // A module that has grown a second page lists its pages here; the first one keeps the navLabel it was given.
 // Pricing: the Price book, and Training (20270720000000), where a product's price is taught element by element.
-const MORE_PAGES: Record<string, { href: string; label: string }[]> = {
-  pricing: [{ href: '/pricing/training', label: 'Training' }, { href: '/pricing/woods', label: 'Rates' }, { href: '/pricing/standards', label: 'Standards' }, { href: '/pricing/logic', label: 'Price logic' }],
+// Each page has its own icon (owner, 29 Nov 2026: they all showed the same cap); the first page keeps LayoutDashboard.
+const MORE_PAGES: Record<string, { href: string; label: string; icon: LucideIcon }[]> = {
+  pricing: [{ href: '/pricing/training', label: 'Training', icon: GraduationCap }, { href: '/pricing/woods', label: 'Rates', icon: IndianRupee }, { href: '/pricing/standards', label: 'Standards', icon: Ruler }, { href: '/pricing/logic', label: 'Price logic', icon: Scale }],
 }
 
 const BADGE_CLASS = `boe-badge boe-badge-waiting ${s.badge}`
@@ -105,7 +106,7 @@ export function ComingSoonModule({ moduleKey, title, navLabel = 'Overview', chil
                 style={{ fontWeight: 500, fontSize: 13.5, marginBottom: '2px' }}
               >
                 <span style={{ color: '#37352F', display: 'flex', alignItems: 'center' }}>
-                  <GraduationCap size={15} strokeWidth={1.8} />
+                  <m.icon size={15} strokeWidth={1.8} />
                 </span>
                 <span className="boe-rail-label">{m.label}</span>
               </button>
