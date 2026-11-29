@@ -4,7 +4,7 @@ Verified against checkout `852e0493` (origin/main, 2026-10-18). "Shipped" means 
 
 ## 1. Purpose & users
 
-- Attendance is the INPUT of payroll: daily punch pairs per employee per IST date, from the new machine from 2026-11-01 (see 04) and from the old machine's Excel export before that, corrected by admins, reviewed monthly, and consumed by the payroll engine.
+- Attendance is the INPUT of payroll: daily punch pairs per employee per IST date, from the new machine from 2026-12-01 (see 04; it was 2026-11-01 until the 2026-11-29 decision) and from the old machine's Excel export before that (November 2026 is a mixed month still to be merged), corrected by admins, reviewed monthly, and consumed by the payroll engine.
 - One product to the user ("Attendance & Payroll" launcher card), two code domains: `/attendance/*` + `/api/attendance*` and `/payroll/*` + `/api/payroll*`.
 - Roles:
   - **Admin** (`users.role = 'admin'`): everything under `/attendance/*` (management surface, whole company).
@@ -25,7 +25,7 @@ Verified against checkout `852e0493` (origin/main, 2026-10-18). "Shipped" means 
 | Attendance Requests (employee request -> another admin decides) | Shipped in code (#239, #264, #266, #267). Migrations in repo; prod apply-state unverified (see section 4) |
 | Monthly "Salary decisions" review (day reviews -> payroll correction) | Shipped in code, same migration |
 | Manual check-in / check-out | REMOVED: both routes return HTTP 410 ("use the attendance CSV import") |
-| Minop device feed | The attendance source from 2026-11-01 (see 04). Writes `attendance_records` with `source = 'minop'`; the engine reads them like any other row |
+| Minop device feed | The attendance source from 2026-12-01 (see 04). Writes `attendance_records` with `source = 'minop'`; the engine reads them like any other row |
 | Punch-in strip on the Modules page (every employee with a Machine ID) | Shipped 2026-11-07 (#635 as 5aa5448f), no SQL: green or amber for 30 minutes after the punch, red from 10:15 until they punch or hide it for the day (04 section 6) |
 | Leave types, balances, per-employee shifts, mid-day punch collection, admin editing of a request | NOT BUILT (stated in ATTENDANCE_REQUESTS.md section 10). `ATTENDANCE_MODULE_PLAN.md` is a "Planning only" document: its leave_requests / salary-concern tables do not exist |
 
@@ -195,7 +195,7 @@ Run: `npx tsx --test "src/**/*.test.ts" "src/**/*.test.tsx"` (the `.ts`-only glo
 - Adding ANY migration breaks ledger-pinning tests unless the named-successor helper (`assertNamedSuccessors`) covers them; since #327 new files at the end are allowed.
 
 ## 11. Open items / next planned work
-- **Machine-only attendance from 2026-11-01 (owner decision 2026-10-30).** Excel import and preview refuse months from November 2026 (`MACHINE_MONTH_UPLOAD_REFUSED`), because the import updates rows in place and would overwrite machine rows. Details in 04 section 11.
+- **Machine-only attendance from 2026-12-01 (owner decision 2026-10-30; start moved from 2026-11-01 on 2026-11-29).** Excel import and preview refuse months from December 2026 (`MACHINE_MONTH_UPLOAD_REFUSED`), because the import updates rows in place and would overwrite machine rows. November 2026 is allowed again and still needs a per-day rule before the old and new machines are merged. Details in 04 sections 9 and 11.
 - Confirm prod apply-state of 20270215000000/…100/20270222000000 and the payroll-owner sign-off on the new lock acknowledgement step.
 - Policy decisions still open: final-settlement path for leavers; extra half-day deduction after the 4th uninformed late; per-employee shifts.
 - Control Center / attendance review roadmap (10-item backlog) in memory `project_control_center_attendance_review_roadmap.md` (unverified, from memory).

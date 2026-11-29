@@ -100,7 +100,7 @@ const STATUS_INFO: Record<string, StatusInfo> = {
 /** Valid JSON that BOE stored. This status is about the message; attendance is worked out from its punches. */
 const STORED_ONLY: StatusInfo = {
   label: 'Stored', tone: 'neutral',
-  meaning: 'BOE stored this message. Punches from 1 November 2026 become attendance for linked employees.',
+  meaning: 'BOE stored this message. Punches from 1 December 2026 become attendance for linked employees.',
   next: 'See the Incoming Minop data tab to inspect it.',
 }
 
@@ -257,12 +257,12 @@ export default function MinopDiagnosticsPage() {
         )}
         <Notice kind="info">
           <span className={styles.noticeFull}>
-            The machine is the attendance source from 1 November 2026. Its punches from that date become attendance
+            The machine is the attendance source from 1 December 2026. Its punches from that date become attendance
             for linked employees. This list shows each message as it arrived.
           </span>
           {/* Phone: the same notice on one line. */}
           <details className={styles.noticeFold}>
-            <summary>Machine is the attendance source from 1 Nov 2026</summary>
+            <summary>Machine is the attendance source from 1 Dec 2026</summary>
             Its punches from that date become attendance for linked employees. This list shows each message as it arrived.
           </details>
         </Notice>

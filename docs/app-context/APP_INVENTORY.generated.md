@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `75f266e4` — Incentives: the calculation engine, piece 1 of 6 (no SQL, nothing wired)
-- Commits on this branch: 1630
+- Commit: `809203af` — Docs: Incentives dossier records the owner's four decisions of 29 Nov 2026
+- Commits on this branch: 1632
 - Pages (`page.tsx`): 212   API routes (`route.ts`): 226
 - Migrations: 512 (first `20260530_create_positions.sql`, latest `20270830000100_pricing_training_reprice.sql`)
 - Tables ever created: 278 (dropped at some point: 8)   SQL functions: 1124   Enums: 0
@@ -14,7 +14,9 @@
 
 ## Latest 25 commits
 
-- `75f266e4` 2026-11-29 Incentives: the calculation engine, piece 1 of 6 (no SQL, nothing wired)
+- `809203af` 2026-11-29 Docs: Incentives dossier records the owner's four decisions of 29 Nov 2026
+- `b1bb3b2e` 2026-11-29 Docs: Incentives engine is PR #1072 (changelog entry and module table row)
+- `f4591aa2` 2026-11-29 Incentives: the calculation engine, piece 1 of 6 (no SQL, nothing wired)
 - `df6c024a` 2026-11-29 Docs: #1070 merged, migration 20270830000100 applied, live (2026-11-29 16:51 IST) (#1071)
 - `b3a41926` 2026-11-29 Pricing: taught cases behind Rates are listed, with Re-price and Keep as taught (#1070)
 - `f7069c78` 2026-11-29 Docs: #1065 merged, migration 20270830000000 applied, live (2026-11-29 15:08 IST) (#1069)
@@ -37,8 +39,6 @@
 - `0186e3fb` 2026-11-29 Docs: #1025 merged and live (2026-11-24 22:30 IST merged, 22:33 IST production deployment succeeded) (#1026)
 - `f5f4863f` 2026-11-28 Pricing: editable chair rates on the Rates page, and Start from Rates in Training (new tables only) (#1054)
 - `52d9e396` 2026-11-28 Modules: the launcher's reads start from the saved permission copy, with the cards (#1052)
-- `3503764c` 2026-11-28 Pricing: Why this price and Teach my price on a quotation line (no SQL) (#1050)
-- `d36b8544` 2026-11-28 Docs: #1049 merged and live (2026-11-28 19:52 IST) (#1051)
 
 ## Pages by top-level area
 

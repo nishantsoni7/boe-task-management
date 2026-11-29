@@ -230,29 +230,29 @@ describe('the month', () => {
 })
 
 describe('the machine months', () => {
-  const NOV_NOW = new Date('2026-11-20T12:00:00+05:30')
-  const november = (user: string): ScoreRecord[] => ['02', '03', '04', '05', '06', '07', '09', '10', '11', '12', '13', '14', '16', '17', '18', '19', '20']
-    .map(day => punch(user, `2026-11-${day}`, '10:00', day === '20' ? null : '18:45'))
+  const DEC_NOW = new Date('2026-12-25T12:00:00+05:30')
+  const december = (user: string): ScoreRecord[] => ['07', '08', '09', '10', '11', '12', '14', '15', '16', '17', '18', '19', '21', '22', '23', '24', '25']
+    .map(day => punch(user, `2026-12-${day}`, '10:00', day === '25' ? null : '18:45'))
 
-  const nov = (employees: ScoreEmployee[], records: ScoreRecord[]) => buildOverview({
-    employees, records, context: context(), year: 2026, month: 11, pendingRequests: 0, fellBackFrom: null, now: NOV_NOW,
+  const dec = (employees: ScoreEmployee[], records: ScoreRecord[]) => buildOverview({
+    employees, records, context: context(), year: 2026, month: 12, pendingRequests: 0, fellBackFrom: null, now: DEC_NOW,
   })
 
   test('no Machine ID is unknown, never absent, and is not ranked', () => {
-    const data = nov([person('a'), person('b', { minop_user_id: null })], november('a'))
+    const data = dec([person('a'), person('b', { minop_user_id: null })], december('a'))
     const b = data.people.find(p => p.id === 'b')!
     assert.equal(b.score, null)
     assert.equal(b.tally.absent, 0)
     assert.equal(b.notRanked, 'No Machine ID yet, so no punches can be read')
-    assert.equal(b.strip.find(d => d.date === '2026-11-10')?.kind, 'unknown')
+    assert.equal(b.strip.find(d => d.date === '2026-12-15')?.kind, 'unknown')
     assert.equal(data.noMachineId, 1)
   })
 
   test('today is never counted, so a half-finished day is not a missing punch', () => {
-    const data = nov([person('a')], november('a'))
+    const data = dec([person('a')], december('a'))
     const [p] = data.people
-    assert.equal(data.coverageThrough, '2026-11-19')
-    assert.equal(p.strip.find(d => d.date === '2026-11-20')?.kind, 'pending')
+    assert.equal(data.coverageThrough, '2026-12-24')
+    assert.equal(p.strip.find(d => d.date === '2026-12-25')?.kind, 'pending')
     assert.equal(p.tally.miss, 0)
   })
 
@@ -264,17 +264,17 @@ describe('the machine months', () => {
 
 describe('which month opens', () => {
   test('the current month once it has five counted days', () => {
-    const records = ['02', '03', '04', '05', '06', '07'].map(d => punch('a', `2026-11-${d}`, '10:00', '18:45'))
-    assert.deepEqual(chooseDefaultMonth(records, [], new Date('2026-11-09T12:00:00+05:30')), { year: 2026, month: 11 })
+    const records = ['07', '08', '09', '10', '11', '12'].map(d => punch('a', `2026-12-${d}`, '10:00', '18:45'))
+    assert.deepEqual(chooseDefaultMonth(records, [], new Date('2026-12-14T12:00:00+05:30')), { year: 2026, month: 12 })
   })
 
   test('otherwise the newest month with enough, skipping one not uploaded', () => {
-    const records = [punch('a', '2026-11-02', '10:00', '18:45'), ...september('a')]
-    assert.deepEqual(chooseDefaultMonth(records, [], new Date('2026-11-03T12:00:00+05:30')), { year: 2026, month: 9 })
+    const records = [punch('a', '2026-12-01', '10:00', '18:45'), ...september('a')]
+    assert.deepEqual(chooseDefaultMonth(records, [], new Date('2026-12-02T12:00:00+05:30')), { year: 2026, month: 9 })
   })
 
   test('the current month when there is nothing at all', () => {
-    assert.deepEqual(chooseDefaultMonth([], [], new Date('2026-11-03T12:00:00+05:30')), { year: 2026, month: 11 })
+    assert.deepEqual(chooseDefaultMonth([], [], new Date('2026-12-08T12:00:00+05:30')), { year: 2026, month: 12 })
   })
 
   test('months move across a year end', () => {
@@ -323,7 +323,7 @@ describe('the reason lines', () => {
   test('absences all on one weekday are named', () => {
     const line = attentionReason({
       tally: { ...emptyTally(), ok: 16, late: 4, absent: 3 },
-      absentDates: ['2026-11-02', '2026-11-16', '2026-11-23'],
+      absentDates: ['2026-12-07', '2026-12-21', '2026-12-28'],
       usualArrival: null, delta: -7, previousMonthName: 'October',
     })
     assert.equal(line, 'All 3 absent days were Mondays, 7 points down on October')
@@ -340,7 +340,7 @@ describe('the reason lines', () => {
   test('otherwise the two biggest causes', () => {
     const line = attentionReason({
       tally: { ...emptyTally(), ok: 8, late: 7, miss: 2, half: 1, absent: 5 },
-      absentDates: ['2026-11-03', '2026-11-04', '2026-11-11', '2026-11-17', '2026-11-25'],
+      absentDates: ['2026-12-08', '2026-12-09', '2026-12-16', '2026-12-22', '2026-12-30'],
       usualArrival: 627, delta: -8, previousMonthName: 'October',
     })
     assert.equal(line, '5 absent days and 7 late, 8 points down on October')

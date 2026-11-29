@@ -19,21 +19,21 @@ import {
 import { deviceTimeToUtcIso } from './punches'
 import { classifyAttendanceDay } from '../attendance/classification'
 
-const punch = (time: string, date = '2026-11-02') => {
+const punch = (time: string, date = '2026-12-07') => {
   const punch_local = `${date} ${time}`
   return { punch_local, punch_at: deviceTimeToUtcIso(punch_local)! }
 }
 
-test('the start date is 1 November 2026, and only dates from it are the machine\'s', () => {
-  assert.equal(MACHINE_ATTENDANCE_FROM, '2026-11-01')
-  assert.equal(isMachineDate('2026-10-31'), false)
-  assert.equal(isMachineDate('2026-11-01'), true)
+test('the start date is 1 December 2026, and only dates from it are the machine\'s', () => {
+  assert.equal(MACHINE_ATTENDANCE_FROM, '2026-12-01')
+  assert.equal(isMachineDate('2026-11-30'), false)
+  assert.equal(isMachineDate('2026-12-01'), true)
   assert.equal(isMachineDate('2027-01-01'), true)
 })
 
 test('the date comes from the machine\'s own clock, with either separator', () => {
-  assert.equal(machineDateOf('2026-11-02 00:10:00'), '2026-11-02')
-  assert.equal(machineDateOf('2026-11-02T00:10:00'), '2026-11-02')
+  assert.equal(machineDateOf('2026-12-07 00:10:00'), '2026-12-07')
+  assert.equal(machineDateOf('2026-12-07T00:10:00'), '2026-12-07')
 })
 
 test('no punches is no row', () => {
@@ -42,8 +42,8 @@ test('no punches is no row', () => {
 
 test('two punches are the arrival and the departure, confirmed', () => {
   assert.deepEqual(buildMachineDay([punch('10:02:11'), punch('18:40:05')]), {
-    check_in_at: '2026-11-02T04:32:11.000Z',
-    check_out_at: '2026-11-02T13:10:05.000Z',
+    check_in_at: '2026-12-07T04:32:11.000Z',
+    check_out_at: '2026-12-07T13:10:05.000Z',
     status: 'present',
     punch_direction_source: 'confirmed',
     source: 'minop',
@@ -52,13 +52,13 @@ test('two punches are the arrival and the departure, confirmed', () => {
 
 test('with many punches only the first and last count, in any arrival order', () => {
   const row = buildMachineDay([punch('13:05:00'), punch('18:40:05'), punch('10:02:11'), punch('14:01:00')])
-  assert.equal(row?.check_in_at, '2026-11-02T04:32:11.000Z')
-  assert.equal(row?.check_out_at, '2026-11-02T13:10:05.000Z')
+  assert.equal(row?.check_in_at, '2026-12-07T04:32:11.000Z')
+  assert.equal(row?.check_out_at, '2026-12-07T13:10:05.000Z')
 })
 
 test('one morning punch is an arrival, inferred', () => {
   assert.deepEqual(buildMachineDay([punch('10:02:11')]), {
-    check_in_at: '2026-11-02T04:32:11.000Z',
+    check_in_at: '2026-12-07T04:32:11.000Z',
     check_out_at: null,
     status: 'checked_in',
     punch_direction_source: 'inferred',
@@ -70,13 +70,13 @@ test('one afternoon punch is a departure, and 14:00 itself belongs to the aftern
   assert.equal(buildMachineDay([punch('13:59:59')])?.check_out_at, null)
   const at14 = buildMachineDay([punch('14:00:00')])
   assert.equal(at14?.check_in_at, null)
-  assert.equal(at14?.check_out_at, '2026-11-02T08:30:00.000Z')
+  assert.equal(at14?.check_out_at, '2026-12-07T08:30:00.000Z')
   assert.equal(at14?.punch_direction_source, 'inferred')
 })
 
 test('two taps a minute apart are one punch, not a one-minute day', () => {
   const row = buildMachineDay([punch('10:02:00'), punch('10:03:00')])
-  assert.equal(row?.check_in_at, '2026-11-02T04:32:00.000Z')
+  assert.equal(row?.check_in_at, '2026-12-07T04:32:00.000Z')
   assert.equal(row?.check_out_at, null)
   assert.equal(row?.punch_direction_source, 'inferred')
 })
@@ -84,7 +84,7 @@ test('two taps a minute apart are one punch, not a one-minute day', () => {
 test('double taps at the end of the day keep the later tap as the departure', () => {
   const row = buildMachineDay([punch('18:40:00'), punch('18:41:00')])
   assert.equal(row?.check_in_at, null)
-  assert.equal(row?.check_out_at, '2026-11-02T13:11:00.000Z')
+  assert.equal(row?.check_out_at, '2026-12-07T13:11:00.000Z')
 })
 
 test('the double-tap limit: just under is one punch, exactly on it is a pair', () => {

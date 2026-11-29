@@ -118,7 +118,7 @@ export function isMachineMonth(year: number, month: number): boolean {
 }
 
 export const MACHINE_MONTH_UPLOAD_REFUSED =
-  'Attendance from November 2026 comes from the new machine, so this month cannot be uploaded from Excel.'
+  'Attendance from December 2026 comes from the new machine, so this month cannot be uploaded from Excel.'
 
 /**
  * The `latestImportedDate` input to attendanceCoverageThrough() for a month the
