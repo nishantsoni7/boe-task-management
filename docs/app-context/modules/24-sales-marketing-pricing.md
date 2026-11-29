@@ -64,6 +64,8 @@ Written 2026-10-31 from the build; merged 2026-11-01 as #557 (`3ac61f79`). Migra
 
 **Update 2026-11-29 (the left menu's icons; PR #1063, branch `fix/pricing-nav-icons`, merged as `9c36be4b` 14:14 IST, live 14:17 IST; no SQL):** owner, with a screenshot: every Pricing page after the first showed the same graduation cap. Each `MORE_PAGES` entry in `ComingSoonModule.tsx` now names its icon (Training `GraduationCap`, Rates `IndianRupee`, Standards `Ruler`, Price logic `Scale`); the first page keeps `LayoutDashboard`. A new page added to `MORE_PAGES` must bring an icon of its own (`doc.test.ts` fails on a repeat).
 
+**Update 2026-11-29 (the Save box on Standards and Rates; branch `fix/pricing-save-bar-cut-off`, PR open; no SQL):** the sticky save box on Pricing → Standards and Pricing → Rates showed as a thin cut strip with no Save button (owner, 29 Nov, after typing 19 sizes). Cause: #1054 named the box `.bar` in `training.module.css`, which already had `.bar` for the 10 px cost / overhead / margin strip of a Training case (#1007), and the two rules merged. The strip is now `.split` (`PriceBuildUp.tsx`); the box keeps `.bar`. Trap for later: every Pricing screen shares `training.module.css`, so a new class name must be new in that file; `doc.test.ts` now fails on a class defined twice at the top level (`.taughtLink` excepted, a deliberate override).
+
 ## 1. Purpose & users
 
 - The owner named three modules for future work (2026-10-31) and will say what goes in each later. Do not invent their features. Nothing in the app is known to belong to them yet.
