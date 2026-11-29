@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `b3a41926` — Pricing: taught cases behind Rates are listed, with Re-price and Keep as taught (#1070)
-- Commits on this branch: 1628
+- Commit: `df6c024a` — Docs: #1070 merged, migration 20270830000100 applied, live (2026-11-29 16:51 IST) (#1071)
+- Commits on this branch: 1629
 - Pages (`page.tsx`): 212   API routes (`route.ts`): 226
 - Migrations: 512 (first `20260530_create_positions.sql`, latest `20270830000100_pricing_training_reprice.sql`)
 - Tables ever created: 278 (dropped at some point: 8)   SQL functions: 1124   Enums: 0
@@ -14,6 +14,7 @@
 
 ## Latest 25 commits
 
+- `df6c024a` 2026-11-29 Docs: #1070 merged, migration 20270830000100 applied, live (2026-11-29 16:51 IST) (#1071)
 - `b3a41926` 2026-11-29 Pricing: taught cases behind Rates are listed, with Re-price and Keep as taught (#1070)
 - `f7069c78` 2026-11-29 Docs: #1065 merged, migration 20270830000000 applied, live (2026-11-29 15:08 IST) (#1069)
 - `fdf4101d` 2026-11-29 Pricing: a long list in the Save box scrolls inside it (no SQL) (#1068)
@@ -38,7 +39,6 @@
 - `3503764c` 2026-11-28 Pricing: Why this price and Teach my price on a quotation line (no SQL) (#1050)
 - `d36b8544` 2026-11-28 Docs: #1049 merged and live (2026-11-28 19:52 IST) (#1051)
 - `e8bd53dc` 2026-11-28 Modules: All modules names are never cut (tiles never narrower than their names need) (#1049)
-- `bd289e59` 2026-11-28 Docs: #1047 merged and live (2026-11-28 17:13 IST) (#1048)
 
 ## Pages by top-level area
 

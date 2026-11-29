@@ -26,9 +26,9 @@ import {
   type MachineDayRequest,
 } from './machineDayView'
 
-const TUESDAY = '2026-11-03'
-const MONDAY = '2026-11-02'
-const SUNDAY = '2026-11-08'
+const TUESDAY = '2026-12-08'
+const MONDAY = '2026-12-07'
+const SUNDAY = '2026-12-13'
 
 const ist = (date: string, clock: string) => new Date(`${date}T${clock}:00+05:30`)
 
@@ -212,7 +212,7 @@ test('a person with no Machine ID is flagged whatever else is true', () => {
 })
 
 test('dates outside someone\'s employment are not theirs', () => {
-  assert.equal(buildMachineDayEntries(input({ people: [person('a', '1', { joining_date: '2026-11-04' })] })).length, 0)
+  assert.equal(buildMachineDayEntries(input({ people: [person('a', '1', { joining_date: '2026-12-09' })] })).length, 0)
   assert.equal(buildMachineDayEntries(input({ people: [person('a', '1', { exit_date: TUESDAY })] })).length, 0)
   assert.equal(buildMachineDayEntries(input({ people: [person('a', '1', { joining_date: TUESDAY })] })).length, 1)
 })
@@ -271,17 +271,17 @@ test('the clock reads the way the module does', () => {
 
 test('the first day the arrows reach', () => {
   assert.equal(earliestMachineDay('2026-10-30'), '2026-10-30')
-  assert.equal(earliestMachineDay(TUESDAY), '2026-11-01')
+  assert.equal(earliestMachineDay(TUESDAY), '2026-12-01')
 })
 
 test('only a real date the machine covers is accepted', () => {
   assert.equal(isMachineDayParam(TUESDAY, TUESDAY), true)
-  assert.equal(isMachineDayParam('2026-11-01', TUESDAY), true)
-  assert.equal(isMachineDayParam('2026-10-31', TUESDAY), false)
-  assert.equal(isMachineDayParam('2026-11-04', TUESDAY), false)
+  assert.equal(isMachineDayParam('2026-12-01', TUESDAY), true)
+  assert.equal(isMachineDayParam('2026-11-30', TUESDAY), false)
+  assert.equal(isMachineDayParam('2026-12-09', TUESDAY), false)
   assert.equal(isMachineDayParam('2026-02-31', '2026-12-01'), false)
   assert.equal(isMachineDayParam('2026-11-3', TUESDAY), false)
-  assert.equal(isMachineDayParam("2026-11-03' or 1=1", TUESDAY), false)
+  assert.equal(isMachineDayParam("2026-12-08' or 1=1", TUESDAY), false)
 })
 
 const seeded = (rows: Record<string, Record<string, unknown>[]> = {}) => new MemorySupabase({
@@ -306,7 +306,7 @@ const seeded = (rows: Record<string, Record<string, unknown>[]> = {}) => new Mem
 test('the day reads the real tables: who is listed, who is not, and the strays', async () => {
   const view = await readMachineDay(seeded() as never, TUESDAY, ist(TUESDAY, '11:20'))
   assert.equal(view.today, TUESDAY)
-  assert.equal(view.earliest, '2026-11-01')
+  assert.equal(view.earliest, '2026-12-01')
   assert.equal(view.health.state, 'sending')
 
   const byName = Object.fromEntries(view.entries.map(e => [e.name, e.status]))
@@ -331,7 +331,7 @@ test('only an approved request covering the date counts', async () => {
 test('a leave spanning several days covers the day in the middle', async () => {
   const db = seeded({
     attendance_requests: [
-      { employee_id: 'd', request_type: 'full_day_leave', status: 'approved', start_date: MONDAY, end_date: '2026-11-04' },
+      { employee_id: 'd', request_type: 'full_day_leave', status: 'approved', start_date: MONDAY, end_date: '2026-12-09' },
     ],
   })
   const view = await readMachineDay(db as never, TUESDAY, ist(TUESDAY, '11:20'))
