@@ -1388,6 +1388,8 @@ describe('the applied migrations are frozen', () => {
       '20270828000000_quotation_choices_any_name.sql',
       // Pricing: the chair's own rates (new closed tables pricing_part_rates and pricing_part_rate_history, a history trigger and four functions; no existing table, function or row changes). APPLIED 2026-11-28 22:33 IST.
       '20270829000000_pricing_part_rates.sql',
+      // Pricing: the standard sizes (new closed tables pricing_standards and pricing_standard_history, a history trigger and four functions; the list is readable by Quotations people; no existing table, function or row changes). APPLIED 2026-11-29 11:22 IST.
+      '20270829000100_pricing_standards.sql',
     ])
   })
 
@@ -1987,6 +1989,8 @@ describe('the applied migrations are frozen', () => {
       '20270828000000_quotation_choices_any_name.sql',
       // Pricing: the chair's own rates (new closed tables pricing_part_rates and pricing_part_rate_history, a history trigger and four functions; no existing table, function or row changes). APPLIED 2026-11-28 22:33 IST.
       '20270829000000_pricing_part_rates.sql',
+      // Pricing: the standard sizes (new closed tables pricing_standards and pricing_standard_history, a history trigger and four functions; the list is readable by Quotations people; no existing table, function or row changes). APPLIED 2026-11-29 11:22 IST.
+      '20270829000100_pricing_standards.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

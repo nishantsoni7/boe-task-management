@@ -104,6 +104,16 @@ describe('the chair rates on the Rates page', () => {
     assert.equal(calls.filter(c => c.fn === 'pricing_part_rate_save').length, 0)
   })
 
+  test('a rate typed as something that is not a number still brings up the bar, and Save names it instead of doing nothing', async () => {
+    const { ui, calls } = await open()
+    ui.type(field(ui, 'Cane weaving, by area of the panel, rate in rupees'), 'abc')
+    assert.match(ui.text(), /What this changes/)
+    ui.click(ui.button('Save rate'))
+    await ui.settle()
+    assert.match(ui.text(), /The rate for Cane weaving, by area of the panel must be a number above zero/)
+    assert.equal(calls.filter(c => c.fn === 'pricing_part_rate_save').length, 0)
+  })
+
   test('adds a rate by name and unit', async () => {
     const { ui, calls } = await open()
     await ui.settle()
