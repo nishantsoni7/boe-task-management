@@ -92,6 +92,7 @@ export const ENGINE_GATED_MODULE_KEYS = [
   'pricing',
   'seo',
   'quotations',
+  'incentives',
 ] as const
 
 export type EngineGatedModuleKey = (typeof ENGINE_GATED_MODULE_KEYS)[number]

@@ -190,6 +190,14 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
     detail: 'View, Create, Edit and View all are enforced in the database functions; the tables cannot be read or written directly.',
   },
 
+  // Incentives (20270831000000, 20270831000100): every table is closed to client roles and every door re-checks the
+  // caller. EXPLICIT GRANT ONLY: actor_has_permission has no administrator branch, so an administrator who was not
+  // granted an action is refused it; only module entry is kept by role. No screen exists yet.
+  incentives: {
+    state: 'enforced',
+    detail: 'View, Edit, View all, Manage and Approve are enforced in the database functions, by explicit grant only (administrators are not let in by role); the tables cannot be read or written directly.',
+  },
+
   // sample_dispatches RLS resolves the four lifecycle actions
   // (20260665_cutover_sample_tracking_rls_to_resolver.sql).
   //
