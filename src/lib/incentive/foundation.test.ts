@@ -27,6 +27,9 @@ const ORDERS = '20270831000100_incentives_orders_and_facts.sql'
 const read = (name: string) => readFileSync(join(MIGRATIONS, name), 'utf8').replace(/\r/g, '')
 const foundation = read(FOUNDATION)
 const orders = read(ORDERS)
+// The reader was recreated by piece 3b (its result grew by the senior's answer): its CURRENT definition is there.
+const APPROVALS = '20270901000000_incentives_approvals_and_help.sql'
+const approvals = read(APPROVALS)
 const both = foundation + '\n' + orders
 
 /** The text of each `create [or replace] function public.NAME(` up to the next one. */
@@ -239,8 +242,8 @@ describe('the rules of the doors, pinned in the source', () => {
 })
 
 describe('the reader contract with TypeScript', () => {
-  test('the SQL column list equals INCENTIVE_ORDER_FACT_COLUMNS, in order', () => {
-    const reader = functionBlocks(orders).find(b => b.name === 'incentive_order_facts')
+  test("the SQL column list (the reader's current definition) equals INCENTIVE_ORDER_FACT_COLUMNS, in order", () => {
+    const reader = functionBlocks(approvals).find(b => b.name === 'incentive_order_facts')
     assert.ok(reader)
     const at = reader.text.indexOf('returns table (')
     const body = reader.text.slice(at + 'returns table ('.length, reader.text.indexOf('\n)', at))

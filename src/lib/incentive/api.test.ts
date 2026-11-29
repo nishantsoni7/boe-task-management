@@ -22,7 +22,7 @@ const row = (id: string, over: Record<string, unknown> = {}): Record<string, unk
   order_value_paise: String(R(5_00_000)), value_basis: 'pi_subtotal', value_flag: null, product_value_paise: null, commission_paise: null,
   commission_state: null, short_payment_paise: '0', first_advance_date: '2026-12-05', advance_source: 'payment', confirm_date: null,
   sales_month: '2026-12', live_sales_month: '2026-12', month_fixed: false, month_drift: false, lead_source: null, is_repeat: false,
-  client_kind: null, client_repeat: null, note_status: null, assisted_by: null, assist_requested_at: null, decision_note: null,
+  client_kind: null, client_repeat: null, note_status: null, assisted_by: null, assist_requested_at: null, assist_response: null, assist_responded_at: null, decision_note: null,
   dispatched_on: null, order_created_at: '2026-12-05T10:00:00+05:30', ...over,
 })
 

@@ -62,6 +62,9 @@ export type IncentiveOrderFact = {
   note_status: IncentiveNoteStatus | null
   assisted_by: string | null
   assist_requested_at: string | null
+  /** The senior's answer: null = not answered yet. Help counts for pay and credit ONLY when 'confirmed'. */
+  assist_response: 'confirmed' | 'declined' | null
+  assist_responded_at: string | null
   decision_note: string | null
   /** Date of the last dispatched lot; null for Orders with no dispatch record (the payout layer decides the fallback). */
   dispatched_on: string | null
@@ -74,7 +77,8 @@ export const INCENTIVE_ORDER_FACT_COLUMNS = [
   'order_value_paise', 'value_basis', 'value_flag', 'product_value_paise', 'commission_paise', 'commission_state',
   'short_payment_paise', 'first_advance_date', 'advance_source', 'confirm_date',
   'sales_month', 'live_sales_month', 'month_fixed', 'month_drift', 'lead_source', 'is_repeat',
-  'client_kind', 'client_repeat', 'note_status', 'assisted_by', 'assist_requested_at', 'decision_note',
+  'client_kind', 'client_repeat', 'note_status', 'assisted_by', 'assist_requested_at', 'assist_response',
+  'assist_responded_at', 'decision_note',
   'dispatched_on', 'order_created_at',
 ] as const satisfies readonly (keyof IncentiveOrderFact)[]
 

@@ -156,7 +156,7 @@ export default function DetailsFormScreen({ orderId }: { orderId: string }) {
                   <span><span className={s.optionName}>{chosenHelped ? `Yes, ${seniorName} helped` : `No, ${seniorName} did not help`}</span><span className={s.optionDesc} style={{ display: 'block' }}>{seniorName} leads your pod.</span></span>
                 </button>
                 <div className={`${s.banner} ${s.bannerWarn}`}>
-                  <span><b>What this changes.</b> You earn a reduced share on this order, and {seniorName}’s sales get credit for it. Both are shown to both of you.</span>
+                  <span><b>What this changes.</b> {seniorName} will be asked to confirm. Once they do, you earn a reduced share on this order and {seniorName}’s sales get credit for it. Until they do, it counts as if nobody helped.</span>
                 </div>
               </section>
             )}
@@ -177,7 +177,7 @@ export default function DetailsFormScreen({ orderId }: { orderId: string }) {
                     ? <>
                         <div className={`${s.heroBig} ${s.num}`} style={{ fontSize: 28, lineHeight: '34px' }}>about {formatPaise(shown)}</div>
                         {senior && preview && preview.withHelpPaise != null && preview.withoutHelpPaise != null &&
-                          <div className={s.explain}>With {seniorName}’s help about {formatPaise(preview.withHelpPaise)}; without it about {formatPaise(preview.withoutHelpPaise)}. It becomes final when your approver approves.</div>}
+                          <div className={s.explain}>If {seniorName} confirms the help, about {formatPaise(preview.withHelpPaise)}; without it about {formatPaise(preview.withoutHelpPaise)}. It becomes final when your approver approves.</div>}
                         {(!senior || !preview || preview.withHelpPaise == null) && <div className={s.explain}>It becomes final when your approver approves.</div>}
                       </>
                     : <div className={s.explain}>This cannot be worked out yet. You can still send the details.</div>

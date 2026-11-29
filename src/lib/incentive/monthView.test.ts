@@ -31,7 +31,7 @@ const fact = (id: string, over: Partial<IncentiveOrderFact> = {}): IncentiveOrde
   first_advance_date: '2026-12-05', advance_source: 'payment', confirm_date: '2026-12-01',
   sales_month: '2026-12', live_sales_month: '2026-12', month_fixed: false, month_drift: false,
   lead_source: null, is_repeat: false, client_kind: null, client_repeat: null, note_status: null,
-  assisted_by: null, assist_requested_at: null, decision_note: null, dispatched_on: null,
+  assisted_by: null, assist_requested_at: null, assist_response: null, assist_responded_at: null, decision_note: null, dispatched_on: null,
   order_created_at: '2026-12-05T10:00:00+05:30', ...over,
 })
 
@@ -160,7 +160,7 @@ describe('a senior sees the credit for the orders they helped with', () => {
   const senior = profile({ user_id: 's1', full_name: 'Senior Person', role: 'senior', joining_date: '2023-01-10' })
   const cfg = config({ profiles: [senior] })
   test('the credit is the fictional 40% of the parent, counted for target and band, with no percentage earned', () => {
-    const v = ok(build([fact('P', { salesperson_id: 'u1', salesperson_name: 'Test Person', status: 'dispatched', assisted_by: 's1', ...approved('alpha', 'new') })], cfg, 's1'))
+    const v = ok(build([fact('P', { salesperson_id: 'u1', salesperson_name: 'Test Person', status: 'dispatched', assisted_by: 's1', assist_response: 'confirmed', ...approved('alpha', 'new') })], cfg, 's1'))
     assert.equal(v.credits.length, 1)
     assert.equal(v.credits[0].creditPaise, R(2_00_000))
     assert.equal(v.credits[0].noteFinal, true)
@@ -168,9 +168,34 @@ describe('a senior sees the credit for the orders they helped with', () => {
     assert.equal(v.orders.length, 0)
     assert.equal(v.totals.readyPaise, 0)
   })
+  test('help that is waiting for an answer, or was declined, gives no credit', () => {
+    for (const response of [null, 'declined'] as const) {
+      const v = ok(build([fact('P', { status: 'dispatched', assisted_by: 's1', assist_response: response, ...approved('alpha', 'new') })], cfg, 's1'))
+      assert.equal(v.credits.length, 0, String(response))
+    }
+  })
   test('only orders that name this person count as credits', () => {
     const v = ok(build([fact('P', { status: 'dispatched', assisted_by: 'someone-else', ...approved('alpha', 'new') })], cfg, 's1'))
     assert.equal(v.credits.length, 0)
+  })
+})
+
+describe("the junior's share is reduced only when the senior CONFIRMED", () => {
+  const base = { status: 'dispatched', first_advance_date: '2026-12-05', order_value_paise: R(8_00_000), ...approved('alpha', 'new') } as const
+  test('waiting or declined: the order earns as if nobody helped; confirmed: the reduced share', () => {
+    const earn = (over: Partial<IncentiveOrderFact>) => ok(build([fact('H', { ...base, assisted_by: 's1', ...over })])).orders[0].amountPaise
+    const none = ok(build([fact('H', base)])).orders[0].amountPaise
+    assert.ok(none && none > 0)
+    assert.equal(earn({ assist_response: null }), none)
+    assert.equal(earn({ assist_response: 'declined' }), none)
+    assert.ok((earn({ assist_response: 'confirmed' }) as number) < (none as number))
+  })
+  test('the order says where the help stands', () => {
+    const status = (over: Partial<IncentiveOrderFact>) => ok(build([fact('H', { ...base, ...over })])).orders[0].helpStatus
+    assert.equal(status({}), 'none')
+    assert.equal(status({ assisted_by: 's1' }), 'waiting')
+    assert.equal(status({ assisted_by: 's1', assist_response: 'confirmed' }), 'confirmed')
+    assert.equal(status({ assisted_by: 's1', assist_response: 'declined' }), 'declined')
   })
 })
 

@@ -248,7 +248,7 @@ function OrderCard({ o, onOpen }: { o: OrderView; onOpen: () => void }) {
           <div className={`${s.orderMeta} ${s.num}`}>
             Order value {formatPaise(o.netValuePaise)}
             {o.clientKind ? ` · ${o.clientKind.replace(/_/g, ' ')}${o.clientRepeat ? ` · ${o.clientRepeat}` : ''}` : ''}
-            {o.helpedBySenior ? ' · senior helped' : ''}
+            {o.helpStatus === 'confirmed' ? ' · senior helped' : o.helpStatus === 'waiting' ? ' · waiting for the senior to confirm' : o.helpStatus === 'declined' ? ' · the senior did not help' : ''}
           </div>
           <div className={s.orderPay}>
             <div>
