@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `f5f4863f` — Pricing: editable chair rates on the Rates page, and Start from Rates in Training (new tables only) (#1054)
-- Commits on this branch: 1609
+- Commit: `ad966464` — Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only)
+- Commits on this branch: 1610
 - Pages (`page.tsx`): 212   API routes (`route.ts`): 226
 - Migrations: 510 (first `20260530_create_positions.sql`, latest `20270829000100_pricing_standards.sql`)
 - Tables ever created: 278 (dropped at some point: 8)   SQL functions: 1122   Enums: 0
@@ -14,6 +14,7 @@
 
 ## Latest 25 commits
 
+- `ad966464` 2026-11-29 Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only)
 - `f5f4863f` 2026-11-28 Pricing: editable chair rates on the Rates page, and Start from Rates in Training (new tables only) (#1054)
 - `52d9e396` 2026-11-28 Modules: the launcher's reads start from the saved permission copy, with the cards (#1052)
 - `3503764c` 2026-11-28 Pricing: Why this price and Teach my price on a quotation line (no SQL) (#1050)
@@ -38,7 +39,6 @@
 - `7056118b` 2026-11-25 Login as member: a switch, and Return to admin, stay on the page you were on (#1032)
 - `792b5436` 2026-11-25 Quotations: the page redesign of #1028 taken back, the builder is the page of #1025 again (#1031)
 - `02a7e806` 2026-11-25 Docs: #1028 merged and live (2026-11-25 07:02 IST) (#1030)
-- `b1eaf0b6` 2026-11-25 Docs: #1027 merged and live (2026-11-25 06:53 IST) (#1029)
 
 ## Pages by top-level area
 
