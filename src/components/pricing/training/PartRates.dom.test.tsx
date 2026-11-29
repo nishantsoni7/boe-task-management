@@ -26,11 +26,12 @@ const SEED: PartRate[] = [
   R('oh', 'Overhead (factory expense)', 'chairs, on the cost', '%', 'percent', 20), R('mg', 'Margin', 'chairs, on the cost', '%', 'percent', 20),
 ]
 
-async function open(o: { may?: boolean; rows?: PartRate[]; error?: { code?: string; message: string } } = {}) {
+async function open(o: { may?: boolean; rows?: PartRate[]; error?: { code?: string; message: string }; followers?: unknown[] } = {}) {
   const calls: { fn: string; args: Record<string, unknown> }[] = []
   const client = { rpc: async (fn: string, args: Record<string, unknown>) => {
     calls.push({ fn, args })
     if (fn === 'pricing_part_rates_list') return o.error ? { data: null, error: o.error } : { data: o.rows ?? SEED, error: null }
+    if (fn === 'pricing_training_followers' && o.followers) return { data: o.followers, error: null }
     return { data: null, error: null }
   } }
   const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false }, mutations: { gcTime: Infinity } } })
@@ -153,5 +154,36 @@ describe('the chair rates on the Rates page', () => {
     const { ui } = await open({ error: { code: 'PGRST202', message: 'Could not find the function public.pricing_part_rates_list' } })
     await ui.settle()
     assert.match(ui.text(), /being set up: their database part has not been applied yet/)
+  })
+})
+
+describe('the bar says which taught cases a typed change reaches (29 Nov 2026)', () => {
+  const line = (p: Record<string, unknown>) => ({ kind: 'material', material: null, quantity: null, unit: null, rate: null, amount: 0, reasoning: null, from_ai: false, wood_amount: null, calc: null, rate_key: null, ...p })
+  const chair3 = { id: 'c3', case_no: 3, name: 'Chair', variant: null, status: 'submitted', width_in: null, depth_in: null, height_in: null, rates_checked_at: null, updated_at: iso(1), lines: [
+    line({ element: 'Wooden structure', kind: 'structure', quantity: 1, rate: 1900, amount: 1900, rate_key: 'struct_le40' }), line({ element: 'Finish', quantity: 1, rate: 450, amount: 450, rate_key: 'polish' }),
+    line({ element: 'Cane weaving', quantity: 1.5, rate: 350, amount: 525, rate_key: 'cane' }), line({ element: 'Seat cushion', quantity: 1, rate: 350, amount: 350, rate_key: 'cushion' }),
+    line({ element: 'Miscellaneous', quantity: 1, rate: 200, amount: 200, rate_key: 'misc' }),
+    line({ element: 'Overhead', kind: 'overhead', amount: 685, calc: { type: 'percent', pct: 20, of: 'cost' }, rate_key: 'oh' }), line({ element: 'Margin', kind: 'margin', amount: 685, calc: { type: 'percent', pct: 20, of: 'cost' }, rate_key: 'mg' })] }
+  const armchair = { ...chair3, id: 'c1', case_no: 1, name: 'Armchair', lines: [line({ element: 'Wooden structure', kind: 'structure', quantity: 1, rate: 2200, amount: 2200, rate_key: 'struct_arm' })] }
+
+  test('names each case it reaches and by how much, and says Saving re-prices nothing', async () => {
+    const { ui } = await open({ followers: [chair3, armchair] })
+    await ui.settle()
+    ui.type(field(ui, 'Cane weaving, by area of the panel, rate in rupees'), '380')
+    const bar = ui.one('[aria-label="What this change does"]').textContent ?? ''
+    assert.match(bar, /1 of 2 taught cases follow this rate: #3 Chair\s+\+₹63/)
+    assert.match(bar, /Saving re-prices nothing/)
+    assert.doesNotMatch(bar, /Armchair/)
+  })
+  test('says so when no taught case follows the changed rate, or none follows a rate yet', async () => {
+    const a = await open({ followers: [chair3] })
+    await a.ui.settle()
+    a.ui.type(field(a.ui, 'Polish, chair without arms, rate in rupees'.replace('chair without arms', 'chair without arms')), '460')
+    assert.match(a.ui.one('[aria-label="What this change does"]').textContent ?? '', /1 of 1 taught case follows this rate/)
+    cleanup?.()
+    const b = await open({ followers: [] })
+    await b.ui.settle()
+    b.ui.type(field(b.ui, 'Cane weaving, by area of the panel, rate in rupees'), '380')
+    assert.match(b.ui.one('[aria-label="What this change does"]').textContent ?? '', /No taught case follows this rate, so none will be behind\./)
   })
 })

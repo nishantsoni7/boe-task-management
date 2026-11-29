@@ -180,6 +180,12 @@ export function caseTerms(c: { price_level?: unknown; includes?: unknown; per_se
   }
 }
 
+/** A saved case's own fields back into the form; its rows are read with toLine. */
+export function caseForm(d: { name: string; variant: string | null; width_in: number | null; depth_in: number | null; height_in: number | null; sold_price: number | null; notes: string | null; image_path: string | null; ai_reading: unknown; price_level?: unknown; includes?: unknown; per_set?: unknown }): CaseForm {
+  const s = (v: number | null) => (v === null || v === undefined ? '' : String(Number(v)))
+  return { name: d.name, variant: d.variant ?? '', width_in: s(d.width_in), depth_in: s(d.depth_in), height_in: s(d.height_in), sold_price: s(d.sold_price), notes: d.notes ?? '', image_path: d.image_path, ai_reading: parseReading(d.ai_reading), ...caseTerms(d) }
+}
+
 export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
 
 export type CaseState = { status: string; submit_count: number; submitted_at: string | null; submitted_by_name: string | null; updated_at: string; updated_by_name: string | null }

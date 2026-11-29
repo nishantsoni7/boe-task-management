@@ -151,13 +151,13 @@ describe('a row that follows a Rates entry is worked at today\'s rate', () => {
     const cane = plain({ element: 'Cane weaving', quantity: '1.5', unit: 'sq ft', rate: '350', rate_key: 'cane' })
     const r = followRates([cane], book)
     assert.equal(r.lines[0].rate, '380'); assert.equal(r.lines[0].quantity, '1.5')
-    assert.deepEqual(r.changes, [{ element: 'Cane weaving', was: 350, now: 380, percent: false }])
+    assert.deepEqual(r.changes, [{ key: 'cane', element: 'Cane weaving', was: 350, now: 380, percent: false }])
     assert.equal(workCase(r.lines, { width: null, depth: null, height: null })[0].amount, 570)
   })
   test('an overhead or margin percentage takes today\'s percentage', () => {
     const r = followRates([pct({ pct: '20', rate_key: 'oh' })], book)
     assert.equal(r.lines[0].calc?.type === 'percent' && r.lines[0].calc.pct, '25')
-    assert.deepEqual(r.changes, [{ element: 'Overhead', was: 20, now: 25, percent: true }])
+    assert.deepEqual(r.changes, [{ key: 'oh', element: 'Overhead', was: 20, now: 25, percent: true }])
   })
   test('a row that follows nothing, a key with no rate today, a worked-out row and a row with no quantity stay as they were', () => {
     const rows = [
