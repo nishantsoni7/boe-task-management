@@ -5,15 +5,19 @@
 
 ## Snapshot
 
-- Commit: `f43d46a4` — Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only) (#1056)
-- Commits on this branch: 1614
+- Commit: `0d8ce39b` — Docs: the database and hosting moved from Tokyo to Mumbai (29 Nov 2026) (#1060)
+- Commits on this branch: 1618
 - Pages (`page.tsx`): 212   API routes (`route.ts`): 226
 - Migrations: 510 (first `20260530_create_positions.sql`, latest `20270829000100_pricing_standards.sql`)
 - Tables ever created: 278 (dropped at some point: 8)   SQL functions: 1122   Enums: 0
-- Test files: 967   Next.js 16.2.6, React 19.2.4
+- Test files: 968   Next.js 16.2.6, React 19.2.4
 
 ## Latest 25 commits
 
+- `0d8ce39b` 2026-11-29 Docs: the database and hosting moved from Tokyo to Mumbai (29 Nov 2026) (#1060)
+- `68593b8d` 2026-11-29 DO NOT MERGE before the database move (Sun 29 Nov): server functions region Tokyo to Mumbai (hnd1 to bom1) (#1003)
+- `d23bd2df` 2026-11-29 Docs: the #1052 live check was at about 10:56 IST, not 05:30 (#1058)
+- `21ca2699` 2026-11-29 Docs: #1056 merged, migration 20270829000100 applied, live (2026-11-29 11:34 IST) (#1059)
 - `f43d46a4` 2026-11-29 Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only) (#1056)
 - `906eaccb` 2026-11-29 Docs: #1052 merged and live (2026-11-28 20:49 IST) (#1057)
 - `58c83deb` 2026-11-29 Docs: #1050 merged and live (2026-11-28 20:17 IST) (#1053)
@@ -35,10 +39,6 @@
 - `295dff2f` 2026-11-25 Docs: #1039 merged and live (2026-11-25 12:38 IST) (#1040)
 - `f8cc4c67` 2026-11-25 Docs: #1033 merged and live (2026-11-25 10:31 IST) (#1038)
 - `43ed6667` 2026-11-25 Quotations: the page, version 2 (status from the lead, the lead's brief, tabs as the card head, areas, a calmer product block, a simpler Fabric and packing tab) (#1039)
-- `03c080d5` 2026-11-25 Lead Management: "Create PI draft" on the lead's quotation line (#1036)
-- `78fbe795` 2026-11-25 Docs: #1031 merged and live (2026-11-25 09:42 IST) (#1037)
-- `f4dbb798` 2026-11-25 Docs: #1034 merged and live (2026-11-25 10:42 IST) (#1035)
-- `4556b7e5` 2026-11-25 Order page: details open below the products, terms and breakdown at the foot of the Products card; PI strip 30/30/20/20 with separators (#1034)
 
 ## Pages by top-level area
 

@@ -202,7 +202,7 @@ describe('the builder page', () => {
     for (const w of ['Dimensions in', 'DIMENSION_UNITS.map', ' Add area', ' Import client file']) assert.ok(head.includes(w), w)
     assert.ok(!SCREEN.includes('s.cpTabs') && !SCREEN.includes('id="q-products"') && !SCREEN.includes('Room type'), 'no separate tab strip, no second "Products" heading, no "Room type"')
     const panel = SCREEN.slice(SCREEN.indexOf('id="q-tabpanel"'), SCREEN.indexOf('</section>', SCREEN.indexOf('id="q-tabpanel"')))
-    assert.ok(panel.includes('<CostingPage') && panel.includes('<LineRow'), 'Fabric and packing is drawn inside the same card')
+    assert.ok(panel.includes('<CostingPage') && panel.includes('<ProductRow'), 'Fabric and packing is drawn inside the same card')
   })
   test('the two tabs never scroll: .tabs2 has no overflow (its overflow-x made scroll bars appear on both axes)', () => {
     const rule = read('src/components/quotations/quotations.module.css').match(/^\.tabs2 \{([^}]*)\}/m)
