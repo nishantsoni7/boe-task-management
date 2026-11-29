@@ -1398,6 +1398,8 @@ describe('the applied migrations are frozen', () => {
       '20270831000000_incentives_foundation.sql',
       // Incentives, part 2: the per-order notes and their approval, and the reader of BOE One's Orders (one new closed table and four functions; reads Orders and Finance, changes neither). NOT APPLIED.
       '20270831000100_incentives_orders_and_facts.sql',
+      // Incentives, piece 3b: the senior's answer on the note, the approval queue and the help requests (not yet applied).
+      '20270901000000_incentives_approvals_and_help.sql',
     ])
   })
 
@@ -2007,6 +2009,8 @@ describe('the applied migrations are frozen', () => {
       '20270831000000_incentives_foundation.sql',
       // Incentives, part 2: the per-order notes and their approval, and the reader of BOE One's Orders (one new closed table and four functions; reads Orders and Finance, changes neither). NOT APPLIED.
       '20270831000100_incentives_orders_and_facts.sql',
+      // Incentives, piece 3b: the senior's answer on the note, the approval queue and the help requests (not yet applied).
+      '20270901000000_incentives_approvals_and_help.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

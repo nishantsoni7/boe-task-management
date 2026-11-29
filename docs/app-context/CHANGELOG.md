@@ -4,6 +4,16 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-11-29 — Sales Incentives: piece 3b, the approver's page and the helping senior's confirmation (branch `feat/incentive-approvals`; one migration, NOT YET APPLIED) · migration `20270901000000_incentives_approvals_and_help` (NOT YET APPLIED)
+
+- **Why.** Owner, 29 Nov 2026: "Start piece 3b", then "Yes, build 3b" to the plan. Without it nothing can ever be approved, and a senior's help was never confirmed (decision 4 of the same evening).
+- **What.** `/my-incentive/approvals` (the queue across all months with flags, clean or blocked, and what approving does; correct the kind, new or repeat and short payment; approve, return, or approve all clean after seeing the list), `/my-incentive/help` (a senior answers: yes, or I did not help), a menu that offers each page only when the database says the person may use it, and six server routes (cookie session, never the service role, no-store). Help now counts for pay and credit only when the senior CONFIRMED it.
+- **Database (one new migration, NOT YET APPLIED).** The notes record the senior's answer; `incentive_order_note_save` and `incentive_order_note_decide` are recreated (an approval is refused while the answer is missing; the answer is cleared when the senior changes); `incentive_order_facts` is recreated with the two new columns; three new doors: `incentive_assist_respond`, `incentive_approval_queue`, `incentive_help_requests`. Rehearsed on the live schema inside a rolled-back transaction: `REHEARSAL OK`, then a read-only look found nothing left behind.
+- **Proof.** Tests for the flags, the effect lines, the carrying of a decision and of "approve all clean", the senior's answer, and the migration and routes pinned in the source; the engine, records and screens tests unchanged apart from the reader's two new columns. See the dossier section 10.
+- **Owner steps.** Merge 3a first; then yes, a backup and the migration; then merge 3b. Nothing changes for anybody until the real rules are loaded and a person holds a grant.
+- **Not here (piece 3c).** "Waiting for you" cards on the Modules page, the senior's pod overview, notifications.
+- **Rollback.** Revert the pull request; if the migration was applied, the header of `20270901000000` lists what to drop and which definitions to re-run.
+
 ## 2026-11-29 — Sales Incentives: piece 3a, the salesperson's screens (branch `feat/incentive-screens`; no migration) · migrations: none
 
 - **Why.** Owner, 29 Nov 2026: "Start piece 3", after the mock-up. Answers the same evening: no fixed pay day (an incentive is paid when it is ready and the salesperson asks for it), and the scheme's words stay with a one-line explanation and a glossary.

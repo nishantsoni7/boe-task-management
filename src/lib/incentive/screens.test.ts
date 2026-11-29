@@ -34,6 +34,28 @@ describe('the route and its gate', () => {
   })
 })
 
+describe("the approver's and the senior's pages (piece 3b)", () => {
+  test('both pages exist under the guarded layout', () => {
+    for (const p of ['src/app/my-incentive/approvals/page.tsx', 'src/app/my-incentive/help/page.tsx']) assert.ok(existsSync(join(root, p)), p)
+  })
+  test("the menu offers Approvals and Help requests only when the database says so (the queue refuses everybody else)", () => {
+    const layout = read('src/components/layout/IncentivesLayout.tsx')
+    assert.match(layout, /me\.data\?\.canApprove \? \[\{ href: `\$\{INCENTIVES_BASE\}\/approvals`/)
+    assert.match(layout, /me\.data\?\.isSenior \? \[\{ href: `\$\{INCENTIVES_BASE\}\/help`/)
+  })
+  test('"Approve all clean" shows the list and asks before acting', () => {
+    const screen = read('src/components/incentive/ApprovalsScreen.tsx')
+    assert.match(screen, /setConfirming\(true\)/)
+    assert.match(screen, /Yes, approve \$\{clean\.length\}/)
+    assert.match(screen, /clean\.map\(r => <li key=\{r\.order_id\}>/)
+  })
+  test('a blocked note cannot be approved from the screen, and a return needs words', () => {
+    const screen = read('src/components/incentive/ApprovalsScreen.tsx')
+    assert.match(screen, /disabled=\{busy != null \|\| row\.blocked\}/)
+    assert.match(screen, /returnNote\.trim\(\)\.length < 3/)
+  })
+})
+
 describe('the page says what View As cannot do', () => {
   test('previewing someone shows a notice that the page is always the signed-in person\'s own', () => {
     const screen = read('src/components/incentive/MyIncentiveScreen.tsx')

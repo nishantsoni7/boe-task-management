@@ -161,7 +161,7 @@ function Body({ order, capPaise, bandId, salesPaise, nextBand, onEdit }: {
         <div className={s.formSection} style={{ paddingTop: 0 }}>
           <div><div className={s.small}>Client kind</div><div className={s.optionName}>{order.clientKind ? `${order.clientKind.replace(/_/g, ' ')}${order.clientRepeat ? ` · ${order.clientRepeat}` : ''}` : 'Not chosen yet'}{' '}
             {order.noteStatus && <span className={`${s.chip} ${order.noteStatus === 'approved' ? s.cDone : order.noteStatus === 'returned' ? s.cBlock : s.cWait}`}>{order.noteStatus === 'approved' ? 'Approved' : order.noteStatus === 'submitted' ? 'With the approver' : order.noteStatus === 'returned' ? 'Returned' : 'Draft'}</span>}</div></div>
-          <div><div className={s.small}>Senior help</div><div className={s.optionName}>{order.helpedBySenior ? 'Yes' : 'None'}</div></div>
+          <div><div className={s.small}>Senior help</div><div className={s.optionName}>{order.helpStatus === 'confirmed' ? 'Yes, confirmed by the senior' : order.helpStatus === 'waiting' ? 'Waiting for the senior to confirm. Until they do, this counts as if nobody helped.' : order.helpStatus === 'declined' ? 'The senior said they did not help' : 'None'}</div></div>
           <div><div className={s.small}>Counts in</div><div className={s.optionName}>{monthLabel(order.salesMonth)}</div></div>
           {canEdit
             ? <button className={`${s.btn} ${s.btnPrimary}`} type="button" onClick={onEdit}>{order.state === 'returned' ? 'Fix and send again' : order.noteStatus === 'draft' ? 'Continue the details' : 'Add details'}</button>

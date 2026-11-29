@@ -114,6 +114,9 @@ export function previewChoice(input: {
             client_repeat: input.choice.clientRepeat,
             is_repeat: input.choice.clientRepeat === 'repeat',
             assisted_by: helped ? input.seniorId : null,
+            // "With help" means the help CONFIRMED: only then does it change anything.
+            assist_response: helped ? ('confirmed' as const) : null,
+            assist_responded_at: helped ? new Date(0).toISOString() : null,
             note_status: 'draft' as const,
           },
     )

@@ -1,7 +1,9 @@
--- Rehearsal checks for Sales Incentives piece 2 (20270831000000 + 20270831000100).
+-- Rehearsal checks for Sales Incentives pieces 2 and 3b (20270831000000 + 20270831000100 + 20270901000000).
+-- Pieces 2 and 3b are rehearsed TOGETHER from scratch by joining all three migrations, as long as the first two are not
+-- yet applied; once they are applied, join only the third and the footer's fixtures still work (it creates nothing of its own).
 --
 -- HOW TO USE (everything is rolled back; nothing remains):
---   1. cat the two migrations into one file, then
+--   1. cat the migration(s) into one file, then
 --        node scripts/dev/rehearse-migration.mjs <both-migrations.sql> supabase/tests/incentives_rehearsal_footer.sql <out.sql>
 --   2. supabase db query --linked --file <out.sql>      (Windows path, MSYS_NO_PATHCONV=1)
 -- The last row printed must be REHEARSAL OK.
@@ -233,7 +235,7 @@ set local role authenticated;
 
 do $t$
 declare
-  c zz_ctx%rowtype; st text; n int; tid uuid; v_ok boolean; r2 record;
+  c zz_ctx%rowtype; st text; n int; tid uuid; v_ok boolean; r2 record; v_q jsonb; v_e jsonb; v_h jsonb;
   -- two structures, so that a plain viewer's slice of the rules can be told from the whole
   v_rules text := '{"structures":[{"joinedOnOrAfter":null,"structureId":"zzA"},{"joinedOnOrAfter":"2099-01-01","structureId":"zzB"}],' ||
                   '"clientTypePctBp":{"zz_new":100,"zz_repeat":100},"maxTenureYear":5,' ||
@@ -374,6 +376,66 @@ begin
   perform public.zz_expect(format('select public.incentive_order_note_decide(%L, true, null)', c.order_id), 'INCENTIVE_OWN_SALE');
 
   perform set_config('request.jwt.claims', json_build_object('sub', c.c, 'role', 'authenticated')::text, true);
+
+  -- ── piece 3b: the approver's queue, and the helping senior must ANSWER before an approval ──
+  v_q := public.incentive_approval_queue();
+  select e into v_e from jsonb_array_elements(v_q) e where e ->> 'order_id' = c.order_id::text;
+  if v_e is null then raise exception 'REHEARSAL: the approval queue must list the submitted note'; end if;
+  if (v_e ->> 'assisted_by')::uuid is distinct from c.b or v_e ->> 'assist_response' is not null
+     or (v_e ->> 'kind_known')::boolean is not true or jsonb_typeof(v_e -> 'earlier_orders_same_client') <> 'number'
+     or v_e ->> 'salesperson_id' is distinct from c.a::text then
+    raise exception 'REHEARSAL: the queue row is wrong: %', v_e;
+  end if;
+  perform public.zz_expect(format('select public.incentive_order_note_decide(%L, true, null)', c.order_id), 'INCENTIVE_ASSIST_PENDING');
+
+  -- the person who may only look is not an approver; the salesperson (holding approve) never sees their own sale queued
+  perform set_config('request.jwt.claims', json_build_object('sub', c.d, 'role', 'authenticated')::text, true);
+  perform public.zz_expect('select public.incentive_approval_queue()', 'INCENTIVE_FORBIDDEN');
+  perform public.zz_expect(format('select public.incentive_assist_respond(%L, true)', c.order_id), 'INCENTIVE_HELP_REQUEST_NOT_FOUND');
+  v_h := public.incentive_help_requests();
+  if (v_h ->> 'is_senior')::boolean is not false or jsonb_array_length(v_h -> 'requests') <> 0 then
+    raise exception 'REHEARSAL: somebody who is not a senior must see no help requests, got %', v_h;
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', c.a, 'role', 'authenticated')::text, true);
+  perform public.zz_expect(format('select public.incentive_assist_respond(%L, true)', c.order_id), 'INCENTIVE_HELP_REQUEST_NOT_FOUND');
+  if exists (select 1 from jsonb_array_elements(public.incentive_approval_queue()) e where e ->> 'order_id' = c.order_id::text) then
+    raise exception 'REHEARSAL: the queue must never show the approver their own sale';
+  end if;
+
+  -- the senior sees the request, declines, changes their mind, and confirms; nobody can answer for them
+  perform set_config('request.jwt.claims', json_build_object('sub', c.b, 'role', 'authenticated')::text, true);
+  v_h := public.incentive_help_requests();
+  if (v_h ->> 'is_senior')::boolean is not true or jsonb_array_length(v_h -> 'requests') <> 1
+     or v_h -> 'requests' -> 0 ->> 'order_id' is distinct from c.order_id::text then
+    raise exception 'REHEARSAL: the senior should see exactly this help request, got %', v_h;
+  end if;
+  if jsonb_exists(v_h -> 'requests' -> 0, 'commission_paise') or jsonb_exists(v_h -> 'requests' -> 0, 'product_value_paise') then
+    raise exception 'REHEARSAL: the senior must never be shown a commission component';
+  end if;
+  st := public.incentive_assist_respond(c.order_id, false);
+  if st <> 'declined' then raise exception 'REHEARSAL: declining => declined, got %', st; end if;
+  st := public.incentive_assist_respond(c.order_id, true);
+  if st <> 'confirmed' then raise exception 'REHEARSAL: confirming => confirmed, got %', st; end if;
+  v_h := public.incentive_help_requests();
+  if jsonb_array_length(v_h -> 'requests') <> 0 or jsonb_array_length(v_h -> 'answered') <> 1 then
+    raise exception 'REHEARSAL: an answered request leaves the waiting list and joins the answered one, got %', v_h;
+  end if;
+
+  -- the answer is on the reader; naming nobody, or somebody else, clears it (the approver edits a submitted note)
+  perform set_config('request.jwt.claims', json_build_object('sub', c.c, 'role', 'authenticated')::text, true);
+  select f.assist_response into st from public.incentive_order_facts(c.month) f where f.order_id = c.order_id;
+  if st is distinct from 'confirmed' then raise exception 'REHEARSAL: the reader should carry the senior''s answer, got %', st; end if;
+  perform public.incentive_order_note_save(c.order_id, 'zz', null, 4200, 'short by two thousand', null, false);
+  select f.assist_response into st from public.incentive_order_facts(c.month) f where f.order_id = c.order_id;
+  if st is not null then raise exception 'REHEARSAL: removing the helper must clear the answer, got %', st; end if;
+  perform public.incentive_order_note_save(c.order_id, 'zz', null, 4200, 'short by two thousand', c.b, false);
+  select f.assist_response into st from public.incentive_order_facts(c.month) f where f.order_id = c.order_id;
+  if st is not null then raise exception 'REHEARSAL: naming the helper afresh must start without an answer, got %', st; end if;
+  perform public.zz_expect(format('select public.incentive_order_note_decide(%L, true, null)', c.order_id), 'INCENTIVE_ASSIST_PENDING');
+  perform set_config('request.jwt.claims', json_build_object('sub', c.b, 'role', 'authenticated')::text, true);
+  st := public.incentive_assist_respond(c.order_id, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', c.c, 'role', 'authenticated')::text, true);
+
   st := public.incentive_order_note_decide(c.order_id, true, 'ok');
   if st <> 'approved' then raise exception 'REHEARSAL: second approval => approved, got %', st; end if;
   select * into r2 from public.incentive_order_facts(c.month) f where f.order_id = c.order_id;
@@ -382,6 +444,10 @@ begin
     raise exception 'REHEARSAL: an approved Order must carry its fixed month and its resolved new/repeat, got fixed=% month=% drift=% repeat=%',
       r2.month_fixed, r2.sales_month, r2.month_drift, r2.client_repeat;
   end if;
+  -- once approved, the senior's answer is locked too
+  perform set_config('request.jwt.claims', json_build_object('sub', c.b, 'role', 'authenticated')::text, true);
+  perform public.zz_expect(format('select public.incentive_assist_respond(%L, false)', c.order_id), 'INCENTIVE_NOTE_LOCKED');
+  perform set_config('request.jwt.claims', json_build_object('sub', c.c, 'role', 'authenticated')::text, true);
   -- a (who holds the approval right) is this Order's salesperson: on it they are a salesperson, and an approved note is locked to them
   perform set_config('request.jwt.claims', json_build_object('sub', c.a, 'role', 'authenticated')::text, true);
   perform public.zz_expect(format('select public.incentive_order_note_save(%L, ''zz'', null, 0, null, null, false)', c.order_id), 'INCENTIVE_NOTE_LOCKED');
@@ -561,6 +627,9 @@ begin
   select * into c from zz_ctx;
   perform public.zz_expect(format('select public.incentive_order_facts(%L)', c.month), 'permission denied');
   perform public.zz_expect('select public.incentive_config_read(''2026-12'')', 'permission denied');
+  perform public.zz_expect('select public.incentive_approval_queue()', 'permission denied');
+  perform public.zz_expect('select public.incentive_help_requests()', 'permission denied');
+  perform public.zz_expect(format('select public.incentive_assist_respond(%L, true)', c.order_id), 'permission denied');
   perform public.zz_expect(format('select public.incentive_order_note_save(%L, ''zz'', null, 0, null, null, false)', c.order_id), 'permission denied');
 end $t$;
 reset role;

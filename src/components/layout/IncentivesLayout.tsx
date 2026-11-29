@@ -3,7 +3,9 @@
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { BookOpen, Coins, Home } from 'lucide-react'
+import { BookOpen, CheckCheck, Coins, HandHelping, Home } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { fetchMe, incentiveMeKey } from '@/components/incentive/incentiveClient'
 import type { UserProfile } from '@/lib/types'
 import { BoeBrandIcon } from './BoeBrandIcon'
 import { ViewModeBanner, ViewModeSidebarSection } from '@/components/layout/AdminViewModeControls'
@@ -31,8 +33,14 @@ export function IncentivesLayout({ profile, title, subtitle, actions, onSignOut,
   const router = useRouter()
   const pathname = usePathname()
 
-  const items = [
+  // What the menu offers is decided by the database: the approver's queue refuses everybody else, and the help read
+  // says "not a senior" to the rest. A failed read simply offers nothing extra.
+  const me = useQuery({ queryKey: incentiveMeKey, queryFn: fetchMe, enabled: !!profile, staleTime: 30_000, refetchInterval: 60_000, retry: false })
+
+  const items: { href: string; label: string; icon: typeof Coins; active: boolean; badge?: number }[] = [
     { href: INCENTIVES_BASE, label: 'My Incentive', icon: Coins, active: pathname === INCENTIVES_BASE || pathname.startsWith(`${INCENTIVES_BASE}/orders`) },
+    ...(me.data?.canApprove ? [{ href: `${INCENTIVES_BASE}/approvals`, label: 'Approvals', icon: CheckCheck, active: pathname.startsWith(`${INCENTIVES_BASE}/approvals`), badge: me.data.approvalsWaiting }] : []),
+    ...(me.data?.isSenior ? [{ href: `${INCENTIVES_BASE}/help`, label: 'Help requests', icon: HandHelping, active: pathname.startsWith(`${INCENTIVES_BASE}/help`), badge: me.data.helpWaiting }] : []),
     { href: `${INCENTIVES_BASE}/how-it-works`, label: 'How it works', icon: BookOpen, active: pathname.startsWith(`${INCENTIVES_BASE}/how-it-works`) },
   ]
 
@@ -79,6 +87,7 @@ export function IncentivesLayout({ profile, title, subtitle, actions, onSignOut,
                   <Icon size={15} strokeWidth={1.8} />
                 </span>
                 <span className="boe-rail-label">{item.label}</span>
+                {item.badge ? <span className="boe-rail-label" style={{ marginLeft: 'auto', minWidth: 20, padding: '0 6px', borderRadius: 10, background: '#B9472E', color: '#fff', fontSize: 12, fontWeight: 600, textAlign: 'center' }}>{item.badge}</span> : null}
               </button>
             )
           })}

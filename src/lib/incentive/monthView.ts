@@ -78,6 +78,14 @@ export type OrderState =
   | 'no_incentive' //   approved but this stage earns nothing
   | 'needs_checking' // left out of the month: see `problem`
 
+export type HelpStatus = 'none' | 'waiting' | 'confirmed' | 'declined'
+
+/** Where the senior's help stands on a fact: nobody named, named but not answered, confirmed, or declined. */
+export function helpStatusOf(f: Pick<IncentiveOrderFact, 'assisted_by' | 'assist_response'>): HelpStatus {
+  if (f.assisted_by == null) return 'none'
+  return f.assist_response ?? 'waiting'
+}
+
 export type OrderProblem = 'no_value' | 'no_date' | 'stage_unknown' | 'commission_incomplete'
 
 export type OrderView = {
@@ -91,7 +99,10 @@ export type OrderView = {
   decisionNote: string | null
   clientKind: string | null
   clientRepeat: 'new' | 'repeat' | null
+  /** A senior is NAMED as the helper (whatever their answer). */
   helpedBySenior: boolean
+  /** The senior's answer: help counts for pay and credit ONLY when confirmed. */
+  helpStatus: HelpStatus
   /** The value the incentive is worked out on (product value minus commission, minus short payment), in paise. */
   netValuePaise: number | null
   /** Product value and commission: only when the reader returned them (the person may read the commission). */
@@ -253,7 +264,8 @@ export function buildMonthView(input: {
   }
 
   const own = facts.filter(f => f.salesperson_id === subjectId).map(f => prepare(f, rules))
-  const helped = facts.filter(f => f.assisted_by === subjectId && f.salesperson_id !== subjectId)
+  // A senior's credit exists only for help they CONFIRMED.
+  const helped = facts.filter(f => f.assisted_by === subjectId && f.salesperson_id !== subjectId && f.assist_response === 'confirmed')
 
   const engineOrders: EngineOrder[] = own
     .filter(p => !p.problem)
@@ -264,7 +276,8 @@ export function buildMonthView(input: {
       firstAdvanceDate: engineDate(p.fact) as string,
       createdAt: p.fact.order_created_at,
       stage: p.fact.status,
-      isAssisted: p.priced && p.fact.assisted_by != null,
+      // The reduced share applies only once the senior has confirmed; a waiting or declined help is ignored.
+      isAssisted: p.priced && p.fact.assisted_by != null && p.fact.assist_response === 'confirmed',
     }))
 
   // A senior's credit follows the parent order; an order that cannot be taken gives no credit.
@@ -310,6 +323,7 @@ export function buildMonthView(input: {
       clientKind: f.client_kind,
       clientRepeat: f.client_repeat,
       helpedBySenior: f.assisted_by != null,
+      helpStatus: helpStatusOf(f),
       netValuePaise: f.order_value_paise == null ? null : p.netValue,
       productValuePaise: f.product_value_paise,
       commissionPaise: f.commission_paise,

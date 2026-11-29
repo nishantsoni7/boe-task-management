@@ -84,3 +84,11 @@ export function orderMatches(o: Pick<OrderView, 'state'>, f: OrderFilter): boole
   if (f === 'ready') return o.state === 'ready'
   return true
 }
+
+/** "12,500.50" -> 1250050 paise; null when it is not a plain amount (callers check amountInputProblem first). Never rounds. */
+export function rupeesToPaise(raw: string): number | null {
+  const cleaned = raw.replace(/[₹,\s]/g, '')
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null
+  const [rupees, paise = ''] = cleaned.split('.')
+  return Number(rupees) * 100 + Number(paise.padEnd(2, '0'))
+}

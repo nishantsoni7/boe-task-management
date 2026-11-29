@@ -39,3 +39,55 @@ export async function fetchPreview(orderId: string, month: string, clientKind: s
   if (!res.ok) throw await readError(res)
   return (await res.json()) as PreviewAnswer
 }
+
+// ── approvals and help (piece 3b) ───────────────────────────────────────────────────────────────
+import type { ApprovalRow } from '@/lib/incentive/approvalsView'
+import type { Adjust, CleanResult, HelpRead } from '@/lib/incentive/approvalsApi'
+
+export const incentiveMeKey = ['incentive', 'me'] as const
+export const incentiveApprovalsKey = ['incentive', 'approvals'] as const
+export const incentiveHelpKey = ['incentive', 'help'] as const
+
+export type MeAnswer = { canApprove: boolean; approvalsWaiting: number; isSenior: boolean; helpWaiting: number }
+
+export async function fetchMe(): Promise<MeAnswer> {
+  const res = await fetch('/api/incentives/me', { cache: 'no-store' })
+  if (!res.ok) throw await readError(res)
+  return (await res.json()) as MeAnswer
+}
+
+export async function fetchApprovals(): Promise<ApprovalRow[]> {
+  const res = await fetch('/api/incentives/approvals', { cache: 'no-store' })
+  if (!res.ok) throw await readError(res)
+  return ((await res.json()) as { rows: ApprovalRow[] }).rows
+}
+
+export async function decideNote(orderId: string, input: { approve: boolean; note?: string; adjust?: Adjust }): Promise<{ status: string }> {
+  const res = await fetch(`/api/incentives/orders/${orderId}/decision`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+  })
+  if (!res.ok) throw await readError(res)
+  return (await res.json()) as { status: string }
+}
+
+export async function approveCleanOrders(orderIds: string[]): Promise<CleanResult[]> {
+  const res = await fetch('/api/incentives/approvals/approve-clean', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderIds }),
+  })
+  if (!res.ok) throw await readError(res)
+  return ((await res.json()) as { results: CleanResult[] }).results
+}
+
+export async function fetchHelp(): Promise<HelpRead> {
+  const res = await fetch('/api/incentives/help', { cache: 'no-store' })
+  if (!res.ok) throw await readError(res)
+  return (await res.json()) as HelpRead
+}
+
+export async function answerHelpRequest(orderId: string, confirm: boolean): Promise<{ response: string }> {
+  const res = await fetch(`/api/incentives/orders/${orderId}/help`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm }),
+  })
+  if (!res.ok) throw await readError(res)
+  return (await res.json()) as { response: string }
+}
