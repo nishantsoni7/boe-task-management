@@ -126,7 +126,7 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
       {may && (changed.length > 0 || wrong.length > 0) && (
         <div className={t.bar} role="region" aria-label="What this change does">
           <b className={t.barH}><Info size={16} aria-hidden /> What this changes</b>
-          {changed.map(k => { const r = rows.find(x => x.key === k)!; return <div key={k}><b>{full(r)}</b> {show(r, Number(r.rate))} → {show(r, changes[k])}</div> })}
+          <div className={t.barList}>{changed.map(k => { const r = rows.find(x => x.key === k)!; return <div key={k}><b>{full(r)}</b> {show(r, Number(r.rate))} → {show(r, changes[k])}</div> })}</div>
           {effect && (
             <div className={t.barEff}>{effect.diff === 0
               ? <>A chair like Chair #3 does not use {changed.length > 1 ? 'these rates' : 'this rate'}, so it stays <b>{inr(Math.round(effect.before))}</b>.</>

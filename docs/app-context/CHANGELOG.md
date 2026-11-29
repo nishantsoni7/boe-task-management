@@ -4,6 +4,11 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-11-29 — Pricing: a long list in the Save box scrolls inside it (branch `fix/pricing-save-box-height`, PR open) · no migration
+- **Why.** Seen live after #1064 while entering the owner's 19 standards: the sticky Save box lists every change, so at 11 changes it filled most of a 639 px high window and at 19 it was taller than the screen and covered the boxes being typed.
+- **What.** `Standards.tsx` and `PartRates.tsx` put the list of changes in a new `.barList` (`training.module.css`): at most a quarter of the window high (220 px at most), scrolling inside the box. The heading, the note and Cancel / Save stay in view.
+- **Tests.** 7 related files: 84 pass, 0 fail; tsc and eslint clean on both screens. Not seen in a browser.
+
 ## 2026-11-29 — Pricing: a taught row can follow an entry of Rates, and a quotation's taught price follows today's rates (branch `feat/rows-follow-rates`; PR number added at the stamp; SQL: one column added and one function replaced, migration 20270830000000 NOT applied yet) · migration `20270830000000_pricing_training_rate_key` (NOT applied yet)
 
 - **Why.** Owner, 29 Nov 2026: "Yes it should follow today's rate" (the taught price on a quotation line) and "Yes, build PR 1" of the plan for the re-price list. A taught row only held the number that was typed, so nothing could tell which cane rate a case used, and a quotation's taught price followed the wood and metal rates but not the Rates page. This is part 1 of 2: the list that re-prices taught cases (part 2) needs this link.
