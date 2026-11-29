@@ -17,8 +17,9 @@ import { formatINR } from '@/lib/currency'
 import { INCLUDES, INCLUDE_LABEL, KIND_LABEL, PRICE_LEVELS, PRICE_LEVEL_LABEL, caseTerms, emptyForm, emptyLine, newWoods, num, parseReading, problems, readingToLines, shortDate, sizeOf, statusLabel, statusText, structureRest, toLine, usesQuantity, workCase, type CaseForm, type Include, type Line, type PriceLevel } from '@/lib/pricing/training/doc'
 import { BOX_KINDS, boxIsSet, boxProblems, buildUp, emptyBoxes, mergeBoxes, splitBoxes, startBoxes, withOf, withPct, type BoxKind, type Boxes } from '@/lib/pricing/training/boxes'
 import { CALC_LABEL } from '@/lib/pricing/training/calc'
-import { draftFromNote, fetchAccess, fetchCase, fetchMetals, fetchPartRates, fetchWoods, saveWood, photoUrl, readPhoto, saveCase, sendMessage, submitCase, trainingKeys, uploadPhoto, type TrainingError } from '@/lib/pricing/training/api'
+import { draftFromNote, fetchAccess, fetchCase, fetchMetals, fetchPartRates, fetchStandards, fetchWoods, saveWood, photoUrl, readPhoto, saveCase, sendMessage, submitCase, trainingKeys, uploadPhoto, type TrainingError } from '@/lib/pricing/training/api'
 import { chairRecipe, ORDER_SIZE_LABEL, type OrderSize } from '@/lib/pricing/partRates'
+import { pickList, sizeLine, trainingSize } from '@/lib/pricing/standards'
 import { clearPrefill, prefillForm, takePrefill, type Prefill } from '@/lib/pricing/training/prefill'
 import { draftForm, draftToLines } from '@/lib/pricing/training/draft'
 import { setFeedbackStatus } from '@/lib/pricing/learning/api'
@@ -49,6 +50,9 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   // The chair's own rates (Pricing > Rates): "Start from Rates" fills a chair's rows from them. A failed read just hides the button.
   const partRates = useQuery({ queryKey: trainingKeys.partRates, queryFn: () => fetchPartRates(supabase), enabled: access.isSuccess, retry: false })
   const [order, setOrder] = useState<OrderSize>('upto40')
+  // The standard sizes (Pricing > Standards): "Standard size" fills width, depth and height only when chosen. A failed read hides the choice.
+  const standards = useQuery({ queryKey: trainingKeys.standards, queryFn: () => fetchStandards(supabase), enabled: access.isSuccess, retry: false })
+  const sizePicks = useMemo(() => pickList(standards.data ?? []), [standards.data])
   const saved = useQuery({ queryKey: trainingKeys.one(routeId), queryFn: () => fetchCase(supabase, routeId), enabled: !isNew && access.isSuccess, retry: false })
 
   // "Teach this price": a new case may start from a feedback card or a quotation line (prefill.ts). Read once, on the
@@ -298,6 +302,13 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
             <div className={t.fields}>
               <label className={`${t.field} ${t.span2}`}><span className="boe-input-label">Name <span className="boe-req">*</span></span><input className="boe-input" value={form.name} disabled={!editable} onChange={e => edit({ name: e.target.value })} placeholder="e.g. Dining chair, teak, cane seat" maxLength={160} /></label>
               <label className={`${t.field} ${t.span2}`}><span className="boe-input-label">Variant</span><input className="boe-input" value={form.variant} disabled={!editable} onChange={e => edit({ variant: e.target.value })} placeholder="e.g. Dining chair, cane seat" maxLength={120} /></label>
+              {editable && sizePicks.length > 0 && (
+                <label className={`${t.field} ${t.span4}`}><span className="boe-input-label">Standard size (optional)</span>
+                  <select className="boe-input" value="" aria-label="Standard size" onChange={e => { const p = sizePicks.find(x => x.key === e.target.value); if (p) edit(trainingSize(p.size)) }}>
+                    <option value="">Choose one to fill width, depth and height…</option>
+                    {sizePicks.map(p => <option key={p.key} value={p.key}>{p.label}: {sizeLine(p.size)} in</option>)}
+                  </select></label>
+              )}
               <label className={t.field}><span className="boe-input-label">Width (in)</span><input className="boe-input" inputMode="decimal" value={form.width_in} disabled={!editable} onChange={e => edit({ width_in: e.target.value })} /></label>
               <label className={t.field}><span className="boe-input-label">Depth (in)</span><input className="boe-input" inputMode="decimal" value={form.depth_in} disabled={!editable} onChange={e => edit({ depth_in: e.target.value })} /></label>
               <label className={t.field}><span className="boe-input-label">Height (in)</span><input className="boe-input" inputMode="decimal" value={form.height_in} disabled={!editable} onChange={e => edit({ height_in: e.target.value })} /></label>
