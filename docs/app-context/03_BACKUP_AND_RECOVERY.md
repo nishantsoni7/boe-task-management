@@ -8,11 +8,11 @@
 |---|---|---|---|
 | Source code + all branches + PR heads | GitHub `nishantsoni7/boe-task-management` (**public**) and the laptop | yes (git) | local mirror, local bundle, GitHub Action bundle, optional private mirror repo |
 | Database **schema, RLS, functions, triggers** | `supabase/migrations/*.sql` in git (330+ files) | yes — replay in order | code backup (it *is* the code) |
-| Database **data** (≈150 tables) | Supabase Postgres, project ref `albnsrohngkljfsrrrhf` (Tokyo) | **no** — only by backup | `backup-database.mjs` (JSONL, encrypted) + Supabase's own backups |
+| Database **data** (≈150 tables) | Supabase Postgres, project ref `axgygvxbtujkhgevwzim` (Mumbai, since 29 Nov 2026; the old Tokyo project `albnsrohngkljfsrrrhf` is frozen until 13 Dec) | **no** — only by backup | `backup-database.mjs` (JSONL, encrypted) + Supabase's own backups |
 | Auth users (email, metadata, ids) | Supabase Auth | no | `_auth_users` export. **Passwords cannot be exported**; users reset via "Forgot password" (shipped, #315) |
 | Uploaded files (payment proofs, images, attachments) | Supabase Storage buckets | no | `storage/` mirror, incremental |
 | Secrets / env values | `.env.local` (laptop) and Vercel project env | no | encrypted copy in `secrets/`; owner's password manager |
-| Hosting config | `vercel.json` (regions `hnd1`, daily cron) in git; project settings in Vercel | mostly (see §6) | git + §6 checklist |
+| Hosting config | `vercel.json` (regions `bom1`, daily cron) in git; project settings in Vercel | mostly (see §6) | git + §6 checklist |
 | Project memory (decisions, traps) | `~/.claude/projects/.../memory` | no | `memory/<timestamp>/` copies |
 | Uncommitted work | worktrees on the laptop | no | `wip/<timestamp>/` copies — but **commit it** |
 | SEO project folder and scheduled-task instructions | `repositories\bestofexports-website` (no git) and `~/.claude/scheduled-tasks` | no | `projects/<timestamp>/` copies; off this PC only through the second copy |
@@ -106,7 +106,7 @@ What the database export needs: only Node 20+ and `.env.local` (`NEXT_PUBLIC_SUP
 4. PRs/issues/comments are not in git. Merged PR heads are preserved under `refs/github/pull/*` in the mirror; discussion text is lost unless exported separately (`gh pr list --state all --json …`).
 
 ### 5.3 Vercel project lost
-1. New Vercel project from the GitHub repo; framework Next.js; root `/`; Node 20+; `vercel.json` supplies regions (`hnd1`) and the cron (`/api/image-editor/cleanup`, `0 3 * * *`).
+1. New Vercel project from the GitHub repo; framework Next.js; root `/`; Node 20+; `vercel.json` supplies regions (`bom1`) and the cron (`/api/image-editor/cleanup`, `0 3 * * *`).
 2. Re-enter environment variables (Production + Preview) from the password manager / decrypted env backup. Required names are in `APP_INVENTORY.generated.md` ("Environment variable names"): at minimum `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`; plus `CRON_SECRET`, `FAL_KEY`, `ANTHROPIC_API_KEY`, `MINOP_*`, `NEXT_PUBLIC_SHOWROOM_IMAGE_HOSTS` as used.
 3. Re-attach the production domain(s) and DNS; redeploy `main`; verify with the deploy-verification recipe.
 4. The Minop device callback URL embeds a path token — reconfigure the MORX/Minop cloud with the new URL if the domain changed.
@@ -115,7 +115,7 @@ What the database export needs: only Node 20+ and `.env.local` (`NEXT_PUBLIC_SUP
 > **Rehearsed 2026-10-18** (`scripts/backup/restore-rehearsal.mjs`, free, local Docker): the newest export decrypts, un-gzips and loads cleanly - 156 tables, 96,121 rows, 21 auth users; every row count and every numeric column sum matched the backup's own record; a deliberately tampered copy was caught. This proves the DATA layer. It does NOT prove a schema rebuild: `docs/migrations-are-not-self-contained.md` - the migrations cannot rebuild an empty database on their own. **So for a real disaster use Supabase's platform backup first** (Database > Backups > Restore, or "Restore to new project"); use the export only for data Supabase cannot give back (the 5 unreadable tables are the exception - they exist ONLY in the platform backups).
 1. **Prefer Supabase's own restore** (dashboard → Database → Backups / PITR) if the plan has it — it is transactionally consistent.
 2. Otherwise build a new project and restore in this order:
-   1. Create the project (same region, Tokyo); note new URL/keys.
+   1. Create the project (same region, Mumbai ap-south-1); note new URL/keys.
    2. Replay schema: apply `supabase/migrations/*.sql` in filename order (`supabase link` + `supabase db push`, or the isolated-replay recipe in memory `reference_isolated_db_replay_recipe`). Do not edit any migration.
    3. Recreate Auth users: from `_auth_users` (ids, emails, metadata) via the Admin API keeping the **same `id`s** (foreign keys depend on them); everyone then uses "Forgot password".
    4. Load data: decrypt each `*.jsonl.gz.enc`, gunzip, insert in **foreign-key dependency order** with triggers disabled (`SET session_replication_role = replica`) so audit/notification triggers do not fire. Re-set sequences afterwards.
@@ -131,7 +131,7 @@ Any one of: the L10 second copy, a GitHub artifact + password manager, or the pr
 
 - [ ] **Enable the database export (required once).** The legacy Supabase keys in the local `.env.local` were disabled on 2026-08-16, so they no longer work. Create the file `%USERPROFILE%\BOE-Development\backups\.env.backup` (outside git and outside the Desktop) containing exactly two lines, using the project's current **secret key** (Supabase dashboard → Project Settings → API Keys → Secret keys, `sb_secret_…`):
   ```
-  NEXT_PUBLIC_SUPABASE_URL=https://albnsrohngkljfsrrrhf.supabase.co
+  NEXT_PUBLIC_SUPABASE_URL=https://axgygvxbtujkhgevwzim.supabase.co
   SUPABASE_SERVICE_ROLE_KEY=sb_secret_xxxxxxxx
   ```
   `backup-database.mjs` prefers this file over `.env.local`; it is also included (encrypted) in every full backup. Until it exists the database layer reports FAIL in `verify-backups.mjs`.

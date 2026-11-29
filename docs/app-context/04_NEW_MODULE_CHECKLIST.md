@@ -33,7 +33,7 @@ Use together with `02_MASTER_INSTRUCTION_SHEET.md`. Copy this list into the PR d
 - [ ] `npx tsc --noEmit`, `npm run lint` (0/0), `npm test` (0 failures; one suite at a time), `npm run permissions:check`, `npm run build`.
 - [ ] Tests for: authorization (allowed / denied / wrong role), each state transition, the money/number rules, the migration (executed rehearsal), and the source-pinned invariants that guard a hard-won fix.
 - [ ] Empty, loading, error and permission-denied states designed; phone width checked.
-- [ ] Performance: first-load shell, no N+1 trips (DB is Tokyo, functions run in `hnd1`; each round trip costs); list state in the URL via `src/lib/listState.ts`.
+- [ ] Performance: first-load shell, no N+1 trips (DB is Mumbai, functions run in `bom1`; each round trip costs); list state in the URL via `src/lib/listState.ts`.
 
 ## E. Release & recovery
 - [ ] Rollout order written (migration → code …) and rollback written.

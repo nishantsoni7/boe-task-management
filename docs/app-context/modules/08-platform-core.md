@@ -85,7 +85,7 @@ Tables touched by the platform: `users` (never created by a migration - see belo
     with a service client, load `users.role/is_active/is_deleted`, then act. Many routes authorize on `users.role`
     only; **`is_active=false` / soft-deleted users keep a valid Supabase session** (deactivation does not revoke
     sessions), so newer routes also check `is_active` and `is_deleted`.
-- **Vercel** (`vercel.json`): `regions: ["hnd1"]` (Tokyo, next to the Supabase DB in ap-northeast-1; PR #321, measured
+- **Vercel** (`vercel.json`): `regions: ["bom1"]` (Mumbai, next to the Supabase DB in ap-south-1 since 29 Nov 2026; was hnd1 / Tokyo until then; PR #321, measured
   medians e.g. performance-metrics/team 7.41 s -> 1.30 s). One cron: `GET /api/image-editor/cleanup` at `0 3 * * *`
   (03:00 UTC), authorized by `Authorization: Bearer $CRON_SECRET`; with `CRON_SECRET` unset it answers 503 and does
   nothing. The hourly `run_task_health_check` job is a Postgres pg_cron job, not in `vercel.json` (see module 11/12).

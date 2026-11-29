@@ -120,7 +120,7 @@ Migrations: `20260814000000_create_meetings_module`, `20260815000000_fix_meeting
 - Vercel previews stall about half the time (from memory); a worktree dir cannot be removed while the shell cwd is in it.
 - PI import must never be merged into an old checkout that already merged: the WIP branch `feat/task-creator-approval` conflicts (23 conflicts) (from memory).
 - Residual of the missing guard fix: RPCs that SELECT a row before the guard still reveal "missing" for bogus ids (from memory).
-- Production DB is Tokyo, functions run in `hnd1` since #321; unrelated to Meetings correctness but affects timings.
+- Production DB is Mumbai and functions run in `bom1` since 29 Nov 2026 (Tokyo / `hnd1` from #321 until then); unrelated to Meetings correctness but affects timings.
 
 ## 10. Tests that guard it
 

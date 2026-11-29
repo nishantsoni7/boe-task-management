@@ -14,9 +14,9 @@ Owner/decision maker: Nishant Soni (admin). All business rules are owner decisio
 |---|---|
 | Framework | Next.js **16.2.6** (App Router, Turbopack), React **19.2.4**, TypeScript. Breaking changes vs. older Next: read `node_modules/next/dist/docs/` first |
 | Styling | Tailwind 4 + large hand-written CSS; fonts Manrope + Inter self-hosted; visual identity `docs/BOE_VISUAL_IDENTITY.md` |
-| Data | Supabase (Postgres + Auth + Storage), project `boe-task-management`, ref `albnsrohngkljfsrrrhf`, region Tokyo. **One live database** shared by production and any local run with real keys |
+| Data | Supabase (Postgres + Auth + Storage), project `boe-one-mumbai`, ref `axgygvxbtujkhgevwzim`, region Mumbai (ap-south-1) since 29 Nov 2026. The old Tokyo project `boe-task-management` (ref `albnsrohngkljfsrrrhf`) is FROZEN read-only until 13 Dec 2026: never run a migration or a write against it. **One live database** shared by production and any local run with real keys |
 | Libraries | `@supabase/ssr`, `@supabase/supabase-js`, `@tanstack/react-query`, `pdfkit` (external), `sharp`, `xlsx`, `fflate`, `qrcode.react`, `lucide-react` |
-| Hosting | Vercel; `vercel.json`: functions in **`hnd1`** (Tokyo, next to the DB — each DB round trip from elsewhere cost ~0.6 s), cron `/api/image-editor/cleanup` daily 03:00 UTC (needs `CRON_SECRET`) |
+| Hosting | Vercel; `vercel.json`: functions in **`bom1`** (Mumbai since 29 Nov 2026, next to the DB — each DB round trip from elsewhere cost ~0.6 s), cron `/api/image-editor/cleanup` daily 03:00 UTC (needs `CRON_SECRET`) |
 | Source | GitHub `nishantsoni7/boe-task-management` — **public** repo. Ruleset "Protect main": PR required (squash/rebase only, 0 approvals), required check **Vercel**, linear history, no force-push, no deletion, no bypass. Merge to `main` = production deploy |
 | External services | fal.ai (Image Editor; Orders Edit PI Customize image, `FAL_KEY`), Anthropic API (Exhibition Leads card scan, Payroll "Ask about your salary", Orders Edit PI Customize image understanding, `ANTHROPIC_API_KEY`), Minop/MORX attendance cloud (webhook receiver), WhatsApp share links (no API) |
 | Scale | 142 pages, 148 API routes, 330 migrations, ~150 tables, ~700 SQL functions, ~600 test files, ~880 commits |
