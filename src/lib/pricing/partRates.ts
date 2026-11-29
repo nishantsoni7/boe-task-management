@@ -4,8 +4,7 @@
 // cost, Rs 4,795. The rates live in one dated list (20270829000000) instead of being typed again in every case.
 // Pure: no network, no React.
 
-import { daysSince } from '@/lib/pricing/rateReview'
-import { emptyLine, type Kind, type Line } from '@/lib/pricing/training/doc'
+import { emptyLine, num, usesQuantity, type Kind, type Line } from '@/lib/pricing/training/doc'
 
 export type PartRate = { key: string; name: string; detail: string; unit: string; grp: 'structure' | 'parts' | 'percent'; seeded: boolean; rate: number | null; updated_at: string; updated_by_name: string | null }
 export type PartRateChange = { id: number; key: string; name: string; unit: string; rate: number; set_at: string; set_by_name: string | null }
@@ -33,17 +32,17 @@ const label = (r: Pick<PartRate, 'name' | 'detail'>) => (r.detail ? `${r.name} (
 
 /**
  * The rows of "a chair with a cane back and a cushion seat", each filled from the rates, with Overhead and Margin from the
- * percentages. A rate that is not entered leaves its row without a rate and is named in `missing`. Rows carry `rate_from`
- * (on screen only) so a row can say where its rate came from and when someone changed it for this case.
+ * percentages. A rate that is not entered leaves its row without a rate and is named in `missing`. Each row follows its Rates
+ * entry (`rate_key`), so a quotation and a re-price can use today's rate (29 Nov 2026).
  */
-export function chairRecipe(rows: readonly PartRate[], order: OrderSize, now: number, caneSqFt = RECIPE_CANE_SQFT): { lines: Line[]; overhead: string | null; margin: string | null; missing: string[] } {
+export function chairRecipe(rows: readonly PartRate[], order: OrderSize, caneSqFt = RECIPE_CANE_SQFT): { lines: Line[]; overhead: string | null; margin: string | null; missing: string[] } {
   const by = new Map(rows.map(r => [r.key, r]))
   const missing: string[] = []
   const lines = recipeParts(order, caneSqFt).map((p): Line => {
     const r = by.get(p.key)
     const base: Line = { ...emptyLine(), element: p.element, kind: p.kind, quantity: String(p.quantity), unit: p.unit }
     if (!r || r.rate === null) { missing.push(r ? label(r) : p.element); return base }
-    return { ...base, rate: String(Number(r.rate)), rate_from: { key: p.key, rate: Number(r.rate), days: daysSince(r.updated_at, now) } }
+    return { ...base, rate: String(Number(r.rate)), rate_key: p.key }
   })
   const pct = (k: string) => { const r = by.get(k); return r && r.rate !== null ? String(Number(r.rate)) : null }
   return { lines, overhead: pct('oh'), margin: pct('mg'), missing }
@@ -72,3 +71,31 @@ export const rateText = (r: Pick<PartRate, 'unit' | 'rate'>, inr: (n: number) =>
 
 /** The key a new rate's name would get on the server (pricing_part_rate_save), so the page can tell when a name is already listed. */
 export const partKey = (name: string): string => 'x_' + name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 36).replace(/^_+|_+$/g, '')
+
+/** One row that followed a Rates entry and was worked again: the rate it had, and the rate today. */
+export type Followed = { element: string; was: number | null; now: number; percent: boolean }
+
+/**
+ * The rows that follow a Rates entry, worked at today's rates (29 Nov 2026). A plain quantity x rate row takes today's rate; an overhead or
+ * margin percentage takes today's percentage; every other row, and a row whose key has no rate today, stays as it was. Pure: the case page,
+ * the quotation's taught price and the re-price all use this one rule.
+ */
+export function followRates(lines: readonly Line[], book: RateBook): { lines: Line[]; changes: Followed[] } {
+  const changes: Followed[] = []
+  const out = lines.map((l): Line => {
+    const today = l.rate_key ? book[l.rate_key] : undefined
+    if (today === undefined) return l
+    if (l.calc?.type === 'percent') {
+      const was = num(l.calc.pct)
+      if (was === today) return l
+      changes.push({ element: l.element, was, now: today, percent: true })
+      return { ...l, calc: { ...l.calc, pct: String(today) } }
+    }
+    if (l.calc || !usesQuantity(l)) return l
+    const was = num(l.rate)
+    if (was === today) return l
+    changes.push({ element: l.element, was, now: today, percent: false })
+    return { ...l, rate: String(today) }
+  })
+  return { lines: out, changes }
+}

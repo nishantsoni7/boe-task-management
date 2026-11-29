@@ -127,7 +127,39 @@ describe('the typical weighed / calculated ratio of the frames that were weighed
     assert.match(route, /\.eq\('pricing_training_cases\.status', 'submitted'\)\.eq\('calc->>type', 'metal'\)\.not\('calc->>weighed_kg', 'is', null\)/)
     assert.match(route, /\.type === 'metal'\)\) \{/)
     assert.match(route, /if \(weighed\.error\) console\.error\('taught rework: weighed frames', weighed\.error\.code\)/)
-    assert.match(route, /rework\(c, \{ size: a\.size, wood: a\.wood \}, book, learned\)/)
+    assert.match(route, /rework\(c, \{ size: a\.size, wood: a\.wood \}, book, learned, partRates\)/)
     assert.match(route, /return \[sees \? \{ \.\.\.base, rows: w\.rows, changes: w\.changes \} : base\]/)   // the ratio is in `changes`, which only Pricing people get
+  })
+})
+
+// ── Rows that follow Pricing > Rates (29 Nov 2026) ──
+describe('a row that follows Rates is priced at today\'s rate on a quotation line', () => {
+  // Made-up rupees: 3,000 of parts, then overhead and margin, each 20% of the cost.
+  const chair: ReworkCase = { case_no: 9, name: 'Chair', width_in: null, depth_in: null, height_in: null, per_set: null, rows: [
+    row({ element: 'Wooden structure', kind: 'structure', quantity: 1, unit: 'frame', rate: 1800, amount: 1800, rate_key: 'struct' }),
+    row({ element: 'Cane weaving', quantity: 2, unit: 'sq ft', rate: 300, amount: 600, rate_key: 'cane' }),
+    row({ element: 'Hardware', quantity: 4, unit: 'cap', rate: 150, amount: 600 }),
+    row({ element: 'Overhead', kind: 'overhead', amount: 600, rate_key: 'oh', calc: { type: 'percent', pct: 20, of: 'cost' } }),
+    row({ element: 'Margin', kind: 'margin', amount: 600, rate_key: 'mg', calc: { type: 'percent', pct: 20, of: 'cost' } }),
+  ] }
+  const none = { size: null, wood: null }
+  test('with no rate changed, the price is the taught price', () => {
+    const w = rework(chair, none, book, null, { struct: 1800, cane: 300, oh: 20, mg: 20 })
+    assert.equal(w.taught, 4200); assert.equal(w.price, 4200); assert.deepEqual(w.changes, [])
+  })
+  test('cane from 300 to 350: the cost rises by 100, and the two percentages follow it', () => {
+    const w = rework(chair, none, book, null, { cane: 350 })
+    assert.equal(w.price, 4340)                                                   // cost 3,100 + 20% + 20%
+    assert.deepEqual(w.changes, ['Cane weaving: ₹350 today (taught at ₹300)'])
+  })
+  test('overhead from 20 to 25 percent, and a row that follows nothing never moves', () => {
+    const w = rework(chair, none, book, null, { oh: 25, hardware: 999 })
+    assert.equal(w.price, 4350)                                                   // cost 3,000 + 25% + 20%
+    assert.deepEqual(w.changes, ['Overhead: 25% today (taught at 20%)'])
+    assert.equal(w.rows.find(r => r.element === 'Hardware')!.amount, 600)
+  })
+  test('a rate that is not in the book leaves the row as taught', () => {
+    assert.equal(rework(chair, none, book, null, {}).price, 4200)
+    assert.equal(rework(chair, none, book).price, 4200)
   })
 })

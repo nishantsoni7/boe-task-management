@@ -9,8 +9,9 @@
 import { num, toLine, totals, workCase, type Line } from './doc'
 import { metalParts, unpackCalc, weighedGap, type Calc, type Size } from './calc'
 import { sizeFields } from './prefill'
+import { followRates, type RateBook as PartBook } from '@/lib/pricing/partRates'
 
-export type SavedRow = { element: string; kind: string; material: string | null; quantity: number | null; unit: string | null; rate: number | null; amount: number; wood_amount: number | null; calc: unknown }
+export type SavedRow = { element: string; kind: string; material: string | null; quantity: number | null; unit: string | null; rate: number | null; amount: number; wood_amount: number | null; calc: unknown; rate_key?: string | null }
 export type ReworkCase = { case_no: number; name: string; width_in: number | null; depth_in: number | null; height_in: number | null; per_set: number | null; rows: SavedRow[] }
 /** Today's rates by lower-case name: only woods and metals that have a rate. */
 export type RateBook = { woods: Map<string, { name: string; rate: number }>; metals: Map<string, { name: string; rate: number }> }
@@ -59,7 +60,8 @@ export function learnedWeight(calcs: readonly unknown[]): LearnedWeight | null {
   return { ratio: Math.round(median * 1000) / 1000, frames: ratios.length }
 }
 
-export function rework(c: ReworkCase, line: ForLine, rates: RateBook, learned: LearnedWeight | null = null): Reworked {
+/** `parts` are today's Pricing > Rates entries by key (cane, polish, overhead %...): a row that follows one takes today's rate (29 Nov 2026, owner). */
+export function rework(c: ReworkCase, line: ForLine, rates: RateBook, learned: LearnedWeight | null = null, parts: PartBook = {}): Reworked {
   const lines: Line[] = c.rows.map(r => toLine({ ...r, reasoning: null, from_ai: false }))
   const taught = r2(c.rows.reduce((s, r) => s + Number(r.amount), 0))
   const changes: string[] = []
@@ -126,10 +128,16 @@ export function rework(c: ReworkCase, line: ForLine, rates: RateBook, learned: L
     }
   })
 
-  const worked = workCase(lines, size)
+  const followed = followRates(lines, parts)
+  for (const f of followed.changes) {
+    const say = (x: number | null) => (x === null ? 'no rate' : f.percent ? `${x}%` : inr(x))
+    changes.push(`${f.element}: ${say(f.now)} today (taught at ${say(f.was)})`)
+  }
+  const done = followed.lines
+  const worked = workCase(done, size)
   return {
-    caseNo: c.case_no, taught, price: Math.round(totals(lines, size).total), sized, wood,
-    rows: lines.map((l, i) => ({ element: l.element, kind: l.kind, amount: worked[i].amount, note: worked[i].note })),
+    caseNo: c.case_no, taught, price: Math.round(totals(done, size).total), sized, wood,
+    rows: done.map((l, i) => ({ element: l.element, kind: l.kind, amount: worked[i].amount, note: worked[i].note })),
     changes,
   }
 }

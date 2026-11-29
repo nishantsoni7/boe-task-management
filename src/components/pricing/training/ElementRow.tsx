@@ -7,7 +7,8 @@
 
 import { ChevronDown, Tag, Trash2 } from 'lucide-react'
 import { formatINR } from '@/lib/currency'
-import { REVIEW_DAYS } from '@/lib/pricing/rateReview'
+import { daysSince, REVIEW_DAYS } from '@/lib/pricing/rateReview'
+import { rateText, type PartRate } from '@/lib/pricing/partRates'
 import { KIND_LABEL, num, structureRest, usesQuantity, type Kind, type Line } from '@/lib/pricing/training/doc'
 import { CALC_LABEL, newCalc, type CalcType, type Size, type Worked } from '@/lib/pricing/training/calc'
 import type { Metal, Wood } from '@/lib/pricing/training/api'
@@ -27,9 +28,11 @@ export function kindPatch(l: Line, kind: Kind): Partial<Line> {
 type Props = {
   i: number; line: Line; worked: Worked | undefined; size: Size; woods: Wood[]; metals: Metal[]
   open: boolean; onToggle: () => void; onChange: (patch: Partial<Line>) => void; onRemove: () => void
+  /** Pricing > Rates, for "Follows Rates" and the note under a row that follows one; `now` dates how old a rate is. Both optional: without them a row says nothing about Rates. */
+  rates?: readonly PartRate[]; now?: number
 }
 
-export function ElementRow({ i, line: l, worked, size, woods, metals, open, onToggle, onChange, onRemove }: Props) {
+export function ElementRow({ i, line: l, worked, size, woods, metals, open, onToggle, onChange, onRemove, rates = [], now = 0 }: Props) {
   const n = i + 1
   const detailsId = `el-more-${i}`
   const kinds = PICKABLE.includes(l.kind) ? PICKABLE : [...PICKABLE, l.kind]
@@ -37,9 +40,18 @@ export function ElementRow({ i, line: l, worked, size, woods, metals, open, onTo
   const amount = worked?.amount ?? 0
   const rest = structureRest(l)
   const subline = [l.material, l.reasoning].filter(Boolean).join(' · ')
-  // A row filled from Pricing > Rates says so, says when its rate is old, and says when it was changed for this case.
-  const from = l.rate_from
-  const changedHere = !!from && num(l.rate) !== from.rate
+  // A row that follows a Rates entry says so, says when that rate is old, and says when Rates now say something else
+  // (typing a different rate on the row ends the link, so a linked row only differs when Rates changed after it was taught).
+  const entry = l.rate_key ? rates.find(r => r.key === l.rate_key && r.rate !== null) ?? null : null
+  const today = entry ? Number(entry.rate) : null
+  const behind = entry !== null && num(l.rate) !== today
+  const age = entry ? daysSince(entry.updated_at, now) : 0
+  const options = rates.filter(r => r.rate !== null && r.unit !== '%')
+  // Picking a rate fills the row's rate from it, and a row with no quantity yet is one of them.
+  const follow = (key: string) => {
+    const r = options.find(x => x.key === key)
+    onChange(r ? { rate_key: key, rate: String(Number(r.rate)), quantity: l.quantity.trim() ? l.quantity : '1', amount: '' } : { rate_key: '' })
+  }
   return (
     <div className={`${t.el} ${l.calc ? t.elCalc : ''}`}>
       <span className={t.n} aria-hidden>{n}</span>
@@ -63,7 +75,7 @@ export function ElementRow({ i, line: l, worked, size, woods, metals, open, onTo
           </div>
           <div className={t.cRate}>
             <span className={t.lbl}>Rate</span>
-            <div className={t.fx}><span className={t.pf} aria-hidden>₹</span><input aria-label={`Element ${n} rate`} inputMode="decimal" value={l.rate} onChange={e => onChange({ rate: e.target.value })} /></div>
+            <div className={t.fx}><span className={t.pf} aria-hidden>₹</span><input aria-label={`Element ${n} rate`} inputMode="decimal" value={l.rate} onChange={e => onChange({ rate: e.target.value, rate_key: '' })} /></div>
           </div>
         </>}
       <div className={t.cAmt}>
@@ -76,10 +88,10 @@ export function ElementRow({ i, line: l, worked, size, woods, metals, open, onTo
         <button type="button" className={t.iconBtn} aria-expanded={open} aria-controls={detailsId} aria-label={`Details of element ${n}`} onClick={onToggle}><ChevronDown size={16} aria-hidden className={open ? t.flip : undefined} /></button>
         <button type="button" className={`${t.iconBtn} ${t.iconDel}`} onClick={onRemove} aria-label={`Remove element ${n}`}><Trash2 size={16} aria-hidden /></button>
       </div>
-      {(subline || l.from_ai || from) && <div className={t.subline}>{l.from_ai && <span className={t.fromAi}>read by AI</span>}{subline && <span className={t.tx}>{subline}</span>}
-        {from && <span className={`${t.rateNote} ${changedHere || from.days >= REVIEW_DAYS.part ? t.rateNoteWarn : ''}`}><Tag size={12} aria-hidden />
-          {changedHere ? <>Changed for this case. Rates say {formatINR(from.rate)}. <button type="button" className="boe-btn boe-btn-text" onClick={() => onChange({ rate: String(from.rate) })}>Reset</button></>
-            : from.days >= REVIEW_DAYS.part ? <>From Rates, last saved {from.days} days ago. Check it on the Rates page.</> : <>From Rates</>}</span>}</div>}
+      {(subline || l.from_ai || entry) && <div className={t.subline}>{l.from_ai && <span className={t.fromAi}>read by AI</span>}{subline && <span className={t.tx}>{subline}</span>}
+        {entry && <span className={`${t.rateNote} ${behind || age >= REVIEW_DAYS.part ? t.rateNoteWarn : ''}`}><Tag size={12} aria-hidden />
+          {behind ? <>Rates now say {formatINR(today!)}. <button type="button" className="boe-btn boe-btn-text" onClick={() => onChange({ rate: String(today) })}>Use it</button></>
+            : age >= REVIEW_DAYS.part ? <>From Rates, last saved {age} days ago. Check it on the Rates page.</> : <>From Rates</>}</span>}</div>}
       {open && (
         <div className={t.more} id={detailsId}>
           {l.kind === 'structure'
@@ -91,6 +103,12 @@ export function ElementRow({ i, line: l, worked, size, woods, metals, open, onTo
               {WAYS[l.kind].map(w => <option key={w} value={w}>{CALC_LABEL[w]}</option>)}
             </select>
           </label>
+          {!l.calc && options.length > 0 && <label className={t.field}><span className="boe-input-label">Follows Rates</span>
+            <select className="boe-input" aria-label={`Element ${n} follows Rates`} value={l.rate_key} onChange={e => follow(e.target.value)}>
+              <option value="">Not from Rates</option>
+              {options.map(r => <option key={r.key} value={r.key}>{r.name}{r.detail ? ` (${r.detail})` : ''} · {rateText(r, formatINR)}</option>)}
+            </select>
+          </label>}
           <label className={`${t.field} ${t.wide}`}><span className="boe-input-label">How you worked this out</span><input className="boe-input" value={l.reasoning} onChange={e => onChange({ reasoning: e.target.value })} placeholder="e.g. Four legs, two rails, back posts, with cutting waste" maxLength={1000} /></label>
           {l.calc && <div className={t.wide}><CalcEditor calc={l.calc} onChange={calc => onChange({ calc })} worked={worked ?? { amount: 0, note: '' }} size={size} woodName={l.material} woods={woods} metals={metals} idPrefix={`el${i}`} /></div>}
           {l.kind === 'structure' && !l.calc && <>
