@@ -57,15 +57,15 @@ export default function OrderBreakdownScreen({ orderId }: { orderId: string }) {
             <button className={s.lnk} type="button" onClick={() => router.push('/my-incentive')}>Back to My Incentive</button>
           </div></div>
         )}
-        {order && view?.kind === 'ok' && <Body order={order} month={month} capPaise={view.capPaise} bandId={view.band.id} salesPaise={view.salesPaise}
+        {order && view?.kind === 'ok' && <Body order={order} capPaise={view.capPaise} bandId={view.band.id} salesPaise={view.salesPaise}
           nextBand={view.band.next} onEdit={() => router.push(`/my-incentive/orders/${order.orderId}/details?month=${month}`)} />}
       </div>
     </IncentivesLayout>
   )
 }
 
-function Body({ order, month, capPaise, bandId, salesPaise, nextBand, onEdit }: {
-  order: OrderView; month: string; capPaise: number; bandId: string; salesPaise: number
+function Body({ order, capPaise, bandId, salesPaise, nextBand, onEdit }: {
+  order: OrderView; capPaise: number; bandId: string; salesPaise: number
   nextBand: { id: string; fromPaise: number; morePaise: number; capPaise: number | null } | null
   onEdit: () => void
 }) {

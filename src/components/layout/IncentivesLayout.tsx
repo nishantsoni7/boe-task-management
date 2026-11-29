@@ -3,7 +3,7 @@
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { BookOpen, Home, TrendingUp } from 'lucide-react'
+import { BookOpen, Coins, Home } from 'lucide-react'
 import type { UserProfile } from '@/lib/types'
 import { BoeBrandIcon } from './BoeBrandIcon'
 import { ViewModeBanner, ViewModeSidebarSection } from '@/components/layout/AdminViewModeControls'
@@ -32,7 +32,7 @@ export function IncentivesLayout({ profile, title, subtitle, actions, onSignOut,
   const pathname = usePathname()
 
   const items = [
-    { href: INCENTIVES_BASE, label: 'My Incentive', icon: TrendingUp, active: pathname === INCENTIVES_BASE || pathname.startsWith(`${INCENTIVES_BASE}/orders`) },
+    { href: INCENTIVES_BASE, label: 'My Incentive', icon: Coins, active: pathname === INCENTIVES_BASE || pathname.startsWith(`${INCENTIVES_BASE}/orders`) },
     { href: `${INCENTIVES_BASE}/how-it-works`, label: 'How it works', icon: BookOpen, active: pathname.startsWith(`${INCENTIVES_BASE}/how-it-works`) },
   ]
 

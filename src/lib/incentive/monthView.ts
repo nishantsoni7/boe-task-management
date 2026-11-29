@@ -279,7 +279,7 @@ export function buildMonthView(input: {
     createdAt: p.fact.order_created_at,
   }))
 
-  let result
+  let result: ReturnType<typeof calculateMonth>
   try {
     result = calculateMonth({ employee, salesMonth: month, orders: engineOrders, credits: engineCredits, rules: engineRules })
   } catch (e) {

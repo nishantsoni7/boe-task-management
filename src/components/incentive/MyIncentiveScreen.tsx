@@ -13,23 +13,14 @@ import { LoadingScreen } from '@/components/ui/atoms'
 import { useIncentiveSession } from '@/hooks/useIncentiveSession'
 import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
 import { istToday } from '@/lib/istDate'
-import { formatLakh, formatPaise, formatPct, monthLabel, shiftMonth, PROBLEM_LABEL, STATE_HINT, STATE_LABEL } from '@/lib/incentive/format'
+import { formatLakh, formatPaise, monthLabel, orderMatches, shiftMonth, PROBLEM_LABEL, STATE_HINT, STATE_LABEL, type OrderFilter as Filter } from '@/lib/incentive/format'
 import type { MonthView, MonthViewOk, OrderState, OrderView } from '@/lib/incentive/monthView'
 import { fetchMonthView, incentiveKeys } from './incentiveClient'
 import s from './incentive.module.css'
 
-type Filter = 'all' | 'needs' | 'notfinal' | 'ready'
-
 const STATE_CHIP: Record<OrderState, string> = {
   details_needed: s.cWait, returned: s.cBlock, not_final: s.cWait, coming: s.cWork, ready: s.cDone,
   cancelled: s.cPend, no_incentive: s.cPend, needs_checking: s.cBlock,
-}
-
-export function orderMatches(o: OrderView, f: Filter): boolean {
-  if (f === 'needs') return o.state === 'details_needed' || o.state === 'returned'
-  if (f === 'notfinal') return o.state === 'not_final'
-  if (f === 'ready') return o.state === 'ready'
-  return true
 }
 
 export default function MyIncentiveScreen() {

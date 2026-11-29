@@ -25,7 +25,7 @@ import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
 import { buildQuickActions, QuickActionList } from '@/components/layout/QuickActions'
 import { exhibitionsQuery, readCachedExhibitions } from '@/lib/exhibitionLeads/queries'
 import { intakeState, showQuickLink } from '@/lib/exhibitionLeads/intake'
-import { Armchair, ArrowUpRight, ChartNoAxesCombined, ChevronRight, ContactRound, Factory, FileText, Image as ImageIcon, Megaphone, Search, Star, Tag, TrendingUp } from 'lucide-react'
+import { Armchair, ArrowUpRight, ChartNoAxesCombined, ChevronRight, Coins, ContactRound, Factory, FileText, Image as ImageIcon, Megaphone, Search, Star, Tag } from 'lucide-react'
 import {
   TaskIcon, BoxIcon, CalIcon, AssetIcon, MembersIcon, ControlCenterIcon, FinanceIcon,
   OrdersIcon, ReviewOutreachIcon, MeetingsIcon, ShowroomIcon,
@@ -696,7 +696,7 @@ export default function BoeOsHomePage() {
       // The registered module description, verbatim.
       description: 'Monthly sales incentive: targets, bands, per-order caps and payouts.',
       href: '/my-incentive',
-      icon: <TrendingUp size={26} strokeWidth={1.8} />,
+      icon: <Coins size={26} strokeWidth={1.8} />,
       notificationCount: null,
     }] : []),
     ...(canOpenModule('marketing') ? [{

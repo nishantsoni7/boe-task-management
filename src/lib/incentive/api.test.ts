@@ -158,7 +158,7 @@ describe('the routes, pinned in the source', () => {
     for (const f of ['MyIncentiveScreen', 'OrderBreakdownScreen', 'DetailsFormScreen', 'HowItWorksScreen', 'incentiveClient']) {
       const src = read(`src/components/incentive/${f}.${f === 'incentiveClient' ? 'ts' : 'tsx'}`)
       for (const m of src.matchAll(/^import (?!type\b)[^\n]*from '(@\/lib\/incentive\/[a-zA-Z]+)'/gm)) {
-        assert.ok(['@/lib/incentive/format'].includes(m[1]), `${f} imports ${m[1]} as code`)
+        assert.ok(['@/lib/incentive/format', '@/lib/incentive/glossary'].includes(m[1]), `${f} imports ${m[1]} as code`)
       }
     }
   })

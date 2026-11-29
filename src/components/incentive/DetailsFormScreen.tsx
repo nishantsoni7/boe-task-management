@@ -4,14 +4,14 @@
 // senior helped. A preview shows what it would earn (not final, nothing is saved by looking). Short payment is not
 // here: it is the approver's to enter. The database door decides everything that matters; this form carries the choice.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { IncentivesLayout } from '@/components/layout/IncentivesLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useIncentiveSession } from '@/hooks/useIncentiveSession'
 import { istToday } from '@/lib/istDate'
-import type { PreviewAnswer } from '@/lib/incentive/api'
+import type { MonthViewOk } from '@/lib/incentive/monthView'
 import { MONTH_RE, formatPaise, monthLabel } from '@/lib/incentive/format'
 import { fetchMonthView, fetchPreview, incentiveKeys, saveNote } from './incentiveClient'
 import s from './incentive.module.css'
@@ -27,7 +27,8 @@ export default function DetailsFormScreen({ orderId }: { orderId: string }) {
   const month = MONTH_RE.test(asked) ? asked : istToday().slice(0, 7)
   const q = useQuery({ queryKey: incentiveKeys.month(month), queryFn: () => fetchMonthView(month), enabled: !!profile, staleTime: 30_000, retry: false })
 
-  const view = q.data?.kind === 'ok' ? q.data : null
+  const data = q.data
+  const view: MonthViewOk | null = data && data.kind === 'ok' ? data : null
   const order = view?.orders.find(o => o.orderId === orderId)
 
   const [kind, setKind] = useState<string | null>(null)
@@ -35,8 +36,6 @@ export default function DetailsFormScreen({ orderId }: { orderId: string }) {
   const [helped, setHelped] = useState<boolean | null>(null)
   const [busy, setBusy] = useState<'save' | 'send' | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [preview, setPreview] = useState<PreviewAnswer | null>(null)
-  const [previewing, setPreviewing] = useState(false)
 
   // The person's own saved details are the starting point; what they change is theirs until saved.
   const chosenKind = kind ?? order?.clientKind ?? null
@@ -49,19 +48,15 @@ export default function DetailsFormScreen({ orderId }: { orderId: string }) {
   const seniorName = senior?.name?.trim() || 'your pod senior'
   const editable = !!order && (order.state === 'details_needed' || order.state === 'returned' || order.noteStatus === 'draft')
 
-  // What it would earn, for the choice made so far (nothing is saved).
-  useEffect(() => {
-    if (!view || !chosenKind || !chosenRepeat) { setPreview(null); return }
-    let live = true
-    setPreviewing(true)
-    const timer = setTimeout(() => {
-      fetchPreview(orderId, month, chosenKind, chosenRepeat)
-        .then(p => { if (live) setPreview(p) })
-        .catch(() => { if (live) setPreview(null) })
-        .finally(() => { if (live) setPreviewing(false) })
-    }, 250)
-    return () => { live = false; clearTimeout(timer) }
-  }, [view, orderId, month, chosenKind, chosenRepeat])
+  // What it would earn, for the choice made so far (nothing is saved): read again whenever the choice changes.
+  const previewQ = useQuery({
+    queryKey: ['incentive', 'preview', orderId, month, chosenKind, chosenRepeat],
+    queryFn: () => fetchPreview(orderId, month, chosenKind as string, chosenRepeat as Repeat),
+    enabled: !!view && editable && !!chosenKind && !!chosenRepeat,
+    staleTime: 30_000, retry: false,
+  })
+  const preview = previewQ.data ?? null
+  const previewing = previewQ.isFetching
 
   const shown = useMemo(() => (chosenHelped ? preview?.withHelpPaise : preview?.withoutHelpPaise) ?? null, [preview, chosenHelped])
 

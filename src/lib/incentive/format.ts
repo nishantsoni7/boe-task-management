@@ -1,6 +1,6 @@
 /** Display helpers for the Incentives screens. Money arrives as integer paise; a whole-rupee figure shows without decimals. */
 import { formatINR } from '@/lib/currency'
-import type { OrderState } from './monthView'
+import type { OrderState, OrderView } from './monthView'
 
 /** A month as the database writes it, 2026-12. Here so a screen can use it without pulling the engine into the browser. */
 export const MONTH_RE = /^[0-9]{4}-(0[1-9]|1[0-2])$/
@@ -74,3 +74,13 @@ export const PROBLEM_LABEL = {
   stage_unknown: 'The order’s stage is not covered by the rules yet.',
   commission_incomplete: 'The PI says there is a middleman commission but gives no figure.',
 } as const
+
+/** The filter tabs on the orders list. */
+export type OrderFilter = 'all' | 'needs' | 'notfinal' | 'ready'
+
+export function orderMatches(o: Pick<OrderView, 'state'>, f: OrderFilter): boolean {
+  if (f === 'needs') return o.state === 'details_needed' || o.state === 'returned'
+  if (f === 'notfinal') return o.state === 'not_final'
+  if (f === 'ready') return o.state === 'ready'
+  return true
+}
