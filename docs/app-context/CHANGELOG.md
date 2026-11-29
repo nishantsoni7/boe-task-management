@@ -15,7 +15,7 @@ Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 - **Not seen signed in.** The case page and the quotation line were checked as components and as a function; neither was looked at in the app.
 - **Rollback.** Revert the code first (the route selects the column), then `alter table public.pricing_training_lines drop column rate_key;` and restore `pricing_training_save` from 20270823000000_pricing_calculators.sql.
 
-## 2026-11-29 — Pricing: each page in the left menu has its own icon (branch `fix/pricing-nav-icons`, PR #1063) · no migration
+## 2026-11-29 — Pricing: each page in the left menu has its own icon (branch `fix/pricing-nav-icons`, PR #1063 merged as `9c36be4b` 2026-11-29 14:14 IST, live 14:17 IST) · no migration
 - **Why.** Owner, 29 Nov 2026, with a screenshot: Training, Rates, Standards and Price logic all showed the same graduation cap ("should not be the case").
 - **What.** `ComingSoonModule.tsx`: each `MORE_PAGES` entry carries its own lucide icon: Training `GraduationCap`, Rates `IndianRupee`, Standards `Ruler`, Price logic `Scale`; Price book keeps `LayoutDashboard`.
 - **Tests.** `doc.test.ts` checks the four icons differ from each other and from the first page's; `standards.test.ts` updated. 53 tests in the three files that read the shell pass; tsc 0 errors; eslint clean. Not seen signed in.
