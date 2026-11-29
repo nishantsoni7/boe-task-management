@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `38461f65` — Merge remote-tracking branch 'origin/main' into feat/pricing-standards
-- Commits on this branch: 1612
+- Commit: `200cacad` — Merge remote-tracking branch 'origin/main' into feat/pricing-standards
+- Commits on this branch: 1614
 - Pages (`page.tsx`): 212   API routes (`route.ts`): 226
 - Migrations: 510 (first `20260530_create_positions.sql`, latest `20270829000100_pricing_standards.sql`)
 - Tables ever created: 278 (dropped at some point: 8)   SQL functions: 1122   Enums: 0
@@ -14,6 +14,8 @@
 
 ## Latest 25 commits
 
+- `200cacad` 2026-11-29 Merge remote-tracking branch 'origin/main' into feat/pricing-standards
+- `d895c97c` 2026-11-29 Docs: #1054 merged, migration 20270829000000 applied, live (2026-11-28 22:27 IST) (#1055)
 - `38461f65` 2026-11-29 Merge remote-tracking branch 'origin/main' into feat/pricing-standards
 - `ad966464` 2026-11-29 Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only)
 - `0186e3fb` 2026-11-29 Docs: #1025 merged and live (2026-11-24 22:30 IST merged, 22:33 IST production deployment succeeded) (#1026)
@@ -37,8 +39,6 @@
 - `78fbe795` 2026-11-25 Docs: #1031 merged and live (2026-11-25 09:42 IST) (#1037)
 - `f4dbb798` 2026-11-25 Docs: #1034 merged and live (2026-11-25 10:42 IST) (#1035)
 - `4556b7e5` 2026-11-25 Order page: details open below the products, terms and breakdown at the foot of the Products card; PI strip 30/30/20/20 with separators (#1034)
-- `592bea9f` 2026-11-25 Login as member: the floating button can be dragged out of the way (#1033)
-- `7056118b` 2026-11-25 Login as member: a switch, and Return to admin, stay on the page you were on (#1032)
 
 ## Pages by top-level area
 
