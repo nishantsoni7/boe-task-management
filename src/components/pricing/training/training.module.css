@@ -217,6 +217,8 @@
 .rateBox > .unitIn { position: absolute; right: 4px; top: 4px; height: 32px; width: 72px; border: 0; background: transparent; font-size: 12px; color: #686D6C; padding: 0 4px; text-align: left; }
 .bar { position: sticky; bottom: 12px; z-index: 5; background: #fff; border: 1px solid #CFC8BF; border-radius: 12px; box-shadow: 0 8px 24px rgba(48, 53, 54, .14); padding: 14px 16px; display: grid; gap: 10px; }
 .barH { display: flex; align-items: center; gap: 8px; font: 700 14px var(--boe-font-heading); }
+/* The list of changes scrolls inside the box, so a long list never covers the boxes being typed (owner, 19 standards, 29 Nov). */
+.barList { display: grid; gap: 10px; max-height: min(25vh, 220px); overflow-y: auto; }
 .barEff { padding: 10px 12px; border-radius: 10px; background: #FBFAF8; border: 1px solid #E4DED7; font-size: 13.5px; }
 .barUp { color: #805B0D; }
 .barActs { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }

@@ -4,6 +4,11 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-11-29 — Pricing: a long list in the Save box scrolls inside it (branch `fix/pricing-save-box-height`, PR open) · no migration
+- **Why.** Seen live after #1064 while entering the owner's 19 standards: the sticky Save box lists every change, so at 11 changes it filled most of a 639 px high window and at 19 it was taller than the screen and covered the boxes being typed.
+- **What.** `Standards.tsx` and `PartRates.tsx` put the list of changes in a new `.barList` (`training.module.css`): at most a quarter of the window high (220 px at most), scrolling inside the box. The heading, the note and Cancel / Save stay in view.
+- **Tests.** 7 related files: 84 pass, 0 fail; tsc and eslint clean on both screens. Not seen in a browser.
+
 ## 2026-11-29 — Pricing: each page in the left menu has its own icon (branch `fix/pricing-nav-icons`, PR #1063 merged as `9c36be4b` 2026-11-29 14:14 IST, live 14:17 IST) · no migration
 - **Why.** Owner, 29 Nov 2026, with a screenshot: Training, Rates, Standards and Price logic all showed the same graduation cap ("should not be the case").
 - **What.** `ComingSoonModule.tsx`: each `MORE_PAGES` entry carries its own lucide icon: Training `GraduationCap`, Rates `IndianRupee`, Standards `Ruler`, Price logic `Scale`; Price book keeps `LayoutDashboard`.

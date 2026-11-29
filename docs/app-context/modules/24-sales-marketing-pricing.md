@@ -66,6 +66,8 @@ Written 2026-10-31 from the build; merged 2026-11-01 as #557 (`3ac61f79`). Migra
 
 **Update 2026-11-29 (the Save box on Standards and Rates; branch `fix/pricing-save-bar-cut-off`, PR open; no SQL):** the sticky save box on Pricing → Standards and Pricing → Rates showed as a thin cut strip with no Save button (owner, 29 Nov, after typing 19 sizes). Cause: #1054 named the box `.bar` in `training.module.css`, which already had `.bar` for the 10 px cost / overhead / margin strip of a Training case (#1007), and the two rules merged. The strip is now `.split` (`PriceBuildUp.tsx`); the box keeps `.bar`. Trap for later: every Pricing screen shares `training.module.css`, so a new class name must be new in that file; `doc.test.ts` now fails on a class defined twice at the top level (`.taughtLink` excepted, a deliberate override).
 
+**Update 2026-11-29 (a long list in the Save box scrolls; branch `fix/pricing-save-box-height`, PR open; no SQL):** on Standards and Rates the list of changes inside the sticky Save box is `.barList`, at most `min(25vh, 220px)` high and scrolling, so 19 changes no longer make the box taller than the screen and cover the boxes being typed; the heading, the note and Cancel / Save stay in view.
+
 ## 1. Purpose & users
 
 - The owner named three modules for future work (2026-10-31) and will say what goes in each later. Do not invent their features. Nothing in the app is known to belong to them yet.
