@@ -4,7 +4,7 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
-## 2026-11-30 — Sales Incentives: piece 3d, the Team and pods screen (PR #1081; one function-only migration, APPLIED 12:41 IST) · migration `20270902000000_incentives_team_doors` (applied 2026-11-30 12:41 IST)
+## 2026-11-30 — Sales Incentives: piece 3d, the Team and pods screen (PR #1081, merged 18:04 IST; one function-only migration, APPLIED 12:41 IST) · migration `20270902000000_incentives_team_doors` (applied 2026-11-30 12:41 IST)
 
 - **Why.** Owner, 30 Nov 2026: "Yes, plan it", then "Yes, build it". Nothing could put a person on the scheme or into a pod: the doors existed but no screen used them.
 - **What.** `/my-incentive/team` for people who hold `manage`: add a person (senior or junior), switch them on or off, set their custom monthly target, make a pod, change who is in it from a month, end it. A strip lists anyone who cannot be worked out (no joining date) with a button to the existing member editor.

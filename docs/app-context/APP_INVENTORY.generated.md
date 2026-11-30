@@ -5,7 +5,7 @@
 
 ## Snapshot
 
-- Commit: `bb683739` — Incentives piece 3d: the Team and pods screen, with one function-only migration
+- Commit: `186448e3` — Incentives 3d: the Team and pods screen (one function-only migration, applied) (#1081)
 - Commits on this branch: 1639
 - Pages (`page.tsx`): 221   API routes (`route.ts`): 243
 - Migrations: 516 (first `20260530_create_positions.sql`, latest `20270902000000_incentives_team_doors.sql`)
@@ -14,7 +14,7 @@
 
 ## Latest 25 commits
 
-- `bb683739` 2026-11-30 Incentives piece 3d: the Team and pods screen, with one function-only migration
+- `186448e3` 2026-11-30 Incentives 3d: the Team and pods screen (one function-only migration, applied) (#1081)
 - `baedd11f` 2026-11-30 Docs: Incentives piece 3c-A merged (30 Nov 2026) (#1080)
 - `2511c8b4` 2026-11-30 Incentives piece 3c-A: For you cards and the senior's pod overview (no SQL) (#1079)
 - `87f62994` 2026-11-29 Docs: Incentives pieces 3a and 3b merged, migration 20270901000000 applied (29 Nov 2026) (#1078)
