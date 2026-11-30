@@ -177,6 +177,14 @@ export function useUnreadInventoryNotifications(enabled = true): number {
   return useUnreadCount('inventory', enabled)
 }
 
+/**
+ * Incentives unread count: help requests waiting for a senior's answer, and what happened to a salesperson's notes. Every
+ * row is addressed to the person reading it, so every Incentives user asks.
+ */
+export function useUnreadIncentiveNotifications(enabled = true): number {
+  return useUnreadCount('incentive', enabled)
+}
+
 export function useSalesUnreadNotifications() {
   return useUnreadCount('sales', true)
 }

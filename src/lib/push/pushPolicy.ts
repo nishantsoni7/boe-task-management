@@ -14,6 +14,7 @@ import {
   ASSET_NOTIFICATION_TYPES,
   ATTENDANCE_PAYROLL_NOTIFICATION_TYPES,
   FINANCE_NOTIFICATION_TYPES,
+  INCENTIVE_NOTIFICATION_TYPES,
   INVENTORY_NOTIFICATION_TYPES,
   ORDER_NOTIFICATION_TYPES,
   REVIEW_NOTIFICATION_TYPES,
@@ -41,7 +42,7 @@ export type PushPayload = {
 
 /** Every category a person can mute, in the order the settings card lists them. */
 export const PUSH_CATEGORIES: readonly NotificationCategory[] = [
-  'task', 'finance', 'order', 'asset', 'attendance_payroll', 'review', 'inventory', 'sales',
+  'task', 'finance', 'order', 'asset', 'attendance_payroll', 'review', 'inventory', 'sales', 'incentive',
 ]
 
 export const PUSH_CATEGORY_LABELS: Record<NotificationCategory, string> = {
@@ -53,6 +54,7 @@ export const PUSH_CATEGORY_LABELS: Record<NotificationCategory, string> = {
   review: 'Review Workflow',
   inventory: 'Inventory',
   sales: 'Sales',
+  incentive: 'Incentives',
 }
 
 /** Where each category's inbox lives - the fallback when a row has no record to open. */
@@ -65,6 +67,7 @@ const INBOX_PATH: Record<NotificationCategory, string> = {
   review: '/customer-reviews/notifications',
   inventory: '/inventory/notifications',
   sales: '/sales/notifications',
+  incentive: '/my-incentive/notifications',
 }
 
 /** Generic lock-screen headline per category. No names, no amounts. */
@@ -77,6 +80,7 @@ const HEADLINE: Record<NotificationCategory, string> = {
   review: 'Review update',
   inventory: 'Inventory update',
   sales: 'Sales update',
+  incentive: 'Incentive update',
 }
 
 const GENERIC_BODY = 'Open BOE One to see what needs you.'
@@ -93,6 +97,7 @@ const TYPE_TO_CATEGORY: ReadonlyMap<string, NotificationCategory> = (() => {
   add('review', REVIEW_NOTIFICATION_TYPES)
   add('inventory', INVENTORY_NOTIFICATION_TYPES)
   add('sales', SALES_NOTIFICATION_TYPES)
+  add('incentive', INCENTIVE_NOTIFICATION_TYPES)
   return map
 })()
 

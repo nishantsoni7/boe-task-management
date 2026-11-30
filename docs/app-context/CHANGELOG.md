@@ -4,6 +4,15 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-11-30 — Sales Incentives: piece 3c-B, notifications (PR #1083; three small migrations, all APPLIED 30 Nov) · migrations `20270903000000_incentive_notification_types` (applied 2026-11-30 18:31 IST), `20270903000100_incentive_notifications` and `20270903000200_push_mute_list_sales_incentive` (applied 2026-11-30 18:47 IST)
+
+- **Why.** Owner, 30 Nov 2026: "Yes, plan it", then "Yes, build it". A senior who never opens the module would not know a junior is waiting for their answer, and a salesperson would not know their note was returned or approved (with no fixed pay day, the approval is the cue to ask for payment).
+- **What.** An Incentives inbox at `/my-incentive/notifications` with an unread badge. Four notifications, written by a trigger in the same transaction as the change: help requested (to the senior), help answered, note returned (with the approver's words) and note approved (to the salesperson). No ping to approvers per note; nobody is told about their own action; no text carries a figure. Phone alerts follow automatically for people who turned them on (generic lock-screen text; mutable).
+- **Found while planning.** The live phone-alert mute list lacks `sales`, so muting Sales alerts fails to save. Migration 3 adds `sales` and `incentive`.
+- **Database (three migrations).** The four enum values: APPLIED 18:31 IST (alone, additive, before the code). The trigger (one table, no column or row change; every error caught) and the mute-list check constraint (alters a small table: backup first): rehearsed on the live schema after the types went in (`REHEARSAL OK`, five deliberate breaks fail it, nothing left behind), then APPLIED 18:47 IST after a full backup (verified, every required layer fresh).
+- **Proof.** `notifications.test.ts` (15 tests; three deliberate breaks fail it) and the rehearsal footer. See the dossier sections 4 and 10.
+- **Owner steps.** All three migrations are applied (the second and third after a full backup). Next: merge.
+
 ## 2026-11-30 — Sales Incentives: piece 3d, the Team and pods screen (PR #1081, merged 18:04 IST; one function-only migration, APPLIED 12:41 IST) · migration `20270902000000_incentives_team_doors` (applied 2026-11-30 12:41 IST)
 
 - **Why.** Owner, 30 Nov 2026: "Yes, plan it", then "Yes, build it". Nothing could put a person on the scheme or into a pod: the doors existed but no screen used them.
