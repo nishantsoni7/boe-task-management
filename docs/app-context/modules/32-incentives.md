@@ -1,6 +1,6 @@
 # 32. Sales Incentives (monthly incentive on net order value)
 
-Verified against `origin/main` at `df6c024a` (2026-11-29). **Status: pieces 1, 2, 3a and 3b of 6. The calculation engine (merged), the module's records, permissions and the reader of BOE One's Orders (merged, and the two migrations APPLIED to production on 29 Nov 2026 at 22:15 IST), the salesperson's screens (piece 3a, PR #1076, merged 29 Nov 2026 at 23:37 IST), and the approver's page and the helping senior's confirmation (piece 3b, PR #1077, merged at 23:48 IST; its third migration was APPLIED to production at 23:41 IST), and, on its own branch, the Modules page's For you cards and the senior's pod overview (piece 3c-A, no migration).** The module is hidden and nobody holds a permission, so staff see nothing until the owner loads the real rules and grants access.
+Verified against `origin/main` at `df6c024a` (2026-11-29). **Status: pieces 1, 2, 3a and 3b of 6. The calculation engine (merged), the module's records, permissions and the reader of BOE One's Orders (merged, and the two migrations APPLIED to production on 29 Nov 2026 at 22:15 IST), the salesperson's screens (piece 3a, PR #1076, merged 29 Nov 2026 at 23:37 IST), and the approver's page and the helping senior's confirmation (piece 3b, PR #1077, merged at 23:48 IST; its third migration was APPLIED to production at 23:41 IST), and the Modules page's For you cards and the senior's pod overview (piece 3c-A, PR #1079, merged 30 Nov 2026 at 11:23 IST, no migration).** The module is hidden and nobody holds a permission, so staff see nothing until the owner loads the real rules and grants access.
 
 ## 1. Purpose & users
 
@@ -16,7 +16,7 @@ Verified against `origin/main` at `df6c024a` (2026-11-29). **Status: pieces 1, 2
 | 2. Database, permissions, the hidden module, the reader of BOE One's Orders, per-order notes and their approval | **Built, merged (PR #1073) and APPLIED** (29 Nov 2026, 22:15 IST, Mumbai) |
 | 3a. The salesperson's screens: My Incentive, one order step by step, the details form, How it works | **Built and merged** (PR #1076, 23:37 IST; no migration) |
 | 3b. The approver's page (queue, flags, effect, approve or return, approve all clean), the helping senior's confirmation, Help requests page | **Built, merged (PR #1077, 23:48 IST) and APPLIED** (migration `20270901000000`, 23:41 IST) |
-| 3c-A. The Modules page's For you cards (details needed, a senior's help to confirm, notes waiting for approval) and the senior's pod overview (`/my-incentive/pod`, read-only) | **Built** (branch `feat/incentive-cards-pod`; no migration) |
+| 3c-A. The Modules page's For you cards (details needed, a senior's help to confirm, notes waiting for approval) and the senior's pod overview (`/my-incentive/pod`, read-only) | **Built and merged** (PR #1079, 30 Nov 2026 11:23 IST; no migration) |
 | 3c-B. Notifications (an Incentives inbox and badge) | Not built (two migrations: the enum values first, then a trigger on the notes) |
 | 3d. Team and pods screen (profiles, pods, custom targets) | **Not built, and needed before go-live**: the doors exist (`incentive_profile_save`, `incentive_pod_save`, `incentive_custom_target_save`, `manage`) but no screen and no loader uses them, so nobody can be put on the scheme |
 | 4. Admin dashboard, payouts, payments, adjustments, month locking | Not built |
