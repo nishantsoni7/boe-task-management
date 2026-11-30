@@ -4,6 +4,14 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-11-29 — Sales Incentives: piece 3c-A, For you cards and the senior's pod overview (branch `feat/incentive-cards-pod`; no migration)
+
+- **Why.** Owner, 29 Nov 2026: "Yes, plan 3c", then "Yes, build 3c-A" to a plan that split 3c in two and named the Team and pods screen as a go-live gap.
+- **What.** Three For you cards (Incentive details needed, Senior help to confirm, Incentive notes waiting; OPTIONAL by default; one card per kind; no rupee figure on any), read in ONE call (`GET /api/incentives/waiting?parts=`, only the parts that are on). A senior's "My pod" (`/my-incentive/pod`) with each junior's target, counted sales, band and order counts, and a read-only month per junior (`/my-incentive/pod/[userId]`).
+- **Rule.** A senior sees a junior's progress and orders, never the junior's rupee incentive (a whitelisted answer, scanned by a test). Access to the cards follows the module's own grants, never the administrator role.
+- **Found, not fixed.** Nothing can create incentive profiles or pods: the doors exist, no screen or loader uses them. The next piece (Team and pods) must land before go-live. Notifications (3c-B) need two migrations and come after it.
+- **Proof.** `cardsAndPod.test.ts`, 31 tests, two deliberate mutations fail it. See the dossier section 10.
+
 ## 2026-11-29 — Sales Incentives: piece 3b, the approver's page and the helping senior's confirmation (PR #1077, merged 23:48 IST; one migration, APPLIED 23:41 IST) · migration `20270901000000_incentives_approvals_and_help` (applied 2026-11-29 23:41 IST)
 
 - **Why.** Owner, 29 Nov 2026: "Start piece 3b", then "Yes, build 3b" to the plan. Without it nothing can ever be approved, and a senior's help was never confirmed (decision 4 of the same evening).

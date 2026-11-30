@@ -5,15 +5,16 @@
 
 ## Snapshot
 
-- Commit: `6a1048e1` — Incentives: piece 3b, the approver's page and the helping senior's confirmation (one migration, NOT applied; stacked on #1076) (#1077)
-- Commits on this branch: 1635
-- Pages (`page.tsx`): 218   API routes (`route.ts`): 235
+- Commit: `87f62994` — Docs: Incentives pieces 3a and 3b merged, migration 20270901000000 applied (29 Nov 2026) (#1078)
+- Commits on this branch: 1636
+- Pages (`page.tsx`): 220   API routes (`route.ts`): 238
 - Migrations: 515 (first `20260530_create_positions.sql`, latest `20270901000000_incentives_approvals_and_help.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1146   Enums: 0
-- Test files: 977   Next.js 16.2.6, React 19.2.4
+- Test files: 978   Next.js 16.2.6, React 19.2.4
 
 ## Latest 25 commits
 
+- `87f62994` 2026-11-29 Docs: Incentives pieces 3a and 3b merged, migration 20270901000000 applied (29 Nov 2026) (#1078)
 - `6a1048e1` 2026-11-29 Incentives: piece 3b, the approver's page and the helping senior's confirmation (one migration, NOT applied; stacked on #1076) (#1077)
 - `00e53d3f` 2026-11-29 Incentives: piece 3a, the salesperson's screens (no migration) (#1076)
 - `6806a550` 2026-11-29 Docs: #1074 merged, machine start date 1 December live (2026-11-29 21:16 IST) (#1075)
@@ -38,7 +39,6 @@
 - `f43d46a4` 2026-11-29 Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only) (#1056)
 - `906eaccb` 2026-11-29 Docs: #1052 merged and live (2026-11-28 20:49 IST) (#1057)
 - `58c83deb` 2026-11-29 Docs: #1050 merged and live (2026-11-28 20:17 IST) (#1053)
-- `d895c97c` 2026-11-29 Docs: #1054 merged, migration 20270829000000 applied, live (2026-11-28 22:27 IST) (#1055)
 
 ## Pages by top-level area
 
@@ -64,7 +64,7 @@
 - **modules** (1): `/modules`
 - **my-attendance** (1): `/my-attendance`
 - **my-credits** (3): `/my-credits`, `/my-credits/how-it-works`, `/my-credits/leaderboard`
-- **my-incentive** (6): `/my-incentive`, `/my-incentive/approvals`, `/my-incentive/help`, `/my-incentive/how-it-works`, `/my-incentive/orders/[orderId]`, `/my-incentive/orders/[orderId]/details`
+- **my-incentive** (8): `/my-incentive`, `/my-incentive/approvals`, `/my-incentive/help`, `/my-incentive/how-it-works`, `/my-incentive/orders/[orderId]`, `/my-incentive/orders/[orderId]/details`, `/my-incentive/pod`, `/my-incentive/pod/[userId]`
 - **my-issues** (2): `/my-issues`, `/my-issues/notifications`
 - **my-payroll** (2): `/my-payroll`, `/my-payroll/[periodId]`
 - **notifications** (1): `/notifications`
@@ -114,7 +114,7 @@
 - **image-credits** (4): `/allowance [POST]`, `/me [GET]`, `/report [GET]`, `/settings [POST]`
 - **image-editor** (5): `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
 - **impersonation** (3): `/end [POST]`, `/members [GET]`, `/start [POST]`
-- **incentives** (9): `/approvals [GET]`, `/approvals/approve-clean [POST]`, `/help [GET]`, `/me [GET]`, `/month [GET]`, `/orders/[orderId]/decision [POST]`, `/orders/[orderId]/help [POST]`, `/orders/[orderId]/note [POST]`, `/orders/[orderId]/preview [POST]`
+- **incentives** (12): `/approvals [GET]`, `/approvals/approve-clean [POST]`, `/help [GET]`, `/me [GET]`, `/month [GET]`, `/orders/[orderId]/decision [POST]`, `/orders/[orderId]/help [POST]`, `/orders/[orderId]/note [POST]`, `/orders/[orderId]/preview [POST]`, `/pod [GET]`, `/pod/[userId] [GET]`, `/waiting [GET]`
 - **integrations** (7): `/meta/review [GET]`, `/meta/sync [GET]`, `/minop/partner/punches [GET]`, `/minop/webhook [POST]`, `/minop/webhook/[token] [POST]`, `/seo/decisions [GET]`, `/seo/ingest [POST]`
 - **meetings** (5): `/delete [POST]`, `/import [POST]`, `/import-pi [POST]`, `/import-pi/confirm [POST]`, `/template [GET]`
 - **notifications** (5): ` [DELETE,GET]`, `/[id] [DELETE]`, `/counts [GET]`, `/delete-selected [POST]`, `/mark-read [POST]`
@@ -161,7 +161,7 @@
 - `src/lib/finance` — 60 source, 75 test
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
-- `src/lib/incentive` — 11 source, 6 test
+- `src/lib/incentive` — 13 source, 7 test
 - `src/lib/inventory` — 7 source, 3 test
 - `src/lib/meetings` — 16 source, 18 test
 - `src/lib/meta` — 11 source, 8 test

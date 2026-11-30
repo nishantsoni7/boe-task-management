@@ -3,7 +3,7 @@
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { BookOpen, CheckCheck, Coins, HandHelping, Home } from 'lucide-react'
+import { BookOpen, CheckCheck, Coins, HandHelping, Home, Users } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchMe, incentiveMeKey } from '@/components/incentive/incentiveClient'
 import type { UserProfile } from '@/lib/types'
@@ -41,6 +41,7 @@ export function IncentivesLayout({ profile, title, subtitle, actions, onSignOut,
     { href: INCENTIVES_BASE, label: 'My Incentive', icon: Coins, active: pathname === INCENTIVES_BASE || pathname.startsWith(`${INCENTIVES_BASE}/orders`) },
     ...(me.data?.canApprove ? [{ href: `${INCENTIVES_BASE}/approvals`, label: 'Approvals', icon: CheckCheck, active: pathname.startsWith(`${INCENTIVES_BASE}/approvals`), badge: me.data.approvalsWaiting }] : []),
     ...(me.data?.isSenior ? [{ href: `${INCENTIVES_BASE}/help`, label: 'Help requests', icon: HandHelping, active: pathname.startsWith(`${INCENTIVES_BASE}/help`), badge: me.data.helpWaiting }] : []),
+    ...(me.data?.isSenior ? [{ href: `${INCENTIVES_BASE}/pod`, label: 'My pod', icon: Users, active: pathname.startsWith(`${INCENTIVES_BASE}/pod`) }] : []),
     { href: `${INCENTIVES_BASE}/how-it-works`, label: 'How it works', icon: BookOpen, active: pathname.startsWith(`${INCENTIVES_BASE}/how-it-works`) },
   ]
 
