@@ -1400,6 +1400,8 @@ describe('the applied migrations are frozen', () => {
       '20270831000100_incentives_orders_and_facts.sql',
       // Incentives, piece 3b: the senior's answer on the note, the approval queue and the help requests (not yet applied).
       '20270901000000_incentives_approvals_and_help.sql',
+      // Incentives, piece 3d: the Team and pods doors, functions only (applied 30 Nov 2026).
+      '20270902000000_incentives_team_doors.sql',
     ])
   })
 
@@ -2011,6 +2013,8 @@ describe('the applied migrations are frozen', () => {
       '20270831000100_incentives_orders_and_facts.sql',
       // Incentives, piece 3b: the senior's answer on the note, the approval queue and the help requests (not yet applied).
       '20270901000000_incentives_approvals_and_help.sql',
+      // Incentives, piece 3d: the Team and pods doors, functions only (applied 30 Nov 2026).
+      '20270902000000_incentives_team_doors.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
