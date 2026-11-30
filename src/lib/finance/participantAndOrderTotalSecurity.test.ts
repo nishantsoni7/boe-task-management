@@ -1402,7 +1402,7 @@ describe('the applied migrations are frozen', () => {
       '20270901000000_incentives_approvals_and_help.sql',
       // Incentives, piece 3d: the Team and pods doors, functions only (applied 30 Nov 2026).
       '20270902000000_incentives_team_doors.sql',
-      // Incentives, piece 3c-B: the notification types (applied 30 Nov 2026), the trigger that writes them and the widened phone-alert mute list (not yet applied).
+      // Incentives, piece 3c-B: the notification types, the trigger that writes them and the widened phone-alert mute list (all applied 30 Nov 2026).
       '20270903000000_incentive_notification_types.sql',
       '20270903000100_incentive_notifications.sql',
       '20270903000200_push_mute_list_sales_incentive.sql',
@@ -2019,7 +2019,7 @@ describe('the applied migrations are frozen', () => {
       '20270901000000_incentives_approvals_and_help.sql',
       // Incentives, piece 3d: the Team and pods doors, functions only (applied 30 Nov 2026).
       '20270902000000_incentives_team_doors.sql',
-      // Incentives, piece 3c-B: the notification types (applied 30 Nov 2026), the trigger that writes them and the widened phone-alert mute list (not yet applied).
+      // Incentives, piece 3c-B: the notification types, the trigger that writes them and the widened phone-alert mute list (all applied 30 Nov 2026).
       '20270903000000_incentive_notification_types.sql',
       '20270903000100_incentive_notifications.sql',
       '20270903000200_push_mute_list_sales_incentive.sql',
