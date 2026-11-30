@@ -215,6 +215,11 @@ const TYPE_BADGES: Record<string, { label: string; color: string; bg: string }> 
   // Inventory bookings. Amber = waiting for an approver; blue = the decision, whose outcome is in the title.
   inventory_booking_requested:  { label: 'Needs a decision', color: colors.amber, bg: colors.amberTint },
   inventory_booking_decided:    { label: 'Booking update',   color: colors.blue,  bg: colors.blueTint  },
+  // Incentives. Amber = waiting for the person; blue = news; red = sent back.
+  incentive_help_requested:     { label: 'Needs your answer', color: colors.amber, bg: colors.amberTint },
+  incentive_help_answered:      { label: 'Help answered',     color: colors.blue,  bg: colors.blueTint  },
+  incentive_note_returned:      { label: 'Returned',          color: colors.red,   bg: colors.redTint   },
+  incentive_note_approved:      { label: 'Approved',          color: colors.green, bg: colors.greenTint },
 }
 
 const NEUTRAL_BADGE = { label: 'Activity', color: colors.muted, bg: colors.float }
@@ -383,6 +388,21 @@ export function getNotificationMeta(n: Notification): NotificationMeta {
       badge: TYPE_BADGES[type] ?? NEUTRAL_BADGE,
       href: n.entity_id ? `/inventory/requests?request=${n.entity_id}` : '/inventory/requests',
       actionLabel: toApprover ? 'Review request' : 'View request',
+    }
+  }
+
+  // ── Incentives ─────────────────────────────────────────────────────────────
+  // entity_id is the ORDER. A help request opens Help requests, where the senior answers; the rest open My Incentive, whose
+  // "things that need you" list and order list say where each order stands. The id grants nothing: every page reads as the
+  // signed-in person.
+  if (type === 'incentive_help_requested' || type === 'incentive_help_answered' || type === 'incentive_note_returned' || type === 'incentive_note_approved') {
+    return {
+      category: 'other',
+      heading: 'Incentives',
+      headingIsActor: false,
+      badge: TYPE_BADGES[type] ?? NEUTRAL_BADGE,
+      href: type === 'incentive_help_requested' ? '/my-incentive/help' : '/my-incentive',
+      actionLabel: type === 'incentive_help_requested' ? 'Answer' : type === 'incentive_note_returned' ? 'Fix it' : 'Open My Incentive',
     }
   }
 

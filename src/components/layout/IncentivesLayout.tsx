@@ -6,6 +6,8 @@ import { usePathname, useRouter } from 'next/navigation'
 import { BookOpen, CheckCheck, Coins, HandHelping, Home, UserCog, Users } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchMe, incentiveMeKey } from '@/components/incentive/incentiveClient'
+import { useUnreadIncentiveNotifications } from '@/hooks/queries/useUnreadNotifications'
+import { NotificationsNavItem } from './NotificationsNavItem'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import type { UserProfile } from '@/lib/types'
 import { BoeBrandIcon } from './BoeBrandIcon'
@@ -40,6 +42,8 @@ export function IncentivesLayout({ profile, title, subtitle, actions, onSignOut,
 
   // Display only: the Team and pods doors check the manage grant themselves. The signed-in person's own grants, never a previewed person's.
   const holdsManage = (usePermissionContext().permissionsByModule.get('incentives') ?? []).some(p => p.actionKey === 'manage' && p.allowed)
+
+  const unreadNotifications = useUnreadIncentiveNotifications(!!profile)
 
   const items: { href: string; label: string; icon: typeof Coins; active: boolean; badge?: number }[] = [
     { href: INCENTIVES_BASE, label: 'My Incentive', icon: Coins, active: pathname === INCENTIVES_BASE || pathname.startsWith(`${INCENTIVES_BASE}/orders`) },
@@ -97,6 +101,7 @@ export function IncentivesLayout({ profile, title, subtitle, actions, onSignOut,
               </button>
             )
           })}
+          <NotificationsNavItem onNavigate={() => setSidebarOpen(false)} count={unreadNotifications} href={`${INCENTIVES_BASE}/notifications`} />
         </div>
 
         <div className="boe-sidebar-foot">

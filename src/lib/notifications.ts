@@ -326,10 +326,24 @@ export const SALES_NOTIFICATION_TYPES = [
   'sales_lead_waiting',
 ] as const
 
-export type NotificationCategory = 'task' | 'finance' | 'order' | 'asset' | 'attendance_payroll' | 'review' | 'inventory' | 'sales'
+// Sales Incentives (20270903000000). Written by the database in the transaction of the change (20270903000100). No figure is
+// ever in a title or a body. entity_id is the ORDER id; the inbox opens Help requests for a help request and My Incentive for the rest.
+//
+//   incentive_help_requested   a note was sent naming this person as the helping senior. Addressed to that senior.
+//   incentive_help_answered    the senior confirmed or declined. Addressed to the salesperson.
+//   incentive_note_returned    the approver sent a note back, with their words. Addressed to the salesperson.
+//   incentive_note_approved    the approver approved a note. Addressed to the salesperson.
+export const INCENTIVE_NOTIFICATION_TYPES = [
+  'incentive_help_requested',
+  'incentive_help_answered',
+  'incentive_note_returned',
+  'incentive_note_approved',
+] as const
+
+export type NotificationCategory = 'task' | 'finance' | 'order' | 'asset' | 'attendance_payroll' | 'review' | 'inventory' | 'sales' | 'incentive'
 
 const VALID_CATEGORIES: readonly NotificationCategory[] =
-  ['task', 'finance', 'order', 'asset', 'attendance_payroll', 'review', 'inventory', 'sales']
+  ['task', 'finance', 'order', 'asset', 'attendance_payroll', 'review', 'inventory', 'sales', 'incentive']
 
 /**
  * The one line under the filters on a "major activity only" inbox, so a routine
@@ -399,6 +413,8 @@ export function getNotificationCategoryFilter(category: NotificationCategory): s
       return typeInList(INVENTORY_NOTIFICATION_TYPES)
     case 'sales':
       return typeInList(SALES_NOTIFICATION_TYPES)
+    case 'incentive':
+      return typeInList(INCENTIVE_NOTIFICATION_TYPES)
   }
 }
 
