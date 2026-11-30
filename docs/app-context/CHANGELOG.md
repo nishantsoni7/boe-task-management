@@ -4,7 +4,7 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
-## 2026-11-29 — Sales Incentives: piece 3c-A, For you cards and the senior's pod overview (branch `feat/incentive-cards-pod`; no migration)
+## 2026-11-30 — Sales Incentives: piece 3c-A, For you cards and the senior's pod overview (PR #1079, merged 11:23 IST; no migration)
 
 - **Why.** Owner, 29 Nov 2026: "Yes, plan 3c", then "Yes, build 3c-A" to a plan that split 3c in two and named the Team and pods screen as a go-live gap.
 - **What.** Three For you cards (Incentive details needed, Senior help to confirm, Incentive notes waiting; OPTIONAL by default; one card per kind; no rupee figure on any), read in ONE call (`GET /api/incentives/waiting?parts=`, only the parts that are on). A senior's "My pod" (`/my-incentive/pod`) with each junior's target, counted sales, band and order counts, and a read-only month per junior (`/my-incentive/pod/[userId]`).

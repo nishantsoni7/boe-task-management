@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `87f62994` — Docs: Incentives pieces 3a and 3b merged, migration 20270901000000 applied (29 Nov 2026) (#1078)
-- Commits on this branch: 1636
+- Commit: `2511c8b4` — Incentives piece 3c-A: For you cards and the senior's pod overview (no SQL) (#1079)
+- Commits on this branch: 1637
 - Pages (`page.tsx`): 220   API routes (`route.ts`): 238
 - Migrations: 515 (first `20260530_create_positions.sql`, latest `20270901000000_incentives_approvals_and_help.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1146   Enums: 0
@@ -14,6 +14,7 @@
 
 ## Latest 25 commits
 
+- `2511c8b4` 2026-11-30 Incentives piece 3c-A: For you cards and the senior's pod overview (no SQL) (#1079)
 - `87f62994` 2026-11-29 Docs: Incentives pieces 3a and 3b merged, migration 20270901000000 applied (29 Nov 2026) (#1078)
 - `6a1048e1` 2026-11-29 Incentives: piece 3b, the approver's page and the helping senior's confirmation (one migration, NOT applied; stacked on #1076) (#1077)
 - `00e53d3f` 2026-11-29 Incentives: piece 3a, the salesperson's screens (no migration) (#1076)
@@ -38,7 +39,6 @@
 - `21ca2699` 2026-11-29 Docs: #1056 merged, migration 20270829000100 applied, live (2026-11-29 11:34 IST) (#1059)
 - `f43d46a4` 2026-11-29 Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only) (#1056)
 - `906eaccb` 2026-11-29 Docs: #1052 merged and live (2026-11-28 20:49 IST) (#1057)
-- `58c83deb` 2026-11-29 Docs: #1050 merged and live (2026-11-28 20:17 IST) (#1053)
 
 ## Pages by top-level area
 
