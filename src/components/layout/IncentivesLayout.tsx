@@ -3,9 +3,10 @@
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { BookOpen, CheckCheck, Coins, HandHelping, Home, Users } from 'lucide-react'
+import { BookOpen, CheckCheck, Coins, HandHelping, Home, UserCog, Users } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchMe, incentiveMeKey } from '@/components/incentive/incentiveClient'
+import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import type { UserProfile } from '@/lib/types'
 import { BoeBrandIcon } from './BoeBrandIcon'
 import { ViewModeBanner, ViewModeSidebarSection } from '@/components/layout/AdminViewModeControls'
@@ -37,11 +38,15 @@ export function IncentivesLayout({ profile, title, subtitle, actions, onSignOut,
   // says "not a senior" to the rest. A failed read simply offers nothing extra.
   const me = useQuery({ queryKey: incentiveMeKey, queryFn: fetchMe, enabled: !!profile, staleTime: 30_000, refetchInterval: 60_000, retry: false })
 
+  // Display only: the Team and pods doors check the manage grant themselves. The signed-in person's own grants, never a previewed person's.
+  const holdsManage = (usePermissionContext().permissionsByModule.get('incentives') ?? []).some(p => p.actionKey === 'manage' && p.allowed)
+
   const items: { href: string; label: string; icon: typeof Coins; active: boolean; badge?: number }[] = [
     { href: INCENTIVES_BASE, label: 'My Incentive', icon: Coins, active: pathname === INCENTIVES_BASE || pathname.startsWith(`${INCENTIVES_BASE}/orders`) },
     ...(me.data?.canApprove ? [{ href: `${INCENTIVES_BASE}/approvals`, label: 'Approvals', icon: CheckCheck, active: pathname.startsWith(`${INCENTIVES_BASE}/approvals`), badge: me.data.approvalsWaiting }] : []),
     ...(me.data?.isSenior ? [{ href: `${INCENTIVES_BASE}/help`, label: 'Help requests', icon: HandHelping, active: pathname.startsWith(`${INCENTIVES_BASE}/help`), badge: me.data.helpWaiting }] : []),
     ...(me.data?.isSenior ? [{ href: `${INCENTIVES_BASE}/pod`, label: 'My pod', icon: Users, active: pathname.startsWith(`${INCENTIVES_BASE}/pod`) }] : []),
+    ...(holdsManage ? [{ href: `${INCENTIVES_BASE}/team`, label: 'Team and pods', icon: UserCog, active: pathname.startsWith(`${INCENTIVES_BASE}/team`) }] : []),
     { href: `${INCENTIVES_BASE}/how-it-works`, label: 'How it works', icon: BookOpen, active: pathname.startsWith(`${INCENTIVES_BASE}/how-it-works`) },
   ]
 

@@ -101,6 +101,28 @@ export async function fetchMember(userId: string, month: string): Promise<Member
   return (await res.json()) as MemberMonth
 }
 
+// ── the team and pods (piece 3d) ────────────────────────────────────────────────────────────────
+import type { TeamView } from '@/lib/incentive/team'
+
+export const incentiveTeamKey = ['incentive', 'team'] as const
+
+export async function fetchTeam(): Promise<TeamView> {
+  const res = await fetch('/api/incentives/team', { cache: 'no-store' })
+  if (!res.ok) throw await readError(res)
+  return (await res.json()) as TeamView
+}
+
+async function postTeam(path: string, body: Record<string, unknown>): Promise<void> {
+  const res = await fetch(`/api/incentives/team/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (!res.ok) throw await readError(res)
+}
+
+export const saveProfileRequest = (body: { userId: string; role: 'senior' | 'junior'; active: boolean; structureOverride: string | null; overrideReason: string | null }) => postTeam('profile', body)
+export const savePodRequest = (body: { podId: string | null; name: string; seniorId: string; juniorIds: string[]; from: string }) => postTeam('pod', body)
+export const endPodRequest = (body: { podId: string; from: string }) => postTeam('pod/end', body)
+export const addTargetRequest = (body: { userId: string; amountPaise: number; from: string; reason: string }) => postTeam('target', { action: 'add', ...body })
+export const endTargetRequest = (body: { userId: string; targetId: string; from: string }) => postTeam('target', { action: 'end', ...body })
+
 export async function answerHelpRequest(orderId: string, confirm: boolean): Promise<{ response: string }> {
   const res = await fetch(`/api/incentives/orders/${orderId}/help`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm }),
