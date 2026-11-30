@@ -46,6 +46,10 @@ export type ForYouAccess = {
   seesAllCash: boolean
   /** May teach prices in Pricing (admin, or Pricing view + create): the rates are theirs to keep current. */
   teachesPrices: boolean
+  /** Holds Incentives `view` (or `view_all`): the module's own grants, never the administrator role (the doors refuse it). */
+  incentives: boolean
+  /** Holds Incentives `approve_incentives`. */
+  approvesIncentives: boolean
 }
 
 export const NO_FOR_YOU_ACCESS: ForYouAccess = {
@@ -57,6 +61,8 @@ export const NO_FOR_YOU_ACCESS: ForYouAccess = {
   approvesPis: false,
   seesAllCash: false,
   teachesPrices: false,
+  incentives: false,
+  approvesIncentives: false,
 }
 
 /** The panel's button: Account Settings, because the panel is gone when empty. */
@@ -217,6 +223,35 @@ export const FOR_YOU_ITEMS = [
     forWhom: 'for people who teach prices in Pricing',
     defaultMode: 'optional',
     applies: a => a.teachesPrices,
+  },
+  {
+    // Sales Incentives, piece 3c-A (29 Nov 2026). The three cards read through the Incentives doors as the signed-in person
+    // (/api/incentives/waiting), so they can only repeat what the person could open in the module.
+    key: 'incentive_details_needed',
+    label: 'Incentive details needed',
+    meaning: 'An order of yours has no incentive details yet, or the approver sent them back.',
+    audience: 'People on the incentive scheme',
+    forWhom: 'for people on the incentive scheme',
+    defaultMode: 'optional',
+    applies: a => a.incentives,
+  },
+  {
+    key: 'incentive_help_asked',
+    label: 'Senior help to confirm',
+    meaning: 'A junior named you as the senior who helped on an order and is waiting for your answer.',
+    audience: 'Seniors on the incentive scheme',
+    forWhom: 'for seniors on the incentive scheme',
+    defaultMode: 'optional',
+    applies: a => a.incentives,
+  },
+  {
+    key: 'incentive_approvals_waiting',
+    label: 'Incentive notes waiting',
+    meaning: 'Incentive details are waiting for your approval.',
+    audience: 'People who approve incentives',
+    forWhom: 'for people who approve incentives',
+    defaultMode: 'optional',
+    applies: a => a.approvesIncentives,
   },
 ] as const satisfies readonly ForYouItem[]
 

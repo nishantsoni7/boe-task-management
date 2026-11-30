@@ -87,6 +87,9 @@ export function useForYouAccess(): { ready: boolean; viewMode: boolean; access: 
   // The same rule as pricing_training_actor().p_create: admin, or Pricing view and create.
   const pricing = subjectPermissionsByModule.get('pricing') ?? []
   const allows = (action: string) => pricing.some(p => p.actionKey === action && p.allowed)
+  // Incentives: the module's own grants only. The administrator role is not a way in (the doors read the grant), so no isAdminRole here.
+  const incentivesGrants = subjectPermissionsByModule.get('incentives') ?? []
+  const holds = (action: string) => incentivesGrants.some(p => p.actionKey === action && p.allowed)
   return {
     ready,
     viewMode,
@@ -100,6 +103,8 @@ export function useForYouAccess(): { ready: boolean; viewMode: boolean; access: 
       approvesPis: orders.canApproveOrderSubmission,
       seesAllCash: funds.data?.scope === 'all',
       teachesPrices: isAdminRole(subjectRole) || (allows('view') && allows('create')),
+      incentives: holds('view') || holds('view_all'),
+      approvesIncentives: holds('approve_incentives'),
     },
   }
 }

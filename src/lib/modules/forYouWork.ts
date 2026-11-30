@@ -14,6 +14,7 @@
 import { formatINR } from '@/lib/currency'
 import { isTrackedPaymentMode } from '@/lib/finance/cashJourney'
 import { customerDisplayName, paymentModeLabel } from '@/lib/finance/paymentEntry'
+import type { Waiting } from '@/lib/incentive/waiting'
 import { itemKeys } from '@/lib/modules/forYouSnooze'
 import type { ForYouItemKey } from '@/lib/modules/forYouCatalogue'
 import { displayOrderNumber } from '@/lib/orderNumbering'
@@ -45,7 +46,7 @@ export const FOR_YOU_READ_LIMIT = 20
 
 export type WorkItemKey = Extract<ForYouItemKey,
   'payment_request' | 'payment_sent_back' | 'pi_waiting_approval' | 'order_change_request' | 'pi_waiting_operations' | 'pi_flagged_by_operations'
-  | 'pricing_rates_due'>
+  | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting'>
 
 export type WorkCard = {
   /** Clear all's key: the record and its version. */
@@ -226,6 +227,57 @@ export function flaggedCard(r: FlaggedPi): WorkCard {
     href: flaggedHref(r.orderId),
     urgent: true,
   }
+}
+
+// ── Sales Incentives (piece 3c-A) ────────────────────────────────────────────────────────────────────────────
+// One card per kind, each naming the first three (like the rates card). The facts come from /api/incentives/waiting,
+// which reads through the Incentives doors as the signed-in person; a card carries no money figure, only who and what.
+
+const INCENTIVES = '/my-incentive'
+
+const namedFirst = (names: string[], count: number) =>
+  names.join(', ') + (count > names.length ? `, and ${count - names.length} more` : '')
+
+/** The salesperson's own orders that need incentive details, or that the approver sent back. */
+export function incentiveDetailsCard(w: Waiting): WorkCard[] {
+  const first = w.items[0]
+  if (!w.count || !first) return []
+  return [{
+    key: itemKeys.work('incentive-details', w.items.map(i => i.orderId).join('|'), `${w.count}/${w.returned}`),
+    label: `Incentive details needed · ${w.count}`,
+    brief: namedFirst(w.items.map(i => orderBrief(i.number, i.client)), w.count),
+    detail: w.returned
+      ? `${w.returned} sent back by the approver. Until the details are in, an order earns nothing yet.`
+      : 'Until the details are in, an order counts for your target and band but earns nothing yet.',
+    action: 'Add details',
+    href: `${INCENTIVES}/orders/${first.orderId}/details${first.month ? `?month=${first.month}` : ''}`,
+  }]
+}
+
+/** A junior says this senior helped on an order, and waits for the answer (until then the help counts for nothing). */
+export function incentiveHelpCard(w: Waiting): WorkCard[] {
+  if (!w.count || !w.items.length) return []
+  return [{
+    key: itemKeys.work('incentive-help', w.items.map(i => i.orderId).join('|'), String(w.count)),
+    label: `Help to confirm · ${w.count}`,
+    brief: namedFirst(w.items.map(i => `${i.who ?? 'A junior'} · ${orderBrief(i.number, i.client)}`), w.count),
+    detail: `Until you answer, the help counts for nothing.${w.since ? ` Oldest asked ${timeAgo(w.since)}.` : ''}`,
+    action: 'Answer',
+    href: `${INCENTIVES}/help`,
+  }]
+}
+
+/** Notes sent for approval: the approver's queue. */
+export function incentiveApprovalsCard(w: Waiting): WorkCard[] {
+  if (!w.count || !w.items.length) return []
+  return [{
+    key: itemKeys.work('incentive-approvals', w.items.map(i => i.orderId).join('|'), String(w.count)),
+    label: `Incentive notes waiting · ${w.count}`,
+    brief: namedFirst(w.items.map(i => `${i.who ?? 'A salesperson'} · ${orderBrief(i.number, i.client)}`), w.count),
+    detail: w.since ? `Oldest sent ${timeAgo(w.since)}.` : 'Waiting for your decision.',
+    action: 'Review',
+    href: `${INCENTIVES}/approvals`,
+  }]
 }
 
 /** A cancelled Order has nothing left to accept: the door refuses it, so no card offers it. */

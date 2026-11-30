@@ -9,6 +9,7 @@ import type { ForYouAccess, ForYouItemKey } from '@/lib/modules/forYouCatalogue'
 import { itemApplies } from '@/lib/modules/forYouCatalogue'
 import { readFlaggedPis, type FlaggedPi } from '@/lib/orders/flaggedPis'
 import { bundledRead } from '@/lib/modules/forYouBundle'
+import type { WaitingAnswer, WaitingPart } from '@/lib/incentive/waiting'
 import { isDashboardFunctionMissing } from '@/lib/orders/salespersonDashboard'
 import { dueRates, type DueRate, type RateRow } from '@/lib/pricing/rateReview'
 import {
@@ -16,6 +17,9 @@ import {
   FOR_YOU_READ_LIMIT,
   changeRequestCard,
   flaggedCard,
+  incentiveApprovalsCard,
+  incentiveDetailsCard,
+  incentiveHelpCard,
   isOpenForOperations,
   operationsCard,
   paymentRequestCard,
@@ -169,6 +173,32 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
     refetchInterval: 10 * 60_000,
   })
 
+  // Sales Incentives (piece 3c-A): ONE read for whichever of the three cards is on, through /api/incentives/waiting (the
+  // engine runs on the server, so the rule table never reaches the browser). The key starts with 'incentive' on purpose:
+  // the module's own saves invalidate ['incentive'], so a card clears as soon as the thing it names is dealt with.
+  const incentiveItem: Record<WaitingPart, WorkItemKey> = {
+    details: 'incentive_details_needed', approvals: 'incentive_approvals_waiting', help: 'incentive_help_asked',
+  }
+  const incentiveParts = (Object.keys(incentiveItem) as WaitingPart[]).filter(part => wanted(incentiveItem[part]))
+  const incentives = useQuery<WaitingAnswer>({
+    queryKey: ['incentive', 'for-you', userId ?? null, incentiveParts.join(',')],
+    enabled: incentiveParts.length > 0,
+    queryFn: async () => {
+      const res = await fetch(`/api/incentives/waiting?parts=${incentiveParts.join(',')}`, { cache: 'no-store' })
+      if (!res.ok) throw new Error('Could not load your incentive items.')
+      return (await res.json()) as WaitingAnswer
+    },
+    staleTime: 60_000,
+    refetchInterval: 2 * 60_000,
+  })
+  const incentive = (part: WaitingPart) => {
+    const answer = incentives.data?.[part]
+    return { waiting: answer?.ok ? answer.waiting : null, failed: incentives.isError || (!!answer && !answer.ok) }
+  }
+  const inDetails = incentive('details')
+  const inApprovals = incentive('approvals')
+  const inHelp = incentive('help')
+
   const unread = (read: WorkRead<unknown> | undefined) => Math.max(0, (read?.total ?? 0) - (read?.rows.length ?? 0))
 
   const groups: WorkGroup[] = [
@@ -236,6 +266,33 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
       moreLabel: () => 'Review rates →',
       failed: rates.isError,
       failedLabel: 'Rates to review',
+    },
+    {
+      item: 'incentive_details_needed',
+      cards: inDetails.waiting ? incentiveDetailsCard(inDetails.waiting) : [],
+      unread: 0,
+      moreHref: '/my-incentive',
+      moreLabel: () => 'Open My Incentive →',
+      failed: inDetails.failed,
+      failedLabel: 'Incentive details needed',
+    },
+    {
+      item: 'incentive_help_asked',
+      cards: inHelp.waiting ? incentiveHelpCard(inHelp.waiting) : [],
+      unread: 0,
+      moreHref: '/my-incentive/help',
+      moreLabel: () => 'Open Help requests →',
+      failed: inHelp.failed,
+      failedLabel: 'Senior help to confirm',
+    },
+    {
+      item: 'incentive_approvals_waiting',
+      cards: inApprovals.waiting ? incentiveApprovalsCard(inApprovals.waiting) : [],
+      unread: 0,
+      moreHref: '/my-incentive/approvals',
+      moreLabel: () => 'Open Approvals →',
+      failed: inApprovals.failed,
+      failedLabel: 'Incentive notes waiting',
     },
   ]
 

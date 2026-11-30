@@ -314,6 +314,7 @@ Modules launcher (`src/app/modules/page.tsx`):
      - Rates to review (Price Brain v2 phase 4, 2026-11-24, `pricing_rates_due`, OPTIONAL by default): for people who teach
        prices (admin, or Pricing view + create), ONE card while a steel rate is 30+ days old, a wood rate 90+, or a rate is
        missing (`src/lib/pricing/rateReview.ts`); Review rates opens `/pricing/woods`, where Still right marks one reviewed.
+     - Sales Incentives (piece 3c-A, 2026-11-29, three items, OPTIONAL by default, module 32): Incentive details needed (`incentive_details_needed`: your orders of this month and last with no details or sent back), Senior help to confirm (`incentive_help_asked`), Incentive notes waiting (`incentive_approvals_waiting`, `approve_incentives`). ONE card per kind, no rupee figure, one read for whichever are on (`GET /api/incentives/waiting`, the engine runs on the server). Access is the module's own grants (`view` or `view_all`), never the administrator role.
   3. "Cash not with the company", EVERYBODY ELSE's: `useUnclosedFunds()` (`finance_unclosed_funds`: all for admin /
      custodian / view_all, else the viewer's own), minus the viewer's own held payments and payments whose open
      handover is TO the viewer (item 2). **One card per PAYMENT since 2026-11-11 (owner: "Pending from Dhruv · 3

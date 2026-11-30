@@ -47,6 +47,8 @@ import type { Adjust, CleanResult, HelpRead } from '@/lib/incentive/approvalsApi
 export const incentiveMeKey = ['incentive', 'me'] as const
 export const incentiveApprovalsKey = ['incentive', 'approvals'] as const
 export const incentiveHelpKey = ['incentive', 'help'] as const
+export const incentivePodKey = (month: string) => ['incentive', 'pod', month] as const
+export const incentiveMemberKey = (userId: string, month: string) => ['incentive', 'pod', userId, month] as const
 
 export type MeAnswer = { canApprove: boolean; approvalsWaiting: number; isSenior: boolean; helpWaiting: number }
 
@@ -82,6 +84,21 @@ export async function fetchHelp(): Promise<HelpRead> {
   const res = await fetch('/api/incentives/help', { cache: 'no-store' })
   if (!res.ok) throw await readError(res)
   return (await res.json()) as HelpRead
+}
+
+// ── the senior's pod (piece 3c-A) ───────────────────────────────────────────────────────────────
+import type { MemberMonth, PodOverview } from '@/lib/incentive/podView'
+
+export async function fetchPod(month: string): Promise<PodOverview> {
+  const res = await fetch(`/api/incentives/pod?month=${encodeURIComponent(month)}`, { cache: 'no-store' })
+  if (!res.ok) throw await readError(res)
+  return (await res.json()) as PodOverview
+}
+
+export async function fetchMember(userId: string, month: string): Promise<MemberMonth> {
+  const res = await fetch(`/api/incentives/pod/${userId}?month=${encodeURIComponent(month)}`, { cache: 'no-store' })
+  if (!res.ok) throw await readError(res)
+  return (await res.json()) as MemberMonth
 }
 
 export async function answerHelpRequest(orderId: string, confirm: boolean): Promise<{ response: string }> {
