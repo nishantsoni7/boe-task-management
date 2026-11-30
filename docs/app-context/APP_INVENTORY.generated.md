@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `baedd11f` — Docs: Incentives piece 3c-A merged (30 Nov 2026) (#1080)
-- Commits on this branch: 1638
+- Commit: `bb683739` — Incentives piece 3d: the Team and pods screen, with one function-only migration
+- Commits on this branch: 1639
 - Pages (`page.tsx`): 221   API routes (`route.ts`): 243
 - Migrations: 516 (first `20260530_create_positions.sql`, latest `20270902000000_incentives_team_doors.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1151   Enums: 0
@@ -14,6 +14,7 @@
 
 ## Latest 25 commits
 
+- `bb683739` 2026-11-30 Incentives piece 3d: the Team and pods screen, with one function-only migration
 - `baedd11f` 2026-11-30 Docs: Incentives piece 3c-A merged (30 Nov 2026) (#1080)
 - `2511c8b4` 2026-11-30 Incentives piece 3c-A: For you cards and the senior's pod overview (no SQL) (#1079)
 - `87f62994` 2026-11-29 Docs: Incentives pieces 3a and 3b merged, migration 20270901000000 applied (29 Nov 2026) (#1078)
@@ -38,7 +39,6 @@
 - `68593b8d` 2026-11-29 DO NOT MERGE before the database move (Sun 29 Nov): server functions region Tokyo to Mumbai (hnd1 to bom1) (#1003)
 - `d23bd2df` 2026-11-29 Docs: the #1052 live check was at about 10:56 IST, not 05:30 (#1058)
 - `21ca2699` 2026-11-29 Docs: #1056 merged, migration 20270829000100 applied, live (2026-11-29 11:34 IST) (#1059)
-- `f43d46a4` 2026-11-29 Pricing: Standards, the sizes BOE treats as standard, chosen on a quotation line and in Training (new tables only) (#1056)
 
 ## Pages by top-level area
 

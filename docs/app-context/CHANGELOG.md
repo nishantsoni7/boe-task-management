@@ -4,14 +4,14 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
-## 2026-11-30 — Sales Incentives: piece 3d, the Team and pods screen (branch `feat/incentive-team-pods`; one function-only migration, NOT YET APPLIED) · migration `20270902000000_incentives_team_doors` (not yet applied)
+## 2026-11-30 — Sales Incentives: piece 3d, the Team and pods screen (PR #1081; one function-only migration, APPLIED 12:41 IST) · migration `20270902000000_incentives_team_doors` (applied 2026-11-30 12:41 IST)
 
 - **Why.** Owner, 30 Nov 2026: "Yes, plan it", then "Yes, build it". Nothing could put a person on the scheme or into a pod: the doors existed but no screen used them.
 - **What.** `/my-incentive/team` for people who hold `manage`: add a person (senior or junior), switch them on or off, set their custom monthly target, make a pod, change who is in it from a month, end it. A strip lists anyone who cannot be worked out (no joining date) with a button to the existing member editor.
 - **Rule.** Every change starts this month or later; past months stay as they were (until the month lock of piece 4). A pod that has run is closed the month before and a new one starts, in one step. A person in or leading a running or starting pod keeps their role and stays on.
-- **Database (one new migration, NOT YET APPLIED; functions only, no table or data change).** `incentive_team_people`, `incentive_pod_change_from`, `incentive_pod_end`, two internal helpers, and `incentive_profile_save` recreated with one named edit. Rehearsed on the live schema in a rolled-back transaction (`REHEARSAL OK`); three deliberate breaks failed it; nothing was left behind.
+- **Database (one new migration, APPLIED 12:41 IST; functions only, no table or data change).** `incentive_team_people`, `incentive_pod_change_from`, `incentive_pod_end`, two internal helpers, and `incentive_profile_save` recreated with one named edit. Rehearsed on the live schema in a rolled-back transaction (`REHEARSAL OK`); three deliberate breaks failed it; nothing was left behind.
 - **Proof.** `team.test.ts` (32 tests; four deliberate breaks fail it) and the rehearsal footer. See the dossier sections 4 and 10.
-- **Owner steps.** Say yes to the migration; then put each person on the scheme, make the pods from the first live month, and add the missing joining dates.
+- **Owner steps.** The migration is applied (12:41 IST, after the owner's yes). Put each person on the scheme, make the pods from the first live month, and add the missing joining dates.
 
 ## 2026-11-30 — Sales Incentives: piece 3c-A, For you cards and the senior's pod overview (PR #1079, merged 11:23 IST; no migration)
 
