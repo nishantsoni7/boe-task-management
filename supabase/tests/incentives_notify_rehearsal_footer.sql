@@ -61,6 +61,20 @@ as $$
 $$;
 grant execute on function public.zz_count(uuid, text) to anon, authenticated;
 
+-- A text is free of figures when, once the order's number and the client's name are taken out, no digit, no "rupee", no
+-- rupee sign, no "lakh", no "Rs" and no stray "%" is left (a stray % would be an unfilled format placeholder).
+create function public.zz_clean(p_text text, p_order uuid)
+returns boolean
+language sql
+as $$
+  select regexp_replace(
+           replace(replace(p_text,
+             coalesce((select nullif(o.display_number, '') from public.orders o where o.id = p_order), left(p_order::text, 8)), ''),
+             coalesce((select btrim(o.client_name) from public.orders o where o.id = p_order), ''), ''),
+           '\s+', ' ', 'g') !~* '[0-9]|rupee|₹|lakh|\mrs\M|%'
+$$;
+grant execute on function public.zz_clean(text, uuid) to anon, authenticated;
+
 create temp table zz_ctx (order_id uuid, a uuid, s uuid, m uuid, month text);
 grant select on zz_ctx to anon, authenticated;
 create temp table zz_notes (note text);
@@ -218,6 +232,13 @@ begin
   select * into r from public.notifications n where n.user_id = c.a and n.type::text = 'incentive_note_approved';
   if r.body !~ 'paid once the order has shipped' or (r.title || ' ' || r.body) ~ '[₹]|Rs\.?\s*[0-9]|lakh|%' then raise exception 'REHEARSAL: the approval text is wrong: %', to_jsonb(r); end if;
 
+  -- no text it wrote carries a figure (the order number and the client's name taken out, no digit or money word is left)
+  if exists (select 1 from public.notifications n where n.user_id in (c.a, c.s, c.m) and n.type::text like 'incentive\_%'
+              and not public.zz_clean(n.title || ' ' || n.body, c.order_id)) then
+    raise exception 'REHEARSAL: a text carries a figure: %', (select string_agg(n.title || ' / ' || n.body, ' | ')
+      from public.notifications n where n.user_id in (c.a, c.s, c.m) and n.type::text like 'incentive\_%' and not public.zz_clean(n.title || ' ' || n.body, c.order_id));
+  end if;
+
   -- totals: salesperson 3 answers + 1 return + 1 approval; senior 1 request; approver nothing
   if public.zz_count(c.a) <> 5 or public.zz_count(c.s) <> 1 or public.zz_count(c.m) <> 0 then
     raise exception 'REHEARSAL: totals wrong: salesperson %, senior %, approver %', public.zz_count(c.a), public.zz_count(c.s), public.zz_count(c.m);
@@ -283,4 +304,5 @@ drop function public.zz_expect(text, text);
 drop function public.zz_as(uuid);
 drop function public.zz_owner();
 drop function public.zz_count(uuid, text);
+drop function public.zz_clean(text, uuid);
 select 'REHEARSAL OK' as result, coalesce((select string_agg(note, ' | ') from zz_notes), 'every check ran') as notes;

@@ -405,6 +405,10 @@ describe('the read side excludes system types too', () => {
     // lead allotted, a repeat enquiry, a manager's Remind), and the two daily alerts the owner asked for go through it
     // from a Vercel cron, as the cash handover reminder does. Sales types only. Nothing is scheduled in the database.
     const SALES_GO_LIVE = '20270526000100_sales_go_live.sql'
+    // 20270903000100, Sales Incentives piece 3c-B: an AFTER trigger on incentive_order_notes - not on notifications - tells the
+    // senior that a PERSON sent a note naming them, and tells the salesperson what the senior answered and what the approver
+    // decided, in the transaction of that person's own action. The four Incentive types only; no figure; nothing scheduled.
+    const INCENTIVE_NOTIFY = '20270903000100_incentive_notifications.sql'
     assertNamedSuccessors(inserters, [
       '20260833000000_task_creator_approval.sql',
       '20261016000000_notifications_link_activity_log.sql',
@@ -599,7 +603,17 @@ describe('the read side excludes system types too', () => {
       assert.ok(sent.length >= 5)
       for (const type of sent) assert.ok(type.startsWith('sales_'), `${SALES_GO_LIVE} must write only Sales types, not ${type}`)
     }
-    for (const f of inserters.filter(name => name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD)) {
+    {
+      // Incentives: an AFTER trigger on the notes (not on notifications), one function, the four Incentive types only, nothing scheduled.
+      const sql = read(join(dir, INCENTIVE_NOTIFY))
+      assert.match(sql, /create trigger incentive_order_notes_notify\s*\n\s*after insert or update on public\.incentive_order_notes/, `${INCENTIVE_NOTIFY}: it fires on a note`)
+      assert.equal(/create\s+(or\s+replace\s+)?trigger[\s\S]{0,200}on\s+(public\.)?notifications/i.test(sql), false)
+      assert.equal(/cron\.schedule|pg_net|http_post/i.test(sql), false, `${INCENTIVE_NOTIFY}: nothing is scheduled`)
+      const types = [...sql.matchAll(/'(\w+)'::notification_type/g)].map(m => m[1])
+      assert.deepEqual([...new Set(types)].sort(), ['incentive_help_answered', 'incentive_help_requested', 'incentive_note_approved', 'incentive_note_returned'])
+      for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${INCENTIVE_NOTIFY} must not write ${t}`)
+    }
+    for (const f of inserters.filter(name => name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY)) {
       const rpc = read(join(dir, f))
       assert.ok(rpc.includes('v_uid        uuid := auth.uid()'), `${f}: it acts as a signed-in person`)
       assert.ok(rpc.includes('transition_task_review'), `${f}: and it is that one function`)

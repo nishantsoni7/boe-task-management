@@ -18,7 +18,7 @@ their own inbox; the feed shows only rows addressed to them (`user_id = caller`)
 | Review Workflow | `review` | `/customer-reviews/notifications` |
 | Inventory | `inventory` | `/inventory/notifications` |
 | Sales | `sales` | `/sales/notifications` |
-| Incentives | `incentive` | `/my-incentive/notifications` (4 types, written by a trigger on `incentive_order_notes`; migrations `20270903000000`/`100`/`200`, written, not yet applied; see module 32) |
+| Incentives | `incentive` | `/my-incentive/notifications` (4 types, written by a trigger on `incentive_order_notes`; migrations `20270903000000` (the types, applied 30 Nov 2026 18:31 IST), `100` (the trigger) and `200` (the phone-alert mute list), the last two rehearsed and not yet applied; see module 32) |
 | Sample Tracking | OWN system (`sample_notifications` table, `/api/samples/notifications*`) | `/samples/notifications` |
 | Meetings, Exhibition Leads, Showroom, Image Editor, Control Center announcements | none (announcements are a separate system, module 10) | - |
 
@@ -50,7 +50,7 @@ order handoff, document submissions, customer review events, attendance requests
   `20260731000000` (15 asset), `20260802000000` (11 asset/access), `20260824000000` + `20260825000000` (attendance/payroll issue raised/reviewed), `20260921000000`
   (`pi_exception_requested/approved/rejected`), `20261119000000` (`pi_revision_proposed/approved/rejected`), `20261202000000` (`order_update_status/amended/production/payment`),
   `20261206000000` (`customer_review_submitted/reapplied`), `20261229000000` (`order_operations_review_requested/decided`), `20270112000000`
-  (`order_document_review_requested/decided`), `20270215000100` (`attendance_request_submitted/decided`), `20270314000000` (`inventory_booking_requested/decided`), `20270903000000` (`incentive_help_requested/answered`, `incentive_note_returned/approved`, written by the trigger of `20270903000100`; not yet applied), `20270511000000` (`attendance_machine_stopped`, to active admins, written by a daily cron rather than by anybody acting).
+  (`order_document_review_requested/decided`), `20270215000100` (`attendance_request_submitted/decided`), `20270314000000` (`inventory_booking_requested/decided`), `20270903000000` (`incentive_help_requested/answered`, `incentive_note_returned/approved`, applied 30 Nov 2026 18:31 IST; written by the trigger of `20270903000100`, not yet applied), `20270511000000` (`attendance_machine_stopped`, to active admins, written by a daily cron rather than by anybody acting).
   Base task values (not in migrations): `task_acknowledged` (generic, meaning in the title), `task_assigned`, `overdue`, `escalation`, `stale_flag`, `morning_digest`,
   `evening_digest`.
 - `entity_id` is a uuid: `''` is a malformed uuid and fails the whole INSERT (22P02) for every recipient; `normalizeNotificationEntityId` in `src/lib/assets/assetNotifications.ts` is the chokepoint.

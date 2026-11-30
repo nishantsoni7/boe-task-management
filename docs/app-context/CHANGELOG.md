@@ -4,14 +4,14 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
-## 2026-11-30 — Sales Incentives: piece 3c-B, notifications (branch `feat/incentive-notifications`; three small migrations, NOT YET APPLIED) · migrations `20270903000000_incentive_notification_types`, `20270903000100_incentive_notifications`, `20270903000200_push_mute_list_sales_incentive` (not yet applied)
+## 2026-11-30 — Sales Incentives: piece 3c-B, notifications (PR #1083; three small migrations: the first APPLIED 18:31 IST, the other two rehearsed and not yet applied) · migrations `20270903000000_incentive_notification_types` (applied 2026-11-30 18:31 IST), `20270903000100_incentive_notifications` and `20270903000200_push_mute_list_sales_incentive` (not yet applied)
 
 - **Why.** Owner, 30 Nov 2026: "Yes, plan it", then "Yes, build it". A senior who never opens the module would not know a junior is waiting for their answer, and a salesperson would not know their note was returned or approved (with no fixed pay day, the approval is the cue to ask for payment).
 - **What.** An Incentives inbox at `/my-incentive/notifications` with an unread badge. Four notifications, written by a trigger in the same transaction as the change: help requested (to the senior), help answered, note returned (with the approver's words) and note approved (to the salesperson). No ping to approvers per note; nobody is told about their own action; no text carries a figure. Phone alerts follow automatically for people who turned them on (generic lock-screen text; mutable).
 - **Found while planning.** The live phone-alert mute list lacks `sales`, so muting Sales alerts fails to save. Migration 3 adds `sales` and `incentive`.
-- **Database (three migrations, NOT YET APPLIED).** The four enum values (alone, additive; first, before the code); the trigger (one table, no column or row change; every error caught); the mute-list check constraint (alters a small table: backup first). The trigger and the mute list are rehearsed after the types are applied.
+- **Database (three migrations).** The four enum values: APPLIED 18:31 IST (alone, additive, before the code). The trigger (one table, no column or row change; every error caught) and the mute-list check constraint (alters a small table: backup first): rehearsed on the live schema after the types went in (`REHEARSAL OK`, five deliberate breaks fail it, nothing left behind), NOT YET APPLIED.
 - **Proof.** `notifications.test.ts` (15 tests; three deliberate breaks fail it) and the rehearsal footer. See the dossier sections 4 and 10.
-- **Owner steps.** Yes to applying the types; later a backup and yes to the other two; then merge.
+- **Owner steps.** The types are applied. Next: a backup and your yes for the trigger and the mute list; then merge.
 
 ## 2026-11-30 — Sales Incentives: piece 3d, the Team and pods screen (PR #1081, merged 18:04 IST; one function-only migration, APPLIED 12:41 IST) · migration `20270902000000_incentives_team_doors` (applied 2026-11-30 12:41 IST)
 
