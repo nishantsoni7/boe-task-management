@@ -587,10 +587,11 @@ describe('a neutral canvas under white surfaces, with red only in small accents'
 
 // ── Essentials and More to explore ───────────────────────────────────────────
 describe('two sections, drawn from one gated list', () => {
-  test('until somebody chooses, the big blocks are Task, Order, Finance and Sales, by key', () => {
+  test('until somebody chooses, the big blocks are Task, Order, Finance and Sales, topped up to four', () => {
     assert.deepEqual([...DEFAULT_BIG_MODULE_KEYS], ['tasks', 'orders', 'finance', 'sales'])
     assert.equal(PAGE.includes('ESSENTIAL_MODULE_KEYS'), false, 'the fixed list is gone')
-    assert.ok(PAGE.includes('?? DEFAULT_BIG_MODULE_KEYS'), 'the default applies when nothing is saved')
+    assert.ok(PAGE.includes('const defaultBigKeys = defaultBigModuleKeys(canonicalModules)'), 'the default is filled from the canonical list')
+    assert.ok(PAGE.includes('?? defaultBigKeys'), 'the default applies when nothing is saved')
   })
 
   test('BOTH SECTIONS COME OUT OF THE RENDERED LIST — neither can admit a card', () => {
@@ -598,7 +599,7 @@ describe('two sections, drawn from one gated list', () => {
   })
 
   test('the big blocks follow the saved choice, and the default while previewing somebody else', () => {
-    assert.ok(PAGE.includes('const savedBigKeys = (viewMode ? null : savedPreference.big) ?? DEFAULT_BIG_MODULE_KEYS'))
+    assert.ok(PAGE.includes('const savedBigKeys = (viewMode ? null : savedPreference.big) ?? defaultBigKeys'))
   })
 
   test('a section with no cards is not drawn at all', () => {

@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `f01b0326` — Finance: View All Expenses and Hide Cash journeys, two per-person options (#1085)
-- Commits on this branch: 1643
+- Commit: `3f202b29` — Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window
+- Commits on this branch: 1644
 - Pages (`page.tsx`): 222   API routes (`route.ts`): 243
 - Migrations: 521 (first `20260530_create_positions.sql`, latest `20270905000000_finance_switch_payment_bank_account.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1153   Enums: 0
@@ -14,6 +14,7 @@
 
 ## Latest 25 commits
 
+- `3f202b29` 2026-12-01 Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window
 - `f01b0326` 2026-12-01 Finance: View All Expenses and Hide Cash journeys, two per-person options (#1085)
 - `ffdc46cb` 2026-12-01 Docs: Incentives piece 3c-B merged (30 Nov 2026) (#1084)
 - `7f18bf5b` 2026-11-30 Incentives 3c-B: notifications (inbox, badge, phone alerts), three small migrations (#1083)
@@ -38,7 +39,6 @@
 - `0feb66df` 2026-11-29 Docs: #1063 merged and live (2026-11-29 14:17 IST) (#1066)
 - `9c36be4b` 2026-11-29 Pricing: each page in the left menu has its own icon (#1063)
 - `2fb0b391` 2026-11-29 Docs: #1061 merged and live (2026-11-29 13:42 IST) (#1062)
-- `e1e993ed` 2026-11-29 Quotations: typing in one product no longer redraws all the others (#963 brought to main) (#1061)
 
 ## Pages by top-level area
 
