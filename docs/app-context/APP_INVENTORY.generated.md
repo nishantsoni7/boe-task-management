@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `34c14a58` — Incentives 3c-B: register the trigger in the notification guard, stamp the applied types
-- Commits on this branch: 1642
+- Commit: `7f18bf5b` — Incentives 3c-B: notifications (inbox, badge, phone alerts), three small migrations (#1083)
+- Commits on this branch: 1641
 - Pages (`page.tsx`): 222   API routes (`route.ts`): 243
 - Migrations: 519 (first `20260530_create_positions.sql`, latest `20270903000200_push_mute_list_sales_incentive.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1152   Enums: 0
@@ -14,8 +14,7 @@
 
 ## Latest 25 commits
 
-- `34c14a58` 2026-11-30 Incentives 3c-B: register the trigger in the notification guard, stamp the applied types
-- `dd2aa6fb` 2026-11-30 Incentives piece 3c-B: notifications (inbox, badge, phone alerts), three small migrations
+- `7f18bf5b` 2026-11-30 Incentives 3c-B: notifications (inbox, badge, phone alerts), three small migrations (#1083)
 - `7637302f` 2026-11-30 Docs: Incentives piece 3d merged (30 Nov 2026) (#1082)
 - `186448e3` 2026-11-30 Incentives 3d: the Team and pods screen (one function-only migration, applied) (#1081)
 - `baedd11f` 2026-11-30 Docs: Incentives piece 3c-A merged (30 Nov 2026) (#1080)
@@ -39,6 +38,7 @@
 - `2fb0b391` 2026-11-29 Docs: #1061 merged and live (2026-11-29 13:42 IST) (#1062)
 - `e1e993ed` 2026-11-29 Quotations: typing in one product no longer redraws all the others (#963 brought to main) (#1061)
 - `0d8ce39b` 2026-11-29 Docs: the database and hosting moved from Tokyo to Mumbai (29 Nov 2026) (#1060)
+- `68593b8d` 2026-11-29 DO NOT MERGE before the database move (Sun 29 Nov): server functions region Tokyo to Mumbai (hnd1 to bom1) (#1003)
 
 ## Pages by top-level area
 
