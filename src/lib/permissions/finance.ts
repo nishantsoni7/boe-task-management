@@ -120,6 +120,20 @@ export type FinanceCapabilities = {
    * refuses one. Owner decision 2026-10-29: only the owner.
    */
   canSeeFounderPayouts: boolean
+  /**
+   * May READ every expense in the company and view or download its bills: the
+   * protected `view_all_expenses` (20270904000000) or the wider `view_all`.
+   * Reading only. Editing or deleting somebody else's expense stays `manage`
+   * (canManageFinance), and holding this shows no payment.
+   */
+  canViewAllExpenses: boolean
+  /**
+   * Cash journeys is drawn for this person. True for everyone who can open Finance
+   * unless the restriction `hide_cash_journeys` (20270904000000) is ticked for
+   * them; an administrator is never hidden. A drawing rule: the database already
+   * limits an ordinary person to their own cash rows.
+   */
+  canSeeCashJourneys: boolean
 }
 
 export const NO_FINANCE_CAPABILITIES: FinanceCapabilities = {
@@ -138,6 +152,8 @@ export const NO_FINANCE_CAPABILITIES: FinanceCapabilities = {
   canReconcileBank: false,
   canReimburseExpenses: false,
   canSeeFounderPayouts: false,
+  canViewAllExpenses: false,
+  canSeeCashJourneys: false,
 }
 
 export function deriveFinanceCapabilities(
@@ -169,6 +185,8 @@ export function deriveFinanceCapabilities(
       canReconcileBank: true,
       canReimburseExpenses: true,
       canSeeFounderPayouts: holdsFounderPayouts,
+      canViewAllExpenses: true,
+      canSeeCashJourneys: true,
     }
   }
 
@@ -203,5 +221,7 @@ export function deriveFinanceCapabilities(
     canReconcileBank: withEntry('reconcile'),
     canReimburseExpenses: withEntry('reimburse') && withEntry('view_all'),
     canSeeFounderPayouts: canAccessFinanceModule && holdsFounderPayouts,
+    canViewAllExpenses: withEntry('view_all') || withEntry('view_all_expenses'),
+    canSeeCashJourneys: canAccessFinanceModule && !allowed('hide_cash_journeys'),
   }
 }

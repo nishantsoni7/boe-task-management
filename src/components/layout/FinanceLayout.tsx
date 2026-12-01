@@ -18,6 +18,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { activeFinanceNav, type FinanceNavKey } from '@/lib/navigation/moduleNav'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
+import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
 import { deriveFinanceCapabilities } from '@/lib/permissions/finance'
 import { ShellHomeLink, ShellNavLink, ShellRefreshButton } from './ModuleShellControls'
 import { SidebarPinButton, railShellClass, useSidebarPinned } from './RailControls'
@@ -123,6 +124,18 @@ export function FinanceLayout({
   // from the first frame instead of appearing when the page lands. Display only.
   const { profile: sessionProfile, role: sessionRole, permissionsByModule } = usePermissionContext()
   const financeCaps = deriveFinanceCapabilities(sessionRole, permissionsByModule.get('finance') ?? [])
+  // Cash journeys is drawn for everybody EXCEPT a person it was hidden from
+  // (finance.hide_cash_journeys). It follows the DISPLAYED person, so an
+  // administrator previewing that employee with View As sees what they see; outside
+  // a preview the subject is the signed-in user. Until the permissions have resolved
+  // it stays drawn, so nothing flickers away for the people who keep it. The
+  // open-handover BANNER below is deliberately not hidden: it is how somebody
+  // offered cash is told.
+  const displaySubject = useDisplaySubject()
+  const showCashJourneys = !displaySubject.ready || deriveFinanceCapabilities(
+    displaySubject.subjectRole,
+    displaySubject.subjectPermissionsByModule.get('finance') ?? [],
+  ).canSeeCashJourneys
   const canReconcileBank = financeCaps.canReconcileBank
   const canReimburseExpenses = financeCaps.canReimburseExpenses
   const canSeeFounderPayouts = financeCaps.canSeeFounderPayouts
@@ -235,8 +248,11 @@ export function FinanceLayout({
     ...(canReimburseExpenses
       ? [{ label: 'Reimbursements', path: REIMBURSEMENTS_PATH, icon: <HandCoins size={15} strokeWidth={1.8} />, key: 'reimbursements' as const }]
       : []),
-    // Cash handed between people, each needing acceptance. Open for everybody in Finance.
-    { label: 'Cash journeys', path: HANDOVERS_PATH, icon: <Wallet size={15} strokeWidth={1.8} />, key: 'handovers' as const, alertBadge: openHandovers.mine.length },
+    // Cash handed between people, each needing acceptance. Open for everybody in
+    // Finance except a person it was hidden from (finance.hide_cash_journeys).
+    ...(showCashJourneys
+      ? [{ label: 'Cash journeys', path: HANDOVERS_PATH, icon: <Wallet size={15} strokeWidth={1.8} />, key: 'handovers' as const, alertBadge: openHandovers.mine.length }]
+      : []),
     // The founders' own money. Absent (not disabled) without an explicit
     // finance.founder_payouts grant — being an admin is not enough.
     ...(canSeeFounderPayouts
@@ -376,16 +392,20 @@ export function FinanceLayout({
           <div className="boe-header-actions" style={{ flexWrap: 'wrap', flexShrink: 1 }}>
             <ModuleSwitchButton target="orders" />
             {actions}
-            <button type="button" className="boe-btn boe-btn-secondary boe-desktop-only" onClick={() => setHandoverOpen(true)}>
-              <Wallet size={15} strokeWidth={1.8} /> Hand over cash
-            </button>
+            {showCashJourneys && (
+              <button type="button" className="boe-btn boe-btn-secondary boe-desktop-only" onClick={() => setHandoverOpen(true)}>
+                <Wallet size={15} strokeWidth={1.8} /> Hand over cash
+              </button>
+            )}
             <ShellRefreshButton refreshing={refreshing} onRefresh={handleRefresh} />
             {/* ON A PHONE (owner, 2026-11-05) Hand over cash sits in the ⋯ menu,
                 so the header stays one row. */}
             <PhoneHeaderMenu
               label="More actions"
               items={[
-                { key: 'handover', label: 'Hand over cash', icon: <Wallet size={18} strokeWidth={1.8} />, onSelect: () => setHandoverOpen(true) },
+                ...(showCashJourneys
+                  ? [{ key: 'handover', label: 'Hand over cash', icon: <Wallet size={18} strokeWidth={1.8} />, onSelect: () => setHandoverOpen(true) }]
+                  : []),
                 ...(toOrders.visible ? [{ key: 'switch', label: toOrders.label, icon: <ArrowLeftRight size={18} strokeWidth={1.8} />, onSelect: () => router.push(toOrders.route) }] : []),
               ]}
             />
@@ -399,7 +419,7 @@ export function FinanceLayout({
               beside the money line (.boe-finance-notices). */}
           <div className="boe-finance-notices">
             <HandoverBanner />
-            <UnclosedFundsCard />
+            {showCashJourneys && <UnclosedFundsCard />}
           </div>
           {children}
         </div>

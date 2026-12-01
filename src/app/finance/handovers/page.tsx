@@ -56,6 +56,8 @@ import {
   useUnclosedFunds,
 } from '@/hooks/queries/useCashJourneys'
 import { useSignedInUserId, usePermissionContext } from '@/hooks/queries/usePermissionContext'
+import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
+import { deriveFinanceCapabilities } from '@/lib/permissions/finance'
 import { formatINR } from '@/lib/currency'
 import { formatDateTime, formatFullDate } from '@/lib/ui'
 import { paymentModeLabel } from '@/lib/finance/paymentEntry'
@@ -118,6 +120,12 @@ function CashJourneysView() {
   const queryClient = useQueryClient()
   const params = useSearchParams()
   const { role } = usePermissionContext()
+  // A person Cash journeys was hidden from (finance.hide_cash_journeys) is shown a
+  // refusal, and nothing below is even asked of the database for them. Like the
+  // sidebar entry it follows the DISPLAYED person, so View As previews it faithfully.
+  const displaySubject = useDisplaySubject()
+  const cashHidden = displaySubject.ready
+    && !deriveFinanceCapabilities(displaySubject.subjectRole, displaySubject.subjectPermissionsByModule.get('finance') ?? []).canSeeCashJourneys
 
   const initialView = params.get('view')
   const [board, setBoard] = useState<Board>(initialView === 'log' ? 'log' : 'payments')
@@ -127,8 +135,8 @@ function CashJourneysView() {
   const [query, setQuery] = useState('')
   const [handOverOpen, setHandOverOpen] = useState(false)
 
-  const unclosedQ = useUnclosedFunds(true)
-  const recordsQ = useTrackedPaymentRecords(true)
+  const unclosedQ = useUnclosedFunds(!cashHidden)
+  const recordsQ = useTrackedPaymentRecords(!cashHidden)
 
   // The records that are not in the unclosed list are the ones that may have
   // reached the company; their cash state is asked once both reads are in, so
@@ -163,6 +171,19 @@ function CashJourneysView() {
   }
 
   const pick = (v: PaymentView) => { setBoard('payments'); setView(v); if (v !== 'outside') setHolderFilter(null) }
+
+  if (cashHidden) {
+    return (
+      <FinanceLayout profile={null} title="Cash journeys" onSignOut={handleSignOut}>
+        <FinanceEmpty
+          icon="file"
+          role="alert"
+          title="Cash journeys is not available to you"
+          body="An administrator has turned this page off for your account."
+        />
+      </FinanceLayout>
+    )
+  }
 
   return (
     <FinanceLayout

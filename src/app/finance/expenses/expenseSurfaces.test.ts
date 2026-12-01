@@ -3883,12 +3883,18 @@ describe('REGRESSION — the existing Finance and Orders surfaces are unchanged'
                           'export', 'manage', 'delete', 'allocate', 'allocate_correct']) {
       assert.ok(perms.includes(`'${action}'`), `finance.${action} is still derived`)
     }
-    // The one capability expenses have of their own is the reimbursement door
-    // (finance.reimburse, 20270403000000); everything else reuses view, create
-    // and manage.
-    const withoutReimburse = perms.split('\n').filter(line => !/reimburse/i.test(line)).join('\n')
-    assert.equal(/expense/i.test(withoutReimburse), false,
-      'expenses introduce no Finance capability of their own besides reimburse — they reuse view, create and manage')
+    // The two capabilities expenses have of their own are the reimbursement door
+    // (finance.reimburse, 20270403000000) and company-wide READING of expenses
+    // (finance.view_all_expenses, 20270904000000, which edits and deletes nothing);
+    // everything else reuses view, create and manage. Prose is not a capability,
+    // so comments are stripped before the search.
+    for (const action of ['view_all_expenses', 'hide_cash_journeys']) {
+      assert.ok(perms.includes(`'${action}'`), `finance.${action} is derived`)
+    }
+    const code = perms.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+    const withoutSanctioned = code.split('\n').filter(line => !/reimburse|view_all_expenses|ViewAllExpenses/i.test(line)).join('\n')
+    assert.equal(/expense/i.test(withoutSanctioned), false,
+      'expenses introduce no Finance capability of their own besides reimburse and view_all_expenses — they reuse view, create and manage')
   })
 
   test('the expense tables are referenced by nothing outside the expense feature', () => {

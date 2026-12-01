@@ -135,6 +135,8 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     },
     authorities: {
       view_all: { label: 'See all company payments', meaning: 'Every payment, request and bank line in the company.' },
+      view_all_expenses: { label: 'See all company expenses', meaning: 'Every expense in the company, with its bills to view and download. Reading only: nobody’s expense can be edited or deleted with it, and no payments are shown.' },
+      hide_cash_journeys: { label: 'Hide Cash journeys', meaning: 'Takes Cash journeys off this person’s Finance menu and closes the page and the Hand over cash button. Administrators are never hidden.' },
       allocate: { label: 'Allocate payments', meaning: 'Decide which PI or Order a verified payment belongs to.' },
       allocate_correct: { label: 'Correct allocations', meaning: 'Move or undo an allocation that has already been recorded.' },
       verify_own_payment: { label: 'Verify own payments', meaning: 'Record and verify a payment in one step, and decide payments they recorded themselves.' },

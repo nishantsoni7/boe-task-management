@@ -297,6 +297,13 @@ describe('the acceptance conditions, as capabilities', () => {
     const finance = deriveFinanceCapabilities('member', perms('finance', ['view']))
     for (const [name, value] of Object.entries(finance)) {
       if (name === 'canAccessFinanceModule') continue
+      // Cash journeys is a MENU entry drawn for everybody who can open Finance, not
+      // a control that changes anything; only the restriction hide_cash_journeys
+      // removes it (20270904000000).
+      if (name === 'canSeeCashJourneys') {
+        assert.equal(value, true, 'a Viewer keeps Cash journeys unless it was hidden from them')
+        continue
+      }
       assert.equal(value, false, `Viewer must not hold ${name}`)
     }
     const orders = deriveOrdersCapabilities('member', perms('orders', ['view']))

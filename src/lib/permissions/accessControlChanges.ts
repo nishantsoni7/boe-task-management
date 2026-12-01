@@ -191,6 +191,8 @@ export const PROTECTED_ACTION_WORDS: Record<string, string> = {
   verify_own_payment:        'Record and verify own payments in one step',
   reconcile:                 'Upload bank statements and match them to payments',
   reimburse:                 'Reimburse staff expenses and see all reimbursements',
+  view_all_expenses:         'See every company expense and its bills (reading only)',
+  hide_cash_journeys:        'Hide Cash journeys from this person',
 }
 
 /** `view_all` means something different in Orders, Finance and Performance. */
