@@ -178,7 +178,9 @@ describe('the marker is for reconcilers only, and a decision goes through its ow
       }
       assert.ok(!/\.(insert|update|delete|upsert)\(/.test(src), `${f} writes a table directly`)
       for (const m of src.matchAll(/\.rpc\('([a-z_]+)'/g)) {
-        assert.ok(['link_bank_line_to_payment', 'verify_payment_with_bank', 'verify_payment_bank_check_pending', 'dismiss_bank_match', 'restore_bank_match', 'search_bank_unmatched', 'finance_bank_check_pending'].includes(m[1]), m[1])
+        // switch_payment_bank_account (20270905000000) is the ONE edit this window may make: payment_mode, between the
+        // two HDFC accounts, on a pending payment, for a holder of finance.reconcile and finance.approve. Nothing wider.
+        assert.ok(['link_bank_line_to_payment', 'verify_payment_with_bank', 'verify_payment_bank_check_pending', 'dismiss_bank_match', 'restore_bank_match', 'search_bank_unmatched', 'finance_bank_check_pending', 'switch_payment_bank_account'].includes(m[1]), m[1])
       }
     }
   })

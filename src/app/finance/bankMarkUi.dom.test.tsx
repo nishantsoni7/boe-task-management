@@ -36,8 +36,9 @@ const other = (over: Partial<MarkLine> = {}) => credit({
 const COVER = { hdfc: { first: '2026-09-01', last: '2026-10-28' } }
 const markFor = (p: MarkPayment, lines: MarkLine[], links: MarkLink[] = []): BankMark => deriveBankMarks([p], links, lines, COVER).get(p.id)!
 
-function open(p: MarkPayment, mark: BankMark | undefined, opts: { canVerify?: boolean; urgent?: boolean; refuse?: string; label?: string; failed?: boolean; found?: unknown[]; searchFails?: boolean } = {}) {
+function open(p: MarkPayment, mark: BankMark | undefined, opts: { canVerify?: boolean; urgent?: boolean; refuse?: string; label?: string; failed?: boolean; found?: unknown[]; searchFails?: boolean; canMove?: boolean } = {}) {
   const sent: { fn: string; args: unknown }[] = []
+  const moved: string[] = []
   let verified = 0
   let changed = 0
   const supabase = {
@@ -58,10 +59,11 @@ function open(p: MarkPayment, mark: BankMark | undefined, opts: { canVerify?: bo
       confirmLabel={opts.label}
       onChanged={() => { changed++ }}
       onVerified={() => { verified++ }}
+      onAccountChanged={opts.canMove ? a => { moved.push(a) } : undefined}
     />,
   )
   cleanup = () => ui.unmount()
-  return { ui, sent, verified: () => verified, changed: () => changed }
+  return { ui, sent, moved, verified: () => verified, changed: () => changed }
 }
 
 const primary = (ui: ReturnType<typeof open>['ui']) => ui.all('.boe-btn-primary').map(b => (b.textContent ?? '').trim())
@@ -152,6 +154,52 @@ describe('a credit that does not plainly fit never gets the red button', () => {
     const { ui } = open(p, markFor(p, [credit()]))
     assert.ok(ui.text().includes("correct the payment's account first"))
     assert.equal(ui.all('button').filter(b => /Verify|anyway/.test(b.textContent ?? '')).length, 0)
+  })
+})
+
+describe('moving the payment to the credit’s HDFC account', () => {
+  const wrong = () => pay({ payment_mode: 'hdfc_sec' })
+  const inPri = () => markFor(wrong(), [credit()])
+
+  test('the credit is in the other account: one button, and pressing it sends only the account and tells the page', async () => {
+    const { ui, sent, moved } = open(wrong(), inPri(), { canMove: true })
+    assert.ok(ui.text().includes('To use it, change the payment to that account.'))
+    assert.equal(ui.all('button').filter(b => /Verify|anyway/.test(b.textContent ?? '')).length, 0)
+    ui.click(ui.button('Change this payment to HDFC PRI'))
+    await ui.settle()
+    assert.deepEqual(sent, [{ fn: 'switch_payment_bank_account', args: { p_payment_id: 'P1', p_account: 'hdfc' } }])
+    assert.deepEqual(moved, ['hdfc'])
+  })
+
+  test('nobody is offered the move who may not decide this payment, or where the page does not allow it', () => {
+    const a = open(wrong(), inPri(), { canMove: true, canVerify: false })
+    assert.equal(a.ui.all('button').filter(b => /Change this payment/.test(b.textContent ?? '')).length, 0)
+    assert.ok(a.ui.text().includes("correct the payment's account first"))
+    a.ui.unmount(); cleanup = null
+    const b = open(wrong(), inPri())
+    assert.equal(b.ui.all('button').filter(x => /Change this payment/.test(x.textContent ?? '')).length, 0)
+  })
+
+  test('a credit already in the payment’s account has no such button', () => {
+    const p = pay()
+    const { ui } = open(p, markFor(p, [credit()]), { canMove: true })
+    assert.equal(ui.all('button').filter(b => /Change this payment/.test(b.textContent ?? '')).length, 0)
+  })
+
+  test('a refusal is said in words, the buttons come back, and the page is not told', async () => {
+    const { ui, moved } = open(wrong(), inPri(), { canMove: true, refuse: 'BANK_PAYMENT_HAS_LINKS: this payment is linked' })
+    ui.click(ui.button('Change this payment to HDFC PRI'))
+    await ui.settle()
+    assert.match(ui.one('[role="alert"]').textContent ?? '', /Unlink that credit on Bank Statements first/)
+    assert.equal(ui.button('Change this payment to HDFC PRI').hasAttribute('disabled'), false)
+    assert.deepEqual(moved, [])
+  })
+
+  test('a payment that is no longer waiting says so', async () => {
+    const { ui } = open(wrong(), inPri(), { canMove: true, refuse: 'BANK_PAYMENT_NOT_PENDING: only a payment waiting' })
+    ui.click(ui.button('Change this payment to HDFC PRI'))
+    await ui.settle()
+    assert.match(ui.one('[role="alert"]').textContent ?? '', /no longer waiting for Finance/)
   })
 })
 
@@ -329,6 +377,16 @@ describe('searching by hand', () => {
     ui.click(ui.button('Compare'))
     assert.ok(ui.text().includes("correct the payment's account first"))
     assert.equal(ui.all('button').filter(b => /Verify|anyway/.test(b.textContent ?? '')).length, 0)
+  })
+
+  test('a credit picked in the other account offers the move too, in the payment’s own words', async () => {
+    const { ui, sent, moved } = open(pay(), { kind: 'none' }, { found: [row({ account: 'hdfc_sec' })], canMove: true })
+    await search(ui, 'sample')
+    ui.click(ui.button('Compare'))
+    ui.click(ui.button('Change this payment to HDFC SEC'))
+    await ui.settle()
+    assert.deepEqual(sent.filter(s => s.fn !== 'search_bank_unmatched'), [{ fn: 'switch_payment_bank_account', args: { p_payment_id: 'P1', p_account: 'hdfc_sec' } }])
+    assert.deepEqual(moved, ['hdfc_sec'])
   })
 
   test('a credit answered Not this one earlier is marked, and can still be picked', async () => {
