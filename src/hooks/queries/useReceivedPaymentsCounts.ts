@@ -70,10 +70,17 @@ const PENDING: ReceivedPaymentsCounts = {
   all: undefined, orders: undefined, pi_drafts: undefined, available: undefined,
 }
 
+/**
+ * `enabled` false holds the read back (2026-12-01): the sidebar of a page that is still loading asks
+ * for nothing, so these counts, the slowest reads a Finance page makes, do not run beside the page's
+ * own first reads. Until the read has run the counts are `undefined`, which draws no badge.
+ */
 export function useReceivedPaymentsCounts(
   views: readonly PaymentView[] = PAYMENT_VIEWS,
+  enabled = true,
 ): ReceivedPaymentsCounts {
   const { data } = useQuery({
+    enabled,
     queryKey: [...RECEIVED_PAYMENTS_COUNTS_KEY, ...views],
     queryFn: async () => {
       const supabase = createClient()

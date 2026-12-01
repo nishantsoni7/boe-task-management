@@ -46,3 +46,60 @@ describe('the first group of reads', () => {
     assert.match(PAGE, /const reload = async \(\) => \{[\s\S]*?await Promise\.all\(\[loadRequests\(cutoffIso\), loadCounts\(cutoffIso\)\]\)/)
   })
 })
+
+// THE PENDING TAB'S BANK READS START BESIDE THE LIST, AND THE SIDEBAR'S COUNTS WAIT FOR THE PAGE (2026-12-01).
+//
+// On the live page, for a person who holds Bank statements, the reads ran as a chain: the list, THEN (once
+// `caps` was set from the rows landing) every pending payment and the bank-check list, THEN the links, the
+// credits, the dismissals and four statement-date reads. The first of those steps did not need the list: the
+// permissions it waited for were already resolved by the ModuleGuard. And the sidebar's Confirmed Payments
+// counts, the slowest reads of the page, started with the loading frame, beside the list.
+describe('the bank reads of Pending', () => {
+  const EFFECT = PAGE.slice(
+    PAGE.indexOf('// Every pending payment, and what is still waiting for its bank credit.'),
+    PAGE.indexOf('useEffect(() => {\n    if (!caps.canReconcileBank || !detailRequest'),
+  )
+
+  test('wait for the permissions the guard resolved, not for the rows to land', () => {
+    assert.ok(EFFECT.length > 500, 'the effect was found')
+    assert.match(EFFECT, /if \(!canReadBankEarly \|\| activeTab !== 'pending'\) return/)
+    assert.equal(/caps\./.test(EFFECT), false, 'the effect does not read `caps`, which is set after the first rows land')
+    assert.match(PAGE, /const canReadBankEarly = deriveFinanceCapabilities\(sessionProfile\?\.role, permissionsByModule\.get\('finance'\) \?\? \[\]\)\.canReconcileBank/)
+  })
+
+  test('it is the same derivation `caps` gets, so nobody reads the bank who could not before', () => {
+    assert.match(INIT, /setCaps\(deriveFinanceCapabilities\(me\?\.role, financePerms\)\)/)
+    assert.match(INIT, /const me = sessionProfile/)
+    assert.match(INIT, /permissionsByModule\.get\('finance'\) \?\? \[\]/)
+  })
+
+  test('the statement dates start first and both lookups share the one answer', () => {
+    const coverageAt = EFFECT.indexOf('const coverage = loadBankCoverage(supabase)')
+    assert.ok(coverageAt > 0, 'the coverage read starts in the effect')
+    assert.ok(coverageAt < EFFECT.indexOf('loadPendingBankPayments(supabase)'))
+    assert.match(EFFECT, /loadBankState\(supabase, rows, coverage\)/)
+    assert.match(EFFECT, /\}\)\), coverage\)/, 'the bank-check marks get it too')
+    assert.match(EFFECT, /coverage\.catch\(\(\) => undefined\)/, 'a failure is marked seen where it starts; each lookup still awaits it')
+  })
+
+  test('a refresh and a tab change still read again', () => {
+    assert.match(EFFECT, /\}, \[canReadBankEarly, activeTab, bankReload, supabase\]\)/)
+  })
+})
+
+describe('the sidebar counts of a loading Finance page', () => {
+  const read = (p: string) => readFileSync(join(__dirname, '..', '..', '..', p), 'utf8').replace(/\r/g, '')
+
+  test('the loading frame holds them back and the real page asks for them', () => {
+    assert.match(read('src/components/layout/ModuleRouteFallback.tsx'), /<FinanceLayout profile=\{null\} title=\{title\} onSignOut=\{signOut\} holdCounts>/)
+    const layout = read('src/components/layout/FinanceLayout.tsx')
+    assert.match(layout, /holdCounts = false,/)
+    assert.match(layout, /useReceivedPaymentsCounts\(financeCaps\.canAllocatePayment \? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS, !holdCounts\)/)
+    assert.match(read('src/hooks/queries/useReceivedPaymentsCounts.ts'), /enabled = true,[\s\S]*?useQuery\(\{\s*enabled,/)
+  })
+
+  test('the Payment Requests page draws its real layout without holding them', () => {
+    assert.equal(/<FinanceLayout[^>]*holdCounts/.test(PAGE), false)
+    assert.match(PAGE, /if \(pageLoading\) return <FinanceRouteFallback \/>/)
+  })
+})

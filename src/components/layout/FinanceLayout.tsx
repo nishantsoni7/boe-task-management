@@ -97,6 +97,11 @@ type FinanceLayoutProps = {
   actions?: React.ReactNode
   onSignOut: () => void
   onRefresh?: () => Promise<void>
+  /**
+   * True only for the loading frame (FinanceRouteFallback): the sidebar's Confirmed Payments count is
+   * not read until the real page has mounted, so it does not run beside the page's own first reads.
+   */
+  holdCounts?: boolean
   children: React.ReactNode
 }
 
@@ -107,6 +112,7 @@ export function FinanceLayout({
   actions,
   onSignOut,
   onRefresh,
+  holdCounts = false,
   children,
 }: FinanceLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -151,7 +157,7 @@ export function FinanceLayout({
   // Neutral volume count for the Confirmed Payments entry. Not an unread
   // count: opening the page never changes it.
   // Only "all" is drawn, so only "all" is counted — one head query, not four.
-  const receivedCounts = useReceivedPaymentsCounts(financeCaps.canAllocatePayment ? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS)
+  const receivedCounts = useReceivedPaymentsCounts(financeCaps.canAllocatePayment ? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS, !holdCounts)
 
   const handleRefresh = useCallback(async () => {
     if (refreshing) return

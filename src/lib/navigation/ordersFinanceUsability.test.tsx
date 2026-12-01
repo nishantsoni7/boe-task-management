@@ -307,7 +307,8 @@ describe('a re-read never throws away what the reader has', () => {
   })
 
   test('the sidebar counts only the badges it draws: one for everybody, one more for an allocator', () => {
-    assert.ok(code(FINANCE_LAYOUT).includes('useReceivedPaymentsCounts(financeCaps.canAllocatePayment ? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS)'))
+    // (2026-12-01: a second argument, `!holdCounts`, keeps the loading frame from reading them.)
+    assert.ok(code(FINANCE_LAYOUT).includes('useReceivedPaymentsCounts(financeCaps.canAllocatePayment ? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS, !holdCounts)'))
   })
 
   test('Delete all notifications asks first, like the per-task delete beside it', () => {

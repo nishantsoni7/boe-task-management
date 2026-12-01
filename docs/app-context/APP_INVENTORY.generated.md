@@ -5,16 +5,20 @@
 
 ## Snapshot
 
-- Commit: `3f202b29` — Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window
-- Commits on this branch: 1644
+- Commit: `74d83876` — Docs: migration 20270905000000 applied to production (1 Dec 2026 16:37 IST)
+- Commits on this branch: 1648
 - Pages (`page.tsx`): 222   API routes (`route.ts`): 243
 - Migrations: 521 (first `20260530_create_positions.sql`, latest `20270905000000_finance_switch_payment_bank_account.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1153   Enums: 0
-- Test files: 982   Next.js 16.2.6, React 19.2.4
+- Test files: 983   Next.js 16.2.6, React 19.2.4
 
 ## Latest 25 commits
 
+- `74d83876` 2026-12-01 Docs: migration 20270905000000 applied to production (1 Dec 2026 16:37 IST)
+- `0036c99a` 2026-12-01 Merge remote-tracking branch 'origin/main' into fix/match-modal-correct-account
 - `3f202b29` 2026-12-01 Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window
+- `182dca32` 2026-12-01 Modules: the default big blocks fill up to four (#1087)
+- `73db9703` 2026-12-01 Docs: Finance View All Expenses and Hide Cash journeys merged, migration applied (1 Dec 2026) (#1086)
 - `f01b0326` 2026-12-01 Finance: View All Expenses and Hide Cash journeys, two per-person options (#1085)
 - `ffdc46cb` 2026-12-01 Docs: Incentives piece 3c-B merged (30 Nov 2026) (#1084)
 - `7f18bf5b` 2026-11-30 Incentives 3c-B: notifications (inbox, badge, phone alerts), three small migrations (#1083)
@@ -35,10 +39,6 @@
 - `fdf4101d` 2026-11-29 Pricing: a long list in the Save box scrolls inside it (no SQL) (#1068)
 - `6d379e44` 2026-11-29 Pricing: a taught row can follow an entry of Rates, and a quotation's taught price follows today's rates (#1065)
 - `43b85f6c` 2026-11-29 Docs: #1064 merged and live (2026-11-29 14:45 IST), the owner's 19 standards saved (#1067)
-- `aaba21fc` 2026-11-29 Pricing: the Save box on Standards and Rates is no longer cut off (no SQL) (#1064)
-- `0feb66df` 2026-11-29 Docs: #1063 merged and live (2026-11-29 14:17 IST) (#1066)
-- `9c36be4b` 2026-11-29 Pricing: each page in the left menu has its own icon (#1063)
-- `2fb0b391` 2026-11-29 Docs: #1061 merged and live (2026-11-29 13:42 IST) (#1062)
 
 ## Pages by top-level area
 
@@ -158,7 +158,7 @@
 - `src/lib/dayClose` — 7 source, 7 test
 - `src/lib/errors` — 1 source, 1 test
 - `src/lib/exhibitionLeads` — 19 source, 9 test
-- `src/lib/finance` — 60 source, 77 test
+- `src/lib/finance` — 60 source, 78 test
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 15 source, 9 test
