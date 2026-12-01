@@ -4,6 +4,13 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-12-01 — Modules launcher: the default big blocks fill up to four (PR pending, no SQL) · migrations none
+
+- **Why.** Owner, 1 Dec 2026, looking at a View As launcher: somebody with only four modules visible should see all four as big blocks, and extra modules should go in the bottom part. The default four were fixed as Task, Order, Finance and Sales, so somebody without Sales had three big blocks and Assets & Access sat under "All modules".
+- **What.** `defaultBigModuleKeys` (`src/lib/modules/moduleOrder.ts`) returns the default four first and then the next modules in canonical order, never more than four. The launcher uses it when nobody has chosen big blocks, in View As, and for Edit order's Reset. Four modules or fewer: all big, no "All modules" section. More than four: four big, the rest below.
+- **Not changed.** A saved choice (including "no big blocks") is read exactly as before. No SQL, no permission change: the list it picks from is still the gated list.
+- **Tests.** `launcherBigBlocks.test.ts` (five new cases on the fill rule), `moduleCardSurface.test.ts` and the Reset assertion follow the new wiring. Dossier `08-platform-core.md`, `01_APP_CONTEXT.md` row 08.
+
 ## 2026-11-30 — Sales Incentives: piece 3c-B, notifications (PR #1083, merged 18:58 IST; three small migrations, all APPLIED 30 Nov) · migrations `20270903000000_incentive_notification_types` (applied 2026-11-30 18:31 IST), `20270903000100_incentive_notifications` and `20270903000200_push_mute_list_sales_incentive` (applied 2026-11-30 18:47 IST)
 
 - **Why.** Owner, 30 Nov 2026: "Yes, plan it", then "Yes, build it". A senior who never opens the module would not know a junior is waiting for their answer, and a salesperson would not know their note was returned or approved (with no fixed pay day, the approval is the cue to ask for payment).

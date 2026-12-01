@@ -86,11 +86,30 @@ export const MAX_STORED_MODULE_KEYS = 64
 export const MAX_BIG_MODULES = 4
 
 /**
- * The big blocks until somebody chooses: what they have never changed. A key here
- * selects a card only when this person may open that module, so somebody without
- * Sales simply has three.
+ * The modules that come first among the big blocks until somebody chooses. A key
+ * here selects a card only when this person may open that module; the places it
+ * leaves empty are filled by `defaultBigModuleKeys`, so nobody is left with
+ * fewer than four big blocks while they have the modules for four.
  */
 export const DEFAULT_BIG_MODULE_KEYS: readonly string[] = ['tasks', 'orders', 'finance', 'sales']
+
+/**
+ * The big blocks until somebody chooses (owner, 2026-12-01): up to four cards of
+ * the gated list, DEFAULT_BIG_MODULE_KEYS first, then the next cards in the
+ * application's own order until there are four. Somebody with four modules or
+ * fewer therefore sees every one of them big and nothing below; somebody with
+ * more has four and the rest follow.
+ *
+ * TAKEN FROM THE CANONICAL ORDER, NOT THE PERSON'S ARRANGEMENT, so moving a card
+ * in Edit order does not quietly change which card is a default big block.
+ * Like everything here it can only pick from the cards it is given.
+ */
+export function defaultBigModuleKeys(canonical: readonly OrderableModule[]): string[] {
+  const keys = canonical.map(mod => mod.key)
+  const preferred = keys.filter(key => DEFAULT_BIG_MODULE_KEYS.includes(key))
+  const others = keys.filter(key => !DEFAULT_BIG_MODULE_KEYS.includes(key))
+  return [...preferred, ...others].slice(0, MAX_BIG_MODULES)
+}
 
 // ── Reading what was stored ──────────────────────────────────────────────────
 
