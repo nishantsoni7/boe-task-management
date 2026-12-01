@@ -1155,6 +1155,12 @@ function FinancePageInner() {
                 && !isOwnPaymentDecision(detailRequest.submitted_by, userId, caps.canDecideOwnPayment)}
               canVerifyUrgent={isAdmin && detailRequest.status === 'pending_approval'}
               onChanged={() => setBankReload(n => n + 1)}
+              // The window stays open: the payment is now in the credit's account, so the bank is read again for it.
+              onAccountChanged={account => {
+                setDetailMark(null)
+                setDetailRequest(r => (r ? { ...r, payment_mode: account } : r))
+                refreshAfterMutation()
+              }}
               onVerified={() => {
                 announcePaymentVerified(detailRequest)
                 setDetailRequest(null)

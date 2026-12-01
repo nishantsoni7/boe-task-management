@@ -315,6 +315,8 @@ export function bankVerifyRefusal(message: string | null | undefined): string | 
   if (m.includes('BANK_PAYMENT_OVER_LINKED')) return 'This payment is already fully linked to bank credits. Unlink one on Bank Statements first.'
   if (m.includes('BANK_LINE_OVER_LINKED')) return 'That bank credit is already used by another payment. If this is the same money, this payment is a duplicate.'
   if (m.includes('BANK_ACCOUNT_DIFFERS')) return 'That credit is in the other HDFC account. Correct the payment first.'
+  if (m.includes('BANK_PAYMENT_HAS_LINKS')) return 'This payment is linked to a credit in the account it would leave. Unlink that credit on Bank Statements first.'
+  if (m.includes('BANK_PAYMENT_NOT_PENDING')) return 'This payment is no longer waiting for Finance, so its account cannot be changed here. Close this window and open it again.'
   if (m.includes('BANK_LINE_CLASSIFIED')) return 'That credit is marked as an old order or not customer money. Remove the mark first.'
   if (m.includes('BANK_CHECK_PENDING_ADMIN_ONLY')) return 'Only an admin may verify a payment before its bank credit is seen.'
   if (m.includes('BANK_REASON_REQUIRED')) return 'Say why this cannot wait.'

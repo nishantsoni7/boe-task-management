@@ -17,7 +17,7 @@ import { useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { formatMoney, paymentModeLabel } from '@/lib/finance/piPaymentView'
-import { BANK_ACCOUNT_LABEL, bankLineId } from '@/lib/finance/bankStatement'
+import { BANK_ACCOUNT_LABEL, bankLineId, type BankAccountKey } from '@/lib/finance/bankStatement'
 import { amountsClose, payerFromNarration } from '@/lib/finance/bankMatching'
 import { toPaise } from '@/lib/finance/bankMoney'
 import {
@@ -69,7 +69,7 @@ export function PiWaitingChip() {
 
 type PanelPayment = DuplicatePayment
 
-function CreditCard({ payment, credit, remaining, best, canVerify, confirmLabel, busy, onVerify, onLink, onReject, onBack, onSearch }: {
+function CreditCard({ payment, credit, remaining, best, canVerify, confirmLabel, busy, onVerify, onLink, onSwitchAccount, onReject, onBack, onSearch }: {
   payment: PanelPayment
   credit: BankCandidate
   /** What this payment still needs covered. */
@@ -81,6 +81,8 @@ function CreditCard({ payment, credit, remaining, best, canVerify, confirmLabel,
   busy: boolean
   onVerify: () => void
   onLink: () => void
+  /** Move the payment to this credit's HDFC account. Absent where the payment may not be moved. */
+  onSwitchAccount?: () => void
   /** Not this one. Absent for a credit picked in the search. */
   onReject?: () => void
   /** Back to the search results, for a credit picked there. */
@@ -119,8 +121,11 @@ function CreditCard({ payment, credit, remaining, best, canVerify, confirmLabel,
       {nameDiffers(credit, payment.client_name) && <p className="fin-muted" style={{ fontSize: 13, margin: 0 }}>The name is different. That is normal when the client&apos;s company pays.</p>}
       {leftOver > 0 && <p className="fin-muted" style={{ fontSize: 13, margin: 0 }}>This links {formatMoney(remaining)}. The other {formatMoney(leftOver)} of this credit stays free for another payment.</p>}
       {short && <p className="fin-muted" style={{ fontSize: 12, margin: 0 }}>If the bank amount is right, edit this payment to {formatMoney(bankAmount)}, then verify it.</p>}
-      {!credit.sameAccount && <p className="fin-muted" style={{ fontSize: 12, margin: 0 }}>This credit is in {BANK_ACCOUNT_LABEL[credit.account]}. To use it, correct the payment&apos;s account first.</p>}
+      {!credit.sameAccount && <p className="fin-muted" style={{ fontSize: 12, margin: 0 }}>This credit is in {BANK_ACCOUNT_LABEL[credit.account]}. To use it, {onSwitchAccount ? 'change the payment to that account.' : "correct the payment's account first."}</p>}
       <div className="bank-compare-actions">
+        {!credit.sameAccount && onSwitchAccount && (
+          <button className="boe-btn boe-btn-ghost" disabled={busy} onClick={onSwitchAccount}>Change this payment to {BANK_ACCOUNT_LABEL[credit.account]}</button>
+        )}
         {credit.sameAccount && (
           !canVerify ? (
             <button className="boe-btn boe-btn-ghost" disabled={busy} onClick={onLink}>{confirmLabel}</button>
@@ -211,7 +216,7 @@ function BankSearch({ supabase, payment, need, dismissed, onPick }: {
 }
 
 /** What the bank shows for this payment, and where an HDFC payment is verified. */
-export function BankMatchPanel({ supabase, payment, mark, markFailed = false, canVerify, canVerifyUrgent, confirmLabel = 'Link', onChanged, onReread, onVerified, onMerged }: {
+export function BankMatchPanel({ supabase, payment, mark, markFailed = false, canVerify, canVerifyUrgent, confirmLabel = 'Link', onChanged, onReread, onVerified, onMerged, onAccountChanged }: {
   supabase: SupabaseClient
   payment: PanelPayment
   /** Undefined while it is being read. */
@@ -233,6 +238,12 @@ export function BankMatchPanel({ supabase, payment, mark, markFailed = false, ca
    * Absent where merging is not offered (the Bank check pending list, whose payments are verified).
    */
   onMerged?: (result: MergeResult) => void
+  /**
+   * The payment was moved to the other HDFC account (switch_payment_bank_account). The page puts the
+   * new account on its copy of the payment, which reads the bank again. Absent where the payment
+   * may not be moved (the Bank check pending list, whose payments are already verified): no button.
+   */
+  onAccountChanged?: (account: BankAccountKey) => void
 }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -321,6 +332,17 @@ export function BankMatchPanel({ supabase, payment, mark, markFailed = false, ca
     reread()
   }
 
+  // Only the person who may decide this payment moves it; the database asks for the same.
+  const switchAccount = async (account: BankAccountKey) => {
+    setBusy(account)
+    setError(null)
+    const { error: err } = await supabase.rpc('switch_payment_bank_account', { p_payment_id: payment.id, p_account: account })
+    if (err) { refused(err.message, 'The account could not be changed. Try again.'); return }
+    setBusy(null)
+    onAccountChanged?.(account)
+  }
+  const mayMove = canVerify && !!onAccountChanged
+
   const verifyUrgent = async () => {
     setBusy('urgent')
     setError(null)
@@ -361,11 +383,13 @@ export function BankMatchPanel({ supabase, payment, mark, markFailed = false, ca
 
       {picked ? (
         <CreditCard key={picked.lineId} payment={payment} credit={searchCandidate(payment, need, picked)} remaining={need} best canVerify={canVerify}
-          confirmLabel={confirmLabel} busy={busy !== null} onVerify={() => verify([picked.lineId])} onLink={() => link(picked.lineId)} onBack={() => setPicked(null)} />
+          confirmLabel={confirmLabel} busy={busy !== null} onVerify={() => verify([picked.lineId])} onLink={() => link(picked.lineId)}
+          onSwitchAccount={mayMove ? () => switchAccount(picked.account) : undefined} onBack={() => setPicked(null)} />
       ) : focused && !searching && (
         <>
           <CreditCard key={focused.lineId} payment={payment} credit={focused} remaining={remaining} best={focused === candidates[0]} canVerify={canVerify}
             confirmLabel={confirmLabel} busy={busy !== null} onVerify={() => verify([focused.lineId])} onLink={() => link(focused.lineId)}
+            onSwitchAccount={mayMove ? () => switchAccount(focused.account) : undefined}
             onReject={() => reject(focused.lineId)} onSearch={() => setSearching(true)} />
           {others.length > 0 && (
             <div className="bank-others">
