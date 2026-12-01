@@ -1408,7 +1408,7 @@ describe('the applied migrations are frozen', () => {
       '20270903000200_push_mute_list_sales_incentive.sql',
       // Finance: two per-person options (two permission rows deny-by-default, one new read policy on expenses and can_view_expense() re-emitted with one more OR; no table, column or row change; applied 1 Dec 2026).
       '20270904000000_finance_view_all_expenses_and_hide_cash_journeys.sql',
-      // Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window (one new function, the history's event list widened by one value; no table, column or row change; NOT APPLIED).
+      // Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window (one new function, the history's event list widened by one value; no table, column or row change; APPLIED 2026-12-01 16:37 IST).
       '20270905000000_finance_switch_payment_bank_account.sql',
     ])
   })
@@ -2029,7 +2029,7 @@ describe('the applied migrations are frozen', () => {
       '20270903000200_push_mute_list_sales_incentive.sql',
       // Finance: two per-person options (two permission rows deny-by-default, one new read policy on expenses and can_view_expense() re-emitted with one more OR; no table, column or row change; applied 1 Dec 2026).
       '20270904000000_finance_view_all_expenses_and_hide_cash_journeys.sql',
-      // Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window (one new function, the history's event list widened by one value; no table, column or row change; NOT APPLIED).
+      // Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window (one new function, the history's event list widened by one value; no table, column or row change; APPLIED 2026-12-01 16:37 IST).
       '20270905000000_finance_switch_payment_bank_account.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
