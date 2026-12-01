@@ -104,7 +104,7 @@ Registered modules and actions (`src/lib/permissions/modules.ts`, verified):
 | showroom_qr | view, create, edit, manage |
 | employee_records | view, create, edit, delete, export, manage, admin |
 | performance | view, create, edit, export, manage, view_team, view_all |
-| finance | view, create, edit, delete, approve, export, manage, view_all, allocate, allocate_correct, verify_own_payment |
+| finance | view, create, edit, delete, approve, export, manage, view_all, allocate, allocate_correct, verify_own_payment, view_all_expenses, hide_cash_journeys (both protected, 20270904000000; the second is a restriction) |
 | meetings | view, create, edit, delete, export, manage |
 | customer_review_requests | use, verify (no `view`; key kept because grants are written against it) |
 | orders | view, create, edit, delete, export, manage, approve_order, approve_advance_exception, align_production, view_pi_commission, view_all, train_customize_image, view_payment_plan, edit_payment_plan |

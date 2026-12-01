@@ -230,6 +230,18 @@ registerModule({
     // branch, so an administrator holds it only when granted. Seeded for the
     // owner account alone. Registered by 20270501000000.
     { actionKey: 'founder_payouts', displayName: "Founders' Payouts" },
+    // Company-wide sight of every EXPENSE and its bills (view and download), and
+    // nothing else: no payment, request, bank line or cash total, and no right to
+    // edit or delete anybody's expense (that stays `manage`). Narrower than
+    // `view_all`, which already reads expenses too. Protected; needs `view`.
+    // Registered by 20270904000000.
+    { actionKey: 'view_all_expenses', displayName: 'View All Expenses' },
+    // A RESTRICTION, not a grant: ticked for one person it takes Cash journeys off
+    // their Finance menu, closes the page and removes the Hand over cash button.
+    // Read by the app only; the database needs no door because it already limits
+    // an ordinary person to their own cash rows. Administrators are never hidden.
+    // Protected, so no access level ever sets it. Registered by 20270904000000.
+    { actionKey: 'hide_cash_journeys', displayName: 'Hide Cash Journeys' },
   ],
 })
 

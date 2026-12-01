@@ -21,7 +21,8 @@
 //
 // EVERY ROW IT SHOWS IS RLS'S DECISION. The queries below ask for expenses and
 // drafts; the database returns the ones this caller may see — their own, or
-// every one if they hold the protected finance.view_all. Nothing here filters by
+// every expense if they hold the protected finance.view_all or the narrower
+// finance.view_all_expenses (drafts: view_all only). Nothing here filters by
 // person, and nothing here could grant sight of a row the database withheld.
 //
 // A table on a desktop, cards on a phone, decided by the width the list ACTUALLY
@@ -888,9 +889,10 @@ export function ExpensesView() {
                       </select>
                     </label>
 
-                    {/* Only for company-wide Finance sight: anybody else sees their own
-                        expenses only, and a list of every colleague would be clutter. */}
-                    {caps.canViewAllFinance && (
+                    {/* Only for company-wide sight of expenses (view_all or
+                        view_all_expenses): anybody else sees their own expenses only,
+                        and a list of every colleague would be clutter. */}
+                    {caps.canViewAllExpenses && (
                       <label className="expense-filter-row">
                         <span>Who paid</span>
                         <select
