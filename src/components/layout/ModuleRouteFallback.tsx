@@ -61,7 +61,7 @@ export function FinanceRouteFallback() {
   const signOut = useSignOut()
   const title = pendingModuleTitle(pathname)
   return (
-    <FinanceLayout profile={null} title={title} onSignOut={signOut}>
+    <FinanceLayout profile={null} title={title} onSignOut={signOut} holdCounts>
       <ModulePageSkeleton variant={skeletonVariantFor(pathname)} label={`Loading ${title}`} />
     </FinanceLayout>
   )

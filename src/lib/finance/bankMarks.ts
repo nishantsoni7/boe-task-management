@@ -359,8 +359,30 @@ async function nameCreditHolders(supabase: SupabaseClient, marks: Map<string, Ba
   }
 }
 
-/** The marks, and how far each account's statements run. */
-export async function loadBankState(supabase: SupabaseClient, payments: MarkPayment[]): Promise<{ marks: Map<string, BankMark>; coverage: Coverage }> {
+/**
+ * How far each account's statements run: the first and the last line date, four small reads.
+ * They name no payment, so a caller may start them before it knows which payments it will mark
+ * (2026-12-01) and hand the one answer to loadBankState / loadBankMarks.
+ */
+export async function loadBankCoverage(supabase: SupabaseClient): Promise<Coverage> {
+  const cov = await Promise.all((['hdfc', 'hdfc_sec'] as const).flatMap(a => [
+    supabase.from('bank_statement_lines').select('line_date').eq('account', a).order('line_date', { ascending: true }).limit(1),
+    supabase.from('bank_statement_lines').select('line_date').eq('account', a).order('line_date', { ascending: false }).limit(1),
+  ]))
+  const coverage: Coverage = {}
+  ;(['hdfc', 'hdfc_sec'] as const).forEach((a, i) => {
+    const first = (cov[i * 2].data as { line_date: string }[] | null)?.[0]?.line_date
+    const last = (cov[i * 2 + 1].data as { line_date: string }[] | null)?.[0]?.line_date
+    if (first && last) coverage[a] = { first, last }
+  })
+  return coverage
+}
+
+/**
+ * The marks, and how far each account's statements run. `coverageRead` is a read of the coverage
+ * already started by the caller; without it the four reads are made here, beside the others.
+ */
+export async function loadBankState(supabase: SupabaseClient, payments: MarkPayment[], coverageRead?: Promise<Coverage>): Promise<{ marks: Map<string, BankMark>; coverage: Coverage }> {
   const eligible = payments.filter(isBankCheckable)
   if (eligible.length === 0) return { marks: new Map(), coverage: {} }
 
@@ -369,7 +391,7 @@ export async function loadBankState(supabase: SupabaseClient, payments: MarkPaym
   const from = addDays(dates[0], -21)
   const to = addDays(dates[dates.length - 1], 21)
 
-  const [linkRes, lineRes, dismissRes, ...cov] = await Promise.all([
+  const [linkRes, lineRes, dismissRes, coverage] = await Promise.all([
     supabase.from('bank_line_payment_links')
       .select('payment_id, line_id, amount, bank_statement_lines(line_date, narration, account)')
       .in('payment_id', ids).is('unlinked_at', null),
@@ -381,19 +403,9 @@ export async function loadBankState(supabase: SupabaseClient, payments: MarkPaym
       .order('line_date', { ascending: true }).order('id', { ascending: true })
       .range(a, b) as unknown as PromiseLike<{ data: LineRow[] | null; error: { message: string } | null }>),
     supabase.from('bank_match_dismissals').select('payment_id, line_id').in('payment_id', ids).is('undone_at', null),
-    ...(['hdfc', 'hdfc_sec'] as const).flatMap(a => [
-      supabase.from('bank_statement_lines').select('line_date').eq('account', a).order('line_date', { ascending: true }).limit(1),
-      supabase.from('bank_statement_lines').select('line_date').eq('account', a).order('line_date', { ascending: false }).limit(1),
-    ]),
+    coverageRead ?? loadBankCoverage(supabase),
   ])
   if (linkRes.error || !lineRes.ok || dismissRes.error) throw new Error('Bank matches could not be read.')
-
-  const coverage: Coverage = {}
-  ;(['hdfc', 'hdfc_sec'] as const).forEach((a, i) => {
-    const first = (cov[i * 2].data as { line_date: string }[] | null)?.[0]?.line_date
-    const last = (cov[i * 2 + 1].data as { line_date: string }[] | null)?.[0]?.line_date
-    if (first && last) coverage[a] = { first, last }
-  })
 
   const links: MarkLink[] = ((linkRes.data ?? []) as unknown as LinkRow[]).map(r => ({
     payment_id: r.payment_id, line_id: r.line_id, amount: Number(r.amount),
@@ -409,8 +421,8 @@ export async function loadBankState(supabase: SupabaseClient, payments: MarkPaym
   return { marks, coverage }
 }
 
-export async function loadBankMarks(supabase: SupabaseClient, payments: MarkPayment[]): Promise<Map<string, BankMark>> {
-  return (await loadBankState(supabase, payments)).marks
+export async function loadBankMarks(supabase: SupabaseClient, payments: MarkPayment[], coverageRead?: Promise<Coverage>): Promise<Map<string, BankMark>> {
+  return (await loadBankState(supabase, payments, coverageRead)).marks
 }
 
 // ── Searching by hand ───────────────────────────────────────────────────────

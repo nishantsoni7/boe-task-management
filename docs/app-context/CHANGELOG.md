@@ -4,6 +4,15 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-12-01 — Finance: the Payment Requests page starts its bank reads sooner (PR open, no SQL)
+
+- **Why.** Owner, 1 Dec 2026, from a DevTools Network log of `/finance`: 47 requests, 27 kB, every data call 55–215 ms, so the time was in the number of steps one after another, not in any one call. For a person who holds Bank statements (the Pending tab) the reads ran as a chain: the list, then (only once `caps` was set from the rows landing) every pending payment and the bank-check list, then the links, the credits, the dismissals and four statement-date reads. The sidebar's two Confirmed Payments counts, the slowest calls of the page (368 and 504 ms), started with the loading frame beside the list.
+- **What.** (1) The Pending bank reads wait for `canReadBankEarly`, finance.reconcile taken from the ModuleGuard's permission context at the first render and derived exactly as `caps` is, instead of for `caps`, so they start beside the list. (2) `loadBankCoverage` (`lib/finance/bankMarks.ts`) makes the four statement-date reads on their own; the page starts them with those reads and hands the one answer to both `loadBankState` and `loadBankMarks`. With no answer handed on the loaders still make the four reads themselves, so the other tabs and the open payment are unchanged. (3) `FinanceRouteFallback` (the loading frame of every Finance route) passes `holdCounts` to `FinanceLayout`, so `useReceivedPaymentsCounts(views, enabled)` reads the sidebar counts when the real page mounts, not beside the page's own first reads; the badge is blank a moment longer, never 0.
+- **Not changed.** Who may see or do anything, every query's text, the list, the badges, the marks and the views of Pending. No SQL, no backup.
+- **Expected, not measured.** One fewer step before the bank markers and views of Pending appear. The rows' first appearance is the same as before (they were already the first read). No millisecond is claimed.
+- **Proof.** `bankCoverageRead.test.ts` (6 tests), six new pins in `financeStartupFewerReads.test.ts`, three older source pins updated for the new text (`bankMarks.test.ts`, `paymentsPaging.test.ts`, `ordersFinanceUsability.test.tsx`), tsc and eslint clean, the 1,473 related Finance tests pass.
+- **Check after merge.** Open `/finance` signed in as an admin with the Network tab: the pending-payments read, `finance_bank_check_pending` and the four `limit=1` statement-date reads should start with the list, not after it; the two `finance_received_payments` counts should start after the list.
+
 ## 2026-12-01 — Modules launcher: the default big blocks fill up to four (PR pending, no SQL) · migrations none
 
 - **Why.** Owner, 1 Dec 2026, looking at a View As launcher: somebody with only four modules visible should see all four as big blocks, and extra modules should go in the bottom part. The default four were fixed as Task, Order, Finance and Sales, so somebody without Sales had three big blocks and Assets & Access sat under "All modules".

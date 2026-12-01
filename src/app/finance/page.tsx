@@ -96,7 +96,7 @@ import { EditPaymentModal } from './paymentRequestsEdit'
 import { BankMatchPanel } from './bankMarkUi'
 import { BankCheckList } from './bankCheckPending'
 import {
-  isBankAccountMode, loadBankCheckPending, loadBankMarks, loadBankState, loadPendingBankPayments, pendingBankView, statementsRunTo,
+  isBankAccountMode, loadBankCheckPending, loadBankCoverage, loadBankMarks, loadBankState, loadPendingBankPayments, pendingBankView, statementsRunTo,
   type BankCheckRow, type BankMark, type Coverage, type MarkPayment, type PendingBankView,
 } from '@/lib/finance/bankMarks'
 
@@ -191,6 +191,12 @@ function FinancePageInner() {
   const supabase     = useMemo(() => createClient(), [])
   // Resolved by the Finance ModuleGuard before this page renders; a cache hit here.
   const { profile: sessionProfile, permissionsByModule } = usePermissionContext()
+  // Whether this person may read the bank statements, from that same answer, at the FIRST render.
+  // `caps` below is filled in only after the first page of rows has landed, which made the bank
+  // reads of the Pending tab wait for the list (2026-12-01). Nothing is drawn from this value: it
+  // only lets those reads start beside the list. It is the same derivation `caps` gets, from the
+  // same inputs, and it fails closed to false.
+  const canReadBankEarly = deriveFinanceCapabilities(sessionProfile?.role, permissionsByModule.get('finance') ?? []).canReconcileBank
   const searchParams = useSearchParams()
   const queryClient  = useQueryClient()
 
@@ -837,13 +843,21 @@ function FinancePageInner() {
     : caps.canReconcileBank && bankState && bankState.forRows === bankMarkRows ? bankState.marks : null
 
   // Every pending payment, and what is still waiting for its bank credit.
+  //
+  // STARTED BESIDE THE LIST, NOT AFTER IT (2026-12-01): this waits for the permissions the Finance
+  // ModuleGuard already resolved (canReadBankEarly), not for `caps`, which is set after the rows land.
+  // The four statement-date reads name no payment, so they start with the two reads below and both
+  // lookups share their one answer; only the links, credits and dismissals wait for the payments.
   useEffect(() => {
-    if (!caps.canReconcileBank || activeTab !== 'pending') return
+    if (!canReadBankEarly || activeTab !== 'pending') return
     let current = true
     const startFetch = () => {
+      const coverage = loadBankCoverage(supabase)
+      // Marks a failure as seen here; each lookup below still awaits it and still fails with it.
+      coverage.catch(() => undefined)
       void loadPendingBankPayments(supabase)
         .then(async rows => {
-          const state = await loadBankState(supabase, rows)
+          const state = await loadBankState(supabase, rows, coverage)
           if (current) setPendingBank({ rows, ...state })
         })
         .catch(() => { if (current) setPendingBank(null) })
@@ -852,14 +866,14 @@ function FinancePageInner() {
           const marks = await loadBankMarks(supabase, rows.map(r => ({
             id: r.payment_id, human_payment_id: r.human_payment_id, client_name: r.client_name, amount: r.amount, remaining: r.amount,
             payment_date: r.payment_date, payment_mode: r.payment_mode, proof_note: r.proof_note, status: r.status,
-          })))
+          })), coverage)
           if (current) setBankCheck({ rows, marks })
         })
         .catch(() => { if (current) setBankCheck('failed') })
     }
     startFetch()
     return () => { current = false }
-  }, [caps.canReconcileBank, activeTab, bankReload, supabase])
+  }, [canReadBankEarly, activeTab, bankReload, supabase])
 
   useEffect(() => {
     if (!caps.canReconcileBank || !detailRequest || !isBankAccountMode(detailRequest.payment_mode)) return
