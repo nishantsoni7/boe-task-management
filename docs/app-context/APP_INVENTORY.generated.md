@@ -5,17 +5,17 @@
 
 ## Snapshot
 
-- Commit: `a137640e` — Merge remote-tracking branch 'origin/main' into feat/launcher-big-fill-four
+- Commit: `182dca32` — Modules: the default big blocks fill up to four (#1087)
 - Commits on this branch: 1645
 - Pages (`page.tsx`): 222   API routes (`route.ts`): 243
 - Migrations: 520 (first `20260530_create_positions.sql`, latest `20270904000000_finance_view_all_expenses_and_hide_cash_journeys.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1152   Enums: 0
-- Test files: 981   Next.js 16.2.6, React 19.2.4
+- Test files: 982   Next.js 16.2.6, React 19.2.4
 
 ## Latest 25 commits
 
-- `a137640e` 2026-12-01 Merge remote-tracking branch 'origin/main' into feat/launcher-big-fill-four
-- `83c78b18` 2026-12-01 Modules: the default big blocks fill up to four
+- `182dca32` 2026-12-01 Modules: the default big blocks fill up to four (#1087)
+- `73db9703` 2026-12-01 Docs: Finance View All Expenses and Hide Cash journeys merged, migration applied (1 Dec 2026) (#1086)
 - `f01b0326` 2026-12-01 Finance: View All Expenses and Hide Cash journeys, two per-person options (#1085)
 - `ffdc46cb` 2026-12-01 Docs: Incentives piece 3c-B merged (30 Nov 2026) (#1084)
 - `7f18bf5b` 2026-11-30 Incentives 3c-B: notifications (inbox, badge, phone alerts), three small migrations (#1083)
@@ -158,7 +158,7 @@
 - `src/lib/dayClose` — 7 source, 7 test
 - `src/lib/errors` — 1 source, 1 test
 - `src/lib/exhibitionLeads` — 19 source, 9 test
-- `src/lib/finance` — 60 source, 76 test
+- `src/lib/finance` — 60 source, 77 test
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 15 source, 9 test

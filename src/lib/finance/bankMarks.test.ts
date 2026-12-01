@@ -165,7 +165,10 @@ describe('the marker is for reconcilers only, and a decision goes through its ow
   test('the page loads and draws marks only for finance.reconcile', () => {
     const src = read('src/app/finance/page.tsx')
     assert.ok(src.includes("caps.canReconcileBank && activeTab !== 'pending' ? visibleMarkRows : []"))
-    assert.ok(src.includes('if (!caps.canReconcileBank || activeTab !== \'pending\') return'))
+    // The Pending reads start beside the list, so they wait for the same finance.reconcile answer taken at the first
+    // render (derived exactly as `caps` is) rather than for `caps`, which is filled in after the rows land.
+    assert.ok(src.includes('if (!canReadBankEarly || activeTab !== \'pending\') return'))
+    assert.ok(src.includes(".get('finance') ?? []).canReconcileBank"))
     assert.ok(src.includes('const bankMarks = caps.canReconcileBank &&'))
   })
 
