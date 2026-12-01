@@ -31,7 +31,7 @@ import {
   OrdersIcon, ReviewOutreachIcon, MeetingsIcon, ShowroomIcon,
 } from '@/components/modules/ModuleIcons'
 import {
-  DEFAULT_BIG_MODULE_KEYS,
+  defaultBigModuleKeys,
   IDLE_MODULE_ORDER_EDIT,
   MAX_BIG_MODULES,
   moduleOrderEditReducer,
@@ -107,8 +107,8 @@ type ModuleDef = {
 // ── The big blocks ───────────────────────────────────────────────────────────
 //
 // The modules a person chose to feature as a larger row above the rest (up to
-// four; Task, Order, Finance and Sales until they choose, see
-// DEFAULT_BIG_MODULE_KEYS in src/lib/modules/moduleOrder.ts). A PRESENTATION
+// four; until they choose, Task, Order, Finance and Sales topped up with the next
+// modules to four, see defaultBigModuleKeys in src/lib/modules/moduleOrder.ts). A PRESENTATION
 // GROUPING AND NOTHING ELSE: a key only decides which section an authorized card
 // is drawn in. A person who cannot open one of them simply has no card for it, in
 // either section. The row's sequence follows the rendered order, so Edit order
@@ -765,10 +765,12 @@ export default function BoeOsHomePage() {
   // they hold every authorized card exactly once (splitBigModules guarantees it).
   //
   // WHICH ARE BIG is the person's saved choice, or the default four until they
-  // choose; while previewing somebody else it is the default, like the order. In
-  // edit mode the choice being edited decides, so the pills and the count follow
-  // every tap before Save.
-  const savedBigKeys = (viewMode ? null : savedPreference.big) ?? DEFAULT_BIG_MODULE_KEYS
+  // choose (Task, Order, Finance, Sales, then the next modules until there are
+  // four: see defaultBigModuleKeys); while previewing somebody else it is the
+  // default, like the order. In edit mode the choice being edited decides, so
+  // the pills and the count follow every tap before Save.
+  const defaultBigKeys = defaultBigModuleKeys(canonicalModules)
+  const savedBigKeys = (viewMode ? null : savedPreference.big) ?? defaultBigKeys
   const { big: essentialModules, rest: moreModules } = splitBigModules(
     modules,
     orderEdit.workingBig ?? savedBigKeys,
@@ -1026,7 +1028,7 @@ export default function BoeOsHomePage() {
               onReset={() => dispatchOrderEdit({
                 type: 'reset',
                 canonical: canonicalKeys,
-                big: moduleOrderKeys(splitBigModules(canonicalModules, DEFAULT_BIG_MODULE_KEYS).big),
+                big: moduleOrderKeys(splitBigModules(canonicalModules, defaultBigKeys).big),
               })}
             />}
           </>) : null}

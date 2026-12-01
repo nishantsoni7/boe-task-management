@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `ffdc46cb` — Docs: Incentives piece 3c-B merged (30 Nov 2026) (#1084)
-- Commits on this branch: 1642
+- Commit: `a137640e` — Merge remote-tracking branch 'origin/main' into feat/launcher-big-fill-four
+- Commits on this branch: 1645
 - Pages (`page.tsx`): 222   API routes (`route.ts`): 243
 - Migrations: 520 (first `20260530_create_positions.sql`, latest `20270904000000_finance_view_all_expenses_and_hide_cash_journeys.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1152   Enums: 0
@@ -14,6 +14,9 @@
 
 ## Latest 25 commits
 
+- `a137640e` 2026-12-01 Merge remote-tracking branch 'origin/main' into feat/launcher-big-fill-four
+- `83c78b18` 2026-12-01 Modules: the default big blocks fill up to four
+- `f01b0326` 2026-12-01 Finance: View All Expenses and Hide Cash journeys, two per-person options (#1085)
 - `ffdc46cb` 2026-12-01 Docs: Incentives piece 3c-B merged (30 Nov 2026) (#1084)
 - `7f18bf5b` 2026-11-30 Incentives 3c-B: notifications (inbox, badge, phone alerts), three small migrations (#1083)
 - `7637302f` 2026-11-30 Docs: Incentives piece 3d merged (30 Nov 2026) (#1082)
@@ -36,9 +39,6 @@
 - `aaba21fc` 2026-11-29 Pricing: the Save box on Standards and Rates is no longer cut off (no SQL) (#1064)
 - `0feb66df` 2026-11-29 Docs: #1063 merged and live (2026-11-29 14:17 IST) (#1066)
 - `9c36be4b` 2026-11-29 Pricing: each page in the left menu has its own icon (#1063)
-- `2fb0b391` 2026-11-29 Docs: #1061 merged and live (2026-11-29 13:42 IST) (#1062)
-- `e1e993ed` 2026-11-29 Quotations: typing in one product no longer redraws all the others (#963 brought to main) (#1061)
-- `0d8ce39b` 2026-11-29 Docs: the database and hosting moved from Tokyo to Mumbai (29 Nov 2026) (#1060)
 
 ## Pages by top-level area
 

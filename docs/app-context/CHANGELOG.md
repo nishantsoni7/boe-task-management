@@ -4,6 +4,13 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-12-01 — Modules launcher: the default big blocks fill up to four (PR pending, no SQL) · migrations none
+
+- **Why.** Owner, 1 Dec 2026, looking at a View As launcher: somebody with only four modules visible should see all four as big blocks, and extra modules should go in the bottom part. The default four were fixed as Task, Order, Finance and Sales, so somebody without Sales had three big blocks and Assets & Access sat under "All modules".
+- **What.** `defaultBigModuleKeys` (`src/lib/modules/moduleOrder.ts`) returns the default four first and then the next modules in canonical order, never more than four. The launcher uses it when nobody has chosen big blocks, in View As, and for Edit order's Reset. Four modules or fewer: all big, no "All modules" section. More than four: four big, the rest below.
+- **Not changed.** A saved choice (including "no big blocks") is read exactly as before. No SQL, no permission change: the list it picks from is still the gated list.
+- **Tests.** `launcherBigBlocks.test.ts` (five new cases on the fill rule), `moduleCardSurface.test.ts` and the Reset assertion follow the new wiring. Dossier `08-platform-core.md`, `01_APP_CONTEXT.md` row 08.
+
 ## 2026-12-01 — Finance: View All Expenses and Hide Cash journeys (PR #1085 merged 1 Dec 2026 15:34 IST as `f01b0326`, production deploy OK 15:36 IST; one small migration, APPLIED 15:34 IST just before the merge) · migration `20270904000000_finance_view_all_expenses_and_hide_cash_journeys` (applied 2026-12-01 15:34 IST)
 
 - **Why.** Owner, 1 Dec 2026: one employee must see every expense and download its bills but not edit or delete anybody's, and must not see Cash journeys. The only company-wide read was `finance.view_all`, which also opens every payment and the company cash totals, and Cash journeys was drawn for everybody who can open Finance. Answers given: expenses only (no payments); he keeps edit and delete on his own expenses; he never holds or receives company cash.

@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   DEFAULT_BIG_MODULE_KEYS,
+  defaultBigModuleKeys,
   IDLE_MODULE_ORDER_EDIT,
   MAX_BIG_MODULES,
   moduleOrderEditReducer,
@@ -95,6 +96,41 @@ describe('splitting the cards into big blocks and the rest', () => {
     const { big, rest } = splitBigModules(CARDS, [])
     assert.equal(big.length, 0)
     assert.equal(rest.length, CARDS.length)
+  })
+})
+
+describe('the default big blocks until somebody chooses', () => {
+  const keysOf = (...keys: string[]) => defaultBigModuleKeys(keys.map(card))
+
+  test('somebody with four modules or fewer has every one of them big', () => {
+    // A launcher without Sales: Assets & Access takes the fourth place.
+    assert.deepEqual(keysOf('tasks', 'orders', 'assets', 'finance'), ['tasks', 'orders', 'finance', 'assets'])
+    assert.deepEqual(keysOf('tasks', 'finance'), ['tasks', 'finance'])
+    assert.deepEqual(keysOf('assets'), ['assets'])
+    assert.deepEqual(keysOf(), [])
+  })
+
+  test('with all four of the usual modules the default is unchanged', () => {
+    assert.deepEqual(moduleOrderKeys(splitBigModules(CARDS, defaultBigModuleKeys(CARDS)).big), ['tasks', 'orders', 'finance', 'sales'])
+  })
+
+  test('a missing usual module is replaced by the next cards in order, never past four', () => {
+    const noSales = CARDS.filter(c => c.key !== 'sales')
+    const keys = defaultBigModuleKeys(noSales)
+    assert.deepEqual(keys, ['tasks', 'orders', 'finance', 'samples'])
+    const { big, rest } = splitBigModules(noSales, keys)
+    assert.equal(big.length, MAX_BIG_MODULES)
+    assert.deepEqual(moduleOrderKeys(rest), ['meetings', 'seo'], 'the extras stay below')
+  })
+
+  test('it only picks from the cards given, so a module nobody may open cannot appear', () => {
+    assert.equal(keysOf('samples', 'meetings').includes('tasks'), false)
+  })
+
+  test('it reads the list it is given and does not change it', () => {
+    const before = moduleOrderKeys(CARDS)
+    defaultBigModuleKeys(CARDS)
+    assert.deepEqual(moduleOrderKeys(CARDS), before)
   })
 })
 
@@ -213,7 +249,7 @@ describe('the page: a count on every tile that has one', () => {
   test('the big blocks are chosen in Edit order, and Reset puts back the default four', () => {
     assert.ok(PAGE.includes("dispatchOrderEdit({ type: 'toggleBig', key: mod.key })"))
     assert.ok(PAGE.includes('big: moduleOrderKeys(essentialModules) })'), 'edit mode opens on the cards that are big right now')
-    assert.ok(PAGE.includes('big: moduleOrderKeys(splitBigModules(canonicalModules, DEFAULT_BIG_MODULE_KEYS).big),'))
+    assert.ok(PAGE.includes('big: moduleOrderKeys(splitBigModules(canonicalModules, defaultBigKeys).big),'))
   })
 
   test('choosing different big blocks makes Save available even if no card moved', () => {

@@ -177,7 +177,8 @@ Modules launcher (`src/app/modules/page.tsx`):
   card KEYS only; the function returns a permutation of the already-gated array, so a stored key can never grant a card.
   Allowed cards the saved order omits are appended in canonical order. WHICH cards are the big "essentials" blocks is
   the person's own choice since 2026-11-23 (see "Big blocks and a count on every tile" below); the fixed
-  `ESSENTIAL_MODULE_KEYS` list is gone (`DEFAULT_BIG_MODULE_KEYS` = tasks, orders, finance, sales).
+  `ESSENTIAL_MODULE_KEYS` list is gone (`DEFAULT_BIG_MODULE_KEYS` = tasks, orders, finance, sales, topped up to four by
+  `defaultBigModuleKeys`, 2026-12-01).
 - Cards present: tasks (`/dashboard`), orders, samples, attendance_payroll (ONE card: admin -> `/payroll`; else
   `/my-attendance` if attendance visible, else `/my-payroll`), showroom (`/showroom-admin`), assets, members (Employee
   Records -> `/admin/control-center/people`), performance (always `/performance`), finance, meetings, customer_reviews
@@ -212,8 +213,14 @@ Modules launcher (`src/app/modules/page.tsx`):
 - **Big blocks and a count on every tile (2026-11-23, owner ask; mock-up approved first; migration `20270821000000`,
   APPLIED to production 2026-11-23 14:02 IST; this section supersedes the Essentials/badge/phone wording above).**
   - *Which modules are big is the person's choice, up to four.* Until they choose, the four are Task, Order, Finance and
-    Sales (`DEFAULT_BIG_MODULE_KEYS`); a key without a card (a module they cannot open) selects nothing, so somebody
-    without Sales has three. "Edit order" gains a "Make big / Big block" button on every card and an "N of 4 big
+    Sales (`DEFAULT_BIG_MODULE_KEYS`). **From 2026-12-01 (owner ask; branch `feat/launcher-big-fill-four`, no SQL) a place
+    that a module they cannot open leaves empty is filled by the next modules in the application's own (canonical)
+    order until there are four (`defaultBigModuleKeys` in `src/lib/modules/moduleOrder.ts`).** Somebody with four modules
+    or fewer sees every one of them big and has no "All modules" section (for example Task, Order, Finance and Assets &
+    Access); somebody with more has four big blocks and the rest below. Before that change somebody without Sales had
+    three. The top-up reads the canonical order, not the person's arrangement, so moving a card in Edit order never
+    changes which card is a default big block. A SAVED choice (including "none") is never touched; Reset restores this
+    default. "Edit order" gains a "Make big / Big block" button on every card and an "N of 4 big
     blocks" note; at four the other buttons are disabled; Reset to default restores the default order AND the default four.
     The row's sequence follows the card order. While previewing somebody (View As) the default four are shown.
   - *Storage.* One more column on the SAME row as the order: `user_module_order.big_module_keys text[]`, NULL = never
