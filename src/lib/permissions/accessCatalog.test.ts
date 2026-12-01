@@ -134,6 +134,12 @@ describe('authorities are the enforced protected actions, with words', () => {
     assert.equal(by.reimburse.needs, 'See all company payments')
     assert.equal(by.verify_own_payment.needs, 'Manager')
     assert.equal(by.view_all.needs, 'Open')
+    // Reading every expense needs only Finance entry (it is narrower than view_all,
+    // not built on it); hiding Cash journeys needs nothing.
+    assert.equal(by.view_all_expenses.needs, 'Open')
+    assert.equal(by.view_all_expenses.label, 'See all company expenses')
+    assert.equal(by.hide_cash_journeys.needs, 'Open')
+    assert.equal(by.hide_cash_journeys.label, 'Hide Cash journeys')
     const tasks = Object.fromEntries(authoritiesFor('task_management', keysOf('task_management')).map(a => [a.actionKey, a]))
     assert.equal(tasks.manage_quotations.needs, 'See quotation requests and prices')
     const orders = Object.fromEntries(authoritiesFor('orders', keysOf('orders')).map(a => [a.actionKey, a]))

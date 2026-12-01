@@ -166,6 +166,14 @@ export const PROTECTED_ACTIONS: ReadonlySet<string> = new Set([
   // administrator does not hold by role (the database door asks
   // actor_has_permission, no admin branch). Registered by 20270501000000.
   'founder_payouts',
+  // Reading every expense in the company and its bills. Protected: it is sight
+  // of other people's spending, granted per person and never by a preset.
+  // Registered by 20270904000000.
+  'view_all_expenses',
+  // A restriction: hides Cash journeys from the person it is ticked for. Listed
+  // here so no preset ever sets it and so Control Center draws it as a chip.
+  // Registered by 20270904000000.
+  'hide_cash_journeys',
   // Aligning a Confirmed Order for production: the Head of Manufacturing's
   // statement that the factory can make it. Protected because it is the gate
   // between a commercial approval and work starting, and a preset must not
@@ -258,6 +266,8 @@ export const ACTION_DEPENDENCIES: Readonly<Record<string, string>> = {
   reconcile: 'view_all',
   // A reimburser pays back expenses, so must be able to read every expense.
   reimburse: 'view_all',
+  // Reading every expense happens inside Finance, behind module entry.
+  view_all_expenses: 'view',
   view_quotations:   'view',
   // Team Performance is inside the Performance module, so it cannot be held by
   // somebody who may not open it.
