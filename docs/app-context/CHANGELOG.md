@@ -4,7 +4,7 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
-## 2026-12-02 — Pricing → Training, "In your words": the written total, size and set count from a note reach the form again (branch `fix/pricing-draft-note-parsed-twice`, not pushed, no PR; no migration)
+## 2026-12-02 — Pricing → Training, "In your words": the written total, size and set count from a note reach the form again (PR #1095 open, not merged; no migration)
 
 - **Why.** The drafting route cuts the answer to shape with `parseDraft`, and the browser (`draftFromNote`) ran `parseDraft` on that result a second time. It reads the AI's field names (`stated_total`, `width_in`, `depth_in`, `height_in`, `per_set`), not the parsed ones, so those five were always empty on the screen: nothing filled the size, set or price, and the check of the rows against the written total never showed.
 - **What.** `draftFromNote` uses the route's draft as it comes. Rows and "missing" notes were not affected.
