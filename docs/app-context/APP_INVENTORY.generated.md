@@ -5,15 +5,16 @@
 
 ## Snapshot
 
-- Commit: `d3fc6d5f` — Quotations: remove the "Standard size" choice from product lines (#1092)
-- Commits on this branch: 1650
+- Commit: `02ce90fe` — Docs: "Standard size" removal merged and live (2 Dec 2026) (#1093)
+- Commits on this branch: 1651
 - Pages (`page.tsx`): 222   API routes (`route.ts`): 243
 - Migrations: 521 (first `20260530_create_positions.sql`, latest `20270905000000_finance_switch_payment_bank_account.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1153   Enums: 0
-- Test files: 982   Next.js 16.2.6, React 19.2.4
+- Test files: 983   Next.js 16.2.6, React 19.2.4
 
 ## Latest 25 commits
 
+- `02ce90fe` 2026-12-02 Docs: "Standard size" removal merged and live (2 Dec 2026) (#1093)
 - `d3fc6d5f` 2026-12-02 Quotations: remove the "Standard size" choice from product lines (#1092)
 - `55a4dca7` 2026-12-02 Finance: the bank match window asks one question, and the same amount on a close date is never one press (#1091)
 - `b494155a` 2026-12-01 Docs: bank match window account switch merged and live (1 Dec 2026) (#1090)
@@ -38,7 +39,6 @@
 - `df6c024a` 2026-11-29 Docs: #1070 merged, migration 20270830000100 applied, live (2026-11-29 16:51 IST) (#1071)
 - `b3a41926` 2026-11-29 Pricing: taught cases behind Rates are listed, with Re-price and Keep as taught (#1070)
 - `f7069c78` 2026-11-29 Docs: #1065 merged, migration 20270830000000 applied, live (2026-11-29 15:08 IST) (#1069)
-- `fdf4101d` 2026-11-29 Pricing: a long list in the Save box scrolls inside it (no SQL) (#1068)
 
 ## Pages by top-level area
 
@@ -174,7 +174,7 @@
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 20 source, 33 test
 - `src/lib/pi` — 10 source, 7 test
-- `src/lib/pricing` — 32 source, 24 test
+- `src/lib/pricing` — 32 source, 25 test
 - `src/lib/push` — 3 source, 1 test
 - `src/lib/queryPersist` — 1 source, 1 test
 - `src/lib/quotations` — 31 source, 30 test
