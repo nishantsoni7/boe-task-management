@@ -12,7 +12,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  bankHasAccountedFor, compareSides, destinationText, loadDuplicates, mergeBlocker, mergeEffects, mergeRefusal, rankCandidates, readMergeResult,
+  bankHasAccountedFor, compareSides, destinationText, loadDuplicates, mayBeSameMoney, mergeBlocker, mergeEffects, mergeRefusal, rankCandidates, readMergeResult,
   sameDestination, type DuplicateRequestInput, type DuplicateSide,
 } from './paymentDuplicates'
 import type { PaymentDestination } from './paymentDestination'
@@ -34,6 +34,23 @@ const existing = (over: Partial<DuplicateSide> = {}): DuplicateSide => ({
   destination: dest({ kind: 'suspense', source: 'none', reference: null }), proofFiles: 0, ...over,
 })
 const byKey = (rows: ReturnType<typeof compareSides>) => Object.fromEntries(rows.map(r => [r.key, r]))
+
+// The owner's screenshot (1 Dec 2026): P-AA-0114 (Satish Ji, ₹1,00,000) was told it "may already be in Confirmed
+// Payments" because P-AA-0109 (Sukhdeep Sir) had the same round amount. 61% of HDFC payments are round amounts.
+describe('the same money, or only the same amount?', () => {
+  test('it is a question when the earlier payment has no client, the same client, the same UTR, or holds the credit', () => {
+    assert.equal(mayBeSameMoney(request(), existing()), true, 'no client on the earlier payment: nobody can tell from the name')
+    assert.equal(mayBeSameMoney(request(), existing({ clientName: ' NORTHBLISS. ', reference: null })), true)
+    assert.equal(mayBeSameMoney(request({ reference: 'sbin 2263-0939 0349' }), existing({ clientName: 'Other Hotels' })), true, 'the same UTR')
+    assert.equal(mayBeSameMoney(request(), existing({ clientName: 'Other Hotels' }), ['E1']), true, 'it holds the credit this request looks like')
+  })
+
+  test('another client with the same amount is not a second record of this money', () => {
+    assert.equal(mayBeSameMoney(request({ clientName: 'Satish Ji' }), existing({ clientName: 'Sukhdeep Sir', reference: null })), false)
+    assert.equal(mayBeSameMoney(request({ reference: 'N/A' }), existing({ clientName: 'Other Hotels', reference: 'n/a' })), false, 'a short reference proves nothing')
+    assert.equal(mayBeSameMoney(request({ clientName: null }), existing({ clientName: 'Other Hotels' })), false, 'a request with no client is not everybody’s')
+  })
+})
 
 describe('the comparison', () => {
   test('the screenshot case, fact by fact', () => {

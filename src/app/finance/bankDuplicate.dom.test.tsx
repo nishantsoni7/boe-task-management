@@ -222,20 +222,26 @@ describe('found by its details, before any statement is uploaded', () => {
     assert.ok(ui.text().includes('Neither is linked'))
   })
 
-  test('the search waits behind a link while a duplicate is on screen, and the urgent form stays closed', async () => {
+  test('the question comes first: the search and the urgent form wait until it is answered, and the answer can be taken back', async () => {
     const { ui } = open({ mark: { kind: 'uncovered' }, details: [payRow()], links: [], urgent: true })
     await ui.settle()
     assert.equal(ui.all('.bank-search').length, 0)
     assert.equal(ui.all('.bank-form').length, 0)
-    ui.click(ui.button('Look for a different credit'))
+    assert.ok(ui.text().includes('Answer this first: the bank credits show after it.'))
+    assert.ok(!ui.text().includes('Which bank credit is this payment?'))
+    ui.click(ui.button('It is different money'))
+    assert.equal(ui.all('.bank-dup').length, 0)
     assert.equal(ui.all('.bank-search').length, 1)
+    assert.ok(ui.text().includes('You said this is different money from P-AA-0089.'))
     assert.ok(ui.text().includes('This is different money, and it cannot wait'))
+    ui.click(ui.button('Compare again'))
+    assert.equal(ui.all('.bank-dup').length, 1)
   })
 
   test('with two look-alikes the person picks which to compare', async () => {
     const { ui } = open({
       mark: { kind: 'uncovered' }, links: [],
-      details: [payRow(), payRow({ id: 'E2', human_payment_id: 'P-AA-0090', payment_date: '2026-11-01', client_name: 'Other Hotels' })],
+      details: [payRow(), payRow({ id: 'E2', human_payment_id: 'P-AA-0090', payment_date: '2026-11-01', client_name: 'Northbliss' })],
     })
     await ui.settle()
     assert.ok(ui.text().includes('2 payments look like this one'))
@@ -265,20 +271,36 @@ describe('a request with its own unmapped credit', () => {
     assert.equal(ui.all('.bank-dup').length, 0, 'no duplicate section')
     assert.ok(!ui.text().includes('This may already be in Confirmed Payments.'))
     assert.ok(!ui.text().includes('P-AA-0098'))
-    assert.ok(ui.text().includes('Bank statement · BS-01564'))
-    assert.ok(ui.text().includes('The name is different.'))
-    assert.deepEqual(ui.all('.boe-btn-primary').map(b => (b.textContent ?? '').trim()), ['Verify and link'])
-    ui.click(ui.button('Verify and link'))
+    assert.ok(ui.text().includes('BS-01564'))
+    assert.ok(ui.text().includes('Name differs, normal when a company pays'))
+    assert.deepEqual(ui.all('.boe-btn-primary').map(b => (b.textContent ?? '').trim()), ['Match and verify'])
+    ui.click(ui.button('Match and verify'))
     await ui.settle()
     assert.deepEqual(sent, [{ fn: 'verify_payment_with_bank', args: { p_payment_id: 'R1', p_line_ids: ['L9'] } }])
   })
 
-  test('an older payment with no credit of its own is still shown beside the credit', async () => {
-    const { ui } = open({ payment: ARYAN, mark: suggested(), details: [suresh()], links: [] })
+  // The owner's screenshot (1 Dec 2026): P-AA-0114 (Satish Ji) was told it "may already be in Confirmed Payments"
+  // because P-AA-0109 (Sukhdeep Sir) had the same round amount and no bank credit. Another client's payment of
+  // the amount is not a second record of this money. It is one more payment looking for a credit, and it is
+  // named on the credit both fit, so matching that credit is asked about first.
+  test('another client’s payment with no credit of its own is not a duplicate: it is named on the credit both fit', async () => {
+    const { ui, sent } = open({ payment: ARYAN, mark: suggested(), details: [suresh()], links: [] })
+    await ui.settle()
+    assert.equal(ui.all('.bank-dup').length, 0, 'no duplicate section')
+    assert.ok(!ui.text().includes('This may already be in Confirmed Payments.'))
+    assert.ok(ui.all('.bank-fit').some(t => /^Also fits P-AA-0098 · Suresh Ji · 13 Nov/.test((t.textContent ?? '').trim())))
+    ui.click(ui.button('Match and verify'))
+    assert.deepEqual(sent, [], 'a credit two payments fit is never one press')
+    assert.ok(ui.text().includes('P-AA-0098 · Suresh Ji fits this credit too, and will still need one.'))
+  })
+
+  test('the same client’s payment of the amount IS the question, before any credit is offered', async () => {
+    const { ui } = open({ payment: ARYAN, mark: suggested(), details: [suresh({ client_name: 'aryan  JI' })], links: [] })
     await ui.settle()
     assert.ok(ui.text().includes('This may already be in Confirmed Payments.'))
-    assert.ok(ui.text().includes('P-AA-0098'))
-    assert.ok(ui.text().includes('Bank statement · BS-01564'))
+    assert.equal(ui.all('label.bank-match-row').length, 0, 'no credit is offered for money that may be recorded already')
+    ui.click(ui.button('It is different money'))
+    assert.equal(ui.all('label.bank-match-row').length, 1)
   })
 
   test('an older payment only partly covered by its credit is still shown', async () => {
@@ -293,7 +315,7 @@ describe('what stays as it was', () => {
     const { ui } = open({ mark: { kind: 'none' }, details: [] })
     await ui.settle()
     assert.equal(ui.all('.bank-dup').length, 0)
-    assert.ok(ui.text().includes('No bank credit matches this payment.'))
+    assert.ok(ui.text().includes('Nothing in the bank fits yet.'))
   })
 
   test('a failed read leaves today\'s warning standing', async () => {
@@ -306,7 +328,8 @@ describe('what stays as it was', () => {
   test('a payment already verified never looks for a duplicate', async () => {
     const { ui, reads } = open({ payment: { status: 'approved_unlinked' }, holders: [payRow()] })
     await ui.settle()
-    assert.deepEqual(reads, [])
+    // Its own match history is read (bank_line_payment_links); no payment is looked for.
+    assert.ok(!reads.includes('finance_payment_requests'), reads.join(', '))
     assert.equal(ui.all('.bank-dup').length, 0)
   })
 

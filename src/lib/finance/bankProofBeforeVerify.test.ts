@@ -9,8 +9,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  BANK_CHECK_LATE_DAYS, bankCheckState, bankMarkSummary, bankVerifyRefusal, candidateDoubts, compareCandidate,
-  deriveBankMarks, isBankAccountMode, isExactCandidate, markCandidates, nameDiffers, pendingBankView, statementsRunTo,
+  BANK_CHECK_LATE_DAYS, bankCheckState, bankMarkSummary, bankVerifyRefusal, candidateDoubts, fitTags, fitsExactly,
+  deriveBankMarks, isBankAccountMode, markCandidates, matchState, needsSecondLook, pendingBankView, statementsRunTo,
   type BankCandidate, type BankMark, type MarkLine, type MarkPayment,
 } from './bankMarks'
 import { describePaymentDecisionError } from './paymentDecision'
@@ -31,28 +31,35 @@ const mark = (p: MarkPayment, lines: MarkLine[]) => deriveBankMarks([p], [], lin
 const best = (p: MarkPayment, lines: MarkLine[]): BankCandidate => markCandidates(mark(p, lines))[0]
 
 describe('how a payment stands against the bank', () => {
-  test('everything agrees: Exact match', () => {
-    assert.ok(isExactCandidate(best(pay(), [credit()])))
-    assert.deepEqual(bankMarkSummary(mark(pay(), [credit()])), { text: 'Exact match', tone: 'ok' })
+  test('one credit of the amount, in the account, near the date: One credit fits', () => {
+    assert.equal(matchState(markCandidates(mark(pay(), [credit()]))), 'one')
+    assert.deepEqual(bankMarkSummary(mark(pay(), [credit()])), { text: 'One credit fits', tone: 'ok' })
   })
 
-  test('the same amount without the UTR is a match to check, not an exact one', () => {
+  test('no UTR is the usual case and does not ask again by itself (owner 2026-12-01: most requests carry none)', () => {
     const p = pay({ proof_note: null })
-    assert.equal(isExactCandidate(best(p, [credit()])), false)
-    assert.equal(bankMarkSummary(mark(p, [credit()])).text, 'Match found, check it')
+    assert.equal(matchState(markCandidates(mark(p, [credit()]))), 'one')
+    assert.equal(bankMarkSummary(mark(p, [credit()])).text, 'One credit fits')
   })
 
-  test('two credits of the same amount say so', () => {
+  test('two credits of the same amount are never chosen for anybody', () => {
     const lines = [credit(), credit({ id: 'L2', line_date: '2026-10-07', bank_ref: null })]
-    assert.equal(bankMarkSummary(mark(pay({ proof_note: null }), lines)).text, '2 credits fit')
+    const m = mark(pay({ proof_note: null }), lines)
+    assert.equal(bankMarkSummary(m).text, 'Pick a credit · 2 fit')
+    assert.equal(matchState(markCandidates(m)), 'pick')
+    assert.ok(markCandidates(m).every(c => needsSecondLook(c, markCandidates(m))), 'whichever is picked is asked again')
   })
 
-  test('a credit in the other HDFC account is never exact', () => {
-    assert.equal(isExactCandidate(best(pay({ payment_mode: 'hdfc_sec' }), [credit()])), false)
+  test('a credit in the other HDFC account does not fit, whatever else agrees', () => {
+    const c = best(pay({ payment_mode: 'hdfc_sec' }), [credit()])
+    assert.equal(fitsExactly(c), false)
+    assert.equal(matchState([c]), 'differs')
   })
 
-  test('a date four days off is never exact', () => {
-    assert.equal(isExactCandidate(best(pay({ payment_date: '2026-10-02' }), [credit()])), false)
+  test('a date four days off with no UTR is checked first, never one press', () => {
+    const p = pay({ payment_date: '2026-10-02', proof_note: null })
+    assert.equal(matchState(markCandidates(mark(p, [credit()]))), 'pick')
+    assert.equal(bankMarkSummary(mark(p, [credit()])).text, 'One credit fits, check it')
   })
 
   test('a bigger credit reads as part of it', () => {
@@ -61,7 +68,7 @@ describe('how a payment stands against the bank', () => {
   })
 
   test('a credit marked or used by nobody else, and nothing found: what the statements cover decides the words', () => {
-    assert.equal(bankMarkSummary(mark(pay(), [])).text, 'Not found in the bank')
+    assert.equal(bankMarkSummary(mark(pay(), [])).text, 'Not in the bank yet')
     assert.equal(bankMarkSummary(mark(pay({ payment_date: '2026-10-30' }), [])).text, 'Statement not uploaded')
   })
 })
@@ -134,18 +141,32 @@ describe('what should stop a person', () => {
     const c = best(p, [credit()])
     assert.ok(c.nameFit < 0.5, 'the bank names another payer')
     assert.deepEqual(candidateDoubts(c), [])
-    assert.equal(nameDiffers(c, 'Aryan Ji'), true, 'it is still said, as information')
-    assert.equal(compareCandidate(p, c, 375000).find(r => r.label === 'Name')?.verdict, 'Different name')
-    assert.equal(nameDiffers(best(pay(), [credit()]), 'Sample Hotels LLP'), false, 'the same name says nothing')
-    assert.equal(nameDiffers(c, null), false, 'no client named, nothing to compare')
-    assert.equal(nameDiffers(c, '  '), false)
+    const nameTag = (q: MarkPayment, cand: BankCandidate) => fitTags(q, cand, 375000).find(t => t.key === 'name')
+    assert.deepEqual(nameTag(p, c), { key: 'name', tone: 'quiet', text: 'Name differs, normal when a company pays' }, 'it is still said, as information')
+    assert.equal(nameTag(pay(), best(pay(), [credit()]))?.text, 'Same name')
+    assert.equal(nameTag(pay({ client_name: null }), c), undefined, 'no client named, nothing to compare')
+    assert.equal(nameTag(pay({ client_name: '  ' }), c), undefined)
   })
 
-  test('the comparison shows both sides of every fact', () => {
-    const rows = compareCandidate(pay(), best(pay(), [credit()]), 375000)
-    assert.deepEqual(rows.map(r => r.label), ['Amount', 'Date', 'Account', 'Name', 'UTR'])
-    assert.ok(rows.every(r => r.tone === 'same'))
-    assert.equal(rows[1].bank, '6 Oct 2026')
+  test('each fact of a credit is said in a few words, in the order of the columns', () => {
+    const tags = fitTags(pay(), best(pay(), [credit()]), 375000)
+    assert.deepEqual(tags.map(t => t.text), ['Same UTR', 'Same amount', 'Same day', 'Same name'])
+    assert.ok(tags.every(t => t.tone === 'ok'))
+  })
+
+  test('a date is said with its side, and turns amber only past three days with no UTR', () => {
+    const dateTag = (q: MarkPayment) => fitTags(q, best(q, [credit()]), 375000).find(t => t.key === 'date')
+    assert.deepEqual(dateTag(pay({ proof_note: null, payment_date: '2026-10-04' })), { key: 'date', tone: 'quiet', text: "2 days after Sales' date" })
+    assert.deepEqual(dateTag(pay({ proof_note: null, payment_date: '2026-10-11' })), { key: 'date', tone: 'warn', text: "5 days before Sales' date" })
+    assert.equal(dateTag(pay({ payment_date: '2026-10-11' }))?.tone, 'quiet', 'the bank reference outweighs the date here too')
+  })
+
+  test('who the payer paid for before is evidence for the name, and a caution when it was somebody else', () => {
+    const p = pay({ client_name: 'Aryan Ji', proof_note: null })
+    const c = best(p, [credit()])
+    const paid = (clientName: string) => fitTags(p, c, 375000, [{ clientName, lineDate: '2026-09-30' }]).find(t => t.key === 'paid')
+    assert.deepEqual(paid('aryan ji'), { key: 'paid', tone: 'info', text: 'Paid for aryan ji before · 30 Sept' })
+    assert.deepEqual(paid('Demo Foods'), { key: 'paid', tone: 'warn', text: 'This payer paid for Demo Foods before' })
   })
 })
 

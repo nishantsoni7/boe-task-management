@@ -8,12 +8,12 @@ import { afterEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BankWindowBar, type BankWindowAction } from './bankWindowBar'
+import { BankWindowBar, type BankWindowAction, type BankWindowClarify } from './bankWindowBar'
 
 let cleanup: (() => void) | null = null
 afterEach(() => { cleanup?.(); cleanup = null })
 
-function open(over: { details?: boolean; action?: BankWindowAction | null; note?: string; sending?: boolean; error?: string | null } = {}) {
+function open(over: { details?: boolean; action?: BankWindowAction | null; note?: string; sending?: boolean; error?: string | null; asking?: boolean; clarify?: BankWindowClarify | null } = {}) {
   const calls: string[] = []
   const ui = mount(
     <BankWindowBar
@@ -23,8 +23,10 @@ function open(over: { details?: boolean; action?: BankWindowAction | null; note?
       sending={over.sending ?? false}
       error={over.error ?? null}
       manage={<button>Edit</button>}
+      asking={over.asking}
+      clarify={over.clarify}
       onToggleDetails={() => calls.push('details')}
-      onAsk={a => calls.push(`ask:${a}`)}
+      onAsk={(a, ready) => calls.push(ready ? `ask:${a}:${ready}` : `ask:${a}`)}
       onNote={n => calls.push(`note:${n}`)}
       onCancel={() => calls.push('cancel')}
       onSend={() => calls.push('send')}
@@ -80,6 +82,28 @@ describe('the bottom bar', () => {
     assert.equal(ui.button('Saving…').disabled, true)
     assert.equal(ui.button('Cancel').disabled, true)
     assert.match(ui.one('[role="alert"]').textContent ?? '', /decided first/)
+  })
+
+  test('Reject is kept away from the end of the bar, where the match draws its own button', () => {
+    const { ui } = open()
+    assert.deepEqual(ui.all('button').map(b => b.textContent), ['Details', 'Reject payment', 'Needs clarification'])
+    assert.equal(ui.all('.bank-window-bar > .bank-window-actions').length, 1, 'the place the match draws into is last')
+  })
+
+  test('the match can hand it a ready question for Sales: the button says so, and the reason box starts with it', () => {
+    const { ui, calls } = open({ clarify: { label: 'Ask Sales which one', note: 'Which transfer is it?' } })
+    assert.equal(ui.all('button').filter(b => b.textContent === 'Needs clarification').length, 0)
+    ui.click(ui.button('Ask Sales which one'))
+    assert.deepEqual(calls, ['ask:needs_clarification:Which transfer is it?'])
+  })
+
+  test('while the match asks its own question the decisions step aside, but never the way back from Details', () => {
+    const a = open({ asking: true })
+    assert.equal(a.ui.all('button').length, 0)
+    assert.equal(a.ui.all('.bank-window-question').length, 1, 'the place the question is drawn stays')
+    a.ui.unmount(); cleanup = null
+    const b = open({ asking: true, details: true })
+    assert.ok(b.ui.button('Back to the match'))
   })
 })
 

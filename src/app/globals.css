@@ -12327,6 +12327,76 @@ button.od-ov-card:focus-visible { outline: 2px solid #B9472E; outline-offset: 2p
 .bank-dup-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .bank-dup-steps li { display: flex; gap: 8px; font-size: 14px; line-height: 1.45; color: #303536; }
 .bank-dup-steps svg { flex: none; margin-top: 3px; color: #276247; }
+
+/* ── The match window (2026-12-01): one question, and ONE table for both sides ──
+   What Sales entered is the first row of the same grid as the bank credits, so each fact sits
+   under its twin: Date, Name, Account, Amount. Do not give the two sides different columns. */
+/* In its own window the match is the first thing under the header: no second rule there. */
+.bank-panel:first-child { border-top: 0; padding-top: 0; }
+.bank-ask { display: flex; flex-direction: column; gap: 6px; }
+.bank-ask h2 { margin: 0; font-size: 18px; line-height: 1.3; color: #303536; }
+.bank-state { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 14px; color: #4C5352; }
+.bank-state svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.bank-state strong { color: #303536; font-weight: 600; }
+.bank-state--one svg { color: #276247; }
+.bank-state--pick svg { color: #805B0D; }
+.bank-state--none svg { color: #686D6C; }
+.bank-match { display: flex; flex-direction: column; gap: 8px; }
+.bank-match-head, .bank-match-row { display: grid; grid-template-columns: 20px 118px 124px minmax(0, 1fr) 92px 128px; column-gap: 14px; align-items: start; }
+.bank-match-head { padding: 0 16px; font-size: 12px; font-weight: 500; color: #686D6C; }
+.bank-match-head > :last-child, .bank-match-amount { text-align: right; }
+.bank-pick { border: 1px solid #E4DED7; border-radius: 10px; background: #FFFFFF; }
+.bank-pick:hover { border-color: #CFC8BF; background: #FBFAF8; }
+.bank-pick.is-picked { border-color: var(--boe-brand); box-shadow: inset 0 0 0 1px var(--boe-brand); background: #FDF8F5; }
+.bank-pick.bank-pick--sales, .bank-pick.bank-pick--sales:hover { background: #F3F7FB; border-color: #D5E0EC; }
+.bank-match-row { padding: 14px 16px; row-gap: 10px; font-size: 14px; color: #303536; }
+label.bank-match-row { cursor: pointer; }
+.bank-match-row input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--boe-brand); cursor: pointer; }
+.bank-match-row input:focus-visible { outline: 2px solid var(--boe-brand); outline-offset: 2px; }
+.bank-match-row b { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bank-match-row small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: #686D6C; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bank-match-name { min-width: 0; }
+.bank-match-amount { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bank-side { justify-self: start; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+.bank-side--sales { background: #DCE7F4; color: #2C4F78; }
+.bank-side--bank { background: #EEECE8; color: #595D5B; }
+.bank-fits { grid-column: 3 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.bank-fit { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 2px 9px; border-radius: 6px; font-size: 12px; font-weight: 500; line-height: 1.35; }
+.bank-fit svg { width: 13px; height: 13px; flex: none; }
+.bank-fit--ok { background: #E8F2EC; color: #276247; }
+.bank-fit--warn { background: #FAF0DA; color: #805B0D; }
+.bank-fit--info { background: #EAF0F8; color: #335A86; }
+.bank-fit--quiet { background: #EEECE8; color: #595D5B; }
+/* Under the picked row, starting below its date: 16 + 20 + 14 + 118 + 14. */
+.bank-match-more { display: flex; flex-direction: column; gap: 8px; padding: 0 16px 14px 182px; font-size: 13px; color: #4C5352; }
+.bank-match-more p { margin: 0; }
+.bank-more { margin: 0; font-size: 13px; color: #686D6C; }
+.bank-foot-hint { font-size: 13px; color: #686D6C; }
+.bank-window-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.bank-window-actions:empty, .bank-window-question:empty { display: none; }
+.bank-confirm { display: flex; flex-direction: column; gap: 12px; }
+.bank-confirm h3 { margin: 0; font-size: 16px; font-weight: 700; color: #303536; }
+.bank-confirm .bank-dup-steps svg { width: 16px; height: 16px; }
+.bank-confirm .bank-dup-steps .is-note { color: #4C5352; }
+.bank-confirm .bank-dup-steps .is-note svg { color: #805B0D; }
+.bank-history { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid #ECE7E0; font-size: 13px; color: #303536; }
+.bank-history > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; }
+.bank-history > div > span:first-child { color: #686D6C; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  /* A phone has no room for six columns: the same facts, in the same order, stacked. */
+  .bank-match-head { display: none; }
+  .bank-match-row { grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-areas: "pick side amount" ". date account" ". name name" ". fits fits"; row-gap: 6px; column-gap: 10px; padding: 12px; }
+  .bank-match-row > :nth-child(1) { grid-area: pick; }
+  .bank-match-row > :nth-child(2) { grid-area: side; }
+  .bank-match-row > :nth-child(3) { grid-area: date; }
+  .bank-match-row > :nth-child(4) { grid-area: name; }
+  .bank-match-row > :nth-child(5) { grid-area: account; text-align: right; }
+  .bank-match-row > :nth-child(6) { grid-area: amount; }
+  .bank-match-row > .bank-fits { grid-area: fits; }
+  .bank-match-row small { white-space: normal; overflow-wrap: anywhere; }
+  .bank-match-more { padding: 0 12px 12px 42px; }
+  .bank-history > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
 @media (max-width: 640px) {
   /* The table stacks: a fact's name and result on one line, the two values side by side under it. */
   .bank-dup-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "lab res" "s c"; }

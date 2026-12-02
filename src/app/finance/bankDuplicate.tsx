@@ -84,7 +84,7 @@ function Warn() {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>
 }
 
-export function DuplicatePanel({ supabase, payment, request, candidates, mark, canMerge, busyElsewhere, onMerged }: {
+export function DuplicatePanel({ supabase, payment, request, candidates, mark, canMerge, busyElsewhere, onMerged, onDifferent }: {
   supabase: SupabaseClient
   payment: DuplicatePayment
   request: DuplicateSide
@@ -95,6 +95,8 @@ export function DuplicatePanel({ supabase, payment, request, candidates, mark, c
   /** Something else on the panel is working. */
   busyElsewhere: boolean
   onMerged: (result: MergeResult) => void
+  /** The other answer to "is this the same money?": it is not, so go on to its own bank credit. */
+  onDifferent?: () => void
 }) {
   const [focusId, setFocusId] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -140,6 +142,7 @@ export function DuplicatePanel({ supabase, payment, request, candidates, mark, c
           <strong>This may already be in Confirmed Payments.</strong>{' '}
           {facts.length > 0 ? `${oldId} has the same ${joinWords(facts)} as this request.` : `${oldId} looks like this request.`}{' '}
           {blocker ? 'Compare the two below.' : 'Check the details below. If it is the same money, merge this request into it.'}
+          {onDifferent && ' Answer this first: the bank credits show after it.'}
         </div>
       </div>
 
@@ -216,6 +219,7 @@ export function DuplicatePanel({ supabase, payment, request, candidates, mark, c
             </div>
           )}
           <div className="bank-compare-actions">
+            {onDifferent && <button className="boe-btn boe-btn-ghost" disabled={busy || busyElsewhere} onClick={onDifferent}>It is different money</button>}
             <Link className="boe-btn boe-btn-ghost" href={paymentHref(existing.id, existing.status)} target="_blank">Open {oldId}</Link>
             {creditLink && <Link className="boe-btn boe-btn-ghost" href={creditHref(creditLink.lineId, creditLink.lineDate)} target="_blank">Open the credit</Link>}
           </div>

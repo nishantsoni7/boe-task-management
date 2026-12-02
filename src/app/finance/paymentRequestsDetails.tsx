@@ -2,7 +2,7 @@
 
 // Split out of page.tsx (it had grown past 3,000 lines). Nothing here changed.
 
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { ArrowUpRight, ChevronDown, ChevronUp, CircleCheck, CircleX, Info, MessageCircleQuestion, type LucideIcon } from 'lucide-react'
 import { REVIEW_STALE_MESSAGE, sendBackOrReject } from '@/lib/finance/reviewDecision'
@@ -15,7 +15,7 @@ import { PaymentRequestActivity } from '@/components/PaymentRequestActivity'
 import { notifyFinance, notifyOrderUpdate } from '@/lib/notify'
 import type { MergeResult } from '@/lib/finance/paymentDuplicates'
 import { RequestModalShell } from '@/app/finance/components/FinanceModalShell'
-import { BankWindowBar } from './bankWindowBar'
+import { BankWindowBar, BankWindowFootContext, type BankWindowClarify, type BankWindowFoot } from './bankWindowBar'
 import { canVerifyPayment, isOwnPaymentDecision } from './paymentRouting'
 import { isBankAccountMode } from '@/lib/finance/bankMarks'
 import { CONFIRMED_WHEN_CASH_ARRIVES } from '@/lib/finance/cashJourney'
@@ -206,6 +206,16 @@ export function DetailsModal({
   // is left of the record waits behind Details.
   const bankWindow = canVerify && verifiedAtTheBank && !!bankPanel && !!supabase && !!onCorrected
   const [showDetails, setShowDetails] = useState(false)
+  // THE MATCH DRAWS ITS BUTTON AND ITS QUESTION INTO THE PINNED BAR (2026-12-01): the choice of
+  // credit is the match's, the bar is this window's. The two places are handed down in a context,
+  // so the page still builds the match and this window still only draws the slot it is handed.
+  const [footActions, setFootActions] = useState<HTMLElement | null>(null)
+  const [footAsk, setFootAsk] = useState<HTMLElement | null>(null)
+  const [matchAsking, setMatchAsking] = useState(false)
+  const [matchClarify, setMatchClarify] = useState<BankWindowClarify | null>(null)
+  const foot = useMemo<BankWindowFoot>(
+    () => ({ actions: footActions, ask: footAsk, setAsking: setMatchAsking, setClarify: setMatchClarify }),
+    [footActions, footAsk])
   const [decisionAction, setDecisionAction] = useState<AdminAction | null>(null)
   const [decisionNote,   setDecisionNote]   = useState('')
   const [deciding,       setDeciding]       = useState(false)
@@ -715,8 +725,12 @@ export function DetailsModal({
       sending={deciding}
       error={decisionError}
       manage={footer}
+      asking={matchAsking}
+      clarify={matchClarify}
+      actionsRef={setFootActions}
+      askRef={setFootAsk}
       onToggleDetails={() => setShowDetails(!showDetails)}
-      onAsk={a => { setDecisionAction(a); setDecisionNote(''); setDecisionError(null) }}
+      onAsk={(a, ready) => { setDecisionAction(a); setDecisionNote(ready ?? ''); setDecisionError(null) }}
       onNote={setDecisionNote}
       onCancel={() => { setDecisionAction(null); setDecisionNote(''); setDecisionError(null) }}
       onSend={handleDecide}
@@ -724,6 +738,7 @@ export function DetailsModal({
   ) : undefined
 
   return (
+    <BankWindowFootContext.Provider value={bankWindow ? foot : null}>
     <RequestModalShell
       requestNumber={r.human_payment_id}
       submittedLine={bankWindow ? (
@@ -754,5 +769,6 @@ export function DetailsModal({
       width={bankWindow ? '1040px' : undefined}
       footer={bankWindow ? bankFooter : footer}
     />
+    </BankWindowFootContext.Provider>
   )
 }
