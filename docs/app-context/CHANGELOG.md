@@ -12,6 +12,14 @@ Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 - **Privacy.** Real sheets and amounts are never in git (the repository is public). The whole sheet goes only to the private bucket; only the cut-out product picture goes to the public `pricing-training` bucket.
 - **Checked.** tsc, lint, tests and the in-memory rehearsal `supabase/tests/pricing_training_pglite.mjs`. **Not checked:** signed in, a real sheet through the live AI service, the migration against the real database.
 
+## 2026-12-02 — Pricing → Training, "In your words": the written total, size and set count from a note reach the form again (PR #1095 open, not merged; no migration)
+
+- **Why.** The drafting route cuts the answer to shape with `parseDraft`, and the browser (`draftFromNote`) ran `parseDraft` on that result a second time. It reads the AI's field names (`stated_total`, `width_in`, `depth_in`, `height_in`, `per_set`), not the parsed ones, so those five were always empty on the screen: nothing filled the size, set or price, and the check of the rows against the written total never showed.
+- **What.** `draftFromNote` uses the route's draft as it comes. Rows and "missing" notes were not affected.
+- **Check after merge.** Pricing → Training → New case: draft from a note that states a price and a size. The blank size and price boxes fill and the rows are compared with the price.
+- **Tests.** `src/lib/pricing/training/draftFromNote.test.ts`.
+- **Rollback.** Revert the PR.
+
 ## 2026-12-02 — Quotations: the "Standard size…" choice is removed from product lines (PR #1092, merged as `d3fc6d5f` 2026-12-02 16:44 IST, production deployment succeeded 16:47 IST; no migration)
 
 - **Why.** Owner, 2 Dec 2026, with a screenshot of a line whose dimensions were already typed: the choice showed anyway, and the standard sizes were meant for working out prices, not for the quotation.

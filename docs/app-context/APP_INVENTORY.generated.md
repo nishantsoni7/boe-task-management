@@ -5,15 +5,18 @@
 
 ## Snapshot
 
-- Commit: `02ce90fe` — Docs: "Standard size" removal merged and live (2 Dec 2026) (#1093)
-- Commits on this branch: 1651
+- Commit: `93b4cdf0` — Docs: migration 20270906000000 applied to production
+- Commits on this branch: 1654
 - Pages (`page.tsx`): 223   API routes (`route.ts`): 243
 - Migrations: 522 (first `20260530_create_positions.sql`, latest `20270906000000_pricing_training_workings.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1154   Enums: 0
-- Test files: 984   Next.js 16.2.6, React 19.2.4
+- Test files: 985   Next.js 16.2.6, React 19.2.4
 
 ## Latest 25 commits
 
+- `93b4cdf0` 2026-12-02 Docs: migration 20270906000000 applied to production
+- `41d6d05c` 2026-12-02 Docs: record the pull request number for Upload workings
+- `00a924e2` 2026-12-02 Pricing Training: upload our own pricing workings
 - `02ce90fe` 2026-12-02 Docs: "Standard size" removal merged and live (2 Dec 2026) (#1093)
 - `d3fc6d5f` 2026-12-02 Quotations: remove the "Standard size" choice from product lines (#1092)
 - `55a4dca7` 2026-12-02 Finance: the bank match window asks one question, and the same amount on a close date is never one press (#1091)
@@ -36,9 +39,6 @@
 - `2cf8a036` 2026-11-29 Incentives: piece 2, the module's records, its permissions and the reader of BOE One's Orders (migrations NOT applied) (#1073)
 - `41066b9b` 2026-11-29 Incentives: the calculation engine, piece 1 of 6 (no SQL, nothing wired) (#1072)
 - `ff574973` 2026-11-29 Attendance machine: the start date moves from 1 November to 1 December 2026 (#1074)
-- `df6c024a` 2026-11-29 Docs: #1070 merged, migration 20270830000100 applied, live (2026-11-29 16:51 IST) (#1071)
-- `b3a41926` 2026-11-29 Pricing: taught cases behind Rates are listed, with Re-price and Keep as taught (#1070)
-- `f7069c78` 2026-11-29 Docs: #1065 merged, migration 20270830000000 applied, live (2026-11-29 15:08 IST) (#1069)
 
 ## Pages by top-level area
 
@@ -174,7 +174,7 @@
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 20 source, 33 test
 - `src/lib/pi` — 10 source, 7 test
-- `src/lib/pricing` — 33 source, 25 test
+- `src/lib/pricing` — 33 source, 26 test
 - `src/lib/push` — 3 source, 1 test
 - `src/lib/queryPersist` — 1 source, 1 test
 - `src/lib/quotations` — 31 source, 30 test

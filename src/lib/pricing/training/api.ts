@@ -3,7 +3,7 @@
 import type { createClient } from '@/lib/supabase/client'
 import { toJpeg } from '@/lib/inventory/images'
 import { parseReading, type CaseForm, type Line, type Reading, saveDoc } from './doc'
-import { parseDraft, type Draft } from './draft'
+import type { Draft } from './draft'
 import type { SheetReading } from './workings'
 
 type Supabase = ReturnType<typeof createClient>
@@ -95,12 +95,10 @@ export async function draftFromNote(s: Supabase, note: string): Promise<Draft> {
   if (!session) throw new TrainingError('forbidden', 'Your session ended. Sign in again.')
   let res: Response
   try { res = await fetch('/api/pricing/training/draft', { method: 'POST', body: JSON.stringify({ note }), headers: { 'content-type': 'application/json', Authorization: `Bearer ${session.access_token}` } }) } catch { throw new TrainingError('network', 'No connection. Check the network and try again.') }
-  const json = await res.json().catch(() => null) as { ok: true; draft: unknown } | { ok: false; error: string } | null
+  const json = await res.json().catch(() => null) as { ok: true; draft: Draft } | { ok: false; error: string } | null
   if (!json) throw new TrainingError('unknown', `Could not draft from the note right now (the server answered ${res.status}). You can still type the elements yourself.`)
   if (!json.ok) throw new TrainingError('unknown', json.error)
-  const draft = parseDraft(json.draft)
-  if (!draft) throw new TrainingError('unknown', 'I could not find a price worked out in this note.')
-  return draft
+  return json.draft // the route ran parseDraft; a second run reads the AI's field names and loses the total and size
 }
 
 /** Asks the server to read one pricing sheet (a page picture as base64 JPEG). The answer is already cut to shape there. */
