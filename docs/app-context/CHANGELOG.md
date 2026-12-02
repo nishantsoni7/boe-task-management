@@ -4,6 +4,13 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-12-02 — Quotations: the "Standard size…" choice is removed from product lines (PR open, not merged; no migration)
+
+- **Why.** Owner, 2 Dec 2026, with a screenshot of a line whose dimensions were already typed: the choice showed anyway, and the standard sizes were meant for working out prices, not for the quotation.
+- **What.** A quotation line's Dimensions box has no "Standard size…" choice under it, and the builder no longer reads the standards. The text on Pricing → Standards says the sizes are for working out prices and a Training case takes them.
+- **Kept.** Pricing → Standards, every saved size, and "Standard size (optional)" on a Training case, also in the Teach my price panel over a quotation. No database change; saved lines are unchanged and the price estimator is not touched.
+- **Rollback.** Revert the PR.
+
 ## 2026-12-01 — Finance: the bank match window asks one question, and the same amount on a close date is never one press (PR open, not merged; no migration)
 
 - **Why.** Owner, 1 Dec 2026: matching Sales' payment requests to bank credits was confusing and risky. Most requests carry no UTR or proof, the client's name is rarely the name on the paying account, dates drift, and the chance of connecting the wrong payment was high. Live HDFC data since 1 Sep 2026 agreed: 16 of 46 payments had a UTR and 21 had neither a UTR nor proof, 61% of amounts were round, and 10 of 38 matched payments had a second credit of the same amount in the same account within 3 days. In the old window the first of two such credits still carried the one-press Verify and link, a credit two waiting payments fit was not noticed at all, and a payment of ANOTHER client with the same round amount raised "This may already be in Confirmed Payments" above the bank match.

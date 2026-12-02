@@ -1,11 +1,10 @@
-// Pricing > Standards (28 Nov 2026; 20270829000100): the sizes BOE treats as standard, what a quotation line and a Training case take from
+// Pricing > Standards (28 Nov 2026; 20270829000100): the sizes BOE treats as standard, what a Training case takes from
 // them, and the migration that holds them. The sizes used below are EXAMPLES, not the owner's: his standards start empty.
 // Run: npm run test:file -- src/lib/pricing/standards.test.ts
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { dimensionsInches, planAreaOf } from './features'
-import { columns, inches, isFilled, pickList, seatHeight, seatKey, sizeLine, sizesOf, sizeText, trainingSize, type Standard } from './standards'
+import { columns, inches, isFilled, pickList, seatHeight, seatKey, sizeLine, sizesOf, trainingSize, type Standard } from './standards'
 
 const S = (key: string, grp: Standard['grp'], name: string, detail: string, a: number | null = null, b: number | null = null, c: number | null = null, seeded = true): Standard =>
   ({ key, grp, name, detail, seeded, a, b, c, updated_at: '2026-11-28T10:00:00Z', updated_by_name: null })
@@ -48,7 +47,7 @@ describe('the seat height is kept once, under Heights', () => {
   })
 })
 
-describe('what a person can choose on a line or a case', () => {
+describe('what a person can choose on a case', () => {
   test('only standards with every size entered; a booth only once the depth and height of every booth is entered too', () => {
     assert.deepEqual(pickList(ROWS).map(p => p.key), ['dining_no', 'dining_arm', 'high_no', 'bed_king', 'sofa3', 'booth_6'])
     assert.deepEqual(pickList(ROWS.filter(r => r.key !== 'booth_all')).map(p => p.key), ['dining_no', 'dining_arm', 'high_no', 'bed_king', 'sofa3'])
@@ -63,10 +62,8 @@ describe('what a person can choose on a line or a case', () => {
   })
 })
 
-describe('the size written on a line, and on a case', () => {
-  test('a line writes it in its own unit: inches as they are, centimetres to one decimal', () => {
-    assert.equal(sizeText([20, 21, 33], 'in'), '20 × 21 × 33')
-    assert.equal(sizeText([20, 21.5, 33], 'cm'), '50.8 × 54.6 × 83.8 cm')
+describe('the size as it is read, and as a case takes it', () => {
+  test('inches as written, never trailing zeros', () => {
     assert.equal(sizeLine([22.5, 18]), '22.5 × 18')
     assert.equal(inches(18), '18'); assert.equal(inches(17.60), '17.6'); assert.equal(inches(21.456), '21.46')
   })
@@ -74,24 +71,13 @@ describe('the size written on a line, and on a case', () => {
     assert.deepEqual(trainingSize([20, 21, 33]), { width_in: '20', depth_in: '21', height_in: '33' })
     assert.deepEqual(trainingSize([22.5, 18, 32]), { width_in: '22.5', depth_in: '18', height_in: '32' })
   })
-  test('what a line writes is read back as the same size by the estimator reader, in inches and in centimetres', () => {
-    assert.deepEqual(dimensionsInches(sizeText([20, 21, 33], 'in')), [20, 21, 33])
-    assert.equal(planAreaOf(sizeText([20, 21, 33], 'in')), 693)
-    const cm = dimensionsInches(sizeText([20, 21, 33], 'cm'))!
-    for (const [i, want] of [20, 21, 33].entries()) assert.ok(Math.abs(cm[i] - want) < 0.05, `${cm[i]} vs ${want}`)
-    assert.ok(Math.abs(planAreaOf(sizeText([20, 21, 33], 'cm'))! - 693) < 5)
-  })
 })
 
 describe('the pieces the screens must agree on (source pins; the builder and the form need a session to run)', () => {
   const read = (p: string) => readFileSync(p, 'utf8')
-  test('a quotation line offers the choice only on a quotation that can be edited, and fills only Dimensions when chosen', () => {
-    const line = read('src/components/quotations/ProductLine.tsx')
-    assert.match(line, /editable && sizePicks && sizePicks\.length > 0/)
-    assert.match(line, /onChange\(\{ size_text: sizeText\(p\.size, unit\) \}\)/)
-    const builder = read('src/components/quotations/BuilderScreen.tsx')
-    assert.match(builder, /queryKey: trainingKeys\.standards, queryFn: \(\) => fetchStandards\(supabase\), enabled: accessLoaded && !notSetUp && editable/)
-    assert.match(builder, /sizePicks=\{editable \? sizePicks : undefined\}/)
+  test('a quotation line offers no standard size (owner, 2 Dec 2026): the sizes are for pricing only', () => {
+    for (const p of ['src/components/quotations/ProductLine.tsx', 'src/components/quotations/BuilderScreen.tsx'])
+      assert.doesNotMatch(read(p), /Standard size|sizePicks|pricing\/standards|fetchStandards/, p)
   })
   test('the Training form (and so the Teach panel) fills width, depth and height only when one is chosen', () => {
     const form = read('src/components/pricing/training/TrainingCase.tsx')

@@ -5,15 +5,16 @@
 
 ## Snapshot
 
-- Commit: `b494155a` — Docs: bank match window account switch merged and live (1 Dec 2026) (#1090)
-- Commits on this branch: 1648
+- Commit: `55a4dca7` — Finance: the bank match window asks one question, and the same amount on a close date is never one press (#1091)
+- Commits on this branch: 1649
 - Pages (`page.tsx`): 222   API routes (`route.ts`): 243
 - Migrations: 521 (first `20260530_create_positions.sql`, latest `20270905000000_finance_switch_payment_bank_account.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1153   Enums: 0
-- Test files: 983   Next.js 16.2.6, React 19.2.4
+- Test files: 982   Next.js 16.2.6, React 19.2.4
 
 ## Latest 25 commits
 
+- `55a4dca7` 2026-12-02 Finance: the bank match window asks one question, and the same amount on a close date is never one press (#1091)
 - `b494155a` 2026-12-01 Docs: bank match window account switch merged and live (1 Dec 2026) (#1090)
 - `d978a72e` 2026-12-01 Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window (#1089)
 - `b10a2711` 2026-12-01 Finance: the Pending tab's bank reads start beside the list, and the loading frame holds the sidebar counts (#1088)
@@ -38,7 +39,6 @@
 - `f7069c78` 2026-11-29 Docs: #1065 merged, migration 20270830000000 applied, live (2026-11-29 15:08 IST) (#1069)
 - `fdf4101d` 2026-11-29 Pricing: a long list in the Save box scrolls inside it (no SQL) (#1068)
 - `6d379e44` 2026-11-29 Pricing: a taught row can follow an entry of Rates, and a quotation's taught price follows today's rates (#1065)
-- `43b85f6c` 2026-11-29 Docs: #1064 merged and live (2026-11-29 14:45 IST), the owner's 19 standards saved (#1067)
 
 ## Pages by top-level area
 

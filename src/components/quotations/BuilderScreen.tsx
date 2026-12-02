@@ -4,8 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchAccess, fetchLibrary, fetchRework, fetchStandards, photoUrl, trainingKeys, type ReworkAsk } from '@/lib/pricing/training/api'
-import { pickList } from '@/lib/pricing/standards'
+import { fetchAccess, fetchLibrary, fetchRework, photoUrl, trainingKeys, type ReworkAsk } from '@/lib/pricing/training/api'
 import { lineWood, pickedCaseNo, withPick } from '@/lib/pricing/training/match'
 import { closeNotesFor, sendFeedback, type FeedbackDoc } from '@/lib/pricing/learning/api'
 import type { DiffersReport } from '@/components/pricing/training/TaughtPrice'
@@ -177,10 +176,6 @@ export default function BuilderScreen() {
   }, [quoteQ.data])
 
   const editable = !!base?.may_edit && !!base && !LOCKED.includes(base.status)
-  // "Standard size" under Dimensions (Pricing > Standards, 28 Nov 2026): open to anyone who quotes, read only when the quotation can be edited.
-  // Until 20270829000100 is applied the read fails and the choice simply does not show.
-  const standardsQ = useQuery({ queryKey: trainingKeys.standards, queryFn: () => fetchStandards(supabase), enabled: accessLoaded && !notSetUp && editable, staleTime: 300_000, retry: false })
-  const sizePicks = useMemo(() => pickList(standardsQ.data ?? []), [standardsQ.data])
   // Fabric and packing priced per piece on the costing page (20270819000000): once any price is typed there, their sums ARE the two amounts of
   // the totals (and what a save writes into fabric_amount and packing_amount); until then the typed boxes count, as before.
   const costSums = useMemo(() => costingSums(areas, lines), [areas, lines])
@@ -504,8 +499,7 @@ export default function BuilderScreen() {
                       first={li === 0} last={li === g.lines.length - 1} url={picSrc} actions={rowActions} onUploadSwatch={uploadSwatch}
                       choicesOpen={chOpen.has(l.key)} canCopyChoice={editable && lines.length > 1} canTeach={mayTeach && editable}
                       hint={suggestOn ? hintFor.get(l.name.trim()) : undefined} model={suggestOn ? modelFor.get(l.key) : null} taught={suggestOn ? taught : undefined}
-                      feedbackCtx={seesWhy ? { clientType: h?.client_type ?? null, quotationId: id, isDesk: access.admin || (access.edit && access.view_all) } : undefined}
-                      sizePicks={editable ? sizePicks : undefined} />
+                      feedbackCtx={seesWhy ? { clientType: h?.client_type ?? null, quotationId: id, isDesk: access.admin || (access.edit && access.view_all) } : undefined} />
                   ))}
                   {g.area && editable && (
                     <div className={s.listFoot}><button type="button" className={s.addLine} onClick={() => addLine(g.area!.key)}><Plus size={15} aria-hidden /> Add product to {g.area.name.trim() || 'this area'}</button></div>
