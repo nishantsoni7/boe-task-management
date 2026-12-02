@@ -4,7 +4,7 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
-## 2026-12-02 — Quotations: the "Standard size…" choice is removed from product lines (PR open, not merged; no migration)
+## 2026-12-02 — Quotations: the "Standard size…" choice is removed from product lines (PR #1092, merged as `d3fc6d5f` 2026-12-02 16:44 IST, production deployment succeeded 16:47 IST; no migration)
 
 - **Why.** Owner, 2 Dec 2026, with a screenshot of a line whose dimensions were already typed: the choice showed anyway, and the standard sizes were meant for working out prices, not for the quotation.
 - **What.** A quotation line's Dimensions box has no "Standard size…" choice under it, and the builder no longer reads the standards. The text on Pricing → Standards says the sizes are for working out prices and a Training case takes them.
