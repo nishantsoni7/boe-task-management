@@ -15,9 +15,9 @@ import t from './training.module.css'
 /** What is sent when somebody says why a quoted price differs from the taught one. */
 export type DiffersReport = { caseId: string; caseNo: number; caseName: string; taught: number; quoted: number; reason: string; note: string }
 
-export function TaughtPrice({ library, photo, line, note, price, editable, onNote, onUse, onDiffers, rework }: {
+export function TaughtPrice({ library, photo, line, note, price, qty, editable, onNote, onUse, onDiffers, rework }: {
   library: Library; photo: (path: string) => string; line: LineWords; note: string | null | undefined
-  price: number | null; editable: boolean; onNote: (note: string) => void; onUse: (p: number) => void
+  price: number | null; /** The pieces on this line; a taught price with a minimum order warns below it. */ qty?: number; editable: boolean; onNote: (note: string) => void; onUse: (p: number) => void
   onDiffers?: (r: DiffersReport) => void
   /** Phase 2: the case worked out for this line by the server. Until it answers (or if it cannot), the price is as taught. */
   rework?: ReworkAnswer
@@ -88,6 +88,11 @@ export function TaughtPrice({ library, photo, line, note, price, editable, onNot
           )}
         </>
       )}
+      {c?.moq && qty !== undefined && qty > 0 && qty < c.moq ? (
+        <div className={t.taughtAsk} role="status">
+          <span><b>This price is for {c.moq} pieces or more.</b> This line has {qty}. Check the price before you use it.</span>
+        </div>
+      ) : null}
       {gap && pick && (
         <div className={t.taughtAsk} role="group" aria-label="Why the price differs from the taught price">
           <span>{formatINR(gap.amount)} ({gap.percent}%) {gap.below ? 'below' : 'above'} the taught price.{pick.why ? <> Reason: <b>{pick.why}</b></> : !editable ? ' No reason given.' : ''}</span>
@@ -134,7 +139,7 @@ function Picker({ cases, photo, picked, onPick, onClose }: { cases: TaughtCase[]
                 {/* eslint-disable-next-line @next/next/no-img-element -- a stored product photo, shown as it is */}
                 {c.image_path ? <img src={photo(c.image_path)} alt="" loading="lazy" /> : <span className={t.pickNoPhoto}>No photo</span>}
                 <b>{c.name}</b>
-                <span className={t.muted}>#{c.case_no} · {formatINR(Number(c.total))}{c.wood ? ` in ${c.wood}` : ''}</span>
+                <span className={t.muted}>#{c.case_no} · {formatINR(Number(c.total))}{c.wood ? ` in ${c.wood}` : ''}{c.moq && c.moq > 1 ? ` · ${c.moq} pieces or more` : ''}</span>
               </button>
             ))}
           </div>

@@ -7,6 +7,8 @@ import { productType } from '@/lib/pricing/features'
 export type TaughtCase = {
   id: string; case_no: number; name: string; variant: string | null; image_path: string | null
   total: number
+  /** The smallest quantity the price is for ("MOQ 50" on our sheet). Absent or null: any quantity. */
+  moq?: number | null
   /** The wood picked on the structure row, and how much of the total is that wood (both may be missing). */
   wood: string | null; wood_amount: number | null
   /** The total in every other wood that has a rate, worked out in the database: lower-case wood name -> price. */

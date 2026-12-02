@@ -17,7 +17,7 @@ import { formatINR } from '@/lib/currency'
 import { INCLUDES, INCLUDE_LABEL, KIND_LABEL, PRICE_LEVELS, PRICE_LEVEL_LABEL, caseForm, emptyForm, emptyLine, newWoods, num, problems, readingToLines, shortDate, sizeOf, statusLabel, statusText, structureRest, toLine, usesQuantity, workCase, type CaseForm, type Include, type Line, type PriceLevel } from '@/lib/pricing/training/doc'
 import { BOX_KINDS, BOX_RATE_KEY, boxIsSet, boxProblems, buildUp, emptyBoxes, mergeBoxes, splitBoxes, startBoxes, withOf, withPct, type BoxKind, type Boxes } from '@/lib/pricing/training/boxes'
 import { CALC_LABEL } from '@/lib/pricing/training/calc'
-import { draftFromNote, fetchAccess, fetchCase, fetchMetals, fetchPartRates, fetchStandards, fetchWoods, saveWood, photoUrl, readPhoto, saveCase, sendMessage, submitCase, trainingKeys, uploadPhoto, type TrainingError } from '@/lib/pricing/training/api'
+import { draftFromNote, fetchAccess, fetchCase, fetchMetals, fetchPartRates, fetchStandards, fetchWoods, saveWood, photoUrl, readPhoto, saveCase, scanUrl, sendMessage, submitCase, trainingKeys, uploadPhoto, type TrainingError } from '@/lib/pricing/training/api'
 import { chairRecipe, ORDER_SIZE_LABEL, type OrderSize } from '@/lib/pricing/partRates'
 import { behindRates, changeText, keepCase, repriceCase } from '@/lib/pricing/training/reprice'
 import { pickList, sizeLine, trainingSize } from '@/lib/pricing/standards'
@@ -172,6 +172,16 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
     }
   }
 
+  // The sheet is private: a link is made when it is asked for. The tab is opened first, so the browser does not block it.
+  async function openSheet() {
+    if (!form.scan_path) return
+    const tab = window.open('', '_blank')
+    try {
+      const url = await scanUrl(supabase, form.scan_path)
+      if (tab) { tab.opener = null; tab.location.href = url } else window.location.assign(url)
+    } catch (e) { tab?.close(); fail(e) }
+  }
+
   async function readAgain() {
     if (!form.image_path) return
     setError(''); setNotice('')
@@ -285,6 +295,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
 
       {isNew && origin && !embedded && <div className="boe-callout boe-callout-info" role="status">Started from {origin.feedbackId ? 'feedback' : 'a quotation line'}{origin.quoteNo ? ` on ${origin.quoteNo}` : ''}: the product, its size and the price are filled in{origin.photoUrl ? ' and its photo is being copied' : ''}. {origin.note ? 'Your note is below: draft the elements from it, then check them.' : 'Add what the price is made of, then save.'}</div>}
       {c && !dirty && <div className={`boe-callout ${c.status === 'submitted' ? 'boe-callout-success' : 'boe-callout-info'}`} role="status">{statusText(c)}</div>}
+      {form.price_level !== 'selling' && <div className="boe-callout boe-callout-info" role="status">The price estimator learns only BOE selling prices. This one is marked {PRICE_LEVEL_LABEL[form.price_level]}.{form.price_level === 'cost' ? ' Add overhead % or margin % and mark it as a BOE selling price to have it learned.' : ''}</div>}
       {behind && <div className="boe-callout boe-callout-warning" role="status"><div>
         <span className="boe-callout-title">Rates have changed since this case was taught.</span>
         <p style={{ margin: '4px 0 8px' }}>{behind.changes.map(changeText).join(' · ')}. At today&apos;s Rates this case comes to {formatINR(behind.after)}; it was taught at {formatINR(behind.before)}.</p>
@@ -314,6 +325,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
               <button type="button" className="boe-btn boe-btn-secondary" disabled={busy !== ''} onClick={() => fileRef.current?.click()}><Camera size={16} aria-hidden /> {form.image_path ? 'Change photo' : 'Add a photo'}</button>
               {form.image_path && <button type="button" className="boe-btn boe-btn-secondary" disabled={busy !== ''} onClick={readAgain}>{form.ai_reading ? 'Read the photo again' : 'Read the materials from the photo'}</button>}
             </div>}
+            {form.scan_path && <div className={t.row}><button type="button" className="boe-btn boe-btn-secondary" onClick={openSheet}>See the sheet</button><span className={t.muted}>The pricing sheet this was read from. Pricing only.</span></div>}
             {reading && <details className={t.seenBox}>
               <summary><b>What I see: {reading.category || 'a product'}</b><span className={`${t.conf} ${reading.confidence >= 70 ? t.confHi : t.confLo}`}>{reading.confidence}% sure</span><ChevronDown size={16} aria-hidden /></summary>
               {reading.materials.map((m, i) => (
@@ -342,6 +354,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
               <label className={t.field}><span className="boe-input-label">Depth (in)</span><input className="boe-input" inputMode="decimal" value={form.depth_in} disabled={!editable} onChange={e => edit({ depth_in: e.target.value })} /></label>
               <label className={t.field}><span className="boe-input-label">Height (in)</span><input className="boe-input" inputMode="decimal" value={form.height_in} disabled={!editable} onChange={e => edit({ height_in: e.target.value })} /></label>
               <label className={t.field}><span className="boe-input-label">For a set of (pieces)</span><input className="boe-input" inputMode="numeric" value={form.per_set} disabled={!editable} onChange={e => edit({ per_set: e.target.value })} placeholder="Blank: per piece" /></label>
+              <label className={`${t.field} ${t.span4}`}><span className="boe-input-label">Minimum order for this price (pieces)</span><input className="boe-input" inputMode="numeric" value={form.moq} disabled={!editable} onChange={e => edit({ moq: e.target.value })} placeholder="Blank: any quantity" /></label>
               <label className={`${t.field} ${t.span2}`}><span className="boe-input-label">Price on the PI or quotation, per {num(form.per_set) ? `set of ${num(form.per_set)}` : 'piece'} (₹)</span><input className="boe-input" inputMode="decimal" value={form.sold_price} disabled={!editable} onChange={e => edit({ sold_price: e.target.value })} placeholder="If it was sold, what the client paid" /></label>
               <label className={`${t.field} ${t.span2}`}><span className="boe-input-label">This price is</span><select className="boe-input" value={form.price_level} disabled={!editable} onChange={e => edit({ price_level: e.target.value as PriceLevel })}>{PRICE_LEVELS.map(p => <option key={p} value={p}>{PRICE_LEVEL_LABEL[p]}</option>)}</select></label>
               <fieldset className={`${t.field} ${t.span4} ${t.terms}`} disabled={!editable} style={{ border: 0, padding: 0, margin: 0 }}>

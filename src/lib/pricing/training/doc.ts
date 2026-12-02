@@ -30,13 +30,17 @@ export type Line = { element: string; kind: Kind; material: string; quantity: st
 export type CaseForm = { name: string; variant: string; width_in: string; depth_in: string; height_in: string; sold_price: string; notes: string; image_path: string | null; ai_reading: Reading | null
   price_level: PriceLevel; includes: Include[]
   /** Blank: the price is per piece. A number: the price is for a set of that many pieces. */
-  per_set: string }
+  per_set: string
+  /** The smallest quantity the price is for, as typed; blank = no minimum. */
+  moq: string
+  /** The uploaded sheet this case was read from, in the private 'pricing-workings' bucket. */
+  scan_path: string | null }
 
 export type ReadMaterial = { part: string; material: string; note: string; confidence: number }
 export type Reading = { category: string; variant: string; confidence: number; materials: ReadMaterial[]; cannot_see: string }
 
 export const emptyLine = (): Line => ({ element: '', kind: 'material', material: '', quantity: '', unit: '', rate: '', amount: '', reasoning: '', from_ai: false, wood: '', calc: null, rate_key: '' })
-export const emptyForm = (): CaseForm => ({ name: '', variant: '', width_in: '', depth_in: '', height_in: '', sold_price: '', notes: '', image_path: null, ai_reading: null, price_level: 'selling', includes: [], per_set: '' })
+export const emptyForm = (): CaseForm => ({ name: '', variant: '', width_in: '', depth_in: '', height_in: '', sold_price: '', notes: '', image_path: null, ai_reading: null, price_level: 'selling', includes: [], per_set: '', moq: '', scan_path: null })
 
 /** A typed number, or null when the box is empty or not a number ("1,800" and " 0.9 " are numbers). */
 export function num(text: string | number | null | undefined): number | null {
@@ -86,6 +90,8 @@ export function problems(form: CaseForm, lines: readonly Line[], forSend: boolea
   }
   const set = num(form.per_set)
   if (form.per_set.trim() && (set === null || !Number.isInteger(set) || set < 2 || set > 50)) out.push('A set is 2 to 50 pieces.')
+  const moq = num(form.moq)
+  if (form.moq.trim() && (moq === null || !Number.isInteger(moq) || moq < 1 || moq > 100_000)) out.push('The minimum order is a whole number of pieces.')
   const worked = workCase(lines, sizeOf(form))
   lines.forEach((l, i) => {
     const n = i + 1
@@ -118,6 +124,7 @@ export function saveDoc(form: CaseForm, lines: readonly Line[]) {
     width_in: n(form.width_in), depth_in: n(form.depth_in), height_in: n(form.height_in), sold_price: n(form.sold_price),
     notes: form.notes.trim() || null, image_path: form.image_path, ai_reading: form.ai_reading,
     price_level: form.price_level, includes: INCLUDES.filter(x => form.includes.includes(x)), per_set: n(form.per_set),
+    moq: n(form.moq), scan_path: form.scan_path,
     lines: lines.map((l, i) => {
       const w = worked[i]
       // A calc row keeps its working in calc; only an area row is exactly quantity × rate, so only it fills those columns.
@@ -181,9 +188,9 @@ export function caseTerms(c: { price_level?: unknown; includes?: unknown; per_se
 }
 
 /** A saved case's own fields back into the form; its rows are read with toLine. */
-export function caseForm(d: { name: string; variant: string | null; width_in: number | null; depth_in: number | null; height_in: number | null; sold_price: number | null; notes: string | null; image_path: string | null; ai_reading: unknown; price_level?: unknown; includes?: unknown; per_set?: unknown }): CaseForm {
+export function caseForm(d: { name: string; variant: string | null; width_in: number | null; depth_in: number | null; height_in: number | null; sold_price: number | null; notes: string | null; image_path: string | null; ai_reading: unknown; price_level?: unknown; includes?: unknown; per_set?: unknown; moq?: number | null; scan_path?: string | null }): CaseForm {
   const s = (v: number | null) => (v === null || v === undefined ? '' : String(Number(v)))
-  return { name: d.name, variant: d.variant ?? '', width_in: s(d.width_in), depth_in: s(d.depth_in), height_in: s(d.height_in), sold_price: s(d.sold_price), notes: d.notes ?? '', image_path: d.image_path, ai_reading: parseReading(d.ai_reading), ...caseTerms(d) }
+  return { name: d.name, variant: d.variant ?? '', width_in: s(d.width_in), depth_in: s(d.depth_in), height_in: s(d.height_in), sold_price: s(d.sold_price), notes: d.notes ?? '', image_path: d.image_path, ai_reading: parseReading(d.ai_reading), ...caseTerms(d), moq: s(d.moq ?? null), scan_path: d.scan_path ?? null }
 }
 
 export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })

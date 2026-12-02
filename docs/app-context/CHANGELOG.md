@@ -4,6 +4,14 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-12-02 — Pricing → Training: upload our own pricing workings (branch `feat/pricing-upload-workings`, PR not opened yet; migration `20270906000000_pricing_training_workings.sql` NOT YET APPLIED (apply it after a verified backup, before the merge))
+
+- **Why.** Owner, 2 Dec 2026: BOE works out prices on sheets of its own (materials and their amounts) and will keep doing so. Uploading them should teach the pricing calculator, after saying whether the amounts are with or without overhead and margin. Built from the mock-up the owner approved the same day.
+- **What.** New page `/pricing/training/upload` ("Upload workings" beside New case): add phone photos or PDF pages (one product a sheet, up to 30), answer with / without once (changeable per sheet), each page is read by AI and checked beside the sheet (product picture cut from it or marked by hand, name, wood, minimum order, size, rows, check against a written total), then submitted as an ordinary training case or left for later as a draft. Without: Overhead % and Margin %; chairs and lounge chairs start from Rates (`oh`, `mg`), anything else is asked and cannot be submitted without one. On a quotation line a taught price with a minimum order warns when the line has fewer pieces; the price is not changed. Case page: a Minimum order field, "See the sheet", and a note when a case is not a BOE selling price (the estimator learns only those).
+- **Database.** Two nullable columns on `pricing_training_cases` (`moq`, `scan_path`); `pricing_training_save`, `pricing_pool` (a taught price's quantity is now its minimum order; it was always 1) and `pricing_training_library` re-created; new private bucket `pricing-workings` with two storage policies and `pricing_workings_can_see()`. No existing row changes.
+- **Privacy.** Real sheets and amounts are never in git (the repository is public). The whole sheet goes only to the private bucket; only the cut-out product picture goes to the public `pricing-training` bucket.
+- **Checked.** tsc, lint, tests and the in-memory rehearsal `supabase/tests/pricing_training_pglite.mjs`. **Not checked:** signed in, a real sheet through the live AI service, the migration against the real database.
+
 ## 2026-12-02 — Quotations: the "Standard size…" choice is removed from product lines (PR #1092, merged as `d3fc6d5f` 2026-12-02 16:44 IST, production deployment succeeded 16:47 IST; no migration)
 
 - **Why.** Owner, 2 Dec 2026, with a screenshot of a line whose dimensions were already typed: the choice showed anyway, and the standard sizes were meant for working out prices, not for the quotation.

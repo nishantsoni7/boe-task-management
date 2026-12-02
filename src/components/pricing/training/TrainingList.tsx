@@ -5,7 +5,7 @@
 
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { Plus, Upload } from 'lucide-react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { createClient } from '@/lib/supabase/client'
 import { formatINR } from '@/lib/currency'
@@ -40,7 +40,10 @@ export function TrainingList() {
           <h1 className={t.h1}>Training</h1>
           <p className={t.sub}>Teach the price of one product at a time. A case counts once it is submitted, and can be changed and resubmitted at any time.</p>
         </div>
-        {a?.create && <Link href="/pricing/training/new" className="boe-btn boe-btn-primary"><Plus size={16} aria-hidden /> New case</Link>}
+        {a?.create && <div className={t.row}>
+          <Link href="/pricing/training/upload" className="boe-btn boe-btn-secondary"><Upload size={16} aria-hidden /> Upload workings</Link>
+          <Link href="/pricing/training/new" className="boe-btn boe-btn-primary"><Plus size={16} aria-hidden /> New case</Link>
+        </div>}
       </div>
 
       {err && <div className={`boe-callout ${err.kind === 'not_set_up' ? 'boe-callout-warning' : 'boe-callout-error'}`} role="alert">{err.message}</div>}
