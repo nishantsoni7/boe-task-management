@@ -1,9 +1,9 @@
 'use client'
 
 // Pricing > Standards: the sizes BOE treats as standard (28 Nov 2026, owner approved the mock-up): chairs, beds, sofas, booth sofa by
-// seating capacity, seat heights and the height of a dining table, in inches. A quotation line and a Training case can take a size from
-// here when a person asks for it (standards.ts); a change never alters a line or case that already has its size. Reading is open to
-// anyone who quotes; changing needs Create on Pricing. Every change is kept with its date, like the rates.
+// seating capacity, seat heights and the height of a dining table, in inches. A Training case can take a size from here when a person
+// asks for it (standards.ts); a change never alters a case that already has its size. Reading is open to anyone who quotes; changing
+// needs Create on Pricing. Every change is kept with its date, like the rates.
 
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -76,7 +76,7 @@ export function Standards({ client }: { client?: ReturnType<typeof createClient>
       <div className={t.head}>
         <div>
           <h1 className={t.h1}>Standards</h1>
-          <p className={t.sub}>The sizes BOE treats as standard, in inches. When a line says only &ldquo;standard size&rdquo;, a quotation line and a Training case can take the numbers kept here, and the estimator then has a size it can read. Every change is kept with its date, and a change never alters a line that already has its size.</p>
+          <p className={t.sub}>The sizes BOE treats as standard, in inches, for working out prices. A Training case can take its size from here. Every change is kept with its date, and a change never alters a case that already has its size.</p>
         </div>
       </div>
       {error && <div className="boe-callout boe-callout-error" role="alert">{error}</div>}

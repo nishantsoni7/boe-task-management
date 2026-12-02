@@ -1,10 +1,8 @@
 // Pricing > Standards: the sizes BOE treats as standard (owner, 28 Nov 2026; 20270829000100): dining, lounge and high chairs, beds,
-// sofas, booth sofa by seating capacity, seat heights and the height of a dining table, all in inches. A quotation line and a
-// Training case can take a size from here when a person asks for it; nothing fills by itself and a change never alters a line
-// that already has its size. The estimator is not changed: a line that has a size simply has one it can read.
+// sofas, booth sofa by seating capacity, seat heights and the height of a dining table, all in inches. For working out prices
+// only: a Training case can take a size from here when a person asks for it; nothing fills by itself and a change never alters a
+// case that already has its size. Quotation lines do not offer these sizes (owner, 2 Dec 2026). The estimator is not changed.
 // Pure: no network, no React.
-
-import type { DimensionUnit } from '@/lib/quotations/math'
 
 export type StandardGroup = 'chairs' | 'beds' | 'sofas' | 'booth' | 'heights'
 export type Standard = { key: string; grp: StandardGroup; name: string; detail: string; seeded: boolean; a: number | null; b: number | null; c: number | null; updated_at: string; updated_by_name: string | null }
@@ -51,7 +49,7 @@ export const inches = (n: number): string => String(round(n, 2))
 /** The sizes as a person reads them: "20 × 21 × 33". */
 export const sizeLine = (sizes: readonly number[]): string => sizes.map(inches).join(' × ')
 
-/** A standard a person can choose on a quotation line or a Training case: a name, and width, depth and height in inches. */
+/** A standard a person can choose on a Training case: a name, and width, depth and height in inches. */
 export type SizePick = { key: string; label: string; size: [number, number, number] }
 
 /**
@@ -72,14 +70,6 @@ export function pickList(rows: readonly Standard[]): SizePick[] {
     for (const s of rows) if (s.grp === 'booth' && s.key !== 'booth_all' && isFilled(s)) picks.push({ key: s.key, label: `Booth sofa, ${s.name}`, size: [s.a!, all.a!, all.b!] })
   }
   return picks
-}
-
-/**
- * The size as a quotation line writes it, in the quotation's unit: inches as they are, centimetres to one decimal and marked cm. The estimator
- * reads a line's size without the quotation's unit, so a bare 50.8 would be read as inches; "cm" makes it read right.
- */
-export function sizeText(size: readonly number[], unit: DimensionUnit): string {
-  return unit === 'cm' ? sizeLine(size.map(n => round(n * 2.54, 1))) + ' cm' : sizeLine(size)
 }
 
 /** Width, depth and height for a Training case, in inches, as the text boxes hold them. */

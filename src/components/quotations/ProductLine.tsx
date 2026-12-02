@@ -6,7 +6,6 @@ import { formatINR } from '@/lib/currency'
 import type { PriceHint } from '@/lib/quotations/api'
 import { sizeInInches, sizeToInches, type ChoiceKey, type DimensionUnit, type LineRef, type QuoteArea, type QuoteLine } from '@/lib/quotations/math'
 import type { ModelSuggestion } from '@/lib/pricing/model'
-import { sizeLine, sizeText, type SizePick } from '@/lib/pricing/standards'
 import { PriceHintLine } from './PricingDesk'
 import { TaughtPrice, type DiffersReport } from '@/components/pricing/training/TaughtPrice'
 import { taughtNow, type Library } from '@/lib/pricing/training/match'
@@ -33,11 +32,9 @@ export const REF_LABEL: Record<LineRef['kind'], string> = { swatch: 'Swatch', dr
 /** 13500 → "13,500" (Indian grouping); the box shows the plain digits while it is being typed in. */
 const grouped = (n: number | null) => (n === null ? '' : n.toLocaleString('en-IN'))
 
-export function LineRow({ l, n, area, unit, editable, qty, total, first, last, url, choicesOpen, onChoicesOpen, onCopyChoice, onChange, onUpload, onUploadSwatch, onImprove, onView, hint, model, feedbackCtx, taught, onTeach, sizePicks, onRemove, onMove, onDuplicate }: {
+export function LineRow({ l, n, area, unit, editable, qty, total, first, last, url, choicesOpen, onChoicesOpen, onCopyChoice, onChange, onUpload, onUploadSwatch, onImprove, onView, hint, model, feedbackCtx, taught, onTeach, onRemove, onMove, onDuplicate }: {
   l: QuoteLine; n: number; area: QuoteArea | null; unit: DimensionUnit; editable: boolean; qty: number; total: number; first: boolean; last: boolean
   url: (p: string) => string
-  /** The standard sizes (Pricing > Standards) a person can take for Dimensions; given by the builder on a quotation that can be edited. Nothing fills unless one is chosen. */
-  sizePicks?: SizePick[]
   /** Whether the Client choices are open; the builder holds it, so its Client choices bar can open or close them all (25 Nov 2026). */
   choicesOpen: boolean; onChoicesOpen: (open: boolean) => void; onCopyChoice?: (key: ChoiceKey) => void
   onChange: (p: Partial<QuoteLine>) => void; onUpload: (f: File | undefined) => void; onUploadSwatch?: (f: File) => Promise<string>; onImprove: () => void; onView: () => void
@@ -120,13 +117,6 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
         <label className={`${s.field} ${s.c7}`}><span>Dimensions</span>
           <span className={s.unitWrap}><input aria-label="Dimensions" className={s.input} placeholder="e.g. 83 × 68 × 18" value={l.size_text} onChange={e => onChange({ size_text: e.target.value })} onBlur={() => { const inch = unit === 'in' ? sizeToInches(l.size_text) : null; if (inch) onChange({ size_text: inch }) }} disabled={!editable} /><span className={s.unitTag} aria-hidden>{unit}</span></span>
           {inches && <span className={`${s.small} ${s.muted} ${s.num}`}>= {inches.join(' × ')} in</span>}
-          {editable && sizePicks && sizePicks.length > 0 && (
-            // Takes a size from Pricing > Standards only when chosen; the box shows the placeholder again so the same one can be chosen after an edit.
-            <select aria-label="Standard size" className={`${s.input} ${s.stdPick}`} value="" onChange={e => { const p = sizePicks.find(x => x.key === e.target.value); if (p) onChange({ size_text: sizeText(p.size, unit) }) }}>
-              <option value="">Standard size…</option>
-              {sizePicks.map(p => <option key={p.key} value={p.key}>{p.label}: {sizeLine(p.size)} in</option>)}
-            </select>
-          )}
         </label>
         <label className={`${s.field} ${s.c5} ${s.grow}`}><span>Material</span><textarea aria-label="Material" className={`${s.input} ${s.t3}`} rows={3} maxLength={120} placeholder="e.g. Ash wood" value={l.material} onChange={e => onChange({ material: e.target.value })} disabled={!editable} /></label>
         <label className={`${s.field} ${s.c7} ${s.grow}`}><span className={s.labRow}>Remarks / customization<span className={s.clientTag} title="The client reads this"><Eye size={13} aria-hidden /><span className={s.clientTagText}>The client reads this</span></span></span>
