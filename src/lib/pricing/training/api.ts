@@ -4,9 +4,12 @@ import type { createClient } from '@/lib/supabase/client'
 import { toJpeg } from '@/lib/inventory/images'
 import { parseReading, type CaseForm, type Line, type Reading, saveDoc } from './doc'
 import type { Draft } from './draft'
+import type { SheetReading } from './workings'
 
 type Supabase = ReturnType<typeof createClient>
 export const TRAINING_BUCKET = 'pricing-training'
+/** Private: a pricing sheet shows costs (20270906000000). */
+export const WORKINGS_BUCKET = 'pricing-workings'
 export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, followers: ['pricing', 'training', 'followers'] as const, standards: ['pricing', 'standards'] as const, standardHistory: ['pricing', 'standards', 'history'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
 
 export type Status = 'draft' | 'submitted'
@@ -18,6 +21,8 @@ export type CaseEvent = { what: 'saved' | 'submitted'; created_at: string; creat
 export type CaseFull = Omit<CaseRow, 'total' | 'line_count'> & { width_in: number | null; depth_in: number | null; height_in: number | null; notes: string | null; ai_reading: unknown; updated_by_name: string | null; may_edit: boolean; lines: SavedLine[]; messages: Message[]; events: CaseEvent[]
   /** 20270823000000; absent until that migration is applied. */
   price_level?: unknown; includes?: unknown; per_set?: unknown
+  /** 20270906000000; absent until that migration is applied. */
+  moq?: number | null; scan_path?: string | null
   /** 20270830000100: when a person last said "keep as taught"; absent until that migration is applied. */
   rates_checked_at?: string | null }
 /** A submitted case with a row that follows Rates, with every row (20270830000100). */
@@ -94,6 +99,33 @@ export async function draftFromNote(s: Supabase, note: string): Promise<Draft> {
   if (!json) throw new TrainingError('unknown', `Could not draft from the note right now (the server answered ${res.status}). You can still type the elements yourself.`)
   if (!json.ok) throw new TrainingError('unknown', json.error)
   return json.draft // the route ran parseDraft; a second run reads the AI's field names and loses the total and size
+}
+
+/** Asks the server to read one pricing sheet (a page picture as base64 JPEG). The answer is already cut to shape there. */
+export async function readSheet(s: Supabase, jpeg: string): Promise<SheetReading> {
+  const { data: { session } } = await s.auth.getSession()
+  if (!session) throw new TrainingError('forbidden', 'Your session ended. Sign in again.')
+  let res: Response
+  try { res = await fetch('/api/pricing/training/draft', { method: 'POST', body: JSON.stringify({ sheet: jpeg }), headers: { 'content-type': 'application/json', Authorization: `Bearer ${session.access_token}` } }) } catch { throw new TrainingError('network', 'No connection. Check the network and try again.') }
+  const json = await res.json().catch(() => null) as { ok: true; sheet: SheetReading } | { ok: false; error: string } | null
+  if (!json) throw new TrainingError('unknown', `Could not read the sheet right now (the server answered ${res.status}). Try again.`)
+  if (!json.ok) throw new TrainingError('unknown', json.error)
+  return json.sheet
+}
+
+/** Keeps the sheet itself (the page picture already prepared for reading, a small JPEG), privately, under the uploader's folder. */
+export async function uploadScan(s: Supabase, userId: string, file: Blob): Promise<string> {
+  const path = `${userId}/${crypto.randomUUID()}.jpg`
+  const { error } = await s.storage.from(WORKINGS_BUCKET).upload(path, file, { contentType: 'image/jpeg', upsert: false })
+  if (error) throw new TrainingError(/bucket/i.test(error.message) ? 'not_set_up' : 'unknown', /bucket/i.test(error.message) ? 'Training is being set up: its database part has not been applied yet.' : 'The sheet could not be uploaded. Try again.')
+  return path
+}
+
+/** A link to a kept sheet that works for an hour. */
+export async function scanUrl(s: Supabase, path: string): Promise<string> {
+  const { data, error } = await s.storage.from(WORKINGS_BUCKET).createSignedUrl(path, 3600)
+  if (error || !data) throw new TrainingError('unknown', 'The sheet could not be opened. Try again.')
+  return data.signedUrl
 }
 
 export type Wood = { name: string; rate: number | null; updated_at: string; updated_by_name: string | null }

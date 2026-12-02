@@ -25,6 +25,13 @@ describe('taught price on a quotation line', () => {
     assert.ok(!html({ note: '[Taught case #12]', price: 5500 }).includes('>Use<'), 'no Use when the line already has that price')
   })
 
+  it('warns when the line has fewer pieces than the taught price is for', () => {
+    const at = (qty: number | undefined, moq: number | null) => renderToStaticMarkup(
+      <TaughtPrice library={lib({ ...CHAIR, moq })} photo={p => p} line={{ name: 'Chair C - 1' }} note="[Taught case #12]" price={null} qty={qty} editable onNote={() => {}} onUse={() => {}} />)
+    assert.ok(at(12, 50).includes('This price is for 50 pieces or more.') && at(12, 50).includes('This line has 12.'))
+    for (const h of [at(50, 50), at(80, 50), at(12, null), at(undefined, 50), at(0, 50)]) assert.ok(!h.includes('pieces or more.'))
+  })
+
   it('shows what the price is made of only when the database sent the elements', () => {
     assert.ok(!html({ note: '[Taught case #12]' }).includes('What it is made of'))
     const withLines = { ...CHAIR, lines: [{ element: 'Margin', kind: 'margin', amount: 900, material: null }] }

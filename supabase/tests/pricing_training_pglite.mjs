@@ -438,4 +438,61 @@ let id
   ok('photo facts: every product photo held is queued once (never a draft PI), teachers keep and correct readings, a correction is never read over, the table is closed')
 }
 
+{ // 20270830000000 + 20270906000000: upload workings (minimum order and a private sheet on a case)
+  await db.exec(mig('20270830000000_pricing_training_rate_key.sql'))
+  await db.exec(mig('20270906000000_pricing_training_workings.sql'))
+  const scan = `${U.teacher}/33333333-3333-3333-3333-333333333333.jpg`
+  const doc = { name: 'Workings armchair', price_level: 'selling', moq: 50, scan_path: scan, lines: [
+    { element: 'Wooden structure', kind: 'structure', amount: 3000 },
+    { element: 'Overhead', kind: 'overhead', amount: 600, rate_key: 'oh' }] }
+  const wid = await rpc(U.teacher, 'pricing_training_save', null, doc)
+  let c = await rpc(U.viewer, 'pricing_training_get', wid)
+  assert.equal(c.moq, 50); assert.equal(c.scan_path, scan); assert.equal(c.lines[1].rate_key, 'oh')
+  await rpc(U.teacher, 'pricing_training_save', wid, { name: 'Workings armchair', lines: doc.lines }) // an old tab: neither key sent
+  c = await rpc(U.viewer, 'pricing_training_get', wid)
+  assert.equal(c.moq, 50); assert.equal(c.scan_path, scan)
+  await rpc(U.teacher, 'pricing_training_save', wid, { ...doc, moq: null })
+  assert.equal((await rpc(U.viewer, 'pricing_training_get', wid)).moq, null)
+  for (const bad of [{ moq: 0 }, { moq: 1.5 }, { scan_path: 'sheet.jpg' }]) {
+    await fails(U.teacher, 'select public.pricing_training_save(null, $1)', [{ ...doc, ...bad }], /PRICING_TRAINING_INVALID/)
+  }
+  ok('a case keeps its minimum order and its sheet; a call without them changes neither; bad values are refused')
+
+  // The least of what the other branches of the pool read, so the taught branch can be run.
+  await db.exec(`
+    alter table public.order_submissions add column approved_at timestamptz;
+    alter table public.order_submission_items add column cost_per_piece numeric, add column quantity numeric, add column dimensions text, add column material text, add column customization text;
+    create table public.pricing_learning_pis (id uuid, left_out boolean, pi_date date, client_type text);
+    create table public.pricing_learning_lines (pi_id uuid, left_out boolean, name text, unit_price numeric, qty numeric, size_text text, material text, customization text);
+    alter table public.quotations add column client_type text;
+    alter table public.quotation_lines add column area_id uuid, add column qty_fixed numeric, add column qty_per_unit numeric, add column size_text text, add column is_optional boolean default false;
+    create table public.quotation_areas (id uuid, multiplier numeric);
+    create table public.quotation_price_reviews (quotation_id uuid, decision text);
+    create function public.quotation_price_state(uuid) returns jsonb language sql as $$ select '{}'::jsonb $$;
+    create function public.pricing_used_suggestion(text, numeric) returns boolean language sql as $$ select false $$;
+    create function public.quotation_name_words(t text) returns text[] language sql immutable as $$ select string_to_array(lower(t), ' ') $$;
+  `)
+  await rpc(U.teacher, 'pricing_training_save', wid, doc)
+  await rpc(U.teacher, 'pricing_training_submit', wid)
+  const single = await rpc(U.teacher, 'pricing_training_save', null, { ...doc, name: 'Workings stool', moq: null, scan_path: null })
+  await rpc(U.teacher, 'pricing_training_submit', single)
+  const pool = await rpc(U.viewer, 'pricing_pool', ['workings'])
+  assert.deepEqual(pool.map((p) => [p.name, Number(p.q), Number(p.p), p.k]).sort(), [['Workings armchair', 50, 3600, 'taught'], ['Workings stool', 1, 3600, 'taught']])
+  const lib = (await rpc(U.nobody, 'pricing_training_library')).cases // quotations only: the minimum order, never the sheet
+  assert.equal(lib.find((x) => x.id === wid).moq, 50); assert.equal(lib.find((x) => x.id === single).moq, null)
+  assert.ok(!JSON.stringify(lib).includes('33333333'))
+  ok('a taught price is learned at its minimum order, and a quotation is told the minimum, never given the sheet')
+
+  const put = `insert into storage.objects (bucket_id, name, owner_id) values ('pricing-workings', $1, $2)`
+  await as(U.teacher, put, [scan, U.teacher])
+  await fails(U.teacher, put, [`${U.checker}/33333333-3333-3333-3333-333333333333.jpg`, U.teacher], /row-level security/)
+  await fails(U.viewer, put, [`${U.viewer}/33333333-3333-3333-3333-333333333333.jpg`, U.viewer], /row-level security/)
+  const seen = async (uid) => (await as(uid, `select name from storage.objects where bucket_id = 'pricing-workings'`)).rows.length
+  assert.equal(await seen(U.viewer), 1); assert.equal(await seen(U.checker), 1); assert.equal(await seen(U.nobody), 0)
+  await fails(null, 'select public.pricing_workings_can_see()', [], /permission denied/, 'anon')
+  const b = (await db.query(`select public, allowed_mime_types from storage.buckets where id = 'pricing-workings'`)).rows[0]
+  assert.equal(b.public, false); assert.deepEqual(b.allowed_mime_types, ['image/jpeg'])
+  ok('sheets are private: teachers upload into their own folder, Pricing reads them, nobody else')
+}
+
 console.log(`all ${checks} checks passed`)
