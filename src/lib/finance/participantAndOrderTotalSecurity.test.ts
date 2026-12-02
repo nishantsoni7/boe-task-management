@@ -1410,7 +1410,7 @@ describe('the applied migrations are frozen', () => {
       '20270904000000_finance_view_all_expenses_and_hide_cash_journeys.sql',
       // Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window (one new function, the history's event list widened by one value; no table, column or row change; APPLIED 2026-12-01 16:37 IST).
       '20270905000000_finance_switch_payment_bank_account.sql',
-      // Pricing: upload pricing workings (two new nullable columns on training cases, three functions re-created, one new private bucket with two policies; no row changes; NOT YET APPLIED).
+      // Pricing: upload pricing workings (two new nullable columns on training cases, three functions re-created, one new private bucket with two policies; no row changes; APPLIED 2026-12-02, by 19:01 IST).
       '20270906000000_pricing_training_workings.sql',
     ])
   })
@@ -2033,7 +2033,7 @@ describe('the applied migrations are frozen', () => {
       '20270904000000_finance_view_all_expenses_and_hide_cash_journeys.sql',
       // Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window (one new function, the history's event list widened by one value; no table, column or row change; APPLIED 2026-12-01 16:37 IST).
       '20270905000000_finance_switch_payment_bank_account.sql',
-      // Pricing: upload pricing workings (two new nullable columns on training cases, three functions re-created, one new private bucket with two policies; no row changes; NOT YET APPLIED).
+      // Pricing: upload pricing workings (two new nullable columns on training cases, three functions re-created, one new private bucket with two policies; no row changes; APPLIED 2026-12-02, by 19:01 IST).
       '20270906000000_pricing_training_workings.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been

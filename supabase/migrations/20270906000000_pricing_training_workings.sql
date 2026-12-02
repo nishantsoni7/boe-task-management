@@ -1,4 +1,4 @@
--- Pricing > Training, "Upload workings" (owner, 2 Dec 2026, after the mock-up he approved): our own pricing sheets are
+-- Pricing > Training, "Upload workings" (owner, 2 Dec 2026, after the approved mock-up): our own pricing sheets are
 -- uploaded, read, checked and submitted as ordinary training cases. Two things a case could not yet hold:
 --   pricing_training_cases.moq        new, nullable: the smallest quantity the price is for ("MOQ 50" on the sheet)
 --   pricing_training_cases.scan_path  new, nullable: the sheet itself, in a NEW PRIVATE bucket 'pricing-workings'
