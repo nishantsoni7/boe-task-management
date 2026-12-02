@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `55a4dca7` — Finance: the bank match window asks one question, and the same amount on a close date is never one press (#1091)
-- Commits on this branch: 1649
+- Commit: `d3fc6d5f` — Quotations: remove the "Standard size" choice from product lines (#1092)
+- Commits on this branch: 1650
 - Pages (`page.tsx`): 222   API routes (`route.ts`): 243
 - Migrations: 521 (first `20260530_create_positions.sql`, latest `20270905000000_finance_switch_payment_bank_account.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1153   Enums: 0
@@ -14,6 +14,7 @@
 
 ## Latest 25 commits
 
+- `d3fc6d5f` 2026-12-02 Quotations: remove the "Standard size" choice from product lines (#1092)
 - `55a4dca7` 2026-12-02 Finance: the bank match window asks one question, and the same amount on a close date is never one press (#1091)
 - `b494155a` 2026-12-01 Docs: bank match window account switch merged and live (1 Dec 2026) (#1090)
 - `d978a72e` 2026-12-01 Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window (#1089)
@@ -38,7 +39,6 @@
 - `b3a41926` 2026-11-29 Pricing: taught cases behind Rates are listed, with Re-price and Keep as taught (#1070)
 - `f7069c78` 2026-11-29 Docs: #1065 merged, migration 20270830000000 applied, live (2026-11-29 15:08 IST) (#1069)
 - `fdf4101d` 2026-11-29 Pricing: a long list in the Save box scrolls inside it (no SQL) (#1068)
-- `6d379e44` 2026-11-29 Pricing: a taught row can follow an entry of Rates, and a quotation's taught price follows today's rates (#1065)
 
 ## Pages by top-level area
 
