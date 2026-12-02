@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `93b4cdf0` — Docs: migration 20270906000000 applied to production
-- Commits on this branch: 1654
+- Commit: `bcd643a3` — Merge main (#1095) into feat/pricing-upload-workings
+- Commits on this branch: 1656
 - Pages (`page.tsx`): 223   API routes (`route.ts`): 243
 - Migrations: 522 (first `20260530_create_positions.sql`, latest `20270906000000_pricing_training_workings.sql`)
 - Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1154   Enums: 0
@@ -14,7 +14,9 @@
 
 ## Latest 25 commits
 
+- `bcd643a3` 2026-12-02 Merge main (#1095) into feat/pricing-upload-workings
 - `93b4cdf0` 2026-12-02 Docs: migration 20270906000000 applied to production
+- `485bc29c` 2026-12-02 Pricing Training: keep the total and size drafted from a note (#1095)
 - `41d6d05c` 2026-12-02 Docs: record the pull request number for Upload workings
 - `00a924e2` 2026-12-02 Pricing Training: upload our own pricing workings
 - `02ce90fe` 2026-12-02 Docs: "Standard size" removal merged and live (2 Dec 2026) (#1093)
@@ -37,8 +39,6 @@
 - `00e53d3f` 2026-11-29 Incentives: piece 3a, the salesperson's screens (no migration) (#1076)
 - `6806a550` 2026-11-29 Docs: #1074 merged, machine start date 1 December live (2026-11-29 21:16 IST) (#1075)
 - `2cf8a036` 2026-11-29 Incentives: piece 2, the module's records, its permissions and the reader of BOE One's Orders (migrations NOT applied) (#1073)
-- `41066b9b` 2026-11-29 Incentives: the calculation engine, piece 1 of 6 (no SQL, nothing wired) (#1072)
-- `ff574973` 2026-11-29 Attendance machine: the start date moves from 1 November to 1 December 2026 (#1074)
 
 ## Pages by top-level area
 

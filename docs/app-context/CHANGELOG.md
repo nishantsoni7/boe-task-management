@@ -12,7 +12,7 @@ Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 - **Privacy.** Real sheets and amounts are never in git (the repository is public). The whole sheet goes only to the private bucket; only the cut-out product picture goes to the public `pricing-training` bucket.
 - **Checked.** tsc, lint, tests and the in-memory rehearsal `supabase/tests/pricing_training_pglite.mjs`. **Not checked:** signed in, a real sheet through the live AI service, the migration against the real database.
 
-## 2026-12-02 — Pricing → Training, "In your words": the written total, size and set count from a note reach the form again (PR #1095 open, not merged; no migration)
+## 2026-12-02 — Pricing → Training, "In your words": the written total, size and set count from a note reach the form again (PR #1095, merged as `485bc29c` 2026-12-02 21:14 IST, production deployment succeeded 21:20 IST; no migration)
 
 - **Why.** The drafting route cuts the answer to shape with `parseDraft`, and the browser (`draftFromNote`) ran `parseDraft` on that result a second time. It reads the AI's field names (`stated_total`, `width_in`, `depth_in`, `height_in`, `per_set`), not the parsed ones, so those five were always empty on the screen: nothing filled the size, set or price, and the check of the rows against the written total never showed.
 - **What.** `draftFromNote` uses the route's draft as it comes. Rows and "missing" notes were not affected.
