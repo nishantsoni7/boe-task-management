@@ -2,7 +2,7 @@
 
 Written 2026-11-12 from the build, branch `feat/quotations-module`. Migration `20270614000000_quotations_module.sql`. Planned with the owner the same night: the full plan and 15 page mockups are the private artifact https://claude.ai/artifact/5QhasugGXW2ZaJsCnmLBjG (local copy `~/BOE-Development/temporary/quotation-module/`). The owner delegated every open decision ("consider everything pre approved"); the defaults taken are in section 6.
 
-**Update 2026-12-02 (a taught price with a minimum order; branch `feat/pricing-upload-workings`, PR not opened yet; migration `20270906000000_pricing_training_workings.sql` NOT YET APPLIED (apply it after a verified backup, before the merge)):** a line that picked a taught product whose case has a minimum order, and has fewer pieces than that, says "This price is for N pieces or more" under the taught price (`TaughtPrice` takes the line's `qty`). Nothing about the price changes. See dossier 24.
+**Update 2026-12-02 (a taught price with a minimum order; branch `feat/pricing-upload-workings`, PR #1094 open; migration `20270906000000_pricing_training_workings.sql` NOT YET APPLIED (apply it after a verified backup, before the merge)):** a line that picked a taught product whose case has a minimum order, and has fewer pieces than that, says "This price is for N pieces or more" under the taught price (`TaughtPrice` takes the line's `qty`). Nothing about the price changes. See dossier 24.
 
 ## 1. Purpose & users
 
