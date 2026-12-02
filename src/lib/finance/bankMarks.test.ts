@@ -2,7 +2,7 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { creditHolderAdvice, deriveBankMarks, isBankCheckable, loadBankState, markCandidates, parseSearchDate, searchCandidate, type BankHolder, type MarkLine, type MarkLink, type MarkPayment } from './bankMarks'
+import { MAX_CANDIDATES, creditHolderAdvice, deriveBankMarks, isBankCheckable, loadBankState, markCandidates, parseSearchDate, searchCandidate, type BankHolder, type MarkLine, type MarkLink, type MarkPayment } from './bankMarks'
 import { suggestLinesForPayment } from './bankMatching'
 
 const pay = (over: Partial<MarkPayment>): MarkPayment => ({
@@ -161,6 +161,40 @@ describe('deriveBankMarks', () => {
   })
 })
 
+// The owner's rule (2026-12-01): the same amount on a close date is asked about again. A credit TWO payments
+// fit is the half of that nobody could see: each window showed "Match found" for the same credit.
+describe('a credit two payments fit, and how many credits one payment is shown', () => {
+  const rivals = (m: ReturnType<typeof deriveBankMarks>, id: string) => markCandidates(m.get(id))[0].rivals
+
+  test('another payment still looking for the same amount is named on the credit, in both directions', () => {
+    const a = pay({ client_name: 'Satish Ji' })
+    const b = pay({ id: 'P2', human_payment_id: 'P-AA-0002', client_name: 'Sukhdeep Sir', payment_date: '2026-10-02' })
+    const marks = deriveBankMarks([a, b], [], [line({})], COVER)
+    assert.deepEqual(rivals(marks, 'P1'), [{ paymentId: 'P2', humanId: 'P-AA-0002', clientName: 'Sukhdeep Sir', paymentDate: '2026-10-02' }])
+    assert.deepEqual(rivals(marks, 'P2')?.map(r => r.paymentId), ['P1'])
+  })
+
+  test('a payment that is not on this page counts too, until a credit of its own covers it', () => {
+    const waiting = pay({ id: 'P2', human_payment_id: 'P-AA-0002' })
+    assert.deepEqual(rivals(deriveBankMarks([pay({})], [], [line({})], COVER, [], [waiting]), 'P1')?.map(r => r.paymentId), ['P2'])
+    const held: MarkLink[] = [{ payment_id: 'P2', line_id: 'L9', amount: 50000, line_date: '2026-10-05', narration: 'NEFT', account: 'hdfc' }]
+    assert.deepEqual(rivals(deriveBankMarks([pay({})], held, [line({})], COVER, [], [waiting]), 'P1'), [])
+  })
+
+  test('another amount, the other account or a rejected payment is no rival, and a payment is never its own', () => {
+    const others = [
+      pay({ id: 'P2', amount: 60000, remaining: 60000 }), pay({ id: 'P3', payment_mode: 'hdfc_sec' }), pay({ id: 'P4', status: 'rejected' }), pay({}),
+    ]
+    assert.deepEqual(rivals(deriveBankMarks([pay({})], [], [line({})], COVER, [], others), 'P1'), [])
+  })
+
+  test('every credit of the amount is on the list to be compared, not only the best three', () => {
+    const lines = Array.from({ length: 10 }, (_, i) => line({ id: `L${i}`, statementNo: 400 + i, bank_ref: null, line_date: `2026-10-0${(i % 9) + 1}` }))
+    assert.equal(MAX_CANDIDATES, 8)
+    assert.equal(markCandidates(deriveBankMarks([pay({})], [], lines, COVER).get('P1')).length, MAX_CANDIDATES)
+  })
+})
+
 describe('the marker is for reconcilers only, and a decision goes through its own doors', () => {
   test('the page loads and draws marks only for finance.reconcile', () => {
     const src = read('src/app/finance/page.tsx')
@@ -193,5 +227,16 @@ describe('the marker is for reconcilers only, and a decision goes through its ow
     assert.ok(src.includes('body={bankWindow && !showDetails ? bankPanel : undefined}'))
     assert.ok(src.includes('{!bankWindow && bankPanel}'))
     assert.ok(!src.includes('bank_statement'))
+  })
+
+  // Caught while building the match window (2026-12-01): its rows were first named .bank-row, which the
+  // Bank Statements windows already use, and the later rule would have redrawn theirs as a six-column grid.
+  test('the match window styles its own rows and leaves the Bank Statements rows alone', () => {
+    const css = read('src/app/globals.css')
+    assert.equal((css.match(/^\.bank-row \{/gm) ?? []).length, 1, '.bank-row belongs to the Bank Statements windows')
+    assert.ok(css.includes('.bank-match-head, .bank-match-row { display: grid;'))
+    const panel = read('src/app/finance/bankMarkUi.tsx')
+    assert.ok(!/className="[^"]*\bbank-row\b/.test(panel))
+    for (const f of ['src/app/finance/bank/bankLineModal.tsx', 'src/app/finance/bank/bankDebitPanel.tsx']) assert.ok(read(f).includes('className="bank-row"'), f)
   })
 })

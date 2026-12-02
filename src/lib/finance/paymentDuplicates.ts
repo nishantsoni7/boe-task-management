@@ -218,6 +218,19 @@ export function bankHasAccountedFor(paymentAmount: number, linkedAmounts: number
   return Number.isFinite(have) && have >= need
 }
 
+/**
+ * Whether an earlier payment is put to the person as a QUESTION (is this the same money?) or is only
+ * named beside the credits as another payment looking for one. A question when it holds the credit this
+ * request looks like, carries the same UTR, is in the same client's name, or has no client at all (the
+ * owner recorded it, or the old bank sync did). Another client's payment of the same amount is the
+ * ordinary case with round amounts, not a duplicate (owner 2026-12-01: P-AA-0114 beside P-AA-0109).
+ */
+export function mayBeSameMoney(request: DuplicateSide, existing: DuplicateSide, holderIds: string[] = []): boolean {
+  if (holderIds.includes(existing.id)) return true
+  if (squash(request.reference).length >= 8 && squash(request.reference) === squash(existing.reference)) return true
+  return words(existing.clientName) === '' || words(existing.clientName) === words(request.clientName)
+}
+
 /** The look-alikes, the likeliest first: a payment a merge could use, then the nearest date. */
 export function rankCandidates(request: DuplicateSide, list: DuplicateSide[]): DuplicateSide[] {
   const rank = (c: DuplicateSide) =>

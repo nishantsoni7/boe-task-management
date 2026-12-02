@@ -96,7 +96,7 @@ import { EditPaymentModal } from './paymentRequestsEdit'
 import { BankMatchPanel } from './bankMarkUi'
 import { BankCheckList } from './bankCheckPending'
 import {
-  isBankAccountMode, loadBankCheckPending, loadBankCoverage, loadBankMarks, loadBankState, loadPendingBankPayments, pendingBankView, statementsRunTo,
+  accountRunsTo, isBankAccountMode, loadBankCheckPending, loadBankCoverage, loadBankMarks, loadBankState, loadPendingBankPayments, pendingBankView, statementsRunTo,
   type BankCheckRow, type BankMark, type Coverage, type MarkPayment, type PendingBankView,
 } from '@/lib/finance/bankMarks'
 
@@ -875,6 +875,8 @@ function FinancePageInner() {
     return () => { current = false }
   }, [canReadBankEarly, activeTab, bankReload, supabase])
 
+  // The other payments still waiting for a credit: a credit that fits two of them is said on its row.
+  const pendingRows = pendingBank?.rows
   useEffect(() => {
     if (!caps.canReconcileBank || !detailRequest || !isBankAccountMode(detailRequest.payment_mode)) return
     const r = detailRequest
@@ -883,13 +885,13 @@ function FinancePageInner() {
       void loadBankMarks(supabase, [{
         id: r.id, human_payment_id: r.human_payment_id, client_name: r.client_name, amount: r.amount, remaining: r.amount,
         payment_date: r.payment_date, payment_mode: r.payment_mode, proof_note: r.proof_note, status: r.status,
-      }])
+      }], undefined, pendingRows)
         .then(marks => { if (current) setDetailMark({ id: r.id, mark: marks.get(r.id), failed: false }) })
         .catch(() => { if (current) setDetailMark({ id: r.id, mark: undefined, failed: true }) })
     }
     startFetch()
     return () => { current = false }
-  }, [caps.canReconcileBank, detailRequest, bankReload, supabase])
+  }, [caps.canReconcileBank, detailRequest, bankReload, supabase, pendingRows])
 
   // Which payments on this page a PI is waiting for.
   useEffect(() => {
@@ -1154,6 +1156,7 @@ function FinancePageInner() {
               canVerify={canVerifyPayment(detailRequest.status, caps.canApprovePayment)
                 && !isOwnPaymentDecision(detailRequest.submitted_by, userId, caps.canDecideOwnPayment)}
               canVerifyUrgent={isAdmin && detailRequest.status === 'pending_approval'}
+              runsTo={accountRunsTo(pendingBank?.coverage, detailRequest.payment_mode)}
               onChanged={() => setBankReload(n => n + 1)}
               // The window stays open: the payment is now in the credit's account, so the bank is read again for it.
               onAccountChanged={account => {
