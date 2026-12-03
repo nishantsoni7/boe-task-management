@@ -5,7 +5,7 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 225   API routes (`route.ts`): 247
+- Pages (`page.tsx`): 225   API routes (`route.ts`): 248
 - Migrations: 524 (first `20260530_create_positions.sql`, latest `20270908000000_hotel_catalog_piece_locks.sql`)
 - Tables ever created: 287 (dropped at some point: 8)   SQL functions: 1154   Enums: 0
 - Next.js 16.2.6, React 19.2.4
@@ -82,7 +82,7 @@
 - **exhibition-leads** (1): `/scan [POST]`
 - **finance** (4): `/bank/parse [POST]`, `/handovers/remind [GET]`, `/notify [POST]`, `/payments/delete [POST]`
 - **image-credits** (4): `/allowance [POST]`, `/me [GET]`, `/report [GET]`, `/settings [POST]`
-- **image-editor** (9): `/catalog/collections [GET,POST]`, `/catalog/collections/[id] [GET,PATCH]`, `/catalog/collections/[id]/generate [POST]`, `/catalog/collections/[id]/references [DELETE,POST]`, `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
+- **image-editor** (10): `/catalog/collections [GET,POST]`, `/catalog/collections/[id] [GET,PATCH]`, `/catalog/collections/[id]/generate [POST]`, `/catalog/collections/[id]/pdf [POST]`, `/catalog/collections/[id]/references [DELETE,POST]`, `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
 - **impersonation** (3): `/end [POST]`, `/members [GET]`, `/start [POST]`
 - **incentives** (17): `/approvals [GET]`, `/approvals/approve-clean [POST]`, `/help [GET]`, `/me [GET]`, `/month [GET]`, `/orders/[orderId]/decision [POST]`, `/orders/[orderId]/help [POST]`, `/orders/[orderId]/note [POST]`, `/orders/[orderId]/preview [POST]`, `/pod [GET]`, `/pod/[userId] [GET]`, `/team [GET]`, `/team/pod [POST]`, `/team/pod/end [POST]`, `/team/profile [POST]`, `/team/target [POST]`, `/waiting [GET]`
 - **integrations** (7): `/meta/review [GET]`, `/meta/sync [GET]`, `/minop/partner/punches [GET]`, `/minop/webhook [POST]`, `/minop/webhook/[token] [POST]`, `/seo/decisions [GET]`, `/seo/ingest [POST]`
@@ -129,7 +129,7 @@
 - `src/lib/errors` — 1 source, 1 test
 - `src/lib/exhibitionLeads` — 19 source, 9 test
 - `src/lib/finance` — 60 source, 78 test
-- `src/lib/hotelCatalog` — 5 source, 1 test
+- `src/lib/hotelCatalog` — 7 source, 2 test
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 15 source, 9 test
@@ -182,7 +182,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `EXHIBITION_SCAN_MODEL` (2 reads)
 - `EXPENSE_BRANCH_SCOPE_GUARD` (1 reads)
 - `FAL_BILLING_KEY` (1 reads)
-- `FAL_KEY` (8 reads)
+- `FAL_KEY` (9 reads)
 - `IMAGE_EDITOR_REFERENCE_BUCKET` (1 reads)
 - `LOCALAPPDATA` (1 reads)
 - `META_ACCESS_TOKEN` (3 reads)

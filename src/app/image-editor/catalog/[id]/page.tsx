@@ -8,12 +8,13 @@
 //   4. an approver locks the version the factory can build
 //   5. with the bed locked, every room piece (pieces.ts) is made from it the same way: make, change, lock
 //   6. a room picture (rooms.ts) places the locked pieces in a hotel room: make, change, lock
+//   7. locking makes the 4K picture (finals.ts); the catalog PDF is made from the locked pictures (catalogPdf.ts)
 //
 // Every button here is only shown or hidden by the grants; the routes check them again on the server.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
-import { Lock, Unlock, Upload, X } from 'lucide-react'
+import { Download, FileText, Lock, Unlock, Upload, X } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { ImageEditorLayout } from '@/components/layout/ImageEditorLayout'
@@ -22,7 +23,7 @@ import { colors } from '@/lib/tokens'
 import { COST } from '@/lib/imageCredits/costs'
 import { shrinkPhoto } from '@/lib/vendors/photos'
 import {
-  BED_PIECE, CHANGE_CHIPS, instructionProblem, MAX_INSTRUCTION, MAX_REFERENCES, PIECE_CHANGE_CHIPS,
+  BED_PIECE, CHANGE_CHIPS, instructionProblem, MAX_FINISH, MAX_INSTRUCTION, MAX_NAME, MAX_REFERENCES, PIECE_CHANGE_CHIPS,
   type CatalogCollection, type CatalogPicture,
 } from '@/lib/hotelCatalog/catalog'
 import { pieceOf, PIECES } from '@/lib/hotelCatalog/pieces'
@@ -32,7 +33,7 @@ import {
 import type { Headboard } from '@/lib/hotelCatalog/sizeGuide'
 import { errorOf, useCatalogSession } from '../useCatalogSession'
 
-type Busy = 'photo' | 'make' | 'change' | 'lock' | null
+type Busy = 'photo' | 'make' | 'change' | 'lock' | 'unlock' | 'pdf' | null
 
 const HEADBOARD_CHOICES: Record<string, Array<{ value: Headboard; label: string }>> = {
   [BED_PIECE]: [
@@ -64,6 +65,8 @@ export default function HotelCatalogCollectionPage() {
   const [instruction, setInstruction] = useState('')
   const [busy, setBusy] = useState<Busy>(null)
   const [error, setError] = useState<string | null>(null)
+  const [pdfTitle, setPdfTitle] = useState<string | null>(null) // null: the collection's name
+  const [finish, setFinish] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   // A ref as well as state: two presses in one frame would both read busy === null.
   const runningRef = useRef(false)
@@ -99,6 +102,7 @@ export default function HotelCatalogCollectionPage() {
   /** The locked version of a piece: the king bed's is on the collection, every other is on its picture. */
   const lockedIdOf = (key: string) => key === BED_PIECE ? bedLockedId : generated.find(p => p.piece === key && p.locked)?.id ?? null
   const lockedId = lockedIdOf(subjectKey)
+  const lockedPicture = generated.find(p => p.id === lockedId)
   const selected = versions.find(p => p.id === selectedId) ?? versions.find(p => p.id === lockedId) ?? versions[0] ?? null
   const locked = !!lockedId
   const canWork = canGenerate && !locked
@@ -112,6 +116,11 @@ export default function HotelCatalogCollectionPage() {
   const canMake = room ? !roomBlock : isBed ? references.length > 0 : !!bedLockedId
   const headboardChoices = room ? undefined : HEADBOARD_CHOICES[piece.key]
   const frame = room ? '3 / 2' : '4 / 3'
+  // What the catalog PDF will hold (the server reads the same locks).
+  const lockedRooms = ROOMS.filter(r => lockedKeys.has(r.key)).length
+  const lockedPieces = PIECES.filter(p => lockedKeys.has(p.key))
+  const notLocked = PIECES.filter(p => !lockedKeys.has(p.key)).map(p => p.label)
+  const without4k = generated.filter(p => (p.locked || p.id === bedLockedId) && !p.finalUrl).length
 
   const choosePiece = (key: string) => { setPieceKey(key); setSelectedId(null); setInstruction(''); setError(null) }
 
@@ -124,7 +133,7 @@ export default function HotelCatalogCollectionPage() {
       const res = await call(path, init)
       if (!res) return null
       if (!res.ok) { setError(await errorOf(res, fallback)); return null }
-      return (await res.json()) as { picture?: CatalogPicture }
+      return (await res.json()) as { picture?: CatalogPicture; finalError?: string | null }
     } catch {
       setError(fallback)
       return null
@@ -167,11 +176,39 @@ export default function HotelCatalogCollectionPage() {
     if (selected) void generate('change', { mode: 'change', pictureId: selected.id, instruction })
   }
 
+  /** Lock (which also makes the 4K picture), lock the same picture again to make a 4K picture that failed, or unlock. */
   const setLock = async (pictureId: string | null) => {
-    const answer = await run('lock', base, {
+    const answer = await run(pictureId ? 'lock' : 'unlock', base, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lockedPictureId: pictureId, piece: subjectKey }),
     }, 'That could not be saved. Please try again.')
-    if (answer) await load()
+    if (!answer) return
+    await load()
+    if (answer.finalError) setError(answer.finalError)
+  }
+
+  const title = (pdfTitle ?? collection?.name ?? '').trim()
+  /** The catalog PDF: made on the server from the locked pictures, saved by the browser. */
+  const makePdf = async () => {
+    if (runningRef.current) return
+    runningRef.current = true
+    setBusy('pdf'); setError(null)
+    try {
+      const res = await call(`${base}/pdf`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, finish }),
+      })
+      if (!res) return
+      if (!res.ok) { setError(await errorOf(res, 'The catalog could not be made. Please try again.')); return }
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(await res.blob())
+      link.download = `${title.replace(/[^\w .()-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Hotel catalog'}.pdf`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 30_000)
+    } catch {
+      setError('The catalog could not be made. Please try again.')
+    } finally {
+      runningRef.current = false
+      setBusy(null)
+    }
   }
 
   if (!profile || (!collection && !missing && !error)) return <LoadingScreen message="Loading the collection..." />
@@ -257,9 +294,16 @@ export default function HotelCatalogCollectionPage() {
                         </>
                       ) : `This ${name} is locked. It is the one the catalog will use.`}
                     </span>
+                    {lockedPicture?.finalUrl ? (
+                      <a className="boe-btn boe-btn-ghost" href={lockedPicture.finalUrl} download><Download />Download 4K</a>
+                    ) : canApprove && lockedId && (
+                      <button className="boe-btn boe-btn-ghost" disabled={busy !== null} onClick={() => void setLock(lockedId)}>
+                        <Download />{busy === 'lock' ? 'Making the 4K picture...' : 'Make the 4K picture'}
+                      </button>
+                    )}
                     {canApprove && (
                       <button className="boe-btn boe-btn-ghost" disabled={busy !== null} onClick={() => void setLock(null)}>
-                        <Unlock />{busy === 'lock' ? 'Unlocking...' : 'Unlock'}
+                        <Unlock />{busy === 'unlock' ? 'Unlocking...' : 'Unlock'}
                       </button>
                     )}
                   </div>
@@ -295,7 +339,7 @@ export default function HotelCatalogCollectionPage() {
                       )}
                       {canApprove && !locked && (
                         <button className="boe-btn boe-btn-primary" disabled={busy !== null} onClick={() => void setLock(selected.id)}>
-                          <Lock />{busy === 'lock' ? 'Locking...' : `Lock this ${isBed ? 'bed' : name}`}
+                          <Lock />{busy === 'lock' ? 'Locking and making the 4K picture...' : `Lock this ${isBed ? 'bed' : name}`}
                         </button>
                       )}
                     </div>
@@ -487,6 +531,41 @@ export default function HotelCatalogCollectionPage() {
                 )}
               </div>
             </div>
+
+            {/* The catalog PDF: the locked pictures only, with sizes and materials, no prices. */}
+            {canGenerate && (
+              <div className="boe-card" style={{ padding: 14, marginTop: 16, maxWidth: 760 }}>
+                <p style={heading}>Catalog PDF</p>
+                <p style={help}>
+                  Made from the locked pictures: {lockedRooms} room picture{lockedRooms === 1 ? '' : 's'} and {lockedPieces.length} of {PIECES.length} pieces,
+                  each with its size and materials. No prices. Small enough to send on WhatsApp or by email.
+                  {notLocked.length > 0 && ` Not locked, so left out: ${notLocked.join(', ')}.`}
+                  {without4k > 0 && ` ${without4k} locked picture${without4k === 1 ? ' has' : 's have'} no 4K picture yet; the catalog uses ${without4k === 1 ? 'it' : 'them'} as locked.`}
+                </p>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+                  <label style={{ flex: '1 1 260px', fontSize: 12, color: colors.secondary }}>
+                    Title on the cover
+                    <input className="boe-input" style={{ width: '100%', marginTop: 4 }} maxLength={MAX_NAME}
+                      value={pdfTitle ?? collection.name} onChange={e => setPdfTitle(e.target.value)} />
+                  </label>
+                  <label style={{ flex: '1 1 360px', fontSize: 12, color: colors.secondary }}>
+                    Finish (shown on every piece; leave empty to leave it out)
+                    <input className="boe-input" style={{ width: '100%', marginTop: 4 }} maxLength={MAX_FINISH}
+                      placeholder="For example: Walnut veneer, matte finish; grey fabric"
+                      value={finish} onChange={e => setFinish(e.target.value)} />
+                  </label>
+                </div>
+                <button
+                  className="boe-btn boe-btn-primary"
+                  disabled={busy !== null || !bedLockedId || !title}
+                  aria-busy={busy === 'pdf'}
+                  onClick={() => void makePdf()}
+                >
+                  <FileText />{busy === 'pdf' ? 'Making the catalog...' : 'Make the catalog PDF'}
+                </button>
+                {!bedLockedId && <p style={{ ...help, margin: '8px 0 0' }}>Lock the king bed first.</p>}
+              </div>
+            )}
           </>
         )}
       </div>

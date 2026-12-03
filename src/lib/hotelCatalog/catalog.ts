@@ -13,6 +13,8 @@ export const BED_PIECE = 'bed_king'
 export const MAX_REFERENCES = 3
 export const MAX_NAME = 80
 export const MAX_INSTRUCTION = 600
+/** The finish line typed for the catalog PDF. */
+export const MAX_FINISH = 160
 /** A reference photograph as the browser sends it (already shrunk). Under the host's 4.5 MB request ceiling. */
 export const MAX_REFERENCE_BYTES = 4 * 1024 * 1024
 
@@ -28,6 +30,8 @@ export type CatalogPicture = {
   createdAt: string
   /** A short-lived signed link, or null when signing failed. */
   url: string | null
+  /** The 4K picture's download link: only on a locked version, and only once its 4K picture is made (finals.ts). */
+  finalUrl: string | null
 }
 
 export type CatalogCollection = {
