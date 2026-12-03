@@ -122,14 +122,15 @@ export const PIECES: readonly Piece[] = [
   {
     key: 'luggage_rack', label: 'Luggage rack',
     // Owner, 3 Dec 2026: the back rail came back about 7 inches above the slats (about 30 high against the 24 printed),
-    // so the typed height is now the top of the rail, 3 inches above the slats. Back legs first, rail posts after the
-    // slats, front legs last: the guide paints the blocks in this order.
+    // so the typed height is now the top of the rail. Asked for 3 inches, two tests still drew about 6; the owner chose
+    // one of them, so the rail is 6 inches above the slats. Back legs first, rail posts after the slats, front legs
+    // last: the guide paints the blocks in this order.
     boxes: (_, { luggage_rack: { w, d, h } }) => {
-      const [fl, fr, bl, br] = legs(w, d, h - 5)
-      return [bl, br, [2, 2, 5, w - 4, d - 4, 1.5], [0, 0, h - 5, w, d, 2],
-        [1, d - 3, h - 3, 2, 2, 3], [w - 3, d - 3, h - 3, 2, 2, 3], [1, d - 3, h - 1.5, w - 2, 2, 1.5], fl, fr]
+      const [fl, fr, bl, br] = legs(w, d, h - 8)
+      return [bl, br, [2, 2, 5, w - 4, d - 4, 1.5], [0, 0, h - 8, w, d, 2],
+        [1, d - 3, h - 6, 2, 2, 6], [w - 3, d - 3, h - 6, 2, 2, 6], [1, d - 3, h - 1.5, w - 2, 2, 1.5], fl, fr]
     },
-    words: (_, { luggage_rack: { w, d, h } }) => `A hotel luggage rack, ${w} inches wide, ${d} inches deep and ${h} inches high overall. A solid-wood frame with four straight square legs with eased edges. The top is made of evenly spaced flat wooden slats that run from front to back, ${h - 3} inches above the floor. Along the back, the two back legs carry on up only 3 inches above the slats and hold one slim horizontal wooden rail: the top of that rail is the highest point of the rack, exactly ${h} inches above the floor, and the gap between the slats and the rail is open. It is a LOW rail that keeps a suitcase off the wall: no back board, no tall back, nothing rises higher than the rail. One flat shelf near the floor for shoes. No drawer, no door, no pull and no slot anywhere, no luggage on it.`,
+    words: (_, { luggage_rack: { w, d, h } }) => `A hotel luggage rack, ${w} inches wide, ${d} inches deep and ${h} inches high overall. A solid-wood frame with four straight square legs with eased edges. The top is made of evenly spaced flat wooden slats that run from front to back, ${h - 6} inches above the floor. Along the back, the two back legs carry on up about 6 inches above the slats and hold one slim horizontal wooden rail: the top of that rail is the highest point of the rack, exactly ${h} inches above the floor, and the gap between the slats and the rail is open. The rail keeps a suitcase off the wall: no back board, no solid panel, nothing rises higher than the rail. One flat shelf near the floor for shoes. No drawer, no door, no pull and no slot anywhere, no luggage on it.`,
   },
   {
     key: 'pantry_unit', label: 'Pantry unit', note: 'Mini fridge behind a door, one drawer, marble top, 3-inch wooden rim at the back and sides',
