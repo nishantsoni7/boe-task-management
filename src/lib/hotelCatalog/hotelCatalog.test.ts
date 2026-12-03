@@ -71,9 +71,10 @@ test('the TV unit is a 12 inch box on four bare 6 inch corner legs, one open bay
   assert.equal(h, 18)
   const words = piece.words('wide', D)
   assert.match(words, /box only 12 inches tall, about 4 times as wide as it is tall, lifted on four legs exactly 6 inches high/)
-  assert.match(words, /Nothing joins the legs: no apron, no rail, no stretcher and no base frame/)
+  // Owner: one frame only (the box); a test picture once put the legs in a second frame of rails under the box.
+  assert.match(words, /only ONE frame, the box itself: no second frame, base or stand under the box, and nothing joins the legs/)
   assert.match(words, /vertical finger recess, about 5 inches long, cut into its inner side edge[^.]*nothing is cut into the top edge/)
-  assert.match(words, /ONE open bay the full inner height of the box, with no shelf in it/)
+  assert.match(words, /ONE open bay the full inner height of the box, with no shelf in it; its back panel has one round cable hole/)
   assert.doesNotMatch(words, /plinth:|recessed closed plinth|fixed shelf/)
 })
 
