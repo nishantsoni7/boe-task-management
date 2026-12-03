@@ -239,7 +239,7 @@ Verified against checkout `852e0493`. Module key `image_editor`, route `/image-e
 
 **Not built, on purpose.** A second view of a piece, a different size per collection, a "make all pieces" button (each press is paid and each piece needs a person's eye), lifestyle rooms (step 3), 4K finals, spec sheets and PDF (step 4).
 
-## 16. Hotel Catalog, step 3: the room pictures, built from the locked pieces (PR #1104; no database change)
+## 16. Hotel Catalog, step 3: the room pictures, built from the locked pieces (PR #1105; no database change)
 
 **What it is.** The collection page gains a second row, "Room pictures", with four pictures: Business hotel and Resort, each as a bed wall and a TV wall. One press ("Make the room picture") places the LOCKED pieces of the collection in that room. A room picture has versions, "Change this" in one sentence and its own lock, like a room piece. Nobody writes a prompt.
 
