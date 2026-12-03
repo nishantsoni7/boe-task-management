@@ -108,6 +108,8 @@ export default function HotelCatalogSizesPage() {
                       <input
                         className="boe-input" type="number" inputMode="decimal" step={0.5} min={MIN_INCHES} max={MAX_INCHES}
                         value={form[group.key][f]} disabled={!canApprove || saving}
+                        // Scrolling over a focused number box changes it (a 30 was saved as 17, 3 Dec 2026): let the page scroll instead.
+                        onWheel={e => e.currentTarget.blur()}
                         onChange={e => {
                           const value = e.target.value
                           setForm(old => old && { ...old, [group.key]: { ...old[group.key], [f]: value } })

@@ -321,6 +321,12 @@ test('the tables and the bucket are closed to browsers', () => {
   assert.match(sql, /values \('hotel-catalog', 'hotel-catalog', false,/)
 })
 
+test('scrolling over a size box never changes its number', () => {
+  const src = read('src/app/image-editor/catalog/sizes/page.tsx')
+  assert.equal(src.split('type="number"').length - 1, 1)
+  assert.match(src, /type="number"[\s\S]{0,600}onWheel=\{e => e\.currentTarget\.blur\(\)\}/)
+})
+
 test('the screens use links that never prefetch, and say nothing about providers or money', () => {
   for (const file of ['src/app/image-editor/catalog/page.tsx', 'src/app/image-editor/catalog/[id]/page.tsx', 'src/app/image-editor/catalog/sizes/page.tsx']) {
     const src = read(file)
