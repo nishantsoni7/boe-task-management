@@ -6,6 +6,10 @@
 # would be built is byte-for-byte the one already deployed, and each build
 # is billed by the CPU minute (193 of 517 merges in Nov 2026 were docs only).
 
+# Vercel only: the --depth=1 fetch below would make a full local clone shallow
+# (undo with `git fetch --unshallow origin`).
+[ -n "$VERCEL" ] || { echo "Not on Vercel: nothing to decide."; exit 1; }
+
 base="$VERCEL_GIT_PREVIOUS_SHA" # last successful deployment of this branch
 
 if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
