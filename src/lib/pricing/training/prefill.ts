@@ -54,6 +54,19 @@ export function takePrefill(store: Pick<Storage, 'getItem'> | null = typeof loca
   } catch { return null }
 }
 
+/**
+ * The line's photo, downloaded. One failed download is usually a dropped connection (a PC just back from sleep), so it is tried
+ * up to three times, 1 s and then 2 s apart, before giving up (3 Dec 2026). A picture that is not there (4xx) is not asked for again.
+ */
+export async function fetchPhoto(url: string, get: (url: string) => Promise<Response> = u => fetch(u), pause: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms))): Promise<Blob> {
+  for (let n = 1; ; n++) {
+    const got = await get(url).then(r => (r.ok ? r.blob() : r.status)).catch(() => 0)
+    if (typeof got !== 'number') return got
+    if (n === 3 || (got >= 400 && got < 500)) throw new Error('The photo could not be downloaded.')
+    await pause(n * 1000)
+  }
+}
+
 const two = (x: number) => String(Math.round(x * 100) / 100)
 
 /** Width, depth and height in inches from the size a line writes; blank when it cannot be read as at least two numbers. */
