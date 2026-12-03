@@ -182,9 +182,12 @@ describe('the cleanup endpoint', () => {
     // every other route in the application is deployed.
     // `regions` is deliberate (#321): functions run next to the database. hnd1 (Tokyo) until the
     // 29 Nov 2026 database move, bom1 (Mumbai) after it.
+    // `ignoreCommand` is deliberate (3 Dec 2026): a commit that changes only docs/ and *.md is
+    // not built, because builds are billed by the CPU minute. It changes no route.
     const parsed = JSON.parse(VERCEL)
-    assert.deepEqual(Object.keys(parsed).sort(), ['$schema', 'crons', 'regions'])
+    assert.deepEqual(Object.keys(parsed).sort(), ['$schema', 'crons', 'ignoreCommand', 'regions'])
     assert.deepEqual(parsed.regions, ['bom1'])
+    assert.equal(parsed.ignoreCommand, 'sh scripts/vercel-ignore-build.sh')
   })
 })
 

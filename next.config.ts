@@ -6,6 +6,13 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  // On Vercel only, `next build` skips its type check: it was 108 s of a 165 s
+  // build, billed by the CPU minute, and it repeats `npx tsc --noEmit` in the
+  // required CI job `verify` (.github/workflows/ci.yml). If that CI step ever
+  // goes, this line must go with it. A local `next build` still checks types.
+  typescript: {
+    ignoreBuildErrors: Boolean(process.env.VERCEL),
+  },
   // PDFKit loads font/AFM files via fs.readFileSync relative to its own module
   // directory. Bundling it breaks those paths. Mark it external so Next.js
   // leaves it as a node_modules require at runtime.

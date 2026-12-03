@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `3a7ecac3` — Docs: Upload workings merged and live (2 Dec 2026) (#1097)
-- Commits on this branch: 1655
+- Commit: `ac6114b0e` — Docs: Vercel cheaper builds (changelog, app context, dossier 08, inventory)
+- Commits on this branch: 1659
 - Pages (`page.tsx`): 225   API routes (`route.ts`): 247
 - Migrations: 523 (first `20260530_create_positions.sql`, latest `20270907000000_hotel_catalog_collections.sql`)
 - Tables ever created: 287 (dropped at some point: 8)   SQL functions: 1154   Enums: 0
@@ -14,31 +14,31 @@
 
 ## Latest 25 commits
 
-- `3a7ecac3` 2026-12-02 Docs: Upload workings merged and live (2 Dec 2026) (#1097)
-- `f2d9c80b` 2026-12-02 Pricing Training: upload our own pricing workings (#1094)
-- `288718ab` 2026-12-02 Docs: drafted-note total and size fix merged and live (2 Dec 2026) (#1096)
-- `485bc29c` 2026-12-02 Pricing Training: keep the total and size drafted from a note (#1095)
-- `02ce90fe` 2026-12-02 Docs: "Standard size" removal merged and live (2 Dec 2026) (#1093)
-- `d3fc6d5f` 2026-12-02 Quotations: remove the "Standard size" choice from product lines (#1092)
-- `55a4dca7` 2026-12-02 Finance: the bank match window asks one question, and the same amount on a close date is never one press (#1091)
-- `b494155a` 2026-12-01 Docs: bank match window account switch merged and live (1 Dec 2026) (#1090)
-- `d978a72e` 2026-12-01 Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window (#1089)
-- `b10a2711` 2026-12-01 Finance: the Pending tab's bank reads start beside the list, and the loading frame holds the sidebar counts (#1088)
-- `182dca32` 2026-12-01 Modules: the default big blocks fill up to four (#1087)
-- `73db9703` 2026-12-01 Docs: Finance View All Expenses and Hide Cash journeys merged, migration applied (1 Dec 2026) (#1086)
-- `f01b0326` 2026-12-01 Finance: View All Expenses and Hide Cash journeys, two per-person options (#1085)
-- `ffdc46cb` 2026-12-01 Docs: Incentives piece 3c-B merged (30 Nov 2026) (#1084)
-- `7f18bf5b` 2026-11-30 Incentives 3c-B: notifications (inbox, badge, phone alerts), three small migrations (#1083)
-- `7637302f` 2026-11-30 Docs: Incentives piece 3d merged (30 Nov 2026) (#1082)
-- `186448e3` 2026-11-30 Incentives 3d: the Team and pods screen (one function-only migration, applied) (#1081)
-- `baedd11f` 2026-11-30 Docs: Incentives piece 3c-A merged (30 Nov 2026) (#1080)
-- `2511c8b4` 2026-11-30 Incentives piece 3c-A: For you cards and the senior's pod overview (no SQL) (#1079)
-- `87f62994` 2026-11-29 Docs: Incentives pieces 3a and 3b merged, migration 20270901000000 applied (29 Nov 2026) (#1078)
-- `6a1048e1` 2026-11-29 Incentives: piece 3b, the approver's page and the helping senior's confirmation (one migration, NOT applied; stacked on #1076) (#1077)
-- `00e53d3f` 2026-11-29 Incentives: piece 3a, the salesperson's screens (no migration) (#1076)
-- `6806a550` 2026-11-29 Docs: #1074 merged, machine start date 1 December live (2026-11-29 21:16 IST) (#1075)
-- `2cf8a036` 2026-11-29 Incentives: piece 2, the module's records, its permissions and the reader of BOE One's Orders (migrations NOT applied) (#1073)
-- `41066b9b` 2026-11-29 Incentives: the calculation engine, piece 1 of 6 (no SQL, nothing wired) (#1072)
+- `ac6114b0e` 2026-12-03 Docs: Vercel cheaper builds (changelog, app context, dossier 08, inventory)
+- `67e62d655` 2026-12-03 Vercel ignore script: run only on Vercel (its depth-1 fetch would make a full clone shallow)
+- `256df5483` 2026-12-03 Vercel: cheaper builds (no duplicate type check, no build for docs-only commits)
+- `1b1277d1f` 2026-12-03 Image Editor: Hotel Catalog step 1, collections and the king bed (#1098)
+- `3a7ecac35` 2026-12-02 Docs: Upload workings merged and live (2 Dec 2026) (#1097)
+- `f2d9c80b8` 2026-12-02 Pricing Training: upload our own pricing workings (#1094)
+- `288718ab7` 2026-12-02 Docs: drafted-note total and size fix merged and live (2 Dec 2026) (#1096)
+- `485bc29cb` 2026-12-02 Pricing Training: keep the total and size drafted from a note (#1095)
+- `02ce90fe4` 2026-12-02 Docs: "Standard size" removal merged and live (2 Dec 2026) (#1093)
+- `d3fc6d5f4` 2026-12-02 Quotations: remove the "Standard size" choice from product lines (#1092)
+- `55a4dca7f` 2026-12-02 Finance: the bank match window asks one question, and the same amount on a close date is never one press (#1091)
+- `b494155ae` 2026-12-01 Docs: bank match window account switch merged and live (1 Dec 2026) (#1090)
+- `d978a72e6` 2026-12-01 Finance: change a pending HDFC payment between HDFC PRI and HDFC SEC from the bank match window (#1089)
+- `b10a2711c` 2026-12-01 Finance: the Pending tab's bank reads start beside the list, and the loading frame holds the sidebar counts (#1088)
+- `182dca328` 2026-12-01 Modules: the default big blocks fill up to four (#1087)
+- `73db97038` 2026-12-01 Docs: Finance View All Expenses and Hide Cash journeys merged, migration applied (1 Dec 2026) (#1086)
+- `f01b03260` 2026-12-01 Finance: View All Expenses and Hide Cash journeys, two per-person options (#1085)
+- `ffdc46cb8` 2026-12-01 Docs: Incentives piece 3c-B merged (30 Nov 2026) (#1084)
+- `7f18bf5b1` 2026-11-30 Incentives 3c-B: notifications (inbox, badge, phone alerts), three small migrations (#1083)
+- `7637302f1` 2026-11-30 Docs: Incentives piece 3d merged (30 Nov 2026) (#1082)
+- `186448e34` 2026-11-30 Incentives 3d: the Team and pods screen (one function-only migration, applied) (#1081)
+- `baedd11f5` 2026-11-30 Docs: Incentives piece 3c-A merged (30 Nov 2026) (#1080)
+- `2511c8b44` 2026-11-30 Incentives piece 3c-A: For you cards and the senior's pod overview (no SQL) (#1079)
+- `87f629949` 2026-11-29 Docs: Incentives pieces 3a and 3b merged, migration 20270901000000 applied (29 Nov 2026) (#1078)
+- `6a1048e12` 2026-11-29 Incentives: piece 3b, the approver's page and the helping senior's confirmation (one migration, NOT applied; stacked on #1076) (#1077)
 
 ## Pages by top-level area
 

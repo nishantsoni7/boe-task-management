@@ -4,6 +4,13 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-12-03 — Vercel: cheaper builds (PR #1099, pending; no SQL, no app code)
+
+- **Why.** Owner, 3 Dec 2026: the Vercel invoice for 2 Nov to 2 Dec charged $61.32 for Build CPU Minutes. Measured cause: 1,538 builds in the month (1,021 preview, 517 production), about 3 minutes each on 4 vCPUs; 193 of the 517 merges changed documents only; 108 s of a 165 s build was a type check that CI already runs.
+- **What.** (1) Vercel setting, changed by hand on 3 Dec: Build Machine Elastic (4 vCPU) -> **Basic** (2 vCPU). (2) `next.config.ts`: on Vercel only, `next build` skips its type check; the required CI job `verify` still runs `npx tsc --noEmit`. (3) `vercel.json` `ignoreCommand` -> `scripts/vercel-ignore-build.sh`: no build when nothing outside `docs/` and `*.md` changed. (4) Owner decision, 3 Dec 2026: **no preview build unless he asks** (he rarely opens one; 1,005 of the month's 1,514 builds were previews). A commit message containing `[preview]` asks for one.
+- **Measured on the pull request.** First build with (1) and (2): 2 cores, "Skipping validation of types", 1m 12s against 2m 45s before, so about 4 billed CPU minutes a build against 12.
+- **Good to know.** The production build after a merge is now the first real build of a change: check it after every code merge; a failed build leaves the previous deployment live. A docs-only merge now makes no new production deployment; production keeps the previous one, which has the same app code. Dossier 08, section 4.
+
 ## 2026-12-03 — Image Editor: Hotel Catalog, step 1: collections and the king bed (PR #1098, merged as `1b1277d1` 2026-12-03 09:46 IST, production deployment succeeded 09:49 IST; migration `20270907000000_hotel_catalog_collections.sql` APPLIED 2026-12-03 09:34 IST, after a verified full backup and a rolled-back rehearsal; recorded in the migration history)
 
 - **Why.** Owner, 2 Dec 2026: staff making hotel room sets by hand in AI tools could not keep the wood colour, texture and proportions the same from picture to picture. He asked for a module that makes one bed design, lets it be changed and closed, and then builds the room set from it, with no prompting. The method was proved with 9 paid pictures before any code; he said "start building" on 3 Dec.
