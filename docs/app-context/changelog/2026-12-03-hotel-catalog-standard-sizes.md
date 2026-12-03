@@ -6,4 +6,5 @@
 - **Database.** New single-row table `hotel_catalog_sizes` (closed to browsers like the other catalog tables) and a new empty column `hotel_catalog_pictures.sizes`. No row changed. APPLIED to production 2026-12-03 15:04 IST, after a verified backup and a rolled-back rehearsal.
 - **Who.** Everyone with View reads the sizes; "Lock catalog designs" (and admins) change them.
 - **Tested before shipping.** Four paid pictures at changed sizes (study table, wardrobe, sofa, bench) came back in the new proportions with the same wood and design. Detail: `modules/21-image-editor.md` section 18.
+- **Live check.** Saved a changed size and restored the original sizes signed in; the old-size note was missing a space after the piece name ("study tableto follow"), fixed in a follow-up.
 - **Rollback.** Revert the pull request; the column and table stay unused until a later migration drops them.

@@ -151,6 +151,11 @@ test('a new picture follows the saved sizes and stores them; a change keeps its 
   assert.match(SERVER, /if \(error\) throw new Error\(`hotel catalog sizes could not be read/)
 })
 
+test('the old-size note is one string, so the space after the piece name survives', () => {
+  // Live on 3 Dec 2026 the text run with an entity rendered "study tableto follow".
+  assert.match(read('src/app/image-editor/catalog/[id]/page.tsx'), /\{`Made at an old standard size\. Make a fresh \$\{isBed \? 'bed picture' : name\} to follow today's sizes\.`\}/)
+})
+
 test('the migration adds one closed single-row table and one empty column, and changes no row', () => {
   const sql = read('supabase/migrations/20270909000000_hotel_catalog_sizes.sql')
   assert.match(sql, /id\s+boolean\s+primary key default true check \(id\)/)
