@@ -38,6 +38,15 @@ test('the king bed guide draws every block inside the picture, three faces each'
   }
 })
 
+test('the round coffee table guide draws everything round: top, shelf and four legs', () => {
+  const piece = pieceOf('coffee_table_round')!
+  const boxes = piece.boxes('wide', D)
+  assert.equal(boxes.length, 6)
+  const shapes = polygons(guideSvg(boxes, cameraOf(piece, boxes)))
+  assert.equal(shapes.length, 6 * 2, 'each round block is an outline and an upper circle')
+  for (const { points } of shapes) assert.ok(points.length > 20, 'a circle, not a four-corner face')
+})
+
 test('the headboard is drawn first, so the bed and the bedside tables cover it and not the other way round', () => {
   // The first block drawn is the tallest one: its front face spans the most pixels top to bottom.
   const shapes = polygons(guideSvg(bedKingBoxes('wide')))
@@ -111,7 +120,7 @@ test('every room piece has a size guide that fits inside the picture', () => {
     for (const headboard of ['wide', 'bed'] as const) {
       const boxes = piece.boxes(headboard, D)
       const shapes = polygons(guideSvg(boxes, cameraOf(piece, boxes)))
-      assert.equal(shapes.length, boxes.length * 3, piece.key)
+      assert.equal(shapes.length, boxes.reduce((n, b) => n + (b[6] ? 2 : 3), 0), piece.key) // a round block draws 2 shapes
       const xs = shapes.flatMap(s => s.points.map(p => p[0]))
       const ys = shapes.flatMap(s => s.points.map(p => p[1]))
       assert.ok(Math.min(...xs) >= 0 && Math.max(...xs) <= 1024 && Math.min(...ys) >= 0 && Math.max(...ys) <= 768, `${piece.key} ${headboard}: outside the picture`)

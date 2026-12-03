@@ -76,7 +76,7 @@ export const PIECES: readonly Piece[] = [
       [0, 0, seat - 4, w, d - 2, 4], [0, d - 2, seat - 4, w, 2, h - seat + 4],
       [0, 0, 0, 2, 2, seat - 4], [w - 2, 0, 0, 2, 2, seat - 4], [0, d - 2, 0, 2, 2, seat - 4], [w - 2, d - 2, 0, 2, 2, seat - 4],
     ],
-    words: (_, { study_chair: { w, d, h, seat } }) => `A hotel study chair with a seat height of ${seat} inches, about ${w} inches wide, ${d} inches deep and ${h} inches high. A solid-wood frame with four straight square legs with eased edges and no arms. A fixed upholstered seat pad and a slightly reclined upholstered back panel. The block model shows the outer size and the seat height only.`,
+    words: (_, { study_chair: { w, d, h, seat } }) => `A hotel study chair with a seat height of ${seat} inches, about ${w} inches wide, ${d} inches deep and ${h} inches high. A solid-wood frame with four straight square legs with eased edges and no arms. A fixed upholstered seat pad and a slightly reclined upholstered back panel. No drawer, no pull and no slot anywhere: under the seat is only the plain frame. The block model shows the outer size and the seat height only.`,
   },
   {
     key: 'wardrobe', label: 'Wardrobe',
@@ -89,30 +89,40 @@ export const PIECES: readonly Piece[] = [
       [3, 0, seat - 7, w - 6, d - 6, 7], [3, d - 6, seat - 7, w - 6, 6, h - seat + 7],
       [0, 0, 0, 3, d, seat + 6], [w - 3, 0, 0, 3, d, seat + 6],
     ],
-    words: (_, { lounge_chair: { w, d, h, seat } }) => `A hotel lounge chair with a seat height of ${seat} inches, about ${w} inches wide, ${d} inches deep and ${h} inches high. An exposed solid-wood frame, four straight square legs with eased edges, and open sides with a flat wooden armrest on each side. A thick loose seat cushion and a loose back cushion with neat piped edges. The block model shows the outer size and the seat height only; the arms are open frames, not solid slabs.`,
+    words: (_, { lounge_chair: { w, d, h, seat } }) => `A hotel lounge chair with a seat height of ${seat} inches, about ${w} inches wide, ${d} inches deep and ${h} inches high. An exposed solid-wood frame, four straight square legs with eased edges, and open sides with a flat wooden armrest on each side. A thick loose seat cushion and a loose back cushion with neat piped edges. No drawer and no pull. The block model shows the outer size and the seat height only; the arms are open frames, not solid slabs.`,
   },
   {
     key: 'coffee_table', label: 'Coffee table',
-    boxes: (_, { coffee_table: { w, d, h } }) => [[0, 0, h - 1.5, w, d, 1.5], ...legs(w, d, h - 1.5)],
-    words: (_, { coffee_table: { w, d, h } }) => `A rectangular hotel coffee table, ${w} inches wide, ${d} inches deep, ${h} inches high. A flat top panel about 1.5 inches thick, four straight square solid-wood legs with eased edges, one at each corner, and a slim apron under the top. No shelf, no drawer, nothing on the table.`,
+    // A thin top on four tall legs with an apron came back as a small dining table (3 Dec 2026): low-table build instead.
+    boxes: (_, { coffee_table: { w, d, h } }) => [
+      [0, 0, h - 1, w, d, 1],
+      [0, 0, 0, 2.5, 2.5, h - 1], [w - 2.5, 0, 0, 2.5, 2.5, h - 1], [0, d - 2.5, 0, 2.5, 2.5, h - 1], [w - 2.5, d - 2.5, 0, 2.5, 2.5, h - 1],
+      [2.5, 2.5, 4, w - 5, d - 5, 1],
+    ],
+    words: (_, { coffee_table: { w, d, h } }) => `A LOW rectangular hotel coffee table for the sofa, ${w} inches wide, ${d} inches deep and only ${h} inches high: low and wide, about the height of a sofa seat, more than twice as wide as it is high. A solid top 25 mm (1 inch) thick, no thicker. Four short, sturdy square solid-wood legs about 2.5 inches thick, flush with the corners of the top, with no apron under the top. One open lower shelf about 4 inches above the floor, fixed between the legs. It must not look like a dining table or a desk. No drawer, box or basket anywhere, and no cut-out, slot, handle or finger pull: the top and the shelf are plain, flat and empty.`,
   },
   {
     key: 'coffee_table_round', label: 'Round coffee table',
-    boxes: (_, { coffee_table_round: { dia, h } }) => [
-      [0, 0, h - 1.5, dia, dia, 1.5],
-      [4, 4, 0, 2, 2, h - 1.5], [dia - 6, 4, 0, 2, 2, h - 1.5], [4, dia - 6, 0, 2, 2, h - 1.5], [dia - 6, dia - 6, 0, 2, 2, h - 1.5],
-    ],
-    words: (_, { coffee_table_round: { dia, h } }) => `A ROUND hotel coffee table: a circular top ${dia} inches in diameter and about 1.5 inches thick, ${h} inches high, on four straight square solid-wood legs with eased edges, set in from the edge and joined by a slim apron. The block model shows only the overall width and height: the top is a circle, not a square. Nothing on the table.`,
+    // Four legs joined by an apron under a small round top came back as a tall side or dining table (3 Dec 2026).
+    // The owner wants a simple open table: four round legs and one open round shelf near the floor, no apron.
+    boxes: (_, { coffee_table_round: { dia, h } }) => {
+      const near = dia * 0.2 - 0.75, far = dia * 0.8 - 0.75 // 1.5-inch legs set in, 60% of the top's width apart
+      const shelf = dia * 0.85 // the legs stand on the shelf's rim
+      const leg = (x: number, y: number) => [x, y, 0, 1.5, 1.5, h - 1, true] as const
+      // A leg runs through the shelf, which the guide's block order cannot judge: the back leg is listed before the shelf.
+      return [[0, 0, h - 1, dia, dia, 1, true], leg(near, far), [(dia - shelf) / 2, (dia - shelf) / 2, 4, shelf, shelf, 1, true], leg(near, near), leg(far, near), leg(far, far)]
+    },
+    words: (_, { coffee_table_round: { dia, h } }) => `A LOW, SIMPLE ROUND hotel coffee table: a circular solid top ${dia} inches in diameter and 25 mm (1 inch) thick, no thicker, only ${h} inches high, so the top is wider than the table is high. Four slim straight ROUND solid-wood legs, set in from the edge of the top and fixed straight into its underside. One open ROUND shelf about 4 inches above the floor, a little smaller than the top, fixed between the four legs. No apron, no rail, no closed base: it is open between the top and the shelf. It must not look like a dining table or a stool. The top and the shelf are circles, not squares, and the legs are round, not square. No drawer, box or basket anywhere, and no cut-out, slot, handle or finger pull: the top and the shelf are plain, flat and empty.`,
   },
   {
     key: 'bench', label: 'Bench',
     boxes: (_, { bench: { w, d, h } }) => [[0, 0, h - 4, w, d, 4], ...legs(w, d, h - 4)],
-    words: (_, { bench: { w, d, h } }) => `A hotel bed-end bench, ${w} inches wide, ${d} inches deep, ${h} inches high. A solid-wood frame with four straight square legs with eased edges and a slim apron, and a fixed upholstered seat pad about 4 inches thick across the whole top. No back, no arms.`,
+    words: (_, { bench: { w, d, h } }) => `A hotel bed-end bench, ${w} inches wide, ${d} inches deep, ${h} inches high. A solid-wood frame with four straight square legs with eased edges and a slim apron, and a fixed upholstered seat pad about 4 inches thick across the whole top. No back, no arms, no drawer and no pull.`,
   },
   {
     key: 'luggage_rack', label: 'Luggage rack',
     boxes: (_, { luggage_rack: { w, d, h } }) => [[0, 0, h - 4, w, d, 2], [0, d - 2, h - 2, w, 2, 2], [2, 2, 5, w - 4, d - 4, 1.5], ...legs(w, d, h - 4)],
-    words: (_, { luggage_rack: { w, d, h } }) => `A hotel luggage rack, ${w} inches wide, ${d} inches deep, ${h} inches high. A solid-wood frame with four straight square legs with eased edges. The top is made of evenly spaced flat wooden slats that run from front to back, with one low rail along the back that keeps a suitcase off the wall. One flat shelf near the floor for shoes. No drawers, no doors, no luggage on it.`,
+    words: (_, { luggage_rack: { w, d, h } }) => `A hotel luggage rack, ${w} inches wide, ${d} inches deep, ${h} inches high. A solid-wood frame with four straight square legs with eased edges. The top is made of evenly spaced flat wooden slats that run from front to back, with one low rail along the back that keeps a suitcase off the wall. One flat shelf near the floor for shoes. No drawer, no door, no pull and no slot anywhere, no luggage on it.`,
   },
   {
     key: 'pantry_unit', label: 'Pantry unit', note: 'Mini fridge below, one drawer, marble top',
@@ -159,7 +169,9 @@ const PIECE_SHOT =
 const DESIGN =
   // Tuned on 13 paid pictures (3 Dec 2026). The first wording let the model add a brass line to almost every piece,
   // upholster a drawer front, round a cabinet's ends and put knobs on doors; each sentence below stops one of those.
-  'This belongs to the same hotel room collection as the bed set in IMAGE 1 and must look as if the same factory made it in the same batch. Copy from IMAGE 1 exactly: the wood colour, its grain and its finish; the plain straight frame with square corners and slightly eased edges; the drawer front and its pull exactly as on the bedside table, used on every drawer and door of this piece; and, ONLY on a seat, a back or loose cushions, the upholstery material and colour of the headboard. Every drawer front, door, top, shelf, leg and frame is wood. No metal lines, no inlays, no knobs and no other handles. Do not invent carving, mouldings, visible screws or metal legs. It must be furniture a factory can build in solid wood and veneered plywood.'
+  // The drawer rule once said "every drawer and door", and the model then gave a study chair, a luggage rack and the
+  // coffee tables a drawer they do not have (3 Dec 2026): a drawer or pull now comes only where THE PIECE names one.
+  'This belongs to the same hotel room collection as the bed set in IMAGE 1 and must look as if the same factory made it in the same batch. Copy from IMAGE 1 exactly: the wood colour, its grain and its finish; the plain straight frame with square corners and slightly eased edges; ONLY where THE PIECE above names a drawer or a door, the drawer front and its pull exactly as on the bedside table; and, ONLY on a seat, a back or loose cushions, the upholstery material and colour of the headboard. Every drawer front, door, top, shelf, leg and frame is wood. Never add a drawer, door, pull, slot or cut-out that THE PIECE does not name: a chair, bench, sofa, rack or table without a named drawer has none. No metal lines, no inlays, no knobs and no other handles. Do not invent carving, mouldings, visible screws or metal legs. It must be furniture a factory can build in solid wood and veneered plywood.'
 
 /**
  * A room piece, made from the LOCKED bed. The images sent with it are: the locked bed picture, then a photograph

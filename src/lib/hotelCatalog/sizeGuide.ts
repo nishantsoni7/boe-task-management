@@ -7,7 +7,8 @@
 
 import { DEFAULT_SIZES, type Sizes } from './sizes'
 
-export type Box = readonly [x: number, y: number, z: number, w: number, d: number, h: number]
+/** A block; `round` draws it as an upright cylinder (or disc) filling the same footprint. */
+export type Box = readonly [x: number, y: number, z: number, w: number, d: number, h: number, round?: true]
 
 /** 'wide' = the headboard runs behind both bedside tables; 'bed' = the headboard is only as wide as the bed. */
 export type Headboard = 'wide' | 'bed'
@@ -45,7 +46,7 @@ export const bedCamera = (sizes: Sizes): Camera =>
 
 /** The overall width, depth and height of a block model, in inches. */
 export const outerSize = (boxes: readonly Box[]): [w: number, d: number, h: number] => {
-  const max = (i: number) => Math.max(...boxes.map(b => b[i] + b[i + 3]))
+  const max = (i: 0 | 1 | 2) => Math.max(...boxes.map(b => b[i] + b[(i + 3) as 3 | 4 | 5]))
   return [max(0), max(1), max(2)]
 }
 
@@ -73,6 +74,21 @@ const project = (camera: Camera) => {
 /** A block is drawn before another when it is wholly behind it, left of it or below it. */
 const behind = (a: Box, b: Box) => a[1] >= b[1] + b[4] || a[0] + a[3] <= b[0] || a[2] + a[5] <= b[2]
 
+/** Convex hull of screen points (monotone chain). */
+const hull = (pts: Array<[number, number]>): Array<[number, number]> => {
+  const s = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+  const half = (list: Array<[number, number]>) => {
+    const out: Array<[number, number]> = []
+    for (const p of list) {
+      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop()
+      out.push(p)
+    }
+    return out.slice(0, -1)
+  }
+  return [...half(s), ...half([...s].reverse())]
+}
+
 export function guideSvg(boxes: readonly Box[], camera: Camera = BED_CAMERA, width = 1024, height = 768): string {
   const toScreen = project(camera)
   const rest = [...boxes]
@@ -84,7 +100,14 @@ export function guideSvg(boxes: readonly Box[], camera: Camera = BED_CAMERA, wid
   }
 
   const polys: Array<[fill: string, points: Array<[number, number]>]> = []
-  for (const [x, y, z, w, d, h] of ordered) {
+  for (const [x, y, z, w, d, h, round] of ordered) {
+    if (round) {
+      // A cylinder: its outline is the hull of the top and bottom circles, then the top circle over it.
+      const circle = (cz: number) => Array.from({ length: 48 }, (_, i) =>
+        toScreen([x + w / 2 + (w / 2) * Math.cos((i * Math.PI) / 24), y + d / 2 + (d / 2) * Math.sin((i * Math.PI) / 24), cz]))
+      polys.push(['#d6d6d6', hull([...circle(z), ...circle(z + h)])], ['#eeeeee', circle(z + h)])
+      continue
+    }
     polys.push(
       ['#eeeeee', [[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]].map(toScreen)], // top
       ['#d6d6d6', [[x, y, z], [x + w, y, z], [x + w, y, z + h], [x, y, z + h]].map(toScreen)], // front
