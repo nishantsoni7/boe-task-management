@@ -91,6 +91,16 @@ Tables touched by the platform: `users` (never created by a migration - see belo
   nothing. The hourly `run_task_health_check` job is a Postgres pg_cron job, not in `vercel.json` (see module 11/12).
   Vercel builds previews for PRs only (a bare branch push builds nothing) and previews talk to the **production**
   database (unverified, from memory).
+- **Vercel build cost (3 Dec 2026, PR #1099).** Builds are billed by the CPU minute (build minutes x vCPUs, each
+  build rounded up to a whole minute): November 2026 was 1,538 builds and $61.32. Three settings keep it down, and
+  each can be undone on its own: (1) the project's Build Machine is **Basic** (2 vCPU; Vercel > Settings > Build and
+  Deployment; it was Elastic at 4 vCPU); (2) `next.config.ts` sets `typescript.ignoreBuildErrors` when
+  `process.env.VERCEL` is set, because the type check was 108 s of a 165 s build and the required CI job `verify`
+  already runs `npx tsc --noEmit`: if that CI step ever goes, this must go with it; (3) `vercel.json` `ignoreCommand`
+  runs `scripts/vercel-ignore-build.sh`, which skips the build when nothing outside `docs/` and `*.md` changed since
+  the branch's last successful deployment (a branch's first build is compared with `main`; any doubt builds). So a
+  docs-only merge makes **no new production deployment**: the newest deployment can be older than `main`, which is
+  correct, not a failed deploy. Every push to a pull request is still one paid build: push less often.
 - `next.config.ts`: `serverExternalPackages: ['pdfkit']`; `outputFileTracingIncludes` ships the sharp native libvips
   `.so` for 6 routes (image-editor studio/convert, orders documents, PI-version PDF, showroom quotation, custom review
   submissions) - without it production died with `ERR_DLOPEN_FAILED libvips-cpp.so.8.18.3`; image `qualities`
