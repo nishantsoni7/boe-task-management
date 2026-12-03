@@ -9,8 +9,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bedKingBoxes, guideSvg } from './sizeGuide'
 import {
-  bedPrompt, changePrompt, CHANGE_CHIPS, instructionProblem, MAX_INSTRUCTION, MAX_NAME, nameProblem, picturePath, UUID,
+  BED_PIECE, bedPrompt, changePrompt, CHANGE_CHIPS, instructionProblem, MAX_INSTRUCTION, MAX_NAME, nameProblem,
+  PIECE_CHANGE_CHIPS, picturePath, UUID,
 } from './catalog'
+import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8')
 
@@ -91,6 +93,74 @@ test('a picture is stored under its collection, and ids are checked before they 
   for (const bad of ['', '../x', '0b0e7f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b/..', 'eq.1']) assert.equal(UUID.test(bad), false, bad)
 })
 
+// ── The room pieces (step 2) ────────────────────────────────────────────────────────────────────────────────
+test('the room set is the king bed and the thirteen pieces the owner listed, each with its own key', () => {
+  assert.equal(PIECES[0].key, BED_PIECE)
+  assert.equal(ROOM_PIECES.length, 13)
+  assert.equal(new Set(PIECES.map(p => p.key)).size, PIECES.length)
+  // The key is stored in hotel_catalog_pictures.piece, which accepts this shape only.
+  for (const p of PIECES) assert.match(p.key, /^[a-z0-9_]{1,40}$/)
+  assert.equal(pieceOf('wardrobe')?.label, 'Wardrobe')
+  for (const bad of ['', 'Wardrobe', 'constructor', 7, null, undefined]) assert.equal(pieceOf(bad), undefined, String(bad))
+})
+
+test('every room piece has a size guide that fits inside the picture', () => {
+  for (const piece of ROOM_PIECES) {
+    for (const headboard of ['wide', 'bed'] as const) {
+      const boxes = piece.boxes(headboard)
+      const shapes = polygons(guideSvg(boxes, cameraOf(piece, boxes)))
+      assert.equal(shapes.length, boxes.length * 3, piece.key)
+      const xs = shapes.flatMap(s => s.points.map(p => p[0]))
+      const ys = shapes.flatMap(s => s.points.map(p => p[1]))
+      assert.ok(Math.min(...xs) >= 0 && Math.max(...xs) <= 1024 && Math.min(...ys) >= 0 && Math.max(...ys) <= 768, `${piece.key} ${headboard}: outside the picture`)
+      // Not a speck either: the model reads proportions from it.
+      assert.ok(Math.max(...xs) - Math.min(...xs) > 250 || Math.max(...ys) - Math.min(...ys) > 250, `${piece.key} ${headboard}: drawn too small`)
+    }
+  }
+})
+
+test('a room piece is asked for from the locked bed, with its size guide numbered last', () => {
+  const table = pieceOf('study_table')!
+  const withPhoto = piecePrompt(table, 'wide', true)
+  assert.match(withPhoto, /THE PIECE: A hotel study table .*48 inches wide, 24 inches deep, 30 inches high/)
+  assert.match(withPhoto, /bed set in IMAGE 1/)
+  assert.match(withPhoto, /IMAGE 2 is a factory photograph of the real bed/)
+  assert.match(withPhoto, /IMAGE 3 is a grey block model/)
+  const without = piecePrompt(table, 'wide', false)
+  assert.doesNotMatch(without, /factory photograph|IMAGE 3/)
+  assert.match(without, /IMAGE 2 is a grey block model/)
+})
+
+test('every room piece is asked for with the same shot and the same design words', () => {
+  const singles = ROOM_PIECES.filter(p => !p.bedSet)
+  const shot = (p: string) => p.slice(0, p.indexOf('THE PIECE:'))
+  const design = (p: string) => p.slice(p.indexOf('DESIGN:'), p.indexOf('SIZE:'))
+  const first = piecePrompt(singles[0], 'wide', false)
+  for (const piece of singles) {
+    const prompt = piecePrompt(piece, 'wide', false)
+    assert.equal(shot(prompt), shot(first), piece.key)
+    assert.equal(design(prompt), design(first), piece.key)
+    // The wood and the fabric come from the locked bed, never from the piece's own words.
+    assert.doesNotMatch(piece.words('wide'), /walnut|oak|teak|sheesham|mango|beige|grey fabric|leather/i, piece.key)
+  }
+})
+
+test('twin beds say which headboard was chosen, and draw one bedside table between two beds', () => {
+  const twin = pieceOf('bed_twin')!
+  assert.match(piecePrompt(twin, 'wide', false), /ONE continuous headboard runs behind both beds/)
+  assert.match(piecePrompt(twin, 'bed', false), /Each bed has its own headboard/)
+  assert.equal(twin.boxes('wide').length, 6) // headboard, two bases, two mattresses, one bedside table
+  assert.equal(twin.boxes('bed').length, 7)
+})
+
+test('a change to a room piece names the piece, and uses the bed for colour only', () => {
+  const prompt = changePrompt('Make the legs thicker.', true, 'study table')
+  assert.match(prompt, /current studio photograph of a hotel study table/)
+  assert.match(prompt, /Make ONLY this change to it: Make the legs thicker\. Keep everything else exactly/)
+  assert.match(prompt, /IMAGE 2 is the bed of the same collection.*do not add the bed to the picture/)
+  for (const chip of PIECE_CHANGE_CHIPS) assert.equal(instructionProblem(chip), null, chip)
+})
+
 // ── The doors ───────────────────────────────────────────────────────────────────────────────────────────────
 const API = 'src/app/api/image-editor/catalog/collections'
 const LIST = read(`${API}/route.ts`)
@@ -123,6 +193,25 @@ test('a locked bed is refused before any credit is taken, and before a photograp
   assert.ok(GENERATE.indexOf('fail(409, LOCKED') > 0)
   assert.ok(GENERATE.indexOf('fail(409, LOCKED') < GENERATE.indexOf('spendCredits('))
   assert.equal(REFERENCES.split('fail(409, LOCKED)').length - 1, 2)
+})
+
+test('a room piece waits for the locked bed, and its own lock stops it, both before any credit is taken', () => {
+  for (const refusal of ['fail(409, BED_NOT_LOCKED', 'fail(409, PIECE_LOCKED', 'fail(409, isBed ? LOCKED : PIECE_LOCKED']) {
+    assert.ok(GENERATE.indexOf(refusal) > 0, refusal)
+    assert.ok(GENERATE.indexOf(refusal) < GENERATE.indexOf('spendCredits('), refusal)
+  }
+  // The piece key comes from the browser: it is looked up in the list, never used as typed.
+  assert.match(GENERATE, /ROOM_PIECES\.find\(p => p\.key === body\.piece\)/)
+  assert.match(ONE, /if \(!pieceOf\(piece\)\) return fail\(400/)
+})
+
+test('one locked picture for each piece of a collection, and only a generated picture', () => {
+  const sql = read('supabase/migrations/20270908000000_hotel_catalog_piece_locks.sql')
+  assert.match(sql, /create unique index if not exists hotel_catalog_pictures_one_locked_per_piece\s+on public\.hotel_catalog_pictures \(collection_id, piece\) where locked_at is not null/)
+  assert.match(sql, /check \(locked_at is null or kind = 'generated'\)/)
+  assert.doesNotMatch(sql, /create policy|grant /i)
+  // The route releases the old lock before it sets the new one, so the index never refuses a change of mind.
+  assert.ok(ONE.indexOf("update({ locked_at: null, locked_by: null })") < ONE.indexOf('update({ locked_at: now, locked_by: auth.userId })'))
 })
 
 test('ids that arrive from the browser are tied to the collection in the query itself', () => {

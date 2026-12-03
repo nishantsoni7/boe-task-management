@@ -4,6 +4,14 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-12-03 — Image Editor: Hotel Catalog, step 2: the room pieces, made from the locked bed (PR #1102; migration `20270908000000_hotel_catalog_piece_locks.sql` APPLIED 2026-12-03 11:29 IST, after a verified full backup and a rolled-back rehearsal; recorded in the migration history)
+
+- **Why.** Owner, 3 Dec 2026: "Yes, start step 2". Step 1 made and locked one king bed per collection; a hotel room needs the whole set in the same wood and look.
+- **What.** The collection page gains a row of 14 pieces: the king bed and 13 room pieces (twin beds, bedside table, study table, study chair, wardrobe, lounge chair, coffee table, round coffee table, bench, luggage rack, pantry unit, TV unit, sofa). With the king bed LOCKED, each piece is made with one press from the locked bed picture, a photograph of the real bed and its own size guide; changed one sentence at a time; and locked on its own. Fixed words and sizes live in `src/lib/hotelCatalog/pieces.ts`. Same 2 credits a picture, one request, never retried.
+- **Database.** `hotel_catalog_pictures` gains `locked_at` and `locked_by` (nullable), a check that only a generated picture is locked, and a unique partial index: one locked picture per collection and piece. No row changes; the table stays closed to browsers.
+- **Tested before shipping.** 20 paid pictures with the test script (the owner's yes, 3 Dec). The words were tightened after round 1 (no brass lines, no upholstered drawer fronts, square corners, no knobs). Not covered by the 20: the final bedside-table wording (made in the live check instead).
+- **Good to know.** Sizes the owner did not give are assumed and listed in dossier 21 section 15 (single mattress 42 x 78, study chair, lounge chair, pantry unit 24 x 22 x 34, sofa depth and height). Unlocking the king bed does not unlock the pieces made from it. A very small change ("make the legs thicker") can come back unchanged.
+
 ## 2026-12-03 — Vercel: cheaper builds (PR #1099, pending; no SQL, no app code)
 
 - **Why.** Owner, 3 Dec 2026: the Vercel invoice for 2 Nov to 2 Dec charged $61.32 for Build CPU Minutes. Measured cause: 1,538 builds in the month (1,021 preview, 517 production), about 3 minutes each on 4 vCPUs; 193 of the 517 merges changed documents only; 108 s of a 165 s build was a type check that CI already runs.

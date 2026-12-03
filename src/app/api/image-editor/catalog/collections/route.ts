@@ -4,7 +4,7 @@
 // Hotel Catalog, step 1. Shared with everyone who can open the Image Editor. Makes no provider call.
 
 import { NextResponse } from 'next/server'
-import { nameProblem, type CatalogCollectionCard } from '@/lib/hotelCatalog/catalog'
+import { BED_PIECE, nameProblem, type CatalogCollectionCard } from '@/lib/hotelCatalog/catalog'
 import {
   authorizeCatalogCaller, COLLECTION_COLUMNS, fail, signPaths, toCollection, type CollectionRow,
 } from '@/lib/hotelCatalog/server'
@@ -29,18 +29,23 @@ export async function GET(req: Request) {
   if (rows.length === 0) return NextResponse.json({ collections: [] })
 
   const { data: pictureData } = await svc
-    .from('hotel_catalog_pictures').select('id, collection_id, storage_path')
+    .from('hotel_catalog_pictures').select('id, collection_id, piece, storage_path, locked_at')
     .eq('kind', 'generated').in('collection_id', rows.map(r => r.id))
     .order('created_at', { ascending: false }).limit(2000)
-  const pictures = (pictureData ?? []) as Array<{ id: string; collection_id: string; storage_path: string }>
+  const pictures = (pictureData ?? []) as Array<{
+    id: string; collection_id: string; piece: string; storage_path: string; locked_at: string | null
+  }>
 
-  // The cover is the locked bed when there is one, otherwise the newest picture.
+  // The cover is the locked bed when there is one, otherwise the newest bed picture.
   const cover = new Map<string, string>()
   const count = new Map<string, number>()
+  const lockedPieces = new Map<string, number>()
   for (const row of rows) {
     const mine = pictures.filter(p => p.collection_id === row.id)
-    count.set(row.id, mine.length)
-    const chosen = mine.find(p => p.id === row.locked_picture_id) ?? mine[0]
+    const beds = mine.filter(p => p.piece === BED_PIECE)
+    count.set(row.id, beds.length)
+    lockedPieces.set(row.id, mine.filter(p => p.locked_at).length)
+    const chosen = beds.find(p => p.id === row.locked_picture_id) ?? beds[0]
     if (chosen) cover.set(row.id, chosen.storage_path)
   }
   const urls = await signPaths(svc, [...cover.values()])
@@ -49,6 +54,7 @@ export async function GET(req: Request) {
     ...toCollection(row),
     coverUrl: urls.get(cover.get(row.id) ?? '') ?? null,
     pictureCount: count.get(row.id) ?? 0,
+    lockedPieces: lockedPieces.get(row.id) ?? 0,
   }))
   return NextResponse.json({ collections })
 }

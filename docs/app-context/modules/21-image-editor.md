@@ -129,7 +129,7 @@ Verified against checkout `852e0493`. Module key `image_editor`, route `/image-e
 
 ## 14. Hotel Catalog, step 1: collections and the king bed (PR #1098, merged `1b1277d1` and live 2026-12-03 09:49 IST; migration `20270907000000` APPLIED 2026-12-03 09:34 IST, after a verified full backup and a rolled-back rehearsal)
 
-**What it is.** A second screen inside the Image Editor ("Hotel Catalog" in its left menu) for making a hotel furniture catalog without anybody writing a prompt. A **collection** is one hotel room design. Step 1 builds its bed: staff add one to three photographs of the REAL bed, press "Make the bed picture", change the picture with one plain sentence at a time ("Change this", every version kept), and an approver **locks** the version the factory can build. Later steps build the room set from the locked bed (step 2), lifestyle rooms for Business hotels and Resorts (step 3) and the catalog output with 4K finals (step 4). None of those is built; each needs the owner's yes.
+**What it is.** A second screen inside the Image Editor ("Hotel Catalog" in its left menu) for making a hotel furniture catalog without anybody writing a prompt. A **collection** is one hotel room design. Step 1 builds its bed: staff add one to three photographs of the REAL bed, press "Make the bed picture", change the picture with one plain sentence at a time ("Change this", every version kept), and an approver **locks** the version the factory can build. The room set is built from the locked bed (step 2, section 15). Still to come: lifestyle rooms for Business hotels and Resorts (step 3) and the catalog output with 4K finals (step 4). Neither is built; each needs the owner's yes.
 
 **Why it exists (owner, 2 Dec 2026).** Staff tried to make room sets by hand in Nano Banana and ChatGPT and the wood colour, texture and proportions drifted from picture to picture. Clients are 4 and 5 star hotels and resorts, so a catalog must look like one catalog.
 
@@ -181,4 +181,58 @@ Verified against checkout `852e0493`. Module key `image_editor`, route `/image-e
 
 **Live check (3 Dec 2026, signed in as the owner).** The whole chain ran on production once: create a collection, add and remove photographs, make the bed (18 s), "Change this" (15 s), lock, unlock; credits 300 to 296. The trial collection "Trial 1 - wing headboard bed (photo 33)" was left in place, unlocked. Loading: collections page about 1.9 s on a repeat open, list call 0.3 s, collection call 0.7 s, adding a photograph 1.2 to 1.6 s on the server; a picture is about 90 KB. The page starts its read without waiting for the profile, and the collection route reads side by side. A wait of 10 to 20 s before a request left the browser was seen four times on the owner's PC, each after the page sat idle on a connection that had died; the server was not the cause.
 
-**Not built, on purpose.** Twin bed and the other room pieces, lifestyle rooms, 4K finals, spec sheets and PDF, deleting or renaming a collection, more than one view of the bed, an AI helper that rewrites the person's sentence.
+**Not built, on purpose.** Lifestyle rooms, 4K finals, spec sheets and PDF, deleting or renaming a collection, more than one view of the bed, an AI helper that rewrites the person's sentence. (The twin beds and the other room pieces are section 15.)
+
+## 15. Hotel Catalog, step 2: the room pieces, made from the locked bed (PR #1102; migration `20270908000000` APPLIED 2026-12-03 11:29 IST, after a verified full backup (295 tables, 480,464 rows, 0 errors) and a rolled-back rehearsal; recorded in the migration history)
+
+**What it is.** The collection page gains a row of the 14 pieces of the room set: the king bed (section 14, unchanged) and 13 room pieces. Once the king bed is LOCKED, each room piece is made with one press ("Make the study table"), changed with one plain sentence at a time, and locked on its own by an approver. Every version is kept. Nobody writes a prompt.
+
+**The pieces and their sizes** (`src/lib/hotelCatalog/pieces.ts`, width x depth x height in inches; the owner's list of 2 Dec 2026):
+
+| Piece | Size | Notes |
+|---|---|---|
+| Twin beds | two 42 x 78 mattresses on 46 x 82 bases, one 18 x 18 x 20 bedside between | the person chooses one long headboard or one on each bed; the single mattress size is ASSUMED |
+| Bedside table | 18 x 18 x 20 | copied part for part from the one beside the locked bed |
+| Study table | 48 x 24 x 30 | one drawer, cable grommet |
+| Study chair | seat height 18 | 18 x 20 x 33 overall is ASSUMED |
+| Wardrobe | 36 x 22 x 72 | two doors, plinth |
+| Lounge chair | seat height 17 | 28 x 30 x 30 overall is ASSUMED |
+| Coffee table | 40 x 24 x 18 | |
+| Round coffee table | 24 across x 18 | the guide shows a square block; the words say "circle" |
+| Bench | 60 x 18 x 18 | upholstered seat |
+| Luggage rack | 30 x 18 x 24 | slatted top, back rail, shoe shelf |
+| Pantry unit | mini fridge below, one drawer, marble top | 24 x 22 x 34 is ASSUMED (no fridge model given) |
+| TV unit | 48 x 16 x 24 | a door each end, two open shelves in the middle |
+| Sofa | 60 long | 32 deep x 32 high, seat 17 is ASSUMED; a sofa-cum-bed looks the same closed |
+
+**How a room piece is asked for.** Images, in order: the LOCKED bed picture, the first photograph of the real bed when there is one (true colour only), and the piece's own grey block size guide LAST. Words: one fixed studio shot for every single piece (`PIECE_SHOT`: chest height, 85 mm, "not a 3D render"), then `THE PIECE:` (how it is built, from the list; it never names a wood, a colour or a fabric), `DESIGN:` (copy the wood, the frame, the drawer pull and the upholstery from the locked bed) and `SIZE:`. The twin beds keep the king bed's shot and camera. A change sends the piece's current picture as IMAGE 1 and the locked bed as IMAGE 2 (colour only).
+
+**The size guide's camera** is now a parameter (`sizeGuide.ts`). `BED_CAMERA` holds the tested king values (the king guide is unchanged); `pieceCamera` puts one camera angle on every single piece, three diagonals back, because closer than that a tall cabinet was drawn tapering.
+
+**The fixed words, tested (3 Dec 2026, 20 paid pictures with the test script, about 14 seconds each; none from staff credits).** Round 1, one picture per piece: the wood, the finish and the shot were the same on all 13, which is the point. Four faults came from the first design words, and each has its own sentence now: a brass line on almost every piece ("No metal lines, no inlays"), an upholstered drawer front on the study table (upholstery ONLY on a seat, a back or cushions), a TV unit with rounded ends and knobs ("square corners", "no knobs"), and a pull drawn on the sofa's base. Round 2 (study table, TV unit, wardrobe, sofa, twin beds with a headboard each): all clean. Two things to know: (1) with the tightened words the bedside table came back on legs with a shelf, not as the cube beside the bed, so its words now describe the cube part for part; that last wording was NOT run in the test round (the approved 20 pictures were used) and is the piece made in the live check; (2) "Change this" with a very small change ("Make the legs thicker.") came back as a near copy, so that ready-made change was removed and the screen says to give a size or make a fresh picture.
+
+**Locks.** The king bed's lock stays on `hotel_catalog_collections.locked_picture_id`. A room piece's lock is on its picture: `hotel_catalog_pictures.locked_at` / `locked_by`, one per collection and piece (unique partial index `hotel_catalog_pictures_one_locked_per_piece`; only a generated picture, by a check). Migration `20270908000000_hotel_catalog_piece_locks.sql`: two nullable columns, the check, the index, a `do` block that proves them; no row changes, access unchanged (row level security on, no policies).
+
+**Routes** (changes to section 14's table).
+
+| Route | Needs | Does |
+|---|---|---|
+| `GET /` | view | each card also carries `lockedPieces`; the cover and `pictureCount` are of the king bed only |
+| `GET /[id]` | view | every picture also carries `piece` and `locked` |
+| `PATCH /[id]` | approve | `{lockedPictureId}` locks that picture for ITS OWN piece; `{lockedPictureId: null, piece}` unlocks that piece (the king bed when none is named) |
+| `POST /[id]/generate` | create | also `{mode:'piece', piece, headboard?}`; a change finds its piece from the picture it changes |
+
+**Rules.**
+- A room piece is refused until the king bed is locked (409), and refused once that piece has a locked version (409, unlock it first). Both before any credit is taken.
+- The piece key comes from the browser and is looked up in the list (`ROOM_PIECES.find`, `pieceOf`); it is never used as typed.
+- Locking a second version of a piece releases the first, then sets the new one; the index refuses two.
+- The same 2 credits and the same one-request-never-retried rule as the bed.
+
+**Known limits.**
+- Unlocking the king bed does not unlock or remove the room pieces made from it. If the bed is then changed and locked again, the older pieces were made from the older bed: make them fresh.
+- A room piece made while the bed is locked can still be changed after the bed is unlocked (a change needs only its own picture; without a locked bed it is sent without the colour image).
+- The twin beds' guide and words were tested once each headboard; pieces were tested on ONE bed (photo 33, walnut with grey upholstery).
+
+**Tests.** `hotelCatalog.test.ts` is now 24: the 8 new ones cover the piece list and its keys, every guide inside the picture, image numbering, the same shot and design words for every piece, the twin headboards, a change to a piece, room-piece refusals before credits, and the migration's index and check.
+
+**Not built, on purpose.** A second view of a piece, a different size per collection, a "make all pieces" button (each press is paid and each piece needs a person's eye), lifestyle rooms (step 3), 4K finals, spec sheets and PDF (step 4).
