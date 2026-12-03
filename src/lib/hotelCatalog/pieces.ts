@@ -125,9 +125,14 @@ export const PIECES: readonly Piece[] = [
     words: (_, { luggage_rack: { w, d, h } }) => `A hotel luggage rack, ${w} inches wide, ${d} inches deep, ${h} inches high. A solid-wood frame with four straight square legs with eased edges. The top is made of evenly spaced flat wooden slats that run from front to back, with one low rail along the back that keeps a suitcase off the wall. One flat shelf near the floor for shoes. No drawer, no door, no pull and no slot anywhere, no luggage on it.`,
   },
   {
-    key: 'pantry_unit', label: 'Pantry unit', note: 'Mini fridge below, one drawer, marble top',
-    boxes: (_, { pantry_unit: { w, d, h } }) => [[1, 1, 0, w - 2, d - 2, 3], [0, 0, 3, w, d, h - 4], [0, 0, h - 1, w, d, 1]],
-    words: (_, { pantry_unit: { w, d, h } }) => `A hotel pantry unit (minibar cabinet), ${w} inches wide, ${d} inches deep, ${h} inches high. A plain carcass on a slightly recessed closed plinth. At the top, one flush drawer across the full width. Below it, one flat door that hides a mini fridge. The top surface is a slab of white marble with soft grey veining, about 1 inch thick. Door and drawer closed, nothing on the top.`,
+    key: 'pantry_unit', label: 'Pantry unit', note: 'Mini fridge behind a door, one drawer, marble top, 3-inch wooden rim at the back and sides',
+    // The typed height is the overall height, rim included (the PDF prints it), so the marble sits 3 inches lower.
+    // Owner, 3 Dec 2026: the lower part is a door, so its pull sits on its opening edge, not centred like a drawer's.
+    boxes: (_, { pantry_unit: { w, d, h } }) => [
+      [1, 1, 0, w - 2, d - 2, 3], [0, 0, 3, w, d, h - 7], [0, 0, h - 4, w, d, 1],
+      [0, d - 0.75, h - 3, w, 0.75, 3], [0, 0, h - 3, 0.75, d - 0.75, 3], [w - 0.75, 0, h - 3, 0.75, d - 0.75, 3],
+    ],
+    words: (_, { pantry_unit: { w, d, h } }) => `A hotel pantry unit (minibar cabinet), ${w} inches wide, ${d} inches deep, ${h} inches high overall. A plain carcass on a slightly recessed closed plinth. At the top, one flush drawer across the full width with a finger cut-out centred in its top edge. Below it, one flat hinged DOOR that hides a mini fridge: it is a door, not a drawer, so its only pull is one slim vertical finger recess cut into its right-hand opening edge near the top, and there is no cut-out in the middle of its top edge. The top surface is a slab of white marble with soft grey veining, about 1 inch thick, ${h - 3} inches above the floor. On the top, a solid-wood upstand panel 3 inches high and about 3/4 inch thick runs along the back and along both sides, flush with the outside of the cabinet and joined at the two back corners, so items on the marble cannot fall off; the front edge is open with no panel. On EACH side panel, low down where the mini fridge sits, three slim horizontal vent slots with rounded ends let the fridge's warm air out: each about 8 inches long and 3/8 inch high, stacked about 1 inch apart and neatly aligned as one calm group, so they read as a design detail; the same three on both sides and no other vents. Door and drawer closed, nothing on the top.`,
   },
   {
     key: 'tv_unit', label: 'TV unit',

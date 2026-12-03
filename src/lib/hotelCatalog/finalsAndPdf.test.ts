@@ -33,7 +33,7 @@ test('each piece’s page gives its size in inches and cm and the materials, and
   const rows = (key: string, finish = '') => Object.fromEntries(specRows(pieceOf(key)!, finish, D))
   assert.equal(rows('study_table')['Size (W x D x H)'], '48 x 24 x 30 in (122 x 61 x 76 cm)')
   assert.equal(rows('study_chair')['Seat height'], '18 in (46 cm)')
-  assert.equal(rows('pantry_unit').Details, 'Mini fridge below, one drawer, marble top')
+  assert.equal(rows('pantry_unit').Details, 'Mini fridge behind a door, one drawer, marble top, 3-inch wooden rim at the back and sides')
   assert.equal(rows('bed_king').Mattress, '72 x 78 in (183 x 198 cm)')
   assert.match(rows('bed_twin').Mattresses, /^Two, each 42 x 78 in/)
   assert.equal(rows('bench').Materials, MATERIALS)

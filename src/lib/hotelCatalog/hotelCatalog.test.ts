@@ -47,6 +47,18 @@ test('the round coffee table guide draws everything round: top, shelf and four l
   for (const { points } of shapes) assert.ok(points.length > 20, 'a circle, not a four-corner face')
 })
 
+test('the pantry unit has a 3 inch rim at the back and both sides, open at the front, and its door pull on the edge', () => {
+  const piece = pieceOf('pantry_unit')!
+  const { w, d, h } = D.pantry_unit
+  const rim = piece.boxes('wide', D).filter(b => b[2] === h - 3)
+  assert.equal(rim.length, 3)
+  for (const b of rim) assert.equal(b[5], 3)
+  assert.ok(rim.every(b => b[1] > 0 || b[3] < 1), 'no panel runs along the front edge')
+  assert.ok(rim.some(b => b[0] === 0 && b[3] < 1) && rim.some(b => b[0] === w - 0.75) && rim.some(b => b[1] === d - 0.75))
+  assert.match(piece.words('wide', D), /DOOR[^.]*vertical finger recess[^.]*right-hand opening edge/)
+  assert.match(piece.words('wide', D), /EACH side panel[^.]*three slim horizontal vent slots[^.]*same three on both sides/)
+})
+
 test('the headboard is drawn first, so the bed and the bedside tables cover it and not the other way round', () => {
   // The first block drawn is the tallest one: its front face spans the most pixels top to bottom.
   const shapes = polygons(guideSvg(bedKingBoxes('wide')))
