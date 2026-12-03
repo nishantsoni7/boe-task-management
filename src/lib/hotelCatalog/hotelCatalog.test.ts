@@ -13,6 +13,7 @@ import {
   PIECE_CHANGE_CHIPS, picturePath, UUID,
 } from './catalog'
 import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
+import { PLACES, ROOM_CHANGE_CHIPS, roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, ROOMS, TWIN_PIECE } from './rooms'
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8')
 
@@ -161,6 +162,71 @@ test('a change to a room piece names the piece, and uses the bed for colour only
   for (const chip of PIECE_CHANGE_CHIPS) assert.equal(instructionProblem(chip), null, chip)
 })
 
+// ── The room pictures (step 3) ──────────────────────────────────────────────────────────────────────────────
+const ALL_LOCKED = new Set(PIECES.map(p => p.key))
+
+test('four room pictures: two looks, two views, each with a key the pictures table accepts', () => {
+  assert.deepEqual(ROOMS.map(r => `${r.look}/${r.view}`), ['business/bed', 'business/tv', 'resort/bed', 'resort/tv'])
+  for (const r of ROOMS) {
+    assert.match(r.key, /^[a-z0-9_]{1,40}$/)
+    // A room key must never be mistaken for a piece of furniture, or the other way round.
+    assert.equal(pieceOf(r.key), undefined, r.key)
+  }
+  for (const p of PIECES) assert.equal(roomOf(p.key), undefined, p.key)
+  for (const bad of ['', 'room', 'constructor', 3, null, undefined]) assert.equal(roomOf(bad), undefined, String(bad))
+})
+
+test('between the two views every piece of furniture appears in a room', () => {
+  const [bedWall, tvWall] = ROOMS
+  const shown = new Set([
+    ...roomPieces(bedWall, 'king', ALL_LOCKED), ...roomPieces(bedWall, 'twin', ALL_LOCKED), ...roomPieces(tvWall, 'king', ALL_LOCKED),
+  ])
+  // The bedside table is part of the bed set's own picture.
+  for (const p of PIECES) if (p.key !== 'bedside') assert.ok(shown.has(p.key), p.key)
+  for (const place of [...PLACES.bed, ...PLACES.tv]) assert.ok(pieceOf(place.piece), place.piece)
+})
+
+test('a room shows only locked pieces, and a piece that needs a partner waits for it', () => {
+  const [bedWall, tvWall] = ROOMS
+  assert.deepEqual(roomPieces(bedWall, 'king', new Set([BED_PIECE])), [BED_PIECE])
+  assert.deepEqual(roomPieces(bedWall, 'king', new Set([BED_PIECE, 'study_chair', 'bench'])), [BED_PIECE, 'bench'])
+  assert.deepEqual(roomPieces(bedWall, 'twin', new Set([BED_PIECE, TWIN_PIECE, 'study_table', 'study_chair'])), [TWIN_PIECE, 'study_table', 'study_chair'])
+  // The TV wall never shows the bed: it is behind the camera.
+  assert.deepEqual(roomPieces(tvWall, 'king', new Set([BED_PIECE, 'tv_unit', 'coffee_table'])), ['tv_unit'])
+})
+
+test('a room is refused in plain words until what it is built around is locked', () => {
+  const [bedWall, tvWall] = ROOMS
+  assert.match(roomProblem(bedWall, 'king', new Set())!, /Lock the king bed first/)
+  assert.equal(roomProblem(bedWall, 'king', new Set([BED_PIECE])), null)
+  assert.match(roomProblem(bedWall, 'twin', new Set([BED_PIECE]))!, /Lock the twin beds first/)
+  assert.match(roomProblem(tvWall, 'king', new Set([BED_PIECE]))!, /Lock the TV unit first/)
+  assert.equal(roomProblem(tvWall, 'king', new Set([BED_PIECE, 'tv_unit'])), null)
+})
+
+test('the room words number the pictures in the order they are sent, with each piece’s true size', () => {
+  const [bedWall, , , resortTv] = ROOMS
+  const pieces = roomPieces(bedWall, 'king', new Set([BED_PIECE, 'bench', 'study_table']))
+  const prompt = roomPrompt(bedWall, pieces)
+  assert.match(prompt, /exactly these 3 furniture pieces and NO other furniture/)
+  assert.match(prompt, /IMAGE 1 is the king bed set .* IMAGE 2 is the bench \(60 inches wide, 18 deep and 18 high\) and it stands at the foot of the bed.* IMAGE 3 is the study table \(48 inches wide, 24 deep and 30 high\)/)
+  assert.doesNotMatch(prompt, /IMAGE 4|lounge chair \(/)
+  assert.match(prompt, /business hotel/)
+  const tv = roomPrompt(resortTv, roomPieces(resortTv, 'king', ALL_LOCKED))
+  assert.match(tv, /beach resort/)
+  assert.match(tv, /IMAGE 1 is the tv unit \(48 inches wide, 16 deep and 24 high\)/)
+  assert.match(tv, /the bed is behind the camera and is NOT in the picture\. Show no bed, no mattress, no bed linen/)
+  assert.match(tv, /No people, no text, no logo, no watermark/)
+})
+
+test('both looks use the same camera and the same furniture lines, so only the room differs', () => {
+  const furniture = (p: string) => p.slice(p.indexOf('Furnish the room'), p.indexOf('The room:'))
+  const pieces = roomPieces(ROOMS[0], 'king', ALL_LOCKED)
+  assert.equal(furniture(roomPrompt(ROOMS[0], pieces)), furniture(roomPrompt(ROOMS[2], pieces)))
+  assert.match(roomChangePrompt('  remove the floor lamp '), /Make ONLY this change to it: remove the floor lamp\. Keep everything else exactly/)
+  for (const chip of ROOM_CHANGE_CHIPS) assert.equal(instructionProblem(chip), null, chip)
+})
+
 // ── The doors ───────────────────────────────────────────────────────────────────────────────────────────────
 const API = 'src/app/api/image-editor/catalog/collections'
 const LIST = read(`${API}/route.ts`)
@@ -196,13 +262,24 @@ test('a locked bed is refused before any credit is taken, and before a photograp
 })
 
 test('a room piece waits for the locked bed, and its own lock stops it, both before any credit is taken', () => {
-  for (const refusal of ['fail(409, BED_NOT_LOCKED', 'fail(409, PIECE_LOCKED', 'fail(409, isBed ? LOCKED : PIECE_LOCKED']) {
+  for (const refusal of ['fail(409, BED_NOT_LOCKED', 'fail(409, PIECE_LOCKED', 'fail(409, isBed ? LOCKED : isRoom ? ROOM_LOCKED : PIECE_LOCKED']) {
     assert.ok(GENERATE.indexOf(refusal) > 0, refusal)
     assert.ok(GENERATE.indexOf(refusal) < GENERATE.indexOf('spendCredits('), refusal)
   }
   // The piece key comes from the browser: it is looked up in the list, never used as typed.
   assert.match(GENERATE, /ROOM_PIECES\.find\(p => p\.key === body\.piece\)/)
-  assert.match(ONE, /if \(!pieceOf\(piece\)\) return fail\(400/)
+  assert.match(ONE, /if \(!pieceOf\(piece\) && !roomOf\(piece\)\) return fail\(400/)
+})
+
+test('a room picture is built from locked pictures only, and every refusal comes before any credit is taken', () => {
+  for (const refusal of ['fail(409, ROOM_LOCKED', 'fail(409, problem']) {
+    assert.ok(GENERATE.indexOf(refusal) > 0, refusal)
+    assert.ok(GENERATE.indexOf(refusal) < GENERATE.indexOf('spendCredits('), refusal)
+  }
+  assert.match(GENERATE, /const room = mode === 'room' \? roomOf\(body\.room\) : undefined/)
+  assert.match(GENERATE, /\.eq\('collection_id', id\)\.eq\('kind', 'generated'\)\.not\('locked_at', 'is', null\)/)
+  // The list card counts furniture only: a locked room picture is not a "room piece".
+  assert.match(LIST, /p\.locked_at && pieceOf\(p\.piece\)/)
 })
 
 test('one locked picture for each piece of a collection, and only a generated picture', () => {

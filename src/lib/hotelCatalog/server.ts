@@ -37,7 +37,8 @@ export async function authorizeCatalogCaller(
 
 export const LOCKED = 'This bed is locked. Unlock it before changing anything.'
 export const PIECE_LOCKED = 'This piece is locked. Unlock it before changing anything.'
-export const BED_NOT_LOCKED = 'Lock the king bed first. The room pieces are made from the locked bed.'
+export const ROOM_LOCKED = 'This room picture is locked. Unlock it before changing anything.'
+export const BED_NOT_LOCKED ='Lock the king bed first. The room pieces are made from the locked bed.'
 
 /** True when a room piece of this collection has a locked version. (The king bed's lock is on the collection.) */
 export async function pieceIsLocked(svc: SupabaseClient, collectionId: string, piece: string): Promise<boolean> {

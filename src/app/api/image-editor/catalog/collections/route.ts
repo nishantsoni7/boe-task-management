@@ -5,6 +5,7 @@
 
 import { NextResponse } from 'next/server'
 import { BED_PIECE, nameProblem, type CatalogCollectionCard } from '@/lib/hotelCatalog/catalog'
+import { pieceOf } from '@/lib/hotelCatalog/pieces'
 import {
   authorizeCatalogCaller, COLLECTION_COLUMNS, fail, signPaths, toCollection, type CollectionRow,
 } from '@/lib/hotelCatalog/server'
@@ -44,7 +45,8 @@ export async function GET(req: Request) {
     const mine = pictures.filter(p => p.collection_id === row.id)
     const beds = mine.filter(p => p.piece === BED_PIECE)
     count.set(row.id, beds.length)
-    lockedPieces.set(row.id, mine.filter(p => p.locked_at).length)
+    // Room pictures (rooms.ts) are locked on their rows too; the card counts furniture only.
+    lockedPieces.set(row.id, mine.filter(p => p.locked_at && pieceOf(p.piece)).length)
     const chosen = beds.find(p => p.id === row.locked_picture_id) ?? beds[0]
     if (chosen) cover.set(row.id, chosen.storage_path)
   }

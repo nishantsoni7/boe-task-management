@@ -18,7 +18,7 @@ export const MAX_REFERENCE_BYTES = 4 * 1024 * 1024
 
 export type CatalogPicture = {
   id: string
-  /** Which piece of the room set this is: a key from PIECES. */
+  /** Which piece of the room set this is (a key from PIECES), or which room picture (a key from ROOMS). */
   piece: string
   /** A room piece's locked version. The king bed's lock is on the collection (lockedPictureId). */
   locked: boolean
@@ -113,9 +113,14 @@ export function bedPrompt(referenceCount: number, headboard: Headboard): string 
  * `roomPiece` is the piece's name in lower case ("study table"). Without it the words are the king bed's, exactly
  * as they were tested.
  */
-export function changePrompt(instruction: string, hasReference: boolean, roomPiece?: string): string {
+/** The person's words as one sentence: spaces tidied, a full stop added when there is none. */
+export function asSentence(instruction: string): string {
   const words = instruction.trim().replace(/\s+/g, ' ')
-  const change = /[.!?]$/.test(words) ? words : `${words}.`
+  return /[.!?]$/.test(words) ? words : `${words}.`
+}
+
+export function changePrompt(instruction: string, hasReference: boolean, roomPiece?: string): string {
+  const change = asSentence(instruction)
   if (roomPiece) {
     return [
       `IMAGE 1 is the current studio photograph of a hotel ${roomPiece}.`,
