@@ -78,18 +78,18 @@ test('the TV unit is a 12 inch box on four bare 6 inch corner legs, one open bay
   assert.doesNotMatch(words, /plinth:|recessed closed plinth|fixed shelf/)
 })
 
-test('the luggage rack rail is 6 inches above the slats (the owner’s pick), and its top is the typed height', () => {
+test('the luggage rack rail is 3 inches above the slats, and its top is the typed height', () => {
   const piece = pieceOf('luggage_rack')!
   const { w, d, h } = D.luggage_rack
   const boxes = piece.boxes('wide', D)
   assert.deepEqual(outerSize(boxes), [w, d, h])
   const slats = boxes.find(b => b[3] === w && b[4] === d)!
-  assert.equal(slats[2] + slats[5], h - 6)
-  // Owner, 3 Dec 2026: a picture put the rail about 7 inches up and the catalog prints 24, so the words give both heights in inches.
+  assert.equal(slats[2] + slats[5], h - 3)
+  // Owner, 3 Dec 2026: a picture put the rail about 7 inches up, so the words give both heights in inches. The model draws the rail about twice as high as asked; asking for 3 gave the owner's pick, asking for 6 overshot.
   const words = piece.words('wide', D)
-  assert.match(words, new RegExp(`slats that run from front to back, ${h - 6} inches above the floor`))
-  assert.match(words, new RegExp(`about 6 inches above the slats[^.]*exactly ${h} inches above the floor`))
-  assert.match(words, /no back board, no solid panel/)
+  assert.match(words, new RegExp(`slats that run from front to back, ${h - 3} inches above the floor`))
+  assert.match(words, new RegExp(`only 3 inches above the slats[^.]*exactly ${h} inches above the floor`))
+  assert.match(words, /no back board, no tall back/)
 })
 
 test('the headboard is drawn first, so the bed and the bedside tables cover it and not the other way round', () => {
