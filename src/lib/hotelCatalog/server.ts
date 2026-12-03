@@ -16,6 +16,7 @@ import { hasPermission } from '@/lib/permissions/resolver'
 import { IMAGE_EDITOR_MODULE_KEY } from '@/lib/permissions/imageEditor'
 import { authorizeHistoryCaller, type Authorized, type Unauthorized } from '@/lib/imageEditor/historyServer'
 import { CATALOG_BUCKET, type CatalogCollection, type CatalogPicture } from './catalog'
+import { completeSizes, madeAtOldSize, type Sizes } from './sizes'
 
 export const fail = (status: number, error: string, extra: Record<string, unknown> = {}) =>
   NextResponse.json({ error, ...extra }, { status })
@@ -58,7 +59,7 @@ export type CollectionRow = {
   locked_at: string | null
 }
 
-export const PICTURE_COLUMNS = 'id, collection_id, piece, kind, storage_path, parent_id, instruction, created_at, locked_at'
+export const PICTURE_COLUMNS = 'id, collection_id, piece, kind, storage_path, parent_id, instruction, created_at, locked_at, sizes'
 export type PictureRow = {
   id: string
   collection_id: string
@@ -69,6 +70,20 @@ export type PictureRow = {
   instruction: string | null
   created_at: string
   locked_at: string | null
+  /** The standard sizes the picture was made at; null = DEFAULT_SIZES (every picture made before 3 Dec 2026). */
+  sizes: unknown
+}
+
+/** The standard sizes new pictures are made at: the one saved row, made whole; the owner's sizes when none is saved. */
+export async function readSizes(svc: SupabaseClient): Promise<{ sizes: Sizes; updatedAt: string | null; updatedBy: string | null }> {
+  const { data, error } = await svc.from('hotel_catalog_sizes').select('sizes, updated_at, updated_by').eq('id', true).maybeSingle()
+  // Never fall back to the owner's sizes on a failed read: a picture would be made at sizes nobody chose.
+  if (error) throw new Error(`hotel catalog sizes could not be read: ${error.message}`)
+  return {
+    sizes: completeSizes(data?.sizes),
+    updatedAt: (data?.updated_at as string | undefined) ?? null,
+    updatedBy: (data?.updated_by as string | undefined) ?? null,
+  }
 }
 
 export const toCollection = (row: CollectionRow, lockedByName: string | null = null): CatalogCollection => ({
@@ -80,8 +95,12 @@ export const toCollection = (row: CollectionRow, lockedByName: string | null = n
   lockedByName,
 })
 
-export const toPicture = (row: PictureRow, url: string | null, finalUrl: string | null = null): CatalogPicture => ({
+/** `current` = today's standard sizes; a generated picture made at other sizes is marked oldSize. */
+export const toPicture = (
+  row: PictureRow, url: string | null, finalUrl: string | null = null, current: Sizes | null = null,
+): CatalogPicture => ({
   id: row.id,
+  oldSize: !!current && row.kind === 'generated' && madeAtOldSize(row.piece, completeSizes(row.sizes), current),
   piece: row.piece,
   locked: !!row.locked_at,
   kind: row.kind,

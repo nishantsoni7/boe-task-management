@@ -6,6 +6,7 @@
 // photographs of the real bed. That is what keeps a catalog looking like one catalog.
 
 import type { Headboard } from './sizeGuide'
+import type { Sizes } from './sizes'
 
 export const CATALOG_BUCKET = 'hotel-catalog'
 /** The piece every collection starts with. The room pieces (pieces.ts) are made from it once it is locked. */
@@ -32,6 +33,8 @@ export type CatalogPicture = {
   url: string | null
   /** The 4K picture's download link: only on a locked version, and only once its 4K picture is made (finals.ts). */
   finalUrl: string | null
+  /** Made at sizes that differ from today's standard sizes (sizes.ts): make a fresh one to follow them. */
+  oldSize: boolean
 }
 
 export type CatalogCollection = {
@@ -92,7 +95,8 @@ export const SHOT =
  * The first picture of a collection's bed. The images sent with it are the photographs of the real bed, in order,
  * and then the size guide LAST.
  */
-export function bedPrompt(referenceCount: number, headboard: Headboard): string {
+export function bedPrompt(referenceCount: number, headboard: Headboard, sizes: Sizes): string {
+  const { bed_king: m, bedside: b } = sizes
   const photos = referenceCount === 1
     ? 'IMAGE 1 is a factory photograph'
     : `IMAGES 1 to ${referenceCount} are factory photographs`
@@ -105,7 +109,7 @@ export function bedPrompt(referenceCount: number, headboard: Headboard): string 
     headboard === 'wide'
       ? 'The headboard is much wider than the mattress and extends past it on both sides, behind the bedside tables.'
       : 'The headboard is only as wide as the bed, and the bedside tables stand beside it.',
-    'Complete the set as follows: a king mattress (72 inches wide, 78 inches long, 10 inches thick) on the bed, made up with crisp white hotel linen, two white pillows, two terracotta lumbar cushions and a terracotta runner across the foot; one bedside table on EACH side of the bed, standing on the floor (not floating, not attached), each a simple cube 18 inches wide, 18 inches deep and 20 inches high in the same wood and finish as the bed, with one flush drawer at the top that has a small recessed finger pull, and an open niche below. The top of each bedside table is level with or slightly below the top of the mattress.',
+    `Complete the set as follows: a king mattress (${m.w} inches wide, ${m.l} inches long, 10 inches thick) on the bed, made up with crisp white hotel linen, two white pillows, two terracotta lumbar cushions and a terracotta runner across the foot; one bedside table on EACH side of the bed, standing on the floor (not floating, not attached), each a simple cube ${b.w} inches wide, ${b.d} inches deep and ${b.h} inches high in the same wood and finish as the bed, with one flush drawer at the top that has a small recessed finger pull, and an open niche below. The top of each bedside table is level with or slightly below the top of the mattress.`,
     SHOT,
   ].join(' ')
 }

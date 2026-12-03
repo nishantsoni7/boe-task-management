@@ -1,9 +1,11 @@
-// The size guide: a grey block model drawn from width x depth x height in inches. Pure (no imports), so the test
-// and the route share it. The picture model is given this drawing so the bed keeps its true proportions instead of
+// The size guide: a grey block model drawn from width x depth x height in inches. Pure, so the test and the route
+// share it. The picture model is given this drawing so the bed keeps its true proportions instead of
 // guessing them from a photograph.
 //
 // A box is [x, y, z, width, depth, height]: x runs left to right, y front to back, z up from the floor.
 // The camera stands front-right at eye level, so the front, the right side and the top of every block show.
+
+import { DEFAULT_SIZES, type Sizes } from './sizes'
 
 export type Box = readonly [x: number, y: number, z: number, w: number, d: number, h: number]
 
@@ -11,14 +13,22 @@ export type Box = readonly [x: number, y: number, z: number, w: number, d: numbe
 export type Headboard = 'wide' | 'bed'
 export const HEADBOARDS: readonly Headboard[] = ['wide', 'bed']
 
-/** King bed set. Mattress 72 x 78 x 10 on a 76 x 82 x 12 base; headboard 44 high; an 18 x 18 x 20 bedside each side. */
-export const bedKingBoxes = (headboard: Headboard): Box[] => [
-  headboard === 'wide' ? [0, 82, 0, 120, 3, 44] : [22, 82, 0, 76, 3, 44],
-  [22, 0, 0, 76, 82, 12],
-  [24, 2, 12, 72, 78, 10],
-  [1, 64, 0, 18, 18, 20],
-  [101, 64, 0, 18, 18, 20],
-]
+/**
+ * King bed set from the standard sizes (sizes.ts). At the owner's sizes: mattress 72 x 78 x 10 on a 76 x 82 x 12
+ * base; headboard 44 high; an 18 x 18 x 20 bedside each side, 3 inches from the base.
+ */
+export const bedKingBoxes = (headboard: Headboard, sizes: Sizes = DEFAULT_SIZES): Box[] => {
+  const { w: mw, l: ml } = sizes.bed_king
+  const { w: bw, d: bd, h: bh } = sizes.bedside
+  const baseW = mw + 4, baseD = ml + 4, x = bw + 4, right = x + baseW + 3
+  return [
+    headboard === 'wide' ? [0, baseD, 0, right + bw + 1, 3, 44] : [x, baseD, 0, baseW, 3, 44],
+    [x, 0, 0, baseW, baseD, 12],
+    [x + 2, 2, 12, mw, ml, 10],
+    [1, baseD - bd, 0, bw, bd, bh],
+    [right, baseD - bd, 0, bw, bd, bh],
+  ]
+}
 
 // A REAL CAMERA, NOT A FLAT DRAWING (tested 3 Dec 2026): drawn without perspective the model answered with a
 // picture that read as a 3D render; drawn as a standing photographer sees the set (eye level, lines that
@@ -28,6 +38,10 @@ export type Camera = { yaw: number; pitch: number; distance: number; lookAt: rea
 
 /** The bed set: the middle of the king set, a little above the floor. The tested values; do not round them. */
 export const BED_CAMERA: Camera = { yaw: 34, pitch: 13, distance: 230, lookAt: [60, 42, 15] }
+
+/** The king bed's camera: BED_CAMERA aimed at the middle of the set (the tested [60, 42, 15] at the owner's sizes). */
+export const bedCamera = (sizes: Sizes): Camera =>
+  ({ ...BED_CAMERA, lookAt: [outerSize(bedKingBoxes('wide', sizes))[0] / 2, 42, 15] })
 
 /** The overall width, depth and height of a block model, in inches. */
 export const outerSize = (boxes: readonly Box[]): [w: number, d: number, h: number] => {

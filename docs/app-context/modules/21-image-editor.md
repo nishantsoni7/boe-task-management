@@ -310,9 +310,46 @@ The bedside table is not sent on its own: it is part of the bed set's picture. A
 **Known limits.**
 - The 4K picture makes the lock take about 25-30 s instead of under a second.
 - Unlocking a picture leaves its 4K file in the bucket (small; nothing shows it).
-- Assumed sizes the owner has not confirmed (single mattress, study chair, lounge chair, pantry unit, sofa) are printed in the PDF as they are in `pieces.ts`.
+- (Resolved 3 Dec 2026: the owner confirmed every size; since section 18 each piece's page prints the sizes its picture was made at.)
 - The 4K step was tested with the test script, not through the app, before the merge; the live check is the first run through the route.
 
 **Tests.** `finalsAndPdf.test.ts` (6): the 4K size and factor, the download name, each piece's rows (no price anywhere), the PDF's page count and size limit, the lock route making the 4K picture only after saving with one paid call and no credits, the PDF route's grant and refusal order, and `next.config.ts` shipping sharp and the logo for both routes.
 
 **Not built, on purpose.** A print PDF at 4K (the owner chose one PDF to send), prices, product codes, a ZIP of all 4K pictures, a PDF kept in storage.
+
+## 18. Hotel Catalog: standard sizes (migration `20270909000000` APPLIED 2026-12-03 15:04 IST, after a verified full backup (295 tables, 480,651 rows, 0 errors) and a rolled-back rehearsal; recorded in the migration history)
+
+**What it is.** A **Standard sizes** screen (`/image-editor/catalog/sizes`, linked from the catalog list and each collection) holds every number the pieces are made at, and every NEW picture follows it. Owner, 3 Dec 2026: "The sizes are right, keep them. But need an option to modify the standard size options, where all the new generations will follow the instructions from this section." His answers: approvers change them ("Lock catalog designs", admins always); old pictures are kept and marked; every number is editable; "you do it" with a paid test.
+
+**The numbers** (`src/lib/hotelCatalog/sizes.ts`, client-safe). One group per piece, keyed by the piece key: king and single mattress (width, length), bedside table, and width x depth x height for every room piece, plus seat height for the study chair, lounge chair and sofa, and diameter + height for the round coffee table. `DEFAULT_SIZES` = the owner's sizes of 3 Dec 2026. Fixed on purpose: mattress thickness 10, base 4 inches larger than the mattress, headboard 44 high and 3 deep, part thicknesses (tops 1.5, legs 2, plinths), the TV unit's 14-inch doors. Rules (`sizesProblem`, checked on the screen and again by the route): every number 12 to 240 inches, whole or half inches, a seat at least 6 inches below the full height.
+
+**How a picture follows them.** `pieces.ts` builds each block model and each piece's words from the sizes (`boxes(headboard, sizes)`, `words(headboard, sizes)`); `bedKingBoxes`, `bedCamera` and `bedPrompt` do the same for the king bed. Only the numbers inside the tested words change. **At `DEFAULT_SIZES` every block model, size guide, piece prompt, bed prompt and room prompt is byte-identical to before** (154 outputs compared against main when this was built; `sizes.test.ts` keeps the key block models literal).
+
+**Each picture remembers its sizes.** `hotel_catalog_pictures.sizes` (jsonb, null = `DEFAULT_SIZES`, which is what every earlier picture was made at):
+- a new bed or piece stores today's sizes; a "Change this" picture keeps its parent's; a room picture stores none (its pieces keep their own);
+- a room picture describes each locked piece at the sizes ITS picture was made at, so the words match the pictures sent;
+- the PDF page of a piece prints the sizes its locked picture was made at;
+- the collection page marks a picture made at other sizes: "(old size)" on the piece's tab when its LOCKED version is old, and "Made at an old standard size. Make a fresh ... to follow today's sizes." under the picture. A piece is old only when its own group changed; the two bed sets also follow the bedside table (`groupsOf`). Nothing is unlocked or remade by itself.
+
+**Database** (`20270909000000_hotel_catalog_sizes.sql`): table `hotel_catalog_sizes` (ONE row, `id boolean primary key default true check (id)`, `sizes jsonb` object, `updated_at`, `updated_by`), row level security on, no policies, revoked from browser roles; column `hotel_catalog_pictures.sizes jsonb` with an object check. No row changed or added: with no row saved, the owner's sizes are used.
+
+**Routes.**
+
+| Route | Needs | Does |
+|---|---|---|
+| `GET /api/image-editor/catalog/sizes` | view | today's sizes, when and by whom they were last changed |
+| `PUT /api/image-editor/catalog/sizes` | approve | `{sizes}` → checked with `sizesProblem`, stored with unknown keys dropped (`completeSizes`) |
+| `GET /collections/[id]` | view | also answers today's `sizes`; each picture carries `oldSize` |
+| `POST /collections/[id]/generate` | create | reads today's sizes BEFORE any credit is taken; a failed read refuses (never falls back to the owner's sizes); stores the sizes on the new row |
+| `POST /collections/[id]/pdf` | create | each piece's rows from its picture's own sizes |
+
+**Tested before shipping (3 Dec 2026, the owner's yes; 4 pictures, about Rs 27).** With the app's own words and guides at changed sizes (study table 60 x 30 x 30, wardrobe 48 x 24 x 84, sofa 72 wide, bench 40 x 16 x 18), each picture came back in the new proportions: wider table, wider and taller wardrobe, longer sofa, shorter bench; same wood and design. Drift seen: the wardrobe got short bar pulls instead of finger pulls. Sheet: `proof/out/sizes-test-sheet.jpg` (not in git).
+
+**Known limits.**
+- A picture can only show proportions, not true inches; a changed size shows as a changed shape.
+- Changing the bedside size marks both bed sets and the bedside table old; the locked king bed still carries the old bedside tables until it is made again.
+- One set of sizes for the whole company, not per collection or per hotel.
+
+**Live check (3 Dec 2026, signed in as the owner, after PR #1109 went live at 15:17 IST).** The screen loaded the owner's sizes; study table width 48 changed to 49 and saved ("Last changed ... by Nishant Soni"); the trial collection's study table then read "49 x 24 x 30" and its picture showed the old-size note; the original sizes were filled back in and saved (all 42 numbers checked). The note read "study tableto follow" (a text run with an entity lost its space); fixed by making it one string. No picture was made in the live check.
+
+**Tests.** `sizes.test.ts` (12): the defaults and the tested block models, every block model equal to the typed size at two size sets, the words changing only in their numbers, room and PDF lines from each picture's own sizes, the refusals, the old-size rule, the route grants and order, and the migration's shape. `hotelCatalog.test.ts` and `finalsAndPdf.test.ts` pass the sizes explicitly.

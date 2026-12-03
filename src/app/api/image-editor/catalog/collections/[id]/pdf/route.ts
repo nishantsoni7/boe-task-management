@@ -12,6 +12,7 @@ import { buildCatalogPdf, MAX_FINISH } from '@/lib/hotelCatalog/catalogPdf'
 import { finalIds, finalPath } from '@/lib/hotelCatalog/finals'
 import { PIECES } from '@/lib/hotelCatalog/pieces'
 import { ROOMS } from '@/lib/hotelCatalog/rooms'
+import { completeSizes } from '@/lib/hotelCatalog/sizes'
 import { authorizeCatalogCaller, fail, readCollection, readPicture } from '@/lib/hotelCatalog/server'
 
 export const runtime = 'nodejs'
@@ -39,7 +40,7 @@ export async function POST(req: Request, ctx: Context) {
   if (!collection.locked_picture_id) return fail(409, 'Lock the king bed first. The catalog is made from the locked pictures.')
 
   const [{ data, error }, finals] = await Promise.all([
-    svc.from('hotel_catalog_pictures').select('id, piece, storage_path')
+    svc.from('hotel_catalog_pictures').select('id, piece, storage_path, sizes')
       .eq('collection_id', id).eq('kind', 'generated')
       .or(`locked_at.not.is.null,id.eq.${collection.locked_picture_id}`),
     finalIds(svc, id),
@@ -49,8 +50,8 @@ export async function POST(req: Request, ctx: Context) {
     return fail(500, 'The catalog could not be made. Please try again.')
   }
   // The king bed's lock is on the collection; every other lock is on its picture. One locked picture per key.
-  const byKey = new Map<string, { id: string; storage_path: string }>()
-  for (const row of (data ?? []) as Array<{ id: string; piece: string; storage_path: string }>) {
+  const byKey = new Map<string, { id: string; storage_path: string; sizes: unknown }>()
+  for (const row of (data ?? []) as Array<{ id: string; piece: string; storage_path: string; sizes: unknown }>) {
     if (row.piece === BED_PIECE && row.id !== collection.locked_picture_id) continue
     byKey.set(row.piece, row)
   }
@@ -74,7 +75,8 @@ export async function POST(req: Request, ctx: Context) {
     logo,
     cover: (rooms[0] ?? pieces[0]).image!,
     rooms: rooms.map(r => ({ label: r.label, image: r.image! })),
-    pieces: pieces.map(p => ({ key: p.key, image: p.image! })),
+    // Each piece's page gives the sizes its picture was made at (null = the owner's sizes).
+    pieces: pieces.map(p => ({ key: p.key, image: p.image!, sizes: completeSizes(byKey.get(p.key)!.sizes) })),
   })
   if (!pdf) return fail(500, 'The catalog came out too large to send. Please tell your administrator.')
 

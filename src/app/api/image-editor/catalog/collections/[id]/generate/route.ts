@@ -25,10 +25,11 @@ import {
 } from '@/lib/hotelCatalog/catalog'
 import { cameraOf, pieceOf, piecePrompt, ROOM_PIECES } from '@/lib/hotelCatalog/pieces'
 import { roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, type RoomBed } from '@/lib/hotelCatalog/rooms'
-import { bedKingBoxes, guideSvg, HEADBOARDS, type Headboard } from '@/lib/hotelCatalog/sizeGuide'
+import { bedCamera, bedKingBoxes, guideSvg, HEADBOARDS, type Headboard } from '@/lib/hotelCatalog/sizeGuide'
+import { completeSizes, type Sizes } from '@/lib/hotelCatalog/sizes'
 import {
   authorizeCatalogCaller, BED_NOT_LOCKED, fail, LOCKED, PICTURE_COLUMNS, PIECE_LOCKED, pieceIsLocked, readCollection,
-  readPicture, ROOM_LOCKED, signPaths, toPicture, type PictureRow,
+  readPicture, readSizes, ROOM_LOCKED, signPaths, toPicture, type PictureRow,
 } from '@/lib/hotelCatalog/server'
 
 export const runtime = 'nodejs'
@@ -98,10 +99,15 @@ export async function POST(req: Request, ctx: Context) {
     return bed ? readPicture(svc, bed.storage_path as string) : null
   }
 
-  const { data: referenceData } = await svc
-    .from('hotel_catalog_pictures').select('id, storage_path')
-    .eq('collection_id', id).eq('kind', 'reference').order('created_at', { ascending: true })
+  const [{ data: referenceData }, standard] = await Promise.all([
+    svc.from('hotel_catalog_pictures').select('id, storage_path')
+      .eq('collection_id', id).eq('kind', 'reference').order('created_at', { ascending: true }),
+    readSizes(svc),
+  ])
   const references = (referenceData ?? []) as Array<{ id: string; storage_path: string }>
+  // Every new piece follows today's standard sizes and remembers them; a change keeps its parent's. A room picture
+  // stores none: its pieces keep their own.
+  let sizes: Sizes | null = room ? null : standard.sizes
 
   let prompt: string
   let images: string[]
@@ -113,17 +119,21 @@ export async function POST(req: Request, ctx: Context) {
   if (room) {
     // A room is built ONLY from locked pictures: the king bed's is on the collection, every other on its own row.
     const { data: lockedData } = await svc
-      .from('hotel_catalog_pictures').select('piece, storage_path')
-      .eq('collection_id', id).eq('kind', 'generated').not('locked_at', 'is', null)
-    const paths = new Map(((lockedData ?? []) as Array<{ piece: string; storage_path: string }>).map(r => [r.piece, r.storage_path]))
-    const locked = new Set(paths.keys())
-    if (collection.locked_picture_id) locked.add(BED_PIECE)
+      .from('hotel_catalog_pictures').select('id, piece, storage_path, sizes')
+      .eq('collection_id', id).eq('kind', 'generated')
+      .or(`locked_at.not.is.null${collection.locked_picture_id ? `,id.eq.${collection.locked_picture_id}` : ''}`)
+    type Locked = { id: string; piece: string; storage_path: string; sizes: unknown }
+    // The king bed's lock is on the collection; its other versions are not locked.
+    const rows = ((lockedData ?? []) as Locked[]).filter(r => r.piece !== BED_PIECE || r.id === collection.locked_picture_id)
+    const byKey = new Map(rows.map(r => [r.piece, r]))
+    const locked = new Set(byKey.keys())
     const problem = roomProblem(room, roomBed, locked)
     if (problem) return fail(409, problem, { noRetry: true })
     const placed = roomPieces(room, roomBed, locked)
-    const pictures = await Promise.all(placed.map(key => (key === BED_PIECE ? lockedBed() : readPicture(svc, paths.get(key)!))))
+    const pictures = await Promise.all(placed.map(key => readPicture(svc, byKey.get(key)!.storage_path)))
     if (pictures.some(p => !p)) return fail(500, 'A locked picture could not be read. Please try again.')
-    prompt = roomPrompt(room, placed)
+    // Each piece is described at the sizes its locked picture was made at, so the words match the pictures sent.
+    prompt = roomPrompt(room, placed, key => completeSizes(byKey.get(key)!.sizes))
     images = pictures.map(p => toDataUrl(p!, 'image/jpeg'))
     pieceKey = room.key
     aspect = '3:2'
@@ -135,9 +145,9 @@ export async function POST(req: Request, ctx: Context) {
     ])
     if (!bed) return fail(500, 'The locked bed picture could not be read. Please try again.')
     const headboard = piece.bedSet ? (body.headboard as Headboard) : 'wide'
-    const boxes = piece.boxes(headboard)
+    const boxes = piece.boxes(headboard, standard.sizes)
     const guide = await sharp(Buffer.from(guideSvg(boxes, cameraOf(piece, boxes)))).png().toBuffer()
-    prompt = piecePrompt(piece, headboard, !!photo)
+    prompt = piecePrompt(piece, headboard, !!photo, standard.sizes)
     images = [toDataUrl(bed, 'image/jpeg'), ...(photo ? [toDataUrl(photo, 'image/jpeg')] : []), toDataUrl(guide, 'image/png')]
     pieceKey = piece.key
   } else if (mode === 'bed') {
@@ -145,13 +155,13 @@ export async function POST(req: Request, ctx: Context) {
     const photos = await Promise.all(references.map(r => readPicture(svc, r.storage_path)))
     if (photos.some(p => !p)) return fail(500, 'A photograph of the bed could not be read. Remove it and add it again.')
     const headboard = body.headboard as Headboard
-    const guide = await sharp(Buffer.from(guideSvg(bedKingBoxes(headboard)))).png().toBuffer()
-    prompt = bedPrompt(references.length, headboard)
+    const guide = await sharp(Buffer.from(guideSvg(bedKingBoxes(headboard, standard.sizes), bedCamera(standard.sizes)))).png().toBuffer()
+    prompt = bedPrompt(references.length, headboard, standard.sizes)
     images = [...photos.map(p => toDataUrl(p!, 'image/jpeg')), toDataUrl(guide, 'image/png')]
   } else {
     // The picture must be a generated picture OF THIS COLLECTION: the id comes from the browser.
     const { data: parent } = await svc
-      .from('hotel_catalog_pictures').select('id, piece, storage_path')
+      .from('hotel_catalog_pictures').select('id, piece, storage_path, sizes')
       .eq('id', body.pictureId as string).eq('collection_id', id).eq('kind', 'generated').maybeSingle()
     if (!parent) return fail(404, 'That picture no longer exists.')
     pieceKey = parent.piece as string
@@ -168,6 +178,8 @@ export async function POST(req: Request, ctx: Context) {
     ])
     if (!current) return fail(500, 'That picture could not be read. Please try again.')
     parentId = parent.id as string
+    // A changed picture is the same piece at the same sizes as the one it was changed from.
+    sizes = isRoom ? null : completeSizes(parent.sizes)
     instruction = (body.instruction as string).trim()
     prompt = isRoom
       ? roomChangePrompt(instruction)
@@ -219,7 +231,7 @@ export async function POST(req: Request, ctx: Context) {
     .from('hotel_catalog_pictures')
     .insert({
       id: pictureId, collection_id: id, piece: pieceKey, kind: 'generated', storage_path: path,
-      parent_id: parentId, instruction, created_by: userId,
+      parent_id: parentId, instruction, created_by: userId, sizes,
     })
     .select(PICTURE_COLUMNS).single()
   if (error || !data) {
@@ -228,5 +240,5 @@ export async function POST(req: Request, ctx: Context) {
     return fail(500, 'The picture was made but could not be stored. Please try again.')
   }
   const urls = await signPaths(svc, [path])
-  return NextResponse.json({ picture: toPicture(data as PictureRow, urls.get(path) ?? null) })
+  return NextResponse.json({ picture: toPicture(data as PictureRow, urls.get(path) ?? null, null, standard.sizes) })
 }
