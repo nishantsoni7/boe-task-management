@@ -129,7 +129,7 @@ export function drawCatalog(input: CatalogPdfInput): Promise<Buffer> {
       if (!piece) continue
       next()
       heading(piece.label)
-      doc.image(image, M, top, { fit: [540, 420], align: 'center', valign: 'top' })
+      doc.image(image, M, top, { fit: [540, 420], align: 'center' }) // no valign: the top is the default
       let y = top
       for (const [label, value] of specRows(piece, input.finish)) {
         doc.font('Helvetica-Bold').fontSize(8).fillColor(GRAY).text(label.toUpperCase(), panelX, y, { width: W - M - panelX, characterSpacing: 0.5 })
