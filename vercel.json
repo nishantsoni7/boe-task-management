@@ -3,6 +3,7 @@
   "regions": [
     "bom1"
   ],
+  "ignoreCommand": "sh scripts/vercel-ignore-build.sh",
   "crons": [
     {
       "path": "/api/image-editor/cleanup",
