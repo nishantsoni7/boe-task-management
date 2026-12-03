@@ -62,6 +62,8 @@ const nextConfig: NextConfig = {
     '/api/orders/pi-edits/interpret-customization': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     // A phone photograph of a dispatch paper is shrunk with sharp before it is read.
     '/api/orders/\\[id\\]/dispatch/read-paper': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
+    // Hotel Catalog draws the bed's size guide (an SVG) into a PNG with sharp.
+    '/api/image-editor/catalog/collections/\\[id\\]/generate': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
   },
 
   images: {

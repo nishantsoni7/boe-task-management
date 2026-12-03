@@ -3,7 +3,7 @@
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { BarChart3, Home, Wand2 } from 'lucide-react'
+import { BarChart3, BedDouble, Home, Wand2 } from 'lucide-react'
 import type { UserProfile } from '@/lib/types'
 import { isAdminRole } from '@/lib/permissions/moduleVisibility'
 import { BoeBrandIcon } from './BoeBrandIcon'
@@ -17,7 +17,7 @@ import { SidebarPinButton, railShellClass, useSidebarPinned } from './RailContro
 // shared user area at the bottom. Same structure as MeetingsLayout and
 // SamplesLayout — a module has one shell, and this one does not invent a second.
 //
-// Studio Image is the one screen for everyone. Administrators also get "Picture
+// Studio Image and Hotel Catalog are for everyone. Administrators also get "Picture
 // credits" (the founders' spend tracking page); nobody else is shown it.
 
 type ImageEditorLayoutProps = {
@@ -37,7 +37,9 @@ export function ImageEditorLayout({
   // the page on hover, unless pinned. Elsewhere this changes nothing.
   const [railPinned, toggleRailPinned] = useSidebarPinned()
   const router = useRouter()
-  const onCredits = (usePathname() ?? '').startsWith('/image-editor/usage')
+  const pathname = usePathname() ?? ''
+  const onCredits = pathname.startsWith('/image-editor/usage')
+  const onCatalog = pathname.startsWith('/image-editor/catalog')
 
   return (
     <div className={railShellClass(railPinned)}>
@@ -81,7 +83,7 @@ export function ImageEditorLayout({
         {/* Nav */}
         <div className="boe-sidebar-section">
           <button
-            className={`boe-nav-item${onCredits ? '' : ' active'}`}
+            className={`boe-nav-item${onCredits || onCatalog ? '' : ' active'}`}
             onClick={() => { setSidebarOpen(false); router.push('/image-editor') }}
             title="Studio Image"
             style={{ fontWeight: 600, marginBottom: '2px' }}
@@ -90,6 +92,17 @@ export function ImageEditorLayout({
               <Wand2 size={15} strokeWidth={1.8} />
             </span>
             <span className="boe-rail-label">Studio Image</span>
+          </button>
+          <button
+            className={`boe-nav-item${onCatalog ? ' active' : ''}`}
+            onClick={() => { setSidebarOpen(false); router.push('/image-editor/catalog') }}
+            title="Hotel Catalog"
+            style={{ fontWeight: 600, marginBottom: '2px' }}
+          >
+            <span style={{ color: '#B9472E', display: 'flex', alignItems: 'center' }}>
+              <BedDouble size={15} strokeWidth={1.8} />
+            </span>
+            <span className="boe-rail-label">Hotel Catalog</span>
           </button>
           {isAdminRole(profile?.role) && (
             <button

@@ -41,6 +41,8 @@ export const NOT_FOUND = 'That result no longer exists.'
 export type Authorized = {
   ok: true
   userId: string
+  /** Administrators bypass the engine; the Hotel Catalog routes read this for their second grant. */
+  isAdmin: boolean
   svc: SupabaseClient
 }
 
@@ -84,7 +86,8 @@ export async function authorizeHistoryCaller(
     return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
   }
 
-  const allowed = isAdminRole(profile.role)
+  const isAdmin = isAdminRole(profile.role)
+  const allowed = isAdmin
     ? true
     : Boolean(profile.role) &&
       await hasPermission(svc, user.id, IMAGE_EDITOR_MODULE_KEY, 'view')
@@ -96,5 +99,5 @@ export async function authorizeHistoryCaller(
     }
   }
 
-  return { ok: true, userId: user.id, svc }
+  return { ok: true, userId: user.id, isAdmin, svc }
 }

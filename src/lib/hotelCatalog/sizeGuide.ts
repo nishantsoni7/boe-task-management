@@ -1,0 +1,72 @@
+// The size guide: a grey block model drawn from width x depth x height in inches. Pure (no imports), so the test
+// and the route share it. The picture model is given this drawing so the bed keeps its true proportions instead of
+// guessing them from a photograph.
+//
+// A box is [x, y, z, width, depth, height]: x runs left to right, y front to back, z up from the floor.
+// The camera stands front-right at eye level, so the front, the right side and the top of every block show.
+
+export type Box = readonly [x: number, y: number, z: number, w: number, d: number, h: number]
+
+/** 'wide' = the headboard runs behind both bedside tables; 'bed' = the headboard is only as wide as the bed. */
+export type Headboard = 'wide' | 'bed'
+export const HEADBOARDS: readonly Headboard[] = ['wide', 'bed']
+
+/** King bed set. Mattress 72 x 78 x 10 on a 76 x 82 x 12 base; headboard 44 high; an 18 x 18 x 20 bedside each side. */
+export const bedKingBoxes = (headboard: Headboard): Box[] => [
+  headboard === 'wide' ? [0, 82, 0, 120, 3, 44] : [22, 82, 0, 76, 3, 44],
+  [22, 0, 0, 76, 82, 12],
+  [24, 2, 12, 72, 78, 10],
+  [1, 64, 0, 18, 18, 20],
+  [101, 64, 0, 18, 18, 20],
+]
+
+// A REAL CAMERA, NOT A FLAT DRAWING (tested 3 Dec 2026): drawn without perspective the model answered with a
+// picture that read as a 3D render; drawn as a standing photographer sees the set (eye level, lines that
+// converge) the same beds came back looking like studio photographs.
+const YAW = (34 * Math.PI) / 180
+const PITCH = (13 * Math.PI) / 180
+/** Camera distance in inches, and the point it looks at (the middle of the king set, a little above the floor). */
+const DISTANCE = 230
+const LOOK_AT = [60, 42, 15]
+
+function project([x, y, z]: readonly number[]): [number, number] {
+  x -= LOOK_AT[0]; y -= LOOK_AT[1]; z -= LOOK_AT[2]
+  const depth = -x * Math.sin(YAW) + y * Math.cos(YAW)
+  const near = DISTANCE / (DISTANCE + depth * Math.cos(PITCH) + z * Math.sin(PITCH))
+  return [(x * Math.cos(YAW) + y * Math.sin(YAW)) * near, (-z * Math.cos(PITCH) - depth * Math.sin(PITCH)) * near]
+}
+
+/** A block is drawn before another when it is wholly behind it, left of it or below it. */
+const behind = (a: Box, b: Box) => a[1] >= b[1] + b[4] || a[0] + a[3] <= b[0] || a[2] + a[5] <= b[2]
+
+export function guideSvg(boxes: readonly Box[], width = 1024, height = 768): string {
+  const rest = [...boxes]
+  const ordered: Box[] = []
+  while (rest.length) {
+    let i = rest.findIndex(a => rest.every(b => b === a || !(behind(b, a) && !behind(a, b))))
+    if (i < 0) i = 0
+    ordered.push(rest.splice(i, 1)[0])
+  }
+
+  const polys: Array<[fill: string, points: Array<[number, number]>]> = []
+  for (const [x, y, z, w, d, h] of ordered) {
+    polys.push(
+      ['#eeeeee', [[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]].map(project)], // top
+      ['#d6d6d6', [[x, y, z], [x + w, y, z], [x + w, y, z + h], [x, y, z + h]].map(project)], // front
+      ['#bdbdbd', [[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]].map(project)], // right side
+    )
+  }
+
+  const xs = polys.flatMap(p => p[1].map(pt => pt[0]))
+  const ys = polys.flatMap(p => p[1].map(pt => pt[1]))
+  const minX = Math.min(...xs), minY = Math.min(...ys)
+  const spanX = Math.max(...xs) - minX, spanY = Math.max(...ys) - minY
+  const margin = 90
+  const scale = Math.min((width - 2 * margin) / spanX, (height - 2 * margin) / spanY)
+  const ox = (width - spanX * scale) / 2 - minX * scale
+  const oy = (height - spanY * scale) / 2 - minY * scale
+
+  const shapes = polys.map(([fill, points]) =>
+    `<polygon points="${points.map(([px, py]) => `${(px * scale + ox).toFixed(1)},${(py * scale + oy).toFixed(1)}`).join(' ')}" fill="${fill}" stroke="#555555" stroke-width="2" stroke-linejoin="round"/>`)
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#ffffff"/>${shapes.join('')}</svg>`
+}

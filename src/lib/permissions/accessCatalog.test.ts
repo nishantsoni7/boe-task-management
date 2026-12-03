@@ -52,7 +52,7 @@ describe('levels are offered only where they change behaviour', () => {
       assets_access: ['viewer', 'contributor'],        // registers no approve/export
       inventory: ['viewer', 'contributor', 'manager'], // Manager = confirm bookings
       vendors: ['viewer', 'contributor', 'manager'],   // Manager = later stages
-      image_editor: ['viewer', 'contributor'],         // Contributor = generate (billed)
+      image_editor: ['viewer', 'contributor', 'manager'], // Contributor = generate (billed); Manager = lock a Hotel Catalog design
       task_management: ['viewer'],
       performance: ['viewer'],
       sample_tracking: ['viewer'],

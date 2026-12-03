@@ -438,6 +438,9 @@ registerModule({
     // `view_all` means in Orders versus Finance.
     { actionKey: 'view', displayName: 'View' },
     { actionKey: 'create', displayName: 'Create' },
+    // Hotel Catalog: lock and unlock a design. Registered by 20270907000000; off for everybody except the admin
+    // role until an administrator ticks it for a person. Control Center shows it as "Lock catalog designs".
+    { actionKey: 'approve', displayName: 'Approve' },
   ],
 })
 

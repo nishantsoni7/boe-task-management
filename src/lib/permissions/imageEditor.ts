@@ -43,18 +43,21 @@ export type ImageEditorCapabilities = {
   canOpen: boolean
   /** May upload a photograph and start a generation. Implies canOpen. */
   canGenerate: boolean
+  /** Hotel Catalog: may lock and unlock a design. Implies canOpen, for the same reason canGenerate does. */
+  canApprove: boolean
 }
 
 export const NO_IMAGE_EDITOR_CAPABILITIES: ImageEditorCapabilities = {
   canOpen: false,
   canGenerate: false,
+  canApprove: false,
 }
 
 export function deriveImageEditorCapabilities(
   role: string | null | undefined,
   permissions: readonly EffectivePermission[],
 ): ImageEditorCapabilities {
-  if (role === 'admin') return { canOpen: true, canGenerate: true }
+  if (role === 'admin') return { canOpen: true, canGenerate: true, canApprove: true }
 
   // A missing role means the profile read failed, not that the caller is an
   // ordinary employee. Fail closed, exactly as canAccessManagementModule does.
@@ -68,5 +71,6 @@ export function deriveImageEditorCapabilities(
     canOpen,
     // The parent gate, in one expression.
     canGenerate: canOpen && allowed('create'),
+    canApprove: canOpen && allowed('approve'),
   }
 }

@@ -61,7 +61,7 @@ const ACTION_DISPLAY_LABELS: Record<string, string> = {
  * stays `create`, a system action, so no new vocabulary was introduced.
  */
 const MODULE_SCOPED_ACTION_LABELS: Record<string, Record<string, string>> = {
-  image_editor: { create: 'Use' },
+  image_editor: { create: 'Use', approve: 'Lock catalog designs' },
   exhibition_leads: { view_all: 'View All Leads' },
   inventory: {
     view: 'View & request booking',

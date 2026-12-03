@@ -305,7 +305,8 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     blurb: 'Turn factory photographs into catalogue studio images.',
     levels: {
       viewer: 'Open the Image Editor (download and re-encode only).',
-      contributor: 'Viewer, plus generate studio images. Every run is billed.',
+      contributor: 'Viewer, plus generate studio images and Hotel Catalog pictures. Every run is billed.',
+      manager: 'Contributor, plus lock and unlock a Hotel Catalog design.',
     },
     authorities: {},
   },
