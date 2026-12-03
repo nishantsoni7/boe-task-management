@@ -59,6 +59,25 @@ test('the pantry unit has a 3 inch rim at the back and both sides, open at the f
   assert.match(piece.words('wide', D), /EACH side panel[^.]*three slim horizontal vent slots[^.]*same three on both sides/)
 })
 
+test('the TV unit is a 12 inch box on four bare 6 inch corner legs, one open bay, door pulls on the side edge', () => {
+  const piece = pieceOf('tv_unit')!
+  const { h } = D.tv_unit
+  const boxes = piece.boxes('wide', D)
+  const legs = boxes.filter(b => b[2] === 0)
+  assert.equal(legs.length, 4)
+  for (const b of legs) assert.deepEqual(b.slice(3), [1.75, 1.75, 6])
+  assert.deepEqual(boxes.filter(b => b[2] > 0).map(b => [b[2], b[5]]), [[6, h - 6]])
+  // Owner's standard: 18 overall = 6 inch legs + a 12 inch box, so the legs are half the box.
+  assert.equal(h, 18)
+  const words = piece.words('wide', D)
+  assert.match(words, /box only 12 inches tall, about 4 times as wide as it is tall, lifted on four legs exactly 6 inches high/)
+  // Owner: one frame only (the box); a test picture once put the legs in a second frame of rails under the box.
+  assert.match(words, /only ONE frame, the box itself: no second frame, base or stand under the box, and nothing joins the legs/)
+  assert.match(words, /vertical finger recess, about 5 inches long, cut into its inner side edge[^.]*nothing is cut into the top edge/)
+  assert.match(words, /ONE open bay the full inner height of the box, with no shelf in it; its back panel has one round cable hole/)
+  assert.doesNotMatch(words, /plinth:|recessed closed plinth|fixed shelf/)
+})
+
 test('the headboard is drawn first, so the bed and the bedside tables cover it and not the other way round', () => {
   // The first block drawn is the tallest one: its front face spans the most pixels top to bottom.
   const shapes = polygons(guideSvg(bedKingBoxes('wide')))
@@ -236,7 +255,7 @@ test('the room words number the pictures in the order they are sent, with each p
   assert.match(prompt, /business hotel/)
   const tv = roomPrompt(resortTv, roomPieces(resortTv, 'king', ALL_LOCKED), () => D)
   assert.match(tv, /beach resort/)
-  assert.match(tv, /IMAGE 1 is the tv unit \(48 inches wide, 16 deep and 24 high\)/)
+  assert.match(tv, /IMAGE 1 is the tv unit \(48 inches wide, 16 deep and 18 high\)/)
   assert.match(tv, /the bed is behind the camera and is NOT in the picture\. Show no bed, no mattress, no bed linen/)
   assert.match(tv, /No people, no text, no logo, no watermark/)
 })

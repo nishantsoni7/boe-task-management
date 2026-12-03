@@ -136,8 +136,14 @@ export const PIECES: readonly Piece[] = [
   },
   {
     key: 'tv_unit', label: 'TV unit',
-    boxes: (_, { tv_unit: { w, d, h } }) => [[1, 1, 0, w - 2, d - 2, 3], [0, 0, 3, w, d, h - 3]],
-    words: (_, { tv_unit: { w, d, h } }) => `A low hotel TV unit, ${w} inches wide, ${d} inches deep, ${h} inches high. A plain carcass on a slightly recessed closed plinth. One flat door at the left end and one flat door at the right end, each about 14 inches wide; the middle between them is open, with one fixed shelf that makes two open compartments, one above the other. Doors closed. No television, nothing on or in the unit.`,
+    // Owner, 3 Dec 2026: on a closed plinth it read as a sideboard; it is now a low box on 6 inch legs (18 overall
+    // as standard, so a 12 inch box), and each end door's pull is on its side edge, not its top.
+    boxes: (_, { tv_unit: { w, d, h } }) => [
+      [0, d - 1.75, 0, 1.75, 1.75, 6], [w - 1.75, d - 1.75, 0, 1.75, 1.75, 6], [0, 0, 0, 1.75, 1.75, 6], [w - 1.75, 0, 0, 1.75, 1.75, 6],
+      [0, 0, 6, w, d, h - 6],
+    ],
+    // A 12 inch box is about 10.5 inside, so a shelf in the open middle would leave two useless 5 inch slots: one bay.
+    words: (_, { tv_unit: { w, d, h } }) => `A LOW, long, slim hotel TV unit (media console) on legs, ${w} inches wide, ${d} inches deep and only ${h} inches high overall. PROPORTIONS, the most important part: a flat cabinet box only ${h - 6} inches tall, about ${Math.round(w / (h - 6))} times as wide as it is tall, lifted on four legs exactly 6 inches high, so the clear gap under the box is half the height of the box; seen from the front, the box is a long low slab and the floor shows under it across the full width. The four legs are straight square solid wood, about 1.75 inches thick, one under each of the four corners of the box, flush with its outer faces; the top of each leg meets the flat underside of the box directly. There is only ONE frame, the box itself: no second frame, base or stand under the box, and nothing joins the legs (no apron, no rail, no stretcher, no skirting); below the box there is only the four bare legs and open air. Not a sideboard, not a plinth. One flat hinged door at the left end and one at the right end, each about 14 inches wide and as tall as the box; each door's only pull is one short slim vertical finger recess, about 5 inches long, cut into its inner side edge (the edge next to the open middle) and centred on the door's height; nothing is cut into the top edge of either door. Between the two doors, ONE open bay the full inner height of the box, with no shelf in it; its back panel has one round cable hole about 2 inches across, centred left to right, for the TV and set-top box wires. Doors closed. No television, nothing on or in the unit.`,
   },
   {
     // A sofa-cum-bed looks the same closed.
