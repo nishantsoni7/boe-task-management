@@ -146,10 +146,10 @@ export async function buildZip(files: readonly { name: string; bytes: Uint8Array
   return zipSync(input)
 }
 
-/** Next/previous index, wrapping at both ends. */
+/** Next/previous index, stopping at both ends (no loop). */
 export function stepIndex(current: number, delta: number, count: number): number {
   if (count <= 0) return 0
-  return ((current + delta) % count + count) % count
+  return Math.min(Math.max(current + delta, 0), count - 1)
 }
 
 /** Whether URLs signed at `signedAt` (epoch ms) are too old to hand to a viewer. */
