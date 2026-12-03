@@ -238,3 +238,46 @@ Verified against checkout `852e0493`. Module key `image_editor`, route `/image-e
 **Live check (3 Dec 2026, 11:40 IST, signed in as the owner).** On the trial collection: the bedside table tab refused to make anything until the bed was locked; the bed was locked (version 1); the bedside table came back in 15.7 s as the cube beside the bed (drawer with a recessed pull, open niche, the bed's wood, no brass line, no legs); it was locked and unlocked; the study table came back in 14.7 s (wooden drawer, recessed pull, cable grommet, no brass). The list card reads "Bed locked, 0 of 13 room pieces locked". Credits 296 to 292. The collection page read took 1.7 s on the first open after the deployment and 0.5 s after. The trial collection is left with its bed LOCKED and one unlocked version each of the bedside table and the study table.
 
 **Not built, on purpose.** A second view of a piece, a different size per collection, a "make all pieces" button (each press is paid and each piece needs a person's eye), lifestyle rooms (step 3), 4K finals, spec sheets and PDF (step 4).
+
+## 16. Hotel Catalog, step 3: the room pictures, built from the locked pieces (PR #1105; no database change)
+
+**What it is.** The collection page gains a second row, "Room pictures", with four pictures: Business hotel and Resort, each as a bed wall and a TV wall. One press ("Make the room picture") places the LOCKED pieces of the collection in that room. A room picture has versions, "Change this" in one sentence and its own lock, like a room piece. Nobody writes a prompt.
+
+**Why two views (owner, 3 Dec 2026: "Two views").** One picture cannot show 13 pieces. Between the two views every piece appears in a room (`PLACES` in `src/lib/hotelCatalog/rooms.ts`):
+
+| View | Pieces, in the order their pictures are sent | Needs locked |
+|---|---|---|
+| Bed wall | the king bed set or the twin bed set (the person chooses; twin only when the twin beds are locked), bench, lounge chair, round coffee table (only with the lounge chair), study table, study chair (only with the study table) | the king bed (and the twin beds for a twin room) |
+| TV wall | TV unit, luggage rack, pantry unit, wardrobe, sofa, coffee table (only with the sofa) | the king bed and the TV unit |
+
+The bedside table is not sent on its own: it is part of the bed set's picture. A piece that is not locked is left out, and the screen says so beside its name before the press.
+
+**How a room is asked for.** Images: the LOCKED picture of each piece placed, the bed first on a bed wall (at most 6; the model takes 14). Words (`roomPrompt`): the hotel ("a premium five-star business hotel" or "beach resort"), "exactly these N furniture pieces and NO other furniture", one line per image with the piece's true size from `pieces.ts` and where it stands, the room (`LOOKS`: walls, window, floor), the camera (`CAMERA`: eye level, 24 mm, the same for both looks) and restrained styling. Picture shape 3:2, 1K. A change sends only the room picture (`roomChangePrompt`).
+
+**Where it is kept.** A room picture is a row in `hotel_catalog_pictures` with the room's key in `piece` (`room_business_bed`, `room_business_tv`, `room_resort_bed`, `room_resort_tv`) and its lock on the row, exactly like a room piece. No new table, no new column: the step 2 index (one locked picture per collection and piece) already covers it. The list card's "N of 13 room pieces locked" counts furniture only.
+
+**Routes** (changes to section 15's table).
+
+| Route | Needs | Does |
+|---|---|---|
+| `PATCH /[id]` | approve | `{lockedPictureId: null, piece}` also takes a room key |
+| `POST /[id]/generate` | create | also `{mode:'room', room, bed?}` (`bed` is `king` or `twin`); a change to a room picture is found from the picture it changes |
+
+**Rules.**
+- A room is refused in plain words, before any credit is taken (409): "Lock the king bed first", "Lock the twin beds first, or choose the king bed", "Lock the TV unit first"; and once that room has a locked version ("This room picture is locked").
+- The room key comes from the browser and is looked up in the list (`roomOf`); a room key is never a piece key and the other way round (tested).
+- The same 2 credits and the same one-request-never-retried rule as every catalog picture.
+
+**The fixed words, tested (3 Dec 2026, 10 paid pictures with the test script, the owner's yes; the step 2 test pieces stood in for locked pieces; none from staff credits).** Round 1 (four rooms and a twin room): every piece was placed where the words put it and was recognisably the same product. Two faults, both on the TV wall: the foot of a bed of the model's own design in the foreground, and once a built-in cupboard beside our wardrobe. The camera words now say where the photographer stands and forbid a bed, bed linen, a bedside table and a built-in cupboard. Round 2: the Business TV wall came back clean; the Resort TV wall still showed a strip of white linen at the bottom, and "Remove the bed at the bottom of the picture." removed it and kept everything else, so that sentence is a ready-made change. A room with only the bed, the study table and its chair locked added no other furniture. "Remove the framed picture from the wall." changed only that.
+
+**Known limits.**
+- Small details drift in a room: the round coffee table's base and colour came back a little paler twice. A sentence ("no piece is lighter or paler than the others") was added after; it was not run again on the bed walls.
+- A TV wall can still show a strip of bed linen at the bottom edge: use the ready-made change.
+- A room picture is not remade when a piece in it is unlocked, changed and locked again: make the room fresh.
+- Tested on ONE set of pieces (bed photo 33, walnut with grey upholstery) and at 1K only.
+
+**Tests.** `hotelCatalog.test.ts` is now 31: the 7 new ones cover the four rooms and their keys, every piece appearing between the two views, only locked pieces and partners, the refusals in plain words, image numbering with sizes, the same furniture lines for both looks with the room change words, and the route refusals before credits with the list count.
+
+**Not checked live at the time of writing.** The signed-in check on the trial collection follows the merge; its result is in the project memory.
+
+**Not built, on purpose.** A third view or a bathroom, a choice of camera, a "make all four" button (each press is paid and needs a person's eye), 4K finals, spec sheets and PDF (step 4).

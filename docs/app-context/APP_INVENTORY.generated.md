@@ -129,7 +129,7 @@
 - `src/lib/errors` — 1 source, 1 test
 - `src/lib/exhibitionLeads` — 19 source, 9 test
 - `src/lib/finance` — 60 source, 78 test
-- `src/lib/hotelCatalog` — 4 source, 1 test
+- `src/lib/hotelCatalog` — 5 source, 1 test
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 15 source, 9 test

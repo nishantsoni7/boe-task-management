@@ -9,6 +9,7 @@
 import { NextResponse } from 'next/server'
 import { BED_PIECE, UUID } from '@/lib/hotelCatalog/catalog'
 import { pieceOf } from '@/lib/hotelCatalog/pieces'
+import { roomOf } from '@/lib/hotelCatalog/rooms'
 import {
   authorizeCatalogCaller, fail, PICTURE_COLUMNS, readCollection, signPaths, toCollection, toPicture,
   type PictureRow,
@@ -76,7 +77,8 @@ export async function PATCH(req: Request, ctx: Context) {
     if (!picture) return fail(404, 'That picture no longer exists.')
     piece = picture.piece
   }
-  if (!pieceOf(piece)) return fail(400, 'Choose the piece to unlock.')
+  // A room picture is locked the same way as a room piece: on its own picture, one per room.
+  if (!pieceOf(piece) && !roomOf(piece)) return fail(400, 'Choose the piece to unlock.')
   const now = new Date().toISOString()
 
   // The king bed's lock is on the collection: the room pieces are made from it.

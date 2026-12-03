@@ -7,6 +7,7 @@
 //   3. "Change this": one sentence in plain words makes a new version; every version is kept
 //   4. an approver locks the version the factory can build
 //   5. with the bed locked, every room piece (pieces.ts) is made from it the same way: make, change, lock
+//   6. a room picture (rooms.ts) places the locked pieces in a hotel room: make, change, lock
 //
 // Every button here is only shown or hidden by the grants; the routes check them again on the server.
 
@@ -24,7 +25,10 @@ import {
   BED_PIECE, CHANGE_CHIPS, instructionProblem, MAX_INSTRUCTION, MAX_REFERENCES, PIECE_CHANGE_CHIPS,
   type CatalogCollection, type CatalogPicture,
 } from '@/lib/hotelCatalog/catalog'
-import { PIECES } from '@/lib/hotelCatalog/pieces'
+import { pieceOf, PIECES } from '@/lib/hotelCatalog/pieces'
+import {
+  PLACES, ROOM_CHANGE_CHIPS, roomOf, roomPieces, roomProblem, ROOMS, TWIN_PIECE, type RoomBed,
+} from '@/lib/hotelCatalog/rooms'
 import type { Headboard } from '@/lib/hotelCatalog/sizeGuide'
 import { errorOf, useCatalogSession } from '../useCatalogSession'
 
@@ -56,6 +60,7 @@ export default function HotelCatalogCollectionPage() {
   const [pieceKey, setPieceKey] = useState<string>(BED_PIECE)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [headboard, setHeadboard] = useState<Headboard>('wide')
+  const [roomBed, setRoomBed] = useState<RoomBed>('king')
   const [instruction, setInstruction] = useState('')
   const [busy, setBusy] = useState<Busy>(null)
   const [error, setError] = useState<string | null>(null)
@@ -81,22 +86,32 @@ export default function HotelCatalogCollectionPage() {
     startFetch()
   }, [load])
 
+  // What is on screen: a room picture, or a piece of furniture (the king bed when the key is neither).
+  const room = roomOf(pieceKey)
   const piece = PIECES.find(p => p.key === pieceKey) ?? PIECES[0]
-  const isBed = piece.key === BED_PIECE
-  const name = piece.label.toLowerCase()
+  const subjectKey = room?.key ?? piece.key
+  const isBed = !room && piece.key === BED_PIECE
+  const name = room ? 'room' : piece.label.toLowerCase()
   const bedLockedId = collection?.lockedPictureId ?? null
   const references = pictures.filter(p => p.kind === 'reference')
   const generated = pictures.filter(p => p.kind === 'generated')
-  const versions = generated.filter(p => p.piece === piece.key).reverse() // newest first
-  /** The locked version of a piece: the king bed's is on the collection, a room piece's is on its picture. */
+  const versions = generated.filter(p => p.piece === subjectKey).reverse() // newest first
+  /** The locked version of a piece: the king bed's is on the collection, every other is on its picture. */
   const lockedIdOf = (key: string) => key === BED_PIECE ? bedLockedId : generated.find(p => p.piece === key && p.locked)?.id ?? null
-  const lockedId = lockedIdOf(piece.key)
+  const lockedId = lockedIdOf(subjectKey)
   const selected = versions.find(p => p.id === selectedId) ?? versions.find(p => p.id === lockedId) ?? versions[0] ?? null
   const locked = !!lockedId
   const canWork = canGenerate && !locked
+  // A room is built from locked pictures only; the server works from the same list (rooms.ts).
+  const lockedKeys = new Set(generated.filter(p => p.locked).map(p => p.piece))
+  if (bedLockedId) lockedKeys.add(BED_PIECE)
+  const bedInRoom: RoomBed = roomBed === 'twin' && lockedKeys.has(TWIN_PIECE) ? 'twin' : 'king'
+  const roomBlock = room ? roomProblem(room, bedInRoom, lockedKeys) : null
+  const inRoom = room ? new Set(roomPieces(room, bedInRoom, lockedKeys)) : null
   // A room piece is made from the locked bed, so it waits for it.
-  const canMake = isBed ? references.length > 0 : !!bedLockedId
-  const headboardChoices = HEADBOARD_CHOICES[piece.key]
+  const canMake = room ? !roomBlock : isBed ? references.length > 0 : !!bedLockedId
+  const headboardChoices = room ? undefined : HEADBOARD_CHOICES[piece.key]
+  const frame = room ? '3 / 2' : '4 / 3'
 
   const choosePiece = (key: string) => { setPieceKey(key); setSelectedId(null); setInstruction(''); setError(null) }
 
@@ -142,7 +157,9 @@ export default function HotelCatalogCollectionPage() {
     if (kind === 'change') setInstruction('')
   }
 
-  const make = () => void generate('make', isBed ? { mode: 'bed', headboard } : { mode: 'piece', piece: piece.key, headboard })
+  const make = () => void generate('make',
+    room ? { mode: 'room', room: room.key, bed: bedInRoom }
+      : isBed ? { mode: 'bed', headboard } : { mode: 'piece', piece: piece.key, headboard })
 
   const change = () => {
     const problem = instructionProblem(instruction)
@@ -152,7 +169,7 @@ export default function HotelCatalogCollectionPage() {
 
   const setLock = async (pictureId: string | null) => {
     const answer = await run('lock', base, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lockedPictureId: pictureId, piece: piece.key }),
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lockedPictureId: pictureId, piece: subjectKey }),
     }, 'That could not be saved. Please try again.')
     if (answer) await load()
   }
@@ -179,7 +196,7 @@ export default function HotelCatalogCollectionPage() {
             {/* The pieces of the room set. A lock marks a piece that is done. */}
             <div role="tablist" aria-label="Pieces of the room set" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
               {PIECES.map(p => {
-                const on = p.key === piece.key
+                const on = p.key === subjectKey
                 const done = !!lockedIdOf(p.key)
                 const started = generated.some(g => g.piece === p.key)
                 return (
@@ -197,6 +214,32 @@ export default function HotelCatalogCollectionPage() {
                   </button>
                 )
               })}
+            </div>
+
+            {/* The room pictures: the locked pieces placed in a hotel room, two looks and two views. */}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: colors.secondary, marginRight: 2 }}>Room pictures</span>
+              <div role="tablist" aria-label="Room pictures" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {ROOMS.map(r => {
+                  const on = r.key === subjectKey
+                  const done = !!lockedIdOf(r.key)
+                  const started = generated.some(g => g.piece === r.key)
+                  return (
+                    <button
+                      key={r.key} role="tab" aria-selected={on} className="boe-chip" disabled={busy !== null}
+                      onClick={() => choosePiece(r.key)}
+                      title={done ? 'Locked' : started ? 'In progress' : 'Not started'}
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 4,
+                        borderColor: on ? colors.brand : undefined, color: on ? colors.brandInk : undefined,
+                        fontWeight: on || started ? 600 : 400,
+                      }}
+                    >
+                      {done && <Lock size={11} color={colors.green} />}{r.label}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
 
             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -227,11 +270,11 @@ export default function HotelCatalogCollectionPage() {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={selected.url}
-                      alt={`${collection.name}: ${name}`}
-                      style={{ display: 'block', width: '100%', aspectRatio: '4 / 3', objectFit: 'contain', borderRadius: 8, background: colors.float, opacity: busy === 'change' ? 0.5 : 1 }}
+                      alt={`${collection.name}: ${room ? room.label : name}`}
+                      style={{ display: 'block', width: '100%', aspectRatio: frame, objectFit: 'contain', borderRadius: 8, background: colors.float, opacity: busy === 'change' ? 0.5 : 1 }}
                     />
                   ) : (
-                    <div style={{ aspectRatio: '4 / 3', borderRadius: 8, background: colors.float, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center', fontSize: 13, color: colors.secondary }}>
+                    <div style={{ aspectRatio: frame, borderRadius: 8, background: colors.float, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center', fontSize: 13, color: colors.secondary }}>
                       {busy === 'make' ? 'Making the picture. This takes about half a minute.'
                         : selected ? 'This picture could not be shown. Reload the page.'
                           : `The ${name} picture will show here.`}
@@ -344,11 +387,37 @@ export default function HotelCatalogCollectionPage() {
 
                 {canWork && (
                   <div className="boe-card" style={{ padding: 14 }}>
-                    <p style={heading}>{isBed ? '2. Make the bed picture' : `Make the ${name}`}</p>
-                    {!isBed && (
+                    <p style={heading}>{isBed ? '2. Make the bed picture' : room ? 'Make the room picture' : `Make the ${name}`}</p>
+                    {!isBed && !room && (
                       <p style={help}>
                         Size in inches: {piece.size}. It is made from the locked king bed, in the same wood, finish and upholstery.
                       </p>
+                    )}
+                    {room && inRoom && (
+                      <>
+                        <p style={help}>
+                          The room is built from the locked pieces of this collection. A piece that is not locked is left out.
+                        </p>
+                        {room.view === 'bed' && lockedKeys.has(TWIN_PIECE) && (
+                          <div style={{ display: 'flex', gap: 16, marginBottom: 10 }}>
+                            {(['king', 'twin'] as const).map(b => (
+                              <label key={b} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: colors.primary, cursor: 'pointer' }}>
+                                <input type="radio" name="roomBed" checked={bedInRoom === b} onChange={() => setRoomBed(b)} />
+                                {b === 'king' ? 'King bed' : 'Twin beds'}
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                        <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 12px', fontSize: 13, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          {[...(room.view === 'bed' ? [bedInRoom === 'twin' ? TWIN_PIECE : BED_PIECE] : []), ...PLACES[room.view].map(p => p.piece)].map(key => (
+                            <li key={key} style={{ display: 'flex', gap: 6, alignItems: 'center', color: inRoom.has(key) ? colors.primary : colors.muted }}>
+                              {inRoom.has(key) ? <Lock size={12} color={colors.green} /> : <span style={{ width: 12 }} />}
+                              {pieceOf(key)?.label}
+                              {!inRoom.has(key) && <span style={{ fontSize: 12 }}>{lockedKeys.has(key) ? '(left out: its partner is not locked)' : '(not locked, left out)'}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
                     )}
                     {headboardChoices && (
                       <>
@@ -372,11 +441,12 @@ export default function HotelCatalogCollectionPage() {
                     >
                       {busy === 'make' ? 'Making the picture...'
                         : isBed ? (versions.length ? 'Make a fresh bed picture' : 'Make the bed picture')
-                          : versions.length ? `Make a fresh ${name}` : `Make the ${name}`}
+                          : room ? (versions.length ? 'Make a fresh room picture' : 'Make the room picture')
+                            : versions.length ? `Make a fresh ${name}` : `Make the ${name}`}
                     </button>
                     {!canMake && (
                       <p style={{ ...help, margin: '8px 0 0' }}>
-                        {isBed ? 'Add a photograph of the real bed first.' : 'Lock the king bed first. The room pieces are made from the locked bed.'}
+                        {isBed ? 'Add a photograph of the real bed first.' : roomBlock ?? 'Lock the king bed first. The room pieces are made from the locked bed.'}
                       </p>
                     )}
                   </div>
@@ -386,18 +456,18 @@ export default function HotelCatalogCollectionPage() {
                   <div className="boe-card" style={{ padding: 14 }}>
                     <p style={heading}>{isBed ? '3. Change this' : 'Change this'}</p>
                     <p style={help}>
-                      Say one change in plain words, for example something the factory cannot make. Everything else stays the same,
+                      Say one change in plain words, for example {room ? 'something in the room you do not want' : 'something the factory cannot make'}. Everything else stays the same,
                       and the picture you see now is kept as an older version.
-                      {!isBed && ' A very small change can come back looking the same: say it with a size, or make a fresh picture.'}
+                      {!isBed && !room && ' A very small change can come back looking the same: say it with a size, or make a fresh picture.'}
                     </p>
                     <textarea
                       className="boe-input" rows={3} value={instruction} maxLength={MAX_INSTRUCTION}
-                      placeholder={isBed ? 'For example: remove the brass lines' : 'For example: remove the metal lines'}
+                      placeholder={isBed ? 'For example: remove the brass lines' : room ? 'For example: remove the floor lamp' : 'For example: remove the metal lines'}
                       style={{ width: '100%', resize: 'vertical' }}
                       onChange={e => setInstruction(e.target.value)}
                     />
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0 12px' }}>
-                      {(isBed ? CHANGE_CHIPS : PIECE_CHANGE_CHIPS).map(chip => (
+                      {(room ? ROOM_CHANGE_CHIPS : isBed ? CHANGE_CHIPS : PIECE_CHANGE_CHIPS).map(chip => (
                         <button key={chip} type="button" className="boe-chip" onClick={() => setInstruction(chip)}>{chip.replace(/\.$/, '')}</button>
                       ))}
                     </div>

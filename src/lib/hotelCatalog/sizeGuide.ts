@@ -29,13 +29,18 @@ export type Camera = { yaw: number; pitch: number; distance: number; lookAt: rea
 /** The bed set: the middle of the king set, a little above the floor. The tested values; do not round them. */
 export const BED_CAMERA: Camera = { yaw: 34, pitch: 13, distance: 230, lookAt: [60, 42, 15] }
 
+/** The overall width, depth and height of a block model, in inches. */
+export const outerSize = (boxes: readonly Box[]): [w: number, d: number, h: number] => {
+  const max = (i: number) => Math.max(...boxes.map(b => b[i] + b[i + 3]))
+  return [max(0), max(1), max(2)]
+}
+
 /**
  * One room piece alone: the same angle for every piece (so a catalog page of pieces reads as one shoot), aimed at
  * the middle of the piece, and far enough back that a small piece is not distorted.
  */
 export function pieceCamera(boxes: readonly Box[]): Camera {
-  const max = (i: number) => Math.max(...boxes.map(b => b[i] + b[i + 3]))
-  const [w, d, h] = [max(0), max(1), max(2)]
+  const [w, d, h] = outerSize(boxes)
   // Three diagonals back: closer than that, a tall cabinet is drawn tapering and the model builds it tapered.
   return { yaw: 32, pitch: 18, distance: 3 * Math.hypot(w, d, h) + 100, lookAt: [w / 2, d / 2, h * 0.4] }
 }
