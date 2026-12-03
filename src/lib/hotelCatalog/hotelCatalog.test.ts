@@ -59,7 +59,7 @@ test('the pantry unit has a 3 inch rim at the back and both sides, open at the f
   assert.match(piece.words('wide', D), /EACH side panel[^.]*three slim horizontal vent slots[^.]*same three on both sides/)
 })
 
-test('the TV unit box stands on four 6 inch corner legs with nothing under it, same overall height', () => {
+test('the TV unit is a 12 inch box on four bare 6 inch corner legs, one open bay, door pulls on the side edge', () => {
   const piece = pieceOf('tv_unit')!
   const { h } = D.tv_unit
   const boxes = piece.boxes('wide', D)
@@ -67,12 +67,14 @@ test('the TV unit box stands on four 6 inch corner legs with nothing under it, s
   assert.equal(legs.length, 4)
   for (const b of legs) assert.deepEqual(b.slice(3), [1.75, 1.75, 6])
   assert.deepEqual(boxes.filter(b => b[2] > 0).map(b => [b[2], b[5]]), [[6, h - 6]])
-  assert.match(piece.words('wide', D), /four straight square solid-wood legs about 6 inches high and 1\.75 inches thick[^.]*open space under the box/)
-  assert.doesNotMatch(piece.words('wide', D), /on a slightly recessed closed plinth/)
-  // Owner's standard: 18 overall = 6 inch legs + a 12 inch box; door pulls on the inner side edge, never the top.
+  // Owner's standard: 18 overall = 6 inch legs + a 12 inch box, so the legs are half the box.
   assert.equal(h, 18)
-  assert.match(piece.words('wide', D), /box only about 12 inches tall/)
-  assert.match(piece.words('wide', D), /vertical finger recess cut into its inner side edge[^.]*nothing is cut into the top edge/)
+  const words = piece.words('wide', D)
+  assert.match(words, /box only 12 inches tall, about 4 times as wide as it is tall, lifted on four legs exactly 6 inches high/)
+  assert.match(words, /Nothing joins the legs: no apron, no rail, no stretcher and no base frame/)
+  assert.match(words, /vertical finger recess, about 5 inches long, cut into its inner side edge[^.]*nothing is cut into the top edge/)
+  assert.match(words, /ONE open bay the full inner height of the box, with no shelf in it/)
+  assert.doesNotMatch(words, /plinth:|recessed closed plinth|fixed shelf/)
 })
 
 test('the headboard is drawn first, so the bed and the bedside tables cover it and not the other way round', () => {
