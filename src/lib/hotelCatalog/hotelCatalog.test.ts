@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { bedKingBoxes, guideSvg } from './sizeGuide'
+import { bedKingBoxes, guideSvg, outerSize } from './sizeGuide'
 import {
   BED_PIECE, bedPrompt, changePrompt, CHANGE_CHIPS, instructionProblem, MAX_INSTRUCTION, MAX_NAME, nameProblem,
   PIECE_CHANGE_CHIPS, picturePath, UUID,
@@ -76,6 +76,20 @@ test('the TV unit is a 12 inch box on four bare 6 inch corner legs, one open bay
   assert.match(words, /vertical finger recess, about 5 inches long, cut into its inner side edge[^.]*nothing is cut into the top edge/)
   assert.match(words, /ONE open bay the full inner height of the box, with no shelf in it; its back panel has one round cable hole/)
   assert.doesNotMatch(words, /plinth:|recessed closed plinth|fixed shelf/)
+})
+
+test('the luggage rack rail is 3 inches above the slats, and its top is the typed height', () => {
+  const piece = pieceOf('luggage_rack')!
+  const { w, d, h } = D.luggage_rack
+  const boxes = piece.boxes('wide', D)
+  assert.deepEqual(outerSize(boxes), [w, d, h])
+  const slats = boxes.find(b => b[3] === w && b[4] === d)!
+  assert.equal(slats[2] + slats[5], h - 3)
+  // Owner, 3 Dec 2026: a picture put the rail about 7 inches up, so the words give both heights in inches.
+  const words = piece.words('wide', D)
+  assert.match(words, new RegExp(`slats that run from front to back, ${h - 3} inches above the floor`))
+  assert.match(words, new RegExp(`only 3 inches above the slats[^.]*exactly ${h} inches above the floor`))
+  assert.match(words, /no back board, no tall back/)
 })
 
 test('the headboard is drawn first, so the bed and the bedside tables cover it and not the other way round', () => {
