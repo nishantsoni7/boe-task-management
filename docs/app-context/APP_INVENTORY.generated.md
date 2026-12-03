@@ -5,20 +5,19 @@
 
 ## Snapshot
 
-- Commit: `bcd643a3` — Merge main (#1095) into feat/pricing-upload-workings
-- Commits on this branch: 1656
-- Pages (`page.tsx`): 223   API routes (`route.ts`): 243
-- Migrations: 522 (first `20260530_create_positions.sql`, latest `20270906000000_pricing_training_workings.sql`)
-- Tables ever created: 285 (dropped at some point: 8)   SQL functions: 1154   Enums: 0
-- Test files: 985   Next.js 16.2.6, React 19.2.4
+- Commit: `3a7ecac3` — Docs: Upload workings merged and live (2 Dec 2026) (#1097)
+- Commits on this branch: 1655
+- Pages (`page.tsx`): 225   API routes (`route.ts`): 247
+- Migrations: 523 (first `20260530_create_positions.sql`, latest `20270907000000_hotel_catalog_collections.sql`)
+- Tables ever created: 287 (dropped at some point: 8)   SQL functions: 1154   Enums: 0
+- Test files: 986   Next.js 16.2.6, React 19.2.4
 
 ## Latest 25 commits
 
-- `bcd643a3` 2026-12-02 Merge main (#1095) into feat/pricing-upload-workings
-- `93b4cdf0` 2026-12-02 Docs: migration 20270906000000 applied to production
+- `3a7ecac3` 2026-12-02 Docs: Upload workings merged and live (2 Dec 2026) (#1097)
+- `f2d9c80b` 2026-12-02 Pricing Training: upload our own pricing workings (#1094)
+- `288718ab` 2026-12-02 Docs: drafted-note total and size fix merged and live (2 Dec 2026) (#1096)
 - `485bc29c` 2026-12-02 Pricing Training: keep the total and size drafted from a note (#1095)
-- `41d6d05c` 2026-12-02 Docs: record the pull request number for Upload workings
-- `00a924e2` 2026-12-02 Pricing Training: upload our own pricing workings
 - `02ce90fe` 2026-12-02 Docs: "Standard size" removal merged and live (2 Dec 2026) (#1093)
 - `d3fc6d5f` 2026-12-02 Quotations: remove the "Standard size" choice from product lines (#1092)
 - `55a4dca7` 2026-12-02 Finance: the bank match window asks one question, and the same amount on a close date is never one press (#1091)
@@ -39,6 +38,7 @@
 - `00e53d3f` 2026-11-29 Incentives: piece 3a, the salesperson's screens (no migration) (#1076)
 - `6806a550` 2026-11-29 Docs: #1074 merged, machine start date 1 December live (2026-11-29 21:16 IST) (#1075)
 - `2cf8a036` 2026-11-29 Incentives: piece 2, the module's records, its permissions and the reader of BOE One's Orders (migrations NOT applied) (#1073)
+- `41066b9b` 2026-11-29 Incentives: the calculation engine, piece 1 of 6 (no SQL, nothing wired) (#1072)
 
 ## Pages by top-level area
 
@@ -55,7 +55,7 @@
 - **finance** (12): `/finance`, `/finance/bank`, `/finance/expenses`, `/finance/expenses/new`, `/finance/founders`, `/finance/handovers`, `/finance/notifications`, `/finance/payments-to-verify`, `/finance/received`, `/finance/received/linked`, `/finance/received/unlinked`, `/finance/reimbursements`
 - **forgot-password** (1): `/forgot-password`
 - **handover** (1): `/handover/[id]`
-- **image-editor** (2): `/image-editor`, `/image-editor/usage`
+- **image-editor** (4): `/image-editor`, `/image-editor/catalog`, `/image-editor/catalog/[id]`, `/image-editor/usage`
 - **inventory** (6): `/inventory`, `/inventory/[id]`, `/inventory/[id]/edit`, `/inventory/new`, `/inventory/notifications`, `/inventory/requests`
 - **login** (1): `/login`
 - **manager** (1): `/manager`
@@ -112,7 +112,7 @@
 - **exhibition-leads** (1): `/scan [POST]`
 - **finance** (4): `/bank/parse [POST]`, `/handovers/remind [GET]`, `/notify [POST]`, `/payments/delete [POST]`
 - **image-credits** (4): `/allowance [POST]`, `/me [GET]`, `/report [GET]`, `/settings [POST]`
-- **image-editor** (5): `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
+- **image-editor** (9): `/catalog/collections [GET,POST]`, `/catalog/collections/[id] [GET,PATCH]`, `/catalog/collections/[id]/generate [POST]`, `/catalog/collections/[id]/references [DELETE,POST]`, `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
 - **impersonation** (3): `/end [POST]`, `/members [GET]`, `/start [POST]`
 - **incentives** (17): `/approvals [GET]`, `/approvals/approve-clean [POST]`, `/help [GET]`, `/me [GET]`, `/month [GET]`, `/orders/[orderId]/decision [POST]`, `/orders/[orderId]/help [POST]`, `/orders/[orderId]/note [POST]`, `/orders/[orderId]/preview [POST]`, `/pod [GET]`, `/pod/[userId] [GET]`, `/team [GET]`, `/team/pod [POST]`, `/team/pod/end [POST]`, `/team/profile [POST]`, `/team/target [POST]`, `/waiting [GET]`
 - **integrations** (7): `/meta/review [GET]`, `/meta/sync [GET]`, `/minop/partner/punches [GET]`, `/minop/webhook [POST]`, `/minop/webhook/[token] [POST]`, `/seo/decisions [GET]`, `/seo/ingest [POST]`
@@ -159,6 +159,7 @@
 - `src/lib/errors` — 1 source, 1 test
 - `src/lib/exhibitionLeads` — 19 source, 9 test
 - `src/lib/finance` — 60 source, 78 test
+- `src/lib/hotelCatalog` — 3 source, 1 test
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 15 source, 9 test
@@ -211,7 +212,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `EXHIBITION_SCAN_MODEL` (2 reads)
 - `EXPENSE_BRANCH_SCOPE_GUARD` (1 reads)
 - `FAL_BILLING_KEY` (1 reads)
-- `FAL_KEY` (7 reads)
+- `FAL_KEY` (8 reads)
 - `IMAGE_EDITOR_REFERENCE_BUCKET` (1 reads)
 - `LOCALAPPDATA` (1 reads)
 - `META_ACCESS_TOKEN` (3 reads)
@@ -247,7 +248,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Storage buckets named in migrations
 
-`announcement-files`, `asset-documents`, `clickup-draft-files`, `customer-review-custom-proofs`, `customer-review-project-images`, `customer-review-test-screenshots`, `day-proof`, `exhibition-lead-cards`, `expense-bills`, `image-editor-results`, `inventory-images`, `meeting-evidence`, `meeting-product-images`, `order-approval-evidence`, `order-files`, `order-request-attachments`, `payment-proofs`, `pricing-training`, `pricing-workings`, `quotation-images`, `quotation-originals`, `sales-lead-files`, `task-attachments`, `vendor-visit-photos`
+`announcement-files`, `asset-documents`, `clickup-draft-files`, `customer-review-custom-proofs`, `customer-review-project-images`, `customer-review-test-screenshots`, `day-proof`, `exhibition-lead-cards`, `expense-bills`, `hotel-catalog`, `image-editor-results`, `inventory-images`, `meeting-evidence`, `meeting-product-images`, `order-approval-evidence`, `order-files`, `order-request-attachments`, `payment-proofs`, `pricing-training`, `pricing-workings`, `quotation-images`, `quotation-originals`, `sales-lead-files`, `task-attachments`, `vendor-visit-photos`
 
 ## Tables (first migration that created each; * = dropped later)
 
@@ -349,6 +350,8 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `founder_payout_firm_years` — 20270501000000
 - `founder_payout_lines` — 20270501000000
 - `founder_payouts` — 20270501000000
+- `hotel_catalog_collections` — 20270907000000
+- `hotel_catalog_pictures` — 20270907000000
 - `image_credit_allowances` — 20270808000000
 - `image_credit_ledger` — 20270808000000
 - `image_credit_settings` — 20270808000000
@@ -539,7 +542,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270814000200_quotation_requests.sql`
 - `20270814000300_quotation_cards_and_briefs.sql`
 - `20270815000000_lead_contact_role_and_boq.sql`
 - `20270816000000_quotation_start_contact_role.sql`
@@ -569,6 +571,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270904000000_finance_view_all_expenses_and_hide_cash_journeys.sql`
 - `20270905000000_finance_switch_payment_bank_account.sql`
 - `20270906000000_pricing_training_workings.sql`
+- `20270907000000_hotel_catalog_collections.sql`
 
 ## All SQL function names
 

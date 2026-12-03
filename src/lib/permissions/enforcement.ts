@@ -112,9 +112,11 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
   // Generation: POST /api/image-editor/studio, before the upload is read.
   // Download re-encode: POST /api/image-editor/convert, 'view' only — it
   // re-encodes an image the caller already holds and calls no provider.
+  // Hotel Catalog: /api/image-editor/catalog/collections/** via authorizeCatalogCaller
+  // (view to read, create to make pictures, approve to lock a design).
   image_editor: {
     state: 'enforced',
-    detail: 'Both actions are enforced in the screen and in the API. Use requires View.',
+    detail: 'View, Use and Lock catalog designs are enforced in the screen and in the API. Use and Lock require View.',
   },
 
   // Every read and write goes through a SECURITY DEFINER function that checks

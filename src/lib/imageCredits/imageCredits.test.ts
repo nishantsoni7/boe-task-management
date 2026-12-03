@@ -32,8 +32,9 @@ test('every tool has a label and a cost: studio is 1 credit, the three edits are
 })
 
 test('the tool names match the ones the database accepts', () => {
-  const sql = read('supabase/migrations/20270808000000_picture_wallet.sql')
-  const listed = /tool\s+text\s+not null check \(tool in \(([^)]*)\)\)/.exec(sql)![1].match(/'[a-z_]+'/g)!.map(s => s.slice(1, -1))
+  // The list the wallet shipped with was widened by the Hotel Catalog migration; the newest check is the truth.
+  const sql = read('supabase/migrations/20270907000000_hotel_catalog_collections.sql')
+  const listed = /add constraint image_credit_ledger_tool_check\s+check \(tool in \(([^)]*)\)\)/.exec(sql)![1].match(/'[a-z_]+'/g)!.map(s => s.slice(1, -1))
   assert.deepEqual([...listed].sort(), [...CREDIT_TOOLS].sort())
 })
 
@@ -146,6 +147,7 @@ const ROUTES = {
   studio: ['src/app/api/image-editor/studio/route.ts', 'generateProductShot({', "'studio'"],
   customize: ['src/app/api/orders/pi-edits/regenerate-image/route.ts', 'callFal({', "'pi_customize'"],
   quotation: ['src/app/api/quotations/picture/route.ts', 'callFal({', "'quotation_clean' : 'quotation_change'"],
+  hotelCatalog: ['src/app/api/image-editor/catalog/collections/[id]/generate/route.ts', 'callFal({', "'hotel_catalog'"],
 } as const
 
 for (const [name, [file, paid, tool]] of Object.entries(ROUTES)) {

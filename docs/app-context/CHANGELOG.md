@@ -4,6 +4,17 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+## 2026-12-03 — Image Editor: Hotel Catalog, step 1: collections and the king bed (PR #1098; migration `20270907000000_hotel_catalog_collections.sql` APPLIED 2026-12-03 09:34 IST, after a verified full backup and a rolled-back rehearsal; recorded in the migration history)
+
+- **Why.** Owner, 2 Dec 2026: staff making hotel room sets by hand in AI tools could not keep the wood colour, texture and proportions the same from picture to picture. He asked for a module that makes one bed design, lets it be changed and closed, and then builds the room set from it, with no prompting. The method was proved with 9 paid pictures before any code; he said "start building" on 3 Dec.
+- **What.** Image Editor gains "Hotel Catalog" in its left menu: `/image-editor/catalog` (collections, shared with the team) and `/image-editor/catalog/[id]` (add up to 3 photographs of the real bed, "Make the bed picture", "Change this" with one plain sentence, every version kept, Lock / Unlock). The words sent to the picture model are fixed in `src/lib/hotelCatalog/catalog.ts`, and a size guide drawn from the true inches goes with them (`sizeGuide.ts`). Seven route handlers under `/api/image-editor/catalog/collections`.
+- **Owner decisions (3 Dec 2026).** Everyone who can open the Image Editor sees every collection. A catalog picture takes 2 picture credits (new wallet tool `hotel_catalog`).
+- **Database.** Two new tables (`hotel_catalog_collections`, `hotel_catalog_pictures`; row level security on, no policies, service role only), one new private bucket `hotel-catalog` with no storage policies, the existing `approve` action attached to `image_editor` (denied by default; admin role seed), and `image_credit_ledger_tool_check` widened by one value. No existing row changes.
+- **Permissions.** `create` ("Use") makes and changes pictures; the new `approve` ("Lock catalog designs") locks and unlocks. Both are ticked per person in Control Center and are dormant without `view`.
+- **Checked.** tsc, lint, the test suite; the migration rehearsed in a rolled-back transaction on the live database (see the PR). The tool's own words on three different real beds from whole factory photographs and one "Change this" (7 paid pictures, about 15 seconds each; dossier 21 section 14). **Not checked:** signed in, in a browser; `next build` (through the Vercel preview only).
+- **Not built.** Twin bed, the other room pieces, lifestyle rooms, 4K finals, spec sheets and PDF: steps 2 to 4, each on the owner's yes.
+- **Rollback.** Revert the PR. The tables, bucket and permission row can stay unused; removing them is a new later migration (the steps are in the migration's header).
+
 ## 2026-12-02 — Pricing → Training: upload our own pricing workings (PR #1094, merged as `f2d9c80b` 2026-12-02 21:48 IST, production deployment succeeded 21:50 IST; migration `20270906000000_pricing_training_workings.sql` APPLIED 2026-12-02, by 19:01 IST (after a verified backup and a rolled-back rehearsal))
 
 - **Why.** Owner, 2 Dec 2026: BOE works out prices on sheets of its own (materials and their amounts) and will keep doing so. Uploading them should teach the pricing calculator, after saying whether the amounts are with or without overhead and margin. Built from the mock-up the owner approved the same day.

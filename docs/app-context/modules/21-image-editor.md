@@ -126,3 +126,57 @@ Verified against checkout `852e0493`. Module key `image_editor`, route `/image-e
 **Traps.** Turning limits on with no allowances blocks everyone: add allowances first. Sales staff without an allowance see "not switched on for your account". The day and month follow India time (the SQL uses `Asia/Kolkata`). Deleting a user keeps their ledger rows (shown as "Former member").
 
 **Tests.** `supabase/tests/picture_wallet_pglite.mjs` (13 checks on the real migration: measure mode, pause, no allowance, monthly, daily, pool, refund, India month boundary, status, report, closed tables, bad cost, rerun), `src/lib/imageCredits/imageCredits.test.ts` (16: costs, the wallet's answers, refusal list, balance reader, the note, every paid route takes credits first), `src/app/api/image-editor/studio/routeBehaviour.test.ts` (the wallet in the real Studio route), the migration lists in `participantAndOrderTotalSecurity.test.ts`. Run the SQL suite: `node supabase/tests/picture_wallet_pglite.mjs <dir with @electric-sql/pglite installed>`.
+
+## 14. Hotel Catalog, step 1: collections and the king bed (PR #1098; migration `20270907000000` APPLIED 2026-12-03 09:34 IST, after a verified full backup and a rolled-back rehearsal)
+
+**What it is.** A second screen inside the Image Editor ("Hotel Catalog" in its left menu) for making a hotel furniture catalog without anybody writing a prompt. A **collection** is one hotel room design. Step 1 builds its bed: staff add one to three photographs of the REAL bed, press "Make the bed picture", change the picture with one plain sentence at a time ("Change this", every version kept), and an approver **locks** the version the factory can build. Later steps build the room set from the locked bed (step 2), lifestyle rooms for Business hotels and Resorts (step 3) and the catalog output with 4K finals (step 4). None of those is built; each needs the owner's yes.
+
+**Why it exists (owner, 2 Dec 2026).** Staff tried to make room sets by hand in Nano Banana and ChatGPT and the wood colour, texture and proportions drifted from picture to picture. Clients are 4 and 5 star hotels and resorts, so a catalog must look like one catalog.
+
+**How it keeps pictures consistent (the method, proved with 9 paid pictures on 2 Dec 2026 before any code).**
+1. *The real bed is the reference.* The photographs of the real bed are sent as images, so the wood and the design come from the factory, not from words.
+2. *A size guide.* A grey block model drawn from the true inches (`src/lib/hotelCatalog/sizeGuide.ts`, SVG made into a PNG with sharp) is sent as the LAST image, so proportions are not guessed. It is drawn as a standing photographer sees the set (eye level, real perspective): drawn flat, the model answered with a picture that read as a 3D render. King set: mattress 72 x 78 x 10, base 76 x 82 x 12, headboard 44 high and either 120 wide (behind both bedside tables) or 76 wide (the person chooses), one 18 x 18 x 20 bedside table each side.
+3. *Fixed words.* `bedPrompt` and `changePrompt` in `src/lib/hotelCatalog/catalog.ts` are the only words the model ever gets, with one fixed shot (off-white studio, light from the upper left, eye-level three-quarter view through a 50 mm lens, "a real photograph, not a 3D render", white linen with terracotta accents). A change adds only the person's one sentence.
+4. *A person approves.* The model still moves small details (a brass line, a notch), so nothing is final until it is locked.
+
+**Proof findings worth keeping (they decide how step 2 must work).** The same piece asked for twice drifts, so each piece must be approved ONCE on its own and that approved picture reused as the reference everywhere. A small camera change is ignored (a near copy comes back); a new view works only when the size guide is IMAGE 1 ("this is the composition") and the view is clearly different (a straight front view worked). 4K works (`resolution: '4K'` returns 4800 x 3584) and is kept for the catalog output step; step 1 works at 1K.
+
+**The tool's own words, tested (3 Dec 2026, 7 paid pictures, about 15 seconds each).** Three different real beds from whole, uncropped factory photographs (wide upholstered headboard with wings; fabric panels between round posts on legs; a herringbone wooden headboard on tapered legs) each came back faithful to the photograph, the factory floor ignored. "Remove the brass lines" changed only that. Two things to know: (1) two changes in one sentence, only one was made ("remove the brass lines and make the base 4 inches taller" removed the lines and left the base), so the screen asks for ONE change at a time; (2) the headboard choice must match the real bed: a bed with side wings made with "same width as the bed" loses its wings. The eye-level perspective guide and the photograph wording were adopted the same day after a side-by-side on two beds.
+
+**Owner decisions (3 Dec 2026).** Collections are shared with the WHOLE TEAM (everyone who can open the Image Editor sees every collection; Studio Image results stay private to their maker). A catalog picture takes 2 picture credits (wallet tool `hotel_catalog`).
+
+**Pages.** `/image-editor/catalog` (every collection as a card with its cover; "New collection" for people with Use) and `/image-editor/catalog/[id]` (the picture, all versions, the three steps, Lock / Unlock). Both sit behind the module's `ModuleGuard` and use `useCatalogSession.ts` for the profile, the grants and the bearer-token fetch.
+
+**Routes** (all under `/api/image-editor/catalog/collections`, service role, bearer token; `src/lib/hotelCatalog/server.ts` `authorizeCatalogCaller(req, need)`):
+
+| Route | Needs | Does |
+|---|---|---|
+| `GET /` | view | every collection, newest first, with a signed cover link |
+| `POST /` | create | start a collection (name, 1 to 80 characters) |
+| `GET /[id]` | view | the collection and all its pictures with signed links (1 hour) |
+| `PATCH /[id]` | approve | lock a generated bed picture of that collection, or `null` to unlock |
+| `POST /[id]/references` | create | add one photograph (raw JPEG body, shrunk in the browser, up to 3, 4 MB) |
+| `DELETE /[id]/references?picture=` | create | remove a photograph added by mistake |
+| `POST /[id]/generate` | create | `{mode:'bed', headboard}` or `{mode:'change', pictureId, instruction}`: ONE paid request, 2 credits |
+
+**Database** (migration `20270907000000_hotel_catalog_collections.sql`): `hotel_catalog_collections` (name, `locked_picture_id`, `locked_by`, `locked_at`) and `hotel_catalog_pictures` (`collection_id` on delete RESTRICT, `piece` (step 1 writes `bed_king` only; a shape check, so step 2 needs no migration for new pieces), `kind` reference / generated, `storage_path` `<collection_id>/<id>.jpg`, `parent_id`, `instruction`). Row level security ON with NO policies and browser roles revoked: only the routes read or write. Private bucket `hotel-catalog` (JPEG, 25 MB) with no storage policies. The existing action `approve` is attached to `image_editor` (denied by default, admin role seed only). `image_credit_ledger_tool_check` is widened by `'hotel_catalog'`. The migration proves all of this in a `do` block when it is applied.
+
+**Permissions.** `view` opens and reads; `create` ("Use") makes collections, adds photographs, generates and changes; `approve` (shown in Control Center as "Lock catalog designs") locks and unlocks. `create` and `approve` are dormant without `view` (`deriveImageEditorCapabilities` gained `canApprove`; the routes check `view` first through `authorizeHistoryCaller`, which now also returns `isAdmin`). Granted per person in Control Center, never by role.
+
+**Rules.**
+- A locked bed refuses everything that would change it: generate, change, add or remove a photograph (409). Unlock first.
+- Only a generated bed picture of the same collection can be locked or changed; the picture id comes from the browser and is tied to the collection inside the query.
+- One press is one provider request, never retried (`callFal`); credits are taken just before it and given back only when the provider clearly refused (`spend.refundIfNotBilled`).
+- A change sends the current picture as IMAGE 1 and the first photograph of the real bed as IMAGE 2 (true colour only).
+- The screens say nothing about providers or money; the shared `CreditNote` shows credits only, and only when limits are on.
+- Real product photographs never go into git (public repository). The proof material is on the owner's PC under `BOE-Development\temporary\hotel-catalog`.
+
+**Traps.**
+- The generate route reaches sharp, so it is named in `next.config.ts` `outputFileTracingIncludes` (guard: `src/lib/orders/sharpTracing.test.ts`). Any later catalog route that draws a guide needs the same line.
+- `hotel_catalog_pictures.collection_id` is RESTRICT: removing a collection means objects first, then picture rows, then the collection. There is no "delete collection" yet.
+- The list route reads the newest 100 collections and 2,000 pictures; add paging before a catalog outgrows that.
+- The fixed words are tuned to Nano Banana 2 (`PI_IMAGE_EDIT_MODEL`). Changing that model changes this tool too: run a bed and a change before shipping.
+
+**Tests.** `src/lib/hotelCatalog/hotelCatalog.test.ts` (16: the size guide, the fixed words, names and changes, each route's grant, locked-before-credits, ids tied to the collection, closed tables), `src/lib/permissions/imageEditor.test.ts` (`canApprove`, the Control Center label), `src/lib/imageCredits/imageCredits.test.ts` (the tool list against the newest ledger check, the generate route in the paid-door list), the migration lists in `participantAndOrderTotalSecurity.test.ts`.
+
+**Not built, on purpose.** Twin bed and the other room pieces, lifestyle rooms, 4K finals, spec sheets and PDF, deleting or renaming a collection, more than one view of the bed, an AI helper that rewrites the person's sentence.

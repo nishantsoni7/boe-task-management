@@ -1,0 +1,100 @@
+// Hotel Catalog: who may call the routes, and the few reads they share.
+//
+// SERVER ONLY. The routes act with the service role, which bypasses row level security; the two tables and the
+// bucket have no policies at all, so the checks in this file are the only door.
+//
+// WHO MAY DO WHAT (owner decision, 2026-12-03: a catalog is company work, shared with the team)
+//   view     read every collection and its pictures
+//   create   start a collection, add photographs, generate and change pictures (this spends picture credits)
+//   approve  lock and unlock a design
+// `view` is the parent gate: create and approve are dormant without it, the same rule as Studio Image
+// (see src/lib/permissions/imageEditor.ts). authorizeHistoryCaller checks `view` first for every caller.
+
+import { NextResponse } from 'next/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { hasPermission } from '@/lib/permissions/resolver'
+import { IMAGE_EDITOR_MODULE_KEY } from '@/lib/permissions/imageEditor'
+import { authorizeHistoryCaller, type Authorized, type Unauthorized } from '@/lib/imageEditor/historyServer'
+import { CATALOG_BUCKET, type CatalogCollection, type CatalogPicture } from './catalog'
+
+export const fail = (status: number, error: string, extra: Record<string, unknown> = {}) =>
+  NextResponse.json({ error, ...extra }, { status })
+
+const REFUSED = {
+  create: 'Your access can look at the Hotel Catalog but not make pictures. Ask an administrator for "Use".',
+  approve: 'Your access cannot lock or unlock a design. Ask an administrator for "Lock catalog designs".',
+}
+
+export async function authorizeCatalogCaller(
+  req: Request,
+  need: 'view' | 'create' | 'approve',
+): Promise<Authorized | Unauthorized> {
+  const auth = await authorizeHistoryCaller(req)
+  if (!auth.ok || need === 'view' || auth.isAdmin) return auth
+  if (await hasPermission(auth.svc, auth.userId, IMAGE_EDITOR_MODULE_KEY, need)) return auth
+  return { ok: false, response: fail(403, REFUSED[need]) }
+}
+
+export const LOCKED = 'This bed is locked. Unlock it before changing anything.'
+
+export const COLLECTION_COLUMNS = 'id, name, created_at, locked_picture_id, locked_by, locked_at'
+export type CollectionRow = {
+  id: string
+  name: string
+  created_at: string
+  locked_picture_id: string | null
+  locked_by: string | null
+  locked_at: string | null
+}
+
+export const PICTURE_COLUMNS = 'id, collection_id, piece, kind, storage_path, parent_id, instruction, created_at'
+export type PictureRow = {
+  id: string
+  collection_id: string
+  piece: string
+  kind: 'reference' | 'generated'
+  storage_path: string
+  parent_id: string | null
+  instruction: string | null
+  created_at: string
+}
+
+export const toCollection = (row: CollectionRow, lockedByName: string | null = null): CatalogCollection => ({
+  id: row.id,
+  name: row.name,
+  createdAt: row.created_at,
+  lockedPictureId: row.locked_picture_id,
+  lockedAt: row.locked_at,
+  lockedByName,
+})
+
+export const toPicture = (row: PictureRow, url: string | null): CatalogPicture => ({
+  id: row.id,
+  kind: row.kind,
+  parentId: row.parent_id,
+  instruction: row.instruction,
+  createdAt: row.created_at,
+  url,
+})
+
+/** One collection, or null when the id is not one. */
+export async function readCollection(svc: SupabaseClient, id: string): Promise<CollectionRow | null> {
+  const { data } = await svc.from('hotel_catalog_collections').select(COLLECTION_COLUMNS).eq('id', id).maybeSingle()
+  return (data as CollectionRow | null) ?? null
+}
+
+/** Short-lived links for private pictures, by storage path. A path that could not be signed is simply absent. */
+export async function signPaths(svc: SupabaseClient, paths: string[]): Promise<Map<string, string>> {
+  const urls = new Map<string, string>()
+  if (paths.length === 0) return urls
+  const { data, error } = await svc.storage.from(CATALOG_BUCKET).createSignedUrls(paths, 3600)
+  if (error) console.warn('[hotel-catalog] signing failed:', error.message)
+  for (const entry of data ?? []) if (entry.path && entry.signedUrl) urls.set(entry.path, entry.signedUrl)
+  return urls
+}
+
+/** A stored picture's bytes, or null when it cannot be read. */
+export async function readPicture(svc: SupabaseClient, path: string): Promise<Buffer | null> {
+  const { data, error } = await svc.storage.from(CATALOG_BUCKET).download(path)
+  return error || !data ? null : Buffer.from(await data.arrayBuffer())
+}
