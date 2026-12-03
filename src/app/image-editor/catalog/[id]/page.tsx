@@ -343,7 +343,8 @@ export default function HotelCatalogCollectionPage() {
                         {selected.instruction && <div style={{ marginTop: 2 }}>Change asked for: {selected.instruction}</div>}
                         {selected.oldSize && (
                           <div style={{ marginTop: 2, color: colors.amber, fontWeight: 600 }}>
-                            Made at an old standard size. Make a fresh {isBed ? 'bed picture' : name} to follow today&apos;s sizes.
+                            {/* One string: a text run that holds an entity lost the space after the name (Next 16.2.6, seen live). */}
+                            {`Made at an old standard size. Make a fresh ${isBed ? 'bed picture' : name} to follow today's sizes.`}
                           </div>
                         )}
                       </div>
