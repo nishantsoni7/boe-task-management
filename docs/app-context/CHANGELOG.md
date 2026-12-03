@@ -4,7 +4,7 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
-## 2026-12-03 — Image Editor: Hotel Catalog, step 1: collections and the king bed (PR open, not merged; migration `20270907000000_hotel_catalog_collections.sql` NOT APPLIED)
+## 2026-12-03 — Image Editor: Hotel Catalog, step 1: collections and the king bed (PR #1098; migration `20270907000000_hotel_catalog_collections.sql` APPLIED 2026-12-03 09:34 IST, after a verified full backup and a rolled-back rehearsal; recorded in the migration history)
 
 - **Why.** Owner, 2 Dec 2026: staff making hotel room sets by hand in AI tools could not keep the wood colour, texture and proportions the same from picture to picture. He asked for a module that makes one bed design, lets it be changed and closed, and then builds the room set from it, with no prompting. The method was proved with 9 paid pictures before any code; he said "start building" on 3 Dec.
 - **What.** Image Editor gains "Hotel Catalog" in its left menu: `/image-editor/catalog` (collections, shared with the team) and `/image-editor/catalog/[id]` (add up to 3 photographs of the real bed, "Make the bed picture", "Change this" with one plain sentence, every version kept, Lock / Unlock). The words sent to the picture model are fixed in `src/lib/hotelCatalog/catalog.ts`, and a size guide drawn from the true inches goes with them (`sizeGuide.ts`). Seven route handlers under `/api/image-editor/catalog/collections`.

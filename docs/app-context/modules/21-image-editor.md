@@ -127,7 +127,7 @@ Verified against checkout `852e0493`. Module key `image_editor`, route `/image-e
 
 **Tests.** `supabase/tests/picture_wallet_pglite.mjs` (13 checks on the real migration: measure mode, pause, no allowance, monthly, daily, pool, refund, India month boundary, status, report, closed tables, bad cost, rerun), `src/lib/imageCredits/imageCredits.test.ts` (16: costs, the wallet's answers, refusal list, balance reader, the note, every paid route takes credits first), `src/app/api/image-editor/studio/routeBehaviour.test.ts` (the wallet in the real Studio route), the migration lists in `participantAndOrderTotalSecurity.test.ts`. Run the SQL suite: `node supabase/tests/picture_wallet_pglite.mjs <dir with @electric-sql/pglite installed>`.
 
-## 14. Hotel Catalog, step 1: collections and the king bed (branch `feat/hotel-catalog-bed`, PR pending; migration `20270907000000` NOT APPLIED)
+## 14. Hotel Catalog, step 1: collections and the king bed (PR #1098; migration `20270907000000` APPLIED 2026-12-03 09:34 IST, after a verified full backup and a rolled-back rehearsal)
 
 **What it is.** A second screen inside the Image Editor ("Hotel Catalog" in its left menu) for making a hotel furniture catalog without anybody writing a prompt. A **collection** is one hotel room design. Step 1 builds its bed: staff add one to three photographs of the REAL bed, press "Make the bed picture", change the picture with one plain sentence at a time ("Change this", every version kept), and an approver **locks** the version the factory can build. Later steps build the room set from the locked bed (step 2), lifestyle rooms for Business hotels and Resorts (step 3) and the catalog output with 4K finals (step 4). None of those is built; each needs the owner's yes.
 
