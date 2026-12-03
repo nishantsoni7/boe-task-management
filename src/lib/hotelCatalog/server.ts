@@ -80,7 +80,7 @@ export const toCollection = (row: CollectionRow, lockedByName: string | null = n
   lockedByName,
 })
 
-export const toPicture = (row: PictureRow, url: string | null): CatalogPicture => ({
+export const toPicture = (row: PictureRow, url: string | null, finalUrl: string | null = null): CatalogPicture => ({
   id: row.id,
   piece: row.piece,
   locked: !!row.locked_at,
@@ -89,6 +89,7 @@ export const toPicture = (row: PictureRow, url: string | null): CatalogPicture =
   instruction: row.instruction,
   createdAt: row.created_at,
   url,
+  finalUrl,
 })
 
 /** One collection, or null when the id is not one. */

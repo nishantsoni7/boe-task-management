@@ -71,6 +71,12 @@ const nextConfig: NextConfig = {
     '/api/orders/\\[id\\]/dispatch/read-paper': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     // Hotel Catalog draws the bed's size guide (an SVG) into a PNG with sharp.
     '/api/image-editor/catalog/collections/\\[id\\]/generate': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
+    // Locking a catalog picture makes its 4K picture with sharp; the catalog PDF shrinks pictures and draws the logo.
+    '/api/image-editor/catalog/collections/\\[id\\]': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
+    '/api/image-editor/catalog/collections/\\[id\\]/pdf': [
+      './node_modules/@img/sharp-libvips-linux-x64/**/*',
+      './public/branding/boe-one-logo-horizontal.png',
+    ],
   },
 
   images: {

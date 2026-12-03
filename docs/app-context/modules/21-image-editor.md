@@ -278,6 +278,41 @@ The bedside table is not sent on its own: it is part of the bed set's picture. A
 
 **Tests.** `hotelCatalog.test.ts` is now 31: the 7 new ones cover the four rooms and their keys, every piece appearing between the two views, only locked pieces and partners, the refusals in plain words, image numbering with sizes, the same furniture lines for both looks with the room change words, and the route refusals before credits with the list count.
 
-**Not checked live at the time of writing.** The signed-in check on the trial collection follows the merge; its result is in the project memory.
+**Live check (3 Dec 2026, 12:45 IST, signed in as the owner; PR #1105 merged `2d60e11c` 12:42 IST, live 12:44 IST).** On the trial collection: the TV wall refused with "Lock the TV unit first"; with the study table locked, the Business bed wall came back in 14.9 s with only the bed set and the study table; the room was locked (that request took 11.2 s once, probably a cold start) and unlocked (0.7 s); the study table was unlocked again. Credits 292 to 290. The trial collection keeps one unlocked Business bed wall picture.
 
-**Not built, on purpose.** A third view or a bathroom, a choice of camera, a "make all four" button (each press is paid and needs a person's eye), 4K finals, spec sheets and PDF (step 4).
+**Not built, on purpose.** A third view or a bathroom, a choice of camera, a "make all four" button (each press is paid and needs a person's eye). 4K pictures and the catalog PDF: section 17.
+
+## 17. Hotel Catalog, step 4: the 4K pictures and the catalog PDF (no database change)
+
+**What it is.** Locking a piece or a room picture now also makes its **4K picture**, and the locked picture shows "Download 4K". A new card at the foot of the collection page, **Catalog PDF**, makes one PDF from the locked pictures to send to a hotel. Owner decisions (3 Dec 2026): enlarge the locked picture rather than make it again; sizes and materials on each piece's page, **no prices**; one PDF to send plus the 4K pictures downloaded on their own; paid tests yes; "you do it" for the release.
+
+**The 4K picture** (`src/lib/hotelCatalog/finals.ts`). The locked picture itself is enlarged by SeedVR (`fal-ai/seedvr/upscale/image`, already used by Studio Image: `noise_scale` 0, factor to reach a 3840 long side, PNG back), then resized to the exact shape of the locked picture and saved as a JPEG (quality 92) at `<collection>/final/<picture id>.jpg` in the same private bucket. A picture has a 4K version when that file exists: no table changes. About $0.01 a picture, so **no picture credits** are taken. Made once: a picture that already has one is not sent again.
+- It runs inside the lock request (`PATCH /[id]`, now `maxDuration` 60), AFTER the lock is saved. If it fails, the lock stands and the page says so; "Make the 4K picture" locks the same picture again, which makes only the missing 4K picture.
+- Why resize after: SeedVR rounds its output to its own sizes (1200 x 896 at x3.2 came back 3840 x 2880, not 3840 x 2867). Stretching it back matched the original best of three ways tried, so proportions never change.
+- Pictures locked before this change have no 4K picture until someone presses "Make the 4K picture".
+
+**The catalog PDF** (`src/lib/hotelCatalog/catalogPdf.ts`, `POST /[id]/pdf`, needs "Use"). A4 landscape, drawn with PDFKit like the quotation PDF: a cover (the first locked room picture, or the bed, with the title and the logo), one page per locked room picture, one page per locked piece (the picture beside its rows), and a back page with BOE's address, phone, email and website. Piece rows (`specRows`): size W x D x H in inches and cm (from `pieces.ts`; the two bed sets give their mattress and bedside sizes instead), seat height where there is one, the pantry unit's details, "Solid wood and plywood with wood veneer", and the finish line typed on the card (left out when empty). Each picture's 4K version is used when it exists, else the locked picture.
+- The person types the cover title (the collection's name by default, up to 80 characters) and one finish line (up to 160).
+- Refused until the king bed is locked (409), before any picture is read. Pieces and rooms that are not locked are left out; the card lists them first.
+- **Size:** the PDF is answered directly and not stored, so it must stay under Vercel's response limit (about 4.5 MB). `buildCatalogPdf` puts the pictures in at 1800 px (quality 82) and steps down (1500/76, 1200/70, 1000/64) only if the file would pass 4.2 MB. The full sample (4 rooms, 14 pieces) was 1.95 MB at the first step and took about a second.
+- No provider call, no picture credits.
+
+**Tested before shipping (3 Dec 2026, the owner's yes; about Rs 6).** Six pictures enlarged with the test script (four pieces, two rooms): 24-28 s each including the download of a 12-14 MB PNG, no failures; wood grain, fabric and edges sharper than plain resizing, design unchanged. A sample PDF was made by this code from the step 2 and 3 test pictures and sent to the owner.
+
+**Routes** (changes to the tables above).
+
+| Route | Needs | Does |
+|---|---|---|
+| `GET /[id]` | view | a locked picture also carries `finalUrl` (a one-hour download link named "<collection> - <piece> 4K.jpg") once its 4K picture exists |
+| `PATCH /[id]` | approve | after a lock, makes that picture's 4K picture; answers `{ok, finalError}` |
+| `POST /[id]/pdf` | create | `{title, finish}` → the PDF file |
+
+**Known limits.**
+- The 4K picture makes the lock take about 25-30 s instead of under a second.
+- Unlocking a picture leaves its 4K file in the bucket (small; nothing shows it).
+- Assumed sizes the owner has not confirmed (single mattress, study chair, lounge chair, pantry unit, sofa) are printed in the PDF as they are in `pieces.ts`.
+- The 4K step was tested with the test script, not through the app, before the merge; the live check is the first run through the route.
+
+**Tests.** `finalsAndPdf.test.ts` (6): the 4K size and factor, the download name, each piece's rows (no price anywhere), the PDF's page count and size limit, the lock route making the 4K picture only after saving with one paid call and no credits, the PDF route's grant and refusal order, and `next.config.ts` shipping sharp and the logo for both routes.
+
+**Not built, on purpose.** A print PDF at 4K (the owner chose one PDF to send), prices, product codes, a ZIP of all 4K pictures, a PDF kept in storage.

@@ -6,7 +6,7 @@ How to read the columns: **Served** is `static` (a file from the edge), `prepare
 
 ## Summary
 
-- Pages: 225; source files read: 1852.
+- Pages: 225; source files read: 1855.
 - Served: 184 static, 40 prepared and cached, 1 by a server function on every open.
 - Client pages: 155; pages that read data without the shared query cache: 64 of 204.
 - Reads with no limit: 347 in 63 pages; fetch-all loops in 35 pages; select("*") in 10; polling in 55. (Pages import their module shell directly, so "own code" and these counts include the shell: compare pages of one module with each other, not across modules.)
@@ -20,7 +20,7 @@ How to read the columns: **Served** is `static` (a file from the edge), `prepare
 | `/finance` | static | client | 1306 KB / 138 | 106 (53/49/4) | 3 | 28 | 10 | 2 | - |
 | `/tasks/[id]` | prepared | client | 734 KB / 74 | 93 (32/50/11) | 1 | 10 | 5 | - | - |
 | `/quotations/[id]` | prepared | server | 1199 KB / 132 | 90 (8/73/9) | 33 | 3 | - | 1 | - |
-| `/pricing/training/[id]` | prepared | server | 311 KB / 40 | 78 (1/72/5) | 6 | - | - | - | - |
+| `/pricing/training/[id]` | prepared | server | 312 KB / 40 | 78 (1/72/5) | 6 | - | - | - | - |
 | `/finance/payments-to-verify` | static | client | 1326 KB / 141 | 74 (31/39/4) | 3 | 19 | 9 | 2 | - |
 | `/finance/received` | static | client | 1326 KB / 141 | 74 (31/39/4) | 3 | 19 | 9 | 2 | - |
 | `/sales/board` | static | client | 712 KB / 60 | 72 (1/70/1) | 5 | - | - | - | - |
@@ -138,7 +138,7 @@ How to read the columns: **Served** is `static` (a file from the edge), `prepare
 | `/handover/[id]` | prepared | client | 183 KB / 29 | 14 (2/11/1) | 2 | - | - | 1 | - |
 | `/image-editor` | static | client | 131 KB / 24 | 8 (1/0/7) | - | - | - | - | - |
 | `/image-editor/catalog` | static | client | 96 KB / 19 | 1 (1/0/0) | - | - | - | - | - |
-| `/image-editor/catalog/[id]` | prepared | client | 135 KB / 25 | 2 (1/0/1) | - | - | - | - | - |
+| `/image-editor/catalog/[id]` | prepared | client | 140 KB / 25 | 2 (1/0/1) | - | - | - | - | - |
 | `/image-editor/usage` | static | client | 80 KB / 17 | 1 (1/0/0) | - | - | - | - | - |
 | `/inventory` | static | server | 142 KB / 31 | 12 (4/8/0) | 3 | - | - | - | - |
 | `/inventory/[id]` | prepared | server | 156 KB / 32 | 12 (4/8/0) | 5 | - | - | - | - |
@@ -212,7 +212,7 @@ How to read the columns: **Served** is `static` (a file from the edge), `prepare
 | `/pricing/logic` | static | server | 192 KB / 29 | 30 (1/25/4) | 5 | - | - | - | - |
 | `/pricing/standards` | static | server | 143 KB / 25 | 30 (1/25/4) | 3 | - | - | - | - |
 | `/pricing/training` | static | server | 137 KB / 25 | 30 (1/25/4) | 2 | - | - | - | - |
-| `/pricing/training/[id]` | prepared | server | 311 KB / 40 | 78 (1/72/5) | 6 | - | - | - | - |
+| `/pricing/training/[id]` | prepared | server | 312 KB / 40 | 78 (1/72/5) | 6 | - | - | - | - |
 | `/pricing/training/upload` | static | server | 268 KB / 35 | 30 (1/25/4) | 3 | - | - | - | - |
 | `/pricing/woods` | static | server | 176 KB / 30 | 30 (1/25/4) | 9 | - | - | - | - |
 | `/q/[token]` | prepared | server | 184 KB / 26 | 44 (1/42/1) | 9 | - | - | - | - |
@@ -220,7 +220,7 @@ How to read the columns: **Served** is `static` (a file from the edge), `prepare
 | `/quotations` | static | server | 400 KB / 58 | 41 (2/39/0) | 7 | 1 | - | 1 | - |
 | `/quotations/[id]` | prepared | server | 1199 KB / 132 | 90 (8/73/9) | 33 | 3 | - | 1 | - |
 | `/quotations/[id]/print` | prepared | server | 100 KB / 16 | 3 (0/3/0) | 9 | - | - | - | - |
-| `/quotations/learning` | static | server | 180 KB / 34 | 15 (1/13/1) | 8 | - | - | 1 | - |
+| `/quotations/learning` | static | server | 181 KB / 34 | 15 (1/13/1) | 8 | - | - | 1 | - |
 | `/quotations/learning/[id]` | prepared | server | 84 KB / 21 | 9 (1/8/0) | 3 | - | - | 1 | - |
 | `/quotations/learning/new` | static | server | 205 KB / 35 | 10 (1/9/0) | 3 | - | - | 1 | - |
 | `/quotations/reports` | static | server | 136 KB / 23 | 3 (1/2/0) | 4 | - | - | 1 | - |
