@@ -1,0 +1,77 @@
+'use client'
+
+// "Add to follow-up" on Task Detail and the task preview drawer. Draws nothing without the grant.
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useCanUseFollowUps } from '@/hooks/useCanUseFollowUps'
+import { addFollowUp, loadFollowUps, type FollowUpBook } from '@/lib/followUps/followUpsData'
+import { EMPTY_PICK, PersonPicker, toChoice, type PickerValue } from './PersonPicker'
+import { Sheet } from './Sheet'
+import styles from './followUps.module.css'
+
+type TaskRef = { id: string; title: string; assigned_to?: string | null; created_by?: string | null }
+
+export function AddToFollowUp({ task, userId }: { task: TaskRef; userId: string | null | undefined }) {
+  const allowed = useCanUseFollowUps()
+  const queryClient = useQueryClient()
+  const [book, setBook] = useState<FollowUpBook | null>(null)
+  const [open, setOpen] = useState(false)
+  const [title, setTitle] = useState('')
+  const [pick, setPick] = useState<PickerValue>(EMPTY_PICK)
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (!allowed) return null
+
+  const start = async () => {
+    setOpen(true); setBook(null); setMessage(''); setTitle(task.title)
+    try {
+      const loaded = await loadFollowUps()
+      // The other person on the task: its assignee, or whoever created it when the task is mine.
+      const other = task.assigned_to !== userId ? task.assigned_to : task.created_by
+      const box = loaded.people.find(p => p.user_id === other)
+      setPick(box ? { key: `p:${box.id}`, name: '' }
+        : other && other !== userId && loaded.team.some(p => p.id === other) ? { key: `u:${other}`, name: '' } : EMPTY_PICK)
+      if (loaded.items.some(i => i.task_id === task.id && !i.done_at)) setMessage('This task is already in your follow-ups.')
+      setBook(loaded)
+    } catch {
+      setMessage('Follow-ups could not be loaded. Close and try again.')
+    }
+  }
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const choice = book && toChoice(pick, book.team)
+    if (!choice) { setMessage('Choose who it is with.'); return }
+    if (!title.trim() || busy) return
+    setBusy(true)
+    try {
+      await addFollowUp(choice, title, task.id)
+      await queryClient.invalidateQueries({ queryKey: ['follow-ups'] })
+      setOpen(false)
+    } catch {
+      setMessage('That did not save. Try again.')
+    }
+    setBusy(false)
+  }
+
+  return (
+    <>
+      <button type="button" className={styles.taskButton} onClick={() => void start()}>Add to follow-up</button>
+      {open && (
+        <Sheet label="Add to follow-up" onClose={() => setOpen(false)}>
+          <h2>Add to follow-up</h2>
+          {message && <p role="status">{message}</p>}
+          <form onSubmit={save}>
+            <label className={styles.label} htmlFor="fu-title">What to follow up</label>
+            <textarea id="fu-title" className={styles.field} maxLength={300} value={title} onChange={e => setTitle(e.target.value)} />
+            <div className={styles.chips}>
+              {book && <PersonPicker value={pick} onChange={setPick} people={book.people} team={book.team} />}
+              <button type="submit" className={styles.solid} disabled={!book || busy}>Add</button>
+              <button type="button" className={styles.pill} onClick={() => setOpen(false)}>Cancel</button>
+            </div>
+          </form>
+        </Sheet>
+      )}
+    </>
+  )
+}

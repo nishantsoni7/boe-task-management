@@ -10,6 +10,7 @@ import { createClient } from '@/lib/supabase/client'
 import { MultilineText } from '@/components/ui/MultilineText'
 import { ExpandableText } from '@/components/ui/ExpandableText'
 import { CheckCircle } from 'lucide-react'
+import { AddToFollowUp } from '@/components/followUps/AddToFollowUp'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -568,6 +569,7 @@ export function TaskDetailPanel({ task, userMap, onClose, onOpenFullPage, fullPa
                 3. It says "Opening task…" and ignores repeat activation until
                    the task page takes over and this drawer unmounts with it.
               Enter activates it like any link; a modified click opens a tab. */}
+          {task.task_type !== 'quotation_request' && <AddToFollowUp task={task} userId={currentUserId} />}
           {fullPageHref ? (
             <Link
               href={fullPageHref}
