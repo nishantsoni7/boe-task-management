@@ -4,7 +4,7 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
-## 2026-12-03 — Image Editor: Hotel Catalog, step 2: the room pieces, made from the locked bed (PR pending; migration `20270908000000_hotel_catalog_piece_locks.sql` NOT APPLIED yet, rehearsed on the live database inside a rolled-back transaction 2026-12-03)
+## 2026-12-03 — Image Editor: Hotel Catalog, step 2: the room pieces, made from the locked bed (PR #1102; migration `20270908000000_hotel_catalog_piece_locks.sql` APPLIED 2026-12-03 11:29 IST, after a verified full backup and a rolled-back rehearsal; recorded in the migration history)
 
 - **Why.** Owner, 3 Dec 2026: "Yes, start step 2". Step 1 made and locked one king bed per collection; a hotel room needs the whole set in the same wood and look.
 - **What.** The collection page gains a row of 14 pieces: the king bed and 13 room pieces (twin beds, bedside table, study table, study chair, wardrobe, lounge chair, coffee table, round coffee table, bench, luggage rack, pantry unit, TV unit, sofa). With the king bed LOCKED, each piece is made with one press from the locked bed picture, a photograph of the real bed and its own size guide; changed one sentence at a time; and locked on its own. Fixed words and sizes live in `src/lib/hotelCatalog/pieces.ts`. Same 2 credits a picture, one request, never retried.

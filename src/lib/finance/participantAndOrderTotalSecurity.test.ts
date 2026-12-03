@@ -1414,7 +1414,7 @@ describe('the applied migrations are frozen', () => {
       '20270906000000_pricing_training_workings.sql',
       // Image Editor: Hotel Catalog collections (two new service-role-only tables, one new private bucket with no policies, the existing `approve` action attached to image_editor, the picture credit ledger's tool list widened by one value; no row changes; APPLIED 2026-12-03 09:34 IST).
       '20270907000000_hotel_catalog_collections.sql',
-      // Image Editor: Hotel Catalog room pieces (two new nullable columns on hotel_catalog_pictures, one check, one unique partial index: one locked picture per collection and piece; no row changes; NOT APPLIED yet).
+      // Image Editor: Hotel Catalog room pieces (two new nullable columns on hotel_catalog_pictures, one check, one unique partial index: one locked picture per collection and piece; no row changes; APPLIED 2026-12-03 11:29 IST).
       '20270908000000_hotel_catalog_piece_locks.sql',
     ])
   })
@@ -2041,7 +2041,7 @@ describe('the applied migrations are frozen', () => {
       '20270906000000_pricing_training_workings.sql',
       // Image Editor: Hotel Catalog collections (two new service-role-only tables, one new private bucket with no policies, the existing `approve` action attached to image_editor, the picture credit ledger's tool list widened by one value; no row changes; APPLIED 2026-12-03 09:34 IST).
       '20270907000000_hotel_catalog_collections.sql',
-      // Image Editor: Hotel Catalog room pieces (two new nullable columns on hotel_catalog_pictures, one check, one unique partial index: one locked picture per collection and piece; no row changes; NOT APPLIED yet).
+      // Image Editor: Hotel Catalog room pieces (two new nullable columns on hotel_catalog_pictures, one check, one unique partial index: one locked picture per collection and piece; no row changes; APPLIED 2026-12-03 11:29 IST).
       '20270908000000_hotel_catalog_piece_locks.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been

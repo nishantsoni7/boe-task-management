@@ -183,7 +183,7 @@ Verified against checkout `852e0493`. Module key `image_editor`, route `/image-e
 
 **Not built, on purpose.** Lifestyle rooms, 4K finals, spec sheets and PDF, deleting or renaming a collection, more than one view of the bed, an AI helper that rewrites the person's sentence. (The twin beds and the other room pieces are section 15.)
 
-## 15. Hotel Catalog, step 2: the room pieces, made from the locked bed (PR pending; migration `20270908000000` NOT APPLIED yet, rehearsed on the live database inside a rolled-back transaction 2026-12-03)
+## 15. Hotel Catalog, step 2: the room pieces, made from the locked bed (PR #1102; migration `20270908000000` APPLIED 2026-12-03 11:29 IST, after a verified full backup (295 tables, 480,464 rows, 0 errors) and a rolled-back rehearsal; recorded in the migration history)
 
 **What it is.** The collection page gains a row of the 14 pieces of the room set: the king bed (section 14, unchanged) and 13 room pieces. Once the king bed is LOCKED, each room piece is made with one press ("Make the study table"), changed with one plain sentence at a time, and locked on its own by an approver. Every version is kept. Nobody writes a prompt.
 
