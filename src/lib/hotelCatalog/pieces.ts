@@ -76,7 +76,7 @@ export const PIECES: readonly Piece[] = [
       [0, 0, seat - 4, w, d - 2, 4], [0, d - 2, seat - 4, w, 2, h - seat + 4],
       [0, 0, 0, 2, 2, seat - 4], [w - 2, 0, 0, 2, 2, seat - 4], [0, d - 2, 0, 2, 2, seat - 4], [w - 2, d - 2, 0, 2, 2, seat - 4],
     ],
-    words: (_, { study_chair: { w, d, h, seat } }) => `A hotel study chair with a seat height of ${seat} inches, about ${w} inches wide, ${d} inches deep and ${h} inches high. A solid-wood frame with four straight square legs with eased edges and no arms. A fixed upholstered seat pad and a slightly reclined upholstered back panel. No drawer, no pull and no slot anywhere: under the seat is only the plain frame. The block model shows the outer size and the seat height only.`,
+    words: (_, { study_chair: { w, d, h, seat } }) => `A hotel study chair with a seat height of ${seat} inches, about ${w} inches wide, ${d} inches deep and ${h} inches high. A solid-wood frame with no arms. Four solid-wood legs that TAPER gently from about 1.75 inches square under the seat to about 1.1 inches at the floor, tapered on the two inside faces only so the outside faces stay straight and vertical, with eased edges and a small chamfer at each foot. The back legs rise into the back frame and lean back very slightly. Not boxy, not turned, no carving. A fixed upholstered seat pad and a slightly reclined upholstered back panel. No drawer, no pull and no slot anywhere: under the seat is only the plain frame. The block model shows the outer size and the seat height only.`,
   },
   {
     key: 'wardrobe', label: 'Wardrobe',
@@ -163,8 +163,10 @@ export function sizeText(piece: Piece, sizes: Sizes): string {
 export const cameraOf = (piece: Piece, boxes: readonly Box[]): Camera =>
   piece.bedSet ? { ...BED_CAMERA, lookAt: [Math.max(...boxes.map(b => b[0] + b[3])) / 2, 42, 15] } : pieceCamera(boxes)
 
+// Owner, 3 Dec 2026: a chair turned away from the light came back with a dull front, so the front faces the light;
+// then the pictures looked too bright and flat, so the light is a directional key with soft shade, not an even wash.
 const PIECE_SHOT =
-  'Professional studio catalogue photograph of this ONE piece alone. Seamless off-white studio background, soft diffused light from the upper left, soft natural contact shadow on the floor, three-quarter view, camera at about chest height, real camera perspective with natural converging lines, 85 mm lens, the whole piece sharp, centred and fully inside the frame. It must read as a real photograph taken in a studio, not a 3D render: true fabric weave, fine open wood pores, soft light falloff across the floor. Nothing else in the picture: no props, no people, no text, no logo, no watermark. Photorealistic, natural colours.'
+  'Professional studio catalogue photograph of this ONE piece alone. Seamless off-white studio background, soft directional key light from the upper left with a gentle fill from the right, so the piece shows natural light and shadow: the faces toward the light are lit, the faces turned away fall into soft shade, wood grain and upholstery keep their depth; not flat, not washed out, not over-bright, true mid-tone exposure, soft natural contact shadow on the floor, three-quarter view with the FRONT of the piece turned toward the light (the seat and backrest of a chair or sofa, the doors and drawers of a cabinet, the top of a table), so the front is well lit and never in dark shadow, camera at about chest height, real camera perspective with natural converging lines, 85 mm lens, the whole piece sharp, centred and fully inside the frame. It must read as a real photograph taken in a studio, not a 3D render: true fabric weave, fine open wood pores, soft light falloff across the floor. Nothing else in the picture: no props, no people, no text, no logo, no watermark. Photorealistic, natural colours.'
 
 const DESIGN =
   // Tuned on 13 paid pictures (3 Dec 2026). The first wording let the model add a brass line to almost every piece,
