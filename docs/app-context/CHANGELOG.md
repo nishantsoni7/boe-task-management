@@ -4,7 +4,9 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
-## 2026-12-03 — Vercel: cheaper builds (PR #1099, pending; no SQL, no app code)
+**From 3 Dec 2026 a new entry is its own file in `changelog/` (`YYYY-MM-DD-short-name.md`), so two pull requests never edit the same lines. This file is the archive up to that date: add nothing here.**
+
+## 2026-12-03 — Vercel: cheaper builds (PR #1099, merged as `0caf64b3` 2026-12-03 11:08 IST, production build succeeded 11:10 IST; no SQL, no app code)
 
 - **Why.** Owner, 3 Dec 2026: the Vercel invoice for 2 Nov to 2 Dec charged $61.32 for Build CPU Minutes. Measured cause: 1,538 builds in the month (1,021 preview, 517 production), about 3 minutes each on 4 vCPUs; 193 of the 517 merges changed documents only; 108 s of a 165 s build was a type check that CI already runs.
 - **What.** (1) Vercel setting, changed by hand on 3 Dec: Build Machine Elastic (4 vCPU) -> **Basic** (2 vCPU). (2) `next.config.ts`: on Vercel only, `next build` skips its type check; the required CI job `verify` still runs `npx tsc --noEmit`. (3) `vercel.json` `ignoreCommand` -> `scripts/vercel-ignore-build.sh`: no build when nothing outside `docs/` and `*.md` changed. (4) Owner decision, 3 Dec 2026: **no preview build unless he asks** (he rarely opens one; 1,005 of the month's 1,514 builds were previews). A commit message containing `[preview]` asks for one.

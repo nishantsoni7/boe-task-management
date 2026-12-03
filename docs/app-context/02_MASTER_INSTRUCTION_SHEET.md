@@ -92,16 +92,21 @@ git worktree add -b <type>/<short-name> "$env:USERPROFILE\BOE-Development\worktr
 - Do not leave test fixtures in production: live-DB tests create `@example.invalid` users — use the cleanup helpers, never ad-hoc inserts.
 - Destructive SQL (drop/truncate/delete) is blocked by the permission classifier from the shell; write it via the Write tool to a file, and the owner decides.
 
-## 6. Phase 6 — Verify (all of it, from a clean state)
+## 6. Phase 6 — Verify
+
+Each check runs once, in the cheapest place that can run it (owner, 3 Dec 2026: no duplicate steps).
+
+**On this PC, before pushing:**
 
 ```bash
-npx tsc --noEmit
-npm run lint            # baseline is 0 errors / 0 warnings
-npm test                # tsx --test; baseline is 0 failures. Run ONE suite at a time.
-npm run permissions:check   # fails on drift between code and DB permission seed
-npm run build           # next build (CI-equivalent; ES2017 regex-flag issues show only here)
-node scripts/generate-app-inventory.mjs     # refresh APP_INVENTORY.generated.md
+npm run test:file -- <the test files for what you changed>   # plus every test that NAMES a changed component: git grep -l <Name> -- "*.test.*"
+npm run permissions:check   # only when permissions changed: fails on drift between code and DB permission seed
+node scripts/generate-app-inventory.mjs     # refresh APP_INVENTORY.generated.md (changes only when routes, tables, functions, migrations or env names change)
 ```
+
+**On GitHub (free, the required gate):** the CI job `verify` runs `npx tsc --noEmit`, `npm run lint` (baseline 0 errors / 0 warnings) and the whole `npm test` (baseline 0 failures) on every pull request and on every push to `main`. Do not repeat the three locally as a routine; run one locally only to chase a red CI run, one heavy check at a time.
+
+**On Vercel:** no preview build unless the owner asks for one (a commit message containing `[preview]`). The production build after the merge is the only `next build` (ES2017 regex-flag issues show only there). Do not run `npm run build` locally as a routine. A failed production build leaves the previous deployment live.
 
 - A passing source-text test is not proof of behavior; exercise the real path (route test, executed migration rehearsal, signed-in check) and state exactly what was and was not verified.
 - A route move can silently break a query-string contract that a string test still passes — re-read callers after moving anything.
@@ -114,7 +119,7 @@ A change is not done until the knowledge is updated **in the same pull request**
 1. The affected `docs/app-context/modules/NN-*.md` dossier: status, routes, tables/RPCs, rules, decisions, traps, tests, open items.
 2. `docs/app-context/01_APP_CONTEXT.md` module table row (status + last-changed PR).
 3. Regenerate `APP_INVENTORY.generated.md` (`node scripts/generate-app-inventory.mjs`).
-4. Append to `docs/app-context/CHANGELOG.md` (date, PR, what, migration versions, apply state, rollback).
+4. Add **a new file** in `docs/app-context/changelog/` named `YYYY-MM-DD-short-name.md` (date, PR, what, migration versions, apply state, rollback). Never edit `CHANGELOG.md` (the archive up to 3 Dec 2026): one file per change is what keeps two pull requests from colliding.
 5. If a platform-wide convention changed, update `docs/BOE Master Context/*` and this sheet.
 6. Update the project memory index (`MEMORY.md`) and the module's memory file with: PR number + merge SHA, migration versions + **apply state**, new traps, remaining owner steps.
 
@@ -122,13 +127,13 @@ A change is not done until the knowledge is updated **in the same pull request**
 
 Follow in order; stop at any failure:
 
-1. Open the PR (squash/rebase only; main requires the Vercel check, 0 approvals). Bind it to the session and read CI; fix red CI before anything else.
+1. Open the PR (squash/rebase only; main requires the `Vercel` and `verify` checks, 0 approvals). Push once, when the change is complete. A pull request does **not** have to be up to date with `main` (since 3 Dec 2026): re-sync only when GitHub reports a real conflict. Bind it to the session and read CI; fix red CI before anything else.
 2. **Migrations first:** if the PR has a migration, prove it can apply (§6), then ask the owner to apply it (`supabase db push --dry-run` first; only the intended file may be pending). Confirm with `supabase migration list --linked` that `remote` is populated.
 3. Ask the owner for the go-ahead to merge. Merge = production deploy.
-4. After merge: confirm the Production deployment succeeded (GitHub deployments API, or the bundle grep recipe in memory `reference_production_deploy_verification`).
+4. After merge: confirm the Production deployment succeeded (GitHub deployments API, or the bundle grep recipe in memory `reference_production_deploy_verification`) and that the `verify` run on the merge commit on `main` is green. A docs-only merge makes no deployment: that is correct. A red `verify` on `main` means two changes that were each green do not work together: fix forward at once.
 5. **No backup step.** Do not run `backup-all.mjs` after a merge (owner's decision, 2026-11-01): the 9:30 pm task covers everything merged that day, so tell the owner the backup goes with tonight's run. The code is already off this laptop: the GitHub Action "Backup on merge" mirrors every push to `main` to the private repo; check it is green on the merge commit.
 6. Update `main` in the primary checkout, remove the finished worktree (clean it first; delete the `node_modules` junction before `git worktree remove`).
-7. Update memory + `CHANGELOG.md` with the merge SHA.
+7. Update the project memory with the merge. **No separate "Docs: merged and live" pull request** (owner, 3 Dec 2026: 193 of them in November 2026, each with its own check and merge). The merge commit and time are in git; anything learned only after the merge (seen live, owner confirmed, a migration applied later) goes to memory and into the next pull request that touches the module.
 
 ## 9. Backup duties (details in `03_BACKUP_AND_RECOVERY.md`)
 
