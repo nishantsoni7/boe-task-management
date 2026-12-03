@@ -4,6 +4,8 @@ Newest first. One entry per merged change that alters behavior, schema, process 
 
 Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 
+**From 3 Dec 2026 a new entry is its own file in `changelog/` (`YYYY-MM-DD-short-name.md`), so two pull requests never edit the same lines. This file is the archive up to that date: add nothing here.**
+
 ## 2026-12-03 — Image Editor: Hotel Catalog, step 2: the room pieces, made from the locked bed (PR #1102, merged as `c7b962e5` 2026-12-03 11:37 IST, production deployment succeeded 11:39 IST; migration `20270908000000_hotel_catalog_piece_locks.sql` APPLIED 2026-12-03 11:29 IST, after a verified full backup and a rolled-back rehearsal; recorded in the migration history)
 
 - **Why.** Owner, 3 Dec 2026: "Yes, start step 2". Step 1 made and locked one king bed per collection; a hotel room needs the whole set in the same wood and look.
@@ -13,7 +15,7 @@ Format: `YYYY-MM-DD · PR · what · migrations (version → apply state)`
 - **Live check (3 Dec 2026, 11:40 IST, signed in as the owner).** On the trial collection: a room piece is refused until the bed is locked; bed locked; bedside table made in 15.7 s (a cube with a drawer and an open niche, the bed's wood, no brass line, no legs); locked and unlocked; study table made in 14.7 s; the list card reads "Bed locked, 0 of 13 room pieces locked". Credits 296 to 292.
 - **Good to know.** Sizes the owner did not give are assumed and listed in dossier 21 section 15 (single mattress 42 x 78, study chair, lounge chair, pantry unit 24 x 22 x 34, sofa depth and height). Unlocking the king bed does not unlock the pieces made from it. A very small change ("make the legs thicker") can come back unchanged.
 
-## 2026-12-03 — Vercel: cheaper builds (PR #1099, pending; no SQL, no app code)
+## 2026-12-03 — Vercel: cheaper builds (PR #1099, merged as `0caf64b3` 2026-12-03 11:08 IST, production build succeeded 11:10 IST; no SQL, no app code)
 
 - **Why.** Owner, 3 Dec 2026: the Vercel invoice for 2 Nov to 2 Dec charged $61.32 for Build CPU Minutes. Measured cause: 1,538 builds in the month (1,021 preview, 517 production), about 3 minutes each on 4 vCPUs; 193 of the 517 merges changed documents only; 108 s of a 165 s build was a type check that CI already runs.
 - **What.** (1) Vercel setting, changed by hand on 3 Dec: Build Machine Elastic (4 vCPU) -> **Basic** (2 vCPU). (2) `next.config.ts`: on Vercel only, `next build` skips its type check; the required CI job `verify` still runs `npx tsc --noEmit`. (3) `vercel.json` `ignoreCommand` -> `scripts/vercel-ignore-build.sh`: no build when nothing outside `docs/` and `*.md` changed. (4) Owner decision, 3 Dec 2026: **no preview build unless he asks** (he rarely opens one; 1,005 of the month's 1,514 builds were previews). A commit message containing `[preview]` asks for one.

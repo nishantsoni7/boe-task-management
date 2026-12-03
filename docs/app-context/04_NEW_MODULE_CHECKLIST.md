@@ -43,5 +43,5 @@ Use together with `02_MASTER_INSTRUCTION_SHEET.md`. Copy this list into the PR d
 
 ## F. Knowledge
 - [ ] New dossier `docs/app-context/modules/NN-<slug>.md` (template: any existing dossier — the 12 sections).
-- [ ] `01_APP_CONTEXT.md` module table updated; `APP_INVENTORY.generated.md` regenerated; `CHANGELOG.md` entry added.
+- [ ] `01_APP_CONTEXT.md` module table updated; `APP_INVENTORY.generated.md` regenerated; a new file added in `changelog/`.
 - [ ] Memory file(s) written/updated with PR, merge SHA, migration versions + apply state, traps, remaining owner steps; `MEMORY.md` index line updated.
