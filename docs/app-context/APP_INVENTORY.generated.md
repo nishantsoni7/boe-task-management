@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 225   API routes (`route.ts`): 247
-- Migrations: 523 (first `20260530_create_positions.sql`, latest `20270907000000_hotel_catalog_collections.sql`)
+- Migrations: 524 (first `20260530_create_positions.sql`, latest `20270908000000_hotel_catalog_piece_locks.sql`)
 - Tables ever created: 287 (dropped at some point: 8)   SQL functions: 1154   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -129,7 +129,7 @@
 - `src/lib/errors` — 1 source, 1 test
 - `src/lib/exhibitionLeads` — 19 source, 9 test
 - `src/lib/finance` — 60 source, 78 test
-- `src/lib/hotelCatalog` — 3 source, 1 test
+- `src/lib/hotelCatalog` — 4 source, 1 test
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 15 source, 9 test
@@ -512,7 +512,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270814000300_quotation_cards_and_briefs.sql`
 - `20270815000000_lead_contact_role_and_boq.sql`
 - `20270816000000_quotation_start_contact_role.sql`
 - `20270817000000_quotation_delete.sql`
@@ -542,6 +541,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270905000000_finance_switch_payment_bank_account.sql`
 - `20270906000000_pricing_training_workings.sql`
 - `20270907000000_hotel_catalog_collections.sql`
+- `20270908000000_hotel_catalog_piece_locks.sql`
 
 ## All SQL function names
 
