@@ -81,7 +81,7 @@ export const PIECES: readonly Piece[] = [
   {
     key: 'wardrobe', label: 'Wardrobe',
     boxes: (_, { wardrobe: { w, d, h } }) => [[0, 0, 0, w, d, 4], [0, 0, 4, w, d, h - 4]],
-    words: (_, { wardrobe: { w, d, h } }) => `A hotel wardrobe, ${w} inches wide, ${d} inches deep, ${h} inches high. A plain tall carcass. Two full-height flat doors with calm vertical veneer grain that meet at the centre, each with a slim recessed vertical finger pull instead of a handle. The carcass stands on a slightly recessed closed plinth about 4 inches high. Doors closed.`,
+    words: (_, { wardrobe: { w, d, h } }) => `A hotel wardrobe, ${w} inches wide, ${d} inches deep, ${h} inches high. A plain tall carcass. Two full-height flat doors with calm vertical veneer grain that meet at the centre. ONE shared finger pull exactly where the two doors meet: a single slim vertical recess cut into the meeting edges of both doors at hand height, half in each door. No other pull, slot, groove or handle anywhere on either door. The carcass stands on a slightly recessed closed plinth about 4 inches high. Doors closed.`,
   },
   {
     key: 'lounge_chair', label: 'Lounge chair',

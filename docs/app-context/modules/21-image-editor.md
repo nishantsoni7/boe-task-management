@@ -343,7 +343,7 @@ The bedside table is not sent on its own: it is part of the bed set's picture. A
 | `POST /collections/[id]/generate` | create | reads today's sizes BEFORE any credit is taken; a failed read refuses (never falls back to the owner's sizes); stores the sizes on the new row |
 | `POST /collections/[id]/pdf` | create | each piece's rows from its picture's own sizes |
 
-**Tested before shipping (3 Dec 2026, the owner's yes; 4 pictures, about Rs 27).** With the app's own words and guides at changed sizes (study table 60 x 30 x 30, wardrobe 48 x 24 x 84, sofa 72 wide, bench 40 x 16 x 18), each picture came back in the new proportions: wider table, wider and taller wardrobe, longer sofa, shorter bench; same wood and design. Drift seen: the wardrobe got short bar pulls instead of finger pulls. Sheet: `proof/out/sizes-test-sheet.jpg` (not in git).
+**Tested before shipping (3 Dec 2026, the owner's yes; 4 pictures, about Rs 27).** With the app's own words and guides at changed sizes (study table 60 x 30 x 30, wardrobe 48 x 24 x 84, sofa 72 wide, bench 40 x 16 x 18), each picture came back in the new proportions: wider table, wider and taller wardrobe, longer sofa, shorter bench; same wood and design. The wardrobe came back with two finger-pull slots, one per door, instead of one shared pull (first read as bar pulls; a close-up showed recessed slots). Owner, 3 Dec 2026: every wardrobe gets ONE finger pull where the two doors meet; the wardrobe words now say so and forbid any other pull. Re-tested on 2 paid pictures (36 x 22 x 72 and 48 x 24 x 84, about Rs 14): both had one shared pull. Sheet: `proof/out/sizes-test-sheet.jpg` (not in git).
 
 **Known limits.**
 - A picture can only show proportions, not true inches; a changed size shows as a changed shape.
