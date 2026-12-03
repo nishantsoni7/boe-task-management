@@ -38,6 +38,7 @@
 // /coming-soon, exactly as /finance does — and every write is re-authorized by
 // RLS in the database.
 
+import { useModuleShown } from '@/lib/moduleShown'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { colors } from '@/lib/tokens'
@@ -90,6 +91,7 @@ export default function QuickAddExpensePage() {
   const [completing, setCompleting] = useState<ExpenseDraftRow | null>(null)
   /** Remounts the form for "Add another", so every field starts clean. */
   const [formKey, setFormKey] = useState(0)
+  const shown = useModuleShown()
 
   /**
    * THE SMART SUGGESTION'S TRAINING SET, READ AFTER THE SCREEN IS UP.
@@ -281,7 +283,8 @@ export default function QuickAddExpensePage() {
             </div>
 
             <div className="boe-card" style={{ padding: '18px' }}>
-              {userId && entryMode === 'capture' && (
+              {/* Not while hidden behind the module check: these take focus when they appear. */}
+              {userId && shown && entryMode === 'capture' && (
                 <QuickCapture
                   supabase={supabase}
                   userId={userId}
@@ -289,7 +292,7 @@ export default function QuickAddExpensePage() {
                   onSaved={draft => setCaptured(draft)}
                 />
               )}
-              {userId && entryMode === 'full' && (
+              {userId && shown && entryMode === 'full' && (
                 <ExpenseForm
                   key={formKey}
                   supabase={supabase}

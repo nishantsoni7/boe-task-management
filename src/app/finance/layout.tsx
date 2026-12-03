@@ -1,4 +1,4 @@
-import ModuleGuard from '@/components/layout/ModuleGuard'
+import ModuleGuardStartsEarly from '@/components/layout/ModuleGuardStartsEarly'
 
 // Finance entry now resolves through the permission engine instead of
 // app_modules.visibility_type.
@@ -15,5 +15,5 @@ import ModuleGuard from '@/components/layout/ModuleGuard'
 // Record-level visibility is still ownership-scoped. This gate only decides
 // whether the module opens at all.
 export default function FinanceLayout({ children }: { children: React.ReactNode }) {
-  return <ModuleGuard moduleKey="finance">{children}</ModuleGuard>
+  return <ModuleGuardStartsEarly moduleKey="finance">{children}</ModuleGuardStartsEarly>
 }

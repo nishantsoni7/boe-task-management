@@ -1,5 +1,6 @@
 'use client'
 
+import { useModuleShown } from '@/lib/moduleShown'
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -229,6 +230,7 @@ function FinancePageInner() {
   // re-fire (StrictMode double-invoke, unrelated rerenders) and reopen a
   // modal the admin already closed.
   const deepLinkHandled = useRef(false)
+  const shown = useModuleShown()
 
   /**
    * The search the four badges were last counted against.
@@ -634,7 +636,8 @@ function FinancePageInner() {
   // no fatal error, no claim that the action is still available.
   useEffect(() => {
     const resolveDeepLink = async () => {
-      if (pageLoading || deepLinkHandled.current) return
+      // A link opens a window and rewrites the address, so it waits until the module check has said yes.
+      if (!shown || pageLoading || deepLinkHandled.current) return
       deepLinkHandled.current = true
 
       // ?new=1[&client=&note=] — another module asked for a new payment request
@@ -734,7 +737,7 @@ function FinancePageInner() {
     }
     resolveDeepLink()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageLoading])
+  }, [pageLoading, shown])
 
   const handleSignOut = async () => {
     await supabase.auth.signOut()

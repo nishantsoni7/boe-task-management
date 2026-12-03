@@ -1,5 +1,6 @@
 'use client'
 
+import { useModuleShown } from '@/lib/moduleShown'
 import { PriceQueue } from './PricingDesk'
 import { useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -35,6 +36,8 @@ export default function ListScreen() {
   const router = useRouter()
   const { open: openQuotation, opening } = useOpenQuotation(supabase)
   const params = useSearchParams()
+  // Not while the page is still hidden behind the module check: the box takes focus when it appears.
+  const shown = useModuleShown()
   const [scope, setScope] = useState<'mine' | 'all'>('mine')
   const [filter, setFilter] = useState<StatusFilter>('open')
   const [q, setQ] = useState('')
@@ -61,7 +64,7 @@ export default function ListScreen() {
   const openValue = useMemo(() => rows.filter(r => OPEN.includes(r.status)).reduce((t, r) => t + Number(r.value_before_gst || 0), 0), [rows])
 
   if (loading) return <LoadingScreen />
-  const showNew = params.get('new') === '1' && access.create
+  const showNew = shown && params.get('new') === '1' && access.create
   // The desk (edit + see all) and Admin may put a quotation on a salesperson's page, e.g. an Excel quotation they were sent.
   const canAssign = access.admin || (access.edit && access.view_all)
   const begin = async (c: StartChoice) => {
