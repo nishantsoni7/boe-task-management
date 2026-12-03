@@ -38,7 +38,8 @@ export async function loadFollowUps(): Promise<FollowUpBook> {
   }
 }
 
-async function personId(choice: PersonChoice): Promise<string> {
+/** The box for this choice: the one already there, or a new one. */
+export async function ensurePerson(choice: PersonChoice): Promise<string> {
   if ('personId' in choice) return choice.personId
   const db = createClient()
   const existing = must<FollowUpPerson[]>(await db.from('follow_up_people').select('id, user_id, name'))
@@ -50,12 +51,12 @@ async function personId(choice: PersonChoice): Promise<string> {
 }
 
 export async function addFollowUp(choice: PersonChoice, title: string, taskId: string | null = null): Promise<void> {
-  const person_id = await personId(choice)
+  const person_id = await ensurePerson(choice)
   must(await createClient().from('follow_up_items')
     .insert({ person_id, title: title.trim().slice(0, 300), task_id: taskId }).select('id').single())
 }
 
-export type ItemPatch = Partial<{ person_id: string; hidden_until: string | null; done_at: string | null; deleted_at: string | null }>
+export type ItemPatch = Partial<{ title: string; person_id: string; hidden_until: string | null; done_at: string | null; deleted_at: string | null }>
 
 export async function updateFollowUp(id: string, patch: ItemPatch): Promise<void> {
   must(await createClient().from('follow_up_items').update(patch).eq('id', id).select('id').single())

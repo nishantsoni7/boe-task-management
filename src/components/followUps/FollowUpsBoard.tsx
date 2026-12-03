@@ -2,33 +2,28 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Clock3, MoveRight, Play, Trash2 } from 'lucide-react'
+import { Check, Clock3, Play, Trash2 } from 'lucide-react'
 import { AppLink } from '@/components/ui/AppLink'
 import {
-  OLD_AFTER_DAYS, daysOpen, isHidden, rankPeople, returnDate, shortDate,
-  type FollowUpItem, type FollowUpPerson,
+  OLD_AFTER_DAYS, daysOpen, isHidden, keepOrder, rankPeople, returnDate, shortDate,
+  type FollowUpItem, type FollowUpPerson, type PersonChoiceRow,
 } from '@/lib/followUps/followUps'
 import {
-  addFollowUp, addFollowUpNote, loadFollowUps, updateFollowUp, type FollowUpBook, type ItemPatch,
+  addFollowUp, addFollowUpNote, ensurePerson, loadFollowUps, updateFollowUp, type FollowUpBook, type ItemPatch,
 } from '@/lib/followUps/followUpsData'
 import { istToday } from '@/lib/istDate'
-import { EMPTY_PICK, PersonPicker, toChoice, type PickerValue } from './PersonPicker'
+import { PersonSearch, choiceOf } from './PersonSearch'
+import { initials, tintOf } from './look'
 import { Sheet } from './Sheet'
 import { TalkMode, type TalkAnswer } from './TalkMode'
 import { Confetti } from './Confetti'
 import styles from './followUps.module.css'
 
 const KEY = ['follow-ups']
-const TINTS = [['#B9472E', '#F8E7E1'], ['#2F6B8A', '#E3EFF5'], ['#5B7A3A', '#EBF1E2'], ['#7A4E86', '#F1E8F4'], ['#8A6414', '#F8EFD9']]
-/** A person keeps their colour wherever they rank. */
-const tintOf = (id: string) => {
-  const [c, bg] = TINTS[[...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % TINTS.length]
-  return { '--c': c, '--bg': bg } as React.CSSProperties
-}
-const initials = (name: string) => name.split(/[\s·]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()
+const FACES = 6
 
 type Tab = 'open' | 'hidden' | 'done'
-type Open = { kind: 'detail' | 'hide' | 'move'; id: string } | null
+type Open = { kind: 'detail' | 'hide' | 'move'; id: string } | { kind: 'person' } | null
 type Toast = { text: string; undo?: () => void } | null
 
 export function FollowUpsBoard() {
@@ -39,23 +34,38 @@ export function FollowUpsBoard() {
   const [talk, setTalk] = useState<{ person: FollowUpPerson; queue: FollowUpItem[] } | null>(null)
   const [toast, setToast] = useState<Toast>(null)
   const [party, setParty] = useState(0)
-  const [title, setTitle] = useState('')
-  const [pick, setPick] = useState<PickerValue>(EMPTY_PICK)
-  const [saving, setSaving] = useState(false)
+  const [pending, setPending] = useState<FollowUpItem[]>([])
   const [drag, setDrag] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
-  const titleRef = useRef<HTMLInputElement>(null)
+  const [order, setOrder] = useState<string[]>([])
+  const [focus, setFocus] = useState<string | null>(null)
+  const adding = useRef(0)
 
   useEffect(() => {
     if (!toast) return
     const timer = setTimeout(() => setToast(null), 6000)
     return () => clearTimeout(timer)
   }, [toast])
+  const busy = !!sheet || !!talk
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (busy || e.key.toLowerCase() !== 'n' || e.ctrlKey || e.metaKey || e.altKey) return
+      if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return
+      e.preventDefault()
+      setSheet({ kind: 'person' })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [busy])
   useEffect(() => {
     if (!party) return
     const timer = setTimeout(() => setParty(0), 2500)
     return () => clearTimeout(timer)
   }, [party])
+
+  const nextOrder = data ? keepOrder(order, rankPeople(data.people, data.items).map(g => g.person.id)) : order
+  if (nextOrder.join() !== order.join()) setOrder(nextOrder)
 
   if (isPending) return <p className={styles.state}>Loading your follow-ups…</p>
   if (isError || !data) {
@@ -66,15 +76,19 @@ export function FollowUpsBoard() {
     )
   }
 
-  const { people, items, notes, taskStatus, team } = data
+  const { people, notes, taskStatus, team } = data
+  const items = [...data.items, ...pending]
   const today = istToday()
   const ranked = rankPeople(people, items, today)
   const open = ranked.flatMap(g => g.items)
   const hidden = items.filter(i => !i.done_at && isHidden(i, today)).sort((a, b) => a.hidden_until!.localeCompare(b.hidden_until!))
   const done = items.filter(i => i.done_at).sort((a, b) => b.done_at!.localeCompare(a.done_at!))
-  const doneToday = done.filter(i => istToday(new Date(i.done_at!)) === today).length
-  const percent = doneToday + open.length ? Math.round((doneToday / (doneToday + open.length)) * 100) : 100
   const top = ranked[0]?.items.length ? ranked[0] : null
+  const boxes = nextOrder.map(id => ranked.find(g => g.person.id === id)).filter(g => !!g)
+  const boxed = new Set(people.map(p => p.user_id))
+  const faces = team.filter(t => !boxed.has(t.id))
+  const personTint = (p?: FollowUpPerson) => tintOf(p?.user_id ?? p?.id ?? '')
+  const tintFor = (id: string) => personTint(people.find(p => p.id === id))
   const nameOf = (id: string) => people.find(p => p.id === id)?.name ?? ''
   const noteOf = (id: string) => notes.find(n => n.item_id === id)
   const reload = () => queryClient.invalidateQueries({ queryKey: KEY })
@@ -112,29 +126,35 @@ export function FollowUpsBoard() {
     const until = returnDate(days, today)
     void change(i, { hidden_until: until }, `Hidden until ${shortDate(until)}`)
   }
-  const move = (i: FollowUpItem, personId: string) => {
-    if (i.person_id === personId) setSheet(null)
-    else void change(i, { person_id: personId }, `Moved to ${nameOf(personId)}`)
+  const move = async (i: FollowUpItem, row: PersonChoiceRow) => {
+    setSheet(null)
+    if (row.boxId === i.person_id) return
+    let personId = row.boxId
+    if (!personId && !await run(async () => { personId = await ensurePerson(choiceOf(row)) })) return
+    await change(i, { person_id: personId! }, `Moved to ${row.name}`)
+  }
+  const moveToBox = (i: FollowUpItem, personId: string) =>
+    void move(i, { key: personId, boxId: personId, name: nameOf(personId) })
+
+  /** A face or a searched name: the box opens with the cursor in it. */
+  const startBox = async (row: PersonChoiceRow) => {
+    setSheet(null)
+    setTab('open')
+    let personId = row.boxId
+    if (!personId && !await run(async () => { personId = await ensurePerson(choiceOf(row)) })) return
+    setFocus(personId!)
   }
 
-  const add = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const choice = toChoice(pick, team)
-    if (!choice) { setToast({ text: 'Choose who it is with.' }); return }
-    if (!title.trim() || saving) return
-    setSaving(true)
-    const ok = await run(() => addFollowUp(choice, title))
-    setSaving(false)
-    if (!ok) return
-    setTitle('')
-    if (pick.key !== 'new' && !pick.key.startsWith('u:')) setToast({ text: 'Added' })
-    else { setPick(EMPTY_PICK); setToast({ text: 'Added' }) }
-    titleRef.current?.focus()
-  }
-  const addFor = (personId: string) => {
-    setPick({ key: `p:${personId}`, name: '' })
-    titleRef.current?.focus()
-    titleRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  /** The point shows at once; the line stays ready for the next one. */
+  const add = async (personId: string, title: string): Promise<boolean> => {
+    const temp: FollowUpItem = {
+      id: `tmp:${++adding.current}`, person_id: personId, task_id: null, title,
+      hidden_until: null, done_at: null, created_at: new Date().toISOString(),
+    }
+    setPending(list => [...list, temp])
+    const ok = await run(() => addFollowUp({ personId }, title))
+    setPending(list => list.filter(i => i.id !== temp.id))
+    return ok
   }
 
   const answer = (item: FollowUpItem, how: TalkAnswer, note: string) => run(async () => {
@@ -154,10 +174,12 @@ export function FollowUpsBoard() {
     const item = items.find(i => i.id === drag)
     setDrag(null); setOver(null)
     if (!item) return
+    const face = faces.find(t => `u:${t.id}` === target)
     if (target === 'done') markDone(item)
     else if (target === 'delete') remove(item)
     else if (target === 'hide') setSheet({ kind: 'hide', id: item.id })
-    else move(item, target)
+    else if (face) void move(item, { key: face.id, userId: face.id, name: face.full_name })
+    else moveToBox(item, target)
   }
   const dropZone = (target: string) => ({
     'data-over': over === target || undefined,
@@ -165,78 +187,65 @@ export function FollowUpsBoard() {
     onDrop: (e: React.DragEvent) => { e.preventDefault(); drop(target) },
   })
 
-  const selected = sheet ? items.find(i => i.id === sheet.id) : undefined
+  const selected = sheet && sheet.kind !== 'person' ? items.find(i => i.id === sheet.id) : undefined
 
   return (
     <div className={styles.wrap}>
-      <div className={styles.tabs} role="tablist">
-        {([['open', 'To discuss', open.length], ['hidden', 'Hidden', hidden.length], ['done', 'Done', done.length]] as const).map(([key, label, count]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label} {count}</button>
-        ))}
+      <div className={styles.top}>
+        <div className={styles.tabs} role="tablist">
+          {([['open', 'To discuss', open.length], ['hidden', 'Hidden', hidden.length], ['done', 'Done', done.length]] as const).map(([key, label, count]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label} {count}</button>
+          ))}
+        </div>
+        <button type="button" className={styles.solid} onClick={() => setSheet({ kind: 'person' })}>+ Person <kbd>N</kbd></button>
       </div>
 
       {tab === 'open' && (
         <>
-          <section className={styles.hero}>
-            <div className={styles.ring} style={{ '--p': percent } as React.CSSProperties}>
-              <span>{doneToday}/{doneToday + open.length}<small>done today</small></span>
-            </div>
-            <div className={styles.who}>
-              {top ? (
-                <>
-                  <small>TALK TO FIRST</small>
-                  <h2>{top.person.name}</h2>
-                  <p>{top.items.length} {top.items.length === 1 ? 'point' : 'points'} waiting, oldest {daysOpen(top.items[0], today)} days</p>
-                </>
-              ) : (
-                <>
-                  <h2>{items.length ? 'All clear 🎉' : 'Start your list'}</h2>
-                  <p>{items.length ? 'Nothing left to follow up.' : 'Add the first thing you want to raise with someone.'}</p>
-                </>
-              )}
-            </div>
-            {top && (
+          {top && (
+            <section className={styles.next}>
+              <p><b>Talk to {top.person.name} first</b> <small>{top.items.length} {top.items.length === 1 ? 'point' : 'points'} waiting</small></p>
               <button type="button" className={styles.go} onClick={() => setTalk({ person: top.person, queue: top.items })}>
-                <Play size={18} /> Start the talk
+                <Play size={16} /> Start
               </button>
-            )}
-          </section>
+            </section>
+          )}
 
-          <form className={styles.quick} onSubmit={add}>
-            <input ref={titleRef} aria-label="What do you need to follow up?" placeholder="What do you need to follow up?"
-              maxLength={300} value={title} onChange={e => setTitle(e.target.value)} />
-            <PersonPicker value={pick} onChange={setPick} people={people} team={team} />
-            <button type="submit" className={styles.solid} disabled={saving || !title.trim()}>Add</button>
-          </form>
+          <div className={styles.start}>
+            <span>{boxes.length ? 'Start a box:' : 'Who do you need to follow up with?'}</span>
+            {faces.slice(0, FACES).map(t => (
+              <button key={t.id} type="button" className={styles.face} style={tintOf(t.id)} {...dropZone(`u:${t.id}`)}
+                onClick={() => void startBox({ key: t.id, userId: t.id, name: t.full_name })}>
+                <span className={styles.avatar}>{initials(t.full_name)}</span>{t.full_name.split(' ')[0]}
+              </button>
+            ))}
+            <button type="button" className={styles.pill} onClick={() => setSheet({ kind: 'person' })}>Search all names…</button>
+          </div>
 
           <div className={styles.board}>
-            {ranked.filter(g => g.items.length).map(({ person, items: mine }) => (
-              <section key={person.id} className={styles.person} style={tintOf(person.id)} {...dropZone(person.id)}>
+            {boxes.map(({ person, items: mine }) => (
+              <section key={person.id} className={styles.person} style={personTint(person)} aria-label={person.name} {...dropZone(person.id)}>
                 <header>
                   <span className={styles.avatar}>{initials(person.name)}</span>
                   <h2>{person.name}</h2>
-                  <button type="button" className={styles.talk} onClick={() => setTalk({ person, queue: mine })}
-                    aria-label={`Talk to ${person.name}, ${mine.length} points`}>Talk <em>{mine.length}</em></button>
+                  {mine.length > 0 && (
+                    <button type="button" className={styles.talk} onClick={() => setTalk({ person, queue: mine })}
+                      aria-label={`Talk to ${person.name}, ${mine.length} points`}>Talk <em>{mine.length}</em></button>
+                  )}
                 </header>
-                {mine.map(item => (
+                <Composer name={person.name} focus={focus === person.id} onFocused={() => setFocus(null)}
+                  onAdd={title => add(person.id, title)} />
+                {[...mine].reverse().map(item => (
                   <Card key={item.id} item={item} note={noteOf(item.id)?.body} noteDate={noteOf(item.id)?.created_at}
                     chip={taskChip(item)} age={daysOpen(item, today)}
                     onOpen={() => setSheet({ kind: 'detail', id: item.id })}
                     onDone={() => markDone(item)} onDelete={() => remove(item)}
-                    onHide={() => setSheet({ kind: 'hide', id: item.id })} onMove={() => setSheet({ kind: 'move', id: item.id })}
+                    onHide={() => setSheet({ kind: 'hide', id: item.id })}
                     onDrag={on => { setDrag(on ? item.id : null); if (!on) setOver(null) }} />
                 ))}
-                <button type="button" className={styles.add} onClick={() => addFor(person.id)}>+ Add a point</button>
               </section>
             ))}
           </div>
-          {ranked.some(g => !g.items.length) && (
-            <div className={styles.clear}>All clear:
-              {ranked.filter(g => !g.items.length).map(({ person }) => (
-                <button key={person.id} type="button" className={styles.pill} {...dropZone(person.id)} onClick={() => addFor(person.id)}>{person.name} +</button>
-              ))}
-            </div>
-          )}
         </>
       )}
 
@@ -244,7 +253,7 @@ export function FollowUpsBoard() {
         <div>
           {(tab === 'hidden' ? hidden : done).map(item => (
             <div key={item.id} className={styles.row}>
-              <span className={styles.avatar} style={tintOf(item.person_id)}>{initials(nameOf(item.person_id))}</span>
+              <span className={styles.avatar} style={tintFor(item.person_id)}>{initials(nameOf(item.person_id))}</span>
               <button type="button" className={styles.rowText} onClick={() => setSheet({ kind: 'detail', id: item.id })}>
                 {item.title}
                 <small>{nameOf(item.person_id)} · {tab === 'hidden' ? `returns ${shortDate(item.hidden_until!)}` : `done ${shortDate(item.done_at!)}`}</small>
@@ -268,29 +277,30 @@ export function FollowUpsBoard() {
       {sheet?.kind === 'hide' && selected && (
         <Sheet label="Hide" onClose={() => setSheet(null)}><HideForm onHide={days => hide(selected, days)} /></Sheet>
       )}
+      {sheet?.kind === 'person' && (
+        <Sheet label="Who is it with?" onClose={() => setSheet(null)}>
+          <h2>Who is it with?</h2>
+          <PersonSearch people={people} team={team} onPick={row => void startBox(row)} />
+        </Sheet>
+      )}
       {sheet?.kind === 'move' && selected && (
         <Sheet label="Move" onClose={() => setSheet(null)}>
           <h2>Move to</h2>
-          <div className={styles.chips}>
-            {people.filter(p => p.id !== selected.person_id).map(p => (
-              <button key={p.id} type="button" className={styles.pill} onClick={() => move(selected, p.id)}>{p.name}</button>
-            ))}
-            {people.length < 2 && <p>Add a second person first.</p>}
-          </div>
+          <PersonSearch people={people} team={team} exclude={selected.person_id} onPick={row => void move(selected, row)} />
         </Sheet>
       )}
       {sheet?.kind === 'detail' && selected && (
-        <Sheet label={selected.title} onClose={() => setSheet(null)}>
-          <h2>{selected.title}</h2>
+        <Sheet key={selected.id} label={selected.title} onClose={() => setSheet(null)}>
+          <DetailForm title={selected.title} onSave={async (title, note) => {
+            const ok = await run(async () => {
+              if (title !== selected.title) await updateFollowUp(selected.id, { title })
+              if (note) await addFollowUpNote(selected.id, note)
+            })
+            if (ok) setSheet(null)
+          }} />
           <div className={styles.meta}>
             <span>{nameOf(selected.person_id)}</span>{taskChip(selected)}
             {selected.task_id && <AppLink href={`/tasks/${selected.task_id}?returnTo=%2Ftasks%2Ffollow-ups`}>Open task</AppLink>}
-          </div>
-          <NoteForm onSave={note => run(() => addFollowUpNote(selected.id, note))} />
-          <h3 className={styles.label}>Earlier</h3>
-          <div className={styles.log}>
-            {notes.filter(n => n.item_id === selected.id).map(n => <p key={n.id}><b>{shortDate(n.created_at)}</b>{n.body}</p>)}
-            {!noteOf(selected.id) && <p>No discussion yet.</p>}
           </div>
           <div className={styles.chips}>
             {!selected.done_at && <button type="button" className={styles.pill} onClick={() => markDone(selected)}>Done</button>}
@@ -299,11 +309,16 @@ export function FollowUpsBoard() {
             <button type="button" className={styles.pill} onClick={() => remove(selected)}>Delete</button>
             <button type="button" className={styles.pill} onClick={() => setSheet(null)}>Close</button>
           </div>
+          <h3 className={styles.label}>Earlier</h3>
+          <div className={styles.log}>
+            {notes.filter(n => n.item_id === selected.id).map(n => <p key={n.id}><b>{shortDate(n.created_at)}</b>{n.body}</p>)}
+            {!noteOf(selected.id) && <p>No discussion yet.</p>}
+          </div>
         </Sheet>
       )}
 
       {talk && (
-        <TalkMode person={talk.person} queue={talk.queue} notes={notes} tint={tintOf(talk.person.id)}
+        <TalkMode person={talk.person} queue={talk.queue} notes={notes} tint={personTint(talk.person)}
           taskLabel={taskChip} onAnswer={answer} onClose={() => setTalk(null)} />
       )}
       {party > 0 && <Confetti key={party} />}
@@ -317,9 +332,37 @@ export function FollowUpsBoard() {
   )
 }
 
-function Card({ item, note, noteDate, chip, age, onOpen, onDone, onDelete, onHide, onMove, onDrag }: {
+/** The line at the top of every box. Enter adds and the cursor stays for the next point. */
+function Composer({ name, focus, onFocused, onAdd }: {
+  name: string; focus: boolean; onFocused: () => void; onAdd: (title: string) => Promise<boolean>
+}) {
+  const [text, setText] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!focus) return
+    input.current?.focus()
+    input.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    onFocused()
+  }, [focus, onFocused])
+  return (
+    <form className={styles.compose} onSubmit={async e => {
+      e.preventDefault()
+      const title = text.trim()
+      if (!title) return
+      setText('')
+      // A failed save gives the words back, unless the next point is already being typed.
+      if (!await onAdd(title)) setText(now => now || title)
+    }}>
+      <input ref={input} aria-label={`Add a point for ${name}`} placeholder="Add a point, press Enter" maxLength={300}
+        enterKeyHint="send" autoComplete="off" value={text} onChange={e => setText(e.target.value)} />
+      <button type="submit" aria-label={`Add for ${name}`} disabled={!text.trim()}>↵</button>
+    </form>
+  )
+}
+
+function Card({ item, note, noteDate, chip, age, onOpen, onDone, onDelete, onHide, onDrag }: {
   item: FollowUpItem; note?: string; noteDate?: string; chip: React.ReactNode; age: number
-  onOpen: () => void; onDone: () => void; onDelete: () => void; onHide: () => void; onMove: () => void
+  onOpen: () => void; onDone: () => void; onDelete: () => void; onHide: () => void
   onDrag: (dragging: boolean) => void
 }) {
   // Phone: swipe right = done, left = hide. Mouse: drag.
@@ -327,6 +370,7 @@ function Card({ item, note, noteDate, chip, age, onOpen, onDone, onDelete, onHid
   const [dx, setDx] = useState(0)
   const start = useRef<number | null>(null)
   const swiped = useRef(false)
+  const saving = item.id.startsWith('tmp:')
   const end = (cancelled: boolean) => {
     if (start.current === null) return
     start.current = null
@@ -338,13 +382,14 @@ function Card({ item, note, noteDate, chip, age, onOpen, onDone, onDelete, onHid
   return (
     <article
       className={styles.card}
+      data-saving={saving || undefined}
       data-old={age > OLD_AFTER_DAYS || undefined}
       data-swipe={dx > 90 ? 'done' : dx < -90 ? 'hide' : undefined}
       style={dx ? { transform: `translateX(${dx}px)` } : undefined}
-      draggable={mouse}
+      draggable={mouse && !saving}
       onDragStart={e => { e.dataTransfer.setData('text/plain', item.id); onDrag(true) }}
       onDragEnd={() => onDrag(false)}
-      onPointerDown={e => { swiped.current = false; if (e.pointerType === 'touch') start.current = e.clientX }}
+      onPointerDown={e => { swiped.current = false; if (e.pointerType === 'touch' && !saving) start.current = e.clientX }}
       onPointerMove={e => {
         if (start.current === null) return
         const next = e.clientX - start.current
@@ -354,20 +399,25 @@ function Card({ item, note, noteDate, chip, age, onOpen, onDone, onDelete, onHid
       onPointerUp={() => end(false)}
       onPointerCancel={() => end(true)}
     >
-      <button type="button" className={styles.open} onClick={() => { if (!swiped.current) onOpen() }}>
+      <button type="button" className={styles.tick} disabled={saving} title="Done" aria-label={`Done: ${item.title}`} onClick={onDone}>
+        <Check size={14} />
+      </button>
+      <button type="button" className={styles.open} disabled={saving} onClick={() => { if (!swiped.current) onOpen() }}>
         <strong>{item.title}</strong>
         {note && noteDate && <span className={styles.last}>{shortDate(noteDate)} · {note}</span>}
-        <span className={styles.meta}>
-          {chip}
-          <span className={styles.chip} data-tone={age > OLD_AFTER_DAYS ? 'bad' : undefined}>{age ? `${age} ${age === 1 ? 'day' : 'days'}` : 'New'}</span>
-        </span>
+        {(chip || age > OLD_AFTER_DAYS) && (
+          <span className={styles.meta}>
+            {chip}
+            {age > OLD_AFTER_DAYS && <span className={styles.chip} data-tone="bad">{age} days waiting</span>}
+          </span>
+        )}
       </button>
-      <div className={styles.hover}>
-        <button type="button" title="Done" aria-label={`Done: ${item.title}`} onClick={onDone}><Check size={17} /></button>
-        <button type="button" title="Hide" aria-label={`Hide: ${item.title}`} onClick={onHide}><Clock3 size={17} /></button>
-        <button type="button" title="Move" aria-label={`Move: ${item.title}`} onClick={onMove}><MoveRight size={17} /></button>
-        <button type="button" title="Delete" aria-label={`Delete: ${item.title}`} onClick={onDelete}><Trash2 size={17} /></button>
-      </div>
+      {!saving && (
+        <div className={styles.hover}>
+          <button type="button" title="Hide" aria-label={`Hide: ${item.title}`} onClick={onHide}><Clock3 size={16} /></button>
+          <button type="button" title="Delete" aria-label={`Delete: ${item.title}`} data-delete onClick={onDelete}><Trash2 size={16} /></button>
+        </div>
+      )}
     </article>
   )
 }
@@ -389,20 +439,25 @@ function HideForm({ onHide }: { onHide: (days: number) => void }) {
   )
 }
 
-function NoteForm({ onSave }: { onSave: (note: string) => Promise<boolean> }) {
+/** The wording and today's note, saved together. */
+function DetailForm({ title, onSave }: { title: string; onSave: (title: string, note: string) => Promise<void> }) {
+  const [text, setText] = useState(title)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   return (
     <form onSubmit={async e => {
       e.preventDefault()
-      if (!note.trim() || busy) return
+      if (!text.trim() || busy) return
       setBusy(true)
-      if (await onSave(note)) setNote('')
+      await onSave(text.trim(), note.trim())
       setBusy(false)
     }}>
+      <label className={styles.label} htmlFor="fu-point">Point</label>
+      <textarea id="fu-point" className={styles.field} maxLength={300} value={text} onChange={e => setText(e.target.value)} />
       <label className={styles.label} htmlFor="note">What was discussed?</label>
       <textarea id="note" className={styles.field} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} />
-      <button type="submit" className={styles.solid} disabled={busy || !note.trim()}>Save note</button>
+      <button type="submit" className={styles.solid}
+        disabled={busy || !text.trim() || (text.trim() === title && !note.trim())}>Save</button>
     </form>
   )
 }

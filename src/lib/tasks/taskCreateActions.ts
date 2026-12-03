@@ -19,6 +19,8 @@ export const TASK_CREATE_ACTIONS_HIDDEN_ROUTES = [
   // Super Admin is an administration screen, not Task Management: the "+" in
   // its phone header read as "add a user" (owner, 2026-11-05, phone phase 3).
   '/super-admin',
+  // Follow-ups is its own list; its one button is '+ Person' (owner, 2026-12-03).
+  '/tasks/follow-ups',
 ] as const
 
 export function isTaskCreateActionsHiddenRoute(pathname: string | null | undefined): boolean {

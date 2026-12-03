@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { daysOpen, isHidden, isOpen, rankPeople, returnDate, type FollowUpItem } from './followUps'
+import { daysOpen, isHidden, isOpen, keepOrder, matchPeople, rankPeople, returnDate, type FollowUpItem } from './followUps'
 
 const item = (id: string, person_id: string, over: Partial<FollowUpItem> = {}): FollowUpItem =>
   ({ id, person_id, task_id: null, title: id, hidden_until: null, done_at: null, created_at: '2026-12-01T06:00:00Z', ...over })
@@ -34,4 +34,19 @@ test('the database keeps each list private and grants the action to nobody by ro
   assert.equal(sql.match(/owner_id = auth\.uid\(\) and public\.follow_ups_open\(\)/g)?.length, 6)
   assert.match(sql, /actor_has_permission\('task_management', 'use_follow_ups'\)/)
   assert.doesNotMatch(sql, /grant [^;]*delete/i)
+})
+
+test('two letters find a person, boxes first, and an unknown name is offered as new', () => {
+  const people = [{ id: 'b1', user_id: 'u1', name: 'Ramesh Kumar' }]
+  const team = [{ id: 'u1', full_name: 'Ramesh Kumar' }, { id: 'u2', full_name: 'Imran' }, { id: 'u3', full_name: 'Ravi' }]
+  assert.deepEqual(matchPeople('ra', people, team).map(r => r.name), ['Ramesh Kumar', 'Ravi', 'Imran', 'ra'])
+  assert.equal(matchPeople('ra', people, team)[0].boxId, 'b1')
+  assert.deepEqual(matchPeople('imran', people, team).map(r => r.key), ['u2'])
+  assert.equal(matchPeople('', people, team).length, 3)
+})
+
+test('boxes keep their places; a new one goes first and a gone one drops', () => {
+  assert.deepEqual(keepOrder([], ['a', 'b']), ['a', 'b'])
+  assert.deepEqual(keepOrder(['a', 'b'], ['b', 'c', 'a']), ['c', 'a', 'b'])
+  assert.deepEqual(keepOrder(['a', 'b'], ['b']), ['b'])
 })

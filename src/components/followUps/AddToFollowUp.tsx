@@ -5,7 +5,8 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCanUseFollowUps } from '@/hooks/useCanUseFollowUps'
 import { addFollowUp, loadFollowUps, type FollowUpBook } from '@/lib/followUps/followUpsData'
-import { EMPTY_PICK, PersonPicker, toChoice, type PickerValue } from './PersonPicker'
+import { matchPeople, type PersonChoiceRow } from '@/lib/followUps/followUps'
+import { PersonSearch, choiceOf } from './PersonSearch'
 import { Sheet } from './Sheet'
 import styles from './followUps.module.css'
 
@@ -17,7 +18,7 @@ export function AddToFollowUp({ task, userId }: { task: TaskRef; userId: string 
   const [book, setBook] = useState<FollowUpBook | null>(null)
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
-  const [pick, setPick] = useState<PickerValue>(EMPTY_PICK)
+  const [pick, setPick] = useState<PersonChoiceRow | null>(null)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   if (!allowed) return null
@@ -28,9 +29,7 @@ export function AddToFollowUp({ task, userId }: { task: TaskRef; userId: string 
       const loaded = await loadFollowUps()
       // The other person on the task: its assignee, or whoever created it when the task is mine.
       const other = task.assigned_to !== userId ? task.assigned_to : task.created_by
-      const box = loaded.people.find(p => p.user_id === other)
-      setPick(box ? { key: `p:${box.id}`, name: '' }
-        : other && other !== userId && loaded.team.some(p => p.id === other) ? { key: `u:${other}`, name: '' } : EMPTY_PICK)
+      setPick((other && other !== userId && matchPeople('', loaded.people, loaded.team).find(r => r.userId === other)) || null)
       if (loaded.items.some(i => i.task_id === task.id && !i.done_at)) setMessage('This task is already in your follow-ups.')
       setBook(loaded)
     } catch {
@@ -40,12 +39,11 @@ export function AddToFollowUp({ task, userId }: { task: TaskRef; userId: string 
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
-    const choice = book && toChoice(pick, book.team)
-    if (!choice) { setMessage('Choose who it is with.'); return }
+    if (!pick) { setMessage('Choose who it is with.'); return }
     if (!title.trim() || busy) return
     setBusy(true)
     try {
-      await addFollowUp(choice, title, task.id)
+      await addFollowUp(choiceOf(pick), title, task.id)
       await queryClient.invalidateQueries({ queryKey: ['follow-ups'] })
       setOpen(false)
     } catch {
@@ -64,9 +62,10 @@ export function AddToFollowUp({ task, userId }: { task: TaskRef; userId: string 
           <form onSubmit={save}>
             <label className={styles.label} htmlFor="fu-title">What to follow up</label>
             <textarea id="fu-title" className={styles.field} maxLength={300} value={title} onChange={e => setTitle(e.target.value)} />
+            {book && !pick && <PersonSearch people={book.people} team={book.team} onPick={setPick} />}
             <div className={styles.chips}>
-              {book && <PersonPicker value={pick} onChange={setPick} people={book.people} team={book.team} />}
-              <button type="submit" className={styles.solid} disabled={!book || busy}>Add</button>
+              {pick && <button type="button" className={styles.pill} onClick={() => setPick(null)}>With {pick.name} · change</button>}
+              <button type="submit" className={styles.solid} disabled={!book || !pick || busy}>Add</button>
               <button type="button" className={styles.pill} onClick={() => setOpen(false)}>Cancel</button>
             </div>
           </form>

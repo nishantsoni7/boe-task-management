@@ -44,3 +44,30 @@ export function shortDate(value: string): string {
   const day = value.length > 10 ? istDateOf(value) : value
   return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
+
+export type PersonChoiceRow = { key: string; name: string; boxId?: string; userId?: string; isNew?: boolean }
+
+/**
+ * Who a typed text can mean: boxes first, then team members without a box; names that start with the
+ * text come before names that only contain it. A name nobody has is offered last, as a new one.
+ */
+export function matchPeople(query: string, people: FollowUpPerson[], team: { id: string; full_name: string }[]): PersonChoiceRow[] {
+  const typed = query.trim()
+  const q = typed.toLowerCase()
+  const boxed = new Set(people.map(p => p.user_id))
+  const all: PersonChoiceRow[] = [
+    ...[...people].sort((a, b) => a.name.localeCompare(b.name))
+      .map(p => ({ key: p.user_id ?? p.id, name: p.name, boxId: p.id, userId: p.user_id ?? undefined })),
+    ...team.filter(t => !boxed.has(t.id)).map(t => ({ key: t.id, name: t.full_name, userId: t.id })),
+  ]
+  const starts = (r: PersonChoiceRow) => r.name.toLowerCase().split(/\s+/).some(w => w.startsWith(q))
+  const found = all.filter(r => r.name.toLowerCase().includes(q)).sort((a, b) => Number(starts(b)) - Number(starts(a)))
+  if (typed && !all.some(r => r.name.trim().toLowerCase() === q)) found.push({ key: 'new', name: typed.slice(0, 80), isNew: true })
+  return found
+}
+
+/** Boxes keep the places they already have, so nothing jumps while typing; a new box goes first. */
+export function keepOrder(order: string[], ranked: string[]): string[] {
+  const kept = order.filter(id => ranked.includes(id))
+  return [...ranked.filter(id => !order.includes(id)), ...kept]
+}
