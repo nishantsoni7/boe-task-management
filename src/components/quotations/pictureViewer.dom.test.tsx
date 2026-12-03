@@ -35,10 +35,10 @@ function Parent({ items = ITEMS, start = 0, log }: { items?: ViewerItem[]; start
 const shown = (ui: ReturnType<typeof mount>) => ui.one<HTMLImageElement>('[role="dialog"] img[alt]:not([alt=""])').getAttribute('src')
 
 describe('stepping', () => {
-  test('→ on the last picture goes to the first, ← on the first goes to the last; one picture stays put', () => {
+  test('→ on the last picture and ← on the first stay there; one picture stays put', () => {
     assert.equal(stepIndex(0, 3, 1), 1)
-    assert.equal(stepIndex(2, 3, 1), 0)
-    assert.equal(stepIndex(0, 3, -1), 2)
+    assert.equal(stepIndex(2, 3, 1), 2)
+    assert.equal(stepIndex(0, 3, -1), 0)
     assert.equal(stepIndex(0, 1, 1), 0)
     assert.equal(stepIndex(0, 0, -1), 0)
   })
@@ -52,7 +52,7 @@ describe('the picture pop-up', () => {
     assert.match(ui.text(), /83 × 68 in · Acacia Wood/)
     assert.match(ui.text(), /1 of 3 with pictures/)
     assert.equal(shown(ui), 'https://img.example/u/a.jpg')
-    assert.ok(loaded.includes('https://img.example/u/b.jpg') && loaded.includes('https://img.example/u/c.jpg'), 'the next and the previous picture load in advance')
+    assert.ok(loaded.includes('https://img.example/u/b.jpg') && !loaded.includes('https://img.example/u/c.jpg'), 'the next picture loads in advance; from the first there is no wrap to the last')
   })
 
   test('the right and left arrow keys go to the next and the previous product', () => {
@@ -61,9 +61,12 @@ describe('the picture pop-up', () => {
     assert.match(ui.text(), /Side Table/); assert.match(ui.text(), /2 of 3/)
     assert.equal(shown(ui), 'https://img.example/u/b.jpg')
     ui.press('ArrowRight'); ui.press('ArrowRight')
-    assert.match(ui.text(), /1 of 3/, 'after the last it comes round to the first')
-    ui.press('ArrowLeft')
-    assert.match(ui.text(), /3 of 3/); assert.equal(shown(ui), 'https://img.example/u/c.jpg')
+    assert.match(ui.text(), /3 of 3/, 'it stops at the last'); assert.equal(shown(ui), 'https://img.example/u/c.jpg')
+    assert.equal(ui.one<HTMLButtonElement>('[aria-label="Next product"]').disabled, true)
+    assert.equal(ui.one<HTMLButtonElement>('[aria-label="Previous product"]').disabled, false)
+    ui.press('ArrowLeft'); ui.press('ArrowLeft'); ui.press('ArrowLeft')
+    assert.match(ui.text(), /1 of 3/, 'and at the first')
+    assert.equal(ui.one<HTMLButtonElement>('[aria-label="Previous product"]').disabled, true)
   })
 
   test('the two round buttons and the small pictures do the same for a mouse or a finger', () => {
