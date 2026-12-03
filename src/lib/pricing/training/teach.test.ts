@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { clearPrefill, findLine, prefillForm, setSize, sizeFields, stashPrefill, takePrefill, type Prefill } from './prefill'
+import { clearPrefill, fetchPhoto, findLine, prefillForm, setSize, sizeFields, stashPrefill, takePrefill, type Prefill } from './prefill'
 import { draftForm, draftToLines, parseDraft, priceCheck } from './draft'
 import { DRAFT_SCHEMA, DRAFT_SYSTEM_PROMPT } from './draftPrompt'
 import { emptyForm, sizeOf, totals } from './doc'
@@ -35,6 +35,21 @@ describe('Teach this price: the hand-over to a new case', () => {
     assert.equal(findLine(lines, 'Wooden Chair', 'Seat 20 in')!.image_path, 'b.jpg')
     assert.equal(findLine(lines, 'WOODEN CHAIR', 'unknown')!.image_path, 'a.jpg')
     assert.equal(findLine(lines, 'Sofa', null), null)
+  })
+  test('the line photo is downloaded again after a dropped connection, three tries at most, and a missing picture is not asked for twice', async () => {
+    const jpg = new Blob(['x'], { type: 'image/jpeg' })
+    const run = async (answers: (number | 'drop')[]) => {
+      let asked = 0; const waits: number[] = []
+      const get = async () => { const a = answers[asked++]; if (a === 'drop') throw new TypeError('Failed to fetch'); return new Response(a === 200 ? jpg : null, { status: a }) }
+      const blob = await fetchPhoto(P.photoUrl!, get, async ms => { waits.push(ms) }).catch(() => null)
+      return { ok: !!blob && blob.size === 1, asked, waits }
+    }
+    assert.deepEqual(await run([200]), { ok: true, asked: 1, waits: [] })
+    assert.deepEqual(await run(['drop', 200]), { ok: true, asked: 2, waits: [1000] })
+    assert.deepEqual(await run(['drop', 503, 200]), { ok: true, asked: 3, waits: [1000, 2000] })
+    assert.deepEqual(await run(['drop', 'drop', 'drop', 200]), { ok: false, asked: 3, waits: [1000, 2000] })
+    assert.deepEqual(await run([404, 200]), { ok: false, asked: 1, waits: [] })
+    assert.match(readFileSync('src/components/pricing/training/TrainingCase.tsx', 'utf8'), /const blob = await fetchPhoto\(origin\.photoUrl!\)/)
   })
 })
 

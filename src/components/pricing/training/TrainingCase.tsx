@@ -21,7 +21,7 @@ import { draftFromNote, fetchAccess, fetchCase, fetchMetals, fetchPartRates, fet
 import { chairRecipe, ORDER_SIZE_LABEL, type OrderSize } from '@/lib/pricing/partRates'
 import { behindRates, changeText, keepCase, repriceCase } from '@/lib/pricing/training/reprice'
 import { pickList, sizeLine, trainingSize } from '@/lib/pricing/standards'
-import { clearPrefill, prefillForm, takePrefill, type Prefill } from '@/lib/pricing/training/prefill'
+import { clearPrefill, fetchPhoto, prefillForm, takePrefill, type Prefill } from '@/lib/pricing/training/prefill'
 import { draftForm, draftToLines } from '@/lib/pricing/training/draft'
 import { setFeedbackStatus } from '@/lib/pricing/learning/api'
 import { ElementRow } from './ElementRow'
@@ -111,9 +111,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
     photoCopied.current = true
     void (async () => {
       try {
-        const res = await fetch(origin.photoUrl!)
-        if (!res.ok) throw new Error('fetch')
-        const blob = await res.blob()
+        const blob = await fetchPhoto(origin.photoUrl!)
         await onPhoto(new File([blob], 'line.jpg', { type: blob.type || 'image/jpeg' }), !origin.note)
       } catch { setNotice('The quotation line\'s photo could not be copied. Add it with "Add a photo".') }
     })()
