@@ -143,6 +143,7 @@ export function TaskImageViewer({ images, urls, startIndex, onClose }: Props) {
       type="button"
       onClick={e => { e.stopPropagation(); go(side === 'prev' ? -1 : 1) }}
       aria-label={side === 'prev' ? 'Previous image' : 'Next image'}
+      disabled={side === 'prev' ? index === 0 : index === count - 1}
       className={`boe-image-viewer-nav boe-image-viewer-nav-${side}`}
     >
       {side === 'prev' ? <ChevronLeft size={26} aria-hidden /> : <ChevronRight size={26} aria-hidden />}

@@ -97,6 +97,14 @@ describe('TaskImageViewer', () => {
     assert.doesNotMatch(html, /Download all images/)
   })
 
+  test('the arrow that would leave the set is disabled', () => {
+    const at = (i: number) => renderToStaticMarkup(<TaskImageViewer images={entries} urls={urls} startIndex={i} onClose={() => {}} />)
+    const off = (html: string, label: string) => new RegExp(`aria-label="${label}" disabled=""`).test(html)
+    assert.deepEqual([off(at(0), 'Previous image'), off(at(0), 'Next image')], [true, false])
+    assert.deepEqual([off(at(3), 'Previous image'), off(at(3), 'Next image')], [false, false])
+    assert.deepEqual([off(at(7), 'Previous image'), off(at(7), 'Next image')], [false, true])
+  })
+
   test('a single image has no Previous/Next', () => {
     const html = renderToStaticMarkup(<TaskImageViewer images={entries.slice(0, 1)} urls={urls} startIndex={0} onClose={() => {}} />)
     assert.doesNotMatch(html, /Previous image/)

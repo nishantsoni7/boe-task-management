@@ -106,9 +106,9 @@ describe('buildZip', () => {
 })
 
 describe('viewer navigation', () => {
-  test('wraps at both ends', () => {
-    assert.equal(stepIndex(0, -1, 8), 7)
-    assert.equal(stepIndex(7, 1, 8), 0)
+  test('stops at both ends', () => {
+    assert.equal(stepIndex(0, -1, 8), 0)
+    assert.equal(stepIndex(7, 1, 8), 7)
     assert.equal(stepIndex(2, 1, 8), 3)
     assert.equal(stepIndex(0, 1, 1), 0)
     assert.equal(stepIndex(0, 1, 0), 0)

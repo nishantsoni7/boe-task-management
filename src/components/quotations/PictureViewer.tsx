@@ -1,7 +1,7 @@
 'use client'
 
 // The picture pop-up (owner, 13 Nov 2026): click a product's picture to see it large. ← and → go to the previous and next
-// product that has a picture (they wrap round), Esc closes. Focus moves into the pop-up and goes back to the picture that
+// product that has a picture (no wrapping: they stop at the ends), Esc closes. Focus moves into the pop-up and goes back to the picture that
 // opened it. Products without a picture are skipped: the caller only passes the ones that have one.
 
 import { useCallback, useEffect, useRef } from 'react'
@@ -18,8 +18,8 @@ export function viewerItemsOf(lines: readonly QuoteLine[], unit: DimensionUnit):
     .map(l => ({ key: l.key, name: l.name.trim(), detail: [sizeWithUnit(l.size_text, unit), l.material.trim()].filter(Boolean).join(' · '), path: l.image_path as string }))
 }
 
-/** Where a step of -1 or 1 lands among `count` pictures, wrapping round (→ on the last goes to the first). */
-export const stepIndex = (index: number, count: number, step: -1 | 1) => (count < 2 ? index : (index + step + count) % count)
+/** Where a step of -1 or 1 lands among `count` pictures, stopping at the first and the last. */
+export const stepIndex = (index: number, count: number, step: -1 | 1) => Math.max(0, Math.min(index + step, count - 1))
 
 export function PictureViewer({ items, index, url, onIndex, onClose }: {
   items: ViewerItem[]; index: number; url: (path: string) => string; onIndex: (i: number) => void; onClose: () => void
@@ -35,6 +35,12 @@ export function PictureViewer({ items, index, url, onIndex, onClose }: {
     boxRef.current?.focus()
     return () => { opener?.focus?.() }
   }, [])
+
+  // An arrow that has just been disabled loses focus to the page; bring it back so Tab stays inside.
+  useEffect(() => {
+    const at = document.activeElement
+    if (at === document.body || at?.matches(':disabled')) boxRef.current?.focus()
+  }, [i])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -72,9 +78,9 @@ export function PictureViewer({ items, index, url, onIndex, onClose }: {
           <button type="button" className={s.iconBtn} onClick={onClose} aria-label="Close"><X size={18} aria-hidden /></button>
         </div>
         <div className={s.viewerBody}>
-          {many && <button type="button" className={`${s.viewerNav} ${s.viewerPrev}`} onClick={() => go(-1)} aria-label="Previous product"><ChevronLeft size={22} aria-hidden /></button>}
+          {many && <button type="button" className={`${s.viewerNav} ${s.viewerPrev}`} onClick={() => go(-1)} disabled={i === 0} aria-label="Previous product"><ChevronLeft size={22} aria-hidden /></button>}
           <Pic className={s.viewerImg} src={url(item.path)} alt={item.name || 'Product picture'} />
-          {many && <button type="button" className={`${s.viewerNav} ${s.viewerNext}`} onClick={() => go(1)} aria-label="Next product"><ChevronRight size={22} aria-hidden /></button>}
+          {many && <button type="button" className={`${s.viewerNav} ${s.viewerNext}`} onClick={() => go(1)} disabled={i === items.length - 1} aria-label="Next product"><ChevronRight size={22} aria-hidden /></button>}
         </div>
         <div className={s.viewerFoot}>
           {many && <span className={s.viewerKeys}><kbd className={s.kbd}>←</kbd> <kbd className={s.kbd}>→</kbd> previous and next product</span>}
