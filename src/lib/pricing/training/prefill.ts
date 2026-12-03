@@ -60,7 +60,7 @@ export function takePrefill(store: Pick<Storage, 'getItem'> | null = typeof loca
  */
 export async function fetchPhoto(url: string, get: (url: string) => Promise<Response> = u => fetch(u), pause: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms))): Promise<Blob> {
   for (let n = 1; ; n++) {
-    const got = await get(url).then(r => (r.ok ? r.blob() : r.status)).catch(() => 0)
+    const got = await get(url).then<Blob | number>(r => (r.ok ? r.blob() : r.status)).catch(() => 0)
     if (typeof got !== 'number') return got
     if (n === 3 || (got >= 400 && got < 500)) throw new Error('The photo could not be downloaded.')
     await pause(n * 1000)
