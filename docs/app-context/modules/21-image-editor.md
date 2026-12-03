@@ -353,6 +353,8 @@ The bedside table is not sent on its own: it is part of the bed set's picture. A
 
 **Pantry unit: door pull on its edge, 3-inch rim, side vents (3 Dec 2026, owner).** The lower part of the pantry unit is a hinged door, so its pull is one slim vertical finger recess on its right-hand opening edge near the top, not a cut-out centred in its top edge like the drawer above. A solid-wood upstand 3 inches high and about 3/4 inch thick runs along the back and both sides of the top, flush with the cabinet, front open, so items on the marble are held. Low on each side panel, where the fridge sits, three slim horizontal vent slots with rounded ends (about 8 x 3/8 inch, 1 inch apart) let warm air out and read as one calm design detail. The typed height is the overall height (the PDF and the room pictures print it), so the marble sits 3 inches lower: 31 inches at the standard 34. To keep the marble at 34, type 37 on Standard sizes. All three changes were first made on the live Trial 1 pantry with "Change this" (6 credits).
 
+**TV unit on legs (3 Dec 2026, owner).** On a closed plinth the TV unit read as a sideboard. Its box now stands on four straight square solid-wood legs about 6 inches high and 1.75 inches thick at the corners, open underneath; the box is the overall height less 6 (18 inches at the standard 24), so the overall height is unchanged. First made on the live Trial 1 TV unit with "Change this" (2 credits).
+
 **Known limits.**
 - A picture can only show proportions, not true inches; a changed size shows as a changed shape.
 - Changing the bedside size marks both bed sets and the bedside table old; the locked king bed still carries the old bedside tables until it is made again.

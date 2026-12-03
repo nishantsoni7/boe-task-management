@@ -59,6 +59,18 @@ test('the pantry unit has a 3 inch rim at the back and both sides, open at the f
   assert.match(piece.words('wide', D), /EACH side panel[^.]*three slim horizontal vent slots[^.]*same three on both sides/)
 })
 
+test('the TV unit box stands on four 6 inch corner legs with nothing under it, same overall height', () => {
+  const piece = pieceOf('tv_unit')!
+  const { h } = D.tv_unit
+  const boxes = piece.boxes('wide', D)
+  const legs = boxes.filter(b => b[2] === 0)
+  assert.equal(legs.length, 4)
+  for (const b of legs) assert.deepEqual(b.slice(3), [1.75, 1.75, 6])
+  assert.deepEqual(boxes.filter(b => b[2] > 0).map(b => [b[2], b[5]]), [[6, h - 6]])
+  assert.match(piece.words('wide', D), /four straight square solid-wood legs about 6 inches high and 1\.75 inches thick[^.]*open space under the box/)
+  assert.doesNotMatch(piece.words('wide', D), /on a slightly recessed closed plinth/)
+})
+
 test('the headboard is drawn first, so the bed and the bedside tables cover it and not the other way round', () => {
   // The first block drawn is the tallest one: its front face spans the most pixels top to bottom.
   const shapes = polygons(guideSvg(bedKingBoxes('wide')))
