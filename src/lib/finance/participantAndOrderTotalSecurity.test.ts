@@ -1416,6 +1416,8 @@ describe('the applied migrations are frozen', () => {
       '20270907000000_hotel_catalog_collections.sql',
       // Image Editor: Hotel Catalog room pieces (two new nullable columns on hotel_catalog_pictures, one check, one unique partial index: one locked picture per collection and piece; no row changes; APPLIED 2026-12-03 11:29 IST).
       '20270908000000_hotel_catalog_piece_locks.sql',
+      // Image Editor: Hotel Catalog standard sizes (one new service-role-only single-row table, one new nullable jsonb column on hotel_catalog_pictures with an object check; no row changes; APPLIED 2026-12-03 15:04 IST).
+      '20270909000000_hotel_catalog_sizes.sql',
     ])
   })
 
@@ -2043,6 +2045,8 @@ describe('the applied migrations are frozen', () => {
       '20270907000000_hotel_catalog_collections.sql',
       // Image Editor: Hotel Catalog room pieces (two new nullable columns on hotel_catalog_pictures, one check, one unique partial index: one locked picture per collection and piece; no row changes; APPLIED 2026-12-03 11:29 IST).
       '20270908000000_hotel_catalog_piece_locks.sql',
+      // Image Editor: Hotel Catalog standard sizes (one new service-role-only single-row table, one new nullable jsonb column on hotel_catalog_pictures with an object check; no row changes; APPLIED 2026-12-03 15:04 IST).
+      '20270909000000_hotel_catalog_sizes.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

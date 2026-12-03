@@ -13,6 +13,7 @@ import {
   PIECE_CHANGE_CHIPS, picturePath, UUID,
 } from './catalog'
 import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
+import { DEFAULT_SIZES as D } from './sizes'
 import { PLACES, ROOM_CHANGE_CHIPS, roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, ROOMS, TWIN_PIECE } from './rooms'
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8')
@@ -54,10 +55,10 @@ test('a headboard as wide as the bed is drawn narrower than one that runs behind
 })
 
 test('the bed prompt numbers the photographs first and the size guide last', () => {
-  const one = bedPrompt(1, 'wide')
+  const one = bedPrompt(1, 'wide', D)
   assert.match(one, /IMAGE 1 is a factory photograph of the real bed/)
   assert.match(one, /IMAGE 2 is a grey block model/)
-  const three = bedPrompt(3, 'bed')
+  const three = bedPrompt(3, 'bed', D)
   assert.match(three, /IMAGES 1 to 3 are factory photographs of the real bed/)
   assert.match(three, /IMAGE 4 is a grey block model/)
   assert.match(one, /extends past it on both sides/)
@@ -66,8 +67,8 @@ test('the bed prompt numbers the photographs first and the size guide last', () 
 
 test('every bed is asked for with the same shot, so two collections look like one catalog', () => {
   const shot = (p: string) => p.slice(p.indexOf('Seamless off-white'))
-  assert.equal(shot(bedPrompt(1, 'wide')), shot(bedPrompt(3, 'bed')))
-  assert.match(bedPrompt(2, 'wide'), /no text, no logo, no watermark/)
+  assert.equal(shot(bedPrompt(1, 'wide', D)), shot(bedPrompt(3, 'bed', D)))
+  assert.match(bedPrompt(2, 'wide', D), /no text, no logo, no watermark/)
 })
 
 test('a change carries the person’s words once, and keeps everything else', () => {
@@ -108,7 +109,7 @@ test('the room set is the king bed and the thirteen pieces the owner listed, eac
 test('every room piece has a size guide that fits inside the picture', () => {
   for (const piece of ROOM_PIECES) {
     for (const headboard of ['wide', 'bed'] as const) {
-      const boxes = piece.boxes(headboard)
+      const boxes = piece.boxes(headboard, D)
       const shapes = polygons(guideSvg(boxes, cameraOf(piece, boxes)))
       assert.equal(shapes.length, boxes.length * 3, piece.key)
       const xs = shapes.flatMap(s => s.points.map(p => p[0]))
@@ -122,12 +123,12 @@ test('every room piece has a size guide that fits inside the picture', () => {
 
 test('a room piece is asked for from the locked bed, with its size guide numbered last', () => {
   const table = pieceOf('study_table')!
-  const withPhoto = piecePrompt(table, 'wide', true)
+  const withPhoto = piecePrompt(table, 'wide', true, D)
   assert.match(withPhoto, /THE PIECE: A hotel study table .*48 inches wide, 24 inches deep, 30 inches high/)
   assert.match(withPhoto, /bed set in IMAGE 1/)
   assert.match(withPhoto, /IMAGE 2 is a factory photograph of the real bed/)
   assert.match(withPhoto, /IMAGE 3 is a grey block model/)
-  const without = piecePrompt(table, 'wide', false)
+  const without = piecePrompt(table, 'wide', false, D)
   assert.doesNotMatch(without, /factory photograph|IMAGE 3/)
   assert.match(without, /IMAGE 2 is a grey block model/)
 })
@@ -136,22 +137,22 @@ test('every room piece is asked for with the same shot and the same design words
   const singles = ROOM_PIECES.filter(p => !p.bedSet)
   const shot = (p: string) => p.slice(0, p.indexOf('THE PIECE:'))
   const design = (p: string) => p.slice(p.indexOf('DESIGN:'), p.indexOf('SIZE:'))
-  const first = piecePrompt(singles[0], 'wide', false)
+  const first = piecePrompt(singles[0], 'wide', false, D)
   for (const piece of singles) {
-    const prompt = piecePrompt(piece, 'wide', false)
+    const prompt = piecePrompt(piece, 'wide', false, D)
     assert.equal(shot(prompt), shot(first), piece.key)
     assert.equal(design(prompt), design(first), piece.key)
     // The wood and the fabric come from the locked bed, never from the piece's own words.
-    assert.doesNotMatch(piece.words('wide'), /walnut|oak|teak|sheesham|mango|beige|grey fabric|leather/i, piece.key)
+    assert.doesNotMatch(piece.words('wide', D), /walnut|oak|teak|sheesham|mango|beige|grey fabric|leather/i, piece.key)
   }
 })
 
 test('twin beds say which headboard was chosen, and draw one bedside table between two beds', () => {
   const twin = pieceOf('bed_twin')!
-  assert.match(piecePrompt(twin, 'wide', false), /ONE continuous headboard runs behind both beds/)
-  assert.match(piecePrompt(twin, 'bed', false), /Each bed has its own headboard/)
-  assert.equal(twin.boxes('wide').length, 6) // headboard, two bases, two mattresses, one bedside table
-  assert.equal(twin.boxes('bed').length, 7)
+  assert.match(piecePrompt(twin, 'wide', false, D), /ONE continuous headboard runs behind both beds/)
+  assert.match(piecePrompt(twin, 'bed', false, D), /Each bed has its own headboard/)
+  assert.equal(twin.boxes('wide', D).length, 6) // headboard, two bases, two mattresses, one bedside table
+  assert.equal(twin.boxes('bed', D).length, 7)
 })
 
 test('a change to a room piece names the piece, and uses the bed for colour only', () => {
@@ -207,12 +208,12 @@ test('a room is refused in plain words until what it is built around is locked',
 test('the room words number the pictures in the order they are sent, with each piece’s true size', () => {
   const [bedWall, , , resortTv] = ROOMS
   const pieces = roomPieces(bedWall, 'king', new Set([BED_PIECE, 'bench', 'study_table']))
-  const prompt = roomPrompt(bedWall, pieces)
+  const prompt = roomPrompt(bedWall, pieces, () => D)
   assert.match(prompt, /exactly these 3 furniture pieces and NO other furniture/)
   assert.match(prompt, /IMAGE 1 is the king bed set .* IMAGE 2 is the bench \(60 inches wide, 18 deep and 18 high\) and it stands at the foot of the bed.* IMAGE 3 is the study table \(48 inches wide, 24 deep and 30 high\)/)
   assert.doesNotMatch(prompt, /IMAGE 4|lounge chair \(/)
   assert.match(prompt, /business hotel/)
-  const tv = roomPrompt(resortTv, roomPieces(resortTv, 'king', ALL_LOCKED))
+  const tv = roomPrompt(resortTv, roomPieces(resortTv, 'king', ALL_LOCKED), () => D)
   assert.match(tv, /beach resort/)
   assert.match(tv, /IMAGE 1 is the tv unit \(48 inches wide, 16 deep and 24 high\)/)
   assert.match(tv, /the bed is behind the camera and is NOT in the picture\. Show no bed, no mattress, no bed linen/)
@@ -222,7 +223,7 @@ test('the room words number the pictures in the order they are sent, with each p
 test('both looks use the same camera and the same furniture lines, so only the room differs', () => {
   const furniture = (p: string) => p.slice(p.indexOf('Furnish the room'), p.indexOf('The room:'))
   const pieces = roomPieces(ROOMS[0], 'king', ALL_LOCKED)
-  assert.equal(furniture(roomPrompt(ROOMS[0], pieces)), furniture(roomPrompt(ROOMS[2], pieces)))
+  assert.equal(furniture(roomPrompt(ROOMS[0], pieces, () => D)), furniture(roomPrompt(ROOMS[2], pieces, () => D)))
   assert.match(roomChangePrompt('  remove the floor lamp '), /Make ONLY this change to it: remove the floor lamp\. Keep everything else exactly/)
   for (const chip of ROOM_CHANGE_CHIPS) assert.equal(instructionProblem(chip), null, chip)
 })
@@ -277,7 +278,8 @@ test('a room picture is built from locked pictures only, and every refusal comes
     assert.ok(GENERATE.indexOf(refusal) < GENERATE.indexOf('spendCredits('), refusal)
   }
   assert.match(GENERATE, /const room = mode === 'room' \? roomOf\(body\.room\) : undefined/)
-  assert.match(GENERATE, /\.eq\('collection_id', id\)\.eq\('kind', 'generated'\)\.not\('locked_at', 'is', null\)/)
+  assert.match(GENERATE, /\.eq\('collection_id', id\)\.eq\('kind', 'generated'\)\s+\.or\(`locked_at\.not\.is\.null\$\{collection\.locked_picture_id \? `,id\.eq\.\$\{collection\.locked_picture_id\}` : ''\}`\)/)
+  assert.match(GENERATE, /filter\(r => r\.piece !== BED_PIECE \|\| r\.id === collection\.locked_picture_id\)/)
   // The list card counts furniture only: a locked room picture is not a "room piece".
   assert.match(LIST, /p\.locked_at && pieceOf\(p\.piece\)/)
 })
@@ -311,7 +313,7 @@ test('the tables and the bucket are closed to browsers', () => {
 })
 
 test('the screens use links that never prefetch, and say nothing about providers or money', () => {
-  for (const file of ['src/app/image-editor/catalog/page.tsx', 'src/app/image-editor/catalog/[id]/page.tsx']) {
+  for (const file of ['src/app/image-editor/catalog/page.tsx', 'src/app/image-editor/catalog/[id]/page.tsx', 'src/app/image-editor/catalog/sizes/page.tsx']) {
     const src = read(file)
     assert.match(src, /import \{ AppLink as Link \} from '@\/components\/ui\/AppLink'/)
     assert.doesNotMatch(src, /router\.prefetch|from 'next\/link'/)

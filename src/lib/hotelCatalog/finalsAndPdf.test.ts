@@ -11,6 +11,7 @@ import sharp from 'sharp'
 import { buildCatalogPdf, drawCatalog, MATERIALS, MAX_PDF_BYTES, specRows } from './catalogPdf'
 import { downloadName, finalFactor, finalPath, finalSize } from './finals'
 import { pieceOf, PIECES } from './pieces'
+import { DEFAULT_SIZES as D } from './sizes'
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8')
 const API = 'src/app/api/image-editor/catalog/collections'
@@ -29,7 +30,7 @@ test('a 4K picture keeps the locked picture’s exact shape, with a 3840 long si
 })
 
 test('each piece’s page gives its size in inches and cm and the materials, and no price', () => {
-  const rows = (key: string, finish = '') => Object.fromEntries(specRows(pieceOf(key)!, finish))
+  const rows = (key: string, finish = '') => Object.fromEntries(specRows(pieceOf(key)!, finish, D))
   assert.equal(rows('study_table')['Size (W x D x H)'], '48 x 24 x 30 in (122 x 61 x 76 cm)')
   assert.equal(rows('study_chair')['Seat height'], '18 in (46 cm)')
   assert.equal(rows('pantry_unit').Details, 'Mini fridge below, one drawer, marble top')
@@ -39,7 +40,7 @@ test('each piece’s page gives its size in inches and cm and the materials, and
   assert.equal(rows('bench').Finish, undefined, 'an empty finish is left out')
   assert.equal(rows('bench', '  Walnut   veneer ').Finish, 'Walnut veneer')
   for (const piece of PIECES) {
-    for (const [label, value] of specRows(piece, 'x')) assert.doesNotMatch(`${label} ${value}`, /price|rs\.?\s?\d|₹|\$/i, piece.key)
+    for (const [label, value] of specRows(piece, 'x', D)) assert.doesNotMatch(`${label} ${value}`, /price|rs\.?\s?\d|₹|\$/i, piece.key)
   }
 })
 
@@ -49,7 +50,7 @@ test('the catalog has a cover, a page per room and per piece, and a back page, a
   const input = {
     title: 'Test collection', finish: 'Walnut', logo: null, cover: room,
     rooms: [{ label: 'Business hotel: bed wall', image: room }],
-    pieces: [{ key: 'bed_king', image: piece }, { key: 'not_a_piece', image: piece }, { key: 'sofa', image: piece }],
+    pieces: [{ key: 'bed_king', image: piece, sizes: D }, { key: 'not_a_piece', image: piece, sizes: D }, { key: 'sofa', image: piece, sizes: D }],
   }
   const pages = (pdf: Buffer) => (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length
   const drawn = await drawCatalog(input)

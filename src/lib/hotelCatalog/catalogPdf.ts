@@ -11,6 +11,7 @@ import sharp from 'sharp'
 import { pieceOf, type Piece } from './pieces'
 export { MAX_FINISH } from './catalog'
 import { outerSize } from './sizeGuide'
+import type { Sizes } from './sizes'
 
 // PDFKit is a CJS module. Next.js may wrap it so the constructor lands on .default.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -31,19 +32,20 @@ const GRAY = '#6B7280'
 const cm = (inches: number) => Math.round(inches * 2.54)
 const both = (...inches: number[]) => `${inches.join(' x ')} in (${inches.map(cm).join(' x ')} cm)`
 
-/** What a piece's page says about it, as [label, value] rows. */
-export function specRows(piece: Piece, finish: string): [string, string][] {
+/** What a piece's page says about it, as [label, value] rows. `sizes` = the sizes its picture was MADE at. */
+export function specRows(piece: Piece, finish: string, sizes: Sizes): [string, string][] {
   const rows: [string, string][] = []
+  const z = sizes[piece.key]
+  const side = both(sizes.bedside.w, sizes.bedside.d, sizes.bedside.h)
   if (piece.key === 'bed_king') {
-    rows.push(['Mattress', both(72, 78)], ['Bedside tables', `One each side, ${both(18, 18, 20)}`])
+    rows.push(['Mattress', both(z.w, z.l)], ['Bedside tables', `One each side, ${side}`])
   } else if (piece.key === 'bed_twin') {
-    rows.push(['Mattresses', `Two, each ${both(42, 78)}`], ['Bedside table', `One between the beds, ${both(18, 18, 20)}`])
+    rows.push(['Mattresses', `Two, each ${both(z.w, z.l)}`], ['Bedside table', `One between the beds, ${side}`])
   } else {
-    const [w, d, h] = outerSize(piece.boxes('wide'))
+    const [w, d, h] = outerSize(piece.boxes('wide', sizes))
     rows.push(['Size (W x D x H)', both(w, d, h)])
-    const seat = /^Seat height (\d+)/.exec(piece.size)
-    if (seat) rows.push(['Seat height', both(Number(seat[1]))])
-    if (!/\d/.test(piece.size)) rows.push(['Details', piece.size])
+    if (z.seat !== undefined) rows.push(['Seat height', both(z.seat)])
+    if (piece.note) rows.push(['Details', piece.note])
   }
   rows.push(['Materials', MATERIALS])
   const typed = finish.replace(/\s+/g, ' ').trim()
@@ -58,8 +60,8 @@ export type CatalogPdfInput = {
   /** The cover picture: the first room picture, or the bed. */
   cover: Buffer
   rooms: { label: string; image: Buffer }[]
-  /** In catalog order; the key must be one of PIECES. */
-  pieces: { key: string; image: Buffer }[]
+  /** In catalog order; the key must be one of PIECES. `sizes` = the sizes the picture was made at. */
+  pieces: { key: string; image: Buffer; sizes: Sizes }[]
 }
 
 /** One picture made small enough for the PDF. Same shape, never enlarged. */
@@ -124,14 +126,14 @@ export function drawCatalog(input: CatalogPdfInput): Promise<Buffer> {
     // One page per piece: the picture on the left, what it is on the right, both starting on the same line.
     const top = 84
     const panelX = M + 564
-    for (const { key, image } of input.pieces) {
+    for (const { key, image, sizes } of input.pieces) {
       const piece = pieceOf(key)
       if (!piece) continue
       next()
       heading(piece.label)
       doc.image(image, M, top, { fit: [540, 420], align: 'center' }) // no valign: the top is the default
       let y = top
-      for (const [label, value] of specRows(piece, input.finish)) {
+      for (const [label, value] of specRows(piece, input.finish, sizes)) {
         doc.font('Helvetica-Bold').fontSize(8).fillColor(GRAY).text(label.toUpperCase(), panelX, y, { width: W - M - panelX, characterSpacing: 0.5 })
         doc.font('Helvetica').fontSize(11.5).fillColor(DARK).text(value, panelX, doc.y + 3, { width: W - M - panelX })
         y = doc.y + 14
