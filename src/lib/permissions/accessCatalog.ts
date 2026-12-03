@@ -155,6 +155,7 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
       view_quotations: { label: 'See quotation requests and prices', meaning: 'Customer contact details and quoted commercial terms on quotation tasks.' },
       manage_quotations: { label: 'Submit quotation requests', meaning: 'Create and send quotation requests.' },
       receive_quotations: { label: 'Receive quotation requests', meaning: 'Appears in Send to on the request form and makes the quotations sent to them.' },
+      use_follow_ups: { label: 'Use Follow-ups', meaning: 'A private list of things to follow up with people, with discussion notes. Administrators do not get it by role.' },
     },
   },
   meetings: {

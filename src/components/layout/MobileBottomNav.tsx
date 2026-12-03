@@ -25,6 +25,8 @@ type Props = {
   unreadNotifs?: number
   navCounts?:   NavCounts
   onSignOut:    () => void
+  /** task_management.use_follow_ups: adds Follow-ups under More. */
+  showFollowUps?: boolean
 }
 
 // ─── Nav item ─────────────────────────────────────────────────────────────────
@@ -126,7 +128,7 @@ function MoreItem({
 
 export function MobileBottomNav({
   showNotifications = false, notificationsHref = '/notifications',
-  unreadNotifs = 0, navCounts, onSignOut,
+  unreadNotifs = 0, navCounts, onSignOut, showFollowUps = false,
 }: Props) {
   const [moreOpen, setMoreOpen] = useState(false)
 
@@ -190,6 +192,7 @@ export function MobileBottomNav({
 
         <div style={{ padding: '6px 0 12px' }}>
           <MoreItem label="Assigned By Me"  icon={CheckSquare} accent="#276247" onClick={() => go('/tasks/assigned-by-me')} />
+          {showFollowUps && <MoreItem label="Follow-ups" icon={CheckSquare} accent="#B9472E" onClick={() => go('/tasks/follow-ups')} />}
           <MoreItem label="Assets & Access" icon={Briefcase}   accent="#C48A1A" onClick={() => go('/assets-access')} />
 
           {/* Account Settings, for everybody — the mobile counterpart of the

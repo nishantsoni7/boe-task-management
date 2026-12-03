@@ -6,7 +6,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import {
   LayoutDashboard, ClipboardList, CheckSquare,
   ChevronRight,
-  Home, Bell, RefreshCw, Plus, UsersRound, Trophy,
+  Home, Bell, RefreshCw, Plus, UsersRound, Trophy, MessagesSquare,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import type { UserProfile } from '@/lib/types'
@@ -27,6 +27,7 @@ import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
 import { shouldShowTaskCreateActions } from '@/lib/tasks/taskCreateActions'
 import { offersTeamToday } from '@/lib/dayClose/access'
 import { PhoneHeaderMenu } from './PhoneHeaderMenu'
+import { useCanUseFollowUps } from '@/hooks/useCanUseFollowUps'
 
 // ─── DashboardLayout ──────────────────────────────────────────────────────────
 
@@ -104,6 +105,7 @@ export function DashboardLayout({
   const { viewAsUserId } = useViewAs()
 
   const inViewMode  = !!viewAsUserId
+  const showFollowUps = useCanUseFollowUps()
   const showTaskCreateActions = shouldShowTaskCreateActions({ pathname, inViewMode, hideTaskCreateActions })
 
   // System Adoption: record that Task Management was opened. Fires at most once
@@ -262,6 +264,16 @@ export function DashboardLayout({
               onClick={() => navTo('/tasks/assigned-by-me/cancelled')}
             />
           </CollapsibleNav>
+
+          {/* Follow-ups: a private list, ticked per person (20270910000000). */}
+          {showFollowUps && (
+            <NavLeaf
+              label="Follow-ups"
+              icon={<MessagesSquare size={15} strokeWidth={1.8} />}
+              active={pathname === '/tasks/follow-ups'}
+              onClick={() => navTo('/tasks/follow-ups')}
+            />
+          )}
 
           {/* 4c. Team Today (Day Close, owner 2026-11-12): administrators only, never while previewing.
               The route checks again (/api/day-close/team: an administrator or the Day Close reviewer). */}
@@ -450,6 +462,7 @@ export function DashboardLayout({
         notificationsHref="/notifications"
         unreadNotifs={unreadNotifs}
         navCounts={navCounts}
+        showFollowUps={showFollowUps}
         onSignOut={onSignOut}
       />
 

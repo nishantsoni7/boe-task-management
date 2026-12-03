@@ -339,7 +339,7 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
     state: 'partial',
     // receive_quotations IS enforced by the database: a request can only be assigned to a holder (or an administrator),
     // by the tasks_quotation_request_receiver trigger (20270804000000).
-    enforcedActions: ['view', 'view_quotations', 'manage_quotations', 'receive_quotations'],
+    enforcedActions: ['view', 'view_quotations', 'manage_quotations', 'receive_quotations', 'use_follow_ups'],
     detail: 'Opening the module and the three quotation permissions are enforced. The other Task Management actions are saved but not yet used.',
   },
 

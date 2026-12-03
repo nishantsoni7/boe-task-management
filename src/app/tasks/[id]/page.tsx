@@ -22,6 +22,7 @@ import { CopyAssignModal } from '@/components/tasks/CopyAssignModal'
 import { TaskAttachmentGallery } from '@/components/tasks/TaskAttachmentGallery'
 import { AddToMeetingButton, AddToMeetingModal } from '@/components/tasks/AddToMeetingModal'
 import { canOfferAddToMeeting } from '@/lib/tasks/addToMeetingAccess'
+import { AddToFollowUp } from '@/components/followUps/AddToFollowUp'
 import { flashToast, useToast, Toast } from '@/components/ui/toast'
 import { ApproveTaskDialog } from '@/components/tasks/ApproveTaskDialog'
 import { CancelTaskModal } from '@/components/tasks/CancelTaskModal'
@@ -2540,6 +2541,9 @@ export default function TaskDetailPage() {
                   </button>
                 </div>
               )}
+
+              {/* Follow-ups: draws nothing without the per-person grant. */}
+              {!isQuotation && <div style={{ marginTop: '10px', display: 'flex' }}><AddToFollowUp task={task} userId={signedInUserId} /></div>}
 
               {/* Add to Meeting for a closed task. A completed task can still have an
                   unresolved business issue behind it — that is precisely the case
