@@ -1,6 +1,6 @@
-# 2026-12-03 — Image Editor: Hotel Catalog TV unit stands on 6-inch legs (no SQL)
+# 2026-12-03 — Image Editor: Hotel Catalog TV unit is a low box on 6-inch legs, 18 inches overall, door pulls on the side edge (no SQL)
 
-- **Why.** Owner, 3 Dec 2026: on its closed plinth the TV unit looked like a sideboard; reduce the box and add legs of about 6 inches.
-- **What.** The TV unit words and size guide drop the plinth: the cabinet box (overall height less 6, so 18 at the standard 24) stands on four straight square solid-wood legs about 6 inches high and 1.75 inches thick at the corners, open underneath. Overall height, doors, open middle and shelf are unchanged.
-- **Tested before shipping.** The same change was made on the live Trial 1 TV unit with "Change this" (2 credits, the owner's request). Hotel Catalog tests pass. Pictures already made keep their look until made fresh. Detail: `modules/21-image-editor.md` section 18.
-- **Rollback.** Revert the pull request.
+- **Why.** Owner, 3 Dec 2026: on its closed plinth the TV unit looked like a sideboard. Standard for all TV units: 6-inch legs and a 12-inch storage box, 18 inches overall; the doors are at both ends, so their grooves go on the side edge instead of the top.
+- **What.** The standard TV unit size is now 48 x 16 x 18 (saved on the live Standard sizes page on 3 Dec, and the code default). The TV unit words and size guide drop the plinth: the box (overall height less 6) stands on four straight square solid-wood legs about 6 inches high and 1.75 inches thick at the corners, open underneath. Each end door's only pull is a slim vertical finger recess on its inner side edge, next to the open middle; nothing on the top edge. The open middle and its shelf are unchanged.
+- **Tested before shipping.** On the live Trial 1 TV unit, "Change this" put it on legs and moved the grooves to the side edges (4 credits, the owner's requests), but an edit keeps the picture's proportions, so the 12-inch box needs a fresh picture from the new guide once this is live. Hotel Catalog tests pass. Detail: `modules/21-image-editor.md` section 18.
+- **Rollback.** Revert the pull request; set the TV unit height back on Standard sizes if wanted.

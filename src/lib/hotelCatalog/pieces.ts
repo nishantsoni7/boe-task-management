@@ -136,12 +136,13 @@ export const PIECES: readonly Piece[] = [
   },
   {
     key: 'tv_unit', label: 'TV unit',
-    // Owner, 3 Dec 2026: on a closed plinth it read as a sideboard; the box now stands on 6 inch legs, same overall height.
+    // Owner, 3 Dec 2026: on a closed plinth it read as a sideboard; it is now a low box on 6 inch legs (18 overall
+    // as standard, so a 12 inch box), and each end door's pull is on its side edge, not its top.
     boxes: (_, { tv_unit: { w, d, h } }) => [
       [0, d - 1.75, 0, 1.75, 1.75, 6], [w - 1.75, d - 1.75, 0, 1.75, 1.75, 6], [0, 0, 0, 1.75, 1.75, 6], [w - 1.75, 0, 0, 1.75, 1.75, 6],
       [0, 0, 6, w, d, h - 6],
     ],
-    words: (_, { tv_unit: { w, d, h } }) => `A low hotel TV unit on legs, ${w} inches wide, ${d} inches deep, ${h} inches high overall. A plain cabinet box about ${h - 6} inches tall stands on four straight square solid-wood legs about 6 inches high and 1.75 inches thick, one at each corner, flush with the outer corners of the box, with open space under the box. No plinth: it must not look like a sideboard. One flat door at the left end and one flat door at the right end, each about 14 inches wide; the middle between them is open, with one fixed shelf that makes two open compartments, one above the other. Doors closed. No television, nothing on or in the unit.`,
+    words: (_, { tv_unit: { w, d, h } }) => `A LOW, long hotel TV unit on legs, ${w} inches wide, ${d} inches deep and only ${h} inches high overall. A plain cabinet box only about ${h - 6} inches tall, much wider than it is tall, stands on four straight square solid-wood legs about 6 inches high and 1.75 inches thick, one at each corner, flush with the outer corners of the box, with open space under the box. No plinth: it must not look like a sideboard. One flat hinged door at the left end and one at the right end, each about 14 inches wide; each door's only pull is one slim vertical finger recess cut into its inner side edge, the edge next to the open middle, centred on the door's height, and nothing is cut into the top edge of either door. The middle between them is open, with one fixed shelf that makes two open compartments, one above the other. Doors closed. No television, nothing on or in the unit.`,
   },
   {
     // A sofa-cum-bed looks the same closed.

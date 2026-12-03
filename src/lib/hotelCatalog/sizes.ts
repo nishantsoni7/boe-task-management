@@ -52,7 +52,7 @@ export const DEFAULT_SIZES: Sizes = {
   bench: { w: 60, d: 18, h: 18 },
   luggage_rack: { w: 30, d: 18, h: 24 },
   pantry_unit: { w: 24, d: 22, h: 34 },
-  tv_unit: { w: 48, d: 16, h: 24 },
+  tv_unit: { w: 48, d: 16, h: 18 },
   sofa: { w: 60, d: 32, h: 32, seat: 17 },
 }
 

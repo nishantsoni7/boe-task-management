@@ -69,6 +69,10 @@ test('the TV unit box stands on four 6 inch corner legs with nothing under it, s
   assert.deepEqual(boxes.filter(b => b[2] > 0).map(b => [b[2], b[5]]), [[6, h - 6]])
   assert.match(piece.words('wide', D), /four straight square solid-wood legs about 6 inches high and 1\.75 inches thick[^.]*open space under the box/)
   assert.doesNotMatch(piece.words('wide', D), /on a slightly recessed closed plinth/)
+  // Owner's standard: 18 overall = 6 inch legs + a 12 inch box; door pulls on the inner side edge, never the top.
+  assert.equal(h, 18)
+  assert.match(piece.words('wide', D), /box only about 12 inches tall/)
+  assert.match(piece.words('wide', D), /vertical finger recess cut into its inner side edge[^.]*nothing is cut into the top edge/)
 })
 
 test('the headboard is drawn first, so the bed and the bedside tables cover it and not the other way round', () => {
@@ -248,7 +252,7 @@ test('the room words number the pictures in the order they are sent, with each p
   assert.match(prompt, /business hotel/)
   const tv = roomPrompt(resortTv, roomPieces(resortTv, 'king', ALL_LOCKED), () => D)
   assert.match(tv, /beach resort/)
-  assert.match(tv, /IMAGE 1 is the tv unit \(48 inches wide, 16 deep and 24 high\)/)
+  assert.match(tv, /IMAGE 1 is the tv unit \(48 inches wide, 16 deep and 18 high\)/)
   assert.match(tv, /the bed is behind the camera and is NOT in the picture\. Show no bed, no mattress, no bed linen/)
   assert.match(tv, /No people, no text, no logo, no watermark/)
 })
