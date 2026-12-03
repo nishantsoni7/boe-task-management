@@ -97,10 +97,15 @@ Tables touched by the platform: `users` (never created by a migration - see belo
   Deployment; it was Elastic at 4 vCPU); (2) `next.config.ts` sets `typescript.ignoreBuildErrors` when
   `process.env.VERCEL` is set, because the type check was 108 s of a 165 s build and the required CI job `verify`
   already runs `npx tsc --noEmit`: if that CI step ever goes, this must go with it; (3) `vercel.json` `ignoreCommand`
-  runs `scripts/vercel-ignore-build.sh`, which skips the build when nothing outside `docs/` and `*.md` changed since
-  the branch's last successful deployment (a branch's first build is compared with `main`; any doubt builds). So a
-  docs-only merge makes **no new production deployment**: the newest deployment can be older than `main`, which is
-  correct, not a failed deploy. Every push to a pull request is still one paid build: push less often.
+  runs `scripts/vercel-ignore-build.sh`, which (a) builds **no preview unless asked** (owner, 3 Dec 2026: he rarely
+  opens one; two of three builds were previews and most pull requests merged about 7 minutes after their last one)
+  and (b) on `main` skips the build when nothing outside `docs/` and `*.md` changed since the last successful
+  deployment (any doubt builds). To get a preview, push a commit whose message contains `[preview]`
+  (`git commit --allow-empty -m "[preview] try it"`). A skipped build still reports the required `Vercel` status as
+  success ("Canceled by Ignored Build Step"). Two things follow: a docs-only merge makes **no new production
+  deployment** (the newest deployment can be older than `main`, which is correct, not a failed deploy), and the
+  production build after the merge is now the **first** real `next build` of a change, so check it after every code
+  merge (Sheet section 8 step 4); a failed build leaves the previous deployment live.
 - `next.config.ts`: `serverExternalPackages: ['pdfkit']`; `outputFileTracingIncludes` ships the sharp native libvips
   `.so` for 6 routes (image-editor studio/convert, orders documents, PI-version PDF, showroom quotation, custom review
   submissions) - without it production died with `ERR_DLOPEN_FAILED libvips-cpp.so.8.18.3`; image `qualities`

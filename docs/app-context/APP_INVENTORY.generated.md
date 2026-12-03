@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Commit: `67e62d655` — Vercel ignore script: run only on Vercel (its depth-1 fetch would make a full clone shallow)
-- Commits on this branch: 1658
+- Commit: `ac6114b0e` — Docs: Vercel cheaper builds (changelog, app context, dossier 08, inventory)
+- Commits on this branch: 1659
 - Pages (`page.tsx`): 225   API routes (`route.ts`): 247
 - Migrations: 523 (first `20260530_create_positions.sql`, latest `20270907000000_hotel_catalog_collections.sql`)
 - Tables ever created: 287 (dropped at some point: 8)   SQL functions: 1154   Enums: 0
@@ -14,6 +14,7 @@
 
 ## Latest 25 commits
 
+- `ac6114b0e` 2026-12-03 Docs: Vercel cheaper builds (changelog, app context, dossier 08, inventory)
 - `67e62d655` 2026-12-03 Vercel ignore script: run only on Vercel (its depth-1 fetch would make a full clone shallow)
 - `256df5483` 2026-12-03 Vercel: cheaper builds (no duplicate type check, no build for docs-only commits)
 - `1b1277d1f` 2026-12-03 Image Editor: Hotel Catalog step 1, collections and the king bed (#1098)
@@ -38,7 +39,6 @@
 - `2511c8b44` 2026-11-30 Incentives piece 3c-A: For you cards and the senior's pod overview (no SQL) (#1079)
 - `87f629949` 2026-11-29 Docs: Incentives pieces 3a and 3b merged, migration 20270901000000 applied (29 Nov 2026) (#1078)
 - `6a1048e12` 2026-11-29 Incentives: piece 3b, the approver's page and the helping senior's confirmation (one migration, NOT applied; stacked on #1076) (#1077)
-- `00e53d3f7` 2026-11-29 Incentives: piece 3a, the salesperson's screens (no migration) (#1076)
 
 ## Pages by top-level area
 

@@ -1,24 +1,26 @@
 #!/bin/sh
 # Vercel "Ignored Build Step" (vercel.json ignoreCommand).
-# Exit 0 = skip this build, exit 1 = build. Any doubt = build.
-#
-# Skips a build when nothing outside docs/ and *.md changed: the app that
-# would be built is byte-for-byte the one already deployed, and each build
-# is billed by the CPU minute (193 of 517 merges in Nov 2026 were docs only).
+# Exit 0 = skip this build, exit 1 = build. Any doubt about production = build.
+# Each build is billed by the CPU minute; November 2026 was 1,514 builds.
 
-# Vercel only: the --depth=1 fetch below would make a full local clone shallow
-# (undo with `git fetch --unshallow origin`).
-[ -n "$VERCEL" ] || { echo "Not on Vercel: nothing to decide."; exit 1; }
-
-base="$VERCEL_GIT_PREVIOUS_SHA" # last successful deployment of this branch
-
-if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-  # First build of a branch, or the base is outside Vercel's shallow clone.
-  # main always builds then; a branch is compared with main as it is now.
-  [ "$VERCEL_GIT_COMMIT_REF" = "main" ] && exit 1
-  git fetch --quiet --depth=1 origin main 2>/dev/null || exit 1
-  base=FETCH_HEAD
+# 1. Preview builds are on request only (owner, 3 Dec 2026: "I rarely check it").
+#    Two of three builds were previews, and most pull requests merged about
+#    7 minutes after their last one. To get a preview, push a commit whose
+#    message contains [preview], e.g.
+#      git commit --allow-empty -m "[preview] try it" && git push
+if [ "$VERCEL_ENV" = "preview" ]; then
+  case "$VERCEL_GIT_COMMIT_MESSAGE" in
+    *"[preview]"*) exit 1 ;;
+  esac
+  echo "Preview builds are on request: no [preview] in the commit message, build skipped."
+  exit 0
 fi
+
+# 2. Production: skip when nothing outside docs/ and *.md changed since the
+#    last successful deployment. The app that would be built is the one
+#    already live (193 of 517 merges in Nov 2026 were docs only).
+base="$VERCEL_GIT_PREVIOUS_SHA"
+[ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null || exit 1
 
 if git diff --quiet "$base" HEAD -- . ':(exclude)docs' ':(exclude)*.md'; then
   echo "Only docs/ and *.md changed since $base: build skipped."
