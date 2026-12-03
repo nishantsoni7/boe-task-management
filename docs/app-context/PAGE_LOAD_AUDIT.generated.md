@@ -6,9 +6,9 @@ How to read the columns: **Served** is `static` (a file from the edge), `prepare
 
 ## Summary
 
-- Pages: 225; source files read: 1855.
-- Served: 184 static, 40 prepared and cached, 1 by a server function on every open.
-- Client pages: 155; pages that read data without the shared query cache: 64 of 204.
+- Pages: 226; source files read: 1858.
+- Served: 185 static, 40 prepared and cached, 1 by a server function on every open.
+- Client pages: 156; pages that read data without the shared query cache: 65 of 205.
 - Reads with no limit: 347 in 63 pages; fetch-all loops in 35 pages; select("*") in 10; polling in 55. (Pages import their module shell directly, so "own code" and these counts include the shell: compare pages of one module with each other, not across modules.)
 
 ## Heaviest pages by data calls
@@ -137,8 +137,9 @@ How to read the columns: **Served** is `static` (a file from the edge), `prepare
 | `/forgot-password` | static | client | 27 KB / 7 | 0 (0/0/0) | - | - | - | - | - |
 | `/handover/[id]` | prepared | client | 183 KB / 29 | 14 (2/11/1) | 2 | - | - | 1 | - |
 | `/image-editor` | static | client | 131 KB / 24 | 8 (1/0/7) | - | - | - | - | - |
-| `/image-editor/catalog` | static | client | 96 KB / 19 | 1 (1/0/0) | - | - | - | - | - |
-| `/image-editor/catalog/[id]` | prepared | client | 140 KB / 25 | 2 (1/0/1) | - | - | - | - | - |
+| `/image-editor/catalog` | static | client | 104 KB / 20 | 1 (1/0/0) | - | - | - | - | - |
+| `/image-editor/catalog/[id]` | prepared | client | 149 KB / 26 | 2 (1/0/1) | - | - | - | - | - |
+| `/image-editor/catalog/sizes` | static | client | 75 KB / 17 | 1 (1/0/0) | - | - | - | - | - |
 | `/image-editor/usage` | static | client | 80 KB / 17 | 1 (1/0/0) | - | - | - | - | - |
 | `/inventory` | static | server | 142 KB / 31 | 12 (4/8/0) | 3 | - | - | - | - |
 | `/inventory/[id]` | prepared | server | 156 KB / 32 | 12 (4/8/0) | 5 | - | - | - | - |

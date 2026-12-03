@@ -26,7 +26,8 @@ import {
   BED_PIECE, CHANGE_CHIPS, instructionProblem, MAX_FINISH, MAX_INSTRUCTION, MAX_NAME, MAX_REFERENCES, PIECE_CHANGE_CHIPS,
   type CatalogCollection, type CatalogPicture,
 } from '@/lib/hotelCatalog/catalog'
-import { pieceOf, PIECES } from '@/lib/hotelCatalog/pieces'
+import { pieceOf, PIECES, sizeText } from '@/lib/hotelCatalog/pieces'
+import type { Sizes } from '@/lib/hotelCatalog/sizes'
 import {
   PLACES, ROOM_CHANGE_CHIPS, roomOf, roomPieces, roomProblem, ROOMS, TWIN_PIECE, type RoomBed,
 } from '@/lib/hotelCatalog/rooms'
@@ -57,6 +58,8 @@ export default function HotelCatalogCollectionPage() {
 
   const [collection, setCollection] = useState<CatalogCollection | null>(null)
   const [pictures, setPictures] = useState<CatalogPicture[]>([])
+  /** Today's standard sizes: what a new picture is made at. */
+  const [sizes, setSizes] = useState<Sizes | null>(null)
   const [missing, setMissing] = useState(false)
   const [pieceKey, setPieceKey] = useState<string>(BED_PIECE)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -76,9 +79,10 @@ export default function HotelCatalogCollectionPage() {
     if (!res) return
     if (res.status === 404) { setMissing(true); return }
     if (!res.ok) { setError(await errorOf(res, 'The collection could not be loaded.')); return }
-    const json = (await res.json()) as { collection: CatalogCollection; pictures: CatalogPicture[] }
+    const json = (await res.json()) as { collection: CatalogCollection; pictures: CatalogPicture[]; sizes: Sizes }
     setCollection(json.collection)
     setPictures(json.pictures)
+    setSizes(json.sizes)
   }, [call, base])
 
   // A fetch is started here; every setState in load() runs after its first await. The named local is the house
@@ -223,6 +227,8 @@ export default function HotelCatalogCollectionPage() {
       <div style={{ maxWidth: 1180 }}>
         <p style={{ margin: '0 0 12px', fontSize: 13 }}>
           <Link href="/image-editor/catalog" style={{ color: colors.brandInk }}>All collections</Link>
+          {' · '}
+          <Link href="/image-editor/catalog/sizes" style={{ color: colors.brandInk }}>Standard sizes</Link>
         </p>
 
         {missing && <div className="boe-alert-amber" style={{ fontSize: 13 }}>That collection no longer exists.</div>}
@@ -236,18 +242,20 @@ export default function HotelCatalogCollectionPage() {
                 const on = p.key === subjectKey
                 const done = !!lockedIdOf(p.key)
                 const started = generated.some(g => g.piece === p.key)
+                // The locked version was made at sizes that are no longer the standard ones.
+                const old = done && !!generated.find(g => g.id === lockedIdOf(p.key))?.oldSize
                 return (
                   <button
                     key={p.key} role="tab" aria-selected={on} className="boe-chip" disabled={busy !== null}
                     onClick={() => choosePiece(p.key)}
-                    title={done ? 'Locked' : started ? 'In progress' : 'Not started'}
+                    title={old ? 'Locked, made at an old standard size' : done ? 'Locked' : started ? 'In progress' : 'Not started'}
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: 4,
                       borderColor: on ? colors.brand : undefined, color: on ? colors.brandInk : undefined,
                       fontWeight: on || started ? 600 : 400,
                     }}
                   >
-                    {done && <Lock size={11} color={colors.green} />}{p.label}
+                    {done && <Lock size={11} color={old ? colors.amber : colors.green} />}{p.label}{old && ' (old size)'}
                   </button>
                 )
               })}
@@ -333,6 +341,11 @@ export default function HotelCatalogCollectionPage() {
                         </span>
                         {' · '}{when(selected.createdAt)}
                         {selected.instruction && <div style={{ marginTop: 2 }}>Change asked for: {selected.instruction}</div>}
+                        {selected.oldSize && (
+                          <div style={{ marginTop: 2, color: colors.amber, fontWeight: 600 }}>
+                            Made at an old standard size. Make a fresh {isBed ? 'bed picture' : name} to follow today&apos;s sizes.
+                          </div>
+                        )}
                       </div>
                       {selected.url && (
                         <a className="boe-btn boe-btn-ghost" href={selected.url} target="_blank" rel="noreferrer">Open full size</a>
@@ -432,9 +445,10 @@ export default function HotelCatalogCollectionPage() {
                 {canWork && (
                   <div className="boe-card" style={{ padding: 14 }}>
                     <p style={heading}>{isBed ? '2. Make the bed picture' : room ? 'Make the room picture' : `Make the ${name}`}</p>
-                    {!isBed && !room && (
+                    {!room && sizes && (
                       <p style={help}>
-                        Size in inches: {piece.size}. It is made from the locked king bed, in the same wood, finish and upholstery.
+                        Size in inches: {sizeText(piece, sizes)}{piece.note ? `. ${piece.note}` : ''} (<Link href="/image-editor/catalog/sizes" style={{ color: colors.brandInk }}>standard sizes</Link>).
+                        {!isBed && ' It is made from the locked king bed, in the same wood, finish and upholstery.'}
                       </p>
                     )}
                     {room && inRoom && (

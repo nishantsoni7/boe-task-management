@@ -64,6 +64,10 @@ export default function HotelCatalogPage() {
         : undefined}
     >
       <div style={{ maxWidth: 1120 }}>
+        <p style={{ margin: '0 0 12px', fontSize: 13 }}>
+          <Link href="/image-editor/catalog/sizes" style={{ color: colors.brandInk }}>Standard sizes</Link>
+          <span style={{ color: colors.secondary }}> for the beds and room pieces</span>
+        </p>
         {error && <div className="boe-alert-red" role="alert" style={{ marginBottom: 12, fontSize: 13 }}>{error}</div>}
 
         {adding && (

@@ -14,6 +14,7 @@
 import { asSentence, BED_PIECE } from './catalog'
 import { pieceOf } from './pieces'
 import { outerSize } from './sizeGuide'
+import type { SizeGroup, Sizes } from './sizes'
 
 export type RoomBed = 'king' | 'twin'
 export const ROOM_BEDS: readonly RoomBed[] = ['king', 'twin']
@@ -93,27 +94,30 @@ const CAMERA: Record<Room['view'], string> = {
   tv: 'Camera at eye level, about 4.5 feet high, 24 mm lens, vertical lines straight, looking straight at the wall opposite the bed, with the window on the right, so every piece listed is fully visible. The photographer stands at the foot of the bed with their back to it: the bed is behind the camera and is NOT in the picture. Show no bed, no mattress, no bed linen and no bedside table anywhere, not even at the edge of the frame; the foreground is open floor. No built-in cupboard, no alcove with a second wardrobe.',
 }
 
-const BEDS: Record<string, string> = {
-  [BED_PIECE]: 'the king bed set (the bed with its headboard and one bedside table on each side; the mattress is 72 inches wide and 78 inches long) and it stands centred against the main wall, made up exactly as in IMAGE 1',
-  [TWIN_PIECE]: 'the twin bed set (two single beds with one bedside table between them; each mattress is 42 inches wide and 78 inches long) and it stands centred against the main wall, made up exactly as in IMAGE 1',
+const BEDS: Record<string, (m: SizeGroup) => string> = {
+  [BED_PIECE]: m => `the king bed set (the bed with its headboard and one bedside table on each side; the mattress is ${m.w} inches wide and ${m.l} inches long) and it stands centred against the main wall, made up exactly as in IMAGE 1`,
+  [TWIN_PIECE]: m => `the twin bed set (two single beds with one bedside table between them; each mattress is ${m.w} inches wide and ${m.l} inches long) and it stands centred against the main wall, made up exactly as in IMAGE 1`,
 }
 
 /** "IMAGE 3 is the study table (48 inches wide, 24 deep and 30 high) and it stands ...". */
-function line(view: Room['view'], key: string, n: number): string {
-  if (BEDS[key]) return `IMAGE ${n} is ${BEDS[key]}.`
+function line(view: Room['view'], key: string, n: number, sizes: Sizes): string {
+  if (BEDS[key]) return `IMAGE ${n} is ${BEDS[key](sizes[key])}.`
   const piece = pieceOf(key)!
-  const [w, d, h] = outerSize(piece.boxes('wide'))
+  const [w, d, h] = outerSize(piece.boxes('wide', sizes))
   const where = PLACES[view].find(p => p.piece === key)!.where
   return `IMAGE ${n} is the ${piece.label.toLowerCase()} (${w} inches wide, ${d} deep and ${h} high) and it ${where}.`
 }
 
-/** The words for a room picture. `pieces` is roomPieces(): the pictures are sent in exactly that order. */
-export function roomPrompt(room: Room, pieces: readonly string[]): string {
+/**
+ * The words for a room picture. `pieces` is roomPieces(): the pictures are sent in exactly that order.
+ * `sizesOf` gives the sizes each locked piece was MADE at, so the words describe the pictures that are sent.
+ */
+export function roomPrompt(room: Room, pieces: readonly string[], sizesOf: (piece: string) => Sizes): string {
   const look = LOOKS[room.look]
   return [
     `Photorealistic interior photograph of ${look.hotel}, as shot by a professional architectural photographer for the hotel's brochure.`,
     `Furnish the room with exactly these ${pieces.length === 1 ? 'one furniture piece' : `${pieces.length} furniture pieces`} and NO other furniture. Each reference image shows one piece on a plain studio background: take only the piece and keep it the same product, without changing its design, its proportions, its wood colour and grain, its drawer pulls or its upholstery.`,
-    ...pieces.map((key, i) => line(room.view, key, i + 1)),
+    ...pieces.map((key, i) => line(room.view, key, i + 1, sizesOf(key))),
     'Every piece is at its true size relative to the others and to the room; a door in this room would be 84 inches high. Every wooden part of every piece keeps the wood colour of its reference image: no piece is lighter or paler than the others.',
     look.room,
     CAMERA[room.view],

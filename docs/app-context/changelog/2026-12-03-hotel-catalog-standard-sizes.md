@@ -1,0 +1,9 @@
+# 2026-12-03 — Image Editor: Hotel Catalog standard sizes (migration 20270909000000)
+
+- **Why.** Owner, 3 Dec 2026: "The sizes are right, keep them. But need an option to modify the standard size options, where all the new generations will follow the instructions from this section." He chose: approvers change them, old pictures are kept and marked, every number is editable, release by Claude with a paid test.
+- **What.** A Standard sizes screen (`/image-editor/catalog/sizes`) holds every piece's width, depth and height, the seat heights, the round table's diameter and both mattress sizes. Every new bed or piece picture is made at the saved sizes: its size guide, its words and its catalog PDF page. The design words are unchanged; only their numbers follow. At the owner's sizes everything sent to the picture model is exactly as before.
+- **Old pictures.** Each picture remembers the sizes it was made at. The PDF prints those, a room describes each piece at its own sizes, and the collection page marks a piece made at an old size so someone can make a fresh one. Nothing is unlocked or remade by itself.
+- **Database.** New single-row table `hotel_catalog_sizes` (closed to browsers like the other catalog tables) and a new empty column `hotel_catalog_pictures.sizes`. No row changed. APPLIED to production 2026-12-03 15:04 IST, after a verified backup and a rolled-back rehearsal.
+- **Who.** Everyone with View reads the sizes; "Lock catalog designs" (and admins) change them.
+- **Tested before shipping.** Four paid pictures at changed sizes (study table, wardrobe, sofa, bench) came back in the new proportions with the same wood and design. Detail: `modules/21-image-editor.md` section 18.
+- **Rollback.** Revert the pull request; the column and table stay unused until a later migration drops them.

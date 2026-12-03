@@ -14,7 +14,7 @@ import { makeFinal, signFinals } from '@/lib/hotelCatalog/finals'
 import { pieceOf } from '@/lib/hotelCatalog/pieces'
 import { roomOf } from '@/lib/hotelCatalog/rooms'
 import {
-  authorizeCatalogCaller, fail, PICTURE_COLUMNS, readCollection, signPaths, toCollection, toPicture,
+  authorizeCatalogCaller, fail, PICTURE_COLUMNS, readCollection, readSizes, signPaths, toCollection, toPicture,
   type PictureRow,
 } from '@/lib/hotelCatalog/server'
 
@@ -35,9 +35,10 @@ export async function GET(req: Request, ctx: Context) {
   if (!UUID.test(id)) return fail(404, MISSING)
 
   // Two reads at once, then two more at once: four round trips cost the time of two.
-  const [row, { data, error }] = await Promise.all([
+  const [row, { data, error }, { sizes }] = await Promise.all([
     readCollection(svc, id),
     svc.from('hotel_catalog_pictures').select(PICTURE_COLUMNS).eq('collection_id', id).order('created_at', { ascending: true }),
+    readSizes(svc),
   ])
   if (!row) return fail(404, MISSING)
   if (error) {
@@ -56,7 +57,8 @@ export async function GET(req: Request, ctx: Context) {
 
   return NextResponse.json({
     collection: toCollection(row, lockedByName),
-    pictures: rows.map(r => toPicture(r, urls.get(r.storage_path) ?? null, finals.get(r.id) ?? null)),
+    pictures: rows.map(r => toPicture(r, urls.get(r.storage_path) ?? null, finals.get(r.id) ?? null, sizes)),
+    sizes,
   })
 }
 
