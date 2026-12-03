@@ -90,7 +90,7 @@ test('the PDF page gives the sizes the picture was made at', () => {
   assert.equal(rows('lounge_chair', BIG)['Seat height'], '18 in (46 cm)')
   assert.equal(rows('bed_king', BIG).Mattress, '76 x 80 in (193 x 203 cm)')
   assert.match(rows('bed_twin', BIG)['Bedside table'], /22 x 18 x 24 in/)
-  assert.equal(rows('pantry_unit', BIG).Details, 'Mini fridge below, one drawer, marble top')
+  assert.equal(rows('pantry_unit', BIG).Details, 'Mini fridge behind a door, one drawer, marble top, 3-inch wooden rim at the back and sides')
 })
 
 test('sizes are refused in plain words when a number is missing, out of range, not a half inch, or a seat is too high', () => {
