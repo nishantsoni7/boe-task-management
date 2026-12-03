@@ -39,7 +39,7 @@ API routes: `/api/tasks/[id]/copy` (POST, admin-only Copy & Assign), `/api/tasks
 (PATCH/DELETE own entry), `/api/admin-tasks` (GET admin), `/api/admin-delete-tasks` (POST admin hard delete), `/api/daily-log` (GET/POST EOD),
 `/api/eod-logs/team` (GET). RPCs called from the browser: `transition_task_review`, `change_task_status`, `acknowledge_task`.
 
-**Follow-ups (3 Dec 2026, migration `20270909000000`, NOT APPLIED when written).** `/tasks/follow-ups`: a PRIVATE list of points to raise with people, grouped per person
+**Follow-ups (3 Dec 2026, migration `20270910000000`, NOT APPLIED when written).** `/tasks/follow-ups`: a PRIVATE list of points to raise with people, grouped per person
 (most open first), with dated discussion notes, "Talk" mode, hide until a date (India date; no job: the page filters), done, and soft delete (`deleted_at`) with Undo. Gate: the protected
 `task_management.use_follow_ups`, explicit grant only (no admin branch), granted to the owner account; hidden under View As. "Add to follow-up" sits on Task Detail and the preview drawer (not on
 quotation requests) and links the task, whose live status the card shows; the task is never changed. Tables `follow_up_people` (a BOE user or a typed name), `follow_up_items`, `follow_up_notes`:

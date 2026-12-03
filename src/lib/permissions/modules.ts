@@ -33,7 +33,7 @@ registerModule({
     // Who a quotation request may be sent to (besides an administrator). Protected, Custom-only. Registered by
     // 20270804000000.
     { actionKey: 'receive_quotations', displayName: 'Receive Quotation Requests' },
-    // A private follow-up list. Protected, explicit grant only (20270909000000).
+    // A private follow-up list. Protected, explicit grant only (20270910000000).
     { actionKey: 'use_follow_ups', displayName: 'Use Follow-ups' },
   ],
 })

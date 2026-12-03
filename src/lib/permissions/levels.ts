@@ -166,7 +166,7 @@ export const PROTECTED_ACTIONS: ReadonlySet<string> = new Set([
   // administrator does not hold by role (the database door asks
   // actor_has_permission, no admin branch). Registered by 20270501000000.
   'founder_payouts',
-  // A person's private follow-up list, ticked per person (20270909000000).
+  // A person's private follow-up list, ticked per person (20270910000000).
   'use_follow_ups',
   // Reading every expense in the company and its bills. Protected: it is sight
   // of other people's spending, granted per person and never by a preset.

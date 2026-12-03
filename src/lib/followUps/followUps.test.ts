@@ -30,7 +30,7 @@ test('the person with most open points is first; hidden and done do not count', 
 })
 
 test('the database keeps each list private and grants the action to nobody by role', () => {
-  const sql = readFileSync('supabase/migrations/20270909000000_follow_ups.sql', 'utf8')
+  const sql = readFileSync('supabase/migrations/20270910000000_follow_ups.sql', 'utf8')
   assert.equal(sql.match(/owner_id = auth\.uid\(\) and public\.follow_ups_open\(\)/g)?.length, 6)
   assert.match(sql, /actor_has_permission\('task_management', 'use_follow_ups'\)/)
   assert.doesNotMatch(sql, /grant [^;]*delete/i)

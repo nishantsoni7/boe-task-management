@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 226   API routes (`route.ts`): 248
-- Migrations: 525 (first `20260530_create_positions.sql`, latest `20270909000000_follow_ups.sql`)
+- Migrations: 525 (first `20260530_create_positions.sql`, latest `20270910000000_follow_ups.sql`)
 - Tables ever created: 290 (dropped at some point: 8)   SQL functions: 1155   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -315,9 +315,9 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `finance_payment_request_seq` — 20260673_creat
 - `finance_payment_requests` — 20260628000200
 - `finance_payment_submission_keys` — 20261219000000
-- `follow_up_items` — 20270909000000
-- `follow_up_notes` — 20270909000000
-- `follow_up_people` — 20270909000000
+- `follow_up_items` — 20270910000000
+- `follow_up_notes` — 20270910000000
+- `follow_up_people` — 20270910000000
 - `for_you_item_settings` — 20270513000000
 - `founder_payout_account_years` — 20270501000000
 - `founder_payout_accounts` — 20270501000000
@@ -545,7 +545,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270906000000_pricing_training_workings.sql`
 - `20270907000000_hotel_catalog_collections.sql`
 - `20270908000000_hotel_catalog_piece_locks.sql`
-- `20270909000000_follow_ups.sql`
+- `20270910000000_follow_ups.sql`
 
 ## All SQL function names
 

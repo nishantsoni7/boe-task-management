@@ -265,7 +265,7 @@ export function DashboardLayout({
             />
           </CollapsibleNav>
 
-          {/* Follow-ups: a private list, ticked per person (20270909000000). */}
+          {/* Follow-ups: a private list, ticked per person (20270910000000). */}
           {showFollowUps && (
             <NavLeaf
               label="Follow-ups"

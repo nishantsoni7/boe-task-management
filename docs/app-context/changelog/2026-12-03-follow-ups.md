@@ -1,4 +1,4 @@
-# 2026-12-03 — Follow-ups: a private list of things to raise with people (migration 20270909000000, NOT APPLIED)
+# 2026-12-03 — Follow-ups: a private list of things to raise with people (migration 20270910000000, NOT APPLIED)
 
 - **Why.** Owner, 3 Dec 2026: a place to note what to follow up with whom in the factory, with what was said last time, easy and fun on desktop and phone. Mockup version 2 approved the same day; access "only me".
 - **What.** `/tasks/follow-ups`: a box per person, most open points first; talk mode (one point at a time); hide for N days; move by drag or button; done, delete with Undo; "Add to follow-up" on Task Detail and the task preview drawer; sidebar and phone More entries.
