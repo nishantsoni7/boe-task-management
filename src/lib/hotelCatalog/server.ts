@@ -36,6 +36,16 @@ export async function authorizeCatalogCaller(
 }
 
 export const LOCKED = 'This bed is locked. Unlock it before changing anything.'
+export const PIECE_LOCKED = 'This piece is locked. Unlock it before changing anything.'
+export const BED_NOT_LOCKED = 'Lock the king bed first. The room pieces are made from the locked bed.'
+
+/** True when a room piece of this collection has a locked version. (The king bed's lock is on the collection.) */
+export async function pieceIsLocked(svc: SupabaseClient, collectionId: string, piece: string): Promise<boolean> {
+  const { data } = await svc
+    .from('hotel_catalog_pictures').select('id')
+    .eq('collection_id', collectionId).eq('piece', piece).not('locked_at', 'is', null).limit(1)
+  return (data ?? []).length > 0
+}
 
 export const COLLECTION_COLUMNS = 'id, name, created_at, locked_picture_id, locked_by, locked_at'
 export type CollectionRow = {
@@ -47,7 +57,7 @@ export type CollectionRow = {
   locked_at: string | null
 }
 
-export const PICTURE_COLUMNS = 'id, collection_id, piece, kind, storage_path, parent_id, instruction, created_at'
+export const PICTURE_COLUMNS = 'id, collection_id, piece, kind, storage_path, parent_id, instruction, created_at, locked_at'
 export type PictureRow = {
   id: string
   collection_id: string
@@ -57,6 +67,7 @@ export type PictureRow = {
   parent_id: string | null
   instruction: string | null
   created_at: string
+  locked_at: string | null
 }
 
 export const toCollection = (row: CollectionRow, lockedByName: string | null = null): CatalogCollection => ({
@@ -70,6 +81,8 @@ export const toCollection = (row: CollectionRow, lockedByName: string | null = n
 
 export const toPicture = (row: PictureRow, url: string | null): CatalogPicture => ({
   id: row.id,
+  piece: row.piece,
+  locked: !!row.locked_at,
   kind: row.kind,
   parentId: row.parent_id,
   instruction: row.instruction,

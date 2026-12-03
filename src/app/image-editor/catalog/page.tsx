@@ -11,6 +11,7 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { ImageEditorLayout } from '@/components/layout/ImageEditorLayout'
 import { colors } from '@/lib/tokens'
 import { MAX_NAME, nameProblem, type CatalogCollectionCard } from '@/lib/hotelCatalog/catalog'
+import { ROOM_PIECES } from '@/lib/hotelCatalog/pieces'
 import { errorOf, useCatalogSession } from './useCatalogSession'
 
 export default function HotelCatalogPage() {
@@ -121,7 +122,7 @@ export default function HotelCatalogPage() {
                 </div>
                 <div style={{ fontSize: 12, color: c.lockedPictureId ? colors.green : colors.secondary, marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
                   {c.lockedPictureId
-                    ? <><Lock size={12} />Bed locked</>
+                    ? <><Lock size={12} />Bed locked, {c.lockedPieces} of {ROOM_PIECES.length} room pieces locked</>
                     : c.pictureCount === 0 ? 'Bed not started' : `Bed in progress, ${c.pictureCount} ${c.pictureCount === 1 ? 'picture' : 'pictures'}`}
                 </div>
               </div>

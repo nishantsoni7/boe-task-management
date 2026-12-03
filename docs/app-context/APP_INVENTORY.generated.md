@@ -5,18 +5,17 @@
 
 ## Snapshot
 
-- Commit: `ac6114b0e` — Docs: Vercel cheaper builds (changelog, app context, dossier 08, inventory)
-- Commits on this branch: 1659
+- Commit: `0caf64b3f` — Vercel: cheaper builds (no duplicate type check, no docs-only builds, previews on request) (#1099)
+- Commits on this branch: 1658
 - Pages (`page.tsx`): 225   API routes (`route.ts`): 247
-- Migrations: 523 (first `20260530_create_positions.sql`, latest `20270907000000_hotel_catalog_collections.sql`)
+- Migrations: 524 (first `20260530_create_positions.sql`, latest `20270908000000_hotel_catalog_piece_locks.sql`)
 - Tables ever created: 287 (dropped at some point: 8)   SQL functions: 1154   Enums: 0
 - Test files: 986   Next.js 16.2.6, React 19.2.4
 
 ## Latest 25 commits
 
-- `ac6114b0e` 2026-12-03 Docs: Vercel cheaper builds (changelog, app context, dossier 08, inventory)
-- `67e62d655` 2026-12-03 Vercel ignore script: run only on Vercel (its depth-1 fetch would make a full clone shallow)
-- `256df5483` 2026-12-03 Vercel: cheaper builds (no duplicate type check, no build for docs-only commits)
+- `0caf64b3f` 2026-12-03 Vercel: cheaper builds (no duplicate type check, no docs-only builds, previews on request) (#1099)
+- `6f00f0ad5` 2026-12-03 Docs: Hotel Catalog step 1 merged and live, live check recorded (3 Dec 2026) (#1100)
 - `1b1277d1f` 2026-12-03 Image Editor: Hotel Catalog step 1, collections and the king bed (#1098)
 - `3a7ecac35` 2026-12-02 Docs: Upload workings merged and live (2 Dec 2026) (#1097)
 - `f2d9c80b8` 2026-12-02 Pricing Training: upload our own pricing workings (#1094)
@@ -39,6 +38,7 @@
 - `2511c8b44` 2026-11-30 Incentives piece 3c-A: For you cards and the senior's pod overview (no SQL) (#1079)
 - `87f629949` 2026-11-29 Docs: Incentives pieces 3a and 3b merged, migration 20270901000000 applied (29 Nov 2026) (#1078)
 - `6a1048e12` 2026-11-29 Incentives: piece 3b, the approver's page and the helping senior's confirmation (one migration, NOT applied; stacked on #1076) (#1077)
+- `00e53d3f7` 2026-11-29 Incentives: piece 3a, the salesperson's screens (no migration) (#1076)
 
 ## Pages by top-level area
 
@@ -159,7 +159,7 @@
 - `src/lib/errors` — 1 source, 1 test
 - `src/lib/exhibitionLeads` — 19 source, 9 test
 - `src/lib/finance` — 60 source, 78 test
-- `src/lib/hotelCatalog` — 3 source, 1 test
+- `src/lib/hotelCatalog` — 4 source, 1 test
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 15 source, 9 test
@@ -542,7 +542,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270814000300_quotation_cards_and_briefs.sql`
 - `20270815000000_lead_contact_role_and_boq.sql`
 - `20270816000000_quotation_start_contact_role.sql`
 - `20270817000000_quotation_delete.sql`
@@ -572,6 +571,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270905000000_finance_switch_payment_bank_account.sql`
 - `20270906000000_pricing_training_workings.sql`
 - `20270907000000_hotel_catalog_collections.sql`
+- `20270908000000_hotel_catalog_piece_locks.sql`
 
 ## All SQL function names
 

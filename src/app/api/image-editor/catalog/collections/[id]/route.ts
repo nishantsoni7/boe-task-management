@@ -1,11 +1,14 @@
 // GET   /api/image-editor/catalog/collections/[id]                       the collection and all its pictures
-// PATCH /api/image-editor/catalog/collections/[id]  { lockedPictureId }  lock that bed picture, or null to unlock
+// PATCH /api/image-editor/catalog/collections/[id]  { lockedPictureId }         lock that picture for its piece
+//                                                   { lockedPictureId: null, piece? }  unlock that piece (the king
+//                                                                        bed when no piece is named)
 //                                                                        (needs "Lock catalog designs")
 //
-// Hotel Catalog, step 1. Makes no provider call.
+// Hotel Catalog. Makes no provider call.
 
 import { NextResponse } from 'next/server'
 import { BED_PIECE, UUID } from '@/lib/hotelCatalog/catalog'
+import { pieceOf } from '@/lib/hotelCatalog/pieces'
 import {
   authorizeCatalogCaller, fail, PICTURE_COLUMNS, readCollection, signPaths, toCollection, toPicture,
   type PictureRow,
@@ -63,21 +66,42 @@ export async function PATCH(req: Request, ctx: Context) {
 
   if (!(await readCollection(svc, id))) return fail(404, MISSING)
 
+  // Which piece is being locked or unlocked. To lock, the piece is the picture's own; to unlock, the caller names it.
+  let piece = body.piece === undefined ? BED_PIECE : body.piece
   if (pictureId) {
-    // Only a generated bed picture OF THIS COLLECTION can be locked: the id comes from the browser.
+    // Only a generated picture OF THIS COLLECTION can be locked: the id comes from the browser.
     const { data: picture } = await svc
-      .from('hotel_catalog_pictures').select('id')
-      .eq('id', pictureId).eq('collection_id', id).eq('kind', 'generated').eq('piece', BED_PIECE).maybeSingle()
+      .from('hotel_catalog_pictures').select('id, piece')
+      .eq('id', pictureId).eq('collection_id', id).eq('kind', 'generated').maybeSingle()
     if (!picture) return fail(404, 'That picture no longer exists.')
+    piece = picture.piece
+  }
+  if (!pieceOf(piece)) return fail(400, 'Choose the piece to unlock.')
+  const now = new Date().toISOString()
+
+  // The king bed's lock is on the collection: the room pieces are made from it.
+  if (piece === BED_PIECE) {
+    const { error } = await svc.from('hotel_catalog_collections').update(
+      pictureId
+        ? { locked_picture_id: pictureId, locked_by: auth.userId, locked_at: now }
+        : { locked_picture_id: null, locked_by: null, locked_at: null },
+    ).eq('id', id)
+    if (error) {
+      console.error('[hotel-catalog] lock failed:', error.message)
+      return fail(500, 'That could not be saved. Please try again.')
+    }
+    return NextResponse.json({ ok: true })
   }
 
-  const { error } = await svc.from('hotel_catalog_collections').update(
-    pictureId
-      ? { locked_picture_id: pictureId, locked_by: auth.userId, locked_at: new Date().toISOString() }
-      : { locked_picture_id: null, locked_by: null, locked_at: null },
-  ).eq('id', id)
+  // A room piece's lock is on its picture, one per piece (a unique index holds that): the old one is released first.
+  const released = await svc.from('hotel_catalog_pictures').update({ locked_at: null, locked_by: null })
+    .eq('collection_id', id).eq('piece', piece as string).not('locked_at', 'is', null)
+  const locked = pictureId && !released.error
+    ? await svc.from('hotel_catalog_pictures').update({ locked_at: now, locked_by: auth.userId }).eq('id', pictureId).eq('collection_id', id)
+    : null
+  const error = released.error ?? locked?.error
   if (error) {
-    console.error('[hotel-catalog] lock failed:', error.message)
+    console.error('[hotel-catalog] piece lock failed:', error.message)
     return fail(500, 'That could not be saved. Please try again.')
   }
   return NextResponse.json({ ok: true })

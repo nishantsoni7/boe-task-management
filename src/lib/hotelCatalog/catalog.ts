@@ -1,4 +1,4 @@
-// Hotel Catalog, step 1: the fixed words sent to the picture model, the limits, and the shapes the screens read.
+// Hotel Catalog: the fixed words sent to the picture model, the limits, and the shapes the screens read.
 // Client-safe and pure (type imports only): the screens, the routes and the tests share it.
 //
 // WHY THE WORDS ARE FIXED HERE: staff never write a prompt. Every bed is asked for with the same text, the same
@@ -8,7 +8,7 @@
 import type { Headboard } from './sizeGuide'
 
 export const CATALOG_BUCKET = 'hotel-catalog'
-/** The one piece step 1 makes. The room pieces arrive in step 2. */
+/** The piece every collection starts with. The room pieces (pieces.ts) are made from it once it is locked. */
 export const BED_PIECE = 'bed_king'
 export const MAX_REFERENCES = 3
 export const MAX_NAME = 80
@@ -18,6 +18,10 @@ export const MAX_REFERENCE_BYTES = 4 * 1024 * 1024
 
 export type CatalogPicture = {
   id: string
+  /** Which piece of the room set this is: a key from PIECES. */
+  piece: string
+  /** A room piece's locked version. The king bed's lock is on the collection (lockedPictureId). */
+  locked: boolean
   kind: 'reference' | 'generated'
   parentId: string | null
   instruction: string | null
@@ -35,7 +39,13 @@ export type CatalogCollection = {
   lockedByName: string | null
 }
 
-export type CatalogCollectionCard = CatalogCollection & { coverUrl: string | null; pictureCount: number }
+export type CatalogCollectionCard = CatalogCollection & {
+  coverUrl: string | null
+  /** Bed pictures made so far. */
+  pictureCount: number
+  /** Room pieces with a locked version (the king bed is not counted). */
+  lockedPieces: number
+}
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -62,7 +72,16 @@ export const CHANGE_CHIPS = [
   'Make the wood one shade darker.',
 ] as const
 
-const SHOT =
+/**
+ * The same for a room piece, which has no headboard, linen or bedside tables of its own. Only changes that are
+ * plain to see: "Make the legs thicker." came back as a near copy when tested (3 Dec 2026).
+ */
+export const PIECE_CHANGE_CHIPS = [
+  'Remove the metal lines.',
+  'Make the wood one shade darker.',
+] as const
+
+export const SHOT =
   'Seamless off-white studio background, soft diffused light from the upper left, soft natural contact shadow on the floor, three-quarter view from a standing photographer at eye level, real camera perspective with natural converging lines, 50 mm lens. It must read as a real photograph taken in a studio, not a 3D render: true fabric weave, slight natural creases in the linen, fine open wood pores, soft light falloff across the floor. Nothing else in the picture: no lamps, no rug, no plants, no props, no people, no text, no logo, no watermark. Photorealistic, natural colours, the whole product sharp and fully inside the frame.'
 
 /**
@@ -88,12 +107,26 @@ export function bedPrompt(referenceCount: number, headboard: Headboard): string 
 }
 
 /**
- * "Change this": the current picture is IMAGE 1, and a photograph of the real bed (when there is one) is IMAGE 2,
- * for the true colour only.
+ * "Change this": the current picture is IMAGE 1, and IMAGE 2 (when there is one) is for the true colour only: a
+ * photograph of the real bed for the king bed, the locked bed picture for a room piece.
+ *
+ * `roomPiece` is the piece's name in lower case ("study table"). Without it the words are the king bed's, exactly
+ * as they were tested.
  */
-export function changePrompt(instruction: string, hasReference: boolean): string {
+export function changePrompt(instruction: string, hasReference: boolean, roomPiece?: string): string {
   const words = instruction.trim().replace(/\s+/g, ' ')
   const change = /[.!?]$/.test(words) ? words : `${words}.`
+  if (roomPiece) {
+    return [
+      `IMAGE 1 is the current studio photograph of a hotel ${roomPiece}.`,
+      `Make ONLY this change to it: ${change}`,
+      'Keep everything else exactly as it is in IMAGE 1: the design, the proportions, the wood colour and grain, the upholstery, the camera angle, the framing, the lighting, the shadow and the off-white studio background.',
+      hasReference
+        ? 'IMAGE 2 is the bed of the same collection, for the true wood colour and materials only; do not add the bed to the picture.'
+        : '',
+      'The result must be furniture a factory can build in solid wood and veneered plywood. No props, no people, no text, no logo, no watermark. Photorealistic, natural colours.',
+    ].filter(Boolean).join(' ')
+  }
   return [
     'IMAGE 1 is the current studio photograph of a king-size hotel bed set.',
     `Make ONLY this change to it: ${change}`,

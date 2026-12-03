@@ -23,23 +23,39 @@ export const bedKingBoxes = (headboard: Headboard): Box[] => [
 // A REAL CAMERA, NOT A FLAT DRAWING (tested 3 Dec 2026): drawn without perspective the model answered with a
 // picture that read as a 3D render; drawn as a standing photographer sees the set (eye level, lines that
 // converge) the same beds came back looking like studio photographs.
-const YAW = (34 * Math.PI) / 180
-const PITCH = (13 * Math.PI) / 180
-/** Camera distance in inches, and the point it looks at (the middle of the king set, a little above the floor). */
-const DISTANCE = 230
-const LOOK_AT = [60, 42, 15]
+/** Where the photographer stands: angles in degrees, distance in inches, and the point looked at. */
+export type Camera = { yaw: number; pitch: number; distance: number; lookAt: readonly [number, number, number] }
 
-function project([x, y, z]: readonly number[]): [number, number] {
-  x -= LOOK_AT[0]; y -= LOOK_AT[1]; z -= LOOK_AT[2]
-  const depth = -x * Math.sin(YAW) + y * Math.cos(YAW)
-  const near = DISTANCE / (DISTANCE + depth * Math.cos(PITCH) + z * Math.sin(PITCH))
-  return [(x * Math.cos(YAW) + y * Math.sin(YAW)) * near, (-z * Math.cos(PITCH) - depth * Math.sin(PITCH)) * near]
+/** The bed set: the middle of the king set, a little above the floor. The tested values; do not round them. */
+export const BED_CAMERA: Camera = { yaw: 34, pitch: 13, distance: 230, lookAt: [60, 42, 15] }
+
+/**
+ * One room piece alone: the same angle for every piece (so a catalog page of pieces reads as one shoot), aimed at
+ * the middle of the piece, and far enough back that a small piece is not distorted.
+ */
+export function pieceCamera(boxes: readonly Box[]): Camera {
+  const max = (i: number) => Math.max(...boxes.map(b => b[i] + b[i + 3]))
+  const [w, d, h] = [max(0), max(1), max(2)]
+  // Three diagonals back: closer than that, a tall cabinet is drawn tapering and the model builds it tapered.
+  return { yaw: 32, pitch: 18, distance: 3 * Math.hypot(w, d, h) + 100, lookAt: [w / 2, d / 2, h * 0.4] }
+}
+
+const project = (camera: Camera) => {
+  const yaw = (camera.yaw * Math.PI) / 180
+  const pitch = (camera.pitch * Math.PI) / 180
+  return ([x, y, z]: readonly number[]): [number, number] => {
+    x -= camera.lookAt[0]; y -= camera.lookAt[1]; z -= camera.lookAt[2]
+    const depth = -x * Math.sin(yaw) + y * Math.cos(yaw)
+    const near = camera.distance / (camera.distance + depth * Math.cos(pitch) + z * Math.sin(pitch))
+    return [(x * Math.cos(yaw) + y * Math.sin(yaw)) * near, (-z * Math.cos(pitch) - depth * Math.sin(pitch)) * near]
+  }
 }
 
 /** A block is drawn before another when it is wholly behind it, left of it or below it. */
 const behind = (a: Box, b: Box) => a[1] >= b[1] + b[4] || a[0] + a[3] <= b[0] || a[2] + a[5] <= b[2]
 
-export function guideSvg(boxes: readonly Box[], width = 1024, height = 768): string {
+export function guideSvg(boxes: readonly Box[], camera: Camera = BED_CAMERA, width = 1024, height = 768): string {
+  const toScreen = project(camera)
   const rest = [...boxes]
   const ordered: Box[] = []
   while (rest.length) {
@@ -51,9 +67,9 @@ export function guideSvg(boxes: readonly Box[], width = 1024, height = 768): str
   const polys: Array<[fill: string, points: Array<[number, number]>]> = []
   for (const [x, y, z, w, d, h] of ordered) {
     polys.push(
-      ['#eeeeee', [[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]].map(project)], // top
-      ['#d6d6d6', [[x, y, z], [x + w, y, z], [x + w, y, z + h], [x, y, z + h]].map(project)], // front
-      ['#bdbdbd', [[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]].map(project)], // right side
+      ['#eeeeee', [[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]].map(toScreen)], // top
+      ['#d6d6d6', [[x, y, z], [x + w, y, z], [x + w, y, z + h], [x, y, z + h]].map(toScreen)], // front
+      ['#bdbdbd', [[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]].map(toScreen)], // right side
     )
   }
 
