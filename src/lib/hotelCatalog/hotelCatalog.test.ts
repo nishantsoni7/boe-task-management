@@ -283,14 +283,17 @@ test('the room words number the pictures in the order they are sent, with each p
   assert.match(hero, /Warm golden late-afternoon sunlight/)
   const entrance = roomPrompt(entranceRoom, roomPieces(entranceRoom, 'king', ALL_LOCKED), () => D)
   for (const p of [hero, entrance]) assert.doesNotMatch(p, /business hotel|beach|sea-view|skyline|carpet|jute|palm/i)
-  assert.match(entrance, /IMAGE 2 is the tv unit \(48 inches wide, 16 deep and 18 high\) and it stands on the TV WALL, exactly opposite the foot of the bed/)
+  assert.match(entrance, /IMAGE 2 is the tv unit \(48 inches wide, 16 deep and 18 high\) and it stands flat against the TV WALL just beyond the study table as seen from the window/)
+  // Owner, 4 Dec 2026: the desk is the first piece from the window, as in his pictures; "exactly opposite the foot of the bed" pushed it past the TV unit.
+  assert.match(entrance, /the study table [^.]*stands flat against the TV WALL at the WINDOW END, the first piece on that wall from the window/)
+  assert.doesNotMatch(entrance, /exactly opposite the foot of the bed/)
   // Owner, 4 Dec 2026: his own layout and view, from the window end toward the entrance.
   assert.match(entrance, /stands at the WINDOW END, a little to the TV WALL side.*looks along the room toward the ENTRANCE WALL/)
   assert.match(entrance, /the pantry unit \(.*stands against the ENTRANCE WALL between the washroom glass and the mouth of the entry corridor/)
   assert.match(entrance, /the wardrobe \(.*stands inside the entry corridor against its TV WALL side/)
   assert.match(entrance, /fluted-glass washroom partition.*short entry corridor about 4 feet wide/)
   // Owner, 4 Dec 2026: the desk stays flat against the TV wall as in his pictures; "large in the right foreground" pulled it into the room.
-  assert.match(entrance, /the study table [^.]*stands flat against the TV WALL between the TV unit and the WINDOW END, its long back edge touching the wall/)
+  assert.match(entrance, /the study table [^.]*stands flat against the TV WALL at the WINDOW END, the first piece on that wall from the window, its long back edge touching the wall/)
   assert.match(entrance, /nearest the camera, at the right edge, the study table flat against the wall with its chair pushed in facing the wall/)
   assert.doesNotMatch(entrance, /right foreground|just behind the study chair/)
   // Owner, 4 Dec 2026: the whole set is one finish, the bed's; on Trial 1 the desk and chair came out lighter and in another fabric.
@@ -299,9 +302,9 @@ test('the room words number the pictures in the order they are sent, with each p
   assert.match(hero, /fluted-glass partition about 4\.5 feet wide.*then the plain 7-foot wooden entrance door\./)
   assert.doesNotMatch(hero, /entry corridor/)
   // The TV wall is named nearest the camera first, and only with the pieces that are in the picture.
-  assert.match(entrance, /Along the TV WALL, nearest the camera first: the study table and chair, then the TV unit, then the wardrobe inside the entry corridor./)
+  assert.match(entrance, /Along the TV WALL, from the window and nearest the camera first: the study table and chair, then the TV unit, then the wardrobe inside the entry corridor with the luggage rack in front of it\./)
   const two = roomPrompt(entranceRoom, roomPieces(entranceRoom, 'king', new Set([BED_PIECE, 'tv_unit', 'study_table'])), () => D)
-  assert.match(two, /nearest the camera first: the study table, then the TV unit./)
+  assert.match(two, /nearest the camera first: the study table, then the TV unit\./)
   assert.doesNotMatch(roomPrompt(entranceRoom, [BED_PIECE, 'tv_unit'], () => D), /nearest the camera first/)
   assert.doesNotMatch(hero, /nearest the camera first/)
   assert.match(roomPrompt(heroRoom, [BED_PIECE], () => D), /exactly these one furniture piece and NO other furniture/)
