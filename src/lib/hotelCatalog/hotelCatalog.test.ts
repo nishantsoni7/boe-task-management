@@ -15,7 +15,7 @@ import {
 import { briefInstruction, cleanBrief } from './theme'
 import {
   briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
-  FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
+  FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
 import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
 import { DEFAULT_SIZES as D } from './sizes'
@@ -502,12 +502,12 @@ const BRIEF = [
   familyLine('study_chair', 'C'),
   'Wardrobe: fluted walnut doors on a set-back plinth.',
   familyLine('lounge_chair', 'L9'),
-  'Coffee table: low travertine top on walnut legs with a lower shelf.',
-  'Round coffee table: round travertine top on four round walnut legs.',
+  'Coffee table [T5]: two walnut panel legs under a thin walnut top, an open shelf between them.',
+  'Round coffee table [T3]: a round walnut top on three splayed tapered legs.',
   familyLine('bench', 'B3'),
   'Luggage rack: walnut slats with a bronze-capped rail.',
   'Pantry unit: travertine top with a walnut rim, fluted drawer.',
-  'TV unit: fluted walnut doors on tapered legs.',
+  'TV unit [V4]: rounded fluted walnut ends on slim round walnut legs.',
   familyLine('sofa', 'S3'),
   'SHARED: the main wood is shared; everything else is new.',
 ].join('\n')
@@ -516,8 +516,10 @@ const ALL_CODES = LIBRARY
 test('a brief is read line by line; a plain theme of before has no lines and is its own look', () => {
   assert.ok(isBrief(BRIEF))
   assert.match(briefLook(BRIEF)!, /^Walnut with vertical flutes/)
-  assert.equal(briefLine(BRIEF, 'coffee_table'), 'low travertine top on walnut legs with a lower shelf.')
-  assert.equal(briefLine(BRIEF, 'coffee_table_round'), 'round travertine top on four round walnut legs.')
+  assert.equal(briefLine(BRIEF, 'coffee_table'), 'two walnut panel legs under a thin walnut top, an open shelf between them.')
+  assert.equal(briefLine(BRIEF, 'coffee_table_round'), 'a round walnut top on three splayed tapered legs.')
+  assert.equal(briefCode(BRIEF, 'coffee_table_round'), 'T3')
+  assert.equal(briefCode(BRIEF, 'tv_unit'), 'V4')
   assert.equal(briefLine(BRIEF, 'study_chair'), 'a study_chair line.')
   assert.equal(briefCode(BRIEF, 'study_chair'), 'C')
   assert.equal(briefCode(BRIEF, 'lounge_chair'), 'L9')
@@ -561,13 +563,13 @@ test('the library: every family piece has families, the plain range is one of th
   assert.equal(familiesFree('study_chair', [fresh]).length, LIBRARY.study_chair.length, 'a new design takes no family')
 })
 
-test('with a brief, a seat says only what it must have and is designed from its own line; the rest keep their parts', () => {
+test('with a brief, a seat, coffee table or TV unit says only what it must have and is designed from its own line; the rest keep their parts', () => {
   for (const piece of ROOM_PIECES) {
     const prompt = piecePrompt(piece, 'wide', true, D, BRIEF)
     const own = briefLine(BRIEF, piece.key)
-    if ((SEATING as readonly string[]).includes(piece.key)) {
+    if ([...SEATING, ...TABLE_FAMILY_PIECES].includes(piece.key as never)) {
       assert.ok(piece.must, `${piece.key} has must-have words`)
-      assert.ok(prompt.includes(`THE PIECE: ${piece.must!(D)}`), piece.key)
+      assert.ok(prompt.includes(`THE PIECE: ${piece.must!(D, own!)}`), piece.key)
       assert.ok(!prompt.includes(piece.words('wide', D)), `${piece.key}: the tuned design words are gone`)
       assert.ok(prompt.includes(`THIS PIECE'S DESIGN: ${own}`), piece.key)
       assert.ok(prompt.includes(`COLLECTION LOOK: ${briefLook(BRIEF)}`), piece.key)
@@ -622,7 +624,7 @@ test('the bedside table takes a family; a wall-hung one hangs in the bed picture
   assert.ok(LIBRARY.bedside.every(f => !/upholster/i.test(f.words)), 'never upholstered')
   const free = Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, [null, BRIEF])])) as Record<FamilyKey, readonly Family[]>
   const text = briefInstruction([], free)
-  assert.match(text, /The BEDSIDE TABLE is the one table that also takes a reference family/)
+  assert.match(text, /The BEDSIDE TABLE also takes a reference family/)
   assert.match(text, /one drawer over an open niche or shelf, or two drawers/)
   assert.match(text, /only when its line says "hangs on the wall"/)
   assert.ok(text.includes('[N23] wall-hung box: hangs on the wall'))
@@ -634,4 +636,35 @@ test('the bedside table takes a family; a wall-hung one hangs in the bed picture
   assert.ok(wall.includes(`one bedside table on EACH side of the bed, hung on the wall beside the bed with open floor under it (no legs, not standing on the floor), each ${D.bedside.w} inches wide and ${D.bedside.d} inches deep, its top ${D.bedside.h} inches above the floor`))
   assert.doesNotMatch(wall, /not floating, not attached/)
   assert.ok(pieceOf('bed_twin')!.words('wide', D).includes('ONE bedside table between them (standing or hung exactly as in IMAGE 1)'))
+})
+
+// Owner, 5 Dec 2026: 16 TV unit and 24 coffee table pictures. Both take families; the top stays wood, the TV unit keeps
+// its storage, heavy bases must read light, and a TV unit hangs only when its line says so.
+test('the coffee tables and the TV unit take families; stone only on coffee tables, light bases, the TV storage stays, a wall-hung TV unit hangs', () => {
+  assert.equal(LIBRARY.coffee_table, LIBRARY.coffee_table_round, 'one list for both coffee tables')
+  assert.deepEqual(LIBRARY.tv_unit.filter(f => WALL_HUNG.test(f.words)).map(f => f.code), ['V5', 'V6', 'V7'])
+  for (const key of TABLE_FAMILY_PIECES) assert.ok(LIBRARY[key].every(f => !/upholster|marble|travertine/i.test(f.words)), key)
+  const free = Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, [null, BRIEF])])) as Record<FamilyKey, readonly Family[]>
+  const text = briefInstruction([], free)
+  for (const label of ['Coffee table [family code or NEW]:', 'Round coffee table [family code or NEW]:', 'TV unit [family code or NEW]:']) assert.ok(text.includes(label), label)
+  assert.ok(text.includes('TABLES AND CABINETS (study table, wardrobe, luggage rack, pantry unit)'), 'they left the fixed-parts list')
+  assert.match(text, /A coffee table is low, with a thin top in wood or stone and no drawer/)
+  assert.match(text, /one open bay between them with a cable hole, and has no stone/)
+  assert.match(text, /The TV unit keeps its storage: a door at each end and one open bay between them with a cable hole/)
+  assert.ok(text.includes('[T9] drum pedestal') && !text.includes('[V4] rounded fluted ends'), 'the taken TV family is not offered')
+  const coffee = piecePrompt(pieceOf('coffee_table')!, 'wide', true, D, BRIEF)
+  // Owner, 5 Dec: "Yes we can have stone tops on coffee tables"; still thin, and never on the TV unit.
+  assert.ok(coffee.includes('A thin top about 1 inch thick, in wood, or in stone where the design names it.'))
+  assert.match(coffee, /LIGHT AND SLIM: .*never heavy or chunky; any panel, block or drum base is set well in under the top\. It is never upholstered, and it has stone only where THE PIECE allows it/)
+  assert.doesNotMatch(coffee, /PROPORTION FIRST|upholstery material/, 'not the seat words')
+  assert.match(piecePrompt(pieceOf('coffee_table_round')!, 'wide', true, D, BRIEF), /THE PIECE: A LOW ROUND hotel coffee table, its top a circle/)
+  const tv = piecePrompt(pieceOf('tv_unit')!, 'wide', true, D, BRIEF)
+  assert.ok(tv.includes(`standing on the floor, only ${D.tv_unit.h} inches high overall`))
+  assert.ok(tv.includes('No stone anywhere.'))
+  assert.match(tv, /One flat door at the left end and one at the right end.*inner side edge.*ONE open bay.*round cable hole/)
+  const hung = piecePrompt(pieceOf('tv_unit')!, 'wide', true, D, BRIEF.replace(/^TV unit \[V4\]:.*$/m, 'TV unit [V6]: hangs on the wall: rounded walnut ends, curved end doors.'))
+  assert.ok(hung.includes(`hung on the wall with open floor under it (no legs, not standing on the floor), its top ${D.tv_unit.h} inches above the floor`))
+  assert.doesNotMatch(hung, /standing on the floor, only/)
+  // Without a brief line the tested words stay.
+  assert.ok(piecePrompt(pieceOf('tv_unit')!, 'wide', true, D).includes(pieceOf('tv_unit')!.words('wide', D)))
 })

@@ -20,12 +20,30 @@ export type Family = {
 export const SEATING = ['study_chair', 'lounge_chair', 'sofa', 'bench'] as const
 export type SeatingKey = (typeof SEATING)[number]
 
-/** Pieces whose brief line names a family: the seats and (owner, 4 Dec 2026: bedside references) the bedside table. */
-export const FAMILY_PIECES = [...SEATING, 'bedside'] as const
+/** Coffee tables and the TV unit name a family too (owner, 5 Dec 2026), but they are not seats: they keep their storage and no upholstery. */
+export const TABLE_FAMILY_PIECES = ['coffee_table', 'coffee_table_round', 'tv_unit'] as const
+
+/** Pieces whose brief line names a family: the seats, (owner, 4 Dec 2026: bedside references) the bedside table, the coffee tables and the TV unit. */
+export const FAMILY_PIECES = [...SEATING, 'bedside', ...TABLE_FAMILY_PIECES] as const
 export type FamilyKey = (typeof FAMILY_PIECES)[number]
 
-/** A bedside line that hangs it on the wall (owner, 4 Dec: allowed); the wall-hung families say it in these words. */
+/** A bedside or TV unit line that hangs it on the wall (owner, 4-5 Dec: allowed); the wall-hung families say it in these words. */
 export const WALL_HUNG = /hangs on the wall|wall-hung/i
+
+// The coffee table and the round one share one list (the words say which shape a family suits); each is taken on its own.
+const COFFEE: readonly Family[] = [
+  { code: 'T1', name: 'four legs and a lower shelf', words: 'four slim legs under a thin top with an open lower shelf near the floor: square legs at the corners of a rectangular top, round legs set in under a round one' },
+  { code: 'T2', name: 'open frame under the top', words: 'the thin top rests on a slim open wooden frame, four slim legs joined just under the top by thin rails, the top overhanging a little with softly rounded edges' },
+  { code: 'T3', name: 'three splayed legs', words: 'a round top on three splayed, tapered legs, each joined to the underside by a short flat arm that runs in from the edge' },
+  { code: 'T4', name: 'tray top', words: 'a tray top: a raised bent-wood rim around a flat inset panel in wood or stone, on three or four slim tapered legs in wood or dark metal, sometimes joined low by a slim cross stretcher' },
+  { code: 'T5', name: 'two panel legs', words: 'two flat solid panel legs set in from the ends of a rectangular or oval top, sometimes flared at the foot, with an optional open shelf between them near the floor' },
+  { code: 'T6', name: 'corner block legs', words: 'four slim block legs at the corners rise flush with the surface of the top and hold its corners, joined under the top by a thin rail; rounded outer edges' },
+  { code: 'T7', name: 'crossed trapezoid base', words: 'two open trapezoid wooden frames cross at right angles under a round top, each leaning out to the floor' },
+  { code: 'T8', name: 'posts on a floor ring', words: 'four short flat posts stand on a round wooden ring at the floor and carry a round top, open between the posts' },
+  { code: 'T9', name: 'drum pedestal', words: 'one round drum pedestal, plain or finely fluted, set well in under a thin round or oval top so the top floats over it' },
+  { code: 'T10', name: 'curved segments', words: 'two or three curved wooden segments, like slices of a drum, stand at the edge of a round or oval top and carry it, with open gaps between them' },
+  { code: 'T11', name: 'free-form top', words: 'a soft free-form top, like a pebble or a cloud, on three or four short round or fluted cylinder legs set in from its edge' },
+]
 
 export const LIBRARY: Record<FamilyKey, readonly Family[]> = {
   study_chair: [
@@ -103,6 +121,22 @@ export const LIBRARY: Record<FamilyKey, readonly Family[]> = {
     { code: 'N23', name: 'wall-hung box', words: 'hangs on the wall with open floor under it: a straight wooden box with one drawer, or a drawer over an open niche, a recessed pull, sometimes a stone top with a low raised side lip or a soft light underneath' },
     { code: 'N24', name: 'wall-hung capsule', words: 'hangs on the wall with open floor under it: an oval capsule whose rounded ends are wrapped in stitched leather around a curved wooden drawer front with a small knob' },
   ],
+  // Owner, 5 Dec 2026: 24 coffee table pictures. The family sets the base; the top stays thin, in wood or (owner,
+  // 5 Dec: allowed now) stone, and a heavy base (block, drum, segments) must still read light.
+  coffee_table: COFFEE,
+  coffee_table_round: COFFEE,
+  // Owner, 5 Dec 2026: 16 TV unit pictures. The storage stays (a door at each end with the side-edge pull, one open
+  // bay with a cable hole); the family sets the legs or base, the ends and the fronts. Wall-hung allowed, as the bedside.
+  tv_unit: [
+    { code: 'V1', name: 'low box on corner legs', words: 'a long low flat box on four short straight square legs at its corners, nothing joining the legs, flush doors at the ends and one open bay between them' },
+    { code: 'V2', name: 'case on a base frame', words: 'the box rests on a separate low wooden base frame with slim tapered legs; the top and the base frame may be wood around a painted or lighter body' },
+    { code: 'V3', name: 'mid-century splayed legs', words: 'the box stands on short splayed, tapered legs set in from its ends, with flush fronts and a softly rounded top edge' },
+    { code: 'V4', name: 'rounded fluted ends', words: 'both ends of the box are rounded in plan, with finely fluted end panels or doors, the box lifted on slim round legs in wood or dark metal' },
+    { code: 'V5', name: 'wall-hung flat box', words: 'hangs on the wall with open floor under it: a crisp flat box with flush fronts, sometimes a painted body under a wood top, with a soft light underneath' },
+    { code: 'V6', name: 'wall-hung capsule', words: 'hangs on the wall with open floor under it: both ends rounded in plan, curved end doors and the open bay between them, with a soft light underneath' },
+    { code: 'V7', name: 'wall-hung with a running shelf', words: 'hangs on the wall with open floor under it: a thin floating wood top runs on past one end of the box as an open shelf, the box below it holding the doors and the open bay' },
+    { code: 'V8', name: 'wrap band', words: 'the top and both ends are one continuous band in a contrasting wood or paint (never stone) wrapping the inset wood door fronts, standing on a low base set well back' },
+  ],
 }
 
 /**
@@ -112,7 +146,9 @@ export const LIBRARY: Record<FamilyKey, readonly Family[]> = {
 export const NEW_DESIGN = 'NEW'
 
 /** What the plain tuned words (every collection before the brief, Trial 1 included) build. */
-export const DEFAULT_FAMILY: Record<FamilyKey, string> = { study_chair: 'E', lounge_chair: 'L1', sofa: 'S1', bench: 'B1', bedside: 'N1' }
+export const DEFAULT_FAMILY: Record<FamilyKey, string> = {
+  study_chair: 'E', lounge_chair: 'L1', sofa: 'S1', bench: 'B1', bedside: 'N1', coffee_table: 'T1', coffee_table_round: 'T1', tv_unit: 'V1',
+}
 
 /** The range the plain tuned words build, described by element, for the 20% comparison. */
 export const DEFAULT_RANGE =
@@ -168,7 +204,7 @@ export const briefCode = (brief: string | null, key: string): string | null =>
 export const isBrief = (brief: string | null) => !!brief && /^\s*LOOK\s*:/im.test(brief)
 
 /**
- * What is wrong with a written brief, for the writer's answer. `allowed`: the families each family piece (the seats, the bedside table) may use.
+ * What is wrong with a written brief, for the writer's answer. `allowed`: the families each family piece (the seats, the bedside, coffee tables, TV unit) may use.
  * Empty when it is usable.
  */
 export function briefProblems(brief: string, allowed: Record<FamilyKey, readonly Family[]>): string[] {
