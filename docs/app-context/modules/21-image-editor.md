@@ -377,3 +377,18 @@ The bedside table is not sent on its own: it is part of the bed set's picture. A
 **Live check (3 Dec 2026, signed in as the owner, after PR #1109 went live at 15:17 IST).** The screen loaded the owner's sizes; study table width 48 changed to 49 and saved ("Last changed ... by Nishant Soni"); the trial collection's study table then read "49 x 24 x 30" and its picture showed the old-size note; the original sizes were filled back in and saved (all 42 numbers checked). The note read "study tableto follow" (a text run with an entity lost its space); fixed by making it one string. No picture was made in the live check.
 
 **Tests.** `sizes.test.ts` (12): the defaults and the tested block models, every block model equal to the typed size at two size sets, the words changing only in their numbers, room and PDF lines from each picture's own sizes, the refusals, the old-size rule, the route grants and order, and the migration's shape. `hotelCatalog.test.ts` and `finalsAndPdf.test.ts` pass the sizes explicitly.
+
+## 19. Hotel Catalog: a full-screen wait during every action (branch `feat/catalog-wait-screen`, 2026-12-04, no database change)
+
+**Why.** Owner, 4 Dec 2026: while a picture or a 4K picture was being made the whole page stayed open, only the pressed button changed its words, so a person could think the page had hung and keep pressing.
+
+**What.** While any action runs on the collection page (`busy` is set: photo, make, change, lock, unlock, pdf) the page renders `LoadingScreen`, the BOE One loader (dossier 08): fixed over the whole screen above everything, the logo animation, a line saying what is happening (`WAIT` in `src/app/image-editor/catalog/[id]/page.tsx`), and under it the changing one-liners from `src/lib/dailySplash`. It leaves when the action ends or fails; an error then shows on the page as before.
+- The loader takes the clicks from its first frame but stays invisible for 0.8 s (its own CSS delay), so a quick action (unlock, a photograph) never flashes it.
+- No new component and no new CSS. The buttons were already switched off during an action; that is unchanged.
+
+**Known limits.**
+- The picture is hidden during the wait (the loader is solid). The owner was offered a see-through version and chose this one.
+- No Cancel: a request that has started cannot be stopped.
+- A person using the keyboard can still type in the "Change this" box behind the loader (focus is not moved).
+
+**Tests.** `hotelCatalog.test.ts`: the page renders the loader while busy and every kind of action has its own line (source text). **Not checked:** not seen in a browser before the merge; a real wait needs a signed-in action on the live collection.

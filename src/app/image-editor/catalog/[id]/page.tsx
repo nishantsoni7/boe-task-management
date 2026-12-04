@@ -36,6 +36,17 @@ import { errorOf, useCatalogSession } from '../useCatalogSession'
 
 type Busy = 'photo' | 'make' | 'change' | 'lock' | 'unlock' | 'pdf' | null
 
+// The line under the logo of the full-screen wait. Every action covers the page (owner, 4 Dec 2026:
+// with the page open behind a half-minute wait, people thought it had hung and kept pressing).
+const WAIT: Record<Exclude<Busy, null>, string> = {
+  photo: 'Updating the photographs...',
+  make: 'Making the picture. This takes about half a minute.',
+  change: 'Making the change. This takes about half a minute.',
+  lock: 'Locking and making the 4K picture. This takes about half a minute.',
+  unlock: 'Unlocking...',
+  pdf: 'Making the catalog...',
+}
+
 const HEADBOARD_CHOICES: Record<string, Array<{ value: Headboard; label: string }>> = {
   [BED_PIECE]: [
     { value: 'wide', label: 'Wider than the bed, behind the bedside tables' },
@@ -224,6 +235,8 @@ export default function HotelCatalogCollectionPage() {
       subtitle="The king bed first, then the room pieces in the same look"
       onSignOut={signOut}
     >
+      {/* Fixed, above everything, and it takes the clicks from its first frame; it fades in after 0.8 s, so a quick action never flashes it. */}
+      {busy && <LoadingScreen message={WAIT[busy]} />}
       <div style={{ maxWidth: 1180 }}>
         <p style={{ margin: '0 0 12px', fontSize: 13 }}>
           <Link href="/image-editor/catalog" style={{ color: colors.brandInk }}>All collections</Link>
