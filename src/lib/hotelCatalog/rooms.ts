@@ -1,5 +1,5 @@
 // Hotel Catalog, step 3: the room pictures. A room picture places the LOCKED pieces of a collection in a hotel
-// guest room, in one of two looks (Business hotel, Resort) and one of two views. Client-safe and pure.
+// guest room, in one universal look (owner, 4 Dec 2026) and one of two views. Client-safe and pure.
 //
 // WHY LOCKED PIECES ONLY: the same piece asked for twice drifts (proved 2 Dec 2026), so a piece is approved once and
 // that one picture is the reference everywhere it appears. A piece that is not locked is left out of the room.
@@ -17,7 +17,8 @@
 //
 // A room picture is stored like any other picture, with the room's key in hotel_catalog_pictures.piece, so it has
 // versions, "Change this" and a lock of its own without another table. The keys changed on 4 Dec 2026 (owner: start
-// fresh), so the earlier bed wall and TV wall pictures no longer show; their rows are kept.
+// fresh), so the earlier bed wall and TV wall pictures no longer show; their rows are kept. They changed again the same
+// day, when the Business hotel and Resort looks became one universal room: the four look keys no longer show either.
 
 import { asSentence, BED_PIECE } from './catalog'
 import { pieceOf } from './pieces'
@@ -31,24 +32,21 @@ export const TWIN_PIECE = 'bed_twin'
 export type Room = {
   key: string
   label: string
-  look: 'business' | 'resort'
   /** 'hero' features the bed set (the catalog cover); 'entrance' looks back at the TV wall and the entrance. */
   view: 'hero' | 'entrance'
 }
 
-/** In this order on the page and in the PDF. The first locked hero is the PDF cover: Resort first (owner, 4 Dec). */
+/** In this order on the page and in the PDF. A locked bed hero is the PDF cover. */
 export const ROOMS: readonly Room[] = [
-  { key: 'room_resort_hero', label: 'Resort: bed (featured)', look: 'resort', view: 'hero' },
-  { key: 'room_resort_entrance', label: 'Resort: entrance side', look: 'resort', view: 'entrance' },
-  { key: 'room_business_hero', label: 'Business hotel: bed (featured)', look: 'business', view: 'hero' },
-  { key: 'room_business_entrance', label: 'Business hotel: entrance side', look: 'business', view: 'entrance' },
+  { key: 'room_hero', label: 'Bed (featured)', view: 'hero' },
+  { key: 'room_entrance', label: 'Entrance side', view: 'entrance' },
 ]
 
 export const roomOf = (key: unknown): Room | undefined => ROOMS.find(r => r.key === key)
 
 type Place = { piece: string; where: string; /** Placed only together with this piece. */ needs?: string }
 
-/** Where each piece stands, in the order its picture is sent after the bed. The same for both looks. */
+/** Where each piece stands, in the order its picture is sent after the bed. */
 export const PLACES: Record<Room['view'], readonly Place[]> = {
   hero: [
     { piece: 'bench', where: 'stands at the foot of the bed, parallel to it and a hand’s width from it' },
@@ -83,24 +81,20 @@ export function roomPieces(room: Room, bed: RoomBed, locked: ReadonlySet<string>
   return [bed === 'twin' ? TWIN_PIECE : BED_PIECE, ...placed]
 }
 
-/** The washroom and the door, the same in both looks. The hero keeps its proved words (the entrance is behind its camera). */
+/** The washroom and the door. The hero keeps its proved words (the entrance is behind its camera). */
 const ENTRANCE_WALL: Record<Room['view'], string> = {
   hero: 'The ENTRANCE WALL, seen from inside the room, is from the BED WALL to the TV WALL: a full-height translucent fluted-glass partition about 4.5 feet wide in a slim bronze frame, through which the washroom glows softly in warm light (its stone vanity and round mirror only soft shapes); then the plain 7-foot wooden entrance door. A clear walkway about 4.5 feet wide runs between the foot of the bed and the TV WALL.',
   // The owner's own layout (4 Dec 2026): the pantry beside the washroom glass, the wardrobe inside a short entry corridor.
   entrance: 'The ENTRANCE WALL, opposite the WINDOW END, is from the BED WALL to the TV WALL: first a full-height translucent fluted-glass washroom partition about 5 feet wide in a slim bronze frame, through which the washroom glows softly in warm light (its stone vanity and tall mirror only soft shapes); then a short plain wall where the pantry unit stands; then, at the TV WALL end, the open mouth of a short entry corridor about 4 feet wide and 8 feet deep, with a lower ceiling, two downlights and the plain 7-foot wooden entrance door at its far end. A clear walkway about 4.5 feet wide runs between the foot of the bed and the TV WALL.',
 }
 
-const LOOKS: Record<Room['look'], { hotel: string; room: string; styling: string }> = {
-  business: {
-    hotel: 'a guest room in a premium five-star business hotel in an Indian city',
-    room: 'THE ROOM: narrow and deep, 13 feet wide and 26 feet long, ceiling 9.5 feet high, flush plaster ceiling with slim recessed lights, calm warm off-white walls, fitted carpet in a muted warm grey with a very subtle texture. One short end is the ENTRANCE WALL; the other short end, the WINDOW END, is a full-height window wall with sheer white curtains and warm grey drapes and a softly blurred city skyline. The two long walls are the BED WALL and the TV WALL, facing each other.',
-    styling: 'A low-pile rug in warm taupe under the bed, reaching well beyond its foot and sides; a reading lamp on each bedside table; at most one slim floor lamp by the window and one small framed abstract print; nothing else.',
-  },
-  resort: {
-    hotel: 'a guest room in a premium five-star beach resort in India',
-    room: 'THE ROOM: narrow and deep, 14 feet wide and 28 feet long, ceiling 9.5 feet high with a slow wooden ceiling fan, smooth warm-white plaster walls, a floor of large honed beige stone tiles. One short end is the ENTRANCE WALL; the other short end, the WINDOW END, is a full-width sliding glass door to a sea-view balcony with sheer white linen curtains, palm trees and the sea beyond. The two long walls are the BED WALL and the TV WALL, facing each other.',
-    styling: 'A large flat woven jute rug under the bed, reaching well beyond its foot and sides; a reading lamp with a linen shade on each bedside table; one large potted palm by the glass door and one framed print in warm sand tones; nothing else.',
-  },
+// One universal room (owner, 4 Dec 2026): one picture per angle that serves a city hotel and a resort alike, because
+// separate pictures per kind of hotel were hard to make and harder to place in one catalog. Nothing in it says city or
+// beach: a stone floor with a rug, greenery outside the window, no ceiling fan.
+const LOOK = {
+  hotel: 'a guest room in a premium five-star hotel in India, styled to suit a city hotel and a resort alike',
+  room: 'THE ROOM: narrow and deep, 13.5 feet wide and 27 feet long, ceiling 9.5 feet high, flush plaster ceiling with slim recessed lights, smooth warm off-white walls, a floor of large honed warm-beige stone tiles. One short end is the ENTRANCE WALL; the other short end, the WINDOW END, is a full-height window wall with sheer white curtains and warm taupe drapes, and soft out-of-focus green trees outside in daylight. The two long walls are the BED WALL and the TV WALL, facing each other.',
+  styling: 'A large low-pile rug in warm taupe under the bed, reaching well beyond its foot and sides; a reading lamp with a linen shade on each bedside table; one tall potted plant by the window and one small framed abstract print in warm neutral tones; nothing else.',
 }
 
 const CAMERA: Record<Room['view'], string> = {
@@ -147,17 +141,16 @@ function tvWallOrder(view: Room['view'], pieces: readonly string[]): string[] {
  * `sizesOf` gives the sizes each locked piece was MADE at, so the words describe the pictures that are sent.
  */
 export function roomPrompt(room: Room, pieces: readonly string[], sizesOf: (piece: string) => Sizes): string {
-  const look = LOOKS[room.look]
   return [
-    `Photorealistic interior photograph of ${look.hotel}, as shot by a professional architectural photographer for the hotel's brochure.`,
+    `Photorealistic interior photograph of ${LOOK.hotel}, as shot by a professional architectural photographer for the hotel's brochure.`,
     `Furnish the room with exactly these ${pieces.length === 1 ? 'one furniture piece' : `${pieces.length} furniture pieces`} and NO other furniture. Each reference image shows one piece on a plain studio background: take only the piece and keep it the same product, without changing its design, its proportions, its wood colour and grain, its drawer pulls or its upholstery.`,
     ...pieces.map((key, i) => line(room.view, key, i + 1, sizesOf(key))),
     'Every piece is at its true size relative to the others and to the room; a door in this room is 84 inches high. Every wooden part of every piece keeps the wood colour of its reference image: no piece is lighter or paler than the others.',
-    look.room,
+    LOOK.room,
     ENTRANCE_WALL[room.view],
     CAMERA[room.view],
     ...tvWallOrder(room.view, pieces),
-    look.styling,
+    LOOK.styling,
     LIGHT[room.view],
     'True-to-life materials. It must read as a real photograph, not a 3D render and not a furniture showroom. No people, no text, no logo, no watermark.',
   ].join(' ')

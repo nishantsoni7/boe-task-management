@@ -261,7 +261,7 @@ export default function HotelCatalogCollectionPage() {
               })}
             </div>
 
-            {/* The room pictures: the locked pieces placed in a hotel room, two looks and two views. */}
+            {/* The room pictures: the locked pieces placed in one universal hotel room, from two angles. */}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
               <span style={{ fontSize: 12, fontWeight: 700, color: colors.secondary, marginRight: 2 }}>Room pictures</span>
               <div role="tablist" aria-label="Room pictures" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
