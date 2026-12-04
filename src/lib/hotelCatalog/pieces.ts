@@ -63,7 +63,7 @@ export const PIECES: readonly Piece[] = [
       ]
     },
     words: (headboard, s) => [
-      'A twin hotel bed set: TWO single beds side by side, each built exactly like the bed in IMAGE 1 but narrower, with ONE bedside table standing on the floor between them and none at the outer sides.',
+      'A twin hotel bed set: TWO single beds side by side, each built exactly like the bed in IMAGE 1 but narrower, with ONE bedside table between them (standing or hung exactly as in IMAGE 1) and none at the outer sides.',
       `Each bed carries a single mattress ${s.bed_twin.w} inches wide, ${s.bed_twin.l} inches long and 10 inches thick, made up exactly like the bed in IMAGE 1: the same linen, one pillow, one lumbar cushion and a runner across the foot.`,
       'The bedside table is the same bedside table as in IMAGE 1.',
       headboard === 'wide'
