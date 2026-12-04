@@ -15,7 +15,7 @@ import {
 import { briefInstruction, cleanBrief } from './theme'
 import {
   briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
-  LIBRARY, NEW_DESIGN, SEATING, type Family, type SeatingKey,
+  FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
 import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
 import { DEFAULT_SIZES as D } from './sizes'
@@ -444,7 +444,7 @@ test('with a design theme the bedside tables are designed from it; without one t
   assert.match(plain, /each a simple cube/)
   assert.doesNotMatch(plain, /COLLECTION THEME/)
   assert.doesNotMatch(themed, /simple cube|small recessed finger pull/)
-  assert.ok(themed.includes(`one bedside table on EACH side of the bed, standing on the floor (not floating, not attached), each ${D.bedside.w} inches wide, ${D.bedside.d} inches deep and ${D.bedside.h} inches high, with one drawer at the top and an open niche or shelf below, designed from the COLLECTION THEME`))
+  assert.ok(themed.includes(`one bedside table on EACH side of the bed, standing on the floor (not floating, not attached), each ${D.bedside.w} inches wide, ${D.bedside.d} inches deep and ${D.bedside.h} inches high, with one drawer over an open niche or shelf, or two drawers, designed from the COLLECTION THEME`))
   assert.match(themed, /never upholstered/)
   assert.ok(themed.includes(`COLLECTION THEME (for the bedside tables only; the bed itself is copied from the photographs): ${THEME_TEXT}`))
   assert.ok(themed.endsWith('fully inside the frame.'), 'the shot stays last')
@@ -497,7 +497,7 @@ test('the theme is written from the photographs only, costs no picture credits, 
 const familyLine = (key: SeatingKey, code: string) => `${{ study_chair: 'Study chair', lounge_chair: 'Lounge chair', sofa: 'Sofa', bench: 'Bench' }[key]} [${code}]: a ${key} line.`
 const BRIEF = [
   'LOOK: Walnut with vertical flutes from the headboard channels; travertine tops; radiused edges; bronze bar pulls.',
-  'Bedside table: fluted walnut drawer, travertine top, open niche, set-back plinth.',
+  'Bedside table [N5]: fluted walnut drawer, travertine top, open niche, set-back plinth.',
   'Study table: travertine top on squared tapered walnut legs, one fluted drawer.',
   familyLine('study_chair', 'C'),
   'Wardrobe: fluted walnut doors on a set-back plinth.',
@@ -529,8 +529,8 @@ test('a brief is read line by line; a plain theme of before has no lines and is 
   assert.deepEqual(briefProblems(BRIEF, ALL_CODES), [])
 })
 
-test('the library: every seating piece has families, the plain range is one of them, and a taken family is not offered again', () => {
-  for (const key of SEATING) {
+test('the library: every family piece has families, the plain range is one of them, and a taken family is not offered again', () => {
+  for (const key of FAMILY_PIECES) {
     const codes = LIBRARY[key].map(f => f.code)
     assert.ok(codes.length >= 6, key)
     assert.equal(new Set(codes).size, codes.length, `${key}: codes are unique`)
@@ -540,6 +540,9 @@ test('the library: every seating piece has families, the plain range is one of t
   assert.deepEqual(familiesUsed(null), DEFAULT_FAMILY, 'a collection without a brief used the plain range')
   assert.deepEqual(familiesUsed(THEME_TEXT), DEFAULT_FAMILY, 'so did a plain theme of before')
   assert.equal(familiesUsed(BRIEF).study_chair, 'C')
+  assert.equal(familiesUsed(BRIEF).bedside, 'N5')
+  assert.equal(familiesUsed(null).bedside, 'N1', 'the plain cube of before is the bedside default')
+  assert.ok(briefProblems(BRIEF.replace('Bedside table [N5]', 'Bedside table'), ALL_CODES).includes('the Bedside table line names no family'))
   const free = familiesFree('study_chair', [null, BRIEF])
   const freeCodes = free.map(f => f.code)
   assert.ok(!freeCodes.includes('E') && !freeCodes.includes('C') && freeCodes.includes('A'))
@@ -592,14 +595,14 @@ test('with a brief, a seat says only what it must have and is designed from its 
 })
 
 test('the writer is shown the other collections and only the families still free, and its answer is checked before saving', () => {
-  const free = Object.fromEntries(SEATING.map(k => [k, familiesFree(k, [null, BRIEF])])) as Record<SeatingKey, readonly Family[]>
+  const free = Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, [null, BRIEF])])) as Record<FamilyKey, readonly Family[]>
   const text = briefInstruction([{ name: 'Trial 2', brief: BRIEF }, { name: 'Trial 1', brief: null }], free)
   assert.ok(text.includes('"Trial 2": LOOK: Walnut'))
   assert.ok(text.includes(`"Trial 1": ${DEFAULT_RANGE}`))
   assert.match(text, /at most two of the ten elements may be the same/)
   assert.ok(!text.includes('[E] framed back panel') && !text.includes('[C] upholstered tub') && text.includes('[A] floating back cushion'))
   assert.ok(text.includes('[L6] two-tone shell') && /\[L6\][^;]*needs metal work/.test(text))
-  for (const label of ['LOOK:', 'Bedside table:', 'Study chair [family code or NEW]:', 'Sofa [family code or NEW]:', 'SHARED:']) assert.ok(text.includes(label), label)
+  for (const label of ['LOOK:', 'Bedside table [family code or NEW]:', 'Study chair [family code or NEW]:', 'Sofa [family code or NEW]:', 'SHARED:']) assert.ok(text.includes(label), label)
   assert.match(text, /only references to think beyond the factory's standard designs, not a list you must pick from/)
   assert.ok(!text.includes('choose ONE of'))
   assert.match(text, /Seating does NOT follow the bed's design/)
@@ -611,4 +614,26 @@ test('the writer is shown the other collections and only the families still free
   assert.ok(THEME.includes('briefProblems(theme, free)'))
   assert.ok(/if \(problems\.length\)[^]*return fail\(502/.test(THEME), 'an unusable answer is not saved')
   assert.ok(THEME.indexOf('briefProblems(theme, free)') < THEME.indexOf('await save(svc, id, theme)'))
+})
+
+// Owner, 4 Dec 2026: about 70 bedside pictures. The bedside takes a family like the seats; one drawer over a niche or
+// two drawers (his choice); wall-hung allowed (his choice), only when the bedside line says it hangs on the wall.
+test('the bedside table takes a family; a wall-hung one hangs in the bed picture, every other one stands', () => {
+  const hung = LIBRARY.bedside.filter(f => WALL_HUNG.test(f.words)).map(f => f.code)
+  assert.deepEqual(hung, ['N23', 'N24'], 'only the wall-hung families say so')
+  assert.ok(LIBRARY.bedside.every(f => !/upholster/i.test(f.words)), 'never upholstered')
+  const free = Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, [null, BRIEF])])) as Record<FamilyKey, readonly Family[]>
+  const text = briefInstruction([], free)
+  assert.match(text, /The BEDSIDE TABLE is the one table that also takes a reference family/)
+  assert.match(text, /one drawer over an open niche or shelf, or two drawers/)
+  assert.match(text, /only when its line says "hangs on the wall"/)
+  assert.ok(text.includes('[N23] wall-hung box: hangs on the wall'))
+  assert.ok(!text.includes('[N1] plain cube') && !text.includes('[N5] rounded wrap frame'), 'the taken families are not offered')
+  assert.ok(text.includes('TABLES AND CABINETS (study table, wardrobe'), 'the bedside left the fixed-parts list')
+  const standing = bedPrompt(1, 'wide', D, BRIEF)
+  assert.ok(standing.includes('standing on the floor (not floating, not attached)'))
+  const wall = bedPrompt(1, 'wide', D, BRIEF.replace(/^Bedside table \[N5\]:.*$/m,'Bedside table [N23]: hangs on the wall: a walnut box with one drawer and a travertine top.'))
+  assert.ok(wall.includes(`one bedside table on EACH side of the bed, hung on the wall beside the bed with open floor under it (no legs, not standing on the floor), each ${D.bedside.w} inches wide and ${D.bedside.d} inches deep, its top ${D.bedside.h} inches above the floor`))
+  assert.doesNotMatch(wall, /not floating, not attached/)
+  assert.ok(pieceOf('bed_twin')!.words('wide', D).includes('ONE bedside table between them (standing or hung exactly as in IMAGE 1)'))
 })

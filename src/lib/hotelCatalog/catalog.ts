@@ -5,7 +5,7 @@
 // camera, the same light and the same linen, so the only things that differ between two collections are the
 // photographs of the real bed. That is what keeps a catalog looking like one catalog.
 
-import { briefLine, briefLook } from './library'
+import { briefLine, briefLook, WALL_HUNG } from './library'
 import type { Headboard } from './sizeGuide'
 import type { Sizes } from './sizes'
 
@@ -115,6 +115,9 @@ export function bedPrompt(referenceCount: number, headboard: Headboard, sizes: S
   // A range brief gives its shared look and the bedside table's own line; a plain theme of before is used whole.
   const own = briefLine(brief, 'bedside')
   const theme = [briefLook(brief), own && `The bedside table: ${own}`].filter(Boolean).join(' ') || null
+  // Owner, 4 Dec 2026: a wall-hung bedside is allowed when its own line says so; every other one stands on the floor.
+  // shortcut: the grey block model still draws a floor-standing box; change bedKingBoxes if the model follows it.
+  const hung = !!own && WALL_HUNG.test(own)
   const photos = referenceCount === 1
     ? 'IMAGE 1 is a factory photograph'
     : `IMAGES 1 to ${referenceCount} are factory photographs`
@@ -127,8 +130,8 @@ export function bedPrompt(referenceCount: number, headboard: Headboard, sizes: S
     headboard === 'wide'
       ? 'The headboard is much wider than the mattress and extends past it on both sides, behind the bedside tables.'
       : 'The headboard is only as wide as the bed, and the bedside tables stand beside it.',
-    `Complete the set as follows: a king mattress (${m.w} inches wide, ${m.l} inches long, 10 inches thick) on the bed, made up with crisp white hotel linen, two white pillows, two terracotta lumbar cushions and a terracotta runner across the foot; one bedside table on EACH side of the bed, standing on the floor (not floating, not attached), each ${theme
-      ? `${b.w} inches wide, ${b.d} inches deep and ${b.h} inches high, with one drawer at the top and an open niche or shelf below, designed from the COLLECTION THEME below and not a plain cube: its materials, top, base or legs, edges and pull follow the theme, so it is plainly of the same family as this bed. A bedside table is never upholstered.`
+    `Complete the set as follows: a king mattress (${m.w} inches wide, ${m.l} inches long, 10 inches thick) on the bed, made up with crisp white hotel linen, two white pillows, two terracotta lumbar cushions and a terracotta runner across the foot; one bedside table on EACH side of the bed, ${hung ? 'hung on the wall beside the bed with open floor under it (no legs, not standing on the floor)' : 'standing on the floor (not floating, not attached)'}, each ${theme
+      ? `${hung ? `${b.w} inches wide and ${b.d} inches deep, its top ${b.h} inches above the floor` : `${b.w} inches wide, ${b.d} inches deep and ${b.h} inches high`}, with one drawer over an open niche or shelf, or two drawers, designed from the COLLECTION THEME below and not a plain cube: its drawers, materials, top, base or legs, edges and pull follow the theme, so it is plainly of the same family as this bed. A bedside table is never upholstered.`
       : `a simple cube ${b.w} inches wide, ${b.d} inches deep and ${b.h} inches high in the same wood and finish as the bed, with one flush drawer at the top that has a small recessed finger pull, and an open niche below.`} The top of each bedside table is level with or slightly below the top of the mattress.`,
     theme ? `COLLECTION THEME (for the bedside tables only; the bed itself is copied from the photographs): ${theme}` : '',
     SHOT,

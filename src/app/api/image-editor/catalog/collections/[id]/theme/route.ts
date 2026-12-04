@@ -13,7 +13,7 @@
 
 import { NextResponse } from 'next/server'
 import { themeProblem, UUID } from '@/lib/hotelCatalog/catalog'
-import { briefProblems, familiesFree, SEATING, type Family, type SeatingKey } from '@/lib/hotelCatalog/library'
+import { briefProblems, FAMILY_PIECES, familiesFree, type Family, type FamilyKey } from '@/lib/hotelCatalog/library'
 import { briefInstruction, cleanBrief, THEME_SYSTEM } from '@/lib/hotelCatalog/theme'
 import { authorizeCatalogCaller, fail, readCollection, readPicture } from '@/lib/hotelCatalog/server'
 
@@ -82,7 +82,7 @@ export async function POST(req: Request, ctx: Context) {
     .neq('id', id).order('created_at', { ascending: false })
   if (othersError) return fail(500, 'The other collections could not be read. Please try again.')
   const others = (otherRows ?? []).map(r => ({ name: r.name as string, brief: (r.design_theme as string | null) ?? null }))
-  const free = Object.fromEntries(SEATING.map(k => [k, familiesFree(k, others.map(o => o.brief))])) as Record<SeatingKey, readonly Family[]>
+  const free = Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, others.map(o => o.brief))])) as Record<FamilyKey, readonly Family[]>
 
   type Answer = { stop_reason?: string; content?: { type: string; text?: string }[] }
   let answer: Answer | null = null

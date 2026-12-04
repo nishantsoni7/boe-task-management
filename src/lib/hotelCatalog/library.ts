@@ -20,7 +20,14 @@ export type Family = {
 export const SEATING = ['study_chair', 'lounge_chair', 'sofa', 'bench'] as const
 export type SeatingKey = (typeof SEATING)[number]
 
-export const LIBRARY: Record<SeatingKey, readonly Family[]> = {
+/** Pieces whose brief line names a family: the seats and (owner, 4 Dec 2026: bedside references) the bedside table. */
+export const FAMILY_PIECES = [...SEATING, 'bedside'] as const
+export type FamilyKey = (typeof FAMILY_PIECES)[number]
+
+/** A bedside line that hangs it on the wall (owner, 4 Dec: allowed); the wall-hung families say it in these words. */
+export const WALL_HUNG = /hangs on the wall|wall-hung/i
+
+export const LIBRARY: Record<FamilyKey, readonly Family[]> = {
   study_chair: [
     { code: 'A', name: 'floating back cushion', words: 'a separate soft back cushion carried on two slim posts or stems, with open air between it and the seat; seat pad on a light frame' },
     { code: 'B', name: 'Z-frame', words: 'each side is one angled wooden member rising from the back leg to hold a curved back pad, so the side reads as a Z; no front arm post' },
@@ -70,6 +77,34 @@ export const LIBRARY: Record<SeatingKey, readonly Family[]> = {
     { code: 'B5', name: 'bench with a lower shelf', words: 'an upholstered top over an open wooden or cane shelf near the floor' },
     { code: 'B6', name: 'waterfall ends', words: 'a wooden top that turns down at each end into solid side panels, with a loose seat cushion on top' },
   ],
+  // Owner, 4 Dec 2026: about 70 bedside pictures. One drawer over an open niche or shelf, or two drawers (his choice);
+  // never upholstered; a stone top is allowed (only the bedside and the pantry get stone).
+  bedside: [
+    { code: 'N1', name: 'plain cube', words: 'a plain straight-sided cube standing on the floor, one flush drawer with a small recessed finger pull and an open niche below' },
+    { code: 'N2', name: 'swept-side cabinet', words: 'the side panels sweep up in a soft curve at the back to carry a low raised back shelf or gallery above the top; a fluted or plain drawer, a stone top, slim tapered legs' },
+    { code: 'N3', name: 'sled sides with a gallery lip', words: 'the two side panels run down to the floor as solid sled sides with rounded corners; a low raised lip on three sides of an inset stone top, a drawer with an inset ring pull and an open shelf below' },
+    { code: 'N4', name: 'soft-radius case', words: 'every vertical corner softly rounded into a column, the sides running to the floor or onto short block feet; drawers with rounded edges and a long bar pull or grip slot, sometimes an open niche at the top' },
+    { code: 'N5', name: 'rounded wrap frame, reeded fronts', words: 'a thick wooden frame with rounded corners wraps the top, sides and bottom like a picture frame around reeded (closely ribbed) drawer fronts with slim metal bar pulls, on a recessed plinth' },
+    { code: 'N6', name: 'crescent side panel', words: 'one side panel is a tall half-moon curve that rises past the top and runs to the floor, holding a stone top and a stone-topped open shelf between drawers' },
+    { code: 'N7', name: 'box on a round plinth', words: 'a soft-cornered box that seems to float on a small round recessed plinth in metal or dark wood, with drawers and a stone top' },
+    { code: 'N8', name: 'round drum', words: 'a round drum-shaped body on a recessed base, its drawer front following the curve, reeded or plain, an open curved niche below and a stone or wood top, sometimes edged with a thin metal rim' },
+    { code: 'N9', name: 'leather drum on outside legs', words: 'a round body wrapped (not padded) in stitched leather with a wood top, carried by four round wooden legs set outside the drum, and a small leather tab pull' },
+    { code: 'N10', name: 'open metal frame, floating drawer', words: 'a slim metal frame with angled legs holds the top; the wooden drawer box hangs just under the top with open air around it', metal: true },
+    { code: 'N11', name: 'mid-century splayed legs', words: 'a wooden case on short splayed, tapered legs joined by a gently arched rail; drawers with slim bar pulls set into a groove, or a drawer over an open niche' },
+    { code: 'N12', name: 'posts carrying a tray top', words: 'four slim round wooden posts carry a tray-like top with a raised rim; the drawer box hangs between the posts below an open gap, with a round finger-hole pull' },
+    { code: 'N13', name: 'table on posts with a lower shelf', words: 'a light table form: round or square wooden posts, sometimes rising a little above the top, a drawer hung just under the top and an open lower shelf on rails near the floor' },
+    { code: 'N14', name: 'woven lower shelf', words: 'a light table form on slightly splayed legs with a drawer under the top and a lower shelf woven from paper cord, seagrass or cane' },
+    { code: 'N15', name: 'woven drawer front', words: 'a wooden case on slim tapered legs whose drawer front is woven rope, rattan or cane set inside a wood frame, with small leather tab or brass knob pulls' },
+    { code: 'N16', name: 'turned legs', words: 'a classic table with turned legs (baluster, bobbin or ring-turned) ending in turned or ball feet, a moulded top edge, a drawer with a knob and an open lower shelf' },
+    { code: 'N17', name: 'sabre legs, reeded drawer', words: 'a reeded drawer under a deep moulded top that overhangs it, on four outswept sabre legs with an open lower shelf, and one small brass escutcheon pull' },
+    { code: 'N18', name: 'traditional framed case', words: 'a framed case with raised or beaded moulded drawer panels, a shaped scalloped apron and short tapered legs; ring, bail or knob pulls; painted or stained' },
+    { code: 'N19', name: 'bent-wood loop frame', words: 'the top and the two sides are one continuous bent wooden band with rounded corners, open above the drawer; the drawer is faced in fabric, leather or reeded wood, with a half-moon metal pull' },
+    { code: 'N20', name: 'case on a separate base frame', words: 'a soft-cornered wooden case with a stone top resting on a separate low base frame of slim tapered legs in metal or wood; long bar pulls or grip slots' },
+    { code: 'N21', name: 'lacquer or leather-faced case', words: 'a case in painted lacquer, or with drawer fronts faced in leather whose stitched straps are the pulls, a wood or stone top inside a raised rounded rim, on a recessed plinth or slim feet' },
+    { code: 'N22', name: 'patterned veneer front', words: 'a plain case on slim tapered legs whose drawer front carries a pattern in veneer, a sunburst, chevron or inlaid lines, with one small metal pull' },
+    { code: 'N23', name: 'wall-hung box', words: 'hangs on the wall with open floor under it: a straight wooden box with one drawer, or a drawer over an open niche, a recessed pull, sometimes a stone top with a low raised side lip or a soft light underneath' },
+    { code: 'N24', name: 'wall-hung capsule', words: 'hangs on the wall with open floor under it: an oval capsule whose rounded ends are wrapped in stitched leather around a curved wooden drawer front with a small knob' },
+  ],
 }
 
 /**
@@ -79,16 +114,16 @@ export const LIBRARY: Record<SeatingKey, readonly Family[]> = {
 export const NEW_DESIGN = 'NEW'
 
 /** What the plain tuned words (every collection before the brief, Trial 1 included) build. */
-export const DEFAULT_FAMILY: Record<SeatingKey, string> = { study_chair: 'E', lounge_chair: 'L1', sofa: 'S1', bench: 'B1' }
+export const DEFAULT_FAMILY: Record<FamilyKey, string> = { study_chair: 'E', lounge_chair: 'L1', sofa: 'S1', bench: 'B1', bedside: 'N1' }
 
 /** The range the plain tuned words build, described by element, for the 20% comparison. */
 export const DEFAULT_RANGE =
   'The plain range (made before range briefs): one wood taken from the bed, plain straight frames with square corners and slightly eased edges, straight square legs, flush drawers with a small recessed finger pull, no second material except a white marble top on the pantry unit, wardrobe and pantry on a recessed closed plinth, a study chair with a square wooden back frame around a flat upholstered panel and a hand-hold slot, a lounge chair and a sofa with exposed wooden frames, flat wooden arms or straight arms and loose piped cushions, a bench with a wooden frame and a seat pad.'
 
 /** Which families another collection's brief took, piece by piece (its default where it has no line). */
-export function familiesUsed(brief: string | null): Record<SeatingKey, string> {
+export function familiesUsed(brief: string | null): Record<FamilyKey, string> {
   const used = { ...DEFAULT_FAMILY }
-  for (const key of SEATING) {
+  for (const key of FAMILY_PIECES) {
     const code = briefCode(brief, key)
     if (code) used[key] = code
   }
@@ -96,7 +131,7 @@ export function familiesUsed(brief: string | null): Record<SeatingKey, string> {
 }
 
 /** The families a new brief may use for a piece: the ones no other collection took, or all of them once every one is taken. */
-export function familiesFree(key: SeatingKey, others: readonly (string | null)[]): readonly Family[] {
+export function familiesFree(key: FamilyKey, others: readonly (string | null)[]): readonly Family[] {
   const taken = new Set(others.map(b => familiesUsed(b)[key]))
   const free = LIBRARY[key].filter(f => !taken.has(f.code))
   return free.length ? free : LIBRARY[key]
@@ -135,14 +170,14 @@ export const briefCode = (brief: string | null, key: string): string | null =>
 export const isBrief = (brief: string | null) => !!brief && /^\s*LOOK\s*:/im.test(brief)
 
 /**
- * What is wrong with a written brief, for the writer's answer. `allowed`: the families each seating piece may use.
+ * What is wrong with a written brief, for the writer's answer. `allowed`: the families each family piece (the seats, the bedside table) may use.
  * Empty when it is usable.
  */
-export function briefProblems(brief: string, allowed: Record<SeatingKey, readonly Family[]>): string[] {
+export function briefProblems(brief: string, allowed: Record<FamilyKey, readonly Family[]>): string[] {
   const problems: string[] = []
   if (!briefLook(brief)) problems.push('the LOOK line is missing')
   for (const key of Object.keys(BRIEF_LABELS)) if (!briefLine(brief, key)) problems.push(`the ${BRIEF_LABELS[key]} line is missing`)
-  for (const key of SEATING) {
+  for (const key of FAMILY_PIECES) {
     const code = briefCode(brief, key)
     if (!code) problems.push(`the ${BRIEF_LABELS[key]} line names no family`)
     else if (code !== NEW_DESIGN && !allowed[key].some(f => f.code === code)) problems.push(`the ${BRIEF_LABELS[key]} repeats family ${code}`)
