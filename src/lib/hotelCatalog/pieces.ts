@@ -9,7 +9,7 @@
 // models and the words are exactly the ones tested on paid pictures (3 Dec 2026); a test holds them to that.
 
 import { BED_PIECE, SHOT } from './catalog'
-import { briefLine, briefLook } from './library'
+import { briefLine, briefLook, SEATING, WALL_HUNG } from './library'
 import { BED_CAMERA, bedKingBoxes, pieceCamera, type Box, type Camera, type Headboard } from './sizeGuide'
 import type { Sizes } from './sizes'
 
@@ -27,14 +27,17 @@ export type Piece = {
    */
   words: (headboard: Headboard, sizes: Sizes, themed?: boolean) => string
   /**
-   * Seating only: what the piece must have (size, seat height, arms, no drawer) and nothing about its design. Used
-   * instead of `words` when the collection's range brief has a line for it (owner, 4 Dec 2026: the tuned chair words
-   * drew the same chair in every collection).
+   * Seating, coffee tables and the TV unit: what the piece must have (size, seat height, arms, storage, no drawer) and
+   * nothing about its design. Used instead of `words` when the collection's range brief has a line for it (owner,
+   * 4 Dec 2026: the tuned chair words drew the same chair in every collection). `own` is that line.
    */
-  must?: (sizes: Sizes) => string
+  must?: (sizes: Sizes, own?: string) => string
 }
 
 const SEAT_GUIDE = 'The block model shows the outer size and the seat height only, not the design.'
+
+// Owner, 4 Dec 2026: the stone-topped coffee table was "very heavy", so the top stays thin; 5 Dec: stone tops are allowed on coffee tables.
+const COFFEE_MUST = 'A thin top about 1 inch thick, in wood, or in stone where the design names it. It must not look like a dining table, a desk or a stool. No drawer, box or basket anywhere, and no cut-out, slot, handle or finger pull: the top is plain, flat and empty. The block model shows the outer size only, not the design.'
 
 const legs = (w: number, d: number, h: number, t = 2): Box[] => [
   [1, 1, 0, t, t, h], [w - 1 - t, 1, 0, t, t, h], [1, d - 1 - t, 0, t, t, h], [w - 1 - t, d - 1 - t, 0, t, t, h],
@@ -116,6 +119,7 @@ export const PIECES: readonly Piece[] = [
       [2.5, 2.5, 4, w - 5, d - 5, 1],
     ],
     words: (_, { coffee_table: { w, d, h } }) => `A LOW rectangular hotel coffee table for the sofa, ${w} inches wide, ${d} inches deep and only ${h} inches high: low and wide, about the height of a sofa seat, more than twice as wide as it is high. A solid top 25 mm (1 inch) thick, no thicker. Four short, sturdy square solid-wood legs about 2.5 inches thick, flush with the corners of the top, with no apron under the top. One open lower shelf about 4 inches above the floor, fixed between the legs. It must not look like a dining table or a desk. No drawer, box or basket anywhere, and no cut-out, slot, handle or finger pull: the top and the shelf are plain, flat and empty.`,
+    must: ({ coffee_table: { w, d, h } }) => `A LOW hotel coffee table for the sofa, ${w} inches wide, ${d} inches deep and only ${h} inches high: low and wide, about the height of a sofa seat. ${COFFEE_MUST}`,
   },
   {
     key: 'coffee_table_round', label: 'Round coffee table',
@@ -129,6 +133,7 @@ export const PIECES: readonly Piece[] = [
       return [[0, 0, h - 1, dia, dia, 1, true], leg(near, far), [(dia - shelf) / 2, (dia - shelf) / 2, 4, shelf, shelf, 1, true], leg(near, near), leg(far, near), leg(far, far)]
     },
     words: (_, { coffee_table_round: { dia, h } }) => `A LOW, SIMPLE ROUND hotel coffee table: a circular solid top ${dia} inches in diameter and 25 mm (1 inch) thick, no thicker, only ${h} inches high, so the top is wider than the table is high. Four slim straight ROUND solid-wood legs, set in from the edge of the top and fixed straight into its underside. One open ROUND shelf about 4 inches above the floor, a little smaller than the top, fixed between the four legs. No apron, no rail, no closed base: it is open between the top and the shelf. It must not look like a dining table or a stool. The top and the shelf are circles, not squares, and the legs are round, not square. No drawer, box or basket anywhere, and no cut-out, slot, handle or finger pull: the top and the shelf are plain, flat and empty.`,
+    must: ({ coffee_table_round: { dia, h } }) => `A LOW ROUND hotel coffee table, its top a circle ${dia} inches in diameter, only ${h} inches high, so the top is wider than the table is high. ${COFFEE_MUST}`,
   },
   {
     key: 'bench', label: 'Bench',
@@ -169,6 +174,8 @@ export const PIECES: readonly Piece[] = [
     ],
     // A 12 inch box is about 10.5 inside, so a shelf in the open middle would leave two useless 5 inch slots: one bay.
     words: (_, { tv_unit: { w, d, h } }) => `A LOW, long, slim hotel TV unit (media console) on legs, ${w} inches wide, ${d} inches deep and only ${h} inches high overall. PROPORTIONS, the most important part: a flat cabinet box only ${h - 6} inches tall, about ${Math.round(w / (h - 6))} times as wide as it is tall, lifted on four legs exactly 6 inches high, so the clear gap under the box is half the height of the box; seen from the front, the box is a long low slab and the floor shows under it across the full width. The four legs are straight square solid wood, about 1.75 inches thick, one under each of the four corners of the box, flush with its outer faces; the top of each leg meets the flat underside of the box directly. There is only ONE frame, the box itself: no second frame, base or stand under the box, and nothing joins the legs (no apron, no rail, no stretcher, no skirting); below the box there is only the four bare legs and open air. Not a sideboard, not a plinth. One flat hinged door at the left end and one at the right end, each about 14 inches wide and as tall as the box; each door's only pull is one short slim vertical finger recess, about 5 inches long, cut into its inner side edge (the edge next to the open middle) and centred on the door's height; nothing is cut into the top edge of either door. Between the two doors, ONE open bay the full inner height of the box, with no shelf in it; its back panel has one round cable hole about 2 inches across, centred left to right, for the TV and set-top box wires. Doors closed. No television, nothing on or in the unit.`,
+    // shortcut: a wall-hung unit's grey size guide still shows the four legs (as the bedside's); draw it hung if pictures come back on legs.
+    must: ({ tv_unit: { w, d, h } }, own) => `A LOW, long, slim hotel TV unit (media console), ${w} inches wide and ${d} inches deep, ${own && WALL_HUNG.test(own) ? `hung on the wall with open floor under it (no legs, not standing on the floor), its top ${h} inches above the floor` : `standing on the floor, only ${h} inches high overall, its box lifted so the floor shows under it`}. A long, low box, many times as wide as it is tall. One flat door at the left end and one at the right end, each about 14 inches wide; each door's only pull is one short slim vertical finger recess cut into its inner side edge (the edge next to the open middle). Between the two doors, ONE open bay the full inner height of the box, with no shelf in it, and one round cable hole about 2 inches across in its back panel. No stone anywhere. Doors closed. No television, nothing on or in the unit. The block model shows the outer size only, not the design.`,
   },
   {
     // A sofa-cum-bed looks the same closed.
@@ -225,6 +232,11 @@ const THEMED_DESIGN = (theme: string) =>
 const SEATED_DESIGN = (look: string | null, own: string) =>
   `This belongs to the same hotel room collection as the bed set in IMAGE 1 and must look as if the same factory made it in the same batch. Copy from IMAGE 1 exactly the wood colour, its grain and its finish, and the upholstery material and colour of the headboard for every upholstered part. THE PIECE above gives only its size and what it must have; build its whole design from THIS PIECE'S DESIGN below: its form, its frame, base and legs, how much of it is upholstered, its stitching, its arms and its back. PROPORTION FIRST: it must look like a well-proportioned, real piece of its own type, light and balanced, never bulky, with its lines aligned (the back in line with the back legs, the seat level, the legs evenly spaced and matching). Do not copy the bed's headboard into it: no headboard channels, wings or wrapped shell unless THIS PIECE'S DESIGN names that one element.${look ? ' Its wood colour and finish follow the COLLECTION LOOK; the rest of the look is for the tables and cabinets.' : ''} Never add a drawer or a pull. No logo and no decoration the design does not ask for. It must be furniture a factory can build and sturdy enough for a hotel. THIS PIECE'S DESIGN: ${own}${look ? ` COLLECTION LOOK: ${look}` : ''}`
 
+// Owner, 5 Dec 2026: the coffee tables and the TV unit take a family too. Like a seat, THE PIECE then gives only what
+// it must have (size, storage, no drawer) and the brief line draws the rest; unlike a seat, nothing is upholstered.
+const CASE_DESIGN = (look: string | null, own: string) =>
+  `This belongs to the same hotel room collection as the bed set in IMAGE 1 and must look as if the same factory made it in the same batch. Copy from IMAGE 1 exactly the wood colour, its grain and its finish. THE PIECE above gives its size and the parts it must have, and every count, opening and part it names stays; build its form, base or legs, ends, edges and fronts from THIS PIECE'S DESIGN below. LIGHT AND SLIM: a thin top and as little wood as the design needs, never heavy or chunky; any panel, block or drum base is set well in under the top. It is never upholstered, and it has stone only where THE PIECE allows it and THIS PIECE'S DESIGN names it.${look ? ' Its wood colour and finish follow the COLLECTION LOOK.' : ''} Never add a drawer, door, pull, slot or cut-out that THE PIECE does not name. No logo and no decoration the design does not ask for. It must be furniture a factory can build and sturdy enough for a hotel. THIS PIECE'S DESIGN: ${own}${look ? ` COLLECTION LOOK: ${look}` : ''}`
+
 /**
  * A room piece, made from the LOCKED bed. The images sent with it are: the locked bed picture, then a photograph
  * of the real bed when there is one, then the piece's size guide LAST. Without a theme the words are the tested ones;
@@ -234,12 +246,13 @@ export function piecePrompt(piece: Piece, headboard: Headboard, hasPhoto: boolea
   const guide = hasPhoto ? 3 : 2
   const look = briefLook(brief)
   const own = briefLine(brief, piece.key)
-  const seated = !!(own && piece.must)
+  const designed = !!(own && piece.must)
+  const seat = (SEATING as readonly string[]).includes(piece.key)
   const theme = [look, own && `THIS PIECE: ${own}`].filter(Boolean).join(' ') || null
   return [
     piece.bedSet ? `Create a professional studio catalogue photograph of ONE twin hotel bed set. ${SHOT}` : PIECE_SHOT,
-    `THE PIECE: ${seated ? piece.must!(sizes) : piece.words(headboard, sizes, !!theme)}`,
-    `DESIGN: ${seated ? SEATED_DESIGN(look, own!) : theme ? THEMED_DESIGN(theme) : DESIGN}`,
+    `THE PIECE: ${designed ? piece.must!(sizes, own!) : piece.words(headboard, sizes, !!theme)}`,
+    `DESIGN: ${designed ? (seat ? SEATED_DESIGN : CASE_DESIGN)(look, own!) : theme ? THEMED_DESIGN(theme) : DESIGN}`,
     hasPhoto ? 'IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; ignore its surroundings and its camera angle.' : '',
     `SIZE: IMAGE ${guide} is a grey block model with the true proportions${piece.bedSet ? ', the layout and the camera angle' : ''}: match its overall width to depth to height relationship. It shows the outer size only, not the design. Do not show any grey blocks.`,
   ].filter(Boolean).join(' ')
