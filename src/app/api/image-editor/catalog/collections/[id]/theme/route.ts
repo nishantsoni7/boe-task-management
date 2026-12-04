@@ -1,0 +1,121 @@
+// POST /api/image-editor/catalog/collections/[id]/theme                 AI writes the design theme from the photographs
+//                                                                       of the real bed, saves it and returns it
+// PUT  /api/image-editor/catalog/collections/[id]/theme  { theme }      save a typed theme ('' clears it)
+//
+// Hotel Catalog. Needs Use. The theme is what the bed set's bedside tables and every room piece are designed from
+// (owner, 4 Dec 2026: every collection needs its own range). It changes only pictures made after it; locked
+// pictures stay as they are.
+//
+// COST: one request to the Anthropic API (ANTHROPIC_API_KEY, server-side only), billed as API credit, no picture
+// credits. The photographs are read from the bucket, sent, and dropped; nothing is logged but the provider's status.
+
+import { NextResponse } from 'next/server'
+import { themeProblem, UUID } from '@/lib/hotelCatalog/catalog'
+import { cleanTheme, THEME_INSTRUCTION, THEME_SYSTEM } from '@/lib/hotelCatalog/theme'
+import { authorizeCatalogCaller, fail, readCollection, readPicture } from '@/lib/hotelCatalog/server'
+
+export const runtime = 'nodejs'
+export const maxDuration = 60
+export const dynamic = 'force-dynamic'
+
+// Tried in order: a model name this account does not have (404) falls through to the next, as in exhibition-leads/scan.
+const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5']
+const PROVIDER_TIMEOUT_MS = 50_000
+const MISSING = 'That collection no longer exists.'
+
+const recent = new Map<string, number[]>()
+function rateLimited(userId: string): boolean {
+  const now = Date.now()
+  const hits = (recent.get(userId) ?? []).filter(t => now - t < 60_000)
+  hits.push(now)
+  recent.set(userId, hits)
+  return hits.length > 4
+}
+
+type Context = { params: Promise<{ id: string }> }
+
+async function save(svc: Parameters<typeof readCollection>[0], id: string, theme: string | null) {
+  const { error } = await svc.from('hotel_catalog_collections').update({ design_theme: theme }).eq('id', id)
+  if (error) console.error('[hotel-catalog] theme save failed:', error.message)
+  return !error
+}
+
+export async function PUT(req: Request, ctx: Context) {
+  const auth = await authorizeCatalogCaller(req, 'create')
+  if (!auth.ok) return auth.response
+  const { id } = await ctx.params
+  if (!UUID.test(id)) return fail(404, MISSING)
+  let body: Record<string, unknown>
+  try { body = (await req.json()) as Record<string, unknown> } catch { return fail(400, 'The request could not be read.') }
+  const problem = themeProblem(body.theme)
+  if (problem) return fail(400, problem)
+  if (!(await readCollection(auth.svc, id))) return fail(404, MISSING)
+  const theme = (body.theme as string).replace(/\s+/g, ' ').trim() || null
+  if (!(await save(auth.svc, id, theme))) return fail(500, 'The theme could not be saved. Please try again.')
+  return NextResponse.json({ theme })
+}
+
+export async function POST(req: Request, ctx: Context) {
+  const auth = await authorizeCatalogCaller(req, 'create')
+  if (!auth.ok) return auth.response
+  const { svc, userId } = auth
+  const { id } = await ctx.params
+  if (!UUID.test(id)) return fail(404, MISSING)
+
+  const apiKey = process.env.ANTHROPIC_API_KEY
+  if (!apiKey) return fail(503, 'Writing the theme is not set up yet. Type the theme instead.', { noRetry: true })
+  if (rateLimited(userId)) return fail(429, 'Too many tries in a minute. Wait a moment and try again.')
+
+  if (!(await readCollection(svc, id))) return fail(404, MISSING)
+  const { data: refs } = await svc.from('hotel_catalog_pictures').select('storage_path')
+    .eq('collection_id', id).eq('kind', 'reference').order('created_at', { ascending: true })
+  if (!refs?.length) return fail(400, 'Add a photograph of the real bed first.', { noRetry: true })
+  const photos = await Promise.all(refs.map(r => readPicture(svc, r.storage_path as string)))
+  if (photos.some(p => !p)) return fail(500, 'A photograph of the bed could not be read. Remove it and add it again.')
+
+  type Answer = { stop_reason?: string; content?: { type: string; text?: string }[] }
+  let answer: Answer | null = null
+  let lastStatus = 0
+  for (const model of MODELS) {
+    let res: Response
+    try {
+      res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+        headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({
+          model,
+          max_tokens: 4000,
+          system: THEME_SYSTEM,
+          messages: [{
+            role: 'user',
+            content: [
+              ...photos.map(p => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p!.toString('base64') } })),
+              { type: 'text', text: THEME_INSTRUCTION },
+            ],
+          }],
+        }),
+      })
+    } catch {
+      return fail(504, 'Writing the theme took too long. Try again, or type it.')
+    }
+    lastStatus = res.status
+    if (res.ok) { answer = await res.json().catch(() => null) as Answer | null; break }
+    const detail = await res.json().catch(() => null) as { error?: { type?: string } } | null
+    console.error('[hotel-catalog] theme: provider refused', { model, status: res.status, type: detail?.error?.type })
+    if (res.status !== 404) break
+  }
+
+  if (!answer) {
+    if (lastStatus === 401 || lastStatus === 403) return fail(503, 'The AI key was refused. Ask the admin to check ANTHROPIC_API_KEY. Type the theme for now.', { noRetry: true })
+    if (lastStatus === 400) return fail(503, 'The AI service refused the request (often: its credit has run out). Type the theme for now.', { noRetry: true })
+    if (lastStatus === 429 || lastStatus === 529) return fail(503, 'The AI service is busy. Wait a few seconds and try again.')
+    return fail(502, 'The theme could not be written right now. Try again, or type it.')
+  }
+  const text = answer.stop_reason === 'refusal' ? ''
+    : (answer.content ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join(' ')
+  const theme = cleanTheme(text)
+  if (theme.length < 40) return fail(502, 'No usable theme came back. Try again, or type it.')
+  if (!(await save(svc, id, theme))) return fail(500, 'The theme was written but could not be saved. Please try again.')
+  return NextResponse.json({ theme })
+}

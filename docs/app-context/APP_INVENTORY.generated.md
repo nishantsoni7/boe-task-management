@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 227   API routes (`route.ts`): 249
-- Migrations: 526 (first `20260530_create_positions.sql`, latest `20270910000000_follow_ups.sql`)
+- Pages (`page.tsx`): 227   API routes (`route.ts`): 250
+- Migrations: 527 (first `20260530_create_positions.sql`, latest `20270911000000_hotel_catalog_design_theme.sql`)
 - Tables ever created: 291 (dropped at some point: 8)   SQL functions: 1155   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -82,7 +82,7 @@
 - **exhibition-leads** (1): `/scan [POST]`
 - **finance** (4): `/bank/parse [POST]`, `/handovers/remind [GET]`, `/notify [POST]`, `/payments/delete [POST]`
 - **image-credits** (4): `/allowance [POST]`, `/me [GET]`, `/report [GET]`, `/settings [POST]`
-- **image-editor** (11): `/catalog/collections [GET,POST]`, `/catalog/collections/[id] [GET,PATCH]`, `/catalog/collections/[id]/generate [POST]`, `/catalog/collections/[id]/pdf [POST]`, `/catalog/collections/[id]/references [DELETE,POST]`, `/catalog/sizes [GET,PUT]`, `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
+- **image-editor** (12): `/catalog/collections [GET,POST]`, `/catalog/collections/[id] [GET,PATCH]`, `/catalog/collections/[id]/generate [POST]`, `/catalog/collections/[id]/pdf [POST]`, `/catalog/collections/[id]/references [DELETE,POST]`, `/catalog/collections/[id]/theme [POST,PUT]`, `/catalog/sizes [GET,PUT]`, `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
 - **impersonation** (3): `/end [POST]`, `/members [GET]`, `/start [POST]`
 - **incentives** (17): `/approvals [GET]`, `/approvals/approve-clean [POST]`, `/help [GET]`, `/me [GET]`, `/month [GET]`, `/orders/[orderId]/decision [POST]`, `/orders/[orderId]/help [POST]`, `/orders/[orderId]/note [POST]`, `/orders/[orderId]/preview [POST]`, `/pod [GET]`, `/pod/[userId] [GET]`, `/team [GET]`, `/team/pod [POST]`, `/team/pod/end [POST]`, `/team/profile [POST]`, `/team/target [POST]`, `/waiting [GET]`
 - **integrations** (7): `/meta/review [GET]`, `/meta/sync [GET]`, `/minop/partner/punches [GET]`, `/minop/webhook [POST]`, `/minop/webhook/[token] [POST]`, `/seo/decisions [GET]`, `/seo/ingest [POST]`
@@ -130,7 +130,7 @@
 - `src/lib/exhibitionLeads` — 19 source, 9 test
 - `src/lib/finance` — 60 source, 78 test
 - `src/lib/followUps` — 2 source, 1 test
-- `src/lib/hotelCatalog` — 8 source, 3 test
+- `src/lib/hotelCatalog` — 9 source, 3 test
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 15 source, 9 test
@@ -167,7 +167,7 @@
 
 Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_BACKUP_AND_RECOVERY.md`.
 
-- `ANTHROPIC_API_KEY` (24 reads)
+- `ANTHROPIC_API_KEY` (26 reads)
 - `BACKUP_RETRY_WAIT_MS` (1 reads)
 - `BOE_BACKUP_COPY_TO` (1 reads)
 - `BOE_BACKUP_PASSPHRASE` (2 reads)
@@ -517,7 +517,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270817000000_quotation_delete.sql`
 - `20270818000000_pi_payment_summaries_batch.sql`
 - `20270819000000_quotation_line_costing.sql`
 - `20270820000000_quotation_client_costing_view.sql`
@@ -547,6 +546,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270908000000_hotel_catalog_piece_locks.sql`
 - `20270909000000_hotel_catalog_sizes.sql`
 - `20270910000000_follow_ups.sql`
+- `20270911000000_hotel_catalog_design_theme.sql`
 
 ## All SQL function names
 
