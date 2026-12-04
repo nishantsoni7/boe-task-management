@@ -14,7 +14,7 @@ import {
 } from './catalog'
 import { briefInstruction, cleanBrief } from './theme'
 import {
-  briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
+  BRIEF_LABELS, BUDGET, CRAFT, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
 import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
@@ -506,15 +506,15 @@ const familyLine = (key: SeatingKey, code: string) => `${{ study_chair: 'Study c
 const BRIEF = [
   'LOOK: Walnut with vertical flutes from the headboard channels; travertine tops; radiused edges; bronze bar pulls.',
   'Bedside table [N5]: fluted walnut drawer, travertine top, open niche, set-back plinth.',
-  'Study table: travertine top on squared tapered walnut legs, one fluted drawer.',
+  'Study table [D3]: walnut top with a low gallery on squared tapered walnut legs, one fluted drawer.',
   familyLine('study_chair', 'C'),
-  'Wardrobe: fluted walnut doors on a set-back plinth.',
+  'Wardrobe [W3]: fluted walnut doors on a set-back plinth.',
   familyLine('lounge_chair', 'L9'),
   'Coffee table [T5]: two walnut panel legs under a thin walnut top, an open shelf between them.',
   'Round coffee table [T3]: a round walnut top on three splayed tapered legs.',
   familyLine('bench', 'B3'),
-  'Luggage rack: walnut slats with a bronze-capped rail.',
-  'Pantry unit: travertine top with a walnut rim, fluted drawer.',
+  'Luggage rack [R4]: walnut slats with brass wear strips and a bronze-capped rail.',
+  'Pantry unit [P3]: travertine top with a walnut rim, fluted drawer.',
   'TV unit [V4]: rounded fluted walnut ends on slim round walnut legs.',
   familyLine('sofa', 'S3'),
   'SHARED: the main wood is shared; everything else is new.',
@@ -560,17 +560,17 @@ test('the library: every family piece has families, the plain range is one of th
   assert.match(free.find(f => f.code === 'O')!.words, /front and back legs lean in like an A and meet under the arm/)
   // Once every family is taken, all are offered again (the writer changes the oldest more).
   const everyOne = LIBRARY.study_chair.map(f => `LOOK: x\nStudy chair [${f.code}]: y`)
-  assert.equal(familiesFree('study_chair', everyOne).length, LIBRARY.study_chair.length)
+  assert.equal(familiesFree('study_chair', everyOne).length, LIBRARY.study_chair.filter(f => !f.hard).length)
   // The written answer is refused when it repeats a taken family or misses a line.
   const allowed = { ...ALL_CODES, study_chair: free }
   assert.deepEqual(briefProblems(BRIEF, allowed), ['the Study chair repeats family C'])
-  assert.ok(briefProblems(BRIEF.replace(/^Wardrobe:.*$/m, ''), ALL_CODES).includes('the Wardrobe line is missing'))
+  assert.ok(briefProblems(BRIEF.replace(/^Wardrobe.*$/m, ''), ALL_CODES).includes('the Wardrobe line is missing'))
   assert.ok(briefProblems(BRIEF.replace('Sofa [S3]', 'Sofa'), ALL_CODES).includes('the Sofa line names no family'))
   // Owner, 4 Dec: the families are references only, so a new design is always accepted and takes no family.
   const fresh = BRIEF.replace('Study chair [C]', 'Study chair [new]')
   assert.equal(briefCode(fresh, 'study_chair'), NEW_DESIGN)
   assert.deepEqual(briefProblems(fresh, allowed), [])
-  assert.equal(familiesFree('study_chair', [fresh]).length, LIBRARY.study_chair.length, 'a new design takes no family')
+  assert.equal(familiesFree('study_chair', [fresh]).length, LIBRARY.study_chair.filter(f => !f.hard).length, 'a new design takes no family')
 })
 
 test('with a brief, a seat, coffee table or TV unit says only what it must have and is designed from its own line; the rest keep their parts', () => {
@@ -634,12 +634,12 @@ test('the bedside table takes a family; a wall-hung one hangs in the bed picture
   assert.ok(LIBRARY.bedside.every(f => !/upholster/i.test(f.words)), 'never upholstered')
   const free = Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, [null, BRIEF])])) as Record<FamilyKey, readonly Family[]>
   const text = briefInstruction([], free)
-  assert.match(text, /The BEDSIDE TABLE also takes a reference family/)
+  assert.match(text, /TABLES AND CABINETS vary less than the seats: .* Each one also takes a reference family by the same rule as the seats/)
   assert.match(text, /one drawer over an open niche or shelf, or two drawers/)
-  assert.match(text, /only when its line says "hangs on the wall"/)
+  assert.match(text, /only when their line says "hangs on the wall"/)
   assert.ok(text.includes('[N23] wall-hung box: hangs on the wall'))
   assert.ok(!text.includes('[N1] plain cube') && !text.includes('[N5] rounded wrap frame'), 'the taken families are not offered')
-  assert.ok(text.includes('TABLES AND CABINETS (study table, wardrobe'), 'the bedside left the fixed-parts list')
+  assert.doesNotMatch(text, /Do not change their parts/, 'no piece is left on fixed words')
   const standing = bedPrompt(1, 'wide', D, BRIEF)
   assert.ok(standing.includes('standing on the floor (not floating, not attached)'))
   const wall = bedPrompt(1, 'wide', D, BRIEF.replace(/^Bedside table \[N5\]:.*$/m,'Bedside table [N23]: hangs on the wall: a walnut box with one drawer and a travertine top.'))
@@ -657,16 +657,14 @@ test('the coffee tables and the TV unit take families; stone only on coffee tabl
   const free = Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, [null, BRIEF])])) as Record<FamilyKey, readonly Family[]>
   const text = briefInstruction([], free)
   for (const label of ['Coffee table [family code or NEW]:', 'Round coffee table [family code or NEW]:', 'TV unit [family code or NEW]:']) assert.ok(text.includes(label), label)
-  assert.ok(text.includes('TABLES AND CABINETS (study table, wardrobe, luggage rack, pantry unit)'), 'they left the fixed-parts list')
-  assert.match(text, /A coffee table is low, with a thin top in wood or stone and no drawer/)
-  assert.match(text, /one open bay between them with a cable hole, and has no stone/)
-  assert.match(text, /The TV unit keeps its storage: a door at each end and one open bay between them with a cable hole/)
+  assert.match(text, /the COFFEE TABLES low, with a thin top in wood or stone and no drawer/)
+  assert.match(text, /the TV UNIT a door at each end and one open bay between them with a cable hole, and no stone/)
   assert.ok(text.includes('[T9] drum pedestal') && !text.includes('[V4] rounded fluted ends'), 'the taken TV family is not offered')
   const coffee = piecePrompt(pieceOf('coffee_table')!, 'wide', true, D, BRIEF)
   // Owner, 5 Dec: "Yes we can have stone tops on coffee tables"; still thin, and never on the TV unit.
   assert.ok(coffee.includes('A thin top about 1 inch thick, in wood, or in stone where the design names it.'))
   assert.match(coffee, /LIGHT AND SLIM: .*never heavy or chunky; any panel, block or drum base is set well in under the top\. It is never upholstered, and it has stone only where THE PIECE allows it/)
-  assert.doesNotMatch(coffee, /PROPORTION FIRST|upholstery material/, 'not the seat words')
+  assert.doesNotMatch(coffee, /the back in line with the back legs|upholstery material/, 'not the seat words')
   assert.match(piecePrompt(pieceOf('coffee_table_round')!, 'wide', true, D, BRIEF), /THE PIECE: A LOW ROUND hotel coffee table, its top a circle/)
   const tv = piecePrompt(pieceOf('tv_unit')!, 'wide', true, D, BRIEF)
   assert.ok(tv.includes(`standing on the floor, only ${D.tv_unit.h} inches high overall`))
@@ -677,4 +675,44 @@ test('the coffee tables and the TV unit take families; stone only on coffee tabl
   assert.doesNotMatch(hung, /standing on the floor, only/)
   // Without a brief line the tested words stay.
   assert.ok(piecePrompt(pieceOf('tv_unit')!, 'wide', true, D).includes(pieceOf('tv_unit')!.words('wide', D)))
+})
+
+// Owner, 5 Dec 2026 (overnight brief): Pinterest references for the pieces he had not shared, families for every piece,
+// and every design held to what the factory can build by hand and with basic machines, in proportion and on budget.
+test('every room piece takes a family; hard-to-build families are never offered; the craft and budget rules reach the writer and the pictures', () => {
+  assert.deepEqual([...FAMILY_PIECES].sort(), Object.keys(BRIEF_LABELS).sort(), 'every piece with a brief line names a family')
+  for (const key of FAMILY_PIECES) {
+    assert.ok(!LIBRARY[key].find(f => f.code === DEFAULT_FAMILY[key])!.hard, `${key}: the plain words are buildable`)
+    assert.ok(LIBRARY[key].filter(f => !f.hard).length >= 6, `${key}: at least six buildable families`)
+  }
+  const hard = [...new Set(FAMILY_PIECES.flatMap(k => LIBRARY[k].filter(f => f.hard).map(f => f.code)))]
+  assert.deepEqual(hard.sort(), ['D', 'L8', 'N', 'N19', 'N24', 'N8', 'N9', 'T10', 'V6'])
+  for (const key of FAMILY_PIECES) assert.ok(familiesFree(key, []).every(f => !f.hard), key)
+  for (const key of FAMILY_PIECES) assert.ok(LIBRARY[key].every(f => f.hard || !/bent-wood|bent wood|bent-laminate|steam-bent|curved (door|drawer)/.test(f.words)), `${key}: no bent wood in a buildable family`)
+  const free = Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, [])])) as Record<FamilyKey, readonly Family[]>
+  const text = briefInstruction([], free)
+  assert.ok(text.includes(CRAFT) && text.includes(BUDGET))
+  assert.match(CRAFT, /no CNC, no bending press and no moulded foam/)
+  assert.match(CRAFT, /Never bent or curved doors and drawer fronts/)
+  assert.ok(!text.includes('[D] sculpted wood frame') && !text.includes('[N24] wall-hung capsule') && text.includes('[W4] cane panel doors'))
+  for (const label of ['Study table [family code or NEW]:', 'Wardrobe [family code or NEW]:', 'Luggage rack [family code or NEW]:', 'Pantry unit [family code or NEW]:']) assert.ok(text.includes(label), label)
+  for (const key of TABLE_FAMILY_PIECES) {
+    const prompt = piecePrompt(pieceOf(key)!, 'wide', true, D, BRIEF)
+    assert.ok(prompt.includes(CRAFT), key)
+    assert.match(prompt, /PROPORTION FIRST: a well-proportioned, real piece of its own type/, key)
+  }
+  assert.ok(piecePrompt(pieceOf('sofa')!, 'wide', true, D, BRIEF).includes(CRAFT), 'the seats too')
+  assert.ok(bedPrompt(1, 'wide', D, BRIEF).includes(CRAFT), 'and the bedside tables in the bed picture')
+  assert.ok(!bedPrompt(1, 'wide', D, THEME_TEXT).includes(CRAFT), 'a plain theme of before keeps its words')
+  // Each piece keeps its parts.
+  const desk = pieceOf('study_table')!.must!(D, 'a desk')
+  assert.match(desk, /One flush drawer under the top, in the centre\. A small round cable grommet .* Open knee space/)
+  assert.ok(pieceOf('study_table')!.must!(D, 'hangs on the wall: a floating top').includes(`fixed to the wall with open floor under it (no legs, not standing on the floor), its top ${D.study_table.h} inches above the floor`))
+  assert.match(pieceOf('wardrobe')!.must!(D), /TWO full-height hinged doors that meet at the centre/)
+  const rack = pieceOf('luggage_rack')!.must!(D)
+  assert.ok(rack.includes(`only 3 inches above that top`) && rack.includes(`exactly ${D.luggage_rack.h} inches above the floor`), 'the owner\'s low rail stays')
+  const pantry = pieceOf('pantry_unit')!.must!(D)
+  assert.match(pantry, /one flat hinged DOOR that hides a mini fridge/)
+  assert.match(pantry, /wooden upstand panel 3 inches high/)
+  assert.match(pantry, /three slim horizontal vent slots/)
 })

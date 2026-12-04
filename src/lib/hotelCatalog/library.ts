@@ -15,19 +15,27 @@ export type Family = {
   words: string
   /** Needs metal fabrication: possible, but say so. */
   metal?: true
+  /**
+   * Needs machines the factory does not have (bending press, CNC, moulded foam): owner, 5 Dec 2026. Kept here so the
+   * code stays known, never offered to the writer.
+   */
+  hard?: true
 }
 
 export const SEATING = ['study_chair', 'lounge_chair', 'sofa', 'bench'] as const
 export type SeatingKey = (typeof SEATING)[number]
 
-/** Coffee tables and the TV unit name a family too (owner, 5 Dec 2026), but they are not seats: they keep their storage and no upholstery. */
-export const TABLE_FAMILY_PIECES = ['coffee_table', 'coffee_table_round', 'tv_unit'] as const
+/**
+ * The tables and cabinets that name a family (owner, 5 Dec 2026: coffee tables and the TV unit, then every other piece).
+ * They are not seats: they keep their parts (drawers, doors, storage) and are never upholstered.
+ */
+export const TABLE_FAMILY_PIECES = ['study_table', 'wardrobe', 'coffee_table', 'coffee_table_round', 'luggage_rack', 'pantry_unit', 'tv_unit'] as const
 
-/** Pieces whose brief line names a family: the seats, (owner, 4 Dec 2026: bedside references) the bedside table, the coffee tables and the TV unit. */
+/** Pieces whose brief line names a family: every room piece (the seats, the bedside table and TABLE_FAMILY_PIECES). */
 export const FAMILY_PIECES = [...SEATING, 'bedside', ...TABLE_FAMILY_PIECES] as const
 export type FamilyKey = (typeof FAMILY_PIECES)[number]
 
-/** A bedside or TV unit line that hangs it on the wall (owner, 4-5 Dec: allowed); the wall-hung families say it in these words. */
+/** A bedside, study table or TV unit line that hangs it on the wall (owner, 4-5 Dec: allowed); the wall-hung families say it in these words. */
 export const WALL_HUNG = /hangs on the wall|wall-hung/i
 
 // The coffee table and the round one share one list (the words say which shape a family suits); each is taken on its own.
@@ -35,13 +43,13 @@ const COFFEE: readonly Family[] = [
   { code: 'T1', name: 'four legs and a lower shelf', words: 'four slim legs under a thin top with an open lower shelf near the floor: square legs at the corners of a rectangular top, round legs set in under a round one' },
   { code: 'T2', name: 'open frame under the top', words: 'the thin top rests on a slim open wooden frame, four slim legs joined just under the top by thin rails, the top overhanging a little with softly rounded edges' },
   { code: 'T3', name: 'three splayed legs', words: 'a round top on three splayed, tapered legs, each joined to the underside by a short flat arm that runs in from the edge' },
-  { code: 'T4', name: 'tray top', words: 'a tray top: a raised bent-wood rim around a flat inset panel in wood or stone, on three or four slim tapered legs in wood or dark metal, sometimes joined low by a slim cross stretcher' },
+  { code: 'T4', name: 'tray top', words: 'a tray top: a raised solid-wood rim (routed from the top, or joined from flat segments) around a flat inset panel in wood or stone, on three or four slim tapered legs in wood or dark metal, sometimes joined low by a slim cross stretcher' },
   { code: 'T5', name: 'two panel legs', words: 'two flat solid panel legs set in from the ends of a rectangular or oval top, sometimes flared at the foot, with an optional open shelf between them near the floor' },
   { code: 'T6', name: 'corner block legs', words: 'four slim block legs at the corners rise flush with the surface of the top and hold its corners, joined under the top by a thin rail; rounded outer edges' },
   { code: 'T7', name: 'crossed trapezoid base', words: 'two open trapezoid wooden frames cross at right angles under a round top, each leaning out to the floor' },
   { code: 'T8', name: 'posts on a floor ring', words: 'four short flat posts stand on a round wooden ring at the floor and carry a round top, open between the posts' },
-  { code: 'T9', name: 'drum pedestal', words: 'one round drum pedestal, plain or finely fluted, set well in under a thin round or oval top so the top floats over it' },
-  { code: 'T10', name: 'curved segments', words: 'two or three curved wooden segments, like slices of a drum, stand at the edge of a round or oval top and carry it, with open gaps between them' },
+  { code: 'T9', name: 'drum pedestal', words: 'one round drum pedestal clad in vertical solid flutes or narrow staves (never bent), set well in under a thin round or oval top so the top floats over it' },
+  { code: 'T10', name: 'curved segments', words: 'two or three curved wooden segments, like slices of a drum, stand at the edge of a round or oval top and carry it, with open gaps between them', hard: true },
   { code: 'T11', name: 'free-form top', words: 'a soft free-form top, like a pebble or a cloud, on three or four short round or fluted cylinder legs set in from its edge' },
 ]
 
@@ -50,29 +58,29 @@ export const LIBRARY: Record<FamilyKey, readonly Family[]> = {
     { code: 'A', name: 'floating back cushion', words: 'a separate soft back cushion carried on two slim posts or stems, with open air between it and the seat; seat pad on a light frame' },
     { code: 'B', name: 'Z-frame', words: 'each side is one angled wooden member rising from the back leg to hold a curved back pad, so the side reads as a Z; no front arm post' },
     { code: 'C', name: 'upholstered tub or shell', words: 'back and sides are one continuous upholstered shell that wraps the sitter, sometimes with an open gap or a second material on the outer back; it sits on a slim wooden seat rail with four tapered legs' },
-    { code: 'D', name: 'sculpted wood frame', words: 'arms, legs and back rail flow into each other as one smooth, softly rounded wooden frame with no visible joints; box seat and back cushions inside it' },
+    { code: 'D', name: 'sculpted wood frame', words: 'arms, legs and back rail flow into each other as one smooth, softly rounded wooden frame with no visible joints; box seat and back cushions inside it', hard: true },
     { code: 'E', name: 'framed back panel', words: 'a square wooden frame around a flat upholstered back panel, often with a hand-hold slot in the top rail; straight legs' },
-    { code: 'F', name: 'wooden barrel back', words: 'a curved wooden top rail wraps around a curved upholstered or woven cane back panel and runs down into low arms; tapered legs' },
+    { code: 'F', name: 'wooden barrel back', words: 'a curved wooden top rail, cut from thick solid wood in short joined segments, wraps around a curved upholstered or woven cane back panel and runs down into low arms; tapered legs' },
     { code: 'G', name: 'metal frame with wood touches', words: 'a slim tubular or flat-bar metal frame with wooden arm caps or sleeves and upholstered seat and back pads', metal: true },
-    { code: 'H', name: 'woven seat', words: 'a wooden frame whose seat is woven from leather straps or cord under a loose cushion, with a curved wooden back rail' },
+    { code: 'H', name: 'woven seat', words: 'a wooden frame whose seat is woven from leather straps or cord under a loose cushion, with a curved wooden back rail cut from thick solid wood' },
     { code: 'I', name: 'upholstered body in a wood under-frame', words: 'the seat, back and any arms are one tailored upholstered body that sits down into a slim wooden under-frame; the frame\'s seat rail shows as a thin line below the cushion and runs into softly shaped legs' },
     { code: 'J', name: 'shell with a back opening', words: 'an armless upholstered shell whose back has a cut-out opening above the seat, or a small wooden hand-grip set into the outer back; slim tapered legs, sometimes with a metal foot cap' },
     { code: 'K', name: 'high-back host chair', words: 'a tall, slightly flared upholstered back that sweeps down into low scooped arms, with a contrast fabric or piping on the outer back; square tapered legs' },
     { code: 'L', name: 'horn crest rail', words: 'a curved wooden top rail whose ends turn up like horns, carrying a padded upholstered band across the back; a thick round seat cushion on four straight legs' },
     { code: 'M', name: 'chunky block frame', words: 'thick square-section wooden members: the arms run straight back and turn into a back rail that holds an upholstered back roll, with doubled or H-shaped back legs' },
-    { code: 'N', name: 'wrap-back on a ring rail', words: 'a thick upholstered back that wraps around the sitter and rests on a thin round wooden ring rail running into slim round legs; a separate soft round seat' },
+    { code: 'N', name: 'wrap-back on a ring rail', words: 'a thick upholstered back that wraps around the sitter and rests on a thin round wooden ring rail running into slim round legs; a separate soft round seat', hard: true },
     // Owner, 4 Dec 2026 (third set of study chair pictures): the one new idea in it.
     { code: 'O', name: 'arched A-frame sides', words: 'on each side the front and back legs lean in like an A and meet under the arm, leaving an arched opening below it; the arm rail sometimes carries a wrapped leather strap; an upholstered back and seat' },
   ],
   lounge_chair: [
     { code: 'L1', name: 'open wood frame, loose cushions', words: 'an exposed wooden frame with open sides and flat wooden armrests, loose seat and back cushions' },
     { code: 'L2', name: 'woven side panels', words: 'a wooden frame whose sides and arms are filled with woven cane or wrapped cord, loose cushions' },
-    { code: 'L3', name: 'tub on a wood ring', words: 'a rounded, fully upholstered tub whose back and arms are one curve, sitting on a slim wooden ring base with four tapered legs' },
+    { code: 'L3', name: 'tub on a wood ring', words: 'a rounded, fully upholstered tub whose back and arms are one curve, sitting on a slim wooden ring base cut in segments from flat boards, with four tapered legs' },
     { code: 'L4', name: 'open-back tub', words: 'an upholstered tub with an open cut-out between the curved back and the seat, on a slim wooden base' },
     { code: 'L5', name: 'tub on a band', words: 'an upholstered tub sitting on a contrasting leather or upholstered base band, lifted on slim legs' },
     { code: 'L6', name: 'two-tone shell', words: 'an outer shell in leather or a darker shade wrapping an inner seat and back in a lighter or patterned fabric, on a slim sled or leg frame', metal: true },
     { code: 'L7', name: 'rolled back on wood posts', words: 'a thick rounded back roll that wraps around to the arms, held at each side by an exposed upright wooden post that runs to the floor' },
-    { code: 'L8', name: 'swivel shell', words: 'a round, low, fully upholstered shell on a four-arm swivel star base', metal: true },
+    { code: 'L8', name: 'swivel shell', words: 'a round, low, fully upholstered shell on a four-arm swivel star base', metal: true, hard: true },
     { code: 'L9', name: 'high-back slim lounge', words: 'a tall, slender, fully upholstered back with gently winged sides and slim arms, on splayed tapered legs' },
     { code: 'L10', name: 'metal-frame lounge', words: 'a boxy upholstered body on a slim metal frame, or a metal frame with wooden arm sleeves and loose cushions', metal: true },
   ],
@@ -94,6 +102,12 @@ export const LIBRARY: Record<FamilyKey, readonly Family[]> = {
     { code: 'B4', name: 'sled base', words: 'an upholstered top carried on two wooden sled runners, one at each end' },
     { code: 'B5', name: 'bench with a lower shelf', words: 'an upholstered top over an open wooden or cane shelf near the floor' },
     { code: 'B6', name: 'waterfall ends', words: 'a wooden top that turns down at each end into solid side panels, with a loose seat cushion on top' },
+    // Owner, 5 Dec 2026: bench references found on Pinterest overnight (our own words).
+    { code: 'B7', name: 'cushion on a slab', words: 'a thick upholstered box cushion resting on a solid wooden slab top carried by two flat panel legs set in from the ends' },
+    { code: 'B8', name: 'low wooden end arms', words: 'an open wooden frame with short wooden arms at both ends, a loose seat cushion and splayed tapered legs' },
+    { code: 'B9', name: 'strap-wrapped cushion', words: 'a seat cushion held on a slim wooden frame by two leather straps wrapped around it, on tapered legs' },
+    { code: 'B10', name: 'cane ends', words: 'a wooden frame whose two end frames hold woven cane panels, an upholstered top and an open lower shelf' },
+    { code: 'B11', name: 'padded end bolsters', words: 'a long upholstered seat with short upholstered bolster arms at both ends, on a slim wooden base with straight legs' },
   ],
   // Owner, 4 Dec 2026: about 70 bedside pictures. One drawer over an open niche or shelf, or two drawers (his choice);
   // never upholstered; a stone top is allowed (only the bedside and the pantry get stone).
@@ -105,8 +119,8 @@ export const LIBRARY: Record<FamilyKey, readonly Family[]> = {
     { code: 'N5', name: 'rounded wrap frame, reeded fronts', words: 'a thick wooden frame with rounded corners wraps the top, sides and bottom like a picture frame around reeded (closely ribbed) drawer fronts with slim metal bar pulls, on a recessed plinth' },
     { code: 'N6', name: 'crescent side panel', words: 'one side panel is a tall half-moon curve that rises past the top and runs to the floor, holding a stone top and a stone-topped open shelf between drawers' },
     { code: 'N7', name: 'box on a round plinth', words: 'a soft-cornered box that seems to float on a small round recessed plinth in metal or dark wood, with drawers and a stone top' },
-    { code: 'N8', name: 'round drum', words: 'a round drum-shaped body on a recessed base, its drawer front following the curve, reeded or plain, an open curved niche below and a stone or wood top, sometimes edged with a thin metal rim' },
-    { code: 'N9', name: 'leather drum on outside legs', words: 'a round body wrapped (not padded) in stitched leather with a wood top, carried by four round wooden legs set outside the drum, and a small leather tab pull' },
+    { code: 'N8', name: 'round drum', words: 'a round drum-shaped body on a recessed base, its drawer front following the curve, reeded or plain, an open curved niche below and a stone or wood top, sometimes edged with a thin metal rim', hard: true },
+    { code: 'N9', name: 'leather drum on outside legs', words: 'a round body wrapped (not padded) in stitched leather with a wood top, carried by four round wooden legs set outside the drum, and a small leather tab pull', hard: true },
     { code: 'N10', name: 'open metal frame, floating drawer', words: 'a slim metal frame with angled legs holds the top; the wooden drawer box hangs just under the top with open air around it', metal: true },
     { code: 'N11', name: 'mid-century splayed legs', words: 'a wooden case on short splayed, tapered legs joined by a gently arched rail; drawers with slim bar pulls set into a groove, or a drawer over an open niche' },
     { code: 'N12', name: 'posts carrying a tray top', words: 'four slim round wooden posts carry a tray-like top with a raised rim; the drawer box hangs between the posts below an open gap, with a round finger-hole pull' },
@@ -116,26 +130,75 @@ export const LIBRARY: Record<FamilyKey, readonly Family[]> = {
     { code: 'N16', name: 'turned legs', words: 'a classic table with turned legs (baluster, bobbin or ring-turned) ending in turned or ball feet, a moulded top edge, a drawer with a knob and an open lower shelf' },
     { code: 'N17', name: 'sabre legs, reeded drawer', words: 'a reeded drawer under a deep moulded top that overhangs it, on four outswept sabre legs with an open lower shelf, and one small brass escutcheon pull' },
     { code: 'N18', name: 'traditional framed case', words: 'a framed case with raised or beaded moulded drawer panels, a shaped scalloped apron and short tapered legs; ring, bail or knob pulls; painted or stained' },
-    { code: 'N19', name: 'bent-wood loop frame', words: 'the top and the two sides are one continuous bent wooden band with rounded corners, open above the drawer; the drawer is faced in fabric, leather or reeded wood, with a half-moon metal pull' },
+    { code: 'N19', name: 'bent-wood loop frame', words: 'the top and the two sides are one continuous bent wooden band with rounded corners, open above the drawer; the drawer is faced in fabric, leather or reeded wood, with a half-moon metal pull', hard: true },
     { code: 'N20', name: 'case on a separate base frame', words: 'a soft-cornered wooden case with a stone top resting on a separate low base frame of slim tapered legs in metal or wood; long bar pulls or grip slots' },
     { code: 'N21', name: 'lacquer or leather-faced case', words: 'a case in painted lacquer, or with drawer fronts faced in leather whose stitched straps are the pulls, a wood or stone top inside a raised rounded rim, on a recessed plinth or slim feet' },
     { code: 'N22', name: 'patterned veneer front', words: 'a plain case on slim tapered legs whose drawer front carries a pattern in veneer, a sunburst, chevron or inlaid lines, with one small metal pull' },
     { code: 'N23', name: 'wall-hung box', words: 'hangs on the wall with open floor under it: a straight wooden box with one drawer, or a drawer over an open niche, a recessed pull, sometimes a stone top with a low raised side lip or a soft light underneath' },
-    { code: 'N24', name: 'wall-hung capsule', words: 'hangs on the wall with open floor under it: an oval capsule whose rounded ends are wrapped in stitched leather around a curved wooden drawer front with a small knob' },
+    { code: 'N24', name: 'wall-hung capsule', words: 'hangs on the wall with open floor under it: an oval capsule whose rounded ends are wrapped in stitched leather around a curved wooden drawer front with a small knob', hard: true },
   ],
   // Owner, 5 Dec 2026: 24 coffee table pictures. The family sets the base; the top stays thin, in wood or (owner,
   // 5 Dec: allowed now) stone, and a heavy base (block, drum, segments) must still read light.
   coffee_table: COFFEE,
   coffee_table_round: COFFEE,
+  // Owner, 5 Dec 2026, overnight Pinterest search (our own words, pictures not kept): every piece takes a family, with
+  // its parts kept (pieces.ts must). Desks: one drawer, a cable grommet, open knee space; wall-hung allowed.
+  study_table: [
+    { code: 'D1', name: 'four legs and an apron drawer', words: 'a flat top on four straight square legs at the corners, a slim apron with one flush drawer in the centre and open knee space' },
+    { code: 'D2', name: 'splayed legs, hung drawer box', words: 'a thin top on slim splayed, tapered legs set in from the corners, with one shallow drawer box hung under the top' },
+    { code: 'D3', name: 'gallery desk', words: 'a low raised lip (gallery) about 2 inches high along the back and both sides of the top, slim tapered legs and one drawer' },
+    { code: 'D4', name: 'two panel ends', words: 'two solid side panels run from the top to the floor, a drawer under the top between them and a slim back rail for stiffness' },
+    { code: 'D5', name: 'panel at one end, post at the other', words: 'one end stands on a solid side panel and the other on a single slim leg or simply turned round post, with a drawer under the top' },
+    { code: 'D6', name: 'metal frame desk', words: 'a slim dark metal frame carrying a wood top, with one wooden drawer box hung under it', metal: true },
+    { code: 'D7', name: 'wall-hung shelf desk', words: 'hangs on the wall with open floor under it: a thick floating top with one drawer cut into its front, carried on hidden brackets, sometimes with a fabric or wood panel on the wall above it' },
+    { code: 'D8', name: 'low back stretcher', words: 'four slim legs joined only by one low back stretcher near the floor, a drawer under the top and softly rounded top corners' },
+    { code: 'D9', name: 'sled ends', words: 'each end stands on a flat sled frame (an upright post into a floor runner), the two joined by a slim back rail' },
+    { code: 'D10', name: 'fluted or cane drawer front', words: 'a light table on tapered legs whose drawer front is fluted solid wood or a cane panel in a wood frame, with a small leather tab pull' },
+  ],
+  // Wardrobes: two full-height doors that meet at the centre stay; the family sets the fronts, pulls and base.
+  wardrobe: [
+    { code: 'W1', name: 'flat doors on a plinth', words: 'two full-height flat veneer doors meeting at the centre with one shared recessed finger pull, on a slightly recessed plinth' },
+    { code: 'W2', name: 'fluted band', words: 'flat doors with a band of vertical flutes across their middle third or lower half, and long slim vertical bar pulls' },
+    { code: 'W3', name: 'fully fluted doors', words: 'both doors fully fluted with routed vertical grooves, with recessed finger pulls in their meeting edges' },
+    { code: 'W4', name: 'cane panel doors', words: 'each door is a solid-wood frame holding a woven cane panel in its upper part, sometimes under a simple arched top cut in the frame, a plain panel below and slim bar pulls' },
+    { code: 'W5', name: 'louvred doors', words: 'doors filled with horizontal solid-wood louvres in a frame, which also air the clothes, with small wooden pulls' },
+    { code: 'W6', name: 'framed panel doors', words: 'each door has a flat raised frame around a recessed centre panel, with small round or short bar pulls' },
+    { code: 'W7', name: 'grooved doors with ring pulls', words: 'flat doors each split by one routed vertical groove, with a large round metal ring pull on each' },
+    { code: 'W8', name: 'carcass on legs', words: 'the carcass is lifted on short tapered legs or a separate low base frame instead of a plinth, with flush doors and edge pulls' },
+    { code: 'W9', name: 'reeded fronts in a wrap frame', words: 'a thick wooden frame with softly rounded corners wraps the carcass, with reeded (closely ribbed) doors inside it and slim bar pulls' },
+    { code: 'W10', name: 'two-tone fronts', words: 'doors in a painted or lighter finish inside a contrasting wood carcass frame, with slim wood or leather pulls' },
+    { code: 'W11', name: 'pull band', words: 'a horizontal band of flutes or grooves at hand height across both doors serves as the pull, the rest of the doors plain' },
+  ],
+  // Luggage racks: a top for the suitcase, the owner's low back rail and the shoe shelf stay.
+  luggage_rack: [
+    { code: 'R1', name: 'slats on four legs', words: 'evenly spaced flat slats on four straight square legs, the low back rail on the back legs and a flat shoe shelf near the floor' },
+    { code: 'R2', name: 'panel ends', words: 'two solid side panels carry the slatted top and a slatted shoe shelf, with the low back rail between them' },
+    { code: 'R3', name: 'fixed X-frame with straps', words: 'two crossed (X) wooden side frames joined by rails, a top of wide flat leather or webbing straps, the low back rail and a slatted shoe shelf' },
+    { code: 'R4', name: 'slats with wear strips', words: 'flat slats with thin brass or steel strips set into them so cases slide without marking, on straight tapered legs' },
+    { code: 'R5', name: 'sled sides', words: 'each side is a sled frame of two posts on a floor runner, with slats across the top and the shoe shelf on the runners' },
+    { code: 'R6', name: 'splayed legs', words: 'mid-century splayed, tapered legs, a slatted top and a slatted shoe shelf on rails' },
+    { code: 'R7', name: 'metal frame, wood slats', words: 'a slim dark metal frame with wooden slats, a wooden back rail and a wooden shoe shelf', metal: true },
+    { code: 'R8', name: 'turned legs', words: 'simply turned round legs, a slatted top and a slatted lower shelf, the back rail turned to match' },
+  ],
+  // Pantry units: the drawer over the fridge door, the stone top with its 3-inch wood upstand and the side vents stay.
+  pantry_unit: [
+    { code: 'P1', name: 'plain carcass on a plinth', words: 'a plain carcass on a slightly recessed closed plinth, a flush drawer over a flat fridge door' },
+    { code: 'P2', name: 'carcass on legs', words: 'the carcass lifted on short tapered legs or a separate low base frame instead of a plinth' },
+    { code: 'P3', name: 'fluted fronts', words: 'the drawer and door fronts fully fluted with routed vertical grooves' },
+    { code: 'P4', name: 'cane door', words: 'the fridge door is a wood frame holding a woven cane panel lined behind, with a plain drawer above' },
+    { code: 'P5', name: 'louvred door', words: 'the fridge door is filled with horizontal solid-wood louvres, which also help the fridge breathe' },
+    { code: 'P6', name: 'framed fronts', words: 'a flat raised frame on the drawer and the door around recessed centre panels' },
+    { code: 'P7', name: 'wrap frame', words: 'a thick wooden frame with softly rounded corners wraps the sides and plinth around the inset fronts' },
+  ],
   // Owner, 5 Dec 2026: 16 TV unit pictures. The storage stays (a door at each end with the side-edge pull, one open
   // bay with a cable hole); the family sets the legs or base, the ends and the fronts. Wall-hung allowed, as the bedside.
   tv_unit: [
     { code: 'V1', name: 'low box on corner legs', words: 'a long low flat box on four short straight square legs at its corners, nothing joining the legs, flush doors at the ends and one open bay between them' },
     { code: 'V2', name: 'case on a base frame', words: 'the box rests on a separate low wooden base frame with slim tapered legs; the top and the base frame may be wood around a painted or lighter body' },
     { code: 'V3', name: 'mid-century splayed legs', words: 'the box stands on short splayed, tapered legs set in from its ends, with flush fronts and a softly rounded top edge' },
-    { code: 'V4', name: 'rounded fluted ends', words: 'both ends of the box are rounded in plan, with finely fluted end panels or doors, the box lifted on slim round legs in wood or dark metal' },
+    { code: 'V4', name: 'rounded fluted ends', words: 'both ends of the box are half-rounds clad in vertical solid flutes glued over a simple former (the doors stay flat), the box lifted on slim round legs in wood or dark metal' },
     { code: 'V5', name: 'wall-hung flat box', words: 'hangs on the wall with open floor under it: a crisp flat box with flush fronts, sometimes a painted body under a wood top, with a soft light underneath' },
-    { code: 'V6', name: 'wall-hung capsule', words: 'hangs on the wall with open floor under it: both ends rounded in plan, curved end doors and the open bay between them, with a soft light underneath' },
+    { code: 'V6', name: 'wall-hung capsule', words: 'hangs on the wall with open floor under it: both ends rounded in plan, curved end doors and the open bay between them, with a soft light underneath', hard: true },
     { code: 'V7', name: 'wall-hung with a running shelf', words: 'hangs on the wall with open floor under it: a thin floating wood top runs on past one end of the box as an open shelf, the box below it holding the doors and the open bay' },
     { code: 'V8', name: 'wrap band', words: 'the top and both ends are one continuous band in a contrasting wood or paint (never stone) wrapping the inset wood door fronts, standing on a low base set well back' },
   ],
@@ -149,7 +212,8 @@ export const NEW_DESIGN = 'NEW'
 
 /** What the plain tuned words (every collection before the brief, Trial 1 included) build. */
 export const DEFAULT_FAMILY: Record<FamilyKey, string> = {
-  study_chair: 'E', lounge_chair: 'L1', sofa: 'S1', bench: 'B1', bedside: 'N1', coffee_table: 'T1', coffee_table_round: 'T1', tv_unit: 'V1',
+  study_chair: 'E', lounge_chair: 'L1', sofa: 'S1', bench: 'B1', bedside: 'N1', study_table: 'D1', wardrobe: 'W1',
+  coffee_table: 'T1', coffee_table_round: 'T1', luggage_rack: 'R1', pantry_unit: 'P1', tv_unit: 'V1',
 }
 
 /** The range the plain tuned words build, described by element, for the 20% comparison. */
@@ -166,12 +230,25 @@ export function familiesUsed(brief: string | null): Record<FamilyKey, string> {
   return used
 }
 
-/** The families a new brief may use for a piece: the ones no other collection took, or all of them once every one is taken. */
+/**
+ * The families a new brief may use for a piece: the buildable ones no other collection took, or every buildable one
+ * once all are taken. A hard family (owner, 5 Dec 2026: no advanced machines) is never offered.
+ */
 export function familiesFree(key: FamilyKey, others: readonly (string | null)[]): readonly Family[] {
   const taken = new Set(others.map(b => familiesUsed(b)[key]))
-  const free = LIBRARY[key].filter(f => !taken.has(f.code))
-  return free.length ? free : LIBRARY[key]
+  const buildable = LIBRARY[key].filter(f => !f.hard)
+  const free = buildable.filter(f => !taken.has(f.code))
+  return free.length ? free : buildable
 }
+
+// Owner, 5 Dec 2026: "we do not have advanced machines, so cannot execute Chinese designs exactly in terms of
+// upholstery, curving of wood". Every design (writer and picture) is held to these words.
+export const CRAFT =
+  'BUILT BY HAND AND WITH BASIC MACHINES: the factory has panel saws, a band saw, routers, a spindle moulder, a simple lathe and an upholstery shop, but no CNC, no bending press and no moulded foam. Use flat panels and solid sections; straight, tapered or simply turned legs; curves only where they can be cut from a flat board (a radius corner, an arch, a round, oval or free-form top, a rounded edge); flutes, grooves and reeding cut with a router or built from solid strips; cane or woven panels set in a frame; upholstery on flat or simply curved plywood with cut foam, plain, piped, channelled or simply buttoned. Never bent or curved doors and drawer fronts, steam-bent or bent-laminate frames, sculpted or carved flowing shapes, moulded shells or organic 3D forms.'
+
+/** Owner, 4-5 Dec 2026: a designer product at a hotel budget ("a strong balance is required"). */
+export const BUDGET =
+  'BUDGET: a designer look at a hotel budget. At most one second material on a piece; veneered plywood for panels and solid wood for legs, rails and edges; standard hardware; as little wood as the design needs, never chunky or heavy.'
 
 // ---- reading a brief ------------------------------------------------------------------------------------------
 // A brief is plain lines: "LOOK: ...", then one line per piece ("Study chair [C]: ..."), then "SHARED: ...".
