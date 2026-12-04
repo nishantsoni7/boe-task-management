@@ -3,8 +3,8 @@
 //
 // Owner, 4 Dec 2026: every collection needs its OWN range designed from its bed, and no more than 20% of its design
 // elements may come from an earlier collection; seating varies a lot, the other pieces less. The brief is one shared
-// look plus one design line per piece (library.ts reads it); each seating line names a family from the library that
-// no other collection took.
+// look plus one design line per piece (library.ts reads it). Each seating line names a library family that no other
+// collection took, or NEW. Owner, 4 Dec: the families are references only, and a seat may be a new design.
 
 import { MAX_THEME } from './catalog'
 import { BRIEF_LABELS, DEFAULT_RANGE, SEATING, type Family, type SeatingKey } from './library'
@@ -24,17 +24,17 @@ const MAX_OTHER_CHARS = 1500
  */
 export function briefInstruction(others: readonly { name: string; brief: string | null }[], free: Record<SeatingKey, readonly Family[]>): string {
   const seating = new Set<string>(SEATING)
-  const menu = SEATING.map(key => `${BRIEF_LABELS[key]}, choose ONE of: ${free[key].map(f => `[${f.code}] ${f.name}: ${f.words}${f.metal ? ' (needs metal work)' : ''}`).join('; ')}.`)
+  const menu = SEATING.map(key => `${BRIEF_LABELS[key]}, references not yet used: ${free[key].map(f => `[${f.code}] ${f.name}: ${f.words}${f.metal ? ' (needs metal work)' : ''}`).join('; ')}.`)
   const shown = others.slice(0, MAX_OTHERS).map(o => `"${o.name}": ${o.brief?.trim() ? o.brief.trim().slice(0, MAX_OTHER_CHARS) : DEFAULT_RANGE}`)
   return [
     'These are photographs of the real bed of a new hotel room collection. Write its RANGE BRIEF: the design of every other piece of the room, so the whole range plainly belongs to THIS bed and to no other collection.',
     'Reply with plain lines only, in exactly this form and order, no heading, no list marks, no quotation marks:',
     'LOOK: 50 to 90 words: the one or two signature details of the bed to echo and how (for example its channels, wings, curves, plinth, frame profile or leg shape); the main wood and its finish (the bed\'s visible wood); one or two second materials for tops and accents (for example stone, cane, a contrasting veneer, leather or slim metal); the edge profile; the pull style; which case pieces stand on a plinth and which on legs.',
-    ...Object.entries(BRIEF_LABELS).map(([key, label]) => `${label}${seating.has(key) ? ' [family code]' : ''}: 20 to 45 words on its form, its frame, base or legs, ${seating.has(key) ? 'how much of it is upholstered, its stitching or tufting, its arms and back,' : 'its top, edges and pull,'} and the detail that ties it to the bed.`),
+    ...Object.entries(BRIEF_LABELS).map(([key, label]) => `${label}${seating.has(key) ? ' [family code or NEW]' : ''}: 20 to 45 words on its form, its frame, base or legs, ${seating.has(key) ? 'how much of it is upholstered, its stitching or tufting, its arms and back,' : 'its top, edges and pull,'} and the detail that ties it to the bed.`),
     `SHARED: one sentence: which of these ten elements the range shares with the other collections below, and what is new: ${ELEMENTS}.`,
-    'SEATING (study chair, lounge chair, sofa, bench) varies the most. Build each from the family its line names, adapted to this bed, never a copy of a known designer product:',
+    'SEATING (study chair, lounge chair, sofa, bench) varies the most. Design each one with your full knowledge of furniture design and of what is selling now for hotels. The families below are only references to think beyond the factory\'s standard designs, not a list you must pick from. For each seat, either use a reference as it is or adapt it to this bed (put its code in the brackets and say what changes), or design a new one (put NEW in the brackets). A new design is also the way to start from a reference that another collection already used: change it enough that it reads as a different chair. Never copy a known designer product.',
     ...menu,
-    'Seating takes the bed\'s upholstery and its upholstery details: when the bed is fully upholstered, seating may be fully upholstered too (shells, wrapped arms, channels, piping or wings like the headboard). Choose families that differ from each other inside this range, so the room is not all tub chairs. The study chair slides under a desk: no arms, or only low arms.',
+    'Seating takes the bed\'s upholstery and its upholstery details: when the bed is fully upholstered, seating may be fully upholstered too (shells, wrapped arms, channels, piping or wings like the headboard). Make the seats differ from each other inside this range, so the room is not all tub chairs. The study chair slides under a desk: no arms, or arms whose tops are no higher than about 25 inches (64 cm).',
     'TABLES AND CABINETS (bedside table, study table, wardrobe, coffee tables, luggage rack, pantry unit, TV unit) vary less: their top, base or legs, edges, pulls and one signature detail. They are never upholstered. Do not change their parts: every drawer, door, shelf, opening and leg count the factory standard gives them stays, so describe style only.',
     `20% RULE: compared with every collection below, at most two of the ten elements may be the same (${ELEMENTS}).`,
     `OTHER COLLECTIONS, do not repeat them: ${shown.length ? shown.join(' | ') : DEFAULT_RANGE}`,

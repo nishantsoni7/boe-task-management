@@ -30,6 +30,12 @@ export const LIBRARY: Record<SeatingKey, readonly Family[]> = {
     { code: 'F', name: 'wooden barrel back', words: 'a curved wooden top rail wraps around a curved upholstered back and runs down into low arms; tapered legs' },
     { code: 'G', name: 'metal frame with wood touches', words: 'a slim tubular or flat-bar metal frame with wooden arm caps or sleeves and upholstered seat and back pads', metal: true },
     { code: 'H', name: 'woven seat', words: 'a wooden frame whose seat is woven from leather straps or cord under a loose cushion, with a curved wooden back rail' },
+    { code: 'I', name: 'upholstered body in a wood under-frame', words: 'the seat, back and any arms are one tailored upholstered body that sits down into a slim wooden under-frame; the frame\'s seat rail shows as a thin line below the cushion and runs into softly shaped legs' },
+    { code: 'J', name: 'shell with a back opening', words: 'an armless upholstered shell whose back has a cut-out opening above the seat, or a small wooden hand-grip set into the outer back; slim tapered legs, sometimes with a metal foot cap' },
+    { code: 'K', name: 'high-back host chair', words: 'a tall, slightly flared upholstered back that sweeps down into low scooped arms, with a contrast fabric or piping on the outer back; square tapered legs' },
+    { code: 'L', name: 'horn crest rail', words: 'a curved wooden top rail whose ends turn up like horns, carrying a padded upholstered band across the back; a thick round seat cushion on four straight legs' },
+    { code: 'M', name: 'chunky block frame', words: 'thick square-section wooden members: the arms run straight back and turn into a back rail that holds an upholstered back roll, with doubled or H-shaped back legs' },
+    { code: 'N', name: 'wrap-back on a ring rail', words: 'a thick upholstered back that wraps around the sitter and rests on a thin round wooden ring rail running into slim round legs; a separate soft round seat' },
   ],
   lounge_chair: [
     { code: 'L1', name: 'open wood frame, loose cushions', words: 'an exposed wooden frame with open sides and flat wooden armrests, loose seat and back cushions' },
@@ -63,6 +69,12 @@ export const LIBRARY: Record<SeatingKey, readonly Family[]> = {
     { code: 'B6', name: 'waterfall ends', words: 'a wooden top that turns down at each end into solid side panels, with a loose seat cushion on top' },
   ],
 }
+
+/**
+ * A seat designed from scratch (owner, 4 Dec: the families are references, not a closed list). It never takes a
+ * family, so it is always allowed; repeats of a new design are left to the 20% rule the writer is given.
+ */
+export const NEW_DESIGN = 'NEW'
 
 /** What the plain tuned words (every collection before the brief, Trial 1 included) build. */
 export const DEFAULT_FAMILY: Record<SeatingKey, string> = { study_chair: 'E', lounge_chair: 'L1', sofa: 'S1', bench: 'B1' }
@@ -100,7 +112,7 @@ export const BRIEF_LABELS: Record<string, string> = {
 
 const lineOf = (brief: string | null, label: string) =>
   (brief ?? '').split(/\r?\n/).map(l => l.trim())
-    .map(l => new RegExp(`^${label}\\s*(?:\\[([A-Z]\\d{0,2})\\])?\\s*:\\s*(.+)$`, 'i').exec(l))
+    .map(l => new RegExp(`^${label}\\s*(?:\\[(NEW|[A-Z]\\d{0,2})\\])?\\s*:\\s*(.+)$`, 'i').exec(l))
     .find(Boolean) ?? null
 
 /** The shared look; for a theme without lines, the whole theme. */
@@ -131,7 +143,7 @@ export function briefProblems(brief: string, allowed: Record<SeatingKey, readonl
   for (const key of SEATING) {
     const code = briefCode(brief, key)
     if (!code) problems.push(`the ${BRIEF_LABELS[key]} line names no family`)
-    else if (!allowed[key].some(f => f.code === code)) problems.push(`the ${BRIEF_LABELS[key]} repeats family ${code}`)
+    else if (code !== NEW_DESIGN && !allowed[key].some(f => f.code === code)) problems.push(`the ${BRIEF_LABELS[key]} repeats family ${code}`)
   }
   return problems
 }

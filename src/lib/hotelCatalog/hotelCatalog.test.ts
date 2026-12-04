@@ -15,7 +15,7 @@ import {
 import { briefInstruction, cleanBrief } from './theme'
 import {
   briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
-  LIBRARY, SEATING, type Family, type SeatingKey,
+  LIBRARY, NEW_DESIGN, SEATING, type Family, type SeatingKey,
 } from './library'
 import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
 import { DEFAULT_SIZES as D } from './sizes'
@@ -551,6 +551,11 @@ test('the library: every seating piece has families, the plain range is one of t
   assert.deepEqual(briefProblems(BRIEF, allowed), ['the Study chair repeats family C'])
   assert.ok(briefProblems(BRIEF.replace(/^Wardrobe:.*$/m, ''), ALL_CODES).includes('the Wardrobe line is missing'))
   assert.ok(briefProblems(BRIEF.replace('Sofa [S3]', 'Sofa'), ALL_CODES).includes('the Sofa line names no family'))
+  // Owner, 4 Dec: the families are references only, so a new design is always accepted and takes no family.
+  const fresh = BRIEF.replace('Study chair [C]', 'Study chair [new]')
+  assert.equal(briefCode(fresh, 'study_chair'), NEW_DESIGN)
+  assert.deepEqual(briefProblems(fresh, allowed), [])
+  assert.equal(familiesFree('study_chair', [fresh]).length, LIBRARY.study_chair.length, 'a new design takes no family')
 })
 
 test('with a brief, a seat says only what it must have and is designed from its own line; the rest keep their parts', () => {
@@ -570,7 +575,7 @@ test('with a brief, a seat says only what it must have and is designed from its 
       if (piece.key !== 'bedside') assert.ok(prompt.includes(piece.words('wide', D)), `${piece.key}: its parts stay`)
     }
   }
-  assert.match(pieceOf('study_chair')!.must!(D), /No arms, or only low arms/)
+  assert.match(pieceOf('study_chair')!.must!(D), /No arms, or arms whose tops are no higher than about 25 inches/)
   assert.match(pieceOf('bench')!.must!(D), /No back and no arms/)
   const bed = bedPrompt(1, 'wide', D, BRIEF)
   assert.ok(bed.includes(`COLLECTION THEME (for the bedside tables only; the bed itself is copied from the photographs): ${briefLook(BRIEF)} The bedside table: ${briefLine(BRIEF, 'bedside')}`))
@@ -587,7 +592,9 @@ test('the writer is shown the other collections and only the families still free
   assert.match(text, /at most two of the ten elements may be the same/)
   assert.ok(!text.includes('[E] framed back panel') && !text.includes('[C] upholstered tub') && text.includes('[A] floating back cushion'))
   assert.ok(text.includes('[L6] two-tone shell') && /\[L6\][^;]*needs metal work/.test(text))
-  for (const label of ['LOOK:', 'Bedside table:', 'Study chair [family code]:', 'Sofa [family code]:', 'SHARED:']) assert.ok(text.includes(label), label)
+  for (const label of ['LOOK:', 'Bedside table:', 'Study chair [family code or NEW]:', 'Sofa [family code or NEW]:', 'SHARED:']) assert.ok(text.includes(label), label)
+  assert.match(text, /only references to think beyond the factory's standard designs, not a list you must pick from/)
+  assert.ok(!text.includes('choose ONE of'))
   assert.ok(briefInstruction([], free).includes(`do not repeat them: ${DEFAULT_RANGE}`))
   assert.ok(THEME.includes(".neq('id', id)"), 'every other collection, never itself')
   assert.ok(THEME.includes('briefProblems(theme, free)'))
