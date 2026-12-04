@@ -74,7 +74,7 @@ describe('the two expense routes exist and sit inside the Finance guard', () => 
     // guard, not merely hidden — and again by RLS, which the migration test
     // covers. Neither expense page may re-declare a looser guard of its own.
     const financeLayout = code('src/app/finance/layout.tsx')
-    assert.ok(financeLayout.includes('<ModuleGuard moduleKey="finance">'))
+    assert.ok(financeLayout.includes('<ModuleGuardStartsEarly moduleKey="finance">'))
     for (const page of ['src/app/finance/expenses/page.tsx', QUICK]) {
       assert.equal(code(page).includes('ModuleGuard'), false,
         `${page} must not introduce a second, weaker gate`)

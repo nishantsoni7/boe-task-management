@@ -366,7 +366,7 @@ describe('deep links', () => {
 
   test('the resolution runs exactly once', () => {
     assert.ok(view.includes('const deepLinkHandled = useRef(false)'))
-    assert.ok(view.includes('if (pageLoading || deepLinkHandled.current) return'))
+    assert.ok(view.includes('if (!shown || pageLoading || deepLinkHandled.current) return'))
     assert.ok(view.includes('deepLinkHandled.current = true'))
   })
 

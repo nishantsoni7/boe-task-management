@@ -1,5 +1,6 @@
 'use client'
 
+import { useModuleShown } from '@/lib/moduleShown'
 import { displayOrderNumber } from '@/lib/orderNumbering'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -286,6 +287,7 @@ function ReceivedPaymentsViewInner(
   // Guards the one-time ?payment= deep-link resolution below (see effect near
   // the bottom of init) so it can never re-fire and reopen a closed modal.
   const deepLinkHandled = useRef(false)
+  const shown = useModuleShown()
 
   /**
    * The search term the last re-read was delayed for.
@@ -987,7 +989,8 @@ function ReceivedPaymentsViewInner(
   // highlighted, never a fatal error.
   useEffect(() => {
     const resolveDeepLink = async () => {
-      if (pageLoading || deepLinkHandled.current) return
+      // A link opens a window and rewrites the address, so it waits until the module check has said yes.
+      if (!shown || pageLoading || deepLinkHandled.current) return
       deepLinkHandled.current = true
 
       const paymentId = searchParams.get('payment')
@@ -1081,7 +1084,7 @@ function ReceivedPaymentsViewInner(
     }
     resolveDeepLink()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageLoading])
+  }, [pageLoading, shown])
 
   const handleSignOut = async () => {
     await supabase.auth.signOut()
