@@ -289,6 +289,10 @@ test('the room words number the pictures in the order they are sent, with each p
   assert.match(entrance, /the pantry unit \(.*stands against the ENTRANCE WALL between the washroom glass and the mouth of the entry corridor/)
   assert.match(entrance, /the wardrobe \(.*stands inside the entry corridor against its TV WALL side/)
   assert.match(entrance, /fluted-glass washroom partition.*short entry corridor about 4 feet wide/)
+  // Owner, 4 Dec 2026: the desk stays flat against the TV wall as in his pictures; "large in the right foreground" pulled it into the room.
+  assert.match(entrance, /the study table [^.]*stands flat against the TV WALL between the TV unit and the WINDOW END, its long back edge touching the wall/)
+  assert.match(entrance, /nearest the camera, at the right edge, the study table flat against the wall with its chair pushed in facing the wall/)
+  assert.doesNotMatch(entrance, /right foreground|just behind the study chair/)
   // The hero keeps its proved entrance wall words.
   assert.match(hero, /fluted-glass partition about 4\.5 feet wide.*then the plain 7-foot wooden entrance door\./)
   assert.doesNotMatch(hero, /entry corridor/)
