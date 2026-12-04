@@ -52,7 +52,7 @@ export const LIBRARY: Record<FamilyKey, readonly Family[]> = {
     { code: 'C', name: 'upholstered tub or shell', words: 'back and sides are one continuous upholstered shell that wraps the sitter, sometimes with an open gap or a second material on the outer back; it sits on a slim wooden seat rail with four tapered legs' },
     { code: 'D', name: 'sculpted wood frame', words: 'arms, legs and back rail flow into each other as one smooth, softly rounded wooden frame with no visible joints; box seat and back cushions inside it' },
     { code: 'E', name: 'framed back panel', words: 'a square wooden frame around a flat upholstered back panel, often with a hand-hold slot in the top rail; straight legs' },
-    { code: 'F', name: 'wooden barrel back', words: 'a curved wooden top rail wraps around a curved upholstered back and runs down into low arms; tapered legs' },
+    { code: 'F', name: 'wooden barrel back', words: 'a curved wooden top rail wraps around a curved upholstered or woven cane back panel and runs down into low arms; tapered legs' },
     { code: 'G', name: 'metal frame with wood touches', words: 'a slim tubular or flat-bar metal frame with wooden arm caps or sleeves and upholstered seat and back pads', metal: true },
     { code: 'H', name: 'woven seat', words: 'a wooden frame whose seat is woven from leather straps or cord under a loose cushion, with a curved wooden back rail' },
     { code: 'I', name: 'upholstered body in a wood under-frame', words: 'the seat, back and any arms are one tailored upholstered body that sits down into a slim wooden under-frame; the frame\'s seat rail shows as a thin line below the cushion and runs into softly shaped legs' },
@@ -61,6 +61,8 @@ export const LIBRARY: Record<FamilyKey, readonly Family[]> = {
     { code: 'L', name: 'horn crest rail', words: 'a curved wooden top rail whose ends turn up like horns, carrying a padded upholstered band across the back; a thick round seat cushion on four straight legs' },
     { code: 'M', name: 'chunky block frame', words: 'thick square-section wooden members: the arms run straight back and turn into a back rail that holds an upholstered back roll, with doubled or H-shaped back legs' },
     { code: 'N', name: 'wrap-back on a ring rail', words: 'a thick upholstered back that wraps around the sitter and rests on a thin round wooden ring rail running into slim round legs; a separate soft round seat' },
+    // Owner, 4 Dec 2026 (third set of study chair pictures): the one new idea in it.
+    { code: 'O', name: 'arched A-frame sides', words: 'on each side the front and back legs lean in like an A and meet under the arm, leaving an arched opening below it; the arm rail sometimes carries a wrapped leather strap; an upholstered back and seat' },
   ],
   lounge_chair: [
     { code: 'L1', name: 'open wood frame, loose cushions', words: 'an exposed wooden frame with open sides and flat wooden armrests, loose seat and back cushions' },
