@@ -52,10 +52,13 @@ test('the round coffee table guide draws everything round: top, shelf and four l
   for (const { points } of shapes) assert.ok(points.length > 20, 'a circle, not a four-corner face')
 })
 
-test('the study chair back is a wood frame with a hand-hold slot around an upholstered panel, in the piece and in the room (owner, 4 Dec 2026)', () => {
+test('the study chair back is a wood frame with a hand-hold slot around an upholstered panel; the room draws each collection\'s own chair', () => {
   assert.match(pieceOf('study_chair')!.words('wide', D), /a solid-wood frame \(the two side posts and a top rail\) around a flat upholstered panel set inside it: the top rail has a slim open hand-hold slot/)
   const [, entrance] = ROOMS
-  assert.match(roomPrompt(entrance, roomPieces(entrance, 'king', ALL_LOCKED), () => D), /the study chair \(.*seen from behind, its back is a solid-wood frame with a slim open hand-hold slot in the top rail/)
+  const room = roomPrompt(entrance, roomPieces(entrance, 'king', ALL_LOCKED), () => D)
+  // Every collection now designs its own chair (range brief), so the room never describes Trial 1's back.
+  assert.match(room, /the study chair \(.*is pushed in at the study table, facing the TV WALL, its back toward the room, exactly the chair of its own picture/)
+  assert.doesNotMatch(room, /hand-hold slot/)
 })
 
 test('the pantry unit has a 3 inch rim at the back and both sides, open at the front, and its door pull on the edge', () => {
@@ -293,15 +296,20 @@ test('the room words number the pictures in the order they are sent, with each p
   assert.doesNotMatch(entrance, /Bright soft daylight/)
   assert.match(entrance, /IMAGE 2 is the tv unit \(48 inches wide, 16 deep and 18 high\) and it stands flat against the TV WALL just beyond the study table as seen from the window/)
   // Owner, 4 Dec 2026: the desk is the first piece from the window, as in his pictures; "exactly opposite the foot of the bed" pushed it past the TV unit.
-  assert.match(entrance, /the study table [^.]*stands flat against the TV WALL at the WINDOW END, the first piece on that wall from the window/)
+  assert.match(entrance, /the study table [^.]*stands flat against the solid TV WALL, the first piece along that wall from the window corner/)
   assert.doesNotMatch(entrance, /exactly opposite the foot of the bed/)
+  // Owner, 4 Dec 2026 (Travis): "We cannot change the room setting in any way"; a window was drawn on the TV wall.
+  assert.match(entrance, /THE ROOM IS FIXED, the same room as the hero picture seen from its window end/)
+  assert.match(entrance, /The TV WALL on the right is a solid plastered wall along its whole length, with NO window, NO glass and NO curtains on it/)
+  assert.match(entrance, /it never stands across the room, out in the room or in front of any window/)
+  assert.doesNotMatch(entrance, /daylight at the right edge|at the WINDOW END, the first piece/)
   // Owner, 4 Dec 2026: his own layout and view, from the window end toward the entrance.
   assert.match(entrance, /stands at the WINDOW END, a little to the TV WALL side.*looks along the room toward the ENTRANCE WALL/)
   assert.match(entrance, /the pantry unit \(.*stands against the ENTRANCE WALL between the washroom glass and the mouth of the entry corridor/)
   assert.match(entrance, /the wardrobe \(.*stands inside the entry corridor against its TV WALL side/)
   assert.match(entrance, /fluted-glass washroom partition.*short entry corridor about 4 feet wide/)
   // Owner, 4 Dec 2026: the desk stays flat against the TV wall as in his pictures; "large in the right foreground" pulled it into the room.
-  assert.match(entrance, /the study table [^.]*stands flat against the TV WALL at the WINDOW END, the first piece on that wall from the window, its long back edge touching the wall/)
+  assert.match(entrance, /the study table [^.]*stands flat against the solid TV WALL, the first piece along that wall from the window corner, its long back edge touching the wall/)
   assert.match(entrance, /nearest the camera, at the right edge, the study table flat against the wall with its chair pushed in facing the wall/)
   assert.doesNotMatch(entrance, /right foreground|just behind the study chair/)
   // Owner, 4 Dec 2026: the whole set is one finish, the bed's; on Trial 1 the desk and chair came out lighter and in another fabric.
