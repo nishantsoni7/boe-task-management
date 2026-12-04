@@ -47,6 +47,12 @@ test('the round coffee table guide draws everything round: top, shelf and four l
   for (const { points } of shapes) assert.ok(points.length > 20, 'a circle, not a four-corner face')
 })
 
+test('the study chair back is upholstered on the front only, its rear plain wood, in the piece and in the room (owner, 4 Dec 2026)', () => {
+  assert.match(pieceOf('study_chair')!.words('wide', D), /upholstered on its FRONT face only: the rear of the back is plain solid wood/)
+  const [, entrance] = ROOMS
+  assert.match(roomPrompt(entrance, roomPieces(entrance, 'king', ALL_LOCKED), () => D), /the study chair \(.*upholstered on the front face only, and the rear of the back, seen from behind, is plain solid wood/)
+})
+
 test('the pantry unit has a 3 inch rim at the back and both sides, open at the front, and its door pull on the edge', () => {
   const piece = pieceOf('pantry_unit')!
   const { w, d, h } = D.pantry_unit
