@@ -1,26 +1,30 @@
-// POST /api/image-editor/catalog/collections/[id]/theme                 AI writes the design theme from the photographs
+// POST /api/image-editor/catalog/collections/[id]/theme                 AI writes the range brief from the photographs
 //                                                                       of the real bed, saves it and returns it
-// PUT  /api/image-editor/catalog/collections/[id]/theme  { theme }      save a typed theme ('' clears it)
+// PUT  /api/image-editor/catalog/collections/[id]/theme  { theme }      save a typed brief ('' clears it)
 //
-// Hotel Catalog. Needs Use. The theme is what the bed set's bedside tables and every room piece are designed from
-// (owner, 4 Dec 2026: every collection needs its own range). It changes only pictures made after it; locked
-// pictures stay as they are.
+// Hotel Catalog. Needs Use. The brief is what the bed set's bedside tables and every room piece are designed from:
+// one shared look and one design line per piece (owner, 4 Dec 2026: every collection needs its own range, no more
+// than 20% shared with earlier ones). The writer sees every other collection's brief and may give each seating piece
+// only a library family no other collection took (library.ts); an answer that repeats one is refused, not saved.
+// It changes only pictures made after it; locked pictures stay as they are.
 //
 // COST: one request to the Anthropic API (ANTHROPIC_API_KEY, server-side only), billed as API credit, no picture
 // credits. The photographs are read from the bucket, sent, and dropped; nothing is logged but the provider's status.
 
 import { NextResponse } from 'next/server'
 import { themeProblem, UUID } from '@/lib/hotelCatalog/catalog'
-import { cleanTheme, THEME_INSTRUCTION, THEME_SYSTEM } from '@/lib/hotelCatalog/theme'
+import { briefProblems, familiesFree, SEATING, type Family, type SeatingKey } from '@/lib/hotelCatalog/library'
+import { briefInstruction, cleanBrief, THEME_SYSTEM } from '@/lib/hotelCatalog/theme'
 import { authorizeCatalogCaller, fail, readCollection, readPicture } from '@/lib/hotelCatalog/server'
 
 export const runtime = 'nodejs'
-export const maxDuration = 60
+export const maxDuration = 180
 export const dynamic = 'force-dynamic'
 
 // Tried in order: a model name this account does not have (404) falls through to the next, as in exhibition-leads/scan.
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5']
-const PROVIDER_TIMEOUT_MS = 50_000
+// A whole range brief is about 1,200 words of answer: give it time, inside maxDuration.
+const PROVIDER_TIMEOUT_MS = 170_000
 const MISSING = 'That collection no longer exists.'
 
 const recent = new Map<string, number[]>()
@@ -50,7 +54,7 @@ export async function PUT(req: Request, ctx: Context) {
   const problem = themeProblem(body.theme)
   if (problem) return fail(400, problem)
   if (!(await readCollection(auth.svc, id))) return fail(404, MISSING)
-  const theme = (body.theme as string).replace(/\s+/g, ' ').trim() || null
+  const theme = cleanBrief(body.theme as string) || null
   if (!(await save(auth.svc, id, theme))) return fail(500, 'The theme could not be saved. Please try again.')
   return NextResponse.json({ theme })
 }
@@ -73,6 +77,13 @@ export async function POST(req: Request, ctx: Context) {
   const photos = await Promise.all(refs.map(r => readPicture(svc, r.storage_path as string)))
   if (photos.some(p => !p)) return fail(500, 'A photograph of the bed could not be read. Remove it and add it again.')
 
+  // Every other collection, newest first: the writer must not repeat them.
+  const { data: otherRows, error: othersError } = await svc.from('hotel_catalog_collections').select('name, design_theme')
+    .neq('id', id).order('created_at', { ascending: false })
+  if (othersError) return fail(500, 'The other collections could not be read. Please try again.')
+  const others = (otherRows ?? []).map(r => ({ name: r.name as string, brief: (r.design_theme as string | null) ?? null }))
+  const free = Object.fromEntries(SEATING.map(k => [k, familiesFree(k, others.map(o => o.brief))])) as Record<SeatingKey, readonly Family[]>
+
   type Answer = { stop_reason?: string; content?: { type: string; text?: string }[] }
   let answer: Answer | null = null
   let lastStatus = 0
@@ -85,13 +96,13 @@ export async function POST(req: Request, ctx: Context) {
         headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify({
           model,
-          max_tokens: 4000,
+          max_tokens: 16000,
           system: THEME_SYSTEM,
           messages: [{
             role: 'user',
             content: [
               ...photos.map(p => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p!.toString('base64') } })),
-              { type: 'text', text: THEME_INSTRUCTION },
+              { type: 'text', text: briefInstruction(others, free) },
             ],
           }],
         }),
@@ -114,8 +125,12 @@ export async function POST(req: Request, ctx: Context) {
   }
   const text = answer.stop_reason === 'refusal' ? ''
     : (answer.content ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join(' ')
-  const theme = cleanTheme(text)
-  if (theme.length < 40) return fail(502, 'No usable theme came back. Try again, or type it.')
+  const theme = cleanBrief(text)
+  const problems = briefProblems(theme, free)
+  if (problems.length) {
+    console.error('[hotel-catalog] theme: unusable brief', { problems })
+    return fail(502, `The brief that came back was not usable (${problems[0]}). Press it again.`)
+  }
   if (!(await save(svc, id, theme))) return fail(500, 'The theme was written but could not be saved. Please try again.')
   return NextResponse.json({ theme })
 }
