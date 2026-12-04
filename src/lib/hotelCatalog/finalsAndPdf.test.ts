@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { buildCatalogPdf, drawCatalog, MATERIALS, MAX_PDF_BYTES, specRows } from './catalogPdf'
+import { bedDimensions, buildCatalogPdf, CODE, drawCatalog, MATERIALS, MAX_PDF_BYTES, pieceCode, SHEETS, specRows } from './catalogPdf'
 import { downloadName, finalFactor, finalPath, finalSize } from './finals'
 import { pieceOf, PIECES } from './pieces'
 import { DEFAULT_SIZES as D } from './sizes'
@@ -29,13 +29,17 @@ test('a 4K picture keeps the locked picture’s exact shape, with a 3840 long si
   assert.equal(downloadName('Trial 1 / walnut', 'Business hotel: bed wall'), 'Trial 1 walnut - Business hotel bed wall 4K.jpg')
 })
 
-test('each piece’s page gives its size in inches and cm and the materials, and no price', () => {
+test('each piece’s page gives its size in mm and inches, its features and the materials, and no price', () => {
   const rows = (key: string, finish = '') => Object.fromEntries(specRows(pieceOf(key)!, finish, D))
-  assert.equal(rows('study_table')['Size (W x D x H)'], '48 x 24 x 30 in (122 x 61 x 76 cm)')
-  assert.equal(rows('study_chair')['Seat height'], '18 in (46 cm)')
-  assert.equal(rows('pantry_unit').Details, 'Mini fridge behind a door, one drawer, marble top, 3-inch wooden rim at the back and sides')
-  assert.equal(rows('bed_king').Mattress, '72 x 78 in (183 x 198 cm)')
-  assert.match(rows('bed_twin').Mattresses, /^Two, each 42 x 78 in/)
+  assert.equal(rows('study_table')['Size (W x D x H)'], '1220 x 610 x 760 mm (48 x 24 x 30 in)')
+  assert.equal(rows('study_chair')['Seat height'], '455 mm (18 in)')
+  assert.equal(rows('pantry_unit').Features, 'Mini fridge behind a door, one drawer, marble top, 3-inch wooden rim at the back and sides')
+  assert.equal(rows('study_chair').Features, SHEETS.study_chair.features)
+  assert.equal(rows('bed_king').Mattress, '1830 x 1980 mm (72 x 78 in)')
+  assert.match(rows('bed_king')['Overall (W x D x H)'], /^\d+ x \d+ x 1120 mm \(\d+ x \d+ x 44 in\)$/)
+  assert.match(rows('bed_twin').Mattresses, /^Two, each 1065 x 1980 mm \(42 x 78 in\)/)
+  assert.equal(rows('sofa')['Design style'], 'Contemporary hospitality')
+  assert.match(rows('sofa').Application, /Hotel guest rooms/)
   assert.equal(rows('bench').Materials, MATERIALS)
   assert.equal(rows('bench').Finish, undefined, 'an empty finish is left out')
   assert.equal(rows('bench', '  Walnut   veneer ').Finish, 'Walnut veneer')
@@ -44,11 +48,33 @@ test('each piece’s page gives its size in inches and cm and the materials, and
   }
 })
 
+test('every piece has its code letters and a line, and a piece code needs a typed collection code', () => {
+  for (const piece of PIECES) assert.ok(SHEETS[piece.key]?.code && SHEETS[piece.key].line, piece.key)
+  const letters = PIECES.map(p => SHEETS[p.key].code)
+  assert.equal(new Set(letters).size, letters.length, 'no two pieces share letters')
+  assert.equal(pieceCode('T1', 'bed_king'), 'BOE-T1-KB')
+  assert.equal(pieceCode('', 'bed_king'), null)
+  assert.equal(pieceCode('T1', 'not_a_piece'), null)
+  assert.ok(CODE.test('T1') && CODE.test('WH-01') && !CODE.test('t1') && !CODE.test('ABCDEFGHIJK') && !CODE.test('T 1'))
+})
+
+test('the king bed’s dimension view gives the sizes its picture was made at', () => {
+  const d = bedDimensions(D)
+  // A 76-inch base on a 72-inch mattress, an 18-inch bedside table each side, the headboard behind them, 44 high.
+  assert.equal(d.bedWidth, D.bed_king.w + 4)
+  assert.equal(d.overallWidth, d.bedLeft + d.bedWidth + 3 + D.bedside.w + 1)
+  assert.equal(d.overallDepth, D.bed_king.l + 4 + 3)
+  assert.equal(d.height, 44)
+  const wide = bedDimensions({ ...D, bed_king: { w: 76, l: 80 } })
+  assert.equal(wide.bedWidth, 80)
+  assert.equal(wide.overallDepth, 87)
+})
+
 test('the catalog has a cover, a page per room and per piece, and a back page, and fits the size limit', async () => {
   const picture = (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: '#a0785a' } }).jpeg().toBuffer()
   const [room, piece] = await Promise.all([picture(1264, 848), picture(1200, 896)])
   const input = {
-    title: 'Test collection', finish: 'Walnut', logo: null, cover: room,
+    title: 'Test collection', finish: 'Walnut', code: 'T1', logo: null, cover: room,
     rooms: [{ label: 'Business hotel: bed wall', image: room }],
     pieces: [{ key: 'bed_king', image: piece, sizes: D }, { key: 'not_a_piece', image: piece, sizes: D }, { key: 'sofa', image: piece, sizes: D }],
   }
@@ -56,6 +82,10 @@ test('the catalog has a cover, a page per room and per piece, and a back page, a
   const drawn = await drawCatalog(input)
   assert.equal(drawn.subarray(0, 5).toString(), '%PDF-')
   assert.equal(pages(drawn), 1 + 1 + 2 + 1, 'cover, one room, two real pieces (the unknown key is skipped), back page')
+  // The longest title and finish still fit their page: nothing spills onto an extra page.
+  const long = await drawCatalog({ ...input, title: 'T'.repeat(80), finish: 'Walnut veneer, matte finish; '.repeat(6).slice(0, 160), code: 'ABCDEFGHIJ' })
+  assert.equal(pages(long), 5)
+  assert.equal(pages(await drawCatalog({ ...input, code: '' })), 5, 'no code: the name takes its place')
   const built = await buildCatalogPdf(input)
   assert.ok(built && built.byteLength <= MAX_PDF_BYTES)
 })
@@ -79,6 +109,8 @@ test('the PDF needs "Use", refuses before reading pictures until the bed is lock
   assert.ok(pdf.indexOf('Lock the king bed first') < pdf.indexOf(".from('hotel_catalog_pictures')"))
   assert.match(pdf, /\.or\(`locked_at\.not\.is\.null,id\.eq\.\$\{collection\.locked_picture_id\}`\)/)
   assert.doesNotMatch(pdf, /spendCredits|callFal/)
+  // A typed code is checked before anything is read.
+  assert.ok(pdf.indexOf('CODE.test(code)') > 0 && pdf.indexOf('CODE.test(code)') < pdf.indexOf('await readCollection'))
 })
 
 test('both routes ship sharp’s library, and the PDF route the logo', () => {

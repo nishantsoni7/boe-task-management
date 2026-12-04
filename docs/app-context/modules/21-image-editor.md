@@ -327,7 +327,18 @@ The bedside table is not sent on its own: it is part of the bed set's picture. A
 
 **Tests.** `finalsAndPdf.test.ts` (6): the 4K size and factor, the download name, each piece's rows (no price anywhere), the PDF's page count and size limit, the lock route making the 4K picture only after saving with one paid call and no credits, the PDF route's grant and refusal order, and `next.config.ts` shipping sharp and the logo for both routes.
 
-**Not built, on purpose.** A print PDF at 4K (the owner chose one PDF to send), prices, product codes, a ZIP of all 4K pictures, a PDF kept in storage.
+**Not built, on purpose.** A print PDF at 4K (the owner chose one PDF to send), prices, a ZIP of all 4K pictures, a PDF kept in storage.
+
+**Product sheets, 4 Dec 2026 (branch `feat/hotel-catalog-product-sheet`, no database change).** The owner shared a reference hotel-bed product sheet and asked to take inspiration from it, not copy it. He chose the free parts (no new pictures):
+- **Layout.** Each piece page is now a product sheet: the picture on the left; on the right a product code in a serif, the name in spaced capitals, a short rust rule, one plain line and a details table.
+- **Details table.** Design style, application, size in mm first then inches, features, materials and finish.
+- **Codes, lines and features.** They live in `SHEETS` in `catalogPdf.ts`. Each line is true for every collection, because every piece is made from the same fixed design words (the pantry unit keeps its note as its features).
+- **Product code.** A new **Code** box on the Catalog PDF card (up to 10 letters, numbers or hyphens, checked by the route against `CODE`). Typing T1 gives BOE-T1-KB, BOE-T1-ST and so on. Left empty, no codes print and the name takes the code's place.
+- **Dimension view, king bed only.** Owner: "We will only have this dimension view for the bed. Rest all the products will be one image only". `bedDimensions` draws front and side outlines from the block model at the sizes the picture was made at, in mm. It always draws the headboard behind the bedside tables: the headboard width chosen at generation is not stored, and Trial 1 uses this one.
+- **Look.** The cover, room headings and back page use the serif; every page has a warm off-white ground.
+- **Font.** The serif is PDFKit's built-in Times-Roman. The quotation's Gilda Display woff2 crashes fontkit's subsetter ("Offset is outside the bounds of the DataView").
+
+Tests: `finalsAndPdf.test.ts` (8) adds every piece's letters and line, the code rule, the bed dimensions, and no page spilling at the longest title, finish and code. `sizes.test.ts` reads the mm-first sizes.
 
 ## 18. Hotel Catalog: standard sizes (migration `20270909000000` APPLIED 2026-12-03 15:04 IST, after a verified full backup (295 tables, 480,651 rows, 0 errors) and a rolled-back rehearsal; recorded in the migration history)
 

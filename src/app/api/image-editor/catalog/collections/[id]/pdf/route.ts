@@ -1,4 +1,4 @@
-// POST /api/image-editor/catalog/collections/[id]/pdf  { title, finish }   the catalog PDF (needs "Use")
+// POST /api/image-editor/catalog/collections/[id]/pdf  { title, finish, code? }   the catalog PDF (needs "Use")
 //
 // Hotel Catalog, step 4. Made from the LOCKED pictures only: the room pictures in ROOMS order (the locked bed
 // hero is the cover), then the pieces in PIECES order; a piece or room that is not locked is left out. Each
@@ -9,7 +9,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { BED_PIECE, MAX_NAME, UUID } from '@/lib/hotelCatalog/catalog'
-import { buildCatalogPdf, MAX_FINISH } from '@/lib/hotelCatalog/catalogPdf'
+import { buildCatalogPdf, CODE, MAX_FINISH } from '@/lib/hotelCatalog/catalogPdf'
 import { finalIds, finalPath } from '@/lib/hotelCatalog/finals'
 import { PIECES } from '@/lib/hotelCatalog/pieces'
 import { ROOMS } from '@/lib/hotelCatalog/rooms'
@@ -35,6 +35,8 @@ export async function POST(req: Request, ctx: Context) {
   const finish = typeof body.finish === 'string' ? body.finish : ''
   if (!title || title.length > MAX_NAME) return fail(400, `Give the catalog a title of up to ${MAX_NAME} characters.`)
   if (finish.length > MAX_FINISH) return fail(400, `Keep the finish to ${MAX_FINISH} characters.`)
+  const code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : ''
+  if (code && !CODE.test(code)) return fail(400, 'Use up to 10 letters, numbers or hyphens for the code.')
 
   const collection = await readCollection(svc, id)
   if (!collection) return fail(404, 'That collection no longer exists.')
@@ -73,6 +75,7 @@ export async function POST(req: Request, ctx: Context) {
   const pdf = await buildCatalogPdf({
     title,
     finish,
+    code,
     logo,
     // The locked bed hero, else the first room picture, else a piece.
     cover: (rooms[roomKeys.findIndex(r => r.view === 'hero')] ?? rooms[0] ?? pieces[0]).image!,

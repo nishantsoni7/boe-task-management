@@ -70,6 +70,7 @@ export default function HotelCatalogCollectionPage() {
   const [error, setError] = useState<string | null>(null)
   const [pdfTitle, setPdfTitle] = useState<string | null>(null) // null: the collection's name
   const [finish, setFinish] = useState('')
+  const [code, setCode] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   // A ref as well as state: two presses in one frame would both read busy === null.
   const runningRef = useRef(false)
@@ -198,7 +199,7 @@ export default function HotelCatalogCollectionPage() {
     setBusy('pdf'); setError(null)
     try {
       const res = await call(`${base}/pdf`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, finish }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, finish, code }),
       })
       if (!res) return
       if (!res.ok) { setError(await errorOf(res, 'The catalog could not be made. Please try again.')); return }
@@ -568,6 +569,12 @@ export default function HotelCatalogCollectionPage() {
                     <input className="boe-input" style={{ width: '100%', marginTop: 4 }} maxLength={MAX_FINISH}
                       placeholder="For example: Walnut veneer, matte finish; grey fabric"
                       value={finish} onChange={e => setFinish(e.target.value)} />
+                  </label>
+                  <label style={{ flex: '0 1 200px', fontSize: 12, color: colors.secondary }}>
+                    Code (each piece shows BOE-code-letters; empty: no codes)
+                    <input className="boe-input" style={{ width: '100%', marginTop: 4 }} maxLength={10}
+                      placeholder="For example: T1"
+                      value={code} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))} />
                   </label>
                 </div>
                 <button

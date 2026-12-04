@@ -87,11 +87,11 @@ test('a room describes each locked piece at the sizes its own picture was made a
 
 test('the PDF page gives the sizes the picture was made at', () => {
   const rows = (key: string, sizes: Sizes) => Object.fromEntries(specRows(pieceOf(key)!, '', sizes))
-  assert.equal(rows('wardrobe', BIG)['Size (W x D x H)'], '48 x 24 x 84 in (122 x 61 x 213 cm)')
-  assert.equal(rows('lounge_chair', BIG)['Seat height'], '18 in (46 cm)')
-  assert.equal(rows('bed_king', BIG).Mattress, '76 x 80 in (193 x 203 cm)')
+  assert.equal(rows('wardrobe', BIG)['Size (W x D x H)'], '1220 x 610 x 2135 mm (48 x 24 x 84 in)')
+  assert.equal(rows('lounge_chair', BIG)['Seat height'], '455 mm (18 in)')
+  assert.equal(rows('bed_king', BIG).Mattress, '1930 x 2030 mm (76 x 80 in)')
   assert.match(rows('bed_twin', BIG)['Bedside table'], /22 x 18 x 24 in/)
-  assert.equal(rows('pantry_unit', BIG).Details, 'Mini fridge behind a door, one drawer, marble top, 3-inch wooden rim at the back and sides')
+  assert.equal(rows('pantry_unit', BIG).Features, 'Mini fridge behind a door, one drawer, marble top, 3-inch wooden rim at the back and sides')
 })
 
 test('sizes are refused in plain words when a number is missing, out of range, not a half inch, or a seat is too high', () => {
