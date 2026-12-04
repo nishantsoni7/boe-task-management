@@ -56,18 +56,13 @@ export const PLACES: Record<Room['view'], readonly Place[]> = {
     { piece: 'lounge_chair', where: 'stands in the corner where the WINDOW END meets the BED WALL, angled toward the room' },
     { piece: 'coffee_table_round', where: 'stands beside the lounge chair', needs: 'lounge_chair' },
   ],
-  // Owner, 4 Dec 2026, rating the first version 6 of 10: "the products look like they are kept in a line like a
-  // showroom". As in the real rooms studied, only the TV unit and the desk are on the TV wall; the wardrobe and the
-  // luggage rack are in the entry corridor and the pantry unit faces the room beside the corridor's mouth. Then, rated
-  // 7.5 (wardrobe only seen side-on in the corridor): the wardrobe faces the room beside the corridor's mouth, and the
-  // pantry unit and luggage rack stand inside the corridor.
   entrance: [
-    { piece: 'tv_unit', where: 'stands on the TV WALL, exactly opposite the foot of the bed and centred on it, under a 55-inch television (as wide as the unit) hung on the wall with its centre 45 inches above the floor, screen off and black' },
-    { piece: 'study_table', where: 'stands on the TV WALL between the TV unit and the WINDOW END, its back to the wall, with a slim desk lamp and a closed notebook on it' },
-    { piece: 'study_chair', where: 'is pulled out from the study table and turned about 30 degrees toward the room, as if just used', needs: 'study_table' },
-    { piece: 'pantry_unit', where: 'stands just INSIDE the mouth of the entry corridor against its TV WALL side, its front facing across the corridor, with a small coffee machine and two cups on a wooden tray on its top' },
-    { piece: 'wardrobe', where: 'stands against the stretch of plain ENTRANCE WALL between the washroom glass and the corridor mouth, its two doors facing into the room toward the bed, fully visible' },
-    { piece: 'luggage_rack', where: 'stands INSIDE the entry corridor beyond the pantry unit, against the same side, with a closed suitcase on it' },
+    { piece: 'tv_unit', where: 'stands on the TV WALL, exactly opposite the foot of the bed and centred on it, under a 55-inch television (as wide as the unit) hung with its centre 45 inches above the floor, screen off and black' },
+    { piece: 'study_table', where: 'stands on the TV WALL between the TV unit and the WINDOW END, its back to the wall' },
+    { piece: 'study_chair', where: 'is pushed in at the study table', needs: 'study_table' },
+    { piece: 'pantry_unit', where: 'stands on the TV WALL at the entrance end, beside the wardrobe corner, with a small coffee machine and two glasses on its top' },
+    { piece: 'wardrobe', where: 'stands in the corner where the ENTRANCE WALL meets the TV WALL, its doors facing into the room' },
+    { piece: 'luggage_rack', where: 'stands against the ENTRANCE WALL beside the wardrobe, nearer the door' },
   ],
 }
 
@@ -88,7 +83,7 @@ export function roomPieces(room: Room, bed: RoomBed, locked: ReadonlySet<string>
 }
 
 /** The washroom and the door: the same in both looks, so both views show one room. */
-const ENTRANCE_WALL = 'The ENTRANCE WALL, seen from inside the room, is from the BED WALL to the TV WALL: the washroom wall, a full-height translucent fluted-glass partition about 5 feet wide in a slim bronze frame, through which the washroom glows softly in warm light (its stone vanity and round mirror only soft shapes); then a stretch of plain wall about 4 feet wide; then, at the TV WALL side, the open mouth of a short ENTRY CORRIDOR about 4.5 feet wide and 8 feet deep, with no door, whose TV WALL side continues the TV WALL and at whose far end is the plain 7-foot wooden entrance door. A clear walkway about 4.5 feet wide runs between the foot of the bed and the TV WALL.'
+const ENTRANCE_WALL = 'The ENTRANCE WALL, seen from inside the room, is from the BED WALL to the TV WALL: a full-height translucent fluted-glass partition about 4.5 feet wide in a slim bronze frame, through which the washroom glows softly in warm light (its stone vanity and round mirror only soft shapes); then the plain 7-foot wooden entrance door. A clear walkway about 4.5 feet wide runs between the foot of the bed and the TV WALL.'
 
 const LOOKS: Record<Room['look'], { hotel: string; room: string; styling: string }> = {
   business: {
@@ -107,12 +102,12 @@ const CAMERA: Record<Room['view'], string> = {
   hero: 'THE CAMERA: the hero photograph of the bed set for the cover of a furniture catalog, a two-point three-quarter view, NOT straight on and NOT down the length of the room. The photographer stands close, about 5 feet from the foot corner of the bed on the entrance side, near the TV WALL, camera low at 3 feet high, 28 mm lens, every vertical line perfectly vertical, and looks at the bed at about 35 degrees, so the bed runs diagonally from its foot corner just left of the lower centre up to the headboard on the right. TIGHT FRAMING: the bed set fills about 60 percent of the picture; the right edge of the picture is just past the far bedside table and the left edge just past the WINDOW END, so there is NO wide empty floor anywhere; the ceiling is only a thin band at the top, with no ceiling fan in the picture. The bed is sharp in every detail: the whole headboard with BOTH bedside tables fully visible against the BED WALL, the linen, cushions and throw crisp with natural soft creases. Beyond the bed on the left, the WINDOW END with its curtains and the view, softly out of focus, with any pieces placed there smaller in front of it. The washroom, the entrance door and the TV WALL are behind the photographer and not in the picture. About a fifth of the picture is floor.',
   // Owner, 4 Dec 2026 (on the first test): the bed is already the hero, so this angle stands by the bed and faces the
   // pieces in front of it; only the foot corner of the bed shows.
-  entrance: 'THE CAMERA: a two-point corner view across the room, NOT straight at a wall and NOT down the length of the room. The photographer stands beside the foot of the bed, on its window side, camera 3.5 feet high, 20 mm lens, every vertical line perfectly vertical, and looks diagonally across the walkway toward the far corner where the TV WALL meets the ENTRANCE WALL, at about 45 degrees to the TV WALL. So in the picture: on the right, the TV WALL runs from the right foreground into the depth, with only its own pieces on it, large, sharp and fully visible, the TV unit straight across from the foot of the bed; just right of the centre, the open mouth of the entry corridor, and inside the corridor, further away, what stands there and the entrance door at its far end; left of the corridor mouth, the stretch of ENTRANCE WALL facing the camera at an angle, so whatever stands against it shows its whole front; at the far left, the glowing fluted-glass washroom partition. The pieces stand at different depths and on different walls: NOT in one row along one wall. The photographer stands one step past the foot of the bed, so only the foot corner of the bed shows, crisp, in the lower left corner, filling no more than a seventh of the picture, made up exactly as in its picture; its pillows, headboard and bedside tables are NOT in the picture. The WINDOW END is just beyond the right edge of the picture and does NOT appear. About a third of the picture is floor.',
+  entrance: 'THE CAMERA: a two-point corner view across the room, NOT straight at a wall and NOT down the length of the room. The photographer stands beside the foot of the bed, on its window side, camera 4 feet high, 20 mm lens, every vertical line perfectly vertical, and looks diagonally across the walkway at the TV WALL, at about 45 degrees to it, toward the far corner where the TV WALL meets the ENTRANCE WALL. So in the picture the TV WALL fills most of the frame, running from the right foreground into the depth to that corner just left of the centre, with its pieces large, sharp and fully visible, the TV unit straight across from the foot of the bed; on the left, the ENTRANCE WALL seen at an angle, with what stands by the entrance, then the entrance door and, at the far left, the glowing fluted-glass washroom partition. Only the foot corner of the bed shows, crisp, at the lower left edge, made up exactly as in its picture. The WINDOW END is just beyond the right edge of the picture and does NOT appear. About a third of the picture is floor.',
 }
 
 const LIGHT: Record<Room['view'], string> = {
   hero: 'Warm golden late-afternoon sunlight from the WINDOW END rakes across the bed linen from the left and pools on the rug, the bedside lamps glow warmly, rich soft shadows under the bed: an inviting, lived-in five-star mood.',
-  entrance: 'Bright soft daylight from the WINDOW END, just beyond the right edge, balanced with the warm desk lamp, warm light in the entry corridor and the glow of the washroom, soft realistic shadows: a lived-in room, not a showroom.',
+  entrance: 'Bright soft daylight from the WINDOW END, just beyond the right edge, balanced with warm lamp light and the glow of the washroom, soft realistic shadows.',
 }
 
 const BEDS: Record<string, (m: SizeGroup) => string> = {
@@ -132,13 +127,13 @@ function line(view: Room['view'], key: string, n: number, sizes: Sizes): string 
 /**
  * The entrance side names the TV wall's pieces nearest the camera first. Proved needed on paid pictures (4 Dec 2026):
  * left to the "where" words alone, the model once put the pantry at the window end and the study table by the door.
- * Since the corridor rework only the desk and the TV unit stand on the TV wall.
  */
 function tvWallOrder(view: Room['view'], pieces: readonly string[]): string[] {
   if (view !== 'entrance') return []
   const names = [
     pieces.includes('study_table') && (pieces.includes('study_chair') ? 'the study table and chair' : 'the study table'),
     pieces.includes('tv_unit') && 'the TV unit',
+    pieces.includes('pantry_unit') && 'the pantry unit',
   ].filter((n): n is string => !!n)
   return names.length > 1 ? [`Along the TV WALL, nearest the camera first: ${names.join(', then ')}.`] : []
 }
