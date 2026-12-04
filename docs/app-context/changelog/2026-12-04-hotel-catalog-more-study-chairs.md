@@ -1,0 +1,18 @@
+# 2026-12-04 — Hotel Catalog: six more study chair families, and a clearer arm rule
+
+The owner sent 20 more study chair trend pictures. 19 arrived and are kept outside the repository.
+
+**Study chair families.** Six new families were added to `library.ts`, written in our own words:
+
+- I: an upholstered body set into a wood under-frame
+- J: a shell with an opening in the back
+- K: a high-back host chair
+- L: a horn crest rail
+- M: a chunky block frame
+- N: a wrap-back on a ring rail
+
+That brings the study chair to 14 families, A to N. The rest of the new pictures fit A to F.
+
+**Arm rule.** The study chair may have arms if their tops are no higher than about 25 inches (64 cm), so they slide under the desk top. This rule is in the writer instruction and in the chair's must-have words.
+
+**What did not change.** No migration and no change to the page.

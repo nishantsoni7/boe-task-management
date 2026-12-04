@@ -30,6 +30,12 @@ export const LIBRARY: Record<SeatingKey, readonly Family[]> = {
     { code: 'F', name: 'wooden barrel back', words: 'a curved wooden top rail wraps around a curved upholstered back and runs down into low arms; tapered legs' },
     { code: 'G', name: 'metal frame with wood touches', words: 'a slim tubular or flat-bar metal frame with wooden arm caps or sleeves and upholstered seat and back pads', metal: true },
     { code: 'H', name: 'woven seat', words: 'a wooden frame whose seat is woven from leather straps or cord under a loose cushion, with a curved wooden back rail' },
+    { code: 'I', name: 'upholstered body in a wood under-frame', words: 'the seat, back and any arms are one tailored upholstered body that sits down into a slim wooden under-frame; the frame\'s seat rail shows as a thin line below the cushion and runs into softly shaped legs' },
+    { code: 'J', name: 'shell with a back opening', words: 'an armless upholstered shell whose back has a cut-out opening above the seat, or a small wooden hand-grip set into the outer back; slim tapered legs, sometimes with a metal foot cap' },
+    { code: 'K', name: 'high-back host chair', words: 'a tall, slightly flared upholstered back that sweeps down into low scooped arms, with a contrast fabric or piping on the outer back; square tapered legs' },
+    { code: 'L', name: 'horn crest rail', words: 'a curved wooden top rail whose ends turn up like horns, carrying a padded upholstered band across the back; a thick round seat cushion on four straight legs' },
+    { code: 'M', name: 'chunky block frame', words: 'thick square-section wooden members: the arms run straight back and turn into a back rail that holds an upholstered back roll, with doubled or H-shaped back legs' },
+    { code: 'N', name: 'wrap-back on a ring rail', words: 'a thick upholstered back that wraps around the sitter and rests on a thin round wooden ring rail running into slim round legs; a separate soft round seat' },
   ],
   lounge_chair: [
     { code: 'L1', name: 'open wood frame, loose cushions', words: 'an exposed wooden frame with open sides and flat wooden armrests, loose seat and back cushions' },

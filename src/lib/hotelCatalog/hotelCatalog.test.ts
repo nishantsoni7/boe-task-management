@@ -570,7 +570,7 @@ test('with a brief, a seat says only what it must have and is designed from its 
       if (piece.key !== 'bedside') assert.ok(prompt.includes(piece.words('wide', D)), `${piece.key}: its parts stay`)
     }
   }
-  assert.match(pieceOf('study_chair')!.must!(D), /No arms, or only low arms/)
+  assert.match(pieceOf('study_chair')!.must!(D), /No arms, or arms whose tops are no higher than about 25 inches/)
   assert.match(pieceOf('bench')!.must!(D), /No back and no arms/)
   const bed = bedPrompt(1, 'wide', D, BRIEF)
   assert.ok(bed.includes(`COLLECTION THEME (for the bedside tables only; the bed itself is copied from the photographs): ${briefLook(BRIEF)} The bedside table: ${briefLine(BRIEF, 'bedside')}`))
