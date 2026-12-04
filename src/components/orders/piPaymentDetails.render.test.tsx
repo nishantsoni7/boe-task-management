@@ -668,7 +668,7 @@ describe('the payments are a table, the date and the mode first', () => {
   })
 
   test('the same markup is a card on a phone: the CSS, not a second list', () => {
-    const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8').replace(/\r\n/g, '\n')
+    const css = (readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8') + readFileSync(join(process.cwd(), 'src/app/orders/orders.css'), 'utf8')).replace(/\r\n/g, '\n')
     const phone = css.slice(css.indexOf('@media (max-width: 900px) {\n  .pi-pay-table-wrap'))
     assert.ok(phone.length > 0, 'the phone rules exist')
     assert.ok(phone.includes('"amount amount"') && phone.includes('"date mode"'),

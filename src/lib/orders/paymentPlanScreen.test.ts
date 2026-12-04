@@ -102,7 +102,7 @@ test('Save sits in the bar at the end of the plan, which says whether anything i
   assert.ok(bar > ui.indexOf('Dispatched lots'), 'the bar is the last thing in the plan')
   assert.match(ui.slice(bar), /Unsaved changes/)
   assert.match(ui.slice(bar), /Save plan/)
-  const css = read('src/app/globals.css')
+  const css = (read('src/app/globals.css') + read('src/app/orders/orders.css'))
   assert.match(css, /\.opp-bar \{ position: sticky; bottom: 0;/)
   // the old round-badge rule shared this name and drew the "Mark as dispatched" row as a pill
   assert.equal((css.match(/^\.opp-mark \{/gm) ?? []).length, 1)

@@ -56,7 +56,7 @@ describe('project code order and the cancelled gap (owner, 2026-10-31)', () => {
   })
 
   test('the stripes hold on the table cells, which set their own background', () => {
-    const css = readFileSync('src/app/globals.css', 'utf8')
+    const css = (readFileSync('src/app/globals.css', 'utf8') + readFileSync('src/app/orders/orders.css', 'utf8'))
     assert.ok(css.includes('.fin-table tbody tr.orders-gap-row td {'))
     assert.ok(css.includes('.fin-table tbody tr.orders-gap-row:hover td {'))
     assert.ok(css.indexOf('.fin-table tbody tr.orders-gap-row td {') > css.indexOf('.fin-table tbody tr.has-update td {'),
@@ -170,7 +170,7 @@ describe('the Advance column (owner, 2026-11-01)', () => {
 
 describe('the table redesign (owner, 2026-10-31)', () => {
   const page = readFileSync('src/app/orders/all/page.tsx', 'utf8')
-  const css = readFileSync('src/app/globals.css', 'utf8')
+  const css = (readFileSync('src/app/globals.css', 'utf8') + readFileSync('src/app/orders/orders.css', 'utf8'))
   const rule = (selector: string) => {
     const at = css.indexOf(`\n${selector} {`)
     assert.notEqual(at, -1, selector)

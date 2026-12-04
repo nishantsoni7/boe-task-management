@@ -7,6 +7,7 @@ import { LoadingScreen } from '@/components/ui/atoms'
 import { colors } from '@/lib/tokens'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { OrdersShownContext } from '@/lib/orders/ordersShown'
+import './orders.css'
 
 const subscribeNothing = () => () => {}
 

@@ -46,7 +46,7 @@ describe('Supporting details', () => {
   })
 
   test('the 40 / 30 / 30 split is declared on the row, and stacks when the section is narrow', () => {
-    const css = read('src/app/globals.css')
+    const css = (read('src/app/globals.css') + read('src/app/orders/orders.css'))
     assert.match(css, /\.pi-support-row \{[^}]*grid-template-columns: minmax\(0, 4fr\) minmax\(0, 3fr\) minmax\(0, 3fr\);/)
     assert.match(css, /@container \(max-width: 720px\) \{\s*\.pi-support-row \{ grid-template-columns: minmax\(0, 1fr\)/)
   })
@@ -61,7 +61,7 @@ describe('Supporting details', () => {
       'someone who may not edit the highlight may not edit the sample choice either')
     assert.ok(read('src/components/orders/PiSupportingDetails.tsx').includes('{canEditSample && ('),
       'the control is drawn only for an editor')
-    assert.match(read('src/app/globals.css'),
+    assert.match((read('src/app/globals.css') + read('src/app/orders/orders.css')),
       /\.pi-zone \.pi-support-row\[data-tiles='3'\] \{ grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\) minmax\(0, 1fr\); \}/,
       'half the row for the highlight, a quarter for each file tile')
   })
@@ -97,7 +97,7 @@ describe('Internal order details', () => {
       'Confirmation date', 'Dispatch date', 'Fabric responsibility', 'Assigned salesperson',
       'Middleman commission', 'Billing percentage', 'Payment terms', 'Lead source',
     ])
-    assert.match(read('src/app/globals.css'), /\.pi-od-grid \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/)
+    assert.match((read('src/app/globals.css') + read('src/app/orders/orders.css')), /\.pi-od-grid \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/)
   })
 
   test('billing percentage: one inline control, its value and its billed amount, here and nowhere else on the page', () => {
@@ -199,7 +199,7 @@ describe('form parts', () => {
 
 describe('the page and the stylesheet', () => {
   const page = read('src/app/orders/drafts/[submissionId]/page.tsx')
-  const css = read('src/app/globals.css')
+  const css = (read('src/app/globals.css') + read('src/app/orders/orders.css'))
 
   test('Order details come before Supporting details, in the one PI details card (owner, 2026-10-30)', () => {
     assert.ok(page.indexOf('<PiOrderDetailsSection') < page.indexOf('{supportingDetails}'))

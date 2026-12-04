@@ -367,7 +367,7 @@ describe('the operations notice (owner, 14 Nov: keep the formatting, the thread 
     const html = bar(false)
     assert.match(html, /class="order-notice-detail">Ashok replied: “Line one\nLine two”/)
     assert.match(html, /class="order-notice-sent-comment">“First\nSecond”/)
-    const css = read('src/app/globals.css')
+    const css = (read('src/app/globals.css') + read('src/app/orders/orders.css'))
     assert.match(css, /\.order-notice-detail \{[^}]*white-space: pre-line;/)
     assert.match(css, /\.order-notice-sent-comment \{[^}]*white-space: pre-line;/)
   })

@@ -473,7 +473,7 @@ describe('the code', () => {
   const view = noComments(read('src/components/orders/dashboard/SalespersonDashboardView.tsx'))
   const lib = noComments(read('src/lib/orders/salespersonDashboard.ts'))
   const page = read('src/app/orders/page.tsx')
-  const css = read('src/app/globals.css')
+  const css = (read('src/app/globals.css') + read('src/app/orders/orders.css'))
 
   test('the advance list follows the shared helper: it takes ITS percentage and shortfall and divides by nothing of its own', () => {
     const sql = read('supabase/migrations/20270508000000_salesperson_dashboard_last_month.sql')
@@ -498,8 +498,8 @@ describe('the code', () => {
     assert.doesNotMatch(view, /VISIBLE_ROWS|show all|view all|max-height|overflow-y/i)
     // (the one `.slice(0, 10)` in the parser trims a date string, not a list)
     assert.doesNotMatch(lib, /(pending|advance|returned|readyForDispatch|rows)\b[^\n]*\.slice\(/)
-    const start = css.indexOf('.spd {')
-    const spd = css.slice(start, css.indexOf('/* Wide screens', start))
+    // every rule whose selector starts a line with .spd (the section is split from its neighbours now)
+    const spd = (css.match(/^\s*(a)?\.spd[^{}]*\{[^}]*\}/gm) ?? []).join('\n')
     assert.ok(spd.length > 500, 'found the personal dashboard CSS')
     assert.doesNotMatch(spd, /max-height|overflow-y|overflow:\s*(auto|scroll)/)
     assert.doesNotMatch(spd, /grid-template-rows|align-items:\s*stretch|min-height/)

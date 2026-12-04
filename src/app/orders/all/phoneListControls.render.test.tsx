@@ -78,7 +78,7 @@ describe('the Filter button and its sheet', () => {
 
 describe('the page wires the phone controls to the desktop state', () => {
   const page = readFileSync('src/app/orders/all/page.tsx', 'utf8')
-  const css = readFileSync('src/app/globals.css', 'utf8')
+  const css = (readFileSync('src/app/globals.css', 'utf8') + readFileSync('src/app/orders/orders.css', 'utf8'))
 
   test('Running first and All orders last on a phone', () => {
     assert.ok(page.includes("const PHONE_STATUS_ORDER: StatusFilter[] = ['running', 'on_hold', 'ready_for_dispatch', 'dispatched', 'cancelled', 'all']"))

@@ -24,11 +24,15 @@ const drafts = read('src/app/orders/drafts/page.tsx')
 const bdpi = read('src/app/orders/bdpi/page.tsx')
 const plan = read('src/app/orders/[id]/OrderPaymentPlan.tsx')
 
-/** The declarations of the first rule in the block whose selector list is exactly `selector`. */
+// Most Orders rules now live in orders.css (4 Dec 2026): its phone media blocks are read with this one.
+const moved = [...read('src/app/orders/orders.css').matchAll(/^@media \(max-width: 767px\) \{$[\s\S]*?^\}$/gm)].map(m => m[0]).join('\n')
+
+/** The declarations of the first rule in the block (or the moved phone blocks) whose selector list is exactly `selector`. */
 function rule(selector: string): string {
-  const at = block.indexOf(`\n  ${selector} {`)
+  const where = block.includes(`\n  ${selector} {`) ? block : moved
+  const at = where.lastIndexOf(`\n  ${selector} {`)
   assert.ok(at > -1, `${selector} has a phone rule`)
-  return block.slice(at, block.indexOf('}', at))
+  return where.slice(at, where.indexOf('}', at))
 }
 
 describe('the phone rules', () => {
@@ -133,9 +137,10 @@ const importPage = read('src/app/orders/import/page.tsx')
 
 /** The declarations of the first Phase 4 rule whose selector list is exactly `selector`. */
 function rule4(selector: string): string {
-  const at = phase4.indexOf(`\n  ${selector} {`)
+  const where = phase4.includes(`\n  ${selector} {`) ? phase4 : moved
+  const at = where.lastIndexOf(`\n  ${selector} {`)
   assert.ok(at > -1, `${selector} has a Phase 4 phone rule`)
-  return phase4.slice(at, phase4.indexOf('}', at))
+  return where.slice(at, where.indexOf('}', at))
 }
 
 describe('Phase 4 on a phone', () => {

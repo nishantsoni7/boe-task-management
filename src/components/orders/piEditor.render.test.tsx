@@ -195,7 +195,7 @@ describe('PI history — the versions popup that replaced the standalone strip',
       assert.ok(source.includes('<PiHistoryTimeline cards={piHistoryCards(versions, names)}'))
       assert.ok(source.includes('subtitle={versions && versions.length > 0 ? piHistorySubtitle(versions) : null}'))
       assert.ok(source.includes('footer={PI_HISTORY_INTRO}'))
-      const css = readFileSync('src/app/globals.css', 'utf8')
+      const css = (readFileSync('src/app/globals.css', 'utf8') + readFileSync('src/app/orders/orders.css', 'utf8'))
       assert.match(css, /\.pih-card--current \{[^}]*border-color: #B8D5C4/)
       assert.match(css, /\.order-modal-foot \{/)
     })

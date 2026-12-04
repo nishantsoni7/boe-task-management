@@ -169,7 +169,7 @@ describe('the two PI screens put the answer above the product table', () => {
   })
 
   test('no CSS `order` reaches the page stack, so DOM order is screen order', () => {
-    const css = read('src/app/globals.css')
+    const css = (read('src/app/globals.css') + read('src/app/orders/orders.css'))
     for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!/(^|[^-\w])order\s*:/.test(body)) continue
       assert.ok(!/\.pi-detail-stack/.test(selector),
