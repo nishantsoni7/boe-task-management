@@ -543,6 +543,8 @@ test('the library: every seating piece has families, the plain range is one of t
   const free = familiesFree('study_chair', [null, BRIEF])
   const freeCodes = free.map(f => f.code)
   assert.ok(!freeCodes.includes('E') && !freeCodes.includes('C') && freeCodes.includes('A'))
+  // Owner, 4 Dec 2026: the third set of study chair pictures added one family.
+  assert.match(free.find(f => f.code === 'O')!.words, /front and back legs lean in like an A and meet under the arm/)
   // Once every family is taken, all are offered again (the writer changes the oldest more).
   const everyOne = LIBRARY.study_chair.map(f => `LOOK: x\nStudy chair [${f.code}]: y`)
   assert.equal(familiesFree('study_chair', everyOne).length, LIBRARY.study_chair.length)
