@@ -58,7 +58,7 @@ export const PLACES: Record<Room['view'], readonly Place[]> = {
   entrance: [
     { piece: 'tv_unit', where: 'stands on the TV WALL, exactly opposite the foot of the bed and centred on it, under a 55-inch television (as wide as the unit) hung with its centre 45 inches above the floor, screen off and black' },
     { piece: 'study_table', where: 'stands on the TV WALL between the TV unit and the WINDOW END, its back to the wall' },
-    { piece: 'study_chair', where: 'is pushed in at the study table', needs: 'study_table' },
+    { piece: 'study_chair', where: 'is pushed in at the study table; seen from behind, its back is a solid-wood frame with a slim open hand-hold slot in the top rail, around a flat upholstered panel set inside the frame', needs: 'study_table' },
     { piece: 'pantry_unit', where: 'stands against the ENTRANCE WALL between the washroom glass and the mouth of the entry corridor, facing into the room, with a small coffee machine and two cups on a tray on its top' },
     { piece: 'wardrobe', where: 'stands inside the entry corridor against its TV WALL side, its doors facing across the corridor toward the BED WALL side' },
     { piece: 'luggage_rack', where: 'stands at the room end of the entry corridor on its TV WALL side, just in front of the wardrobe, with a small suitcase on it' },
