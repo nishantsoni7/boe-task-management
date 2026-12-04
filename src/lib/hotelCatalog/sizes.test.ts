@@ -76,9 +76,10 @@ test('the words sent with a new picture carry the changed numbers and keep every
 })
 
 test('a room describes each locked piece at the sizes its own picture was made at', () => {
-  const [bedWall] = ROOMS
-  const placed = roomPieces(bedWall, 'king', new Set(['bed_king', 'bench', 'study_table']))
-  const prompt = roomPrompt(bedWall, placed, key => (key === 'bench' ? BIG : D))
+  const [hero, entrance] = ROOMS
+  const locked = new Set(['bed_king', 'bench', 'tv_unit', 'study_table'])
+  const sizesOf = (key: string) => (key === 'bench' ? BIG : D)
+  const prompt = roomPrompt(hero, roomPieces(hero, 'king', locked), sizesOf) + roomPrompt(entrance, roomPieces(entrance, 'king', locked), sizesOf)
   assert.match(prompt, /the mattress is 72 inches wide and 78 inches long/)
   assert.match(prompt, /the bench \(48 inches wide, 16 deep and 18 high\)/)
   assert.match(prompt, /the study table \(48 inches wide, 24 deep and 30 high\)/)

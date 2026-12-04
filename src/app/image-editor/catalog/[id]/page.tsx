@@ -457,7 +457,7 @@ export default function HotelCatalogCollectionPage() {
                         <p style={help}>
                           The room is built from the locked pieces of this collection. A piece that is not locked is left out.
                         </p>
-                        {room.view === 'bed' && lockedKeys.has(TWIN_PIECE) && (
+                        {lockedKeys.has(TWIN_PIECE) && (
                           <div style={{ display: 'flex', gap: 16, marginBottom: 10 }}>
                             {(['king', 'twin'] as const).map(b => (
                               <label key={b} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: colors.primary, cursor: 'pointer' }}>
@@ -468,7 +468,7 @@ export default function HotelCatalogCollectionPage() {
                           </div>
                         )}
                         <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 12px', fontSize: 13, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                          {[...(room.view === 'bed' ? [bedInRoom === 'twin' ? TWIN_PIECE : BED_PIECE] : []), ...PLACES[room.view].map(p => p.piece)].map(key => (
+                          {[bedInRoom === 'twin' ? TWIN_PIECE : BED_PIECE, ...PLACES[room.view].map(p => p.piece)].map(key => (
                             <li key={key} style={{ display: 'flex', gap: 6, alignItems: 'center', color: inRoom.has(key) ? colors.primary : colors.muted }}>
                               {inRoom.has(key) ? <Lock size={12} color={colors.green} /> : <span style={{ width: 12 }} />}
                               {pieceOf(key)?.label}

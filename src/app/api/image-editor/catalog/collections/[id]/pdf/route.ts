@@ -1,7 +1,8 @@
 // POST /api/image-editor/catalog/collections/[id]/pdf  { title, finish }   the catalog PDF (needs "Use")
 //
-// Hotel Catalog, step 4. Made from the LOCKED pictures only: the room pictures in ROOMS order, then the pieces in
-// PIECES order; a piece or room that is not locked is left out. Each picture's 4K version is used when it exists.
+// Hotel Catalog, step 4. Made from the LOCKED pictures only: the room pictures in ROOMS order (the first locked bed
+// hero is the cover), then the pieces in PIECES order; a piece or room that is not locked is left out. Each
+// picture's 4K version is used when it exists.
 // Makes no provider call and takes no picture credits. The PDF is answered directly (it is built to stay under
 // Vercel's response limit, see catalogPdf.ts) and is not stored.
 
@@ -73,7 +74,8 @@ export async function POST(req: Request, ctx: Context) {
     title,
     finish,
     logo,
-    cover: (rooms[0] ?? pieces[0]).image!,
+    // The first locked bed hero (Resort first, owner 4 Dec 2026), else the first room picture, else a piece.
+    cover: (rooms[roomKeys.findIndex(r => r.view === 'hero')] ?? rooms[0] ?? pieces[0]).image!,
     rooms: rooms.map(r => ({ label: r.label, image: r.image! })),
     // Each piece's page gives the sizes its picture was made at (null = the owner's sizes).
     pieces: pieces.map(p => ({ key: p.key, image: p.image!, sizes: completeSizes(byKey.get(p.key)!.sizes) })),
