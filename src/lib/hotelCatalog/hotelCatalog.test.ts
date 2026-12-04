@@ -276,10 +276,12 @@ test('the room words number the pictures in the order they are sent, with each p
   assert.match(entrance, /beach resort/)
   assert.match(entrance, /IMAGE 2 is the tv unit \(48 inches wide, 16 deep and 18 high\) and it stands on the TV WALL, exactly opposite the foot of the bed/)
   // Owner, 4 Dec 2026: this angle faces the pieces in front of the bed; the bed is the hero's.
-  assert.match(entrance, /stands beside the foot of the bed, on its window side.*Only the foot corner of the bed shows/)
+  assert.match(entrance, /stands beside the foot of the bed, on its window side.*only the foot corner of the bed shows/)
   // Owner, 4 Dec 2026: the first version looked like a showroom line-up. Wardrobe and rack go in the entry corridor.
-  assert.match(entrance, /IMAGE 6 is the wardrobe (.*) and it stands INSIDE the entry corridor/)
-  assert.match(entrance, /IMAGE 7 is the luggage rack (.*) and it stands INSIDE the entry corridor beside the wardrobe/)
+  assert.match(entrance, /IMAGE 6 is the wardrobe (.*) and it stands against the stretch of plain ENTRANCE WALL .*its two doors facing into the room/)
+  assert.match(entrance, /IMAGE 5 is the pantry unit (.*) and it stands just INSIDE the mouth of the entry corridor/)
+  assert.match(entrance, /IMAGE 7 is the luggage rack (.*) and it stands INSIDE the entry corridor beyond the pantry unit/)
+  assert.match(entrance, /its pillows, headboard and bedside tables are NOT in the picture/)
   assert.match(entrance, /the open mouth of a short ENTRY CORRIDOR/)
   assert.match(entrance, /NOT in one row along one wall/)
   assert.match(entrance, /fluted-glass partition/)
