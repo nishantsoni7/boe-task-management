@@ -3,6 +3,7 @@
 // Hotel Catalog, one collection: the king bed first, then the room pieces made from it.
 //
 //   1. add one to three photographs of the REAL bed
+//   1b. the design theme: AI writes it from the photographs (editable); the bedside tables and the pieces follow it
 //   2. "Make the bed picture": the server sends the photographs and a size guide with fixed words (nobody prompts)
 //   3. "Change this": one sentence in plain words makes a new version; every version is kept
 //   4. an approver locks the version the factory can build
@@ -23,7 +24,7 @@ import { colors } from '@/lib/tokens'
 import { COST } from '@/lib/imageCredits/costs'
 import { shrinkPhoto } from '@/lib/vendors/photos'
 import {
-  BED_PIECE, CHANGE_CHIPS, instructionProblem, MAX_FINISH, MAX_INSTRUCTION, MAX_NAME, MAX_REFERENCES, PIECE_CHANGE_CHIPS,
+  BED_PIECE, CHANGE_CHIPS, instructionProblem, MAX_FINISH, MAX_INSTRUCTION, MAX_NAME, MAX_REFERENCES, MAX_THEME, PIECE_CHANGE_CHIPS,
   type CatalogCollection, type CatalogPicture,
 } from '@/lib/hotelCatalog/catalog'
 import { pieceOf, PIECES, sizeText } from '@/lib/hotelCatalog/pieces'
@@ -34,12 +35,13 @@ import {
 import type { Headboard } from '@/lib/hotelCatalog/sizeGuide'
 import { errorOf, useCatalogSession } from '../useCatalogSession'
 
-type Busy = 'photo' | 'make' | 'change' | 'lock' | 'unlock' | 'pdf' | null
+type Busy = 'photo' | 'theme' | 'make' | 'change' | 'lock' | 'unlock' | 'pdf' | null
 
 // The line under the logo of the full-screen wait. Every action covers the page (owner, 4 Dec 2026:
 // with the page open behind a half-minute wait, people thought it had hung and kept pressing).
 const WAIT: Record<Exclude<Busy, null>, string> = {
   photo: 'Updating the photographs...',
+  theme: 'Writing the design theme from the photographs. This takes about half a minute.',
   make: 'Making the picture. This takes about half a minute.',
   change: 'Making the change. This takes about half a minute.',
   lock: 'Locking and making the 4K picture. This takes about half a minute.',
@@ -81,6 +83,7 @@ export default function HotelCatalogCollectionPage() {
   const [error, setError] = useState<string | null>(null)
   const [pdfTitle, setPdfTitle] = useState<string | null>(null) // null: the collection's name
   const [finish, setFinish] = useState('')
+  const [themeDraft, setThemeDraft] = useState<string | null>(null) // null: the saved theme
   const fileRef = useRef<HTMLInputElement>(null)
   // A ref as well as state: two presses in one frame would both read busy === null.
   const runningRef = useRef(false)
@@ -148,7 +151,7 @@ export default function HotelCatalogCollectionPage() {
       const res = await call(path, init)
       if (!res) return null
       if (!res.ok) { setError(await errorOf(res, fallback)); return null }
-      return (await res.json()) as { picture?: CatalogPicture; finalError?: string | null }
+      return (await res.json()) as { picture?: CatalogPicture; finalError?: string | null; theme?: string | null }
     } catch {
       setError(fallback)
       return null
@@ -169,6 +172,16 @@ export default function HotelCatalogCollectionPage() {
   const removePhoto = async (pictureId: string) => {
     const answer = await run('photo', `${base}/references?picture=${pictureId}`, { method: 'DELETE' }, 'The photograph could not be removed.')
     if (answer) setPictures(list => list.filter(p => p.id !== pictureId))
+  }
+
+  /** Write the theme with AI (no body), or save the typed one. */
+  const saveTheme = async (theme?: string) => {
+    const answer = await run('theme', `${base}/theme`, theme === undefined ? { method: 'POST' } : {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme }),
+    }, 'The theme could not be saved. Please try again.')
+    if (!answer) return
+    setCollection(c => c && { ...c, designTheme: answer.theme ?? null })
+    setThemeDraft(null)
   }
 
   const generate = async (kind: 'make' | 'change', body: Record<string, unknown>) => {
@@ -456,13 +469,50 @@ export default function HotelCatalogCollectionPage() {
                   </div>
                 )}
 
+                {!room && (canGenerate || collection.designTheme) && (
+                  <div className="boe-card" style={{ padding: 14 }}>
+                    <p style={heading}>{isBed ? '2. Design theme of this collection' : 'Design theme of this collection'}</p>
+                    <p style={help}>
+                      The bedside tables and every room piece are designed from it, so this collection gets its own range.
+                      {isBed ? ' Write it from the photographs, read it, change any word, then make the bed picture.' : ' A change applies to pictures made after it.'}
+                    </p>
+                    {canGenerate ? (
+                      <>
+                        <textarea
+                          className="boe-input" rows={6} maxLength={MAX_THEME} value={themeDraft ?? collection.designTheme ?? ''}
+                          placeholder="For example: walnut with a white marble top; slim tapered legs that echo the bed's wings; rounded edges; a slim brass pull."
+                          style={{ width: '100%', resize: 'vertical' }}
+                          onChange={e => setThemeDraft(e.target.value)}
+                        />
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                          <button
+                            className="boe-btn boe-btn-ghost" disabled={busy !== null || references.length === 0}
+                            onClick={() => void saveTheme()}
+                          >
+                            {collection.designTheme ? 'Write it again from the photos' : 'Write it from the photos'}
+                          </button>
+                          {themeDraft !== null && themeDraft.trim() !== (collection.designTheme ?? '') && (
+                            <button className="boe-btn boe-btn-primary" disabled={busy !== null} onClick={() => void saveTheme(themeDraft)}>
+                              Save the theme
+                            </button>
+                          )}
+                        </div>
+                        {references.length === 0 && <p style={{ ...help, margin: '8px 0 0' }}>Add a photograph of the real bed first.</p>}
+                        {!collection.designTheme && <p style={{ ...help, margin: '8px 0 0' }}>No theme yet: the pieces get the plain standard design.</p>}
+                      </>
+                    ) : (
+                      <p style={{ ...help, margin: 0, color: colors.primary }}>{collection.designTheme}</p>
+                    )}
+                  </div>
+                )}
+
                 {canWork && (
                   <div className="boe-card" style={{ padding: 14 }}>
-                    <p style={heading}>{isBed ? '2. Make the bed picture' : room ? 'Make the room picture' : `Make the ${name}`}</p>
+                    <p style={heading}>{isBed ? '3. Make the bed picture' : room ? 'Make the room picture' : `Make the ${name}`}</p>
                     {!room && sizes && (
                       <p style={help}>
                         Size in inches: {sizeText(piece, sizes)}{piece.note ? `. ${piece.note}` : ''} (<Link href="/image-editor/catalog/sizes" style={{ color: colors.brandInk }}>standard sizes</Link>).
-                        {!isBed && ' It is made from the locked king bed, in the same wood, finish and upholstery.'}
+                        {!isBed && ` It is made from the locked king bed, in the same wood, finish and upholstery${collection.designTheme ? ', in the design theme above' : ''}.`}
                       </p>
                     )}
                     {room && inRoom && (
@@ -526,7 +576,7 @@ export default function HotelCatalogCollectionPage() {
 
                 {canWork && selected && (
                   <div className="boe-card" style={{ padding: 14 }}>
-                    <p style={heading}>{isBed ? '3. Change this' : 'Change this'}</p>
+                    <p style={heading}>{isBed ? '4. Change this' : 'Change this'}</p>
                     <p style={help}>
                       Say one change in plain words, for example {room ? 'something in the room you do not want' : 'something the factory cannot make'}. Everything else stays the same,
                       and the picture you see now is kept as an older version.

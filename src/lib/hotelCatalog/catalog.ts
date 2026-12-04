@@ -16,6 +16,8 @@ export const MAX_NAME = 80
 export const MAX_INSTRUCTION = 600
 /** The finish line typed for the catalog PDF. */
 export const MAX_FINISH = 160
+/** A collection's design theme (the database allows 1500). */
+export const MAX_THEME = 1200
 /** A reference photograph as the browser sends it (already shrunk). Under the host's 4.5 MB request ceiling. */
 export const MAX_REFERENCE_BYTES = 4 * 1024 * 1024
 
@@ -44,6 +46,8 @@ export type CatalogCollection = {
   lockedPictureId: string | null
   lockedAt: string | null
   lockedByName: string | null
+  /** What the bedside tables and the room pieces are designed from; null = the plain words of before 4 Dec 2026. */
+  designTheme: string | null
 }
 
 export type CatalogCollectionCard = CatalogCollection & {
@@ -61,6 +65,13 @@ export const picturePath = (collectionId: string, pictureId: string) => `${colle
 export function nameProblem(value: unknown): string | null {
   if (typeof value !== 'string' || !value.trim()) return 'Give the collection a name.'
   if (value.trim().length > MAX_NAME) return `Keep the name under ${MAX_NAME} characters.`
+  return null
+}
+
+/** A typed design theme: empty clears it. */
+export function themeProblem(value: unknown): string | null {
+  if (typeof value !== 'string') return 'The theme could not be read.'
+  if (value.trim().length > MAX_THEME) return `Keep the theme under ${MAX_THEME} characters.`
   return null
 }
 
@@ -94,8 +105,11 @@ export const SHOT =
 /**
  * The first picture of a collection's bed. The images sent with it are the photographs of the real bed, in order,
  * and then the size guide LAST.
+ *
+ * With a design theme the bedside tables are designed from it, not the plain cube every collection got before
+ * 4 Dec 2026 (owner: each collection needs its own range). Without one the words are exactly the tested ones.
  */
-export function bedPrompt(referenceCount: number, headboard: Headboard, sizes: Sizes): string {
+export function bedPrompt(referenceCount: number, headboard: Headboard, sizes: Sizes, theme: string | null = null): string {
   const { bed_king: m, bedside: b } = sizes
   const photos = referenceCount === 1
     ? 'IMAGE 1 is a factory photograph'
@@ -109,9 +123,12 @@ export function bedPrompt(referenceCount: number, headboard: Headboard, sizes: S
     headboard === 'wide'
       ? 'The headboard is much wider than the mattress and extends past it on both sides, behind the bedside tables.'
       : 'The headboard is only as wide as the bed, and the bedside tables stand beside it.',
-    `Complete the set as follows: a king mattress (${m.w} inches wide, ${m.l} inches long, 10 inches thick) on the bed, made up with crisp white hotel linen, two white pillows, two terracotta lumbar cushions and a terracotta runner across the foot; one bedside table on EACH side of the bed, standing on the floor (not floating, not attached), each a simple cube ${b.w} inches wide, ${b.d} inches deep and ${b.h} inches high in the same wood and finish as the bed, with one flush drawer at the top that has a small recessed finger pull, and an open niche below. The top of each bedside table is level with or slightly below the top of the mattress.`,
+    `Complete the set as follows: a king mattress (${m.w} inches wide, ${m.l} inches long, 10 inches thick) on the bed, made up with crisp white hotel linen, two white pillows, two terracotta lumbar cushions and a terracotta runner across the foot; one bedside table on EACH side of the bed, standing on the floor (not floating, not attached), each ${theme
+      ? `${b.w} inches wide, ${b.d} inches deep and ${b.h} inches high, with one drawer at the top and an open niche or shelf below, designed from the COLLECTION THEME below and not a plain cube: its materials, top, base or legs, edges and pull follow the theme, so it is plainly of the same family as this bed. A bedside table is never upholstered.`
+      : `a simple cube ${b.w} inches wide, ${b.d} inches deep and ${b.h} inches high in the same wood and finish as the bed, with one flush drawer at the top that has a small recessed finger pull, and an open niche below.`} The top of each bedside table is level with or slightly below the top of the mattress.`,
+    theme ? `COLLECTION THEME (for the bedside tables only; the bed itself is copied from the photographs): ${theme}` : '',
     SHOT,
-  ].join(' ')
+  ].filter(Boolean).join(' ')
 }
 
 /**

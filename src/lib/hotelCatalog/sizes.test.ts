@@ -144,9 +144,9 @@ test('anyone with View reads the sizes; only "Lock catalog designs" saves them, 
 test('a new picture follows the saved sizes and stores them; a change keeps its parent’s; a failed read makes nothing', () => {
   assert.ok(GENERATE.indexOf('readSizes(svc)') < GENERATE.indexOf('spendCredits('), 'the sizes are read before any credit is taken')
   assert.match(GENERATE, /piece\.boxes\(headboard, standard\.sizes\)/)
-  assert.match(GENERATE, /piecePrompt\(piece, headboard, !!photo, standard\.sizes\)/)
+  assert.match(GENERATE, /piecePrompt\(piece, headboard, !!photo, standard\.sizes, collection\.design_theme\)/)
   assert.match(GENERATE, /guideSvg\(bedKingBoxes\(headboard, standard\.sizes\), bedCamera\(standard\.sizes\)\)/)
-  assert.match(GENERATE, /bedPrompt\(references\.length, headboard, standard\.sizes\)/)
+  assert.match(GENERATE, /bedPrompt\(references\.length, headboard, standard\.sizes, collection\.design_theme\)/)
   assert.match(GENERATE, /sizes = isRoom \? null : completeSizes\(parent\.sizes\)/)
   assert.match(GENERATE, /created_by: userId, sizes,/)
   assert.match(SERVER, /if \(error\) throw new Error\(`hotel catalog sizes could not be read/)

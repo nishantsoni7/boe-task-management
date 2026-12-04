@@ -49,7 +49,7 @@ export async function pieceIsLocked(svc: SupabaseClient, collectionId: string, p
   return (data ?? []).length > 0
 }
 
-export const COLLECTION_COLUMNS = 'id, name, created_at, locked_picture_id, locked_by, locked_at'
+export const COLLECTION_COLUMNS = 'id, name, created_at, locked_picture_id, locked_by, locked_at, design_theme'
 export type CollectionRow = {
   id: string
   name: string
@@ -57,6 +57,7 @@ export type CollectionRow = {
   locked_picture_id: string | null
   locked_by: string | null
   locked_at: string | null
+  design_theme: string | null
 }
 
 export const PICTURE_COLUMNS = 'id, collection_id, piece, kind, storage_path, parent_id, instruction, created_at, locked_at, sizes'
@@ -93,6 +94,7 @@ export const toCollection = (row: CollectionRow, lockedByName: string | null = n
   lockedPictureId: row.locked_picture_id,
   lockedAt: row.locked_at,
   lockedByName,
+  designTheme: row.design_theme,
 })
 
 /** `current` = today's standard sizes; a generated picture made at other sizes is marked oldSize. */

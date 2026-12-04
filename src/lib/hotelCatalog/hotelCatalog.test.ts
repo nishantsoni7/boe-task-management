@@ -10,8 +10,9 @@ import { join } from 'node:path'
 import { bedKingBoxes, guideSvg, outerSize } from './sizeGuide'
 import {
   BED_PIECE, bedPrompt, changePrompt, CHANGE_CHIPS, instructionProblem, MAX_INSTRUCTION, MAX_NAME, nameProblem,
-  PIECE_CHANGE_CHIPS, picturePath, UUID,
+  MAX_THEME, PIECE_CHANGE_CHIPS, picturePath, themeProblem, UUID,
 } from './catalog'
+import { cleanTheme, THEME_INSTRUCTION } from './theme'
 import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
 import { DEFAULT_SIZES as D } from './sizes'
 import { PLACES, ROOM_CHANGE_CHIPS, roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, ROOMS, TWIN_PIECE } from './rooms'
@@ -327,6 +328,7 @@ const LIST = read(`${API}/route.ts`)
 const ONE = read(`${API}/[id]/route.ts`)
 const REFERENCES = read(`${API}/[id]/references/route.ts`)
 const GENERATE = read(`${API}/[id]/generate/route.ts`)
+const THEME = read(`${API}/[id]/theme/route.ts`)
 
 test('each route asks for the grant its action needs, before anything else', () => {
   const grantsOf = (src: string) => [...src.matchAll(/authorizeCatalogCaller\(req, '([a-z]+)'\)/g)].map(m => m[1])
@@ -334,7 +336,8 @@ test('each route asks for the grant its action needs, before anything else', () 
   assert.deepEqual(grantsOf(ONE), ['view', 'approve'])
   assert.deepEqual(grantsOf(REFERENCES), ['create', 'create'])
   assert.deepEqual(grantsOf(GENERATE), ['create'])
-  for (const src of [LIST, ONE, REFERENCES, GENERATE]) {
+  assert.deepEqual(grantsOf(THEME), ['create', 'create'])
+  for (const src of [LIST, ONE, REFERENCES, GENERATE, THEME]) {
     for (const handler of src.split(/export async function /).slice(1)) {
       const first = handler.split('\n').find(line => line.includes('await '))!
       assert.match(first, /authorizeCatalogCaller\(req, /, 'the grant check is the first thing the handler waits for')
@@ -394,7 +397,7 @@ test('ids that arrive from the browser are tied to the collection in the query i
 
 test('one press is one provider request, and the routes that make none never read the key', () => {
   assert.equal(GENERATE.split('callFal({').length - 1, 1)
-  for (const src of [LIST, ONE, REFERENCES]) assert.doesNotMatch(src, /FAL_KEY|callFal/)
+  for (const src of [LIST, ONE, REFERENCES, THEME]) assert.doesNotMatch(src, /FAL_KEY|callFal/)
 })
 
 test('the tables and the bucket are closed to browsers', () => {
@@ -424,6 +427,60 @@ test('every action on a collection covers the page with the BOE One wait, and ea
   const src = read('src/app/image-editor/catalog/[id]/page.tsx')
   assert.match(src, /\{busy && <LoadingScreen message=\{WAIT\[busy\]\} \/>\}/)
   const kinds = /type Busy = ([^\r\n]+) \| null/.exec(src)![1].split(' | ').map(k => k.replace(/'/g, ''))
-  assert.equal(kinds.length, 6)
+  assert.equal(kinds.length, 7)
   for (const kind of kinds) assert.match(src, new RegExp(`\\n  ${kind}: '[^']{8,}',`), kind)
+})
+
+// Owner, 4 Dec 2026: every collection gets its own range, designed from its bed. The theme decides the style.
+const THEME_TEXT = 'Echo the channelled wings as vertical flutes in walnut; white marble tops; slim tapered legs; rounded edges; a slim brass pull.'
+
+test('with a design theme the bedside tables are designed from it; without one the tested words stand', () => {
+  const plain = bedPrompt(1, 'wide', D)
+  const themed = bedPrompt(1, 'wide', D, THEME_TEXT)
+  assert.match(plain, /each a simple cube/)
+  assert.doesNotMatch(plain, /COLLECTION THEME/)
+  assert.doesNotMatch(themed, /simple cube|small recessed finger pull/)
+  assert.ok(themed.includes(`one bedside table on EACH side of the bed, standing on the floor (not floating, not attached), each ${D.bedside.w} inches wide, ${D.bedside.d} inches deep and ${D.bedside.h} inches high, with one drawer at the top and an open niche or shelf below, designed from the COLLECTION THEME`))
+  assert.match(themed, /never upholstered/)
+  assert.ok(themed.includes(`COLLECTION THEME (for the bedside tables only; the bed itself is copied from the photographs): ${THEME_TEXT}`))
+  assert.ok(themed.endsWith('fully inside the frame.'), 'the shot stays last')
+})
+
+test('with a design theme every piece keeps its parts but takes its style from the theme', () => {
+  for (const piece of ROOM_PIECES) {
+    const plain = piecePrompt(piece, 'wide', true, D)
+    const themed = piecePrompt(piece, 'wide', true, D, THEME_TEXT)
+    assert.match(plain, /the plain straight frame with square corners/, piece.key)
+    assert.doesNotMatch(themed, /the plain straight frame with square corners/, piece.key)
+    assert.ok(themed.endsWith(`COLLECTION THEME: ${THEME_TEXT} IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; ignore its surroundings and its camera angle. ${/SIZE: [^]*$/.exec(plain)![0]}`), piece.key)
+    assert.match(themed, /every count, size, opening and part THE PIECE names stays/, piece.key)
+    if (piece.key !== 'bedside') assert.ok(themed.includes(piece.words('wide', D)), `${piece.key}: its tuned words are unchanged`)
+  }
+  const bedside = pieceOf('bedside')!
+  assert.doesNotMatch(bedside.words('wide', D, true), /simple cube/)
+  assert.match(bedside.words('wide', D, true), /copy the bedside table that stands beside the bed in IMAGE 1 part for part/)
+})
+
+test('a typed theme is checked, and the written one is tidied to one paragraph within the limit', () => {
+  assert.equal(themeProblem(''), null)
+  assert.equal(themeProblem(THEME_TEXT), null)
+  assert.match(themeProblem('x'.repeat(MAX_THEME + 1))!, /under 1200/)
+  assert.match(themeProblem(5)!, /could not be read/)
+  assert.equal(cleanTheme('Design theme:  Walnut.\n\nMarble   tops. '), 'Walnut. Marble tops.')
+  const long = cleanTheme('A sentence that is long enough. '.repeat(60))
+  assert.ok(long.length <= MAX_THEME && long.endsWith('.'))
+  assert.match(THEME_INSTRUCTION, /never into upholstery/)
+})
+
+test('the theme is written from the photographs only, costs no picture credits, and its column is closed to browsers', () => {
+  assert.doesNotMatch(THEME, /spendCredits/)
+  assert.ok(THEME.includes('process.env.ANTHROPIC_API_KEY'))
+  assert.equal(THEME.split("fetch('https://api.anthropic.com/v1/messages'").length - 1, 1)
+  assert.ok(THEME.includes(".eq('collection_id', id).eq('kind', 'reference')"))
+  assert.ok(GENERATE.includes('bedPrompt(references.length, headboard, standard.sizes, collection.design_theme)'))
+  assert.ok(GENERATE.includes('piecePrompt(piece, headboard, !!photo, standard.sizes, collection.design_theme)'))
+  const sql = read('supabase/migrations/20270911000000_hotel_catalog_design_theme.sql')
+  assert.match(sql, /add column if not exists design_theme text\s+check \(design_theme is null or length\(design_theme\) between 1 and 1500\)/)
+  assert.doesNotMatch(sql, /create policy|grant /i)
+  assert.ok(MAX_THEME <= 1500)
 })

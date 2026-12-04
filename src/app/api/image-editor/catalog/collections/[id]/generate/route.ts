@@ -147,7 +147,7 @@ export async function POST(req: Request, ctx: Context) {
     const headboard = piece.bedSet ? (body.headboard as Headboard) : 'wide'
     const boxes = piece.boxes(headboard, standard.sizes)
     const guide = await sharp(Buffer.from(guideSvg(boxes, cameraOf(piece, boxes)))).png().toBuffer()
-    prompt = piecePrompt(piece, headboard, !!photo, standard.sizes)
+    prompt = piecePrompt(piece, headboard, !!photo, standard.sizes, collection.design_theme)
     images = [toDataUrl(bed, 'image/jpeg'), ...(photo ? [toDataUrl(photo, 'image/jpeg')] : []), toDataUrl(guide, 'image/png')]
     pieceKey = piece.key
   } else if (mode === 'bed') {
@@ -156,7 +156,7 @@ export async function POST(req: Request, ctx: Context) {
     if (photos.some(p => !p)) return fail(500, 'A photograph of the bed could not be read. Remove it and add it again.')
     const headboard = body.headboard as Headboard
     const guide = await sharp(Buffer.from(guideSvg(bedKingBoxes(headboard, standard.sizes), bedCamera(standard.sizes)))).png().toBuffer()
-    prompt = bedPrompt(references.length, headboard, standard.sizes)
+    prompt = bedPrompt(references.length, headboard, standard.sizes, collection.design_theme)
     images = [...photos.map(p => toDataUrl(p!, 'image/jpeg')), toDataUrl(guide, 'image/png')]
   } else {
     // The picture must be a generated picture OF THIS COLLECTION: the id comes from the browser.

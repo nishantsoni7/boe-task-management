@@ -20,8 +20,11 @@ export type Piece = {
   /** What the size cannot say, shown under the size (the pantry unit's parts). */
   note?: string
   boxes: (headboard: Headboard, sizes: Sizes) => Box[]
-  /** How the piece is built. Says nothing about wood, colour or upholstery: those come from the locked bed. */
-  words: (headboard: Headboard, sizes: Sizes) => string
+  /**
+   * How the piece is built. Says nothing about wood, colour or upholstery: those come from the locked bed.
+   * `themed`: the collection has a design theme, which decides the style (only the bedside table's words differ).
+   */
+  words: (headboard: Headboard, sizes: Sizes, themed?: boolean) => string
 }
 
 const legs = (w: number, d: number, h: number, t = 2): Box[] => [
@@ -63,7 +66,9 @@ export const PIECES: readonly Piece[] = [
     key: 'bedside', label: 'Bedside table',
     boxes: (_, s) => [[0, 0, 0, s.bedside.w, s.bedside.d, s.bedside.h]],
     // Part for part: with only "exactly the bedside table in IMAGE 1" the design words turned it into a table on legs.
-    words: (_, { bedside: { w, d, h } }) => `A bedside table, ${w} inches wide, ${d} inches deep, ${h} inches high, shown alone: copy the bedside table that stands beside the bed in IMAGE 1 part for part. A simple cube that stands on the floor, with one flush drawer at the top that has a small recessed finger pull, and an open niche below. No legs and no extra shelf unless the one in IMAGE 1 has them.`,
+    words: (_, { bedside: { w, d, h } }, themed) => `A bedside table, ${w} inches wide, ${d} inches deep, ${h} inches high, shown alone: copy the bedside table that stands beside the bed in IMAGE 1 part for part. ${themed
+      ? 'Its materials, top, base or legs, edges, drawer and pull exactly as in IMAGE 1. No part that the one in IMAGE 1 does not have.'
+      : 'A simple cube that stands on the floor, with one flush drawer at the top that has a small recessed finger pull, and an open niche below. No legs and no extra shelf unless the one in IMAGE 1 has them.'}`,
   },
   {
     key: 'study_table', label: 'Study table',
@@ -194,16 +199,22 @@ const DESIGN =
   // coffee tables a drawer they do not have (3 Dec 2026): a drawer or pull now comes only where THE PIECE names one.
   'This belongs to the same hotel room collection as the bed set in IMAGE 1 and must look as if the same factory made it in the same batch. Copy from IMAGE 1 exactly: the wood colour, its grain and its finish; the plain straight frame with square corners and slightly eased edges; ONLY where THE PIECE above names a drawer or a door, the drawer front and its pull exactly as on the bedside table; and, ONLY on a seat, a back or loose cushions, the upholstery material and colour of the headboard. Every drawer front, door, top, shelf, leg and frame is wood. Never add a drawer, door, pull, slot or cut-out that THE PIECE does not name: a chair, bench, sofa, rack or table without a named drawer has none. No metal lines, no inlays, no knobs and no other handles. Do not invent carving, mouldings, visible screws or metal legs. It must be furniture a factory can build in solid wood and veneered plywood.'
 
+// Owner, 4 Dec 2026: "New collection means new product range has to be made with respect to new bed design ... should
+// not be same for all collections." With a theme, IMAGE 1 gives the wood and the upholstery, the theme gives the style;
+// THE PIECE still gives every count, opening and named part (tuned on paid pictures), but no longer the style.
+const THEMED_DESIGN = (theme: string) =>
+  `This belongs to the same hotel room collection as the bed set in IMAGE 1 and must look as if the same factory made it in the same batch. Copy from IMAGE 1 exactly the wood colour, its grain and its finish, and, ONLY on a seat, a back or loose cushions, the upholstery material and colour of the headboard. Design everything else from the COLLECTION THEME below, so the piece is plainly of the same family as this bed and its bedside tables: its legs or base, edges, tops, pulls and any second material. Where THE PIECE names a style of leg, frame or edge (for example straight square legs), the THEME decides instead; every count, size, opening and part THE PIECE names stays, and so does any material it names (such as a marble top). Tables, cabinets, the wardrobe and racks are never upholstered. Never add a drawer, door, pull, slot or cut-out that THE PIECE does not name. No logo and no decoration the theme does not ask for. It must be furniture a factory can build. COLLECTION THEME: ${theme}`
+
 /**
  * A room piece, made from the LOCKED bed. The images sent with it are: the locked bed picture, then a photograph
- * of the real bed when there is one, then the piece's size guide LAST.
+ * of the real bed when there is one, then the piece's size guide LAST. Without a theme the words are the tested ones.
  */
-export function piecePrompt(piece: Piece, headboard: Headboard, hasPhoto: boolean, sizes: Sizes): string {
+export function piecePrompt(piece: Piece, headboard: Headboard, hasPhoto: boolean, sizes: Sizes, theme: string | null = null): string {
   const guide = hasPhoto ? 3 : 2
   return [
     piece.bedSet ? `Create a professional studio catalogue photograph of ONE twin hotel bed set. ${SHOT}` : PIECE_SHOT,
-    `THE PIECE: ${piece.words(headboard, sizes)}`,
-    `DESIGN: ${DESIGN}`,
+    `THE PIECE: ${piece.words(headboard, sizes, !!theme)}`,
+    `DESIGN: ${theme ? THEMED_DESIGN(theme) : DESIGN}`,
     hasPhoto ? 'IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; ignore its surroundings and its camera angle.' : '',
     `SIZE: IMAGE ${guide} is a grey block model with the true proportions${piece.bedSet ? ', the layout and the camera angle' : ''}: match its overall width to depth to height relationship. It shows the outer size only, not the design. Do not show any grey blocks.`,
   ].filter(Boolean).join(' ')
