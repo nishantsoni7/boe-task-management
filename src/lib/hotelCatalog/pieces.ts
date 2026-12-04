@@ -9,7 +9,7 @@
 // models and the words are exactly the ones tested on paid pictures (3 Dec 2026); a test holds them to that.
 
 import { BED_PIECE, SHOT } from './catalog'
-import { briefLine, briefLook, CRAFT, SEATING, WALL_HUNG } from './library'
+import { briefLine, briefLook, CRAFT, MOTIF_IN_WOOD, SEATING, WALL_HUNG } from './library'
 import { BED_CAMERA, bedKingBoxes, pieceCamera, type Box, type Camera, type Headboard } from './sizeGuide'
 import type { Sizes } from './sizes'
 
@@ -240,7 +240,7 @@ const SEATED_DESIGN = (look: string | null, own: string) =>
 // Owner, 5 Dec 2026: the coffee tables and the TV unit take a family too, and then every other table and cabinet. Like a seat, THE PIECE then gives only what
 // it must have (size, storage, no drawer) and the brief line draws the rest; unlike a seat, nothing is upholstered.
 const CASE_DESIGN = (look: string | null, own: string) =>
-  `This belongs to the same hotel room collection as the bed set in IMAGE 1 and must look as if the same factory made it in the same batch. Copy from IMAGE 1 exactly the wood colour, its grain and its finish. THE PIECE above gives its size and the parts it must have, and every count, opening and part it names stays; build its form, base or legs, ends, edges and fronts from THIS PIECE'S DESIGN below. PROPORTION FIRST: a well-proportioned, real piece of its own type with its lines aligned. LIGHT AND SLIM: a thin top and as little wood as the design needs, never heavy or chunky; any panel, block or drum base is set well in under the top. It is never upholstered, and it has stone only where THE PIECE allows it and THIS PIECE'S DESIGN names it.${look ? ' Its wood colour and finish follow the COLLECTION LOOK.' : ''} Never add a drawer, door, pull, slot or cut-out that THE PIECE does not name. No logo and no decoration the design does not ask for. It must be furniture a factory can build and sturdy enough for a hotel. ${CRAFT} THIS PIECE'S DESIGN: ${own}${look ? ` COLLECTION LOOK: ${look}` : ''}`
+  `This belongs to the same hotel room collection as the bed set in IMAGE 1 and must look as if the same factory made it in the same batch. Copy from IMAGE 1 exactly the wood colour, its grain and its finish. THE PIECE above gives its size and the parts it must have, and every count, opening and part it names stays; build its form, base or legs, ends, edges and fronts from THIS PIECE'S DESIGN below. PROPORTION FIRST: a well-proportioned, real piece of its own type with its lines aligned. LIGHT AND SLIM: a thin top and as little wood as the design needs, never heavy or chunky; any panel, block or drum base is set well in under the top. It is never upholstered, and it has stone only where THE PIECE allows it and THIS PIECE'S DESIGN names it. ${MOTIF_IN_WOOD}${look ? ' Its wood colour and finish follow the COLLECTION LOOK.' : ''} Never add a drawer, door, pull, slot or cut-out that THE PIECE does not name. No logo and no decoration the design does not ask for. It must be furniture a factory can build and sturdy enough for a hotel. ${CRAFT} THIS PIECE'S DESIGN: ${own}${look ? ` COLLECTION LOOK: ${look}` : ''}`
 
 /**
  * A room piece, made from the LOCKED bed. The images sent with it are: the locked bed picture, then a photograph
