@@ -306,3 +306,12 @@ export const COMMON_THREAD = 'COMMON THREAD, NOT A COPY: every piece shares the 
 
 /** A grid, channel or tuft taken from the bed's upholstery is cut into wood; the TV unit came back with padded leather squares. */
 export const MOTIF_IN_WOOD = 'A detail taken from the bed\'s upholstery (channels, tufting, buttons or a grid of squares) is cut into the wood or veneer as shallow grooves, never padded and never covered in leather or fabric.'
+
+/**
+ * The picture model draws what it reads: naming a grid in every piece's words put a grid on a pantry whose line said
+ * plain (5 Dec 2026 retest). So the wood rule goes into a piece's picture words only when its own line takes such a detail.
+ */
+export const motifRule = (own: string): string => /\b(grid|groove|channel|tuft|button)/i.test(own) ? MOTIF_IN_WOOD : ''
+
+/** A detail the look gives to other pieces stays off this one (the pantry took the bedside's and wardrobe's grid). */
+export const OWN_DETAILS_ONLY = 'Its fronts, pulls and details are only the ones THIS PIECE\'S DESIGN names; a detail the COLLECTION LOOK gives to other pieces stays off this one.'

@@ -14,7 +14,7 @@ import {
 } from './catalog'
 import { briefInstruction, cleanBrief } from './theme'
 import {
-  BRIEF_LABELS, BUDGET, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
+  BRIEF_LABELS, BUDGET, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
 import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
@@ -738,8 +738,12 @@ test('a common thread, not the motif on every piece; upholstery motifs are cut i
   assert.ok(text.includes(COMMON_THREAD) && text.includes(MOTIF_IN_WOOD))
   assert.match(COMMON_THREAD, /used in full on at most three tables and cabinets/)
   assert.match(COMMON_THREAD, /Built-in lights only when the bed has one, and then on at most two other pieces/)
-  for (const key of TABLE_FAMILY_PIECES) assert.ok(piecePrompt(pieceOf(key)!, 'wide', true, D, BRIEF).includes(MOTIF_IN_WOOD), key)
-  assert.ok(bedPrompt(1, 'wide', D, BRIEF).includes(MOTIF_IN_WOOD), 'the bedside tables too')
+  // Only a piece whose own line takes an upholstery detail is told how to cut it; every case keeps to its own details.
+  const grooved = BRIEF.replace(/^Wardrobe.*$/m, 'Wardrobe [W3]: walnut doors with the headboard grid routed as shallow grooves.')
+  assert.ok(piecePrompt(pieceOf('wardrobe')!, 'wide', true, D, grooved).includes(MOTIF_IN_WOOD), 'a grooved line gets the wood rule')
+  assert.ok(!piecePrompt(pieceOf('luggage_rack')!, 'wide', true, D, grooved).includes(MOTIF_IN_WOOD), 'a plain line never reads about a grid')
+  for (const key of TABLE_FAMILY_PIECES) assert.ok(piecePrompt(pieceOf(key)!, 'wide', true, D, BRIEF).includes(OWN_DETAILS_ONLY), key)
+  assert.ok(bedPrompt(1, 'wide', D, BRIEF.replace(/^Bedside table.*$/m, 'Bedside table [N2]: a walnut case with a channel-grooved drawer.')).includes(MOTIF_IN_WOOD), 'the bedside tables too')
   assert.ok(!bedPrompt(1, 'wide', D, THEME_TEXT).includes(MOTIF_IN_WOOD), 'a plain theme of before keeps its words')
   const src = read('src/app/image-editor/catalog/[id]/page.tsx')
   assert.match(src, /const ownLine = room \|\| isBed \? null : briefLine\(collection\?\.designTheme \?\? null, piece\.key\)/)
