@@ -44,7 +44,7 @@ API routes: `/api/tasks/[id]/copy` (POST, admin-only Copy & Assign), `/api/tasks
 `task_management.use_follow_ups`, explicit grant only (no admin branch), granted to the owner account; hidden under View As. "Add to follow-up" sits on Task Detail and the preview drawer (not on
 quotation requests) and links the task, whose live status the card shows; the task is never changed. Tables `follow_up_people` (a BOE user or a typed name), `follow_up_items`, `follow_up_notes`:
 owner-only RLS through `follow_ups_open()`, no DELETE grant. Browser client, no API route, no notification. Code: `src/lib/followUps`, `src/components/followUps`. Test: `src/lib/followUps/followUps.test.ts`.
-Adding (3 Dec, no SQL): each box has its own add line; a box is started from a one-tap name or the type-ahead (`PersonSearch`, also used for Move and Add to follow-up). Boxes are ranked on opening and then hold their places; an empty box stays (no delete or rename grant).
+Adding (3 Dec, no SQL): each box has its own add line; a box is started from a one-tap name or the type-ahead (`PersonSearch`, also used for Move and Add to follow-up). Boxes are ranked on opening and then hold their places; an empty box stays (no delete or rename grant). Names row (4 Dec, no SQL): the 10 people with the most points (done ones count, deleted ones do not), ties in the owner's starting order (`STARTERS`, first names) and then by name (`rankFavourites`); a person who has a box stays in the row and a tap puts the cursor in that box; ranked when the page opens.
 
 ## 4. Database
 
