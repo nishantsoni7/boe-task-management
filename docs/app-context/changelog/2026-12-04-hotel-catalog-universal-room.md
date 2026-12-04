@@ -1,0 +1,6 @@
+# 2026-12-04 — Hotel Catalog: one universal room in place of Business hotel and Resort (no SQL)
+
+- **Why.** Owner, 4 Dec 2026: "we'll be generating one image only. We'll not be generating different images for business hotels and resorts ... because creating different images for different categories is a difficult job, and putting it up in a catalog is even more difficult".
+- **What.** `src/lib/hotelCatalog/rooms.ts`: one look (`LOOK`) for a premium hotel room that suits a city hotel and a resort alike (honed warm-beige stone floor, large taupe rug, full-height window with sheer curtains and green trees outside, recessed lights, no ceiling fan, a potted plant, one small abstract print). Two room pictures instead of four: `room_hero` "Bed (featured)" and `room_entrance` "Entrance side"; the cameras, light and furniture places are unchanged. The old look keys no longer show (rows kept). PDF cover: the locked bed hero. Page and PDF route comments updated.
+- **Tests.** `src/lib/hotelCatalog/hotelCatalog.test.ts`, `sizes.test.ts` (54 pass), `src/lib/imageCredits/imageCredits.test.ts` (19 pass); eslint clean; type check of the catalog page and routes clean.
+- **Not checked.** The universal room words were not run on a paid picture. Not seen in a browser.

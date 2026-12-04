@@ -220,8 +220,8 @@ test('a change to a room piece names the piece, and uses the bed for colour only
 // ── The room pictures (step 3) ──────────────────────────────────────────────────────────────────────────────
 const ALL_LOCKED = new Set(PIECES.map(p => p.key))
 
-test('four room pictures: two looks, a bed hero and an entrance side, Resort first, each with a key the pictures table accepts', () => {
-  assert.deepEqual(ROOMS.map(r => `${r.look}/${r.view}`), ['resort/hero', 'resort/entrance', 'business/hero', 'business/entrance'])
+test('two room pictures of one universal room: the bed hero, then the entrance side, each with a key the pictures table accepts', () => {
+  assert.deepEqual(ROOMS.map(r => `${r.key}/${r.view}`), ['room_hero/hero', 'room_entrance/entrance'])
   for (const r of ROOMS) {
     assert.match(r.key, /^[a-z0-9_]{1,40}$/)
     // A room key must never be mistaken for a piece of furniture, or the other way round.
@@ -230,7 +230,8 @@ test('four room pictures: two looks, a bed hero and an entrance side, Resort fir
   for (const p of PIECES) assert.equal(roomOf(p.key), undefined, p.key)
   for (const bad of ['', 'room', 'constructor', 3, null, undefined]) assert.equal(roomOf(bad), undefined, String(bad))
   // Owner, 4 Dec 2026: start fresh. The earlier bed wall and TV wall pictures must not come back.
-  for (const old of ['room_business_bed', 'room_business_tv', 'room_resort_bed', 'room_resort_tv']) assert.equal(roomOf(old), undefined, old)
+  // Owner, the same day: one universal room in place of the Business hotel and Resort looks.
+  for (const old of ['room_business_bed', 'room_business_tv', 'room_resort_bed', 'room_resort_tv', 'room_resort_hero', 'room_resort_entrance', 'room_business_hero', 'room_business_entrance']) assert.equal(roomOf(old), undefined, old)
 })
 
 test('between the two views every piece of furniture appears in a room', () => {
@@ -262,18 +263,20 @@ test('a room is refused in plain words until what it is built around is locked',
 })
 
 test('the room words number the pictures in the order they are sent, with each piece’s true size and its wall', () => {
-  const [resortHero, resortEntrance, businessHero] = ROOMS
-  const pieces = roomPieces(businessHero, 'king', new Set([BED_PIECE, 'bench', 'lounge_chair']))
-  const hero = roomPrompt(businessHero, pieces, () => D)
+  const [heroRoom, entranceRoom] = ROOMS
+  const pieces = roomPieces(heroRoom, 'king', new Set([BED_PIECE, 'bench', 'lounge_chair']))
+  const hero = roomPrompt(heroRoom, pieces, () => D)
   assert.match(hero, /exactly these 3 furniture pieces and NO other furniture/)
   assert.match(hero, /IMAGE 1 is the king bed set .*headboard centred against the BED WALL and its foot pointing straight at the TV WALL, made up exactly as in IMAGE 1\. IMAGE 2 is the bench \(60 inches wide, 18 deep and 18 high\) and it stands at the foot of the bed.* IMAGE 3 is the lounge chair \(/)
   assert.doesNotMatch(hero, /IMAGE 4|study table \(/)
-  assert.match(hero, /business hotel/)
+  // One universal room for city hotels and resorts alike: nothing in it says city or beach.
+  assert.match(hero, /styled to suit a city hotel and a resort alike/)
+  assert.match(hero, /honed warm-beige stone tiles.*green trees outside/)
   assert.match(hero, /hero photograph of the bed set for the cover of a furniture catalog, a two-point three-quarter view/)
   assert.match(hero, /the bed set fills about 60 percent of the picture/)
   assert.match(hero, /Warm golden late-afternoon sunlight/)
-  const entrance = roomPrompt(resortEntrance, roomPieces(resortEntrance, 'king', ALL_LOCKED), () => D)
-  assert.match(entrance, /beach resort/)
+  const entrance = roomPrompt(entranceRoom, roomPieces(entranceRoom, 'king', ALL_LOCKED), () => D)
+  for (const p of [hero, entrance]) assert.doesNotMatch(p, /business hotel|beach|sea-view|skyline|carpet|jute|palm/i)
   assert.match(entrance, /IMAGE 2 is the tv unit \(48 inches wide, 16 deep and 18 high\) and it stands on the TV WALL, exactly opposite the foot of the bed/)
   // Owner, 4 Dec 2026: his own layout and view, from the window end toward the entrance.
   assert.match(entrance, /stands at the WINDOW END, a little to the TV WALL side.*looks along the room toward the ENTRANCE WALL/)
@@ -285,24 +288,15 @@ test('the room words number the pictures in the order they are sent, with each p
   assert.doesNotMatch(hero, /entry corridor/)
   // The TV wall is named nearest the camera first, and only with the pieces that are in the picture.
   assert.match(entrance, /Along the TV WALL, nearest the camera first: the study table and chair, then the TV unit, then the wardrobe inside the entry corridor./)
-  const two = roomPrompt(resortEntrance, roomPieces(resortEntrance, 'king', new Set([BED_PIECE, 'tv_unit', 'study_table'])), () => D)
+  const two = roomPrompt(entranceRoom, roomPieces(entranceRoom, 'king', new Set([BED_PIECE, 'tv_unit', 'study_table'])), () => D)
   assert.match(two, /nearest the camera first: the study table, then the TV unit./)
-  assert.doesNotMatch(roomPrompt(resortEntrance, [BED_PIECE, 'tv_unit'], () => D), /nearest the camera first/)
+  assert.doesNotMatch(roomPrompt(entranceRoom, [BED_PIECE, 'tv_unit'], () => D), /nearest the camera first/)
   assert.doesNotMatch(hero, /nearest the camera first/)
-  assert.match(roomPrompt(resortHero, [BED_PIECE], () => D), /exactly these one furniture piece and NO other furniture/)
+  assert.match(roomPrompt(heroRoom, [BED_PIECE], () => D), /exactly these one furniture piece and NO other furniture/)
   assert.match(entrance, /not a 3D render and not a furniture showroom\. No people, no text, no logo, no watermark/)
 })
 
-test('both looks use the same camera and the same furniture lines, so only the room differs', () => {
-  const furniture = (p: string) => p.slice(p.indexOf('Furnish the room'), p.indexOf('THE ROOM:'))
-  const camera = (p: string) => p.slice(p.indexOf('THE CAMERA:'), p.indexOf('. About a'))
-  for (const [resort, business] of [[ROOMS[0], ROOMS[2]], [ROOMS[1], ROOMS[3]]]) {
-    const pieces = roomPieces(resort, 'king', ALL_LOCKED)
-    const a = roomPrompt(resort, pieces, () => D), b = roomPrompt(business, pieces, () => D)
-    assert.equal(furniture(a), furniture(b))
-    assert.equal(camera(a), camera(b))
-    assert.notEqual(a, b)
-  }
+test('a room picture changes in one sentence, with ready-made changes', () => {
   assert.match(roomChangePrompt('  remove the floor lamp '), /Make ONLY this change to it: remove the floor lamp\. Keep everything else exactly/)
   for (const chip of ROOM_CHANGE_CHIPS) assert.equal(instructionProblem(chip), null, chip)
   // The bed in a room is now the real locked bed, so the chip that removed an invented one is gone.
