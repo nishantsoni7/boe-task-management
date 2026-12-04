@@ -9,6 +9,7 @@
 // models and the words are exactly the ones tested on paid pictures (3 Dec 2026); a test holds them to that.
 
 import { BED_PIECE, SHOT } from './catalog'
+import { briefLine, briefLook } from './library'
 import { BED_CAMERA, bedKingBoxes, pieceCamera, type Box, type Camera, type Headboard } from './sizeGuide'
 import type { Sizes } from './sizes'
 
@@ -25,7 +26,15 @@ export type Piece = {
    * `themed`: the collection has a design theme, which decides the style (only the bedside table's words differ).
    */
   words: (headboard: Headboard, sizes: Sizes, themed?: boolean) => string
+  /**
+   * Seating only: what the piece must have (size, seat height, arms, no drawer) and nothing about its design. Used
+   * instead of `words` when the collection's range brief has a line for it (owner, 4 Dec 2026: the tuned chair words
+   * drew the same chair in every collection).
+   */
+  must?: (sizes: Sizes) => string
 }
+
+const SEAT_GUIDE = 'The block model shows the outer size and the seat height only, not the design.'
 
 const legs = (w: number, d: number, h: number, t = 2): Box[] => [
   [1, 1, 0, t, t, h], [w - 1 - t, 1, 0, t, t, h], [1, d - 1 - t, 0, t, t, h], [w - 1 - t, d - 1 - t, 0, t, t, h],
@@ -82,6 +91,7 @@ export const PIECES: readonly Piece[] = [
       [0, 0, 0, 2, 2, seat - 4], [w - 2, 0, 0, 2, 2, seat - 4], [0, d - 2, 0, 2, 2, seat - 4], [w - 2, d - 2, 0, 2, 2, seat - 4],
     ],
     words: (_, { study_chair: { w, d, h, seat } }) => `A hotel study chair with a seat height of ${seat} inches, about ${w} inches wide, ${d} inches deep and ${h} inches high. A solid-wood frame with no arms. Four solid-wood legs that TAPER gently from about 1.75 inches square under the seat to about 1.1 inches at the floor, tapered on the two inside faces only so the outside faces stay straight and vertical, with eased edges and a small chamfer at each foot. The back legs continue straight up as the two side posts of the back and lean back very slightly. Not boxy, not turned, no carving. A fixed upholstered seat pad. The slightly reclined back is a solid-wood frame (the two side posts and a top rail) around a flat upholstered panel set inside it: the top rail has a slim open hand-hold slot cut right through it, and seen from behind the panel sits within the frame, so the wood frame shows all round it. The panel is plain, with no buttons, no piping and no stitching lines. No drawer, no pull and no slot anywhere: under the seat is only the plain frame. The block model shows the outer size and the seat height only.`,
+    must: ({ study_chair: { w, d, h, seat } }) => `A hotel study chair (desk chair) for the study table, with a seat height of ${seat} inches, about ${w} inches wide, ${d} inches deep and ${h} inches high. No arms, or only low arms that slide under a desk. No drawer and no pull. ${SEAT_GUIDE}`,
   },
   {
     key: 'wardrobe', label: 'Wardrobe',
@@ -95,6 +105,7 @@ export const PIECES: readonly Piece[] = [
       [0, 0, 0, 3, d, seat + 6], [w - 3, 0, 0, 3, d, seat + 6],
     ],
     words: (_, { lounge_chair: { w, d, h, seat } }) => `A hotel lounge chair with a seat height of ${seat} inches, about ${w} inches wide, ${d} inches deep and ${h} inches high. An exposed solid-wood frame, four straight square legs with eased edges, and open sides with a flat wooden armrest on each side. A thick loose seat cushion and a loose back cushion with neat piped edges. No drawer and no pull. The block model shows the outer size and the seat height only; the arms are open frames, not solid slabs.`,
+    must: ({ lounge_chair: { w, d, h, seat } }) => `A hotel lounge chair (armchair) with a seat height of ${seat} inches, about ${w} inches wide, ${d} inches deep and ${h} inches high, with arms or wrapped sides to rest the arms on. No drawer and no pull. ${SEAT_GUIDE}`,
   },
   {
     key: 'coffee_table', label: 'Coffee table',
@@ -123,6 +134,7 @@ export const PIECES: readonly Piece[] = [
     key: 'bench', label: 'Bench',
     boxes: (_, { bench: { w, d, h } }) => [[0, 0, h - 4, w, d, 4], ...legs(w, d, h - 4)],
     words: (_, { bench: { w, d, h } }) => `A hotel bed-end bench, ${w} inches wide, ${d} inches deep, ${h} inches high. A solid-wood frame with four straight square legs with eased edges and a slim apron, and a fixed upholstered seat pad about 4 inches thick across the whole top. No back, no arms, no drawer and no pull.`,
+    must: ({ bench: { w, d, h } }) => `A hotel bed-end bench for the foot of the bed, ${w} inches wide, ${d} inches deep and ${h} inches high, with an upholstered seat across the whole top. No back and no arms. No drawer and no pull. The block model shows the outer size only, not the design.`,
   },
   {
     key: 'luggage_rack', label: 'Luggage rack',
@@ -166,6 +178,7 @@ export const PIECES: readonly Piece[] = [
       [0, 0, 0, 5, d, seat + 7], [w - 5, 0, 0, 5, d, seat + 7],
     ],
     words: (_, { sofa: { w, d, h, seat } }) => `A hotel two-seater sofa, ${w} inches wide, about ${d} inches deep and ${h} inches high, with a seat height of ${seat} inches. An exposed solid-wood base frame on four short straight square legs, with an arm at each side. Two loose seat cushions and two loose back cushions with neat piped edges. No drawer and no pull in the base, no scatter cushions. The block model shows the outer size and the seat height only.`,
+    must: ({ sofa: { w, d, h, seat } }) => `A hotel two-seater sofa for two people, ${w} inches wide, about ${d} inches deep and ${h} inches high, with a seat height of ${seat} inches and an arm at each side. No drawer and no pull, no scatter cushions. ${SEAT_GUIDE}`,
   },
 ]
 
@@ -205,16 +218,26 @@ const DESIGN =
 const THEMED_DESIGN = (theme: string) =>
   `This belongs to the same hotel room collection as the bed set in IMAGE 1 and must look as if the same factory made it in the same batch. Copy from IMAGE 1 exactly the wood colour, its grain and its finish, and, ONLY on a seat, a back or loose cushions, the upholstery material and colour of the headboard. Design everything else from the COLLECTION THEME below, so the piece is plainly of the same family as this bed and its bedside tables: its legs or base, edges, tops, pulls and any second material. Where THE PIECE names a style of leg, frame or edge (for example straight square legs), the THEME decides instead; every count, size, opening and part THE PIECE names stays, and so does any material it names (such as a marble top). Tables, cabinets, the wardrobe and racks are never upholstered. Never add a drawer, door, pull, slot or cut-out that THE PIECE does not name. No logo and no decoration the theme does not ask for. It must be furniture a factory can build. COLLECTION THEME: ${theme}`
 
+// Owner, 4 Dec 2026: the study chair still came back as Trial 1's chair, because its tuned words describe a whole chair.
+// When the range brief gives a seat its own design, THE PIECE says only what it must have and the brief draws the rest.
+const SEATED_DESIGN = (look: string | null, own: string) =>
+  `This belongs to the same hotel room collection as the bed set in IMAGE 1 and must look as if the same factory made it in the same batch. Copy from IMAGE 1 exactly the wood colour, its grain and its finish, and the upholstery material and colour of the headboard for every upholstered part. THE PIECE above gives only its size and what it must have; build its whole design from THIS PIECE'S DESIGN below: its form, its frame, base and legs, how much of it is upholstered, its stitching, its arms and its back.${look ? ' Its wood details, edges and any second material follow the COLLECTION LOOK.' : ''} Never add a drawer or a pull. No logo and no decoration the design does not ask for. It must be furniture a factory can build and sturdy enough for a hotel. THIS PIECE'S DESIGN: ${own}${look ? ` COLLECTION LOOK: ${look}` : ''}`
+
 /**
  * A room piece, made from the LOCKED bed. The images sent with it are: the locked bed picture, then a photograph
- * of the real bed when there is one, then the piece's size guide LAST. Without a theme the words are the tested ones.
+ * of the real bed when there is one, then the piece's size guide LAST. Without a theme the words are the tested ones;
+ * with a plain theme of before (no brief lines) they are exactly the words of 4 Dec 2026.
  */
-export function piecePrompt(piece: Piece, headboard: Headboard, hasPhoto: boolean, sizes: Sizes, theme: string | null = null): string {
+export function piecePrompt(piece: Piece, headboard: Headboard, hasPhoto: boolean, sizes: Sizes, brief: string | null = null): string {
   const guide = hasPhoto ? 3 : 2
+  const look = briefLook(brief)
+  const own = briefLine(brief, piece.key)
+  const seated = !!(own && piece.must)
+  const theme = [look, own && `THIS PIECE: ${own}`].filter(Boolean).join(' ') || null
   return [
     piece.bedSet ? `Create a professional studio catalogue photograph of ONE twin hotel bed set. ${SHOT}` : PIECE_SHOT,
-    `THE PIECE: ${piece.words(headboard, sizes, !!theme)}`,
-    `DESIGN: ${theme ? THEMED_DESIGN(theme) : DESIGN}`,
+    `THE PIECE: ${seated ? piece.must!(sizes) : piece.words(headboard, sizes, !!theme)}`,
+    `DESIGN: ${seated ? SEATED_DESIGN(look, own!) : theme ? THEMED_DESIGN(theme) : DESIGN}`,
     hasPhoto ? 'IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; ignore its surroundings and its camera angle.' : '',
     `SIZE: IMAGE ${guide} is a grey block model with the true proportions${piece.bedSet ? ', the layout and the camera angle' : ''}: match its overall width to depth to height relationship. It shows the outer size only, not the design. Do not show any grey blocks.`,
   ].filter(Boolean).join(' ')

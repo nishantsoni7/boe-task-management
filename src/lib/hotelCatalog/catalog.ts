@@ -1,10 +1,11 @@
 // Hotel Catalog: the fixed words sent to the picture model, the limits, and the shapes the screens read.
-// Client-safe and pure (type imports only): the screens, the routes and the tests share it.
+// Client-safe and pure (pure imports only): the screens, the routes and the tests share it.
 //
 // WHY THE WORDS ARE FIXED HERE: staff never write a prompt. Every bed is asked for with the same text, the same
 // camera, the same light and the same linen, so the only things that differ between two collections are the
 // photographs of the real bed. That is what keeps a catalog looking like one catalog.
 
+import { briefLine, briefLook } from './library'
 import type { Headboard } from './sizeGuide'
 import type { Sizes } from './sizes'
 
@@ -16,8 +17,8 @@ export const MAX_NAME = 80
 export const MAX_INSTRUCTION = 600
 /** The finish line typed for the catalog PDF. */
 export const MAX_FINISH = 160
-/** A collection's design theme (the database allows 1500). */
-export const MAX_THEME = 1200
+/** A collection's range brief, or a plain design theme of before (the database allows 6000). */
+export const MAX_THEME = 5000
 /** A reference photograph as the browser sends it (already shrunk). Under the host's 4.5 MB request ceiling. */
 export const MAX_REFERENCE_BYTES = 4 * 1024 * 1024
 
@@ -109,8 +110,11 @@ export const SHOT =
  * With a design theme the bedside tables are designed from it, not the plain cube every collection got before
  * 4 Dec 2026 (owner: each collection needs its own range). Without one the words are exactly the tested ones.
  */
-export function bedPrompt(referenceCount: number, headboard: Headboard, sizes: Sizes, theme: string | null = null): string {
+export function bedPrompt(referenceCount: number, headboard: Headboard, sizes: Sizes, brief: string | null = null): string {
   const { bed_king: m, bedside: b } = sizes
+  // A range brief gives its shared look and the bedside table's own line; a plain theme of before is used whole.
+  const own = briefLine(brief, 'bedside')
+  const theme = [briefLook(brief), own && `The bedside table: ${own}`].filter(Boolean).join(' ') || null
   const photos = referenceCount === 1
     ? 'IMAGE 1 is a factory photograph'
     : `IMAGES 1 to ${referenceCount} are factory photographs`

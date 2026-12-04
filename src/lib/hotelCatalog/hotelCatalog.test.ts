@@ -12,7 +12,11 @@ import {
   BED_PIECE, bedPrompt, changePrompt, CHANGE_CHIPS, instructionProblem, MAX_INSTRUCTION, MAX_NAME, nameProblem,
   MAX_THEME, PIECE_CHANGE_CHIPS, picturePath, themeProblem, UUID,
 } from './catalog'
-import { cleanTheme, THEME_INSTRUCTION } from './theme'
+import { briefInstruction, cleanBrief } from './theme'
+import {
+  briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
+  LIBRARY, SEATING, type Family, type SeatingKey,
+} from './library'
 import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
 import { DEFAULT_SIZES as D } from './sizes'
 import { PLACES, ROOM_CHANGE_CHIPS, roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, ROOMS, TWIN_PIECE } from './rooms'
@@ -461,15 +465,14 @@ test('with a design theme every piece keeps its parts but takes its style from t
   assert.match(bedside.words('wide', D, true), /copy the bedside table that stands beside the bed in IMAGE 1 part for part/)
 })
 
-test('a typed theme is checked, and the written one is tidied to one paragraph within the limit', () => {
+test('a typed brief is checked, and a written one is tidied line by line within the limit', () => {
   assert.equal(themeProblem(''), null)
   assert.equal(themeProblem(THEME_TEXT), null)
-  assert.match(themeProblem('x'.repeat(MAX_THEME + 1))!, /under 1200/)
+  assert.match(themeProblem('x'.repeat(MAX_THEME + 1))!, /under 5000/)
   assert.match(themeProblem(5)!, /could not be read/)
-  assert.equal(cleanTheme('Design theme:  Walnut.\n\nMarble   tops. '), 'Walnut. Marble tops.')
-  const long = cleanTheme('A sentence that is long enough. '.repeat(60))
-  assert.ok(long.length <= MAX_THEME && long.endsWith('.'))
-  assert.match(THEME_INSTRUCTION, /never into upholstery/)
+  assert.equal(cleanBrief('**LOOK:**  Walnut   flutes.\r\n\r\n- Study chair [C]:  a   tub. '), 'LOOK: Walnut flutes.\nStudy chair [C]: a tub.')
+  const long = cleanBrief(`${'A line that is long enough to count. '.repeat(20)}\n`.repeat(20))
+  assert.ok(long.length <= MAX_THEME && long.endsWith('count.'), 'whole lines only')
 })
 
 test('the theme is written from the photographs only, costs no picture credits, and its column is closed to browsers', () => {
@@ -482,5 +485,112 @@ test('the theme is written from the photographs only, costs no picture credits, 
   const sql = read('supabase/migrations/20270911000000_hotel_catalog_design_theme.sql')
   assert.match(sql, /add column if not exists design_theme text\s+check \(design_theme is null or length\(design_theme\) between 1 and 1500\)/)
   assert.doesNotMatch(sql, /create policy|grant /i)
-  assert.ok(MAX_THEME <= 1500)
+  const wider = read('supabase/migrations/20270912000000_hotel_catalog_range_brief.sql')
+  assert.match(wider, /drop constraint if exists hotel_catalog_collections_design_theme_check/)
+  assert.match(wider, /add constraint hotel_catalog_collections_design_theme_check\s+check \(design_theme is null or length\(design_theme\) between 1 and 6000\)/)
+  assert.doesNotMatch(wider, /create policy|grant |update public|delete from/i)
+  assert.ok(MAX_THEME <= 6000)
+})
+
+// Owner, 4 Dec 2026: the study chair came back as Trial 1's chair. "Not more than 20% of the design elements" from an
+// earlier collection; seating varies the most. The brief gives each piece its own line, seating names a library family.
+const familyLine = (key: SeatingKey, code: string) => `${{ study_chair: 'Study chair', lounge_chair: 'Lounge chair', sofa: 'Sofa', bench: 'Bench' }[key]} [${code}]: a ${key} line.`
+const BRIEF = [
+  'LOOK: Walnut with vertical flutes from the headboard channels; travertine tops; radiused edges; bronze bar pulls.',
+  'Bedside table: fluted walnut drawer, travertine top, open niche, set-back plinth.',
+  'Study table: travertine top on squared tapered walnut legs, one fluted drawer.',
+  familyLine('study_chair', 'C'),
+  'Wardrobe: fluted walnut doors on a set-back plinth.',
+  familyLine('lounge_chair', 'L9'),
+  'Coffee table: low travertine top on walnut legs with a lower shelf.',
+  'Round coffee table: round travertine top on four round walnut legs.',
+  familyLine('bench', 'B3'),
+  'Luggage rack: walnut slats with a bronze-capped rail.',
+  'Pantry unit: travertine top with a walnut rim, fluted drawer.',
+  'TV unit: fluted walnut doors on tapered legs.',
+  familyLine('sofa', 'S3'),
+  'SHARED: the main wood is shared; everything else is new.',
+].join('\n')
+const ALL_CODES = LIBRARY
+
+test('a brief is read line by line; a plain theme of before has no lines and is its own look', () => {
+  assert.ok(isBrief(BRIEF))
+  assert.match(briefLook(BRIEF)!, /^Walnut with vertical flutes/)
+  assert.equal(briefLine(BRIEF, 'coffee_table'), 'low travertine top on walnut legs with a lower shelf.')
+  assert.equal(briefLine(BRIEF, 'coffee_table_round'), 'round travertine top on four round walnut legs.')
+  assert.equal(briefLine(BRIEF, 'study_chair'), 'a study_chair line.')
+  assert.equal(briefCode(BRIEF, 'study_chair'), 'C')
+  assert.equal(briefCode(BRIEF, 'lounge_chair'), 'L9')
+  assert.equal(briefCode(BRIEF, 'bed_twin'), null)
+  assert.equal(isBrief(THEME_TEXT), false)
+  assert.equal(briefLook(THEME_TEXT), THEME_TEXT)
+  assert.equal(briefLine(THEME_TEXT, 'study_chair'), null)
+  assert.equal(briefLook(null), null)
+  assert.deepEqual(briefProblems(BRIEF, ALL_CODES), [])
+})
+
+test('the library: every seating piece has families, the plain range is one of them, and a taken family is not offered again', () => {
+  for (const key of SEATING) {
+    const codes = LIBRARY[key].map(f => f.code)
+    assert.ok(codes.length >= 6, key)
+    assert.equal(new Set(codes).size, codes.length, `${key}: codes are unique`)
+    assert.ok(codes.includes(DEFAULT_FAMILY[key]), `${key}: the plain words are a family`)
+    assert.ok(LIBRARY[key].every(f => f.words.length > 40), key)
+  }
+  assert.deepEqual(familiesUsed(null), DEFAULT_FAMILY, 'a collection without a brief used the plain range')
+  assert.deepEqual(familiesUsed(THEME_TEXT), DEFAULT_FAMILY, 'so did a plain theme of before')
+  assert.equal(familiesUsed(BRIEF).study_chair, 'C')
+  const free = familiesFree('study_chair', [null, BRIEF])
+  const freeCodes = free.map(f => f.code)
+  assert.ok(!freeCodes.includes('E') && !freeCodes.includes('C') && freeCodes.includes('A'))
+  // Once every family is taken, all are offered again (the writer changes the oldest more).
+  const everyOne = LIBRARY.study_chair.map(f => `LOOK: x\nStudy chair [${f.code}]: y`)
+  assert.equal(familiesFree('study_chair', everyOne).length, LIBRARY.study_chair.length)
+  // The written answer is refused when it repeats a taken family or misses a line.
+  const allowed = { ...ALL_CODES, study_chair: free }
+  assert.deepEqual(briefProblems(BRIEF, allowed), ['the Study chair repeats family C'])
+  assert.ok(briefProblems(BRIEF.replace(/^Wardrobe:.*$/m, ''), ALL_CODES).includes('the Wardrobe line is missing'))
+  assert.ok(briefProblems(BRIEF.replace('Sofa [S3]', 'Sofa'), ALL_CODES).includes('the Sofa line names no family'))
+})
+
+test('with a brief, a seat says only what it must have and is designed from its own line; the rest keep their parts', () => {
+  for (const piece of ROOM_PIECES) {
+    const prompt = piecePrompt(piece, 'wide', true, D, BRIEF)
+    const own = briefLine(BRIEF, piece.key)
+    if ((SEATING as readonly string[]).includes(piece.key)) {
+      assert.ok(piece.must, `${piece.key} has must-have words`)
+      assert.ok(prompt.includes(`THE PIECE: ${piece.must!(D)}`), piece.key)
+      assert.ok(!prompt.includes(piece.words('wide', D)), `${piece.key}: the tuned design words are gone`)
+      assert.ok(prompt.includes(`THIS PIECE'S DESIGN: ${own}`), piece.key)
+      assert.ok(prompt.includes(`COLLECTION LOOK: ${briefLook(BRIEF)}`), piece.key)
+      assert.doesNotMatch(piece.must!(D), /solid-wood|hand-hold|piped|square legs|apron/, `${piece.key}: no design in the must-haves`)
+    } else {
+      assert.equal(piece.must, undefined, piece.key)
+      assert.ok(prompt.includes(`COLLECTION THEME: ${briefLook(BRIEF)}${own ? ` THIS PIECE: ${own}` : ''}`), piece.key)
+      if (piece.key !== 'bedside') assert.ok(prompt.includes(piece.words('wide', D)), `${piece.key}: its parts stay`)
+    }
+  }
+  assert.match(pieceOf('study_chair')!.must!(D), /No arms, or only low arms/)
+  assert.match(pieceOf('bench')!.must!(D), /No back and no arms/)
+  const bed = bedPrompt(1, 'wide', D, BRIEF)
+  assert.ok(bed.includes(`COLLECTION THEME (for the bedside tables only; the bed itself is copied from the photographs): ${briefLook(BRIEF)} The bedside table: ${briefLine(BRIEF, 'bedside')}`))
+  assert.doesNotMatch(bed, /Study chair|Wardrobe:/, 'the bed gets only its bedside line')
+  // A plain theme of before still gives exactly the words of 4 Dec 2026.
+  for (const piece of ROOM_PIECES) assert.ok(piecePrompt(piece, 'wide', true, D, THEME_TEXT).includes(`THE PIECE: ${piece.words('wide', D, true)}`), piece.key)
+})
+
+test('the writer is shown the other collections and only the families still free, and its answer is checked before saving', () => {
+  const free = Object.fromEntries(SEATING.map(k => [k, familiesFree(k, [null, BRIEF])])) as Record<SeatingKey, readonly Family[]>
+  const text = briefInstruction([{ name: 'Trial 2', brief: BRIEF }, { name: 'Trial 1', brief: null }], free)
+  assert.ok(text.includes('"Trial 2": LOOK: Walnut'))
+  assert.ok(text.includes(`"Trial 1": ${DEFAULT_RANGE}`))
+  assert.match(text, /at most two of the ten elements may be the same/)
+  assert.ok(!text.includes('[E] framed back panel') && !text.includes('[C] upholstered tub') && text.includes('[A] floating back cushion'))
+  assert.ok(text.includes('[L6] two-tone shell') && /\[L6\][^;]*needs metal work/.test(text))
+  for (const label of ['LOOK:', 'Bedside table:', 'Study chair [family code]:', 'Sofa [family code]:', 'SHARED:']) assert.ok(text.includes(label), label)
+  assert.ok(briefInstruction([], free).includes(`do not repeat them: ${DEFAULT_RANGE}`))
+  assert.ok(THEME.includes(".neq('id', id)"), 'every other collection, never itself')
+  assert.ok(THEME.includes('briefProblems(theme, free)'))
+  assert.ok(/if \(problems\.length\)[^]*return fail\(502/.test(THEME), 'an unusable answer is not saved')
+  assert.ok(THEME.indexOf('briefProblems(theme, free)') < THEME.indexOf('await save(svc, id, theme)'))
 })

@@ -3,7 +3,8 @@
 // Hotel Catalog, one collection: the king bed first, then the room pieces made from it.
 //
 //   1. add one to three photographs of the REAL bed
-//   1b. the design theme: AI writes it from the photographs (editable); the bedside tables and the pieces follow it
+//   1b. the design brief: AI writes one look and one line per piece from the photographs, never repeating another
+//       collection (editable); the bedside tables and the pieces follow it
 //   2. "Make the bed picture": the server sends the photographs and a size guide with fixed words (nobody prompts)
 //   3. "Change this": one sentence in plain words makes a new version; every version is kept
 //   4. an approver locks the version the factory can build
@@ -41,7 +42,7 @@ type Busy = 'photo' | 'theme' | 'make' | 'change' | 'lock' | 'unlock' | 'pdf' | 
 // with the page open behind a half-minute wait, people thought it had hung and kept pressing).
 const WAIT: Record<Exclude<Busy, null>, string> = {
   photo: 'Updating the photographs...',
-  theme: 'Writing the design theme from the photographs. This takes about half a minute.',
+  theme: 'Writing the design brief from the photographs and the other collections. This takes a minute or two.',
   make: 'Making the picture. This takes about half a minute.',
   change: 'Making the change. This takes about half a minute.',
   lock: 'Locking and making the 4K picture. This takes about half a minute.',
@@ -471,16 +472,16 @@ export default function HotelCatalogCollectionPage() {
 
                 {!room && (canGenerate || collection.designTheme) && (
                   <div className="boe-card" style={{ padding: 14 }}>
-                    <p style={heading}>{isBed ? '2. Design theme of this collection' : 'Design theme of this collection'}</p>
+                    <p style={heading}>{isBed ? '2. Design brief of this collection' : 'Design brief of this collection'}</p>
                     <p style={help}>
-                      The bedside tables and every room piece are designed from it, so this collection gets its own range.
+                      One look for the range and one line per piece, so this collection gets its own range and does not repeat another. Each chair, sofa and bench line names its design family in [ ].
                       {isBed ? ' Write it from the photographs, read it, change any word, then make the bed picture.' : ' A change applies to pictures made after it.'}
                     </p>
                     {canGenerate ? (
                       <>
                         <textarea
-                          className="boe-input" rows={6} maxLength={MAX_THEME} value={themeDraft ?? collection.designTheme ?? ''}
-                          placeholder="For example: walnut with a white marble top; slim tapered legs that echo the bed's wings; rounded edges; a slim brass pull."
+                          className="boe-input" rows={14} maxLength={MAX_THEME} value={themeDraft ?? collection.designTheme ?? ''}
+                          placeholder={'LOOK: ...\nBedside table: ...\nStudy chair [C]: ...'}
                           style={{ width: '100%', resize: 'vertical' }}
                           onChange={e => setThemeDraft(e.target.value)}
                         />
@@ -493,15 +494,15 @@ export default function HotelCatalogCollectionPage() {
                           </button>
                           {themeDraft !== null && themeDraft.trim() !== (collection.designTheme ?? '') && (
                             <button className="boe-btn boe-btn-primary" disabled={busy !== null} onClick={() => void saveTheme(themeDraft)}>
-                              Save the theme
+                              Save the brief
                             </button>
                           )}
                         </div>
                         {references.length === 0 && <p style={{ ...help, margin: '8px 0 0' }}>Add a photograph of the real bed first.</p>}
-                        {!collection.designTheme && <p style={{ ...help, margin: '8px 0 0' }}>No theme yet: the pieces get the plain standard design.</p>}
+                        {!collection.designTheme && <p style={{ ...help, margin: '8px 0 0' }}>No brief yet: the pieces get the plain standard design.</p>}
                       </>
                     ) : (
-                      <p style={{ ...help, margin: 0, color: colors.primary }}>{collection.designTheme}</p>
+                      <p style={{ ...help, margin: 0, color: colors.primary, whiteSpace: 'pre-line' }}>{collection.designTheme}</p>
                     )}
                   </div>
                 )}
@@ -512,7 +513,7 @@ export default function HotelCatalogCollectionPage() {
                     {!room && sizes && (
                       <p style={help}>
                         Size in inches: {sizeText(piece, sizes)}{piece.note ? `. ${piece.note}` : ''} (<Link href="/image-editor/catalog/sizes" style={{ color: colors.brandInk }}>standard sizes</Link>).
-                        {!isBed && ` It is made from the locked king bed, in the same wood, finish and upholstery${collection.designTheme ? ', in the design theme above' : ''}.`}
+                        {!isBed && ` It is made from the locked king bed, in the same wood, finish and upholstery${collection.designTheme ? ', in the design brief above' : ''}.`}
                       </p>
                     )}
                     {room && inRoom && (
