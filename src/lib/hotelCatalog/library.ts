@@ -70,6 +70,12 @@ export const LIBRARY: Record<SeatingKey, readonly Family[]> = {
   ],
 }
 
+/**
+ * A seat designed from scratch (owner, 4 Dec: the families are references, not a closed list). It never takes a
+ * family, so it is always allowed; repeats of a new design are left to the 20% rule the writer is given.
+ */
+export const NEW_DESIGN = 'NEW'
+
 /** What the plain tuned words (every collection before the brief, Trial 1 included) build. */
 export const DEFAULT_FAMILY: Record<SeatingKey, string> = { study_chair: 'E', lounge_chair: 'L1', sofa: 'S1', bench: 'B1' }
 
@@ -106,7 +112,7 @@ export const BRIEF_LABELS: Record<string, string> = {
 
 const lineOf = (brief: string | null, label: string) =>
   (brief ?? '').split(/\r?\n/).map(l => l.trim())
-    .map(l => new RegExp(`^${label}\\s*(?:\\[([A-Z]\\d{0,2})\\])?\\s*:\\s*(.+)$`, 'i').exec(l))
+    .map(l => new RegExp(`^${label}\\s*(?:\\[(NEW|[A-Z]\\d{0,2})\\])?\\s*:\\s*(.+)$`, 'i').exec(l))
     .find(Boolean) ?? null
 
 /** The shared look; for a theme without lines, the whole theme. */
@@ -137,7 +143,7 @@ export function briefProblems(brief: string, allowed: Record<SeatingKey, readonl
   for (const key of SEATING) {
     const code = briefCode(brief, key)
     if (!code) problems.push(`the ${BRIEF_LABELS[key]} line names no family`)
-    else if (!allowed[key].some(f => f.code === code)) problems.push(`the ${BRIEF_LABELS[key]} repeats family ${code}`)
+    else if (code !== NEW_DESIGN && !allowed[key].some(f => f.code === code)) problems.push(`the ${BRIEF_LABELS[key]} repeats family ${code}`)
   }
   return problems
 }
