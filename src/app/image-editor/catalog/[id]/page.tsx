@@ -8,7 +8,8 @@
 //   2. "Make the bed picture": the server sends the photographs and a size guide with fixed words (nobody prompts)
 //   3. "Change this": one sentence in plain words makes a new version; every version is kept
 //   4. an approver locks the version the factory can build
-//   5. with the bed locked, every room piece (pieces.ts) is made from it the same way: make, change, lock
+//   5. with the bed locked, every room piece (pieces.ts) is made from it the same way: make, change, lock;
+//      "Make the room pieces" makes every piece that has no picture yet, one after another
 //   6. a room picture (rooms.ts) places the locked pieces in a hotel room: make, change, lock
 //   7. locking makes the 4K picture (finals.ts); the catalog PDF is made from the locked pictures (catalogPdf.ts)
 //
@@ -36,7 +37,7 @@ import {
 import type { Headboard } from '@/lib/hotelCatalog/sizeGuide'
 import { errorOf, useCatalogSession } from '../useCatalogSession'
 
-type Busy = 'photo' | 'theme' | 'make' | 'change' | 'lock' | 'unlock' | 'pdf' | null
+type Busy = 'photo' | 'theme' | 'make' | 'all' | 'change' | 'lock' | 'unlock' | 'pdf' | null
 
 // The line under the logo of the full-screen wait. Every action covers the page (owner, 4 Dec 2026:
 // with the page open behind a half-minute wait, people thought it had hung and kept pressing).
@@ -44,6 +45,7 @@ const WAIT: Record<Exclude<Busy, null>, string> = {
   photo: 'Updating the photographs...',
   theme: 'Writing the design brief from the photographs and the other collections. This takes a minute or two.',
   make: 'Making the picture. This takes about half a minute.',
+  all: 'Making the room pieces one after another. About half a minute each.',
   change: 'Making the change. This takes about half a minute.',
   lock: 'Locking and making the 4K picture. This takes about half a minute.',
   unlock: 'Unlocking...',
@@ -85,6 +87,7 @@ export default function HotelCatalogCollectionPage() {
   const [pdfTitle, setPdfTitle] = useState<string | null>(null) // null: the collection's name
   const [finish, setFinish] = useState('')
   const [themeDraft, setThemeDraft] = useState<string | null>(null) // null: the saved theme
+  const [progress, setProgress] = useState('') // the wait line while the room pieces are made
   const fileRef = useRef<HTMLInputElement>(null)
   // A ref as well as state: two presses in one frame would both read busy === null.
   const runningRef = useRef(false)
@@ -140,6 +143,8 @@ export default function HotelCatalogCollectionPage() {
   const lockedPieces = PIECES.filter(p => lockedKeys.has(p.key))
   const notLocked = PIECES.filter(p => !lockedKeys.has(p.key)).map(p => p.label)
   const without4k = generated.filter(p => (p.locked || p.id === bedLockedId) && !p.finalUrl).length
+  /** The room pieces with no picture yet: what "Make the room pieces" makes. */
+  const toMake = PIECES.filter(p => p.key !== BED_PIECE && !generated.some(g => g.piece === p.key))
 
   const choosePiece = (key: string) => { setPieceKey(key); setSelectedId(null); setInstruction(''); setError(null) }
 
@@ -193,6 +198,37 @@ export default function HotelCatalogCollectionPage() {
     setPictures(list => [...list, answer.picture!])
     setSelectedId(answer.picture.id)
     if (kind === 'change') setInstruction('')
+  }
+
+  /**
+   * Owner, 5 Dec 2026: one bed photo should build the whole range. Every piece with no picture yet is made, one request
+   * after another (the same request as its own "Make" button), and the first failure stops the rest. Nothing is locked.
+   */
+  const makeAll = async () => {
+    if (runningRef.current) return
+    runningRef.current = true
+    setBusy('all'); setError(null)
+    const list = toMake
+    let done = 0
+    try {
+      for (const p of list) {
+        setProgress(`Making the ${p.label.toLowerCase()}: ${done + 1} of ${list.length}. About half a minute each.`)
+        const res = await call(`${base}/generate`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'piece', piece: p.key, headboard }),
+        })
+        if (!res) return
+        if (!res.ok) { setError(`${done} of ${list.length} pieces were made. ${await errorOf(res, `The ${p.label.toLowerCase()} could not be made.`)}`); return }
+        const answer = (await res.json()) as { picture?: CatalogPicture }
+        if (answer.picture) setPictures(old => [...old, answer.picture!])
+        done++
+      }
+    } catch {
+      setError(`${done} of ${list.length} pieces were made. The rest could not be made. Please try again.`)
+    } finally {
+      runningRef.current = false
+      setBusy(null)
+      setProgress('')
+    }
   }
 
   const make = () => void generate('make',
@@ -250,7 +286,7 @@ export default function HotelCatalogCollectionPage() {
       onSignOut={signOut}
     >
       {/* Fixed, above everything, and it takes the clicks from its first frame; it fades in after 0.8 s, so a quick action never flashes it. */}
-      {busy && <LoadingScreen message={WAIT[busy]} />}
+      {busy && <LoadingScreen message={busy === 'all' && progress ? progress : WAIT[busy]} />}
       <div style={{ maxWidth: 1180 }}>
         <p style={{ margin: '0 0 12px', fontSize: 13 }}>
           <Link href="/image-editor/catalog" style={{ color: colors.brandInk }}>All collections</Link>
@@ -470,11 +506,26 @@ export default function HotelCatalogCollectionPage() {
                   </div>
                 )}
 
+                {isBed && bedLockedId && canGenerate && toMake.length > 0 && (
+                  <div className="boe-card" style={{ padding: 14 }}>
+                    <p style={heading}>Next: the room pieces</p>
+                    <p style={help}>
+                      {toMake.length === 1 ? 'The last piece has no picture yet' : `${toMake.length} pieces have no picture yet`}: {toMake.map(p => p.label.toLowerCase()).join(', ')}.
+                      This makes {toMake.length === 1 ? 'it' : 'them one after another'} from this bed and the design brief, about half a minute each, {COST.hotel_catalog.credits * toMake.length} picture credits in all.
+                      Then open each piece to change it or lock it.
+                    </p>
+                    <CreditNote cost={COST.hotel_catalog.credits * toMake.length} refreshKey={busy} />
+                    <button className="boe-btn boe-btn-primary" style={{ width: '100%' }} disabled={busy !== null} aria-busy={busy === 'all'} onClick={() => void makeAll()}>
+                      {toMake.length === 1 ? `Make the ${toMake[0].label.toLowerCase()}` : `Make the ${toMake.length} room pieces`}
+                    </button>
+                  </div>
+                )}
+
                 {!room && (canGenerate || collection.designTheme) && (
                   <div className="boe-card" style={{ padding: 14 }}>
                     <p style={heading}>{isBed ? '2. Design brief of this collection' : 'Design brief of this collection'}</p>
                     <p style={help}>
-                      One look for the range and one line per piece, so this collection gets its own range and does not repeat another. Each chair, sofa and bench line names its design family in [ ].
+                      One look for the range and one line per piece, so this collection gets its own range and does not repeat another. Each piece names its design family in [ ], or NEW.
                       {isBed ? ' Write it from the photographs, read it, change any word, then make the bed picture.' : ' A change applies to pictures made after it.'}
                     </p>
                     {canGenerate ? (

@@ -437,9 +437,9 @@ test('the screens use links that never prefetch, and say nothing about providers
 
 test('every action on a collection covers the page with the BOE One wait, and each has its own line', () => {
   const src = read('src/app/image-editor/catalog/[id]/page.tsx')
-  assert.match(src, /\{busy && <LoadingScreen message=\{WAIT\[busy\]\} \/>\}/)
+  assert.match(src, /\{busy && <LoadingScreen message=\{busy === 'all' && progress \? progress : WAIT\[busy\]\} \/>\}/)
   const kinds = /type Busy = ([^\r\n]+) \| null/.exec(src)![1].split(' | ').map(k => k.replace(/'/g, ''))
-  assert.equal(kinds.length, 7)
+  assert.equal(kinds.length, 8)
   for (const kind of kinds) assert.match(src, new RegExp(`\\n  ${kind}: '[^']{8,}',`), kind)
 })
 
@@ -715,4 +715,17 @@ test('every room piece takes a family; hard-to-build families are never offered;
   assert.match(pantry, /one flat hinged DOOR that hides a mini fridge/)
   assert.match(pantry, /wooden upstand panel 3 inches high/)
   assert.match(pantry, /three slim horizontal vent slots/)
+})
+
+// Owner, 5 Dec 2026: one bed photo should build the whole range without a click per piece.
+test('"Make the room pieces" makes every piece without a picture, one request after another, and stops at the first failure', () => {
+  const src = read('src/app/image-editor/catalog/[id]/page.tsx')
+  assert.match(src, /const toMake = PIECES\.filter\(p => p\.key !== BED_PIECE && !generated\.some\(g => g\.piece === p\.key\)\)/)
+  const loop = /const makeAll = async \(\) => \{[\s\S]*?\r?\n {2}\}\r?\n/.exec(src)![0]
+  assert.match(loop, /if \(runningRef\.current\) return/)
+  assert.match(loop, /for \(const p of list\) \{[\s\S]*await call\(`\$\{base\}\/generate`/, 'one at a time, never all at once')
+  assert.match(loop, /if \(!res\.ok\) \{[^\n]*return \}/, 'the first failure stops the rest')
+  assert.doesNotMatch(loop, /Promise\.all|lockedPictureId/, 'nothing in parallel, nothing locked')
+  assert.match(src, /isBed && bedLockedId && canGenerate && toMake\.length > 0 && \(/, 'shown on the locked bed only')
+  assert.match(src, /COST\.hotel_catalog\.credits \* toMake\.length\} picture credits in all/, 'the cost is said before the press')
 })
