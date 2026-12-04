@@ -145,7 +145,7 @@ export function roomPrompt(room: Room, pieces: readonly string[], sizesOf: (piec
     `Photorealistic interior photograph of ${LOOK.hotel}, as shot by a professional architectural photographer for the hotel's brochure.`,
     `Furnish the room with exactly these ${pieces.length === 1 ? 'one furniture piece' : `${pieces.length} furniture pieces`} and NO other furniture. Each reference image shows one piece on a plain studio background: take only the piece and keep it the same product, without changing its design, its proportions, its wood colour and grain, its drawer pulls or its upholstery.`,
     ...pieces.map((key, i) => line(room.view, key, i + 1, sizesOf(key))),
-    'Every piece is at its true size relative to the others and to the room; a door in this room is 84 inches high. Every wooden part of every piece keeps the wood colour of its reference image: no piece is lighter or paler than the others.',
+    'Every piece is at its true size relative to the others and to the room; a door in this room is 84 inches high. ONE FINISH FOR THE WHOLE SET: the bed in IMAGE 1 is the master. The wood of every piece is exactly the wood of the bed, the same colour, tone, sheen and grain, even where the reference image of a piece looks a little lighter, warmer or more orange; no piece is lighter, paler or redder than the bed. Every upholstered part of every piece (seats, backs, cushions) is exactly the colour and texture of the upholstery on the bed headboard.',
     LOOK.room,
     ENTRANCE_WALL[room.view],
     CAMERA[room.view],

@@ -293,6 +293,8 @@ test('the room words number the pictures in the order they are sent, with each p
   assert.match(entrance, /the study table [^.]*stands flat against the TV WALL between the TV unit and the WINDOW END, its long back edge touching the wall/)
   assert.match(entrance, /nearest the camera, at the right edge, the study table flat against the wall with its chair pushed in facing the wall/)
   assert.doesNotMatch(entrance, /right foreground|just behind the study chair/)
+  // Owner, 4 Dec 2026: the whole set is one finish, the bed's; on Trial 1 the desk and chair came out lighter and in another fabric.
+  for (const p of [hero, entrance]) assert.match(p, /ONE FINISH FOR THE WHOLE SET: the bed in IMAGE 1 is the master..*no piece is lighter, paler or redder than the bed..*exactly the colour and texture of the upholstery on the bed headboard/)
   // The hero keeps its proved entrance wall words.
   assert.match(hero, /fluted-glass partition about 4\.5 feet wide.*then the plain 7-foot wooden entrance door\./)
   assert.doesNotMatch(hero, /entry corridor/)
