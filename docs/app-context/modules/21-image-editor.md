@@ -409,7 +409,7 @@ The bedside table is not sent on its own: it is part of the bed set's picture. A
 
 **Tests.** `hotelCatalog.test.ts`: the bedside words with and without a theme, every piece keeps its tuned words and takes the theme, the theme check and tidy, the route takes no picture credits and reads only this collection's photographs, the migration's column and check. `sizes.test.ts` and both migration ledgers updated. **Not checked:** not seen in a browser; no theme written by the real API yet; no paid picture made with a theme yet.
 
-## 21. Hotel Catalog: a range brief and a design library (branch `feat/hotel-catalog-range-brief`, 2026-12-04; migration `20270912000000` NOT APPLIED)
+## 21. Hotel Catalog: a range brief and a design library (branch `feat/hotel-catalog-range-brief`, 2026-12-04; migration `20270912000000` APPLIED 2026-12-04 18:55 IST, after a verified full backup (299 tables, 481,399 rows, 0 errors) and a rolled-back rehearsal; recorded in the migration history)
 
 **Why.** Owner, 4 Dec 2026, on Trial 2: the study chair came back almost the same as Trial 1's. "For each collection, we need to have different designs ... each collection product range should not carry forward more than 20% of the design elements." With an upholstered bed the chair could be fully upholstered. Seating (chairs, sofa) must vary a lot; the other pieces less. Cause: the seating pieces' tuned words in `pieces.ts` describe a whole design (the study chair: wooden frame, tapered legs, a framed back panel with a hand-hold slot), and `THEMED_DESIGN` keeps every part the words name, so the theme could not change them. He then shared trend pictures: 20 study chairs, 20 lounge chairs, 18 sofas, no benches.
 
@@ -421,7 +421,7 @@ The bedside table is not sent on its own: it is part of the bed set's picture. A
 - **Page**: the card is now "Design brief of this collection" (14 rows, lines kept when read-only), "Save the brief", and a wait line of "a minute or two". `cleanBrief` tidies a written or typed brief line by line within 5000 characters.
 - **Migration `20270912000000`**: the `design_theme` check widens from 1 to 1500 to 1 to 6000 characters (drop and re-add the same-named check). No row changes, access unchanged. Rehearsed on the linked database in a rolled-back transaction: 6000 accepted, 6001 refused, live check still 1500 afterwards, no row changed.
 
-**Order of release.** Reading needs nothing new. Saving a brief over 1500 characters fails until the migration is applied (the save returns "could not be saved"), so apply it first or together with the merge.
+**Order of release.** Reading needs nothing new. Saving a brief over 1500 characters fails until the migration is applied (the save returns "could not be saved"), so it was applied before the merge.
 
 **Known limits.** The 20% rule over the ten elements is asked of the writer, and its SHARED line says what it shares; only the family rule is checked by code. A person can type any family code by hand; the check runs only on written answers. The study chair's standard width (18 in) is narrow for low arms. Not tried on paid pictures yet.
 
