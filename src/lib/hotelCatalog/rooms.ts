@@ -56,12 +56,12 @@ export const PLACES: Record<Room['view'], readonly Place[]> = {
     { piece: 'coffee_table_round', where: 'stands beside the lounge chair', needs: 'lounge_chair' },
   ],
   entrance: [
-    { piece: 'tv_unit', where: 'stands on the TV WALL, exactly opposite the foot of the bed and centred on it, under a 55-inch television (as wide as the unit) hung with its centre 45 inches above the floor, screen off and black' },
-    { piece: 'study_table', where: 'stands flat against the TV WALL between the TV unit and the WINDOW END, its long back edge touching the wall and running along it, in one line with the TV unit; it does NOT stand out in the room' },
+    { piece: 'tv_unit', where: 'stands flat against the TV WALL just beyond the study table as seen from the window, opposite the bed, under a 55-inch television (as wide as the unit) hung with its centre 45 inches above the floor, screen off and black' },
+    { piece: 'study_table', where: 'stands flat against the TV WALL at the WINDOW END, the first piece on that wall from the window, its long back edge touching the wall and running along it, in one line with the TV unit; it does NOT stand out in the room' },
     { piece: 'study_chair', where: 'is pushed in at the study table, facing the TV WALL; seen from behind, its back is a solid-wood frame with a slim open hand-hold slot in the top rail, around a flat upholstered panel set inside the frame', needs: 'study_table' },
     { piece: 'pantry_unit', where: 'stands against the ENTRANCE WALL between the washroom glass and the mouth of the entry corridor, facing into the room, with a small coffee machine and two cups on a tray on its top' },
     { piece: 'wardrobe', where: 'stands inside the entry corridor against its TV WALL side, its doors facing across the corridor toward the BED WALL side' },
-    { piece: 'luggage_rack', where: 'stands at the room end of the entry corridor on its TV WALL side, just in front of the wardrobe, with a small suitcase on it' },
+    { piece: 'luggage_rack', where: 'stands at the room end of the entry corridor on its TV WALL side, just in front of the wardrobe, clearly visible, with a small suitcase on it' },
   ],
 }
 
@@ -123,7 +123,8 @@ function line(view: Room['view'], key: string, n: number, sizes: Sizes): string 
 }
 
 /**
- * The entrance side names the TV wall's pieces nearest the camera first. Proved needed on paid pictures (4 Dec 2026):
+ * The entrance side names the TV wall's pieces from the window, nearest the camera first. Proved needed on paid pictures
+ * (4 Dec 2026): once the TV unit "exactly opposite the foot of the bed" pushed the desk past it, toward the door; and
  * left to the "where" words alone, the model once put the pantry at the window end and the study table by the door.
  */
 function tvWallOrder(view: Room['view'], pieces: readonly string[]): string[] {
@@ -131,9 +132,9 @@ function tvWallOrder(view: Room['view'], pieces: readonly string[]): string[] {
   const names = [
     pieces.includes('study_table') && (pieces.includes('study_chair') ? 'the study table and chair' : 'the study table'),
     pieces.includes('tv_unit') && 'the TV unit',
-    pieces.includes('wardrobe') && 'the wardrobe inside the entry corridor',
+    pieces.includes('wardrobe') && `the wardrobe inside the entry corridor${pieces.includes('luggage_rack') ? ' with the luggage rack in front of it' : ''}`,
   ].filter((n): n is string => !!n)
-  return names.length > 1 ? [`Along the TV WALL, nearest the camera first: ${names.join(', then ')}.`] : []
+  return names.length > 1 ? [`Along the TV WALL, from the window and nearest the camera first: ${names.join(', then ')}.`] : []
 }
 
 /**
