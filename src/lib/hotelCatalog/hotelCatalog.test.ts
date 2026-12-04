@@ -283,6 +283,9 @@ test('the room words number the pictures in the order they are sent, with each p
   assert.match(hero, /Warm golden late-afternoon sunlight/)
   const entrance = roomPrompt(entranceRoom, roomPieces(entranceRoom, 'king', ALL_LOCKED), () => D)
   for (const p of [hero, entrance]) assert.doesNotMatch(p, /business hotel|beach|sea-view|skyline|carpet|jute|palm/i)
+  // Owner, 4 Dec 2026: the entrance side has the hero's golden late-afternoon light and mood.
+  for (const p of [hero, entrance]) assert.match(p, /Warm golden late-afternoon sunlight.*an inviting, lived-in five-star mood/)
+  assert.doesNotMatch(entrance, /Bright soft daylight/)
   assert.match(entrance, /IMAGE 2 is the tv unit \(48 inches wide, 16 deep and 18 high\) and it stands flat against the TV WALL just beyond the study table as seen from the window/)
   // Owner, 4 Dec 2026: the desk is the first piece from the window, as in his pictures; "exactly opposite the foot of the bed" pushed it past the TV unit.
   assert.match(entrance, /the study table [^.]*stands flat against the TV WALL at the WINDOW END, the first piece on that wall from the window/)

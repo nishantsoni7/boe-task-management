@@ -105,7 +105,8 @@ const CAMERA: Record<Room['view'], string> = {
 
 const LIGHT: Record<Room['view'], string> = {
   hero: 'Warm golden late-afternoon sunlight from the WINDOW END rakes across the bed linen from the left and pools on the rug, the bedside lamps glow warmly, rich soft shadows under the bed: an inviting, lived-in five-star mood.',
-  entrance: 'Bright soft daylight from the window behind the photographer falls across the room, balanced with warm lamp light, the glow of the washroom and the corridor downlights, soft realistic shadows.',
+  // Owner, 4 Dec 2026: the same light and mood as the locked hero picture; "bright soft daylight" looked flat.
+  entrance: 'Warm golden late-afternoon sunlight from the window behind the photographer rakes along the room, laying long warm patches of light across the floor, the rug and the bed linen; the bedside lamps glow warmly, the washroom glass and the corridor downlights glow softly, rich soft shadows under the bed and the furniture: an inviting, lived-in five-star mood.',
 }
 
 const BEDS: Record<string, (m: SizeGroup) => string> = {
