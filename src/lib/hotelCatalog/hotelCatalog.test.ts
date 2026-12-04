@@ -275,11 +275,16 @@ test('the room words number the pictures in the order they are sent, with each p
   const entrance = roomPrompt(resortEntrance, roomPieces(resortEntrance, 'king', ALL_LOCKED), () => D)
   assert.match(entrance, /beach resort/)
   assert.match(entrance, /IMAGE 2 is the tv unit \(48 inches wide, 16 deep and 18 high\) and it stands on the TV WALL, exactly opposite the foot of the bed/)
-  // Owner, 4 Dec 2026: this angle faces the pieces in front of the bed; the bed is the hero's.
-  assert.match(entrance, /stands beside the foot of the bed, on its window side.*the TV WALL fills most of the frame.*Only the foot corner of the bed shows/)
-  assert.match(entrance, /fluted-glass partition/)
+  // Owner, 4 Dec 2026: his own layout and view, from the window end toward the entrance.
+  assert.match(entrance, /stands at the WINDOW END, a little to the TV WALL side.*looks along the room toward the ENTRANCE WALL/)
+  assert.match(entrance, /the pantry unit \(.*stands against the ENTRANCE WALL between the washroom glass and the mouth of the entry corridor/)
+  assert.match(entrance, /the wardrobe \(.*stands inside the entry corridor against its TV WALL side/)
+  assert.match(entrance, /fluted-glass washroom partition.*short entry corridor about 4 feet wide/)
+  // The hero keeps its proved entrance wall words.
+  assert.match(hero, /fluted-glass partition about 4\.5 feet wide.*then the plain 7-foot wooden entrance door\./)
+  assert.doesNotMatch(hero, /entry corridor/)
   // The TV wall is named nearest the camera first, and only with the pieces that are in the picture.
-  assert.match(entrance, /Along the TV WALL, nearest the camera first: the study table and chair, then the TV unit, then the pantry unit./)
+  assert.match(entrance, /Along the TV WALL, nearest the camera first: the study table and chair, then the TV unit, then the wardrobe inside the entry corridor./)
   const two = roomPrompt(resortEntrance, roomPieces(resortEntrance, 'king', new Set([BED_PIECE, 'tv_unit', 'study_table'])), () => D)
   assert.match(two, /nearest the camera first: the study table, then the TV unit./)
   assert.doesNotMatch(roomPrompt(resortEntrance, [BED_PIECE, 'tv_unit'], () => D), /nearest the camera first/)
