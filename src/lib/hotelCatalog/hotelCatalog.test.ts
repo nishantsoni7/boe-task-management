@@ -577,6 +577,11 @@ test('with a brief, a seat says only what it must have and is designed from its 
   }
   assert.match(pieceOf('study_chair')!.must!(D), /No arms, or arms whose tops are no higher than about 25 inches/)
   assert.match(pieceOf('bench')!.must!(D), /No back and no arms/)
+  // Owner, 4 Dec: the winged channel chair was "too bulky"; proportion first, and the headboard is never copied.
+  assert.match(pieceOf('study_chair')!.must!(D), /A slim, light desk chair, not an armchair or a wing chair: a seat cushion about 2\.5 to 3 inches thick/)
+  const chair = piecePrompt(pieceOf('study_chair')!, 'wide', true, D, BRIEF)
+  assert.match(chair, /PROPORTION FIRST: .*never bulky, with its lines aligned/)
+  assert.match(chair, /Do not copy the bed's headboard into it: no headboard channels, wings or wrapped shell/)
   const bed = bedPrompt(1, 'wide', D, BRIEF)
   assert.ok(bed.includes(`COLLECTION THEME (for the bedside tables only; the bed itself is copied from the photographs): ${briefLook(BRIEF)} The bedside table: ${briefLine(BRIEF, 'bedside')}`))
   assert.doesNotMatch(bed, /Study chair|Wardrobe:/, 'the bed gets only its bedside line')
@@ -595,6 +600,10 @@ test('the writer is shown the other collections and only the families still free
   for (const label of ['LOOK:', 'Bedside table:', 'Study chair [family code or NEW]:', 'Sofa [family code or NEW]:', 'SHARED:']) assert.ok(text.includes(label), label)
   assert.match(text, /only references to think beyond the factory's standard designs, not a list you must pick from/)
   assert.ok(!text.includes('choose ONE of'))
+  assert.match(text, /Seating does NOT follow the bed's design/)
+  assert.match(text, /at most ONE small element of the bed/)
+  assert.match(text, /Never copy the headboard into a seat/)
+  assert.ok(!/wings like the headboard/.test(text), 'the old words that asked for it are gone')
   assert.ok(briefInstruction([], free).includes(`do not repeat them: ${DEFAULT_RANGE}`))
   assert.ok(THEME.includes(".neq('id', id)"), 'every other collection, never itself')
   assert.ok(THEME.includes('briefProblems(theme, free)'))
