@@ -275,7 +275,8 @@ test('the room words number the pictures in the order they are sent, with each p
   const entrance = roomPrompt(resortEntrance, roomPieces(resortEntrance, 'king', ALL_LOCKED), () => D)
   assert.match(entrance, /beach resort/)
   assert.match(entrance, /IMAGE 2 is the tv unit \(48 inches wide, 16 deep and 18 high\) and it stands on the TV WALL, exactly opposite the foot of the bed/)
-  assert.match(entrance, /in the picture the BED WALL is on the LEFT and the TV WALL on the RIGHT/)
+  // Owner, 4 Dec 2026: this angle faces the pieces in front of the bed; the bed is the hero's.
+  assert.match(entrance, /stands beside the foot of the bed, on its window side.*the TV WALL fills most of the frame.*Only the foot corner of the bed shows/)
   assert.match(entrance, /fluted-glass partition/)
   // The TV wall is named nearest the camera first, and only with the pieces that are in the picture.
   assert.match(entrance, /Along the TV WALL, nearest the camera first: the study table and chair, then the TV unit, then the pantry unit./)
