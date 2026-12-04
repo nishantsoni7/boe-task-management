@@ -29,6 +29,7 @@ import {
   BED_PIECE, CHANGE_CHIPS, instructionProblem, MAX_FINISH, MAX_INSTRUCTION, MAX_NAME, MAX_REFERENCES, MAX_THEME, PIECE_CHANGE_CHIPS,
   type CatalogCollection, type CatalogPicture,
 } from '@/lib/hotelCatalog/catalog'
+import { briefLine } from '@/lib/hotelCatalog/library'
 import { pieceOf, PIECES, sizeText } from '@/lib/hotelCatalog/pieces'
 import type { Sizes } from '@/lib/hotelCatalog/sizes'
 import {
@@ -65,6 +66,8 @@ const HEADBOARD_CHOICES: Record<string, Array<{ value: Headboard; label: string 
 
 const heading: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: colors.primary, margin: '0 0 8px' }
 const help: React.CSSProperties = { fontSize: 12, color: colors.secondary, margin: '0 0 10px', lineHeight: 1.45 }
+/** A label inside a sentence: "the wardrobe", but "the TV unit". */
+const lower = (label: string) => /^[A-Z]{2}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1)
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
 export default function HotelCatalogCollectionPage() {
@@ -116,7 +119,7 @@ export default function HotelCatalogCollectionPage() {
   const piece = PIECES.find(p => p.key === pieceKey) ?? PIECES[0]
   const subjectKey = room?.key ?? piece.key
   const isBed = !room && piece.key === BED_PIECE
-  const name = room ? 'room' : piece.label.toLowerCase()
+  const name = room ? 'room' : lower(piece.label)
   const bedLockedId = collection?.lockedPictureId ?? null
   const references = pictures.filter(p => p.kind === 'reference')
   const generated = pictures.filter(p => p.kind === 'generated')
@@ -144,6 +147,8 @@ export default function HotelCatalogCollectionPage() {
   const notLocked = PIECES.filter(p => !lockedKeys.has(p.key)).map(p => p.label)
   const without4k = generated.filter(p => (p.locked || p.id === bedLockedId) && !p.finalUrl).length
   /** The room pieces with no picture yet: what "Make the room pieces" makes. */
+  /** This piece's own design line from the brief, shown on its tab. */
+  const ownLine = room || isBed ? null : briefLine(collection?.designTheme ?? null, piece.key)
   const toMake = PIECES.filter(p => p.key !== BED_PIECE && !generated.some(g => g.piece === p.key))
 
   const choosePiece = (key: string) => { setPieceKey(key); setSelectedId(null); setInstruction(''); setError(null) }
@@ -212,12 +217,12 @@ export default function HotelCatalogCollectionPage() {
     let done = 0
     try {
       for (const p of list) {
-        setProgress(`Making the ${p.label.toLowerCase()}: ${done + 1} of ${list.length}. About half a minute each.`)
+        setProgress(`Making the ${lower(p.label)}: ${done + 1} of ${list.length}. About half a minute each.`)
         const res = await call(`${base}/generate`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'piece', piece: p.key, headboard }),
         })
         if (!res) return
-        if (!res.ok) { setError(`${done} of ${list.length} pieces were made. ${await errorOf(res, `The ${p.label.toLowerCase()} could not be made.`)}`); return }
+        if (!res.ok) { setError(`${done} of ${list.length} pieces were made. ${await errorOf(res, `The ${lower(p.label)} could not be made.`)}`); return }
         const answer = (await res.json()) as { picture?: CatalogPicture }
         if (answer.picture) setPictures(old => [...old, answer.picture!])
         done++
@@ -510,20 +515,27 @@ export default function HotelCatalogCollectionPage() {
                   <div className="boe-card" style={{ padding: 14 }}>
                     <p style={heading}>Next: the room pieces</p>
                     <p style={help}>
-                      {toMake.length === 1 ? 'The last piece has no picture yet' : `${toMake.length} pieces have no picture yet`}: {toMake.map(p => p.label.toLowerCase()).join(', ')}.
+                      {toMake.length === 1 ? 'The last piece has no picture yet' : `${toMake.length} pieces have no picture yet`}: {toMake.map(p => lower(p.label)).join(', ')}.
                       This makes {toMake.length === 1 ? 'it' : 'them one after another'} from this bed and the design brief, about half a minute each, {COST.hotel_catalog.credits * toMake.length} picture credits in all.
                       Then open each piece to change it or lock it.
                     </p>
                     <CreditNote cost={COST.hotel_catalog.credits * toMake.length} refreshKey={busy} />
                     <button className="boe-btn boe-btn-primary" style={{ width: '100%' }} disabled={busy !== null} aria-busy={busy === 'all'} onClick={() => void makeAll()}>
-                      {toMake.length === 1 ? `Make the ${toMake[0].label.toLowerCase()}` : `Make the ${toMake.length} room pieces`}
+                      {toMake.length === 1 ? `Make the ${lower(toMake[0].label)}` : `Make the ${toMake.length} room pieces`}
                     </button>
                   </div>
                 )}
 
-                {!room && (canGenerate || collection.designTheme) && (
+                {ownLine && (
                   <div className="boe-card" style={{ padding: 14 }}>
-                    <p style={heading}>{isBed ? '2. Design brief of this collection' : 'Design brief of this collection'}</p>
+                    <p style={heading}>{`Design of the ${name}`}</p>
+                    <p style={{ ...help, margin: 0, color: colors.primary }}>{ownLine}</p>
+                  </div>
+                )}
+
+                {!room && (canGenerate || collection.designTheme) && (
+                  <details className="boe-card" style={{ padding: 14 }} open={isBed || !ownLine}>
+                    <summary style={{ ...heading, cursor: 'pointer' }}>{isBed ? '2. Design brief of this collection' : 'Design brief of the whole collection'}</summary>
                     <p style={help}>
                       One look for the range and one line per piece, so this collection gets its own range and does not repeat another. Each piece names its design family in [ ], or NEW.
                       {isBed ? ' Write it from the photographs, read it, change any word, then make the bed picture.' : ' A change applies to pictures made after it.'}
@@ -555,7 +567,7 @@ export default function HotelCatalogCollectionPage() {
                     ) : (
                       <p style={{ ...help, margin: 0, color: colors.primary, whiteSpace: 'pre-line' }}>{collection.designTheme}</p>
                     )}
-                  </div>
+                  </details>
                 )}
 
                 {canWork && (

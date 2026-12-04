@@ -14,7 +14,7 @@ import {
 } from './catalog'
 import { briefInstruction, cleanBrief } from './theme'
 import {
-  BRIEF_LABELS, BUDGET, CRAFT, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
+  BRIEF_LABELS, BUDGET, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
 import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
@@ -728,4 +728,21 @@ test('"Make the room pieces" makes every piece without a picture, one request af
   assert.doesNotMatch(loop, /Promise\.all|lockedPictureId/, 'nothing in parallel, nothing locked')
   assert.match(src, /isBed && bedLockedId && canGenerate && toMake\.length > 0 && \(/, 'shown on the locked bed only')
   assert.match(src, /COST\.hotel_catalog\.credits \* toMake\.length\} picture credits in all/, 'the cost is said before the press')
+})
+
+// Owner, 5 Dec 2026, live test with a leather grid bed: the grid came back on seven pieces, the TV doors padded in
+// leather, and the piece tabs opened on the whole brief above the buttons.
+test('a common thread, not the motif on every piece; upholstery motifs are cut into wood; a piece tab shows its own line', () => {
+  const free = Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, [])])) as Record<FamilyKey, readonly Family[]>
+  const text = briefInstruction([], free)
+  assert.ok(text.includes(COMMON_THREAD) && text.includes(MOTIF_IN_WOOD))
+  assert.match(COMMON_THREAD, /used in full on at most three tables and cabinets/)
+  assert.match(COMMON_THREAD, /Built-in lights only when the bed has one, and then on at most two other pieces/)
+  for (const key of TABLE_FAMILY_PIECES) assert.ok(piecePrompt(pieceOf(key)!, 'wide', true, D, BRIEF).includes(MOTIF_IN_WOOD), key)
+  assert.ok(bedPrompt(1, 'wide', D, BRIEF).includes(MOTIF_IN_WOOD), 'the bedside tables too')
+  assert.ok(!bedPrompt(1, 'wide', D, THEME_TEXT).includes(MOTIF_IN_WOOD), 'a plain theme of before keeps its words')
+  const src = read('src/app/image-editor/catalog/[id]/page.tsx')
+  assert.match(src, /const ownLine = room \|\| isBed \? null : briefLine\(collection\?\.designTheme \?\? null, piece\.key\)/)
+  assert.match(src, /<details className="boe-card" style=\{\{ padding: 14 \}\} open=\{isBed \|\| !ownLine\}>/, 'the whole brief folds away on a piece tab')
+  assert.equal(src.split('toLowerCase').length, 2, 'labels go through lower(), so the TV unit keeps its capitals')
 })

@@ -297,3 +297,12 @@ export function briefProblems(brief: string, allowed: Record<FamilyKey, readonly
   }
   return problems
 }
+
+/**
+ * Owner, 5 Dec 2026 (live test, leather grid bed): the bed's square grid came back on seven pieces and the room read
+ * heavy and all the same. The range shares its wood, edge and pulls; the signature motif is for a few pieces only.
+ */
+export const COMMON_THREAD = 'COMMON THREAD, NOT A COPY: every piece shares the wood and its finish, the edge profile and the pull style, and that is what makes it one range. The bed\'s signature motif is used in full on at most three tables and cabinets (the ones a guest sees first, such as the bedside tables, the wardrobe or the TV unit); on the others it is one small trace (an edge, a pull or a leg) or nothing, so the room is never all the same. Built-in lights only when the bed has one, and then on at most two other pieces.'
+
+/** A grid, channel or tuft taken from the bed's upholstery is cut into wood; the TV unit came back with padded leather squares. */
+export const MOTIF_IN_WOOD = 'A detail taken from the bed\'s upholstery (channels, tufting, buttons or a grid of squares) is cut into the wood or veneer as shallow grooves, never padded and never covered in leather or fabric.'
