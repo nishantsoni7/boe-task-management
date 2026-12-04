@@ -393,7 +393,7 @@ The bedside table is not sent on its own: it is part of the bed set's picture. A
 
 **Tests.** `hotelCatalog.test.ts`: the page renders the loader while busy and every kind of action has its own line (source text). **Not checked:** not seen in a browser before the merge; a real wait needs a signed-in action on the live collection.
 
-## 20. Hotel Catalog: a design theme per collection (branch `feat/hotel-catalog-design-theme`, 2026-12-04; migration `20270911000000` NOT APPLIED)
+## 20. Hotel Catalog: a design theme per collection (branch `feat/hotel-catalog-design-theme`, 2026-12-04; migration `20270911000000` APPLIED 2026-12-04 14:40 IST, after a verified full backup (299 tables, 481,181 rows, 0 errors) and a rolled-back rehearsal; recorded in the migration history)
 
 **Why.** Owner, 4 Dec 2026, on Trial 2: the new collection's bedside table came back the same as Trial 1's. "New collection means new product range has to be made with respect to new bed design ... should not be same for all collections." For an upholstered bed: wood, a marble top or something else that matches the bed. Cause: `bedPrompt` always drew plain cube bedside tables and `DESIGN` in `pieces.ts` fixed plain square wood pieces; only the wood colour and fabric changed. Owner chose "AI writes it".
 
@@ -403,7 +403,7 @@ The bedside table is not sent on its own: it is part of the bed set's picture. A
 - With a theme, `bedPrompt` asks for bedside tables "designed from the COLLECTION THEME ... not a plain cube" (one drawer at the top, an open niche or shelf below, never upholstered) and adds the theme; the bed itself is still copied from the photographs. `piecePrompt` swaps `DESIGN` for `THEMED_DESIGN`: wood and upholstery from IMAGE 1, everything else from the theme; every count, size, opening, part and named material (the pantry's marble top) of the piece's tuned words stays, but a named style of leg, frame or edge yields to the theme. The bedside table copies the one beside the bed in IMAGE 1, without the cube words.
 - **Without a theme every word is exactly the tested one** (Trial 1 and every collection before 4 Dec 2026 are unchanged). A theme changes only pictures made after it; locked pictures stay.
 
-**Order of release.** `COLLECTION_COLUMNS` now reads `design_theme`, so the migration must be applied BEFORE the merge, or every catalog page fails to load. `20270910000000_follow_ups.sql` is not applied either; applying this one alone needs `--include-all` or the follow-ups one first (ask the owner).
+**Order of release.** `COLLECTION_COLUMNS` now reads `design_theme`, so the migration had to be applied BEFORE the merge, or every catalog page would fail to load. It was.
 
 **Known limits.** The theme is written from one bed and does not know other collections' themes, so two similar beds can get similar ranges. The piece words still name some styles (straight square legs, an exposed frame); the THEME-decides rule is a sentence, not tested on paid pictures yet. If the Anthropic credit runs out, the card says so and the theme can be typed.
 

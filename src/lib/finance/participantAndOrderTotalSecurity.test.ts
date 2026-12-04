@@ -1420,7 +1420,7 @@ describe('the applied migrations are frozen', () => {
       '20270909000000_hotel_catalog_sizes.sql',
       // Tasks: Follow-ups (three new private tables and one protected action granted to the owner; no existing table, function or row changes). NOT APPLIED.
       '20270910000000_follow_ups.sql',
-      // Image Editor: Hotel Catalog design theme (one new nullable text column on hotel_catalog_collections with a length check; no row changes). NOT APPLIED.
+      // Image Editor: Hotel Catalog design theme (one new nullable text column on hotel_catalog_collections with a length check; no row changes; APPLIED 2026-12-04 14:40 IST).
       '20270911000000_hotel_catalog_design_theme.sql',
     ])
   })
@@ -2053,7 +2053,7 @@ describe('the applied migrations are frozen', () => {
       '20270909000000_hotel_catalog_sizes.sql',
       // Tasks: Follow-ups (three new private tables and one protected action granted to the owner; no existing table, function or row changes). NOT APPLIED.
       '20270910000000_follow_ups.sql',
-      // Image Editor: Hotel Catalog design theme (one new nullable text column on hotel_catalog_collections with a length check; no row changes). NOT APPLIED.
+      // Image Editor: Hotel Catalog design theme (one new nullable text column on hotel_catalog_collections with a length check; no row changes; APPLIED 2026-12-04 14:40 IST).
       '20270911000000_hotel_catalog_design_theme.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
