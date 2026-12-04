@@ -20,7 +20,7 @@ import { Confetti } from './Confetti'
 import styles from './followUps.module.css'
 
 const KEY = ['follow-ups']
-const FACES = 10
+const FACES = 5
 
 type Tab = 'open' | 'hidden' | 'done'
 type Open = { kind: 'detail' | 'hide' | 'move'; id: string } | { kind: 'person' } | null
