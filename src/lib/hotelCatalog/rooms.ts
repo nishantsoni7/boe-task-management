@@ -4,12 +4,20 @@
 // WHY LOCKED PIECES ONLY: the same piece asked for twice drifts (proved 2 Dec 2026), so a piece is approved once and
 // that one picture is the reference everywhere it appears. A piece that is not locked is left out of the room.
 //
-// WHY TWO VIEWS (owner decision, 3 Dec 2026): one picture cannot show 13 pieces. The bed wall shows the bed, the
-// bench, the lounge chair, the round coffee table and the study table and chair; the TV wall shows the TV unit, the
-// luggage rack, the pantry unit, the wardrobe, the sofa and the coffee table. Every piece appears in a room.
+// WHY THESE TWO VIEWS (owner, 4 Dec 2026): the first room pictures looked staged (every piece lined up on one wall,
+// seen straight on). The room is now laid out as in 24 real 4-5 star rooms studied that day, and shot from two
+// angles of that one room. The BED HERO is the featured picture and the catalog's cover: the bed set is what sells
+// the room set, and it makes each collection look different. The ENTRANCE SIDE looks from the window toward the
+// entrance: the owner chose its layout and view from his own pictures (4 Dec 2026, "this layouting is final").
+// Every piece appears in one of the two. Both were proved on paid pictures that day.
+//
+// HOW THE WORDS ARE WRITTEN (learned on those pictures): the room is described once, with names for its walls, and
+// every left and right is said from the camera. Our pieces are sent as pictures with no room photo: given a finished
+// room photo to furnish, the model kept much of that photo's own furniture.
 //
 // A room picture is stored like any other picture, with the room's key in hotel_catalog_pictures.piece, so it has
-// versions, "Change this" and a lock of its own without another table.
+// versions, "Change this" and a lock of its own without another table. The keys changed on 4 Dec 2026 (owner: start
+// fresh), so the earlier bed wall and TV wall pictures no longer show; their rows are kept.
 
 import { asSentence, BED_PIECE } from './catalog'
 import { pieceOf } from './pieces'
@@ -24,79 +32,91 @@ export type Room = {
   key: string
   label: string
   look: 'business' | 'resort'
-  /** 'bed' looks at the bed wall (the bed is in the picture); 'tv' looks at the wall opposite the bed. */
-  view: 'bed' | 'tv'
+  /** 'hero' features the bed set (the catalog cover); 'entrance' looks back at the TV wall and the entrance. */
+  view: 'hero' | 'entrance'
 }
 
+/** In this order on the page and in the PDF. The first locked hero is the PDF cover: Resort first (owner, 4 Dec). */
 export const ROOMS: readonly Room[] = [
-  { key: 'room_business_bed', label: 'Business hotel: bed wall', look: 'business', view: 'bed' },
-  { key: 'room_business_tv', label: 'Business hotel: TV wall', look: 'business', view: 'tv' },
-  { key: 'room_resort_bed', label: 'Resort: bed wall', look: 'resort', view: 'bed' },
-  { key: 'room_resort_tv', label: 'Resort: TV wall', look: 'resort', view: 'tv' },
+  { key: 'room_resort_hero', label: 'Resort: bed (featured)', look: 'resort', view: 'hero' },
+  { key: 'room_resort_entrance', label: 'Resort: entrance side', look: 'resort', view: 'entrance' },
+  { key: 'room_business_hero', label: 'Business hotel: bed (featured)', look: 'business', view: 'hero' },
+  { key: 'room_business_entrance', label: 'Business hotel: entrance side', look: 'business', view: 'entrance' },
 ]
 
 export const roomOf = (key: unknown): Room | undefined => ROOMS.find(r => r.key === key)
 
 type Place = { piece: string; where: string; /** Placed only together with this piece. */ needs?: string }
 
-/** Where each piece stands, in the order its picture is sent. The same for both looks. */
+/** Where each piece stands, in the order its picture is sent after the bed. The same for both looks. */
 export const PLACES: Record<Room['view'], readonly Place[]> = {
-  bed: [
-    { piece: 'bench', where: 'stands at the foot of the bed, parallel to it' },
-    { piece: 'lounge_chair', where: 'stands in the corner by the window, angled toward the bed' },
+  hero: [
+    { piece: 'bench', where: 'stands at the foot of the bed, parallel to it and a hand’s width from it' },
+    { piece: 'sofa', where: 'stands at the WINDOW END with its back to the window, on the TV WALL half of it, facing into the room' },
+    { piece: 'coffee_table', where: 'stands in front of the sofa, parallel to it and 18 inches from its seat', needs: 'sofa' },
+    { piece: 'lounge_chair', where: 'stands in the corner where the WINDOW END meets the BED WALL, angled toward the room' },
     { piece: 'coffee_table_round', where: 'stands beside the lounge chair', needs: 'lounge_chair' },
-    { piece: 'study_table', where: 'stands against the side wall near the window' },
-    { piece: 'study_chair', where: 'is pushed in at the study table', needs: 'study_table' },
   ],
-  tv: [
-    { piece: 'tv_unit', where: 'stands centred against the wall, under a slim flat television that hangs on the wall' },
-    { piece: 'luggage_rack', where: 'stands against the same wall, to the left of the TV unit' },
-    { piece: 'pantry_unit', where: 'stands against the same wall, to the right of the TV unit' },
-    { piece: 'wardrobe', where: 'stands at the far left end of that wall, by the entrance' },
-    { piece: 'sofa', where: 'stands by the window on the right, facing into the room' },
-    { piece: 'coffee_table', where: 'stands in front of the sofa', needs: 'sofa' },
+  entrance: [
+    { piece: 'tv_unit', where: 'stands on the TV WALL, exactly opposite the foot of the bed and centred on it, under a 55-inch television (as wide as the unit) hung with its centre 45 inches above the floor, screen off and black' },
+    { piece: 'study_table', where: 'stands on the TV WALL between the TV unit and the WINDOW END, its back to the wall' },
+    { piece: 'study_chair', where: 'is pushed in at the study table', needs: 'study_table' },
+    { piece: 'pantry_unit', where: 'stands against the ENTRANCE WALL between the washroom glass and the mouth of the entry corridor, facing into the room, with a small coffee machine and two cups on a tray on its top' },
+    { piece: 'wardrobe', where: 'stands inside the entry corridor against its TV WALL side, its doors facing across the corridor toward the BED WALL side' },
+    { piece: 'luggage_rack', where: 'stands at the room end of the entry corridor on its TV WALL side, just in front of the wardrobe, with a small suitcase on it' },
   ],
 }
 
 /** Why this room cannot be made yet, or null. `locked` holds the key of every piece with a locked version. */
 export function roomProblem(room: Room, bed: RoomBed, locked: ReadonlySet<string>): string | null {
   if (!locked.has(BED_PIECE)) return 'Lock the king bed first. A room is built from the locked pieces.'
-  if (room.view === 'bed' && bed === 'twin' && !locked.has(TWIN_PIECE)) return 'Lock the twin beds first, or choose the king bed.'
-  if (room.view === 'tv' && !locked.has('tv_unit')) return 'Lock the TV unit first. The TV wall is built around it.'
+  if (bed === 'twin' && !locked.has(TWIN_PIECE)) return 'Lock the twin beds first, or choose the king bed.'
+  if (room.view === 'entrance' && !locked.has('tv_unit')) return 'Lock the TV unit first. The entrance side is built around it.'
   return null
 }
 
-/** The pieces this room will show, in the order their pictures are sent (IMAGE 1, IMAGE 2, ...). */
+/** The pieces this room will show, in the order their pictures are sent (IMAGE 1, IMAGE 2, ...). The bed is in both views. */
 export function roomPieces(room: Room, bed: RoomBed, locked: ReadonlySet<string>): string[] {
   const placed = PLACES[room.view]
     .filter(p => locked.has(p.piece) && (!p.needs || locked.has(p.needs)))
     .map(p => p.piece)
-  return room.view === 'bed' ? [bed === 'twin' ? TWIN_PIECE : BED_PIECE, ...placed] : placed
+  return [bed === 'twin' ? TWIN_PIECE : BED_PIECE, ...placed]
+}
+
+/** The washroom and the door, the same in both looks. The hero keeps its proved words (the entrance is behind its camera). */
+const ENTRANCE_WALL: Record<Room['view'], string> = {
+  hero: 'The ENTRANCE WALL, seen from inside the room, is from the BED WALL to the TV WALL: a full-height translucent fluted-glass partition about 4.5 feet wide in a slim bronze frame, through which the washroom glows softly in warm light (its stone vanity and round mirror only soft shapes); then the plain 7-foot wooden entrance door. A clear walkway about 4.5 feet wide runs between the foot of the bed and the TV WALL.',
+  // The owner's own layout (4 Dec 2026): the pantry beside the washroom glass, the wardrobe inside a short entry corridor.
+  entrance: 'The ENTRANCE WALL, opposite the WINDOW END, is from the BED WALL to the TV WALL: first a full-height translucent fluted-glass washroom partition about 5 feet wide in a slim bronze frame, through which the washroom glows softly in warm light (its stone vanity and tall mirror only soft shapes); then a short plain wall where the pantry unit stands; then, at the TV WALL end, the open mouth of a short entry corridor about 4 feet wide and 8 feet deep, with a lower ceiling, two downlights and the plain 7-foot wooden entrance door at its far end. A clear walkway about 4.5 feet wide runs between the foot of the bed and the TV WALL.',
 }
 
 const LOOKS: Record<Room['look'], { hotel: string; room: string; styling: string }> = {
   business: {
-    hotel: 'a guest room in a premium five-star business hotel',
-    room: 'The room: about 14 feet wide, calm warm off-white walls, a full-height window with sheer white curtains and warm grey drapes, soft daylight and a softly blurred city view, fitted carpet in a muted warm grey with a very subtle texture.',
-    styling: 'Keep the styling restrained and realistic: at most one slim floor lamp and one small framed abstract print, no clutter.',
+    hotel: 'a guest room in a premium five-star business hotel in an Indian city',
+    room: 'THE ROOM: narrow and deep, 13 feet wide and 26 feet long, ceiling 9.5 feet high, flush plaster ceiling with slim recessed lights, calm warm off-white walls, fitted carpet in a muted warm grey with a very subtle texture. One short end is the ENTRANCE WALL; the other short end, the WINDOW END, is a full-height window wall with sheer white curtains and warm grey drapes and a softly blurred city skyline. The two long walls are the BED WALL and the TV WALL, facing each other.',
+    styling: 'A low-pile rug in warm taupe under the bed, reaching well beyond its foot and sides; a reading lamp on each bedside table; at most one slim floor lamp by the window and one small framed abstract print; nothing else.',
   },
   resort: {
-    hotel: 'a guest room in a premium five-star beach resort',
-    room: 'The room: about 15 feet wide, smooth warm-white plaster walls, a wide sliding glass door with sheer white linen curtains that opens to a softly blurred view of palm trees and the sea, bright soft daylight, a floor of large honed beige stone tiles.',
-    styling: 'Keep the styling restrained and realistic: one flat woven jute rug, at most one large potted palm and one slim floor lamp, no clutter.',
+    hotel: 'a guest room in a premium five-star beach resort in India',
+    room: 'THE ROOM: narrow and deep, 14 feet wide and 28 feet long, ceiling 9.5 feet high with a slow wooden ceiling fan, smooth warm-white plaster walls, a floor of large honed beige stone tiles. One short end is the ENTRANCE WALL; the other short end, the WINDOW END, is a full-width sliding glass door to a sea-view balcony with sheer white linen curtains, palm trees and the sea beyond. The two long walls are the BED WALL and the TV WALL, facing each other.',
+    styling: 'A large flat woven jute rug under the bed, reaching well beyond its foot and sides; a reading lamp with a linen shade on each bedside table; one large potted palm by the glass door and one framed print in warm sand tones; nothing else.',
   },
 }
 
 const CAMERA: Record<Room['view'], string> = {
-  bed: 'Camera at eye level, about 4.5 feet high, 24 mm lens, vertical lines straight, looking from the foot-end corner of the room toward the bed wall with the window on the left, so the whole bed set and every piece listed is fully visible. A slim reading light is fixed to the wall at each side of the bed.',
-  // Tuned on paid pictures (3 Dec 2026): told only that the bed is "not in the picture", the model still drew the
-  // foot of a bed of its own design in the foreground, and once a built-in cupboard beside our wardrobe.
-  tv: 'Camera at eye level, about 4.5 feet high, 24 mm lens, vertical lines straight, looking straight at the wall opposite the bed, with the window on the right, so every piece listed is fully visible. The photographer stands at the foot of the bed with their back to it: the bed is behind the camera and is NOT in the picture. Show no bed, no mattress, no bed linen and no bedside table anywhere, not even at the edge of the frame; the foreground is open floor. No built-in cupboard, no alcove with a second wardrobe.',
+  hero: 'THE CAMERA: the hero photograph of the bed set for the cover of a furniture catalog, a two-point three-quarter view, NOT straight on and NOT down the length of the room. The photographer stands close, about 5 feet from the foot corner of the bed on the entrance side, near the TV WALL, camera low at 3 feet high, 28 mm lens, every vertical line perfectly vertical, and looks at the bed at about 35 degrees, so the bed runs diagonally from its foot corner just left of the lower centre up to the headboard on the right. TIGHT FRAMING: the bed set fills about 60 percent of the picture; the right edge of the picture is just past the far bedside table and the left edge just past the WINDOW END, so there is NO wide empty floor anywhere; the ceiling is only a thin band at the top, with no ceiling fan in the picture. The bed is sharp in every detail: the whole headboard with BOTH bedside tables fully visible against the BED WALL, the linen, cushions and throw crisp with natural soft creases. Beyond the bed on the left, the WINDOW END with its curtains and the view, softly out of focus, with any pieces placed there smaller in front of it. The washroom, the entrance door and the TV WALL are behind the photographer and not in the picture. About a fifth of the picture is floor.',
+  // The owner's own pictures (4 Dec 2026): from the window end down the room to the entrance, the desk in front.
+  entrance: 'THE CAMERA: a view along the room from the WINDOW END toward the entrance, as a guest sees the room from the window. The photographer stands at the WINDOW END, a little to the TV WALL side of the middle of the room, just behind the study chair, camera 4 feet high, 20 mm lens, every vertical line perfectly vertical, and looks along the room toward the ENTRANCE WALL. So in the picture the BED WALL is on the LEFT and the TV WALL on the RIGHT: on the left, the bed seen from its side near the headboard, its pillows at the left edge and its foot pointing right; across the back, from left to right, the glowing glass washroom, the pantry unit and the mouth of the entry corridor, with the entrance door at its far end, the wardrobe inside it on the right and the luggage rack in front of the wardrobe; on the right, the TV WALL running into the depth with the TV and the TV unit under it, and the study table and its chair large in the right foreground. The window is behind the photographer and does NOT appear, only its daylight at the right edge. About a third of the picture is floor.',
+}
+
+const LIGHT: Record<Room['view'], string> = {
+  hero: 'Warm golden late-afternoon sunlight from the WINDOW END rakes across the bed linen from the left and pools on the rug, the bedside lamps glow warmly, rich soft shadows under the bed: an inviting, lived-in five-star mood.',
+  entrance: 'Bright soft daylight from the window behind the photographer falls across the room, balanced with warm lamp light, the glow of the washroom and the corridor downlights, soft realistic shadows.',
 }
 
 const BEDS: Record<string, (m: SizeGroup) => string> = {
-  [BED_PIECE]: m => `the king bed set (the bed with its headboard and one bedside table on each side; the mattress is ${m.w} inches wide and ${m.l} inches long) and it stands centred against the main wall, made up exactly as in IMAGE 1`,
-  [TWIN_PIECE]: m => `the twin bed set (two single beds with one bedside table between them; each mattress is ${m.w} inches wide and ${m.l} inches long) and it stands centred against the main wall, made up exactly as in IMAGE 1`,
+  [BED_PIECE]: m => `the king bed set (the bed with its headboard and one bedside table on each side; the mattress is ${m.w} inches wide and ${m.l} inches long), and it stands with its headboard centred against the BED WALL and its foot pointing straight at the TV WALL, made up exactly as in IMAGE 1`,
+  [TWIN_PIECE]: m => `the twin bed set (two single beds with one bedside table between them; each mattress is ${m.w} inches wide and ${m.l} inches long), and it stands with its headboards centred against the BED WALL and their feet pointing straight at the TV WALL, made up exactly as in IMAGE 1`,
 }
 
 /** "IMAGE 3 is the study table (48 inches wide, 24 deep and 30 high) and it stands ...". */
@@ -109,6 +129,20 @@ function line(view: Room['view'], key: string, n: number, sizes: Sizes): string 
 }
 
 /**
+ * The entrance side names the TV wall's pieces nearest the camera first. Proved needed on paid pictures (4 Dec 2026):
+ * left to the "where" words alone, the model once put the pantry at the window end and the study table by the door.
+ */
+function tvWallOrder(view: Room['view'], pieces: readonly string[]): string[] {
+  if (view !== 'entrance') return []
+  const names = [
+    pieces.includes('study_table') && (pieces.includes('study_chair') ? 'the study table and chair' : 'the study table'),
+    pieces.includes('tv_unit') && 'the TV unit',
+    pieces.includes('wardrobe') && 'the wardrobe inside the entry corridor',
+  ].filter((n): n is string => !!n)
+  return names.length > 1 ? [`Along the TV WALL, nearest the camera first: ${names.join(', then ')}.`] : []
+}
+
+/**
  * The words for a room picture. `pieces` is roomPieces(): the pictures are sent in exactly that order.
  * `sizesOf` gives the sizes each locked piece was MADE at, so the words describe the pictures that are sent.
  */
@@ -118,17 +152,19 @@ export function roomPrompt(room: Room, pieces: readonly string[], sizesOf: (piec
     `Photorealistic interior photograph of ${look.hotel}, as shot by a professional architectural photographer for the hotel's brochure.`,
     `Furnish the room with exactly these ${pieces.length === 1 ? 'one furniture piece' : `${pieces.length} furniture pieces`} and NO other furniture. Each reference image shows one piece on a plain studio background: take only the piece and keep it the same product, without changing its design, its proportions, its wood colour and grain, its drawer pulls or its upholstery.`,
     ...pieces.map((key, i) => line(room.view, key, i + 1, sizesOf(key))),
-    'Every piece is at its true size relative to the others and to the room; a door in this room would be 84 inches high. Every wooden part of every piece keeps the wood colour of its reference image: no piece is lighter or paler than the others.',
+    'Every piece is at its true size relative to the others and to the room; a door in this room is 84 inches high. Every wooden part of every piece keeps the wood colour of its reference image: no piece is lighter or paler than the others.',
     look.room,
+    ENTRANCE_WALL[room.view],
     CAMERA[room.view],
+    ...tvWallOrder(room.view, pieces),
     look.styling,
-    'Natural daylight balanced with warm lamp light, soft realistic shadows, true-to-life materials. It must read as a real photograph, not a 3D render. No people, no text, no logo, no watermark.',
+    LIGHT[room.view],
+    'True-to-life materials. It must read as a real photograph, not a 3D render and not a furniture showroom. No people, no text, no logo, no watermark.',
   ].join(' ')
 }
 
-/** Ready-made changes for a room picture. Both were run on paid pictures (3 Dec 2026) and changed only that. */
+/** Ready-made changes for a room picture. Run on paid pictures (3 Dec 2026): it changed only that. */
 export const ROOM_CHANGE_CHIPS = [
-  'Remove the bed at the bottom of the picture.',
   'Remove the framed picture from the wall.',
 ] as const
 
