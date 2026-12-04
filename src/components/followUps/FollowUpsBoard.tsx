@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Clock3, Play, Trash2 } from 'lucide-react'
 import { AppLink } from '@/components/ui/AppLink'
 import {
-  OLD_AFTER_DAYS, daysOpen, isHidden, keepOrder, rankPeople, returnDate, shortDate,
+  OLD_AFTER_DAYS, daysOpen, isHidden, keepOrder, matchPeople, rankFavourites, rankPeople, returnDate, shortDate,
   type FollowUpItem, type FollowUpPerson, type PersonChoiceRow,
 } from '@/lib/followUps/followUps'
 import {
@@ -20,7 +20,7 @@ import { Confetti } from './Confetti'
 import styles from './followUps.module.css'
 
 const KEY = ['follow-ups']
-const FACES = 6
+const FACES = 10
 
 type Tab = 'open' | 'hidden' | 'done'
 type Open = { kind: 'detail' | 'hide' | 'move'; id: string } | { kind: 'person' } | null
@@ -39,6 +39,7 @@ export function FollowUpsBoard() {
   const [over, setOver] = useState<string | null>(null)
   const [order, setOrder] = useState<string[]>([])
   const [focus, setFocus] = useState<string | null>(null)
+  const [faceKeys, setFaceKeys] = useState<string[]>()
   const adding = useRef(0)
 
   useEffect(() => {
@@ -66,6 +67,8 @@ export function FollowUpsBoard() {
 
   const nextOrder = data ? keepOrder(order, rankPeople(data.people, data.items).map(g => g.person.id)) : order
   if (nextOrder.join() !== order.join()) setOrder(nextOrder)
+  // Ranked once, when the page opens: the names do not move under the finger while points are added.
+  if (data && !faceKeys) setFaceKeys(rankFavourites(data.people, data.team, data.items).slice(0, FACES).map(r => r.key))
 
   if (isPending) return <p className={styles.state}>Loading your follow-ups…</p>
   if (isError || !data) {
@@ -85,8 +88,8 @@ export function FollowUpsBoard() {
   const done = items.filter(i => i.done_at).sort((a, b) => b.done_at!.localeCompare(a.done_at!))
   const top = ranked[0]?.items.length ? ranked[0] : null
   const boxes = nextOrder.map(id => ranked.find(g => g.person.id === id)).filter(g => !!g)
-  const boxed = new Set(people.map(p => p.user_id))
-  const faces = team.filter(t => !boxed.has(t.id))
+  const everyone = matchPeople('', people, team)
+  const faces = (faceKeys ?? []).map(key => everyone.find(r => r.key === key)).filter(r => !!r)
   const personTint = (p?: FollowUpPerson) => tintOf(p?.user_id ?? p?.id ?? '')
   const tintFor = (id: string) => personTint(people.find(p => p.id === id))
   const nameOf = (id: string) => people.find(p => p.id === id)?.name ?? ''
@@ -174,11 +177,11 @@ export function FollowUpsBoard() {
     const item = items.find(i => i.id === drag)
     setDrag(null); setOver(null)
     if (!item) return
-    const face = faces.find(t => `u:${t.id}` === target)
+    const face = faces.find(r => `u:${r.key}` === target)
     if (target === 'done') markDone(item)
     else if (target === 'delete') remove(item)
     else if (target === 'hide') setSheet({ kind: 'hide', id: item.id })
-    else if (face) void move(item, { key: face.id, userId: face.id, name: face.full_name })
+    else if (face) void move(item, face)
     else moveToBox(item, target)
   }
   const dropZone = (target: string) => ({
@@ -212,11 +215,11 @@ export function FollowUpsBoard() {
           )}
 
           <div className={styles.start}>
-            <span>{boxes.length ? 'Start a box:' : 'Who do you need to follow up with?'}</span>
-            {faces.slice(0, FACES).map(t => (
-              <button key={t.id} type="button" className={styles.face} style={tintOf(t.id)} {...dropZone(`u:${t.id}`)}
-                onClick={() => void startBox({ key: t.id, userId: t.id, name: t.full_name })}>
-                <span className={styles.avatar}>{initials(t.full_name)}</span>{t.full_name.split(' ')[0]}
+            <span>{boxes.length ? 'Add a point for:' : 'Who do you need to follow up with?'}</span>
+            {faces.map(r => (
+              <button key={r.key} type="button" className={styles.face} style={tintOf(r.key)} {...dropZone(`u:${r.key}`)}
+                onClick={() => void startBox(r)}>
+                <span className={styles.avatar}>{initials(r.name)}</span>{r.name.split(' ')[0]}
               </button>
             ))}
             <button type="button" className={styles.pill} onClick={() => setSheet({ kind: 'person' })}>Search all names…</button>

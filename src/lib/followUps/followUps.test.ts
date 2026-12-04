@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { daysOpen, isHidden, isOpen, keepOrder, matchPeople, rankPeople, returnDate, type FollowUpItem } from './followUps'
+import { daysOpen, isHidden, isOpen, keepOrder, matchPeople, rankFavourites, rankPeople, returnDate, type FollowUpItem } from './followUps'
 
 const item = (id: string, person_id: string, over: Partial<FollowUpItem> = {}): FollowUpItem =>
   ({ id, person_id, task_id: null, title: id, hidden_until: null, done_at: null, created_at: '2026-12-01T06:00:00Z', ...over })
@@ -43,6 +43,15 @@ test('two letters find a person, boxes first, and an unknown name is offered as 
   assert.equal(matchPeople('ra', people, team)[0].boxId, 'b1')
   assert.deepEqual(matchPeople('imran', people, team).map(r => r.key), ['u2'])
   assert.equal(matchPeople('', people, team).length, 3)
+})
+
+test('the names row: most points first, done ones count, then the starting order, then the name', () => {
+  const people = [{ id: 'b1', user_id: 'u1', name: 'Zara Khan' }, { id: 'b2', user_id: null, name: 'Outside Vendor' }]
+  const team = [{ id: 'u1', full_name: 'Zara Khan' }, { id: 'u2', full_name: 'Mohit Sharma' }, { id: 'u3', full_name: 'Nitish B' }, { id: 'u4', full_name: 'Amit' }]
+  const items = [item('1', 'b1'), item('2', 'b1', { done_at: '2026-12-02T00:00:00Z' }), item('3', 'b2')]
+  const row = rankFavourites(people, team, items, ['nitish', 'mohit'])
+  assert.deepEqual(row.map(r => r.name), ['Zara Khan', 'Outside Vendor', 'Nitish B', 'Mohit Sharma', 'Amit'])
+  assert.deepEqual([row[0].boxId, row[0].key, row[2].boxId, row[2].key], ['b1', 'u1', undefined, 'u3'])
 })
 
 test('boxes keep their places; a new one goes first and a gone one drops', () => {

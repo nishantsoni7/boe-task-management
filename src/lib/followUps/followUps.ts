@@ -66,6 +66,23 @@ export function matchPeople(query: string, people: FollowUpPerson[], team: { id:
   return found
 }
 
+/** The owner's starting order for the names row (first names): it settles ties until real use says more. */
+export const STARTERS = ['nitish', 'mahendra', 'dhruv', 'jasvi', 'rakesh', 'ashok', 'mohit', 'prerna', 'saksham', 'namrata']
+
+/** The names row, like favourites on a phone: whoever has the most points first; ties follow `starters`, then the name. */
+export function rankFavourites(
+  people: FollowUpPerson[], team: { id: string; full_name: string }[], items: FollowUpItem[], starters = STARTERS,
+): PersonChoiceRow[] {
+  const used = new Map<string, number>()
+  for (const i of items) used.set(i.person_id, (used.get(i.person_id) ?? 0) + 1)
+  const count = (r: PersonChoiceRow) => (r.boxId && used.get(r.boxId)) || 0
+  const place = (r: PersonChoiceRow) => {
+    const at = starters.indexOf(r.name.trim().split(' ')[0].toLowerCase())
+    return at < 0 ? starters.length : at
+  }
+  return matchPeople('', people, team).sort((a, b) => count(b) - count(a) || place(a) - place(b) || a.name.localeCompare(b.name))
+}
+
 /** Boxes keep the places they already have, so nothing jumps while typing; a new box goes first. */
 export function keepOrder(order: string[], ranked: string[]): string[] {
   const kept = order.filter(id => ranked.includes(id))
