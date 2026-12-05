@@ -1426,6 +1426,8 @@ describe('the applied migrations are frozen', () => {
       '20270912000000_hotel_catalog_range_brief.sql',
       // Image Editor: Hotel Catalog editions (two new columns on hotel_catalog_collections, edition default resort and pair_of, two checks, one unique partial index; existing rows take the default).
       '20270913000000_hotel_catalog_editions.sql',
+      // Quotations: the client's costing view also carries metres per piece and rate per metre for a priced fabric (one function re-created; no table or row changes).
+      '20270914000000_quotation_costing_view_metres_rate.sql',
     ])
   })
 
@@ -2063,6 +2065,8 @@ describe('the applied migrations are frozen', () => {
       '20270912000000_hotel_catalog_range_brief.sql',
       // Image Editor: Hotel Catalog editions (two new columns on hotel_catalog_collections, edition default resort and pair_of, two checks, one unique partial index; existing rows take the default).
       '20270913000000_hotel_catalog_editions.sql',
+      // Quotations: the client's costing view also carries metres per piece and rate per metre for a priced fabric (one function re-created; no table or row changes).
+      '20270914000000_quotation_costing_view_metres_rate.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 227   API routes (`route.ts`): 250
-- Migrations: 529 (first `20260530_create_positions.sql`, latest `20270913000000_hotel_catalog_editions.sql`)
+- Migrations: 530 (first `20260530_create_positions.sql`, latest `20270914000000_quotation_costing_view_metres_rate.sql`)
 - Tables ever created: 291 (dropped at some point: 8)   SQL functions: 1155   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -149,7 +149,7 @@
 - `src/lib/pricing` — 33 source, 26 test
 - `src/lib/push` — 3 source, 1 test
 - `src/lib/queryPersist` — 1 source, 1 test
-- `src/lib/quotations` — 31 source, 30 test
+- `src/lib/quotations` — 32 source, 31 test
 - `src/lib/salesLeads` — 17 source, 17 test
 - `src/lib/samples` — 1 source, 1 test
 - `src/lib/scoreboard` — 6 source, 4 test
@@ -517,7 +517,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270820000000_quotation_client_costing_view.sql`
 - `20270821000000_launcher_big_module_keys.sql`
 - `20270822000000_quotation_cards_open_owned_or_made.sql`
 - `20270823000000_pricing_calculators.sql`
@@ -547,6 +546,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270911000000_hotel_catalog_design_theme.sql`
 - `20270912000000_hotel_catalog_range_brief.sql`
 - `20270913000000_hotel_catalog_editions.sql`
+- `20270914000000_quotation_costing_view_metres_rate.sql`
 
 ## All SQL function names
 

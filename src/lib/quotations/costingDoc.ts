@@ -3,8 +3,9 @@
 // the calculation for that, and similarly for the packaging"). The quotation keeps only the two totals. Pure: the print page and the client
 // link draw the same rows and the same pages.
 //
-// Fabric per piece × pieces = fabric considered × rate per metre = amount. The metres and the rate are on a staff copy (the line's own
-// `costing`); a client copy carries only the per-piece figure (`costingView`, 20270820000000), so its table is per piece × pieces = amount.
+// Fabric per piece × pieces = fabric considered × rate per metre = amount. The metres and the rate travel in the copy's `costingView`
+// (20270914000000) for the staff print page and the client link alike; a version sent before that carries only the per-piece figure, so its
+// table is per piece × pieces = amount.
 
 import { choiceCounts, lineQty, type QuoteArea, type QuoteLine } from './math'
 import { groupsOf, splitCode } from './documentPlan'
@@ -38,12 +39,12 @@ export function costingSheetOf(areas: readonly QuoteArea[], lines: readonly Quot
       if (!v) continue
       const row: Row = { line, area: g.area, qty: lineQty(line, areas), ...splitCode(line.name) }
       if (v.fabric) {
-        const f = line.choices?.fabric, c = line.costing?.fabric
-        const per = v.fabric.per
-        const known = per !== undefined && !!c?.metres && c.rate !== undefined
+        const f = line.choices?.fabric, c = v.fabric
+        const per = c.per
+        const known = per !== undefined && !!c.metres && c.rate !== undefined
         fabric.push({
           ...row, fabric: [f?.name, f?.code].map(x => (x ?? '').trim()).filter(Boolean).join(' · '),
-          ...(known ? { metres: c!.metres, rate: c!.rate } : {}), ...(per !== undefined ? { per } : {}),
+          ...(known ? { metres: c.metres, rate: c.rate } : {}), ...(per !== undefined ? { per } : {}),
           total: per !== undefined ? Math.round(row.qty * per) : 0,
           words: per !== undefined ? '' : v.fabric.free ? FREE_WORDS : WAIT_WORDS,
         })

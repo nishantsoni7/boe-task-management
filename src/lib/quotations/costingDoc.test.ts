@@ -21,13 +21,13 @@ const L = (n: number, over: Partial<QuoteLine> = {}): QuoteLine => ({
 })
 const VIEW: CostingView = { fabric: { per: 325 }, packing: { type: 'Foam wrap', per: 450 } }
 const FAB = { fabric: { source: 'catalog' as const, status: 'to_confirm' as const, name: 'Sula 117', code: 'green' } }
-/** A staff copy: the line carries its own costing (0.5 m at ₹650). */
-const staff = (n: number, over: Partial<QuoteLine> = {}) => L(n, { costingView: VIEW, choices: FAB, costing: { fabric: { metres: 0.5, rate: 650 }, packing: { type: 'Foam wrap', per_piece: 450 } }, ...over })
-/** A client copy: only the per-piece view. */
+/** A copy since 20270914000000 (the staff print page and the client link alike): the view carries the metres and the rate (0.5 m at ₹650). */
+const staff = (n: number, over: Partial<QuoteLine> = {}) => L(n, { costingView: { ...VIEW, fabric: { per: 325, metres: 0.5, rate: 650 } }, choices: FAB, ...over })
+/** A version sent before it: only the per-piece figure. */
 const client = (n: number, over: Partial<QuoteLine> = {}) => L(n, { costingView: VIEW, choices: FAB, ...over })
 
 describe('the rows and the totals', () => {
-  test('a staff copy carries the metres and the rate, so the long sum is printed; a client copy carries only the per-piece figure', () => {
+  test('a view with the metres and the rate prints the long sum; an older copy with only the per-piece figure prints the short one; the line\'s own costing is not read', () => {
     const s = costingSheetOf([], [staff(1), staff(2, { qty: 6 })])
     assert.equal(s.full, true)
     assert.deepEqual(s.fabric.map(r => [r.code, r.name, r.qty, r.metres, r.rate, r.per, r.total]), [['195-BE001', 'Chair', 4, 0.5, 650, 325, 1300], ['195-BE002', 'Chair', 6, 0.5, 650, 325, 1950]])
@@ -37,6 +37,7 @@ describe('the rows and the totals', () => {
     assert.equal(c.fabric[0].metres, undefined); assert.equal(c.fabric[0].rate, undefined)
     assert.deepEqual([c.fabric[0].per, c.fabric[0].total, c.fabricMetres], [325, 1300, 0])
     assert.equal(costingSheetOf([], [staff(1), client(2)]).full, false, 'one priced row without its metres: every row prints the short sum')
+    assert.equal(costingSheetOf([], [client(1, { costing: { fabric: { metres: 0.5, rate: 650 } } })]).full, false, 'the sheet draws what the copy\'s view carries, nothing else')
   })
   test('the pieces are the quotation\'s own quantity (per room × rooms), and the rows follow the products table, room type by room type', () => {
     const s = costingSheetOf(AREAS, [staff(1), staff(2, { area_key: 'b' }), staff(3, { area_key: 'a', qty_mode: 'per_unit', qty: 2 })])

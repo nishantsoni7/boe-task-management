@@ -1722,4 +1722,46 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   ok('the checker stays closed to anyone signed out')
 }
 
+// ── 20270914000000: a priced fabric also carries its metres per piece and its rate per metre (owner, 5 Dec 2026: the sheet shows the working) ──
+{
+  const L1 = '00000000-0000-0000-0000-0000000001a1'
+  const header = { client_name: 'Working Hotel', valid_days: 7, gst_mode: 'igst', fabric_amount: 4080, packing_amount: 1950 }
+  const lines = [
+    { name: 'W1 Rocking chair', qty_fixed: 3, unit_price: 22300, tax_rate: 18, costing: { fabric: { metres: 1.6, rate: 850 }, packing: { type: 'Carton with foam corners', per_piece: 650 } }, client_choices: { fabric: { source: 'catalog', status: 'to_confirm', name: 'Berlin velvet' } } },
+    { name: 'W2 Own fabric', qty_fixed: 2, unit_price: 1000, tax_rate: 18, client_choices: { fabric: { source: 'client', status: 'to_confirm', name: 'Own linen' } }, costing: { packing: { per_piece: 0 } } },
+    { name: 'W3 Rate only', qty_fixed: 2, unit_price: 1000, tax_rate: 18, costing: { fabric: { rate: 700 } } },
+    { name: 'W4 Fractions', qty_fixed: 3, unit_price: 1000, tax_rate: 18, client_choices: { fabric: { source: 'catalog', status: 'to_confirm', name: 'V' } }, costing: { fabric: { metres: 1.25, rate: 333 } } },
+    { name: 'W5 Table', qty_fixed: 1, unit_price: 10400, tax_rate: 18 },
+  ]
+  const make = async () => {
+    const id = await rpc(U.sales, 'quotation_start', L1, {})
+    await rpc(U.sales, 'quotation_save', id, { header, areas: [], lines })
+    return { id, tok: await rpc(U.sales, 'quotation_share', id, true) }
+  }
+  const pub = async tok => (await as(null, `select public.quotation_public($1) as r`, [tok], 'anon')).rows[0].r
+  const before = await make() // frozen BEFORE the new migration
+  const old = (await pub(before.tok)).lines.map(l => l.costing_view)
+  await db.exec(mig('20270914000000_quotation_costing_view_metres_rate.sql'))
+  assert.deepEqual((await pub(before.tok)).lines.map(l => l.costing_view), old, 'a version sent before the migration is untouched')
+  assert.deepEqual(old[0], { fabric: { per: 1360 }, packing: { per: 650, type: 'Carton with foam corners' } })
+  ok('a version sent before the change keeps only the per-piece figure')
+
+  const now = await make()
+  const doc = await pub(now.tok)
+  assert.deepEqual(doc.lines.map(l => l.costing_view), [
+    { fabric: { per: 1360, metres: 1.6, rate: 850 }, packing: { per: 650, type: 'Carton with foam corners' } },
+    { fabric: { free: true }, packing: { per: 0 } },
+    { fabric: { wait: true } },
+    { fabric: { per: 416.25, metres: 1.25, rate: 333 } },
+    undefined,
+  ])
+  for (const leak of ['"costing"', 'per_piece']) assert.ok(!JSON.stringify(doc).includes(leak), `the client copy does not carry ${leak}`)
+  assert.deepEqual([Number(doc.fabric_amount), Number(doc.packing_amount)], [4080, 1950], 'the totals travel as before')
+  ok('the next version carries metres and rate for a priced fabric only; no charge, waiting and a product without costing are as before; the raw costing never travels')
+
+  await assert.rejects(() => as(null, `select public.quotation_costing_view('{}'::jsonb, '{}'::jsonb)`, [], 'anon'), /permission denied/)
+  await assert.rejects(() => as(null, `select public.quotation_client_doc($1::uuid)`, [now.id], 'anon'), /permission denied/)
+  ok('the view function and the client document function are still closed to anyone signed out')
+}
+
 console.log(`all ${checks} checks passed`)

@@ -1,8 +1,8 @@
 /**
  * The client's copy shows the per-piece fabric and packing figures and the packing type (owner, 23 Nov 2026; migration 20270820000000).
  * Since 5 Dec 2026 they are printed in the SECOND PDF (the Fabric and packing sheet), not on a page of the quotation, and the owner chose to
- * show the working: metres per piece and the rate per metre print where the copy carries them (a staff copy); the client link's copy still
- * carries only the per-piece figure, so it prints the short sum. The Excel sheet is unchanged.
+ * show the working: metres per piece and the rate per metre print where the copy's view carries them. Since migration 20270914000000 that is the
+ * staff print page AND the client link; a version sent before it carries only the per-piece figure and prints the short sum. The Excel is unchanged.
  * Run: npm run test:file -- src/lib/quotations/clientCosting.test.tsx
  */
 import { describe, test } from 'node:test'
@@ -47,7 +47,7 @@ describe('which products are on the page', () => {
 })
 
 describe('the Fabric and packing sheet (the second PDF)', () => {
-  test('a client copy prints the short sum: per piece × pieces = amount, the packing type, the two totals and their sum', () => {
+  test('a copy without the metres (a version sent before 20270914000000) prints the short sum: per piece × pieces = amount, the packing type, the two totals and their sum', () => {
     const t = plain(html([withView(1, VIEW, { choices: fabricChoice })]))
     assert.match(t, /Fabric and packing, piece by piece\./)
     assert.match(t, /Fabric: Berlin velvet/)
@@ -58,8 +58,9 @@ describe('the Fabric and packing sheet (the second PDF)', () => {
     assert.match(t, /Both amounts are part of the total of quotation QT-1\. GST is added in the quotation\./)
     for (const s of ['Fabric considered', 'Rate / metre', 'per metre']) assert.ok(!t.includes(s), `a copy without the metres never prints "${s}"`)
   })
-  test('a staff copy prints the working: metres per piece × pieces = fabric considered × rate per metre = amount (owner, 5 Dec 2026)', () => {
-    const t = plain(html([withView(1, VIEW, { choices: fabricChoice, costing: { fabric: { metres: 1.6, rate: 850 }, packing: { per_piece: 650 } } })]))
+  test('a copy whose view carries the metres and the rate prints the working: metres per piece × pieces = fabric considered × rate per metre = amount (owner, 5 Dec 2026)', () => {
+    // no `costing` on the line: a client copy never has it, the view alone is enough
+    const t = plain(html([withView(1, { ...VIEW, fabric: { per: 1360, metres: 1.6, rate: 850 } }, { choices: fabricChoice })]))
     assert.match(t, /Fabric per piece × pieces = fabric considered × rate per metre = amount/)
     assert.match(t, /1\.6 m × 3 = 4\.8 m × ₹850 = ₹4,080 ₹1,360 per piece/)
     assert.match(t, /Fabric total 3 4\.8 m ₹4,080/)
@@ -122,11 +123,21 @@ describe('where the figures come from', () => {
     assert.deepEqual(fromDb.costingView, VIEW)
     const [staff] = toLines([{ area_id: null, name: 'A', size_text: null, material: null, finish: null, qty_per_unit: null, qty_fixed: 3, unit_price: 1000, tax_rate: 18, image_path: null, is_optional: false, client_note: null,
       client_choices: fabricChoice, costing: { fabric: { metres: 1.6, rate: 850 }, packing: { per_piece: 650 } } }])
-    assert.deepEqual(staff.costingView, { fabric: { per: 1360 }, packing: { per: 650 } })
+    assert.deepEqual(staff.costingView, { fabric: { per: 1360, metres: 1.6, rate: 850 }, packing: { per: 650 } }, 'the same shape the database gives the client since 20270914000000')
     const [old] = toLines([{ area_id: null, name: 'A', size_text: null, material: null, finish: null, qty_per_unit: null, qty_fixed: 3, unit_price: 1000, tax_rate: 18, image_path: null, is_optional: false, client_note: null, client_choices: fabricChoice }])
     assert.equal(old.costingView, undefined, 'a version sent before the change, with a named fabric and no costing, shows nothing new')
   })
-  test('the migration replaces only functions, never reads the metres or the rate into the client document', () => {
+  test('20270914000000 replaces only quotation_costing_view: a priced fabric gains metres and rate, the other states and the client document are as before', () => {
+    const sql = readFileSync(join(process.cwd(), 'supabase/migrations/20270914000000_quotation_costing_view_metres_rate.sql'), 'utf8').replace(/\r/g, '').replace(/--.*$/gm, '')
+    assert.deepEqual([...sql.matchAll(/create or replace function public\.(\w+)/g)].map(m => m[1]), ['quotation_costing_view'])
+    assert.ok(sql.includes("fab := jsonb_build_object('per', round(metres * rate, 2), 'metres', metres, 'rate', rate);"))
+    assert.ok(sql.includes("revoke all on function public.quotation_costing_view(jsonb, jsonb) from public, anon, authenticated;"))
+    assert.ok(!/\b(alter|drop|create)\s+table\b|\b(insert|update|delete)\b/i.test(sql), 'no table and no row is touched')
+    const old = readFileSync(join(process.cwd(), 'supabase/migrations/20270820000000_quotation_client_costing_view.sql'), 'utf8').replace(/\r/g, '')
+    const body = (s: string) => s.slice(s.indexOf('create or replace function public.quotation_costing_view'), s.indexOf('revoke all on function public.quotation_costing_view'))
+    assert.equal(body(sql.replace(", 'metres', metres, 'rate', rate)", ')')), body(old.replace(/--.*$/gm, '')), 'the function differs from 20270820000000 in that one line only')
+  })
+  test('the migration of 23 Nov 2026 replaced only functions and never put the raw costing into the client document', () => {
     const sql = readFileSync(join(process.cwd(), 'supabase/migrations/20270820000000_quotation_client_costing_view.sql'), 'utf8').replace(/\r/g, '').replace(/--.*$/gm, '')
     assert.match(sql, /create or replace function public\.quotation_client_doc\(p_id uuid\)/)
     assert.match(sql, /jsonb_build_object\('costing_view', public\.quotation_costing_view\(l\.client_choices, l\.costing\)\)/)
