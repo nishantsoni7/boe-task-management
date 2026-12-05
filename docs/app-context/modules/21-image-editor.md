@@ -486,3 +486,10 @@ The Business list is now: king bed, twin beds, wall-hung bedside, desk and TV wa
 - The brief box on the page shows a Business example in the Business edition.
 
 **Known limits.** A Resort brief written after its Business edition does not read the Business brief. Not tried on paid pictures when written. Step 4 (the Business room picture) and step 5 (the PDF per edition) are not built.
+
+**Step 4, the Business room pictures (branch `feat/hotel-catalog-business-rooms`, 2026-12-05, no database change).** The Business hotel edition now has both room pictures, in the SAME room and the same two views as the Resort edition (the layout is final, 4 Dec 2026); its built-in pieces take the places of the free-standing ones (`BUSINESS_PLACES`, `placesFor(edition)` in `rooms.ts`):
+- **Bed (featured)**: the hung bedsides hang on the BED WALL beside the headboard, in the places of the bed picture's bedside tables, which the words leave out of the room ("the bed with its headboard only"). Without a locked hung bedside the bed keeps its own bedside tables. The lounge chair and the round coffee table stand where they stand in the Resort room.
+- **Entrance side**: the desk and TV wall runs along the TV WALL from the window corner (desk end first, the TV on the back panel above the hung cabinet), the study chair is pushed in at the desk, and the entrance wall stands inside the entry corridor where the wardrobe stood. The short wall beside the washroom glass is left plain. It needs the desk and TV wall locked, as the Resort one needs the TV unit.
+The room, the camera, the light and the styling are the Resort words with only these places renamed; the Resort words are unchanged (tested).
+
+**Known limits.** Not tried on paid pictures when written. The featured bed picture of the Business edition (a copy of the Resort bed) still shows its free-standing bedside tables; only the room picture swaps them.

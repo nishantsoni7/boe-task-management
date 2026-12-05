@@ -33,7 +33,7 @@ import { briefLine, briefSummary } from '@/lib/hotelCatalog/library'
 import { pieceOf, piecesFor, sizeText } from '@/lib/hotelCatalog/pieces'
 import type { Sizes } from '@/lib/hotelCatalog/sizes'
 import {
-  PLACES, ROOM_CHANGE_CHIPS, roomPieces, roomProblem, roomsFor, TWIN_PIECE, type RoomBed,
+  placesFor, ROOM_CHANGE_CHIPS, roomPieces, roomProblem, roomsFor, TWIN_PIECE, type RoomBed,
 } from '@/lib/hotelCatalog/rooms'
 import type { Headboard } from '@/lib/hotelCatalog/sizeGuide'
 import { errorOf, useCatalogSession } from '../useCatalogSession'
@@ -144,8 +144,8 @@ export default function HotelCatalogCollectionPage() {
   const lockedKeys = new Set(generated.filter(p => p.locked).map(p => p.piece))
   if (bedLockedId) lockedKeys.add(BED_PIECE)
   const bedInRoom: RoomBed = roomBed === 'twin' && lockedKeys.has(TWIN_PIECE) ? 'twin' : 'king'
-  const roomBlock = room ? roomProblem(room, bedInRoom, lockedKeys) : null
-  const inRoom = room ? new Set(roomPieces(room, bedInRoom, lockedKeys)) : null
+  const roomBlock = room ? roomProblem(room, bedInRoom, lockedKeys, edition) : null
+  const inRoom = room ? new Set(roomPieces(room, bedInRoom, lockedKeys, edition)) : null
   // A room piece is made from the locked bed, so it waits for it.
   const canMake = room ? !roomBlock : isBed ? references.length > 0 : !!bedLockedId
   const headboardChoices = room ? undefined : HEADBOARD_CHOICES[piece.key]
@@ -646,7 +646,7 @@ export default function HotelCatalogCollectionPage() {
                           </div>
                         )}
                         <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 12px', fontSize: 13, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                          {[bedInRoom === 'twin' ? TWIN_PIECE : BED_PIECE, ...PLACES[room.view].map(p => p.piece)].map(key => (
+                          {[bedInRoom === 'twin' ? TWIN_PIECE : BED_PIECE, ...placesFor(edition)[room.view].map(p => p.piece)].map(key => (
                             <li key={key} style={{ display: 'flex', gap: 6, alignItems: 'center', color: inRoom.has(key) ? colors.primary : colors.muted }}>
                               {inRoom.has(key) ? <Lock size={12} color={colors.green} /> : <span style={{ width: 12 }} />}
                               {pieceOf(key)?.label}
