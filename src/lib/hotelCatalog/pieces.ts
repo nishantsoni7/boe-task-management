@@ -9,7 +9,7 @@
 // models and the words are exactly the ones tested on paid pictures (3 Dec 2026); a test holds them to that.
 
 import { BED_PIECE, SHOT } from './catalog'
-import { briefLine, briefLook, CRAFT, motifRule, NOT_THE_MOTIF, OWN_DETAILS_ONLY, plainLook, SEATING, WALL_HUNG } from './library'
+import { briefLine, briefLook, CRAFT, motifRule, lookFor, NOT_THE_MOTIF, OWN_DETAILS_ONLY, SEATING, STONE_TOPS, WALL_HUNG } from './library'
 import { BED_CAMERA, bedKingBoxes, pieceCamera, type Box, type Camera, type Headboard } from './sizeGuide'
 import type { Sizes } from './sizes'
 
@@ -257,7 +257,7 @@ export function piecePrompt(piece: Piece, headboard: Headboard, hasPhoto: boolea
   return [
     piece.bedSet ? `Create a professional studio catalogue photograph of ONE twin hotel bed set. ${SHOT}` : PIECE_SHOT,
     `THE PIECE: ${designed ? piece.must!(sizes, own!) : piece.words(headboard, sizes, !!theme)}`,
-    `DESIGN: ${designed ? seat ? SEATED_DESIGN(look, own!) : CASE_DESIGN(look && !motifRule(own!) ? plainLook(look) : look, own!) : theme ? THEMED_DESIGN(theme) : DESIGN}`,
+    `DESIGN: ${designed ? seat ? SEATED_DESIGN(look, own!) : CASE_DESIGN(look && lookFor(look, own!, STONE_TOPS.includes(piece.key)), own!) : theme ? THEMED_DESIGN(theme) : DESIGN}`,
     hasPhoto ? 'IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; ignore its surroundings and its camera angle.' : '',
     `SIZE: IMAGE ${guide} is a grey block model with the true proportions${piece.bedSet ? ', the layout and the camera angle' : ''}: match its overall width to depth to height relationship. It shows the outer size only, not the design. Do not show any grey blocks.`,
   ].filter(Boolean).join(' ')

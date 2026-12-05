@@ -318,10 +318,15 @@ export const motifRule = (own: string): string => MOTIF_WORDS.test(own) ? MOTIF_
 /**
  * Test 2 retest: with only the bedside, wardrobe and TV unit given the lattice, the pantry and the desk drawer still
  * took it from the LOOK and from the bedside in IMAGE 1. A piece whose line has no motif reads the look without its
- * motif sentences (the whole look if every sentence names it) and is told the motif is not on it.
+ * motif sentences (the whole look if every sentence names it) and is told the motif is not on it; a piece that may not
+ * have stone reads it without its stone sentences.
  */
-export const plainLook = (look: string): string => {
-  const kept = look.split(/(?<=\.)\s+/).filter(s => !MOTIF_WORDS.test(s))
+// Owner rule: stone only on the bedside, the pantry and the coffee tables; the TV unit took the LOOK's "marble for tops" twice.
+const STONE_WORDS = /\b(stone|marble|granite|travertine|terrazzo|quartz|onyx|slate)\b/i
+export const STONE_TOPS: readonly string[] = ['pantry_unit', 'coffee_table', 'coffee_table_round']
+export const lookFor = (look: string, own: string, stoneOk: boolean): string => {
+  const plain = !MOTIF_WORDS.test(own)
+  const kept = look.split(/(?<=\.)\s+/).filter(s => !(plain && MOTIF_WORDS.test(s)) && (stoneOk || !STONE_WORDS.test(s)))
   return kept.length ? kept.join(' ') : look
 }
 export const NOT_THE_MOTIF = 'Unless THIS PIECE\'S DESIGN names it, the bed\'s signature motif (such as the pattern on the bedside table\'s drawer in IMAGE 1) is not on this piece: its fronts, doors and panels are plain wood.'
