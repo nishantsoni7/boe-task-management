@@ -167,6 +167,24 @@ export function asSentence(instruction: string): string {
   return /[.!?]$/.test(words) ? words : `${words}.`
 }
 
+/** Shown as the "change asked for" of a Business bed picture with the wall-hung bedsides. */
+export const HUNG_BED_INSTRUCTION = 'Shown with the wall-hung bedsides of the Business hotel edition'
+
+/**
+ * Owner, 5 Dec 2026: the Business hotel edition keeps the Resort bed, but its catalog page must not show bedside tables
+ * standing on the floor. IMAGE 1 is the bed as copied from the Resort edition, IMAGE 2 the locked wall-hung bedside.
+ */
+export function hungBedPrompt(sizes: Sizes): string {
+  const { w, d, h, top } = sizes.bedside_wall
+  return [
+    'IMAGE 1 is a finished studio catalogue photograph of a king-size hotel bed set.',
+    'Keep IMAGE 1 exactly as it is: the same bed, headboard, base, linen, pillows and cushions, the same wood colour and grain, the upholstery, the camera angle, the framing, the lighting and the off-white studio background. Change nothing else.',
+    `Change ONLY the bedside tables: remove the two bedside tables that stand on the floor and, in their places, one on EACH side of the headboard, put the wall-hung bedside table of IMAGE 2, copied part for part (its box, drawer, niche, pull, edges, wood and the light strip under it), ${w} inches wide, ${d} inches deep and ${h} inches tall, fixed flat to the plain background behind the bed as if it were the wall the headboard stands against, its top ${top} inches above the floor, with open floor under it: no legs, nothing stands on the floor beside the bed. Both hang at the same height, level with each other.`,
+    'IMAGE 2 is for the bedside table only: ignore its wall, its floor and its camera angle.',
+    'No props, no people, no text, no logo, no watermark. Photorealistic, natural colours.',
+  ].join(' ')
+}
+
 export function changePrompt(instruction: string, hasReference: boolean, roomPiece?: string): string {
   const change = asSentence(instruction)
   if (roomPiece) {
