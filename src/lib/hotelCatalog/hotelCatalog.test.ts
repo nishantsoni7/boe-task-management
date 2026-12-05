@@ -990,7 +990,10 @@ test('the Business room: the same room and views, the built-in pieces where the 
 test('the Business bed can be shown and locked with the wall-hung bedside; its rooms keep the copied bed', async () => {
   const { hungBedPrompt, HUNG_BED_INSTRUCTION } = await import('./catalog')
   const words = hungBedPrompt(D)
-  assert.match(words, /^IMAGE 1 is a finished studio catalogue photograph of a king-size hotel bed set\./)
+  assert.match(words, /^IMAGE 1 is a finished studio catalogue photograph of a king-size hotel bed set, seen in a three-quarter view\. THE CAMERA DOES NOT MOVE: .*Never turn it to a straight front view\./, 'the 15:59 picture turned to the front')
+  assert.match(words, /fixed to the wall the headboard stands against \(in the same plane as the back of the headboard, seen at the same angle as the headboard in IMAGE 1\)/)
+  assert.match(words, /The result is IMAGE 1, from the same three-quarter camera, with only the bedside tables changed\./)
+  assert.doesNotMatch(words, /plain background behind the bed as if it were the wall/)
   assert.match(words, /Change ONLY the bedside tables: remove the two bedside tables that stand on the floor/)
   assert.match(words, /wall-hung bedside table of IMAGE 2, copied part for part .*, 20 inches wide, 16 inches deep and 12 inches tall, .*its top 24 inches above the floor, with open floor under it: no legs/)
   const gen = read('src/app/api/image-editor/catalog/collections/[id]/generate/route.ts')

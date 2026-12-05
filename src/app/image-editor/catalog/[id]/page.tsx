@@ -410,7 +410,8 @@ export default function HotelCatalogCollectionPage() {
                       {isBed ? (
                         <>
                           This bed is locked{collection.lockedByName ? ` by ${collection.lockedByName}` : ''}
-                          {collection.lockedAt ? ` on ${when(collection.lockedAt)}` : ''}. The room pieces are made from it.
+                          {collection.lockedAt ? ` on ${when(collection.lockedAt)}` : ''}.{' '}
+                          {business ? 'It is used on the bed page; the room pieces are made from the bed as it came from the Resort edition.' : 'The room pieces are made from it.'}
                         </>
                       ) : `This ${name} is locked. It is the one the catalog will use.`}
                     </span>
