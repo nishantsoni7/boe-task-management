@@ -173,14 +173,18 @@ export const HUNG_BED_INSTRUCTION = 'Shown with the wall-hung bedsides of the Bu
 /**
  * Owner, 5 Dec 2026: the Business hotel edition keeps the Resort bed, but its catalog page must not show bedside tables
  * standing on the floor. IMAGE 1 is the bed as copied from the Resort edition, IMAGE 2 the locked wall-hung bedside.
+ * The first picture (15:59) turned to a straight front view, so the camera is named first and last, and the bedside
+ * hangs on the plane of the headboard as seen in IMAGE 1, not on a flat backdrop facing the camera.
  */
 export function hungBedPrompt(sizes: Sizes): string {
   const { w, d, h, top } = sizes.bedside_wall
   return [
-    'IMAGE 1 is a finished studio catalogue photograph of a king-size hotel bed set.',
-    'Keep IMAGE 1 exactly as it is: the same bed, headboard, base, linen, pillows and cushions, the same wood colour and grain, the upholstery, the camera angle, the framing, the lighting and the off-white studio background. Change nothing else.',
-    `Change ONLY the bedside tables: remove the two bedside tables that stand on the floor and, in their places, one on EACH side of the headboard, put the wall-hung bedside table of IMAGE 2, copied part for part (its box, drawer, niche, pull, edges, wood and the light strip under it), ${w} inches wide, ${d} inches deep and ${h} inches tall, fixed flat to the plain background behind the bed as if it were the wall the headboard stands against, its top ${top} inches above the floor, with open floor under it: no legs, nothing stands on the floor beside the bed. Both hang at the same height, level with each other.`,
+    'IMAGE 1 is a finished studio catalogue photograph of a king-size hotel bed set, seen in a three-quarter view.',
+    'THE CAMERA DOES NOT MOVE: the same three-quarter view from the same side and the same height as IMAGE 1, the bed turned at exactly the same angle, the same size and place in the frame. Never turn it to a straight front view.',
+    'Keep IMAGE 1 exactly as it is: the same bed, headboard, base, linen, pillows and cushions, the same wood colour and grain, the upholstery, the framing, the lighting and the off-white studio background. Change nothing else.',
+    `Change ONLY the bedside tables: remove the two bedside tables that stand on the floor and, in their places, one on EACH side of the headboard, put the wall-hung bedside table of IMAGE 2, copied part for part (its box, drawer, niche, pull, edges, wood and the light strip under it), ${w} inches wide, ${d} inches deep and ${h} inches tall, fixed to the wall the headboard stands against (in the same plane as the back of the headboard, seen at the same angle as the headboard in IMAGE 1), its top ${top} inches above the floor, with open floor under it: no legs, nothing stands on the floor beside the bed. Both hang at the same height, level with each other.`,
     'IMAGE 2 is for the bedside table only: ignore its wall, its floor and its camera angle.',
+    'The result is IMAGE 1, from the same three-quarter camera, with only the bedside tables changed.',
     'No props, no people, no text, no logo, no watermark. Photorealistic, natural colours.',
   ].join(' ')
 }
