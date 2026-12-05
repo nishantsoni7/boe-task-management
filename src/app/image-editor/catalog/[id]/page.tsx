@@ -16,7 +16,7 @@
 // Every button here is only shown or hidden by the grants; the routes check them again on the server.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { Download, FileText, Lock, Unlock, Upload, X } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
@@ -26,19 +26,19 @@ import { colors } from '@/lib/tokens'
 import { COST } from '@/lib/imageCredits/costs'
 import { shrinkPhoto } from '@/lib/vendors/photos'
 import {
-  BED_PIECE, CHANGE_CHIPS, instructionProblem, MAX_FINISH, MAX_INSTRUCTION, MAX_NAME, MAX_REFERENCES, MAX_THEME, PIECE_CHANGE_CHIPS,
-  type CatalogCollection, type CatalogPicture,
+  BED_PIECE, CHANGE_CHIPS, EDITION_HINTS, EDITION_LABELS, instructionProblem, MAX_FINISH, MAX_INSTRUCTION, MAX_NAME, MAX_REFERENCES, MAX_THEME, PIECE_CHANGE_CHIPS,
+  type CatalogCollection, type CatalogPicture, type Edition,
 } from '@/lib/hotelCatalog/catalog'
 import { briefLine, briefSummary } from '@/lib/hotelCatalog/library'
-import { pieceOf, PIECES, sizeText } from '@/lib/hotelCatalog/pieces'
+import { pieceOf, piecesFor, sizeText } from '@/lib/hotelCatalog/pieces'
 import type { Sizes } from '@/lib/hotelCatalog/sizes'
 import {
-  PLACES, ROOM_CHANGE_CHIPS, roomOf, roomPieces, roomProblem, ROOMS, TWIN_PIECE, type RoomBed,
+  PLACES, ROOM_CHANGE_CHIPS, roomPieces, roomProblem, roomsFor, TWIN_PIECE, type RoomBed,
 } from '@/lib/hotelCatalog/rooms'
 import type { Headboard } from '@/lib/hotelCatalog/sizeGuide'
 import { errorOf, useCatalogSession } from '../useCatalogSession'
 
-type Busy = 'photo' | 'theme' | 'make' | 'all' | 'change' | 'lock' | 'unlock' | 'pdf' | null
+type Busy = 'photo' | 'theme' | 'make' | 'all' | 'change' | 'lock' | 'unlock' | 'pdf' | 'edition' | null
 
 // The line under the logo of the full-screen wait. Every action covers the page (owner, 4 Dec 2026:
 // with the page open behind a half-minute wait, people thought it had hung and kept pressing).
@@ -51,6 +51,7 @@ const WAIT: Record<Exclude<Busy, null>, string> = {
   lock: 'Locking and making the 4K picture. This takes about half a minute.',
   unlock: 'Unlocking...',
   pdf: 'Making the catalog...',
+  edition: 'Making the Business hotel edition with a copy of the bed...',
 }
 
 const HEADBOARD_CHOICES: Record<string, Array<{ value: Headboard; label: string }>> = {
@@ -72,6 +73,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'nume
 
 export default function HotelCatalogCollectionPage() {
   const { id } = useParams<{ id: string }>()
+  const router = useRouter()
   const { profile, canGenerate, canApprove, call, signOut } = useCatalogSession()
   const base = `/api/image-editor/catalog/collections/${id}`
 
@@ -80,6 +82,8 @@ export default function HotelCatalogCollectionPage() {
   /** Today's standard sizes: what a new picture is made at. */
   const [sizes, setSizes] = useState<Sizes | null>(null)
   const [missing, setMissing] = useState(false)
+  /** The other edition of this bed, once there is one. */
+  const [partnerId, setPartnerId] = useState<string | null>(null)
   const [pieceKey, setPieceKey] = useState<string>(BED_PIECE)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [headboard, setHeadboard] = useState<Headboard>('wide')
@@ -100,8 +104,9 @@ export default function HotelCatalogCollectionPage() {
     if (!res) return
     if (res.status === 404) { setMissing(true); return }
     if (!res.ok) { setError(await errorOf(res, 'The collection could not be loaded.')); return }
-    const json = (await res.json()) as { collection: CatalogCollection; pictures: CatalogPicture[]; sizes: Sizes }
+    const json = (await res.json()) as { collection: CatalogCollection; pictures: CatalogPicture[]; sizes: Sizes; partnerId: string | null }
     setCollection(json.collection)
+    setPartnerId(json.partnerId)
     setPictures(json.pictures)
     setSizes(json.sizes)
   }, [call, base])
@@ -115,7 +120,11 @@ export default function HotelCatalogCollectionPage() {
   }, [load])
 
   // What is on screen: a room picture, or a piece of furniture (the king bed when the key is neither).
-  const room = roomOf(pieceKey)
+  const edition: Edition = collection?.edition ?? 'resort'
+  const business = edition === 'business'
+  const PIECES = piecesFor(edition)
+  const ROOMS = roomsFor(edition)
+  const room = ROOMS.find(r => r.key === pieceKey)
   const piece = PIECES.find(p => p.key === pieceKey) ?? PIECES[0]
   const subjectKey = room?.key ?? piece.key
   const isBed = !room && piece.key === BED_PIECE
@@ -163,7 +172,7 @@ export default function HotelCatalogCollectionPage() {
       const res = await call(path, init)
       if (!res) return null
       if (!res.ok) { setError(await errorOf(res, fallback)); return null }
-      return (await res.json()) as { picture?: CatalogPicture; finalError?: string | null; theme?: string | null }
+      return (await res.json()) as { picture?: CatalogPicture; finalError?: string | null; theme?: string | null; collection?: CatalogCollection }
     } catch {
       setError(fallback)
       return null
@@ -257,6 +266,14 @@ export default function HotelCatalogCollectionPage() {
     if (answer.finalError) setError(answer.finalError)
   }
 
+  /** Owner, 5 Dec 2026: the Business hotel edition of this bed, a collection of its own with a copy of the locked bed. */
+  const makeBusiness = async () => {
+    const answer = await run('edition', '/api/image-editor/catalog/collections', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ businessOf: id }),
+    }, 'The Business hotel edition could not be made. Please try again.')
+    if (answer?.collection) router.push(`/image-editor/catalog/${answer.collection.id}`)
+  }
+
   const title = (pdfTitle ?? collection?.name ?? '').trim()
   /** The catalog PDF: made on the server from the locked pictures, saved by the browser. */
   const makePdf = async () => {
@@ -305,6 +322,32 @@ export default function HotelCatalogCollectionPage() {
 
         {collection && (
           <>
+            {/* Owner, 5 Dec 2026: two editions of every bed, each with its own catalog. */}
+            <div className="boe-card" style={{ padding: 12, marginBottom: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div role="group" aria-label="Edition" style={{ display: 'flex', gap: 6 }}>
+                {(['business', 'resort'] as const).map(e => e === edition ? (
+                  <span key={e} className="boe-chip" aria-current="page" style={{ borderColor: colors.brand, color: colors.brandInk, fontWeight: 600 }}>
+                    {EDITION_LABELS[e]}
+                  </span>
+                ) : partnerId ? (
+                  <Link key={e} href={`/image-editor/catalog/${partnerId}`} className="boe-chip" style={{ textDecoration: 'none' }}>{EDITION_LABELS[e]}</Link>
+                ) : (
+                  <span key={e} className="boe-chip" title="Not made yet" style={{ opacity: 0.55 }}>{EDITION_LABELS[e]}</span>
+                ))}
+              </div>
+              <span style={{ flex: '1 1 260px', fontSize: 12, color: colors.secondary, lineHeight: 1.45 }}>
+                Send this catalog to: {EDITION_HINTS[edition]}
+                {business && ' The bed is the one of the Resort edition; change it there.'}
+              </span>
+              {!business && !partnerId && canGenerate && (bedLockedId ? (
+                <button className="boe-btn boe-btn-ghost" disabled={busy !== null} onClick={() => void makeBusiness()}>
+                  Make the Business hotel edition
+                </button>
+              ) : (
+                <span style={{ fontSize: 12, color: colors.secondary }}>Lock the king bed first to make the Business hotel edition.</span>
+              ))}
+            </div>
+
             {/* The pieces of the room set. A lock marks a piece that is done. */}
             <div role="tablist" aria-label="Pieces of the room set" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
               {PIECES.map(p => {
@@ -378,7 +421,7 @@ export default function HotelCatalogCollectionPage() {
                         <Download />{busy === 'lock' ? 'Making the 4K picture...' : 'Make the 4K picture'}
                       </button>
                     )}
-                    {canApprove && (
+                    {canApprove && !(business && isBed) && (
                       <button className="boe-btn boe-btn-ghost" disabled={busy !== null} onClick={() => void setLock(null)}>
                         <Unlock />{busy === 'unlock' ? 'Unlocking...' : 'Unlock'}
                       </button>

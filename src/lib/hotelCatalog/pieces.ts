@@ -8,7 +8,7 @@
 // The numbers come from the standard sizes (sizes.ts), which an approver can change. At DEFAULT_SIZES the block
 // models and the words are exactly the ones tested on paid pictures (3 Dec 2026); a test holds them to that.
 
-import { BED_PIECE, SHOT } from './catalog'
+import { BED_PIECE, SHOT, type Edition } from './catalog'
 import { briefLine, briefLook, CRAFT, motifRule, lookFor, NOT_THE_MOTIF, OWN_DETAILS_ONLY, SEATING, STONE_TOPS, WALL_HUNG } from './library'
 import { BED_CAMERA, bedKingBoxes, pieceCamera, type Box, type Camera, type Headboard } from './sizeGuide'
 import type { Sizes } from './sizes'
@@ -196,6 +196,13 @@ export const PIECES: readonly Piece[] = [
 
 /** Everything except the king bed, which is made from photographs and not from this list's words. */
 export const ROOM_PIECES = PIECES.filter(p => p.key !== BED_PIECE)
+
+// shortcut: until the built-in walls arrive (step 2 of the editions plan), the Business hotel edition offers the beds,
+// the bedside table and its loose seats only.
+const BUSINESS_PIECES: readonly string[] = [BED_PIECE, 'bed_twin', 'bedside', 'study_chair', 'lounge_chair', 'coffee_table_round']
+/** An edition's pieces, in catalog order, the king bed first. The Resort edition has every piece. */
+export const piecesFor = (edition: Edition): readonly Piece[] =>
+  edition === 'business' ? PIECES.filter(p => BUSINESS_PIECES.includes(p.key)) : PIECES
 
 export const pieceOf = (key: unknown): Piece | undefined => PIECES.find(p => p.key === key)
 

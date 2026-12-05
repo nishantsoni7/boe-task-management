@@ -20,7 +20,7 @@
 // fresh), so the earlier bed wall and TV wall pictures no longer show; their rows are kept. They changed again the same
 // day, when the Business hotel and Resort looks became one universal room: the four look keys no longer show either.
 
-import { asSentence, BED_PIECE } from './catalog'
+import { asSentence, BED_PIECE, type Edition } from './catalog'
 import { pieceOf } from './pieces'
 import { outerSize } from './sizeGuide'
 import type { SizeGroup, Sizes } from './sizes'
@@ -43,6 +43,10 @@ export const ROOMS: readonly Room[] = [
 ]
 
 export const roomOf = (key: unknown): Room | undefined => ROOMS.find(r => r.key === key)
+// shortcut: the entrance side is built around the TV unit, which the Business hotel edition does not have; it returns
+// with the built-in walls (step 4 of the editions plan).
+/** An edition's room pictures. */
+export const roomsFor = (edition: Edition): readonly Room[] => edition === 'business' ? ROOMS.filter(r => r.view === 'hero') : ROOMS
 
 type Place = { piece: string; where: string; /** Placed only together with this piece. */ needs?: string }
 
