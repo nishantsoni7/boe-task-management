@@ -9,7 +9,8 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { BED_PIECE, MAX_NAME, UUID } from '@/lib/hotelCatalog/catalog'
-import { buildCatalogPdf, MAX_FINISH } from '@/lib/hotelCatalog/catalogPdf'
+import { buildCatalogPdf, catalogFileName, MAX_FINISH } from '@/lib/hotelCatalog/catalogPdf'
+import { briefSummary } from '@/lib/hotelCatalog/library'
 import { finalIds, finalPath } from '@/lib/hotelCatalog/finals'
 import { piecesFor } from '@/lib/hotelCatalog/pieces'
 import { ROOMS } from '@/lib/hotelCatalog/rooms'
@@ -72,6 +73,8 @@ export async function POST(req: Request, ctx: Context) {
 
   const pdf = await buildCatalogPdf({
     title,
+    edition: collection.edition,
+    summary: briefSummary(collection.design_theme),
     finish,
     logo,
     // The locked bed hero, else the first room picture, else a piece.
@@ -82,7 +85,7 @@ export async function POST(req: Request, ctx: Context) {
   })
   if (!pdf) return fail(500, 'The catalog came out too large to send. Please tell your administrator.')
 
-  const fileName = `${title.replace(/[^\w .()-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Hotel catalog'}.pdf`
+  const fileName = catalogFileName(title, collection.edition)
   return new Response(new Uint8Array(pdf), {
     headers: {
       'Content-Type': 'application/pdf',

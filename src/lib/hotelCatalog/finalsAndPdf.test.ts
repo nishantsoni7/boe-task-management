@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { buildCatalogPdf, drawCatalog, MATERIALS, MAX_PDF_BYTES, specRows } from './catalogPdf'
+import { buildCatalogPdf, catalogFileName, COVER_LINES, drawCatalog, MATERIALS, MAX_PDF_BYTES, specRows } from './catalogPdf'
 import { downloadName, finalFactor, finalPath, finalSize } from './finals'
 import { pieceOf, PIECES } from './pieces'
 import { DEFAULT_SIZES as D } from './sizes'
@@ -85,4 +85,30 @@ test('both routes ship sharp’s library, and the PDF route the logo', () => {
   const config = read('next.config.ts')
   assert.match(config, /'\/api\/image-editor\/catalog\/collections\/\\\\\[id\\\\\]': \['\.\/node_modules\/@img\/sharp-libvips-linux-x64/)
   assert.match(config, /'\/api\/image-editor\/catalog\/collections\/\\\\\[id\\\\\]\/pdf': \[\s*'\.\/node_modules\/@img\/sharp-libvips-linux-x64\/\*\*\/\*',\s*'\.\/public\/branding\/boe-one-logo-horizontal\.png'/)
+})
+
+// Owner, 5 Dec 2026 (plan step 5): each edition is its own catalog, to be sent to its own kind of hotel.
+test('the catalog PDF says its edition: the cover line, the plain summary, the file name and the built-in sizes', async () => {
+  assert.equal(catalogFileName('Travis', 'business'), 'Travis - Business hotel.pdf')
+  assert.equal(catalogFileName('Travis / teal', 'resort'), 'Travis teal - Resort.pdf')
+  assert.equal(catalogFileName('***', 'resort'), 'Hotel catalog - Resort.pdf')
+  assert.match(COVER_LINES.business, /^Business hotel edition: built-in furniture, made to size and installed on site$/)
+  assert.match(COVER_LINES.resort, /^Resort edition/)
+  const rows = (key: string, edition: 'resort' | 'business' = 'resort') => Object.fromEntries(specRows(pieceOf(key)!, '', D, edition))
+  assert.equal(rows('bed_king', 'business')['Bedside tables'], 'One each side, wall-hung, 20 x 16 x 12 in (51 x 41 x 30 cm), top 24 in (61 cm) above the floor')
+  assert.ok(rows('bed_king')['Bedside tables'].startsWith('One each side, ' + D.bedside.w + ' x ' + D.bedside.d + ' x ' + D.bedside.h + ' in') && !/wall-hung/.test(rows('bed_king')['Bedside tables']), 'Resort unchanged')
+  const desk = rows('desk_tv_wall', 'business')
+  assert.equal(desk['Size (W x D x H)'], '120 x 22 x 48 in (305 x 56 x 122 cm)')
+  assert.equal(desk['Top height'], '30 in (76 cm)')
+  assert.match(desk.Details, /end panel under the desk end, a hung two-drawer TV cabinet/)
+  assert.equal(desk.Installation, 'Made to size for the room and fixed to the wall on site')
+  assert.equal(rows('bedside_wall', 'business')['Top height'], '24 in (61 cm)')
+  assert.equal(rows('study_chair', 'business').Installation, undefined, 'a loose seat is not built in')
+  assert.equal(rows('study_table')['Top height'], undefined)
+  const pdfRoute = read(`${API}/[id]/pdf/route.ts`)
+  assert.ok(pdfRoute.includes('edition: collection.edition,') && pdfRoute.includes('summary: briefSummary(collection.design_theme),'))
+  assert.ok(pdfRoute.includes('const fileName = catalogFileName(title, collection.edition)'))
+  const picture = await sharp({ create: { width: 1200, height: 896, channels: 3, background: '#a0785a' } }).jpeg().toBuffer()
+  const drawn = await drawCatalog({ title: 'T', finish: '', logo: null, cover: picture, rooms: [], pieces: [{ key: 'desk_tv_wall', image: picture, sizes: D }], edition: 'business', summary: 'Built into the walls and made to fit each room.' })
+  assert.equal((drawn.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length, 3, 'cover, one piece, back page')
 })

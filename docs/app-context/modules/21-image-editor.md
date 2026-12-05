@@ -495,3 +495,10 @@ The room, the camera, the light and the styling are the Resort words with only t
 **First pictures from a Business brief (5 Dec 2026, test 2, after step 3 went live).** The brief came back usable first time (BW4, DW3, EW6, study chair E, lounge chair L3, round table T4; dark ash, green marble, the bed's diamond buttoning as grooves; IN SHORT "Built into the walls and made to fit each room ..."). The hung bedside was right in every part. The desk and TV wall had its end panel and framed, lit TV bay right, but four cabinet drawers again and the TV panel's grooves on the drawers too: the cabinet is now 9 inches tall, too slim for a second row, and a built-in piece's pattern goes only on the part its line names.
 
 **Known limits.** Not tried on paid pictures when written. The featured bed picture of the Business edition (a copy of the Resort bed) still shows its free-standing bedside tables; only the room picture swaps them.
+
+**Step 5, the catalog PDF per edition (branch `feat/hotel-catalog-pdf-editions`, 2026-12-05, no database change).** `catalogPdf.ts`:
+- The cover line says which catalog it is (`COVER_LINES`): "Business hotel edition: built-in furniture, made to size and installed on site" or "Resort edition: hotel guest room furniture". Under it, the brief's plain IN SHORT sentence when there is one, cut to the room left above the contact line.
+- The file name ends with the edition (`catalogFileName`): "Travis - Business hotel.pdf", "Travis - Resort.pdf", so the two catalogs of one bed are never mixed up.
+- Piece pages: a built-in piece lists its top height, its details (notes added for the hung bedside and the desk wall) and "Made to size for the room and fixed to the wall on site". In the Business catalog the bed's page gives the wall-hung bedside (size and top height) instead of the bedside table.
+
+**Known limits.** The cover was not looked at as a rendered page (no renderer on this computer); its layout is bounded in code and the page count is tested. The Business bed picture itself still shows the free-standing bedside tables of the Resort bed.
