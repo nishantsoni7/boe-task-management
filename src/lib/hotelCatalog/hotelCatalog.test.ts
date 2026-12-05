@@ -841,6 +841,7 @@ test('the built-in pieces are asked for fixed to a wall, as panel furniture, wit
   assert.match(entrance, /luggage bench 18 inches high.*ONE flat solid wooden panel \(not slats\) with three or four thin metal strips set flush into it/)
   // First paid pictures, 5 Dec 2026.
   assert.match(entrance, /in one straight line, their fronts flush in one plane .*not an L, not angled, no corner/)
+  assert.match(entrance, /THREE flat flush doors, one exactly above each of the three parts below/, 'owner, 5 Dec 2026')
   assert.match(desk, /no side panel, leg or support goes down to the floor/)
   assert.match(desk, /ONE row of exactly two flush drawers side by side \(two drawers in all, not four\)/)
   assert.match(entrance, /ONE tall flat hinged door .* hiding the room safe/)
