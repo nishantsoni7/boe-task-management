@@ -845,7 +845,7 @@ test('the built-in pieces are asked for fixed to a wall, as panel furniture, wit
   // Second paid picture: the desk end panel came back again, so the words now ask for it (one, at the left end only).
   assert.match(desk, /resting at its LEFT end on ONE flat end panel of the same veneer that goes down to the floor: no legs, nothing else stands on the floor/)
   assert.doesNotMatch(desk, /no side panel/)
-  assert.match(desk, /ONE row of exactly two flush drawers side by side \(two drawers in all, not four\)/)
+  assert.match(desk, /one slim hung cabinet only about 9 inches tall .*ONE row of exactly two flush drawers side by side, each about half its width \(two drawers in all, not four, no second row\)/)
   assert.match(entrance, /ONE tall flat hinged door .* hiding the room safe/)
   assert.match(entrance, /stone top about 1 inch thick.*mini fridge|mini fridge.*stone top about 1 inch thick/)
   assert.equal(sizeText(pieceOf('desk_tv_wall')!, D), '120 x 22 x 48, top at 30')
@@ -930,6 +930,8 @@ test('a built-in piece with its own Business line takes its fronts from it and k
   const prompt = piecePrompt(pieceOf('bedside_wall')!, 'wide', false, D, BUSINESS_BRIEF)
   assert.ok(prompt.includes(`THE PIECE: ${pieceOf('bedside_wall')!.words('wide', D)}`))
   assert.match(prompt, /follow THIS PIECE'S DESIGN below, flat or shallow in the panels; every count, opening and part THE PIECE names stays/)
+  // The desk's TV-panel grooves spread onto its cabinet drawers (11:41).
+  assert.match(prompt, /A pattern goes only on the part THIS PIECE'S DESIGN puts it on; every other front, drawer and door is plain and flush\./)
   assert.ok(prompt.includes(`THIS PIECE'S DESIGN: ${own}`))
   assert.ok(prompt.includes(MOTIF_IN_WOOD), 'its line names grooves: the motif is cut into the wood')
   const desk = piecePrompt(pieceOf('desk_tv_wall')!, 'wide', false, D, BUSINESS_BRIEF)
