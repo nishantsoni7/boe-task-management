@@ -312,7 +312,19 @@ export const MOTIF_IN_WOOD = 'A detail taken from the bed\'s upholstery (channel
  * plain (5 Dec 2026 retest). So the wood rule goes into a piece's picture words only when its own line takes such a detail.
  */
 // A "button knob" or "button pull" is a pull, not the motif (test 2: it put the lattice on the pantry and the desk drawer).
-export const motifRule = (own: string): string => /\b(grid|groove|channel|tuft|lattice)|\bbutton(?![\s-]+(knob|pull))/i.test(own) ? MOTIF_IN_WOOD : ''
+const MOTIF_WORDS = /\b(grid|groove|channel|tuft|lattice)|\bbutton(?![\s-]+(knob|pull))/i
+export const motifRule = (own: string): string => MOTIF_WORDS.test(own) ? MOTIF_IN_WOOD : ''
+
+/**
+ * Test 2 retest: with only the bedside, wardrobe and TV unit given the lattice, the pantry and the desk drawer still
+ * took it from the LOOK and from the bedside in IMAGE 1. A piece whose line has no motif reads the look without its
+ * motif sentences (the whole look if every sentence names it) and is told the motif is not on it.
+ */
+export const plainLook = (look: string): string => {
+  const kept = look.split(/(?<=\.)\s+/).filter(s => !MOTIF_WORDS.test(s))
+  return kept.length ? kept.join(' ') : look
+}
+export const NOT_THE_MOTIF = 'Unless THIS PIECE\'S DESIGN names it, the bed\'s signature motif (such as the pattern on the bedside table\'s drawer in IMAGE 1) is not on this piece: its fronts, doors and panels are plain wood.'
 
 /** A detail the look gives to other pieces stays off this one (the pantry took the bedside's and wardrobe's grid). */
 export const OWN_DETAILS_ONLY = 'Its fronts, pulls and details are only the ones THIS PIECE\'S DESIGN names; a detail the COLLECTION LOOK gives to other pieces stays off this one.'
