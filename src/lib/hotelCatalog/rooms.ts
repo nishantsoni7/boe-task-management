@@ -74,14 +74,20 @@ export const PLACES: Record<Room['view'], readonly Place[]> = {
  * tables' places beside the headboard, the desk and TV wall runs along the TV WALL where the study table and the TV unit
  * stood, and the entrance wall stands inside the entry corridor where the wardrobe and the luggage rack stood.
  */
+const HUNG_BEDSIDE: Place = { piece: 'bedside_wall', where: 'is this room\'s bedside: one hangs on the BED WALL on each side of the headboard, in the places of the bedside tables of IMAGE 1 (which are NOT in this room), the box 12 inches tall with its top 24 inches above the floor and open floor under it, its light glowing softly on the wall below' }
+
 export const BUSINESS_PLACES: Record<Room['view'], readonly Place[]> = {
   hero: [
-    { piece: 'bedside_wall', where: 'is this room\'s bedside: one hangs on the BED WALL on each side of the headboard, in the places of the bedside tables of IMAGE 1 (which are NOT in this room), the box 12 inches tall with its top 24 inches above the floor and open floor under it, its light glowing softly on the wall below' },
+    HUNG_BEDSIDE,
     PLACES.hero.find(p => p.piece === 'lounge_chair')!,
     PLACES.hero.find(p => p.piece === 'coffee_table_round')!,
   ],
+  // First entrance picture (12:02): the bed kept its free-standing bedside table here too, so the hung one is placed in
+  // both views. The desk and TV wall keeps the hand of its locked picture (the desk at its left end, which from this camera
+  // is the entrance end); asked for the other way round, the model kept the picture and the words read wrong.
   entrance: [
-    { piece: 'desk_tv_wall', where: 'is fixed along the solid TV WALL, opposite the bed, starting at the window corner, its back panel against the wall and running along it: the desk end with its end panel nearest the window, then the hung TV cabinet, with a 55-inch television hung on the back panel above the cabinet, its centre 45 inches above the floor, screen off and black; it never stands out in the room or in front of any window' },
+    HUNG_BEDSIDE,
+    { piece: 'desk_tv_wall', where: 'is fixed along the solid TV WALL, its back panel against the wall and running along it, exactly as in its own picture: seen from the window, first its TV part, opposite the bed, with a 55-inch television hung on the back panel above the hung cabinet, its centre 45 inches above the floor, screen off and black, then the desk end with its end panel, toward the entrance; it never stands out in the room or in front of any window' },
     { piece: 'study_chair', where: 'is pushed in at the desk end of the desk and TV wall, facing the TV WALL, its back toward the room, exactly the chair of its own picture', needs: 'desk_tv_wall' },
     { piece: 'entrance_wall', where: 'is fixed inside the entry corridor against its TV WALL side, in the place of a wardrobe, its fronts facing across the corridor toward the BED WALL side: its open hanging bay and luggage bench nearest the room, then the tall safe door, then the pantry nearest the entrance door' },
   ],
@@ -140,7 +146,7 @@ const businessCamera = (view: Room['view'], hung: boolean): string => view === '
   ? (hung ? CAMERA.hero.replace('the whole headboard with BOTH bedside tables fully visible against the BED WALL', 'the whole headboard with BOTH wall-hung bedsides fully visible on the BED WALL, open floor under them') : CAMERA.hero)
   : CAMERA.entrance
     .replace('the glowing glass washroom, the pantry unit and the mouth of the entry corridor, with the entrance door at its far end, the wardrobe inside it on the right and the luggage rack in front of the wardrobe;', 'the glowing glass washroom, a short plain wall and the mouth of the entry corridor, with the entrance door at its far end and the entrance wall unit inside it on the right;')
-    .replace('with everything on it standing against it: nearest the camera, at the right edge, the study table flat against the wall with its chair pushed in facing the wall, then the TV and the TV unit under it.', 'with the desk and TV wall fixed along it: nearest the camera, at the right edge, the desk end with its chair pushed in facing the wall, then the hung TV cabinet with the TV above it.')
+    .replace('with everything on it standing against it: nearest the camera, at the right edge, the study table flat against the wall with its chair pushed in facing the wall, then the TV and the TV unit under it.', 'with the desk and TV wall fixed along it: nearest the camera, at the right edge, the hung TV cabinet with the TV above it, opposite the bed, then the desk end with its chair pushed in facing the wall.')
 
 const LIGHT: Record<Room['view'], string> = {
   hero: 'Warm golden late-afternoon sunlight from the WINDOW END rakes across the bed linen from the left and pools on the rug, the bedside lamps glow warmly, rich soft shadows under the bed: an inviting, lived-in five-star mood.',
@@ -177,8 +183,8 @@ function tvWallOrder(view: Room['view'], pieces: readonly string[]): string[] {
   if (view !== 'entrance') return []
   if (pieces.includes('desk_tv_wall')) {
     const names = [
-      `the desk end of the desk and TV wall${pieces.includes('study_chair') ? ' with the study chair' : ''}`,
-      'its hung TV cabinet with the television above it',
+      'the TV part of the desk and TV wall, its television above the hung cabinet',
+      `its desk end${pieces.includes('study_chair') ? ' with the study chair' : ''}`,
       pieces.includes('entrance_wall') && 'the entrance wall unit inside the entry corridor',
     ].filter((n): n is string => !!n)
     return [`Along the TV WALL, from the window and nearest the camera first: ${names.join(', then ')}.`]
