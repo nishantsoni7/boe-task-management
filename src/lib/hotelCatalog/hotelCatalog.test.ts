@@ -14,7 +14,7 @@ import {
 } from './catalog'
 import { briefInstruction, cleanBrief } from './theme'
 import {
-  BRIEF_LABELS, BUDGET, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
+  BRIEF_LABELS, BUDGET, briefSummary, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
 import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
@@ -612,7 +612,7 @@ test('the writer is shown the other collections and only the families still free
   assert.match(text, /at most two of the ten elements may be the same/)
   assert.ok(!text.includes('[E] framed back panel') && !text.includes('[C] upholstered tub') && text.includes('[A] floating back cushion'))
   assert.ok(text.includes('[L6] two-tone shell') && /\[L6\][^;]*needs metal work/.test(text))
-  for (const label of ['LOOK:', 'Bedside table [family code or NEW]:', 'Study chair [family code or NEW]:', 'Sofa [family code or NEW]:', 'SHARED:']) assert.ok(text.includes(label), label)
+  for (const label of ['LOOK:', 'Bedside table [family code or NEW]:', 'Study chair [family code or NEW]:', 'Sofa [family code or NEW]:', 'SHARED:', 'IN SHORT:']) assert.ok(text.includes(label), label)
   assert.match(text, /only references to think beyond the factory's standard designs, not a list you must pick from/)
   assert.ok(!text.includes('choose ONE of'))
   assert.match(text, /Seating does NOT follow the bed's design/)
@@ -760,4 +760,16 @@ test('a common thread, not the motif on every piece; upholstery motifs are cut i
   assert.match(src, /const ownLine = room \|\| isBed \? null : briefLine\(collection\?\.designTheme \?\? null, piece\.key\)/)
   assert.match(src, /<details className="boe-card" style=\{\{ padding: 14 \}\} open=\{isBed \|\| !ownLine\}>/, 'the whole brief folds away on a piece tab')
   assert.equal(src.split('toLowerCase').length, 2, 'labels go through lower(), so the TV unit keeps its capitals')
+})
+
+test('the brief ends with one plain sentence for sales people, shown on every tab, and old briefs without it still work', () => {
+  const said = 'A warm walnut range with stone tops that repeats the soft channels of the bed.'
+  const withIt = `${BRIEF}\nIN SHORT: ${said}`
+  assert.equal(briefSummary(withIt), said)
+  assert.equal(briefSummary(BRIEF), null, 'a brief of before has none')
+  assert.equal(briefLook(withIt), briefLook(BRIEF), 'the look is unchanged')
+  assert.ok(briefProblems(BRIEF, Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, [])]))  as Record<FamilyKey, readonly Family[]>).every(p => !/IN SHORT/.test(p)), 'not required')
+  assert.equal(piecePrompt(pieceOf('wardrobe')!, 'wide', true, D, withIt), piecePrompt(pieceOf('wardrobe')!, 'wide', true, D, BRIEF), 'never in the picture words')
+  const src = readFileSync(join(process.cwd(), 'src/app/image-editor/catalog/[id]/page.tsx'), 'utf8')
+  assert.match(src, /This collection in short/)
 })
