@@ -1,5 +1,8 @@
 /**
- * The client's copy shows the per-piece fabric and packing figures and the packing type (owner, 23 Nov 2026; migration 20270820000000), never the metres or a rate.
+ * The client's copy shows the per-piece fabric and packing figures and the packing type (owner, 23 Nov 2026; migration 20270820000000).
+ * Since 5 Dec 2026 they are printed in the SECOND PDF (the Fabric and packing sheet), not on a page of the quotation, and the owner chose to
+ * show the working: metres per piece and the rate per metre print where the copy carries them (a staff copy); the client link's copy still
+ * carries only the per-piece figure, so it prints the short sum. The Excel sheet is unchanged.
  * Run: npm run test:file -- src/lib/quotations/clientCosting.test.tsx
  */
 import { describe, test } from 'node:test'
@@ -10,6 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import ExcelJS from 'exceljs'
 import '@/lib/testing/cssModuleStub'
 import { QuotationDocument, type DocData } from '@/components/quotations/QuotationDocument'
+import { CostingDocument } from '@/components/quotations/CostingDocument'
 import { choiceRowsOf, hasChoices, lineCostWords } from './choicesDoc'
 import { buildClientWorkbook } from './clientWorkbook'
 import { toLines } from './api'
@@ -26,7 +30,9 @@ const doc = (lines: QuoteLine[]): DocData => ({
   quote_no: 'QT-1', project_name: null, contact_name: null, issued_at: '2026-11-14T04:30:00Z', valid_days: 7, client_name: 'Aurora', salesperson: 'N S', gst_mode: 'igst',
   discount_pct: 0, fabric_amount: 4080, packing_amount: 1950, transport_note: null, notes: null, areas: AREAS, lines,
 })
-const html = (lines: QuoteLine[]) => renderToStaticMarkup(<QuotationDocument doc={doc(lines)} pictureUrl={p => `/p/${p}`} />)
+/** The second PDF (the Fabric and packing sheet), and the quotation alone. */
+const html = (lines: QuoteLine[]) => renderToStaticMarkup(<CostingDocument doc={doc(lines)} pictureUrl={p => `/p/${p}`} />)
+const quote = (lines: QuoteLine[]) => renderToStaticMarkup(<QuotationDocument doc={doc(lines)} pictureUrl={p => `/p/${p}`} />)
 const plain = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 const fabricChoice = { fabric: { source: 'catalog' as const, status: 'to_confirm' as const, name: 'Berlin velvet' } }
 
@@ -40,33 +46,60 @@ describe('which products are on the page', () => {
   })
 })
 
-describe('the link and the PDF page', () => {
-  test('the fabric price per piece sits in the fabric cell and the packing line under the product', () => {
+describe('the Fabric and packing sheet (the second PDF)', () => {
+  test('a client copy prints the short sum: per piece × pieces = amount, the packing type, the two totals and their sum', () => {
     const t = plain(html([withView(1, VIEW, { choices: fabricChoice })]))
-    assert.match(t, /Berlin velvet/)
-    assert.match(t, /₹1,360 per piece/)
-    assert.match(t, /Packing: Carton with foam corners · ₹650 per piece/)
-    assert.match(t, /Fabric and packing are added to the total; the other choices have no charge/)
+    assert.match(t, /Fabric and packing, piece by piece\./)
+    assert.match(t, /Fabric: Berlin velvet/)
+    assert.match(t, /₹1,360 × 3 = ₹4,080/)
+    assert.match(t, /Carton with foam corners ₹650 × 3 = ₹1,950/)
+    assert.match(t, /Fabric total 3 ₹4,080/); assert.match(t, /Packing total 3 ₹1,950/)
+    assert.match(t, /Fabric and packing together ₹6,030/)
+    assert.match(t, /Both amounts are part of the total of quotation QT-1\. GST is added in the quotation\./)
+    for (const s of ['Fabric considered', 'Rate / metre', 'per metre']) assert.ok(!t.includes(s), `a copy without the metres never prints "${s}"`)
   })
-  test('no charge, waiting prices, and a packing-only product are worded plainly', () => {
+  test('a staff copy prints the working: metres per piece × pieces = fabric considered × rate per metre = amount (owner, 5 Dec 2026)', () => {
+    const t = plain(html([withView(1, VIEW, { choices: fabricChoice, costing: { fabric: { metres: 1.6, rate: 850 }, packing: { per_piece: 650 } } })]))
+    assert.match(t, /Fabric per piece × pieces = fabric considered × rate per metre = amount/)
+    assert.match(t, /1\.6 m × 3 = 4\.8 m × ₹850 = ₹4,080 ₹1,360 per piece/)
+    assert.match(t, /Fabric total 3 4\.8 m ₹4,080/)
+    for (const s of ['INTERNAL-NOTE-NEVER', 'per_piece']) assert.ok(!t.includes(s), s)
+  })
+  test('no charge, waiting prices, a packing-only product and an optional product are worded plainly', () => {
     const t = plain(html([
       withView(1, { fabric: { free: true } }, { choices: { fabric: { source: 'client', status: 'to_confirm', name: 'Own linen' } } }),
       withView(2, { fabric: { wait: true }, packing: { type: 'Crate', wait: true } }, { choices: fabricChoice }),
       withView(3, { packing: { per: 400 } }),
+      withView(4, VIEW, { is_optional: true }),
     ]))
-    assert.match(t, /No charge for the fabric/)
-    assert.match(t, /Fabric price to be confirmed/)
-    assert.match(t, /Packing: Crate · price to be confirmed/)
-    assert.match(t, /Packing · ₹400 per piece/)
+    assert.match(t, /Fabric: Own linen No charge/)
+    assert.match(t, /Fabric: Berlin velvet Price to be confirmed/)
+    assert.match(t, /Crate Price to be confirmed/)
+    assert.match(t, /₹400 × 3 = ₹1,200/)
+    assert.match(t, /\(₹4,080\) Optional, not in the total/)
+    assert.match(t, /Fabric total 6 ₹0/, 'the optional product is shown and not counted; the two without a price add nothing')
+    assert.match(t, /Packing total 6 ₹1,200/)
+    assert.match(t, /A price still to be confirmed is not counted yet\./)
   })
-  test('never the metres, a rate, the costing or the internal note', () => {
-    const h = html([withView(1, VIEW, { choices: fabricChoice, costing: { fabric: { metres: 1.6, rate: 850 }, packing: { per_piece: 650 } } })])
-    for (const s of ['INTERNAL-NOTE-NEVER', 'per metre', 'metres', '>850<', 'per_piece']) assert.ok(!h.includes(s), s)
+  test('the quotation itself keeps only the two totals, and points to the sheet', () => {
+    const q = plain(quote([withView(1, VIEW, { choices: fabricChoice })]))
+    assert.match(q, /Fabric worked out in the Fabric and packing sheet ₹4,080/)
+    assert.match(q, /Packing worked out in the Fabric and packing sheet ₹1,950/)
+    for (const s of ['per piece', 'Carton with foam corners', 'Berlin velvet', 'Client choices']) assert.ok(!q.includes(s), s)
+    assert.ok(!plain(quote([L(1)])).includes('worked out in'), 'a quotation with no costing has no sheet to point to')
   })
-  test('a quotation with no costing prints exactly the Client choices page it printed before', () => {
+  test('the choices follow the two tables on a page of their own, without the price words', () => {
+    const h = html([withView(1, VIEW, { choices: fabricChoice })])
+    const choices = plain(h.slice(h.indexOf('aria-label="Client choices"')))
+    assert.match(choices, /Berlin velvet/); assert.match(choices, /For the client: name, date and signature/)
+    assert.doesNotMatch(choices, /per piece|₹/)
+  })
+  test('a quotation with no costing has only the Client choices page; with no choices either there is no second PDF', () => {
     const t = plain(html([L(1, { choices: fabricChoice })]))
-    assert.doesNotMatch(t, /per piece/)
+    assert.match(t, /What you chose, and what is still open\./)
+    assert.doesNotMatch(t, /per piece|piece by piece/)
     assert.doesNotMatch(t, /to be confirmed/)
+    assert.equal(html([L(1)]), '')
   })
 })
 

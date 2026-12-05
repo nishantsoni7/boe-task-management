@@ -118,24 +118,46 @@
 .pull p { margin: 0; font-family: var(--f-disp); font-size: calc(2.5 * var(--u)); line-height: 1.25; color: var(--ink); }
 .pull span { font-size: calc(1 * var(--u)); letter-spacing: .28em; text-transform: uppercase; color: var(--muted); }
 
-/* ── products and prices: one table (18 Nov 2026); a fixed thumbnail keeps every row with a picture the same height ── */
+/* ── products and prices: one block per product (5 Dec 2026). Still a table for a screen reader; each row is laid out as a grid:
+   the square picture, the code over the name, then quantity, rate and amount on the name's line, and the details under them ── */
 .cont { font-family: var(--f-label); font-size: calc(1.2 * var(--u)); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
-.remarks { white-space: pre-line; color: var(--ink); }
-.opt { color: var(--terra); }
-.tbl.ptbl td { padding: calc(1.3 * var(--u)) 0 calc(1.3 * var(--u)) calc(1.6 * var(--u)); }
-.tbl.ptbl td:first-child, .tbl.ptbl th:first-child { padding-left: 0; }
-.tbl.ptbl th { padding-left: calc(1.6 * var(--u)); }
-.ptbl .thumb { width: calc(13 * var(--u)); }
-.tb { position: relative; width: calc(13 * var(--u)); height: calc(10 * var(--u)); background: #fff; overflow: hidden; }
-/* the picture is placed absolutely: a percentage height is not honoured when the page is fragmented for print */
-.tb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
-.pname { display: block; font-family: var(--f-disp); font-weight: 400; font-size: calc(1.9 * var(--u)); line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
-.pspec { display: grid; margin-top: calc(.4 * var(--u)); font-size: calc(1.2 * var(--u)); line-height: 1.5; letter-spacing: .04em; color: var(--muted); overflow-wrap: anywhere; }
-.ptbl td.r { font-family: var(--f-disp); font-size: calc(1.7 * var(--u)); color: var(--ink); width: calc(10 * var(--u)); }
-.tbl.ptbl .grp td { padding: calc(2.2 * var(--u)) 0 calc(1.2 * var(--u)); }
+.opt { display: block; color: var(--terra); }
+.ptbl, .ptbl thead, .ptbl tbody { display: block; }
+.ptbl tr { display: grid; grid-template-columns: calc(14 * var(--u)) minmax(0, 1fr) calc(6 * var(--u)) calc(11 * var(--u)) calc(13 * var(--u)); column-gap: calc(2.2 * var(--u)); }
+.ptbl thead tr { padding-bottom: calc(1.2 * var(--u)); border-bottom: calc(.12 * var(--u)) solid var(--ink); }
+.tbl.ptbl th { padding: 0; border: 0; }
+.tbl.ptbl td { padding: 0; border: 0; }
+.ptbl tbody tr { grid-template-rows: auto 1fr; padding: calc(2 * var(--u)) 0; border-bottom: calc(.1 * var(--u)) solid var(--rule); }
+.ptbl .thumb { grid-row: 1 / span 2; }
+/* owner, 5 Dec 2026: the frame is always square and the picture is fitted inside it, filling its width or its height fully */
+.tb { position: relative; width: calc(14 * var(--u)); height: calc(14 * var(--u)); background: var(--paper2); outline: calc(.1 * var(--u)) solid var(--rule); overflow: hidden; }
+/* the picture is placed absolutely: a percentage height is not honoured when the page is fragmented for print.
+   multiply: the white around a product photo takes the frame's colour, so the picture sits on the paper instead of in a white box */
+.tb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; mix-blend-mode: multiply; }
+.ptitle { align-self: end; min-width: 0; }
+.pcode { display: block; font-weight: 500; font-size: calc(1.12 * var(--u)); letter-spacing: .24em; text-transform: uppercase; color: var(--terra); margin-bottom: calc(.5 * var(--u)); }
+.pname { display: block; font-family: var(--f-disp); font-weight: 400; font-size: calc(2.5 * var(--u)); line-height: 1.12; color: var(--deep); overflow-wrap: anywhere; }
+.ptbl td.r { align-self: end; font-family: var(--f-disp); font-size: calc(2 * var(--u)); line-height: 1.3; color: var(--ink); }
+.ptbl td.amt { font-size: calc(2.2 * var(--u)); line-height: 1.2; color: var(--deep); }
+.pbody { grid-column: 2 / -1; min-width: 0; margin-top: calc(1.3 * var(--u)); border-top: calc(.1 * var(--u)) dotted var(--rule) !important; padding-top: calc(1.2 * var(--u)) !important; }
+.pfacts { display: flex; flex-wrap: wrap; gap: calc(.4 * var(--u)) calc(3.2 * var(--u)); margin: 0 0 calc(.9 * var(--u)); font-size: calc(1.36 * var(--u)); line-height: 1.5; font-weight: 400; color: var(--deep); }
+.pfacts span { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(1 * var(--u)); white-space: pre-line; }
+.pfacts i { font-style: normal; font-size: calc(1.02 * var(--u)); letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+.pfacts small { font-size: calc(1.18 * var(--u)); font-weight: 300; color: var(--muted); }
+.plist { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: calc(3 * var(--u)); font-size: calc(1.28 * var(--u)); line-height: 1.5; letter-spacing: .02em; color: var(--ink); }
+.plist li { position: relative; padding-left: calc(1.7 * var(--u)); break-inside: avoid; overflow-wrap: anywhere; }
+.plist li::before { content: ''; position: absolute; left: 0; top: calc(.9 * var(--u)); width: calc(.9 * var(--u)); height: calc(.16 * var(--u)); background: var(--terra); }
+.plist li:only-child { column-span: all; }
+.pnote { display: flex; align-items: baseline; gap: calc(1.2 * var(--u)); margin: calc(1 * var(--u)) 0 0; padding: calc(.5 * var(--u)) calc(1.2 * var(--u)); border-left: calc(.25 * var(--u)) solid var(--terra); background: var(--paper2); font-size: calc(1.28 * var(--u)); line-height: 1.5; color: var(--deep); }
+.pnote i { flex: none; font-style: normal; font-size: calc(1.02 * var(--u)); letter-spacing: .22em; text-transform: uppercase; color: var(--terra); }
+.pnote span { white-space: pre-line; overflow-wrap: anywhere; min-width: 0; }
+.pbody > .opt { margin-top: calc(.6 * var(--u)); font-size: calc(1.28 * var(--u)); }
+.ptbl .grp { display: flex; justify-content: space-between; align-items: baseline; gap: calc(2 * var(--u)); padding: calc(2.2 * var(--u)) 0 calc(1.2 * var(--u)); }
+.tbl.ptbl .grp td { font-family: var(--f-disp); font-size: calc(1.9 * var(--u)); color: var(--ink); }
 .tbl.ptbl .grp td.r { font-size: calc(1.6 * var(--u)); color: var(--muted); }
 .optRow .tb { opacity: .85; }
 .optRow td.r { color: var(--muted); }
+.subr td small.spoint { display: inline; margin: 0 0 0 calc(1.2 * var(--u)); font-size: calc(1.1 * var(--u)); letter-spacing: .04em; color: var(--muted); }
 
 /* ── the investment ── */
 .tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-table); }
@@ -171,6 +193,7 @@
 .chtbl th { padding-left: calc(1.4 * var(--u)); }
 .chtbl th:first-child, .chtbl td:first-child { padding-left: 0; width: 22%; }
 .chtbl td { padding: calc(1.3 * var(--u)) 0 calc(1.3 * var(--u)) calc(1.4 * var(--u)); overflow-wrap: anywhere; }
+.chProd .pname { font-size: calc(1.9 * var(--u)); line-height: 1.25; color: var(--ink); }
 .chProd small { display: block; color: var(--muted); font-size: calc(1.14 * var(--u)); letter-spacing: .06em; margin-top: calc(.3 * var(--u)); }
 .chNone span { color: var(--muted); font-size: calc(1.2 * var(--u)); letter-spacing: .06em; }
 .chSw { position: relative; width: calc(12 * var(--u)); height: calc(7 * var(--u)); background: #fff; overflow: hidden; margin-bottom: calc(.8 * var(--u)); }
@@ -185,6 +208,49 @@
 .chSign { margin-top: calc(5 * var(--u)); display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(5 * var(--u)); }
 .chSign > div { border-bottom: calc(.12 * var(--u)) solid var(--ink); height: calc(9 * var(--u)); display: flex; align-items: flex-end; padding-bottom: calc(.8 * var(--u)); }
 .chSign span { font-size: var(--fs-micro); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+
+/* ── the second PDF: fabric and packing, worked out (5 Dec 2026). Each table reads as its sum: per piece × pieces = total ── */
+.sheetDoc { margin-top: 28px; }
+.fpage .kick { margin-bottom: calc(4.4 * var(--u)); }
+.pg.fpage h2 { max-width: none; }
+.fmeta { display: flex; flex-wrap: wrap; gap: calc(.6 * var(--u)) calc(4 * var(--u)); margin: calc(-2.4 * var(--u)) 0 calc(3.4 * var(--u)); font-size: calc(1.36 * var(--u)); font-weight: 400; color: var(--deep); }
+.fmeta i { display: block; font-style: normal; font-size: calc(1.02 * var(--u)); letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+.fsec { display: flex; align-items: baseline; justify-content: space-between; gap: calc(2 * var(--u)); margin: 0 0 calc(1.4 * var(--u)); }
+.fsec h3 { margin: 0; font-family: var(--f-disp); font-weight: 400; font-size: calc(2.6 * var(--u)); line-height: 1.1; color: var(--deep); }
+.fsec p { margin: 0; font-size: calc(1.2 * var(--u)); letter-spacing: .04em; color: var(--muted); text-align: right; }
+.fsec p b { font-weight: 400; color: var(--terra); }
+.ftbl { width: 100%; border-collapse: collapse; margin-bottom: calc(2.4 * var(--u)); }
+.ftbl tr { break-inside: avoid; }
+.ftbl th { text-align: right; font-weight: 400; font-size: var(--fs-micro); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); padding: 0 0 calc(1.1 * var(--u)) calc(1 * var(--u)); border-bottom: calc(.12 * var(--u)) solid var(--ink); white-space: nowrap; vertical-align: bottom; }
+.ftbl th.l { text-align: left; }
+.ftbl th:first-child, .ftbl td:first-child { padding-left: 0; }
+.ftbl td { padding: calc(.75 * var(--u)) 0 calc(.75 * var(--u)) calc(1 * var(--u)); border-bottom: calc(.1 * var(--u)) solid var(--rule); vertical-align: middle; text-align: right; white-space: nowrap; font-family: var(--f-disp); font-variant-numeric: tabular-nums; font-size: calc(1.8 * var(--u)); color: var(--ink); }
+.ftbl td.l { text-align: left; white-space: normal; font-family: var(--f-label); font-size: calc(1.3 * var(--u)); overflow-wrap: anywhere; }
+.ftbl td.op, .ftbl th.op { width: calc(2.4 * var(--u)); padding-left: calc(.6 * var(--u)); text-align: center; }
+.ftbl td.op { font-family: var(--f-label); font-size: calc(1.4 * var(--u)); color: var(--terra); }
+.ftbl td.famt { color: var(--deep); font-size: calc(1.95 * var(--u)); }
+.ftbl td small { display: block; white-space: normal; font-family: var(--f-label); font-size: calc(1.05 * var(--u)); letter-spacing: .04em; color: var(--muted); margin-top: calc(.2 * var(--u)); }
+.ftbl td.fwords { font-family: var(--f-label); font-size: calc(1.2 * var(--u)); letter-spacing: .04em; color: var(--muted); }
+.ftbl tr.fopt td { color: var(--muted); }
+.fprod { display: flex; align-items: center; gap: calc(1.6 * var(--u)); min-width: 0; }
+.fpic { position: relative; flex: none; width: calc(6.2 * var(--u)); height: calc(6.2 * var(--u)); background: var(--paper2); outline: calc(.1 * var(--u)) solid var(--rule); overflow: hidden; }
+.fpic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; mix-blend-mode: multiply; }
+/* a fixed width: a long name wraps the same on every page, and costingDoc.ts plans the pages on it */
+.fprod > div:last-child { flex: none; width: calc(16.5 * var(--u)); }
+.fprod .pcode { font-size: calc(1 * var(--u)); margin-bottom: calc(.2 * var(--u)); }
+.fprod b { display: block; font-family: var(--f-disp); font-weight: 400; font-size: calc(1.85 * var(--u)); line-height: 1.15; color: var(--deep); overflow-wrap: anywhere; }
+.fprod em { display: block; font-style: normal; font-size: calc(1.18 * var(--u)); letter-spacing: .02em; color: var(--ink); margin-top: calc(.3 * var(--u)); }
+.ftbl tr.flast td { border-bottom: 0; }
+.ftbl tr.ftot td { border-bottom: 0; border-top: calc(.2 * var(--u)) solid var(--ink); padding-top: calc(1.1 * var(--u)); font-size: calc(1.95 * var(--u)); color: var(--deep); }
+.ftbl tr.ftot td.l { font-family: var(--f-label); font-size: calc(1.1 * var(--u)); letter-spacing: .26em; text-transform: uppercase; font-weight: 400; color: var(--ink); }
+.fend { margin-top: auto; }
+.fsum { display: grid; grid-template-columns: 1fr 1fr 1.25fr; }
+.fsum > div { padding: calc(1.8 * var(--u)) calc(2.2 * var(--u)); font-size: calc(1.1 * var(--u)); letter-spacing: .2em; text-transform: uppercase; background: var(--sand); color: var(--ink); }
+.fsum > div:nth-child(2) { background: var(--rule); }
+.fsum > div:last-child { background: var(--deep); color: #EADBD0; }
+.fsum b { display: block; font-family: var(--f-disp); font-weight: 400; font-size: calc(2.8 * var(--u)); letter-spacing: 0; text-transform: none; margin-top: calc(.5 * var(--u)); }
+.fsum > div:last-child b { color: #fff; }
+.ffine { margin: calc(1.4 * var(--u)) 0 0; font-size: calc(1.2 * var(--u)); letter-spacing: .04em; color: var(--muted); }
 
 /* ── terms and acceptance ── */
 .pay { margin-top: calc(2.4 * var(--u)); border: calc(.15 * var(--u)) solid var(--ink); padding: calc(1.8 * var(--u)) calc(3 * var(--u)); display: flex; gap: calc(3 * var(--u)); align-items: center; justify-content: space-between; break-inside: avoid; }
@@ -217,6 +283,10 @@
      the sheet shrinks to the page it is given instead of spilling its last millimetres onto a blank page. No margin: the ratio is above 1, no change. */
   .sheet { width: 210mm; height: 296.6mm; aspect-ratio: auto; box-shadow: none; break-inside: avoid; margin-inline: auto; zoom: min(1, calc(100vh / 296.6mm)); }
   .sheet + .sheet { break-before: page; }
+  /* two PDFs from one page: "Download" marks <html> with the one it wants, and plain Ctrl+P prints the quotation */
+  .sheetDoc { margin-top: 0; }
+  :global(html:not([data-print-doc='sheet'])) .sheetDoc { display: none; }
+  :global(html[data-print-doc='sheet']) .doc:not(.sheetDoc) { display: none; }
 }
 
 /* ── phone: the same pages, one column, normal-size type; a page grows as tall as it needs ── */
@@ -258,26 +328,68 @@
   .pull p { font-size: 19px; }
   .pull span { font-size: 10px; }
   .cont { font-size: 10px; }
-  /* the product table stacks: the picture beside the name and details, then Qty, Rate and Amount on a line of their own */
-  .ptbl, .ptbl tbody { display: block; }
+  /* a product on a phone: the picture beside the code and name, then Qty, Rate and Amount on a line of their own, then the details full width */
   .ptbl thead { display: none; }
-  .ptbl tr { display: grid; grid-template-columns: 64px repeat(3, minmax(0, 1fr)); column-gap: 12px; row-gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
-  .tbl.ptbl td { padding: 0; border: 0; }
+  .ptbl tbody tr { grid-template-columns: 64px repeat(3, minmax(0, 1fr)); grid-template-rows: none; column-gap: 12px; row-gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
   .ptbl td.thumb { grid-row: 1 / span 2; }
-  .ptbl tr:not(.grp) td:nth-child(2) { grid-column: 2 / -1; }
   .ptbl .thumb, .tb { width: 64px; }
-  .tb { height: 50px; }
-  .pname { font-size: 15px; }
-  .pspec { font-size: 11.5px; }
-  .ptbl td.r { font-size: 14px; width: auto; text-align: left; }
+  .tb { height: 64px; }
+  .ptbl tr:not(.grp) td.ptitle { grid-column: 2 / -1; align-self: start; }
+  .pcode { font-size: 10px; margin-bottom: 3px; }
+  .pname { font-size: 17px; }
+  .ptbl td.r, .ptbl td.amt { font-size: 14px; line-height: 1.4; text-align: left; align-self: start; }
   .ptbl tr:not(.grp) td.r::before { display: block; font-family: var(--f-label); font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
   .ptbl tr:not(.grp) td:nth-child(3)::before { content: 'Qty'; }
   .ptbl tr:not(.grp) td:nth-child(4)::before { content: 'Rate'; }
   .ptbl tr:not(.grp) td:nth-child(5)::before { content: 'Amount'; }
-  .ptbl .grp { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 20px 0 10px; }
+  .pbody { grid-column: 1 / -1; margin-top: 2px; border-top-width: 1px !important; padding-top: 10px !important; }
+  .pfacts { font-size: 13.5px; gap: 2px 18px; margin-bottom: 6px; }
+  .pfacts span { gap: 0 7px; }
+  .pfacts i, .pnote i { font-size: 9.5px; }
+  .pfacts small { font-size: 12px; }
+  .plist { columns: 1; font-size: 12.5px; }
+  .plist li { padding-left: 14px; }
+  .plist li::before { top: 9px; width: 7px; height: 1.5px; }
+  .pnote { font-size: 12.5px; gap: 9px; margin-top: 8px; padding: 5px 10px; border-left-width: 2px; }
+  .pbody > .opt { font-size: 12.5px; margin-top: 6px; }
+  .ptbl .grp { padding: 20px 0 10px; gap: 12px; }
+  .tbl.ptbl .grp td { font-size: 16px; }
   .tbl.ptbl .grp td.r { font-size: 13px; }
+  .subr td small.spoint { display: block; margin: 2px 0 0; font-size: 11px; }
+  /* the fabric and packing sheet on a phone: each product is a block and its sum reads as one line (5 m × 18 = 90 m × ₹650 = ₹58,500) */
+  .sheetDoc { margin-top: 10px; }
+  .fmeta { margin: 0 0 20px; font-size: 13.5px; gap: 10px 24px; }
+  .fmeta i { font-size: 9.5px; }
+  .fsec { display: block; margin-bottom: 8px; }
+  .fsec h3 { font-size: 21px; }
+  .fsec p { font-size: 11.5px; text-align: left; margin-top: 4px; }
+  .ftbl { margin-bottom: 26px; }
+  .ftbl thead { display: none; }
+  .ftbl, .ftbl tbody { display: block; }
+  .ftbl tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .ftbl td, .ftbl td.op { padding: 0; border: 0; width: auto; font-size: 14.5px; }
+  .ftbl td:first-child { flex: 0 0 100%; }
+  .ftbl td.l { font-size: 12.5px; }
+  .ftbl td.l:not(:first-child) { flex: 0 0 100%; }
+  .ftbl td:empty { display: none; }
+  .ftbl td.famt { font-size: 15.5px; }
+  .ftbl td small { font-size: 11px; }
+  .ftbl td.fwords { font-size: 12px; }
+  .ftbl tr.ftot { border-top: 2px solid var(--ink); border-bottom: 0; }
+  .ftbl tr.ftot td { border-top: 0; padding-top: 0; font-size: 16px; }
+  .ftbl tr.ftot td.l { font-size: 10px; }
+  .ftbl tr.ftot td[data-u]::after { content: ' ' attr(data-u); font-family: var(--f-label); font-size: 12px; color: var(--muted); }
+  .fpic { width: 48px; height: 48px; }
+  .fprod { gap: 10px; }
+  .fprod > div:last-child { flex: 1; width: auto; min-width: 0; }
+  .fprod .pcode { font-size: 9.5px; }
+  .fprod b { font-size: 16px; }
+  .fprod em { font-size: 12px; }
+  .fsum { grid-template-columns: minmax(0, 1fr); }
+  .fsum > div { padding: 12px 14px; font-size: 10px; }
+  .fsum b { font-size: 22px; }
+  .ffine { margin-top: 10px; font-size: 12px; }
   .tbl td small { font-size: 11px; }
-  .grp td { font-size: 16px; }
   .words { font-size: 11.5px; }
   .notesBox p { font-size: 13px; }
   .notesBox h3 { font-size: 10.5px; }
@@ -290,6 +402,7 @@
   .fine { font-size: 11px; }
   /* client choices on a phone: each product is a block, each choice a labelled line */
   .chIntro { max-width: none; }
+  .chProd .pname { font-size: 15px; }
   .chtbl thead { display: none; }
   .chtbl, .chtbl tbody, .chtbl tr, .chtbl td { display: block; width: 100%; }
   .chtbl tr { padding: 14px 0; border-bottom: 1px solid var(--rule); }

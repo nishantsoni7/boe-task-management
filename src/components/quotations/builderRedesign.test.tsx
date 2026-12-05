@@ -72,7 +72,7 @@ describe('one dimensions unit for the whole quotation', () => {
     assert.ok(!/client_email|[\w.]+@[\w.]+/.test(renderToStaticMarkup(<QuotationDocument doc={{ ...doc(), client_email: 'x@y.example' } as DocData} pictureUrl={p => p} />)))
   })
   test('a "note for the client" that an older copy still holds keeps printing (nothing is lost on an old version)', () => {
-    assert.ok(text(doc({ lines: [line({ client_note: 'Decor, quoted separately' })] })).includes('Note: Decor, quoted separately'))
+    assert.ok(text(doc({ lines: [line({ client_note: 'Decor, quoted separately' })] })).includes('Note Decor, quoted separately'), 'in a band of its own under the product, labelled Note (5 Dec 2026)')
   })
   test('the PI workbook keeps centimetres labelled, and leaves inches as typed', () => {
     const base = { money: { gst_mode: 'igst' as const, discount_pct: 0, fabric_amount: 0, packing_amount: 0 }, areas: [] as QuoteArea[], lines: [line({ size_text: '211 × 173' })] }

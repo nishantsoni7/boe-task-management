@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import {
   PROJECT_TYPES, compactAmount, countsRooms, countsSeats, documentFileName, groupsOf, leadTimeRule, numberInWords, planTablePages,
   planTermsPages, projectTypeLabel, roomsOf, rowUnits, rupeesInWords, summaryUnits, toProjectType, TERMS_PAGE_CHARS, TABLE_FIRST_UNITS, TABLE_NEXT_UNITS,
-  THUMB_UNITS, lineUnits, noteLinesOf, type TablePage,
+  THUMB_UNITS, SPEC_LINE_CHARS, lineUnits, listLines, noteLinesOf, specItems, splitCode, type TablePage,
 } from './documentPlan'
 import { EXPECTATIONS, TERMS } from './terms'
 import type { QuoteArea, QuoteLine } from './math'
@@ -100,13 +100,14 @@ describe('products and prices: one table (owner, 18 Nov 2026)', () => {
   const keys = (pages: TablePage[]) => pages.flatMap(p => p.rows.filter(r => r.kind === 'line').map(r => (r as { line: QuoteLine }).line.key))
   const small = summaryUnits(2)
   test('a short quotation is one page: its room-type heading, its products and the summary under them', () => {
-    const pages = planTablePages(groupsOf([area('a', 5)], lines(4, 'a')), small)
-    assert.equal(pages.length, 1); assert.equal(pages[0].summary, true); assert.equal(pages[0].rows.length, 5)
+    // since 5 Dec 2026 a product with a picture is a block of at least 18.1 units, so two of them and the summary are one page
+    const pages = planTablePages(groupsOf([area('a', 5)], lines(2, 'a')), small)
+    assert.equal(pages.length, 1); assert.equal(pages[0].summary, true); assert.equal(pages[0].rows.length, 3)
   })
   test('room types do NOT start new pages: two small room types share one page', () => {
-    const pages = planTablePages(groupsOf([area('a', 10), area('b', 20)], [...lines(2, 'a'), ...lines(1, 'b', 10)]), small)
+    const pages = planTablePages(groupsOf([area('a', 10), area('b', 20)], [...lines(1, 'a'), ...lines(1, 'b', 10)]), small)
     assert.equal(pages.length, 1)
-    assert.deepEqual(pages[0].rows.map(r => r.kind === 'group' ? r.area.key : 'line'), ['a', 'line', 'line', 'b', 'line'])
+    assert.deepEqual(pages[0].rows.map(r => r.kind === 'group' ? r.area.key : 'line'), ['a', 'line', 'b', 'line'])
   })
   test('no products still gives the summary page', () => assert.deepEqual(planTablePages([], 8), [{ rows: [], summary: true }]))
   test('a long quotation splits; every product, optional ones too, is on one page in the order typed; only the last page carries the summary', () => {
@@ -139,8 +140,8 @@ describe('products and prices: one table (owner, 18 Nov 2026)', () => {
     }
   })
   test('when the totals do not fit under the last rows, they take a page of their own: no product is dragged over (owner, 21 Nov 2026)', () => {
-    const pages = planTablePages(groupsOf([area('a', 2)], lines(7, 'a')), 80)
-    assert.deepEqual(pages.map(p => [p.summary, p.rows.length]), [[false, 8], [true, 0]], 'every product stays on the first page')
+    const pages = planTablePages(groupsOf([area('a', 2)], lines(5, 'a')), 80)
+    assert.deepEqual(pages.map(p => [p.summary, p.rows.length]), [[false, 6], [true, 0]], 'every product stays on the first page')
     for (const huge of [200, 0, 199]) {
       const p = planTablePages(groupsOf([area('a', 2)], lines(9, 'a')), huge)
       assert.equal(p.filter(x => x.summary).length, 1); assert.equal(keys(p).length, 9)
@@ -151,6 +152,20 @@ describe('products and prices: one table (owner, 18 Nov 2026)', () => {
     assert.ok(lineUnits(line(1, 'a', { image_path: null })) < lineUnits(line(1, 'a')))
     assert.ok(lineUnits(line(1, 'a', { spec: 'x'.repeat(400) })) > lineUnits(line(1, 'a')))
     assert.ok(lineUnits(line(1, 'a', { image_path: null, name: 'A very long product name that wraps onto a second line' })) > lineUnits(line(1, 'a', { image_path: null })))
+  })
+  test('a code at the start of a name is split off; a plain name, "3-seater" and "L-SHAPED" stay whole (5 Dec 2026)', () => {
+    assert.deepEqual(splitCode('195-BE008 Booth Sofa'), { code: '195-BE008', name: 'Booth Sofa' })
+    assert.deepEqual(splitCode(' BOE/2041 King bed '), { code: 'BOE/2041', name: 'King bed' })
+    for (const whole of ['Booth Sofa', '3-seater sofa', 'L-SHAPED SOFA', '195-BE008', 'King bed 195-BE008']) assert.deepEqual(splitCode(whole), { code: '', name: whole })
+    assert.ok(lineUnits(line(1, 'a', { image_path: null, name: '195-BE008 Chair' })) > lineUnits(line(1, 'a', { image_path: null, name: 'Chair' })), 'the code takes a line of its own')
+  })
+  test('the remarks become list items, one per ";" or line, each with a capital, nothing reworded; the two columns are balanced', () => {
+    assert.deepEqual(specItems('seat height 18 inches; cane on one side;\n\n cushion Sula 117 '), ['Seat height 18 inches', 'Cane on one side', 'Cushion Sula 117'])
+    assert.deepEqual(specItems(null), []); assert.deepEqual(specItems(' ; '), [])
+    assert.equal(listLines([]), 0); assert.equal(listLines(['one']), 1)
+    assert.equal(listLines(Array(8).fill('a short item')), 4, 'eight short items are four lines')
+    assert.equal(listLines(['x'.repeat(SPEC_LINE_CHARS * 3), 'short', 'short']), 3, 'a long item is never cut in two: it fills one column')
+    assert.equal(listLines(['x'.repeat(SPEC_LINE_CHARS + 1), 'short']), 2)
   })
   test('the summary grows with its sum rows; notes are counted in lines of about 85 characters', () => {
     assert.ok(summaryUnits(6) > summaryUnits(2))

@@ -1,6 +1,6 @@
 /**
  * Client choices, step 2 (owner, 18 Nov 2026; migration 20270809000000): the client's copy, the PDF page, the Excel sheet and the picture route carry
- * the choices. Confirmed AND to-confirm rows both print; the choice's own note and the internal note never do.
+ * the choices. Since 5 Dec 2026 the PDF page is a page of the SECOND PDF (CostingDocument), not of the quotation: the quotation got too long. Confirmed AND to-confirm rows both print; the choice's own note and the internal note never do.
  * Run: npm run test:file -- src/lib/quotations/clientChoicesOutput.test.tsx
  */
 import { describe, test } from 'node:test'
@@ -12,6 +12,7 @@ import ExcelJS from 'exceljs'
 import sharp from 'sharp'
 import '@/lib/testing/cssModuleStub'
 import { QuotationDocument, type DocData } from '@/components/quotations/QuotationDocument'
+import { CostingDocument } from '@/components/quotations/CostingDocument'
 import { CHOICE_FIRST_UNITS, CHOICE_NEXT_UNITS, CHOICE_SIGN_UNITS, choiceRowUnits, choiceRowsOf, choiceWords, hasChoices, planChoicePages, sourceText, statusText } from './choicesDoc'
 import { buildClientWorkbook, type SheetPicture } from './clientWorkbook'
 import { lineHoldsPicture } from './pictureStore'
@@ -34,7 +35,9 @@ const doc = (lines: QuoteLine[]): DocData => ({
   quote_no: 'QT-1', project_name: null, contact_name: null, issued_at: '2026-11-14T04:30:00Z', valid_days: 7, client_name: 'Aurora', salesperson: 'N S', gst_mode: 'igst',
   discount_pct: 0, fabric_amount: 0, packing_amount: 0, transport_note: null, notes: null, areas: AREAS, lines,
 })
-const html = (lines: QuoteLine[]) => renderToStaticMarkup(<QuotationDocument doc={doc(lines)} pictureUrl={p => `/p/${p}`} />)
+/** The quotation alone, and the second PDF (drawn under it on the print page and the client link). */
+const quote = (lines: QuoteLine[]) => renderToStaticMarkup(<QuotationDocument doc={doc(lines)} pictureUrl={p => `/p/${p}`} />)
+const html = (lines: QuoteLine[]) => renderToStaticMarkup(<CostingDocument doc={doc(lines)} pictureUrl={p => `/p/${p}`} />)
 const plain = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 /** The column heads of the choices table. */
 const heads = (h: string) => [...(/<table class="[^"]*chtbl[^"]*"><thead><tr>(.*?)<\/tr>/.exec(h)?.[1] ?? '').matchAll(/<th>(.*?)<\/th>/g)].map(m => m[1])
@@ -77,12 +80,15 @@ describe('the helpers', () => {
   })
 })
 
-describe('the printed quotation', () => {
-  test('prints one Client choices page after the products and before the terms, with both statuses, the swatch and the signature lines', () => {
-    const h = html([L(1), L(2, { choices: { fabric: CH.fabric } })])
+describe('the second PDF: client choices', () => {
+  test('prints one Client choices page in the second PDF and none in the quotation, with both statuses, the swatch and the signature lines', () => {
+    const ls = [L(1), L(2, { choices: { fabric: CH.fabric } })]
+    const h = html(ls)
     const t = plain(h)
     assert.equal((h.match(/aria-label="Client choices"/g) ?? []).length, 1)
-    assert.ok(h.indexOf('aria-label="Products and prices"') < h.indexOf('aria-label="Client choices"') && h.indexOf('aria-label="Client choices"') < h.indexOf('aria-label="Terms and acceptance"'))
+    assert.ok(h.startsWith('<article') && h.includes('aria-label="Client choices sheet"'), 'a document of its own')
+    assert.ok(!quote(ls).includes('Client choices') && !plain(quote(ls)).includes('Berlin velvet'), 'the quotation carries no choices page')
+    for (const s of ['Prepared for', 'QT-1']) assert.ok(t.includes(s), `it says which quotation it belongs to: ${s}`)
     for (const s of ['What you chose, and what is still open.', 'Berlin velvet 30', 'F18 · V2 Homes', 'For: Seat', 'Their own slate', 'Confirmed 18 Nov 2026', 'To confirm', 'From our catalog', 'Client’s own', 'Not used', 'For the client: name, date and signature', 'For Best of Exports: name and date']) assert.ok(t.includes(s), s)
     assert.ok(h.includes(`src="/p/${PHOTO}"`), 'the swatch goes through pictureUrl, so the logo switch applies to it')
     assert.deepEqual(heads(h), ['Product', 'Fabric', 'Stone'], 'only the choices this quotation uses get a column')
@@ -103,16 +109,17 @@ describe('the printed quotation', () => {
     for (const s of ['FACTORY-ONLY-NOTE', 'INTERNAL-NOTE-NEVER', 'FINISH-NEVER']) assert.ok(!t.includes(s), s)
   })
   test('no choices, no page: the document is as before', () => {
-    const h = html([L(1, { choices: undefined })])
+    assert.equal(html([L(1, { choices: undefined })]), '', 'the second PDF is not drawn at all')
+    const h = quote([L(1, { choices: undefined })])
     assert.ok(!h.includes('aria-label="Client choices"') && !plain(h).includes('What you chose'))
   })
-  test('the page numbers follow: the terms page moves down by the choice pages', () => {
-    const none = html([L(1, { choices: undefined })])
-    const some = html([L(1)])
+  test('the quotation keeps its page numbers with or without choices; the second PDF numbers its own pages from 01', () => {
     const sign = (t: string) => Number(/Terms and acceptance<\/span><b>——<\/b><span>(\d+)/.exec(t)![1])
-    assert.equal(sign(some), sign(none) + 1)
-    const many = html(Array.from({ length: 12 }, (_, i) => L(i + 1)))
-    assert.ok(sign(many) > sign(some))
+    assert.equal(sign(quote([L(1)])), sign(quote([L(1, { choices: undefined })])))
+    const pages = (t: string) => [...t.matchAll(/Client choices<\/span><b>——<\/b><span>(\d+)/g)].map(m => m[1])
+    assert.deepEqual(pages(html([L(1)])), ['01'])
+    const many = pages(html(Array.from({ length: 12 }, (_, i) => L(i + 1))))
+    assert.ok(many.length > 1); assert.deepEqual(many, many.map((_, i) => String(i + 1).padStart(2, '0')))
   })
 })
 

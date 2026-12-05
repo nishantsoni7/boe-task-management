@@ -172,7 +172,9 @@ describe('the builder wiring', () => {
     assert.ok(b.includes('canCopyChoice={editable && lines.length > 1}') && b.includes('copyChoice: (key, choice) => setCopying({ from: key, key: choice })'), 'Copy to… only where there is another product and the page can be edited')
   })
   test('the client views draw the choices from step 2 on (migration 20270809000000): the document, the Excel sheet and the shared helpers, never the note', () => {
-    assert.ok(read('src/components/quotations/QuotationDocument.tsx').includes('choiceRowsOf(doc.areas, doc.lines)'))
+    // since 5 Dec 2026 the choices are pages of the second PDF (CostingDocument), planned in costingDoc.ts, and no longer pages of the quotation
+    assert.ok(read('src/lib/quotations/costingDoc.ts').includes('choiceRowsOf(areas, plain)') && read('src/components/quotations/CostingDocument.tsx').includes('sheetChoicePages(doc.areas, doc.lines)'))
+    assert.ok(!read('src/components/quotations/QuotationDocument.tsx').includes('choicesDoc'), 'the quotation itself draws no choices page')
     assert.ok(read('src/lib/quotations/clientWorkbook.ts').includes('addChoicesSheet(wb, input)'))
     assert.ok(!read('src/lib/quotations/choicesDoc.ts').includes('.note'), 'the choice note is never read for the client')
   })
