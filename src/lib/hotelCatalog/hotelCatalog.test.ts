@@ -838,7 +838,12 @@ test('the built-in pieces are asked for fixed to a wall, as panel furniture, wit
   assert.match(desk, /ONE long wall-hung counter 120 inches long and 22 inches deep, its top 30 inches above the floor/)
   assert.match(desk, /from the counter top up to 48 inches above the floor/)
   assert.match(entrance, /84 inches wide, 24 inches deep and 96 inches high/)
-  assert.match(entrance, /luggage bench 18 inches high.*thin metal strips set flush into it/)
+  assert.match(entrance, /luggage bench 18 inches high.*ONE flat solid wooden panel \(not slats\) with three or four thin metal strips set flush into it/)
+  // First paid pictures, 5 Dec 2026.
+  assert.match(entrance, /in one straight line, their fronts flush in one plane .*not an L, not angled, no corner/)
+  assert.match(entrance, /THREE flat flush doors, one exactly above each of the three parts below/, 'owner, 5 Dec 2026')
+  assert.match(desk, /no side panel, leg or support goes down to the floor/)
+  assert.match(desk, /ONE row of exactly two flush drawers side by side \(two drawers in all, not four\)/)
   assert.match(entrance, /ONE tall flat hinged door .* hiding the room safe/)
   assert.match(entrance, /stone top about 1 inch thick.*mini fridge|mini fridge.*stone top about 1 inch thick/)
   assert.equal(sizeText(pieceOf('desk_tv_wall')!, D), '120 x 22 x 48, top at 30')
