@@ -311,7 +311,8 @@ export const MOTIF_IN_WOOD = 'A detail taken from the bed\'s upholstery (channel
  * The picture model draws what it reads: naming a grid in every piece's words put a grid on a pantry whose line said
  * plain (5 Dec 2026 retest). So the wood rule goes into a piece's picture words only when its own line takes such a detail.
  */
-export const motifRule = (own: string): string => /\b(grid|groove|channel|tuft|button)/i.test(own) ? MOTIF_IN_WOOD : ''
+// A "button knob" or "button pull" is a pull, not the motif (test 2: it put the lattice on the pantry and the desk drawer).
+export const motifRule = (own: string): string => /\b(grid|groove|channel|tuft|lattice)|\bbutton(?![\s-]+(knob|pull))/i.test(own) ? MOTIF_IN_WOOD : ''
 
 /** A detail the look gives to other pieces stays off this one (the pantry took the bedside's and wardrobe's grid). */
 export const OWN_DETAILS_ONLY = 'Its fronts, pulls and details are only the ones THIS PIECE\'S DESIGN names; a detail the COLLECTION LOOK gives to other pieces stays off this one.'
