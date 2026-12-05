@@ -10,12 +10,12 @@
 //
 // All sizes are inches. Width x depth x height, as the owner gave them.
 
-export type SizeField = 'w' | 'd' | 'h' | 'l' | 'seat' | 'dia'
+export type SizeField = 'w' | 'd' | 'h' | 'l' | 'seat' | 'dia' | 'top'
 export type SizeGroup = Record<string, number>
 export type Sizes = Record<string, SizeGroup>
 
 const FIELD_LABELS: Record<SizeField, string> = {
-  w: 'Width', d: 'Depth', h: 'Height', l: 'Length', seat: 'Seat height', dia: 'Diameter',
+  w: 'Width', d: 'Depth', h: 'Height', l: 'Length', seat: 'Seat height', dia: 'Diameter', top: 'Top height',
 }
 
 /** The screen's list, in catalog order. A group's key is the piece key it sizes. */
@@ -34,6 +34,10 @@ export const SIZE_GROUPS: readonly { key: string; label: string; fields: readonl
   { key: 'pantry_unit', label: 'Pantry unit', fields: ['w', 'd', 'h'] },
   { key: 'tv_unit', label: 'TV unit', fields: ['w', 'd', 'h'] },
   { key: 'sofa', label: 'Sofa', fields: ['w', 'd', 'h', 'seat'] },
+  // Owner, 5 Dec 2026: the built-in pieces of the Business hotel edition.
+  { key: 'bedside_wall', label: 'Wall-hung bedside (Business hotel; height = the box, top = its top above the floor)', fields: ['w', 'd', 'h', 'top'] },
+  { key: 'desk_tv_wall', label: 'Desk and TV wall (Business hotel; height = the back panel, top = the desk top)', fields: ['w', 'd', 'h', 'top'] },
+  { key: 'entrance_wall', label: 'Entrance wall (Business hotel)', fields: ['w', 'd', 'h'] },
 ]
 
 export const fieldLabel = (field: SizeField) => FIELD_LABELS[field]
@@ -54,6 +58,10 @@ export const DEFAULT_SIZES: Sizes = {
   pantry_unit: { w: 24, d: 22, h: 34 },
   tv_unit: { w: 48, d: 16, h: 18 },
   sofa: { w: 60, d: 32, h: 32, seat: 17 },
+  // Owner, 5 Dec 2026 (his yes to the plan's starting numbers for the two walls).
+  bedside_wall: { w: 20, d: 16, h: 12, top: 24 },
+  desk_tv_wall: { w: 120, d: 22, h: 48, top: 30 },
+  entrance_wall: { w: 84, d: 24, h: 96 },
 }
 
 /** Every number must lie in this range (inches); the block models need at least this much to draw their parts. */
@@ -99,6 +107,12 @@ export function sizesProblem(raw: unknown): string | null {
     }
     if (fields.includes('seat') && (group.seat as number) > (group.h as number) - SEAT_GAP) {
       return `${label}: the seat height must be at least ${SEAT_GAP} inches below the full height.`
+    }
+    // The desk top sits below the back panel's top; a hung bedside's top sits above its box, so it clears the floor.
+    if (fields.includes('top')) {
+      const { top, h } = group as Record<string, number>
+      if (key === 'desk_tv_wall' && top > h - SEAT_GAP) return `${label}: the top height must be at least ${SEAT_GAP} inches below the full height.`
+      if (key !== 'desk_tv_wall' && top < h + SEAT_GAP) return `${label}: the top height must be at least ${SEAT_GAP} inches more than the height of the box.`
     }
   }
   return null

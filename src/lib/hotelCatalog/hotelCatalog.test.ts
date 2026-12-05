@@ -17,11 +17,13 @@ import {
   BRIEF_LABELS, BUDGET, briefSummary, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
-import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
-import { DEFAULT_SIZES as D } from './sizes'
+import { cameraOf, pieceOf, piecePrompt, PIECES, piecesFor, ROOM_PIECES, sizeText } from './pieces'
+import { completeSizes, DEFAULT_SIZES as D, sizesProblem } from './sizes'
 import { PLACES, ROOM_CHANGE_CHIPS, roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, ROOMS, TWIN_PIECE } from './rooms'
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8')
+/** The free-standing set: today's collections, tuned on paid pictures. The built-in Business pieces have tests of their own. */
+const RESORT_ROOM = piecesFor('resort').filter(p => p.key !== BED_PIECE)
 
 /** Every polygon of a guide, as [fill, points]. */
 function polygons(svg: string): Array<{ fill: string; points: Array<[number, number]> }> {
@@ -166,7 +168,8 @@ test('a picture is stored under its collection, and ids are checked before they 
 // ── The room pieces (step 2) ────────────────────────────────────────────────────────────────────────────────
 test('the room set is the king bed and the thirteen pieces the owner listed, each with its own key', () => {
   assert.equal(PIECES[0].key, BED_PIECE)
-  assert.equal(ROOM_PIECES.length, 13)
+  assert.equal(RESORT_ROOM.length, 13)
+  assert.equal(ROOM_PIECES.length, 16, 'and the three built-in pieces of the Business hotel edition')
   assert.equal(new Set(PIECES.map(p => p.key)).size, PIECES.length)
   // The key is stored in hotel_catalog_pictures.piece, which accepts this shape only.
   for (const p of PIECES) assert.match(p.key, /^[a-z0-9_]{1,40}$/)
@@ -202,7 +205,7 @@ test('a room piece is asked for from the locked bed, with its size guide numbere
 })
 
 test('every room piece is asked for with the same shot and the same design words', () => {
-  const singles = ROOM_PIECES.filter(p => !p.bedSet)
+  const singles = RESORT_ROOM.filter(p => !p.bedSet)
   const shot = (p: string) => p.slice(0, p.indexOf('THE PIECE:'))
   const design = (p: string) => p.slice(p.indexOf('DESIGN:'), p.indexOf('SIZE:'))
   const first = piecePrompt(singles[0], 'wide', false, D)
@@ -254,7 +257,7 @@ test('between the two views every piece of furniture appears in a room', () => {
     ...roomPieces(hero, 'king', ALL_LOCKED), ...roomPieces(hero, 'twin', ALL_LOCKED), ...roomPieces(entrance, 'king', ALL_LOCKED),
   ])
   // The bedside table is part of the bed set's own picture.
-  for (const p of PIECES) if (p.key !== 'bedside') assert.ok(shown.has(p.key), p.key)
+  for (const p of piecesFor('resort')) if (p.key !== 'bedside') assert.ok(shown.has(p.key), p.key)
   for (const place of [...PLACES.hero, ...PLACES.entrance]) assert.ok(pieceOf(place.piece), place.piece)
 })
 
@@ -459,7 +462,7 @@ test('with a design theme the bedside tables are designed from it; without one t
 })
 
 test('with a design theme every piece keeps its parts but takes its style from the theme', () => {
-  for (const piece of ROOM_PIECES) {
+  for (const piece of RESORT_ROOM) {
     const plain = piecePrompt(piece, 'wide', true, D)
     const themed = piecePrompt(piece, 'wide', true, D, THEME_TEXT)
     assert.match(plain, /the plain straight frame with square corners/, piece.key)
@@ -574,7 +577,7 @@ test('the library: every family piece has families, the plain range is one of th
 })
 
 test('with a brief, a seat, coffee table or TV unit says only what it must have and is designed from its own line; the rest keep their parts', () => {
-  for (const piece of ROOM_PIECES) {
+  for (const piece of RESORT_ROOM) {
     const prompt = piecePrompt(piece, 'wide', true, D, BRIEF)
     const own = briefLine(BRIEF, piece.key)
     if ([...SEATING, ...TABLE_FAMILY_PIECES].includes(piece.key as never)) {
@@ -774,15 +777,14 @@ test('the brief ends with one plain sentence for sales people, shown on every ta
   assert.match(src, /This collection in short/)
 })
 
-test('two editions of every bed: the Business hotel edition has the beds, the bedside and loose seats, and the bed hero only', async () => {
-  const { piecesFor } = await import('./pieces')
+test('two editions of every bed: the Business hotel edition has the beds, the built-in pieces and a few loose seats, and the bed hero only', async () => {
   const { roomsFor } = await import('./rooms')
-  assert.equal(piecesFor('resort'), PIECES, 'the Resort edition is today\'s collection, every piece')
+  assert.deepEqual(piecesFor('resort'), PIECES.filter(p => !p.builtIn), 'the Resort edition is today\'s collection, every free-standing piece')
+  assert.ok(piecesFor('resort').every(p => !p.builtIn))
   assert.equal(roomsFor('resort'), ROOMS)
   const business = piecesFor('business').map(p => p.key)
-  assert.equal(business[0], BED_PIECE, 'the king bed first')
-  assert.deepEqual(business, PIECES.map(p => p.key).filter(k => business.includes(k)), 'catalog order kept')
-  for (const k of ['wardrobe', 'tv_unit', 'luggage_rack']) assert.ok(!business.includes(k), `${k} is built in on a business hotel`)
+  assert.deepEqual(business, [BED_PIECE, 'bed_twin', 'bedside_wall', 'desk_tv_wall', 'entrance_wall', 'study_chair', 'lounge_chair', 'coffee_table_round'])
+  for (const k of ['wardrobe', 'tv_unit', 'luggage_rack', 'pantry_unit', 'study_table', 'bedside']) assert.ok(!business.includes(k), `${k} is built in on a business hotel`)
   assert.deepEqual(roomsFor('business').map(r => r.view), ['hero'])
   // A room picture of the Business hotel edition never needs a piece that edition does not have.
   const all = new Set(business)
@@ -816,4 +818,54 @@ test('the Business hotel edition copies the locked bed, keeps it, and refuses pi
   assert.match(page, /businessOf: id/)
   assert.match(page, /!\(business && isBed\)/, 'no Unlock on the copied bed')
   assert.match(read('src/app/image-editor/catalog/page.tsx'), /piecesFor\(c\.edition\)\.length - 1/)
+})
+
+// Owner, 5 Dec 2026 (plan step 2): the built-in pieces of the Business hotel edition.
+const BUILT_IN = ['bedside_wall', 'desk_tv_wall', 'entrance_wall'].map(k => pieceOf(k)!)
+
+test('the built-in pieces are asked for fixed to a wall, as panel furniture, with the owner\'s sizes', () => {
+  for (const piece of BUILT_IN) {
+    assert.ok(piece.builtIn, piece.key)
+    const prompt = piecePrompt(piece, 'wide', true, D)
+    assert.match(prompt, /^Professional studio catalogue photograph of this ONE built-in unit alone, fixed to a plain smooth off-white wall/, piece.key)
+    assert.match(prompt, /in its Business hotel edition: built-in panel furniture, made to size and fixed to the wall on site/, piece.key)
+    assert.doesNotMatch(prompt, /No metal lines|the plain straight frame with square corners/, `${piece.key}: not the free-standing words`)
+    assert.ok(prompt.includes(`THE PIECE: ${piece.words('wide', D)}`), piece.key)
+    assert.doesNotMatch(piece.words('wide', D), /walnut|oak|teak|sheesham|beige|leather/i, piece.key)
+  }
+  const [bedside, desk, entrance] = BUILT_IN.map(p => p.words('wide', D))
+  assert.match(bedside, /20 inches wide, 16 inches deep and 12 inches tall.*top 24 inches above the floor and open floor under it/)
+  assert.match(desk, /ONE long wall-hung counter 120 inches long and 22 inches deep, its top 30 inches above the floor/)
+  assert.match(desk, /from the counter top up to 48 inches above the floor/)
+  assert.match(entrance, /84 inches wide, 24 inches deep and 96 inches high/)
+  assert.match(entrance, /luggage bench 18 inches high.*thin metal strips set flush into it/)
+  assert.match(entrance, /ONE tall flat hinged door .* hiding the room safe/)
+  assert.match(entrance, /stone top about 1 inch thick.*mini fridge|mini fridge.*stone top about 1 inch thick/)
+  assert.equal(sizeText(pieceOf('desk_tv_wall')!, D), '120 x 22 x 48, top at 30')
+  assert.equal(sizeText(pieceOf('bedside_wall')!, D), '20 x 16 x 12, top at 24')
+  // The size guide cannot show that they hang; the words say it.
+  assert.match(piecePrompt(BUILT_IN[0], 'wide', false, D), /It shows the box only: the box hangs on the wall with open floor under it\. Do not show any grey blocks\.$/)
+  assert.match(piecePrompt(BUILT_IN[1], 'wide', false, D), /Nothing in it reaches the floor/)
+})
+
+test('a built-in piece keeps its own words with a brief, and takes stone from the look only on the entrance wall', () => {
+  const look = 'Dark walnut with crisp edges. White marble for tops. A diamond lattice on the bedside drawer.'
+  const brief = `LOOK: ${look}\nBedside table [N1]: plain.`
+  for (const piece of BUILT_IN) {
+    const prompt = piecePrompt(piece, 'wide', false, D, brief)
+    assert.ok(prompt.includes(`THE PIECE: ${piece.words('wide', D)}`), piece.key)
+    assert.match(prompt, /COLLECTION LOOK: Dark walnut with crisp edges\./, piece.key)
+    assert.doesNotMatch(prompt, /COLLECTION LOOK:[^]*lattice/, `${piece.key}: the motif stays on the bed's pieces`)
+    if (piece.key === 'entrance_wall') assert.match(prompt, /COLLECTION LOOK:[^]*White marble for tops/)
+    else assert.doesNotMatch(prompt, /COLLECTION LOOK:[^]*marble/, piece.key)
+  }
+})
+
+test('the built-in sizes: the desk top under the back panel, a hung bedside clear of the floor', () => {
+  const ok = structuredClone(D)
+  assert.equal(sizesProblem(ok), null)
+  assert.match(sizesProblem({ ...ok, desk_tv_wall: { ...ok.desk_tv_wall, top: 45 } })!, /Desk and TV wall.*top height must be at least 6 inches below the full height/)
+  assert.match(sizesProblem({ ...ok, bedside_wall: { ...ok.bedside_wall, top: 15 } })!, /Wall-hung bedside.*at least 6 inches more than the height of the box/)
+  assert.deepEqual(completeSizes({}).entrance_wall, { w: 84, d: 24, h: 96 })
+  assert.match(read('src/app/api/image-editor/catalog/collections/[id]/pdf/route.ts'), /piecesFor\(collection\.edition\)\.filter/)
 })

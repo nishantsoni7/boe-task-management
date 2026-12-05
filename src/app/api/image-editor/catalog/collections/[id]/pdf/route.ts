@@ -1,7 +1,7 @@
 // POST /api/image-editor/catalog/collections/[id]/pdf  { title, finish }   the catalog PDF (needs "Use")
 //
 // Hotel Catalog, step 4. Made from the LOCKED pictures only: the room pictures in ROOMS order (the locked bed
-// hero is the cover), then the pieces in PIECES order; a piece or room that is not locked is left out. Each
+// hero is the cover), then the pieces in the order of its edition (piecesFor); a piece or room that is not locked is left out. Each
 // picture's 4K version is used when it exists.
 // Makes no provider call and takes no picture credits. The PDF is answered directly (it is built to stay under
 // Vercel's response limit, see catalogPdf.ts) and is not stored.
@@ -11,7 +11,7 @@ import path from 'node:path'
 import { BED_PIECE, MAX_NAME, UUID } from '@/lib/hotelCatalog/catalog'
 import { buildCatalogPdf, MAX_FINISH } from '@/lib/hotelCatalog/catalogPdf'
 import { finalIds, finalPath } from '@/lib/hotelCatalog/finals'
-import { PIECES } from '@/lib/hotelCatalog/pieces'
+import { piecesFor } from '@/lib/hotelCatalog/pieces'
 import { ROOMS } from '@/lib/hotelCatalog/rooms'
 import { completeSizes } from '@/lib/hotelCatalog/sizes'
 import { authorizeCatalogCaller, fail, readCollection, readPicture } from '@/lib/hotelCatalog/server'
@@ -62,7 +62,7 @@ export async function POST(req: Request, ctx: Context) {
   }
 
   const roomKeys = ROOMS.filter(r => byKey.has(r.key))
-  const pieceKeys = PIECES.filter(p => byKey.has(p.key)).map(p => p.key)
+  const pieceKeys = piecesFor(collection.edition).filter(p => byKey.has(p.key)).map(p => p.key)
   const [rooms, pieces, logo] = await Promise.all([
     Promise.all(roomKeys.map(async r => ({ label: r.label, image: await read(r.key) }))),
     Promise.all(pieceKeys.map(async key => ({ key, image: await read(key) }))),

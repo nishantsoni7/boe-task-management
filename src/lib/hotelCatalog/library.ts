@@ -329,7 +329,7 @@ export const motifRule = (own: string): string => MOTIF_WORDS.test(own) ? MOTIF_
  */
 // Owner rule: stone only on the bedside, the pantry and the coffee tables; the TV unit took the LOOK's "marble for tops" twice.
 const STONE_WORDS = /\b(stone|marble|granite|travertine|terrazzo|quartz|onyx|slate)\b/i
-export const STONE_TOPS: readonly string[] = ['pantry_unit', 'coffee_table', 'coffee_table_round']
+export const STONE_TOPS: readonly string[] = ['pantry_unit', 'coffee_table', 'coffee_table_round', 'entrance_wall']
 export const lookFor = (look: string, own: string, stoneOk: boolean): string => {
   const plain = !MOTIF_WORDS.test(own)
   const kept = look.split(/(?<=\.)\s+/).filter(s => !(plain && MOTIF_WORDS.test(s)) && (stoneOk || !STONE_WORDS.test(s)))

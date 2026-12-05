@@ -337,7 +337,7 @@ export default function HotelCatalogCollectionPage() {
               </div>
               <span style={{ flex: '1 1 260px', fontSize: 12, color: colors.secondary, lineHeight: 1.45 }}>
                 Send this catalog to: {EDITION_HINTS[edition]}
-                {business && ' The bed is the one of the Resort edition; change it there.'}
+                {business && ' This bed comes from the Resort edition; change it there.'}
               </span>
               {!business && !partnerId && canGenerate && (bedLockedId ? (
                 <button className="boe-btn boe-btn-ghost" disabled={busy !== null} onClick={() => void makeBusiness()}>
