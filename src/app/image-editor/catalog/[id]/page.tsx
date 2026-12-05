@@ -29,7 +29,7 @@ import {
   BED_PIECE, CHANGE_CHIPS, instructionProblem, MAX_FINISH, MAX_INSTRUCTION, MAX_NAME, MAX_REFERENCES, MAX_THEME, PIECE_CHANGE_CHIPS,
   type CatalogCollection, type CatalogPicture,
 } from '@/lib/hotelCatalog/catalog'
-import { briefLine } from '@/lib/hotelCatalog/library'
+import { briefLine, briefSummary } from '@/lib/hotelCatalog/library'
 import { pieceOf, PIECES, sizeText } from '@/lib/hotelCatalog/pieces'
 import type { Sizes } from '@/lib/hotelCatalog/sizes'
 import {
@@ -149,6 +149,7 @@ export default function HotelCatalogCollectionPage() {
   /** The room pieces with no picture yet: what "Make the room pieces" makes. */
   /** This piece's own design line from the brief, shown on its tab. */
   const ownLine = room || isBed ? null : briefLine(collection?.designTheme ?? null, piece.key)
+  const summary = briefSummary(collection?.designTheme ?? null)
   const toMake = PIECES.filter(p => p.key !== BED_PIECE && !generated.some(g => g.piece === p.key))
 
   const choosePiece = (key: string) => { setPieceKey(key); setSelectedId(null); setInstruction(''); setError(null) }
@@ -523,6 +524,13 @@ export default function HotelCatalogCollectionPage() {
                     <button className="boe-btn boe-btn-primary" style={{ width: '100%' }} disabled={busy !== null} aria-busy={busy === 'all'} onClick={() => void makeAll()}>
                       {toMake.length === 1 ? `Make the ${lower(toMake[0].label)}` : `Make the ${toMake.length} room pieces`}
                     </button>
+                  </div>
+                )}
+
+                {summary && (
+                  <div className="boe-card" style={{ padding: 14 }}>
+                    <p style={heading}>This collection in short</p>
+                    <p style={{ ...help, margin: 0, color: colors.primary }}>{summary}</p>
                   </div>
                 )}
 

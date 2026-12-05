@@ -271,6 +271,12 @@ export function briefLook(brief: string | null): string | null {
   return lineOf(brief, 'LOOK')?.[2].trim() ?? (isBrief(brief) ? null : brief.trim())
 }
 
+/**
+ * Owner, 5 Dec 2026: the brief is in design words, so it ends with one plain sentence a sales person can say. It is
+ * last, so the other collections' briefs shown to the writer (cut at 1,500 characters) keep their LOOK and lines.
+ */
+export const briefSummary = (brief: string | null): string | null => lineOf(brief, 'IN SHORT')?.[2].trim() ?? null
+
 /** One piece's own design line, or null. */
 export const briefLine = (brief: string | null, key: string): string | null =>
   BRIEF_LABELS[key] ? lineOf(brief, BRIEF_LABELS[key])?.[2].trim() ?? null : null
