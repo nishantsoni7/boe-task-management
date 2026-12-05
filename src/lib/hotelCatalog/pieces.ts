@@ -199,7 +199,7 @@ export const PIECES: readonly Piece[] = [
   // Owner, 5 Dec 2026: the Business hotel edition's built-in pieces (plan step 2), from his references of open
   // wardrobes, entrance units, pantry niches and wall desks. Our own words; the pictures stay outside the repository.
   {
-    key: 'bedside_wall', label: 'Wall-hung bedside', builtIn: true,
+    key: 'bedside_wall', note: 'One drawer over an open niche, a hidden light under the box, open floor below', label: 'Wall-hung bedside', builtIn: true,
     // A wall drawn in the guide read as a pedestal under the box (rendered 5 Dec 2026): the guide is the box alone.
     guide: 'It shows the box only: the box hangs on the wall with open floor under it.',
     boxes: (_, { bedside_wall: { w, d, h } }) => [[0, 0, 0, w, d, h]],
@@ -207,6 +207,7 @@ export const PIECES: readonly Piece[] = [
   },
   {
     key: 'desk_tv_wall', label: 'Desk and TV wall', builtIn: true,
+    note: 'Desk with a drawer and a cable grommet, an end panel under the desk end, a hung two-drawer TV cabinet, a back panel with a cable opening and a light strip',
     guide: 'Only the desk end panel and the back panel reach the floor: the TV cabinet hangs on the wall with open floor under it.',
     // The desk at the left, the TV cabinet at the right, one back panel along the whole wall. First paid picture (5 Dec
     // 2026): four drawers in the cabinet, so the count is said twice; they came back four again from a brief (11:41), so
