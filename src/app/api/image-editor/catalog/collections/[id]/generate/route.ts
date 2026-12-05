@@ -129,13 +129,13 @@ export async function POST(req: Request, ctx: Context) {
     const rows = ((lockedData ?? []) as Locked[]).filter(r => r.piece !== BED_PIECE || r.id === collection.locked_picture_id)
     const byKey = new Map(rows.map(r => [r.piece, r]))
     const locked = new Set(byKey.keys())
-    const problem = roomProblem(room, roomBed, locked)
+    const problem = roomProblem(room, roomBed, locked, collection.edition)
     if (problem) return fail(409, problem, { noRetry: true })
-    const placed = roomPieces(room, roomBed, locked)
+    const placed = roomPieces(room, roomBed, locked, collection.edition)
     const pictures = await Promise.all(placed.map(key => readPicture(svc, byKey.get(key)!.storage_path)))
     if (pictures.some(p => !p)) return fail(500, 'A locked picture could not be read. Please try again.')
     // Each piece is described at the sizes its locked picture was made at, so the words match the pictures sent.
-    prompt = roomPrompt(room, placed, key => completeSizes(byKey.get(key)!.sizes))
+    prompt = roomPrompt(room, placed, key => completeSizes(byKey.get(key)!.sizes), collection.edition)
     images = pictures.map(p => toDataUrl(p!, 'image/jpeg'))
     pieceKey = room.key
     aspect = '3:2'

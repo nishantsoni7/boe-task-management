@@ -777,7 +777,7 @@ test('the brief ends with one plain sentence for sales people, shown on every ta
   assert.match(src, /This collection in short/)
 })
 
-test('two editions of every bed: the Business hotel edition has the beds, the built-in pieces and a few loose seats, and the bed hero only', async () => {
+test('two editions of every bed: the Business hotel edition has the beds, the built-in pieces and a few loose seats, and both room views', async () => {
   const { roomsFor } = await import('./rooms')
   assert.deepEqual(piecesFor('resort'), PIECES.filter(p => !p.builtIn), 'the Resort edition is today\'s collection, every free-standing piece')
   assert.ok(piecesFor('resort').every(p => !p.builtIn))
@@ -785,10 +785,10 @@ test('two editions of every bed: the Business hotel edition has the beds, the bu
   const business = piecesFor('business').map(p => p.key)
   assert.deepEqual(business, [BED_PIECE, 'bed_twin', 'bedside_wall', 'desk_tv_wall', 'entrance_wall', 'study_chair', 'lounge_chair', 'coffee_table_round'])
   for (const k of ['wardrobe', 'tv_unit', 'luggage_rack', 'pantry_unit', 'study_table', 'bedside']) assert.ok(!business.includes(k), `${k} is built in on a business hotel`)
-  assert.deepEqual(roomsFor('business').map(r => r.view), ['hero'])
+  assert.deepEqual(roomsFor('business').map(r => r.view), ['hero', 'entrance'], 'step 4: the entrance side with the built-in walls')
   // A room picture of the Business hotel edition never needs a piece that edition does not have.
   const all = new Set(business)
-  for (const r of roomsFor('business')) assert.equal(roomProblem(r, 'king', all), null, r.key)
+  for (const r of roomsFor('business')) assert.equal(roomProblem(r, 'king', all, 'business'), null, r.key)
 })
 
 test('the editions migration: Resort by default, a Business hotel edition always paired, one per Resort collection, closed to browsers', () => {
@@ -845,7 +845,7 @@ test('the built-in pieces are asked for fixed to a wall, as panel furniture, wit
   // Second paid picture: the desk end panel came back again, so the words now ask for it (one, at the left end only).
   assert.match(desk, /resting at its LEFT end on ONE flat end panel of the same veneer that goes down to the floor: no legs, nothing else stands on the floor/)
   assert.doesNotMatch(desk, /no side panel/)
-  assert.match(desk, /ONE row of exactly two flush drawers side by side \(two drawers in all, not four\)/)
+  assert.match(desk, /one slim hung cabinet only about 9 inches tall .*ONE row of exactly two flush drawers side by side, each about half its width \(two drawers in all, not four, no second row\)/)
   assert.match(entrance, /ONE tall flat hinged door .* hiding the room safe/)
   assert.match(entrance, /stone top about 1 inch thick.*mini fridge|mini fridge.*stone top about 1 inch thick/)
   assert.equal(sizeText(pieceOf('desk_tv_wall')!, D), '120 x 22 x 48, top at 30')
@@ -930,9 +930,55 @@ test('a built-in piece with its own Business line takes its fronts from it and k
   const prompt = piecePrompt(pieceOf('bedside_wall')!, 'wide', false, D, BUSINESS_BRIEF)
   assert.ok(prompt.includes(`THE PIECE: ${pieceOf('bedside_wall')!.words('wide', D)}`))
   assert.match(prompt, /follow THIS PIECE'S DESIGN below, flat or shallow in the panels; every count, opening and part THE PIECE names stays/)
+  // The desk's TV-panel grooves spread onto its cabinet drawers (11:41).
+  assert.match(prompt, /A pattern goes only on the part THIS PIECE'S DESIGN puts it on; every other front, drawer and door is plain and flush\./)
   assert.ok(prompt.includes(`THIS PIECE'S DESIGN: ${own}`))
   assert.ok(prompt.includes(MOTIF_IN_WOOD), 'its line names grooves: the motif is cut into the wood')
   const desk = piecePrompt(pieceOf('desk_tv_wall')!, 'wide', false, D, BUSINESS_BRIEF)
   assert.ok(desk.includes(NOT_THE_MOTIF), 'a line without the motif keeps it off')
   assert.doesNotMatch(desk, /plain and flush: the bed's signature motif is not on it/)
+})
+
+// Owner, 5 Dec 2026 (plan step 4): the Business hotel edition in the same room and views, its built-in pieces in the
+// places of the free-standing ones (the layout is final, 4 Dec).
+test('the Business room: the same room and views, the built-in pieces where the free-standing ones stood', async () => {
+  const { BUSINESS_PLACES, placesFor } = await import('./rooms')
+  const [heroRoom, entranceRoom] = ROOMS
+  const business = new Set(piecesFor('business').map(p => p.key))
+  for (const place of [...BUSINESS_PLACES.hero, ...BUSINESS_PLACES.entrance]) assert.ok(business.has(place.piece), place.piece)
+  assert.equal(placesFor('resort'), PLACES)
+  assert.deepEqual(roomPieces(heroRoom, 'king', business, 'business'), [BED_PIECE, 'bedside_wall', 'lounge_chair', 'coffee_table_round'])
+  assert.deepEqual(roomPieces(entranceRoom, 'king', business, 'business'), [BED_PIECE, 'desk_tv_wall', 'study_chair', 'entrance_wall'])
+  assert.deepEqual(roomPieces(heroRoom, 'king', ALL_LOCKED), roomPieces(heroRoom, 'king', ALL_LOCKED, 'resort'), 'Resort unchanged')
+  assert.match(roomProblem(entranceRoom, 'king', new Set([BED_PIECE, 'tv_unit']), 'business')!, /Lock the desk and TV wall first/)
+  assert.equal(roomProblem(entranceRoom, 'king', new Set([BED_PIECE, 'desk_tv_wall']), 'business'), null)
+  assert.match(roomProblem(entranceRoom, 'king', new Set([BED_PIECE, 'desk_tv_wall']))!, /Lock the TV unit first/, 'Resort unchanged')
+
+  const hero = roomPrompt(heroRoom, roomPieces(heroRoom, 'king', business, 'business'), () => D, 'business')
+  assert.match(hero, /IMAGE 1 is the king bed \(the bed with its headboard only; .*the bedside tables in IMAGE 1 are NOT in this room\)/)
+  assert.match(hero, /IMAGE 2 is the wall-hung bedside \(20 inches wide, 16 deep and 12 high\) and it is this room's bedside: one hangs on the BED WALL on each side of the headboard/)
+  assert.match(hero, /BOTH wall-hung bedsides fully visible on the BED WALL, open floor under them/)
+  assert.match(hero, /a reading lamp with a linen shade on each wall-hung bedside/)
+  assert.doesNotMatch(hero, /BOTH bedside tables|one bedside table on each side/)
+  // Without a locked hung bedside the bed keeps its own bedside tables.
+  const plain = roomPrompt(heroRoom, [BED_PIECE], () => D, 'business')
+  assert.match(plain, /the king bed set \(the bed with its headboard and one bedside table on each side/)
+  assert.match(plain, /BOTH bedside tables fully visible against the BED WALL/)
+
+  const entrance = roomPrompt(entranceRoom, roomPieces(entranceRoom, 'king', business, 'business'), () => D, 'business')
+  assert.match(entrance, /IMAGE 2 is the desk and tv wall \(120 inches wide, 22 deep and 48 high\) and it is fixed along the solid TV WALL/)
+  assert.match(entrance, /a 55-inch television hung on the back panel above the cabinet/)
+  assert.match(entrance, /IMAGE 4 is the entrance wall \(84 inches wide, 24 deep and 96 high\) and it is fixed inside the entry corridor against its TV WALL side/)
+  assert.match(entrance, /then a short plain wall; then, at the TV WALL end, the open mouth of a short entry corridor/)
+  assert.match(entrance, /a short plain wall and the mouth of the entry corridor, with the entrance door at its far end and the entrance wall unit inside it on the right;/)
+  assert.match(entrance, /with the desk and TV wall fixed along it: nearest the camera, at the right edge, the desk end with its chair pushed in facing the wall, then the hung TV cabinet with the TV above it\./)
+  assert.match(entrance, /Along the TV WALL, from the window and nearest the camera first: the desk end of the desk and TV wall with the study chair, then its hung TV cabinet with the television above it, then the entrance wall unit inside the entry corridor\./)
+  assert.doesNotMatch(entrance, /pantry unit stands|the wardrobe inside it|study table|TV unit under it/)
+  assert.match(entrance, /THE ROOM IS FIXED/, 'the same room')
+  // The Resort words are unchanged.
+  const resort = roomPrompt(entranceRoom, roomPieces(entranceRoom, 'king', ALL_LOCKED), () => D)
+  assert.equal(resort, roomPrompt(entranceRoom, roomPieces(entranceRoom, 'king', ALL_LOCKED, 'resort'), () => D, 'resort'))
+  assert.match(resort, /the pantry unit and the mouth of the entry corridor/)
+  assert.ok(read(`${API}/[id]/generate/route.ts`).includes('roomPrompt(room, placed, key => completeSizes(byKey.get(key)!.sizes), collection.edition)'))
+  assert.ok(read('src/app/image-editor/catalog/[id]/page.tsx').includes('placesFor(edition)[room.view]'))
 })
