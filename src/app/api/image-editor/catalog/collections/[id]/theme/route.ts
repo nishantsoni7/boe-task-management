@@ -14,7 +14,7 @@
 import { NextResponse } from 'next/server'
 import { themeProblem, UUID } from '@/lib/hotelCatalog/catalog'
 import { briefProblems, FAMILY_PIECES, familiesFree, type Family, type FamilyKey } from '@/lib/hotelCatalog/library'
-import { briefInstruction, cleanBrief, THEME_SYSTEM } from '@/lib/hotelCatalog/theme'
+import { briefInstruction, businessBriefInstruction, cleanBrief, THEME_SYSTEM } from '@/lib/hotelCatalog/theme'
 import { authorizeCatalogCaller, fail, readCollection, readPicture } from '@/lib/hotelCatalog/server'
 
 export const runtime = 'nodejs'
@@ -70,18 +70,22 @@ export async function POST(req: Request, ctx: Context) {
   if (!apiKey) return fail(503, 'Writing the theme is not set up yet. Type the theme instead.', { noRetry: true })
   if (rateLimited(userId)) return fail(429, 'Too many tries in a minute. Wait a moment and try again.')
 
-  if (!(await readCollection(svc, id))) return fail(404, MISSING)
+  const collection = await readCollection(svc, id)
+  if (!collection) return fail(404, MISSING)
+  const edition = collection.edition
   const { data: refs } = await svc.from('hotel_catalog_pictures').select('storage_path')
     .eq('collection_id', id).eq('kind', 'reference').order('created_at', { ascending: true })
   if (!refs?.length) return fail(400, 'Add a photograph of the real bed first.', { noRetry: true })
   const photos = await Promise.all(refs.map(r => readPicture(svc, r.storage_path as string)))
   if (photos.some(p => !p)) return fail(500, 'A photograph of the bed could not be read. Remove it and add it again.')
 
-  // Every other collection, newest first: the writer must not repeat them.
+  // Every other collection of the same edition, newest first: the writer must not repeat them (owner, 5 Dec 2026: each
+  // edition has its own catalog and pieces). A Business edition also reads its Resort edition's brief, for the shared thread.
   const { data: otherRows, error: othersError } = await svc.from('hotel_catalog_collections').select('name, design_theme')
-    .neq('id', id).order('created_at', { ascending: false })
+    .neq('id', id).eq('edition', edition).order('created_at', { ascending: false })
   if (othersError) return fail(500, 'The other collections could not be read. Please try again.')
   const others = (otherRows ?? []).map(r => ({ name: r.name as string, brief: (r.design_theme as string | null) ?? null }))
+  const partner = edition === 'business' && collection.pair_of ? (await readCollection(svc, collection.pair_of))?.design_theme ?? null : null
   const free = Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, others.map(o => o.brief))])) as Record<FamilyKey, readonly Family[]>
 
   type Answer = { stop_reason?: string; content?: { type: string; text?: string }[] }
@@ -102,7 +106,7 @@ export async function POST(req: Request, ctx: Context) {
             role: 'user',
             content: [
               ...photos.map(p => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p!.toString('base64') } })),
-              { type: 'text', text: briefInstruction(others, free) },
+              { type: 'text', text: edition === 'business' ? businessBriefInstruction(others, free, partner) : briefInstruction(others, free) },
             ],
           }],
         }),
@@ -126,7 +130,7 @@ export async function POST(req: Request, ctx: Context) {
   const text = answer.stop_reason === 'refusal' ? ''
     : (answer.content ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join(' ')
   const theme = cleanBrief(text)
-  const problems = briefProblems(theme, free)
+  const problems = briefProblems(theme, free, edition)
   if (problems.length) {
     console.error('[hotel-catalog] theme: unusable brief', { problems })
     return fail(502, `The brief that came back was not usable (${problems[0]}). Press it again.`)

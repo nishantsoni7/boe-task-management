@@ -595,7 +595,7 @@ export default function HotelCatalogCollectionPage() {
                       <>
                         <textarea
                           className="boe-input" rows={14} maxLength={MAX_THEME} value={themeDraft ?? collection.designTheme ?? ''}
-                          placeholder={'LOOK: ...\nBedside table: ...\nStudy chair [C]: ...'}
+                          placeholder={business ? 'LOOK: ...\nWall-hung bedside [BW1]: ...\nDesk and TV wall [DW2]: ...' : 'LOOK: ...\nBedside table: ...\nStudy chair [C]: ...'}
                           style={{ width: '100%', resize: 'vertical' }}
                           onChange={e => setThemeDraft(e.target.value)}
                         />

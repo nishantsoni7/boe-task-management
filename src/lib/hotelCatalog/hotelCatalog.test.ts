@@ -12,7 +12,7 @@ import {
   BED_PIECE, bedPrompt, changePrompt, CHANGE_CHIPS, instructionProblem, MAX_INSTRUCTION, MAX_NAME, nameProblem,
   MAX_THEME, PIECE_CHANGE_CHIPS, picturePath, themeProblem, UUID,
 } from './catalog'
-import { briefInstruction, cleanBrief } from './theme'
+import { briefInstruction, businessBriefInstruction, BUSINESS_THREAD, cleanBrief, DEFAULT_BUSINESS_RANGE } from './theme'
 import {
   BRIEF_LABELS, BUDGET, briefSummary, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
@@ -624,9 +624,9 @@ test('the writer is shown the other collections and only the families still free
   assert.ok(!/wings like the headboard/.test(text), 'the old words that asked for it are gone')
   assert.ok(briefInstruction([], free).includes(`do not repeat them: ${DEFAULT_RANGE}`))
   assert.ok(THEME.includes(".neq('id', id)"), 'every other collection, never itself')
-  assert.ok(THEME.includes('briefProblems(theme, free)'))
+  assert.ok(THEME.includes('briefProblems(theme, free, edition)'))
   assert.ok(/if \(problems\.length\)[^]*return fail\(502/.test(THEME), 'an unusable answer is not saved')
-  assert.ok(THEME.indexOf('briefProblems(theme, free)') < THEME.indexOf('await save(svc, id, theme)'))
+  assert.ok(THEME.indexOf('briefProblems(theme, free, edition)') < THEME.indexOf('await save(svc, id, theme)'))
 })
 
 // Owner, 4 Dec 2026: about 70 bedside pictures. The bedside takes a family like the seats; one drawer over a niche or
@@ -836,13 +836,15 @@ test('the built-in pieces are asked for fixed to a wall, as panel furniture, wit
   const [bedside, desk, entrance] = BUILT_IN.map(p => p.words('wide', D))
   assert.match(bedside, /20 inches wide, 16 inches deep and 12 inches tall.*top 24 inches above the floor and open floor under it/)
   assert.match(desk, /ONE long wall-hung counter 120 inches long and 22 inches deep, its top 30 inches above the floor/)
-  assert.match(desk, /from the counter top up to 48 inches above the floor/)
+  assert.match(desk, /from the floor up to 48 inches above the floor/)
   assert.match(entrance, /84 inches wide, 24 inches deep and 96 inches high/)
   assert.match(entrance, /luggage bench 18 inches high.*ONE flat solid wooden panel \(not slats\) with three or four thin metal strips set flush into it/)
   // First paid pictures, 5 Dec 2026.
   assert.match(entrance, /in one straight line, their fronts flush in one plane .*not an L, not angled, no corner/)
   assert.match(entrance, /THREE flat flush doors, one exactly above each of the three parts below/, 'owner, 5 Dec 2026')
-  assert.match(desk, /no side panel, leg or support goes down to the floor/)
+  // Second paid picture: the desk end panel came back again, so the words now ask for it (one, at the left end only).
+  assert.match(desk, /resting at its LEFT end on ONE flat end panel of the same veneer that goes down to the floor: no legs, nothing else stands on the floor/)
+  assert.doesNotMatch(desk, /no side panel/)
   assert.match(desk, /ONE row of exactly two flush drawers side by side \(two drawers in all, not four\)/)
   assert.match(entrance, /ONE tall flat hinged door .* hiding the room safe/)
   assert.match(entrance, /stone top about 1 inch thick.*mini fridge|mini fridge.*stone top about 1 inch thick/)
@@ -850,10 +852,10 @@ test('the built-in pieces are asked for fixed to a wall, as panel furniture, wit
   assert.equal(sizeText(pieceOf('bedside_wall')!, D), '20 x 16 x 12, top at 24')
   // The size guide cannot show that they hang; the words say it.
   assert.match(piecePrompt(BUILT_IN[0], 'wide', false, D), /It shows the box only: the box hangs on the wall with open floor under it\. Do not show any grey blocks\.$/)
-  assert.match(piecePrompt(BUILT_IN[1], 'wide', false, D), /Nothing in it reaches the floor/)
+  assert.match(piecePrompt(BUILT_IN[1], 'wide', false, D), /Only the desk end panel and the back panel reach the floor: the TV cabinet hangs on the wall/)
 })
 
-test('a built-in piece keeps its own words with a brief, and takes stone from the look only on the entrance wall', () => {
+test('a built-in piece keeps its own words with a brief, and takes stone from the look only on the entrance wall and the hung bedside', () => {
   const look = 'Dark walnut with crisp edges. White marble for tops. A diamond lattice on the bedside drawer.'
   const brief = `LOOK: ${look}\nBedside table [N1]: plain.`
   for (const piece of BUILT_IN) {
@@ -861,7 +863,8 @@ test('a built-in piece keeps its own words with a brief, and takes stone from th
     assert.ok(prompt.includes(`THE PIECE: ${piece.words('wide', D)}`), piece.key)
     assert.match(prompt, /COLLECTION LOOK: Dark walnut with crisp edges\./, piece.key)
     assert.doesNotMatch(prompt, /COLLECTION LOOK:[^]*lattice/, `${piece.key}: the motif stays on the bed's pieces`)
-    if (piece.key === 'entrance_wall') assert.match(prompt, /COLLECTION LOOK:[^]*White marble for tops/)
+    assert.match(prompt, /The fronts are plain and flush: the bed's signature motif is not on it\./, `${piece.key}: no line of its own, the words of step 2`)
+    if (piece.key !== 'desk_tv_wall') assert.match(prompt, /COLLECTION LOOK:[^]*White marble for tops/)
     else assert.doesNotMatch(prompt, /COLLECTION LOOK:[^]*marble/, piece.key)
   }
 })
@@ -873,4 +876,63 @@ test('the built-in sizes: the desk top under the back panel, a hung bedside clea
   assert.match(sizesProblem({ ...ok, bedside_wall: { ...ok.bedside_wall, top: 15 } })!, /Wall-hung bedside.*at least 6 inches more than the height of the box/)
   assert.deepEqual(completeSizes({}).entrance_wall, { w: 84, d: 24, h: 96 })
   assert.match(read('src/app/api/image-editor/catalog/collections/[id]/pdf/route.ts'), /piecesFor\(collection\.edition\)\.filter/)
+})
+
+// Owner, 5 Dec 2026 (plan step 3): each edition has its own brief, compared only with its own edition.
+const BUSINESS_BRIEF = [
+  'LOOK: Teal-stained oak veneer, the bed\'s button line as a row of shallow round grooves, slim bronze pulls, soft light strips.',
+  'Wall-hung bedside [BW2]: a thin floating top over a slimmer drawer box with a row of round grooves on the drawer.',
+  'Desk and TV wall [DW3]: a framed TV bay in a lighter veneer, a soft light along the top.',
+  'Entrance wall [EW6]: a light strip under the top box over the bay and the bench.',
+  'Study chair [NEW]: a slim oak frame chair with an upholstered seat and a curved back rail.',
+  'Lounge chair [L2]: a compact oak frame with loose cushions.',
+  'Round coffee table [T3]: a thin round top on three tapered legs.',
+  'SHARED: the wood is shared with the Resort edition; everything else is new.',
+  'IN SHORT: Built into the walls and made to size, in teal oak with the bed\'s button line.',
+].join('\n')
+
+test('a Business brief has its own lines: the built-in pieces take two-letter families, the Resort lines are not asked for', () => {
+  assert.equal(briefCode(BUSINESS_BRIEF, 'bedside_wall'), 'BW2')
+  assert.equal(briefCode(BUSINESS_BRIEF, 'desk_tv_wall'), 'DW3')
+  assert.equal(briefCode(BUSINESS_BRIEF, 'entrance_wall'), 'EW6')
+  assert.equal(briefCode(BRIEF, 'study_chair'), 'C', 'one-letter codes still read')
+  assert.deepEqual(briefProblems(BUSINESS_BRIEF, ALL_CODES, 'business'), [])
+  assert.ok(briefProblems(BUSINESS_BRIEF, ALL_CODES).includes('the Wardrobe line is missing'), 'a Resort brief still needs every Resort line')
+  assert.ok(briefProblems(BUSINESS_BRIEF.replace('Entrance wall [EW6]', 'Entrance wall'), ALL_CODES, 'business').includes('the Entrance wall line names no family'))
+  assert.ok(briefProblems(BUSINESS_BRIEF.replace(/^Desk and TV wall.*$/m, ''), ALL_CODES, 'business').includes('the Desk and TV wall line is missing'))
+  assert.deepEqual(briefProblems(BRIEF, ALL_CODES), [], 'the Resort brief is unchanged')
+  for (const key of ['bedside_wall', 'desk_tv_wall', 'entrance_wall'] as const) {
+    assert.ok(LIBRARY[key].length >= 5 && LIBRARY[key].every(f => f.code.startsWith(DEFAULT_FAMILY[key].slice(0, 2))), key)
+    assert.ok(LIBRARY[key].some(f => f.code === DEFAULT_FAMILY[key]), key)
+  }
+})
+
+test('the Business writer gets its own pieces, the Business collections only and its Resort edition\'s brief', () => {
+  const free = Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, [BUSINESS_BRIEF])])) as Record<FamilyKey, readonly Family[]>
+  const text = businessBriefInstruction([{ name: 'Travis', brief: BUSINESS_BRIEF }], free, BRIEF)
+  for (const label of ['LOOK:', 'Wall-hung bedside [family code or NEW]:', 'Desk and TV wall [family code or NEW]:', 'Entrance wall [family code or NEW]:', 'Study chair [family code or NEW]:', 'Lounge chair [family code or NEW]:', 'Round coffee table [family code or NEW]:', 'SHARED:', 'IN SHORT:']) assert.ok(text.includes(label), label)
+  for (const label of ['Wardrobe', 'Bedside table', 'Sofa', 'TV unit', 'Pantry unit']) assert.ok(!text.includes(`${label} [family code or NEW]`), label)
+  assert.ok(text.includes('"Travis": LOOK: Teal-stained oak'))
+  assert.ok(!text.includes('[BW2] floating top') && text.includes('[BW1] plain hung box'), 'a taken family is not offered')
+  assert.ok(text.includes(`ITS RESORT EDITION (the same bed with loose furniture), for the shared thread only: ${BRIEF.slice(0, 40)}`))
+  assert.match(text, /built into the walls and made to size for the room/)
+  assert.ok(text.includes(BUSINESS_THREAD) && !text.includes(COMMON_THREAD))
+  assert.ok(businessBriefInstruction([], free, null).includes(`OTHER BUSINESS COLLECTIONS, do not repeat them: ${DEFAULT_BUSINESS_RANGE}`))
+  assert.ok(!businessBriefInstruction([], free, null).includes('ITS RESORT EDITION'))
+  assert.ok(briefInstruction([], free).includes(`do not repeat them: ${DEFAULT_RANGE}`), 'the Resort writer is unchanged')
+  assert.ok(!briefInstruction([], free).includes('Wall-hung bedside'), 'and never asks for a built-in line')
+  assert.ok(THEME.includes(".neq('id', id).eq('edition', edition)"), 'only the same edition is compared')
+  assert.ok(THEME.includes("edition === 'business' ? businessBriefInstruction(others, free, partner) : briefInstruction(others, free)"))
+})
+
+test('a built-in piece with its own Business line takes its fronts from it and keeps every part', () => {
+  const own = briefLine(BUSINESS_BRIEF, 'bedside_wall')!
+  const prompt = piecePrompt(pieceOf('bedside_wall')!, 'wide', false, D, BUSINESS_BRIEF)
+  assert.ok(prompt.includes(`THE PIECE: ${pieceOf('bedside_wall')!.words('wide', D)}`))
+  assert.match(prompt, /follow THIS PIECE'S DESIGN below, flat or shallow in the panels; every count, opening and part THE PIECE names stays/)
+  assert.ok(prompt.includes(`THIS PIECE'S DESIGN: ${own}`))
+  assert.ok(prompt.includes(MOTIF_IN_WOOD), 'its line names grooves: the motif is cut into the wood')
+  const desk = piecePrompt(pieceOf('desk_tv_wall')!, 'wide', false, D, BUSINESS_BRIEF)
+  assert.ok(desk.includes(NOT_THE_MOTIF), 'a line without the motif keeps it off')
+  assert.doesNotMatch(desk, /plain and flush: the bed's signature motif is not on it/)
 })

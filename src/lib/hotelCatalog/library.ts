@@ -31,8 +31,11 @@ export type SeatingKey = (typeof SEATING)[number]
  */
 export const TABLE_FAMILY_PIECES = ['study_table', 'wardrobe', 'coffee_table', 'coffee_table_round', 'luggage_rack', 'pantry_unit', 'tv_unit'] as const
 
-/** Pieces whose brief line names a family: every room piece (the seats, the bedside table and TABLE_FAMILY_PIECES). */
-export const FAMILY_PIECES = [...SEATING, 'bedside', ...TABLE_FAMILY_PIECES] as const
+/** The built-in pieces of the Business hotel edition (owner, 5 Dec 2026). */
+export const BUILT_IN_FAMILY_PIECES = ['bedside_wall', 'desk_tv_wall', 'entrance_wall'] as const
+
+/** Pieces whose brief line names a family: every room piece (the seats, the bedside table, TABLE_FAMILY_PIECES and the built-in pieces). */
+export const FAMILY_PIECES = [...SEATING, 'bedside', ...TABLE_FAMILY_PIECES, ...BUILT_IN_FAMILY_PIECES] as const
 export type FamilyKey = (typeof FAMILY_PIECES)[number]
 
 /** A bedside, study table or TV unit line that hangs it on the wall (owner, 4-5 Dec: allowed); the wall-hung families say it in these words. */
@@ -202,6 +205,36 @@ export const LIBRARY: Record<FamilyKey, readonly Family[]> = {
     { code: 'V7', name: 'wall-hung with a running shelf', words: 'hangs on the wall with open floor under it: a thin floating wood top runs on past one end of the box as an open shelf, the box below it holding the doors and the open bay' },
     { code: 'V8', name: 'wrap band', words: 'the top and both ends are one continuous band in a contrasting wood or paint (never stone) wrapping the inset wood door fronts, standing on a low base set well back' },
   ],
+  // Owner, 5 Dec 2026: the Business hotel edition's built-in pieces, from his references of wall desks, open wardrobes,
+  // entrance units and pantry niches (our own words; the pictures stay outside the repository). The family sets the
+  // fronts, panels, edges, pulls, metal and lights; the parts in pieces.ts stay.
+  bedside_wall: [
+    { code: 'BW1', name: 'plain hung box', words: 'a crisp straight box with one drawer over an open niche, a recessed pull and a soft light under it' },
+    { code: 'BW2', name: 'floating top over a drawer box', words: 'a thin floating top that runs a little past a slimmer drawer box hung under it, with the open niche below the drawer' },
+    { code: 'BW3', name: 'wrap frame', words: 'a thicker frame with softly rounded front edges wraps the top, sides and bottom around an inset drawer front and the open niche' },
+    { code: 'BW4', name: 'stone top with a back lip', words: 'a stone top with a low raised lip along the back and sides, over a drawer and an open niche' },
+    { code: 'BW5', name: 'fluted drawer front', words: 'the drawer front fully fluted or reeded in solid wood, with one slim metal bar pull' },
+    { code: 'BW6', name: 'two-tone box', words: 'a painted or lighter body under a wood top and a wood drawer front' },
+    { code: 'BW7', name: 'on slim metal brackets', words: 'the wood box carried on two slim dark metal brackets fixed to the wall', metal: true },
+  ],
+  desk_tv_wall: [
+    { code: 'DW1', name: 'counter on a back panel', words: 'one long wall-hung counter in front of a flat back panel, a desk drawer at the left, a hung two-drawer cabinet at the right and a light strip along the top of the panel' },
+    { code: 'DW2', name: 'slatted panel behind the TV', words: 'the back panel in vertical solid-wood slats or flutes behind the TV part, plain behind the desk' },
+    { code: 'DW3', name: 'framed TV bay', words: 'a slightly projecting wood frame on the back panel outlines the TV part, the panel inside it in a contrasting veneer or paint' },
+    { code: 'DW4', name: 'lit shelf over the desk', words: 'one slim open shelf on the back panel above the desk, lit from below' },
+    { code: 'DW5', name: 'thick floating counter', words: 'a thicker counter edge with a soft light hidden under its whole length, the back panel kept low' },
+    { code: 'DW6', name: 'metal-edged counter', words: 'the counter edged and carried on a slim dark metal frame fixed to the wall, with a wood top', metal: true },
+    { code: 'DW7', name: 'two-tone wall', words: 'the back panel in a lighter paint or a contrasting veneer, the counter and the cabinet in the main wood' },
+  ],
+  entrance_wall: [
+    { code: 'EW1', name: 'three parts under a top box', words: 'flat flush fronts: the open hanging bay with the bench, the tall safe door and the pantry under one top box with three doors' },
+    { code: 'EW2', name: 'dark metal hanging frame', words: 'the open bay framed in slim dark metal, the hanging rail dropped from the top box, the bench and the boxes in wood', metal: true },
+    { code: 'EW3', name: 'contrast back panels', words: 'the open bay and the pantry niche lined with a contrasting back panel (a lighter veneer or a painted panel), the rest in the main wood' },
+    { code: 'EW4', name: 'fluted doors', words: 'the tall safe door and the top box doors fluted or reeded in solid wood, the fridge door and drawer plain' },
+    { code: 'EW5', name: 'mirror door', words: 'a full-height mirror set into the tall safe door inside a slim wood frame' },
+    { code: 'EW6', name: 'lit bay and niche', words: 'a soft light strip under the top box lights the open bay and the bench, matched by the light in the pantry niche' },
+    { code: 'EW7', name: 'outer wrap frame', words: 'a thicker outer frame with softly rounded front edges wraps the whole unit, the three parts set inside it' },
+  ],
 }
 
 /**
@@ -214,6 +247,7 @@ export const NEW_DESIGN = 'NEW'
 export const DEFAULT_FAMILY: Record<FamilyKey, string> = {
   study_chair: 'E', lounge_chair: 'L1', sofa: 'S1', bench: 'B1', bedside: 'N1', study_table: 'D1', wardrobe: 'W1',
   coffee_table: 'T1', coffee_table_round: 'T1', luggage_rack: 'R1', pantry_unit: 'P1', tv_unit: 'V1',
+  bedside_wall: 'BW1', desk_tv_wall: 'DW1', entrance_wall: 'EW1',
 }
 
 /** The range the plain tuned words build, described by element, for the 20% comparison. */
@@ -258,11 +292,17 @@ export const BRIEF_LABELS: Record<string, string> = {
   bedside: 'Bedside table', study_table: 'Study table', study_chair: 'Study chair', wardrobe: 'Wardrobe',
   lounge_chair: 'Lounge chair', coffee_table: 'Coffee table', coffee_table_round: 'Round coffee table', bench: 'Bench',
   luggage_rack: 'Luggage rack', pantry_unit: 'Pantry unit', tv_unit: 'TV unit', sofa: 'Sofa',
+  bedside_wall: 'Wall-hung bedside', desk_tv_wall: 'Desk and TV wall', entrance_wall: 'Entrance wall',
 }
+
+/** The lines of a brief, by edition (owner, 5 Dec 2026): each edition has its own pieces (pieces.ts piecesFor). */
+const RESORT_BRIEF_KEYS = ['bedside', 'study_table', 'study_chair', 'wardrobe', 'lounge_chair', 'coffee_table', 'coffee_table_round', 'bench', 'luggage_rack', 'pantry_unit', 'tv_unit', 'sofa'] as const
+const BUSINESS_BRIEF_KEYS = ['bedside_wall', 'desk_tv_wall', 'entrance_wall', 'study_chair', 'lounge_chair', 'coffee_table_round'] as const
+export const briefKeys = (edition: 'resort' | 'business'): readonly FamilyKey[] => edition === 'business' ? BUSINESS_BRIEF_KEYS : RESORT_BRIEF_KEYS
 
 const lineOf = (brief: string | null, label: string) =>
   (brief ?? '').split(/\r?\n/).map(l => l.trim())
-    .map(l => new RegExp(`^${label}\\s*(?:\\[(NEW|[A-Z]\\d{0,2})\\])?\\s*:\\s*(.+)$`, 'i').exec(l))
+    .map(l => new RegExp(`^${label}\\s*(?:\\[(NEW|[A-Z]{1,2}\\d{0,2})\\])?\\s*:\\s*(.+)$`, 'i').exec(l))
     .find(Boolean) ?? null
 
 /** The shared look; for a theme without lines, the whole theme. */
@@ -292,11 +332,11 @@ export const isBrief = (brief: string | null) => !!brief && /^\s*LOOK\s*:/im.tes
  * What is wrong with a written brief, for the writer's answer. `allowed`: the families each family piece (the seats, the bedside, coffee tables, TV unit) may use.
  * Empty when it is usable.
  */
-export function briefProblems(brief: string, allowed: Record<FamilyKey, readonly Family[]>): string[] {
+export function briefProblems(brief: string, allowed: Record<FamilyKey, readonly Family[]>, edition: 'resort' | 'business' = 'resort'): string[] {
   const problems: string[] = []
   if (!briefLook(brief)) problems.push('the LOOK line is missing')
-  for (const key of Object.keys(BRIEF_LABELS)) if (!briefLine(brief, key)) problems.push(`the ${BRIEF_LABELS[key]} line is missing`)
-  for (const key of FAMILY_PIECES) {
+  for (const key of briefKeys(edition)) if (!briefLine(brief, key)) problems.push(`the ${BRIEF_LABELS[key]} line is missing`)
+  for (const key of briefKeys(edition)) {
     const code = briefCode(brief, key)
     if (!code) problems.push(`the ${BRIEF_LABELS[key]} line names no family`)
     else if (code !== NEW_DESIGN && !allowed[key].some(f => f.code === code)) problems.push(`the ${BRIEF_LABELS[key]} repeats family ${code}`)
@@ -329,7 +369,7 @@ export const motifRule = (own: string): string => MOTIF_WORDS.test(own) ? MOTIF_
  */
 // Owner rule: stone only on the bedside, the pantry and the coffee tables; the TV unit took the LOOK's "marble for tops" twice.
 const STONE_WORDS = /\b(stone|marble|granite|travertine|terrazzo|quartz|onyx|slate)\b/i
-export const STONE_TOPS: readonly string[] = ['pantry_unit', 'coffee_table', 'coffee_table_round', 'entrance_wall']
+export const STONE_TOPS: readonly string[] = ['pantry_unit', 'coffee_table', 'coffee_table_round', 'entrance_wall', 'bedside_wall']
 export const lookFor = (look: string, own: string, stoneOk: boolean): string => {
   const plain = !MOTIF_WORDS.test(own)
   const kept = look.split(/(?<=\.)\s+/).filter(s => !(plain && MOTIF_WORDS.test(s)) && (stoneOk || !STONE_WORDS.test(s)))
