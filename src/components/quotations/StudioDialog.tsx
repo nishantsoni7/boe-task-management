@@ -118,7 +118,7 @@ export function StudioDialog({ supabase, userId, path, url, details: lineDetails
         <div className={s.cardHead}><h2 id="studio-title">Improve picture</h2><span className={s.spacer} /><button type="button" className={s.iconBtn} onClick={onClose} disabled={busy} aria-label="Close">×</button></div>
         <div className={s.tabs} role="tablist">{tabBtn('clean', 'Clean up', Sparkles)}{tabBtn('change', 'Change it', Wand2)}{tabBtn('crop', 'Crop & rotate', Crop)}</div>
         <div className={s.cardBody} style={{ display: 'grid', gap: 12 }}>
-          {tab === 'clean' && <div className={s.small}>Redraws an unclear client picture (WhatsApp photo, screenshot, blurred PDF image) as a sharp catalogue picture of the same design on white. One paid request per press.</div>}
+          {tab === 'clean' && <div className={s.small}>Redraws an unclear client picture (WhatsApp photo, screenshot, blurred PDF image) as a sharp catalogue picture of the same design on white, turned to a 45° front corner view so most of the product shows. One paid request per press.</div>}
           {tab === 'change' && (
             <div style={{ display: 'grid', gap: 8 }}>
               <label className={s.field}><span>What to change</span><input id="studio-change" className={s.input} value={instruction} maxLength={MAX_INSTRUCTION} onChange={e => setInstruction(e.target.value)} placeholder="Walnut finish, add arms, fabric in mustard velvet…" disabled={!!result} /></label>
