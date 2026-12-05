@@ -3,6 +3,7 @@
 //   { mode: 'piece', piece, headboard? }                a room piece (pieces.ts), made from the LOCKED bed
 //   { mode: 'room', room, bed?: 'king' | 'twin' }       a room picture (rooms.ts), built from the LOCKED pieces
 //   { mode: 'change', pictureId, instruction }          the same picture with one change, typed in plain words
+//   { mode: 'hung_bed' }                                Business hotel edition: its bed with the locked wall-hung bedside
 //
 // Hotel Catalog. Needs Use. A fresh bed and a bed change are refused while the bed is locked; a room piece and a
 // room picture need the bed locked, and each is refused once it has a locked version of its own.
@@ -21,7 +22,7 @@ import { PI_IMAGE_EDIT_MODEL } from '@/lib/orders/customizationImage'
 import { sniffImageFormat } from '@/lib/xlsxMediaOptimizer'
 import { spendCredits } from '@/lib/imageCredits/spend'
 import {
-  BED_PIECE, bedPrompt, CATALOG_BUCKET, changePrompt, instructionProblem, picturePath, UUID,
+  BED_PIECE, bedPrompt, CATALOG_BUCKET, changePrompt, HUNG_BED_INSTRUCTION, hungBedPrompt, instructionProblem, picturePath, UUID,
 } from '@/lib/hotelCatalog/catalog'
 import { cameraOf, pieceOf, piecePrompt, piecesFor, ROOM_PIECES } from '@/lib/hotelCatalog/pieces'
 import { roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, roomsFor, type RoomBed } from '@/lib/hotelCatalog/rooms'
@@ -61,7 +62,7 @@ export async function POST(req: Request, ctx: Context) {
   let body: Record<string, unknown>
   try { body = (await req.json()) as Record<string, unknown> } catch { return fail(400, 'The request could not be read.') }
   const mode = body.mode
-  if (mode !== 'bed' && mode !== 'piece' && mode !== 'room' && mode !== 'change') return fail(400, 'The request could not be read.')
+  if (mode !== 'bed' && mode !== 'piece' && mode !== 'room' && mode !== 'change' && mode !== 'hung_bed') return fail(400, 'The request could not be read.')
   // The room key comes from the browser too: only a key from the list is ever used.
   const room = mode === 'room' ? roomOf(body.room) : undefined
   if (mode === 'room' && !room) return fail(400, 'Choose the room to make.')
@@ -91,13 +92,25 @@ export async function POST(req: Request, ctx: Context) {
   if (room && !roomsFor(collection.edition).includes(room)) return fail(400, 'This room picture is not part of this edition.', { noRetry: true })
   if (piece && await pieceIsLocked(svc, id, piece.key)) return fail(409, PIECE_LOCKED, { noRetry: true })
   if (room && await pieceIsLocked(svc, id, room.key)) return fail(409, ROOM_LOCKED, { noRetry: true })
+  if (mode === 'hung_bed' && collection.edition !== 'business') return fail(400, 'This is for the Business hotel edition.', { noRetry: true })
 
-  /** The locked bed picture's bytes, or null when the bed is not locked or the picture cannot be read. */
+  // Owner, 5 Dec 2026: a Business bed locked with the wall-hung bedsides is for its catalog page only. Its pieces and rooms
+  // are still made from the bed as copied from the Resort edition (the one bed picture there with no parent), so the
+  // room words, which leave IMAGE 1's bedside tables out of the room, stay true.
+  let workBedId = collection.locked_picture_id
+  if (collection.edition === 'business' && workBedId) {
+    const { data: copy } = await svc.from('hotel_catalog_pictures').select('id')
+      .eq('collection_id', id).eq('piece', BED_PIECE).eq('kind', 'generated').is('parent_id', null)
+      .order('created_at', { ascending: true }).limit(1).maybeSingle()
+    if (copy) workBedId = copy.id as string
+  }
+
+  /** The bed picture's bytes the pieces are made from, or null when the bed is not locked or cannot be read. */
   const lockedBed = async () => {
-    if (!collection.locked_picture_id) return null
+    if (!workBedId) return null
     const { data: bed } = await svc
       .from('hotel_catalog_pictures').select('storage_path')
-      .eq('id', collection.locked_picture_id).eq('collection_id', id).maybeSingle()
+      .eq('id', workBedId).eq('collection_id', id).maybeSingle()
     return bed ? readPicture(svc, bed.storage_path as string) : null
   }
 
@@ -123,10 +136,10 @@ export async function POST(req: Request, ctx: Context) {
     const { data: lockedData } = await svc
       .from('hotel_catalog_pictures').select('id, piece, storage_path, sizes')
       .eq('collection_id', id).eq('kind', 'generated')
-      .or(`locked_at.not.is.null${collection.locked_picture_id ? `,id.eq.${collection.locked_picture_id}` : ''}`)
+      .or(`locked_at.not.is.null${workBedId ? `,id.eq.${workBedId}` : ''}`)
     type Locked = { id: string; piece: string; storage_path: string; sizes: unknown }
     // The king bed's lock is on the collection; its other versions are not locked.
-    const rows = ((lockedData ?? []) as Locked[]).filter(r => r.piece !== BED_PIECE || r.id === collection.locked_picture_id)
+    const rows = ((lockedData ?? []) as Locked[]).filter(r => r.piece !== BED_PIECE || r.id === workBedId)
     const byKey = new Map(rows.map(r => [r.piece, r]))
     const locked = new Set(byKey.keys())
     const problem = roomProblem(room, roomBed, locked, collection.edition)
@@ -152,6 +165,17 @@ export async function POST(req: Request, ctx: Context) {
     prompt = piecePrompt(piece, headboard, !!photo, standard.sizes, collection.design_theme)
     images = [toDataUrl(bed, 'image/jpeg'), ...(photo ? [toDataUrl(photo, 'image/jpeg')] : []), toDataUrl(guide, 'image/png')]
     pieceKey = piece.key
+  } else if (mode === 'hung_bed') {
+    if (!workBedId) return fail(409, BED_NOT_LOCKED, { noRetry: true })
+    const { data: hung } = await svc.from('hotel_catalog_pictures').select('storage_path')
+      .eq('collection_id', id).eq('piece', 'bedside_wall').not('locked_at', 'is', null).maybeSingle()
+    if (!hung) return fail(409, 'Lock the wall-hung bedside first. The bed is shown with it.', { noRetry: true })
+    const [bed, side] = await Promise.all([lockedBed(), readPicture(svc, hung.storage_path as string)])
+    if (!bed || !side) return fail(500, 'A locked picture could not be read. Please try again.')
+    prompt = hungBedPrompt(standard.sizes)
+    images = [toDataUrl(bed, 'image/jpeg'), toDataUrl(side, 'image/jpeg')]
+    parentId = workBedId
+    instruction = HUNG_BED_INSTRUCTION
   } else if (mode === 'bed') {
     if (references.length === 0) return fail(400, 'Add a photograph of the real bed first.', { noRetry: true })
     const photos = await Promise.all(references.map(r => readPicture(svc, r.storage_path)))

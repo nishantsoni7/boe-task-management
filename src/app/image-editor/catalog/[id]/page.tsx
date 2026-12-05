@@ -463,7 +463,7 @@ export default function HotelCatalogCollectionPage() {
                       {selected.url && (
                         <a className="boe-btn boe-btn-ghost" href={selected.url} target="_blank" rel="noreferrer">Open full size</a>
                       )}
-                      {canApprove && !locked && (
+                      {canApprove && (!locked || (business && isBed && selected.id !== lockedId)) && (
                         <button className="boe-btn boe-btn-primary" disabled={busy !== null} onClick={() => void setLock(selected.id)}>
                           <Lock />{busy === 'lock' ? 'Locking and making the 4K picture...' : `Lock this ${isBed ? 'bed' : name}`}
                         </button>
@@ -552,6 +552,21 @@ export default function HotelCatalogCollectionPage() {
                       onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void addPhoto(file) }}
                     />
                     {references.length === 0 && !canWork && <p style={{ ...help, margin: '8px 0 0' }}>No photographs were added.</p>}
+                  </div>
+                )}
+
+                {/* Owner, 5 Dec 2026: a Business hotel gets the wall-hung bedside, so its catalog's bed page shows it. */}
+                {business && isBed && canGenerate && (
+                  <div className="boe-card" style={{ padding: 14 }}>
+                    <p style={heading}>The bed page of this catalog</p>
+                    <p style={help}>
+                      Shows this bed with the locked wall-hung bedside instead of the bedside tables on the floor. Lock the new
+                      picture to use it on the bed page. The room pictures are still made from the bed as it came from the Resort edition.
+                    </p>
+                    <button className="boe-btn boe-btn-primary" disabled={busy !== null || !lockedKeys.has('bedside_wall')} onClick={() => void generate('make', { mode: 'hung_bed' })}>
+                      {busy === 'make' ? 'Making the picture...' : 'Show the bed with the wall-hung bedside'}
+                    </button>
+                    {!lockedKeys.has('bedside_wall') && <p style={{ ...help, margin: '8px 0 0' }}>Lock the wall-hung bedside first.</p>}
                   </div>
                 )}
 

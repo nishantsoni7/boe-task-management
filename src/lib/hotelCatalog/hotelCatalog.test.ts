@@ -389,8 +389,8 @@ test('a room picture is built from locked pictures only, and every refusal comes
     assert.ok(GENERATE.indexOf(refusal) < GENERATE.indexOf('spendCredits('), refusal)
   }
   assert.match(GENERATE, /const room = mode === 'room' \? roomOf\(body\.room\) : undefined/)
-  assert.match(GENERATE, /\.eq\('collection_id', id\)\.eq\('kind', 'generated'\)\s+\.or\(`locked_at\.not\.is\.null\$\{collection\.locked_picture_id \? `,id\.eq\.\$\{collection\.locked_picture_id\}` : ''\}`\)/)
-  assert.match(GENERATE, /filter\(r => r\.piece !== BED_PIECE \|\| r\.id === collection\.locked_picture_id\)/)
+  assert.match(GENERATE, /\.eq\('collection_id', id\)\.eq\('kind', 'generated'\)\s+\.or\(`locked_at\.not\.is\.null\$\{workBedId \? `,id\.eq\.\$\{workBedId\}` : ''\}`\)/)
+  assert.match(GENERATE, /filter\(r => r\.piece !== BED_PIECE \|\| r\.id === workBedId\)/)
   // The list card counts furniture only: a locked room picture is not a "room piece".
   assert.match(LIST, /p\.locked_at && pieceOf\(p\.piece\)/)
 })
@@ -810,7 +810,7 @@ test('the Business hotel edition copies the locked bed, keeps it, and refuses pi
   assert.match(create, /eq\('pair_of', sourceId\)/, 'a second press answers the edition already made')
   assert.ok(create.indexOf('store.copy(') < create.indexOf(".insert({ id, name: source.name"), 'pictures are copied before the collection exists')
   const one = read('src/app/api/image-editor/catalog/collections/[id]/route.ts')
-  assert.match(one, /collection\.edition === 'business' && pictureId !== collection\.locked_picture_id\) return fail\(409, BUSINESS_BED\)/)
+  assert.match(one, /collection\.edition === 'business' && !pictureId\) return fail\(409, BUSINESS_BED\)/, 'never unlocked')
   assert.match(one, /partnerId: row\.pair_of \?\?/)
   const gen = read('src/app/api/image-editor/catalog/collections/[id]/generate/route.ts')
   assert.ok(gen.indexOf('piecesFor(collection.edition)') < gen.indexOf('spendCredits(userId'), 'refused before any credit is taken')
@@ -984,4 +984,23 @@ test('the Business room: the same room and views, the built-in pieces where the 
   assert.match(resort, /the pantry unit and the mouth of the entry corridor/)
   assert.ok(read(`${API}/[id]/generate/route.ts`).includes('roomPrompt(room, placed, key => completeSizes(byKey.get(key)!.sizes), collection.edition)'))
   assert.ok(read('src/app/image-editor/catalog/[id]/page.tsx').includes('placesFor(edition)[room.view]'))
+})
+
+// Owner, 5 Dec 2026: the Business catalog's bed page shows the wall-hung bedside, not bedside tables on the floor.
+test('the Business bed can be shown and locked with the wall-hung bedside; its rooms keep the copied bed', async () => {
+  const { hungBedPrompt, HUNG_BED_INSTRUCTION } = await import('./catalog')
+  const words = hungBedPrompt(D)
+  assert.match(words, /^IMAGE 1 is a finished studio catalogue photograph of a king-size hotel bed set\./)
+  assert.match(words, /Change ONLY the bedside tables: remove the two bedside tables that stand on the floor/)
+  assert.match(words, /wall-hung bedside table of IMAGE 2, copied part for part .*, 20 inches wide, 16 inches deep and 12 inches tall, .*its top 24 inches above the floor, with open floor under it: no legs/)
+  const gen = read('src/app/api/image-editor/catalog/collections/[id]/generate/route.ts')
+  assert.match(gen, /mode === 'hung_bed' && collection\.edition !== 'business'\) return fail\(400/)
+  assert.match(gen, /eq\('piece', 'bedside_wall'\)\.not\('locked_at', 'is', null\)/, 'needs the locked wall-hung bedside')
+  assert.match(gen, /\.is\('parent_id', null\)/, 'the copied bed is the one with no parent')
+  assert.match(gen, /filter\(r => r\.piece !== BED_PIECE \|\| r\.id === workBedId\)/, 'rooms are made from the copied bed')
+  assert.ok(gen.indexOf("mode === 'hung_bed' && collection.edition") < gen.indexOf('spendCredits(userId'), 'refused before any credit is taken')
+  assert.ok(gen.includes('instruction = HUNG_BED_INSTRUCTION') && HUNG_BED_INSTRUCTION.length < 80)
+  const page = read('src/app/image-editor/catalog/[id]/page.tsx')
+  assert.match(page, /generate\('make', \{ mode: 'hung_bed' \}\)/)
+  assert.match(page, /canApprove && \(!locked \|\| \(business && isBed && selected\.id !== lockedId\)\)/, 'a Business bed lock moves to another version')
 })
