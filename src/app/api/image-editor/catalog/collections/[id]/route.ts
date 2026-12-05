@@ -14,7 +14,7 @@ import { makeFinal, signFinals } from '@/lib/hotelCatalog/finals'
 import { pieceOf } from '@/lib/hotelCatalog/pieces'
 import { roomOf } from '@/lib/hotelCatalog/rooms'
 import {
-  authorizeCatalogCaller, fail, PICTURE_COLUMNS, readCollection, readSizes, signPaths, toCollection, toPicture,
+  authorizeCatalogCaller, BUSINESS_BED, fail, PICTURE_COLUMNS, readCollection, readSizes, signPaths, toCollection, toPicture,
   type PictureRow,
 } from '@/lib/hotelCatalog/server'
 
@@ -35,10 +35,11 @@ export async function GET(req: Request, ctx: Context) {
   if (!UUID.test(id)) return fail(404, MISSING)
 
   // Two reads at once, then two more at once: four round trips cost the time of two.
-  const [row, { data, error }, { sizes }] = await Promise.all([
+  const [row, { data, error }, { sizes }, { data: business }] = await Promise.all([
     readCollection(svc, id),
     svc.from('hotel_catalog_pictures').select(PICTURE_COLUMNS).eq('collection_id', id).order('created_at', { ascending: true }),
     readSizes(svc),
+    svc.from('hotel_catalog_collections').select('id').eq('pair_of', id).maybeSingle(),
   ])
   if (!row) return fail(404, MISSING)
   if (error) {
@@ -57,6 +58,8 @@ export async function GET(req: Request, ctx: Context) {
 
   return NextResponse.json({
     collection: toCollection(row, lockedByName),
+    /** The other edition of this bed: the Resort collection, or the Business hotel edition once it is made. */
+    partnerId: row.pair_of ?? (business?.id as string | undefined) ?? null,
     pictures: rows.map(r => toPicture(r, urls.get(r.storage_path) ?? null, finals.get(r.id) ?? null, sizes)),
     sizes,
   })
@@ -77,7 +80,8 @@ export async function PATCH(req: Request, ctx: Context) {
     return fail(400, 'Choose the picture to lock.')
   }
 
-  if (!(await readCollection(svc, id))) return fail(404, MISSING)
+  const collection = await readCollection(svc, id)
+  if (!collection) return fail(404, MISSING)
 
   // Which piece is being locked or unlocked. To lock, the piece is the picture's own; to unlock, the caller names it.
   let piece = body.piece === undefined ? BED_PIECE : body.piece
@@ -102,6 +106,8 @@ export async function PATCH(req: Request, ctx: Context) {
 
   // The king bed's lock is on the collection: the room pieces are made from it.
   if (piece === BED_PIECE) {
+    // Locking the same copy again is allowed: it makes a 4K picture that is missing.
+    if (collection.edition === 'business' && pictureId !== collection.locked_picture_id) return fail(409, BUSINESS_BED)
     const { error } = await svc.from('hotel_catalog_collections').update(
       pictureId
         ? { locked_picture_id: pictureId, locked_by: auth.userId, locked_at: now }

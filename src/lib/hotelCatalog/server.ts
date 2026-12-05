@@ -15,7 +15,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { hasPermission } from '@/lib/permissions/resolver'
 import { IMAGE_EDITOR_MODULE_KEY } from '@/lib/permissions/imageEditor'
 import { authorizeHistoryCaller, type Authorized, type Unauthorized } from '@/lib/imageEditor/historyServer'
-import { CATALOG_BUCKET, type CatalogCollection, type CatalogPicture } from './catalog'
+import { CATALOG_BUCKET, type CatalogCollection, type CatalogPicture, type Edition } from './catalog'
 import { completeSizes, madeAtOldSize, type Sizes } from './sizes'
 
 export const fail = (status: number, error: string, extra: Record<string, unknown> = {}) =>
@@ -39,6 +39,7 @@ export async function authorizeCatalogCaller(
 export const LOCKED = 'This bed is locked. Unlock it before changing anything.'
 export const PIECE_LOCKED = 'This piece is locked. Unlock it before changing anything.'
 export const ROOM_LOCKED = 'This room picture is locked. Unlock it before changing anything.'
+export const BUSINESS_BED = 'The Business hotel edition keeps the bed of its Resort edition. Change the bed there.'
 export const BED_NOT_LOCKED ='Lock the king bed first. The room pieces are made from the locked bed.'
 
 /** True when a room piece of this collection has a locked version. (The king bed's lock is on the collection.) */
@@ -49,7 +50,7 @@ export async function pieceIsLocked(svc: SupabaseClient, collectionId: string, p
   return (data ?? []).length > 0
 }
 
-export const COLLECTION_COLUMNS = 'id, name, created_at, locked_picture_id, locked_by, locked_at, design_theme'
+export const COLLECTION_COLUMNS = 'id, name, created_at, locked_picture_id, locked_by, locked_at, design_theme, edition, pair_of'
 export type CollectionRow = {
   id: string
   name: string
@@ -58,6 +59,8 @@ export type CollectionRow = {
   locked_by: string | null
   locked_at: string | null
   design_theme: string | null
+  edition: Edition
+  pair_of: string | null
 }
 
 export const PICTURE_COLUMNS = 'id, collection_id, piece, kind, storage_path, parent_id, instruction, created_at, locked_at, sizes'
@@ -95,6 +98,8 @@ export const toCollection = (row: CollectionRow, lockedByName: string | null = n
   lockedAt: row.locked_at,
   lockedByName,
   designTheme: row.design_theme,
+  edition: row.edition,
+  pairOf: row.pair_of,
 })
 
 /** `current` = today's standard sizes; a generated picture made at other sizes is marked oldSize. */

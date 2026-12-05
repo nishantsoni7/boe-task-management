@@ -10,8 +10,10 @@ import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { ImageEditorLayout } from '@/components/layout/ImageEditorLayout'
 import { colors } from '@/lib/tokens'
-import { MAX_NAME, nameProblem, type CatalogCollectionCard } from '@/lib/hotelCatalog/catalog'
-import { ROOM_PIECES } from '@/lib/hotelCatalog/pieces'
+import {
+  EDITION_HINTS, EDITION_LABELS, MAX_NAME, nameProblem, type CatalogCollectionCard, type Edition,
+} from '@/lib/hotelCatalog/catalog'
+import { piecesFor } from '@/lib/hotelCatalog/pieces'
 import { errorOf, useCatalogSession } from './useCatalogSession'
 
 export default function HotelCatalogPage() {
@@ -22,6 +24,8 @@ export default function HotelCatalogPage() {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
+  const [show, setShow] = useState<Edition | 'all'>('all')
+  const shown = collections?.filter(c => show === 'all' || c.edition === show)
 
   const load = useCallback(async () => {
     const res = await call('/api/image-editor/catalog/collections')
@@ -80,7 +84,7 @@ export default function HotelCatalogPage() {
               <span className="boe-input-label">Collection name</span>
               <input
                 className="boe-input" autoFocus value={name} maxLength={MAX_NAME}
-                placeholder="For example: Walnut Business Room"
+                placeholder="For example: Walnut Room"
                 onChange={e => setName(e.target.value)}
               />
             </label>
@@ -91,6 +95,28 @@ export default function HotelCatalogPage() {
               Cancel
             </button>
           </form>
+        )}
+
+        {/* Owner, 5 Dec 2026: every bed has a Business hotel and a Resort edition, each with its own catalog. */}
+        {!!collections?.length && (
+          <div style={{ marginBottom: 14 }}>
+            <div role="group" aria-label="Show" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+              {(['all', 'business', 'resort'] as const).map(e => (
+                <button
+                  key={e} className="boe-chip" aria-pressed={show === e} onClick={() => setShow(e)}
+                  style={show === e ? { borderColor: colors.brand, color: colors.brandInk, fontWeight: 600 } : undefined}
+                >
+                  {e === 'all' ? 'All' : EDITION_LABELS[e]}
+                </button>
+              ))}
+            </div>
+            <div style={{ fontSize: 12, color: colors.secondary, lineHeight: 1.5 }}>
+              {(show === 'all' ? (['business', 'resort'] as const) : [show]).map(e => (
+                <div key={e}><b>{EDITION_LABELS[e]}:</b> {EDITION_HINTS[e]}</div>
+              ))}
+              {show === 'all' && <div>Not sure which? Send both.</div>}
+            </div>
+          </div>
         )}
 
         {collections === null && <div className="boe-empty">Loading...</div>}
@@ -105,7 +131,7 @@ export default function HotelCatalogPage() {
         )}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 16 }}>
-          {collections?.map(c => (
+          {shown?.map(c => (
             <Link
               key={c.id}
               href={`/image-editor/catalog/${c.id}`}
@@ -124,9 +150,12 @@ export default function HotelCatalogPage() {
                 <div style={{ fontSize: 14, fontWeight: 600, color: colors.primary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {c.name}
                 </div>
+                <div style={{ fontSize: 11, fontWeight: 600, color: c.edition === 'business' ? colors.brandInk : colors.secondary, marginTop: 2 }}>
+                  {EDITION_LABELS[c.edition]} edition
+                </div>
                 <div style={{ fontSize: 12, color: c.lockedPictureId ? colors.green : colors.secondary, marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
                   {c.lockedPictureId
-                    ? <><Lock size={12} />Bed locked, {c.lockedPieces} of {ROOM_PIECES.length} room pieces locked</>
+                    ? <><Lock size={12} />Bed locked, {c.lockedPieces} of {piecesFor(c.edition).length - 1} room pieces locked</>
                     : c.pictureCount === 0 ? 'Bed not started' : `Bed in progress, ${c.pictureCount} ${c.pictureCount === 1 ? 'picture' : 'pictures'}`}
                 </div>
               </div>

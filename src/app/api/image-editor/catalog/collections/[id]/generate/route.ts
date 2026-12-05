@@ -23,8 +23,8 @@ import { spendCredits } from '@/lib/imageCredits/spend'
 import {
   BED_PIECE, bedPrompt, CATALOG_BUCKET, changePrompt, instructionProblem, picturePath, UUID,
 } from '@/lib/hotelCatalog/catalog'
-import { cameraOf, pieceOf, piecePrompt, ROOM_PIECES } from '@/lib/hotelCatalog/pieces'
-import { roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, type RoomBed } from '@/lib/hotelCatalog/rooms'
+import { cameraOf, pieceOf, piecePrompt, piecesFor, ROOM_PIECES } from '@/lib/hotelCatalog/pieces'
+import { roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, roomsFor, type RoomBed } from '@/lib/hotelCatalog/rooms'
 import { bedCamera, bedKingBoxes, guideSvg, HEADBOARDS, type Headboard } from '@/lib/hotelCatalog/sizeGuide'
 import { completeSizes, type Sizes } from '@/lib/hotelCatalog/sizes'
 import {
@@ -87,6 +87,8 @@ export async function POST(req: Request, ctx: Context) {
   // locked bed, and refused once that piece has a locked version of its own.
   if (mode === 'bed' && collection.locked_picture_id) return fail(409, LOCKED, { noRetry: true })
   if (piece && !collection.locked_picture_id) return fail(409, BED_NOT_LOCKED, { noRetry: true })
+  if (piece && !piecesFor(collection.edition).includes(piece)) return fail(400, 'This piece is not part of this edition.', { noRetry: true })
+  if (room && !roomsFor(collection.edition).includes(room)) return fail(400, 'This room picture is not part of this edition.', { noRetry: true })
   if (piece && await pieceIsLocked(svc, id, piece.key)) return fail(409, PIECE_LOCKED, { noRetry: true })
   if (room && await pieceIsLocked(svc, id, room.key)) return fail(409, ROOM_LOCKED, { noRetry: true })
 

@@ -12,6 +12,19 @@ import type { Sizes } from './sizes'
 export const CATALOG_BUCKET = 'hotel-catalog'
 /** The piece every collection starts with. The room pieces (pieces.ts) are made from it once it is locked. */
 export const BED_PIECE = 'bed_king'
+
+/**
+ * Owner, 5 Dec 2026: every bed is offered twice, each with its own catalog. A Business hotel edition (panel furniture
+ * fixed to the walls, installed on site) is a collection made from a Resort collection (loose furniture) and starts
+ * with a copy of its locked bed, which cannot be changed there.
+ */
+export type Edition = 'resort' | 'business'
+export const EDITION_LABELS: Record<Edition, string> = { resort: 'Resort', business: 'Business hotel' }
+/** Which catalog to send, in the words sales uses. */
+export const EDITION_HINTS: Record<Edition, string> = {
+  business: 'City, airport and convention hotels: built-in furniture, made to size and installed on site.',
+  resort: 'Leisure and destination hotels, heritage and hill stays: free-standing furniture in natural materials.',
+}
 export const MAX_REFERENCES = 3
 export const MAX_NAME = 80
 export const MAX_INSTRUCTION = 600
@@ -49,6 +62,9 @@ export type CatalogCollection = {
   lockedByName: string | null
   /** What the bedside tables and the room pieces are designed from; null = the plain words of before 4 Dec 2026. */
   designTheme: string | null
+  edition: Edition
+  /** A Business hotel edition: the Resort collection it was made from. */
+  pairOf: string | null
 }
 
 export type CatalogCollectionCard = CatalogCollection & {

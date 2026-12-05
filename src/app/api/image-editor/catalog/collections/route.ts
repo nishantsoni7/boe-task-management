@@ -1,13 +1,18 @@
 // GET  /api/image-editor/catalog/collections            every collection, newest first, each with a cover picture
 // POST /api/image-editor/catalog/collections  { name }  start a collection (needs Use)
+// POST /api/image-editor/catalog/collections  { businessOf }  make the Business hotel edition of a Resort collection
+//                                             with a locked bed (needs Use); answers the one already made if there is one
 //
 // Hotel Catalog, step 1. Shared with everyone who can open the Image Editor. Makes no provider call.
 
 import { NextResponse } from 'next/server'
-import { BED_PIECE, nameProblem, type CatalogCollectionCard } from '@/lib/hotelCatalog/catalog'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { BED_PIECE, CATALOG_BUCKET, nameProblem, picturePath, UUID, type CatalogCollectionCard } from '@/lib/hotelCatalog/catalog'
+import { finalPath } from '@/lib/hotelCatalog/finals'
 import { pieceOf } from '@/lib/hotelCatalog/pieces'
 import {
-  authorizeCatalogCaller, COLLECTION_COLUMNS, fail, signPaths, toCollection, type CollectionRow,
+  authorizeCatalogCaller, COLLECTION_COLUMNS, fail, PICTURE_COLUMNS, readCollection, signPaths, toCollection,
+  type CollectionRow, type PictureRow,
 } from '@/lib/hotelCatalog/server'
 
 export const runtime = 'nodejs'
@@ -67,6 +72,7 @@ export async function POST(req: Request) {
 
   let body: Record<string, unknown>
   try { body = (await req.json()) as Record<string, unknown> } catch { return fail(400, 'The request could not be read.') }
+  if (body.businessOf !== undefined) return businessEdition(auth.svc, auth.userId, body.businessOf)
   const problem = nameProblem(body.name)
   if (problem) return fail(400, problem)
 
@@ -77,6 +83,89 @@ export async function POST(req: Request) {
   if (error || !data) {
     console.error('[hotel-catalog] create failed:', error?.message)
     return fail(500, 'The collection could not be created. Please try again.')
+  }
+  return NextResponse.json({ collection: toCollection(data as CollectionRow) })
+}
+
+const COPY_FAILED = 'The Business hotel edition could not be made. Please try again.'
+
+/**
+ * Owner, 5 Dec 2026: the Business hotel edition of a Resort collection, made once, with a copy of its locked bed and
+ * the bed photographs (the brief is written from them). The copies are made first, so a failure leaves no half-made
+ * collection; the lock is set last, and a second press finishes a lock that failed.
+ */
+async function businessEdition(svc: SupabaseClient, userId: string, sourceId: unknown) {
+  if (typeof sourceId !== 'string' || !UUID.test(sourceId)) return fail(400, 'Choose the collection.')
+  const source = await readCollection(svc, sourceId)
+  if (!source) return fail(404, 'That collection no longer exists.')
+  if (source.edition !== 'resort') return fail(400, 'Make the Business hotel edition from the Resort collection.')
+  if (!source.locked_picture_id) return fail(409, 'Lock the king bed first. The Business hotel edition starts from the locked bed.')
+
+  const { data: sourcePictures, error: readError } = await svc
+    .from('hotel_catalog_pictures').select(PICTURE_COLUMNS)
+    .eq('collection_id', sourceId).eq('piece', BED_PIECE).order('created_at', { ascending: true })
+  if (readError) return fail(500, COPY_FAILED)
+  const bed = ((sourcePictures ?? []) as PictureRow[]).filter(p => p.kind === 'reference' || p.id === source.locked_picture_id)
+  const lockedBed = bed.find(p => p.id === source.locked_picture_id)
+  if (!lockedBed) return fail(409, 'The locked bed picture could not be found.')
+
+  const { data: existing } = await svc.from('hotel_catalog_collections').select(COLLECTION_COLUMNS).eq('pair_of', sourceId).maybeSingle()
+  if (existing) return finishLock(svc, existing as CollectionRow, source)
+
+  const id = crypto.randomUUID()
+  const copies = bed.map(p => ({ from: p, id: crypto.randomUUID() }))
+  const store = svc.storage.from(CATALOG_BUCKET)
+  const made: string[] = []
+  for (const c of copies) {
+    const to = picturePath(id, c.id)
+    const { error } = await store.copy(c.from.storage_path, to)
+    if (error) {
+      console.error('[hotel-catalog] business edition copy failed:', error.message)
+      if (made.length) await store.remove(made)
+      return fail(500, COPY_FAILED)
+    }
+    made.push(to)
+  }
+  // The 4K picture of the locked bed. Without it the download waits for "Lock" to be pressed again (one paid request).
+  const lockedCopy = copies.find(c => c.from.id === lockedBed.id)!
+  const final = await store.copy(finalPath(sourceId, lockedBed.id), finalPath(id, lockedCopy.id))
+  if (!final.error) made.push(finalPath(id, lockedCopy.id))
+
+  const { data: row, error: insertError } = await svc.from('hotel_catalog_collections')
+    .insert({ id, name: source.name, created_by: userId, edition: 'business', pair_of: sourceId })
+    .select(COLLECTION_COLUMNS).single()
+  if (insertError || !row) {
+    console.error('[hotel-catalog] business edition insert failed:', insertError?.message)
+    await store.remove(made)
+    // Two presses at once: the unique index let one through.
+    if (insertError?.code === '23505') return fail(409, 'The Business hotel edition is being made. Open the collection list again.')
+    return fail(500, COPY_FAILED)
+  }
+  const { error: picturesError } = await svc.from('hotel_catalog_pictures').insert(copies.map(c => ({
+    id: c.id, collection_id: id, piece: BED_PIECE, kind: c.from.kind, storage_path: picturePath(id, c.id),
+    created_by: userId, sizes: c.from.sizes,
+  })))
+  if (picturesError) {
+    console.error('[hotel-catalog] business edition pictures failed:', picturesError.message)
+    await svc.from('hotel_catalog_collections').delete().eq('id', id)
+    await store.remove(made)
+    return fail(500, COPY_FAILED)
+  }
+  return finishLock(svc, row as CollectionRow, source)
+}
+
+/** Locks the edition's copy of the bed, with the Resort lock's approver and time, unless it is locked already. */
+async function finishLock(svc: SupabaseClient, edition: CollectionRow, source: CollectionRow) {
+  if (edition.locked_picture_id) return NextResponse.json({ collection: toCollection(edition) })
+  const { data: bed } = await svc.from('hotel_catalog_pictures').select('id')
+    .eq('collection_id', edition.id).eq('piece', BED_PIECE).eq('kind', 'generated').limit(1).maybeSingle()
+  if (!bed) return fail(500, COPY_FAILED)
+  const { data, error } = await svc.from('hotel_catalog_collections')
+    .update({ locked_picture_id: bed.id, locked_by: source.locked_by, locked_at: source.locked_at ?? new Date().toISOString() })
+    .eq('id', edition.id).select(COLLECTION_COLUMNS).single()
+  if (error || !data) {
+    console.error('[hotel-catalog] business edition lock failed:', error?.message)
+    return fail(500, COPY_FAILED)
   }
   return NextResponse.json({ collection: toCollection(data as CollectionRow) })
 }
