@@ -14,7 +14,7 @@ import {
 } from './catalog'
 import { briefInstruction, cleanBrief } from './theme'
 import {
-  BRIEF_LABELS, BUDGET, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
+  BRIEF_LABELS, BUDGET, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
 import { cameraOf, pieceOf, piecePrompt, PIECES, ROOM_PIECES } from './pieces'
@@ -746,6 +746,12 @@ test('a common thread, not the motif on every piece; upholstery motifs are cut i
   assert.ok(!piecePrompt(pieceOf('wardrobe')!, 'wide', true, D, knobs).includes(MOTIF_IN_WOOD), 'a button knob is a pull, not the motif')
   const lattice = grooved.replace(/^Wardrobe.*$/m, 'Wardrobe [W6]: door panels routed with the diamond lattice and button dots, and a button knob.')
   assert.ok(piecePrompt(pieceOf('wardrobe')!, 'wide', true, D, lattice).includes(MOTIF_IN_WOOD), 'a lattice line gets the wood rule')
+  // A plain piece reads the look without its motif sentence and is told the motif is not on it; a motif piece keeps it all.
+  const longLook = lattice.replace(/^LOOK:.*$/m, 'LOOK: The headboard buttoning returns as a routed diamond lattice. Main wood is ash in espresso. Pulls are button knobs.')
+  const pantry = piecePrompt(pieceOf('pantry_unit')!, 'wide', true, D, longLook)
+  assert.ok(pantry.includes('COLLECTION LOOK: Main wood is ash in espresso. Pulls are button knobs.') && pantry.includes(NOT_THE_MOTIF), 'plain pantry')
+  const robe = piecePrompt(pieceOf('wardrobe')!, 'wide', true, D, longLook)
+  assert.ok(robe.includes('COLLECTION LOOK: The headboard buttoning returns') && !robe.includes(NOT_THE_MOTIF), 'lattice wardrobe')
   for (const key of TABLE_FAMILY_PIECES) assert.ok(piecePrompt(pieceOf(key)!, 'wide', true, D, BRIEF).includes(OWN_DETAILS_ONLY), key)
   assert.ok(bedPrompt(1, 'wide', D, BRIEF.replace(/^Bedside table.*$/m, 'Bedside table [N2]: a walnut case with a channel-grooved drawer.')).includes(MOTIF_IN_WOOD), 'the bedside tables too')
   assert.ok(!bedPrompt(1, 'wide', D, THEME_TEXT).includes(MOTIF_IN_WOOD), 'a plain theme of before keeps its words')
