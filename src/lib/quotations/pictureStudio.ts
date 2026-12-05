@@ -1,6 +1,6 @@
 // Phase 4, Image studio: what the picture route asks the image model to do with a quotation product picture.
 // "Clean up" redraws an unclear client picture (WhatsApp photo, screenshot, blurred PDF image) as a sharp catalogue
-// picture of the SAME design; "Change it" applies a typed change, reusing Edit PI's tested prompt. Pure, so the
+// picture of the SAME design, turned to its 45 degree front corner; "Change it" applies a typed change, reusing Edit PI's tested prompt. Pure, so the
 // route's rules are pinned by tests.
 
 import { buildEditPrompt } from '@/lib/orders/customizationImage'
@@ -18,8 +18,13 @@ export const CLEAN_UP_PROMPT = [
   'This is a picture of one furniture product sent by a client; it may be blurred, dark, cropped, photographed at an angle, a screenshot, or taken from a document.',
   'Redraw it as a sharp, well-lit catalogue product photograph of exactly the same design.',
   'Keep the same shape, proportions, number of parts, legs, arms, cushions, materials, colours and patterns. Do not redesign, simplify or add anything.',
-  'Plain white studio background with a soft natural shadow, the whole product visible and centred, a slight three-quarter front view if the original allows it.',
-  'Remove any text, watermark, logo, measurements, arrows, people, room or other objects.',
+  // The camera (owner, 5 Dec 2026): "a slight three-quarter front view if the original allows it" kept the client's
+  // angle (a chair shot from below came back from below), so the view is ordered, and named again in the last sentence.
+  'THE CAMERA MOVES: do not copy the camera angle of the original. Photograph the product in a three-quarter front view: the camera stands at a front corner of the product, about 45 degrees from straight front, a little above the product and looking slightly down, so the front, one side and the top surfaces (the seat of a chair, the top of a table or cabinet) are all clearly seen. Choose the front corner that shows the most of the product and its main features. Use this view even when the original was taken straight from the front, from the side, from behind, from above or from below.',
+  'Parts the original does not show are completed plainly to match the visible design, with nothing new invented.',
+  'Plain white studio background with a soft natural shadow, the whole product sharp, centred and fully inside the frame.',
+  'Remove everything that is not the product: any text, watermark, logo, brand strip or band printed across the picture, measurements, arrows, people, room or other objects. Where a watermark covered the product, draw the product itself there.',
+  'The result is one clean photograph of the same product seen from its 45 degree front corner.',
 ].join(' ')
 
 /** The product's details (name, size, material) from the quotation line, as the studio box starts out (owner, 23 Nov 2026). */

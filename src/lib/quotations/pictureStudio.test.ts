@@ -30,6 +30,12 @@ describe('what the picture route accepts', () => {
     assert.match(CLEAN_UP_PROMPT, /exactly the same design/)
     assert.match(CLEAN_UP_PROMPT, /Do not redesign/)
     assert.match(CLEAN_UP_PROMPT, /white studio background/)
+    // The camera is ordered, not left to the original (owner, 5 Dec 2026: the result kept the client's angle).
+    assert.match(CLEAN_UP_PROMPT, /do not copy the camera angle of the original/)
+    assert.match(CLEAN_UP_PROMPT, /about 45 degrees from straight front, a little above the product/)
+    assert.match(CLEAN_UP_PROMPT, /from its 45 degree front corner\.$/, 'the view is named again last')
+    assert.doesNotMatch(CLEAN_UP_PROMPT, /if the original allows it/)
+    assert.match(CLEAN_UP_PROMPT, /brand strip or band printed across the picture/)
     assert.equal(studioPrompt('clean', 'ignored', false), CLEAN_UP_PROMPT)
     assert.match(studioPrompt('change', 'walnut finish', true), /Required change: walnut finish/)
     assert.match(studioPrompt('change', 'walnut finish', true), /Image 2 is a reference picture/)
