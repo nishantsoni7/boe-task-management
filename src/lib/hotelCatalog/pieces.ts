@@ -32,6 +32,10 @@ export type Piece = {
    * 4 Dec 2026: the tuned chair words drew the same chair in every collection). `own` is that line.
    */
   must?: (sizes: Sizes, own?: string) => string
+  /** Business hotel edition: panel furniture fixed to the wall on site. */
+  builtIn?: true
+  /** What its grey size guide cannot show, added to the words about it. */
+  guide?: string
 }
 
 const SEAT_GUIDE = 'The block model shows the outer size and the seat height only, not the design.'
@@ -192,17 +196,57 @@ export const PIECES: readonly Piece[] = [
     words: (_, { sofa: { w, d, h, seat } }) => `A hotel two-seater sofa, ${w} inches wide, about ${d} inches deep and ${h} inches high, with a seat height of ${seat} inches. An exposed solid-wood base frame on four short straight square legs, with an arm at each side. Two loose seat cushions and two loose back cushions with neat piped edges. No drawer and no pull in the base, no scatter cushions. The block model shows the outer size and the seat height only.`,
     must: ({ sofa: { w, d, h, seat } }) => `A hotel two-seater sofa for two people, ${w} inches wide, about ${d} inches deep and ${h} inches high, with a seat height of ${seat} inches and an arm at each side. No drawer and no pull, no scatter cushions. ${SEAT_GUIDE}`,
   },
+  // Owner, 5 Dec 2026: the Business hotel edition's built-in pieces (plan step 2), from his references of open
+  // wardrobes, entrance units, pantry niches and wall desks. Our own words; the pictures stay outside the repository.
+  {
+    key: 'bedside_wall', label: 'Wall-hung bedside', builtIn: true,
+    // A wall drawn in the guide read as a pedestal under the box (rendered 5 Dec 2026): the guide is the box alone.
+    guide: 'It shows the box only: the box hangs on the wall with open floor under it.',
+    boxes: (_, { bedside_wall: { w, d, h } }) => [[0, 0, 0, w, d, h]],
+    words: (_, { bedside_wall: { w, d, h, top } }) => `A wall-hung hotel bedside table, ${w} inches wide, ${d} inches deep and ${h} inches tall, shown alone, fixed to the wall with its top ${top} inches above the floor and open floor under it: no legs, nothing stands on the floor. A crisp straight box of veneered panels with one flush drawer at the top over an open niche; the drawer's pull as on the bedside table in IMAGE 1, or a small recessed finger pull. A soft warm light strip hidden under the box glows on the wall below it. The top is plain. Drawer closed, nothing on it.`,
+  },
+  {
+    key: 'desk_tv_wall', label: 'Desk and TV wall', builtIn: true,
+    guide: 'Nothing in it reaches the floor: the counter and the cabinet hang on the wall, in front of the back panel.',
+    // The desk at the left, the TV cabinet at the right, one back panel along the whole wall.
+    boxes: (_, { desk_tv_wall: { w, d, h, top } }) => {
+      const desk = Math.round(w * 0.4), tv = Math.round(w * 0.5)
+      return [
+        [0, d - 1, top, w, 1, h - top], [0, 0, top - 1.5, w, d - 1, 1.5],
+        [2, 1, top - 5.5, desk - 4, d - 3, 4], [w - tv - 1, 0, top - 13.5, tv, d - 1, 12],
+      ]
+    },
+    words: (_, { desk_tv_wall: { w, d, h, top } }) => `A built-in hotel desk and TV wall, made to size and fixed to the wall on site: ONE long wall-hung counter ${w} inches long and ${d} inches deep, its top ${top} inches above the floor, with open floor under its whole length: no legs, nothing stands on the floor. The counter is a slim flat top about 1.5 inches thick. At the LEFT end is the desk: about ${Math.round(w * 0.4)} inches of the counter with open knee space below and one flush drawer about 4 inches tall hung under the top, and a small round cable grommet in the top near the back. At the RIGHT end, under the counter, one hung cabinet about 12 inches tall and ${Math.round(w * 0.5)} inches wide with two flush drawers side by side, open floor below it. Behind the counter, ONE flat back panel fixed to the wall runs its full length, from the counter top up to ${h} inches above the floor; above the cabinet it has one small rectangular cable opening near its centre for the TV wires, and a soft warm light strip hidden in a slim reveal along its top edge washes the wall above. No television, no chair, nothing on the counter. Drawers closed.`,
+  },
+  {
+    key: 'entrance_wall', label: 'Entrance wall', builtIn: true,
+    note: 'Open hanging bay with a luggage bench, a tall door for the safe, a pantry niche with a stone top and a mini fridge below',
+    // Left to right: the open bay with the bench, the safe door, the pantry; one closed box across the top.
+    boxes: (_, { entrance_wall: { w, d, h } }) => {
+      const bay = Math.round(w * 0.43), door = Math.round(w * 0.21), niche = w - bay - door, box = h - 18, px = bay + door
+      return [
+        [0, d - 1, 18, bay, 1, box - 18], [0, 0, 0, 1, d, box], [1, 0, 0, bay - 1, d - 1, 18],
+        [px, d - 1, 34, niche, 1, box - 34], [px, 1, 34 + (box - 34) / 2, niche - 1, d - 2, 1],
+        [bay, 0, 0, door, d, box], [px, 0, 0, niche, d, 33], [px, 0, 33, niche, d, 1], [w - 1, 0, 34, 1, d, box - 34],
+        [0, 0, box, w, d, 18],
+      ]
+    },
+    words: (_, { entrance_wall: { w, d, h } }) => {
+      const bay = Math.round(w * 0.43), door = Math.round(w * 0.21), niche = w - bay - door
+      return `A built-in hotel entrance wall, made to size and fixed on site: ONE continuous panel unit ${w} inches wide, ${d} inches deep and ${h} inches high, with three parts side by side under one closed box that runs across the full width at the top, about 18 inches tall, with flat flush doors. LEFT, ${bay} inches wide: an OPEN hanging bay with no doors and a slim back panel, one slim metal hanging rail across it about ${h - 26} inches above the floor (no clothes on it), and at the bottom of the bay a built-in luggage bench 18 inches high, as wide as the bay, whose flat wooden top has thin metal strips set flush into it, running front to back, so suitcases slide without marking it. MIDDLE, ${door} inches wide: ONE tall flat hinged door from the floor up to the top box, hiding the room safe and shelves, with one slim vertical recessed pull on its opening edge. RIGHT, ${niche} inches wide, the pantry: below, a closed cabinet 34 inches high with one flush drawer over one flat door that hides a mini fridge; on it a stone top about 1 inch thick, white marble with soft grey veining; above the stone, an OPEN niche up to the top box, lined in wood, with one wooden shelf about halfway up and a soft warm light strip hidden under that shelf. Slim vertical panels divide the parts; every front is flush, with crisp straight edges and narrow even shadow gaps. Doors and drawers closed, nothing on the bench, the stone or the shelf.`
+    },
+  },
 ]
 
 /** Everything except the king bed, which is made from photographs and not from this list's words. */
 export const ROOM_PIECES = PIECES.filter(p => p.key !== BED_PIECE)
 
-// shortcut: until the built-in walls arrive (step 2 of the editions plan), the Business hotel edition offers the beds,
-// the bedside table and its loose seats only.
-const BUSINESS_PIECES: readonly string[] = [BED_PIECE, 'bed_twin', 'bedside', 'study_chair', 'lounge_chair', 'coffee_table_round']
-/** An edition's pieces, in catalog order, the king bed first. The Resort edition has every piece. */
+// Owner, 5 Dec 2026 (plan step 2): the Business hotel edition has the beds, the built-in pieces and a few loose seats.
+const BUSINESS_PIECES: readonly string[] = [BED_PIECE, 'bed_twin', 'bedside_wall', 'desk_tv_wall', 'entrance_wall', 'study_chair', 'lounge_chair', 'coffee_table_round']
+const RESORT_PIECES = PIECES.filter(p => !p.builtIn)
+/** An edition's pieces, in catalog order, the king bed first. The Resort edition has every free-standing piece. */
 export const piecesFor = (edition: Edition): readonly Piece[] =>
-  edition === 'business' ? PIECES.filter(p => BUSINESS_PIECES.includes(p.key)) : PIECES
+  edition === 'business' ? BUSINESS_PIECES.map(k => PIECES.find(p => p.key === k)!) : RESORT_PIECES
 
 export const pieceOf = (key: unknown): Piece | undefined => PIECES.find(p => p.key === key)
 
@@ -212,7 +256,7 @@ export function sizeText(piece: Piece, sizes: Sizes): string {
   if (piece.key === BED_PIECE) return `Mattress ${z.w} x ${z.l}`
   if (piece.key === 'bed_twin') return `Two mattresses ${z.w} x ${z.l}, one bedside between`
   if (z.dia !== undefined) return `${z.dia} across x ${z.h}`
-  return `${z.w} x ${z.d} x ${z.h}${z.seat !== undefined ? `, seat height ${z.seat}` : ''}`
+  return `${z.w} x ${z.d} x ${z.h}${z.seat !== undefined ? `, seat height ${z.seat}` : ''}${z.top !== undefined ? `, top at ${z.top}` : ''}`
 }
 
 /** A bed set keeps the bed's tested camera; a single piece gets the one piece camera. */
@@ -223,6 +267,14 @@ export const cameraOf = (piece: Piece, boxes: readonly Box[]): Camera =>
 // then the pictures looked too bright and flat, so the light is a directional key with soft shade, not an even wash.
 const PIECE_SHOT =
   'Professional studio catalogue photograph of this ONE piece alone. Seamless off-white studio background, soft directional key light from the upper left with a gentle fill from the right, so the piece shows natural light and shadow: the faces toward the light are lit, the faces turned away fall into soft shade, wood grain and upholstery keep their depth; not flat, not washed out, not over-bright, true mid-tone exposure, soft natural contact shadow on the floor, three-quarter view with the FRONT of the piece turned toward the light (the seat and backrest of a chair or sofa, the doors and drawers of a cabinet, the top of a table), so the front is well lit and never in dark shadow, camera at about chest height, real camera perspective with natural converging lines, 85 mm lens, the whole piece sharp, centred and fully inside the frame. It must read as a real photograph taken in a studio, not a 3D render: true fabric weave, fine open wood pores, soft light falloff across the floor. Nothing else in the picture: no props, no people, no text, no logo, no watermark. Photorealistic, natural colours.'
+
+/** A built-in piece is shown fixed to a piece of wall, not floating in the studio. */
+const BUILT_IN_SHOT = PIECE_SHOT.replace('this ONE piece alone. Seamless off-white studio background,',
+  'this ONE built-in unit alone, fixed to a plain smooth off-white wall that runs a little past it on each side, above a plain pale floor,')
+
+// Owner, 5 Dec 2026: business hotels buy panel furniture fixed to the wall; slim metal and built-in lights are allowed.
+const BUILT_IN_DESIGN = (look: string | null) =>
+  `This belongs to the same hotel room collection as the bed set in IMAGE 1, in its Business hotel edition: built-in panel furniture, made to size and fixed to the wall on site. Copy from IMAGE 1 exactly the wood colour, its grain and its finish, used as veneered panels with crisp straight edges and narrow even shadow gaps between the fronts; where THE PIECE names a drawer or a door, its pull as on the bedside table in IMAGE 1, or a slim recessed pull. The fronts are plain and flush: the bed's signature motif is not on it. No legs: it is fixed to the wall. A second material (stone, a slim metal rail or strip, a hidden light strip) only where THE PIECE names it; it is never upholstered. Never add a drawer, door, pull, slot or cut-out that THE PIECE does not name. No carving, mouldings, visible screws or logo. It must be panel furniture a factory can make from veneered plywood with solid-wood edges and install on site.${look ? ` Its wood colour and finish follow the COLLECTION LOOK. COLLECTION LOOK: ${look}` : ''}`
 
 const DESIGN =
   // Tuned on 13 paid pictures (3 Dec 2026). The first wording let the model add a brass line to almost every piece,
@@ -262,10 +314,10 @@ export function piecePrompt(piece: Piece, headboard: Headboard, hasPhoto: boolea
   const seat = (SEATING as readonly string[]).includes(piece.key)
   const theme = [look, own && `THIS PIECE: ${own}`].filter(Boolean).join(' ') || null
   return [
-    piece.bedSet ? `Create a professional studio catalogue photograph of ONE twin hotel bed set. ${SHOT}` : PIECE_SHOT,
+    piece.bedSet ? `Create a professional studio catalogue photograph of ONE twin hotel bed set. ${SHOT}` : piece.builtIn ? BUILT_IN_SHOT : PIECE_SHOT,
     `THE PIECE: ${designed ? piece.must!(sizes, own!) : piece.words(headboard, sizes, !!theme)}`,
-    `DESIGN: ${designed ? seat ? SEATED_DESIGN(look, own!) : CASE_DESIGN(look && lookFor(look, own!, STONE_TOPS.includes(piece.key)), own!) : theme ? THEMED_DESIGN(theme) : DESIGN}`,
+    `DESIGN: ${piece.builtIn ? BUILT_IN_DESIGN(look && lookFor(look, '', STONE_TOPS.includes(piece.key))) : designed ? seat ? SEATED_DESIGN(look, own!) : CASE_DESIGN(look && lookFor(look, own!, STONE_TOPS.includes(piece.key)), own!) : theme ? THEMED_DESIGN(theme) : DESIGN}`,
     hasPhoto ? 'IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; ignore its surroundings and its camera angle.' : '',
-    `SIZE: IMAGE ${guide} is a grey block model with the true proportions${piece.bedSet ? ', the layout and the camera angle' : ''}: match its overall width to depth to height relationship. It shows the outer size only, not the design. Do not show any grey blocks.`,
+    `SIZE: IMAGE ${guide} is a grey block model with the true proportions${piece.bedSet ? ', the layout and the camera angle' : ''}: match its overall width to depth to height relationship. It shows the outer size only, not the design.${piece.guide ? ` ${piece.guide}` : ''} Do not show any grey blocks.`,
   ].filter(Boolean).join(' ')
 }
