@@ -138,32 +138,61 @@ export function groupsOf(areas: readonly QuoteArea[], lines: readonly QuoteLine[
 // quantity, the rate and the amount. A room type is a heading row inside the same table, not a new page; a page that
 // starts in the middle of a room type repeats its heading as "continued". The summary follows the last row.
 
-/** Characters of a product name that fit one line of the product column; capitals count 1.3. MEASURED on a live quotation (18 Nov 2026):
- * the column is 41.4 units wide and the name (1.9 units) wraps at about 44 characters: 160 took 4 lines, 62 and 50 took 2, 37 took 1. */
-export const NAME_LINE_CHARS = 42
-export const nameLines = (name: string): number => Math.max(1, Math.ceil((name.length + 0.3 * (name.match(/[A-Z]/g) || []).length) / NAME_LINE_CHARS))
-/** Characters of a size, material or remark line in the product column (1.2-unit type). */
-export const SPEC_LINE_CHARS = 52
-const specLines = (t: string | null | undefined) => (t ?? '').split('\n').reduce((k, x) => k + (x.trim() ? Math.ceil(x.length / SPEC_LINE_CHARS) : 0), 0)
-/** The picture thumbnail's height; the row's padding; a line of the name; a line of the details. */
-export const THUMB_UNITS = 10
-// measured: a row's padding and rule 2.7, a name line 2.4 plus 0.4 under the name, a details line 1.8; each is rounded up
-const ROW_PAD = 2.8, NAME_LINE = 2.8, SPEC_LINE = 1.85
+// Since 5 Dec 2026 (owner: "details easy to scan, product code clearly separated, image clearly visible") a product is a block, not a
+// table line: a square picture, the code on its own line over the name, quantity, rate and amount on the name's line, and under them
+// the size and material as labelled facts, the remarks as a two-column list and the note in a band of its own.
 
-/** A product row: the taller of its picture and its words. `perUnit`: it also prints "2 per room × 40 rooms". */
+/** A product name that starts with its code ("195-BE008 Booth Sofa") prints the code on its own line. A code is capitals and digits in
+ *  parts joined by - or /, and its last part has a digit, so "3-seater sofa" and "L-SHAPED SOFA" stay whole names. */
+export function splitCode(name: string): { code: string; name: string } {
+  const m = /^([A-Z0-9]+(?:[-/][A-Z0-9]+)*[-/][A-Z]*\d[A-Z0-9]*)\s+(\S.*)$/.exec(name.trim())
+  return m ? { code: m[1], name: m[2] } : { code: '', name: name.trim() }
+}
+
+/** The remarks as list items: one per line or per ";", each starting with a capital. Nothing is reworded. */
+export const specItems = (spec: string | null | undefined): string[] =>
+  (spec ?? '').split(/[;\n]+/).map(x => x.trim()).filter(Boolean).map(x => x.charAt(0).toUpperCase() + x.slice(1))
+
+/** Characters of a product name that fit one line beside the three number columns; capitals count 1.3. The name is set at 2.5 units in a
+ *  column 33 units wide. MEASURED in the A4 render of 5 Dec 2026 and kept generous. */
+export const NAME_LINE_CHARS = 24
+export const nameLines = (name: string): number => Math.max(1, Math.ceil((name.length + 0.3 * (name.match(/[A-Z]/g) || []).length) / NAME_LINE_CHARS))
+/** Characters to a line of: one of the two list columns (MEASURED 5 Dec 2026: a 45-character item is 86% of the column, so about 50 fit),
+ *  the facts line, the note band. */
+export const SPEC_LINE_CHARS = 47
+const FACT_LINE_CHARS = 84, NOTE_LINE_CHARS = 76
+const textLines = (t: string, chars: number) => t.split('\n').reduce((k, x) => k + (x.trim() ? Math.ceil(x.length / chars) : 0), 0)
+/** The lines of the two-column list: the columns are balanced, and an item is never cut in two. */
+export function listLines(items: readonly string[]): number {
+  const each = items.map(x => Math.ceil(x.length / SPEC_LINE_CHARS))
+  if (each.length < 2) return each[0] ?? 0
+  let best = Infinity, left = 0
+  const all = each.reduce((t, n) => t + n, 0)
+  for (const n of each) { left += n; best = Math.min(best, Math.max(left, all - left)) }
+  return best
+}
+/** The square picture's side; with the row's padding it is the least a row with a picture takes. */
+export const THUMB_UNITS = 14
+// measured (5 Dec 2026): padding and rule 4.1, the code line 2.2, a name line 2.8, the rule over the details 2.6, a facts line 2.05 (+0.9 under them),
+// a list line 1.92, the note band 2 around its lines. Rows drawn 26.1, 31.9 and 20.5 units tall are planned as 26.25, 32.0 and 20.5.
+const ROW_PAD = 4.1, CODE_LINE = 2.2, NAME_LINE = 2.8, BODY_PAD = 2.6, FACT_LINE = 2.05, FACT_GAP = 0.9, SPEC_LINE = 1.92, NOTE_PAD = 2
+
+/** A product block: the taller of its picture and its words. `perUnit`: it also prints "2 per room × 40 rooms". */
 export const lineUnits = (l: QuoteLine, perUnit = false): number => {
-  const words = nameLines(l.name) * NAME_LINE + SPEC_LINE * (
-    (l.size_text ? Math.ceil((l.size_text.length * 1.6 + 6) / SPEC_LINE_CHARS) : 0) + specLines(l.material) + specLines(l.spec)
-    + specLines(l.client_note ? `Note: ${l.client_note}` : '') + (perUnit ? 1 : 0) + (l.is_optional ? 1 : 0))
+  const { code, name } = splitCode(l.name)
+  const facts = (l.size_text ? l.size_text.length * 1.6 + 12 : 0) + (l.material ? l.material.length + 12 : 0) + (perUnit ? 34 : 0)
+  const list = listLines(specItems(l.spec)), note = textLines(l.client_note ?? '', NOTE_LINE_CHARS)
+  const body = (facts ? Math.ceil(facts / FACT_LINE_CHARS) * FACT_LINE + FACT_GAP : 0) + list * SPEC_LINE + (note ? note * SPEC_LINE + NOTE_PAD : 0) + (l.is_optional ? SPEC_LINE : 0)
+  const words = (code ? CODE_LINE : 0) + nameLines(name) * NAME_LINE + (body ? BODY_PAD + body : 0)
   return ROW_PAD + Math.max(l.image_path ? THUMB_UNITS : 0, words)
 }
 export const GROUP_UNITS = 6.4
 export type TableRow = { kind: 'group'; area: QuoteArea; continued?: boolean } | { kind: 'line'; line: QuoteLine; area: QuoteArea | null }
 export type TablePage = { rows: TableRow[]; summary: boolean }
 /** Room for rows on the first page (under its headline) and on the pages after it, with the column heads taken off. MEASURED in the
- * real A4 render (18 Nov 2026): 107.5 and 114.4 units; about 3 are kept in reserve. A picture row measured 12.7, one with two lines of remarks 14.5. */
-export const TABLE_FIRST_UNITS = 105
-export const TABLE_NEXT_UNITS = 112
+ * real A4 render (18 Nov 2026, the same on 5 Dec 2026): 107.5 and 114.4 units; 2 are kept in reserve. */
+export const TABLE_FIRST_UNITS = 105.5
+export const TABLE_NEXT_UNITS = 112.4
 const perUnitOf = (l: QuoteLine, a: QuoteArea | null) => l.qty_mode === 'per_unit' && !!a && a.multiplier > 1
 export const rowUnits = (r: TableRow): number => r.kind === 'group' ? GROUP_UNITS : lineUnits(r.line, perUnitOf(r.line, r.area))
 

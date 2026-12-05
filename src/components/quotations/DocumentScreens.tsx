@@ -10,8 +10,11 @@ import { useQuotations } from '@/hooks/useQuotations'
 import { createClient } from '@/lib/supabase/client'
 import { errorText, fetchPaymentDetails, fetchPublic, fetchPictureMark, fetchQuotation, pictureMarkKey, pictureSrc, quotationKeys } from '@/lib/quotations/api'
 import { documentFileName } from '@/lib/quotations/documentPlan'
+import { hasSheet, sheetName } from '@/lib/quotations/costingDoc'
+import type { QuoteLine } from '@/lib/quotations/math'
 import { fetchVersions, issuedAt } from '@/lib/quotations/versions'
-import { QuotationDocument } from './QuotationDocument'
+import { QuotationDocument, type DocData } from './QuotationDocument'
+import { CostingDocument } from './CostingDocument'
 import { MyDetailsDialog, MyDetailsReminder } from './MyDetails'
 import p from './screens.module.css'
 
@@ -22,11 +25,15 @@ import p from './screens.module.css'
 // document.module.css): one design to keep, an exact match with the screen. The file takes the page title, so it is set to
 // the quotation number and project while the dialog is open. The fonts and pictures are waited for first, or the PDF would
 // be made from fallback type and empty frames.
+//
+// Since 5 Dec 2026 there are two PDFs: the quotation, and the fabric and packing sheet drawn under it (CostingDocument.tsx). Both are
+// on the page; a download marks <html> with the one it wants and the print stylesheet hides the other (plain Ctrl+P prints the quotation).
 
-async function savePdf(fileName: string) {
+async function savePdf(fileName: string, sheet = false) {
   const old = document.title
   document.title = fileName
-  window.addEventListener('afterprint', () => { document.title = old }, { once: true })
+  if (sheet) document.documentElement.dataset.printDoc = 'sheet'
+  window.addEventListener('afterprint', () => { document.title = old; delete document.documentElement.dataset.printDoc }, { once: true })
   try {
     await document.fonts?.ready
     // the pictures below the first screen are lazy: ask for all of them now, and give them 20 s at most
@@ -37,13 +44,16 @@ async function savePdf(fileName: string) {
   window.print()
 }
 
-function Bar({ back, fileName }: { back?: React.ReactNode; fileName: string }) {
+/** `lines`: a quotation with fabric and packing prices, or with choices, has a second PDF and so a second button. */
+function Bar({ back, fileName, lines }: { back?: React.ReactNode; fileName: string; lines: readonly QuoteLine[] }) {
+  const second = hasSheet(lines) ? sheetName(lines) : ''
   return (
     <div className={p.bar}>
       {back}
       <span style={{ flex: 1 }} />
       <span className={p.barHint}>In the print window: Save as PDF, Margins None, Headers and footers off</span>
-      <button className={p.btn} onClick={() => void savePdf(fileName)}><Download size={15} aria-hidden /> Download PDF</button>
+      <button className={p.btn} onClick={() => void savePdf(fileName)}><Download size={15} aria-hidden /> {second ? 'Download quotation PDF' : 'Download PDF'}</button>
+      {second ? <button className={p.btn} onClick={() => void savePdf(`${fileName} ${second}`, true)}><Download size={15} aria-hidden /> Download {second} PDF</button> : null}
     </div>
   )
 }
@@ -64,24 +74,27 @@ export function PrintScreen() {
   const x = q.data
   // the salesperson who owns it fills in, or changes, the details it prints (20270801000000)
   const mine = !!profile?.id && profile.id === x.owner_id
+  const pictureUrl = (path: string) => pictureSrc(supabase, path, { markOn: mq.data !== false, quotationId: id })
+  const doc: DocData = {
+    quote_no: x.quote_no, issued_at: issuedAt(vq.data, x.sent_at, x.created_at), valid_days: x.header.valid_days, client_name: x.header.client_name,
+    project_name: x.header.project_name || null, contact_name: x.header.contact_name || null, salesperson: x.owner_display_name ?? x.owner_name, salesperson_title: x.owner_title,
+    company_name: x.header.company_name || null, client_gstin: x.header.client_gstin || null, dimension_unit: x.header.dimension_unit,
+    project_type: x.header.project_type || null, seats: x.header.seats, lead_time_weeks: x.header.lead_time_weeks,
+    salesperson_phone: x.owner_phone, salesperson_email: x.owner_email,
+    gst_mode: x.header.gst_mode, discount_pct: x.header.discount_pct, fabric_amount: x.header.fabric_amount,
+    packing_amount: x.header.packing_amount, transport_note: x.header.transport_note || null, notes: x.header.notes || null,
+    areas: x.areas, lines: x.lines,
+  }
   return (
     <div className={p.page}>
-      <Bar fileName={documentFileName(x.quote_no, x.header.project_name, x.header.client_name)} back={<>
+      <Bar lines={x.lines} fileName={documentFileName(x.quote_no, x.header.project_name, x.header.client_name)} back={<>
         <Link className={p.btn} href={`/quotations/${id}`}><ArrowLeft size={15} aria-hidden /> Back to the quotation</Link>
         {mine && <button className={p.btn} onClick={() => setDetails(true)}><UserRound size={15} aria-hidden /> My details</button>}
       </>} />
       {mine && !x.owner_card_saved && <div className={p.bar}><div style={{ flex: 1 }}><MyDetailsReminder supabase={supabase} /></div></div>}
       {details && <MyDetailsDialog supabase={supabase} onClose={() => setDetails(false)} />}
-      <QuotationDocument payment={pq.data} pictureUrl={path => pictureSrc(supabase, path, { markOn: mq.data !== false, quotationId: id })} doc={{
-        quote_no: x.quote_no, issued_at: issuedAt(vq.data, x.sent_at, x.created_at), valid_days: x.header.valid_days, client_name: x.header.client_name,
-        project_name: x.header.project_name || null, contact_name: x.header.contact_name || null, salesperson: x.owner_display_name ?? x.owner_name, salesperson_title: x.owner_title,
-        company_name: x.header.company_name || null, client_gstin: x.header.client_gstin || null, dimension_unit: x.header.dimension_unit,
-        project_type: x.header.project_type || null, seats: x.header.seats, lead_time_weeks: x.header.lead_time_weeks,
-        salesperson_phone: x.owner_phone, salesperson_email: x.owner_email,
-        gst_mode: x.header.gst_mode, discount_pct: x.header.discount_pct, fabric_amount: x.header.fabric_amount,
-        packing_amount: x.header.packing_amount, transport_note: x.header.transport_note || null, notes: x.header.notes || null,
-        areas: x.areas, lines: x.lines,
-      }} />
+      <QuotationDocument payment={pq.data} pictureUrl={pictureUrl} doc={doc} />
+      <CostingDocument pictureUrl={pictureUrl} doc={doc} />
     </div>
   )
 }
@@ -102,8 +115,9 @@ export function PublicScreen() {
   }
   return (
     <div className={p.page}>
-      <Bar fileName={documentFileName(q.data.quote_no, q.data.project_name, q.data.client_name)} />
+      <Bar lines={q.data.lines} fileName={documentFileName(q.data.quote_no, q.data.project_name, q.data.client_name)} />
       <QuotationDocument doc={q.data} payment={pq.data} pictureUrl={path => pictureSrc(supabase, path, { token })} />
+      <CostingDocument doc={q.data} pictureUrl={path => pictureSrc(supabase, path, { token })} />
       <p className={p.privacy}>Opening this link is recorded so your Best of Exports contact knows it reached you.</p>
     </div>
   )

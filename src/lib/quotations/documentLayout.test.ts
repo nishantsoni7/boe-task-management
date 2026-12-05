@@ -23,8 +23,8 @@ const row = (over: Partial<QuoteLine> = {}) => line(1, 'a', { name: 'Bedside tab
 describe('the one product table, as measured (18 Nov 2026)', () => {
   test('a row is never planned shorter than the browser drew it', () => {
     const per = { kind: 'line', area: area('a', 40) } as const
-    assert.ok(rowUnits({ ...per, line: row() }) >= 12.72, 'a picture row, size, material, "1 per room"')
-    assert.ok(rowUnits({ ...per, line: row({ name: 'King bed with cane headboard', spec: SPEC80 }) }) >= 14.51, 'with two lines of remarks')
+    assert.ok(rowUnits({ ...per, line: row() }) >= 18.1, 'a picture row is its 14-unit picture and 4.1 of padding (5 Dec 2026)')
+    assert.ok(rowUnits({ ...per, line: row({ name: 'King bed with cane headboard', spec: SPEC80 }) }) >= 18.1, 'with two lines of remarks')
     assert.ok(rowUnits({ ...per, line: row({ image_path: null }) }) >= 10.9, 'the same row with no picture')
     assert.ok(rowUnits({ kind: 'group', area: area('a', 40) }) >= 6.37, 'a room-type heading')
   })
@@ -33,15 +33,33 @@ describe('the one product table, as measured (18 Nov 2026)', () => {
     assert.ok(TABLE_NEXT_UNITS <= 114.4 - 2)
     assert.ok(summaryUnits(5) >= 51.3, 'the totals with five lines above the grand total measured 51.3')
   })
-  test('a product name wraps where the browser wrapped it: 53 characters take two lines, 28 take one', () => {
-    assert.equal(nameLines('Hand-carved Sheesham wood sofa three seater with arms'), 2)
-    assert.equal(nameLines('King bed with cane headboard'), 1)
+  // Since 5 Dec 2026 the name is set larger (2.5 units) in a 33-unit column beside the three numbers, so it wraps sooner than in the old table.
+  test('a product name wraps where the browser wrapped it: 53 characters take three lines, 28 take two, 13 take one', () => {
+    assert.equal(nameLines('Hand-carved Sheesham wood sofa three seater with arms'), 3)
+    assert.equal(nameLines('King bed with cane headboard'), 2)
+    assert.equal(nameLines('Bedside table'), 1)
     assert.equal(nameLines(''), 1)
   })
-  test('on a live quotation (18 Nov 2026) every name is planned with exactly the lines the browser drew', () => {
-    // [characters, capitals, lines drawn] in a 41.4-unit product column
-    const live: [number, number, number][] = [[13, 12, 1], [17, 15, 1], [24, 22, 1], [25, 1, 1], [37, 4, 1], [50, 7, 2], [56, 8, 2], [58, 8, 2], [62, 9, 2], [160, 16, 4]]
-    for (const [len, caps, drawn] of live) assert.equal(nameLines('A'.repeat(caps) + 'a'.repeat(len - caps)), drawn, `${len} characters`)
+  test('in the render of 5 Dec 2026 no name is planned with fewer lines than the browser drew, and never more than one too many', () => {
+    const drawn: [string, number][] = [
+      ['King bed with cane headboard', 2], ['Hand-carved Sheesham wood sofa three seater with arms', 3], ['Bedside table', 1], ['Three seater sofa with arms', 1],
+      ['Dining chair with cane back and arms', 2], ['BOOTH SOFA FOUR FOOT', 1], ['LOUNGE CHAIR WITH OTTOMAN SET', 2], ['Coffee table round 36 inch marble top', 2],
+      ['Sheesham wood writing desk with two drawers and a leather top inlay', 3], ['Bar stool high back upholstered seat with brass foot rest ring detail', 3], ['Wardrobe', 1],
+    ]
+    for (const [name, lines] of drawn) { assert.ok(nameLines(name) >= lines, name); assert.ok(nameLines(name) <= lines + 1, name) }
+  })
+  test('the owner\'s four products of 5 Dec 2026 are planned as tall as they were drawn (26.2, 26.2, 31.97 and 20.44), and fit one first page', () => {
+    const SOFA = 'Seat height 18 inches; total height 39 inches, including 4-inch legs; back height shown 35 inches plus 4-inch legs; seat/cushion depth 24 inches; base dimension shown 22 inches; cushion Sula 102; tapered seat profile; metal legs'
+    const fixed = (over: Partial<QuoteLine>) => line(1, null, { qty_mode: 'fixed', ...over })
+    const four = [
+      fixed({ name: '195-BE008 Booth Sofa', size_text: '48 × 24 inches (length × depth)', material: '', spec: SOFA, client_note: '4-Foot Booth Sofa' }),
+      fixed({ name: '195-BE007 Booth Sofa', size_text: '72 × 24 inches (length × depth)', material: '', spec: SOFA, client_note: '6-Foot Booth Sofa' }),
+      fixed({ name: '195-BE002 Chair', size_text: '', material: 'Acacia wood', client_note: 'Special Chair; WE NEED THIS MODEL', spec: 'Seating height 18 inches; cane on one side; cushion Sula 117 green\nClient wants: Acacia wood armchair with carved arm rest pillars, cane on one side of the back, and green Sula 117 cushion, seat height 18 inches.; arm rest pillars: simple arm rest pillars → carving pillars; cane: cane on one side' }),
+      fixed({ name: '195-BE001 Chair', size_text: 'Seating height 18 inches', material: 'Acacia wood', spec: 'Cushion: Sula 117 – green colour', client_note: 'WE NEED THIS MODEL' }),
+    ]
+    const planned = four.map(l => rowUnits({ kind: 'line', line: l, area: null }))
+    ;[26.2, 26.2, 31.97, 20.44].forEach((drawn, i) => { assert.ok(planned[i] >= drawn, `row ${i}: ${planned[i]}`); assert.ok(planned[i] <= drawn + 0.5, `row ${i} is not padded: ${planned[i]}`) })
+    assert.ok(planned.reduce((t, n) => t + n, 0) <= TABLE_FIRST_UNITS, 'all four on the first page, as in the approved mockup')
   })
 })
 

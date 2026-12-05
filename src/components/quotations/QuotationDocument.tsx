@@ -8,11 +8,11 @@ import { computeTotals, formatDateIN, sizeInInches, sizeWithUnit, toDimensionUni
 import { CLOSING, EXPECTATIONS, EXPECTATIONS_TITLE, TERMS } from '@/lib/quotations/terms'
 import {
   ADDRESS, ADVANCE_PCT, PROOF, WEBSITE, WORKSHOP_LINE, capitalised, compactAmount, countsSeats, groupsOf, numberInWords,
-  noteLinesOf, planTablePages, planTermsPages, roomsOf, rupeesInWords, summaryUnits, toProjectType,
+  noteLinesOf, planTablePages, planTermsPages, roomsOf, rupeesInWords, specItems, splitCode, summaryUnits, toProjectType,
   type TableRow,
 } from '@/lib/quotations/documentPlan'
 import { WORK_PULL, workSetFor } from '@/lib/quotations/documentWork'
-import { cellChoices, choiceColumns, choiceRowsOf, choiceWords, choicesIntro, lineCostWords, planChoicePages, sourceText, statusText } from '@/lib/quotations/choicesDoc'
+import { hasCostingSheet } from '@/lib/quotations/costingDoc'
 import type { PaymentDetails } from '@/lib/quotations/api'
 import d from './document.module.css'
 import { Pic } from './Pic'
@@ -22,6 +22,8 @@ import { Pic } from './Pic'
 // plan (which rows go on which page) is decided in src/lib/quotations/documentPlan.ts so a screen and a PDF show the
 // same pages. Since 18 Nov 2026 the products and their prices are ONE table (picture, product, qty, rate, amount), not
 // picture pages followed by price pages, and the salesperson's details are the ones they filled in themselves. Client-safe by construction: it is given no internal notes, cost, client phone or e-mail.
+// Since 5 Dec 2026 a product is a block (square picture, code over the name, the numbers on the name's line, the details as a list) and the
+// client's choices with the fabric and packing prices per piece are a second PDF (CostingDocument.tsx): here only the two totals stay.
 // The Finish of a product is never printed (owner, 13 Nov 2026).
 
 export type DocData = {
@@ -57,7 +59,7 @@ export type DocData = {
 
 // The inches line is only for sizes written with their own unit in an inches quotation (6'0" × 6'6" → 72 × 78 in).
 const inches = (t: string, unit: DimensionUnit) => { const v = unit === 'in' ? sizeInInches(t) : null; return v ? `${v.join(' × ')} in` : '' }
-const pad2 = (n: number) => String(n).padStart(2, '0')
+export const pad2 = (n: number) => String(n).padStart(2, '0')
 const firstName = (n: string | null) => (n ?? '').trim().split(/\s+/)[0] || 'us'
 const singular = (w: string) => w.replace(/s$/i, '') || w
 const areaTitle = (a: QuoteArea) => `${a.name}${a.style ? ` · ${a.style}` : ''}${a.multiplier > 1 ? ` × ${a.multiplier} ${a.unit_label}` : ''}`
@@ -86,7 +88,7 @@ function Person({ name, title, phone, email, lead }: { name: string | null; titl
 }
 
 /** One A4 page of the document body: the kicker line, an optional headline, the content, the footer with its number. */
-function Page({ n, section, kicker, title, children, cls }: { n: number; section: string; kicker: string; title?: ReactNode; children: ReactNode; cls?: string }) {
+export function Page({ n, section, kicker, title, children, cls }: { n: number; section: string; kicker: string; title?: ReactNode; children: ReactNode; cls?: string }) {
   return (
     <section className={d.sheet} aria-label={section}>
       <div className={`${d.pg} ${cls ?? ''}`}>
@@ -138,10 +140,8 @@ export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; 
   // the notes (what is included and what is not) print right under the total, where the client reads the price
   const hasNotes = !!(doc.notes || doc.transport_note)
   const tablePages = planTablePages(groups, summaryUnits(sumRows, hasNotes ? noteLinesOf(doc.notes, doc.transport_note) : 0))
-  // the client's choices: one table, a row per product that has any, a column per choice the document uses; none, no page (20270809000000, 20270828000000)
-  const choiceRows = choiceRowsOf(doc.areas, doc.lines)
-  const choiceCols = choiceColumns(doc.lines)
-  const choicePages = choiceRows.length ? planChoicePages(choiceRows, choiceCols) : []
+  // the fabric and packing prices per piece are worked out in the second PDF; the two totals here point to it
+  const worked = hasCostingSheet(doc.lines) ? <small className={d.spoint}>worked out in the Fabric and packing sheet</small> : null
   const termPages = planTermsPages([{ heading: EXPECTATIONS_TITLE, items: EXPECTATIONS }, { heading: 'Terms and Conditions', items: TERMS }])
   const work = workSetFor(type)
   const title = doc.project_name || doc.client_name
@@ -153,8 +153,6 @@ export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; 
   const nGlance = ++n, nWork = ++n
   const firstTable = n + 1
   n += tablePages.length
-  const firstChoice = n + 1
-  n += choicePages.length
   const nTerms = ++n
   const firstAnnex = n + 1
 
@@ -194,24 +192,31 @@ export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; 
     const size = l.size_text ? sizeWithUnit(l.size_text, unit) : ''
     const inch = l.size_text ? inches(l.size_text, unit) : ''
     const amount = l.unit_price === null ? '—' : formatINR(t.lineTotal[l.key] ?? 0)
+    const { code, name } = splitCode(l.name)
+    const items = specItems(l.spec)
+    const body = !!(size || l.material || per || items.length || l.client_note || l.is_optional)
     return (
       <tr key={l.key} className={l.is_optional ? d.optRow : undefined}>
         {/* a product with no picture leaves the cell empty: no empty frame */}
         <td className={d.thumb}>{l.image_path ? <div className={d.tb}><Pic src={pictureUrl(l.image_path)} alt={l.name} lazy /></div> : null}</td>
-        <td>
-          <b className={d.pname}>{l.name}</b>
-          <span className={d.pspec}>
-            {size ? <span className={d.num}>{size}{inch ? ` (${inch})` : ''}</span> : null}
-            {l.material ? <span>{l.material}</span> : null}
-            {l.spec ? <span className={d.remarks}>{l.spec}</span> : null}
-            {l.client_note ? <span className={d.remarks}>Note: {l.client_note}</span> : null}
-            {per ? <span>{per}</span> : null}
-            {l.is_optional ? <span className={d.opt}>Optional, not in the total</span> : null}
-          </span>
-        </td>
+        <td className={d.ptitle}>{code ? <span className={d.pcode}>{code}</span> : null}<b className={d.pname}>{name}</b></td>
         <td className={d.r}>{q.toLocaleString('en-IN')}</td>
         <td className={d.r}>{l.unit_price === null ? '—' : formatINR(l.unit_price)}</td>
-        <td className={d.r}>{l.is_optional && l.unit_price !== null ? `(${amount})` : amount}</td>
+        <td className={`${d.r} ${d.amt}`}>{l.is_optional && l.unit_price !== null ? `(${amount})` : amount}</td>
+        {body ? (
+          <td className={d.pbody}>
+            {size || l.material || per ? (
+              <p className={d.pfacts}>
+                {size ? <span className={d.num}><i>Size</i>{size}{inch ? <small>({inch})</small> : null}</span> : null}
+                {l.material ? <span><i>Material</i>{l.material}</span> : null}
+                {per ? <span><i>Quantity</i>{per}</span> : null}
+              </p>
+            ) : null}
+            {items.length ? <ul className={d.plist}>{items.map((x, i) => <li key={i}>{x}</li>)}</ul> : null}
+            {l.client_note ? <p className={d.pnote}><i>Note</i><span>{l.client_note}</span></p> : null}
+            {l.is_optional ? <span className={d.opt}>Optional, not in the total</span> : null}
+          </td>
+        ) : null}
       </tr>
     )
   }
@@ -301,8 +306,8 @@ export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; 
               <table className={`${d.tbl} ${d.sum}`}><tbody>
                 <tr className={d.subr}><td colSpan={3}>Subtotal</td><td className={d.r}>{formatINR(t.subtotal)}</td></tr>
                 {t.discount > 0 && <tr className={d.subr}><td colSpan={3}>Discount {doc.discount_pct}%</td><td className={d.r}>− {formatINR(t.discount)}</td></tr>}
-                {doc.fabric_amount > 0 && <tr className={d.subr}><td colSpan={3}>Fabric</td><td className={d.r}>{formatINR(doc.fabric_amount)}</td></tr>}
-                {doc.packing_amount > 0 && <tr className={d.subr}><td colSpan={3}>Packing</td><td className={d.r}>{formatINR(doc.packing_amount)}</td></tr>}
+                {doc.fabric_amount > 0 && <tr className={d.subr}><td colSpan={3}>Fabric{worked}</td><td className={d.r}>{formatINR(doc.fabric_amount)}</td></tr>}
+                {doc.packing_amount > 0 && <tr className={d.subr}><td colSpan={3}>Packing{worked}</td><td className={d.r}>{formatINR(doc.packing_amount)}</td></tr>}
                 {(t.discount > 0 || doc.fabric_amount > 0 || doc.packing_amount > 0) && <tr className={d.subr}><td colSpan={3}>Taxable value</td><td className={d.r}>{formatINR(t.taxable)}</td></tr>}
                 {t.gst.map(r => <tr key={r.rate} className={d.subr}><td colSpan={3}>GST @{r.rate}%</td><td className={d.r}>{formatINR(r.gst)}</td></tr>)}
                 <tr className={d.tot}><td colSpan={3}>Grand total</td><td className={d.r}>{formatINR(t.grand)}</td></tr>
@@ -317,46 +322,6 @@ export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; 
                 <div><b>On site</b>Delivered to you</div>
               </div>
             </>
-          ) : null}
-        </Page>
-      ))}
-
-      {/* ── the client's choices, one table (only when a product has any) ── */}
-      {choicePages.map((rows, ci) => (
-        <Page key={`c${ci}`} n={firstChoice + ci} section="Client choices" kicker="Client choices" title={ci === 0 ? 'What you chose, and what is still open.' : undefined}>
-          {ci === 0 ? <p className={d.chIntro}>{choicesIntro(doc.lines)}</p> : null}
-          <table className={`${d.tbl} ${d.chtbl}`}>
-            <thead><tr><th>Product</th>{choiceCols.map(col => <th key={col.id}>{col.label}</th>)}</tr></thead>
-            <tbody>{rows.map(r => (
-              <tr key={r.line.key}>
-                <td className={d.chProd} data-label="Product"><b className={d.pname}>{r.line.name}</b><small>{[r.area?.name, r.line.is_optional ? 'Optional' : ''].filter(Boolean).join(' · ')}</small>{lineCostWords(r.line).packing ? <small>{lineCostWords(r.line).packing}</small> : null}</td>
-                {choiceCols.map(col => {
-                  const items = cellChoices(r.line, col, choiceCols)
-                  const fabric = col.id === 'fabric' ? lineCostWords(r.line).fabric : ''
-                  if (!items.length) return <td key={col.id} data-label={col.label} className={d.chNone}>{fabric ? <span>{fabric}</span> : <span>Not used</span>}</td>
-                  return (
-                    <td key={col.id} data-label={col.label}>
-                      {items.map(({ label, c }, n) => (
-                        <div key={n} className={n ? d.chMore : undefined}>
-                          {col.other ? <span className={d.chSrc}>{label}</span> : null}
-                          {c.photo ? <div className={d.chSw}><Pic src={pictureUrl(c.photo)} alt={`${label} swatch for ${r.line.name}`} lazy /></div> : null}
-                          {choiceWords(c).map((w, i) => i === 0 ? <b key={i} className={d.chName}>{w}</b> : <span key={i} className={d.chWord}>{w}</span>)}
-                          {n === 0 && fabric ? <span className={d.chWord}>{fabric}</span> : null}
-                          <span className={d.chSrc}>{sourceText(c)}</span>
-                          <span className={`${d.chChip} ${c.status === 'confirmed' ? d.chOk : d.chWait}`}>{statusText(c)}</span>
-                        </div>
-                      ))}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}</tbody>
-          </table>
-          {ci === choicePages.length - 1 ? (
-            <div className={d.chSign}>
-              <div><span>For the client: name, date and signature</span></div>
-              <div><span>For Best of Exports: name and date</span></div>
-            </div>
           ) : null}
         </Page>
       ))}
