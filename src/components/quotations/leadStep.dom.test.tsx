@@ -29,12 +29,12 @@ function fake(makers: Array<{ id: string; full_name: string }> = []) {
 
 const mounted: Array<{ unmount: () => void }> = []
 afterEach(() => { for (const m of mounted.splice(0)) m.unmount() })
-function ui(sb: ReturnType<typeof fake>, o: { canAssign?: boolean; askSent?: boolean; onPick?: (c: StartChoice) => Promise<void> } = {}) {
+function ui(sb: ReturnType<typeof fake>, o: { canAssign?: boolean; askSent?: boolean; onPick?: (c: StartChoice) => Promise<void>; alt?: { label: string; onPick: (c: StartChoice) => Promise<void> }; hint?: string } = {}) {
   const picks: StartChoice[] = []
   const m = mount(createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }) },
     createElement(LeadStep, {
       supabase: sb.client as never, userId: 'u-me', canAssign: o.canAssign ?? false, askSent: o.askSent, title: 'New quotation', action: 'Start quotation',
-      onClose: () => {}, onPick: o.onPick ?? (async c => { picks.push(c) }),
+      alt: o.alt, hint: o.hint, onClose: () => {}, onPick: o.onPick ?? (async c => { picks.push(c) }),
     })))
   mounted.push(m)
   return { u: m, picks }
@@ -86,6 +86,25 @@ describe('New quotation: choose the lead', () => {
     u.click(u.button(/Babylon Resort/)); await u.settle()
     u.click(u.button('Start quotation')); await ready(u)
     assert.match(u.text(), /marked Dead/); assert.equal(u.button('Start quotation').disabled, false)
+  })
+})
+
+describe('New quotation reads the client\'s message or file first (6 Dec 2026)', () => {
+  test('the hint is on top; the second button waits for a lead and hands it to its own step', async () => {
+    const alts: StartChoice[] = []
+    const { u, picks } = ui(fake(), { hint: 'Has the client sent a message, photos or a file?', alt: { label: 'Start empty', onPick: async c => { alts.push(c) } } }); await ready(u)
+    assert.match(u.text(), /Has the client sent a message/)
+    assert.equal(u.button('Start empty').disabled, true)
+    u.click(u.button(/Babylon Resort/)); await u.settle()
+    u.click(u.button('Start empty')); await ready(u)
+    assert.equal(alts.length, 1); assert.equal(alts[0].lead.id, 'lead-1'); assert.equal(picks.length, 0)
+  })
+  test('the list screen: New quotation\'s main button opens the reader on the chosen lead, Start empty starts as before', () => {
+    const list = readFileSync('src/components/quotations/ListScreen.tsx', 'utf8')
+    assert.match(list, /title="New quotation" action="Read the client’s message or file"/)
+    assert.match(list, /onPick=\{async c => \{ setPicked\(c\); setFlow\('file'\); closeNew\(\) \}\} alt=\{\{ label: 'Start empty', onPick: begin \}\}/)
+    const builder = readFileSync('src/components/quotations/BuilderScreen.tsx', 'utf8')
+    assert.match(builder, /editable && profile && !lines\.some\(l => l\.name\.trim\(\)\) && \(\s*<div className=\{s\.notice\}>/)
   })
 })
 

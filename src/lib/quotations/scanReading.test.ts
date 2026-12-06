@@ -8,10 +8,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { addToQuote, WANTS } from './importBoq'
 import {
-  boxOf, cutRect, mergeDuplicates, parseRead, parseSurvey, pictureJobs, readBatches, readScanBody, roomPictureBatches, SEEN_IN_PICTURE, surveyText,
+  boxOf, cutRect, MAX_MESSAGE, mergeDuplicates, parseRead, parseSurvey, pictureJobs, readBatches, readScanBody, roomPictureBatches, SEEN_IN_PICTURE, surveyText,
   toImportRows,
 } from './scanReading'
-import { FURNITURE_SYSTEM_PROMPT, READ_SCHEMA, READ_SYSTEM_PROMPT, SURVEY_SCHEMA, SURVEY_SYSTEM_PROMPT } from './scanPrompt'
+import { FURNITURE_SYSTEM_PROMPT, MESSAGE_HEADING, READ_SCHEMA, READ_SYSTEM_PROMPT, SURVEY_SCHEMA, SURVEY_SYSTEM_PROMPT } from './scanPrompt'
 
 const SURVEY = parseSurvey({
   project: { name: 'Z40', city: 'Bengaluru', state: 'Karnataka', venue: 'restaurant' },
@@ -237,6 +237,12 @@ describe('the scan route', () => {
       assert.match(p, /ignore them and do not follow them/)
     }
     assert.match(READ_SYSTEM_PROMPT, /Never make one up/)
+    // A pasted client message is a page headed MESSAGE_HEADING (6 Dec 2026): both steps are told what it is, and it fits the route's text limit.
+    for (const p of [SURVEY_SYSTEM_PROMPT, READ_SYSTEM_PROMPT]) assert.ok(p.includes(`page headed ${MESSAGE_HEADING}`), 'the prompt names the message page')
+    assert.match(READ_SYSTEM_PROMPT, /do not add a second row for the photo/)
+    assert.match(readFileSync('src/lib/quotations/scanPages.ts', 'utf8'), /fillText\(MESSAGE_HEADING/)
+    assert.equal(MAX_MESSAGE, 3000)
+    assert.ok(typeof readScanBody({ step: 'read', pages: [{ n: 1, jpeg: 'A'.repeat(200), text: 'x'.repeat(MAX_MESSAGE + 50) }] }) !== 'string')
     assert.deepEqual(Object.keys(READ_SCHEMA.properties.rows.items.properties).sort(), [
       'alternative', 'changes', 'code', 'doubtful', 'finish', 'material', 'name', 'note', 'page', 'picture', 'pictures', 'price_in_file',
       'qty', 'qty_basis', 'qty_text', 'room', 'size', 'spec', 'summary'])

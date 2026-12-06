@@ -42,7 +42,8 @@ export default function ListScreen() {
   const [filter, setFilter] = useState<StatusFilter>('open')
   const [q, setQ] = useState('')
   const [now] = useState(() => Date.now())
-  // Every quotation starts from a Sales lead (20 Nov 2026): "file" = choose the lead, then read the client's file (Excel, PDF, photo).
+  // Every quotation starts from a Sales lead (20 Nov 2026): "file" = choose the lead, then read the client's message or file
+  // (a pasted message, Excel, PDF, photo). New quotation offers the same reading first (6 Dec 2026), "Start empty" beside it.
   const [flow, setFlow] = useState<'file' | null>(null)
   const [picked, setPicked] = useState<StartChoice | null>(null)
   // The row whose bin was pressed (only rows the database marked may_delete have one).
@@ -82,7 +83,7 @@ export default function ListScreen() {
       title="Quotations" subtitle={listQ.isSuccess ? `${counts.open} open · ${formatINR(openValue)} before GST` : undefined}
       actions={access.create ? (
         <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className={s.btn} onClick={() => setFlow('file')} disabled={!profile}><FileUp size={16} aria-hidden /> Start from a client file</button>
+          <button className={s.btn} onClick={() => setFlow('file')} disabled={!profile}><FileUp size={16} aria-hidden /> From client&apos;s message or file</button>
           <button className={`${s.btn} ${s.btnPrimary}`} onClick={() => router.push('/quotations?new=1')}><Plus size={16} /> New quotation</button>
         </span>
       ) : undefined}
@@ -133,9 +134,13 @@ export default function ListScreen() {
         )}
       </div>
       {toDelete && <DeleteQuotationDialog supabase={supabase} target={toDelete} onClose={() => setToDelete(null)} onDeleted={() => setToDelete(null)} />}
-      {showNew && profile && <LeadStep supabase={supabase} userId={profile.id} canAssign={canAssign} title="New quotation" action="Start quotation" onClose={closeNew} onPick={begin} />}
+      {showNew && profile && !picked && (
+        <LeadStep supabase={supabase} userId={profile.id} canAssign={canAssign} title="New quotation" action="Read the client’s message or file" onClose={closeNew}
+          hint="Has the client sent a message, photos or a file? Choose the lead, then let BOE read it: the products, sizes and quantities fill in by themselves."
+          onPick={async c => { setPicked(c); setFlow('file'); closeNew() }} alt={{ label: 'Start empty', onPick: begin }} />
+      )}
       {flow === 'file' && profile && !picked && (
-        <LeadStep supabase={supabase} userId={profile.id} canAssign={canAssign} askSent={canAssign} title="Start from a client file" action="Choose the file"
+        <LeadStep supabase={supabase} userId={profile.id} canAssign={canAssign} askSent={canAssign} title="Start from the client’s message or file" action="Next"
           onClose={() => setFlow(null)} onPick={async c => { setPicked(c) }} />
       )}
       {flow === 'file' && profile && picked && (

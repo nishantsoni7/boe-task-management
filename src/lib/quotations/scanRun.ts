@@ -4,9 +4,9 @@
 
 import type { createClient } from '@/lib/supabase/client'
 import type { ImportRow } from './importBoq'
-import { base64Of, cutPictures, filePages, surveyJpeg, ScanFileError, type ScanPage } from './scanPages'
+import { base64Of, cutPictures, filePages, messagePage, surveyJpeg, ScanFileError, type ScanPage } from './scanPages'
 import {
-  MAX_SURVEY_PAGES, mergeDuplicates, parseRead, parseSurvey, pictureJobs, readBatches, roomPictureBatches, surveyText, toImportRows,
+  MAX_READ_PAGES, MAX_SURVEY_PAGES, mergeDuplicates, parseRead, parseSurvey, pictureJobs, readBatches, roomPictureBatches, surveyText, toImportRows,
   type ScanRow, type Survey,
 } from './scanReading'
 
@@ -35,7 +35,8 @@ async function post(token: string, body: unknown): Promise<unknown> {
 
 const pagesPayload = async (pages: readonly ScanPage[]) => Promise.all(pages.map(async p => ({ n: p.n, jpeg: await base64Of(p.jpeg), text: p.text || undefined })))
 
-export async function scanFiles(supabase: Supabase, files: readonly File[], onProgress: (p: ScanProgress) => void): Promise<ScanResult> {
+/** `message`: what the client typed (a WhatsApp message, an e-mail). It is read as page 1, with or without files. */
+export async function scanFiles(supabase: Supabase, files: readonly File[], onProgress: (p: ScanProgress) => void, message = ''): Promise<ScanResult> {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new ScanFileError('Your session ended. Sign in again, then read the file.')
   const token = session.access_token
@@ -44,7 +45,9 @@ export async function scanFiles(supabase: Supabase, files: readonly File[], onPr
   const pages: ScanPage[] = []
   const closers: (() => void)[] = []
   const close = () => closers.forEach(c => c())
+  const msgN = message ? 1 : 0
   try {
+    if (message) pages.push(await messagePage(message, 1))
     for (const f of files) {
       const got = await filePages(f, pages.length + 1, (d, t) => onProgress({ stage: 'pages', done: pages.length + d, total: Math.max(pages.length + t, 1) }))
       pages.push(...got.pages); closers.push(got.close)
@@ -64,7 +67,10 @@ export async function scanFiles(supabase: Supabase, files: readonly File[], onPr
   onProgress({ stage: 'survey', done: 1, total: 1 })
 
   // 3. The pages, in batches, a few at a time. A batch whose answer is cut short or times out is read again page by page.
-  const batches = readBatches(pages.length, survey)
+  // A message and its few photos are read in ONE call, so the reader can put each photo on the product the message names.
+  // shortcut: with more pages than one call takes, the message is read with the first batch only, so a photo in a later
+  // batch can repeat a product of the message. Upgrade: send the message with every batch.
+  const batches = msgN && pages.length <= MAX_READ_PAGES ? [pages.map(p => p.n)] : readBatches(pages.length, survey)
   const context = survey ? surveyText(survey) : ''
   const found: { at: number; rows: ScanRow[] }[] = []
   const failed: number[] = []
@@ -111,7 +117,11 @@ export async function scanFiles(supabase: Supabase, files: readonly File[], onPr
 
   // 4. One list in page order, duplicates merged; a product on a photo with no box of its own gets the whole photo.
   const rows = mergeDuplicates(found.sort((a, b) => a.at - b.at).flatMap(f => f.rows))
-  for (const r of rows) if (!r.picture && pages.find(p => p.n === r.page)?.photo) r.picture = { page: r.page, x: 0, y: 0, w: 100, h: 100 }
+  for (const r of rows) {
+    // The message page is only typed words: a box on it is never a picture.
+    if (msgN && r.picture?.page === msgN) r.picture = null
+    if (!r.picture && pages.find(p => p.n === r.page)?.photo) r.picture = { page: r.page, x: 0, y: 0, w: 100, h: 100 }
+  }
 
   // 5. The pictures, cut from the pages drawn large.
   const jobs = pictureJobs(rows)
@@ -122,8 +132,10 @@ export async function scanFiles(supabase: Supabase, files: readonly File[], onPr
   const failedNote = failed.length ? ` Page${failed.length > 1 ? 's' : ''} ${failed.sort((a, b) => a - b).join(', ')} could not be read: read the file again, or add those products by hand.` : ''
   const about = survey?.layout ? `${survey.layout} ` : ''
   const seenNote = rows.some(r => r.fromPicture) ? ' Rooms with no list were read from their pictures: those rows say "Seen in a room picture".' : ''
+  const filePagesN = pages.length - msgN
+  const read = [msgN ? 'the client’s message' : '', filePagesN ? `${filePagesN} page${filePagesN === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')
   const note = rows.length
-    ? `Read ${pages.length} page${pages.length === 1 ? '' : 's'}. ${about}Check every row against its page, especially the marked cells.${seenNote}${failedNote}`
-    : `No products were found in ${pages.length} page${pages.length === 1 ? '' : 's'}.${failedNote}`
+    ? `Read ${read}. ${about}Check every row against its page, especially the marked cells.${seenNote}${failedNote}`
+    : `No products were found in ${read}.${failedNote}`
   return { rows: toImportRows(rows, survey, pictureAt), pictures, note, pages, survey }
 }

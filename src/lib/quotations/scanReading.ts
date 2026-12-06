@@ -10,6 +10,8 @@ export const MAX_SURVEY_PAGES = 60
 export const MAX_READ_PAGES = 4
 const MAX_IMAGE_CHARS = 2_000_000 // base64 of one page, about 1.5 MB
 const MAX_TEXT = 3000
+/** The longest pasted client message that is read: it travels as its page's text, which the route cuts at MAX_TEXT. */
+export const MAX_MESSAGE = MAX_TEXT
 
 export type ScanPagePayload = { n: number; jpeg: string; text?: string }
 

@@ -4,7 +4,18 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { addToQuote, gridFromText, priceOf, qtyOf, readGrid, roomsOf, type Cell } from './importBoq'
-import { ImportError, pricedRows, readFailure, readPastedText, readSpreadsheet } from './importFile'
+import { ImportError, pastedIsTable, pricedRows, readFailure, readPastedText, readSpreadsheet } from './importFile'
+
+describe('pasted text: a table is read here, a message goes to the AI reader (6 Dec 2026)', () => {
+  test('rows copied from Excel with their headings are a table', () => {
+    assert.equal(pastedIsTable('Description\tSize\tQty\nKing bed\t6\'0" x 6\'6"\t56'), true)
+  })
+  test('the owner\'s WhatsApp example is a message, not a table', () => {
+    const msg = 'Big long table -- 12 nos \nWidth:70cm\nHeight:31cm\nLength:201cm\n\nSmall long table - 8 nos \nLength- 120 cm \nWidth - 70cm \nHeight - 31cm'
+    assert.equal(pastedIsTable(msg), false)
+    assert.equal(pastedIsTable('Need 20 dining chairs in teak, cane back, for our cafe in Jaipur'), false)
+  })
+})
 
 const BOQ: Cell[][] = [
   ['Example Resort – Typical Rooms BOQ'],

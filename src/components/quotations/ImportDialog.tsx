@@ -1,7 +1,8 @@
 'use client'
 
-// Read a client's requirement file into the quotation: choose one or more files (Excel, CSV, PDF, photos, PowerPoint), or
-// the files attached to the quotation request, or paste rows; check every row against its page (marked cells are the ones
+// Read a client's requirement into the quotation: paste what the client wrote (a WhatsApp message, an e-mail; 6 Dec 2026),
+// choose one or more files (Excel, CSV, PDF, photos, PowerPoint), or take the files attached to the quotation request; a
+// message and its photos are read together. Check every row against its page (marked cells are the ones
 // the reader was unsure of); then add the kept rows. Nothing is saved until the builder's own Save (or, when starting a
 // quotation from a file, until "Start quotation"). A BOE PI's prices come across from Excel; a client's file brings none:
 // a price printed in it goes to the Internal note only.
@@ -11,10 +12,10 @@ import { FileUp } from 'lucide-react'
 import type { createClient } from '@/lib/supabase/client'
 import { uploadPicture } from '@/lib/quotations/api'
 import { addToQuote, priceOf, type ImportField, type ImportRow } from '@/lib/quotations/importBoq'
-import { IMPORT_ACCEPT, readFailure, readImportFiles, readPastedText, type ImportResult } from '@/lib/quotations/importFile'
+import { IMPORT_ACCEPT, pastedIsTable, readFailure, readImportFiles, readPastedText, type ImportResult } from '@/lib/quotations/importFile'
 import { MAX_LINE_REFS, SUPPLY_STATES, type LineRef, type QuoteArea, type QuoteLine } from '@/lib/quotations/math'
 import type { ScanProgress } from '@/lib/quotations/scanRun'
-import type { Survey } from '@/lib/quotations/scanReading'
+import { MAX_MESSAGE, type Survey } from '@/lib/quotations/scanReading'
 import { resolveAttachmentPath, signAttachmentUrl } from '@/lib/tasks/attachmentStorage'
 import { Pic } from './Pic'
 import { REF_LABEL } from './ProductLine'
@@ -86,10 +87,13 @@ export function ImportDialog({ supabase, userId, areas, requestId, start, lead, 
     }))
     setViewPage(r.pages?.[0]?.n ?? null)
   }
+  // What is in the box goes to the reader with the files, unless it is a table copied from Excel (that is read here, free).
   const readFiles = async (files: File[]) => {
-    if (!files.length) return
+    const message = pastedIsTable(pasted) ? '' : pasted.trim()
+    if (!files.length && !message) return
+    if (message.length > MAX_MESSAGE) { setErr(`The message is too long to read in one go (${message.length} characters; the limit is ${MAX_MESSAGE}). Keep only the part that lists the products.`); return }
     setBusy('reading'); setErr(''); setReload(false); setProgress(null)
-    try { const r = await readImportFiles(supabase, files, setProgress); take(r, r.survey) }
+    try { const r = await readImportFiles(supabase, files, setProgress, message); take(r, r.survey) }
     catch (e) { const f = readFailure(e, 'Could not read the file.'); setErr(f.text); setReload(f.reload) }
     finally { setBusy(''); setProgress(null) }
   }
@@ -142,7 +146,7 @@ export function ImportDialog({ supabase, userId, areas, requestId, start, lead, 
   const pickFor = rows?.find(r => r.id === picking)
   const scanned = !!res?.pages?.length
   const pct = progress ? Math.round((progress.done / Math.max(1, progress.total)) * 100) : 0
-  const title = start ? 'Start from a client file' : 'Import client file'
+  const title = start ? 'Start from the client’s message or file' : 'Import client message or file'
 
   const dialogRef = useDialogFocus<HTMLDivElement>(() => { if (!(busy || res)) onClose() })
   return (
@@ -153,7 +157,14 @@ export function ImportDialog({ supabase, userId, areas, requestId, start, lead, 
         <div className={s.cardBody} style={{ display: 'grid', gap: 12 }}>
           {!rows && (
             <>
-              <div className={s.small}>Any file the client sent: a PDF (schedule, docket, drawings, presentation), photos, a PowerPoint, or Excel. Choose several at once if they came separately. Each page is turned into a picture on this device and read by the AI reader; the file itself is not kept. A BOE PI&apos;s prices come across from Excel; a client&apos;s file brings no prices.</div>
+              <div className={s.scanPool}>
+                <label className={s.field}><span><b>What the client wrote</b> (a WhatsApp message, an e-mail, or rows copied from Excel)</span>
+                  <textarea id="imp-paste" className={s.input} style={{ height: 'auto', padding: 8 }} rows={5} value={pasted} onChange={e => setPasted(e.target.value)} placeholder={'Big long table - 12 nos\nLength 201 cm, Width 70 cm, Height 31 cm'} disabled={!!busy} /></label>
+                <div className={s.small}>Photos came with it? Leave the message here and choose the photos below: they are read together.</div>
+                <button type="button" className={`${s.btn} ${pasted.trim() ? s.btnPrimary : ''}`} style={{ justifySelf: 'start' }} disabled={!!busy || !pasted.trim()}
+                  onClick={() => (pastedIsTable(pasted) ? take(readPastedText(pasted)) : void readFiles([]))}>Read the message</button>
+              </div>
+              <div className={s.small}>Or any file the client sent: a PDF (schedule, docket, drawings, presentation), photos, a PowerPoint, or Excel. Choose several at once if they came separately. Each page is turned into a picture on this device and read by the AI reader; nothing is kept. A BOE PI&apos;s prices come across from Excel; a client&apos;s file brings no prices.</div>
               {!!reqFiles?.length && (
                 <div className={s.scanPool}>
                   <b className={s.small}>Files attached to the quotation request</b>
@@ -161,7 +172,7 @@ export function ImportDialog({ supabase, userId, areas, requestId, start, lead, 
                   <button type="button" className={`${s.btn} ${s.btnPrimary}`} style={{ justifySelf: 'start' }} disabled={!!busy} onClick={readRequestFiles}>Read {reqFiles.length === 1 ? 'this file' : `these ${reqFiles.length} files`}</button>
                 </div>
               )}
-              <label className={`${s.btn} ${reqFiles?.length ? '' : s.btnPrimary}`} style={{ justifySelf: 'start', cursor: busy ? 'wait' : 'pointer' }}>
+              <label className={`${s.btn} ${reqFiles?.length || pasted.trim() ? '' : s.btnPrimary}`} style={{ justifySelf: 'start', cursor: busy ? 'wait' : 'pointer' }}>
                 <FileUp size={15} aria-hidden /> {busy === 'reading' ? 'Reading…' : 'Choose files (PDF, photos, PowerPoint, Excel)'}
                 <input type="file" multiple accept={IMPORT_ACCEPT} hidden disabled={!!busy} onChange={e => { void readFiles(Array.from(e.target.files ?? [])); e.target.value = '' }} />
               </label>
@@ -171,9 +182,6 @@ export function ImportDialog({ supabase, userId, areas, requestId, start, lead, 
                   <div className={s.scanBar}><span style={{ width: `${progress?.stage === 'survey' ? 50 : pct}%` }} /></div>
                 </div>
               )}
-              <label className={s.field}><span>…or paste rows copied from Excel or a message</span>
-                <textarea id="imp-paste" className={s.input} style={{ height: 'auto', padding: 8 }} rows={5} value={pasted} onChange={e => setPasted(e.target.value)} placeholder={'Description\tSize\tQty\nKing bed\t6\'0" x 6\'6"\t56'} disabled={!!busy} /></label>
-              <button type="button" className={s.btn} style={{ justifySelf: 'start' }} disabled={!!busy || !pasted.trim()} onClick={() => take(readPastedText(pasted))}>Read pasted rows</button>
             </>
           )}
           {rows && (
