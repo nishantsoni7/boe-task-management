@@ -95,4 +95,13 @@ describe('the builder keeps and restores it', () => {
   test('only a quotation the person may change takes a kept copy', () => {
     assert.match(src, /dKey && q\.may_edit && !LOCKED\.includes\(q\.status\) \? readDraft\(dKey\) : null/)
   })
+
+  test('the touchpad swipe that goes Back is off while there is unsaved work, and back on after', () => {
+    const at = src.indexOf("el.style.overscrollBehaviorX = 'none'")
+    assert.ok(at > 0)
+    const effect = src.slice(src.lastIndexOf('useEffect(', at), src.indexOf('}, [dirty])', at))
+    assert.match(effect, /if \(!dirty\) return/)
+    assert.match(effect, /\[document\.documentElement, document\.body\]/)
+    assert.match(effect, /return \(\) => els\.forEach\(\(el, i\) => \{ el\.style\.overscrollBehaviorX = was\[i\] \}\)/)
+  })
 })

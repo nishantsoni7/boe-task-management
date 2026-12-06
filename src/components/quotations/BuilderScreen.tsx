@@ -217,6 +217,15 @@ export default function BuilderScreen() {
     // Leaving inside the app takes the page down without a pagehide.
     return () => { window.removeEventListener('pagehide', keepDraft); keepDraft() }
   }, [keepDraft])
+  // The touchpad's sideways swipe is the browser's Back (owner, 6 Dec 2026). While there is unsaved work it is switched off on this page:
+  // Chrome and Edge take the rule from the page's root, <html> or <body> depending on the version. The kept copy stays the safety net.
+  useEffect(() => {
+    if (!dirty) return
+    const els = [document.documentElement, document.body]
+    const was = els.map(el => el.style.overscrollBehaviorX)
+    for (const el of els) el.style.overscrollBehaviorX = 'none'
+    return () => els.forEach((el, i) => { el.style.overscrollBehaviorX = was[i] })
+  }, [dirty])
 
   const editable = !!base?.may_edit && !!base && !LOCKED.includes(base.status)
   // Fabric and packing priced per piece on the costing page (20270819000000): once any price is typed there, their sums ARE the two amounts of
@@ -642,7 +651,7 @@ export default function BuilderScreen() {
         const line = lines.find(x => x.key === studioFor)
         return line?.image_path ? (
           <StudioDialog supabase={supabase} userId={profile.id} path={line.image_path} url={picSrc} onClose={() => setStudioFor(null)}
-            details={lineDetails(line, unit)}
+            name={line.name.trim() || undefined} details={lineDetails(line, unit)}
             wants={line.spec.split('\n').find(t => t.startsWith(WANTS))?.slice(WANTS.length)} swatch={line.references?.find(r => r.kind === 'swatch')?.path}
             onUse={p => { updLine(line.key, { image_path: p }); setStudioFor(null); setMsg({ tone: 'ok', text: 'Picture changed. Save to keep it.' }) }} />
         ) : null

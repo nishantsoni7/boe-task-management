@@ -172,4 +172,12 @@ describe('the screens (source pins; the case page needs a router and a session t
     const page = readFileSync('src/components/pricing/training/WoodRates.tsx', 'utf8')
     assert.match(page, /<PartRates ready=\{access\.isSuccess\} may=\{may\} \/>\s*<RepriceList ready=\{access\.isSuccess\} may=\{may\} \/>/)
   })
+  test('raising several woods/metals at once (6 Dec 2026) works out each new rate the same way as a single typed rate, and never touches an old price', () => {
+    const page = readFileSync('src/components/pricing/training/WoodRates.tsx', 'utf8')
+    assert.match(page, /picked\.push\(\{ key: `w:\$\{w\.name\}`, kind: 'wood', name: w\.name, before: Number\(w\.rate\), after: Math\.round\(Number\(w\.rate\) \* \(1 \+ pct \/ 100\) \* 100\) \/ 100 \}\)/)
+    assert.match(page, /picked\.push\(\{ key: `m:\$\{m\.name\}`, kind: 'metal', name: m\.name, before: Number\(m\.rate\), after: Math\.round\(Number\(m\.rate\) \* \(1 \+ pct \/ 100\) \* 100\) \/ 100 \}\)/)
+    assert.match(page, /if \(p\.kind === 'wood'\) await saveWood\(supabase, p\.name, p\.after\)/)
+    assert.match(page, /else await saveMetal\(supabase, p\.name, null, p\.after\)/)
+    assert.match(page, /Old prices already taught or ordered never change\./)
+  })
 })
