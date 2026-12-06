@@ -133,7 +133,7 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
                   <option value="per_unit">per {area.unit_label.replace(/s$/, '')}</option>
                   <option value="fixed">in total</option>
                 </select>
-              ) : <span className={s.qtyUnit}>{l.qty === 1 ? 'piece' : 'pieces'}</span>}
+              ) : <span className={s.qtyUnit}>{l.qty === 1 ? 'pc' : 'pcs'}</span>}
             </div>
           </div>
           <span className={s.times} aria-hidden>×</span>

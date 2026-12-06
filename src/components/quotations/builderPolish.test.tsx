@@ -239,10 +239,10 @@ describe('the numbers panel of a product (owner, 15 Nov 2026; version 2 of 25 No
   })
   test('Quantity is one box holding the number and its unit; the rupee sign is inside the price box, not in its label', () => {
     const right = panel(drawWith(line()))
-    assert.match(right, /<div class="qtyBox"><input aria-label="Quantity" class="qtyIn"[^>]*type="number"[^>]*\/><span class="qtyUnit">pieces<\/span><\/div>/)
+    assert.match(right, /<div class="qtyBox"><input aria-label="Quantity" class="qtyIn"[^>]*type="number"[^>]*\/><span class="qtyUnit">pcs<\/span><\/div>/)
     assert.match(right, /<span class="rupeeBox"><span class="rs" aria-hidden="true">₹<\/span><input aria-label="Unit price \(₹, before GST\)" class="rupeeIn"/)
     assert.ok(!right.includes('Price ₹ before GST'))
-    assert.ok(panel(drawWith(line({ qty: 1 }))).includes('<span class="qtyUnit">piece</span>'), 'one piece')
+    assert.ok(panel(drawWith(line({ qty: 1 }))).includes('<span class="qtyUnit">pc</span>'), 'one piece')
   })
   test('the price box is a text box with a number keypad that shows the price with its commas (13,500) while nobody is typing in it', () => {
     const box = panel(drawWith(line({ unit_price: 13500 }))).match(/<input aria-label="Unit price \(₹, before GST\)"[^>]*>/)?.[0] ?? ''
@@ -266,8 +266,8 @@ describe('the numbers panel of a product (owner, 15 Nov 2026; version 2 of 25 No
   test('the numbers column is set off by a line on its left and is as tall as the boxes; the line total sits under a rule; an empty help box takes no room', () => {
     assert.match(v2rule('.plRight'), /display: flex; flex-direction: column;[^}]*align-self: stretch; padding: 0 0 0 24px; border: 0; border-left: 1px solid var\(--boe-border\);/)
     assert.match(v2rule('.plFoot'), /margin: 0; padding: 10px 0 0; border-top: 1px solid var\(--boe-border\);/)
-    assert.match(v2rule('.qp'), /grid-template-columns: minmax\(0, 1\.1fr\) 12px minmax\(0, 1fr\);/, 'Quantity × Price')
-    assert.match(v2rule('.qtyIn'), /width: 48px;/)
+    assert.match(v2rule('.qp'), /grid-template-columns: minmax\(0, 1\.5fr\) 12px minmax\(0, 1fr\);/, 'Quantity × Price')
+    assert.match(v2rule('.qtyIn'), /width: 68px;/, 'four digits beside the arrows')
     assert.match(v2rule('.helpBox:empty'), /display: none;/)
     assert.ok(!CSS.includes('nth-child(n+3)'), 'the old two-track rule is gone')
   })
