@@ -51,6 +51,26 @@ describe('a coffee table: top and four sides × a rate per sq ft, + finishing, +
   })
 })
 
+describe('a booth sofa priced by seating (6 Dec 2026, owner: "we do it per seating as we have set up a formula")', () => {
+  const rows = [line({ element: 'Booth sofa', kind: 'structure', calc: { type: 'seat', seats: '6', rate: '1500' } }),
+    line({ element: 'Finishing', kind: 'labour', amount: '800' }), line({ element: 'Margin', kind: 'margin', calc: pct('20') })]
+  test('6 seats × ₹1,500 = 9,000, then + finishing + 20% margin', () => {
+    const w = workCase(rows)
+    assert.deepEqual(w.map(x => x.amount), [9000, 800, 1960])
+    assert.equal(totals(rows).total, 11760)
+  })
+  test('the seat row keeps seats × rate in its own columns, and its calc', () => {
+    const doc = saveDoc(emptyForm(), rows)
+    assert.deepEqual([doc.lines[0].quantity, doc.lines[0].unit, doc.lines[0].rate, doc.lines[0].amount], [6, 'seat', 1500, 9000])
+    assert.deepEqual(doc.lines[0].calc, { type: 'seat', seats: 6, rate: 1500 })
+  })
+  test('without a seat count or a rate it cannot be worked out', () => {
+    const form = { ...emptyForm(), name: 'Booth sofa' }
+    assert.deepEqual(problems(form, [line({ element: 'Booth sofa', kind: 'structure', calc: { type: 'seat', seats: '', rate: '1500' } })], true), ['Element 1: Give the number of seats.'])
+    assert.deepEqual(problems(form, [line({ element: 'Booth sofa', kind: 'structure', calc: { type: 'seat', seats: '6', rate: '' } })], true), ['Element 1: Give the rate per seat.'])
+  })
+})
+
 describe('a wooden structure from a cut list', () => {
   const calc: Calc = { type: 'wood', waste_pct: '30', rate: '2200', labour: '700', hardware: '150',
     parts: [{ name: 'Back legs', qty: '2', length: '36', width: '3', thick: '2' }, { name: 'Front legs', qty: '2', length: '18', width: '2', thick: '2' }] }
@@ -140,6 +160,8 @@ describe('what the database keeps', () => {
     assert.equal(packCalc(null), null)
     assert.equal(unpackCalc({ type: 'magic' }), null); assert.equal(unpackCalc('wood'), null); assert.equal(unpackCalc(null), null)
     assert.deepEqual(unpackCalc({ type: 'area', faces: 'sideways', rate: 9 }), { type: 'area', faces: 'top', rate: '9' })
+    assert.deepEqual(packCalc({ type: 'seat', seats: '6', rate: '' }), { type: 'seat', seats: 6, rate: null })
+    assert.deepEqual(unpackCalc({ type: 'seat', seats: 6, rate: 1500 }), { type: 'seat', seats: '6', rate: '1500' })
     const m = unpackCalc({ type: 'metal', parts: [{ profile: 'zigzag', unit: 'yards', corners: 'x', qty: 2 }, 'junk'] })
     assert.ok(m && m.type === 'metal'); assert.equal(m.parts.length, 1)
     assert.deepEqual([m.parts[0].profile, m.parts[0].unit, m.parts[0].corners, m.parts[0].qty], ['sqtube', 'mm', 'round', '2'])

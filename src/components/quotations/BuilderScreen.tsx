@@ -39,7 +39,6 @@ import { StudioDialog } from './StudioDialog'
 import { TeachPanel } from './TeachPanel'
 import { VersionsCard } from './VersionsCard'
 import { RequestCard } from './RequestCard'
-import { PriceBrief } from './PriceBrief'
 import { DeleteQuotationDialog } from './DeleteQuotationDialog'
 import { ProductRow } from './ProductLine'
 import { useRowActions } from './rowActions'
@@ -105,8 +104,6 @@ export default function BuilderScreen() {
   const [advOpen, setAdvOpen] = useState(false)
   // Products, or the Fabric and packing sheet (21 Nov 2026); both edit the same lines.
   const [tab, setTab] = useState<'products' | 'costing'>('products')
-  // The price brief (20 Nov 2026): asked of the owner / pricing desk when they send a quotation back or share it; always optional.
-  const [briefing, setBriefing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   // Client choices (step 3, 25 Nov 2026): which products have theirs open (the bar opens or closes them all), and the choice being copied.
   const [chOpen, setChOpen] = useState<ReadonlySet<string>>(() => new Set())
@@ -418,7 +415,6 @@ export default function BuilderScreen() {
           prefill={teachFor.caseId ? null : { name: l.name.trim() || 'A product', size: l.size_text || null, material: l.material || null, qty: totals?.lineQty[l.key] ?? l.qty, price: l.unit_price, note: teachFor.note.trim() || null,
             photoUrl: l.image_path ? picSrc(l.image_path) : null, feedbackId: null, quoteNo: base?.quote_no ?? null }} /> : null
       })()}
-      {briefing && <PriceBrief supabase={supabase} quotationId={id} lines={lines} onClose={n => { setBriefing(false); if (n > 0) setMsg({ tone: 'ok', text: `Saved the price brief for ${n} product${n === 1 ? '' : 's'}.` }) }} />}
       {deleting && <DeleteQuotationDialog supabase={supabase} onClose={() => setDeleting(false)}
         target={{ id, quote_no: base.quote_no, client_name: h.client_name, project_name: h.project_name || null, status: base.status }}
         onDeleted={() => { dirtyRef.current = false; router.push('/quotations') }} />}
@@ -429,9 +425,9 @@ export default function BuilderScreen() {
         <TopPanel supabase={supabase} id={id} base={base} dirty={dirty} busy={busy}
           lineCount={lines.length} phone={h.contact_phone} waText={waText} copied={copied}
           markOn={markQ.data} onMark={on => act(async () => { await setPictureMark(supabase, id, on); qc.setQueryData(pictureMarkKey(id), on) }, on ? 'The Best of Exports logo is on the pictures.' : 'The pictures are clean, without the logo.')}
-          onCopy={copy} onExcel={downloadExcel} onShare={on => act(async () => { await shareQuotation(supabase, id, on); if (on && isDesk) setBriefing(true) }, on ? 'The client link is on.' : 'The client link is off.')}
+          onCopy={copy} onExcel={downloadExcel} onShare={on => act(async () => { await shareQuotation(supabase, id, on) }, on ? 'The client link is on.' : 'The client link is off.')}
           canDelete={delQ.data?.may === true} onDelete={() => setDeleting(true)}
-          onChanged={() => { quoteQ.refetch() }} onSentBack={() => { if (isDesk) setBriefing(true) }} />
+          onChanged={() => { quoteQ.refetch() }} />
       </div>
 
       {/* Products and the Fabric and packing sheet: ONE card whose head is the two tabs (owner, 25 Nov 2026: the separate tab strip and the
@@ -503,7 +499,7 @@ export default function BuilderScreen() {
                       first={li === 0} last={li === g.lines.length - 1} url={picSrc} actions={rowActions} onUploadSwatch={uploadSwatch}
                       choicesOpen={chOpen.has(l.key)} canCopyChoice={editable && lines.length > 1} canTeach={mayTeach && editable}
                       hint={suggestOn ? hintFor.get(l.name.trim()) : undefined} model={suggestOn ? modelFor.get(l.key) : null} taught={suggestOn ? taught : undefined}
-                      feedbackCtx={seesWhy ? { clientType: h?.client_type ?? null, quotationId: id, isDesk: access.admin || (access.edit && access.view_all) } : undefined} />
+                      feedbackCtx={seesWhy ? { clientType: h?.client_type ?? null, quotationId: id, isDesk } : undefined} />
                   ))}
                   {g.area && editable && (
                     <div className={s.listFoot}><button type="button" className={s.addLine} onClick={() => addLine(g.area!.key)}><Plus size={15} aria-hidden /> Add product to {g.area.name.trim() || 'this area'}</button></div>
@@ -597,7 +593,7 @@ export default function BuilderScreen() {
         const line = lines.find(x => x.key === studioFor)
         return line?.image_path ? (
           <StudioDialog supabase={supabase} userId={profile.id} path={line.image_path} url={picSrc} onClose={() => setStudioFor(null)}
-            details={lineDetails(line, unit)}
+            name={line.name.trim() || undefined} details={lineDetails(line, unit)}
             wants={line.spec.split('\n').find(t => t.startsWith(WANTS))?.slice(WANTS.length)} swatch={line.references?.find(r => r.kind === 'swatch')?.path}
             onUse={p => { updLine(line.key, { image_path: p }); setStudioFor(null); setMsg({ tone: 'ok', text: 'Picture changed. Save to keep it.' }) }} />
         ) : null
