@@ -1,6 +1,9 @@
 // The Excel of a quotation that the salesperson sends a client (owner, 18 Nov 2026: "make it more appealing with product images,
 // so in case some client asks for Excel to edit the data, we should be able to do that"). Replaces the plain grid of 13 Nov.
 //
+// SHEETS: "Quotation" (below); "Fabric and packing" when a product has a per-piece fabric or packing figure (6 Dec 2026: the working, one
+// row per product, live formulas tied to the first sheet); "Client choices" when a product has a choice (no prices on it since 6 Dec 2026).
+//
 // WHAT IT IS: one styled sheet that looks like the printed quotation (logo, details, a table with a picture beside each product,
 // the totals) and still works as a spreadsheet. Amount, Subtotal, Discount, each GST line and the Total are LIVE FORMULAS, so a
 // client can change a quantity, a rate, the discount, or set "Counted in total" to No, and everything below follows.
@@ -14,8 +17,10 @@
 // name, role, phone and e-mail are on it, as on the PDF. Pictures are the ones the client sees (the logo mark on or off).
 
 import type { Workbook } from 'exceljs'
-import { computeTotals, type QuoteArea, type QuoteLine, type QuoteMoney } from './math'
-import { cellChoices, choiceColumns, choiceRowsOf, choiceWords, choicesIntro, lineCostWords, sourceText, statusText } from './choicesDoc'
+import { computeTotals, costingViewOf, type QuoteArea, type QuoteLine, type QuoteMoney } from './math'
+import { cellChoices, choiceWords, choicesIntro, sourceText, statusText } from './choicesDoc'
+import { costingSheetOf, fabricLine, sheetChoicePages, type FabricRow, type PackingRow } from './costingDoc'
+import { groupsOf } from './documentPlan'
 import { DEFAULT_CLIENT_NOTE, EXPECTATIONS, EXPECTATIONS_TITLE, TERMS, type TermBlock } from './terms'
 
 /** The first standard term, in the owner's words (18 Nov 2026). */
@@ -106,15 +111,175 @@ export function clientSheetFileName(quoteNo: string): string {
   return `${safe} quotation.xlsx`
 }
 
-// ── the second sheet: the client's choices (owner, 18 Nov 2026, layout 2: one table, a row per product) ─────────────────────────────
+// ── the sheet "Fabric and packing": the working, product by product (owner, 6 Dec 2026, with a screenshot of the builder's Fabric and packing
+// table: "it should be as in second screenshot") ────────────────────────────────────────────────────────────────────────────────────
+// Until then the per-piece prices were words on the Client choices sheet. One row per product that has a fabric or a packing figure: Qty,
+// metres per piece, rate per metre, fabric per piece, fabric × qty, packing type, packing per piece, packing × qty, and a totals row.
+// The amounts are live formulas like the first sheet's; Qty reads the first sheet's Qty cell, and the first sheet's Fabric and Packing
+// totals read this sheet's totals row, so the workbook stays one calculation. An optional product is shown and not counted.
+export const FP_SHEET = 'Fabric and packing'
+export const FP_COLUMNS = ['No.', 'Picture', 'Product and its fabric', 'Qty', 'Metres / pc', '₹ / metre', 'Fabric / pc', 'Fabric × qty', 'Type', 'Packing / pc', 'Packing × qty'] as const
+const FP_WIDTHS = [5, 9, 30, 8, 11, 11, 13, 15, 26, 13, 15]
+const FP = { no: 1, pic: 2, name: 3, qty: 4, metres: 5, rate: 6, fper: 7, ftotal: 8, ptype: 9, pper: 10, ptotal: 11 } as const
+/** The first product row: the title is row 1, the quotation row 2, the intro row 3, the two heading rows 5 and 6. */
+const FP_FIRST = 7
+type FpRow = { line: QuoteLine; fabric?: FabricRow; packing?: PackingRow }
+type FpPlan = { rows: FpRow[]; totalRow: number; fabricTotal: number; packingTotal: number }
+
+/** The products with a fabric or a packing figure, in the order of the first sheet, and where the totals row will be. */
+function fabricPackingPlan(input: WorkbookInput): FpPlan | null {
+  // the builder's line carries its costing: the view is worked out from it here (as toLines does on load), so an edit made after loading
+  // is never printed stale. A line without one (a client copy) keeps the view it came with.
+  const lines = input.lines.map(l => (l.costing ? { ...l, costingView: Object.keys(l.costing).length ? costingViewOf(l) : undefined } : l))
+  const sheet = costingSheetOf(input.areas, lines)
+  // the amount is rounded once from quantity × metres × rate, as lineCost does, so it is what the formula in the cell gives
+  const fabric = sheet.fabric.map(x => (x.metres !== undefined && x.rate !== undefined ? { ...x, total: Math.round(x.qty * x.metres * x.rate) } : x))
+  const f = new Map(fabric.map(x => [x.line.key, x])), p = new Map(sheet.packing.map(x => [x.line.key, x]))
+  const rows = groupsOf(input.areas, lines).flatMap(g => g.lines).filter(l => f.has(l.key) || p.has(l.key)).map(l => ({ line: l, fabric: f.get(l.key), packing: p.get(l.key) }))
+  const fabricTotal = fabric.reduce((t, x) => t + (x.line.is_optional ? 0 : x.total), 0)
+  return rows.length ? { rows, totalRow: FP_FIRST + rows.length, fabricTotal, packingTotal: sheet.packingTotal } : null
+}
+
+function addFabricPackingSheet(wb: Workbook, input: WorkbookInput, plan: FpPlan, qtyRowOf: ReadonlyMap<string, number>, imageOf: ReadonlyMap<string, number>): void {
+  const ws = wb.addWorksheet(FP_SHEET, {
+    views: [{ showGridLines: false }],
+    properties: { defaultRowHeight: 20 },
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.2, footer: 0.3 } },
+    headerFooter: { oddFooter: '&L&8Best of Exports&R&8Page &P of &N' },
+  })
+  FP_WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w })
+  const LASTC = FP_WIDTHS.length
+  const font = (o: { size?: number; bold?: boolean; italic?: boolean; color?: string } = {}) => ({ name: 'Calibri', size: o.size ?? 10.5, bold: !!o.bold, italic: !!o.italic, color: { argb: 'FF' + (o.color ?? INK) } })
+  const solid = (rgb: string) => ({ type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: 'FF' + rgb } })
+  const col = (c: number) => String.fromCharCode(64 + c)
+
+  ws.mergeCells(1, 1, 1, LASTC)
+  const title = ws.getCell(1, 1)
+  title.value = 'FABRIC AND PACKING'
+  title.font = font({ size: 22, bold: true, color: BRAND })
+  title.alignment = { vertical: 'middle' }
+  ws.getRow(1).height = 40
+  for (let c = 1; c <= LASTC; c++) ws.getCell(1, c).border = { bottom: { style: 'medium', color: { argb: 'FF' + BRAND } } }
+  ws.mergeCells(2, 1, 2, LASTC)
+  const sub = ws.getCell(2, 1)
+  sub.value = [`Quotation ${input.head.quoteNo}`, input.head.clientName, input.head.projectName].filter(Boolean).join('  ·  ')
+  sub.font = font({ size: 11, bold: true })
+  ws.getRow(2).height = 22
+  ws.mergeCells(3, 1, 3, LASTC)
+  const intro = ws.getCell(3, 1)
+  intro.value = 'How the Fabric and Packing lines of the quotation are worked out: each is priced per piece and multiplied by the product’s quantity.'
+  intro.font = font({ size: 10, italic: true, color: MUTED })
+  ws.getRow(3).height = 20
+
+  // two heading rows: Fabric and Packing sit over their columns; the first four columns span both rows
+  const head = (r: number, c: number, text: string, align: 'left' | 'center' | 'right') => {
+    const cell = ws.getCell(r, c)
+    cell.value = text
+    cell.font = font({ bold: true, color: 'FFFFFF' })
+    cell.fill = solid(BRAND)
+    cell.alignment = { horizontal: align, vertical: 'middle', wrapText: true, indent: align === 'center' ? 0 : 1 }
+  }
+  const TOP = FP_FIRST - 2, SUB = FP_FIRST - 1
+  for (let c = 1; c <= LASTC; c++) for (const r of [TOP, SUB]) { ws.getCell(r, c).fill = solid(BRAND); ws.getCell(r, c).border = box }
+  for (const c of [FP.no, FP.pic, FP.name, FP.qty]) { ws.mergeCells(TOP, c, SUB, c); head(TOP, c, FP_COLUMNS[c - 1], c === FP.name ? 'left' : 'center') }
+  ws.mergeCells(TOP, FP.metres, TOP, FP.ftotal); head(TOP, FP.metres, 'Fabric', 'center')
+  ws.mergeCells(TOP, FP.ptype, TOP, FP.ptotal); head(TOP, FP.ptype, 'Packing', 'center')
+  for (let c: number = FP.metres; c <= LASTC; c++) head(SUB, c, FP_COLUMNS[c - 1], c === FP.ptype ? 'left' : 'right')
+  ws.getRow(TOP).height = 22
+  ws.getRow(SUB).height = 24
+  ws.pageSetup.printTitlesRow = `${TOP}:${SUB}`
+
+  const money = (n: number) => (Number.isInteger(n) ? RUPEES : '"₹"#,##0.00') // a price per piece keeps its paise (₹416.25)
+  const counted = { qty: [] as string[], fabric: [] as string[], packing: [] as string[] }
+  let qtySum = 0
+  plan.rows.forEach(({ line: l, fabric: f, packing: p }, i) => {
+    const r = FP_FIRST + i
+    const opt = l.is_optional
+    const pic = l.image_path ? input.pictures.get(l.image_path) : undefined
+    const qty = (f ?? p)!.qty
+    const under = [f ? fabricLine(f) : p?.area?.name ?? '', opt ? 'Optional, not in the total' : ''].filter(Boolean)
+    ws.getRow(r).height = Math.max(pic ? 42 : 30, 14 * (wrappedLines(l.name, FP_WIDTHS[FP.name - 1]) + under.reduce((n, w) => n + wrappedLines(w, FP_WIDTHS[FP.name - 1]), 0), wrappedLines(p?.type ?? '', FP_WIDTHS[FP.ptype - 1])) + 8)
+    const put = (c: number, v: string | number | { formula: string; result: number } | null, o: { fmt?: string; align?: 'left' | 'center' | 'right'; bold?: boolean; words?: boolean } = {}) => {
+      const cell = ws.getCell(r, c)
+      cell.value = v
+      cell.font = font({ bold: o.bold, italic: opt || o.words, color: opt || o.words ? MUTED : INK })
+      cell.alignment = { horizontal: o.align ?? 'right', vertical: 'middle', wrapText: true, indent: o.align === 'center' ? 0 : 1 }
+      cell.border = box
+      if (o.fmt) cell.numFmt = o.fmt
+    }
+    for (let c = 1; c <= LASTC; c++) ws.getCell(r, c).border = box
+    put(FP.no, i + 1, { fmt: '0', align: 'center' })
+    const name = ws.getCell(r, FP.name)
+    name.value = { richText: [{ font: font({ bold: true, italic: opt, color: opt ? MUTED : INK }), text: l.name }, ...under.map(w => ({ font: font({ size: 9.5, color: MUTED }), text: '\n' + w }))] }
+    name.alignment = { vertical: 'middle', wrapText: true, indent: 1 }
+    // the quantity is the first sheet's own cell, so a quantity changed there changes fabric and packing here
+    const qtyRow = qtyRowOf.get(l.key)
+    put(FP.qty, qtyRow ? { formula: `Quotation!$F$${qtyRow}`, result: qty } : qty, { fmt: 'General', align: 'center', bold: true })
+    const Q = `${col(FP.qty)}${r}`
+    if (f && f.per === undefined) {
+      ws.mergeCells(r, FP.metres, r, FP.ftotal)
+      put(FP.metres, f.words, { align: 'center', words: true })
+    } else if (f) {
+      const full = f.metres !== undefined && f.rate !== undefined
+      if (full) { put(FP.metres, f.metres!, { fmt: 'General' }); put(FP.rate, f.rate!, { fmt: money(f.rate!) }) }
+      put(FP.fper, full ? { formula: `ROUND(${col(FP.metres)}${r}*${col(FP.rate)}${r},2)`, result: f.per! } : f.per!, { fmt: money(f.per!) })
+      put(FP.ftotal, { formula: full ? `ROUND(${Q}*${col(FP.metres)}${r}*${col(FP.rate)}${r},0)` : `ROUND(${Q}*${col(FP.fper)}${r},0)`, result: f.total }, { fmt: RUPEES, bold: true })
+      if (!opt) counted.fabric.push(`${col(FP.ftotal)}${r}`)
+    }
+    if (p) {
+      put(FP.ptype, p.type || null, { align: 'left' })
+      if (p.per === undefined) {
+        ws.mergeCells(r, FP.pper, r, FP.ptotal)
+        put(FP.pper, p.words, { align: 'center', words: true })
+      } else {
+        put(FP.pper, p.per, { fmt: money(p.per) })
+        put(FP.ptotal, { formula: `ROUND(${Q}*${col(FP.pper)}${r},0)`, result: p.total }, { fmt: RUPEES, bold: true })
+        if (!opt) counted.packing.push(`${col(FP.ptotal)}${r}`)
+      }
+    }
+    if (!opt) { counted.qty.push(Q); qtySum += qty }
+    const id = l.image_path ? imageOf.get(l.image_path) : undefined
+    if (pic && id !== undefined) {
+      const fit = fitPicture(pic.width, pic.height, 54, 46)
+      // centred in the picture cell: column B is about 68 px wide, the row at least 56 px high
+      ws.addImage(id, { tl: { col: FP.pic - 1 + Math.max(0, (68 - fit.width) / 2 / 68), row: r - 1 + Math.max(0, (56 - fit.height) / 2 / 56) }, ext: fit })
+    }
+  })
+
+  const T = plan.totalRow
+  const sum = (cells: string[]) => (cells.length ? cells.join('+') : '0')
+  ws.mergeCells(T, 1, T, FP.name)
+  for (let c = 1; c <= LASTC; c++) {
+    const cell = ws.getCell(T, c)
+    cell.fill = solid(SAND)
+    cell.font = font({ size: 11, bold: true })
+    cell.border = { ...box, top: { style: 'medium', color: { argb: 'FF' + INK } } }
+    cell.alignment = { horizontal: c === 1 ? 'left' : c === FP.qty ? 'center' : 'right', vertical: 'middle', indent: c === FP.qty ? 0 : 1 }
+  }
+  ws.getCell(T, 1).value = 'All pieces'
+  ws.getCell(T, FP.qty).value = { formula: sum(counted.qty), result: qtySum }
+  ws.getCell(T, FP.ftotal).value = { formula: sum(counted.fabric), result: plan.fabricTotal }
+  ws.getCell(T, FP.ptotal).value = { formula: sum(counted.packing), result: plan.packingTotal }
+  for (const c of [FP.ftotal, FP.ptotal]) ws.getCell(T, c).numFmt = RUPEES
+  ws.getRow(T).height = 26
+
+  ws.mergeCells(T + 2, 1, T + 2, LASTC)
+  const how = ws.getCell(T + 2, 1)
+  how.value = 'Both totals are the Fabric and Packing lines of the quotation (sheet “Quotation”), before GST. To change them in Excel: edit Metres / pc, ₹ / metre or Packing / pc here, or the Qty on the Quotation sheet.'
+  how.font = font({ size: 9, italic: true, color: MUTED })
+  how.alignment = { wrapText: true, vertical: 'top' }
+  ws.getRow(T + 2).height = 26
+}
+
+// ── the sheet "Client choices" (owner, 18 Nov 2026, layout 2: one table, a row per product) ───────────────────────────────────────────
 // Only when some product has a choice. Confirmed and to-confirm both print; the choice's own note never does. A swatch sits at the top of
-// its cell, the words under it.
+// its cell, the words under it. Since 6 Dec 2026 it carries no prices: they are on the Fabric and packing sheet, as in the second PDF.
 const CONFIRMED_FILL = 'E3EBDD', WAITING_FILL = 'F2E4C9'
 function addChoicesSheet(wb: Workbook, input: WorkbookInput): void {
-  const rows = choiceRowsOf(input.areas, input.lines)
+  // the same rows and columns as the choices pages of the second PDF (20270828000000); fewer columns are wider, so the sheet keeps its width
+  const { cols, pages } = sheetChoicePages(input.areas, input.lines)
+  const rows = pages.flat()
   if (rows.length === 0) return
-  // the same columns as the PDF (20270828000000); fewer columns are wider, so the sheet keeps its width
-  const cols = choiceColumns(input.lines)
   const CW = Math.max(25, Math.floor(100 / cols.length))
   const CH_WIDTHS = [5, 26, ...cols.map(() => CW)]
   const ws = wb.addWorksheet('Client choices', {
@@ -141,7 +306,7 @@ function addChoicesSheet(wb: Workbook, input: WorkbookInput): void {
   ws.getRow(2).height = 22
   ws.mergeCells(3, 1, 3, LASTC)
   const intro = ws.getCell(3, 1)
-  intro.value = choicesIntro(input.lines)
+  intro.value = choicesIntro([])
   intro.font = font({ size: 10, italic: true, color: MUTED })
   intro.alignment = { wrapText: true, vertical: 'top' }
   ws.getRow(3).height = 20
@@ -162,11 +327,10 @@ function addChoicesSheet(wb: Workbook, input: WorkbookInput): void {
   rows.forEach((row, idx) => {
     r++
     const cells = cols.map(col => cellChoices(row.line, col, cols))
-    const cw = lineCostWords(row.line) // the per-piece fabric price (in the fabric cell) and the packing line (under the product)
     // a cell's lines: per choice its name ("Other choices" only), its words and "source · status", a blank line between two choices
-    const wordsOf = (items: (typeof cells)[number], other: boolean, extra: string) => items.flatMap((x, n) => [...(n ? [''] : []), ...(other ? [x.label] : []), ...choiceWords(x.c), ...(n === 0 && extra ? [extra] : []), `${sourceText(x.c)} · ${statusText(x.c)}`])
-    const lineCount = (i: number) => { const extra = cols[i].id === 'fabric' ? cw.fabric : ''; return cells[i].length ? wordsOf(cells[i], !!cols[i].other, extra).reduce((n, w) => n + wrappedLines(w, CW), 0) : (extra ? wrappedLines(extra, CW) : 1) }
-    const body = Math.max(wrappedLines(row.line.name, CH_WIDTHS[1]) + (row.area || row.line.is_optional ? 1 : 0) + (cw.packing ? wrappedLines(cw.packing, CH_WIDTHS[1]) : 0), ...cols.map((_, i) => lineCount(i)))
+    const wordsOf = (items: (typeof cells)[number], other: boolean) => items.flatMap((x, n) => [...(n ? [''] : []), ...(other ? [x.label] : []), ...choiceWords(x.c), `${sourceText(x.c)} · ${statusText(x.c)}`])
+    const lineCount = (i: number) => (cells[i].length ? wordsOf(cells[i], !!cols[i].other).reduce((n, w) => n + wrappedLines(w, CW), 0) : 1)
+    const body = Math.max(wrappedLines(row.line.name, CH_WIDTHS[1]) + (row.area || row.line.is_optional ? 1 : 0), ...cols.map((_, i) => lineCount(i)))
     const photo = cells.some(items => items[0]?.c.photo && input.pictures.get(items[0].c.photo))
     ws.getRow(r).height = Math.max(photo ? 0 : 36, 14.5 * body + 10 + (photo ? 56 : 0))
     const no = ws.getCell(r, 1)
@@ -175,27 +339,25 @@ function addChoicesSheet(wb: Workbook, input: WorkbookInput): void {
     no.alignment = { horizontal: 'center', vertical: 'middle' }
     no.border = box
     const pc = ws.getCell(r, 2)
-    pc.value = { richText: [{ font: font({ bold: true }), text: row.line.name }, ...((row.area || row.line.is_optional) ? [{ font: font({ size: 9.5, color: MUTED }), text: '\n' + [row.area?.name, row.line.is_optional ? 'Optional' : ''].filter(Boolean).join(' · ') }] : []), ...(cw.packing ? [{ font: font({ size: 9.5, color: MUTED }), text: '\n' + cw.packing }] : [])] }
+    pc.value = { richText: [{ font: font({ bold: true }), text: row.line.name }, ...((row.area || row.line.is_optional) ? [{ font: font({ size: 9.5, color: MUTED }), text: '\n' + [row.area?.name, row.line.is_optional ? 'Optional' : ''].filter(Boolean).join(' · ') }] : [])] }
     pc.alignment = { vertical: 'top', wrapText: true }
     pc.border = box
     cols.forEach((col, i) => {
       const items = cells[i]
       const cell = ws.getCell(r, 3 + i)
       cell.border = box
-      const fabricWords = col.id === 'fabric' ? cw.fabric : ''
       if (!items.length) {
-        cell.value = fabricWords || 'Not used'
+        cell.value = 'Not used'
         cell.font = font({ italic: true, color: MUTED })
         cell.alignment = { vertical: 'top' }
         return
       }
       const parts = items.flatMap(({ label, c }, n) => {
-        const words = choiceWords(c), extra = n === 0 ? fabricWords : ''
+        const words = choiceWords(c)
         return [
           ...(col.other ? [{ font: font({ size: 9, bold: true, color: MUTED }), text: label.toUpperCase() }] : []),
           ...(words[0] ? [{ font: font({ bold: true }), text: words[0] }] : []),
           ...words.slice(1).map(w => ({ font: font({ size: 10 }), text: w })),
-          ...(extra ? [{ font: font({ size: 10 }), text: extra }] : []),
           { font: font({ size: 9, color: MUTED }), text: `${sourceText(c)} · ${statusText(c)}` },
         ].map((p, j) => ({ ...p, text: (j ? '\n' : n ? '\n\n' : '') + p.text }))
       })
@@ -242,6 +404,8 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
 
   const { head, money, areas, lines } = input
   const t = computeTotals(money, areas, lines)
+  const fp = fabricPackingPlan(input)
+  const qtyRowOf = new Map<string, number>(), imageOf = new Map<string, number>() // for the Fabric and packing sheet: a product's row here, and its picture (stored once)
 
   // ── the title band and the details ─────────────────────────────────────────────────────────────────
   ws.getRow(1).height = 56
@@ -337,6 +501,7 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
       put(COL.size, l.size_text || null)
       put(COL.material, l.material || null)
       put(COL.qty, t.lineQty[l.key], 'General', 'center') // General: 56 reads 56, never "56."
+      qtyRowOf.set(l.key, r)
       put(COL.rate, Number(l.unit_price) || 0, RUPEES, 'right')
       put(COL.amount, { formula: `ROUND(F${r}*G${r},0)`, result: t.lineTotal[l.key] }, RUPEES, 'right', true)
       put(COL.counted, opt ? 'No' : 'Yes', undefined, 'center')
@@ -344,7 +509,8 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
       put(COL.remarks, remarksText || null)
       ws.getCell(r, COL.remarks).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + REMARKS_BODY } }
       if (pic) {
-        const id = wb.addImage({ base64: toBase64(pic.bytes), extension: imageType(pic.bytes) })
+        const id = imageOf.get(l.image_path!) ?? wb.addImage({ base64: toBase64(pic.bytes), extension: imageType(pic.bytes) })
+        imageOf.set(l.image_path!, id)
         const f = fitPicture(pic.width, pic.height)
         // centred in the picture cell: column B is about 126 px wide, the row at least 117 px high
         ws.addImage(id, { tl: { col: 1 + Math.max(0, (126 - f.width) / 2 / 126), row: r - 1 + Math.max(0, (117 - f.height) / 2 / 117) }, ext: f })
@@ -391,8 +557,10 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
     discRow = total('Less: Discount', { formula: `ROUND(${A}${subRow}*G${r}/100,0)`, result: t.discount }, { pct: Number(money.discount_pct) })
   }
   const extraRows: number[] = []
-  if (money.fabric_amount > 0) { r++; extraRows.push(total('Fabric', money.fabric_amount)) }
-  if (money.packing_amount > 0) { r++; extraRows.push(total('Packing', money.packing_amount)) }
+  // the two lines read the totals row of the Fabric and packing sheet when they ARE its sums; a typed amount stays a typed amount
+  const fromSheet = (amount: number, sum: number | undefined, column: string) => (fp && sum === amount ? { formula: `'${FP_SHEET}'!$${column}$${fp.totalRow}`, result: amount } : amount)
+  if (money.fabric_amount > 0) { r++; extraRows.push(total('Fabric', fromSheet(money.fabric_amount, fp?.fabricTotal, 'H'))) }
+  if (money.packing_amount > 0) { r++; extraRows.push(total('Packing', fromSheet(money.packing_amount, fp?.packingTotal, 'K'))) }
   r++
   const taxableF = `${A}${subRow}${discRow ? `-${A}${discRow}` : ''}${extraRows.map(x => `+${A}${x}`).join('')}`
   const taxRow = total('Taxable value', { formula: taxableF, result: t.taxable }, { bold: true })
@@ -477,6 +645,7 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
   const how = ws.getCell(r, 1)
   how.value = 'To change this quotation in Excel: edit Qty, Rate (₹), the discount % or “Counted in total”. Amounts and totals recalculate.'
   how.font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF' + MUTED } }
+  if (fp) addFabricPackingSheet(wb, input, fp, qtyRowOf, imageOf)
   addChoicesSheet(wb, input)
   return new Uint8Array(await wb.xlsx.writeBuffer())
 }
