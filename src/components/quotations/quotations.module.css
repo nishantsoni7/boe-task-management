@@ -245,6 +245,8 @@ textarea.t3 { min-height: 86px; }
 .teachChips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .teachChip { height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid var(--boe-border-strong); background: var(--boe-surface); font: 500 12px var(--boe-font-body); color: var(--boe-text-strong); cursor: pointer; white-space: nowrap; }
 .teachChip:hover:not(:disabled) { border-color: var(--boe-brand); color: var(--boe-brand-ink); }
+/* The one chip the engine itself points to (teachAsk.ts's gapReason): a full sentence, so it reads on its own line, not a short category. */
+.teachGuess { flex: 1 0 100%; height: auto; min-height: 24px; padding: 4px 9px; white-space: normal; text-align: left; border-color: var(--boe-brand); color: var(--boe-brand-ink); font-weight: 600; }
 .plFoot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; margin: auto -12px 0; padding: 7px 12px; border-top: 1px solid var(--boe-border); background: var(--boe-surface-quiet); border-radius: 0 0 11px 11px; }
 .plTotal { text-align: right; font: 700 18px var(--boe-font-body); font-variant-numeric: tabular-nums; }
 .plPieces { text-align: right; }
