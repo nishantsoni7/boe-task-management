@@ -13,6 +13,7 @@ export type RowActions = {
   choicesOpen: (key: string, open: boolean) => void
   copyChoice: (key: string, choice: ChoiceKey) => void
   teach: (key: string, note: string) => void
+  editTaught: (key: string, caseId: string) => void
 }
 
 /**
@@ -34,5 +35,6 @@ export function useRowActions(actions: RowActions): RowActions {
     choicesOpen: (key, open) => live.current.choicesOpen(key, open),
     copyChoice: (key, choice) => live.current.copyChoice(key, choice),
     teach: (key, note) => live.current.teach(key, note),
+    editTaught: (key, caseId) => live.current.editTaught(key, caseId),
   }), [])
 }

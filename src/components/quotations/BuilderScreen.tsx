@@ -78,7 +78,7 @@ export default function BuilderScreen() {
   // "Teach my price" (28 Nov 2026): for the people who see "Why?" and may also teach (Pricing: Create, or Admin), as a panel over this page.
   const teachAccessQ = useQuery({ queryKey: trainingKeys.access, queryFn: () => fetchAccess(supabase), enabled: seesWhy, staleTime: 300_000, retry: false })
   const mayTeach = seesWhy && !!teachAccessQ.data?.create
-  const [teachFor, setTeachFor] = useState<{ key: string; note: string } | null>(null)
+  const [teachFor, setTeachFor] = useState<{ key: string; note: string; caseId?: string } | null>(null)
   // THE FIRST READS DO NOT WAIT FOR ACCESS (23 Nov 2026): the database answers each one as the signed-in person and refuses what they may not
   // see, so they start with the page (or at the click that opened it, openQuotation.ts) instead of after the profile and access reads. The
   // screen below still waits for `accessLoaded` before it draws, so nothing that depends on access flickers in.
@@ -207,11 +207,14 @@ export default function BuilderScreen() {
   // again NOW (they are kept for five minutes otherwise), and the notes sent from this product about its price are answered with the case.
   const taughtDone = async (r: { id: string; caseNo: number; price: number }) => {
     const line = lines.find(x => x.key === teachFor?.key)
+    const edited = !!teachFor?.caseId
     setTeachFor(null)
     if (!line) return
     const price = Math.round(r.price)
-    updLine(line.key, { internal_note: withPick(line.internal_note, r.caseNo), unit_price: price })
+    // "Edit" on a Taught price (6 Dec 2026): the case changed, the line did not. A taught price never fills itself, so the box offers Use.
+    if (!edited) updLine(line.key, { internal_note: withPick(line.internal_note, r.caseNo), unit_price: price })
     await Promise.all([trainingKeys.library, ['quotations', 'pool'], ['pricing', 'rework'], ['pricing', 'pool']].map(queryKey => qc.invalidateQueries({ queryKey })))
+    if (edited) { setMsg({ tone: 'ok', text: `Taught price #${r.caseNo} is now ${formatINR(price)}. No price on this quotation was changed: press Use on a line to take it.` }); return }
     const closed = await closeNotesFor(supabase, id, line.name, r.caseNo)
     setMsg({ tone: 'ok', text: `Taught as #${r.caseNo}. ${line.name.trim() || 'This product'} now uses ${formatINR(price)}.${closed ? ` ${closed === 1 ? 'Your earlier note on it was' : `Your ${closed} earlier notes on it were`} closed.` : ''} Save the quotation to keep it.` })
   }
@@ -297,7 +300,7 @@ export default function BuilderScreen() {
   const openChoices = (key: string, open: boolean) => setChOpen(p => { const n = new Set(p); if (open) n.add(key); else n.delete(key); return n })
   const rowActions = useRowActions({
     change: updLine, upload, improve: setStudioFor, view: setViewing, remove: removeLine, move: moveLine, duplicate: duplicateLine,
-    choicesOpen: openChoices, copyChoice: (key, choice) => setCopying({ from: key, key: choice }), teach: (key, note) => setTeachFor({ key, note }),
+    choicesOpen: openChoices, copyChoice: (key, choice) => setCopying({ from: key, key: choice }), teach: (key, note) => setTeachFor({ key, note }), editTaught: (key, caseId) => setTeachFor({ key, note: '', caseId }),
   })
   const uploadSwatch = useCallback((f: File) => (profile ? uploadPicture(supabase, profile.id, f) : Promise.reject(new Error('Sign in again to add a picture'))), [supabase, profile])
 
@@ -410,8 +413,9 @@ export default function BuilderScreen() {
 
       {teachFor && (() => {
         const l = lines.find(x => x.key === teachFor.key)
-        return l ? <TeachPanel lineName={l.name.trim() || 'This product'} onClose={() => setTeachFor(null)} onTaught={taughtDone}
-          prefill={{ name: l.name.trim() || 'A product', size: l.size_text || null, material: l.material || null, qty: totals?.lineQty[l.key] ?? l.qty, price: l.unit_price, note: teachFor.note.trim() || null,
+        const kase = teachFor.caseId ? libraryQ.data?.cases.find(c => c.id === teachFor.caseId) : null
+        return l ? <TeachPanel lineName={kase ? `#${kase.case_no} ${kase.name}` : l.name.trim() || 'This product'} caseId={teachFor.caseId} onClose={() => setTeachFor(null)} onTaught={taughtDone}
+          prefill={teachFor.caseId ? null : { name: l.name.trim() || 'A product', size: l.size_text || null, material: l.material || null, qty: totals?.lineQty[l.key] ?? l.qty, price: l.unit_price, note: teachFor.note.trim() || null,
             photoUrl: l.image_path ? picSrc(l.image_path) : null, feedbackId: null, quoteNo: base?.quote_no ?? null }} /> : null
       })()}
       {briefing && <PriceBrief supabase={supabase} quotationId={id} lines={lines} onClose={n => { setBriefing(false); if (n > 0) setMsg({ tone: 'ok', text: `Saved the price brief for ${n} product${n === 1 ? '' : 's'}.` }) }} />}
