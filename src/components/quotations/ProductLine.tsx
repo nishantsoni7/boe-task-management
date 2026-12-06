@@ -32,7 +32,7 @@ export const REF_LABEL: Record<LineRef['kind'], string> = { swatch: 'Swatch', dr
 /** 13500 → "13,500" (Indian grouping); the box shows the plain digits while it is being typed in. */
 const grouped = (n: number | null) => (n === null ? '' : n.toLocaleString('en-IN'))
 
-export function LineRow({ l, n, area, unit, editable, qty, total, first, last, url, choicesOpen, onChoicesOpen, onCopyChoice, onChange, onUpload, onUploadSwatch, onImprove, onView, hint, model, feedbackCtx, taught, onTeach, onRemove, onMove, onDuplicate }: {
+export function LineRow({ l, n, area, unit, editable, qty, total, first, last, url, choicesOpen, onChoicesOpen, onCopyChoice, onChange, onUpload, onUploadSwatch, onImprove, onView, hint, model, feedbackCtx, taught, onTeach, onEditTaught, onRemove, onMove, onDuplicate }: {
   l: QuoteLine; n: number; area: QuoteArea | null; unit: DimensionUnit; editable: boolean; qty: number; total: number; first: boolean; last: boolean
   url: (p: string) => string
   /** Whether the Client choices are open; the builder holds it, so its Client choices bar can open or close them all (25 Nov 2026). */
@@ -47,6 +47,8 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
   feedbackCtx?: { clientType: string | null; quotationId: string | null; isDesk: boolean }
   /** "Teach my price": opens the Teach panel for this line (28 Nov 2026); given only to people who may teach, on a quotation that can be edited. */
   onTeach?: (note: string) => void
+  /** "Edit" on the Taught price: opens the picked case in the same panel (6 Dec 2026); for the same people as Teach. */
+  onEditTaught?: (caseId: string) => void
   onRemove: () => void; onMove: (d: -1 | 1) => void; onDuplicate: () => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
@@ -147,7 +149,7 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
         </div>
         <div className={s.helpBox}>
           {taught && <TaughtPrice library={taught.library} photo={taught.photo} line={l} note={l.internal_note} price={l.unit_price} qty={qty} editable={editable} rework={taught.reworked?.get(l.key)}
-            onNote={n => onChange({ internal_note: n })} onUse={p => onChange({ unit_price: Math.round(p) })}
+            onNote={n => onChange({ internal_note: n })} onUse={p => onChange({ unit_price: Math.round(p) })} onEdit={onEditTaught}
             onDiffers={taught.differs && (r => taught.differs!(r, { name: l.name, size: l.size_text, material: l.material, finish: [l.finish, l.spec].filter(Boolean).join(' ') || null, qty }))} />}
           {/* The echo guard (20270824000000): a price set by Use is tagged, and learning leaves it out until somebody changes it. */}
           <PriceHintLine hint={hint} model={model} price={l.unit_price} editable={editable} onUse={p => onChange({ unit_price: Math.round(p), internal_note: withUsedTag(l.internal_note, Math.round(p)) })}
@@ -198,7 +200,7 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
 }
 
 type LineRowProps = Parameters<typeof LineRow>[0]
-type RowProps = Omit<LineRowProps, 'onChange' | 'onUpload' | 'onImprove' | 'onView' | 'onRemove' | 'onMove' | 'onDuplicate' | 'onChoicesOpen' | 'onCopyChoice' | 'onTeach'>
+type RowProps = Omit<LineRowProps, 'onChange' | 'onUpload' | 'onImprove' | 'onView' | 'onRemove' | 'onMove' | 'onDuplicate' | 'onChoicesOpen' | 'onCopyChoice' | 'onTeach' | 'onEditTaught'>
   & { actions: RowActions; canCopyChoice: boolean; canTeach: boolean }
 // The builder rebuilds these three on every keystroke with the same values (a new price suggestion object, a new feedback object,
 // a new hint), so they are compared by what they hold; every other prop by identity.
@@ -227,6 +229,7 @@ function Row({ actions, canCopyChoice, canTeach, ...rest }: RowProps) {
     // Copy to… only where there is another product, Teach only for people who may teach: undefined hides the button, as before.
     onCopyChoice: canCopyChoice ? (choice: ChoiceKey) => actions.copyChoice(key, choice) : undefined,
     onTeach: canTeach ? (note: string) => actions.teach(key, note) : undefined,
+    onEditTaught: canTeach ? (caseId: string) => actions.editTaught(key, caseId) : undefined,
   }), [actions, key, canCopyChoice, canTeach])
   return <LineRow {...rest} {...fns} />
 }
