@@ -557,7 +557,9 @@ export default function BuilderScreen() {
                       first={li === 0} last={li === g.lines.length - 1} url={picSrc} actions={rowActions} onUploadSwatch={uploadSwatch}
                       choicesOpen={chOpen.has(l.key)} canCopyChoice={editable && lines.length > 1} canTeach={mayTeach && editable}
                       hint={suggestOn ? hintFor.get(l.name.trim()) : undefined} model={suggestOn ? modelFor.get(l.key) : null} taught={suggestOn ? taught : undefined}
-                      feedbackCtx={seesWhy ? { clientType: h?.client_type ?? null, quotationId: id, isDesk } : undefined} />
+                      feedbackCtx={seesWhy ? { clientType: h?.client_type ?? null, quotationId: id, isDesk,
+                        facts: l.image_path ? factsQ.data?.[`quotation-images/${l.image_path}`] ?? null : null } : undefined} />
+
                   ))}
                   {g.area && editable && (
                     <div className={s.listFoot}><button type="button" className={s.addLine} onClick={() => addLine(g.area!.key)}><Plus size={15} aria-hidden /> Add product to {g.area.name.trim() || 'this area'}</button></div>
