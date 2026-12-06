@@ -223,16 +223,18 @@ export function costingSums(areas: readonly QuoteArea[], lines: readonly QuoteLi
 }
 
 /**
- * What the CLIENT may see of a product's costing (PR 2): per-piece figures and the packing type, never the metres or a rate.
+ * What the CLIENT may see of a product's costing (PR 2): per-piece figures and the packing type; never the raw costing.
  * fabric: per = rupees per piece, free = the client's own fabric at no charge, wait = price still to be confirmed.
- * quotation_costing_view (20270820000000) works out the same thing in the database for the client link and sent versions.
+ * Since 20270914000000 (owner, 5 Dec 2026: the Fabric and packing sheet shows the working) a priced fabric also carries its metres per piece
+ * and its rate per metre. A version sent before that has only `per`, so its sheet prints the short sum.
+ * quotation_costing_view works out the same thing in the database for the client link and sent versions.
  */
-export type CostingView = { fabric?: { per?: number; free?: true; wait?: true }; packing?: { type?: string; per?: number; wait?: true } }
+export type CostingView = { fabric?: { per?: number; metres?: number; rate?: number; free?: true; wait?: true }; packing?: { type?: string; per?: number; wait?: true } }
 
 export function costingViewOf(line: Pick<QuoteLine, 'choices' | 'costing'>): CostingView | undefined {
   const c = lineCost(line, 1)
   const out: CostingView = {}
-  if (c.fabric.state === 'ok') out.fabric = c.fabric.priced ? { per: c.fabric.per } : { free: true }
+  if (c.fabric.state === 'ok') out.fabric = c.fabric.priced ? { per: c.fabric.per, metres: line.costing?.fabric?.metres, rate: line.costing?.fabric?.rate } : { free: true }
   else if (c.fabric.state === 'wait' || c.fabric.state === 'metres') out.fabric = { wait: true }
   if (c.packing.state !== 'none') {
     const type = (line.costing?.packing?.type ?? '').trim()

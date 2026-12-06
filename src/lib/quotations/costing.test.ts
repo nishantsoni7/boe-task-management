@@ -125,16 +125,18 @@ describe('what the client may see (costingViewOf), the twin of quotation_costing
   const view = (over: Partial<QuoteLine>) => costingViewOf(line(over))
   test('the same cases the database test checks: per piece, no charge, waiting, fractions', () => {
     assert.deepEqual(view({ choices: fabric('catalog'), costing: { fabric: { metres: 1.6, rate: 850 }, packing: { type: 'Carton with foam corners', per_piece: 650 } } }),
-      { fabric: { per: 1360 }, packing: { per: 650, type: 'Carton with foam corners' } })
+      { fabric: { per: 1360, metres: 1.6, rate: 850 }, packing: { per: 650, type: 'Carton with foam corners' } })
     assert.deepEqual(view({ choices: fabric('client', 'Own linen'), costing: { packing: { per_piece: 0 } } }), { fabric: { free: true }, packing: { per: 0 } })
     assert.deepEqual(view({ choices: fabric('code', '', 'F-2210'), costing: { packing: { type: 'Crate' } } }), { fabric: { wait: true }, packing: { type: 'Crate', wait: true } })
     assert.deepEqual(view({ costing: { fabric: { rate: 700 } } }), { fabric: { wait: true } })
-    assert.deepEqual(view({ choices: fabric('catalog', 'V'), costing: { fabric: { metres: 1.25, rate: 333 } } }), { fabric: { per: 416.25 } })
+    assert.deepEqual(view({ choices: fabric('catalog', 'V'), costing: { fabric: { metres: 1.25, rate: 333 } } }), { fabric: { per: 416.25, metres: 1.25, rate: 333 } })
     assert.equal(view({}), undefined)
   })
-  test('never carries the metres or the rate', () => {
+  test('a priced fabric carries its metres and its rate (owner, 5 Dec 2026; 20270914000000); a fabric without a price carries no figure; never the raw costing', () => {
     const s = JSON.stringify(view({ choices: fabric('catalog'), costing: { fabric: { metres: 1.6, rate: 850 }, packing: { per_piece: 650 } } }))
-    assert.ok(!/metres|rate|costing/.test(s), s)
+    assert.ok(/"metres":1\.6/.test(s) && /"rate":850/.test(s), s)
+    assert.ok(!/costing|per_piece/.test(s), s)
+    for (const v of [view({ costing: { fabric: { rate: 700 } } }), view({ costing: { fabric: { metres: 0, rate: 700 } } }), view({ choices: fabric('client', 'Own linen') })]) assert.ok(!/metres|rate/.test(JSON.stringify(v)), JSON.stringify(v))
   })
   test('the words the client reads', () => {
     assert.deepEqual(costingWords({ fabric: { per: 1360 }, packing: { type: 'Carton', per: 650 } }), { fabric: '₹1,360 per piece', packing: 'Packing: Carton · ₹650 per piece' })
