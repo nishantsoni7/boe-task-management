@@ -8,12 +8,14 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { AppLink as Link } from '@/components/ui/AppLink'
 import { formatINR } from '@/lib/currency'
 import { formatDateIN } from '@/lib/quotations/math'
 import { istDateOf } from '@/lib/istDate'
 import { TYPE_LABEL } from '@/lib/pricing/features'
 import { roundPrice } from '@/lib/pricing/suggest'
 import type { ModelSuggestion, PriceChain } from '@/lib/pricing/model'
+import { FACT_KEYS, FACT_LABEL, factText, type Facts } from '@/lib/pricing/photoFacts'
 import type { PriceHint } from '@/lib/quotations/api'
 import { SuggestionFeedback, type FeedbackLine } from '@/components/pricing/learning/SuggestionFeedback'
 import s from './quotations.module.css'
@@ -24,6 +26,8 @@ export type WhyCtx = {
   line: FeedbackLine; clientType: string | null; quotationId: string | null; isDesk: boolean
   /** The line's photo and the price typed on it (for the Teach panel). */
   imagePath?: string | null; price?: number | null
+  /** What the photo was read as (Price Brain v2, phase 3B), when it has been read; null or absent when not. */
+  facts?: Partial<Facts> | null
   /** The taught case the line picked, worked out for the line; null or absent when none. */
   taught?: { caseNo: number; name: string; price: number } | null
   /** The way into the Teach panel; absent for people who may not teach. Gets what was typed in the note box. */
@@ -61,6 +65,7 @@ export function PriceWhy({ ctx, hint, model, sug, onClose }: { ctx: WhyCtx; hint
         </div>
         {chained ? (
           <div className={w.body}>
+            {ctx.facts && <PhotoFactsNote facts={ctx.facts} isDesk={ctx.isDesk} />}
             <ChainBody ctx={ctx} model={model!} sug={sug!} />
             <SuggestionFeedback source="quotation" line={ctx.line} clientType={ctx.clientType} quotationId={ctx.quotationId} isDesk={ctx.isDesk} label="Send a note to the pricing desk instead"
               onComment={t => { note.current = t }}
@@ -68,6 +73,7 @@ export function PriceWhy({ ctx, hint, model, sug, onClose }: { ctx: WhyCtx; hint
           </div>
         ) : (
           <div className={w.body}>
+            {ctx.facts && <PhotoFactsNote facts={ctx.facts} isDesk={ctx.isDesk} />}
             {sug && (
               <div>
                 <div>Suggested <b>{formatINR(sug.price)}</b>{sug.low !== sug.high && <> · range {formatINR(sug.low)}–{formatINR(sug.high)}</>} · {sug.confidence} confidence</div>
@@ -91,6 +97,23 @@ export function PriceWhy({ ctx, hint, model, sug, onClose }: { ctx: WhyCtx; hint
       </div>
     </div>,
     document.body,
+  )
+}
+
+/**
+ * What the line's photo was read as (Price Brain v2, phase 3B), so the person pricing can see and challenge it before it shapes a
+ * suggestion (owner, 6 Dec 2026: "the AI's photo reading is unclear"). Read-only here; "Correct this" goes to the one screen that
+ * already corrects a reading (Price learning), rather than a second copy of that form inside this popup.
+ */
+function PhotoFactsNote({ facts, isDesk }: { facts: Partial<Facts>; isDesk: boolean }) {
+  const shown = FACT_KEYS.filter(k => facts[k] && !['unknown', 'none', 'no'].includes(facts[k]!))
+  return (
+    <div className={w.photoFacts}>
+      <span className={w.photoFactsHead}>What it saw in the photo{typeof facts.confidence === 'number' ? ` · ${facts.confidence}% sure` : ''}</span>
+      <span className={w.photoFactsList}>{shown.length > 0 ? shown.map(k => `${FACT_LABEL[k]} ${factText(k, facts[k]!)}`).join(' · ') : 'Nothing it was sure of'}</span>
+      {facts.note && <span className={w.photoFactsList}>{facts.note}</span>}
+      {isDesk && <Link href="/quotations/learning" className={w.photoFactsLink}>Correct this</Link>}
+    </div>
   )
 }
 

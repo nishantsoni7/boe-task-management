@@ -15,7 +15,7 @@ import { formatDateIN } from '@/lib/quotations/math'
 import { suggestPrice } from '@/lib/pricing/suggest'
 import type { ModelSuggestion } from '@/lib/pricing/model'
 import { PriceWhy, type WhyCtx } from './PriceWhy'
-import { gapOf, kindFor, shouldAsk, TEACH_REASONS, withAskedTag } from '@/lib/pricing/teachAsk'
+import { gapOf, gapReason, kindFor, shouldAsk, TEACH_REASONS, withAskedTag } from '@/lib/pricing/teachAsk'
 import { learningErrorText, sendFeedback } from '@/lib/pricing/learning/api'
 import { istDateOf } from '@/lib/istDate'
 import {
@@ -86,6 +86,7 @@ function TeachAsk({ ctx, sug, model, price, note, onAsked }: {
   if (settled !== price || !shouldAsk(price, sug.price, note)) return null
   const p = Math.round(price!)
   const pct = Math.round(gapOf(p, sug.price) * 100)
+  const guess = gapReason(ctx.line, model?.why?.())
   const send = async (reason: string) => {
     setError(''); setState('sending')
     try {
@@ -100,6 +101,7 @@ function TeachAsk({ ctx, sug, model, price, note, onAsked }: {
     <div className={s.teachAsk} role="group" aria-label="Teach this price">
       <span>{formatINR(p)} is {Math.abs(pct)}% {pct > 0 ? 'above' : 'below'} the suggestion. <b>Teach this?</b> Why:</span>
       <div className={s.teachChips}>
+        {guess && <button type="button" className={`${s.teachChip} ${s.teachGuess}`} disabled={state === 'sending'} onClick={() => send(guess)}>{guess}</button>}
         {TEACH_REASONS.map(r => <button key={r} type="button" className={s.teachChip} disabled={state === 'sending'} onClick={() => send(r)}>{r}</button>)}
         <button type="button" className={s.linkBtn} disabled={state === 'sending'} onClick={() => onAsked(withAskedTag(note, p))}>Not now</button>
       </div>

@@ -10,6 +10,7 @@ import { closeNotesFor, sendFeedback, type FeedbackDoc } from '@/lib/pricing/lea
 import type { DiffersReport } from '@/components/pricing/training/TaughtPrice'
 import { Check, ChevronRight, FileUp, LayoutGrid, Palette, Plus, Save, Trash2, X } from 'lucide-react'
 import { saveProblem } from '@/lib/quotations/saveCheck'
+import { clearDraft, draftAction, draftKey, draftWhen, readDraft, writeDraft } from '@/lib/quotations/localDraft'
 import { fetchVersions, issuedAt } from '@/lib/quotations/versions'
 import { askBeforeLeaving } from '@/lib/navigation/leaveGuard'
 import { stateOfCity } from '@/lib/quotations/cities'
@@ -64,7 +65,7 @@ const blankLine = (area_key: string | null, tax_rate: number): QuoteLine => ({
 })
 const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const EMAIL_PROBLEM = 'Check the email address.'
-type Msg = { tone: 'ok' | 'bad' | 'warn'; text: string; undo?: () => void } | null
+type Msg = { tone: 'ok' | 'bad' | 'warn'; text: string; undo?: () => void; undoLabel?: string } | null
 
 export default function BuilderScreen() {
   const { id } = useParams<{ id: string }>()
@@ -165,12 +166,66 @@ export default function BuilderScreen() {
     return () => clearTimeout(t)
   }, [lines])
 
-  // Take the server's copy when it arrives, unless there are unsaved edits on screen.
+  // Unsaved work is kept in this browser as it is typed (localDraft.ts; owner, 6 Dec 2026: the browser's Back button lost the prices of a
+  // quotation that was 60% priced). `kept` is what the browser's copy holds: the header, areas and lines are new objects after every change.
+  const dKey = profile ? draftKey(profile.id, id) : null
+  const kept = useRef<{ h: Header | null; areas: QuoteArea[]; lines: QuoteLine[] } | null>(null)
+  const server = useRef<Quotation | null>(null)
+
+  // Take the server's copy when it arrives, unless there are unsaved edits on screen. Then the kept copy: back on screen at once when it was
+  // typed over this same saved copy; offered, not forced, when the quotation was saved again after it (saving it would replace that save).
   useEffect(() => {
     const q = quoteQ.data
+    if (q) server.current = q
     if (!q || dirtyRef.current) return
     setBase(q); setH(q.header); setAreas(q.areas); setLines(q.lines)
-  }, [quoteQ.data])
+    const d = dKey && q.may_edit && !LOCKED.includes(q.status) ? readDraft(dKey) : null
+    const what = draftAction(d, q.updated_at)
+    if (!d || !what) return
+    const discard = () => {
+      const now = server.current ?? q
+      if (dKey) clearDraft(dKey)
+      setDirty(false); dirtyRef.current = false
+      setBase(now); setH(now.header); setAreas(now.areas); setLines(now.lines); setMsg(null)
+    }
+    // An 'ok' message leaves at the next change, and "Discard it" with it: it is offered only before anything more is typed.
+    const bringBack = () => {
+      setH(d.header); setAreas(d.areas); setLines(d.lines); setDirty(true); dirtyRef.current = true
+      kept.current = { h: d.header, areas: d.areas, lines: d.lines }
+      setMsg({ tone: 'ok', text: `Your unsaved work from ${draftWhen(d.at)} is back on screen. Press Save to keep it.`, undo: discard, undoLabel: 'Discard it' })
+    }
+    if (what === 'restore') bringBack()
+    else setMsg({ tone: 'warn', text: `Unsaved work from ${draftWhen(d.at)} is kept on this computer, but this quotation was saved again after that. If you bring it back and save, it replaces what was saved since.`, undo: bringBack, undoLabel: 'Bring it back' })
+  }, [quoteQ.data, dKey])
+
+  // Written when typing pauses, and once more when the page goes (Back, a link, a closed tab), so a wrong press loses nothing. Only the
+  // person's own changes are written: a copy that was just brought back keeps the time it was typed.
+  const latest = useRef({ h, areas, lines, base })
+  useEffect(() => { latest.current = { h, areas, lines, base } })
+  const keepDraft = useCallback(() => {
+    const now = latest.current, k = kept.current
+    if (!dKey || !dirtyRef.current || !now.h || !now.base || (k && k.h === now.h && k.areas === now.areas && k.lines === now.lines)) return
+    if (writeDraft(dKey, { at: new Date().toISOString(), base_updated_at: now.base.updated_at, header: now.h, areas: now.areas, lines: now.lines })) kept.current = now
+  }, [dKey])
+  useEffect(() => {
+    if (!dirty) return
+    const t = setTimeout(keepDraft, 400)
+    return () => clearTimeout(t)
+  }, [dirty, h, areas, lines, base?.updated_at, keepDraft])
+  useEffect(() => {
+    window.addEventListener('pagehide', keepDraft)
+    // Leaving inside the app takes the page down without a pagehide.
+    return () => { window.removeEventListener('pagehide', keepDraft); keepDraft() }
+  }, [keepDraft])
+  // The touchpad's sideways swipe is the browser's Back (owner, 6 Dec 2026). While there is unsaved work it is switched off on this page:
+  // Chrome and Edge take the rule from the page's root, <html> or <body> depending on the version. The kept copy stays the safety net.
+  useEffect(() => {
+    if (!dirty) return
+    const els = [document.documentElement, document.body]
+    const was = els.map(el => el.style.overscrollBehaviorX)
+    for (const el of els) el.style.overscrollBehaviorX = 'none'
+    return () => els.forEach((el, i) => { el.style.overscrollBehaviorX = was[i] })
+  }, [dirty])
 
   const editable = !!base?.may_edit && !!base && !LOCKED.includes(base.status)
   // Fabric and packing priced per piece on the costing page (20270819000000): once any price is typed there, their sums ARE the two amounts of
@@ -239,14 +294,17 @@ export default function BuilderScreen() {
       const header = costed.any ? { ...h, fabric_amount: costed.fabric, packing_amount: costed.packing } : h
       const r = await saveQuotation(supabase, base.id, saveDoc({ ...header, lead_time_weeks: effectiveLeadTime(h, areas) }, areas, lines, base.updated_at))
       setBase(b => (b ? { ...b, updated_at: r.updated_at } : b))
-      setDirty(false); dirtyRef.current = false
+      // Typed while the save was on its way: that is still unsaved (it used to be marked saved and then replaced by the server's copy),
+      // and its kept copy is written again, over this save.
+      const now = latest.current
+      if (now.h === h && now.areas === areas && now.lines === lines) { setDirty(false); dirtyRef.current = false; if (dKey) clearDraft(dKey) } else kept.current = null
       setMsg(null) // the header's "✓ Saved" says it; a message left from before is cleared
       qc.invalidateQueries({ queryKey: ['quotations', 'list'] })
       quoteQ.refetch()
     } catch (e) {
       setMsg({ tone: errorKind(e) === 'stale' ? 'warn' : 'bad', text: errorText(e) })
     } finally { setSaving(false) }
-  }, [base, h, areas, lines, saving, supabase, qc, quoteQ])
+  }, [base, h, areas, lines, saving, supabase, qc, quoteQ, dKey])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (dirtyRef.current) save() } }
@@ -395,7 +453,7 @@ export default function BuilderScreen() {
     <div className={`${s.wrap} ${s.builder}`}>
       {msg && (
         <div className={`${s.notice} ${msg.tone === 'ok' ? s.noticeOk : msg.tone === 'bad' ? s.noticeBad : s.noticeWarn}`} role={msg.tone === 'bad' ? 'alert' : 'status'}>
-          <div className={s.row}><span>{msg.text}</span>{msg.undo && <button className={`${s.btn} ${s.btnSm}`} onClick={msg.undo}>Undo</button>}<span className={s.spacer} /><button className={s.iconBtn} onClick={() => setMsg(null)} aria-label="Dismiss"><X size={14} /></button></div>
+          <div className={s.row}><span>{msg.text}</span>{msg.undo && <button className={`${s.btn} ${s.btnSm}`} onClick={msg.undo}>{msg.undoLabel ?? 'Undo'}</button>}<span className={s.spacer} /><button className={s.iconBtn} onClick={() => setMsg(null)} aria-label="Dismiss"><X size={14} /></button></div>
         </div>
       )}
       {/* until the owner has filled in the details their quotations print (20270801000000) */}
@@ -499,7 +557,9 @@ export default function BuilderScreen() {
                       first={li === 0} last={li === g.lines.length - 1} url={picSrc} actions={rowActions} onUploadSwatch={uploadSwatch}
                       choicesOpen={chOpen.has(l.key)} canCopyChoice={editable && lines.length > 1} canTeach={mayTeach && editable}
                       hint={suggestOn ? hintFor.get(l.name.trim()) : undefined} model={suggestOn ? modelFor.get(l.key) : null} taught={suggestOn ? taught : undefined}
-                      feedbackCtx={seesWhy ? { clientType: h?.client_type ?? null, quotationId: id, isDesk } : undefined} />
+                      feedbackCtx={seesWhy ? { clientType: h?.client_type ?? null, quotationId: id, isDesk,
+                        facts: l.image_path ? factsQ.data?.[`quotation-images/${l.image_path}`] ?? null : null } : undefined} />
+
                   ))}
                   {g.area && editable && (
                     <div className={s.listFoot}><button type="button" className={s.addLine} onClick={() => addLine(g.area!.key)}><Plus size={15} aria-hidden /> Add product to {g.area.name.trim() || 'this area'}</button></div>

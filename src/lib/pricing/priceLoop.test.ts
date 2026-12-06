@@ -4,7 +4,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { askedPrice, kindFor, shouldAsk, TEACH_REASONS, withAskedTag } from './teachAsk'
+import { askedPrice, gapReason, kindFor, shouldAsk, TEACH_REASONS, withAskedTag } from './teachAsk'
 import { dueRates, dueText, isDue } from './rateReview'
 import { ratesDueCard } from '../modules/forYouWork'
 import { FOR_YOU_ITEMS, itemApplies, NO_FOR_YOU_ACCESS } from '../modules/forYouCatalogue'
@@ -40,6 +40,27 @@ describe('teach this?: a typed price more than 10% from the suggestion asks once
     assert.match(desk, /setState\('sent'\); onAsked\(withAskedTag\(note, p\)\)/)  // remembered only once sent
     assert.match(desk, /onClick=\{\(\) => onAsked\(withAskedTag\(note, p\)\)\}>Not now/)
     assert.match(readFileSync('src/components/quotations/ProductLine.tsx', 'utf8'), /note=\{l\.internal_note\} onAsked=\{n => onChange\(\{ internal_note: n \}\)\}/)
+  })
+  test('the row asks about its own gap first, ahead of the fixed chips, wired in PricingDesk.tsx', () => {
+    const desk = readFileSync('src/components/quotations/PricingDesk.tsx', 'utf8')
+    assert.match(desk, /const guess = gapReason\(ctx\.line, model\?\.why\?\.\(\)\)/)
+    assert.match(desk, /\{guess && <button type="button" className=\{`\$\{s\.teachChip\} \$\{s\.teachGuess\}`\} disabled=\{state === 'sending'\} onClick=\{\(\) => send\(guess\)\}>\{guess\}<\/button>\}/)
+  })
+})
+
+describe('gapReason: the one likely explanation for a mismatch, from what the engine already knows', () => {
+  test('a chain note (a value the fit has never priced before) wins over everything else', () => {
+    assert.equal(gapReason({ material: 'Teak', size: '60x60', finish: 'PU' }, { notes: ['Rosewood material not seen before: priced as Teak'] }), 'Rosewood material not seen before: priced as Teak')
+  })
+  test('with no chain note, a blank material, then size, then finish, in that order', () => {
+    assert.equal(gapReason({ material: '', size: '60x60', finish: 'PU' }, null), 'No material is written for this line, so it was priced as the usual one.')
+    assert.equal(gapReason({ material: 'Teak', size: null, finish: 'PU' }, null), 'No size is written for this line, so it was priced at a typical size.')
+    assert.equal(gapReason({ material: 'Teak', size: '60x60', finish: '  ' }, null), 'No finish is written for this line, so it was priced as the usual one.')
+  })
+  test('nothing stands out: every field filled, no chain note, no model at all', () => {
+    assert.equal(gapReason({ material: 'Teak', size: '60x60', finish: 'PU' }, null), null)
+    assert.equal(gapReason({ material: 'Teak', size: '60x60', finish: 'PU' }, undefined), null)
+    assert.equal(gapReason({ material: 'Teak', size: '60x60', finish: 'PU' }, { notes: [] }), null)
   })
 })
 
