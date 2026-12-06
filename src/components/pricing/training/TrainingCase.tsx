@@ -78,6 +78,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   const [removed, setRemoved] = useState<{ line: Line; at: number } | null>(null)
   const [reply, setReply] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+  const galleryRef = useRef<HTMLInputElement>(null)
 
   // A saved case fills the form once it arrives, and again after a save or a decision changes it.
   // Set during render, keyed on the saved copy's stamp, so a plain refetch does not wipe what is being typed.
@@ -155,6 +156,24 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
       edit({ image_path: path, ai_reading: null })
       await read(jpeg, addRows)
     } catch (e) { fail(e) } finally { setBusy(''); if (fileRef.current) fileRef.current.value = '' }
+  }
+
+  // Another angle, a better one, or a later version: kept alongside the cover photo, never replacing it.
+  async function onGalleryPhoto(file: File | undefined) {
+    if (!file || !a || form.photos.length >= 6) return
+    setError(''); setNotice(''); setBusy('photo')
+    try {
+      const { path } = await uploadPhoto(supabase, a.uid, file)
+      edit({ photos: [...form.photos, { path, caption: '' }] })
+    } catch (e) { fail(e) } finally { setBusy(''); if (galleryRef.current) galleryRef.current.value = '' }
+  }
+  const setPhotoCaption = (i: number, caption: string) => edit({ photos: form.photos.map((p, x) => (x === i ? { ...p, caption } : p)) })
+  const removePhoto = (i: number) => edit({ photos: form.photos.filter((_, x) => x !== i) })
+  // Swaps the cover for one of the gallery photos; the old cover is not lost, it joins the gallery.
+  const makeCover = (i: number) => {
+    const chosen = form.photos[i]
+    const rest = form.photos.filter((_, x) => x !== i)
+    edit({ image_path: chosen.path, photos: (form.image_path ? [...rest, { path: form.image_path, caption: '' }] : rest).slice(0, 6) })
   }
 
   // Reads the photo and adds what it sees as elements (only when none are listed yet, so nothing typed is lost).
@@ -325,6 +344,27 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
               {form.image_path && <button type="button" className="boe-btn boe-btn-secondary" disabled={busy !== ''} onClick={readAgain}>{form.ai_reading ? 'Read the photo again' : 'Read the materials from the photo'}</button>}
             </div>}
             {form.scan_path && <div className={t.row}><button type="button" className="boe-btn boe-btn-secondary" onClick={openSheet}>See the sheet</button><span className={t.muted}>The pricing sheet this was read from. Pricing only.</span></div>}
+            {(editable || form.photos.length > 0) && <div className={t.gallery}>
+              {form.photos.map((p, i) => (
+                <div key={p.path} className={t.galleryItem}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a stored product photo, shown as it is */}
+                  <img className={t.thumbLg} src={photoUrl(supabase, p.path)} alt="" />
+                  {editable
+                    ? <>
+                      <input className="boe-input" value={p.caption} onChange={e => setPhotoCaption(i, e.target.value)} placeholder="Angle, quality, version…" maxLength={80} aria-label={`Caption for extra photo ${i + 1}`} />
+                      <div className={t.row}>
+                        <button type="button" className="boe-btn boe-btn-secondary" disabled={busy !== ''} onClick={() => makeCover(i)}>Make cover</button>
+                        <button type="button" className="boe-btn boe-btn-secondary" disabled={busy !== ''} onClick={() => removePhoto(i)}>Remove</button>
+                      </div>
+                    </>
+                    : p.caption && <span className={t.muted}>{p.caption}</span>}
+                </div>
+              ))}
+              {editable && form.photos.length < 6 && <>
+                <input ref={galleryRef} type="file" accept="image/*" hidden onChange={e => onGalleryPhoto(e.target.files?.[0])} />
+                <button type="button" className="boe-btn boe-btn-secondary" disabled={busy !== ''} onClick={() => galleryRef.current?.click()}><Camera size={16} aria-hidden /> Add another photo</button>
+              </>}
+            </div>}
             {reading && <details className={t.seenBox}>
               <summary><b>What I see: {reading.category || 'a product'}</b><span className={`${t.conf} ${reading.confidence >= 70 ? t.confHi : t.confLo}`}>{reading.confidence}% sure</span><ChevronDown size={16} aria-hidden /></summary>
               {reading.materials.map((m, i) => (
@@ -361,6 +401,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
                 {INCLUDES.map(x => <label key={x}><input type="checkbox" checked={form.includes.includes(x)} onChange={() => toggleInclude(x)} /> {INCLUDE_LABEL[x]}</label>)}
               </fieldset>
               <label className={`${t.field} ${t.span4}`}><span className="boe-input-label">Anything else (special work, why this client paid more or less)</span><textarea className="boe-input" rows={2} value={form.notes} disabled={!editable} onChange={e => edit({ notes: e.target.value })} maxLength={2000} /></label>
+              <label className={`${t.field} ${t.span4}`}><span className="boe-input-label">How you priced this overall, for whoever teaches or checks a similar product later</span><textarea className="boe-input" rows={2} value={form.price_note} disabled={!editable} onChange={e => edit({ price_note: e.target.value })} maxLength={2000} placeholder="e.g. Started from Chair #3's cane and cushion recipe; used ash because sheesham was out of stock" /></label>
             </div>
           </div>
         </div>

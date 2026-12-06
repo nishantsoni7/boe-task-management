@@ -1428,6 +1428,10 @@ describe('the applied migrations are frozen', () => {
       '20270913000000_hotel_catalog_editions.sql',
       // Quotations: the client's costing view also carries metres per piece and rate per metre for a priced fabric (one function re-created; no table or row changes).
       '20270914000000_quotation_costing_view_metres_rate.sql',
+      // Pricing Training: a case can keep up to 6 extra photos (one new jsonb column `photos` on pricing_training_cases with a check on shape/size; pricing_training_save re-created with it, same signature and grants; no existing row changes). Rehearsed in a rolled-back transaction. NOT APPLIED.
+      '20270915000000_pricing_training_photos.sql',
+      // Pricing Training: one overall note on how a case's price was arrived at (one new nullable `price_note` column on pricing_training_cases with a 2000-character check; pricing_training_save re-created with it, same signature and grants; no existing row changes). Rehearsed in a rolled-back transaction. NOT APPLIED.
+      '20270916000000_pricing_training_price_note.sql',
     ])
   })
 
@@ -2067,6 +2071,10 @@ describe('the applied migrations are frozen', () => {
       '20270913000000_hotel_catalog_editions.sql',
       // Quotations: the client's costing view also carries metres per piece and rate per metre for a priced fabric (one function re-created; no table or row changes).
       '20270914000000_quotation_costing_view_metres_rate.sql',
+      // Pricing Training: a case can keep up to 6 extra photos. NOT APPLIED, so it belongs here rather than in FROZEN.
+      '20270915000000_pricing_training_photos.sql',
+      // Pricing Training: one overall note on how a case's price was arrived at. NOT APPLIED, so it belongs here rather than in FROZEN.
+      '20270916000000_pricing_training_price_note.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

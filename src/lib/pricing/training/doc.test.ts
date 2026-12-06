@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { emptyForm, emptyLine, lineAmount, newWoods, num, parseReading, problems, readingToLines, saveDoc, statusLabel, statusText, structureRest, toLine, totals, type Line } from './doc'
+import { caseForm, emptyForm, emptyLine, lineAmount, newWoods, num, parsePhotos, parseReading, problems, readingToLines, saveDoc, statusLabel, statusText, structureRest, toLine, totals, type Line } from './doc'
 import { PRODUCT_SYSTEM_PROMPT, PRODUCT_TOOL } from './readPrompt'
 
 const line = (p: Partial<Line>): Line => ({ ...emptyLine(), ...p })
@@ -60,6 +60,38 @@ describe('a training case: what is sent to the database, and read back', () => {
     assert.equal(back[0].amount, ''); assert.equal(back[0].quantity, '0.81'); assert.equal(lineAmount(back[0]), 2349)
     assert.equal(back[1].amount, '650'); assert.equal(lineAmount(back[1]), 650)
     assert.equal(toLine({ ...doc.lines[1], kind: 'gift' }).kind, 'other')
+  })
+})
+
+describe('extra photos alongside the cover (20270915000000)', () => {
+  test('at most 6, each trimmed and kept with its path; a blank path is dropped', () => {
+    const form = { ...emptyForm(), name: 'Chair', photos: [...Array(7)].map((_, i) => ({ path: `u/${i}.jpg`, caption: ` angle ${i} ` })) }
+    const doc = saveDoc(form, [])
+    assert.equal(doc.photos.length, 6)
+    assert.deepEqual(doc.photos[0], { path: 'u/0.jpg', caption: 'angle 0' })
+    assert.deepEqual(saveDoc({ ...emptyForm(), name: 'Chair', photos: [{ path: '', caption: 'no path' }] }, []).photos, [])
+  })
+  test('parsePhotos keeps only a non-empty path and a string caption; anything else is dropped', () => {
+    assert.deepEqual(parsePhotos([{ path: 'u/a.jpg', caption: 'better light' }, { path: '' }, { caption: 'no path' }, 'junk', null]), [{ path: 'u/a.jpg', caption: 'better light' }])
+    assert.deepEqual(parsePhotos(null), [])
+  })
+  test('a saved case reads its photos back into the form', () => {
+    const f = caseForm({ name: 'Chair', variant: null, width_in: null, depth_in: null, height_in: null, sold_price: null, notes: null, image_path: 'u/cover.jpg', ai_reading: null, photos: [{ path: 'u/a.jpg', caption: 'angle 2' }] })
+    assert.deepEqual(f.photos, [{ path: 'u/a.jpg', caption: 'angle 2' }])
+  })
+})
+
+describe('one overall note on how the price was arrived at (20270916000000)', () => {
+  test('trimmed, capped at 2000 characters, blank becomes null', () => {
+    const doc = saveDoc({ ...emptyForm(), name: 'Chair', price_note: `  Started from Chair #3's recipe  ` }, [])
+    assert.equal(doc.price_note, "Started from Chair #3's recipe")
+    assert.equal(saveDoc({ ...emptyForm(), name: 'Chair', price_note: '   ' }, []).price_note, null)
+    assert.equal(saveDoc({ ...emptyForm(), name: 'Chair', price_note: 'x'.repeat(2500) }, []).price_note?.length, 2000)
+  })
+  test('a saved case reads its note back into the form; a case with none reads it as blank', () => {
+    const f = caseForm({ name: 'Chair', variant: null, width_in: null, depth_in: null, height_in: null, sold_price: null, notes: null, image_path: null, ai_reading: null, price_note: 'Used ash, out of sheesham' })
+    assert.equal(f.price_note, 'Used ash, out of sheesham')
+    assert.equal(caseForm({ name: 'Chair', variant: null, width_in: null, depth_in: null, height_in: null, sold_price: null, notes: null, image_path: null, ai_reading: null }).price_note, '')
   })
 })
 
