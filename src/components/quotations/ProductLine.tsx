@@ -77,6 +77,7 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
   return (
     <div className={s.pl} id={`line-${l.key}`}>
       <div className={s.plPic} onMouseEnter={() => pointAtPicture(target)} onMouseLeave={() => pointAtPicture(null)} onFocus={() => pointAtPicture(target)}
+        onBlur={e => { if (!e.currentTarget.matches(':hover')) pointAtPicture(null) }}
         title={editable ? 'Point here and press Ctrl+C to copy this picture, or Ctrl+V to paste one' : l.image_path ? 'Point here and press Ctrl+C to copy this picture' : undefined}>
         {l.image_path
           ? (

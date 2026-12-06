@@ -3,7 +3,12 @@
 //
 // Point at a product's picture and press Ctrl+C (Cmd+C): its picture is copied. Point at another product's picture area and
 // press Ctrl+V (Cmd+V): the copied picture becomes its picture. A picture copied from anywhere else (a screenshot, a picture
-// in a browser) is pasted the same way and uploaded. While the cursor is in a text field, copy and paste are left alone.
+// in a browser) is pasted the same way and uploaded.
+//
+// The pointer decides, not the typing cursor (owner, 6 Dec 2026: it did nothing right after typing the quantities, because the
+// cursor was still in a box and both keys were ignored). Copy is left alone only while some text is selected, so copying words
+// still works; paste is left alone unless the clipboard holds a picture or a copied product picture, so pasting words into a
+// box still works.
 //
 // The copy is the picture's storage path behind a marker, as text on the clipboard: the same file is used again, nothing is
 // uploaded twice, and the link still opens only for whoever may open the quotation's pictures.
@@ -24,14 +29,16 @@ let installed = false
 /** A storage path the paste may take: letters, digits and / . _ - only, never ".." and never absolute. */
 export const validPicturePath = (p: string) => p.length > 0 && p.length < 400 && /^[\w./-]+$/.test(p) && !p.includes('..') && !p.startsWith('/')
 
-function typing(): boolean {
-  const a = document.activeElement as HTMLElement | null
-  return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))
+/** Text the person has selected, on the page or inside a box (a box's own selection is not in window.getSelection()). */
+function textSelected(): boolean {
+  const a = document.activeElement
+  if ((a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) && a.selectionStart !== a.selectionEnd) return true
+  return (window.getSelection()?.toString() ?? '') !== ''
 }
 
 export function onCopy(e: ClipboardEvent): void {
   const t = hovered
-  if (!t?.path || typing() || (window.getSelection()?.toString() ?? '') !== '') return
+  if (!t?.path || textSelected()) return
   e.clipboardData?.setData('text/plain', PICTURE_MARK + t.path)
   e.preventDefault()
   t.flash('Picture copied. Point at another product and press Ctrl+V.')
@@ -39,7 +46,7 @@ export function onCopy(e: ClipboardEvent): void {
 
 export function onPaste(e: ClipboardEvent): void {
   const t = hovered
-  if (!t?.editable || typing()) return
+  if (!t?.editable) return
   const file = Array.from(e.clipboardData?.files ?? []).find(f => f.type.startsWith('image/'))
   if (file) { e.preventDefault(); t.upload(file); t.flash('Picture pasted.'); return }
   const text = (e.clipboardData?.getData('text/plain') ?? '').trim()
