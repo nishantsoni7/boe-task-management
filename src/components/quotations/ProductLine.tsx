@@ -6,6 +6,7 @@ import { formatINR } from '@/lib/currency'
 import type { PriceHint } from '@/lib/quotations/api'
 import { sizeInInches, sizeToInches, type ChoiceKey, type DimensionUnit, type LineRef, type QuoteArea, type QuoteLine } from '@/lib/quotations/math'
 import type { ModelSuggestion } from '@/lib/pricing/model'
+import type { Facts } from '@/lib/pricing/photoFacts'
 import { PriceHintLine } from './PricingDesk'
 import { TaughtPrice, type DiffersReport } from '@/components/pricing/training/TaughtPrice'
 import { taughtNow, type Library } from '@/lib/pricing/training/match'
@@ -44,7 +45,7 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
     /** Each picked case worked out for its line by the server (phase 2), by line key. */
     reworked?: Map<string, ReworkAnswer> }
   /** Who and what the price feedback is about; given by the builder, which knows the quotation. */
-  feedbackCtx?: { clientType: string | null; quotationId: string | null; isDesk: boolean }
+  feedbackCtx?: { clientType: string | null; quotationId: string | null; isDesk: boolean; facts?: Partial<Facts> | null }
   /** "Teach my price": opens the Teach panel for this line (28 Nov 2026); given only to people who may teach, on a quotation that can be edited. */
   onTeach?: (note: string) => void
   onRemove: () => void; onMove: (d: -1 | 1) => void; onDuplicate: () => void

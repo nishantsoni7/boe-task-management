@@ -254,6 +254,31 @@ describe('Why this price (28 Nov 2026): the chain, the three opinions, the close
     ui.click(ui.all('button').find(b => b.textContent === 'Teach my price')!)
     assert.deepEqual(told, [''])
   })
+
+  test('what the photo was read as (6 Dec 2026): facts and confidence, a note when there is one, and Correct this only for the desk', () => {
+    const ui = draw(ctx({ facts: { kind: 'bed', arms: 'unknown', back: 'upholstered', seat: 'none', base: 'four_legs', top: 'none', metal: 'none', carving: 'no', confidence: 72, note: 'Rattan weave on the headboard' } }))
+    ui.click(ui.button('Why this price'))
+    const t = ui.text()
+    assert.match(t, /What it saw in the photo · 72% sure/)
+    assert.match(t, /Back upholstered · Base four legs/)
+    assert.doesNotMatch(t, /Arms|Seat|Top|Metal|Carving/, 'unknown, none and no are left out')
+    assert.match(t, /Rattan weave on the headboard/)
+    assert.doesNotMatch(t, /Correct this/, 'not the pricing desk')
+  })
+
+  test('a partial reading with nothing usable still shows the block, honestly; the desk gets Correct this', () => {
+    const ui = draw(ctx({ isDesk: true, facts: {} }))
+    ui.click(ui.button('Why this price'))
+    const t = ui.text()
+    assert.match(t, /What it saw in the photoNothing it was sure ofCorrect this/)
+    assert.doesNotMatch(t, /% sure/)
+  })
+
+  test('no photo read yet: nothing is shown', () => {
+    const ui = draw(ctx())
+    ui.click(ui.button('Why this price'))
+    assert.doesNotMatch(ui.text(), /What it saw in the photo/)
+  })
 })
 
 describe('who the pricing desk is', () => {
