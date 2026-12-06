@@ -54,7 +54,9 @@ export function lineDetails(line: { name: string; size_text: string; material: s
 function detailsSentence(mode: StudioMode, details: string): string {
   const t = details.replace(/\s+/g, ' ').trim()
   if (!t) return ''
-  return `Product details from the quotation: ${t}. Use them only as a guide to the true proportions and materials; never write these words or numbers on the picture.${mode === 'change' ? ' If they differ from the required change, follow the change.' : ''}`
+  // Clean up: sizes only. "Material: Acacia Wood & MS" turned the C-1 chair's leather cushion into wood (owner, 6 Dec 2026).
+  if (mode === 'clean') return `Product details from the quotation: ${t}. Use them only as a guide to the true proportions; the materials and colours come from IMAGE 1 exactly as it shows them. Never write these words or numbers on the picture.`
+  return `Product details from the quotation: ${t}. Use them only as a guide to the true proportions and materials; never write these words or numbers on the picture. If they differ from the required change, follow the change.`
 }
 
 export function studioPrompt(mode: StudioMode, instruction: string, hasReference: boolean, details = ''): string {
