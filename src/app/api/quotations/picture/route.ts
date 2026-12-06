@@ -13,13 +13,14 @@
 // COST: one press = ONE provider request, never retried (src/lib/imageEditor/falRequest.ts). FAL_KEY stays here.
 
 import { NextRequest, NextResponse } from 'next/server'
+import sharp from 'sharp'
 import { createClient } from '@/lib/supabase/server'
 import { callFal, NO_RETRY_FAILURES, toDataUrl } from '@/lib/imageEditor/falRequest'
 import { PI_IMAGE_EDIT_MODEL } from '@/lib/orders/customizationImage'
 import { sniffImageFormat } from '@/lib/xlsxMediaOptimizer'
 import { markPicture } from '@/lib/quotations/pictureMark'
 import { ORIGINALS_BUCKET } from '@/lib/quotations/pictureStore'
-import { MAX_DETAILS, readDetails, readReference, studioProblem, studioPrompt, type StudioMode } from '@/lib/quotations/pictureStudio'
+import { MAX_DETAILS, cleanUpGuideSvg, readDetails, readReference, studioProblem, studioPrompt, type StudioMode } from '@/lib/quotations/pictureStudio'
 import { spendCredits } from '@/lib/imageCredits/spend'
 
 export const runtime = 'nodejs'
@@ -72,6 +73,16 @@ export async function POST(req: NextRequest) {
   if (readErr || !blob) return fail(404, 'SOURCE_MISSING', 'That picture could not be found. Upload it again.')
   const source = Buffer.from(await blob.arrayBuffer())
   if (sniffImageFormat(new Uint8Array(source)) !== 'jpeg') return fail(422, 'SOURCE_UNREADABLE', 'That picture could not be read. Upload it again.')
+  // Clean up sends a second picture, a grey block seen from the wanted camera: words alone did not turn the product
+  // (paid tests, 6 Dec 2026). It is drawn before paying, so an unreadable source is refused for free.
+  let guide: Buffer | null = null
+  if (mode === 'clean') {
+    try {
+      const { width, height } = await sharp(source).metadata()
+      if (!width || !height) throw new Error('no size')
+      guide = await sharp(Buffer.from(cleanUpGuideSvg(width, height))).png().toBuffer()
+    } catch { return fail(422, 'SOURCE_UNREADABLE', 'That picture could not be read. Upload it again.') }
+  }
 
   // Picture credits, taken just before the paying call (see src/lib/imageCredits/spend.ts).
   const spend = await spendCredits(user.id, mode === 'clean' ? 'quotation_clean' : 'quotation_change')
@@ -85,7 +96,8 @@ export async function POST(req: NextRequest) {
     expect: 1,
     body: {
       prompt: studioPrompt(mode, instruction, !!reference, details),
-      image_urls: [toDataUrl(source, 'image/jpeg'), ...(reference ? [`data:${reference.mime};base64,${reference.base64}`] : [])],
+      // Clean up: the camera guide is IMAGE 2 and no reference goes along. Change it: the person's reference, if any.
+      image_urls: [toDataUrl(source, 'image/jpeg'), ...(guide ? [toDataUrl(guide, 'image/png')] : reference ? [`data:${reference.mime};base64,${reference.base64}`] : [])],
       num_images: 1,
       aspect_ratio: 'auto',
       resolution: '1K',
