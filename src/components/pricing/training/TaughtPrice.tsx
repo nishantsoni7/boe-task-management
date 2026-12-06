@@ -15,10 +15,12 @@ import t from './training.module.css'
 /** What is sent when somebody says why a quoted price differs from the taught one. */
 export type DiffersReport = { caseId: string; caseNo: number; caseName: string; taught: number; quoted: number; reason: string; note: string }
 
-export function TaughtPrice({ library, photo, line, note, price, qty, editable, onNote, onUse, onDiffers, rework }: {
+export function TaughtPrice({ library, photo, line, note, price, qty, editable, onNote, onUse, onDiffers, onEdit, rework }: {
   library: Library; photo: (path: string) => string; line: LineWords; note: string | null | undefined
   price: number | null; /** The pieces on this line; a taught price with a minimum order warns below it. */ qty?: number; editable: boolean; onNote: (note: string) => void; onUse: (p: number) => void
   onDiffers?: (r: DiffersReport) => void
+  /** "Edit" (6 Dec 2026): opens the picked case itself to change what it is made of; given only to people who may teach. */
+  onEdit?: (caseId: string) => void
   /** Phase 2: the case worked out for this line by the server. Until it answers (or if it cannot), the price is as taught. */
   rework?: ReworkAnswer
 }) {
@@ -112,7 +114,8 @@ export function TaughtPrice({ library, photo, line, note, price, qty, editable, 
       {no !== null && editable && (
         <span className={t.taughtActs}>
           {c?.parts && <button type="button" className={t.taughtLink} onClick={() => setAdjusting(true)} aria-haspopup="dialog">This one is different</button>}
-          <button type="button" className={t.taughtLink} onClick={() => setPicking(true)} aria-haspopup="dialog">Change</button>
+          {c && onEdit && <button type="button" className={t.taughtLink} onClick={() => onEdit(c.id)} aria-haspopup="dialog" title="Change what this taught price is made of">Edit</button>}
+          <button type="button" className={t.taughtLink} onClick={() => setPicking(true)} aria-haspopup="dialog" title="Pick a different taught product">Change</button>
           <button type="button" className={t.taughtLink} onClick={() => onNote(withPick(note, null))}>Remove</button>
         </span>
       )}
