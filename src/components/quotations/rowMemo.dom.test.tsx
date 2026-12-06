@@ -37,7 +37,7 @@ function Screen({ variant, log }: { variant: 'memo' | 'plain'; log: string[] }) 
   // Like removeLine: it records what it saw in the render it was made in (the Undo keeps that).
   const remove = (key: string) => { log.push(`remove ${key} saw ${lines.map(l => l.spec).join('|')}`) }
   const choicesOpen = (key: string, o: boolean) => { log.push(`choices ${key} ${o}`); setOpen(p => { const n = new Set(p); if (o) n.add(key); else n.delete(key); return n }) }
-  const actions = useRowActions({ change, upload: noop, improve: noop, view: noop, remove, move: noop, duplicate: noop, choicesOpen, copyChoice: noop, teach: noop })
+  const actions = useRowActions({ change, upload: noop, improve: noop, view: noop, remove, move: noop, duplicate: noop, choicesOpen, copyChoice: noop, teach: noop, editTaught: noop })
   return createElement('div', null, lines.map((l, i) => {
     const common = { l, n: i + 1, area: null, unit: 'in' as const, editable: true, qty: 4, total: 154000, first: i === 0, last: i === lines.length - 1, url, choicesOpen: open.has(l.key) }
     // A NEW object with the same values on every render, as the builder makes them on every keystroke.
@@ -89,7 +89,7 @@ describe('typing in one product', () => {
 })
 
 describe('when a row is drawn again', () => {
-  const ACTIONS: RowActions = { change: noop, upload: noop, improve: noop, view: noop, remove: noop, move: noop, duplicate: noop, choicesOpen: noop, copyChoice: noop, teach: noop }
+  const ACTIONS: RowActions = { change: noop, upload: noop, improve: noop, view: noop, remove: noop, move: noop, duplicate: noop, choicesOpen: noop, copyChoice: noop, teach: noop, editTaught: noop }
   const LINE = mk(0) // an untouched line keeps its identity from one render to the next: only the edited one is a new object
   const base = (): Parameters<typeof sameRow>[0] => ({
     l: LINE, n: 1, area: null, unit: 'in', editable: true, qty: 4, total: 154000, first: true, last: false, url, actions: ACTIONS, onUploadSwatch: undefined,
