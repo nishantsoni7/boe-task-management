@@ -187,3 +187,21 @@ describe('the bar says which taught cases a typed change reaches (29 Nov 2026)',
     assert.match(b.ui.one('[aria-label="What this change does"]').textContent ?? '', /No taught case follows this rate, so none will be behind\./)
   })
 })
+
+describe('raising several rates at once (6 Dec 2026)', () => {
+  test('ticking two and typing a percentage only fills the same boxes a typed rate fills; nothing saves until Save', async () => {
+    const { ui, calls } = await open()
+    await ui.settle()
+    ui.click(ui.one('input[aria-label="Select Cane weaving, by area of the panel to raise with others"]'))
+    ui.click(ui.one('input[aria-label="Select Brass caps, four on a chair to raise with others"]'))
+    ui.type(ui.one<HTMLInputElement>('input[aria-label="Percentage to raise the selected rates by"]'), '4')
+    ui.click(ui.button('Work it out for 2 selected'))
+    await ui.settle()
+    assert.equal(field(ui, 'Cane weaving, by area of the panel, rate in rupees').value, '364')
+    assert.equal(field(ui, 'Brass caps, four on a chair, rate in rupees').value, '104')
+    assert.equal(calls.some(c => c.fn === 'pricing_part_rate_save'), false)
+    ui.click(ui.button('Save 2 rates'))
+    await ui.settle(); await ui.settle()
+    assert.deepEqual(new Set(calls.filter(c => c.fn === 'pricing_part_rate_save').map(c => c.args.p_rate)), new Set([364, 104]))
+  })
+})
