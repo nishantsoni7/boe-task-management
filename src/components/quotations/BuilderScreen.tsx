@@ -477,6 +477,13 @@ export default function BuilderScreen() {
         target={{ id, quote_no: base.quote_no, client_name: h.client_name, project_name: h.project_name || null, status: base.status }}
         onDeleted={() => { dirtyRef.current = false; router.push('/quotations') }} />}
 
+      {/* no product yet (owner, 6 Dec 2026): the quickest start is on top, so nobody types what the client already sent */}
+      {editable && profile && !lines.some(l => l.name.trim()) && (
+        <div className={s.notice}><div className={s.row}>
+          <span><b>Has the client sent a message, photos or a file?</b> Let BOE read it: the products, sizes and quantities fill in by themselves.</span><span className={s.spacer} />
+          <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => setImporting(true)}><FileUp size={15} aria-hidden /> Read the client&apos;s message or file</button>
+        </div></div>
+      )}
       {/* the top panel (owner, 25 Nov 2026, version 2): the request when there is one, then ONE card of slim rows (Status from the lead, Lead, Senior, Share) */}
       <div className={s.topStack}>
         {profile && <RequestCard id={REQUEST_CARD_ID} supabase={supabase} base={base} userId={profile.id} dirty={dirty} onDone={text => { setMsg({ tone: 'ok', text }); quoteQ.refetch() }} />}
@@ -509,7 +516,7 @@ export default function BuilderScreen() {
                 ))}
               </span>
               {editable && <button className={`${s.btn} ${s.btnSm}`} onClick={addArea}><LayoutGrid size={14} aria-hidden /> Add area</button>}
-              {editable && profile && <button className={`${s.btn} ${s.btnSm} ${base?.request && !lines.some(l => l.name.trim()) ? s.btnPrimary : ''}`} onClick={() => setImporting(true)}><FileUp size={14} aria-hidden /> Import client file</button>}
+              {editable && profile && <button className={`${s.btn} ${s.btnSm}`} onClick={() => setImporting(true)}><FileUp size={14} aria-hidden /> Import client message or file</button>}
             </div>
           ) : <div className={s.tabTools}><span className={`${s.small} ${s.muted}`}>Added to the totals below</span></div>}
         </div>

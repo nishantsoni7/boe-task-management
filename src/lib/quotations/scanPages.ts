@@ -8,6 +8,7 @@
 // embedded images are NOT used: in the owner's files they were logos on every page, black alpha-mask pieces of vector
 // drawings and whole-room photos (studied 15 Nov 2026).
 
+import { MESSAGE_HEADING } from './scanPrompt'
 import { cutRect, type Box } from './scanReading'
 
 /** The reader sees at most this: Anthropic's vision input stays undownscaled up to ~1568 px and ~1.15 megapixels. */
@@ -191,6 +192,39 @@ async function slidePages(file: File, name: string, startAt: number, onPage: (do
   }
   if (!pages.length) throw new ScanFileError(`${file.name} has no slides to read.`)
   return pages
+}
+
+// ── the client's own words ─────────────────────────────────────────────────────
+
+/** Long lines broken at a space, by a count of characters (the page is drawn with a width limit, so a wide line is squeezed, never cut). */
+export function wrapLines(text: string, max = 64): string[] {
+  return text.split(/\r?\n/).flatMap(line => {
+    const out: string[] = []
+    let cur = ''
+    for (const word of line.trim().split(/\s+/)) {
+      if (cur && cur.length + 1 + word.length > max) { out.push(cur); cur = word } else cur = cur ? `${cur} ${word}` : word
+    }
+    return [...out, cur]
+  })
+}
+
+/**
+ * What the client typed (a WhatsApp message, an e-mail) as one more page (6 Dec 2026), so the survey, the reading and the
+ * review treat it like any page of the file: plain text under MESSAGE_HEADING, with the words themselves in `text`.
+ */
+export async function messagePage(message: string, n: number): Promise<ScanPage> {
+  const lines = wrapLines(message)
+  const W = 1000, PAD = 48, PX = 26, GAP = PX * 1.4
+  const draw = async (longEdge: number) => {
+    const [c, ctx] = canvasOf(W, Math.round(PAD * 2 + GAP * (lines.length + 2)))
+    ctx.fillStyle = '#111'; ctx.textBaseline = 'top'
+    ctx.font = `bold ${PX}px sans-serif`; ctx.fillText(MESSAGE_HEADING, PAD, PAD)
+    ctx.font = `${PX}px sans-serif`
+    lines.forEach((line, i) => ctx.fillText(line, PAD, PAD + GAP * (i + 2), W - PAD * 2))
+    return scaled(c, longEdge)
+  }
+  const read = await scaled(await draw(READ_LONG_EDGE), READ_LONG_EDGE, READ_MAX_PIXELS)
+  return { n, label: 'The client’s message', jpeg: await toJpeg(read), width: read.width, height: read.height, text: message, draw }
 }
 
 // ── what is sent, and the cut-outs ─────────────────────────────────────────────

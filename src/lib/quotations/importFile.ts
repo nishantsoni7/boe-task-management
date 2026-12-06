@@ -35,7 +35,7 @@ const isSheet = (f: File) => /\.(xlsx|xls|csv)$/i.test(f.name)
  * One or more files, as review rows: every spreadsheet read here, every PDF / photo / PowerPoint scanned together (one survey
  * over all their pages, so photos sent one by one on WhatsApp read as one document). Pictures of both kinds in one list.
  */
-export async function readImportFiles(supabase: Supabase, files: readonly File[], onProgress: (p: ScanProgress) => void): Promise<ImportResult> {
+export async function readImportFiles(supabase: Supabase, files: readonly File[], onProgress: (p: ScanProgress) => void, message = ''): Promise<ImportResult> {
   const bad = files.find(f => !isSheet(f) && !scanKind(f))
   if (bad) throw new ImportError(`${bad.name}: use Excel or CSV, a PDF, a photo (JPG, PNG, WebP) or a PowerPoint (.pptx).`)
   const out: ImportResult = { rows: [], pictures: [], note: '' }
@@ -48,15 +48,19 @@ export async function readImportFiles(supabase: Supabase, files: readonly File[]
   }
   for (const f of files.filter(isSheet)) take(await readSpreadsheet(f))
   const scan = files.filter(f => !isSheet(f))
-  if (scan.length) {
+  // What the client typed is read by the same reader, together with the photos and files it came with (or on its own).
+  if (scan.length || message) {
     const { scanFiles } = await import('./scanRun')
-    const r = await scanFiles(supabase, scan, onProgress)
+    const r = await scanFiles(supabase, scan, onProgress, message)
     take(r)
     Object.assign(out, { pages: r.pages, survey: r.survey })
   }
   out.note = notes.join(' ')
   return out
 }
+
+/** Pasted text that is a table with its headings (copied from Excel) is read here, free and at once; anything else is a message for the AI reader. */
+export const pastedIsTable = (input: string) => readGrid(gridFromText(input)).headerRow !== null
 
 export function readPastedText(input: string): ImportResult {
   const { rows } = readGrid(gridFromText(input))

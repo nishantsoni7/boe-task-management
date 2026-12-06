@@ -23,7 +23,7 @@ export type StartChoice = { lead: SalesLead; ownerId: string | null; alreadySent
 
 export const leadName = (l: Pick<SalesLead, 'name' | 'lead_no'>) => l.name?.trim() || `Lead ${l.lead_no}`
 
-export function LeadStep({ supabase, userId, canAssign, title, action, askSent, onClose, onPick }: {
+export function LeadStep({ supabase, userId, canAssign, title, action, askSent, hint, alt, onClose, onPick }: {
   supabase: Supabase; userId: string
   /** An administrator or the pricing desk: may put the quotation on a salesperson's page. */
   canAssign: boolean
@@ -32,6 +32,10 @@ export function LeadStep({ supabase, userId, canAssign, title, action, askSent, 
   action: string
   /** Offer "Already sent to the client" (an Excel quotation that has already gone out). */
   askSent?: boolean
+  /** A highlighted line at the top (New quotation: read the client's message or file instead of typing the products). */
+  hint?: string
+  /** A second, quieter way on with the chosen lead (New quotation: "Start empty"). */
+  alt?: { label: string; onPick: (c: StartChoice) => Promise<void> }
   onClose: () => void
   onPick: (c: StartChoice) => Promise<void>
 }) {
@@ -56,13 +60,13 @@ export function LeadStep({ supabase, userId, canAssign, title, action, askSent, 
   const holderOk = !!lead?.assigned_to && people.some(p => p.id === lead.assigned_to)
   const chosenOwner = owner || (holderOk ? lead!.assigned_to! : userId)
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const go = async (pick: (c: StartChoice) => Promise<void>) => {
     if (!lead) { setErr('Choose the lead first.'); return }
     setBusy(true); setErr('')
-    try { await onPick({ lead, ownerId: canAssign && chosenOwner !== userId ? chosenOwner : null, alreadySent: !!askSent && sent }) }
+    try { await pick({ lead, ownerId: canAssign && chosenOwner !== userId ? chosenOwner : null, alreadySent: !!askSent && sent }) }
     catch (x) { setErr(errorText(x)); setBusy(false) }
   }
+  const submit = (e: React.FormEvent) => { e.preventDefault(); void go(onPick) }
 
   // A tap outside or Escape closes it only while nothing is chosen.
   const holding = busy || !!lead
@@ -73,6 +77,7 @@ export function LeadStep({ supabase, userId, canAssign, title, action, askSent, 
       <form ref={dialogRef} tabIndex={-1} className={s.modal} onClick={e => e.stopPropagation()} onSubmit={submit} aria-labelledby="leadstep-title">
         <div className={s.cardHead}><h2 id="leadstep-title">{title}</h2><span className={s.spacer} /><button type="button" className={s.iconBtn} onClick={onClose} aria-label="Close">×</button></div>
         <div className={s.cardBody} style={{ display: 'grid', gap: 12 }}>
+          {hint && <div className={s.notice}>{hint}</div>}
           <p className={`${s.small} ${s.muted}`} style={{ margin: 0 }}>Every quotation starts from a lead in Sales. Choose it and the client&apos;s details come across by themselves.</p>
 
           {!lead && (
@@ -130,6 +135,7 @@ export function LeadStep({ supabase, userId, canAssign, title, action, askSent, 
         </div>
         <div className={s.cardHead} style={{ borderTop: '1px solid var(--boe-border)', borderBottom: 0, justifyContent: 'flex-end' }}>
           <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Cancel</button>
+          {alt && <button type="button" className={s.btn} disabled={busy || !lead} onClick={() => void go(alt.onPick)}>{alt.label}</button>}
           <button type="submit" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || !lead}>{busy ? 'Starting…' : action}</button>
         </div>
       </form>

@@ -4,7 +4,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { slideFrame } from './scanPages'
+import { slideFrame, wrapLines } from './scanPages'
+
+test('a pasted message is drawn line for line, long lines broken at a space, blank lines kept', () => {
+  assert.deepEqual(wrapLines('Big long table -- 12 nos \nWidth:70cm\n\nSmall'), ['Big long table -- 12 nos', 'Width:70cm', '', 'Small'])
+  const long = wrapLines('one two three four five six', 9)
+  assert.deepEqual(long, ['one two', 'three', 'four five', 'six'])
+  assert.deepEqual(wrapLines('a-very-long-word-with-no-space', 5), ['a-very-long-word-with-no-space'], 'a word longer than a line stays whole (the page squeezes it)')
+})
 
 const SLIDE = `<?xml version="1.0" encoding="UTF-8"?>
 <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree>

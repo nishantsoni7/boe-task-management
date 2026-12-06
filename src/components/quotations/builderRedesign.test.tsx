@@ -199,7 +199,7 @@ describe('the builder page', () => {
     assert.match(head, /role="tablist" aria-label="Products and costing"/)
     assert.match(head, /Products <span className=\{`\$\{s\.chip\} \$\{s\.tabChip\}`\}>\{lines\.length\} lines · \{totals\.pieces\.toLocaleString\('en-IN'\)\} pieces<\/span>/)
     assert.match(head, /Fabric and packing\{costSums\.waiting\.length > 0 && <span[^>]*>\{costSums\.waiting\.length\} to price<\/span>\}/)
-    for (const w of ['Dimensions in', 'DIMENSION_UNITS.map', ' Add area', ' Import client file']) assert.ok(head.includes(w), w)
+    for (const w of ['Dimensions in', 'DIMENSION_UNITS.map', ' Add area', ' Import client message or file']) assert.ok(head.includes(w), w)
     assert.ok(!SCREEN.includes('s.cpTabs') && !SCREEN.includes('id="q-products"') && !SCREEN.includes('Room type'), 'no separate tab strip, no second "Products" heading, no "Room type"')
     const panel = SCREEN.slice(SCREEN.indexOf('id="q-tabpanel"'), SCREEN.indexOf('</section>', SCREEN.indexOf('id="q-tabpanel"')))
     assert.ok(panel.includes('<CostingPage') && panel.includes('<ProductRow'), 'Fabric and packing is drawn inside the same card')
