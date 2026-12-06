@@ -65,6 +65,10 @@ describe('the product picture (item 2; version 2 of 25 Nov 2026)', () => {
     assert.match(V2, /@media \(max-width: 767px\) \{[\s\S]*?\.plPic, \.plPicBtn, \.plPicEmpty \{ width: 104px; \}\s*\.plPicBtn, \.plPicEmpty \{ height: 104px; \}/)
     assert.match(CSS, /\.viewerThumb img \{[^}]*object-fit: contain;/)
   })
+  test('a long strip of thumbnails cannot widen the pop-up, so the picture stays centred (owner, 6 Dec 2026)', () => {
+    assert.match(CSS, /\.viewer \{[^}]*grid-template-columns: minmax\(0, 1fr\);/)
+    assert.match(CSS, /\.viewerThumbs \{[^}]*max-width: 100%; overflow-x: auto;/)
+  })
   test('the rows are no longer shaded every other one (zebra gone)', () => {
     assert.match(v2rule('.pl:nth-of-type(even)'), /background: var\(--boe-surface\);/)
   })

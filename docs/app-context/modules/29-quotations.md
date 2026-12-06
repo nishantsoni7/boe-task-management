@@ -576,6 +576,8 @@ Under 1200 px the panel sits under the boxes, lined up with them, up to 420 px w
 - **Unchanged.** Change it (Edit PI's prompt) keeps the picture's angle. Same route, model and 2 credits.
 - **Tests.** `pictureStudio.test.ts` pins the camera sentences, the closing sentence and that the old "if the original allows it" is gone.
 - **Not checked.** No paid picture was made with the new words: whether the model turns the product and drops the watermark is proved only by a real press. Hidden parts are guessed by the model.
+- **First real presses (owner, 6 Dec 2026): NOT solved.** On the C-1 chair and the C-3 chair the result was the same picture mirrored left to right: the model met "do not copy the camera angle" and "choose the front corner" by flipping. Words alone did not move the camera; the next step is paid test pictures (his yes each time) before another wording goes live.
+- **Correction: the "EXPORTS" strip is ours.** It is the Best of Exports mark that `markPicture` puts on the public copy of every quotation picture (the model is sent the clean original from `quotation-originals`). It never "stayed" from the client's photo; the watermark sentence added to the prompt here was not needed.
 
 ## 38. The products page redrawn, and a second PDF for fabric and packing (owner, 5 Dec 2026: "details easy to scan, product code clearly separated, image clearly visible ... at least 9 out of 10" and "giving a full page for this is not worth ... a very different, completely new pdf document ... we'll have only the total mentioned over here"; approved on a mockup with "Approve, build it"; branch `feat/quotation-pdf-products-and-costing-sheet`; NO SQL)
 
@@ -610,3 +612,10 @@ Under 1200 px the panel sits under the boxes, lined up with them, up to 420 px w
 - **Unchanged.** Both PDFs, the client link, the first sheet's layout, every database function and table. `costingWords` / `lineCostWords` still feed the older choice rows (`choiceRowsOf`); the Excel no longer calls them.
 - **Tests.** `clientCosting.test.tsx`, block "the Excel" (4 tests: the owner's four products with 1,27,400 and 55,800, headings, formulas, the link to the first sheet; no price on Client choices; stale view, optional, waiting, free, cleared costing; no sheet without figures).
 - **Not checked.** Opened once in desktop Excel with four sample products and pictures (formulas calculate, totals 1,27,400 and 55,800). Not downloaded from the real builder signed in, not opened in Google Sheets or on a phone, not printed.
+
+## 41. The picture pop-up stays centred with many products (owner, 6 Dec 2026, screenshots of QT-S-01020: the picture sat at the right edge, cut off; branch `fix/quotation-viewer-centre`; NO SQL)
+
+- **Cause.** `.viewer` (`quotations.module.css`) is a grid with one implicit column. An implicit column is `auto`, so it grew to the widest row: the foot, whose thumbnail strip does not shrink (20 products with pictures). The column became wider than the pop-up, `overflow: hidden` cut it, and the picture was centred in the wider column: off to the right, with the count, Close and the next arrow outside.
+- **Fix.** `grid-template-columns: minmax(0, 1fr)` on `.viewer`. The strip already scrolls (`max-width: 100%; overflow-x: auto`).
+- **Tests.** `builderPolish.test.tsx` pins both rules.
+- **Checked.** The pop-up drawn from the real stylesheet with 20 thumbnails in headless Edge at 1280 wide, before and after. Not seen signed in, not on a phone.
