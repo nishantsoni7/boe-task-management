@@ -11,8 +11,11 @@
 .cardB { padding: 14px 16px; display: grid; gap: 12px; }
 .scroll { overflow-x: auto; }
 .thumb { width: 56px; height: 46px; border-radius: 8px; border: 1px solid #E4DED7; background: #F4F0E9; object-fit: cover; display: block; flex-shrink: 0; }
-/* Training list only: double size, whole photo visible (not cropped). */
+/* Training list only: double size, whole photo visible (not cropped). Also used by the extra-photos gallery below. */
 .thumbLg { width: 112px; height: 92px; border-radius: 8px; border: 1px solid #E4DED7; background: #F4F0E9; object-fit: contain; display: block; flex-shrink: 0; }
+/* A case's extra photos: another angle, a better one, or a later version, alongside the cover photo. */
+.gallery { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; padding-top: 4px; border-top: 1px solid #F1EEE9; }
+.galleryItem { width: 112px; display: grid; gap: 6px; }
 .nameCell { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .name { font-weight: 600; color: #303536; text-decoration: none; }
 .name:hover { text-decoration: underline; }
