@@ -36,7 +36,10 @@ export type CaseForm = { name: string; variant: string; width_in: string; depth_
   /** The uploaded sheet this case was read from, in the private 'pricing-workings' bucket. */
   scan_path: string | null
   /** Extra photos alongside the cover (image_path): another angle, a better one, or a later version. At most 6 (20270915000000). */
-  photos: Photo[] }
+  photos: Photo[]
+  /** How the price as a whole was arrived at, for whoever teaches or checks a similar product later; separate from each row's own
+   * reasoning. A record read by a person, like `notes` next to it (20270916000000). */
+  price_note: string }
 /** One extra photo: its path in the 'pricing-training' bucket, and an optional one-line caption. */
 export type Photo = { path: string; caption: string }
 
@@ -44,7 +47,7 @@ export type ReadMaterial = { part: string; material: string; note: string; confi
 export type Reading = { category: string; variant: string; confidence: number; materials: ReadMaterial[]; cannot_see: string }
 
 export const emptyLine = (): Line => ({ element: '', kind: 'material', material: '', quantity: '', unit: '', rate: '', amount: '', reasoning: '', from_ai: false, wood: '', calc: null, rate_key: '' })
-export const emptyForm = (): CaseForm => ({ name: '', variant: '', width_in: '', depth_in: '', height_in: '', sold_price: '', notes: '', image_path: null, ai_reading: null, price_level: 'selling', includes: [], per_set: '', moq: '', scan_path: null, photos: [] })
+export const emptyForm = (): CaseForm => ({ name: '', variant: '', width_in: '', depth_in: '', height_in: '', sold_price: '', notes: '', image_path: null, ai_reading: null, price_level: 'selling', includes: [], per_set: '', moq: '', scan_path: null, photos: [], price_note: '' })
 
 /** A typed number, or null when the box is empty or not a number ("1,800" and " 0.9 " are numbers). */
 export function num(text: string | number | null | undefined): number | null {
@@ -130,6 +133,7 @@ export function saveDoc(form: CaseForm, lines: readonly Line[]) {
     price_level: form.price_level, includes: INCLUDES.filter(x => form.includes.includes(x)), per_set: n(form.per_set),
     moq: n(form.moq), scan_path: form.scan_path,
     photos: form.photos.slice(0, 6).map(p => ({ path: p.path, caption: p.caption.trim() })).filter(p => p.path),
+    price_note: form.price_note.trim().slice(0, 2000) || null,
     lines: lines.map((l, i) => {
       const w = worked[i]
       // A calc row keeps its working in calc; only an area row is exactly quantity × rate, so only it fills those columns.
@@ -203,9 +207,9 @@ export function parsePhotos(input: unknown): Photo[] {
 }
 
 /** A saved case's own fields back into the form; its rows are read with toLine. */
-export function caseForm(d: { name: string; variant: string | null; width_in: number | null; depth_in: number | null; height_in: number | null; sold_price: number | null; notes: string | null; image_path: string | null; ai_reading: unknown; price_level?: unknown; includes?: unknown; per_set?: unknown; moq?: number | null; scan_path?: string | null; photos?: unknown }): CaseForm {
+export function caseForm(d: { name: string; variant: string | null; width_in: number | null; depth_in: number | null; height_in: number | null; sold_price: number | null; notes: string | null; image_path: string | null; ai_reading: unknown; price_level?: unknown; includes?: unknown; per_set?: unknown; moq?: number | null; scan_path?: string | null; photos?: unknown; price_note?: string | null }): CaseForm {
   const s = (v: number | null) => (v === null || v === undefined ? '' : String(Number(v)))
-  return { name: d.name, variant: d.variant ?? '', width_in: s(d.width_in), depth_in: s(d.depth_in), height_in: s(d.height_in), sold_price: s(d.sold_price), notes: d.notes ?? '', image_path: d.image_path, ai_reading: parseReading(d.ai_reading), ...caseTerms(d), moq: s(d.moq ?? null), scan_path: d.scan_path ?? null, photos: parsePhotos(d.photos) }
+  return { name: d.name, variant: d.variant ?? '', width_in: s(d.width_in), depth_in: s(d.depth_in), height_in: s(d.height_in), sold_price: s(d.sold_price), notes: d.notes ?? '', image_path: d.image_path, ai_reading: parseReading(d.ai_reading), ...caseTerms(d), moq: s(d.moq ?? null), scan_path: d.scan_path ?? null, photos: parsePhotos(d.photos), price_note: d.price_note ?? '' }
 }
 
 export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })

@@ -400,6 +400,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
                 {INCLUDES.map(x => <label key={x}><input type="checkbox" checked={form.includes.includes(x)} onChange={() => toggleInclude(x)} /> {INCLUDE_LABEL[x]}</label>)}
               </fieldset>
               <label className={`${t.field} ${t.span4}`}><span className="boe-input-label">Anything else (special work, why this client paid more or less)</span><textarea className="boe-input" rows={2} value={form.notes} disabled={!editable} onChange={e => edit({ notes: e.target.value })} maxLength={2000} /></label>
+              <label className={`${t.field} ${t.span4}`}><span className="boe-input-label">How you priced this overall, for whoever teaches or checks a similar product later</span><textarea className="boe-input" rows={2} value={form.price_note} disabled={!editable} onChange={e => edit({ price_note: e.target.value })} maxLength={2000} placeholder="e.g. Started from Chair #3's cane and cushion recipe; used ash because sheesham was out of stock" /></label>
             </div>
           </div>
         </div>

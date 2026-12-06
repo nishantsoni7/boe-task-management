@@ -81,6 +81,20 @@ describe('extra photos alongside the cover (20270915000000)', () => {
   })
 })
 
+describe('one overall note on how the price was arrived at (20270916000000)', () => {
+  test('trimmed, capped at 2000 characters, blank becomes null', () => {
+    const doc = saveDoc({ ...emptyForm(), name: 'Chair', price_note: `  Started from Chair #3's recipe  ` }, [])
+    assert.equal(doc.price_note, "Started from Chair #3's recipe")
+    assert.equal(saveDoc({ ...emptyForm(), name: 'Chair', price_note: '   ' }, []).price_note, null)
+    assert.equal(saveDoc({ ...emptyForm(), name: 'Chair', price_note: 'x'.repeat(2500) }, []).price_note?.length, 2000)
+  })
+  test('a saved case reads its note back into the form; a case with none reads it as blank', () => {
+    const f = caseForm({ name: 'Chair', variant: null, width_in: null, depth_in: null, height_in: null, sold_price: null, notes: null, image_path: null, ai_reading: null, price_note: 'Used ash, out of sheesham' })
+    assert.equal(f.price_note, 'Used ash, out of sheesham')
+    assert.equal(caseForm({ name: 'Chair', variant: null, width_in: null, depth_in: null, height_in: null, sold_price: null, notes: null, image_path: null, ai_reading: null }).price_note, '')
+  })
+})
+
 describe('the wooden structure is one priced row', () => {
   const chair = { ...emptyForm(), name: 'Arm chair' }
   test('one price is enough; an optional wood share leaves labour and hardware', () => {
