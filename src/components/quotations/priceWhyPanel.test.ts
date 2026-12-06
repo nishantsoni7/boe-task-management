@@ -33,6 +33,15 @@ describe('the builder offers Teach only to people who may, on a quotation that c
     assert.match(screen, /canTeach=\{mayTeach && editable\}/)
     assert.match(screen, /teach: \(key, note\) => setTeachFor\(\{ key, note \}\)/)
   })
+  test('Edit on a Taught price opens that case in the same panel, for the same people, and leaves the line as it is', () => {
+    assert.match(screen, /editTaught: \(key, caseId\) => setTeachFor\(\{ key, note: '', caseId \}\)/)
+    assert.match(screen, /caseId=\{teachFor\.caseId\}/); assert.match(screen, /prefill=\{teachFor\.caseId \? null : \{/)
+    assert.match(screen, /if \(!edited\) updLine\(/, 'a taught price never fills itself: an edited case does not touch the line')
+    assert.match(read('src/components/quotations/ProductLine.tsx'), /onEditTaught: canTeach \? \(caseId: string\) => actions\.editTaught\(key, caseId\) : undefined/)
+    const form = read('src/components/pricing/training/TrainingCase.tsx')
+    assert.match(form, /saveCase\(supabase, isNew \? null : routeId, form, all\)/)
+    assert.match(form, /disabled=\{busy !== '' \|\| unchanged\}.*embedded\.caseId \? 'Save changes' : 'Save and teach'/)
+  })
   test('once taught, the line picks the case and takes its price, and the estimator, the taught list and the rework are read again at once', () => {
     assert.match(screen, /updLine\(line\.key, \{ internal_note: withPick\(line\.internal_note, r\.caseNo\), unit_price: price \}\)/)
     for (const key of ['trainingKeys.library', "['quotations', 'pool']", "['pricing', 'rework']", "['pricing', 'pool']"]) assert.ok(screen.includes(key), key)
@@ -47,13 +56,13 @@ describe('the builder offers Teach only to people who may, on a quotation that c
 describe('the Teach panel is the Training form, not a second copy of it', () => {
   const panel = read('src/components/quotations/TeachPanel.tsx')
   test('it renders TrainingCase embedded and closes with Escape, not with a click outside', () => {
-    assert.match(panel, /<TrainingCase embedded=\{\{ prefill, onTaught, onCancel: onClose \}\} \/>/)
+    assert.match(panel, /<TrainingCase embedded=\{\{ prefill, caseId, onTaught, onCancel: onClose \}\} \/>/)
     assert.match(panel, /useDialogFocus<HTMLDivElement>\(onClose\)/)
     assert.doesNotMatch(panel, /onClick=\{e => \{ if \(e\.target === e\.currentTarget\)/, 'a case being typed is not lost by a stray click')
   })
-  test('embedded, the form is always a new case, saved and submitted in one go, without changing page', () => {
+  test('embedded, the form is a new case unless it is told which case to edit (6 Dec 2026), saved and submitted in one go, without changing page', () => {
     const form = read('src/components/pricing/training/TrainingCase.tsx')
-    assert.match(form, /const routeId = embedded \? 'new' : String\(params\?\.id \?\? 'new'\)/)
+    assert.match(form, /const routeId = embedded \? embedded\.caseId \?\? 'new' : String\(params\?\.id \?\? 'new'\)/)
     assert.match(form, /embedded\.onTaught\(\{ id, caseNo: made\.case_no, price: build\.total \}\)/)
     assert.ok(form.indexOf('embedded.onTaught') < form.indexOf("router.replace(`/pricing/training/${id}`)"), 'the panel answers before the page would change')
     assert.match(form, /boxes, setBoxes\] = useState<Boxes>\(\(\) => \(origin \? startBoxes\(origin\.name\) : emptyBoxes\(\)\)\)/)

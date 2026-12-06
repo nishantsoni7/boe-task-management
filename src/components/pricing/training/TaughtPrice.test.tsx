@@ -38,6 +38,16 @@ describe('taught price on a quotation line', () => {
     assert.ok(html({ note: '[Taught case #12]', c: withLines }).includes('What it is made of'))
   })
 
+  it('offers Edit only when the builder gives a way to open the case, on a line that can be edited, for a case that is submitted', () => {
+    const at = (o: { note: string; editable?: boolean; onEdit?: (id: string) => void }) => renderToStaticMarkup(
+      <TaughtPrice library={lib(CHAIR)} photo={p => p} line={{ name: 'Chair C - 1' }} note={o.note} price={null} editable={o.editable ?? true} onNote={() => {}} onUse={() => {}} onEdit={o.onEdit} />)
+    assert.ok(at({ note: '[Taught case #12]', onEdit: () => {} }).includes('>Edit<'))
+    assert.ok(!html({ note: '[Taught case #12]' }).includes('>Edit<'), 'people who may not teach')
+    assert.ok(!at({ note: '[Taught case #12]', editable: false, onEdit: () => {} }).includes('>Edit<'), 'a quotation that cannot be edited')
+    assert.ok(!at({ note: '[Taught case #99]', onEdit: () => {} }).includes('>Edit<'), 'a case that is not submitted right now')
+    assert.ok(!at({ note: '', onEdit: () => {} }).includes('>Edit<'), 'nothing picked')
+  })
+
   it('shows an adjusted price and what is different, and offers "This one is different" only once the elements arrive', () => {
     assert.ok(!html({ note: '[Taught case #12]' }).includes('This one is different'))
     const parts = { ...CHAIR, parts: [{ element: 'Back weaving', kind: 'material', amount: 1000 }] }

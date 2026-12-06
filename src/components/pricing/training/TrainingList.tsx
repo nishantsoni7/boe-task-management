@@ -73,7 +73,7 @@ export function TrainingList() {
                     <td>
                       <div className={t.nameCell}>
                         {/* eslint-disable-next-line @next/next/no-img-element -- a stored product photo, shown as it is */}
-                        {c.image_path ? <img className={t.thumb} src={photoUrl(supabase, c.image_path)} alt="" loading="lazy" /> : <span className={t.thumb} aria-hidden />}
+                        {c.image_path ? <img className={t.thumbLg} src={photoUrl(supabase, c.image_path)} alt="" loading="lazy" /> : <span className={t.thumbLg} aria-hidden />}
                         <div style={{ minWidth: 0 }}>
                           <Link href={`/pricing/training/${c.id}`} className={t.name}>{c.name}</Link>
                           <div className={t.muted}>#{c.case_no}{c.variant ? ` · ${c.variant}` : ''}</div>

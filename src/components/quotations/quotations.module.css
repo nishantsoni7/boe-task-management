@@ -654,10 +654,11 @@ select.cpIn { text-overflow: ellipsis; }
 .clientTag { display: inline-flex; align-items: center; gap: 4px; font: 400 12px var(--boe-font-body); color: var(--boe-text-muted); white-space: nowrap; }
 .labIcon { display: inline-flex; align-items: center; gap: 6px; }
 .plRight { grid-area: right; display: flex; flex-direction: column; gap: 12px; align-self: stretch; padding: 0 0 0 24px; border: 0; border-left: 1px solid var(--boe-border); border-radius: 0; background: none; }
-.qp { grid-template-columns: minmax(0, 1.1fr) 12px minmax(0, 1fr); column-gap: 6px; align-items: end; }
+/* Quantity shows four digits beside its up/down arrows (owner, 6 Dec 2026): 68 px number, so the column is 1.5fr to leave "per room" its old width */
+.qp { grid-template-columns: minmax(0, 1.5fr) 12px minmax(0, 1fr); column-gap: 6px; align-items: end; }
 .times { height: 40px; display: grid; place-items: center; color: var(--boe-text-muted); }
 .qtyBox, .rupeeBox { height: 40px; }
-.qtyIn { width: 48px; }
+.qtyIn { width: 68px; }
 .helpBox { display: grid; gap: 8px; }
 .helpBox:empty { display: none; }
 .helpBox .sug { padding: 8px 10px 8px 12px; border-radius: 10px; gap: 4px 8px; font-size: 13px; }
