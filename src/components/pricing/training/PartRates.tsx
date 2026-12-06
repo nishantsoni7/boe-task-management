@@ -4,6 +4,8 @@
 // structure, cane, cushion, polish, fittings and the starting percentages. Training fills a chair from them (partRates.ts), so
 // a price rise is typed once, here. A change shows what it does to a chair like Chair #3 before it is saved; cases already
 // taught keep the price they were taught. A rate not reviewed for 60 days is due, like the woods and metals.
+// "Raise several at once" (6 Dec 2026): tick several rates and type one percentage; it only fills the same typed boxes a
+// person would type by hand, so the preview and Save below are unchanged and nothing is saved until Save is pressed.
 
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -37,6 +39,11 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
   // The taught cases that follow a rate (20270830000000): the bar says which ones a typed change would put behind Rates.
   const followers = useQuery({ queryKey: trainingKeys.followers, queryFn: () => fetchFollowers(supabase), enabled: ready, retry: false })
   const [typed, setTyped] = useState<Record<string, string>>({})
+  // Raising several rates together (owner, 6 Dec 2026: "tell the system to increase wood by 4%" because the raw material
+  // cost went up): a tick per rate plus one percentage feed the SAME `typed` staging as a hand-typed rate, so the
+  // existing preview bar and Save below are exactly what confirms and applies it; nothing here saves by itself.
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [bulkPct, setBulkPct] = useState('')
   const [add, setAdd] = useState({ name: '', unit: 'each', rate: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -69,10 +76,19 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
       for (const k of changed) await savePartRate(supabase, { key: k, rate: changes[k] })
       const first = rows.find(r => r.key === changed[0])!
       setDone(changed.length === 1 ? `${full(first)} is now ${show(first, changes[changed[0]])}.` : `${changed.length} rates saved.`)
-      setTyped({})
+      setTyped({}); setSel(new Set())
     })
   }
   const stillRight = (r: PartRate) => run(() => savePartRate(supabase, { key: r.key, rate: Number(r.rate) }))
+  const applyBulk = () => {
+    const pct = num(bulkPct)
+    const picked = rows.filter(r => sel.has(r.key) && r.rate !== null)
+    if (pct === null) { setError('The percentage must be a number, such as 4.'); return }
+    if (picked.length === 0) { setError('Tick at least one rate with a value.'); return }
+    setError('')
+    setTyped(x => { const y = { ...x }; for (const r of picked) y[r.key] = String(Math.round(Number(r.rate) * (1 + pct / 100) * 100) / 100); return y })
+  }
+  const toggleSel = (key: string) => setSel(s => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n })
   const addOne = () => {
     const rate = num(add.rate)
     if (add.name.trim().length < 2) { setError('Give the rate a name, such as Foam.'); return }
@@ -101,7 +117,13 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
             const value = typed[r.key] ?? (r.rate === null ? '' : String(Number(r.rate)))
             return (
               <div key={r.key} className={`${t.part}${isChanged ? ` ${t.partChanged}` : ''}`}>
-                <div className={t.partName}><b>{r.name}</b>{r.detail && <small>{r.detail}</small>}</div>
+                <div className={t.partName}>
+                  <span className={t.row} style={{ gap: 8 }}>
+                    {may && r.rate !== null && <input type="checkbox" checked={sel.has(r.key)} onChange={() => toggleSel(r.key)} aria-label={`Select ${full(r)} to raise with others`} />}
+                    <b>{r.name}</b>
+                  </span>
+                  {r.detail && <small>{r.detail}</small>}
+                </div>
                 {may
                   ? <label className={t.field}><span className="boe-input-label">{r.unit === '%' ? 'Percentage' : 'Rate (₹)'}</span>
                     <span className={t.rateBox}><input className="boe-input" inputMode="decimal" value={value} placeholder="Not entered yet" aria-label={`${full(r)}, ${r.unit === '%' ? 'percentage' : 'rate in rupees'}`} onChange={e => setTyped(x => ({ ...x, [r.key]: e.target.value }))} /><span>{r.unit}</span></span></label>
@@ -128,6 +150,18 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
           )}
         </div>
       ))}
+      {may && (
+        <div className={t.card}>
+          <div className={t.cardH}>Raise several at once</div>
+          <p className={t.partNote}>Tick the rates that moved together — every wood, say, after the mill raised its price — type one percentage, then check what it does below before saving. Old prices already taught or ordered never change.</p>
+          <div className={t.cardB}><div className={t.row}>
+            <label className={t.field} style={{ maxWidth: 160 }}><span className="boe-input-label">Raise selected by</span>
+              <span className={t.rateBox}><input className="boe-input" inputMode="decimal" value={bulkPct} onChange={e => setBulkPct(e.target.value)} placeholder="e.g. 4" aria-label="Percentage to raise the selected rates by" /><span>%</span></span></label>
+            <button type="button" className="boe-btn boe-btn-secondary" disabled={busy || sel.size === 0} onClick={applyBulk}>Work it out for {sel.size} selected</button>
+            {sel.size > 0 && <button type="button" className="boe-btn boe-btn-text" onClick={() => setSel(new Set())}>Clear selection</button>}
+          </div></div>
+        </div>
+      )}
       {may && (changed.length > 0 || wrong.length > 0) && (
         <div className={t.bar} role="region" aria-label="What this change does">
           <b className={t.barH}><Info size={16} aria-hidden /> What this changes</b>

@@ -7,7 +7,7 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { formatINR } from '@/lib/currency'
 import { PROFILES, SWG, type ProfileKey } from '@/lib/pricing/costing/metal'
-import { FACES_LABEL, emptyMetalPart, emptyWoodPart, faceArea, metalParts, weighedGap, type AreaCalc, type Calc, type Faces, type MetalCalc, type MetalPartRow, type PercentCalc, type Size, type WoodCalc, type WoodPart, type Worked } from '@/lib/pricing/training/calc'
+import { FACES_LABEL, emptyMetalPart, emptyWoodPart, faceArea, metalParts, weighedGap, type AreaCalc, type Calc, type Faces, type MetalCalc, type MetalPartRow, type PercentCalc, type SeatCalc, type Size, type WoodCalc, type WoodPart, type Worked } from '@/lib/pricing/training/calc'
 import type { Metal, Wood } from '@/lib/pricing/training/api'
 import t from './training.module.css'
 
@@ -23,6 +23,7 @@ export function CalcEditor(p: Props) {
       {p.calc.type === 'wood' && <WoodEditor {...p} calc={p.calc} />}
       {p.calc.type === 'metal' && <MetalEditor {...p} calc={p.calc} />}
       {p.calc.type === 'area' && <AreaEditor {...p} calc={p.calc} />}
+      {p.calc.type === 'seat' && <SeatEditor {...p} calc={p.calc} />}
       {p.calc.type === 'percent' && <PercentEditor {...p} calc={p.calc} />}
       {p.worked.note && !p.worked.problem && <p className={t.calcNote} aria-live="polite">{p.worked.note} = <b>{formatINR(p.worked.amount)}</b></p>}
       {p.worked.problem && <p className={t.calcBad} role="status">{p.worked.problem}</p>}
@@ -158,6 +159,15 @@ function AreaEditor({ calc, onChange, size, idPrefix }: Props & { calc: AreaCalc
       </label>
       <Num id={`${idPrefix}-rate`} label="Rate per sq ft (₹)" value={calc.rate} onChange={v => onChange({ ...calc, rate: v })} />
       <div className={t.field}><span className="boe-input-label">From the size of the product</span><span className={t.amount}>{sqft === null ? '–' : `${kgText(sqft, 2)} sq ft`}</span></div>
+    </div>
+  )
+}
+
+function SeatEditor({ calc, onChange, idPrefix }: Props & { calc: SeatCalc }) {
+  return (
+    <div className={t.calcGrid}>
+      <Num id={`${idPrefix}-seats`} label="Number of seats" value={calc.seats} onChange={v => onChange({ ...calc, seats: v })} placeholder="e.g. 6" />
+      <Num id={`${idPrefix}-rate`} label="Rate per seat (₹)" value={calc.rate} onChange={v => onChange({ ...calc, rate: v })} />
     </div>
   )
 }

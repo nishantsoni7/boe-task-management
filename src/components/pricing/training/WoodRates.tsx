@@ -3,6 +3,8 @@
 // Pricing > Rates: each wood and what it costs per cubic foot (20270725000000), each metal with its density and what it
 // costs per kg, and every rate ever set (20270823000000). Owner rule: for another wood, the wood share of a wooden
 // structure changes and the rest stays. A rate is never lost when it changes: the history keeps it with its date.
+// "Raise several at once" (6 Dec 2026): tick several woods and/or metals, type one percentage, see each old -> new
+// before saving. Old prices already taught or ordered never change; a new quotation picks up the new rate at once.
 
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -17,8 +19,9 @@ import t from './training.module.css'
 
 const inr = (v: number) => `₹${v.toLocaleString('en-IN')}`
 
-export function WoodRates() {
-  const supabase = useMemo(() => createClient(), [])
+/** `client` is for tests; the page uses the browser's own. */
+export function WoodRates({ client }: { client?: ReturnType<typeof createClient> } = {}) {
+  const supabase = useMemo(() => client ?? createClient(), [client])
   const qc = useQueryClient()
   const access = useQuery({ queryKey: trainingKeys.access, queryFn: () => fetchAccess(supabase), retry: false })
   const woods = useQuery({ queryKey: trainingKeys.woods, queryFn: () => fetchWoods(supabase), enabled: access.isSuccess, retry: false })
@@ -34,6 +37,9 @@ export function WoodRates() {
   const [name, setName] = useState('')
   const [rate, setRate] = useState('')
   const [metal, setMetal] = useState({ name: '', density: '7850', rate: '' })
+  const [bulkSel, setBulkSel] = useState<Set<string>>(new Set())
+  const [bulkPct, setBulkPct] = useState('')
+  const [bulkPreview, setBulkPreview] = useState<{ key: string; kind: RateKind; name: string; before: number; after: number }[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [removed, setRemoved] = useState<{ wood: Wood } | { metal: Metal } | null>(null)
@@ -96,6 +102,28 @@ export function WoodRates() {
       : run(() => saveMetal(supabase, r.metal.name, Number(r.metal.density), r.metal.rate === null ? null : Number(r.metal.rate)))
   }
 
+  // Raising several woods and/or metals together: works out every selected rate's new value, shown before anything is saved.
+  const toggleBulk = (key: string) => setBulkSel(s => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n })
+  const previewBulk = () => {
+    const pct = num(bulkPct)
+    if (pct === null) { setError('The percentage must be a number, such as 4.'); return }
+    const picked: { key: string; kind: RateKind; name: string; before: number; after: number }[] = []
+    for (const w of woods.data ?? []) if (bulkSel.has(`w:${w.name}`) && w.rate !== null) picked.push({ key: `w:${w.name}`, kind: 'wood', name: w.name, before: Number(w.rate), after: Math.round(Number(w.rate) * (1 + pct / 100) * 100) / 100 })
+    for (const m of metals.data ?? []) if (bulkSel.has(`m:${m.name}`) && m.rate !== null) picked.push({ key: `m:${m.name}`, kind: 'metal', name: m.name, before: Number(m.rate), after: Math.round(Number(m.rate) * (1 + pct / 100) * 100) / 100 })
+    if (picked.length === 0) { setError('Tick at least one wood or metal with a rate.'); return }
+    setError(''); setBulkPreview(picked)
+  }
+  const saveBulk = () => {
+    if (!bulkPreview) return
+    return run(async () => {
+      for (const p of bulkPreview) {
+        if (p.kind === 'wood') await saveWood(supabase, p.name, p.after)
+        else await saveMetal(supabase, p.name, null, p.after) // a null density leaves it as it is
+      }
+      setBulkPreview(null); setBulkSel(new Set()); setBulkPct('')
+    })
+  }
+
   return (
     <div className={t.wrap}>
       <div className={t.head}>
@@ -114,7 +142,10 @@ export function WoodRates() {
           {woods.data.length === 0 && <div className={t.cardB}><p className={t.muted} style={{ margin: 0 }}>No woods yet. Add the ones you use most, such as mango, sheesham and teak.</p></div>}
           {woods.data.map(w => (
             <div key={w.name} className={t.wood}>
-              <b>{w.name}</b>
+              <span className={t.row} style={{ gap: 8 }}>
+                {may && w.rate !== null && <input type="checkbox" checked={bulkSel.has(`w:${w.name}`)} onChange={() => toggleBulk(`w:${w.name}`)} aria-label={`Select ${w.name} to raise with others`} />}
+                <b>{w.name}</b>
+              </span>
               {may
                 ? <label className={t.field}><span className="boe-input-label">Rate per cu ft (₹)</span><input className="boe-input" inputMode="decimal" value={typed[w.name] ?? (w.rate === null ? '' : String(Number(w.rate)))} placeholder="Not entered yet" onChange={e => setTyped(x => ({ ...x, [w.name]: e.target.value }))} onBlur={() => change(w)} onKeyDown={e => { if (e.key === 'Enter') change(w) }} /></label>
                 : <span>{w.rate === null ? 'Not entered yet' : `${inr(Number(w.rate))} per cu ft`}</span>}
@@ -139,7 +170,10 @@ export function WoodRates() {
           <div className={t.cardB}><p className={t.muted} style={{ margin: 0 }}>Weights follow galaluminium.in and maiak-m.bg: mild steel is 7,850 kg/m³, stainless steel 7,900, aluminium 2,700, brass 8,500. One rate per kind of profile is enough, such as tube and pipe, bar and flat, sheet.</p></div>
           {metals.data.map(m => (
             <div key={m.name} className={t.metal}>
-              <b>{m.name}</b>
+              <span className={t.row} style={{ gap: 8 }}>
+                {may && m.rate !== null && <input type="checkbox" checked={bulkSel.has(`m:${m.name}`)} onChange={() => toggleBulk(`m:${m.name}`)} aria-label={`Select ${m.name} to raise with others`} />}
+                <b>{m.name}</b>
+              </span>
               {may
                 ? <label className={t.field}><span className="boe-input-label">Density (kg/m³)</span><input className="boe-input" inputMode="decimal" value={typed[metalKey(m, 'density')] ?? String(Number(m.density))} onChange={e => setTyped(x => ({ ...x, [metalKey(m, 'density')]: e.target.value }))} onBlur={() => changeMetal(m, 'density')} onKeyDown={e => { if (e.key === 'Enter') changeMetal(m, 'density') }} /></label>
                 : <span>{Number(m.density).toLocaleString('en-IN')} kg/m³</span>}
@@ -157,6 +191,29 @@ export function WoodRates() {
               <label className={t.field}><span className="boe-input-label">Rate per kg (₹)</span><input className="boe-input" inputMode="decimal" value={metal.rate} onChange={e => setMetal(x => ({ ...x, rate: e.target.value }))} placeholder="Can be added later" onKeyDown={e => { if (e.key === 'Enter') addMetal() }} /></label>
               <span />
               <button type="button" className="boe-btn boe-btn-primary" disabled={busy} onClick={addMetal}><Plus size={16} aria-hidden /> Add</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {may && (
+        <div className={t.card}>
+          <div className={t.cardH}>Raise several at once</div>
+          <p className={t.partNote}>Tick the woods and metals that moved together — every wood, say, after the mill raised its price — type one percentage, check what it does, then save. Old prices already taught or ordered never change.</p>
+          <div className={t.cardB}><div className={t.row}>
+            <label className={t.field} style={{ maxWidth: 160 }}><span className="boe-input-label">Raise selected by</span>
+              <span className={t.rateBox}><input className="boe-input" inputMode="decimal" value={bulkPct} onChange={e => setBulkPct(e.target.value)} placeholder="e.g. 4" aria-label="Percentage to raise the selected woods and metals by" /><span>%</span></span></label>
+            <button type="button" className="boe-btn boe-btn-secondary" disabled={busy || bulkSel.size === 0} onClick={previewBulk}>Work it out for {bulkSel.size} selected</button>
+            {bulkSel.size > 0 && <button type="button" className="boe-btn boe-btn-text" onClick={() => { setBulkSel(new Set()); setBulkPreview(null) }}>Clear selection</button>}
+          </div></div>
+          {bulkPreview && (
+            <div className={t.bar} role="region" aria-label="What this rise does">
+              <b className={t.barH}>What this changes</b>
+              <div className={t.barList}>{bulkPreview.map(p => <div key={p.key}><b>{p.name}</b> {inr(p.before)} → {inr(p.after)}</div>)}</div>
+              <div className={t.barActs}>
+                <button type="button" className="boe-btn boe-btn-secondary" disabled={busy} onClick={() => setBulkPreview(null)}>Cancel</button>
+                <button type="button" className="boe-btn boe-btn-primary" disabled={busy} onClick={saveBulk}>{busy ? 'Saving…' : `Save ${bulkPreview.length} rate${bulkPreview.length === 1 ? '' : 's'}`}</button>
+              </div>
             </div>
           )}
         </div>
