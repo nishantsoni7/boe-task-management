@@ -16,7 +16,7 @@ import { CalcEditor } from './CalcEditors'
 import t from './training.module.css'
 
 /** The ways each kind of element can be worked out besides an amount or quantity × rate. */
-const WAYS: Record<Kind, CalcType[]> = { structure: ['wood', 'area'], metal: ['metal'], material: ['area'], labour: ['area', 'percent'], overhead: ['percent'], margin: ['percent'], other: ['area', 'percent'] }
+const WAYS: Record<Kind, CalcType[]> = { structure: ['wood', 'area', 'seat'], metal: ['metal'], material: ['area', 'seat'], labour: ['area', 'seat', 'percent'], overhead: ['percent'], margin: ['percent'], other: ['area', 'seat', 'percent'] }
 /** Overhead and margin are set in the price build-up; a row of that kind is only listed so it can still be read. */
 const PICKABLE: readonly Kind[] = ['structure', 'metal', 'material', 'labour', 'other']
 

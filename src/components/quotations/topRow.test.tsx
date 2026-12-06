@@ -133,7 +133,7 @@ describe('the Share row: sharing', () => {
 
 describe('Reopen moved to the builder\'s lock notice', () => {
   const page = readFileSync('src/components/quotations/BuilderScreen.tsx', 'utf8').replace(/\r/g, '')
-  const notice = page.slice(page.indexOf('{base.may_edit && LOCKED.includes(base.status) && ('), page.indexOf('{briefing &&'))
+  const notice = page.slice(page.indexOf('{base.may_edit && LOCKED.includes(base.status) && ('), page.indexOf('{profile && <RequestCard'))
   test('a locked quotation (confirmed, lost or archived) that the person may edit says it cannot be changed, and Reopen moves it to Negotiating', () => {
     assert.ok(notice.length > 0, 'the lock notice is on the page')
     assert.match(notice, /This quotation is \{STATUS_LABEL\[base\.status\]\.toLowerCase\(\)\} and cannot be changed\./)

@@ -50,9 +50,10 @@ describe('the crop box', () => {
 })
 
 describe('changing a made picture again', () => {
-  test('"Make these changes" sends the made picture back with what to change, and Back returns to it', async () => {
+  test('"Make these changes" sends the selected version back with what to change; every version is kept and the selected one is used', async () => {
     const sent: Array<Record<string, unknown>> = []
     let n = 0
+    const used: string[] = []
     const realFetch = globalThis.fetch
     globalThis.fetch = (async (_u: string, init?: RequestInit) => {
       sent.push(JSON.parse(String(init?.body)))
@@ -62,17 +63,22 @@ describe('changing a made picture again', () => {
     try {
       const ui = mount(createElement(StudioDialog, {
         supabase: {} as never, userId: 'u1', path: 'u1/original.jpg', url: (p: string) => `https://img.example/${p}`,
-        onClose: () => {}, onUse: () => {},
+        onClose: () => {}, onUse: (p: string) => { used.push(p) },
       }))
       // The action buttons, not the tab of the same name: the last button with that text.
       const button = (label: string) => [...ui.container.querySelectorAll('button')].filter(b => b.textContent?.trim() === label).pop()!
       const click = (label: string) => act(async () => { ui.click(button(label)); await new Promise(r => setTimeout(r, 0)) })
-      await click('Clean up')
+      await click('Clean up picture')
       assert.deepEqual(sent[0], { sourcePath: 'u1/original.jpg', mode: 'clean', instruction: '', reference: null, details: '' })
-      ui.type(ui.container.querySelector('[data-refine] input') as HTMLInputElement, 'remove the cushion')
+      ui.type(ui.container.querySelector('[data-refine] textarea') as HTMLInputElement, 'remove the cushion')
       await click('Make these changes')
       assert.deepEqual(sent[1], { sourcePath: 'u1/made-1.jpg', mode: 'change', instruction: 'remove the cushion', reference: null, details: '' })
-      assert.match(ui.text(), /Back to the previous one/)
+      assert.match(ui.text(), /Version 2 is ready/)
+      // Version 1 is still there: select it and it is the one used.
+      await act(async () => { ui.click(ui.container.querySelector('[aria-label="Version 1"]') as HTMLElement) })
+      assert.match(ui.text(), /Version 1 will replace the picture/)
+      await click('Use this picture')
+      assert.deepEqual(used, ['u1/made-1.jpg'])
       ui.unmount()
     } finally {
       globalThis.fetch = realFetch
@@ -94,15 +100,22 @@ describe('the product details and the reference picture (owner, 23 Nov 2026)', (
         supabase: {} as never, userId: 'u1', path: 'u1/original.jpg', url: (p: string) => `https://img.example/${p}`,
         details: DETAILS, onClose: () => {}, onUse: () => {},
       }))
+      // Folded on one line until Edit.
+      assert.match(ui.text(), /Ash wood/)
+      assert.equal(ui.container.querySelector('textarea[aria-label="Details sent with the picture"]'), null)
+      await act(async () => { ui.click([...ui.container.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Edit')!) })
       const box = ui.container.querySelector('textarea[aria-label="Details sent with the picture"]') as HTMLTextAreaElement
       assert.equal(box.value, DETAILS)
       const button = (label: string) => [...ui.container.querySelectorAll('button')].filter(b => b.textContent?.trim() === label).pop()!
       const click = (label: string) => act(async () => { ui.click(button(label)); await new Promise(r => setTimeout(r, 0)) })
-      await click('Clean up')
+      await click('Clean up picture')
       assert.equal(sent[0].details, DETAILS)
       // The next round of changes carries them too, and the box can be emptied for it.
-      ui.type(box, '')
-      ui.type(ui.container.querySelector('[data-refine] input') as HTMLInputElement, 'straight legs')
+      // The result panel draws its own details box: still open for editing, holding the same text.
+      const again = ui.container.querySelector('textarea[aria-label="Details sent with the picture"]') as HTMLTextAreaElement
+      assert.equal(again.value, DETAILS)
+      ui.type(again, '')
+      ui.type(ui.container.querySelector('[data-refine] textarea') as HTMLInputElement, 'straight legs')
       await click('Make these changes')
       assert.equal(sent[1].details, '')
       ui.unmount()
@@ -149,13 +162,14 @@ describe('the product details and the reference picture (owner, 23 Nov 2026)', (
       assert.match(String(sent[0].reference), /^data:image\/jpeg;base64,/)
       // Clean up redraws the same design: the reference stays added but is not sent.
       ui.click([...ui.container.querySelectorAll('[role="tab"]')].find(b => b.textContent?.trim() === 'Clean up')!)
-      await click('Clean up')
+      // With a version made, Clean up offers to clean the original again.
+      await click('Clean up the original again')
       assert.equal(sent[1].mode, 'clean')
       assert.equal(sent[1].reference, null)
       // After a result the box is still there: Remove takes it out of the next round of changes.
       assert.ok(ui.container.querySelector('[data-refine] [data-reference] img'))
       await click('Remove')
-      ui.type(ui.container.querySelector('[data-refine] input') as HTMLInputElement, 'lighter wood')
+      ui.type(ui.container.querySelector('[data-refine] textarea') as HTMLInputElement, 'lighter wood')
       await click('Make these changes')
       assert.equal(sent[2].reference, null)
       ui.unmount()
