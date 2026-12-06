@@ -40,3 +40,19 @@ export function shouldAsk(price: number | null | undefined, suggested: number | 
 
 /** The feedback kind: a price below the suggestion says the suggestion is too high, above it too low. */
 export const kindFor = (price: number, suggested: number): 'too_high' | 'too_low' => (price < suggested ? 'too_high' : 'too_low')
+
+/**
+ * The one likely reason a price may be off, in plain words, from what the engine already knows about this line — so
+ * "Teach this?" can ask about it directly instead of only offering the fixed categories (owner, 6 Dec 2026: "it should
+ * ask the right set of questions on each price sharing where it feels there was a mismatch"). A chain's own note (a
+ * material or finish the fit has never priced before) is the strongest signal, because it says exactly what got
+ * substituted; failing that, a blank material, size or finish (in that order, matching TEACH_REASONS) is offered next.
+ * Null when nothing specific stands out, and the fixed chips are all there is to offer.
+ */
+export function gapReason(line: { material?: string | null; finish?: string | null; size?: string | null }, chain?: { notes: readonly string[] } | null): string | null {
+  if (chain?.notes.length) return chain.notes[0]
+  if (!line.material?.trim()) return 'No material is written for this line, so it was priced as the usual one.'
+  if (!line.size?.trim()) return 'No size is written for this line, so it was priced at a typical size.'
+  if (!line.finish?.trim()) return 'No finish is written for this line, so it was priced as the usual one.'
+  return null
+}
