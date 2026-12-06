@@ -1,8 +1,9 @@
 // Phase 4, Image studio: what the picture route asks the image model to do with a quotation product picture.
 // "Clean up" redraws an unclear client picture (WhatsApp photo, screenshot, blurred PDF image) as a sharp catalogue
-// picture of the SAME design, turned to its 45 degree front corner; "Change it" applies a typed change, reusing Edit PI's tested prompt. Pure, so the
-// route's rules are pinned by tests.
+// picture of the SAME design, photographed again from the catalogue hero angle (a camera guide picture goes with it);
+// "Change it" applies a typed change, reusing Edit PI's tested prompt. Pure, so the route's rules are pinned by tests.
 
+import { guideSvg, pieceCamera, type Box } from '@/lib/hotelCatalog/sizeGuide'
 import { buildEditPrompt } from '@/lib/orders/customizationImage'
 import { sizeWithUnit, type DimensionUnit } from './math'
 
@@ -14,18 +15,30 @@ export const QUOTATION_PICTURE_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/
 export const MAX_INSTRUCTION = 400
 export const MAX_REFERENCE_BYTES = 2 * 1024 * 1024
 
+// THE CAMERA (owner, 5-6 Dec 2026). Words alone do not move it: "a slight three-quarter front view if the original
+// allows it" kept the client's angle, an ordered "45 degree front corner" came back as the same picture MIRRORED, and
+// the camera paragraph below sent alone changed nothing (paid test 1). What turned the product, on 5 of 5 paid tests
+// (two chairs and a table), is a second picture: a grey block seen from the wanted camera (cleanUpGuideSvg), named
+// here as IMAGE 2. These sentences are the tested ones; change them only with new paid pictures.
 export const CLEAN_UP_PROMPT = [
-  'This is a picture of one furniture product sent by a client; it may be blurred, dark, cropped, photographed at an angle, a screenshot, or taken from a document.',
-  'Redraw it as a sharp, well-lit catalogue product photograph of exactly the same design.',
-  'Keep the same shape, proportions, number of parts, legs, arms, cushions, materials, colours and patterns. Do not redesign, simplify or add anything.',
-  // The camera (owner, 5 Dec 2026): "a slight three-quarter front view if the original allows it" kept the client's
-  // angle (a chair shot from below came back from below), so the view is ordered, and named again in the last sentence.
-  'THE CAMERA MOVES: do not copy the camera angle of the original. Photograph the product in a three-quarter front view: the camera stands at a front corner of the product, about 45 degrees from straight front, a little above the product and looking slightly down, so the front, one side and the top surfaces (the seat of a chair, the top of a table or cabinet) are all clearly seen. Choose the front corner that shows the most of the product and its main features. Use this view even when the original was taken straight from the front, from the side, from behind, from above or from below.',
-  'Parts the original does not show are completed plainly to match the visible design, with nothing new invented.',
-  'Plain white studio background with a soft natural shadow, the whole product sharp, centred and fully inside the frame.',
-  'Remove everything that is not the product: any text, watermark, logo, brand strip or band printed across the picture, measurements, arrows, people, room or other objects. Where a watermark covered the product, draw the product itself there.',
-  'The result is one clean photograph of the same product seen from its 45 degree front corner.',
+  "IMAGE 1 is a client's picture of one furniture product; it may be blurred, dark, cropped or taken from an awkward angle. Use it only to learn the design of the product.",
+  'Create a NEW studio catalogue photograph of exactly the same product, as if the real product were placed in a photo studio and photographed again from a different camera position. This is a new photograph, not a retouch: do not reuse the composition, the camera position or the perspective of IMAGE 1, and do not mirror or flip it.',
+  'THE CAMERA, always the same whatever IMAGE 1 looks like: the standard hero angle of a furniture catalogue. The product stands upright on a level floor. It is turned about 45 degrees so that its FRONT and ONE SIDE are both fully seen, the front facing the lower right of the picture. The photographer stands well back with an 85 mm lens, the camera at about the height of the top of the product and tilted down only slightly (about 15 degrees). So: every vertical part (legs, posts, side panels) is upright and parallel in the picture with no wide-angle distortion; the feet stand on almost one level line; a seat or table top is seen from just above as a flattened shape, not from high above.',
+  'Keep the design exactly: the same shape, proportions, number of parts, legs, arms, cushions, materials, colours and patterns. Do not redesign, simplify or add anything. Parts IMAGE 1 does not show are completed plainly to match the visible design.',
+  'Plain white studio background, soft natural contact shadow, the whole product sharp, centred and fully inside the frame with a little space around it. No text, logo, watermark, measurements, people, room or other objects.',
+  'IMAGE 2 is a plain grey block seen from exactly the camera wanted: the same turn, the same camera height and the same perspective. Photograph the product from that camera. The camera is low: the top of the block is seen as a thin strip, so a seat or a table top is seen as a thin flattened shape too, and the legs stand upright. IMAGE 2 shows the camera only: ignore the shape, size and colour of the block and never show a grey block.',
+  'The result: one clean photograph of the same product from the catalogue hero angle described above.',
 ].join(' ')
+
+const GUIDE_BLOCK: readonly Box[] = [[0, 0, 0, 22, 22, 32]]
+/** The guide's camera looks down by this much. Tested: 18 left one chair seen from high up, 8 and 12 gave the catalogue view. */
+export const CLEAN_UP_GUIDE_PITCH = 12
+
+/** IMAGE 2 of a Clean up: the grey block, drawn in the shape of the source picture (longer side 1024) so the result keeps that shape. */
+export function cleanUpGuideSvg(width: number, height: number): string {
+  const k = 1024 / Math.max(width, height)
+  return guideSvg(GUIDE_BLOCK, { ...pieceCamera(GUIDE_BLOCK), pitch: CLEAN_UP_GUIDE_PITCH }, Math.round(width * k), Math.round(height * k))
+}
 
 /** The product's details (name, size, material) from the quotation line, as the studio box starts out (owner, 23 Nov 2026). */
 export const MAX_DETAILS = 300
@@ -41,7 +54,9 @@ export function lineDetails(line: { name: string; size_text: string; material: s
 function detailsSentence(mode: StudioMode, details: string): string {
   const t = details.replace(/\s+/g, ' ').trim()
   if (!t) return ''
-  return `Product details from the quotation: ${t}. Use them only as a guide to the true proportions and materials; never write these words or numbers on the picture.${mode === 'change' ? ' If they differ from the required change, follow the change.' : ''}`
+  // Clean up: sizes only. "Material: Acacia Wood & MS" turned the C-1 chair's leather cushion into wood (owner, 6 Dec 2026).
+  if (mode === 'clean') return `Product details from the quotation: ${t}. Use them only as a guide to the true proportions; the materials and colours come from IMAGE 1 exactly as it shows them. Never write these words or numbers on the picture.`
+  return `Product details from the quotation: ${t}. Use them only as a guide to the true proportions and materials; never write these words or numbers on the picture. If they differ from the required change, follow the change.`
 }
 
 export function studioPrompt(mode: StudioMode, instruction: string, hasReference: boolean, details = ''): string {

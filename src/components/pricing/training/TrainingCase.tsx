@@ -31,16 +31,17 @@ import t from './training.module.css'
 /**
  * The same form inside the "Teach my price" panel on a quotation (28 Nov 2026, owner approved the mockup): always a NEW case that starts from the
  * quotation line, saved and submitted in one go, with no change of page. The panel is told when it is taught.
+ * With `caseId` (6 Dec 2026, "Edit" on a line's Taught price) it is that saved case instead, with no prefill: saved and resubmitted in one go.
  */
-export type EmbeddedCase = { prefill: Prefill; onTaught: (r: { id: string; caseNo: number; price: number }) => void; onCancel: () => void }
+export type EmbeddedCase = { prefill: Prefill | null; caseId?: string; onTaught: (r: { id: string; caseNo: number; price: number }) => void; onCancel: () => void }
 
 export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
   const qc = useQueryClient()
   const params = useParams<{ id: string }>()
-  // On a quotation the route's own id is the quotation's: the panel is always a new case.
-  const routeId = embedded ? 'new' : String(params?.id ?? 'new')
+  // On a quotation the route's own id is the quotation's: the panel is a new case, or the case it was told to edit.
+  const routeId = embedded ? embedded.caseId ?? 'new' : String(params?.id ?? 'new')
   const isNew = routeId === 'new'
 
   const access = useQuery({ queryKey: trainingKeys.access, queryFn: () => fetchAccess(supabase), retry: false })
@@ -488,12 +489,12 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
       {editable && (
         <div className={t.foot}>
           <span className={t.footTotal}><span className={t.muted}>Selling price</span><b>{formatINR(build.total)}</b></span>
-          <span className={t.muted}>{embedded ? 'Saved as a case in Pricing → Training and submitted, so the estimator learns it now. The line then uses it.' : dirty ? `Changes not saved yet.${c && c.submit_count > 0 ? ' After saving, resubmit so the estimator uses the new prices.' : ''}` : c ? statusText(c) : 'Nothing saved yet.'}</span>
+          <span className={t.muted}>{embedded?.caseId ? 'Saved and resubmitted in one go. Every quotation that picked this case then shows the new taught price.' : embedded ? 'Saved as a case in Pricing → Training and submitted, so the estimator learns it now. The line then uses it.' : dirty ? `Changes not saved yet.${c && c.submit_count > 0 ? ' After saving, resubmit so the estimator uses the new prices.' : ''}` : c ? statusText(c) : 'Nothing saved yet.'}</span>
           <span className={t.spacer} />
           {embedded ? (
             <>
               <button type="button" className="boe-btn boe-btn-secondary" disabled={busy === 'send'} onClick={embedded.onCancel}>Cancel</button>
-              <button type="button" className="boe-btn boe-btn-primary" disabled={busy !== ''} onClick={() => save(true)}><Send size={16} aria-hidden /> {busy === 'send' ? 'Teaching…' : 'Save and teach'}</button>
+              <button type="button" className="boe-btn boe-btn-primary" disabled={busy !== '' || unchanged} title={unchanged ? 'Nothing has changed yet' : undefined} onClick={() => save(true)}><Send size={16} aria-hidden /> {busy === 'send' ? 'Teaching…' : embedded.caseId ? 'Save changes' : 'Save and teach'}</button>
             </>
           ) : (
             <>
