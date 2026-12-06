@@ -17,6 +17,9 @@
 .gallery { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; padding-top: 4px; border-top: 1px solid #F1EEE9; }
 .galleryItem { width: 112px; display: grid; gap: 6px; }
 .nameCell { display: flex; gap: 12px; align-items: center; min-width: 0; }
+/* Check the old cases (PartsReview.tsx): one case, then each of its rows beside what it looks like. */
+.oldCase { display: grid; gap: 10px; padding: 14px 16px; border-top: 1px solid #E4DED7; }
+.oldRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 200px); gap: 10px; align-items: center; font-size: 13.5px; }
 .name { font-weight: 600; color: #303536; text-decoration: none; }
 .name:hover { text-decoration: underline; }
 .muted { color: #686D6C; font-size: 12.5px; }

@@ -4,6 +4,7 @@
 // the price the note states. Nothing counts until the person saves and submits the case.
 
 import { KINDS, emptyLine, type CaseForm, type Kind, type Line } from './doc'
+import { guessPart } from './parts'
 import type { Faces } from './calc'
 
 export type DraftRow = {
@@ -51,7 +52,9 @@ const str = (v: number | null) => (v === null ? '' : String(v))
 /** The draft as rows of a case: an area or a percentage keeps its rule (calc), the rest are amounts or quantity × rate. */
 export function draftToLines(d: Draft): Line[] {
   return d.rows.map(r => {
-    const base: Line = { ...emptyLine(), element: r.element, kind: r.kind, reasoning: r.reasoning, from_ai: true }
+    // A drafted row that reads as cane or a finish comes named (parts.ts); the person sees it in the row's list and can change it.
+    const named = r.kind === 'material' || r.kind === 'labour' || r.kind === 'other' ? guessPart({ element: r.element, unit: r.way === 'qty_rate' ? r.unit : null }) ?? '' : ''
+    const base: Line = { ...emptyLine(), element: r.element, kind: r.kind, reasoning: r.reasoning, from_ai: true, part: named }
     switch (r.way) {
       case 'amount': return { ...base, amount: str(r.amount) }
       case 'qty_rate': return { ...base, quantity: str(r.quantity), unit: r.unit, rate: str(r.rate) }

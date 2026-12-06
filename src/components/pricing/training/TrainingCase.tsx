@@ -14,9 +14,10 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { createClient } from '@/lib/supabase/client'
 import { formatINR } from '@/lib/currency'
-import { INCLUDES, INCLUDE_LABEL, KIND_LABEL, PRICE_LEVELS, PRICE_LEVEL_LABEL, caseForm, emptyForm, emptyLine, newWoods, num, problems, readingToLines, shortDate, sizeOf, statusLabel, statusText, structureRest, toLine, usesQuantity, workCase, type CaseForm, type Include, type Line, type PriceLevel } from '@/lib/pricing/training/doc'
+import { INCLUDES, INCLUDE_LABEL, PRICE_LEVELS, PRICE_LEVEL_LABEL, caseForm, emptyForm, emptyLine, newWoods, num, problems, readingToLines, rowLabel, shortDate, sizeOf, statusLabel, statusText, structureRest, toLine, usesQuantity, workCase, type CaseForm, type Include, type Line, type PriceLevel } from '@/lib/pricing/training/doc'
 import { BOX_KINDS, BOX_RATE_KEY, boxIsSet, boxProblems, buildUp, emptyBoxes, mergeBoxes, splitBoxes, startBoxes, withOf, withPct, type BoxKind, type Boxes } from '@/lib/pricing/training/boxes'
 import { CALC_LABEL } from '@/lib/pricing/training/calc'
+import { PRODUCT_KINDS, guessKind } from '@/lib/pricing/training/parts'
 import { draftFromNote, fetchAccess, fetchCase, fetchMetals, fetchPartRates, fetchStandards, fetchWoods, saveWood, photoUrl, readPhoto, saveCase, scanUrl, sendMessage, submitCase, trainingKeys, uploadPhoto, type TrainingError } from '@/lib/pricing/training/api'
 import { chairRecipe, ORDER_SIZE_LABEL, type OrderSize } from '@/lib/pricing/partRates'
 import { behindRates, changeText, keepCase, repriceCase } from '@/lib/pricing/training/reprice'
@@ -128,6 +129,8 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   const work = useMemo(() => workCase(all, size), [all, size])
   const build = useMemo(() => buildUp(lines, boxes, size), [lines, boxes, size])
   const sold = num(form.sold_price)
+  // The kind of product: what the person chose, or until they do, what the name says. What the box shows is what a save keeps.
+  const kind = form.family || guessKind(form.name)
   // Rates changed since this case was taught: re-price it, or keep it as taught until one of its rates changes again (reprice.ts).
   const behind = useMemo(() => (c && c.status === 'submitted' && !dirty ? behindRates(c, partRates.data ?? []) : null), [c, dirty, partRates.data])
 
@@ -216,7 +219,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
     if (found.length) return
     setBusy(send ? 'send' : 'save')
     try {
-      const id = await saveCase(supabase, isNew ? null : routeId, form, all)
+      const id = await saveCase(supabase, isNew ? null : routeId, { ...form, family: kind }, all)
       // A wood typed on a structure row joins the wood list (without a rate), so it can be given a rate later.
       const added = woods.data ? newWoods(lines, woods.data.map(w => w.name)) : []
       if (added.length) { await Promise.all(added.map(w => saveWood(supabase, w, null).catch(() => null))); await qc.invalidateQueries({ queryKey: trainingKeys.woods }) }
@@ -382,6 +385,12 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
             <div className={t.fields}>
               <label className={`${t.field} ${t.span2}`}><span className="boe-input-label">Name <span className="boe-req">*</span></span><input className="boe-input" value={form.name} disabled={!editable} onChange={e => edit({ name: e.target.value })} placeholder="e.g. Dining chair, teak, cane seat" maxLength={160} /></label>
               <label className={`${t.field} ${t.span2}`}><span className="boe-input-label">Variant</span><input className="boe-input" value={form.variant} disabled={!editable} onChange={e => edit({ variant: e.target.value })} placeholder="e.g. Dining chair, cane seat" maxLength={120} /></label>
+              <label className={`${t.field} ${t.span4}`}><span className="boe-input-label">Kind of product</span>
+                <select className="boe-input" value={kind} disabled={!editable} onChange={e => edit({ family: e.target.value })}>
+                  <option value="">Not chosen</option>
+                  {PRODUCT_KINDS.map(k => <option key={k.type} value={k.type}>{k.label}</option>)}
+                </select>
+                {editable && !form.family && kind && <span className={t.muted}>Read from the name. Change it if it is wrong; it is kept when you save.</span>}</label>
               {editable && sizePicks.length > 0 && (
                 <label className={`${t.field} ${t.span4}`}><span className="boe-input-label">Standard size (optional)</span>
                   <select className="boe-input" value="" aria-label="Standard size" onChange={e => { const p = sizePicks.find(x => x.key === e.target.value); if (p) edit(trainingSize(p.size)) }}>
@@ -449,7 +458,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
           </> : lines.map((l, i) => (
             <div key={i} className={t.read}>
               <span><b>{l.element}</b>{l.material ? ` · ${l.material}` : ''}</span>
-              <span className={t.muted}>{KIND_LABEL[l.kind]}</span>
+              <span className={t.muted}>{rowLabel(l)}</span>
               <span className={t.muted}>{l.calc ? CALC_LABEL[l.calc.type] : usesQuantity(l) ? `${l.quantity} ${l.unit} × ${formatINR(num(l.rate) ?? 0)}` : 'Amount given'}</span>
               <b className={t.num}>{formatINR(work[i]?.amount ?? 0)}</b>
               {l.calc && work[i]?.note && <small>{work[i].note}</small>}

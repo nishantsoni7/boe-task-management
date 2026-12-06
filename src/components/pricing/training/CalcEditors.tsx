@@ -7,7 +7,7 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { formatINR } from '@/lib/currency'
 import { PROFILES, SWG, type ProfileKey } from '@/lib/pricing/costing/metal'
-import { FACES_LABEL, emptyMetalPart, emptyWoodPart, faceArea, metalParts, weighedGap, type AreaCalc, type Calc, type Faces, type MetalCalc, type MetalPartRow, type PercentCalc, type SeatCalc, type Size, type WoodCalc, type WoodPart, type Worked } from '@/lib/pricing/training/calc'
+import { FACES_LABEL, emptyMetalPart, emptyWoodPart, faceArea, metalParts, weighedGap, type AreaCalc, type Calc, type Faces, type MetalCalc, type MetalPartRow, type PanelCalc, type PercentCalc, type SeatCalc, type Size, type WoodCalc, type WoodPart, type Worked } from '@/lib/pricing/training/calc'
 import type { Metal, Wood } from '@/lib/pricing/training/api'
 import t from './training.module.css'
 
@@ -24,6 +24,7 @@ export function CalcEditor(p: Props) {
       {p.calc.type === 'metal' && <MetalEditor {...p} calc={p.calc} />}
       {p.calc.type === 'area' && <AreaEditor {...p} calc={p.calc} />}
       {p.calc.type === 'seat' && <SeatEditor {...p} calc={p.calc} />}
+      {p.calc.type === 'panel' && <PanelEditor {...p} calc={p.calc} />}
       {p.calc.type === 'percent' && <PercentEditor {...p} calc={p.calc} />}
       {p.worked.note && !p.worked.problem && <p className={t.calcNote} aria-live="polite">{p.worked.note} = <b>{formatINR(p.worked.amount)}</b></p>}
       {p.worked.problem && <p className={t.calcBad} role="status">{p.worked.problem}</p>}
@@ -168,6 +169,20 @@ function SeatEditor({ calc, onChange, idPrefix }: Props & { calc: SeatCalc }) {
     <div className={t.calcGrid}>
       <Num id={`${idPrefix}-seats`} label="Number of seats" value={calc.seats} onChange={v => onChange({ ...calc, seats: v })} placeholder="e.g. 6" />
       <Num id={`${idPrefix}-rate`} label="Rate per seat (₹)" value={calc.rate} onChange={v => onChange({ ...calc, rate: v })} />
+    </div>
+  )
+}
+
+// The cane on a chair back: measure the panel, or type its square feet when it is already known. Width × height win when both are typed.
+function PanelEditor({ calc, onChange, idPrefix }: Props & { calc: PanelCalc }) {
+  const measured = n(calc.width) !== null && n(calc.height) !== null
+  return (
+    <div className={t.calcGrid}>
+      <Num id={`${idPrefix}-pw`} label="Panel width (in)" value={calc.width} onChange={v => onChange({ ...calc, width: v })} placeholder="e.g. 18" />
+      <Num id={`${idPrefix}-ph`} label="Panel height (in)" value={calc.height} onChange={v => onChange({ ...calc, height: v })} placeholder="e.g. 12" />
+      {!measured && <Num id={`${idPrefix}-psq`} label="Or its square feet" value={calc.sqft} onChange={v => onChange({ ...calc, sqft: v })} placeholder="e.g. 1.5" />}
+      <Num id={`${idPrefix}-pwaste`} label="Wastage %" value={calc.waste_pct} onChange={v => onChange({ ...calc, waste_pct: v })} placeholder="0" />
+      <Num id={`${idPrefix}-prate`} label="Rate per sq ft (₹)" value={calc.rate} onChange={v => onChange({ ...calc, rate: v })} />
     </div>
   )
 }

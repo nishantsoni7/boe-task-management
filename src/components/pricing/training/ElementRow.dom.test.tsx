@@ -6,7 +6,7 @@ import '@/lib/testing/cssModuleStub'
 import { afterEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { act, createElement } from 'react'
-import { ElementRow } from './ElementRow'
+import { ElementRow, partPatch } from './ElementRow'
 import { emptyLine, type Line } from '@/lib/pricing/training/doc'
 import type { PartRate } from '@/lib/pricing/partRates'
 
@@ -53,5 +53,49 @@ describe('Follows Rates on a row', () => {
     assert.match(ui.text(), /Rates now say ₹380\./)
     ui.click(ui.button('Use it'))
     assert.deepEqual(patches, [{ rate: '380' }])
+  })
+})
+
+// Named parts (owner, 6 Dec 2026; 20270917000000): cane weaving, wood finish and metal finish are choices in the row's own list.
+describe('a named part on a row', () => {
+  const kind = (ui: ReturnType<typeof row>['ui']) => ui.one<HTMLSelectElement>('select[aria-label="Kind of element 1"]')
+  test('the list offers the three parts, and a row shows its part', () => {
+    const { ui } = row({ part: 'cane' }, false)
+    assert.equal(kind(ui).value, 'cane')
+    assert.deepEqual([...kind(ui).options].map(o => o.textContent), ['Wooden structure', 'Metal frame', 'Material', 'Cane weaving', 'Wood finish', 'Metal finish', 'Labour', 'Other'])
+  })
+  test('choosing Cane weaving on a row with no price starts a panel by sq ft at the cane rate, following Rates', () => {
+    const { ui, patches } = row({ element: '' }, false)
+    choose(kind(ui), 'cane')
+    assert.deepEqual(patches, [{ kind: 'material', part: 'cane', element: 'Cane weaving', rate_key: 'cane', calc: { type: 'panel', width: '', height: '', sqft: '', waste_pct: '', rate: '380' } }])
+  })
+  test('naming a row that already has a price changes nothing but its name: the amount stays as typed', () => {
+    assert.deepEqual(partPatch({ ...emptyLine(), element: 'Back weaving', kind: 'other', quantity: '1', rate: '1800' }, 'cane', RATES), { kind: 'material', calc: null, part: 'cane' })
+    assert.deepEqual(partPatch({ ...emptyLine(), element: 'Metal Finish', amount: '250' }, 'metal_finish', RATES), { kind: 'material', calc: null, part: 'metal_finish' })
+  })
+  test('wood finish has two rates (chair and armchair), so nothing is picked for the person; metal finish follows its own rate once one is entered', () => {
+    assert.deepEqual(partPatch({ ...emptyLine(), element: 'Polish' }, 'wood_finish', RATES), { kind: 'material', calc: null, part: 'wood_finish' })
+    assert.deepEqual(partPatch({ ...emptyLine(), element: 'Coating' }, 'metal_finish', RATES), { kind: 'material', calc: null, part: 'metal_finish' })
+    assert.deepEqual(partPatch({ ...emptyLine(), element: 'Coating' }, 'metal_finish', [...RATES, R('metal_finish', 'Metal finish', 'each', 300)]),
+      { kind: 'material', calc: null, part: 'metal_finish', rate_key: 'metal_finish', rate: '300', quantity: '1' })
+  })
+  test('choosing a plain kind again takes the part away', () => {
+    const { ui, patches } = row({ part: 'cane', quantity: '1', rate: '1800' }, false)
+    choose(kind(ui), 'labour')
+    assert.deepEqual(patches, [{ kind: 'labour', calc: null, part: '' }])
+  })
+  test('a panel follows Rates like a plain row: only per sq ft rates are offered, typing a rate ends the link, "Use it" takes today\'s', () => {
+    const calc = { type: 'panel' as const, width: '18', height: '12', sqft: '', waste_pct: '', rate: '350' }
+    const { ui, patches } = row({ part: 'cane', rate_key: 'cane', calc })
+    assert.deepEqual([...ui.one<HTMLSelectElement>('select[aria-label="Element 1 follows Rates"]').options].map(o => o.value), ['', 'cane'])
+    assert.match(ui.text(), /Rates now say ₹380\./)
+    ui.click(ui.button('Use it'))
+    ui.type(ui.one<HTMLInputElement>('#el0-prate'), '400')
+    assert.deepEqual(patches, [{ calc: { ...calc, rate: '380' } }, { calc: { ...calc, rate: '400' }, rate_key: '' }])
+  })
+  test('switching a plain sq ft row to a panel keeps its square feet and its rate, so the price does not move', () => {
+    const { ui, patches } = row({ quantity: '1.5', unit: 'sq ft', rate: '350' })
+    choose(ui.all<HTMLSelectElement>('select').find(s => [...s.options].some(o => o.value === 'panel'))!, 'panel')
+    assert.deepEqual(patches, [{ calc: { type: 'panel', width: '', height: '', sqft: '1.5', waste_pct: '', rate: '350' } }])
   })
 })
