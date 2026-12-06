@@ -20,11 +20,11 @@ export const ORDER_SIZE_LABEL: Record<OrderSize, string> = { upto40: '40 pieces 
 /** The back panel of the chair he prices by area: 1.5 sq ft in Chair #3. It is typed over on the row when a chair differs. */
 export const RECIPE_CANE_SQFT = 1.5
 
-type Part = { key: string; element: string; kind: Kind; quantity: number; unit: string }
+type Part = { key: string; element: string; kind: Kind; quantity: number; unit: string; part?: Line['part'] }
 const recipeParts = (order: OrderSize, caneSqFt: number): Part[] => [
   { key: order === 'above40' ? 'struct_gt40' : 'struct_le40', element: 'Wooden structure', kind: 'structure', quantity: 1, unit: 'frame' },
-  { key: 'polish', element: 'Finish', kind: 'material', quantity: 1, unit: 'chair' },
-  { key: 'cane', element: 'Cane weaving', kind: 'material', quantity: caneSqFt, unit: 'sq ft' },
+  { key: 'polish', element: 'Finish', kind: 'material', quantity: 1, unit: 'chair', part: 'wood_finish' },
+  { key: 'cane', element: 'Cane weaving', kind: 'material', quantity: caneSqFt, unit: 'sq ft', part: 'cane' },
   { key: 'cushion', element: 'Seat cushion', kind: 'material', quantity: 1, unit: 'chair' },
   { key: 'misc', element: 'Miscellaneous', kind: 'other', quantity: 1, unit: 'chair' },
 ]
@@ -40,7 +40,7 @@ export function chairRecipe(rows: readonly PartRate[], order: OrderSize, caneSqF
   const missing: string[] = []
   const lines = recipeParts(order, caneSqFt).map((p): Line => {
     const r = by.get(p.key)
-    const base: Line = { ...emptyLine(), element: p.element, kind: p.kind, quantity: String(p.quantity), unit: p.unit }
+    const base: Line = { ...emptyLine(), element: p.element, kind: p.kind, quantity: String(p.quantity), unit: p.unit, part: p.part ?? '' }
     if (!r || r.rate === null) { missing.push(r ? label(r) : p.element); return base }
     return { ...base, rate: String(Number(r.rate)), rate_key: p.key }
   })
@@ -76,8 +76,9 @@ export const partKey = (name: string): string => 'x_' + name.trim().toLowerCase(
 export type Followed = { key: string; element: string; was: number | null; now: number; percent: boolean }
 
 /**
- * The rows that follow a Rates entry, worked at today's rates (29 Nov 2026). A plain quantity x rate row takes today's rate; an overhead or
- * margin percentage takes today's percentage; every other row, and a row whose key has no rate today, stays as it was. Pure: the case page,
+ * The rows that follow a Rates entry, worked at today's rates (29 Nov 2026). A plain quantity x rate row takes today's rate; so does a panel
+ * by sq ft (the cane on a chair back, 6 Dec 2026), whose square feet stay as taught; an overhead or margin percentage takes today's
+ * percentage; every other row, and a row whose key has no rate today, stays as it was. Pure: the case page,
  * the quotation's taught price and the re-price all use this one rule.
  */
 export function followRates(lines: readonly Line[], book: RateBook): { lines: Line[]; changes: Followed[] } {
@@ -90,6 +91,12 @@ export function followRates(lines: readonly Line[], book: RateBook): { lines: Li
       if (was === today) return l
       changes.push({ key: l.rate_key, element: l.element, was, now: today, percent: true })
       return { ...l, calc: { ...l.calc, pct: String(today) } }
+    }
+    if (l.calc?.type === 'panel') {
+      const was = num(l.calc.rate)
+      if (was === today) return l
+      changes.push({ key: l.rate_key, element: l.element, was, now: today, percent: false })
+      return { ...l, calc: { ...l.calc, rate: String(today) } }
     }
     if (l.calc || !usesQuantity(l)) return l
     const was = num(l.rate)

@@ -1,11 +1,13 @@
 // Pricing > Training: how one element of a price is worked out, when it is more than "an amount" or "quantity × rate"
-// (Price Brain v2, phase 1; owner approved 23 Nov 2026). Five ways:
+// (Price Brain v2, phase 1; owner approved 23 Nov 2026). Six ways:
 //   wood     a cut list in cubic feet, plus the conversion waste, × the wood rate, + labour + hardware = the raw structure
 //   metal    profiles weighed as galaluminium.in / maiak-m.bg do it, plus cut loss, × ₹/kg, + fabrication, + coating by area;
 //            or, when a vendor makes the frame and buys the steel (24 Nov 2026), the finished kg × his all-in ₹/kg, + coating;
 //            a weighed bare frame (kg on the scale) replaces the calculated kg
 //   area     a face of the product (top, top and sides, all faces) from the case's own size, × ₹/sq ft
 //   seat     a number of seats × ₹ per seat (owner, 6 Dec 2026: a booth sofa is priced per seating, not by size)
+//   panel    a flat panel by its own area (owner, 6 Dec 2026: the cane on a chair back is priced per sq ft): width × height in
+//            inches, or the square feet typed, plus wastage, × ₹/sq ft. Its rate may follow a Rates entry (cane), like a plain row
 //   percent  a % of the cost (every row that is not a %, added) or of everything above it (stacked)
 // The quantities are kept, not only the rupees, so a later rate change can re-price a case honestly.
 // Pure: no network, no React. Numbers stay text while typed (like the rest of a case) and become numbers when saved.
@@ -21,11 +23,13 @@ export type MetalCalc = { type: 'metal'; metal: string; density: string; rate: s
 export type Faces = 'top' | 'top_sides' | 'all'
 export type AreaCalc = { type: 'area'; faces: Faces; rate: string }
 export type SeatCalc = { type: 'seat'; seats: string; rate: string }
+/** Width × height (inches) win when both are typed; otherwise the square feet typed. */
+export type PanelCalc = { type: 'panel'; width: string; height: string; sqft: string; waste_pct: string; rate: string }
 export type PercentCalc = { type: 'percent'; pct: string; of: 'cost' | 'above' }
-export type Calc = WoodCalc | MetalCalc | AreaCalc | SeatCalc | PercentCalc
+export type Calc = WoodCalc | MetalCalc | AreaCalc | SeatCalc | PanelCalc | PercentCalc
 export type CalcType = Calc['type']
 
-export const CALC_LABEL: Record<CalcType, string> = { wood: 'Wood cut list', metal: 'Metal weight', area: 'Area of the product', seat: 'Number of seats', percent: 'Percentage' }
+export const CALC_LABEL: Record<CalcType, string> = { wood: 'Wood cut list', metal: 'Metal weight', area: 'Area of the product', seat: 'Number of seats', panel: 'A panel by sq ft (cane)', percent: 'Percentage' }
 export const FACES_LABEL: Record<Faces, string> = { top: 'The top only', top_sides: 'Top and four sides', all: 'All six faces' }
 export const MAX_PARTS = 40
 
@@ -49,6 +53,7 @@ export function newCalc(type: CalcType): Calc {
     case 'metal': return { type, metal: METALS[0].label, density: MS_DENSITY, rate: '', loss_pct: '', fab_per_kg: '', coat_per_sqft: '', vendor: false, weighed_kg: '', parts: [emptyMetalPart()] }
     case 'area': return { type, faces: 'top', rate: '' }
     case 'seat': return { type, seats: '', rate: '' }
+    case 'panel': return { type, width: '', height: '', sqft: '', waste_pct: '', rate: '' }
     case 'percent': return { type, pct: '', of: 'cost' }
   }
 }
@@ -141,6 +146,26 @@ function seat(c: SeatCalc): Worked {
   return { amount: r2(seats * rate), quantity: seats, unit: 'seat', rate, note: `${seats} seat${seats === 1 ? '' : 's'} × ${inr(rate)}`, problem }
 }
 
+/** The panel's own square feet before wastage: width × height when both are typed, otherwise the square feet typed. Null when neither. */
+export function panelArea(c: Pick<PanelCalc, 'width' | 'height' | 'sqft'>): number | null {
+  const w = n(c.width), h = n(c.height)
+  const sqft = w && h ? w * h / 144 : n(c.sqft)
+  return sqft && sqft > 0 ? sqft : null
+}
+
+function panel(c: PanelCalc): Worked {
+  const net = panelArea(c), waste = n(c.waste_pct) ?? 0, rate = n(c.rate) ?? 0
+  if (net === null) return { amount: 0, note: '', problem: 'Give the width and height of the panel, or its square feet.' }
+  // The square feet are rounded first, so the row's amount is exactly its quantity × rate.
+  const sqft = r2(net * (1 + waste / 100))
+  const from = n(c.width) && n(c.height) ? `${n(c.width)} × ${n(c.height)} in = ${fix(net, 2)} sq ft` : `${fix(net, 2)} sq ft`
+  return {
+    amount: r2(sqft * rate), quantity: sqft, unit: 'sq ft', rate,
+    note: `${from}${waste ? ` + ${waste}% wastage = ${fix(sqft, 2)} sq ft` : ''} × ${inr(rate)}`,
+    problem: waste > 100 ? 'Wastage above 100% looks like a slip.' : rate <= 0 ? 'Give the rate per sq ft.' : undefined,
+  }
+}
+
 function percent(c: PercentCalc, base: { cost: number; above: number }): Worked {
   const pct = n(c.pct)
   const of = c.of === 'cost' ? base.cost : base.above
@@ -155,6 +180,7 @@ export function workCalc(c: Calc, size: Size, base = { cost: 0, above: 0 }): Wor
     case 'metal': return metal(c)
     case 'area': return area(c, size)
     case 'seat': return seat(c)
+    case 'panel': return panel(c)
     case 'percent': return percent(c, base)
   }
 }
@@ -192,6 +218,7 @@ export function packCalc(c: Calc | null) {
       parts: c.parts.slice(0, MAX_PARTS).map(p => ({ name: p.name.trim().slice(0, 60), profile: p.profile, a: num(p.a), b: num(p.b), t: num(p.t), unit: p.unit, gauge: num(p.gauge), corners: p.corners, length: num(p.length), length_unit: p.length_unit, qty: num(p.qty) })) }
     case 'area': return { type: c.type, faces: c.faces, rate: num(c.rate) }
     case 'seat': return { type: c.type, seats: num(c.seats), rate: num(c.rate) }
+    case 'panel': return { type: c.type, width: num(c.width), height: num(c.height), sqft: num(c.sqft), waste_pct: num(c.waste_pct), rate: num(c.rate) }
     case 'percent': return { type: c.type, pct: num(c.pct), of: c.of }
   }
 }
@@ -209,6 +236,7 @@ export function unpackCalc(v: unknown): Calc | null {
         corners: pick(p.corners, ['round', 'sharp'], 'round'), length: str(p.length), length_unit: pick(p.length_unit, UNITS, 'm'), qty: str(p.qty) })) }
     case 'area': return { type: 'area', faces: pick(o.faces, ['top', 'top_sides', 'all'], 'top'), rate: str(o.rate) }
     case 'seat': return { type: 'seat', seats: str(o.seats), rate: str(o.rate) }
+    case 'panel': return { type: 'panel', width: str(o.width), height: str(o.height), sqft: str(o.sqft), waste_pct: str(o.waste_pct), rate: str(o.rate) }
     case 'percent': return { type: 'percent', pct: str(o.pct), of: pick(o.of, ['cost', 'above'], 'cost') }
     default: return null
   }

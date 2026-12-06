@@ -10,12 +10,14 @@ type Supabase = ReturnType<typeof createClient>
 export const TRAINING_BUCKET = 'pricing-training'
 /** Private: a pricing sheet shows costs (20270906000000). */
 export const WORKINGS_BUCKET = 'pricing-workings'
-export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, followers: ['pricing', 'training', 'followers'] as const, standards: ['pricing', 'standards'] as const, standardHistory: ['pricing', 'standards', 'history'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
+export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, followers: ['pricing', 'training', 'followers'] as const, standards: ['pricing', 'standards'] as const, standardHistory: ['pricing', 'standards', 'history'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, partsReview: ['pricing', 'training', 'parts-review'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
 
 export type Status = 'draft' | 'submitted'
 export type Access = { uid: string; admin: boolean; create: boolean }
 export type CaseRow = { id: string; case_no: number; name: string; variant: string | null; status: Status; image_path: string | null; created_by: string; created_by_name: string | null; submitted_by_name: string | null; submit_count: number; submitted_at: string | null; created_at: string; updated_at: string; total: number; line_count: number; sold_price: number | null }
-export type SavedLine = { element: string; kind: string; material: string | null; quantity: number | null; unit: string | null; rate: number | null; amount: number; reasoning: string | null; from_ai: boolean; wood_amount: number | null; calc?: unknown; rate_key?: string | null }
+export type SavedLine = { element: string; kind: string; material: string | null; quantity: number | null; unit: string | null; rate: number | null; amount: number; reasoning: string | null; from_ai: boolean; wood_amount: number | null; calc?: unknown; rate_key?: string | null
+  /** 20270917000000; absent until that migration is applied. */
+  part?: string | null }
 export type Message = { id: string; body: string; created_at: string; created_by: string; created_by_name: string | null }
 export type CaseEvent = { what: 'saved' | 'submitted'; created_at: string; created_by: string; created_by_name: string | null; total: number }
 export type CaseFull = Omit<CaseRow, 'total' | 'line_count'> & { width_in: number | null; depth_in: number | null; height_in: number | null; notes: string | null; ai_reading: unknown; updated_by_name: string | null; may_edit: boolean; lines: SavedLine[]; messages: Message[]; events: CaseEvent[]
@@ -24,7 +26,9 @@ export type CaseFull = Omit<CaseRow, 'total' | 'line_count'> & { width_in: numbe
   /** 20270906000000; absent until that migration is applied. */
   moq?: number | null; scan_path?: string | null
   /** 20270830000100: when a person last said "keep as taught"; absent until that migration is applied. */
-  rates_checked_at?: string | null }
+  rates_checked_at?: string | null
+  /** The kind of product; 'wooden_chair' (the column's first default) means not chosen (20270917000000). */
+  family?: string }
 /** A submitted case with a row that follows Rates, with every row (20270830000100). */
 export type Follower = { id: string; case_no: number; name: string; variant: string | null; status: Status; width_in: number | null; depth_in: number | null; height_in: number | null; rates_checked_at: string | null; updated_at: string; lines: SavedLine[] }
 
@@ -58,6 +62,10 @@ export const fetchCases = (s: Supabase) => call<CaseRow[]>(() => s.rpc('pricing_
 export const fetchCase = (s: Supabase, id: string) => call<CaseFull>(() => s.rpc('pricing_training_get', { p_id: id }))
 export const saveCase = (s: Supabase, id: string | null, form: CaseForm, lines: readonly Line[]) => call<string>(() => s.rpc('pricing_training_save', { p_id: id, p_doc: saveDoc(form, lines) }))
 export const submitCase = (s: Supabase, id: string) => call<null>(() => s.rpc('pricing_training_submit', { p_id: id }))
+/** Every case with its rows, for "Check the old cases" (20270917000000). */
+export const fetchPartsReview = (s: Supabase) => call<import('./parts').ReviewCase[]>(() => s.rpc('pricing_training_parts_review'))
+/** Sets a case's kind (null: leave it) and its rows' parts by position, and nothing else: the case stays submitted and no price moves. */
+export const tagCase = (s: Supabase, id: string, family: string | null, parts: Record<number, string>) => call<null>(() => s.rpc('pricing_training_tag', { p_id: id, p_family: family, p_parts: parts }))
 
 export const sendMessage = (s: Supabase, id: string, body: string) => call<string>(() => s.rpc('pricing_training_message', { p_id: id, p_body: body }))
 

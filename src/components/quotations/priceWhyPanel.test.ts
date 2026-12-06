@@ -39,7 +39,7 @@ describe('the builder offers Teach only to people who may, on a quotation that c
     assert.match(screen, /if \(!edited\) updLine\(/, 'a taught price never fills itself: an edited case does not touch the line')
     assert.match(read('src/components/quotations/ProductLine.tsx'), /onEditTaught: canTeach \? \(caseId: string\) => actions\.editTaught\(key, caseId\) : undefined/)
     const form = read('src/components/pricing/training/TrainingCase.tsx')
-    assert.match(form, /saveCase\(supabase, isNew \? null : routeId, form, all\)/)
+    assert.match(form, /saveCase\(supabase, isNew \? null : routeId, \{ \.\.\.form, family: kind \}, all\)/)
     assert.match(form, /disabled=\{busy !== '' \|\| unchanged\}.*embedded\.caseId \? 'Save changes' : 'Save and teach'/)
   })
   test('once taught, the line picks the case and takes its price, and the estimator, the taught list and the rework are read again at once', () => {

@@ -4,6 +4,7 @@
 // list, metal profiles, an area of the product or a percentage.
 
 import { packCalc, unpackCalc, workCalc, workLines, type Calc, type Size, type Worked } from './calc'
+import { guessPart, isPart, partTag, productKind, PART_LABEL, type PartTag } from './parts'
 
 export const KINDS = ['structure', 'metal', 'material', 'labour', 'overhead', 'margin', 'other'] as const
 export type Kind = (typeof KINDS)[number]
@@ -26,7 +27,10 @@ export type Line = { element: string; kind: Kind; material: string; quantity: st
   calc: Calc | null
   /** The Pricing > Rates entry this row follows ('' = none). A quantity x rate row follows a rate; an overhead or margin percentage follows a
    * percentage. Typing a different rate on the row clears it. Saved (20270830000000), so a quotation and a re-price can use today's rate. */
-  rate_key: string }
+  rate_key: string
+  /** What the row IS, apart from its kind: cane weaving, wood finish, metal finish; 'none' = a person said it is none of these; '' = nobody
+   * has said (parts.ts, 20270917000000). A label only: it never changes the amount. */
+  part: PartTag }
 export type CaseForm = { name: string; variant: string; width_in: string; depth_in: string; height_in: string; sold_price: string; notes: string; image_path: string | null; ai_reading: Reading | null
   price_level: PriceLevel; includes: Include[]
   /** Blank: the price is per piece. A number: the price is for a set of that many pieces. */
@@ -39,15 +43,19 @@ export type CaseForm = { name: string; variant: string; width_in: string; depth_
   photos: Photo[]
   /** How the price as a whole was arrived at, for whoever teaches or checks a similar product later; separate from each row's own
    * reasoning. A record read by a person, like `notes` next to it (20270916000000). */
-  price_note: string }
+  price_note: string
+  /** The kind of product (a product type of features.ts, or 'other'); '' = not chosen (20270917000000). */
+  family: string }
 /** One extra photo: its path in the 'pricing-training' bucket, and an optional one-line caption. */
 export type Photo = { path: string; caption: string }
 
 export type ReadMaterial = { part: string; material: string; note: string; confidence: number }
 export type Reading = { category: string; variant: string; confidence: number; materials: ReadMaterial[]; cannot_see: string }
 
-export const emptyLine = (): Line => ({ element: '', kind: 'material', material: '', quantity: '', unit: '', rate: '', amount: '', reasoning: '', from_ai: false, wood: '', calc: null, rate_key: '' })
-export const emptyForm = (): CaseForm => ({ name: '', variant: '', width_in: '', depth_in: '', height_in: '', sold_price: '', notes: '', image_path: null, ai_reading: null, price_level: 'selling', includes: [], per_set: '', moq: '', scan_path: null, photos: [], price_note: '' })
+export const emptyLine = (): Line => ({ element: '', kind: 'material', material: '', quantity: '', unit: '', rate: '', amount: '', reasoning: '', from_ai: false, wood: '', calc: null, rate_key: '', part: '' })
+export const emptyForm = (): CaseForm => ({ name: '', variant: '', width_in: '', depth_in: '', height_in: '', sold_price: '', notes: '', image_path: null, ai_reading: null, price_level: 'selling', includes: [], per_set: '', moq: '', scan_path: null, photos: [], price_note: '', family: '' })
+/** What a row is called in a list: its part when it has one, otherwise its kind. */
+export const rowLabel = (l: Pick<Line, 'kind' | 'part'>): string => (isPart(l.part) ? PART_LABEL[l.part] : KIND_LABEL[l.kind])
 
 /** A typed number, or null when the box is empty or not a number ("1,800" and " 0.9 " are numbers). */
 export function num(text: string | number | null | undefined): number | null {
@@ -134,6 +142,7 @@ export function saveDoc(form: CaseForm, lines: readonly Line[]) {
     moq: n(form.moq), scan_path: form.scan_path,
     photos: form.photos.slice(0, 6).map(p => ({ path: p.path, caption: p.caption.trim() })).filter(p => p.path),
     price_note: form.price_note.trim().slice(0, 2000) || null,
+    family: form.family || null,
     lines: lines.map((l, i) => {
       const w = worked[i]
       // A calc row keeps its working in calc; only an area row is exactly quantity × rate, so only it fills those columns.
@@ -144,8 +153,9 @@ export function saveDoc(form: CaseForm, lines: readonly Line[]) {
         reasoning: l.reasoning.trim() || null, from_ai: l.from_ai,
         wood_amount: l.kind !== 'structure' ? null : l.calc?.type === 'wood' ? w.wood ?? null : l.calc ? null : n(l.wood),
         calc: packCalc(l.calc),
-        // Only a plain quantity x rate row or a percentage can follow a rate; a worked-out row (wood, metal, area) never does.
-        rate_key: !l.calc || l.calc.type === 'percent' ? l.rate_key.trim() || null : null,
+        // Only a plain quantity x rate row, a percentage or a panel by sq ft can follow a rate; a wood, metal, area or seat row never does.
+        rate_key: !l.calc || l.calc.type === 'percent' || l.calc.type === 'panel' ? l.rate_key.trim() || null : null,
+        part: l.part || null,
       }
     }),
   }
@@ -176,15 +186,15 @@ export function readingToLines(r: Reading): Line[] {
   // a wood, so what the reader said about it goes into the note and the wood is left empty.
   return r.materials.map(m => (/wooden structure/i.test(m.part)
     ? { ...emptyLine(), element: m.part, kind: 'structure' as const, reasoning: [m.material, m.note].filter(Boolean).join('. '), from_ai: true }
-    : { ...emptyLine(), element: m.part, kind: 'material' as const, material: m.material, reasoning: m.note, from_ai: true }))
+    : { ...emptyLine(), element: m.part, kind: 'material' as const, material: m.material, reasoning: m.note, from_ai: true, part: guessPart({ element: m.part, material: m.material }) ?? '' }))
 }
 
 /** A saved row (numbers) back into a typed row (text). */
-export function toLine(l: { element: string; kind: string; material: string | null; quantity: number | null; unit: string | null; rate: number | null; amount: number; reasoning: string | null; from_ai: boolean; wood_amount?: number | null; calc?: unknown; rate_key?: string | null }): Line {
+export function toLine(l: { element: string; kind: string; material: string | null; quantity: number | null; unit: string | null; rate: number | null; amount: number; reasoning: string | null; from_ai: boolean; wood_amount?: number | null; calc?: unknown; rate_key?: string | null; part?: string | null }): Line {
   const s = (v: number | null) => (v === null || v === undefined ? '' : String(Number(v)))
   const both = l.quantity !== null && l.rate !== null
   const calc = unpackCalc(l.calc)
-  return { element: l.element, kind: (KINDS as readonly string[]).includes(l.kind) ? (l.kind as Kind) : 'other', material: l.material ?? '', quantity: calc ? '' : s(l.quantity), unit: calc ? '' : l.unit ?? '', rate: calc ? '' : s(l.rate), amount: both || calc ? '' : s(l.amount), reasoning: l.reasoning ?? '', from_ai: l.from_ai, wood: calc ? '' : s(l.wood_amount ?? null), calc, rate_key: l.rate_key ?? '' }
+  return { element: l.element, kind: (KINDS as readonly string[]).includes(l.kind) ? (l.kind as Kind) : 'other', material: l.material ?? '', quantity: calc ? '' : s(l.quantity), unit: calc ? '' : l.unit ?? '', rate: calc ? '' : s(l.rate), amount: both || calc ? '' : s(l.amount), reasoning: l.reasoning ?? '', from_ai: l.from_ai, wood: calc ? '' : s(l.wood_amount ?? null), calc, rate_key: l.rate_key ?? '', part: partTag(l.part) }
 }
 
 /** A saved case's price level, inclusions and set size back into the form (old cases: selling price, per piece). */
@@ -207,9 +217,9 @@ export function parsePhotos(input: unknown): Photo[] {
 }
 
 /** A saved case's own fields back into the form; its rows are read with toLine. */
-export function caseForm(d: { name: string; variant: string | null; width_in: number | null; depth_in: number | null; height_in: number | null; sold_price: number | null; notes: string | null; image_path: string | null; ai_reading: unknown; price_level?: unknown; includes?: unknown; per_set?: unknown; moq?: number | null; scan_path?: string | null; photos?: unknown; price_note?: string | null }): CaseForm {
+export function caseForm(d: { name: string; variant: string | null; width_in: number | null; depth_in: number | null; height_in: number | null; sold_price: number | null; notes: string | null; image_path: string | null; ai_reading: unknown; price_level?: unknown; includes?: unknown; per_set?: unknown; moq?: number | null; scan_path?: string | null; photos?: unknown; price_note?: string | null; family?: unknown }): CaseForm {
   const s = (v: number | null) => (v === null || v === undefined ? '' : String(Number(v)))
-  return { name: d.name, variant: d.variant ?? '', width_in: s(d.width_in), depth_in: s(d.depth_in), height_in: s(d.height_in), sold_price: s(d.sold_price), notes: d.notes ?? '', image_path: d.image_path, ai_reading: parseReading(d.ai_reading), ...caseTerms(d), moq: s(d.moq ?? null), scan_path: d.scan_path ?? null, photos: parsePhotos(d.photos), price_note: d.price_note ?? '' }
+  return { name: d.name, variant: d.variant ?? '', width_in: s(d.width_in), depth_in: s(d.depth_in), height_in: s(d.height_in), sold_price: s(d.sold_price), notes: d.notes ?? '', image_path: d.image_path, ai_reading: parseReading(d.ai_reading), ...caseTerms(d), moq: s(d.moq ?? null), scan_path: d.scan_path ?? null, photos: parsePhotos(d.photos), price_note: d.price_note ?? '', family: productKind(d.family) }
 }
 
 export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
