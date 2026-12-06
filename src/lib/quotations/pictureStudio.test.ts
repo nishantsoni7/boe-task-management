@@ -4,7 +4,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CLEAN_UP_PROMPT, MAX_DETAILS, lineDetails, readDetails, readReference, studioProblem, studioPrompt } from './pictureStudio'
+import { CLEAN_UP_GUIDE_PITCH, CLEAN_UP_PROMPT, MAX_DETAILS, cleanUpGuideSvg, lineDetails, readDetails, readReference, studioProblem, studioPrompt } from './pictureStudio'
 
 const PATH = '00000000-0000-0000-0000-0000000000b2/0f8fad5b-d9cb-469f-a165-70867728950e.jpg'
 
@@ -27,15 +27,17 @@ describe('what the picture route accepts', () => {
     assert.equal(readReference(`data:image/png;base64,${'A'.repeat(3_000_000)}`), false)
   })
   test('Clean up keeps the design and only cleans; Change it uses Edit PI\'s prompt', () => {
-    assert.match(CLEAN_UP_PROMPT, /exactly the same design/)
+    assert.match(CLEAN_UP_PROMPT, /exactly the same product/)
+    assert.match(CLEAN_UP_PROMPT, /Keep the design exactly/)
     assert.match(CLEAN_UP_PROMPT, /Do not redesign/)
     assert.match(CLEAN_UP_PROMPT, /white studio background/)
-    // The camera is ordered, not left to the original (owner, 5 Dec 2026: the result kept the client's angle).
-    assert.match(CLEAN_UP_PROMPT, /do not copy the camera angle of the original/)
-    assert.match(CLEAN_UP_PROMPT, /about 45 degrees from straight front, a little above the product/)
-    assert.match(CLEAN_UP_PROMPT, /from its 45 degree front corner\.$/, 'the view is named again last')
+    // The camera (owner, 5-6 Dec 2026): the sentences proved on paid pictures, with the grey block as IMAGE 2.
+    assert.match(CLEAN_UP_PROMPT, /do not mirror or flip it/, 'the 5 Dec wording came back mirrored')
+    assert.match(CLEAN_UP_PROMPT, /turned about 45 degrees so that its FRONT and ONE SIDE are both fully seen/)
+    assert.match(CLEAN_UP_PROMPT, /IMAGE 2 is a plain grey block seen from exactly the camera wanted/)
+    assert.match(CLEAN_UP_PROMPT, /never show a grey block\./)
+    assert.match(CLEAN_UP_PROMPT, /from the catalogue hero angle described above\.$/, 'the view is named again last')
     assert.doesNotMatch(CLEAN_UP_PROMPT, /if the original allows it/)
-    assert.match(CLEAN_UP_PROMPT, /brand strip or band printed across the picture/)
     assert.equal(studioPrompt('clean', 'ignored', false), CLEAN_UP_PROMPT)
     assert.match(studioPrompt('change', 'walnut finish', true), /Required change: walnut finish/)
     assert.match(studioPrompt('change', 'walnut finish', true), /Image 2 is a reference picture/)
@@ -53,11 +55,15 @@ describe('the product details sent with a picture (owner, 23 Nov 2026)', () => {
     assert.equal(studioPrompt('clean', '', false, ''), CLEAN_UP_PROMPT)
     assert.equal(studioPrompt('clean', '', false), CLEAN_UP_PROMPT)
     const clean = studioPrompt('clean', '', false, 'Product: Chair. Size: 47 × 52 × 80 in')
+    const change = studioPrompt('change', 'walnut finish', false, 'Material: Ash wood')
     assert.ok(clean.startsWith(CLEAN_UP_PROMPT))
     assert.match(clean, /Product: Chair\. Size: 47 × 52 × 80 in/)
-    assert.match(clean, /never write these words or numbers on the picture/)
+    assert.match(clean, /Never write these words or numbers on the picture/)
     assert.doesNotMatch(clean, /required change/)
-    const change = studioPrompt('change', 'walnut finish', false, 'Material: Ash wood')
+    // Clean up: sizes only, materials from the picture (owner, 6 Dec 2026: a leather cushion came back as wood).
+    assert.match(clean, /only as a guide to the true proportions; the materials and colours come from IMAGE 1/)
+    assert.doesNotMatch(clean, /proportions and materials/)
+    assert.match(change, /only as a guide to the true proportions and materials/)
     assert.match(change, /Required change: walnut finish/)
     assert.match(change, /Material: Ash wood/)
     assert.match(change, /If they differ from the required change, follow the change/)
@@ -86,5 +92,16 @@ describe('the picture route', () => {
     assert.ok(route.indexOf('studioProblem(') < route.indexOf('callFal('))
     assert.ok(route.indexOf('readDetails(') < route.indexOf('spendCredits('))
     assert.ok(route.indexOf("rpc('quotation_my_access')") < route.indexOf('callFal('))
+  })
+  test('Clean up sends the camera guide as the second picture, drawn before paying; a reference goes only with a change', () => {
+    assert.ok(route.indexOf('cleanUpGuideSvg(') < route.indexOf('spendCredits('), 'an unreadable source is refused for free')
+    assert.match(route, /if \(mode === 'clean'\) \{\s*try \{/)
+    assert.match(route, /\.\.\.\(guide \? \[toDataUrl\(guide, 'image\/png'\)\] : reference \? /)
+  })
+  test('the guide takes the shape of the source picture and looks down 12 degrees', () => {
+    assert.equal(CLEAN_UP_GUIDE_PITCH, 12)
+    assert.match(cleanUpGuideSvg(600, 800), /width="768" height="1024"/)
+    assert.match(cleanUpGuideSvg(2000, 1000), /width="1024" height="512"/)
+    assert.notEqual(cleanUpGuideSvg(600, 800), cleanUpGuideSvg(800, 600))
   })
 })

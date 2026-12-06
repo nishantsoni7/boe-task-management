@@ -285,9 +285,10 @@ textarea.t3 { min-height: 86px; }
 /* "Saved" / "Unsaved changes" in the page header: one line, never squeezed by the buttons beside it */
 .saveState { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }
 
-/* the picture pop-up */
+/* the picture pop-up. The one column is minmax(0, 1fr): left to "auto", a long strip of thumbnails (20 products)
+   made the column wider than the pop-up, so the picture sat to the right and Close fell outside (owner, 6 Dec 2026). */
 .viewerScrim { position: fixed; inset: 0; background: rgba(48,53,54,.62); z-index: 320; display: flex; align-items: center; justify-content: center; padding: 24px; }
-.viewer { background: var(--boe-surface); border-radius: var(--boe-radius-panel); box-shadow: var(--boe-shadow-dialog); width: min(980px, 100%); max-height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; outline: none; }
+.viewer { background: var(--boe-surface); border-radius: var(--boe-radius-panel); box-shadow: var(--boe-shadow-dialog); width: min(980px, 100%); max-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; outline: none; }
 .viewerHead { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--boe-border); }
 .viewerName { font: 700 17px var(--boe-font-heading); overflow-wrap: anywhere; }
 .viewerBody { position: relative; background: var(--boe-surface-sunken); display: flex; align-items: center; justify-content: center; padding: 22px 70px; min-height: 0; overflow: hidden; }
