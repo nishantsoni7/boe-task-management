@@ -2,7 +2,8 @@
  * The client's copy shows the per-piece fabric and packing figures and the packing type (owner, 23 Nov 2026; migration 20270820000000).
  * Since 5 Dec 2026 they are printed in the SECOND PDF (the Fabric and packing sheet), not on a page of the quotation, and the owner chose to
  * show the working: metres per piece and the rate per metre print where the copy's view carries them. Since migration 20270914000000 that is the
- * staff print page AND the client link; a version sent before it carries only the per-piece figure and prints the short sum. The Excel is unchanged.
+ * staff print page AND the client link; a version sent before it carries only the per-piece figure and prints the short sum. Since 6 Dec 2026 the Excel has the same working on
+ * its own sheet "Fabric and packing" (owner: "it should be as in second screenshot", the builder's table), and no price on Client choices.
  * Run: npm run test:file -- src/lib/quotations/clientCosting.test.tsx
  */
 import { describe, test } from 'node:test'
@@ -15,7 +16,7 @@ import '@/lib/testing/cssModuleStub'
 import { QuotationDocument, type DocData } from '@/components/quotations/QuotationDocument'
 import { CostingDocument } from '@/components/quotations/CostingDocument'
 import { choiceRowsOf, hasChoices, lineCostWords } from './choicesDoc'
-import { buildClientWorkbook } from './clientWorkbook'
+import { buildClientWorkbook, FP_COLUMNS, FP_SHEET } from './clientWorkbook'
 import { toLines } from './api'
 import type { CostingView, QuoteArea, QuoteLine } from './math'
 
@@ -108,12 +109,77 @@ describe('the Excel', () => {
   const head = { quoteNo: 'QT-1', clientName: 'Aurora', projectName: '', issuedOn: '1 Jan 2027', validUntilOn: '8 Jan 2027', unit: 'in', transportNote: '', notes: '', preparedBy: { name: 'N', title: '', phone: '', email: '' } }
   const money = { gst_mode: 'igst' as const, discount_pct: 0, fabric_amount: 4080, packing_amount: 1950 }
   const all = (ws: ExcelJS.Worksheet) => { const o: string[] = []; ws.eachRow(r => r.eachCell(c => o.push(typeof c.value === 'object' && c.value && 'richText' in c.value ? c.value.richText.map(x => x.text).join('') : String(c.value)))); return o.join('\n') }
-  test('the same words are on the Client choices sheet, and never a rate', async () => {
-    const wb = new ExcelJS.Workbook()
-    await wb.xlsx.load(await buildClientWorkbook({ head, money, areas: AREAS, lines: [withView(1, VIEW, { choices: fabricChoice }), withView(2, { packing: { per: 400 } })], pictures: new Map() }) as unknown as ArrayBuffer)
+  const open = async (lines: QuoteLine[], m = money) => { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await buildClientWorkbook({ head, money: m, areas: AREAS, lines, pictures: new Map() }) as unknown as ArrayBuffer); return wb }
+  const val = (ws: ExcelJS.Worksheet, a: string) => ws.getCell(a).value as unknown
+  const chair = (n: number, qty: number, metres: number, per: number, over: Partial<QuoteLine> = {}) => L(n, { qty, choices: fabricChoice, costing: { fabric: { metres, rate: 650 }, packing: { per_piece: per } }, ...over })
+
+  test('the working is a sheet of its own, laid out as the builder\'s table: metres, rate, per piece, x qty, packing, and the totals row', async () => {
+    // the owner's four products of 6 Dec 2026: 1,27,400 of fabric and 55,800 of packing
+    const lines = [chair(1, 18, 5, 600), chair(2, 8, 8, 900, { costing: { fabric: { metres: 8, rate: 650 }, packing: { type: 'Carton', per_piece: 900 } } }), chair(3, 32, 0.5, 450), chair(4, 52, 0.5, 450)]
+    const wb = await open(lines, { ...money, fabric_amount: 127400, packing_amount: 55800 })
+    assert.deepEqual(wb.worksheets.map(w => w.name), ['Quotation', FP_SHEET, 'Client choices'])
+    const ws = wb.getWorksheet(FP_SHEET)!
+    assert.deepEqual([1, 2, 3, 4].map(c => ws.getCell(5, c).value), FP_COLUMNS.slice(0, 4))
+    assert.deepEqual([ws.getCell('E5').value, ws.getCell('I5').value], ['Fabric', 'Packing'])
+    assert.deepEqual([5, 6, 7, 8, 9, 10, 11].map(c => ws.getCell(6, c).value), FP_COLUMNS.slice(4))
+    assert.deepEqual([val(ws, 'E7'), val(ws, 'F7'), val(ws, 'J7')], [5, 650, 600])
+    assert.deepEqual(val(ws, 'G7'), { formula: 'ROUND(E7*F7,2)', result: 3250 })
+    assert.deepEqual(val(ws, 'H7'), { formula: 'ROUND(D7*E7*F7,0)', result: 58500 })
+    assert.deepEqual(val(ws, 'K7'), { formula: 'ROUND(D7*J7,0)', result: 10800 })
+    assert.equal(val(ws, 'I8'), 'Carton')
+    assert.deepEqual([val(ws, 'H9'), val(ws, 'H10')].map(v => (v as { result: number }).result), [10400, 16900])
+    assert.equal(val(ws, 'A11'), 'All pieces')
+    assert.deepEqual(val(ws, 'D11'), { formula: 'D7+D8+D9+D10', result: 110 })
+    assert.deepEqual(val(ws, 'H11'), { formula: 'H7+H8+H9+H10', result: 127400 })
+    assert.deepEqual(val(ws, 'K11'), { formula: 'K7+K8+K9+K10', result: 55800 })
+    // one calculation: the quantity is the first sheet's cell, and the first sheet's two lines are this sheet's totals
+    const q = wb.getWorksheet('Quotation')!
+    const qty = val(ws, 'D7') as { formula: string; result: number }
+    assert.match(qty.formula, /^Quotation!\$F\$\d+$/); assert.equal(qty.result, 18)
+    assert.equal(q.getCell(qty.formula.replace('Quotation!', '').replace(/\$/g, '')).value, 18)
+    const linked: unknown[] = []
+    q.eachRow(r => r.eachCell(c => { const v = c.value as { formula?: string; result?: number } | null; if (v && typeof v === 'object' && v.formula?.includes(FP_SHEET)) linked.push(v) }))
+    assert.deepEqual(linked, [{ formula: `'${FP_SHEET}'!$H$11`, result: 127400 }, { formula: `'${FP_SHEET}'!$K$11`, result: 55800 }])
+  })
+
+  test('the Client choices sheet carries no price any more; a product with a price and no choice is only on the new sheet', async () => {
+    const wb = await open([withView(1, VIEW, { choices: fabricChoice }), withView(2, { packing: { per: 400 } })])
     const t = all(wb.getWorksheet('Client choices')!)
-    for (const s of ['₹1,360 per piece', 'Packing: Carton with foam corners · ₹650 per piece', 'Packing · ₹400 per piece']) assert.ok(t.includes(s), s)
-    assert.ok(!/metres|per metre/.test(t))
+    assert.ok(t.includes('Berlin velvet') && !t.includes('Chair 2'))
+    assert.ok(!/₹|per piece|Packing/.test(t), 'no price and no packing line on the choices sheet')
+    // a copy without the metres (no costing on the line): the per-piece figure is a typed number and the amount still a formula
+    const ws = wb.getWorksheet(FP_SHEET)!
+    assert.deepEqual([val(ws, 'E7'), val(ws, 'F7'), val(ws, 'G7')], [null, null, 1360])
+    assert.deepEqual(val(ws, 'H7'), { formula: 'ROUND(D7*G7,0)', result: 4080 })
+    assert.deepEqual([val(ws, 'I7'), val(ws, 'J7'), val(ws, 'I8'), val(ws, 'J8')], ['Carton with foam corners', 650, null, 400])
+    assert.deepEqual(val(ws, 'K9'), { formula: 'K7+K8', result: 3150 })
+    const typed: unknown[] = []
+    wb.getWorksheet('Quotation')!.eachRow(r => { const cells: unknown[] = []; r.eachCell(c => cells.push(c.value)); if (cells[0] === 'Packing') typed.push(cells[cells.length - 1]) })
+    assert.deepEqual(typed, [1950], 'an amount that is not the sheet\'s sum stays a typed amount')
+  })
+
+  test('a price edited after loading is printed from the line\'s own costing; an optional product is shown and not counted; waiting and free say so', async () => {
+    const lines = [
+      chair(1, 3, 2, 100, { costingView: { fabric: { per: 9999 } } }),                      // stale view: the costing wins
+      chair(2, 2, 1, 50, { is_optional: true }),
+      L(3, { choices: fabricChoice, costing: { fabric: { metres: 2 }, packing: { type: 'Crate' } } }), // no rate, no packing price yet
+      L(4, { choices: { fabric: { source: 'client', status: 'confirmed', name: 'Own linen' } }, costing: { packing: { per_piece: 10 } } }),
+      L(5, { costing: {}, costingView: { packing: { per: 77 } } }),                          // costing cleared in the builder: no row
+    ]
+    const wb = await open(lines, { ...money, fabric_amount: 3900, packing_amount: 330 })
+    const ws = wb.getWorksheet(FP_SHEET)!
+    assert.deepEqual(val(ws, 'G7'), { formula: 'ROUND(E7*F7,2)', result: 1300 })
+    assert.match(all(ws), /Optional, not in the total/)
+    assert.equal(val(ws, 'E9'), 'Price to be confirmed'); assert.equal(val(ws, 'I9'), 'Crate'); assert.equal(val(ws, 'J9'), 'Price to be confirmed')
+    assert.equal(val(ws, 'E10'), 'No charge')
+    assert.equal(val(ws, 'A11'), 'All pieces', 'four rows: the cleared product has none')
+    assert.deepEqual(val(ws, 'D11'), { formula: 'D7+D9+D10', result: 9 })
+    assert.deepEqual(val(ws, 'H11'), { formula: 'H7', result: 3900 })
+    assert.deepEqual(val(ws, 'K11'), { formula: 'K7+K10', result: 330 })
+  })
+
+  test('no per-piece figure anywhere: the workbook has no Fabric and packing sheet', async () => {
+    assert.deepEqual((await open([L(1), L(2, { choices: fabricChoice })])).worksheets.map(w => w.name), ['Quotation', 'Client choices'])
   })
 })
 
