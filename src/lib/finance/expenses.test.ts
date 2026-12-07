@@ -16,6 +16,8 @@ import {
   EMPTY_EXPENSE_FILTERS,
   EXPENSE_PAYMENT_MODES,
   EXPENSE_PAYMENT_MODE_VALUES,
+  RETIRED_EXPENSE_PAYMENT_MODES,
+  isRetiredExpensePaymentMode,
   PAID_TO_MAX,
   REMARK_MAX,
   categoryKey,
@@ -42,6 +44,7 @@ import {
 const TODAY = '2026-09-20'
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8').replace(/\r\n/g, '\n')
 const MIGRATION = read('supabase/migrations/20261220000000_finance_expenses.sql')
+const MODES_MIGRATION = read('supabase/migrations/20270927000000_expense_payment_modes_hdfc.sql')
 /** The follow-up that makes an over-precise amount a refusal rather than a rounding. */
 const AMOUNT_FIX = read('supabase/migrations/20261221000000_expense_amounts_are_never_rounded.sql')
 
@@ -62,14 +65,25 @@ const CATEGORIES: ExpenseCategory[] = [
 // ── Payment modes ────────────────────────────────────────────────────────────
 
 describe('the expense payment modes are the expense\'s own, not Finance\'s', () => {
-  test('the seven outgoing routes, and no BOE receiving account among them', () => {
-    assert.deepEqual([...EXPENSE_PAYMENT_MODE_VALUES],
-      ['cash', 'upi', 'bank_transfer', 'credit_card', 'debit_card', 'cheque', 'other'])
-    // hdfc / pnb / paytm / canara name the accounts money ARRIVES INTO. An
-    // expense is money going out; offering one would be meaningless.
-    for (const account of ['hdfc', 'pnb', 'paytm', 'canara']) {
-      assert.equal(isExpensePaymentMode(account), false, `${account} is an incoming account`)
+  test('the four pockets an expense is paid from (owner, 7 Dec 2026)', () => {
+    assert.deepEqual([...EXPENSE_PAYMENT_MODE_VALUES], ['hdfc', 'hdfc_sec', 'cash', 'other'])
+    assert.deepEqual(EXPENSE_PAYMENT_MODES.map(m => m.label), ['HDFC Prim', 'HDFC Sec', 'Cash', 'Other'])
+    // pnb / paytm / canara are routes money ARRIVES by; no expense is paid from them.
+    for (const account of ['pnb', 'paytm', 'canara']) {
+      assert.equal(isExpensePaymentMode(account), false, `${account} is an incoming route`)
     }
+  })
+
+  test('the five retired modes are not offered, but still read by their own names', () => {
+    for (const m of RETIRED_EXPENSE_PAYMENT_MODES) {
+      assert.equal(isExpensePaymentMode(m.value), false, `${m.value} must not be offered`)
+      assert.ok(isRetiredExpensePaymentMode(m.value))
+      assert.equal(expensePaymentModeLabel(m.value), m.label)
+    }
+    assert.deepEqual(RETIRED_EXPENSE_PAYMENT_MODES.map(m => m.value),
+      ['upi', 'bank_transfer', 'credit_card', 'debit_card', 'cheque'])
+    assert.equal(isRetiredExpensePaymentMode('cash'), false)
+    assert.equal(isRetiredExpensePaymentMode(null), false)
   })
 
   test('the default is a real mode', () => {
@@ -86,11 +100,20 @@ describe('the expense payment modes are the expense\'s own, not Finance\'s', () 
     assert.equal(expensePaymentModeLabel(''), '—')
   })
 
-  test('THE DATABASE ENFORCES THE SAME SEVEN', () => {
-    for (const m of EXPENSE_PAYMENT_MODE_VALUES) {
-      assert.ok(MIGRATION.includes(`'${m}'`), `${m} is missing from the CHECK constraint`)
-    }
+  test('THE DATABASE ACCEPTS THE FOUR, AND STILL STORES THE RETIRED FIVE', () => {
     assert.ok(/expenses_payment_mode_known check \(\s*payment_mode in \(/.test(MIGRATION))
+    // 20270927000000 re-creates both CHECKs (expenses and expense_drafts).
+    const checks = MODES_MIGRATION.split('add constraint').slice(1).map(c => c.slice(0, c.indexOf(';')))
+    assert.equal(checks.length, 2)
+    assert.ok(checks[0].startsWith(' expenses_payment_mode_known'))
+    assert.ok(checks[1].startsWith(' expense_drafts_payment_mode_known'))
+    for (const check of checks) {
+      for (const m of [...EXPENSE_PAYMENT_MODE_VALUES, ...RETIRED_EXPENSE_PAYMENT_MODES.map(r => r.value)]) {
+        assert.ok(check.includes(`'${m}'`), `${m} is missing from a CHECK constraint`)
+      }
+    }
+    // No row is rewritten: an old expense keeps the mode it was recorded with.
+    assert.equal(/^\s*(update|delete|insert)\b/mi.test(MODES_MIGRATION), false)
   })
 })
 
@@ -211,9 +234,14 @@ describe('required fields', () => {
     assert.equal(validateExpenseForm(form({ categoryId: '' }), TODAY).categoryId, 'Choose a category.')
   })
 
-  test('the payment mode must be one of the seven', () => {
-    assert.ok(validateExpenseForm(form({ paymentMode: 'hdfc' }), TODAY).paymentMode)
+  test('the payment mode must be one the form knows', () => {
+    assert.ok(validateExpenseForm(form({ paymentMode: 'pnb' }), TODAY).paymentMode)
     assert.ok(validateExpenseForm(form({ paymentMode: '' }), TODAY).paymentMode)
+    assert.equal(validateExpenseForm(form({ paymentMode: 'hdfc_sec' }), TODAY).paymentMode, undefined)
+  })
+
+  test('an older expense keeps its retired mode when it is corrected', () => {
+    assert.equal(validateExpenseForm(form({ paymentMode: 'upi' }), TODAY).paymentMode, undefined)
   })
 
   test('the remark is optional, and an empty one is written as NULL', () => {
