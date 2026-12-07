@@ -17,6 +17,12 @@ Migration `20270928000000_minop_non_sales_staff.sql` adds one new table, `minop_
 
 The names are loaded from the owner's staff sheet straight into the database, not through GitHub, because the repository is public. Salaries and bank details in that sheet are not loaded.
 
+It was rehearsed together with the load inside a transaction that was rolled back, then **applied on 7 Dec 2026 at 23:53 IST**. Reading it back: 168 names (158 people from the sheet, and the 10 old office IDs 3 to 12 marked "Old machine ID (not in use)"), closed to the browser, and the 22 BOE One accounts untouched. 31 Machine IDs that punch are not in the sheet (9001 to 9025 and 344 to 350); they show as "Name not known".
+
+**Emp codes**
+
+The same day, the Emp code of the 11 sales, design and partner accounts already linked to a Machine ID was set to the code in the staff sheet (for example BOE-017 became 129). The owner's own code stays TEST-001, because his permanent order-approval right is tied to it. The old machine's Excel codes are unchanged.
+
 **Not built**
 
 Adding or editing a Non Sales person on screen, uploading a new staff sheet, and a month view per person. A new joiner shows as "Name not known" until the list is reloaded.
