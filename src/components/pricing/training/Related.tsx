@@ -2,16 +2,17 @@
 
 // Pricing > Training, on a product's page (owner, 7 Dec 2026, piece 3 part 1): a notice when the product being typed looks like
 // one that is already taught, and the list of related products with their prices. Rules in related.ts. It only shows: the
-// notice never blocks a save, and nothing here changes a product. Merging the same product taught twice is part 2 (not built).
+// notice never blocks a save, and nothing here changes a product. Merging the same product taught twice is TaughtTwice.tsx;
+// a pair an admin called "Not the same" there is no longer named by the notice.
 
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { createClient } from '@/lib/supabase/client'
 import { formatINR } from '@/lib/currency'
-import { fetchPartsReview, photoUrl, trainingKeys } from '@/lib/pricing/training/api'
+import { fetchMergeState, fetchPartsReview, photoUrl, trainingKeys } from '@/lib/pricing/training/api'
 import { num } from '@/lib/pricing/training/doc'
-import { relatedTo, sameAs, sizeText, taughtTotal } from '@/lib/pricing/training/related'
+import { decidedPairs, relatedTo, sameAs, sizeText, taughtTotal } from '@/lib/pricing/training/related'
 import t from './training.module.css'
 
 type Props = {
@@ -29,10 +30,13 @@ export function Related({ caseId, name, family, size, embedded, client }: Props)
   const supabase = useMemo(() => client ?? createClient(), [client])
   const review = useQuery({ queryKey: trainingKeys.partsReview, queryFn: () => fetchPartsReview(supabase), retry: false })
   const cases = useMemo(() => review.data ?? [], [review.data])
-  const same = useMemo(() => (name.trim() ? sameAs({ id: caseId, name, family, width_in: num(size.width_in), depth_in: num(size.depth_in), height_in: num(size.height_in) }, cases) : []),
-    [caseId, name, family, size.width_in, size.depth_in, size.height_in, cases])
+  // If this read fails (or its database part is not applied yet) no pair is decided, and the notice shows as before.
+  const merges = useQuery({ queryKey: trainingKeys.merges, queryFn: () => fetchMergeState(supabase), retry: false })
+  const notSame = useMemo(() => decidedPairs(merges.data?.not_same ?? []), [merges.data])
+  const same = useMemo(() => (name.trim() ? sameAs({ id: caseId, name, family, width_in: num(size.width_in), depth_in: num(size.depth_in), height_in: num(size.height_in) }, cases, notSame) : []),
+    [caseId, name, family, size.width_in, size.depth_in, size.height_in, cases, notSame])
   const mine = caseId ? cases.find(c => c.id === caseId) : undefined
-  const related = useMemo(() => (mine && !embedded ? relatedTo(mine, cases) : []), [mine, embedded, cases])
+  const related = useMemo(() => (mine && !embedded ? relatedTo(mine, cases, notSame) : []), [mine, embedded, cases, notSame])
   if (same.length === 0 && related.length === 0) return null
 
   return (
