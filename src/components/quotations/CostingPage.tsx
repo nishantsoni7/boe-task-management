@@ -88,7 +88,7 @@ export function CostingPage({ groups, areas, lines, editable, qtyOf, url, onChan
                   <tr key={l.key} id={`cost-${l.key}`}>
                     <th scope="row" className={`${s.cpStick} ${s.cpProd}`}>
                       <span className={s.cpProdBox}>
-                        <span className={s.cpThumb}>{l.image_path ? <Pic className={s.cpThumbImg} src={url(l.image_path)} alt="" lazy /> : null}</span>
+                        <span className={s.cpProdThumb}>{l.image_path ? <Pic className={s.cpThumbImg} src={url(l.image_path)} alt="" lazy /> : null}</span>
                         <span><b>{l.name.trim() || 'Untitled product'}</b><small>{qty.toLocaleString('en-IN')} {qty === 1 ? 'piece' : 'pieces'}{l.is_optional ? ' · optional, not counted' : ''}</small>
                           <small className={s.cpFabric}>{fab ? fabricLine(fab) : 'No fabric chosen'}</small></span>
                       </span>
