@@ -190,8 +190,20 @@ export function SourceField({ form, onChange, error }: PatchProps & { error?: st
   )
 }
 
+type DetailProps = PatchProps & { errors: LeadFormErrors; idPrefix: string }
+
 /** Name, email, location and requirement: everything a lead can be saved without. */
-export function DetailFields({ form, onChange, errors, idPrefix }: PatchProps & { errors: LeadFormErrors; idPrefix: string }) {
+export function DetailFields(props: DetailProps) {
+  return (
+    <>
+      <ContactFields {...props} />
+      <RequirementField {...props} />
+    </>
+  )
+}
+
+/** Name, email and location (Add lead puts them under the number, and the requirement in its own column). */
+export function ContactFields({ form, onChange, errors, idPrefix }: DetailProps) {
   return (
     <>
       <div className={s.grid2}>
@@ -211,11 +223,16 @@ export function DetailFields({ form, onChange, errors, idPrefix }: PatchProps & 
         <input id={`${idPrefix}-location`} className={`boe-input ${s.input}`} type="text" autoComplete="off" placeholder="City or country" maxLength={MAX_LOCATION + 20} value={form.location} onChange={e => onChange({ location: e.target.value })} />
         <FieldError text={errors.location} />
       </div>
-      <div className={s.field}>
-        <label className={s.label} htmlFor={`${idPrefix}-requirement`}>Requirement or message</label>
-        <textarea id={`${idPrefix}-requirement`} className={`boe-input ${s.input}`} rows={3} placeholder="What they asked for, or paste their message" maxLength={MAX_REQUIREMENT + 200} value={form.requirement} onChange={e => onChange({ requirement: e.target.value })} />
-        <FieldError text={errors.requirement} />
-      </div>
     </>
+  )
+}
+
+export function RequirementField({ form, onChange, errors, idPrefix, rows = 3 }: DetailProps & { rows?: number }) {
+  return (
+    <div className={s.field}>
+      <label className={s.label} htmlFor={`${idPrefix}-requirement`}>Requirement or message</label>
+      <textarea id={`${idPrefix}-requirement`} className={`boe-input ${s.input}`} rows={rows} placeholder="What they asked for, or paste their message" maxLength={MAX_REQUIREMENT + 200} value={form.requirement} onChange={e => onChange({ requirement: e.target.value })} />
+      <FieldError text={errors.requirement} />
+    </div>
   )
 }

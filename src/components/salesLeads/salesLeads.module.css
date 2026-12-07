@@ -162,6 +162,75 @@ textarea.input { height: auto; min-height: 88px; padding: 10px 12px; line-height
 .actions :global(.boe-btn) { height: 40px; padding: 0 16px; font-size: 14px; }
 .actions :global(.boe-btn)[disabled] { opacity: .5; cursor: not-allowed; }
 .actionsWhy { margin-left: auto; font-size: 12.5px; color: #686D6C; text-align: right; }
+.actionsWarn { color: #8A5A00; font-weight: 500; }
+
+/* ── Add lead in two columns, with the enquiry's files (2026-12-07) ─────────────────────────────────────────────
+   Left: who it is. Right: what they asked for, and the photos and files. One screen on a laptop, no scrolling;
+   one column below 900 px. The drop zone always has a button: dragging is never the only way. */
+.wrapWide { max-width: 1180px; }
+.wrapWide .panelHead { padding: 14px 20px; }
+.addPanel { position: relative; }
+.addBody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 0; margin: 0; padding: 0; min-width: 0; }
+.addCol { padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.addCol + .addCol { border-left: 1px solid #ECE7E0; }
+.addCol > .divider { margin-bottom: -4px; }
+.addCol textarea.input { min-height: 124px; }
+.labelRow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.fileCount { font-size: 12px; color: #686D6C; font-variant-numeric: tabular-nums; }
+.filesGrow { flex: 1 1 auto; }
+.drop { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1.5px dashed #CFC8BF; border-radius: 10px; background: #FBFAF8; }
+.dropBig { flex: 1 1 auto; flex-direction: column; justify-content: center; text-align: center; gap: 8px; padding: 18px; }
+.dropIc { width: 38px; height: 38px; border-radius: 9px; background: #F1EEE9; color: #4C5352; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.dropIc svg { width: 18px; height: 18px; }
+.dropText { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.dropBig .dropText { flex: 0 0 auto; gap: 3px; }
+.dropText b { font: 600 13.5px var(--boe-font-body); color: #303536; }
+.dropText span { font-size: 12.5px; color: #686D6C; }
+.dropText kbd { font: 500 11.5px var(--boe-font-body); padding: 1px 5px; border: 1px solid #D9D3CA; border-bottom-width: 2px; border-radius: 5px; background: #fff; color: #4C5352; }
+.drop :global(.boe-btn) { height: 38px; padding: 0 14px; font-size: 13.5px; white-space: nowrap; flex-shrink: 0; }
+.dropBig :global(.boe-btn) { margin-top: 4px; }
+.phoneOnlyText { display: none; }
+.fileList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 172px; overflow-y: auto; }
+.fileItem { display: flex; align-items: center; gap: 10px; min-width: 0; height: 52px; padding: 0 6px; border: 1px solid #E4DED7; border-radius: 10px; background: #fff; }
+.fileItem[data-status="failed"] { border-color: #E9B9C1; background: #FBF4F5; }
+.fileThumb, .fileKind { width: 40px; height: 40px; border-radius: 7px; flex-shrink: 0; object-fit: cover; }
+.fileKind { display: inline-flex; align-items: center; justify-content: center; font: 700 10.5px var(--boe-font-body); letter-spacing: .03em; background: #F1EEE9; color: #4C5352; }
+.fileKind[data-kind="pdf"] { background: #FBECEC; color: #A12438; }
+.fileKind[data-kind="sheet"] { background: #E8F3EC; color: #276247; }
+.fileKind[data-kind="doc"] { background: #E9EFF8; color: #2F5597; }
+.fileText { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.fileText b { font: 500 13px var(--boe-font-body); color: #303536; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fileText span { font-size: 12px; color: #686D6C; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fileItem[data-status="failed"] .fileText span { color: #A12438; }
+.fileX { width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: #686D6C; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+.fileX:hover:not([disabled]) { background: #F1EEE9; color: #303536; }
+.fileX[disabled] { opacity: .4; cursor: not-allowed; }
+.fileX svg { width: 15px; height: 15px; }
+.fileSpin { width: 18px; height: 18px; margin: 0 7px; color: #686D6C; flex-shrink: 0; animation: addLeadSpin 1s linear infinite; }
+@keyframes addLeadSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fileSpin { animation: none; } }
+.refuseOk { border: 0; background: none; color: #B9472E; font: 600 12.5px var(--boe-font-body); cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.refuseOk:hover { background: #F8EAE4; }
+.dropOver {
+  position: absolute; inset: 0; z-index: 9; border: 2px dashed #B9472E; border-radius: 12px; background: rgba(248, 234, 228, .93);
+  color: #963B27; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  font: 600 17px var(--boe-font-heading); pointer-events: none;
+}
+.dropOver svg { width: 30px; height: 30px; }
+@media (max-width: 900px) {
+  .addBody { grid-template-columns: 1fr; }
+  .addCol + .addCol { border-left: 0; border-top: 1px solid #ECE7E0; }
+  .fileList { grid-template-columns: 1fr; max-height: none; overflow: visible; }
+}
+@media (max-width: 700px) {
+  .addCol { padding: 14px 16px 16px; }
+  .drop, .dropBig { padding: 0; border: 0; background: none; }
+  .dropIc, .dropText, .deskOnly { display: none; }
+  .phoneOnlyText { display: inline; }
+  .drop :global(.boe-btn) { width: 100%; height: 44px; justify-content: center; margin-top: 0; }
+  .addCol textarea.input { min-height: 96px; }
+  .filesGrow { flex: 0 0 auto; }
+}
 .toast { position: fixed; left: 50%; bottom: 92px; transform: translate(-50%, 12px); background: #303536; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; opacity: 0; pointer-events: none; transition: all .18s; z-index: 80; box-shadow: var(--boe-shadow-float); }
 .toast.toastOn { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toastAction { margin-left: 12px; border: 0; background: none; color: #F5C9B8; font: 600 13px var(--boe-font-body); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; padding: 0; }
