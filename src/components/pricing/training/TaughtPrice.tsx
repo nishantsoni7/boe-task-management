@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { formatINR } from '@/lib/currency'
 import { useDialogFocus } from '@/components/salesLeads/useDialogFocus'
 import { KIND_LABEL, type Kind } from '@/lib/pricing/training/doc'
-import { adjustment, borrowable, byLikeness, difference, readPick, REASONS, sameElement, taughtPrice, withPick, writePick, type Library, type LineWords, type LinePick, type TaughtCase } from '@/lib/pricing/training/match'
+import { adjustment, borrowable, byLikeness, difference, pickFor, REASONS, sameElement, taughtPrice, withPick, writePick, type Library, type LineWords, type LinePick, type TaughtCase } from '@/lib/pricing/training/match'
 import type { ReworkAnswer } from '@/lib/pricing/training/api'
 import t from './training.module.css'
 
@@ -28,7 +28,7 @@ export function TaughtPrice({ library, photo, line, note, price, qty, editable, 
   const [adjusting, setAdjusting] = useState(false)
   const [reason, setReason] = useState('')
   const [words, setWords] = useState('')
-  const pick = readPick(note)
+  const pick = pickFor(library, note)
   const no = pick?.caseNo ?? null
   const c = no === null ? null : library.cases.find(x => x.case_no === no) ?? null
   if (no === null && (!editable || library.cases.length === 0)) return null

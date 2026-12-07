@@ -22,15 +22,15 @@ const cane = [line(1, 'Wooden structure', { kind: 'structure', amount: 2000 }), 
 const CASES = [kase(11, '100-AB002 Chair', cane), kase(12, '100-AB001 Chair', cane, { status: 'draft' }), kase(24, 'T-1 Table', [line(1, 'Top')]), kase(9, 'Booth Sofa', [line(1, 'Upholstery')], { width_in: 48 })]
 const NO_SIZE = { width_in: '', depth_in: '', height_in: '' }
 
-async function open(props: Omit<Parameters<typeof Related>[0], 'client'>) {
+async function open(props: Omit<Parameters<typeof Related>[0], 'client'>, notSame: [string, string][] = []) {
   const calls: string[] = []
-  const client = { rpc: async (fn: string) => { calls.push(fn); return { data: fn === 'pricing_training_parts_review' ? CASES : null, error: null } },
+  const client = { rpc: async (fn: string) => { calls.push(fn); return { data: fn === 'pricing_training_parts_review' ? CASES : fn === 'pricing_training_merge_state' ? { merged: [], not_same: notSame } : null, error: null } },
     storage: { from: () => ({ getPublicUrl: (p: string) => ({ data: { publicUrl: `https://photos.test/${p}` } }) }) } }
   const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } })
   const ui = mount(createElement(QueryClientProvider, { client: qc }, createElement(Related, { ...props, client: client as never })))
   cleanup = () => ui.unmount()
   for (let i = 0; i < 20 && !calls.length; i++) await ui.settle()
-  for (let i = 0; i < 4; i++) await ui.settle()
+  for (let i = 0; i < 6; i++) await ui.settle()
   return { ui, calls }
 }
 
@@ -42,7 +42,7 @@ describe('related products on a product page', () => {
     assert.match(card.textContent ?? '', /100-AB001 Chair#12 · Same parts: wooden structure, cane weaving, upholstery · draft₹4,000/)
     assert.equal(ui.one<HTMLAnchorElement>('section[aria-label="Related products"] a').getAttribute('href'), '/pricing/training/c12')
     assert.doesNotMatch(ui.text(), /already taught/)
-    assert.deepEqual(calls, ['pricing_training_parts_review'], 'it only reads')
+    assert.deepEqual([...calls].sort(), ['pricing_training_merge_state', 'pricing_training_parts_review'], 'it only reads')
   })
 
   test('a product with nothing in common shows nothing at all', async () => {
@@ -64,6 +64,14 @@ describe('the notice while teaching', () => {
     assert.match((await open({ name: 'Booth Sofa', family: '', size: { ...NO_SIZE, width_in: '48' } })).ui.text(), /#9 Booth Sofa/)
     cleanup?.()
     assert.equal((await open({ name: 'Booth Sofa', family: '', size: { ...NO_SIZE, width_in: '72' } })).ui.text(), '')
+  })
+
+  test('a pair an admin called "Not the same" is no longer named; the product is then only related', async () => {
+    assert.match((await open({ caseId: 'c12', name: '100-AB002 Chair', family: '', size: NO_SIZE })).ui.text(), /already taught/)
+    cleanup?.()
+    const { ui } = await open({ caseId: 'c12', name: '100-AB002 Chair', family: '', size: NO_SIZE }, [['c11', 'c12']])
+    assert.doesNotMatch(ui.text(), /already taught/)
+    assert.match(ui.one('section[aria-label="Related products"]').textContent ?? '', /100-AB002 Chair#11/)
   })
 
   test('inside a quotation the notice names the product without a link, and the list is left out', async () => {

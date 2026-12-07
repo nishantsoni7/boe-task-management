@@ -5,7 +5,7 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchAccess, fetchLibrary, fetchRework, photoUrl, trainingKeys, type ReworkAsk } from '@/lib/pricing/training/api'
-import { lineWood, pickedCaseNo, withPick } from '@/lib/pricing/training/match'
+import { lineWood, pickFor, withPick } from '@/lib/pricing/training/match'
 import { closeNotesFor, sendFeedback, type FeedbackDoc } from '@/lib/pricing/learning/api'
 import type { DiffersReport } from '@/components/pricing/training/TaughtPrice'
 import { Check, ChevronRight, FileUp, LayoutGrid, Palette, Plus, Save, Trash2, X } from 'lucide-react'
@@ -139,7 +139,7 @@ export default function BuilderScreen() {
   // Price Brain v2, phase 2: each line that picked a taught case asks the server for that case worked out for the line (its
   // size, its wood, today's rates). Asked 0.8 s after the last change, so typing a size does not send a request per key.
   const reworkAsk = useMemo(() => JSON.stringify(libraryQ.data ? lines.flatMap((l): ReworkAsk[] => {
-    const no = pickedCaseNo(l.internal_note)
+    const no = pickFor(libraryQ.data!, l.internal_note)?.caseNo ?? null
     return no === null ? [] : [{ key: l.key, caseNo: no, size: l.size_text || null, wood: lineWood(l, libraryQ.data!.woods) }]
   }) : []), [lines, libraryQ.data])
   const [settledAsk, setSettledAsk] = useState(reworkAsk)

@@ -2,7 +2,7 @@
 // differs is only marked related; "the same" is the same code or exactly the same name. Amounts are EXAMPLES in made-up rupees.
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { codeOf, makeUp, relatedTo, sameAs, sameProduct, sizeText, taughtTotal } from './related'
+import { codeOf, decidedPairs, makeUp, relatedTo, sameAs, samePairs, sameProduct, sizeText, taughtTotal } from './related'
 import type { ReviewCase, ReviewLine } from './parts'
 
 const line = (position: number, element: string, more: Partial<ReviewLine> = {}): ReviewLine => ({ position, element, material: null, quantity: null, unit: null, rate: null, amount: 1000, part: null, kind: 'material', calc_type: null, pct: null, ...more })
@@ -88,5 +88,28 @@ describe('related products', () => {
     assert.equal(taughtTotal(cases[0]), 6000)
     assert.equal(sizeText(kase(1, 'x', [], { width_in: 48, depth_in: 24 })), '48 × 24 in')
     assert.equal(sizeText(kase(1, 'x')), '')
+  })
+})
+
+describe('the pairs offered for merging (part 2)', () => {
+  const twice = [kase(12, '100-AB002 Chair'), kase(3, 'Dining chair 100-AB002'), kase(7, '100-AB002 chair, cane'), kase(9, 'T-1 Table')]
+  const nos = (pairs: [ReviewCase, ReviewCase][]) => pairs.map(([a, b]) => [a.case_no, b.case_no])
+
+  test('every two that look the same, lowest number first; a product with no twin is in none', () => {
+    assert.deepEqual(nos(samePairs(twice)), [[3, 7], [3, 12], [7, 12]])
+    assert.deepEqual(samePairs([twice[0], twice[3]]), [])
+  })
+
+  test('a pair called "Not the same" is never offered again, whichever way round it was said; the others stay', () => {
+    const no = decidedPairs([['c12', 'c3']])
+    assert.deepEqual(nos(samePairs(twice, no)), [[3, 7], [7, 12]])
+    assert.deepEqual(sameAs(twice[0], twice, no).map(c => c.case_no), [7], 'the notice on #12 stops naming #3')
+    assert.deepEqual(sameAs({ name: '100-AB002 Chair', family: '' }, twice, no).map(c => c.case_no), [12, 3, 7], 'a product not saved yet has no decided pair')
+  })
+
+  test('two entries called "Not the same" that share a name are then listed as related', () => {
+    const a = kase(1, 'Corner Booth Sofa', caneChair), b = kase(2, 'corner booth sofa', caneChair)
+    assert.deepEqual(relatedTo(a, [a, b]), [])
+    assert.deepEqual(relatedTo(a, [a, b], decidedPairs([['c1', 'c2']])).map(r => r.why), ['Same name, another size or make'])
   })
 })

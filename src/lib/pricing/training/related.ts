@@ -1,6 +1,6 @@
 // Pricing > Training: the same product taught twice, and related products (owner, 6 and 7 Dec 2026, piece 3 part 1).
 // Owner's rules: a look-alike that differs (another size, another make) is only MARKED related, never merged; merging is only
-// for the same product taught twice (part 2, not built). This file only decides what to show: counting and comparing, no AI,
+// for the same product taught twice (part 2: TaughtTwice.tsx, 20270922000000). This file only decides what to show: counting and comparing, no AI,
 // no network, no React. Nothing here changes a product or a price.
 
 import { GROUP_LABEL, groupOf, isFrame, type Group } from './learn'
@@ -38,7 +38,17 @@ export function sameProduct(a: Named, b: Named): boolean {
   return name.includes(' ') && name === plain(b.name)
 }
 
-export const sameAs = (me: Named & { id?: string }, cases: readonly ReviewCase[]): ReviewCase[] => cases.filter(c => c.id !== me.id && sameProduct(me, c))
+const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
+/** The pairs an admin called "Not the same" (final), as a lookup. */
+export const decidedPairs = (pairs: readonly (readonly [string, string])[]): ReadonlySet<string> => new Set(pairs.map(([a, b]) => pairKey(a, b)))
+const same = (a: Named & { id?: string }, b: ReviewCase, notSame?: ReadonlySet<string>) => sameProduct(a, b) && !(a.id && notSame?.has(pairKey(a.id, b.id)))
+
+export const sameAs = (me: Named & { id?: string }, cases: readonly ReviewCase[], notSame?: ReadonlySet<string>): ReviewCase[] => cases.filter(c => c.id !== me.id && same(me, c, notSame))
+/** Every two products that look like one taught twice, lowest number first, less the pairs already called "Not the same". */
+export function samePairs(cases: readonly ReviewCase[], notSame?: ReadonlySet<string>): [ReviewCase, ReviewCase][] {
+  const by = [...cases].sort((a, b) => a.case_no - b.case_no)
+  return by.flatMap((a, i) => by.slice(i + 1).filter(b => same(a, b, notSame)).map((b): [ReviewCase, ReviewCase] => [a, b]))
+}
 
 /** The price a product was taught at: its rows added up. */
 export const taughtTotal = (c: Pick<ReviewCase, 'lines'>): number => c.lines.reduce((n, l) => n + Number(l.amount), 0)
@@ -46,11 +56,11 @@ export const sizeText = (c: Named): string => { const s = DIMS.flatMap(d => (c[d
 
 export type RelatedTo = { c: ReviewCase; why: string }
 /** Products of the same kind that are made of the same parts, or carry the same name in another size. Never the same product. */
-export function relatedTo(me: ReviewCase, cases: readonly ReviewCase[]): RelatedTo[] {
+export function relatedTo(me: ReviewCase, cases: readonly ReviewCase[], notSame?: ReadonlySet<string>): RelatedTo[] {
   const k = kind(me), make = makeUp(me), name = bare(me.name)
   if (!k) return []
   return cases.flatMap((c): RelatedTo[] => {
-    if (c.id === me.id || kind(c) !== k || sameProduct(me, c)) return []
+    if (c.id === me.id || kind(c) !== k || same(me, c, notSame)) return []
     if (name.includes(' ') && bare(c.name) === name) return [{ c, why: 'Same name, another size or make' }]
     if (make.length && makeUp(c).join() === make.join()) return [{ c, why: `Same parts: ${make.map(g => GROUP_LABEL[g].toLowerCase()).join(', ')}` }]
     return []
