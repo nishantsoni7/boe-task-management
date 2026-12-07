@@ -43,7 +43,7 @@ describe('payrollRowActions', () => {
   test('a generated row leads with View Payroll', () => {
     const { primary, secondary } = payrollRowActions('generated')
     assert.equal(primary, 'view')
-    assert.deepEqual(secondary, ['regenerate', 'lock', 'delete'])
+    assert.deepEqual(secondary, ['regenerate', 'regenerate_today', 'lock', 'delete'])
   })
 
   test('a locked row never offers Regenerate or Lock — not even disabled', () => {
@@ -63,7 +63,7 @@ describe('payrollRowActions', () => {
     // "Regenerate Payroll and Lock Payroll become available again" holds by
     // construction rather than by a separate code path.
     assert.deepEqual(payrollRowActions('generated'), payrollRowActions('generated'))
-    assert.deepEqual(labelsOf('generated'), ['View Payroll', 'Regenerate Payroll', 'Lock Payroll', 'Delete Payroll'])
+    assert.deepEqual(labelsOf('generated'), ['View Payroll', 'Regenerate Payroll', "Regenerate with today's rules", 'Lock Payroll', 'Delete Payroll'])
   })
 
   test('every action has a label, and the labels are the standard wording', () => {
@@ -71,6 +71,7 @@ describe('payrollRowActions', () => {
       view:       'View Payroll',
       generate:   'Generate Payroll',
       regenerate: 'Regenerate Payroll',
+      regenerate_today: "Regenerate with today's rules",
       lock:       'Lock Payroll',
       unlock:     'Unlock Payroll',
       delete:     'Delete Payroll',

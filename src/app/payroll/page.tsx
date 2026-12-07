@@ -255,7 +255,7 @@ function PayrollPeriodsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const handleGenerate = async (period: PayrollPeriodRow) => {
+  const handleGenerate = async (period: PayrollPeriodRow, useTodaysRules = false) => {
     if (busy[period.id]) return
     setBusy(b => ({ ...b, [period.id]: true }))
     setError(null)
@@ -267,14 +267,27 @@ function PayrollPeriodsPage() {
           'Content-Type': 'application/json',
           authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ payroll_period_id: period.id }),
+        body: JSON.stringify({ payroll_period_id: period.id, ...(useTodaysRules ? { recalculate_with_current_settings: true } : {}) }),
       })
       const json = await res.json()
       if (!res.ok) { setError(json.error ?? 'Generation failed'); return }
+      if (useTodaysRules) setSuccess(`${periodLabel(period.payroll_month, period.payroll_year)} payroll was regenerated with today's Payroll Rules.`)
       await loadPeriods(token)
     } finally {
       setBusy(b => ({ ...b, [period.id]: false }))
     }
+  }
+
+  const handleRegenerateToday = (period: PayrollPeriodRow) => {
+    const label = periodLabel(period.payroll_month, period.payroll_year)
+    const ok = window.confirm(
+      `Regenerate ${label} payroll with today's Payroll Rules?
+
+` +
+      'This month keeps the rules it was first generated with. This replaces them with the rules in force today and recalculates every employee. ' +
+      'Figures can change. Regenerate Payroll never does this.',
+    )
+    if (ok) void handleGenerate(period, true)
   }
 
   const handleLock = async (period: PayrollPeriodRow) => {
@@ -558,6 +571,8 @@ function PayrollPeriodsPage() {
     isBusy: !!busy[p.id],
     canManage: isPayrollAdmin,
     onGenerate: () => handleGenerate(p),
+    // Admins only, like Delete: the route refuses anyone else.
+    onRegenerateToday: isPayrollAdmin ? () => handleRegenerateToday(p) : undefined,
     onLock: () => handleLock(p),
     onUnlock: () => { setUnlockError(null); setUnlockTarget(p) },
     onViewResults: () => router.push(`/payroll/results/${p.id}`),
