@@ -1434,6 +1434,8 @@ describe('the applied migrations are frozen', () => {
       '20270916000000_pricing_training_price_note.sql',
       // Pricing Training: named parts and the kind of product (one new nullable `part` column on pricing_training_lines with a check; the calc check widened to allow 'seat' and 'panel'; one new Rates entry `metal_finish` with no rate; pricing_training_save re-created with `part` and `family`, same signature and grants; two new functions, pricing_training_tag and pricing_training_parts_review; no existing row changes). Rehearsed in a rolled-back transaction. NOT APPLIED.
       '20270917000000_pricing_training_named_parts.sql',
+      // Pricing Training asks what it needs to know (one new table pricing_training_answers, closed to the browser; one new function pricing_training_answer that keeps an answer and fills blanks only; pricing_training_parts_review re-created with each case's size and answers). No existing row is changed. Rehearsed in a rolled-back transaction. NOT APPLIED.
+      '20270918000000_pricing_training_answers.sql',
     ])
   })
 
@@ -2079,6 +2081,8 @@ describe('the applied migrations are frozen', () => {
       '20270916000000_pricing_training_price_note.sql',
       // Pricing Training: named parts (cane, wood finish, metal finish), a panel by sq ft and the kind of product. NOT APPLIED, so it belongs here rather than in FROZEN.
       '20270917000000_pricing_training_named_parts.sql',
+      // Pricing Training: the answers to what Training asks about a taught product. NOT APPLIED, so it belongs here rather than in FROZEN.
+      '20270918000000_pricing_training_answers.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

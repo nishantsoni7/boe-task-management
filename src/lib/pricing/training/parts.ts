@@ -34,8 +34,12 @@ export const productKind = (family: unknown): string => (typeof family === 'stri
 /** The kind a name suggests ("Dining chair, cane back" is a chair), or '' when the name does not say. */
 export const guessKind = (name: string): string => productType(name) ?? ''
 
-export type ReviewLine = { position: number; element: string; material: string | null; quantity: number | null; unit: string | null; rate: number | null; amount: number; part: string | null }
-export type ReviewCase = { id: string; case_no: number; name: string; status: string; family: string; image_path: string | null; lines: ReviewLine[] }
+export type ReviewLine = { position: number; element: string; material: string | null; quantity: number | null; unit: string | null; rate: number | null; amount: number; part: string | null
+  /** 20270918000000, for the questions (ask.ts); absent until that migration is applied. */
+  kind?: string; calc_type?: string | null; pct?: string | null }
+export type ReviewCase = { id: string; case_no: number; name: string; status: string; family: string; image_path: string | null; lines: ReviewLine[]
+  /** 20270918000000; absent until that migration is applied. */
+  width_in?: number | null; depth_in?: number | null; height_in?: number | null; answers?: Record<string, unknown> }
 /** One case that still needs a person: its kind is not chosen, or a row looks like a named part and nobody has said. */
 export type ToCheck = { c: ReviewCase; needsKind: boolean; kindGuess: string; rows: { line: ReviewLine; guess: Part }[] }
 
