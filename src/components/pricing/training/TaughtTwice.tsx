@@ -1,6 +1,6 @@
 'use client'
 
-// Pricing > Training, the same product taught twice (owner, 6 and 7 Dec 2026, piece 3 part 2; 20270921000000).
+// Pricing > Training, the same product taught twice (owner, 6 and 7 Dec 2026, piece 3 part 2; 20270922000000).
 // TaughtTwice: on the Training list, for an admin: every two products that look like one (rules in related.ts), side by side.
 // He picks which one stays; the other is hidden, never deleted, and nothing is copied or re-priced. "Not the same" is final.
 // MergedNote: on a product's page: what was merged into it, or, on a hidden entry, where it went and the way back.

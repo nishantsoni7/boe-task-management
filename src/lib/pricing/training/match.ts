@@ -17,7 +17,7 @@ export type TaughtCase = {
   lines?: { element: string; kind: string; amount: number; material: string | null }[]
   /** The elements a line may leave out or another case may borrow (20270727000000): never structure, overhead or margin. */
   parts?: Part[]
-  /** The numbers of the entries merged into this case (20270921000000): a line that picked one of them means this case. */
+  /** The numbers of the entries merged into this case (20270922000000): a line that picked one of them means this case. */
   merged_nos?: number[]
 }
 export type Part = { element: string; kind: string; amount: number }

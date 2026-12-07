@@ -12,7 +12,7 @@ export const TRAINING_BUCKET = 'pricing-training'
 export const WORKINGS_BUCKET = 'pricing-workings'
 export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, followers: ['pricing', 'training', 'followers'] as const, standards: ['pricing', 'standards'] as const, standardHistory: ['pricing', 'standards', 'history'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, partsReview: ['pricing', 'training', 'parts-review'] as const, questions: ['pricing', 'training', 'questions'] as const, merges: ['pricing', 'training', 'merges'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
 
-/** 'merged' (20270921000000): hidden into another case; kept whole, used for no price. */
+/** 'merged' (20270922000000): hidden into another case; kept whole, used for no price. */
 export type Status = 'draft' | 'submitted' | 'merged'
 export type Access = { uid: string; admin: boolean; create: boolean }
 export type CaseRow = { id: string; case_no: number; name: string; variant: string | null; status: Status; image_path: string | null; created_by: string; created_by_name: string | null; submitted_by_name: string | null; submit_count: number; submitted_at: string | null; created_at: string; updated_at: string; total: number; line_count: number; sold_price: number | null }
@@ -30,7 +30,7 @@ export type CaseFull = Omit<CaseRow, 'total' | 'line_count'> & { width_in: numbe
   rates_checked_at?: string | null
   /** The kind of product; 'wooden_chair' (the column's first default) means not chosen (20270917000000). */
   family?: string
-  /** 20270921000000: the case this entry was merged into. */
+  /** 20270922000000: the case this entry was merged into. */
   merged_into?: string | null }
 /** A submitted case with a row that follows Rates, with every row (20270830000100). */
 export type Follower = { id: string; case_no: number; name: string; variant: string | null; status: Status; width_in: number | null; depth_in: number | null; height_in: number | null; rates_checked_at: string | null; updated_at: string; lines: SavedLine[] }
@@ -81,7 +81,7 @@ export const saveQuestion = (s: Supabase, key: string | null, doc: Partial<Pick<
 /** Forgets one answer, so its question is asked again. Nothing on the case moves. */
 export const clearAnswer = (s: Supabase, id: string, key: string) => call<null>(() => s.rpc('pricing_training_answer_clear', { p_id: id, p_key: key }))
 
-/** The same product taught twice (20270921000000). The merged entries, and the pairs an admin called "Not the same". */
+/** The same product taught twice (20270922000000). The merged entries, and the pairs an admin called "Not the same". */
 export type MergeState = { merged: { id: string; case_no: number; name: string; into: string; into_no: number; into_name: string; at: string; by_name: string | null }[]; not_same: [string, string][] }
 export const fetchMergeState = (s: Supabase) => call<MergeState>(() => s.rpc('pricing_training_merge_state'))
 /** Admin only. Hides one entry into the other: it leaves the list, the estimator and the picker. Nothing is copied or deleted. */

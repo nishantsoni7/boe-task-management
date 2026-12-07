@@ -1,6 +1,6 @@
 // Pricing > Training: the same product taught twice, and related products (owner, 6 and 7 Dec 2026, piece 3 part 1).
 // Owner's rules: a look-alike that differs (another size, another make) is only MARKED related, never merged; merging is only
-// for the same product taught twice (part 2: TaughtTwice.tsx, 20270921000000). This file only decides what to show: counting and comparing, no AI,
+// for the same product taught twice (part 2: TaughtTwice.tsx, 20270922000000). This file only decides what to show: counting and comparing, no AI,
 // no network, no React. Nothing here changes a product or a price.
 
 import { GROUP_LABEL, groupOf, isFrame, type Group } from './learn'

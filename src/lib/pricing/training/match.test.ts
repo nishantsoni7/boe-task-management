@@ -130,7 +130,7 @@ describe('what a line\'s picked case comes to for the line (shown as "Your costi
   })
 })
 
-// 20270921000000: an entry merged into another case is hidden, and a line that picked its number means the kept case.
+// 20270922000000: an entry merged into another case is hidden, and a line that picked its number means the kept case.
 describe('a line that picked an entry since merged into another case', () => {
   const KEPT: TaughtCase = { ...CHAIR, merged_nos: [31] }
   const SIDE: TaughtCase = { ...CHAIR, id: 'b', case_no: 4, name: 'Side chair', total: 4800, in_wood: {}, parts: [{ element: 'Brass caps', kind: 'material', amount: 350 }], merged_nos: [40] }

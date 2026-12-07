@@ -23,6 +23,7 @@
 --                                   it, so a quotation line that picked a hidden entry follows the kept one.
 --
 -- No existing row or price is changed by this migration.
+-- Numbered 20270922000000 because 20270921000000 was taken the same morning by payroll_holiday_lock_guard (another piece of work).
 --
 -- Rollback: undo every merge first (pricing_training_unmerge), then: restore pricing_training_list from 20270724000000,
 --   pricing_training_parts_review from 20270918000000 and pricing_training_library from 20270906000000; drop function

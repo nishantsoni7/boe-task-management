@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 228   API routes (`route.ts`): 250
-- Migrations: 537 (first `20260530_create_positions.sql`, latest `20270921000000_pricing_training_merge.sql`)
+- Migrations: 537 (first `20260530_create_positions.sql`, latest `20270922000000_pricing_training_merge.sql`)
 - Tables ever created: 294 (dropped at some point: 8)   SQL functions: 1166   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -452,7 +452,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `pricing_training_events` — 20270724000000
 - `pricing_training_lines` — 20270720000000
 - `pricing_training_messages` — 20270720000000
-- `pricing_training_pairs` — 20270921000000
+- `pricing_training_pairs` — 20270922000000
 - `pricing_training_questions` — 20270919000000
 - `pricing_woods` — 20270725000000
 - `push_preferences` — 20270425000000
@@ -549,7 +549,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270918000000_pricing_training_answers.sql`
 - `20270919000000_pricing_training_questions.sql`
 - `20270920000000_pricing_training_learned_questions.sql`
-- `20270921000000_pricing_training_merge.sql`
+- `20270922000000_pricing_training_merge.sql`
 
 ## All SQL function names
 

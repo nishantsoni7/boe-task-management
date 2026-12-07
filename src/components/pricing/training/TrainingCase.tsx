@@ -126,7 +126,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   }, [origin, a])
 
   const c = saved.data
-  // Merged into another product (20270921000000): kept whole and read-only until an admin undoes the merge.
+  // Merged into another product (20270922000000): kept whole and read-only until an admin undoes the merge.
   const merged = c?.status === 'merged'
   const editable = isNew ? !!a?.create : !!c?.may_edit && !merged
   const size = useMemo(() => sizeOf(form), [form])
