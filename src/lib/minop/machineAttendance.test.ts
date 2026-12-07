@@ -109,9 +109,30 @@ test('punches arriving out of order give the same day as punches arriving in ord
   assert.deepEqual(forward, backward)
 })
 
-test('a day an upload wrote takes the machine\'s values and is marked as the machine\'s', () => {
+test('a day an upload wrote is marked as the machine\'s once the machine adds to it', () => {
   const { writes } = plan({ punches: day, existing: [{ ...stored, source: null }] })
   assert.equal(writes[0].source, 'minop')
+})
+
+test('both machines in use: the machine never shortens a day the old machine\'s upload made longer', () => {
+  // The upload holds 09:50 to 19:05; the new machine saw 10:02 to 18:40.
+  const uploaded = { ...stored, check_in_at: '2026-12-07T04:20:00.000Z', check_out_at: '2026-12-07T13:35:00.000Z', source: null }
+  const { writes } = plan({ punches: day, existing: [uploaded] })
+  assert.equal(writes[0].check_in_at, '2026-12-07T04:20:00.000Z')
+  assert.equal(writes[0].check_out_at, '2026-12-07T13:35:00.000Z')
+
+  // Run again on what it wrote: nothing more to write.
+  const again = plan({ punches: day, existing: [{ ...uploaded, source: 'minop' }] })
+  assert.deepEqual(again.writes, [])
+})
+
+test('both machines in use: an arrival only on the upload and a departure only on the machine make one full day', () => {
+  const arrivalOnly = { ...stored, check_out_at: null, punch_direction_source: 'inferred', source: null }
+  const { writes } = plan({ punches: [punch('4', '2026-12-07 18:40:00')], existing: [arrivalOnly] })
+  assert.equal(writes[0].check_in_at, '2026-12-07T04:32:00.000Z')
+  assert.equal(writes[0].check_out_at, '2026-12-07T13:10:00.000Z')
+  assert.equal(writes[0].status, 'present')
+  assert.equal(writes[0].punch_direction_source, 'confirmed')
 })
 
 test('a message becomes a range of its machine dates and people, or nothing', () => {

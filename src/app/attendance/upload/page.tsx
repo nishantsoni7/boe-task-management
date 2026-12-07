@@ -46,6 +46,19 @@ type ModifiedRecord = {
   newCheckOut:  string
 }
 
+/** One day both machines hold: the old machine's Excel, the new machine's saved day, and what is saved. */
+type BothMachinesRecord = {
+  employeeName:  string
+  date:          string
+  oldMachineIn:  string
+  oldMachineOut: string
+  newMachineIn:  string
+  newMachineOut: string
+  finalIn:       string
+  finalOut:      string
+  differs:       boolean
+}
+
 type PreviewSummary = {
   fileName:          string
   deviceFormat:      string
@@ -61,6 +74,7 @@ type PreviewSummary = {
   unchangedCount:    number
   modifiedCount:     number
   modifiedRecords:   ModifiedRecord[]
+  bothMachines?:     BothMachinesRecord[]
   allUnchanged:      boolean
   payrollStatus:     string | null
 }
@@ -187,6 +201,8 @@ export default function AttendanceUploadPage() {
   const [pageError, setPageError] = useState<string | null>(null)
   // Phone only: the first few modified-record cards, then "Show all".
   const [showAllModified, setShowAllModified] = useState(false)
+  // Both machines: the days that differ are what an admin checks, so they show first.
+  const [showAgreeingDays, setShowAgreeingDays] = useState(false)
 
   // ── Manual employee matching ──
   // The codes an admin has named an employee for. Held here, sent to BOTH the
@@ -412,6 +428,7 @@ export default function AttendanceUploadPage() {
                 <li>Format: XLS/XLSX monthly attendance export</li>
                 <li>Employee codes must be mapped in Employee directory</li>
                 <li>Days with no punch (--:--) are automatically skipped</li>
+                <li>A day the new machine also recorded keeps the earliest punch-in and the latest punch-out of the two</li>
               </ul>
               {/* Phone: the same guidance, folded so Preview Import is on the first screen. */}
               <details className={styles.whatFile}>
@@ -736,6 +753,74 @@ export default function AttendanceUploadPage() {
                 )}
               </Section>
             )}
+
+            {/* Both machines: the old machine's Excel against the day the new machine saved */}
+            {(() => {
+              const both = preview.bothMachines ?? []
+              if (both.length === 0) return null
+              const differing = both.filter(r => r.differs)
+              const shown = showAgreeingDays ? both : differing
+              const pair = (a: string, b: string) => `${a} to ${b}`
+              return (
+                <Section title={`Both machines: ${both.length} day${both.length !== 1 ? 's' : ''} found on the old and the new machine`}>
+                  <p className={ui.sub} style={{ padding: '12px 12px 0' }}>
+                    The saved day is the earliest punch-in and the latest punch-out from the two machines.
+                    {' '}{differing.length === 0
+                      ? 'Both machines agree on every one of these days.'
+                      : `${differing.length} day${differing.length !== 1 ? 's' : ''} differ between the machines.`}
+                    {' '}Once a day has been imported, its new-machine time already includes the old machine.
+                  </p>
+                  {shown.length > 0 && (
+                    <>
+                      <div className={ui.desktopOnly}>
+                        <div className={ui.tableWrap}>
+                          <table className={ui.table}>
+                            <thead>
+                              <tr>
+                                {['Employee', 'Date', 'Old machine (Excel)', 'New machine', 'Will be saved'].map(h => (
+                                  <th key={h} scope="col">{h}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {shown.map((r, i) => (
+                                <tr key={i}>
+                                  <td className={ui.strong}>{r.employeeName}</td>
+                                  <td className={`${ui.nowrap} ${styles.mono}`}>{r.date}</td>
+                                  <td className={`${styles.oldVal} ${styles.mono}`}>{pair(r.oldMachineIn, r.oldMachineOut)}</td>
+                                  <td className={`${styles.oldVal} ${styles.mono}`}>{pair(r.newMachineIn, r.newMachineOut)}</td>
+                                  <td className={`${styles.newVal} ${styles.mono}`}>{pair(r.finalIn, r.finalOut)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                      <ul className={ui.cards} style={{ padding: 12 }}>
+                        {shown.map((r, i) => (
+                          <li key={i} className={`${ui.surface} ${ui.card}`}>
+                            <div className={ui.strong}>{r.employeeName}</div>
+                            <div className={ui.sub}>{r.date}</div>
+                            <div style={{ fontSize: 13 }}>
+                              <div>Old machine: <span className={styles.oldVal}>{pair(r.oldMachineIn, r.oldMachineOut)}</span></div>
+                              <div>New machine: <span className={styles.oldVal}>{pair(r.newMachineIn, r.newMachineOut)}</span></div>
+                              <div>Will be saved: <span className={styles.newVal}>{pair(r.finalIn, r.finalOut)}</span></div>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  {both.length > differing.length && (
+                    <div className={styles.showAll} style={{ padding: '0 12px 12px' }}>
+                      <button type="button" className={btn} onClick={() => setShowAgreeingDays(v => !v)}>
+                        {showAgreeingDays ? 'Show only the days that differ' : `Show all ${both.length} days`}
+                      </button>
+                    </div>
+                  )}
+                </Section>
+              )
+            })()}
 
             {/* Confirm import */}
             {(() => {

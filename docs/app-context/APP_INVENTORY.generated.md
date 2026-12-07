@@ -119,7 +119,7 @@
 - `src/lib/ai` — 1 source, 1 test
 - `src/lib/assets` — 19 source, 17 test
 - `src/lib/attachments` — 1 source, 1 test
-- `src/lib/attendance` — 20 source, 14 test
+- `src/lib/attendance` — 21 source, 15 test
 - `src/lib/auth` — 1 source, 1 test
 - `src/lib/boeCredits` — 6 source, 9 test
 - `src/lib/controlCenter` — 2 source, 2 test
