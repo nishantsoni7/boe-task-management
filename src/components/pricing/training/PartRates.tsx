@@ -129,7 +129,9 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
                     <span className={t.rateBox}><input className="boe-input" inputMode="decimal" value={value} placeholder="Not entered yet" aria-label={`${full(r)}, ${r.unit === '%' ? 'percentage' : 'rate in rupees'}`} onChange={e => setTyped(x => ({ ...x, [r.key]: e.target.value }))} /><span>{r.unit}</span></span></label>
                   : <span>{rateText(r, inr)}</span>}
                 <span className={t.partSaved}>
-                  {isChanged ? `Was ${show(r, Number(r.rate))} · not saved yet` : <>
+                  {/* A rate never entered has nothing to keep: "Still right" sent 0, which the database refuses, and the page showed no
+                      Save until something was typed (owner, 7 Dec 2026). The row carries its own Save, the same one as the bar's. */}
+                  {r.rate === null ? (may ? <>No rate yet: type it, then <button type="button" className="boe-btn boe-btn-text" disabled={busy || !isChanged} onClick={saveAll}>Save this rate</button></> : 'No rate yet') : isChanged ? `Was ${show(r, Number(r.rate))} · not saved yet` : <>
                     Last saved {shortDate(r.updated_at)}{r.updated_by_name ? ` by ${r.updated_by_name}` : ''}
                     {may && isDue('part', r, now) && <> · <b>due for review</b> (every {REVIEW_DAYS.part} days) <button type="button" className="boe-btn boe-btn-text" disabled={busy} onClick={() => stillRight(r)}>Still right</button></>}
                   </>}

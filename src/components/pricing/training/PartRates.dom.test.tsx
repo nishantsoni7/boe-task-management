@@ -63,6 +63,22 @@ describe('the chair rates on the Rates page', () => {
     assert.deepEqual(calls.find(c => c.fn === 'pricing_part_rate_save')?.args, { p_key: 'cane', p_name: null, p_detail: null, p_unit: null, p_rate: 350 })
   })
 
+  // The For you card "Rates to review" stayed for the owner (7 Dec 2026): Metal finish was added with no rate, and its row
+  // offered "Still right", which sent 0 and was refused, while the page showed no Save until something was typed. An empty rate now
+  // asks to be typed and carries its own Save; saving it is what clears the card.
+  test('a rate never entered says to type it, offers no "Still right", and has its own Save that works once a rate is typed', async () => {
+    const { ui, calls } = await open({ rows: [...SEED.filter(r => r.key !== 'cane'), { ...R('metal_finish', 'Metal finish', 'powder coating or plating', 'each', 'parts', 0), rate: null }] })
+    await ui.settle()
+    assert.match(ui.text(), /No rate yet: type it, then/)
+    assert.ok(!/Still right/.test(ui.text()))
+    assert.equal(ui.button('Save this rate').disabled, true)
+    ui.type(field(ui, 'Metal finish, powder coating or plating, rate in rupees'), '300')
+    assert.match(ui.text(), /What this changes/)
+    ui.click(ui.button('Save this rate'))
+    await ui.settle(); await ui.settle()
+    assert.deepEqual(calls.filter(c => c.fn === 'pricing_part_rate_save').map(c => c.args), [{ p_key: 'metal_finish', p_name: null, p_detail: null, p_unit: null, p_rate: 300 }])
+  })
+
   test('typing a higher cane rate shows what it does to a chair like Chair #3 before anything is saved', async () => {
     const { ui, calls } = await open()
     await ui.settle()
