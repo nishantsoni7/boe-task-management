@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { monthsTouched, parseHoliday, payrollWarning } from './holidayInput'
+import { lockedRefusal, monthsTouched, parseHoliday, payrollWarning } from './holidayInput'
 
 const ok = (body: Record<string, unknown>) => {
   const r = parseHoliday(body)
@@ -46,14 +46,22 @@ test('months touched: a new or deleted holiday touches its month, a moved one to
   assert.deepEqual(monthsTouched(day('2026-11-08'), day('2026-11-08')), [])
 })
 
-test('payroll warning: nothing for a draft month, generate again for a generated one, no change for a locked one', () => {
+const NOV_GENERATED = { payroll_month: 11, payroll_year: 2026, status: 'generated' }
+const OCT_LOCKED = { payroll_month: 10, payroll_year: 2026, status: 'locked' }
+const DEC_DRAFT = { payroll_month: 12, payroll_year: 2026, status: 'draft' }
+
+test('payroll warning: only for a generated month; a draft or a locked month says nothing here', () => {
   assert.equal(payrollWarning([]), null)
-  assert.equal(payrollWarning([{ payroll_month: 12, payroll_year: 2026, status: 'draft' }]), null)
-  const generated = payrollWarning([{ payroll_month: 11, payroll_year: 2026, status: 'generated' }])
-  assert.match(generated ?? '', /^Payroll for November 2026 was generated before this change\. Generate it again/)
-  const both = payrollWarning([
-    { payroll_month: 11, payroll_year: 2026, status: 'generated' },
-    { payroll_month: 10, payroll_year: 2026, status: 'locked' },
-  ])
-  assert.match(both ?? '', /^Payroll for October 2026 is locked.* Payroll for November 2026 was generated/)
+  assert.equal(payrollWarning([DEC_DRAFT, OCT_LOCKED]), null)
+  assert.ok(payrollWarning([NOV_GENERATED, OCT_LOCKED])
+    ?.startsWith('Payroll for November 2026 was generated before this change. Generate it again'))
+})
+
+test('a locked month refuses the change and names the month; generated and draft months do not', () => {
+  assert.equal(lockedRefusal([]), null)
+  assert.equal(lockedRefusal([NOV_GENERATED, DEC_DRAFT]), null)
+  assert.ok(lockedRefusal([NOV_GENERATED, OCT_LOCKED])?.startsWith('Payroll for October 2026 is locked, so this holiday cannot be'))
+  // A holiday moved between two locked months names both, oldest first.
+  assert.ok(lockedRefusal([{ ...NOV_GENERATED, status: 'locked' }, OCT_LOCKED])
+    ?.startsWith('Payroll for October 2026 and November 2026 is locked'))
 })
