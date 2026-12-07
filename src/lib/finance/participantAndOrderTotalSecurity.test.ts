@@ -627,6 +627,11 @@ describe('the applied migrations are frozen', () => {
     // existing row (including full-day holidays) is unaffected.
     ['supabase/migrations/20261105000000_holiday_half_day.sql',
      '0f2fe234b336b8f574ba5b148b2b2f2a907331544c6b8c33f8fb5c0b1d100265'],
+    // Payroll holidays lock guard. APPLIED 2026-12-07 11:52 IST on the linked
+    // (Mumbai) database; the hash is of the file as applied (unchanged since
+    // commit cb4b99888). To change the rule, add a new migration.
+    ['supabase/migrations/20270921000000_payroll_holiday_lock_guard.sql',
+     '2075217d39fc1cb63e9876b8ed69dccea9e07c20d4581cf5c9c894d966684f96'],
   ]
 
   test('each applied migration still hashes to the bytes that were applied', () => {
@@ -2093,10 +2098,8 @@ describe('the applied migrations are frozen', () => {
       '20270919000000_pricing_training_questions.sql',
       // Pricing Training: proposals the admin decides, two more named parts, the amount question. NOT APPLIED, so it belongs here rather than in FROZEN.
       '20270920000000_pricing_training_learned_questions.sql',
-      // Payroll holidays: the database rule that refuses holiday changes in a locked payroll month. APPLIED 2026-12-07 11:52 IST.
-      '20270921000000_payroll_holiday_lock_guard.sql',
     ])
-    // 115, 116 and 20261105000000 are deliberately absent: all have been
+    // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
     // are therefore NOT in the guard below.
     for (const [file] of FROZEN) {
