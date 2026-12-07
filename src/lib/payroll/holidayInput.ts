@@ -35,3 +35,41 @@ export function parseHoliday(body: Record<string, unknown> | null): { error: str
 
   return { row: { holiday_date, description: holiday_name.trim(), holiday_type: type, half_session: session } }
 }
+
+// ─── Warning: payroll for that month was already worked out ─────────────────
+// A payroll run reads the holiday list when it is generated. A holiday added,
+// changed or deleted afterwards does not reach the salaries already saved.
+
+type PayDay = Pick<HolidayRow, 'holiday_date' | 'holiday_type' | 'half_session'>
+
+/**
+ * The months ('YYYY-MM') whose pay a holiday change can alter. `before` is null
+ * for a new holiday, `after` is null for a deleted one. A change of name alone
+ * touches no month.
+ */
+export function monthsTouched(before: PayDay | null, after: PayDay | null): string[] {
+  if (before && after
+    && before.holiday_date === after.holiday_date
+    && before.holiday_type === after.holiday_type
+    && (before.half_session ?? null) === (after.half_session ?? null)) return []
+  return [...new Set([before, after].flatMap(d => d ? [d.holiday_date.slice(0, 7)] : []))]
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December']
+
+/** The warning for the payroll periods of the touched months, or null when none was generated. */
+export function payrollWarning(
+  periods: { payroll_month: number; payroll_year: number; status: string }[],
+): string | null {
+  const said = periods
+    .filter(p => p.status === 'generated' || p.status === 'locked')
+    .sort((a, b) => a.payroll_year - b.payroll_year || a.payroll_month - b.payroll_month)
+    .map(p => {
+      const month = `${MONTHS[p.payroll_month - 1]} ${p.payroll_year}`
+      return p.status === 'locked'
+        ? `Payroll for ${month} is locked, so the salaries already worked out for it do not change.`
+        : `Payroll for ${month} was generated before this change. Generate it again in Payroll Runs so the salaries use the new holiday list.`
+    })
+  return said.length ? said.join(' ') : null
+}
