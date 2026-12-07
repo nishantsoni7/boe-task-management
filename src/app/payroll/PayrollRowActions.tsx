@@ -14,7 +14,7 @@
 // Nothing here decides what a row may do — payrollRowActions() and
 // payrollAttention() do, and they are shared with the tests.
 
-import { AlertTriangle, Eye, History, Lock, RefreshCw, Trash2, Unlock } from 'lucide-react'
+import { AlertTriangle, Eye, History, Lock, RefreshCcw, RefreshCw, Trash2, Unlock } from 'lucide-react'
 import { colors } from '@/lib/tokens'
 import { PayrollModal } from '@/components/payroll/PayrollModal'
 import { PhoneHeaderMenu } from '@/components/layout/PhoneHeaderMenu'
@@ -91,6 +91,7 @@ const ACTION_ICON: Record<PayrollPeriodAction, typeof RefreshCw> = {
   view:       Eye,
   generate:   RefreshCw,
   regenerate: RefreshCw,
+  regenerate_today: RefreshCcw,
   lock:       Lock,
   unlock:     Unlock,
   delete:     Trash2,
@@ -124,6 +125,11 @@ export type PayrollRowActionBarProps = {
    */
   canManage?: boolean
   onGenerate: () => void
+  /**
+   * Regenerates the month under the Payroll Rules in force today instead of the ones
+   * it was first generated with. Optional like onDelete: absent, the row does not offer it.
+   */
+  onRegenerateToday?: () => void
   onLock: () => void
   onUnlock: () => void
   onViewResults: () => void
@@ -137,7 +143,7 @@ export type PayrollRowActionBarProps = {
 }
 
 export function PayrollRowActionBar({
-  status, isBusy, canManage = true, onGenerate, onLock, onUnlock, onViewResults, onDelete,
+  status, isBusy, canManage = true, onGenerate, onRegenerateToday, onLock, onUnlock, onViewResults, onDelete,
 }: PayrollRowActionBarProps) {
   const resolved = payrollRowActions(status)
   // A draft has nothing to read and nothing a non-admin may do, so it offers
@@ -147,13 +153,14 @@ export function PayrollRowActionBar({
   // refuses them again — so a viewer without management rights never sees the
   // control, and neither does a surface that passed no handler for it.
   const secondary = canManage
-    ? resolved.secondary.filter(a => a !== 'delete' || onDelete != null)
+    ? resolved.secondary.filter(a => (a !== 'delete' || onDelete != null) && (a !== 'regenerate_today' || onRegenerateToday != null))
     : []
 
   const run: Record<PayrollPeriodAction, () => void> = {
     view:       onViewResults,
     generate:   onGenerate,
     regenerate: onGenerate,
+    regenerate_today: onRegenerateToday ?? (() => {}),
     lock:       onLock,
     unlock:     onUnlock,
     delete:     onDelete ?? (() => {}),
@@ -161,7 +168,7 @@ export function PayrollRowActionBar({
 
   // Only the two engine actions are long-running, so only they show progress
   // and only they are blocked while one is in flight.
-  const isRunning = (a: PayrollPeriodAction) => a === 'generate' || a === 'regenerate'
+  const isRunning = (a: PayrollPeriodAction) => a === 'generate' || a === 'regenerate' || a === 'regenerate_today'
 
   const control = (action: PayrollPeriodAction, kind: 'primary' | 'secondary') => {
     const busy  = isBusy && isRunning(action)
@@ -225,16 +232,19 @@ export function PayrollRowActionBar({
 // The same payrollRowActions() decides what is offered, with the same
 // canManage / onDelete rules as the row above, so the two cannot disagree.
 
-function phoneActions({ status, canManage = true, onDelete }: Pick<PayrollRowActionBarProps, 'status' | 'canManage' | 'onDelete'>) {
+function phoneActions({ status, canManage = true, onDelete, onRegenerateToday }: Pick<PayrollRowActionBarProps, 'status' | 'canManage' | 'onDelete' | 'onRegenerateToday'>) {
   const resolved = payrollRowActions(status)
   const primary: PayrollPeriodAction = canManage ? resolved.primary : 'view'
-  const secondary = canManage ? resolved.secondary.filter(a => a !== 'delete' || onDelete != null) : []
+  const secondary = canManage
+    ? resolved.secondary.filter(a => (a !== 'delete' || onDelete != null) && (a !== 'regenerate_today' || onRegenerateToday != null))
+    : []
   return { primary, secondary }
 }
 
 function runOf(p: PayrollRowActionBarProps): Record<PayrollPeriodAction, () => void> {
   return {
     view: p.onViewResults, generate: p.onGenerate, regenerate: p.onGenerate,
+    regenerate_today: p.onRegenerateToday ?? (() => {}),
     lock: p.onLock, unlock: p.onUnlock, delete: p.onDelete ?? (() => {}),
   }
 }
@@ -264,7 +274,7 @@ export function PayrollRowPhoneMenu(props: PayrollRowActionBarProps & { periodLa
   const { secondary } = phoneActions(props)
   const run = runOf(props)
   const items = secondary
-    .filter(a => !(props.isBusy && (a === 'generate' || a === 'regenerate')))
+    .filter(a => !(props.isBusy && (a === 'generate' || a === 'regenerate' || a === 'regenerate_today')))
     .map(a => ({ key: a, label: PAYROLL_ACTION_LABELS[a], onSelect: run[a] }))
   return <PhoneHeaderMenu label={`${props.periodLabel} actions`} items={items} />
 }

@@ -101,7 +101,7 @@ Verified against checkout `852e0493`. Part of "Attendance & Payroll" (03 Attenda
 - Forced `day_treatment`: `'full_day'` = zero charge; `'half_day'`/`'absent'` still raise the aggregate day charge unless absorbed.
 
 ### Settings and snapshot
-- `settingsForPeriod`: period with snapshot -> its snapshot; DRAFT without snapshot -> adopts active settings; GENERATED without snapshot -> `LEGACY_PAYROLL_SETTINGS`, never today's. `pinSettingsToPeriod` writes the snapshot BEFORE the first employee is calculated; an existing pin is KEPT unless `recalculate_with_current_settings: true` (so a correction can't smuggle in a settings change). Correction route also uses `settingsForPeriod` (previously used defaults).
+- `settingsForPeriod`: period with snapshot -> its snapshot; DRAFT without snapshot -> adopts active settings; GENERATED without snapshot -> `LEGACY_PAYROLL_SETTINGS`, never today's. `pinSettingsToPeriod` writes the snapshot BEFORE the first employee is calculated; an existing pin is KEPT unless `recalculate_with_current_settings: true` (so a correction can't smuggle in a settings change). That flag is reachable from the Payroll Runs row of a GENERATED month (admin only): the secondary icon "Regenerate with today's rules" (`regenerate_today` in `periodActions.ts`, confirm first, then `handleGenerate(period, true)` in `page.tsx`). The plain "Regenerate Payroll" still keeps the pin. Added 2026-12-07 so a changed Payroll Rules value (e.g. "Present (short hours) needs") can reach a month already generated; locked months still need Unlock first. Correction route also uses `settingsForPeriod` (previously used defaults).
 
 ### Settlement (`src/lib/payroll/settlement.ts`, pure)
 ```

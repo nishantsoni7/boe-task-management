@@ -13,6 +13,7 @@ export type PayrollPeriodAction =
   | 'view'
   | 'generate'
   | 'regenerate'
+  | 'regenerate_today'
   | 'lock'
   | 'unlock'
   | 'delete'
@@ -24,6 +25,9 @@ export const PAYROLL_ACTION_LABELS: Record<PayrollPeriodAction, string> = {
   // are about to be replaced.
   generate:   'Generate Payroll',
   regenerate: 'Regenerate Payroll',
+  // A month keeps the Payroll Rules it was first generated under, so Regenerate
+  // never picks up a rule changed since. This one does, and says so (owner, 2026-12-07).
+  regenerate_today: "Regenerate with today's rules",
   lock:       'Lock Payroll',
   unlock:     'Unlock Payroll',
   // Not "Remove" and not "Discard". The word has to match what happens, which
@@ -46,6 +50,7 @@ export const PAYROLL_ROW_ACTION_PRESENTATION: Record<PayrollPeriodAction, Payrol
   view:       'text',
   generate:   'text',
   regenerate: 'icon',
+  regenerate_today: 'icon',
   lock:       'icon',
   unlock:     'icon',
   delete:     'icon',
@@ -83,7 +88,7 @@ export function payrollRowActions(status: PeriodStatus): PayrollRowActions {
     case 'draft':
       return { primary: 'generate', secondary: ['delete'] }
     case 'generated':
-      return { primary: 'view', secondary: ['regenerate', 'lock', 'delete'] }
+      return { primary: 'view', secondary: ['regenerate', 'regenerate_today', 'lock', 'delete'] }
     case 'locked':
       return { primary: 'view', secondary: ['unlock'] }
   }
