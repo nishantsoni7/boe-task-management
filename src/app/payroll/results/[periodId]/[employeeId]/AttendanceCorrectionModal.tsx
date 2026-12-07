@@ -239,7 +239,9 @@ export function AttendanceCorrectionModal({
 
       <PayrollField
         label="Deduction treatment"
-        hint={waiversApply ? undefined : 'Not applicable — the day treatment above already settles this date.'}
+        hint={waiversApply
+          ? 'A waived late arrival or early exit counts the day as if the person was on time, not only without the charge.'
+          : 'Not applicable — the day treatment above already settles this date.'}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 2 }}>
           <Waiver label="Waive late arrival"     checked={waiveLate}    disabled={!waiversApply} onChange={setWaiveLate} />

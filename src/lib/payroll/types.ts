@@ -190,6 +190,12 @@ export type LeaveState = {
   paid_leave_used: number        // 0, 0.5, or 1
   leave_absorbed_deductions: boolean
   /**
+   * Hours of late / early / missing-punch / short-hours lines the leave covers
+   * (stage 3): up to one leave's hours, earliest first. 0 when the leave went
+   * to an absent day or half days, or when there was nothing hourly to cover.
+   */
+  hourly_hours_covered: number
+  /**
    * The share of ONE absent day (the earliest) that a part-leave covered: 0.5 for
    * a half leave, otherwise 0. That day is still an absent day and still counts
    * in `remaining_absent_days`; only its charge is reduced.

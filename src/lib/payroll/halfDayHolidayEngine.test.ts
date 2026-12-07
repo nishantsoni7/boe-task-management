@@ -108,10 +108,9 @@ describe('half-day holiday: attendance problems during the working half are eval
     // Second-Half holiday: working half = morning, scheduled start 10:00,
     // ends at lunch (13:00). In at 10:20 (20 min late, past the 15-minute
     // grace — rounds to 0.5h per the engine's own rounding rule), out at
-    // 12:59 (2h39m worked, clears the halved present_with_shortfall floor of
-    // 2.5h without reaching the halved full_present floor of 3.75h, and
-    // stays clear of the lunch window so lunch deduction doesn't confound
-    // the hours).
+    // 12:59 (2h39m worked, clears half the 3h window (1.5h) without covering
+    // all of it, and stays clear of the lunch window so lunch deduction
+    // doesn't confound the hours).
     const result = run([punch(7, 10, 20, 12, 59)], [halfDayHoliday(7, 'second_half')])
     const day = dayFor(result, date)
     assert.equal(day.classification, 'present_with_shortfall')
@@ -123,9 +122,9 @@ describe('half-day holiday: attendance problems during the working half are eval
 
   test('an on-time arrival that leaves before the working half ends is capped at the half-day charge, not the full-day one', () => {
     const date = iso(7)
-    // In at 10:00 (on time), out at 10:45 — 45 minutes worked, well under the
-    // halved short_present floor (1h), so this is a no-show-equivalent for
-    // the working half: remapped to half_day, never full_absent.
+    // In at 10:00 (on time), out at 10:45 — 0.75h worked: above the window's
+    // 0.6h short_present floor and under half the window (1.5h), so a half day.
+    // (A no-show is remapped to half_day, never full_absent.)
     const result = run([punch(7, 10, 0, 10, 45)], [halfDayHoliday(7, 'second_half')])
     const day = dayFor(result, date)
     assert.equal(day.classification, 'half_day')
@@ -174,10 +173,9 @@ describe('half-day holiday: attendance entirely in the EXEMPT half must not sati
 describe('half-day holiday: a punch spanning the half boundary counts only its overlap with the working half', () => {
   test('First-Half holiday: a punch starting in the exempt morning and ending in the working afternoon counts only the afternoon portion', () => {
     const date = iso(7)
-    // Raw span 12:00->16:00 is 4h, comfortably over the halved present_with_shortfall
-    // floor (2.5h) if counted whole. Only 14:00->16:00 (2h) is inside the
-    // working window — enough to clear short_present' (1h) but not
-    // present_with_shortfall' (2.5h), landing in the half_day band.
+    // Raw span 12:00->16:00 is 4h, over half the 4.5h afternoon window (2.25h) if
+    // counted whole. Only 14:00->16:00 (2h) is inside the working window —
+    // under half of it, so it lands in the half_day band.
     const result = run([punch(7, 12, 0, 16, 0)], [halfDayHoliday(7, 'first_half')])
     const day = dayFor(result, date)
     assert.equal(day.classification, 'half_day')
@@ -187,11 +185,12 @@ describe('half-day holiday: a punch spanning the half boundary counts only its o
   test('Second-Half holiday: a punch starting in the working morning and ending in the exempt afternoon counts only the morning portion', () => {
     const date = iso(7)
     // Raw span 11:00->15:00 is 4h; only 11:00->13:00 (2h) is inside the
-    // working window (10:00-13:00).
+    // working window (10:00-13:00). 2h of the 3h owed is over half the window,
+    // so the day is present (1h late), not a half day.
     const result = run([punch(7, 11, 0, 15, 0)], [halfDayHoliday(7, 'second_half')])
     const day = dayFor(result, date)
-    assert.equal(day.classification, 'half_day')
-    assert.equal(day.effective_hours_worked, 2)
+    assert.equal(day.classification, 'present_with_shortfall')
+    assert.equal(day.effective_hours_worked, 2, 'only the 2 overlapping hours count, not the raw 4-hour span')
   })
 })
 
@@ -201,7 +200,7 @@ describe('half-day holiday: late/early rules still evaluate the working half cor
     // Working half = afternoon, scheduled start 14:00, grace to 14:15. In at
     // 15:00 (1h past grace -> rounds to 1h), out at 18:29 (just under the
     // window's own end, so onOfficeTiming does not short-circuit it) -> 3h29m
-    // worked, clears present_with_shortfall' (2.5h) but not full_present' (3.75h).
+    // worked, clears half the 4.5h window (2.25h) but not all of it.
     const result = run([punch(7, 15, 0, 18, 29)], [halfDayHoliday(7, 'first_half')])
     const day = dayFor(result, date)
     assert.equal(day.classification, 'present_with_shortfall')

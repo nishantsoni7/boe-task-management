@@ -31,9 +31,8 @@ import { istMinutesOfDay, istClockToUtc, formatMinutesOfDay } from '../istDate'
  * Boundary: the lunch window splits the day — lunch start
  * (`lunch_out_after_minutes`) is "end of morning", lunch end
  * (`lunch_in_before_minutes`) is "start of afternoon". The hour thresholds
- * (full_present / present_with_shortfall / short_present) are halved, since
- * "full presence" for a half-day obligation is naturally about half the
- * normal day's hours.
+ * (full_present / present_with_shortfall / short_present) are set from the
+ * hours the working half actually owes (see `owedHours` below).
  *
  * Everything money-related — `full_day_hours`, `half_day_fraction`,
  * `missing_punch_hours`, lunch settings, rounding, divisors,
@@ -56,14 +55,30 @@ export function buildHalfWindowSettings(
   const scheduled_in_minutes  = session === 'second_half' ? settings.scheduled_in_minutes  : LUNCH_IN_BEFORE_MINUTES
   const scheduled_out_minutes = session === 'second_half' ? LUNCH_OUT_AFTER_MINUTES         : settings.scheduled_out_minutes
 
+  // The hours actually owed. The window stops at lunch or starts after it, so no
+  // lunch is inside it to take off. (Owner, 2026-12-07: the limits must come from
+  // this window — the old "halve a full day" figures asked 2.5 h of a 3 h morning,
+  // so arriving after 10:30 cost a whole half day, three times what the same
+  // lateness costs on an ordinary day.)
+  const owedHours = (scheduled_out_minutes - scheduled_in_minutes) / 60
+
+  // Present for the window: reaching it in full. A half day only when the person
+  // is there for LESS THAN HALF of it; anything between is present, with the late
+  // and early charges the schedule already produces. The floor under the
+  // half-day band keeps the full-day ratio between the two lower limits.
+  const presentWithShortfall = owedHours / 2
+  const shortToShortfall = settings.threshold_present_with_shortfall_hours > 0
+    ? settings.threshold_short_present_hours / settings.threshold_present_with_shortfall_hours
+    : 0
+
   return {
     ...settings,
     scheduled_in_minutes,
     grace_end_minutes: scheduled_in_minutes + graceOffsetMinutes,
     scheduled_out_minutes,
-    threshold_full_present_hours:           settings.threshold_full_present_hours / 2,
-    threshold_present_with_shortfall_hours: settings.threshold_present_with_shortfall_hours / 2,
-    threshold_short_present_hours:          settings.threshold_short_present_hours / 2,
+    threshold_full_present_hours:           owedHours,
+    threshold_present_with_shortfall_hours: presentWithShortfall,
+    threshold_short_present_hours:          presentWithShortfall * shortToShortfall,
   }
 }
 

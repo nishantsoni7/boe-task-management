@@ -33,6 +33,7 @@ import { DEFAULT_PAYROLL_SETTINGS, type PayrollSettings } from './settings'
 import { roundRupees, sumRupees } from './money'
 import { redemptionCovers, type AttendanceCreditRedemption } from '../boeCredits/attendanceRedemption'
 import { buildHalfWindowSettings, clipAttendanceToWorkingHalf } from './halfDayHoliday'
+import { istMinutesOfDay, istClockToUtc, formatMinutesOfDay } from '../istDate'
 
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
@@ -233,6 +234,22 @@ function dayLine(
 }
 
 /**
+ * The same hourly line with `coveredHours` of it charged to the company: what
+ * is LEFT is charged, rounded as built. `explain.gross_amount` keeps the whole
+ * line so the popup shows the cover as a subtraction, and, as for a part-covered
+ * absent day, `waived_by` is set while `amount_deducted > 0` marks it part-covered.
+ */
+function partlyWaivedHourlyByPaidLeave(line: PendingDeductionLine, coveredHours: number, rates: PayrollRates): PendingDeductionLine {
+  const left = line.hours_deducted - coveredHours
+  return {
+    ...line,
+    amount_deducted: roundRupees(left * rates.per_hour_rate),
+    hours_deducted: left,
+    waived_by: 'paid_leave',
+  }
+}
+
+/**
  * The same line, charged to the company instead of the employee.
  *
  * The amount goes to zero and the reason is recorded; `explain.gross_amount`
@@ -418,6 +435,37 @@ export function classifyDayForAttendance(
   return classifySingleDay(date, record, { per_day_rate: 0, per_hour_rate: 0 }, s, correction, halfDayHolidaySession)
 }
 
+/**
+ * A waived late arrival or early exit means the day is judged as if the person
+ * was on time, not only that the charge line is dropped (owner, 2026-12-07: an
+ * early exit waived because he left for company work means he stayed till office
+ * end). The punches here feed the CLASSIFIER only; the day still shows the real
+ * ones. The "office" is the schedule in force, so on a half-day holiday it is the
+ * working half's window. Only a complete, ordered pair is adjusted, and the
+ * waiver flags only count under 'auto' (waivedDeductionTypes).
+ */
+function punchesAsIfWaivedWereOnTime(
+  date: string,
+  punches: { check_in_at: string | null; check_out_at: string | null },
+  correction: AttendanceDayCorrection | undefined,
+  s: PayrollSettings,
+): { check_in_at: string | null; check_out_at: string | null } {
+  const waived = waivedDeductionTypes(correction)
+  const { check_in_at, check_out_at } = punches
+  if (waived.size === 0 || check_in_at == null || check_out_at == null) return punches
+  if (Date.parse(check_out_at) <= Date.parse(check_in_at)) return punches
+
+  const at = (minute: number, fallback: string) => istClockToUtc(date, formatMinutesOfDay(minute)) ?? fallback
+  return {
+    check_in_at: waived.has('late_arrival') && istMinutesOfDay(check_in_at) > s.scheduled_in_minutes
+      ? at(s.scheduled_in_minutes, check_in_at)
+      : check_in_at,
+    check_out_at: waived.has('early_checkout') && istMinutesOfDay(check_out_at) < s.scheduled_out_minutes
+      ? at(s.scheduled_out_minutes, check_out_at)
+      : check_out_at,
+  }
+}
+
 function classifySingleDay(
   date: string,
   record: EngineAttendanceRecord | undefined,
@@ -439,7 +487,10 @@ function classifySingleDay(
   // Kept out of `punches` deliberately: `punches` is spread onto the DayResult,
   // and provenance is an input to the deduction rules, not a fact about the day
   // that anything downstream should render.
-  const classifierInput = { ...punches, direction_source: effective.direction_source }
+  const classifierInput = {
+    ...punchesAsIfWaivedWereOnTime(date, punches, correction, s),
+    direction_source: effective.direction_source,
+  }
 
   // A day treatment other than 'auto' settles the day outright: the admin has
   // stated the outcome, so no punch-derived deduction line is produced for it.
@@ -466,12 +517,12 @@ function classifySingleDay(
   // half is a normal working obligation. Evaluated by recursing into THIS
   // SAME function with a settings variant scoped to the working half (see
   // halfDayHoliday.ts) — same classification, same late/early/missing-punch
-  // handling, just a different schedule and halved thresholds. The raw
+  // handling, just a different schedule and thresholds scaled to the owed window. The raw
   // record is also CLIPPED to the working half's window first: punch time
   // spent in the exempt half must not count toward the working half's
   // presence, which halving the thresholds alone does not guarantee (an
   // employee who worked long enough in the exempt half could otherwise still
-  // clear the halved bar for a half they never attended). The one
+  // clear the window's bar for a half they never attended). The one
   // deliberate rule on top: a no-show for the required half is capped at
   // half a day, never a full day, since only half a day was ever owed.
   if (halfDayHolidaySession) {
@@ -707,23 +758,27 @@ function applyLeaveAbsorption(
     paid_leave_used = paidLeaveAvailable
   }
 
-  // Stage 3: absorb hourly deductions (leave must not yet be used)
-  if (paid_leave_used === 0) {
-    const threshold = paidLeaveAvailable * s.hours_per_paid_leave
-    if (total_hourly_hours > 0 && total_hourly_hours <= threshold) {
-      leave_absorbed_deductions = true
-      paid_leave_used = paidLeaveAvailable
-    }
+  // Stage 3: the leave covers up to hours_per_paid_leave of the hourly deductions
+  // (leave must not yet be used). Owner, 2026-12-07: it covers PART of them when
+  // they total more than that — the earliest hours first (buildFinalDeductionLines
+  // spends this budget in date order). It used to be all-or-nothing, so an
+  // employee with more late hours than one leave could cover lost the leave.
+  let hourly_hours_covered = 0
+  if (paid_leave_used === 0 && paidLeaveAvailable > 0 && total_hourly_hours > 0) {
+    hourly_hours_covered = Math.min(total_hourly_hours, paidLeaveAvailable * s.hours_per_paid_leave)
+    leave_absorbed_deductions = true
+    paid_leave_used = paidLeaveAvailable
   }
 
   return {
     paid_leave_available: paidLeaveAvailable,
     paid_leave_used,
     leave_absorbed_deductions,
+    hourly_hours_covered,
     absent_day_leave_cover,
     remaining_absent_days,
     remaining_half_days,
-    remaining_hourly_hours: leave_absorbed_deductions ? 0 : total_hourly_hours,
+    remaining_hourly_hours: total_hourly_hours - hourly_hours_covered,
   }
 }
 
@@ -887,13 +942,21 @@ function buildFinalDeductionLines(p: {
   }
 
   // Hourly deduction lines (missing punch, late arrival, short hours).
-  // Stage 3 of leave absorption zeroes every one of them at once.
-  const hourlyLines: PendingDeductionLine[] = p.dayResults.flatMap(day =>
-    day.deduction_lines.map(line =>
-      p.leaveState.leave_absorbed_deductions && HOURLY_DEDUCTION_TYPES.has(line.deduction_type)
-        ? waivedByPaidLeave(line)
-        : line,
-    ),
+  // Stage 3 of leave absorption hands the leave's hours to the EARLIEST of them
+  // first: a line that fits is zeroed, the one that straddles the end of the
+  // budget is part-covered (charged for what is left), the rest are charged.
+  let hoursToCover = p.leaveState.hourly_hours_covered
+  const hourlyLines: PendingDeductionLine[] = byChronology(p.dayResults).flatMap(day =>
+    day.deduction_lines.map(line => {
+      if (hoursToCover <= 0 || !HOURLY_DEDUCTION_TYPES.has(line.deduction_type)) return line
+      if (line.hours_deducted <= hoursToCover) {
+        hoursToCover -= line.hours_deducted
+        return waivedByPaidLeave(line)
+      }
+      const covered = hoursToCover
+      hoursToCover = 0
+      return partlyWaivedHourlyByPaidLeave(line, covered, p.rates)
+    }),
   )
 
   // Absent-day deduction lines — one per full_absent day.

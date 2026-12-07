@@ -226,7 +226,9 @@ describe('correcting a missing punch to a valid punch pair', () => {
     // for lateness because nothing established it was an arrival. A correction
     // establishes it, and the 9 hours are chargeable again if that is what the
     // admin states happened.
-    const confirmed = run(attendanceWithDefect(), [correction({
+    // The month's leave is spent on an absence: the paid leave now covers the
+    // earliest hours of hourly lines, which would hide the 9 hours asserted here.
+    const confirmed = run(attendanceWithSpentLeave(), [correction({
       corrected_check_in_at:  ist(TARGET, 19, 0),
       corrected_check_out_at: null,
     })])
