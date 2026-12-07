@@ -22,7 +22,7 @@ A product you already linked by hand carries on exactly as before, and a row tha
 
 Migration `20270926000000_pricing_training_followers_percents.sql` re-creates `pricing_training_followers()` so the list can see those products at all. Everything else about it is unchanged: the same people may read it, only submitted products are listed, the same details come back, in the same order.
 
-One function body. No table, column, row, policy or grant changes, so no backup is needed. It was rehearsed against the live database inside a transaction that was rolled back — with a deliberately wrong figure first, to prove the checks really run — which measured the change exactly: **2 products listed before, 21 after**.
+One function body. No table, column, row, policy or grant changes, so no backup is needed. It was rehearsed against the live database inside a transaction that was rolled back — with a deliberately wrong figure first, to prove the checks really run — which measured the change exactly: **2 products listed before, 21 after**. It was then **applied on 7 Dec 2026 at 23:38 IST**, and reading it back confirmed the same: the list now sees all 21 of your taught products.
 
 To undo it, re-run the function block from `20270830000100`.
 

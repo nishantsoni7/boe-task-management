@@ -1466,7 +1466,10 @@ describe('the applied migrations are frozen', () => {
       // same columns, rows, order, limit and grants; its exists clause also matches a 'percent' row of kind
       // overhead or margin). Measured live 7 Dec 2026: 4 of 143 rows carried a rate_key, so a percentage change
       // could list 2 of 21 products; it now lists 21. One function body, no table, column, row, policy or grant
-      // changed. Rehearsed in a rolled-back transaction with a negative control. NOT APPLIED.
+      // changed. Rehearsed in a rolled-back transaction with a negative control, then APPLIED to the live
+      // database on 7 Dec 2026 at 23:38 IST (no backup: function-only). Read back live: the list returns 21
+      // products where it returned 2, every one submitted and with its rows, gate / submitted-only filter /
+      // rates_checked_at / limit 200 unchanged, still not granted to anon or public.
       '20270926000000_pricing_training_followers_percents.sql',
     ])
   })
@@ -2127,7 +2130,7 @@ describe('the applied migrations are frozen', () => {
       '20270924000000_sales_repeat_enquiry_files.sql',
       // Pricing Training: the taught list says whether a figure is a per-piece selling price (per_set, price_level). APPLIED 7 Dec 2026 17:23 IST.
       '20270925000000_pricing_training_library_set_and_level.sql',
-      // Pricing > Rates: the behind-Rates list also sees a case whose overhead or margin is the owner's percentage. NOT APPLIED.
+      // Pricing > Rates: the behind-Rates list also sees a case whose overhead or margin is the owner's percentage. APPLIED 7 Dec 2026 23:38 IST.
       '20270926000000_pricing_training_followers_percents.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
