@@ -1471,6 +1471,12 @@ describe('the applied migrations are frozen', () => {
       // products where it returned 2, every one submitted and with its rows, gate / submitted-only filter /
       // rates_checked_at / limit 200 unchanged, still not granted to anon or public.
       '20270926000000_pricing_training_followers_percents.sql',
+      // Expenses: the payment mode says which pocket paid. The two CHECKs that list an expense's modes
+      // (expenses.payment_mode, expense_drafts.parsed_payment_mode) learn hdfc and hdfc_sec; the five retired
+      // values stay storable and no row is rewritten. Rehearsed in an aborted transaction, backed up, then APPLIED to
+      // the live database on 7 Dec 2026 at 23:37 IST. Read back live: both CHECKs name the nine values, 66 expenses
+      // and 7 captures unchanged.
+      '20270927000000_expense_payment_modes_hdfc.sql',
     ])
   })
 
@@ -2132,6 +2138,8 @@ describe('the applied migrations are frozen', () => {
       '20270925000000_pricing_training_library_set_and_level.sql',
       // Pricing > Rates: the behind-Rates list also sees a case whose overhead or margin is the owner's percentage. APPLIED 7 Dec 2026 23:38 IST.
       '20270926000000_pricing_training_followers_percents.sql',
+      // Expenses: payment mode CHECKs learn hdfc and hdfc_sec; retired values stay storable. APPLIED 7 Dec 2026 23:37 IST.
+      '20270927000000_expense_payment_modes_hdfc.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

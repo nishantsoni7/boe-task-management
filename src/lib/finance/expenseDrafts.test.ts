@@ -144,8 +144,10 @@ describe('what one line of text becomes', () => {
   })
 
   test('a parsed mode is always one the expense form can render', () => {
-    const payload = draftWritePayload('500 by UPI to Ramesh', TODAY)
+    const payload = draftWritePayload('500 by cash to Ramesh', TODAY)
     assert.ok(EXPENSE_PAYMENT_MODE_VALUES.includes(payload.parsed_payment_mode as never))
+    // "UPI" no longer names a mode: nothing is stored, and the form asks.
+    assert.equal(draftWritePayload('500 by UPI to Ramesh', TODAY).parsed_payment_mode, null)
   })
 })
 

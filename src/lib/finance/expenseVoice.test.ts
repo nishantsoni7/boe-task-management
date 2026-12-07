@@ -50,7 +50,9 @@ describe('the four example phrases from the requirement', () => {
     assert.equal(p.amount, '1200')
     assert.equal(p.paidTo, 'Mohan')
     assert.equal(p.categoryText, 'transport')
-    assert.equal(p.paymentMode, 'upi')
+    // UPI does not say which account paid: asked, never guessed.
+    assert.equal(p.paymentMode, null)
+    assert.ok(p.notes.includes('Heard "upi" — choose HDFC Prim, HDFC Sec, Cash or Other.'))
   })
 
   test('"Yesterday paid 850 to Sharma Ji for factory repair by cash, remark welding machine."', () => {
@@ -70,9 +72,9 @@ describe('the four example phrases from the requirement', () => {
     assert.equal(p.amount, '2400')
     assert.equal(p.paidTo, 'ABC Hardware')
     assert.equal(p.categoryText, 'maintenance')
-    // "card" alone is not credit or debit, and neither is guessed.
+    // "card" does not say which account paid, and none is guessed.
     assert.equal(p.paymentMode, null)
-    assert.ok(p.notes.some(n => n.includes('Credit Card or Debit Card')),
+    assert.ok(p.notes.some(n => n.includes('HDFC Prim, HDFC Sec, Cash or Other')),
       'the ambiguity is reported rather than resolved')
   })
 
@@ -81,7 +83,7 @@ describe('the four example phrases from the requirement', () => {
     assert.equal(p.amount, '850')
     assert.equal(p.paidTo, 'Ramesh')
     assert.equal(p.categoryText, 'diesel')
-    assert.equal(p.paymentMode, 'upi')
+    assert.equal(p.paymentMode, 'cash')
     assert.equal(p.remark, 'site visit')
   })
 })
@@ -136,25 +138,33 @@ describe('payment modes, case-insensitively and in every spoken form', () => {
   test('each spoken form reaches the mode it means', () => {
     const cases: [string, string][] = [
       ['Paid 10 to X by cash',           'cash'],
-      ['Paid 10 to X by UPI',            'upi'],
-      ['Paid 10 to X by Google Pay',     'upi'],
-      ['Paid 10 to X by PhonePe',        'upi'],
-      ['Paid 10 to X by gpay',           'upi'],
-      ['Paid 10 to X by bank transfer',  'bank_transfer'],
-      ['Paid 10 to X by NEFT',           'bank_transfer'],
-      ['Paid 10 to X by net banking',    'bank_transfer'],
-      ['Paid 10 to X by credit card',    'credit_card'],
-      ['Paid 10 to X by debit card',     'debit_card'],
-      ['Paid 10 to X by cheque',         'cheque'],
+      ['Paid 10 to X by nagad',          'cash'],
+      ['Paid 10 to X by HDFC primary',   'hdfc'],
+      ['Paid 10 to X by hdfc prim',      'hdfc'],
+      ['Paid 10 to X by HDFC main',      'hdfc'],
+      ['Paid 10 to X by HDFC secondary', 'hdfc_sec'],
+      ['Paid 10 to X by HDFC second',    'hdfc_sec'],
+      ['Paid 10 to X by hdfc sec',       'hdfc_sec'],
     ]
     for (const [phrase, expected] of cases) {
       assert.equal(parseExpenseSpeech(phrase, TODAY).paymentMode, expected, phrase)
     }
   })
 
-  test('"credit card" is never read as the bare, ambiguous "card"', () => {
-    assert.equal(parseExpenseSpeech('Paid 10 to X by credit card', TODAY).paymentMode, 'credit_card')
-    assert.equal(parseExpenseSpeech('Paid 10 to X by debit card', TODAY).paymentMode, 'debit_card')
+  test('a way of paying that does not name the account is asked, never guessed', () => {
+    // Since 7 Dec 2026 the mode says which pocket paid. These say HOW, not
+    // which: the words are consumed (never the payee's name) and a note asks.
+    for (const said of ['UPI', 'Google Pay', 'PhonePe', 'gpay', 'bank transfer', 'NEFT',
+      'net banking', 'credit card', 'debit card', 'cheque', 'card', 'HDFC']) {
+      const p = parseExpenseSpeech(`Paid 10 to X by ${said}`, TODAY)
+      assert.equal(p.paymentMode, null, said)
+      assert.equal(p.paidTo, 'X', said)
+      assert.ok(p.notes.includes(`Heard "${said.toLowerCase()}" — choose HDFC Prim, HDFC Sec, Cash or Other.`), said)
+    }
+  })
+
+  test('the account wins when the sentence names both', () => {
+    assert.equal(parseExpenseSpeech('Paid 10 to X by UPI hdfc sec', TODAY).paymentMode, 'hdfc_sec')
   })
 
   test('an unknown mode word is not a mode, and is not invented', () => {
@@ -281,7 +291,7 @@ describe('resolving a parse against the categories that exist', () => {
   test('an ambiguous "card" is carried into what needs attention', () => {
     const p = parseExpenseSpeech('Paid 2400 by card to ABC for diesel', TODAY)
     const r = resolveVoiceParse(p, CATEGORIES, form())
-    assert.ok(r.needsAttention.some(n => n.includes('Credit Card or Debit Card')))
+    assert.ok(r.needsAttention.some(n => n.includes('HDFC Prim, HDFC Sec, Cash or Other')))
     assert.equal(r.patch.paymentMode, undefined)
   })
 
