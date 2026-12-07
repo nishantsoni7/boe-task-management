@@ -27,6 +27,7 @@ import { fetchActiveSettings } from '../payroll/settingsStore'
 import { fetchAllRows, unwrapPagedRows } from '../supabasePaging'
 import { MACHINE_ATTENDANCE_FROM, buildMachineDay, machineDateOf } from './machineDay'
 import { isFullDayHoliday, readMachineHealth, type MachineHealth } from './machineHealth'
+import { readNonSalesStaff, type NonSalesStaff } from './nonSalesStaff'
 import { isPlausiblePunchTime } from './punches'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -101,6 +102,17 @@ export type StrayPunches = {
   message: string
 }
 
+/** One person who is not a BOE One employee, on one day. Shown only when asked for. */
+export type NonSalesDayRow = {
+  machineId: string
+  /** null: the ID punched and is in neither BOE One nor the Non Sales list. */
+  name: string | null
+  staffType: string | null
+  /** As the page shows it ("09:47 am"); null when there is no such punch. */
+  firstIn: string | null
+  lastOut: string | null
+}
+
 export type MachineDayCounts = Record<MachineDayGroup | 'all', number>
 
 export type MachineDayView = {
@@ -111,7 +123,10 @@ export type MachineDayView = {
   health: MachineHealth
   entries: MachineDayEntry[]
   counts: MachineDayCounts
+  /** Punches on an ID that belongs to a BOE One person who is no longer active. */
   strays: StrayPunches[]
+  /** Everyone else on the machine: who punched first, then active staff with no punch. */
+  nonSales: NonSalesDayRow[]
 }
 
 type DaySettings = Pick<PayrollSettings,
@@ -342,10 +357,41 @@ export function findStrayPunches(
     .sort((a, b) => a.machineId.localeCompare(b.machineId, undefined, { numeric: true }))
 }
 
+const stampLabel = (time: string) => clockLabel(Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)))
+
+/**
+ * The day for people outside BOE One. `punched` is every ID that punched and
+ * belongs to no BOE One person; `staff` is the Non Sales list without anyone
+ * who is also linked in BOE One. A lone punch is an "in" with no "out".
+ */
+export function buildNonSalesDay(
+  punched: ReadonlyArray<Pick<StrayPunches, 'machineId' | 'times'>>,
+  staff: ReadonlyArray<NonSalesStaff>,
+): NonSalesDayRow[] {
+  const byId = new Map(staff.map(s => [s.minop_user_id, s]))
+  const seen = new Set(punched.map(p => p.machineId))
+  const byName = (a: NonSalesDayRow, b: NonSalesDayRow) =>
+    Number(a.name === null) - Number(b.name === null)
+    || (a.name ?? '').localeCompare(b.name ?? '')
+    || a.machineId.localeCompare(b.machineId, undefined, { numeric: true })
+
+  const present = punched.map(p => ({
+    machineId: p.machineId,
+    name: byId.get(p.machineId)?.full_name ?? null,
+    staffType: byId.get(p.machineId)?.staff_type ?? null,
+    firstIn: stampLabel(p.times[0]),
+    lastOut: p.times.length > 1 ? stampLabel(p.times[p.times.length - 1]) : null,
+  }))
+  const noPunch = staff
+    .filter(s => s.is_active && !seen.has(s.minop_user_id))
+    .map(s => ({ machineId: s.minop_user_id, name: s.full_name, staffType: s.staff_type, firstIn: null, lastOut: null }))
+  return [...present.sort(byName), ...noPunch.sort(byName)]
+}
+
 /** Everything the Today tab shows for one date. A failed read throws. */
 export async function readMachineDay(svc: Service, date: string, now: Date = new Date()): Promise<MachineDayView> {
   const today = istToday(now)
-  const [health, active, holidays, requests, people, punches] = await Promise.all([
+  const [health, active, holidays, requests, people, punches, staff] = await Promise.all([
     readMachineHealth(svc, now),
     fetchActiveSettings(svc),
     svc.from('payroll_holidays').select('holiday_date, holiday_type').eq('holiday_date', date),
@@ -368,6 +414,7 @@ export async function readMachineDay(svc: Service, date: string, now: Date = new
         .order('id', { ascending: true })
         .range(from, to),
     ),
+    readNonSalesStaff(svc),
   ])
   if (holidays.error) throw new Error(holidays.error.message)
   if (requests.error) throw new Error(requests.error.message)
@@ -390,6 +437,8 @@ export async function readMachineDay(svc: Service, date: string, now: Date = new
   })
 
   const listedIds = new Set(entries.flatMap(e => (e.machineId ? [e.machineId] : [])))
+  const strays = findStrayPunches(realPunches, listedIds, allPeople)
+  const boeIds = new Set(allPeople.flatMap(p => (p.minop_user_id ? [p.minop_user_id] : [])))
   return {
     date,
     today,
@@ -397,6 +446,7 @@ export async function readMachineDay(svc: Service, date: string, now: Date = new
     health,
     entries,
     counts: countMachineDay(entries),
-    strays: findStrayPunches(realPunches, listedIds, allPeople),
+    strays: strays.filter(s => s.ownerName),
+    nonSales: buildNonSalesDay(strays.filter(s => !s.ownerName), staff.filter(s => !boeIds.has(s.minop_user_id))),
   }
 }

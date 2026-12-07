@@ -99,16 +99,15 @@
 
 /* ── Phones: content first (Phase 4) ───────────────────────────────────────
    Two-line cards: the whole card opens the employee, Edit is a 44px pencil.
-   The unlinked Machine ID warning folds to one line; the count line goes (the
-   status pills already carry the counts). Desktop is unchanged. */
-.unlinkedFold { display: none; }
+   The count line goes (the status pills already carry the counts). */
+
+/* The Machine ID warning is one line on every screen; the IDs open on a click. */
+.unlinkedFold > summary { cursor: pointer; }
+.unlinkedFold > p { margin: 4px 0 0; overflow-wrap: anywhere; }
 
 @media (max-width: 767px) {
   .total { display: none; }
-  .unlinkedFull { display: none; }
-  .unlinkedFold { display: block; }
-  .unlinkedFold > summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; }
-  .unlinkedFold > p { margin: 4px 0 0; overflow-wrap: anywhere; }
+  .unlinkedFold > summary { min-height: 40px; display: flex; align-items: center; }
   .empCard { position: relative; flex-direction: row; align-items: center; gap: 8px; padding: 10px 6px 10px 14px; min-height: 60px; }
   .empMain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .empTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

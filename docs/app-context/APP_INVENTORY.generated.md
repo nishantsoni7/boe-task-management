@@ -6,8 +6,8 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 228   API routes (`route.ts`): 250
-- Migrations: 541 (first `20260530_create_positions.sql`, latest `20270925000000_pricing_training_library_set_and_level.sql`)
-- Tables ever created: 294 (dropped at some point: 8)   SQL functions: 1168   Enums: 0
+- Migrations: 542 (first `20260530_create_positions.sql`, latest `20270928000000_minop_non_sales_staff.sql`)
+- Tables ever created: 295 (dropped at some point: 8)   SQL functions: 1168   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
 ## Pages by top-level area
@@ -137,7 +137,7 @@
 - `src/lib/inventory` — 7 source, 3 test
 - `src/lib/meetings` — 16 source, 18 test
 - `src/lib/meta` — 11 source, 8 test
-- `src/lib/minop` — 13 source, 11 test
+- `src/lib/minop` — 14 source, 11 test
 - `src/lib/modules` — 7 source, 8 test
 - `src/lib/navigation` — 7 source, 10 test
 - `src/lib/notifications` — 9 source, 26 test
@@ -362,6 +362,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `meta_reviews` — 20270523000000
 - `meta_settings` — 20270522000100
 - `meta_sync_runs` — 20270522000100
+- `minop_non_sales_staff` — 20270928000000
 - `minop_punches` — 20270510000000
 - `minop_webhook_deliveries` — 20261113000000
 - `module_permission_actions` — 20260660_creat
@@ -520,7 +521,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270830000100_pricing_training_reprice.sql`
 - `20270831000000_incentives_foundation.sql`
 - `20270831000100_incentives_orders_and_facts.sql`
 - `20270901000000_incentives_approvals_and_help.sql`
@@ -550,6 +550,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270923000000_sales_add_lead_files.sql`
 - `20270924000000_sales_repeat_enquiry_files.sql`
 - `20270925000000_pricing_training_library_set_and_level.sql`
+- `20270928000000_minop_non_sales_staff.sql`
 
 ## All SQL function names
 

@@ -364,6 +364,40 @@ export default function AttendanceTodayPage() {
               </>
             )}
 
+            {view.nonSales.length > 0 && (
+              <details className={`${ui.surface} ${styles.nonSales}`}>
+                <summary>
+                  Non Sales staff: {view.nonSales.filter(r => r.firstIn).length} punched
+                  {silent ? '' : `, ${view.nonSales.filter(r => !r.firstIn).length} no punch`}
+                </summary>
+                <div className={ui.tableWrap}>
+                  <table className={ui.table}>
+                    <thead>
+                      <tr>
+                        <th scope="col">Machine ID</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">In</th>
+                        <th scope="col">Out</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {view.nonSales.map(row => (
+                        <tr key={row.machineId}>
+                          <td className={ui.nowrap}>{row.machineId}</td>
+                          <td>
+                            {row.name ? <div className={ui.strong}>{row.name}</div> : <span className={ui.sub}>Name not known</span>}
+                            {row.staffType && <div className={ui.sub}>{row.staffType.toLowerCase()}</div>}
+                          </td>
+                          <td className={ui.nowrap}>{row.firstIn ?? '—'}</td>
+                          <td className={ui.nowrap}>{row.lastOut ?? '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            )}
+
             {view.strays.map(stray => (
               <Notice
                 key={stray.machineId}

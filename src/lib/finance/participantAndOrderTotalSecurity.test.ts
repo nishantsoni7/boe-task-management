@@ -1461,6 +1461,12 @@ describe('the applied migrations are frozen', () => {
       // 17:23 IST (no backup: function-only). Read back live: per_set and price_level on all 21 cases, the gate,
       // the submitted-only filter and merged_nos unchanged, still not granted to anon or public.
       '20270925000000_pricing_training_library_set_and_level.sql',
+      // Attendance: names for the Machine IDs of factory and operations staff, who are not BOE One employees
+      // (new table minop_non_sales_staff: Machine ID, name, type, department, active; RLS on with no policy,
+      // nothing granted to anon or authenticated, service role only). No existing table, column, row, policy or
+      // function is changed and the file loads no rows (public repository: the names go straight into production).
+      // NOT applied yet.
+      '20270928000000_minop_non_sales_staff.sql',
     ])
   })
 
@@ -2120,6 +2126,8 @@ describe('the applied migrations are frozen', () => {
       '20270924000000_sales_repeat_enquiry_files.sql',
       // Pricing Training: the taught list says whether a figure is a per-piece selling price (per_set, price_level). APPLIED 7 Dec 2026 17:23 IST.
       '20270925000000_pricing_training_library_set_and_level.sql',
+      // Attendance: Non Sales staff names for Machine IDs (new table minop_non_sales_staff, service role only). NOT applied yet.
+      '20270928000000_minop_non_sales_staff.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
