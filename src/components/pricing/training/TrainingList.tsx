@@ -43,6 +43,7 @@ export function TrainingList() {
           <p className={t.sub}>Teach the price of one product at a time. A case counts once it is submitted, and can be changed and resubmitted at any time.</p>
         </div>
         {a?.create && <div className={t.row}>
+          {a.admin && <Link href="/pricing/training/questions" className="boe-btn boe-btn-secondary">Questions</Link>}
           <Link href="/pricing/training/upload" className="boe-btn boe-btn-secondary"><Upload size={16} aria-hidden /> Upload workings</Link>
           <Link href="/pricing/training/new" className="boe-btn boe-btn-primary"><Plus size={16} aria-hidden /> New case</Link>
         </div>}

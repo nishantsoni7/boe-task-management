@@ -128,7 +128,7 @@ describe('an answer', () => {
   test('"Not needed" and what was answered read back as asked', () => {
     const q = ask(kase(1, [line(1, 'Metal frame', { kind: 'metal' })]), 'frame')
     assert.deepEqual(skipAnswer(q), { value: { q: q.text, skip: true }, facts: null })
-    assert.deepEqual(answered(kase(1, [], { answers: { a: { q: 'Q1', a: '12 kg' }, b: { q: 'Q2', skip: true }, c: 'junk' } })), [{ key: 'a', q: 'Q1', a: '12 kg' }, { key: 'b', q: 'Q2', a: 'Not needed for this product' }])
+    assert.deepEqual(answered(kase(1, [], { answers: { a: { q: 'Q1', a: '12 kg' }, b: { q: 'Q2', skip: true }, c: 'junk' } })), [{ key: 'a', q: 'Q1', a: '12 kg', again: true }, { key: 'b', q: 'Q2', a: 'Not needed for this product', again: true }])
   })
 })
 

@@ -10,7 +10,7 @@ type Supabase = ReturnType<typeof createClient>
 export const TRAINING_BUCKET = 'pricing-training'
 /** Private: a pricing sheet shows costs (20270906000000). */
 export const WORKINGS_BUCKET = 'pricing-workings'
-export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, followers: ['pricing', 'training', 'followers'] as const, standards: ['pricing', 'standards'] as const, standardHistory: ['pricing', 'standards', 'history'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, partsReview: ['pricing', 'training', 'parts-review'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
+export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, followers: ['pricing', 'training', 'followers'] as const, standards: ['pricing', 'standards'] as const, standardHistory: ['pricing', 'standards', 'history'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, partsReview: ['pricing', 'training', 'parts-review'] as const, questions: ['pricing', 'training', 'questions'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
 
 export type Status = 'draft' | 'submitted'
 export type Access = { uid: string; admin: boolean; create: boolean }
@@ -70,8 +70,14 @@ export const tagCase = (s: Supabase, id: string, family: string | null, parts: R
  *  part; nothing else is touched, so the case stays submitted and no price moves. */
 export type AnswerFacts = { size?: { width_in?: number; depth_in?: number; height_in?: number }; rows?: { position: number; element: string; material?: string; part?: string }[] }
 export const answerCase = (s: Supabase, id: string, key: string, value: Record<string, unknown>, facts: AnswerFacts | null = null) => call<null>(() => s.rpc('pricing_training_answer', { p_id: id, p_key: key, p_value: value, p_facts: facts }))
+/** The admin's question list (20270919000000): the six built-in questions with their on/off switch, and his own. */
+export const fetchQuestions = (s: Supabase) => call<import('./ask').Question[]>(() => s.rpc('pricing_training_questions_list'))
+/** Admin only. No key: a new question of his own. A built-in key: only `active` is read. Returns the question's key. */
+export const saveQuestion = (s: Supabase, key: string | null, doc: Partial<Pick<import('./ask').Question, 'family' | 'ask' | 'answer' | 'unit' | 'active'>>) => call<string>(() => s.rpc('pricing_training_question_save', { p_key: key, p_doc: doc }))
+/** Forgets one answer, so its question is asked again. Nothing on the case moves. */
+export const clearAnswer = (s: Supabase, id: string, key: string) => call<null>(() => s.rpc('pricing_training_answer_clear', { p_id: id, p_key: key }))
 
-export const sendMessage =(s: Supabase, id: string, body: string) => call<string>(() => s.rpc('pricing_training_message', { p_id: id, p_body: body }))
+export const sendMessage = (s: Supabase, id: string, body: string) => call<string>(() => s.rpc('pricing_training_message', { p_id: id, p_body: body }))
 
 export const photoUrl = (s: Supabase, path: string) => s.storage.from(TRAINING_BUCKET).getPublicUrl(path).data.publicUrl
 

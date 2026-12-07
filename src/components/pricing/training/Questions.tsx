@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { createClient } from '@/lib/supabase/client'
 import { formatINR } from '@/lib/currency'
-import { answerCase, fetchCase, fetchPartRates, fetchPartsReview, fetchWoods, photoUrl, trainingKeys, type TrainingError } from '@/lib/pricing/training/api'
+import { answerCase, clearAnswer, fetchCase, fetchPartRates, fetchPartsReview, fetchQuestions, fetchWoods, photoUrl, trainingKeys, type TrainingError } from '@/lib/pricing/training/api'
 import { DIM_LABEL, answered, buildAnswer, caneWorked, changeCane, skipAnswer, waiting, type Ask, type Built, type CaneWorked, type Typed } from '@/lib/pricing/training/ask'
 import type { ReviewCase } from '@/lib/pricing/training/parts'
 import t from './training.module.css'
@@ -24,6 +24,8 @@ export function Questions({ caseId, client }: { caseId?: string; client?: Return
   const review = useQuery({ queryKey: trainingKeys.partsReview, queryFn: () => fetchPartsReview(supabase), retry: false })
   const rates = useQuery({ queryKey: trainingKeys.partRates, queryFn: () => fetchPartRates(supabase), retry: false })
   const woods = useQuery({ queryKey: trainingKeys.woods, queryFn: () => fetchWoods(supabase), retry: false })
+  // The admin's list: which built-in questions are off, and his own. Before 20270919000000 is applied it fails: every built-in is then asked.
+  const setup = useQuery({ queryKey: trainingKeys.questions, queryFn: () => fetchQuestions(supabase), retry: false })
   const [open, setOpen] = useState(!!caseId)
   // What is being typed, by `${case id}:${question key}`.
   const [typed, setTyped] = useState<Record<string, Typed>>({})
@@ -31,7 +33,7 @@ export function Questions({ caseId, client }: { caseId?: string; client?: Return
   const [busy, setBusy] = useState('')
   const [error, setError] = useState<{ id: string; text: string } | null>(null)
   const [notice, setNotice] = useState('')
-  const all = useMemo(() => waiting(review.data ?? []), [review.data])
+  const all = useMemo(() => waiting(review.data ?? [], setup.data ?? []), [review.data, setup.data])
   const list = caseId ? all.filter(x => x.c.id === caseId) : all
   const mine = caseId ? (review.data ?? []).find(c => c.id === caseId) : undefined
   const done = mine ? answered(mine) : []
@@ -91,6 +93,8 @@ export function Questions({ caseId, client }: { caseId?: string; client?: Return
           {q.type === 'wood' && <>{box(id, 'text', 'The wood', true, 'training-ask-woods')}</>}
           {q.type === 'what' && <>{(q.chips ?? []).map(chip => <button key={chip} type="button" className={t.chip} disabled={off} onClick={() => keep(id, c, q, buildAnswer(q, { text: chip }))}>{chip}</button>)}{box(id, 'text', q.chips?.length ? 'Something else' : 'What it covers', true)}</>}
           {q.type === 'pct' && box(id, 'text', 'The reason', true)}
+          {q.type === 'own' && (q.chips ? q.chips.map(chip => <button key={chip} type="button" className={t.chip} disabled={off} onClick={() => keep(id, c, q, buildAnswer(q, { text: chip }))}>{chip}</button>)
+            : q.own?.answer === 'number' ? <>{box(id, 'text', 'Number')}{q.own.unit && <span className={t.muted}>{q.own.unit}</span>}</> : box(id, 'text', 'Your answer', true))}
         </div>
         {w && <div className="boe-callout boe-callout-info" role="status"><div>
           <span className="boe-callout-title">{w.sqft} sq ft × {formatINR(Number(caneRate))} from Rates = {formatINR(w.rowAfter)}. This product has {formatINR(w.rowBefore)}.</span>
@@ -104,7 +108,7 @@ export function Questions({ caseId, client }: { caseId?: string; client?: Return
         {!w && <div className={t.row}>
           {q.type === 'cane'
             ? <button type="button" className="boe-btn boe-btn-primary" disabled={off} onClick={() => void workCane(id, c, q)}>{busy === id ? 'Working…' : caneRate === null ? 'Save answer' : 'Work it out'}</button>
-            : <button type="button" className="boe-btn boe-btn-primary" disabled={off} onClick={() => keep(id, c, q, buildAnswer(q, v))}>{busy === id ? 'Saving…' : 'Save answer'}</button>}
+            : !(q.type === 'own' && q.chips) && <button type="button" className="boe-btn boe-btn-primary" disabled={off} onClick={() => keep(id, c, q, buildAnswer(q, v))}>{busy === id ? 'Saving…' : 'Save answer'}</button>}
           <button type="button" className="boe-btn boe-btn-secondary" disabled={off} onClick={() => keep(id, c, q, skipAnswer(q))}>Not needed for this product</button>
         </div>}
       </div>
@@ -137,7 +141,10 @@ export function Questions({ caseId, client }: { caseId?: string; client?: Return
         ))}
         {done.length > 0 && <div className={t.oldCase}>
           <div className={t.muted}>Already answered</div>
-          {done.map(d => <div key={d.key} style={{ fontSize: 13.5 }}>{d.q} <b>{d.a}</b></div>)}
+          {done.map(d => <div key={d.key} className={t.row} style={{ fontSize: 13.5 }}><span>{d.q} <b>{d.a}</b></span>
+            {/* A typed size, wood or material is on the product now and is changed there, so those have no button. */}
+            {error?.id === `${mine?.id}:${d.key}` && <span className="boe-callout boe-callout-error" role="alert">{error.text}</span>}
+            {d.again && mine && <button type="button" className="boe-btn boe-btn-secondary" disabled={busy !== ''} aria-label={`Ask again: ${d.q}`} onClick={() => void run(`${mine.id}:${d.key}`, mine, async () => { await clearAnswer(supabase, mine.id, d.key); return 'That answer is forgotten. The question is asked again.' })}>Ask again</button>}</div>)}
         </div>}
       </>}
     </section>
