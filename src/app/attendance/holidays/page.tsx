@@ -33,6 +33,8 @@ export default function HolidaysPage() {
   const [error, setError]       = useState<string | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [okMsg, setOkMsg]       = useState<string | null>(null)
+  // Payroll for the holiday's month was already generated (said by the API).
+  const [warnMsg, setWarnMsg]   = useState<string | null>(null)
 
   const [newDate, setNewDate] = useState('')
   const [newName, setNewName] = useState('')
@@ -106,6 +108,7 @@ export default function HolidaysPage() {
   const startEdit = (h: Holiday) => {
     setError(null)
     setOkMsg(null)
+    setWarnMsg(null)
     setEditingId(h.id)
     setNewDate(h.holiday_date)
     setNewName(h.holiday_name)
@@ -121,6 +124,7 @@ export default function HolidaysPage() {
     setSaving(true)
     setError(null)
     setOkMsg(null)
+    setWarnMsg(null)
     const { data: { session } } = await supabase.auth.getSession()
     if (!session) return
 
@@ -140,6 +144,7 @@ export default function HolidaysPage() {
       setHolidays(prev => [json.holiday, ...prev.filter(h => h.id !== json.holiday.id)]
         .sort((a, b) => b.holiday_date.localeCompare(a.holiday_date)))
       setOkMsg(`${editingId ? 'Saved' : 'Added'} “${newName.trim()}”.`)
+      setWarnMsg(json.warning ?? null)
       resetForm()
     } else {
       setError(json.error ?? (editingId ? 'Failed to save the holiday' : 'Failed to add holiday'))
@@ -151,6 +156,7 @@ export default function HolidaysPage() {
     if (!confirm(`Delete holiday "${name}"? This cannot be undone.`)) return
     setError(null)
     setOkMsg(null)
+    setWarnMsg(null)
     const { data: { session } } = await supabase.auth.getSession()
     if (!session) return
 
@@ -159,6 +165,8 @@ export default function HolidaysPage() {
       headers: { Authorization: `Bearer ${session.access_token}` },
     })
     if (res.ok) {
+      const json = await res.json().catch(() => ({}))
+      setWarnMsg(json.warning ?? null)
       setHolidays(prev => prev.filter(h => h.id !== id))
       if (id === editingId) resetForm()
       setOkMsg(`Deleted “${name}”.`)
@@ -239,6 +247,7 @@ export default function HolidaysPage() {
           </Notice>
         )}
         {okMsg && <Notice kind="success">{okMsg}</Notice>}
+        {warnMsg && <Notice kind="warning">{warnMsg}</Notice>}
 
         {/* ── Add Holiday Form ── */}
         <section
