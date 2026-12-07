@@ -169,6 +169,31 @@ describe('a row that follows a Rates entry is worked at today\'s rate', () => {
     const r = followRates(rows, book)
     assert.deepEqual(r.lines, rows); assert.deepEqual(r.changes, [])
   })
+  test('your overhead and margin follow Rates by their kind alone, when the list asks (7 Dec 2026)', () => {
+    const b = { oh: 25, mg: 30, cane: 380 }
+    const rows = [pct({ pct: '20' }), pct({ pct: '20', kind: 'margin', element: 'Margin' })]
+    // A quotation's taught price does NOT ask, so a percentage someone typed on purpose stays as taught.
+    assert.deepEqual(followRates(rows, b).changes, [])
+    const on = followRates(rows, b, { impliedPercents: true })
+    assert.deepEqual(on.changes, [
+      { key: 'oh', element: 'Overhead', was: 20, now: 25, percent: true },
+      { key: 'mg', element: 'Margin', was: 20, now: 30, percent: true },
+    ], 'the key is recorded, so the list can ask when that rate was last saved')
+    assert.deepEqual(on.lines.map(l => (l.calc?.type === 'percent' ? l.calc.pct : null)), ['25', '30'])
+    assert.equal(on.lines[0].rate_key, '', 'a link nobody asked for is never written onto the row')
+  })
+  test('nothing else is implied: another kind of percentage, a picked key, a quantity x rate row', () => {
+    const b = { oh: 25, cane: 380 }
+    // A percentage of another kind means nothing in Rates.
+    assert.deepEqual(followRates([pct({ pct: '20', kind: 'other', element: 'Packing' })], b, { impliedPercents: true }).changes, [])
+    // A row that was linked by hand keeps following what it was told to.
+    assert.deepEqual(followRates([pct({ pct: '20', rate_key: 'cane' })], b, { impliedPercents: true }).changes,
+      [{ key: 'cane', element: 'Overhead', was: 20, now: 380, percent: true }])
+    // A quantity x rate row is never implied: nothing on it says which rate it is.
+    assert.deepEqual(followRates([plain({ element: 'Finish', quantity: '1', rate: '450' })], b, { impliedPercents: true }).changes, [])
+    // Already at the figure Rates gives today, so there is nothing to report.
+    assert.deepEqual(followRates([pct({ pct: '25' })], b, { impliedPercents: true }).changes, [])
+  })
   test('a row already at today\'s rate is not a change', () => {
     const r = followRates([plain({ element: 'Cane weaving', quantity: '1.5', rate: '380', rate_key: 'cane' })], book)
     assert.deepEqual(r.changes, [])

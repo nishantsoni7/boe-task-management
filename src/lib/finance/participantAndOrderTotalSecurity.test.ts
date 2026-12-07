@@ -1461,6 +1461,16 @@ describe('the applied migrations are frozen', () => {
       // 17:23 IST (no backup: function-only). Read back live: per_set and price_level on all 21 cases, the gate,
       // the submitted-only filter and merged_nos unchanged, still not granted to anon or public.
       '20270925000000_pricing_training_library_set_and_level.sql',
+      // Pricing > Rates: the "behind Rates" list stops hiding the products whose overhead and margin are the
+      // owner's own percentages (pricing_training_followers re-created, same gate, same submitted-only filter,
+      // same columns, rows, order, limit and grants; its exists clause also matches a 'percent' row of kind
+      // overhead or margin). Measured live 7 Dec 2026: 4 of 143 rows carried a rate_key, so a percentage change
+      // could list 2 of 21 products; it now lists 21. One function body, no table, column, row, policy or grant
+      // changed. Rehearsed in a rolled-back transaction with a negative control, then APPLIED to the live
+      // database on 7 Dec 2026 at 23:38 IST (no backup: function-only). Read back live: the list returns 21
+      // products where it returned 2, every one submitted and with its rows, gate / submitted-only filter /
+      // rates_checked_at / limit 200 unchanged, still not granted to anon or public.
+      '20270926000000_pricing_training_followers_percents.sql',
       // Expenses: the payment mode says which pocket paid. The two CHECKs that list an expense's modes
       // (expenses.payment_mode, expense_drafts.parsed_payment_mode) learn hdfc and hdfc_sec; the five retired
       // values stay storable and no row is rewritten. Rehearsed in an aborted transaction, backed up, then APPLIED to
@@ -2132,6 +2142,8 @@ describe('the applied migrations are frozen', () => {
       '20270924000000_sales_repeat_enquiry_files.sql',
       // Pricing Training: the taught list says whether a figure is a per-piece selling price (per_set, price_level). APPLIED 7 Dec 2026 17:23 IST.
       '20270925000000_pricing_training_library_set_and_level.sql',
+      // Pricing > Rates: the behind-Rates list also sees a case whose overhead or margin is the owner's percentage. APPLIED 7 Dec 2026 23:38 IST.
+      '20270926000000_pricing_training_followers_percents.sql',
       // Expenses: payment mode CHECKs learn hdfc and hdfc_sec; retired values stay storable. APPLIED 7 Dec 2026 23:37 IST.
       '20270927000000_expense_payment_modes_hdfc.sql',
       // Attendance: Non Sales staff names for Machine IDs (new table minop_non_sales_staff, service role only). APPLIED 7 Dec 2026 23:53 IST.

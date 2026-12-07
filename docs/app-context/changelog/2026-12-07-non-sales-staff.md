@@ -23,6 +23,8 @@ It was rehearsed together with the load inside a transaction that was rolled bac
 
 The same day, the Emp code of the 11 sales, design and partner accounts already linked to a Machine ID was set to the code in the staff sheet (for example BOE-017 became 129). The owner's own code stays TEST-001, because his permanent order-approval right is tied to it. The old machine's Excel codes are unchanged.
 
+On 8 Dec, three more were set the same way: Rahul Soni 190 (he had no code), Aditya 289 and Ajaypal 264. The payroll download "Salary Sheet as per ERP" reads the Emp code at the moment of download, so its Employee Code column now carries the number-only code for everyone on payroll, for any month.
+
 **Not built**
 
 Adding or editing a Non Sales person on screen, uploading a new staff sheet, and a month view per person. A new joiner shows as "Name not known" until the list is reloaded.
