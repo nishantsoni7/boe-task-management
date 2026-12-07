@@ -198,6 +198,7 @@ describe('the duplicate warning', () => {
   test('repeat enquiry is offered only where the screen can record one', () => {
     assert.ok(!renderToStaticMarkup(<DupCallout lead={held} />).includes('repeat enquiry'))
     assert.ok(renderToStaticMarkup(<DupCallout lead={held} onRepeat={async () => {}} />).includes('Same customer: record a repeat enquiry'))
+    assert.ok(renderToStaticMarkup(<DupCallout lead={held} onRepeat={async () => {}} files={3} />).includes('record a repeat enquiry with 3 files'))
   })
 
   test('a lead nobody holds yet says so', () => {

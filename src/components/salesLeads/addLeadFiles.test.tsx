@@ -54,6 +54,33 @@ describe('the migration', () => {
   })
 })
 
+describe('the repeat enquiry migration', () => {
+  const rsql = read('supabase/migrations/20270924000000_sales_repeat_enquiry_files.sql')
+  const rcode = rsql.split('\n').filter(l => !l.trimStart().startsWith('--')).join('\n')
+
+  test('it changes no table, column, policy or row', () => {
+    assert.ok(!/\balter table\b|\bdrop table\b|\bcreate table\b|\bcreate policy\b|\bdrop policy\b|\bupdate public\.|\bdelete from\b|\binsert into public\.sales_leads\b/i.test(rcode))
+  })
+
+  test('the upload rule keeps both earlier ways in and adds whoever recorded a repeat enquiry, for 30 minutes', () => {
+    const fn = /create or replace function public\.sales_lead_files_can_write[\s\S]*?\$\$;/.exec(rcode)?.[0] ?? ''
+    for (const kept of ['l.assigned_to = auth.uid()', "resolve_permission(auth.uid(), 'sales', 'assign')", "or (l.created_by = auth.uid() and l.created_at > now() - interval '30 minutes')"]) {
+      assert.ok(fn.includes(kept), kept)
+    }
+    assert.ok(fn.includes("e.kind = 'enquired_again' and e.actor = auth.uid() and e.at > now() - interval '30 minutes'"))
+  })
+
+  test('the files go on one entry that names the repeat enquiry, and the lead is not touched', () => {
+    const fn = /create or replace function public\.add_sales_lead_enquiry_files[\s\S]*?\$\$;/.exec(rcode)?.[0] ?? ''
+    assert.ok(fn.includes("public.sales_leads_require('create')"))
+    assert.ok(fn.includes("e.kind = 'enquired_again' and e.actor = v_uid"))
+    assert.ok(fn.includes("else 'Photos and files from the repeat enquiry.' end"))
+    assert.ok(!fn.includes('sales_lead_record('))
+    assert.ok(fn.includes("o.owner_id = auth.uid()::text"))
+    assert.ok(fn.includes(`) > ${LEAD_FILES_MAX} then raise exception 'SALES_INVALID: Attach up to ${LEAD_FILES_MAX} files to an enquiry.'`))
+  })
+})
+
 describe('the screen', () => {
   const add = read('src/components/salesLeads/AddLeadScreen.tsx')
   const files = read('src/components/salesLeads/AddLeadFiles.tsx')
@@ -77,7 +104,15 @@ describe('the screen', () => {
     assert.ok(files.includes("document.addEventListener('paste', paste)"))
     assert.ok(files.includes("(data?.types ?? []).includes('text/plain')) return"), 'text pasted into a box stays text')
     assert.ok(files.includes('type="file" multiple hidden accept={LEAD_FILE_ACCEPT}'))
-    assert.ok(add.includes('usePageFiles(files.add, ready && canCreate && !after && !saving)'))
+    assert.ok(add.includes('usePageFiles(files.add, ready && canCreate && !after && !saving && !repeating)'))
+  })
+
+  test('a repeat enquiry takes the queued files to the lead it is recorded on, and a retry does not record it twice', () => {
+    const fn = add.slice(add.indexOf('async function repeatEnquiry('), add.indexOf('const missing: string[]'))
+    assert.ok(fn.includes('if (!repeated.current.has(lead.id))') && fn.includes('repeated.current.add(lead.id)'))
+    assert.ok(fn.indexOf('await recordEnquiry(') < fn.indexOf('await files.upload(lead.id)'))
+    assert.ok(fn.indexOf('await files.upload(lead.id)') < fn.indexOf('await files.attach(lead.id)'))
+    assert.ok(add.includes('locked={saving || after !== null || repeating}'))
   })
 
   test('two columns on a laptop, one below 900 px', () => {
