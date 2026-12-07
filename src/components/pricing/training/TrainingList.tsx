@@ -12,6 +12,7 @@ import { formatINR } from '@/lib/currency'
 import { shortDate, statusLabel } from '@/lib/pricing/training/doc'
 import { fetchAccess, fetchCases, photoUrl, trainingKeys, type CaseRow, type TrainingError } from '@/lib/pricing/training/api'
 import { PartsReview } from './PartsReview'
+import { Questions } from './Questions'
 import t from './training.module.css'
 
 type Filter = 'all' | 'draft' | 'changed' | 'submitted'
@@ -51,6 +52,7 @@ export function TrainingList() {
       {a && !a.create && <div className="boe-callout boe-callout-info">You can read the cases. To teach or change them, ask an admin for Create on Pricing.</div>}
 
       {a?.create && <PartsReview />}
+      {a?.create && <Questions />}
 
       {list.isSuccess && <>
         <div className={t.chips} role="group" aria-label="Filter cases">

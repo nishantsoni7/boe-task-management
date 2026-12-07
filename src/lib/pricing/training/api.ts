@@ -66,8 +66,12 @@ export const submitCase = (s: Supabase, id: string) => call<null>(() => s.rpc('p
 export const fetchPartsReview = (s: Supabase) => call<import('./parts').ReviewCase[]>(() => s.rpc('pricing_training_parts_review'))
 /** Sets a case's kind (null: leave it) and its rows' parts by position, and nothing else: the case stays submitted and no price moves. */
 export const tagCase = (s: Supabase, id: string, family: string | null, parts: Record<number, string>) => call<null>(() => s.rpc('pricing_training_tag', { p_id: id, p_family: family, p_parts: parts }))
+/** Keeps the answer to one question about a case (20270918000000). `facts` may fill a blank size, a row's blank material or a row's
+ *  part; nothing else is touched, so the case stays submitted and no price moves. */
+export type AnswerFacts = { size?: { width_in?: number; depth_in?: number; height_in?: number }; rows?: { position: number; element: string; material?: string; part?: string }[] }
+export const answerCase = (s: Supabase, id: string, key: string, value: Record<string, unknown>, facts: AnswerFacts | null = null) => call<null>(() => s.rpc('pricing_training_answer', { p_id: id, p_key: key, p_value: value, p_facts: facts }))
 
-export const sendMessage = (s: Supabase, id: string, body: string) => call<string>(() => s.rpc('pricing_training_message', { p_id: id, p_body: body }))
+export const sendMessage =(s: Supabase, id: string, body: string) => call<string>(() => s.rpc('pricing_training_message', { p_id: id, p_body: body }))
 
 export const photoUrl = (s: Supabase, path: string) => s.storage.from(TRAINING_BUCKET).getPublicUrl(path).data.publicUrl
 
