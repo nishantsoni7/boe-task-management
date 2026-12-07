@@ -39,10 +39,15 @@ describe('what a case comes to at today\'s rates', () => {
     assert.equal(w.after, 4966.25)
     assert.deepEqual(w.changes.map(c => [c.element, c.was, c.now, c.percent]), [['Overhead', 20, 25, true]])
   })
-  test('rows that follow nothing never move, whatever the rates say', () => {
+  test('rows that follow nothing never move, except your own percentages (7 Dec 2026)', () => {
     const typed = follower({ lines: CHAIR3.map(l => ({ ...l, rate_key: null })) })
-    const w = followNow(typed, { cane: 380, oh: 25, polish: 999 })
+    // Cane and polish are not this case's business: no row on it says it follows either.
+    const w = followNow(typed, { cane: 380, polish: 999 })
     assert.equal(w.after, w.before); assert.deepEqual(w.changes, [])
+    // An Overhead row IS the owner's overhead, by its kind, so the list may say the case is behind it.
+    const withPct = followNow(typed, { cane: 380, oh: 25, polish: 999 })
+    assert.deepEqual(withPct.changes.map(changeText), ['Overhead 20% → 25%'])
+    assert.equal(withPct.before, 4795); assert.equal(withPct.after, 4966.25)
   })
 })
 
@@ -62,7 +67,19 @@ describe('a case is behind Rates, or it is not', () => {
     assert.equal(again.after, 4795 + Math.round(1.5 * 50 * 1.4 * 100) / 100)              // 1.5 sq ft x 50 more, then 40% on the cost
     assert.deepEqual(again.changes.map(changeText), ['Cane weaving ₹350 → ₹400'])
   })
-  test('a case with no rate it follows is never listed', () => {
+  test('but YOUR percentage changing lists it, with nothing tagged (7 Dec 2026)', () => {
+    // On the live database 37 of the 41 overhead and margin rows were never linked to a Rates entry, so a change
+    // to the owner's percentages reached 2 of 21 products. An Overhead row IS the overhead, by its kind.
+    const untagged = follower({ lines: CHAIR3.map(l => ({ ...l, rate_key: null })) })
+    const rates = RATES_OLD.map(r => (r.key === 'oh' ? { ...r, rate: 25, updated_at: day(5) } : r))
+    const b = behindRates(untagged, rates)!
+    assert.deepEqual(b.changes.map(changeText), ['Overhead 20% → 25%'])
+    assert.equal(b.before, 4795); assert.equal(b.after, 4966.25)
+    // Keep as taught still silences it until that percentage moves again.
+    assert.equal(behindRates({ ...untagged, rates_checked_at: day(6) }, rates), null)
+    assert.ok(behindRates({ ...untagged, rates_checked_at: day(6) }, rates.map(r => (r.key === 'oh' ? { ...r, rate: 30, updated_at: day(8) } : r))))
+  })
+  test('a case with no rate it follows is not listed for a rate it does not use', () => {
     assert.equal(behindRates(follower({ lines: CHAIR3.map(l => ({ ...l, rate_key: null })) }), withCane(380, day(5))), null)
   })
   test('what it says reads as the owner writes it', () => {
