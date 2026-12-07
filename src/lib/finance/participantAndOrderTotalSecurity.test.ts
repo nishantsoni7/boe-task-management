@@ -1479,7 +1479,8 @@ describe('the applied migrations are frozen', () => {
       '20270927000000_expense_payment_modes_hdfc.sql',
       // Expenses: category clean-up. Renames Software Susbcription, moves 19 live expenses to the category they belong
       // in (category_id only), retires Maintenance and Repairing. Data only, no row deleted. Rehearsed in an aborted
-      // transaction, then backed up and applied: see the changelog for the date.
+      // transaction, then backed up and APPLIED to the live database on 8 Dec 2026 at 00:15 IST. Read back live: 63 live
+      // expenses and 274,790.58 unchanged, every moved expense under its new category, the two categories retired.
       '20270929000000_expense_category_cleanup.sql',
     ])
   })
@@ -2144,7 +2145,7 @@ describe('the applied migrations are frozen', () => {
       '20270926000000_pricing_training_followers_percents.sql',
       // Expenses: payment mode CHECKs learn hdfc and hdfc_sec; retired values stay storable. APPLIED 7 Dec 2026 23:37 IST.
       '20270927000000_expense_payment_modes_hdfc.sql',
-      // Expenses: category clean-up (rename, 19 moves, two categories retired). Data only.
+      // Expenses: category clean-up (rename, 19 moves, two categories retired). Data only. APPLIED 8 Dec 2026 00:15 IST.
       '20270929000000_expense_category_cleanup.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been

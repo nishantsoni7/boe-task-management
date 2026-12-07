@@ -24,6 +24,8 @@ Migration `20270929000000_expense_category_cleanup.sql`. It changes rows only: n
 
 It was rehearsed on the live database in a transaction that was thrown away: 19 moved, 63 live expenses and ₹2,74,790.58 before and after, and a fingerprint of every other expense column identical. Afterwards the live database was unchanged.
 
+A fresh backup was taken and verified, then it was **applied on 8 Dec 2026 at 12:15 am IST**. Read back live: the same 63 live expenses and ₹2,74,790.58, the same fingerprint of every other expense column, every moved expense under its new category, and "Maintenance" and "Repairing" retired. It was applied with `db query --file` and recorded with `migration repair --status applied 20270929000000`, because `db push` refuses while another open pull request's migration (20270928000000) is on the live database but not on this branch.
+
 To undo it, move the 19 expenses back by the same four keys; the migration file lists each one with its old and new category.
 
 **Not done**
