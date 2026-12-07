@@ -12,6 +12,9 @@ export type Group = (typeof GROUPS)[number]
 export const GROUP_LABEL: Record<Group, string> = { ...PART_LABEL, structure: 'Wooden structure', metal: 'Metal frame', overhead: 'Overhead', margin: 'Margin' }
 export const isGroup = (v: unknown): v is Group => (GROUPS as readonly unknown[]).includes(v)
 
+/** A metal frame, by its kind or its words. */
+export const isFrame = (l: ReviewLine): boolean => l.kind === 'metal' || /metal frame|ms frame|iron frame|metal structure/.test(`${l.element} ${l.material ?? ''}`.toLowerCase())
+
 /** The group a row is in. `guess`: a row nobody has named counts by its words; used when asking, never when learning. */
 export function groupOf(l: ReviewLine, guess = false): Group | null {
   if (isPart(l.part)) return l.part
