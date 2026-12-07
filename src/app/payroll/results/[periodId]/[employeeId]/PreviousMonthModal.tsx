@@ -1,12 +1,15 @@
 'use client'
 
-// Last month's salary for the same employee, opened over the payslip the admin
-// is reviewing, so the employee's "something is pending from last month" can be
-// checked without leaving the page.
+// Last month's salary for the same employee, opened over the payslip being read,
+// so "something is pending from last month" can be checked without leaving the
+// page. Two readers share it: the admin (given an `employeeId`) and the employee
+// looking at their own payslip (no `employeeId`).
 //
-// Read-only. It asks the SAME endpoint the payslip page uses for that month, so
-// every figure here is the one that month's own page shows; nothing is worked
-// out in the browser except the one-sentence verdict (previousMonth.ts).
+// Read-only. It asks the SAME endpoint that reader's payslip page uses for that
+// month, so every figure here is the one that month's own page shows; nothing is
+// worked out in the browser except the one-sentence verdict (previousMonth.ts).
+// The employee's endpoint takes the person from the sign-in token and has no
+// employee parameter, so this cannot be pointed at anyone else's salary.
 
 import { useEffect, useState } from 'react'
 import { AppLink } from '@/components/ui/AppLink'
@@ -35,7 +38,8 @@ export function PreviousMonthModal({
   previous, employeeId, employeeName, token, currentLabel, carriedForward, onClose,
 }: {
   previous: { id: string; payroll_month: number; payroll_year: number }
-  employeeId: string
+  /** The admin's reader names the employee. Absent: the employee's own payslip. */
+  employeeId?: string
   employeeName: string
   token: string
   /** The month of the payslip underneath, for the verdict sentence. */
@@ -52,13 +56,15 @@ export function PreviousMonthModal({
     const run = async () => {
       try {
         const res = await fetch(
-          `/api/payroll/results/detail?period_id=${previous.id}&employee_id=${employeeId}`,
+          employeeId
+            ? `/api/payroll/results/detail?period_id=${previous.id}&employee_id=${employeeId}`
+            : `/api/payroll/my-result?period_id=${previous.id}`,
           { headers: { authorization: `Bearer ${token}` } },
         )
         const json = await res.json()
         if (cancelled) return
         if (res.status === 404) {
-          setLoaded({ status: 'error', message: `${employeeName} has no payslip in ${label}.` })
+          setLoaded({ status: 'error', message: `${employeeId ? employeeName : 'You'} ${employeeId ? 'has' : 'have'} no payslip in ${label}.` })
         } else if (!res.ok) {
           setLoaded({ status: 'error', message: `${label} could not be loaded. Close this and try again.` })
         } else {
@@ -81,8 +87,8 @@ export function PreviousMonthModal({
     : null
 
   const subtitle = [
-    employeeName,
-    data?.result.employee_code,
+    employeeId ? employeeName : null,
+    employeeId ? data?.result.employee_code : null,
     data ? PERIOD_STATUS[data.period.status] : null,
   ].filter(Boolean).join(' · ')
 
@@ -97,7 +103,7 @@ export function PreviousMonthModal({
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           {data && (
             <AppLink
-              href={`/payroll/results/${previous.id}/${employeeId}`}
+              href={employeeId ? `/payroll/results/${previous.id}/${employeeId}` : `/my-payroll/${previous.id}`}
               onClick={onClose}
               className="boe-btn boe-btn-ghost"
               style={{ padding: '8px 18px', fontSize: 13 }}
