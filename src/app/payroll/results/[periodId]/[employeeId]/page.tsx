@@ -39,6 +39,7 @@ import {
   type TabKey,
 } from './PayrollDetailView'
 import { CarryForwardModal, PaymentModal } from './SettlementModal'
+import { PreviousMonthModal } from './PreviousMonthModal'
 import phone from '../../payrollResultsPhone.module.css'
 
 // ─── Busy overlay ─────────────────────────────────────────────────────────────
@@ -151,6 +152,9 @@ export default function PayrollResultDetailPage() {
   const [paymentOpen,       setPaymentOpen]       = useState(false)
   const [settlementSaving,  setSettlementSaving]  = useState(false)
   const [settlementError,   setSettlementError]   = useState<string | null>(null)
+
+  // Last month's salary for the same employee, read-only, over this page.
+  const [previousMonthOpen, setPreviousMonthOpen] = useState(false)
 
   // Guards against a second mutation from a repeated click. Refs, not state,
   // because two clicks in one tick both read the pre-update state value.
@@ -488,6 +492,7 @@ export default function PayrollResultDetailPage() {
           // live — it is false on a locked period, and the API refuses anyway.
           onEditCarryForward={() => { setSettlementError(null); setCarryForwardOpen(true) }}
           onEditPayment={() => { setSettlementError(null); setPaymentOpen(true) }}
+          onViewPreviousMonth={() => setPreviousMonthOpen(true)}
           issuePanel={objection && (
             <ObjectionReviewPanel
               objection={objection}
@@ -563,6 +568,18 @@ export default function PayrollResultDetailPage() {
           error={settlementError}
           onSubmit={payload => saveSettlement('payment', payload)}
           onClose={() => { setPaymentOpen(false); setSettlementError(null) }}
+        />
+      )}
+
+      {previousMonthOpen && result && data?.previous_period && (
+        <PreviousMonthModal
+          previous={data.previous_period}
+          employeeId={employeeId}
+          employeeName={result.employee_name}
+          token={token}
+          currentLabel={periodLabel(data.period.payroll_month, data.period.payroll_year)}
+          carriedForward={data.settlement?.figures.carry_forward ?? null}
+          onClose={() => setPreviousMonthOpen(false)}
         />
       )}
 

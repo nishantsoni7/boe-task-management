@@ -210,6 +210,8 @@ export type SettlementPayload = {
 
 export type DetailPayload = {
   period: PeriodMeta
+  /** The month before this one in the payroll sequence. Null for the first month. */
+  previous_period?: { id: string; payroll_month: number; payroll_year: number } | null
   can_edit: boolean
   edit_blocked: string | null
   result: DetailResult
@@ -1465,7 +1467,10 @@ const card: React.CSSProperties = {
 export function PayrollDetailWorkspace({
   result, data, tab, onSelectTab, corrections, correctableDates,
   canEdit, onEdit, onExplain, onEditCarryForward, onEditPayment, onRedeem, notices, issuePanel, creditsPanel,
+  onViewPreviousMonth,
 }: {
+  /** Opens last month's salary. Admin only: absent for the employee, like onEdit. */
+  onViewPreviousMonth?: () => void
   result: DetailResult
   data: DetailPayload
   tab: TabKey
@@ -1538,6 +1543,19 @@ export function PayrollDetailWorkspace({
             )}
           </div>
         </div>
+
+        {/* The auto margin keeps it beside the name instead of floating in the
+            middle of the card between the two groups. */}
+        {onViewPreviousMonth && data.previous_period && (
+          <button
+            type="button"
+            onClick={onViewPreviousMonth}
+            className="boe-btn boe-btn-ghost"
+            style={{ padding: '5px 12px', fontSize: 12.5, whiteSpace: 'nowrap', marginRight: 'auto' }}
+          >
+            Last month · {periodLabel(data.previous_period.payroll_month, data.previous_period.payroll_year)}
+          </button>
+        )}
 
         <div className="payroll-identity-meta">
           <MetaField label="Payroll Month">

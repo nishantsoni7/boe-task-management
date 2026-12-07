@@ -41,7 +41,7 @@ import {
   closingBalanceSentence,
   type SettlementCreditInput,
 } from '@/lib/payroll/settlement'
-import { fetchSettlement, type SettlementRow } from '@/lib/payroll/settlementStore'
+import { fetchSettlement, fetchPrecedingPeriod, type SettlementRow, type PeriodRef } from '@/lib/payroll/settlementStore'
 import { fetchPayslipReviewCredits } from '@/lib/payroll/reviewCreditsStore'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -288,7 +288,7 @@ export async function buildResultDetailPayload(
 
   const u = result.users as unknown as { full_name: string; employee_code: string | null } | null
 
-  const [dayView, creditsBlock, reviewCredits] = await Promise.all([
+  const [dayView, creditsBlock, reviewCredits, previousPeriod] = await Promise.all([
     buildDayView(svc, {
       employeeId,
       month: period.payroll_month,
@@ -320,6 +320,12 @@ export async function buildResultDetailPayload(
       console.error('[payroll/detail] review credits unavailable:', e)
       return null
     }),
+    // The month before this one in the payroll sequence, the same one the
+    // carry-forward reads, so the page can offer "Last month". Display only.
+    fetchPrecedingPeriod(svc, period.payroll_month, period.payroll_year).catch((e: unknown) => {
+      console.error('[payroll/detail] previous period unavailable:', e)
+      return null as PeriodRef | null
+    }),
   ])
 
   return {
@@ -332,6 +338,7 @@ export async function buildResultDetailPayload(
         status:        period.status,
         locked_at:     period.locked_at ?? null,
       },
+      previous_period: previousPeriod,
       can_edit:     canEdit,
       edit_blocked: editBlocked,
       can_redeem:   canRedeem && period.status !== 'locked',
