@@ -122,13 +122,18 @@ test('the notification type is added by its own migration, before the feed filte
   assert.match(read('src/lib/notifications.ts'), /'attendance_machine_stopped',/)
 })
 
-test('an Excel upload cannot overwrite a month the machine supplies', () => {
+test('an Excel upload joins a day the machine saved instead of overwriting it', () => {
   for (const path of ['src/app/api/attendance/import/route.ts', 'src/app/api/attendance/preview/route.ts']) {
     const source = read(path)
-    const refusal = source.indexOf('isMachineMonth(blocks[0].year, blocks[0].month)')
-    assert.ok(refusal > 0, path)
-    assert.ok(refusal < source.indexOf('resolveEmployeeMapping({'), `${path} refuses before anything else happens`)
+    // The stored row's `source` is read, and the join runs before the comparison
+    // that decides what is written.
+    assert.match(source, /punch_direction_source, source'\)/, path)
+    const join = source.indexOf('joinUploadWithMachineDay(')
+    assert.ok(join > 0 && join < source.lastIndexOf('attendanceRowChange('), `${path} joins before it compares`)
+    assert.doesNotMatch(source, /isMachineMonth/, `${path} no longer refuses a machine month`)
   }
+  // The import never writes `source`, so a joined day stays marked as the machine's.
+  assert.doesNotMatch(read('src/app/api/attendance/import/route.ts'), /^\s+source:\s+row\.source,/m)
 })
 
 test('the two month views cap a machine month at yesterday', () => {

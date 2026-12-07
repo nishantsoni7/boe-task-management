@@ -4,7 +4,7 @@ Verified against checkout `852e0493` (origin/main, 2026-10-18). "Shipped" means 
 
 ## 1. Purpose & users
 
-- Attendance is the INPUT of payroll: daily punch pairs per employee per IST date, from the new machine from 2026-12-01 (see 04; it was 2026-11-01 until the 2026-11-29 decision) and from the old machine's Excel export before that (November 2026 is a mixed month still to be merged), corrected by admins, reviewed monthly, and consumed by the payroll engine.
+- Attendance is the INPUT of payroll: daily punch pairs per employee per IST date, from the new machine from 2026-12-01 (see 04; it was 2026-11-01 until the 2026-11-29 decision) and from the old machine's Excel export before that (since 2026-12-07 both machines are in use and a day both hold is joined, section 9), corrected by admins, reviewed monthly, and consumed by the payroll engine.
 - One product to the user ("Attendance & Payroll" launcher card), two code domains: `/attendance/*` + `/api/attendance*` and `/payroll/*` + `/api/payroll*`.
 - Roles:
   - **Admin** (`users.role = 'admin'`): everything under `/attendance/*` (management surface, whole company).
@@ -17,6 +17,7 @@ Verified against checkout `852e0493` (origin/main, 2026-10-18). "Shipped" means 
 | Capability | Status |
 |---|---|
 | Fingerprint Excel preview + import (two formats, manual employee mapping) | Shipped |
+| Both machines: an upload joins a day the new machine saved; the preview lists those days (2026-12-07) | Shipped in this pull request, no migration |
 | Attendance records list, per-employee detail, Employee Master | Shipped |
 | Day corrections overlay (`attendance_day_corrections`) | Shipped (UI lives on the payroll result page) |
 | Correction log (import diff audit) `/attendance/correction-log` | Shipped |
@@ -195,7 +196,7 @@ Run: `npx tsx --test "src/**/*.test.ts" "src/**/*.test.tsx"` (the `.ts`-only glo
 - Adding ANY migration breaks ledger-pinning tests unless the named-successor helper (`assertNamedSuccessors`) covers them; since #327 new files at the end are allowed.
 
 ## 11. Open items / next planned work
-- **Machine-only attendance from 2026-12-01 (owner decision 2026-10-30; start moved from 2026-11-01 on 2026-11-29).** Excel import and preview refuse months from December 2026 (`MACHINE_MONTH_UPLOAD_REFUSED`), because the import updates rows in place and would overwrite machine rows. November 2026 is allowed again and still needs a per-day rule before the old and new machines are merged. Details in 04 sections 9 and 11.
+- **Attendance from both machines (owner decision 2026-12-07; it replaces "machine-only from 2026-12-01", decided 2026-10-30 and 2026-11-29).** Both machines (owner, 2026-12-07: people still punch on the old machine, the new one, or both, and the new machine sent nothing after 2 Dec 18:27 IST). The old machine's Excel can be uploaded for every month again. A day both hold is joined by `joinDay` (`src/lib/attendance/bothMachines.ts`): the earliest punch-in and the latest punch-out, punches under 5 minutes apart are one punch, and a full pair is `confirmed`. The import joins only a stored row with `source = 'minop'` (`joinUploadWithMachineDay`, called by preview and import alike); any other stored row is replaced by the upload as before. The import never writes `source`, so a joined day stays a machine row. The machine writer (`planMachineDays`) joins its day with the row already stored, whatever wrote it, so a machine punch can lengthen a day and never shorten it. Upload > preview shows "Both machines": per person and day the old machine (Excel), the new machine (the stored row) and what will be saved; days that differ show first. TRAPS: a joined day cannot be shortened by a second upload (fix it with a correction); after an import the "new machine" column already includes the old machine's punches; November's machine side is the 40 rows saved for 2-8 Nov, because punches under the old Machine IDs are linked to nobody (ID 12, 16 punches 6-30 Nov, and ID 3 are still nobody's). Details in 04 sections 9 and 11.
 - Confirm prod apply-state of 20270215000000/…100/20270222000000 and the payroll-owner sign-off on the new lock acknowledgement step.
 - Policy decisions still open: final-settlement path for leavers; extra half-day deduction after the 4th uninformed late; per-employee shifts.
 - Control Center / attendance review roadmap (10-item backlog) in memory `project_control_center_attendance_review_roadmap.md` (unverified, from memory).
