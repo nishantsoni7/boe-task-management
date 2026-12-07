@@ -17,6 +17,8 @@ export type TaughtCase = {
   lines?: { element: string; kind: string; amount: number; material: string | null }[]
   /** The elements a line may leave out or another case may borrow (20270727000000): never structure, overhead or margin. */
   parts?: Part[]
+  /** The numbers of the entries merged into this case (20270921000000): a line that picked one of them means this case. */
+  merged_nos?: number[]
 }
 export type Part = { element: string; kind: string; amount: number }
 /** What a line says it is: a case, less the elements it leaves out, plus elements taught on other cases. */
@@ -94,6 +96,12 @@ export function writePick(note: string | null | undefined, pick: LinePick | null
   const bits = [`Taught case #${pick.caseNo}`, ...pick.without.map(e => `without ${plain(e)}`), ...pick.with.map(w => `with #${w.caseNo} ${plain(w.element)}`), ...(pick.why ? [`why ${plain(pick.why)}`] : [])]
   return [rest, `[${bits.join('; ')}]`].filter(Boolean).join(' ')
 }
+/** A line's pick as it stands today: a number that names an entry since merged into another case means the kept case. */
+export function pickFor(lib: Pick<Library, 'cases'>, note: string | null | undefined): LinePick | null {
+  const pick = readPick(note)
+  const kept = (no: number) => lib.cases.find(c => c.merged_nos?.includes(no))?.case_no ?? no
+  return pick && { ...pick, caseNo: kept(pick.caseNo), with: pick.with.map(w => ({ ...w, caseNo: kept(w.caseNo) })) }
+}
 /** The case number picked for a line. */
 export const pickedCaseNo = (note: string | null | undefined): number | null => readPick(note)?.caseNo ?? null
 /** The note with a case picked as it was taught (any differences start again), or with the pick removed. */
@@ -135,7 +143,7 @@ export function taughtPrice(c: TaughtCase, line: LineWords, woods: readonly stri
  * "Why this price" shows it as "Your costing". Null when the line picked nothing, or the case is no longer submitted.
  */
 export function taughtNow(lib: Library, line: LineWords, note: string | null | undefined, rework?: { caseNo: number; price: number } | null): { caseNo: number; name: string; price: number } | null {
-  const pick = readPick(note)
+  const pick = pickFor(lib, note)
   const c = pick && lib.cases.find(x => x.case_no === pick.caseNo)
   if (!pick || !c) return null
   const base = rework && rework.caseNo === c.case_no ? rework.price : taughtPrice(c, line, lib.woods).price
@@ -168,7 +176,7 @@ export type QuotedSummary = { lines: number; close: number; lower: number; highe
 export function quotedAgainst(lib: Library, quotes: readonly TaughtQuote[]): Map<number, QuotedSummary> {
   const out = new Map<number, QuotedSummary>()
   for (const q of quotes) {
-    const pick = readPick(q.internal_note)
+    const pick = pickFor(lib, q.internal_note)
     const c = pick && lib.cases.find(x => x.case_no === pick.caseNo)
     if (!pick || !c) continue
     const s = out.get(c.case_no) ?? { lines: 0, close: 0, lower: 0, higher: 0, reasons: {}, unexplained: [] }

@@ -236,6 +236,7 @@ export function statusText(c: CaseState): string {
 }
 /** The short label for a list or a badge. */
 export function statusLabel(c: Pick<CaseState, 'status' | 'submit_count'>): { label: string; badge: string } {
+  if (c.status === 'merged') return { label: 'Merged into another product', badge: 'boe-badge-pending' }
   if (c.status === 'submitted') return { label: c.submit_count > 1 ? 'Resubmitted' : 'Submitted', badge: 'boe-badge-completed' }
   return c.submit_count > 0 ? { label: 'Changed, not resubmitted', badge: 'boe-badge-waiting' } : { label: 'Saved, not submitted', badge: 'boe-badge-pending' }
 }

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { adjustment, borrowable, byLikeness, difference, lineWood, pickedCaseNo, pickPrice, quotedAgainst, readPick, taughtNow, taughtPrice, withPick, writePick, type TaughtCase, type TaughtQuote } from './match'
+import { adjustment, borrowable, byLikeness, difference, lineWood, pickedCaseNo, pickFor, pickPrice, quotedAgainst, readPick, taughtNow, taughtPrice, withPick, writePick, type TaughtCase, type TaughtQuote } from './match'
 
 const WOODS = ['Sheesham', 'Teak', 'Mango']
 const CHAIR: TaughtCase = { id: 'a', case_no: 12, name: 'Arm chair, cane back', variant: null, image_path: null, total: 5500, wood: 'sheesham', wood_amount: 2300, in_wood: { teak: 7800 } }
@@ -127,5 +127,33 @@ describe('what a line\'s picked case comes to for the line (shown as "Your costi
     assert.equal(taughtNow(LIB, { name: 'Chair' }, note)!.price, 4800)
     const added = writePick('', { caseNo: 12, without: [], with: [{ caseNo: 4, element: 'Brass caps' }] })
     assert.equal(taughtNow(LIB, { name: 'Chair' }, added)!.price, 5850)
+  })
+})
+
+// 20270921000000: an entry merged into another case is hidden, and a line that picked its number means the kept case.
+describe('a line that picked an entry since merged into another case', () => {
+  const KEPT: TaughtCase = { ...CHAIR, merged_nos: [31] }
+  const SIDE: TaughtCase = { ...CHAIR, id: 'b', case_no: 4, name: 'Side chair', total: 4800, in_wood: {}, parts: [{ element: 'Brass caps', kind: 'material', amount: 350 }], merged_nos: [40] }
+  const lib = { cases: [KEPT, SIDE], woods: WOODS }
+  const hidden = withPick('Client wants it darker', 31)
+
+  it('means the kept case: its number, its price, and what it borrows from another merged entry', () => {
+    assert.equal(pickFor(lib, hidden)!.caseNo, 12)
+    assert.deepEqual(taughtNow(lib, { name: 'Chair' }, hidden), { caseNo: 12, name: 'Arm chair, cane back', price: 5500 })
+    const borrowed = writePick('', { caseNo: 31, without: [], with: [{ caseNo: 40, element: 'Brass caps' }] })
+    assert.deepEqual(pickFor(lib, borrowed)!.with, [{ caseNo: 4, element: 'Brass caps' }])
+    assert.equal(taughtNow(lib, { name: 'Chair' }, borrowed)!.price, 5850)
+  })
+
+  it('leaves every other pick as it is: a kept number, no pick, and a number that was never merged', () => {
+    assert.equal(pickFor(lib, withPick('', 12))!.caseNo, 12)
+    assert.equal(pickFor(lib, 'no pick here'), null)
+    assert.equal(pickedCaseNo(hidden), 31, 'the note itself is not rewritten by reading it')
+    assert.equal(taughtNow({ cases: [CHAIR], woods: WOODS }, { name: 'Chair' }, hidden), null)
+  })
+
+  it('is counted by the watcher under the kept case', () => {
+    const q: TaughtQuote = { name: 'Chair', quotation_id: 'q1', quote_no: null, status: 'draft', updated_at: '', owner_name: null, unit_price: 5500, internal_note: hidden }
+    assert.equal(quotedAgainst(lib, [q]).get(12)!.lines, 1)
   })
 })

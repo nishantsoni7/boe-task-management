@@ -1438,8 +1438,10 @@ describe('the applied migrations are frozen', () => {
       '20270918000000_pricing_training_answers.sql',
       // Pricing Training: the admin's list of questions (one new table pricing_training_questions, closed to the browser, seeded with the six built-in questions all on; pricing_training_questions_list; pricing_training_question_save for the admin only; pricing_training_answer_clear forgets one answer). No existing row is changed. APPLIED 2026-12-07.
       '20270919000000_pricing_training_questions.sql',
-      // Pricing Training proposes questions, the admin approves (the part check on pricing_training_lines widened to allow 'upholstery' and 'cushion'; two new nullable columns rule and part on pricing_training_questions with its key check widened to 80 characters; one new built-in row 'amount'; pricing_training_questions_list and pricing_training_question_save re-created, same signatures and grants). No existing row is changed. Rehearsed in a rolled-back transaction. NOT APPLIED.
+      // Pricing Training proposes questions, the admin approves (the part check on pricing_training_lines widened to allow 'upholstery' and 'cushion'; two new nullable columns rule and part on pricing_training_questions with its key check widened to 80 characters; one new built-in row 'amount'; pricing_training_questions_list and pricing_training_question_save re-created, same signatures and grants). No existing row is changed. Rehearsed in a rolled-back transaction. APPLIED 2026-12-07 11:07 IST.
       '20270920000000_pricing_training_learned_questions.sql',
+      // Pricing Training: the same product taught twice is merged on the admin's say-so (pricing_training_cases gains the status 'merged' and four nullable columns merged_into, merged_at, merged_by, merged_from_status with a whole-or-nothing check and a guard trigger that keeps a merged entry's status until the undo; pricing_training_events.what also allows 'merged' and 'unmerged'; new table pricing_training_pairs for "Not the same", RLS on and closed to the browser; new functions pricing_training_merge, pricing_training_unmerge, pricing_training_not_same (admin only) and pricing_training_merge_state; pricing_training_list and pricing_training_parts_review re-created without merged entries, pricing_training_library re-created with merged_nos, same signatures and grants). No existing row is changed. Rehearsed in a rolled-back transaction. NOT APPLIED.
+      '20270921000000_pricing_training_merge.sql',
     ])
   })
 
@@ -2089,8 +2091,10 @@ describe('the applied migrations are frozen', () => {
       '20270918000000_pricing_training_answers.sql',
       // Pricing Training: the admin's list of questions and asking an answer again (APPLIED 2026-12-07).
       '20270919000000_pricing_training_questions.sql',
-      // Pricing Training: proposals the admin decides, two more named parts, the amount question. NOT APPLIED, so it belongs here rather than in FROZEN.
+      // Pricing Training: proposals the admin decides, two more named parts, the amount question. (APPLIED 2026-12-07 11:07 IST).
       '20270920000000_pricing_training_learned_questions.sql',
+      // Pricing Training: the same product taught twice is merged, undone or called "Not the same". NOT APPLIED, so it belongs here rather than in FROZEN.
+      '20270921000000_pricing_training_merge.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

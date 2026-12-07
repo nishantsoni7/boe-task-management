@@ -10,16 +10,17 @@ type Supabase = ReturnType<typeof createClient>
 export const TRAINING_BUCKET = 'pricing-training'
 /** Private: a pricing sheet shows costs (20270906000000). */
 export const WORKINGS_BUCKET = 'pricing-workings'
-export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, followers: ['pricing', 'training', 'followers'] as const, standards: ['pricing', 'standards'] as const, standardHistory: ['pricing', 'standards', 'history'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, partsReview: ['pricing', 'training', 'parts-review'] as const, questions: ['pricing', 'training', 'questions'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
+export const trainingKeys = { access: ['pricing', 'training', 'access'] as const, list: ['pricing', 'training', 'list'] as const, woods: ['pricing', 'woods'] as const, metals: ['pricing', 'metals'] as const, rateHistory: ['pricing', 'rates', 'history'] as const, partRates: ['pricing', 'rates', 'parts'] as const, followers: ['pricing', 'training', 'followers'] as const, standards: ['pricing', 'standards'] as const, standardHistory: ['pricing', 'standards', 'history'] as const, partRateHistory: ['pricing', 'rates', 'parts', 'history'] as const, library: ['pricing', 'training', 'library'] as const, quotes: ['pricing', 'training', 'quotes'] as const, partsReview: ['pricing', 'training', 'parts-review'] as const, questions: ['pricing', 'training', 'questions'] as const, merges: ['pricing', 'training', 'merges'] as const, one: (id: string) => ['pricing', 'training', 'case', id] as const }
 
-export type Status = 'draft' | 'submitted'
+/** 'merged' (20270921000000): hidden into another case; kept whole, used for no price. */
+export type Status = 'draft' | 'submitted' | 'merged'
 export type Access = { uid: string; admin: boolean; create: boolean }
 export type CaseRow = { id: string; case_no: number; name: string; variant: string | null; status: Status; image_path: string | null; created_by: string; created_by_name: string | null; submitted_by_name: string | null; submit_count: number; submitted_at: string | null; created_at: string; updated_at: string; total: number; line_count: number; sold_price: number | null }
 export type SavedLine = { element: string; kind: string; material: string | null; quantity: number | null; unit: string | null; rate: number | null; amount: number; reasoning: string | null; from_ai: boolean; wood_amount: number | null; calc?: unknown; rate_key?: string | null
   /** 20270917000000; absent until that migration is applied. */
   part?: string | null }
 export type Message = { id: string; body: string; created_at: string; created_by: string; created_by_name: string | null }
-export type CaseEvent = { what: 'saved' | 'submitted'; created_at: string; created_by: string; created_by_name: string | null; total: number }
+export type CaseEvent = { what: 'saved' | 'submitted' | 'merged' | 'unmerged'; created_at: string; created_by: string; created_by_name: string | null; total: number }
 export type CaseFull = Omit<CaseRow, 'total' | 'line_count'> & { width_in: number | null; depth_in: number | null; height_in: number | null; notes: string | null; ai_reading: unknown; updated_by_name: string | null; may_edit: boolean; lines: SavedLine[]; messages: Message[]; events: CaseEvent[]
   /** 20270823000000; absent until that migration is applied. */
   price_level?: unknown; includes?: unknown; per_set?: unknown
@@ -28,7 +29,9 @@ export type CaseFull = Omit<CaseRow, 'total' | 'line_count'> & { width_in: numbe
   /** 20270830000100: when a person last said "keep as taught"; absent until that migration is applied. */
   rates_checked_at?: string | null
   /** The kind of product; 'wooden_chair' (the column's first default) means not chosen (20270917000000). */
-  family?: string }
+  family?: string
+  /** 20270921000000: the case this entry was merged into. */
+  merged_into?: string | null }
 /** A submitted case with a row that follows Rates, with every row (20270830000100). */
 export type Follower = { id: string; case_no: number; name: string; variant: string | null; status: Status; width_in: number | null; depth_in: number | null; height_in: number | null; rates_checked_at: string | null; updated_at: string; lines: SavedLine[] }
 
@@ -77,6 +80,16 @@ export const fetchQuestions = (s: Supabase) => call<import('./ask').Question[]>(
 export const saveQuestion = (s: Supabase, key: string | null, doc: Partial<Pick<import('./ask').Question, 'family' | 'ask' | 'answer' | 'unit' | 'active' | 'rule' | 'part'>>) => call<string>(() => s.rpc('pricing_training_question_save', { p_key: key, p_doc: doc }))
 /** Forgets one answer, so its question is asked again. Nothing on the case moves. */
 export const clearAnswer = (s: Supabase, id: string, key: string) => call<null>(() => s.rpc('pricing_training_answer_clear', { p_id: id, p_key: key }))
+
+/** The same product taught twice (20270921000000). The merged entries, and the pairs an admin called "Not the same". */
+export type MergeState = { merged: { id: string; case_no: number; name: string; into: string; into_no: number; into_name: string; at: string; by_name: string | null }[]; not_same: [string, string][] }
+export const fetchMergeState = (s: Supabase) => call<MergeState>(() => s.rpc('pricing_training_merge_state'))
+/** Admin only. Hides one entry into the other: it leaves the list, the estimator and the picker. Nothing is copied or deleted. */
+export const mergeCases = (s: Supabase, keep: string, hide: string) => call<null>(() => s.rpc('pricing_training_merge', { p_keep: keep, p_hide: hide }))
+/** Admin only. Puts a merged entry back exactly as it was. */
+export const unmergeCase = (s: Supabase, id: string) => call<null>(() => s.rpc('pricing_training_unmerge', { p_id: id }))
+/** Admin only, and final: this pair is never offered for merging again. */
+export const notSameCases = (s: Supabase, a: string, b: string) => call<null>(() => s.rpc('pricing_training_not_same', { p_a: a, p_b: b }))
 
 export const sendMessage = (s: Supabase, id: string, body: string) => call<string>(() => s.rpc('pricing_training_message', { p_id: id, p_body: body }))
 

@@ -29,6 +29,7 @@ import { ElementRow } from './ElementRow'
 import { PriceBuildUp } from './PriceBuildUp'
 import { Questions } from './Questions'
 import { Related } from './Related'
+import { MergedNote } from './TaughtTwice'
 import t from './training.module.css'
 
 /**
@@ -125,7 +126,9 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
   }, [origin, a])
 
   const c = saved.data
-  const editable = isNew ? !!a?.create : !!c?.may_edit
+  // Merged into another product (20270921000000): kept whole and read-only until an admin undoes the merge.
+  const merged = c?.status === 'merged'
+  const editable = isNew ? !!a?.create : !!c?.may_edit && !merged
   const size = useMemo(() => sizeOf(form), [form])
   const all = useMemo(() => mergeBoxes(lines, boxes), [lines, boxes])
   const work = useMemo(() => workCase(all, size), [all, size])
@@ -318,11 +321,12 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
       )}
 
       {isNew && origin && !embedded && <div className="boe-callout boe-callout-info" role="status">Started from {origin.feedbackId ? 'feedback' : 'a quotation line'}{origin.quoteNo ? ` on ${origin.quoteNo}` : ''}: the product, its size and the price are filled in{origin.photoUrl ? ' and its photo is being copied' : ''}. {origin.note ? 'Your note is below: draft the elements from it, then check them.' : 'Add what the price is made of, then save.'}</div>}
-      {c && !dirty && <div className={`boe-callout ${c.status === 'submitted' ? 'boe-callout-success' : 'boe-callout-info'}`} role="status">{statusText(c)}</div>}
+      {c && !embedded && <MergedNote id={c.id} admin={!!a?.admin} />}
+      {c && !dirty && !merged && <div className={`boe-callout ${c.status === 'submitted' ? 'boe-callout-success' : 'boe-callout-info'}`} role="status">{statusText(c)}</div>}
       {/* Only on a saved case with nothing typed over it: an answer reloads the form, which would drop unsaved typing. */}
-      {c && !dirty && !embedded && a?.create && <Questions caseId={routeId} />}
+      {c && !dirty && !embedded && !merged && a?.create && <Questions caseId={routeId} />}
       {/* Piece 3 part 1: a notice when this looks like a product already taught (it never blocks a save), and the related products. */}
-      <Related caseId={isNew ? undefined : routeId} name={form.name} family={kind} size={form} embedded={!!embedded} />
+      {!merged && <Related caseId={isNew ? undefined : routeId} name={form.name} family={kind} size={form} embedded={!!embedded} />}
       {form.price_level !== 'selling' && <div className="boe-callout boe-callout-info" role="status">The price estimator learns only BOE selling prices. This one is marked {PRICE_LEVEL_LABEL[form.price_level]}.{form.price_level === 'cost' ? ' Add overhead % or margin % and mark it as a BOE selling price to have it learned.' : ''}</div>}
       {behind && <div className="boe-callout boe-callout-warning" role="status"><div>
         <span className="boe-callout-title">Rates have changed since this case was taught.</span>
@@ -496,7 +500,7 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
           )}
           {tab === 'history' && c.events.length > 0 && (
             <div className={t.cardB} role="tabpanel" id="case-panel-history" aria-labelledby="case-tab-history">
-              <div>{c.events.map((e, i) => <div key={i} className={t.msg}><span><b>{e.what === 'submitted' ? 'Submitted' : 'Saved'}</b> by {e.created_by === a?.uid ? 'you' : e.created_by_name ?? 'someone'} <span className={t.muted}>{shortDate(e.created_at)} · total {formatINR(Number(e.total))}</span></span></div>)}</div>
+              <div>{c.events.map((e, i) => <div key={i} className={t.msg}><span><b>{{ saved: 'Saved', submitted: 'Submitted', merged: 'Merged into another product', unmerged: 'Merge undone' }[e.what] ?? 'Saved'}</b> by {e.created_by === a?.uid ? 'you' : e.created_by_name ?? 'someone'} <span className={t.muted}>{shortDate(e.created_at)} · total {formatINR(Number(e.total))}</span></span></div>)}</div>
             </div>
           )}
         </div>
