@@ -14,6 +14,7 @@ import { MemorySupabase } from '../attendance/testing/memorySupabase'
 import { DEFAULT_PAYROLL_SETTINGS } from '../payroll/settings'
 import {
   buildMachineDayEntries,
+  buildNonSalesDay,
   clockLabel,
   countMachineDay,
   earliestMachineDay,
@@ -262,6 +263,23 @@ test('a stray names the leaver who owns the ID, or says nobody does', () => {
   )
 })
 
+test('Non Sales staff: who punched first, then active staff with no punch; an unknown ID has no name', () => {
+  const staff = [
+    { minop_user_id: '113', full_name: 'Shankar', staff_type: 'MANUFACTURING', department: null, is_active: true },
+    { minop_user_id: '143', full_name: 'Monica', staff_type: 'LADIES', department: null, is_active: true },
+    { minop_user_id: '307', full_name: 'Sagar', staff_type: 'HELPERS', department: null, is_active: false },
+  ]
+  const rows = buildNonSalesDay(
+    [{ machineId: '9024', times: ['08:31'] }, { machineId: '113', times: ['08:26', '13:02', '18:24'] }],
+    staff,
+  )
+  assert.deepEqual(rows, [
+    { machineId: '113', name: 'Shankar', staffType: 'MANUFACTURING', firstIn: '08:26 am', lastOut: '06:24 pm' },
+    { machineId: '9024', name: null, staffType: null, firstIn: '08:31 am', lastOut: null },
+    { machineId: '143', name: 'Monica', staffType: 'LADIES', firstIn: null, lastOut: null },
+  ])
+})
+
 test('the clock reads the way the module does', () => {
   assert.equal(clockLabel(0), '12:00 am')
   assert.equal(clockLabel(9 * 60 + 5), '09:05 am')
@@ -314,6 +332,23 @@ test('the day reads the real tables: who is listed, who is not, and the strays',
   assert.deepEqual(view.strays.map(s => s.machineId), ['12'])
   assert.equal(view.strays[0].ownerName, 'Rohan')
   assert.deepEqual(view.counts, { all: 3, in_office: 1, left: 0, no_punch: 1, on_leave: 0, needs_look: 1 })
+})
+
+test('a factory punch is Non Sales, not a warning; a name also linked in BOE One is not listed twice', async () => {
+  const db = seeded({
+    minop_non_sales_staff: [
+      { minop_user_id: '113', full_name: 'Shankar', staff_type: 'MANUFACTURING', department: null, is_active: true },
+      // Also Aarav's Machine ID in BOE One: he is an employee, so not Non Sales.
+      { minop_user_id: '1', full_name: 'Aarav (sheet)', staff_type: 'COMPANY STAFF', department: null, is_active: true },
+    ],
+  })
+  db.rows('minop_punches').push({ id: 5, ...punch('113', TUESDAY, '08:26') }, { id: 6, ...punch('9024', TUESDAY, '08:40') })
+  const view = await readMachineDay(db as never, TUESDAY, ist(TUESDAY, '11:20'))
+  assert.deepEqual(view.strays.map(s => s.machineId), ['12'])
+  assert.deepEqual(view.nonSales.map(r => [r.machineId, r.name, r.firstIn]), [
+    ['113', 'Shankar', '08:26 am'],
+    ['9024', null, '08:40 am'],
+  ])
 })
 
 test('only an approved request covering the date counts', async () => {

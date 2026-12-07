@@ -7,6 +7,7 @@ import { callerProfile } from '@/hooks/queries/usePermissionContext'
 import { useQueryClient } from '@tanstack/react-query'
 import type { UserProfile } from '@/lib/types'
 import type { UnmappedMinopId } from '@/lib/minop/unmapped'
+import type { NonSalesStaff } from '@/lib/minop/nonSalesStaff'
 import { AttendancePayrollLayout } from '@/components/layout/AttendancePayrollLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
@@ -457,7 +458,7 @@ function EditModal({
 export default function EmployeeMasterPage() {
   const [profile, setProfile]     = useState<UserProfile | null>(null)
   const [employees, setEmployees] = useState<EmployeeRow[]>([])
-  const [filter, setFilter]       = useState<'active' | 'inactive' | 'all'>('active')
+  const [filter, setFilter]       = useState<'active' | 'inactive' | 'all' | 'non_sales'>('active')
   const [search, setSearch]       = useState('')
   const [loading, setLoading]     = useState(true)
   const [fetchError, setFetchError] = useState<string | null>(null)
@@ -467,6 +468,8 @@ export default function EmployeeMasterPage() {
   const [showAdd, setShowAdd]     = useState(false)
   // Machine IDs that have punched but are not linked to anyone yet.
   const [unlinked, setUnlinked]   = useState<UnmappedMinopId[]>([])
+  // Factory and operations staff: named for their Machine ID, never BOE One employees.
+  const [nonSales, setNonSales]   = useState<NonSalesStaff[]>([])
   const router   = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const qc = useQueryClient()
@@ -486,6 +489,7 @@ export default function EmployeeMasterPage() {
           headers: { 'Authorization': `Bearer ${session.access_token}` },
         }).then(r => (r.ok ? r.json() : null)).then(json => {
           if (Array.isArray(json?.unmapped)) setUnlinked(json.unmapped)
+          if (Array.isArray(json?.nonSales)) setNonSales(json.nonSales)
         }).catch(() => {})
 
         const [{ data: me }, empRes] = await Promise.all([
@@ -541,6 +545,28 @@ export default function EmployeeMasterPage() {
     return rows
   }, [employees, filter, search])
 
+  // The Non Sales tab: the named list, then IDs that punch and have no name yet.
+  // Someone also linked in BOE One is an employee, so they are left out here.
+  const nonSalesAll = useMemo(() => {
+    const boeIds = new Set(employees.flatMap(e => (e.minop_user_id ? [e.minop_user_id] : [])))
+    return [
+      ...nonSales.filter(s => !boeIds.has(s.minop_user_id)).map(s => ({
+        id: s.minop_user_id, name: s.full_name, type: s.staff_type, department: s.department,
+        status: s.is_active ? 'Active' : 'Inactive', known: true,
+      })),
+      ...unlinked.map(u => ({
+        id: u.minopUserId, name: 'Name not known', type: null, department: null,
+        status: `Last punch ${fmtMachineTime(u.lastPunchLocal)}`, known: false,
+      })),
+    ]
+  }, [employees, nonSales, unlinked])
+  const nonSalesRows = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return q
+      ? nonSalesAll.filter(r => [r.id, r.name, r.type ?? '', r.department ?? ''].some(v => v.toLowerCase().includes(q)))
+      : nonSalesAll
+  }, [nonSalesAll, search])
+
   if (loading) return <LoadingScreen />
 
   const counts = {
@@ -580,19 +606,15 @@ export default function EmployeeMasterPage() {
 
         {unlinked.length > 0 && (
           <Notice kind="warning">
-            <span className={styles.unlinkedFull}>
-              <strong>Machine IDs not linked to anyone:</strong>{' '}
-              {unlinked.map(u => `${u.minopUserId} (last punch ${fmtMachineTime(u.lastPunchLocal)})`).join(', ')}.
-              {' '}Choose Edit on the right person and enter their Machine ID.
-            </span>
-            {/* Phone: one line; the IDs open on a tap. */}
+            {/* One line; the IDs open on a click. */}
             <details className={styles.unlinkedFold}>
               <summary>
-                <strong>{unlinked.length} Machine ID{unlinked.length !== 1 ? 's' : ''} not linked to anyone</strong>
+                <strong>{unlinked.length} Machine ID{unlinked.length !== 1 ? 's have' : ' has'} no name yet</strong>
               </summary>
               <p>
                 {unlinked.map(u => `${u.minopUserId} (last punch ${fmtMachineTime(u.lastPunchLocal)})`).join(', ')}.
-                {' '}Choose Edit on the right person and enter their Machine ID.
+                {' '}For a sales or marketing person, choose Edit on them and enter their Machine ID.
+                The rest are listed under Non Sales.
               </p>
             </details>
           </Notice>
@@ -607,6 +629,9 @@ export default function EmployeeMasterPage() {
               { key: 'active', label: 'Active', count: counts.active },
               { key: 'inactive', label: 'Inactive', count: counts.inactive },
               { key: 'all', label: 'All', count: counts.all },
+              ...(nonSalesAll.length > 0
+                ? [{ key: 'non_sales' as const, label: 'Non Sales', count: nonSalesAll.length }]
+                : []),
             ]}
           />
           <div className={styles.searchBox}>
@@ -622,7 +647,49 @@ export default function EmployeeMasterPage() {
           </div>
         </div>
 
-        {!fetchError && (
+        {filter === 'non_sales' && (
+          nonSalesRows.length === 0 ? (
+            <StateBlock kind="empty" title="Nobody found">Nothing matches the search.</StateBlock>
+          ) : (
+            <div>
+              <p className={styles.total} aria-live="polite">
+                {nonSalesRows.length} Non Sales staff. View only: no payroll, late marks or leave.
+              </p>
+              <div className={ui.surface}>
+                <div className={ui.tableWrap}>
+                  <table className={ui.table}>
+                    <thead>
+                      <tr>
+                        <th scope="col">Machine ID</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {nonSalesRows.map(row => (
+                        <tr key={row.id}>
+                          <td className={`${styles.code} ${ui.nowrap}`}>{row.id}</td>
+                          <td>{row.known ? <div className={styles.name}>{row.name}</div> : <span className={ui.sub}>{row.name}</span>}</td>
+                          <td className={styles.cap}>{fmt(row.type?.toLowerCase())}</td>
+                          <td>{fmt(row.department)}</td>
+                          <td>
+                            {row.known
+                              ? <Badge tone={row.status === 'Active' ? 'good' : 'neutral'}>{row.status}</Badge>
+                              : <span className={ui.sub}>{row.status}</span>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )
+        )}
+
+        {!fetchError && filter !== 'non_sales' && (
           visible.length === 0 ? (
             <StateBlock kind="empty" title="No employees found">
               {search.trim() || filter !== 'all'
