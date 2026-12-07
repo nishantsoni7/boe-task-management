@@ -84,6 +84,9 @@ export type AttendancePayrollSection = AttendancePayrollNavItem & {
  *   Attendance → Today (the everyday view since the machine became the source)
  *   Payroll    → Payroll Runs (`/payroll`, the module's historic front door)
  *
+ * Holidays is an Attendance tab, beside Monthly Review (owner, 7 Dec 2026): the
+ * list is checked there before salary is worked out. It used to sit in Settings.
+ *
  * Not tabs, deliberately:
  *   Notifications — the header bell (IssueNotificationBell), which carries the
  *                   unread count. A second plain link would be the duplicate
@@ -116,6 +119,7 @@ export const ATTENDANCE_PAYROLL_ADMIN_SECTIONS: AttendancePayrollSection[] = [
     // Nothing under /attendance/* that another section owns.
     alsoActiveFor: [
       '/attendance/records', '/attendance/upload', '/attendance/monthly-review', '/attendance/requests',
+      '/attendance/holidays',
     ],
     icon: <CalendarDays size={15} strokeWidth={1.8} />,
     tabs: [
@@ -123,6 +127,7 @@ export const ATTENDANCE_PAYROLL_ADMIN_SECTIONS: AttendancePayrollSection[] = [
       { label: 'Records',        path: '/attendance/records' },
       { label: 'Upload',         path: '/attendance/upload' },
       { label: 'Monthly Review', path: '/attendance/monthly-review' },
+      { label: 'Holidays',       path: '/attendance/holidays' },
       { label: 'Requests',       path: '/attendance/requests' },
     ],
   },
@@ -158,12 +163,7 @@ export const ATTENDANCE_PAYROLL_ADMIN_SECTIONS: AttendancePayrollSection[] = [
     key: 'settings',
     label: 'Settings',
     path: '/payroll/settings',
-    alsoActiveFor: ['/attendance/holidays'],
     icon: <SlidersHorizontal size={15} strokeWidth={1.8} />,
-    tabs: [
-      { label: 'Payroll Rules', path: '/payroll/settings' },
-      { label: 'Holidays',      path: '/attendance/holidays' },
-    ],
   },
 ]
 

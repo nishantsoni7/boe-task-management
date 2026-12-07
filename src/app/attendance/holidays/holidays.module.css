@@ -1,4 +1,5 @@
-.formActions { margin-top: 16px; display: flex; }
+.formActions { margin-top: 16px; display: flex; gap: 8px; }
+.rowActions { display: inline-flex; gap: 6px; flex: 0 0 auto; }
 .danger { color: #B42332; }
 ul.cardList { padding: 12px; }
 .cardList > li { box-shadow: none; }
@@ -9,7 +10,7 @@ ul.cardList { padding: 12px; }
 
 /* ON A PHONE (owner, 2026-11-05, "phones: content first"): the list comes
    first. "+ Add holiday" (the header's + button) opens the form above it;
-   Close folds it again. Each holiday is one row with Delete beside it. */
+   Close folds it again. Each holiday is one row with Edit and Delete beside it. */
 @media (max-width: 767px) {
   .phoneFolded { display: none; }
   ul.cardList { padding: 8px; gap: 6px; }

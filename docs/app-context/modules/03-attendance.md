@@ -34,7 +34,7 @@ Verified against checkout `852e0493` (origin/main, 2026-10-18). "Shipped" means 
 ### Pages (admin, behind `AttendanceGuard` in `src/app/attendance/layout.tsx`)
 `/attendance` (Overview: the month's attendance score, Doing great, Needs attention, everyone's month as day blocks, a line about today, and links to every page; month in `?year=&month=`), `/attendance/employees` + `/attendance/employees/[id]` (Employee Master), `/attendance/today` (04), `/attendance/upload`, `/attendance/records`, `/attendance/monthly-review` + `/[userId]` (supports `?view=decisions` = Salary decisions), `/attendance/requests` (request queue only), `/attendance/holidays`, `/attendance/correction-log`, `/attendance/notifications`, `/attendance/minop`, `/attendance/minop/incoming` (04).
 - `next.config.ts` 307-redirects `/attendance/requests?tab=review` to `/attendance/monthly-review?view=decisions`.
-- Admin sidebar = six sections (`src/components/layout/attendancePayrollNav.tsx`): Overview, Employees, Attendance (tabs Today/Records/Upload/Monthly Review/Requests; the sidebar lands on Today), Payroll (tabs Monthly Preview/Payroll Runs/BOE Credits + help How Payroll Works), Issues (Attendance Sync/Incoming Minop data), Settings (Payroll Rules/Holidays).
+- Admin sidebar = six sections (`src/components/layout/attendancePayrollNav.tsx`): Overview, Employees, Attendance (tabs Today/Records/Upload/Monthly Review/Holidays/Requests; the sidebar lands on Today), Payroll (tabs Monthly Preview/Payroll Runs/BOE Credits + help How Payroll Works), Issues (Attendance Sync/Incoming Minop data), Settings (Payroll Rules, one page, no tab row). Holidays moved from Settings to the Attendance tabs on 2026-12-07 (owner: he checks the list before salary is worked out and could not find it under Settings); the address `/attendance/holidays` did not change.
 ### Pages (employee)
 `/my-attendance` (own month view; auto-refresh every 45 s ONLY when the current IST month is open; Refresh button; Raise Issue per day; own requests panel), `/my-issues`, `/my-issues/notifications`. There is NO `/my-attendance/request` route on this checkout (ATTENDANCE_PAYROLL_MODULE.md still mentions it; the request form is the modal `AttendanceRequestFlow`, opened from Modules quick action, desktop sidebar quick action, and My Attendance).
 
@@ -48,7 +48,7 @@ Verified against checkout `852e0493` (origin/main, 2026-10-18). "Shipped" means 
 | `/api/attendance/employee-monthly-detail` | GET | `requireSelfOrAdmin` (also returns the month's requests) |
 | `/api/attendance/monthly-summary`, `/dashboard`, `/correction-log` | GET | `requireAdmin` |
 | `/api/attendance/overview` | GET | `requireAdmin` (optional `year` + `month`; without them, the newest month with enough days to rank) |
-| `/api/attendance/holidays` | GET/POST/DELETE | own inline admin check (no edit verb) |
+| `/api/attendance/holidays` | GET/POST/PATCH/DELETE | own inline admin check. POST and PATCH share `parseHoliday` (`src/lib/payroll/holidayInput.ts`); a date already taken answers 409 in plain words (`holiday_date` is UNIQUE) |
 | `/api/attendance/check-in`, `/check-out` | POST | none; static 410 |
 | `/api/attendance/minop-deliveries`, `/minop-incoming*` | GET | `requireAdmin` (04) |
 | `/api/attendance/machine-day`, `/machine-status` | GET | `requireAdmin` (04) |
@@ -132,7 +132,7 @@ Shared helper: `src/lib/security/attendancePayrollApiAuth.ts` (`resolveCaller`, 
 - The page opens on the newest month with 5 counted company days and says so when that is not the current month. The company score is total points ÷ total counted days of ranked people.
 
 ### Holidays
-- Full-day holiday: date leaves the working-day calendar. Half-day holiday: date STAYS in the calendar; `classifySingleDay` recurses with half-window settings (`halfDayHoliday.ts`, thresholds halved, lunch boundary splits the day); raw punches are CLIPPED to the working half first (`clipAttendanceToWorkingHalf`); a no-show for the working half is capped at `half_day` (never full absence); `raw_check_*` are restored to true punches afterwards. A manual correction outranks the holiday branch. Create + delete only (no edit).
+- Full-day holiday: date leaves the working-day calendar. Half-day holiday: date STAYS in the calendar; `classifySingleDay` recurses with half-window settings (`halfDayHoliday.ts`, thresholds halved, lunch boundary splits the day); raw punches are CLIPPED to the working half first (`clipAttendanceToWorkingHalf`); a no-show for the working half is capped at `half_day` (never full absence); `raw_check_*` are restored to true punches afterwards. A manual correction outranks the holiday branch. Add, edit (since 2026-12-07: the Edit button fills the same form; date, name, type and session can change) and delete. None of the three checks whether payroll for that month is locked, and payroll reads the holiday list when a run is generated (`fetchHolidaysForPeriod` in `/api/payroll/generate`), so a holiday changed after a run needs that run generated again.
 
 ### Attendance requests (`src/lib/attendance/requests.ts`)
 - Types: late_arrival, early_departure, time_out, half_day (first_half/second_half), full_day_leave. Reasons: company_vehicle, company_work, personal, medical, family_emergency, traffic, other (note required only for other; note max 500).
@@ -191,7 +191,7 @@ Run: `npx tsx --test "src/**/*.test.ts" "src/**/*.test.tsx"` (the `.ts`-only glo
 - `src/app/attendance/overviewBoard.render.test.tsx` (the Overview rendered, its stylesheet stubbed because the runner cannot load a CSS module; the today line; the links).
 - `src/app/api/attendance/attendanceReadBounds.test.ts` (paged reads), `src/components/attendanceRequests/{adminRequests.test.ts,attendanceRequests.render.test.tsx}`, `src/components/layout/attendancePayrollNav.test.tsx`, `src/lib/attendancePayrollNotifications.test.ts`.
 - Security (live DB): `src/lib/security/{attendancePayrollIsolation,attendancePayrollApiIsolation,attendancePayrollSelfService}.test.ts` (sandbox years 2021/2997).
-- `src/lib/payroll/{halfDayHoliday,halfDayHolidayEngine,periodCompletion}.test.ts`.
+- `src/lib/payroll/{halfDayHoliday,halfDayHolidayEngine,periodCompletion,holidayInput}.test.ts`.
 - Adding ANY migration breaks ledger-pinning tests unless the named-successor helper (`assertNamedSuccessors`) covers them; since #327 new files at the end are allowed.
 
 ## 11. Open items / next planned work

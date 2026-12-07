@@ -38,6 +38,8 @@ export default function HolidaysPage() {
   const [newName, setNewName] = useState('')
   const [newType, setNewType] = useState<HolidayType>('full_day')
   const [newSession, setNewSession] = useState<HalfSession | ''>('')
+  // The holiday the form is changing; null while the form adds a new one.
+  const [editingId, setEditingId] = useState<string | null>(null)
   // Phone only: the add form is folded until "+ Add holiday" is pressed, so
   // the list is on the first screen. A desktop always shows the form.
   const [phoneAddOpen, setPhoneAddOpen] = useState(false)
@@ -88,7 +90,31 @@ export default function HolidaysPage() {
     await fetchHolidays(session.access_token)
   }
 
-  const handleAdd = async (e: React.FormEvent) => {
+  const resetForm = () => {
+    setEditingId(null)
+    setNewDate('')
+    setNewName('')
+    setNewType('full_day')
+    setNewSession('')
+  }
+
+  const showForm = () => {
+    setPhoneAddOpen(true)
+    requestAnimationFrame(() => document.getElementById('add-holiday')?.scrollIntoView({ block: 'start' }))
+  }
+
+  const startEdit = (h: Holiday) => {
+    setError(null)
+    setOkMsg(null)
+    setEditingId(h.id)
+    setNewDate(h.holiday_date)
+    setNewName(h.holiday_name)
+    setNewType(h.holiday_type)
+    setNewSession(h.half_session ?? '')
+    showForm()
+  }
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newDate || !newName.trim()) return
     if (newType === 'half_day' && !newSession) return
@@ -99,9 +125,10 @@ export default function HolidaysPage() {
     if (!session) return
 
     const res = await fetch('/api/attendance/holidays', {
-      method: 'POST',
+      method: editingId ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
       body: JSON.stringify({
+        id: editingId ?? undefined,
         holiday_date: newDate,
         holiday_name: newName.trim(),
         holiday_type: newType,
@@ -110,14 +137,12 @@ export default function HolidaysPage() {
     })
     const json = await res.json()
     if (res.ok) {
-      setHolidays(prev => [json.holiday, ...prev].sort((a, b) => b.holiday_date.localeCompare(a.holiday_date)))
-      setOkMsg(`Added “${newName.trim()}”.`)
-      setNewDate('')
-      setNewName('')
-      setNewType('full_day')
-      setNewSession('')
+      setHolidays(prev => [json.holiday, ...prev.filter(h => h.id !== json.holiday.id)]
+        .sort((a, b) => b.holiday_date.localeCompare(a.holiday_date)))
+      setOkMsg(`${editingId ? 'Saved' : 'Added'} “${newName.trim()}”.`)
+      resetForm()
     } else {
-      setError(json.error ?? 'Failed to add holiday')
+      setError(json.error ?? (editingId ? 'Failed to save the holiday' : 'Failed to add holiday'))
     }
     setSaving(false)
   }
@@ -135,6 +160,7 @@ export default function HolidaysPage() {
     })
     if (res.ok) {
       setHolidays(prev => prev.filter(h => h.id !== id))
+      if (id === editingId) resetForm()
       setOkMsg(`Deleted “${name}”.`)
     } else {
       const json = await res.json()
@@ -158,16 +184,26 @@ export default function HolidaysPage() {
     return { h, dateLabel, createdLabel, typeLabel }
   })
 
-  const deleteButton = (id: string, name: string) => (
-    <button
-      type="button"
-      onClick={() => handleDelete(id, name)}
-      title="Delete holiday"
-      aria-label={`Delete ${name}`}
-      className={`boe-btn boe-btn-ghost ${ui.btnSm} ${styles.danger}`}
-    >
-      Delete
-    </button>
+  const rowButtons = (h: Holiday) => (
+    <div className={styles.rowActions}>
+      <button
+        type="button"
+        onClick={() => startEdit(h)}
+        aria-label={`Edit ${h.holiday_name}`}
+        className={`boe-btn boe-btn-ghost ${ui.btnSm}`}
+      >
+        Edit
+      </button>
+      <button
+        type="button"
+        onClick={() => handleDelete(h.id, h.holiday_name)}
+        title="Delete holiday"
+        aria-label={`Delete ${h.holiday_name}`}
+        className={`boe-btn boe-btn-ghost ${ui.btnSm} ${styles.danger}`}
+      >
+        Delete
+      </button>
+    </div>
   )
 
   const addDisabled = saving || !newDate || !newName.trim() || (newType === 'half_day' && !newSession)
@@ -184,10 +220,7 @@ export default function HolidaysPage() {
           label="Add holiday"
           items={[{
             key: 'add', label: 'Add holiday', primary: true,
-            onSelect: () => {
-              setPhoneAddOpen(true)
-              requestAnimationFrame(() => document.getElementById('add-holiday')?.scrollIntoView({ block: 'start' }))
-            },
+            onSelect: () => { if (editingId) resetForm(); showForm() },
           }]}
         >
           {null}
@@ -213,16 +246,16 @@ export default function HolidaysPage() {
           aria-labelledby="add-holiday"
         >
           <div className={ui.surfaceHead}>
-            <h2 className={ui.surfaceTitle} id="add-holiday">Add a holiday</h2>
+            <h2 className={ui.surfaceTitle} id="add-holiday">{editingId ? 'Change this holiday' : 'Add a holiday'}</h2>
             <button
               type="button"
               className={`boe-btn boe-btn-ghost ${ui.btnSm} ${ui.phoneOnly}`}
-              onClick={() => setPhoneAddOpen(false)}
+              onClick={() => { if (editingId) resetForm(); setPhoneAddOpen(false) }}
             >
               Close
             </button>
           </div>
-          <form onSubmit={handleAdd} className={ui.surfaceBody}>
+          <form onSubmit={handleSave} className={ui.surfaceBody}>
             <div className={ui.fieldGrid}>
               <div className={ui.field}>
                 <label className={ui.label} htmlFor="hol-date">Date</label>
@@ -281,12 +314,17 @@ export default function HolidaysPage() {
               )}
             </div>
             <div className={styles.formActions}>
+              {editingId && (
+                <button type="button" className={`boe-btn boe-btn-ghost ${ui.btn}`} onClick={resetForm}>
+                  Cancel
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={addDisabled}
                 className={`boe-btn boe-btn-primary ${ui.btn}`}
               >
-                {saving ? 'Adding…' : 'Add Holiday'}
+                {editingId ? (saving ? 'Saving…' : 'Save changes') : (saving ? 'Adding…' : 'Add Holiday')}
               </button>
             </div>
           </form>
@@ -317,7 +355,7 @@ export default function HolidaysPage() {
                     <th scope="col">Holiday</th>
                     <th scope="col">Type</th>
                     <th scope="col">Added</th>
-                    <th scope="col"><span className={ui.srOnly}>Delete</span></th>
+                    <th scope="col"><span className={ui.srOnly}>Edit or delete</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -327,7 +365,7 @@ export default function HolidaysPage() {
                       <td className={ui.strong}>{h.holiday_name}</td>
                       <td>{h.holiday_type === 'half_day' ? <Badge tone="warn">{typeLabel}</Badge> : <span className={ui.muted}>{typeLabel}</span>}</td>
                       <td className={`${ui.muted} ${ui.nowrap}`}>{createdLabel ?? '—'}</td>
-                      <td className={ui.num}>{deleteButton(h.id, h.holiday_name)}</td>
+                      <td className={ui.num}>{rowButtons(h)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -348,7 +386,7 @@ export default function HolidaysPage() {
                       {createdLabel && ` · Added ${createdLabel}`}
                     </div>
                   </div>
-                  <div>{deleteButton(h.id, h.holiday_name)}</div>
+                  {rowButtons(h)}
                 </li>
               ))}
             </ul>
