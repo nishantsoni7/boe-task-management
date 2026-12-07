@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, ImagePlus, Lock, Maximize2, Palette, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ClipboardPaste, Copy, Eye, ImagePlus, Lock, Maximize2, Palette, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
 import { formatINR } from '@/lib/currency'
 import type { PriceHint } from '@/lib/quotations/api'
 import { sizeInInches, sizeToInches, type ChoiceKey, type DimensionUnit, type LineRef, type QuoteArea, type QuoteLine } from '@/lib/quotations/math'
@@ -14,7 +14,7 @@ import type { ReworkAnswer } from '@/lib/pricing/training/api'
 import { withUsedTag } from '@/lib/pricing/echo'
 import { Pic } from './Pic'
 import { ChoicesPanel, ChoicesSummary } from './ChoicesPanel'
-import { forgetPicture, pointAtPicture, type PictureTarget } from './pictureClipboard'
+import { copyPicture, forgetPicture, pointAtPicture, useCopiedPicture, type PictureTarget } from './pictureClipboard'
 import type { RowActions } from './rowActions'
 import s from './quotations.module.css'
 
@@ -71,6 +71,9 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
   }), [])
   useEffect(() => () => forgetPicture(target), [target])
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(''), 2500); return () => clearTimeout(t) }, [flash])
+  // The same with buttons (owner, 7 Dec 2026): Copy under a picture; Paste on every other product once a picture is copied.
+  const copied = useCopiedPicture()
+  const canPaste = editable && !!copied && copied !== l.image_path
   const note = l.internal_note.trim()
   const pcs = `${qty.toLocaleString('en-IN')} ${qty === 1 ? 'piece' : 'pieces'}`
 
@@ -100,6 +103,22 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
             <button type="button" className={`${s.plAct} ${s.plActMain}`} onClick={onImprove} title="Improve picture" aria-label="Improve picture"><Sparkles size={17} aria-hidden /></button>
             <button type="button" className={s.plAct} onClick={() => fileRef.current?.click()} title="Replace picture" aria-label="Replace picture"><RefreshCw size={16} aria-hidden /></button>
             <button type="button" className={`${s.plAct} ${s.plActRm}`} onClick={() => onChange({ image_path: null })} title="Remove picture" aria-label="Remove picture"><Trash2 size={16} aria-hidden /></button>
+          </div>
+        )}
+        {editable && (l.image_path || canPaste) && (
+          <div className={s.plCopyRow} role="group" aria-label="Copy or paste the picture">
+            {l.image_path && (
+              <button type="button" className={s.plCopyBtn} title="Copy this picture, then press Paste on another product"
+                onClick={() => { copyPicture(l.image_path!); setFlash('Picture copied. Press Paste on another product.') }}>
+                <Copy size={14} aria-hidden />{canPaste ? 'Copy' : 'Copy picture'}
+              </button>
+            )}
+            {canPaste && (
+              <button type="button" className={s.plCopyBtn} title="Use the copied picture for this product"
+                onClick={() => { onChange({ image_path: copied }); setFlash('Picture pasted.') }}>
+                <ClipboardPaste size={14} aria-hidden />{l.image_path ? 'Paste' : 'Paste picture'}
+              </button>
+            )}
           </div>
         )}
         {!!l.references?.length && (

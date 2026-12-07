@@ -696,6 +696,9 @@ select.cpIn { text-overflow: ellipsis; }
 .plActMain { flex: 1; width: auto; background: var(--boe-brand-tint); border-color: var(--boe-brand-tint-2); color: var(--boe-brand-ink); }
 .plActMain:hover { background: #F3DDD3; }
 .plActRm:hover { background: var(--boe-error-bg); border-color: var(--boe-error-border); color: var(--boe-error); }
+.plCopyRow { display: flex; gap: 8px; }
+.plCopyBtn { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 8px; border: 1px solid var(--boe-border); border-radius: var(--boe-radius-control); background: var(--boe-surface); color: var(--boe-text-strong); font: 500 12.5px var(--boe-font-body); white-space: nowrap; cursor: pointer; }
+.plCopyBtn:hover { background: var(--boe-surface-sunken); }
 .plRefs { max-width: 152px; gap: 8px; }
 .plRefKind { font-size: 12px; font-weight: 500; }
 .plMid { grid-area: mid; grid-template-rows: auto minmax(0, 1fr); gap: 16px; align-self: stretch; }
@@ -772,6 +775,8 @@ select.cpIn { text-overflow: ellipsis; }
   .plActs { flex-wrap: wrap; }
   .plAct { width: 44px; height: 44px; }
   .plActMain { flex: 1 1 100%; }
+  .plCopyRow { flex-direction: column; }
+  .plCopyBtn { flex: none; height: 44px; }
   .plMid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 12px; }
   .plMid .c5, .plMid .c7 { grid-column: 1 / -1; }
   .plRight { display: flex; flex-direction: column; }
