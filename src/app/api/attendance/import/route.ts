@@ -11,7 +11,7 @@ import {
   parseManualMappings,
   resolveEmployeeMapping,
 } from '@/lib/attendance/employeeMapping'
-import { MACHINE_MONTH_UPLOAD_REFUSED, isMachineMonth } from '@/lib/attendance/monthAvailability'
+import { joinUploadWithMachineDay } from '@/lib/attendance/bothMachines'
 import type { PunchDirectionSource } from '@/lib/attendance/punchDirection'
 import { PagedReadError, fetchAllRows, unwrapPagedRows } from '@/lib/supabasePaging'
 
@@ -22,6 +22,8 @@ type ExistingRow = {
   check_in_at: string | null
   check_out_at: string | null
   punch_direction_source: string | null
+  /** 'minop' when the new machine saved the day; an upload joins that day instead of replacing it. */
+  source: string | null
 }
 
 
@@ -94,12 +96,6 @@ export async function POST(req: NextRequest) {
 
   if (blocks.length === 0) {
     return NextResponse.json({ error: 'No employee blocks found in the file' }, { status: 400 })
-  }
-
-  // The machine owns these dates. This route updates rows in place and never sets
-  // `source`, so an upload here would silently overwrite machine attendance.
-  if (isMachineMonth(blocks[0].year, blocks[0].month)) {
-    return NextResponse.json({ error: MACHINE_MONTH_UPLOAD_REFUSED }, { status: 400 })
   }
 
   // Fetch all fingerprint_employee_code → user mappings (include name for the report)
@@ -268,6 +264,7 @@ export async function POST(req: NextRequest) {
     check_in_at: string | null
     check_out_at: string | null
     punch_direction_source: string | null
+    source: string | null
   }
   const existingMap = new Map<string, ExistingRec>()
   if (involvedKeys.size > 0) {
@@ -291,7 +288,7 @@ export async function POST(req: NextRequest) {
     // is surfaced instead of silently producing an all-new import.
     const existingResult = await fetchAllRows<ExistingRow>((pageFrom, pageTo) => svc
       .from('attendance_records')
-      .select('user_id, attendance_date, check_in_at, check_out_at, punch_direction_source')
+      .select('user_id, attendance_date, check_in_at, check_out_at, punch_direction_source, source')
       .in('user_id', userIds)
       .in('attendance_date', dates)
       .order('id', { ascending: true })
@@ -316,6 +313,7 @@ export async function POST(req: NextRequest) {
         check_in_at:            row.check_in_at,
         check_out_at:           row.check_out_at,
         punch_direction_source: row.punch_direction_source ?? null,
+        source:                 row.source ?? null,
       })
     }
   }
@@ -334,6 +332,20 @@ export async function POST(req: NextRequest) {
     if (!existing) {
       newRows.push(row)
       continue
+    }
+
+    // Both machines are in use (owner, 2026-12-07). A day the new machine already
+    // saved is joined with the upload: earliest punch-in, latest punch-out. The
+    // row keeps its 'minop' mark, because the update below never writes `source`.
+    const joined = joinUploadWithMachineDay(
+      { check_in_at: row.check_in_at, check_out_at: row.check_out_at, direction_source: row.punch_direction_source },
+      existing,
+    )
+    if (joined) {
+      row.check_in_at            = joined.check_in_at
+      row.check_out_at           = joined.check_out_at
+      row.status                 = joined.status
+      row.punch_direction_source = joined.direction_source
     }
 
     const change = attendanceRowChange(
