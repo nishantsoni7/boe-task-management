@@ -138,11 +138,10 @@ describe('the admin sidebar is exactly six sections', () => {
   test('the grouped sections carry the agreed tabs', () => {
     const tabs = (key: string) =>
       ATTENDANCE_PAYROLL_ADMIN_SECTIONS.find(s => s.key === key)?.tabs?.map(t => t.label)
-    assert.deepEqual(tabs('attendance'), ['Today', 'Records', 'Upload', 'Monthly Review', 'Requests'])
+    assert.deepEqual(tabs('attendance'), ['Today', 'Records', 'Upload', 'Monthly Review', 'Holidays', 'Requests'])
     assert.deepEqual(tabs('payroll'), ['Monthly Preview', 'Payroll Runs', 'BOE Credits'])
-    assert.deepEqual(tabs('settings'), ['Payroll Rules', 'Holidays'])
     assert.deepEqual(tabs('issues'), ['Attendance Sync', 'Incoming Minop data'])
-    for (const key of ['overview', 'employees']) assert.equal(tabs(key), undefined, key)
+    for (const key of ['overview', 'employees', 'settings']) assert.equal(tabs(key), undefined, key)
   })
 
   test('How Payroll Works is Payroll\'s Help link, not a tab and not a section', () => {
@@ -193,9 +192,9 @@ const OLD_TO_NEW: Array<{ old: string; oldLabel: string; section: string; tab?: 
   { old: '/payroll',                   oldLabel: 'Payroll Runs',              section: 'Payroll',    tab: 'Payroll Runs' },
   { old: '/payroll/monthly-review',    oldLabel: 'Payroll Monthly Preview',   section: 'Payroll',    tab: 'Monthly Preview' },
   { old: '/payroll/how-it-works',      oldLabel: 'How Payroll Works',         section: 'Payroll' },
-  { old: '/payroll/settings',          oldLabel: 'Payroll Settings',          section: 'Settings',   tab: 'Payroll Rules' },
+  { old: '/payroll/settings',          oldLabel: 'Payroll Settings',          section: 'Settings' },
   { old: '/payroll/credits',           oldLabel: 'BOE Credits',               section: 'Payroll',    tab: 'BOE Credits' },
-  { old: '/attendance/holidays',       oldLabel: 'Holiday Management',        section: 'Settings',   tab: 'Holidays' },
+  { old: '/attendance/holidays',       oldLabel: 'Holiday Management',        section: 'Attendance', tab: 'Holidays' },
 ]
 
 describe('all 14 old destinations are reachable through the new structure', () => {

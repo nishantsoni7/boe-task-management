@@ -1,5 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { parseHoliday } from '@/lib/payroll/holidayInput'
+
+const COLUMNS = 'id, holiday_date, holiday_name:description, holiday_type, half_session, created_at'
 
 function svc() {
   return createClient(
@@ -37,59 +40,58 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await db
     .from('payroll_holidays')
-    .select('id, holiday_date, holiday_name:description, holiday_type, half_session, created_at')
+    .select(COLUMNS)
     .order('holiday_date', { ascending: false })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ holidays: data })
 }
 
-const HOLIDAY_TYPES = ['full_day', 'half_day'] as const
-const HALF_SESSIONS  = ['first_half', 'second_half'] as const
+// payroll_holidays.holiday_date is UNIQUE: say so in plain words.
+function writeError(error: { code?: string; message: string }) {
+  return error.code === '23505'
+    ? NextResponse.json({ error: 'Another holiday is already saved on this date.' }, { status: 409 })
+    : NextResponse.json({ error: error.message }, { status: 500 })
+}
 
 export async function POST(req: NextRequest) {
   const auth = await requireAdmin(req)
   if (!auth) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  const body = await req.json()
-  const { holiday_date, holiday_name, half_session } = body ?? {}
-  // Default 'full_day' so any existing caller that never sends holiday_type
-  // keeps behaving exactly as before this field existed.
-  const holiday_type = body?.holiday_type ?? 'full_day'
-
-  if (!holiday_date || !holiday_name?.trim()) {
-    return NextResponse.json({ error: 'holiday_date and holiday_name are required' }, { status: 400 })
-  }
-
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(holiday_date)) {
-    return NextResponse.json({ error: 'holiday_date must be YYYY-MM-DD' }, { status: 400 })
-  }
-
-  if (!HOLIDAY_TYPES.includes(holiday_type)) {
-    return NextResponse.json({ error: 'holiday_type must be full_day or half_day' }, { status: 400 })
-  }
-
-  if (holiday_type === 'half_day') {
-    if (!HALF_SESSIONS.includes(half_session)) {
-      return NextResponse.json({ error: 'A half-day holiday needs First Half or Second Half' }, { status: 400 })
-    }
-  } else if (half_session != null) {
-    return NextResponse.json({ error: 'Full-day holiday cannot have a half-day session' }, { status: 400 })
-  }
+  const parsed = parseHoliday(await req.json().catch(() => null))
+  if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 })
 
   const { data, error } = await auth.db
     .from('payroll_holidays')
-    .insert({
-      holiday_date,
-      description: holiday_name.trim(),
-      holiday_type,
-      half_session: holiday_type === 'half_day' ? half_session : null,
-    })
-    .select('id, holiday_date, holiday_name:description, holiday_type, half_session, created_at')
+    .insert(parsed.row)
+    .select(COLUMNS)
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return writeError(error)
   return NextResponse.json({ holiday: data }, { status: 201 })
+}
+
+export async function PATCH(req: NextRequest) {
+  const auth = await requireAdmin(req)
+  if (!auth) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+
+  const body = await req.json().catch(() => null)
+  const id = body?.id
+  if (typeof id !== 'string' || !id) return NextResponse.json({ error: 'id is required' }, { status: 400 })
+
+  const parsed = parseHoliday(body)
+  if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 })
+
+  const { data, error } = await auth.db
+    .from('payroll_holidays')
+    .update(parsed.row)
+    .eq('id', id)
+    .select(COLUMNS)
+    .maybeSingle()
+
+  if (error) return writeError(error)
+  if (!data) return NextResponse.json({ error: 'This holiday no longer exists. Reload the page.' }, { status: 404 })
+  return NextResponse.json({ holiday: data })
 }
 
 export async function DELETE(req: NextRequest) {
