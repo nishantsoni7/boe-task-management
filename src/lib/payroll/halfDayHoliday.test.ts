@@ -34,11 +34,22 @@ describe('buildHalfWindowSettings', () => {
     assert.equal(s.grace_end_minutes, s.scheduled_in_minutes + 30)
   })
 
-  test('the three presence thresholds are exactly halved', () => {
-    const s = buildHalfWindowSettings('second_half', DEFAULT_PAYROLL_SETTINGS)
-    assert.equal(s.threshold_full_present_hours, DEFAULT_PAYROLL_SETTINGS.threshold_full_present_hours / 2)
-    assert.equal(s.threshold_present_with_shortfall_hours, DEFAULT_PAYROLL_SETTINGS.threshold_present_with_shortfall_hours / 2)
-    assert.equal(s.threshold_short_present_hours, DEFAULT_PAYROLL_SETTINGS.threshold_short_present_hours / 2)
+  test('the presence thresholds come from the hours the working half owes: all of it is full, half of it is present', () => {
+    // Morning 10:00-13:00 owes 3 h; afternoon 14:00-18:30 owes 4.5 h.
+    const morning = buildHalfWindowSettings('second_half', DEFAULT_PAYROLL_SETTINGS)
+    assert.equal(morning.threshold_full_present_hours, 3)
+    assert.equal(morning.threshold_present_with_shortfall_hours, 1.5)
+    const afternoon = buildHalfWindowSettings('first_half', DEFAULT_PAYROLL_SETTINGS)
+    assert.equal(afternoon.threshold_full_present_hours, 4.5)
+    assert.equal(afternoon.threshold_present_with_shortfall_hours, 2.25)
+  })
+
+  test('the floor under the half-day band keeps the full-day ratio to the present limit', () => {
+    const d = DEFAULT_PAYROLL_SETTINGS
+    const s = buildHalfWindowSettings('second_half', d)
+    const ratio = d.threshold_short_present_hours / d.threshold_present_with_shortfall_hours
+    assert.equal(s.threshold_short_present_hours, s.threshold_present_with_shortfall_hours * ratio)
+    assert.ok(s.threshold_short_present_hours < s.threshold_present_with_shortfall_hours)
   })
 
   test('every money-related field is untouched, in both directions', () => {

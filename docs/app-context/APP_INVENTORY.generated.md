@@ -142,7 +142,7 @@
 - `src/lib/navigation` — 7 source, 10 test
 - `src/lib/notifications` — 9 source, 26 test
 - `src/lib/orders` — 115 source, 175 test
-- `src/lib/payroll` — 37 source, 38 test
+- `src/lib/payroll` — 38 source, 40 test
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 20 source, 33 test
 - `src/lib/pi` — 10 source, 7 test

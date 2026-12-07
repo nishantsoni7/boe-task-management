@@ -388,7 +388,7 @@ export const SETTINGS_FIELDS: SettingsFieldSpec[] = [
   {
     key: 'hours_per_paid_leave', group: 'leave', kind: 'number',
     label: 'Hours one paid leave covers',
-    help: 'Instead of an absence or half days, the allowance can absorb up to this many hours of late, early and missing-punch deductions.',
+    help: 'Instead of an absence or half days, the allowance covers up to this many hours of late, early and missing-punch deductions, the earliest first. If there are more hours than this, the rest is charged.',
     min: 0, max: 24, step: 0.25, unit: 'hours',
   },
 ]

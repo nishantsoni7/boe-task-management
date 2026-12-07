@@ -216,7 +216,14 @@ export function explainLine(line: ExplainableLine, index = 0): ExplainedDeductio
   const companyPaid   = line.waived_by === 'paid_leave' && !partlyCovered
   const creditCovered = line.waived_by === 'boe_credits'
 
-  const rule = partlyCovered
+  // A part-covered HOURLY line: the leave ran out part-way through it. Its
+  // `hours_deducted` is what is left, so the rule sentence is read from the whole.
+  const hourlyPart = partlyCovered && line.deduction_type !== 'absent'
+  const rule = hourlyPart
+    ? 'The first paid leave of the month covers the earliest late, early-exit and missing-punch time, up to one leave’s hours. '
+      + `${ruleSentence(e ? { ...line, hours_deducted: e.units } : line, e)} `
+      + 'Part of this line is charged to the company; the rest is deducted from this salary.'
+    : partlyCovered
     ? 'This month’s paid leave is half a day, and it is spent on the earliest absent day. '
       + `${ruleSentence(line, e)} Half of the day is charged to the company; the other half is deducted from this salary.`
     : companyPaid
@@ -238,7 +245,7 @@ export function explainLine(line: ExplainableLine, index = 0): ExplainedDeductio
     partlyCovered,
     creditCovered,
     coverageNote: partlyCovered
-      ? PART_COVERED_NOTE
+      ? partCoveredNote(line)
       : companyPaid ? COMPANY_PAID_NOTE : creditCovered ? coveredLabel(line.credits_redeemed ?? 0) : undefined,
     grossAmount: companyPaid || partlyCovered || creditCovered ? e?.gross_amount : undefined,
   }
@@ -266,3 +273,11 @@ export const COMPANY_PAID_NOTE = '1st paid leave covered by company'
 
 /** The one-line note under a row that a half leave covered half of. */
 export const PART_COVERED_NOTE = 'Half covered by company paid leave'
+
+/** The same note for an hourly line the leave covered only the first part of. */
+export const PART_COVERED_HOURS_NOTE = 'Part covered by company paid leave'
+
+/** Which note a part-covered line carries: half an absent day, or part of some hours. */
+export function partCoveredNote(line: Pick<ExplainableLine, 'deduction_type'>): string {
+  return line.deduction_type === 'absent' ? PART_COVERED_NOTE : PART_COVERED_HOURS_NOTE
+}
