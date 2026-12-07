@@ -85,7 +85,13 @@ describe('what a row is: cane weaving, wood finish, metal finish', () => {
     for (const element of ['Metal Finish', 'Powder coating', 'Brass plating']) assert.equal(guessPart({ element }), 'metal_finish', element)
   })
   test('a row that is none of them is left alone: no part is guessed', () => {
-    for (const element of ['Wooden structure', 'Seat cushion', 'Back', 'Miscellaneous', 'Brass caps', 'Metal frame']) assert.equal(guessPart({ element }), null, element)
+    for (const element of ['Wooden structure', 'Back', 'Seat', 'Miscellaneous', 'Brass caps', 'Metal frame']) assert.equal(guessPart({ element }), null, element)
+  })
+  test('upholstery and a seat cushion are recognised by their words (7 Dec 2026)', () => {
+    for (const element of ['Seat cushion', 'Cushion', 'Foam']) assert.equal(guessPart({ element }), 'cushion', element)
+    for (const element of ['Upholstery', 'Seat upholstery', 'Fabric', 'Leather']) assert.equal(guessPart({ element }), 'upholstery', element)
+    assert.equal(guessPart({ element: 'Seat', material: 'Fabric' }), 'upholstery')
+    assert.equal(guessPart({ element: 'Back', material: 'Cane' }), 'cane', 'cane still wins on a back')
   })
   test('rows read from a photo come named when the reader said cane or polish', () => {
     const rows = readingToLines({ category: 'Chair', variant: '', confidence: 80, cannot_see: '', materials: [
@@ -93,11 +99,11 @@ describe('what a row is: cane weaving, wood finish, metal finish', () => {
       { part: 'Back', material: 'Cane weave', note: '', confidence: 80 },
       { part: 'Seat', material: 'Fabric', note: '', confidence: 80 },
     ] })
-    assert.deepEqual(rows.map(r => r.part), ['', 'cane', ''])
+    assert.deepEqual(rows.map(r => r.part), ['', 'cane', 'upholstery'])
   })
   test('"Start from Rates" names its cane and its finish rows', () => {
     const r = chairRecipe([], 'upto40')
-    assert.deepEqual(r.lines.map(l => [l.element, l.part]), [['Wooden structure', ''], ['Finish', 'wood_finish'], ['Cane weaving', 'cane'], ['Seat cushion', ''], ['Miscellaneous', '']])
+    assert.deepEqual(r.lines.map(l => [l.element, l.part]), [['Wooden structure', ''], ['Finish', 'wood_finish'], ['Cane weaving', 'cane'], ['Seat cushion', 'cushion'], ['Miscellaneous', '']])
   })
 })
 
@@ -138,7 +144,7 @@ describe('check the old cases', () => {
     ])
   })
   test('a row that has been named, or said to be none of these, is never asked again; a finished case leaves the list', () => {
-    assert.deepEqual(toCheck([c(1, 'Dining chair', 'chair', [row(1, 'Back weaving', 'cane'), row(2, 'Polish', 'none'), row(3, 'Seat cushion')])]), [])
+    assert.deepEqual(toCheck([c(1, 'Dining chair', 'chair', [row(1, 'Back weaving', 'cane'), row(2, 'Polish', 'none'), row(3, 'Seat cushion', 'cushion'), row(4, 'Brass caps')])]), [])
     assert.deepEqual(toCheck([]), [])
   })
 })

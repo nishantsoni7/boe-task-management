@@ -10,34 +10,40 @@ import { KIND_LABEL, caseForm, num, toLine, totals, workCase, type Kind, type Li
 import { newCalc, panelArea, type Calc } from './calc'
 import { PRODUCT_KINDS, guessKind, guessPart, isPart, productKind, type ReviewCase, type ReviewLine } from './parts'
 import { fetchCase, saveCase, sendMessage, submitCase, TrainingError, type AnswerFacts, type CaseFull } from './api'
+import { AMOUNT_FAR, GROUP_LABEL, groupOf, isGroup, usualAmounts } from './learn'
 
 type Supabase = ReturnType<typeof createClient>
 
-/** Most useful first: what stops a price being worked out for another size comes before what only explains it. */
-export const ASK_ORDER = ['cane', 'frame', 'size', 'wood', 'what', 'pct', 'own'] as const
+/** Most useful first: what stops a price being worked out for another size comes before what only explains it. 'material' and
+ *  'usual' are the questions Training proposed and the admin approved (learn.ts); 'own' are the admin's own. */
+export const ASK_ORDER = ['cane', 'frame', 'size', 'wood', 'what', 'material', 'usual', 'amount', 'pct', 'own'] as const
 export type AskType = (typeof ASK_ORDER)[number]
+/** The standing questions: fixed rules, each with a switch on the Questions page. */
+export const BUILTIN_TYPES = ['cane', 'frame', 'size', 'wood', 'what', 'amount', 'pct'] as const
 export const DIMS = ['width_in', 'depth_in', 'height_in'] as const
 export type Dim = (typeof DIMS)[number]
 export const DIM_LABEL: Record<Dim, string> = { width_in: 'Width', depth_in: 'Depth', height_in: 'Height' }
 /** One question about one case. `key` is what the answer is kept under, so an answered question is never asked again. */
 export type Ask = { key: string; type: AskType; text: string; why: string; line?: ReviewLine; chips?: string[]; missing?: Dim[]; own?: Question }
 /** One row of the admin's question list (20270919000000). A built-in row (key = its rule) carries only the on/off switch; a question
- *  of the admin's own carries its words, the kind of product it is for (null: every kind) and how it is answered. */
-export type Question = { key: string; builtin: boolean; family: string | null; ask: string | null; answer: 'number' | 'text' | 'yesno'; unit: string | null; active: boolean }
+ *  of the admin's own carries its words, the kind of product it is for (null: every kind) and how it is answered. A proposal the
+ *  admin decided (20270920000000) carries its `rule` and the `part` it is about; `active` false is a declined one. */
+export type Question = { key: string; builtin: boolean; family: string | null; ask: string | null; answer: 'number' | 'text' | 'yesno'; unit: string | null; active: boolean; rule?: 'part' | 'material' | null; part?: string | null }
 /** What each built-in question is, for the admin's list. */
-export const BUILTIN: Record<Exclude<AskType, 'own'>, { title: string; when: string }> = {
+export const BUILTIN: Record<(typeof BUILTIN_TYPES)[number], { title: string; when: string }> = {
   cane: { title: 'How big is the cane?', when: 'A cane row is typed as one amount, not by the square foot.' },
   frame: { title: 'How many kg does the metal frame weigh?', when: 'A metal frame is typed as one amount, not by weight.' },
   size: { title: 'What is the size of this product?', when: 'Width, depth or height is empty.' },
   wood: { title: 'Which wood is the structure made of?', when: 'A wooden structure names no wood.' },
   what: { title: 'What does this row cover?', when: 'A row is only called Other, Back, Seat, Top, Legs or Base.' },
+  amount: { title: 'Is this amount right?', when: `A row is ${AMOUNT_FAR} times above or below what the same row usually is on that kind of product.` },
   pct: { title: 'Why is this percentage different?', when: 'Overhead or margin differs from what most submitted products use.' },
 }
 /** The kind a question goes by: the one a person chose, or what the name says until someone does (as the case page shows it). */
 export const kindOf = (c: Pick<ReviewCase, 'family' | 'name'>): string => productKind(c.family) || guessKind(c.name)
 export const kindLabel = (family: string | null): string => (family ? PRODUCT_KINDS.find(k => k.type === family)?.label ?? family : 'Every kind')
-/** The percentage most submitted cases use, when at least three agree. */
-export type Usual = Partial<Record<'overhead' | 'margin', number>>
+/** The percentage most submitted cases use, when at least three agree; and the usual amount of a row (learn.ts usualAmounts). */
+export type Usual = Partial<Record<'overhead' | 'margin', number>> & { amounts?: Record<string, number> }
 
 const low = (s: string) => s.trim().toLowerCase()
 const bySqFt = (l: ReviewLine) => l.calc_type === 'panel' || (/sq\.?\s*ft/i.test(l.unit ?? '') && l.quantity !== null && l.rate !== null)
@@ -66,6 +72,10 @@ export function questions(c: ReviewCase, usual: Usual = {}, list: readonly Quest
   if (!c.answers) return []
   const out: Ask[] = []
   const off = new Set(list.filter(q => q.builtin && !q.active).map(q => q.key))
+  // What Training proposed and the admin approved, for this kind of product.
+  const kind = kindOf(c), products = `${kindLabel(kind).toLowerCase()} products`
+  const rules = list.filter(q => !q.builtin && q.rule && q.active && q.family === kind && isGroup(q.part))
+  const named = new Set(rules.filter(q => q.rule === 'material').map(q => q.part))
   // A row's key is its rule and its name; the second row of the same name in a case gets "#2", counted over every row so
   // answering one never renumbers another.
   const nth = new Map<string, number>()
@@ -92,9 +102,19 @@ export function questions(c: ReviewCase, usual: Usual = {}, list: readonly Quest
       const chips = VAGUE[name]
       out.push({ key: key('what'), type: 'what', line: l, chips, text: chips.length ? `What is "${el}" (${amount}) made of?` : `What does "${el}" (${amount}) cover?`, why: `"${el}" alone does not say what was paid for.` })
     }
+    // A row called Back or Other is never in a group, so these two never repeat the question above.
+    const g = groupOf(l, true), usualAmount = g ? usual.amounts?.[`${kind}|${g}`] : undefined, a = Number(l.amount)
+    if (g && named.has(g) && !l.material) out.push({ key: key('material'), type: 'material', line: l, text: `What is "${el}" made of?`, why: `Most ${products} name what their ${GROUP_LABEL[g].toLowerCase()} is made of.` })
+    if (usualAmount && a > 0 && (a > usualAmount * AMOUNT_FAR || a < usualAmount / AMOUNT_FAR)) {
+      out.push({ key: key('amount'), type: 'amount', line: l, text: `"${el}" is ${amount} here; on most ${products} it is about ${formatINR(usualAmount)}. Why is this one different?`, why: 'The reason tells Training when a much higher or lower amount is right.' })
+    }
+  }
+  for (const r of rules) {
+    if (r.rule !== 'part' || !isGroup(r.part) || c.lines.some(l => groupOf(l, true) === r.part)) continue
+    out.push({ key: `usual|${r.key}`, type: 'usual', chips: ['It has none'], text: `Most ${products} have a row for "${GROUP_LABEL[r.part]}". This one has none. Where is it priced?`, why: 'Training learned this from the products you taught, and you approved the question.' })
   }
   for (const o of list) {
-    if (o.builtin || !o.active || !o.ask || (o.family && o.family !== kindOf(c))) continue
+    if (o.builtin || o.rule || !o.active || !o.ask || (o.family && o.family !== kind)) continue
     out.push({ key: `own|${o.key}`, type: 'own', own: o, text: o.ask, why: `Your own question for ${o.family ? kindLabel(o.family).toLowerCase() + ' products' : 'every product'}.`, chips: o.answer === 'yesno' ? ['Yes', 'No'] : undefined })
   }
   const answers = c.answers
@@ -104,7 +124,7 @@ export function questions(c: ReviewCase, usual: Usual = {}, list: readonly Quest
 export type Waiting = { c: ReviewCase; asks: Ask[] }
 /** Every case with a question open, the case with the most useful question first. */
 export function waiting(cases: readonly ReviewCase[], list: readonly Question[] = []): Waiting[] {
-  const usual = usualPct(cases)
+  const usual: Usual = { ...usualPct(cases), amounts: usualAmounts(cases) }
   return cases.map(c => ({ c, asks: questions(c, usual, list) })).filter(x => x.asks.length)
     .sort((a, b) => ASK_ORDER.indexOf(a.asks[0].type) - ASK_ORDER.indexOf(b.asks[0].type) || a.c.case_no - b.c.case_no)
 }
@@ -114,7 +134,7 @@ export function waiting(cases: readonly ReviewCase[], list: readonly Question[] 
 export function answered(c: ReviewCase): { key: string; q: string; a: string; again: boolean }[] {
   return Object.entries(c.answers ?? {}).flatMap(([key, v]) => {
     const o = (v ?? {}) as { q?: unknown; a?: unknown; skip?: unknown }
-    return typeof o.q === 'string' ? [{ key, q: o.q, a: o.skip ? 'Not needed for this product' : typeof o.a === 'string' ? o.a : '', again: !!o.skip || !/^(size$|wood\||what\|)/.test(key) }] : []
+    return typeof o.q === 'string' ? [{ key, q: o.q, a: o.skip ? 'Not needed for this product' : typeof o.a === 'string' ? o.a : '', again: !!o.skip || !/^(size$|wood\||what\||material\|)/.test(key) }] : []
   })
 }
 
@@ -153,7 +173,7 @@ export function buildAnswer(q: Ask, v: Typed): Built | string {
     return { value: { q: q.text, a: `${x}${q.own.unit ? ` ${q.own.unit}` : ''}`, n: x }, facts: null }
   }
   const text = (v.text ?? '').replace(/\s+/g, ' ').trim()
-  const kept = q.type === 'pct' || q.type === 'own'
+  const kept = q.type === 'pct' || q.type === 'own' || q.type === 'amount' || q.type === 'usual'
   if (!text || text.length > (kept ? 500 : 160)) return 'Type a short answer, or choose "Not needed for this product".'
   if (kept) return { value: { q: q.text, a: text }, facts: null }
   // What a row is made of: the answer fills the row's blank material, and names the part when the words say one ("Cane").

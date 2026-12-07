@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 228   API routes (`route.ts`): 250
-- Migrations: 535 (first `20260530_create_positions.sql`, latest `20270919000000_pricing_training_questions.sql`)
+- Migrations: 536 (first `20260530_create_positions.sql`, latest `20270920000000_pricing_training_learned_questions.sql`)
 - Tables ever created: 293 (dropped at some point: 8)   SQL functions: 1161   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -146,7 +146,7 @@
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 20 source, 33 test
 - `src/lib/pi` — 10 source, 7 test
-- `src/lib/pricing` — 35 source, 29 test
+- `src/lib/pricing` — 36 source, 30 test
 - `src/lib/push` — 3 source, 1 test
 - `src/lib/queryPersist` — 1 source, 1 test
 - `src/lib/quotations` — 33 source, 32 test
@@ -519,7 +519,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270826000000_pricing_engine_v3.sql`
 - `20270827000000_task_health_check_updates_count_as_progress.sql`
 - `20270828000000_quotation_choices_any_name.sql`
 - `20270829000000_pricing_part_rates.sql`
@@ -549,6 +548,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270917000000_pricing_training_named_parts.sql`
 - `20270918000000_pricing_training_answers.sql`
 - `20270919000000_pricing_training_questions.sql`
+- `20270920000000_pricing_training_learned_questions.sql`
 
 ## All SQL function names
 

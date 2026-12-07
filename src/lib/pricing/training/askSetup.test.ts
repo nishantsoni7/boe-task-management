@@ -3,7 +3,7 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { ASK_ORDER, BUILTIN, answered, buildAnswer, kindLabel, kindOf, questions, waiting, type Question } from './ask'
+import { ASK_ORDER, BUILTIN, BUILTIN_TYPES, answered, buildAnswer, kindLabel, kindOf, questions, waiting, type Question } from './ask'
 import type { ReviewCase, ReviewLine } from './parts'
 
 const line = (position: number, element: string, more: Partial<ReviewLine> = {}): ReviewLine => ({ position, element, material: null, quantity: null, unit: null, rate: null, amount: 1000, part: null, kind: 'material', calc_type: null, pct: null, ...more })
@@ -13,7 +13,8 @@ const own = (key: string, ask: string, more: Partial<Question> = {}): Question =
 
 describe('the admin\'s list', () => {
   test('every built-in question has its words for the list', () => {
-    assert.deepEqual(Object.keys(BUILTIN), ASK_ORDER.filter(x => x !== 'own'))
+    assert.deepEqual(Object.keys(BUILTIN), [...BUILTIN_TYPES])
+    assert.ok(BUILTIN_TYPES.every(x => (ASK_ORDER as readonly string[]).includes(x)))
   })
 
   test('a built-in question that is switched off is not asked; the others still are', () => {
@@ -70,7 +71,8 @@ describe('the database part (20270919000000)', () => {
 
   test('the list starts with the six built-in questions, one per rule', () => {
     const seeded = [...between('insert into public.pricing_training_questions (key, builtin)', 'create or replace function public.pricing_training_questions_list').matchAll(/\('([a-z]+)', true\)/g)].map(m => m[1])
-    assert.deepEqual(seeded.sort(), ASK_ORDER.filter(x => x !== 'own').slice().sort())
+    // 'amount' joined in 20270920000000 (learn.test.ts reads that file).
+    assert.deepEqual([...seeded, 'amount'].sort(), [...BUILTIN_TYPES].sort())
   })
 
   test('only an admin changes a question, and a built-in one keeps its words', () => {
