@@ -13,10 +13,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+// Checked out with CRLF on the Windows CI runner and with LF here: compare on LF only.
 const SQL = readFileSync(
   join(process.cwd(), 'supabase/migrations/20270921000000_payroll_holiday_lock_guard.sql'),
   'utf8',
-)
+).replace(/\r\n/g, '\n')
 // Comment lines carry the explanation; the checks look at the statements only.
 const CODE = SQL.split('\n').filter(l => !l.trimStart().startsWith('--')).join('\n')
 
