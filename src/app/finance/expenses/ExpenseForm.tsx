@@ -31,8 +31,10 @@ import {
   categoryNameProblem,
   emptyExpenseFormWithSource,
   expenseFormFromRowWithSource,
+  expensePaymentModeLabel,
   expenseWritePayload,
   findCategoryByName,
+  isRetiredExpensePaymentMode,
   normalizeCategoryName,
   selectableCategories,
   validateExpenseForm,
@@ -634,6 +636,10 @@ export function ExpenseForm({
             {EXPENSE_PAYMENT_MODES.map(m => (
               <option key={m.value} value={m.value}>{m.label}</option>
             ))}
+            {/* An older expense keeps the mode it was recorded with. */}
+            {isRetiredExpensePaymentMode(expense?.payment_mode) && (
+              <option value={expense?.payment_mode}>{`${expensePaymentModeLabel(expense?.payment_mode)} (older)`}</option>
+            )}
           </select>
         </FormField>
       </div>

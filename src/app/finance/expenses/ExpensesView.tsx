@@ -47,6 +47,7 @@ import type { UserProfile } from '@/lib/types'
 import {
   EMPTY_EXPENSE_FILTERS,
   EXPENSE_PAYMENT_MODES,
+  RETIRED_EXPENSE_PAYMENT_MODES,
   expenseFiltersActive,
   expensePaymentModeLabel,
   expenseSearchClause,
@@ -870,6 +871,12 @@ export function ExpensesView() {
                         {EXPENSE_PAYMENT_MODES.map(m => (
                           <option key={m.value} value={m.value}>{m.label}</option>
                         ))}
+                        {/* Not offered on a new expense, but older ones carry them. */}
+                        <optgroup label="Older">
+                          {RETIRED_EXPENSE_PAYMENT_MODES.map(m => (
+                            <option key={m.value} value={m.value}>{m.label}</option>
+                          ))}
+                        </optgroup>
                       </select>
                     </label>
 

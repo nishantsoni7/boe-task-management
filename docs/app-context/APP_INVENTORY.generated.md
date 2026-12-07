@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 228   API routes (`route.ts`): 250
-- Migrations: 542 (first `20260530_create_positions.sql`, latest `20270928000000_minop_non_sales_staff.sql`)
+- Migrations: 543 (first `20260530_create_positions.sql`, latest `20270928000000_minop_non_sales_staff.sql`)
 - Tables ever created: 295 (dropped at some point: 8)   SQL functions: 1168   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -521,7 +521,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270831000000_incentives_foundation.sql`
 - `20270831000100_incentives_orders_and_facts.sql`
 - `20270901000000_incentives_approvals_and_help.sql`
 - `20270902000000_incentives_team_doors.sql`
@@ -550,6 +549,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270923000000_sales_add_lead_files.sql`
 - `20270924000000_sales_repeat_enquiry_files.sql`
 - `20270925000000_pricing_training_library_set_and_level.sql`
+- `20270927000000_expense_payment_modes_hdfc.sql`
 - `20270928000000_minop_non_sales_staff.sql`
 
 ## All SQL function names

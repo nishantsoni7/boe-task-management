@@ -140,13 +140,12 @@ describe('the Add form renders every required field, and nothing more', () => {
     assert.ok(html.includes('inputMode="decimal"'))
   })
 
-  test('the payment mode offers the seven outgoing routes, not the BOE accounts', () => {
-    for (const label of ['Cash', 'UPI', 'Bank Transfer', 'Credit Card', 'Debit Card', 'Cheque', 'Other']) {
+  test('the payment mode offers the four pockets, and none of the retired modes', () => {
+    for (const label of ['HDFC Prim', 'HDFC Sec', 'Cash', 'Other']) {
       assert.ok(html.includes(`>${label}</option>`), `${label} is missing`)
     }
-    for (const account of ['HDFC', 'PNB', 'Paytm', 'Canara']) {
-      assert.equal(html.includes(`>${account}</option>`), false,
-        `${account} names an account money arrives INTO and has no place on an expense`)
+    for (const gone of ['UPI', 'Bank Transfer', 'Credit Card', 'Debit Card', 'Cheque', 'PNB', 'Paytm', 'Canara']) {
+      assert.equal(html.includes(`>${gone}`), false, `${gone} must not be offered on a new expense`)
     }
   })
 
