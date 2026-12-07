@@ -24,6 +24,6 @@ All three notices are shown to **everyone who may quote**, not only to Pricing p
 
 Migration `20270925000000_pricing_training_library_set_and_level.sql` re-creates `pricing_training_library()` so each taught product also carries how many pieces its figure covers (`per_set`) and what kind of figure it is (`price_level`). The quotation screen could not see either before, which is why it trusted a set price.
 
-It changes one function body. No table, column, row, policy or grant changes, so no backup is needed. It was rehearsed against the live database inside a transaction that was rolled back, with a deliberately wrong check first to prove the checks really run. To undo it, re-run the function block from `20270922000000`.
+It changes one function body. No table, column, row, policy or grant changes, so no backup is needed. It was rehearsed against the live database inside a transaction that was rolled back, with a deliberately wrong check first to prove the checks really run, and then **applied on 7 Dec 2026 at 17:23 IST**. Reading it back: all 21 taught products now carry both, the only product taught as a set is #2 (a set of 2), and every other one is a selling price — so exactly one product loses its **Use** button today. To undo it, re-run the function block from `20270922000000`.
 
 Nothing else moved: the same people see the same things, the same products are listed, and no saved price changed.

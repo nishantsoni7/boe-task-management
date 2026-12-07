@@ -1455,7 +1455,9 @@ describe('the applied migrations are frozen', () => {
       // (pricing_training_library re-created with per_set and price_level on every case; same gate, same submitted-only
       // filter, same parts for everyone and lines for Pricing people only). Case #2 is a set of 2, so the screen now
       // shows the figure and refuses to offer Use for it. One function body, no table, column, row, policy or grant
-      // changed. Rehearsed in a rolled-back transaction. NOT APPLIED.
+      // changed. Rehearsed in a rolled-back transaction, then APPLIED to the live database on 7 Dec 2026 at
+      // 17:23 IST (no backup: function-only). Read back live: per_set and price_level on all 21 cases, the gate,
+      // the submitted-only filter and merged_nos unchanged, still not granted to anon or public.
       '20270925000000_pricing_training_library_set_and_level.sql',
     ])
   })
@@ -2112,7 +2114,7 @@ describe('the applied migrations are frozen', () => {
       '20270922000000_pricing_training_merge.sql',
       // Sales, Add lead: photos and files with a new lead (APPLIED 2026-12-07 15:47 IST).
       '20270923000000_sales_add_lead_files.sql',
-      // Pricing Training: the taught list says whether a figure is a per-piece selling price (per_set, price_level). NOT APPLIED.
+      // Pricing Training: the taught list says whether a figure is a per-piece selling price (per_set, price_level). APPLIED 7 Dec 2026 17:23 IST.
       '20270925000000_pricing_training_library_set_and_level.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
