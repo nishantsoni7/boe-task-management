@@ -8,19 +8,34 @@ import type { createClient } from '@/lib/supabase/client'
 import { formatINR } from '@/lib/currency'
 import { KIND_LABEL, caseForm, num, toLine, totals, workCase, type Kind, type Line } from './doc'
 import { newCalc, panelArea, type Calc } from './calc'
-import { guessPart, isPart, type ReviewCase, type ReviewLine } from './parts'
+import { PRODUCT_KINDS, guessKind, guessPart, isPart, productKind, type ReviewCase, type ReviewLine } from './parts'
 import { fetchCase, saveCase, sendMessage, submitCase, TrainingError, type AnswerFacts, type CaseFull } from './api'
 
 type Supabase = ReturnType<typeof createClient>
 
 /** Most useful first: what stops a price being worked out for another size comes before what only explains it. */
-export const ASK_ORDER = ['cane', 'frame', 'size', 'wood', 'what', 'pct'] as const
+export const ASK_ORDER = ['cane', 'frame', 'size', 'wood', 'what', 'pct', 'own'] as const
 export type AskType = (typeof ASK_ORDER)[number]
 export const DIMS = ['width_in', 'depth_in', 'height_in'] as const
 export type Dim = (typeof DIMS)[number]
 export const DIM_LABEL: Record<Dim, string> = { width_in: 'Width', depth_in: 'Depth', height_in: 'Height' }
 /** One question about one case. `key` is what the answer is kept under, so an answered question is never asked again. */
-export type Ask = { key: string; type: AskType; text: string; why: string; line?: ReviewLine; chips?: string[]; missing?: Dim[] }
+export type Ask = { key: string; type: AskType; text: string; why: string; line?: ReviewLine; chips?: string[]; missing?: Dim[]; own?: Question }
+/** One row of the admin's question list (20270919000000). A built-in row (key = its rule) carries only the on/off switch; a question
+ *  of the admin's own carries its words, the kind of product it is for (null: every kind) and how it is answered. */
+export type Question = { key: string; builtin: boolean; family: string | null; ask: string | null; answer: 'number' | 'text' | 'yesno'; unit: string | null; active: boolean }
+/** What each built-in question is, for the admin's list. */
+export const BUILTIN: Record<Exclude<AskType, 'own'>, { title: string; when: string }> = {
+  cane: { title: 'How big is the cane?', when: 'A cane row is typed as one amount, not by the square foot.' },
+  frame: { title: 'How many kg does the metal frame weigh?', when: 'A metal frame is typed as one amount, not by weight.' },
+  size: { title: 'What is the size of this product?', when: 'Width, depth or height is empty.' },
+  wood: { title: 'Which wood is the structure made of?', when: 'A wooden structure names no wood.' },
+  what: { title: 'What does this row cover?', when: 'A row is only called Other, Back, Seat, Top, Legs or Base.' },
+  pct: { title: 'Why is this percentage different?', when: 'Overhead or margin differs from what most submitted products use.' },
+}
+/** The kind a question goes by: the one a person chose, or what the name says until someone does (as the case page shows it). */
+export const kindOf = (c: Pick<ReviewCase, 'family' | 'name'>): string => productKind(c.family) || guessKind(c.name)
+export const kindLabel = (family: string | null): string => (family ? PRODUCT_KINDS.find(k => k.type === family)?.label ?? family : 'Every kind')
 /** The percentage most submitted cases use, when at least three agree. */
 export type Usual = Partial<Record<'overhead' | 'margin', number>>
 
@@ -47,9 +62,10 @@ export function usualPct(cases: readonly ReviewCase[]): Usual {
 }
 
 /** What this case leaves unsaid, most useful first. Nothing before 20270918000000 is applied (the read then carries no answers). */
-export function questions(c: ReviewCase, usual: Usual = {}): Ask[] {
+export function questions(c: ReviewCase, usual: Usual = {}, list: readonly Question[] = []): Ask[] {
   if (!c.answers) return []
   const out: Ask[] = []
+  const off = new Set(list.filter(q => q.builtin && !q.active).map(q => q.key))
   // A row's key is its rule and its name; the second row of the same name in a case gets "#2", counted over every row so
   // answering one never renumbers another.
   const nth = new Map<string, number>()
@@ -77,23 +93,28 @@ export function questions(c: ReviewCase, usual: Usual = {}): Ask[] {
       out.push({ key: key('what'), type: 'what', line: l, chips, text: chips.length ? `What is "${el}" (${amount}) made of?` : `What does "${el}" (${amount}) cover?`, why: `"${el}" alone does not say what was paid for.` })
     }
   }
+  for (const o of list) {
+    if (o.builtin || !o.active || !o.ask || (o.family && o.family !== kindOf(c))) continue
+    out.push({ key: `own|${o.key}`, type: 'own', own: o, text: o.ask, why: `Your own question for ${o.family ? kindLabel(o.family).toLowerCase() + ' products' : 'every product'}.`, chips: o.answer === 'yesno' ? ['Yes', 'No'] : undefined })
+  }
   const answers = c.answers
-  return out.filter(q => !(q.key in answers)).sort((a, b) => ASK_ORDER.indexOf(a.type) - ASK_ORDER.indexOf(b.type))
+  return out.filter(q => !off.has(q.type) && !(q.key in answers)).sort((a, b) => ASK_ORDER.indexOf(a.type) - ASK_ORDER.indexOf(b.type))
 }
 
 export type Waiting = { c: ReviewCase; asks: Ask[] }
 /** Every case with a question open, the case with the most useful question first. */
-export function waiting(cases: readonly ReviewCase[]): Waiting[] {
+export function waiting(cases: readonly ReviewCase[], list: readonly Question[] = []): Waiting[] {
   const usual = usualPct(cases)
-  return cases.map(c => ({ c, asks: questions(c, usual) })).filter(x => x.asks.length)
+  return cases.map(c => ({ c, asks: questions(c, usual, list) })).filter(x => x.asks.length)
     .sort((a, b) => ASK_ORDER.indexOf(a.asks[0].type) - ASK_ORDER.indexOf(b.asks[0].type) || a.c.case_no - b.c.case_no)
 }
 
-/** What was answered on a case, as it was asked. */
-export function answered(c: ReviewCase): { key: string; q: string; a: string }[] {
+/** What was answered on a case, as it was asked. `again`: forgetting the answer asks the question again. Not so for a size, a wood or
+ *  what a row is made of that was typed: that answer is now on the product itself, and is changed there. */
+export function answered(c: ReviewCase): { key: string; q: string; a: string; again: boolean }[] {
   return Object.entries(c.answers ?? {}).flatMap(([key, v]) => {
     const o = (v ?? {}) as { q?: unknown; a?: unknown; skip?: unknown }
-    return typeof o.q === 'string' ? [{ key, q: o.q, a: o.skip ? 'Not needed for this product' : typeof o.a === 'string' ? o.a : '' }] : []
+    return typeof o.q === 'string' ? [{ key, q: o.q, a: o.skip ? 'Not needed for this product' : typeof o.a === 'string' ? o.a : '', again: !!o.skip || !/^(size$|wood\||what\|)/.test(key) }] : []
   })
 }
 
@@ -126,9 +147,15 @@ export function buildAnswer(q: Ask, v: Typed): Built | string {
     if (sqft === null || sqft >= 1000) return 'Give the width and height of the cane in inches, or its square feet.'
     return { value: { q: q.text, a: `${caneText(v, sqft)}; price kept at ${formatINR(Number(q.line!.amount))}`, sqft: Math.round(sqft * 100) / 100 }, facts: { rows: [{ ...row!, part: 'cane' }] } }
   }
+  if (q.type === 'own' && q.own?.answer === 'number') {
+    const x = num(v.text)
+    if (x === null) return 'Give a number.'
+    return { value: { q: q.text, a: `${x}${q.own.unit ? ` ${q.own.unit}` : ''}`, n: x }, facts: null }
+  }
   const text = (v.text ?? '').replace(/\s+/g, ' ').trim()
-  if (!text || text.length > (q.type === 'pct' ? 500 : 160)) return 'Type a short answer, or choose "Not needed for this product".'
-  if (q.type === 'pct') return { value: { q: q.text, a: text }, facts: null }
+  const kept = q.type === 'pct' || q.type === 'own'
+  if (!text || text.length > (kept ? 500 : 160)) return 'Type a short answer, or choose "Not needed for this product".'
+  if (kept) return { value: { q: q.text, a: text }, facts: null }
   // What a row is made of: the answer fills the row's blank material, and names the part when the words say one ("Cane").
   const part = q.type === 'what' ? guessPart({ element: '', material: text }) : null
   return { value: { q: q.text, a: text }, facts: { rows: [{ ...row!, material: text, ...(part ? { part } : {}) }] } }
