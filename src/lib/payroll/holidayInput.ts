@@ -58,18 +58,25 @@ export function monthsTouched(before: PayDay | null, after: PayDay | null): stri
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December']
 
-/** The warning for the payroll periods of the touched months, or null when none was generated. */
-export function payrollWarning(
-  periods: { payroll_month: number; payroll_year: number; status: string }[],
-): string | null {
-  const said = periods
-    .filter(p => p.status === 'generated' || p.status === 'locked')
-    .sort((a, b) => a.payroll_year - b.payroll_year || a.payroll_month - b.payroll_month)
-    .map(p => {
-      const month = `${MONTHS[p.payroll_month - 1]} ${p.payroll_year}`
-      return p.status === 'locked'
-        ? `Payroll for ${month} is locked, so the salaries already worked out for it do not change.`
-        : `Payroll for ${month} was generated before this change. Generate it again in Payroll Runs so the salaries use the new holiday list.`
-    })
+type Period = { payroll_month: number; payroll_year: number; status: string }
+const monthName = (p: Period) => `${MONTHS[p.payroll_month - 1]} ${p.payroll_year}`
+const inOrder = (a: Period, b: Period) => a.payroll_year - b.payroll_year || a.payroll_month - b.payroll_month
+
+/**
+ * Why the change is refused, or null when no touched month is locked. A locked
+ * payroll is final until it is unlocked (owner, 7 Dec 2026), so its holiday
+ * list must not move under it.
+ */
+export function lockedRefusal(periods: Period[]): string | null {
+  const locked = periods.filter(p => p.status === 'locked').sort(inOrder).map(monthName)
+  return locked.length
+    ? `Payroll for ${locked.join(' and ')} is locked, so this holiday cannot be added, changed or deleted. Unlock that payroll in Payroll Runs first.`
+    : null
+}
+
+/** The warning for touched months whose payroll is generated (not locked), or null. */
+export function payrollWarning(periods: Period[]): string | null {
+  const said = periods.filter(p => p.status === 'generated').sort(inOrder).map(p =>
+    `Payroll for ${monthName(p)} was generated before this change. Generate it again in Payroll Runs so the salaries use the new holiday list.`)
   return said.length ? said.join(' ') : null
 }

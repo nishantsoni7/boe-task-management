@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
-import { monthsTouched, parseHoliday, payrollWarning } from '@/lib/payroll/holidayInput'
+import { lockedRefusal, monthsTouched, parseHoliday, payrollWarning } from '@/lib/payroll/holidayInput'
 
 const COLUMNS = 'id, holiday_date, holiday_name:description, holiday_type, half_session, created_at'
 
@@ -57,20 +57,34 @@ function writeError(error: { code?: string; message: string }) {
 const PAY_DAY = 'holiday_date, holiday_type, half_session'
 type PayDay = NonNullable<Parameters<typeof monthsTouched>[0]>
 
-// The warning to show after a holiday changed: payroll for that month was
-// already generated. A failed lookup says nothing; the change itself is saved.
-async function warningFor(db: ReturnType<typeof svc>, before: PayDay | null, after: PayDay | null) {
+// Asked BEFORE every write. A month whose payroll is locked refuses the change
+// (422, like the other payroll writes: src/lib/payroll/lockGuard.ts); a month
+// that is only generated lets it through with a warning for the page. If the
+// lookup fails the change is refused: locked must not depend on a good read.
+async function payrollCheck(
+  db: ReturnType<typeof svc>, before: PayDay | null, after: PayDay | null,
+): Promise<{ refuse: NextResponse } | { warning: string | undefined }> {
   const found = await Promise.all(monthsTouched(before, after).map(async ym => {
     const [year, month] = ym.split('-').map(Number)
-    const { data } = await db
+    return db
       .from('payroll_periods')
       .select('payroll_month, payroll_year, status')
       .eq('payroll_year', year)
       .eq('payroll_month', month)
-    return data ?? []
   }))
-  return payrollWarning(found.flat()) ?? undefined
+  if (found.some(f => f.error)) {
+    return { refuse: NextResponse.json(
+      { error: 'Could not check whether payroll for that month is locked. Nothing was changed. Try again.' },
+      { status: 500 },
+    ) }
+  }
+  const periods = found.flatMap(f => f.data ?? [])
+  const locked = lockedRefusal(periods)
+  if (locked) return { refuse: NextResponse.json({ error: locked }, { status: 422 }) }
+  return { warning: payrollWarning(periods) ?? undefined }
 }
+
+const GONE = 'This holiday no longer exists. Reload the page.'
 
 export async function POST(req: NextRequest) {
   const auth = await requireAdmin(req)
@@ -79,6 +93,9 @@ export async function POST(req: NextRequest) {
   const parsed = parseHoliday(await req.json().catch(() => null))
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 })
 
+  const check = await payrollCheck(auth.db, null, parsed.row)
+  if ('refuse' in check) return check.refuse
+
   const { data, error } = await auth.db
     .from('payroll_holidays')
     .insert(parsed.row)
@@ -86,7 +103,7 @@ export async function POST(req: NextRequest) {
     .single()
 
   if (error) return writeError(error)
-  return NextResponse.json({ holiday: data, warning: await warningFor(auth.db, null, parsed.row) }, { status: 201 })
+  return NextResponse.json({ holiday: data, warning: check.warning }, { status: 201 })
 }
 
 export async function PATCH(req: NextRequest) {
@@ -100,8 +117,13 @@ export async function PATCH(req: NextRequest) {
   const parsed = parseHoliday(body)
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 })
 
-  const { data: before } = await auth.db
+  const { data: before, error: readError } = await auth.db
     .from('payroll_holidays').select(PAY_DAY).eq('id', id).maybeSingle<PayDay>()
+  if (readError) return NextResponse.json({ error: readError.message }, { status: 500 })
+  if (!before) return NextResponse.json({ error: GONE }, { status: 404 })
+
+  const check = await payrollCheck(auth.db, before, parsed.row)
+  if ('refuse' in check) return check.refuse
 
   const { data, error } = await auth.db
     .from('payroll_holidays')
@@ -111,8 +133,8 @@ export async function PATCH(req: NextRequest) {
     .maybeSingle()
 
   if (error) return writeError(error)
-  if (!data) return NextResponse.json({ error: 'This holiday no longer exists. Reload the page.' }, { status: 404 })
-  return NextResponse.json({ holiday: data, warning: await warningFor(auth.db, before, parsed.row) })
+  if (!data) return NextResponse.json({ error: GONE }, { status: 404 })
+  return NextResponse.json({ holiday: data, warning: check.warning })
 }
 
 export async function DELETE(req: NextRequest) {
@@ -123,8 +145,16 @@ export async function DELETE(req: NextRequest) {
   const id = searchParams.get('id')
   if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 })
 
-  const { data, error } = await auth.db
-    .from('payroll_holidays').delete().eq('id', id).select(PAY_DAY).maybeSingle<PayDay>()
+  const { data: before, error: readError } = await auth.db
+    .from('payroll_holidays').select(PAY_DAY).eq('id', id).maybeSingle<PayDay>()
+  if (readError) return NextResponse.json({ error: readError.message }, { status: 500 })
+  // Already gone: the same answer as before, nothing to check.
+  if (!before) return NextResponse.json({ ok: true })
+
+  const check = await payrollCheck(auth.db, before, null)
+  if ('refuse' in check) return check.refuse
+
+  const { error } = await auth.db.from('payroll_holidays').delete().eq('id', id)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ ok: true, warning: data ? await warningFor(auth.db, data, null) : undefined })
+  return NextResponse.json({ ok: true, warning: check.warning })
 }
