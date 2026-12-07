@@ -34,6 +34,8 @@ import {
   DeductionExplanationModal,
   type ExplanationDayContext,
 } from '@/app/payroll/results/[periodId]/[employeeId]/DeductionExplanationModal'
+import { PreviousMonthModal } from '@/app/payroll/results/[periodId]/[employeeId]/PreviousMonthModal'
+import { periodLabel } from '@/lib/payroll/months'
 import { RaiseIssueModal } from '@/components/objections/RaiseIssueModal'
 import styles from '../myPayroll.module.css'
 import { employeeStatusLabel, statusTone as objectionTone, type ObjectionRow } from '@/lib/objections'
@@ -59,6 +61,7 @@ export default function MyPayrollDetailPage() {
 
   const [objection,  setObjection]  = useState<ObjectionRow | null>(null)
   const [issueOpen,  setIssueOpen]  = useState(false)
+  const [previousMonthOpen, setPreviousMonthOpen] = useState(false)
 
   // BOE Credits (Phase 1C): the day being covered, the balance the confirmation
   // shows, and the one-line notice after it succeeds. The balance comes from
@@ -318,6 +321,7 @@ export default function MyPayrollDetailPage() {
           // BOE Credits. Offered only on the dates the payload listed, and the
           // route decides again before it writes.
           onRedeem={setRedeemingDate}
+          onViewPreviousMonth={() => setPreviousMonthOpen(true)}
           notices={redeemNotice && (
             <div role="status" style={{
               marginBottom: 16, padding: '11px 16px', borderRadius: 8,
@@ -390,6 +394,17 @@ export default function MyPayrollDetailPage() {
 
       {/* Read-only, and available whatever the period's lock state: a locked
           payroll still has to explain itself. */}
+      {previousMonthOpen && result && data?.previous_period && (
+        <PreviousMonthModal
+          previous={data.previous_period}
+          employeeName={result.employee_name}
+          token={token}
+          currentLabel={periodLabel(data.period.payroll_month, data.period.payroll_year)}
+          carriedForward={data.settlement?.figures.carry_forward ?? null}
+          onClose={() => setPreviousMonthOpen(false)}
+        />
+      )}
+
       {explainingContext && result && (
         <DeductionExplanationModal
           employeeName={result.employee_name}

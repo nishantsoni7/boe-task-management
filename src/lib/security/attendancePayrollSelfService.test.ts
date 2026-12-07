@@ -179,6 +179,22 @@ describe('the employee self-service surfaces exist and stay ungated', () => {
     )
   })
 
+  test("the employee's Last month pop-up names no employee, and the admin's does", () => {
+    const own = read('src/app/my-payroll/[periodId]/page.tsx')
+    const modal = own.slice(own.indexOf('<PreviousMonthModal'), own.indexOf('/>', own.indexOf('<PreviousMonthModal')))
+    assert.ok(modal.length > 0, 'the employee page offers Last month')
+    assert.equal(/employeeId=/.test(modal), false, 'no employee id: the pop-up then reads my-result, pinned to the caller')
+
+    const admin = read('src/app/payroll/results/[periodId]/[employeeId]/page.tsx')
+    assert.ok(
+      admin.slice(admin.indexOf('<PreviousMonthModal')).includes('employeeId={employeeId}'),
+      'the admin pop-up names the employee',
+    )
+
+    const popup = read('src/app/payroll/results/[periodId]/[employeeId]/PreviousMonthModal.tsx')
+    assert.ok(popup.includes('/api/payroll/my-result?period_id='), 'the own-scoped endpoint is the employee path')
+  })
+
   test('the employee detail is served by the own-scoped endpoint', () => {
     const src = read('src/app/my-payroll/[periodId]/page.tsx')
     assert.ok(src.includes('/api/payroll/my-result'), 'must read from the self-scoped route')
