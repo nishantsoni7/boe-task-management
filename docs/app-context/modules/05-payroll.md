@@ -67,7 +67,7 @@ Verified against checkout `852e0493`. Part of "Attendance & Payroll" (03 Attenda
 - `payroll_settings` (`20260828000000`): append-only (trigger `payroll_settings_no_update` blocks UPDATE/DELETE even for service role), newest row active, admin-only RLS, no employee policy; seeded with one row that must equal code defaults (guarded by `settingsMigrationSeed.test.ts`).
 - `payroll_period_status_events` (`20260811000000`): append-only lock/unlock trail (one SELECT policy, zero write policies, no immutability trigger on purpose so tests can delete periods).
 - `payroll_deletion_audit` (`20260830000000`): NO FK to periods on purpose; counts only, never amounts; admin SELECT only.
-- `payroll_holidays` (see 03). `attendance_day_corrections` (03).
+- `payroll_holidays` (see 03; trigger `payroll_holidays_lock_guard` refuses a write in a month whose period is locked, `20270921000000`, NOT APPLIED). `attendance_day_corrections` (03).
 - `payroll_lock_attendance_acknowledgements` (`20270215000000`, see 03).
 - Credits tables (06) reference `payroll_periods`.
 
