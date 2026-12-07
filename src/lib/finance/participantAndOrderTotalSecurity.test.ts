@@ -1449,7 +1449,7 @@ describe('the applied migrations are frozen', () => {
       '20270921000000_payroll_holiday_lock_guard.sql',
       // Pricing Training: the same product taught twice is merged on the admin's say-so (pricing_training_cases gains the status 'merged' and four nullable columns merged_into, merged_at, merged_by, merged_from_status with a whole-or-nothing check and a guard trigger that keeps a merged entry's status until the undo; pricing_training_events.what also allows 'merged' and 'unmerged'; new table pricing_training_pairs for "Not the same", RLS on and closed to the browser; new functions pricing_training_merge, pricing_training_unmerge, pricing_training_not_same (admin only) and pricing_training_merge_state; pricing_training_list and pricing_training_parts_review re-created without merged entries, pricing_training_library re-created with merged_nos, same signatures and grants). No existing row is changed. Rehearsed in a rolled-back transaction. APPLIED 2026-12-07 11:55 IST (numbered 20270922000000 because payroll_holiday_lock_guard took 20270921000000 the same morning).
       '20270922000000_pricing_training_merge.sql',
-      // Sales, Add lead: photos and files with a new lead (sales_lead_files_can_write re-created with one more way in, the person who added the lead for 30 minutes; new function add_sales_lead_enquiry_files puts them on one 'note' entry of the lead's activity and changes nothing else on the lead). No table, column, policy or row is changed. Rehearsed in a rolled-back transaction. NOT APPLIED.
+      // Sales, Add lead: photos and files with a new lead (sales_lead_files_can_write re-created with one more way in, the person who added the lead for 30 minutes; new function add_sales_lead_enquiry_files puts them on one 'note' entry of the lead's activity and changes nothing else on the lead). No table, column, policy or row is changed. Rehearsed in a rolled-back transaction. APPLIED 2026-12-07 15:47 IST.
       '20270923000000_sales_add_lead_files.sql',
     ])
   })
@@ -2104,7 +2104,7 @@ describe('the applied migrations are frozen', () => {
       '20270920000000_pricing_training_learned_questions.sql',
       // Pricing Training: the same product taught twice is merged, undone or called "Not the same" (APPLIED 2026-12-07 11:55 IST).
       '20270922000000_pricing_training_merge.sql',
-      // Sales, Add lead: photos and files with a new lead. NOT APPLIED, so it belongs here rather than in FROZEN.
+      // Sales, Add lead: photos and files with a new lead (APPLIED 2026-12-07 15:47 IST).
       '20270923000000_sales_add_lead_files.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been

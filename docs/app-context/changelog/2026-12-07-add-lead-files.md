@@ -21,8 +21,8 @@ form to fit without scrolling.
 **Database:** migration `20270923000000_sales_add_lead_files.sql`. `sales_lead_files_can_write` re-created with one more way
 in (the person who added the lead may upload to it for 30 minutes after adding it); new function
 `add_sales_lead_enquiry_files(p_id, p_files)`. No table, column, policy or row is changed, so no backup is needed first.
-Rehearsed on the live database in a rolled-back transaction: 13 checks passed, then no residue. **NOT APPLIED.** Apply it
-before merging the code.
+Rehearsed on the live database in a rolled-back transaction: 13 checks passed, then no residue. **APPLIED 2026-12-07 15:47 IST**
+(`db push`, dry run listed only this file; recorded in the migration history), before the code was merged.
 
 **Rollback:** drop `add_sales_lead_enquiry_files(uuid, jsonb)`, re-run `sales_lead_files_can_write` from 20270722000000.
 Entries already added stay and read like any update's files.
