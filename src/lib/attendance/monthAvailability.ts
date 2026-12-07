@@ -112,13 +112,14 @@ export function attendanceCoverageThrough(
   return latestImportedDate < today ? latestImportedDate : today
 }
 
-/** Does the attendance machine supply this month, rather than the Excel upload? */
+/**
+ * Does the new attendance machine supply this month? The old machine's Excel can
+ * still be uploaded for it (owner, 2026-12-07): a day both hold is joined, see
+ * ./bothMachines.ts.
+ */
 export function isMachineMonth(year: number, month: number): boolean {
   return monthRange(year, month).to >= MACHINE_ATTENDANCE_FROM
 }
-
-export const MACHINE_MONTH_UPLOAD_REFUSED =
-  'Attendance from December 2026 comes from the new machine, so this month cannot be uploaded from Excel.'
 
 /**
  * The `latestImportedDate` input to attendanceCoverageThrough() for a month the

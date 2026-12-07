@@ -10,6 +10,10 @@
 //     best-effort there) and picks up people linked after they punched;
 //   - Employee Master, when a Machine ID is saved.
 //
+// Both machines are in use (owner, 2026-12-07): a day already saved, by an Excel
+// upload of the old machine or by an earlier run here, keeps its times. A machine
+// punch can make that day longer and never shorter (joinDay).
+//
 // What it leaves alone: dates before MACHINE_ATTENDANCE_FROM, machine IDs linked
 // to nobody, people who are inactive or deleted, and payroll months that are
 // locked. A row that would not change is not written, because a written row moves
@@ -20,6 +24,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllRows, unwrapPagedRows } from '../supabasePaging'
+import { joinDay } from '../attendance/bothMachines'
 import { MACHINE_ATTENDANCE_FROM, buildMachineDay, isMachineDate, machineDateOf, type MachineDayRow } from './machineDay'
 import {
   deviceTimeToUtcIso,
@@ -89,6 +94,22 @@ function isUnchanged(next: MachineDayRow, stored: ExistingDay | undefined): bool
     && sameInstant(stored.check_out_at, next.check_out_at)
 }
 
+/** The machine's day joined with the day already saved, so neither machine's punch is lost. */
+function withStoredDay(row: MachineDayRow, stored: ExistingDay | undefined): MachineDayRow {
+  if (!stored) return row
+  const joined = joinDay(
+    { ...row, direction_source: row.punch_direction_source },
+    { ...stored, direction_source: stored.punch_direction_source },
+  )
+  return {
+    check_in_at: joined.check_in_at,
+    check_out_at: joined.check_out_at,
+    status: joined.status,
+    punch_direction_source: joined.direction_source,
+    source: 'minop',
+  }
+}
+
 /** The decision, with no database: which rows to write, and what was left alone and why. */
 export function planMachineDays(input: MachineDayPlanInput): { writes: MachineWrite[]; result: MachineRebuildResult } {
   const usersById = new Map(input.users.map(u => [u.minop_user_id, u]))
@@ -114,9 +135,11 @@ export function planMachineDays(input: MachineDayPlanInput): { writes: MachineWr
     if (!user.is_active || user.is_deleted) { result.skippedInactive += 1; continue }
     if (input.lockedMonths.has(monthOf(day.date))) { result.skippedLocked += 1; continue }
 
-    const row = buildMachineDay(day.punches)
-    if (!row) continue
-    if (isUnchanged(row, existingByKey.get(`${user.id}|${day.date}`))) { result.unchanged += 1; continue }
+    const machineDay = buildMachineDay(day.punches)
+    if (!machineDay) continue
+    const stored = existingByKey.get(`${user.id}|${day.date}`)
+    const row = withStoredDay(machineDay, stored)
+    if (isUnchanged(row, stored)) { result.unchanged += 1; continue }
     writes.push({ ...row, user_id: user.id, attendance_date: day.date })
   }
 
