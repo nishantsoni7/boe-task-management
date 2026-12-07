@@ -593,7 +593,7 @@ a.stat:hover { background: var(--boe-surface-hover); }
 .cpProdBox { display: flex; gap: 10px; align-items: center; }
 .cpProdBox b { display: block; font-weight: 700; color: var(--boe-text); }
 .cpProdBox small { display: block; font-size: 11.5px; color: var(--boe-text-muted); }
-.cpThumb { flex: none; width: 70px; aspect-ratio: 160 / 136; border: 1px solid var(--boe-border); border-radius: 6px; overflow: hidden; background: var(--boe-surface-sunken); display: block; }
+.cpProdThumb { flex: none; width: 70px; aspect-ratio: 160 / 136; border: 1px solid var(--boe-border); border-radius: 6px; overflow: hidden; background: var(--boe-surface-sunken); display: block; }
 .cpThumbImg { display: block; width: 100%; height: 100%; object-fit: contain; background: #fff; }
 .cpQtyH, .cpTable td.cpQty { width: 54px; min-width: 54px; text-align: center; }
 .cpTable td.cpQty { font-weight: 800; font-variant-numeric: tabular-nums; background: var(--boe-surface-quiet); }
@@ -625,7 +625,7 @@ select.cpIn { text-overflow: ellipsis; }
 @media (max-width: 720px) {
   .cpStick { min-width: 150px; }
   .cpProdBox small { display: none; }
-  .cpThumb { width: 44px; }
+  .cpProdThumb { width: 44px; }
 }
 
 /* ── Quotation page version 2 (owner approved the mockup, "Build it", 25 Nov 2026) ─────────────────────────────────────────────────────
