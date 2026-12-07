@@ -1440,6 +1440,8 @@ describe('the applied migrations are frozen', () => {
       '20270919000000_pricing_training_questions.sql',
       // Pricing Training proposes questions, the admin approves (the part check on pricing_training_lines widened to allow 'upholstery' and 'cushion'; two new nullable columns rule and part on pricing_training_questions with its key check widened to 80 characters; one new built-in row 'amount'; pricing_training_questions_list and pricing_training_question_save re-created, same signatures and grants). No existing row is changed. Rehearsed in a rolled-back transaction. NOT APPLIED.
       '20270920000000_pricing_training_learned_questions.sql',
+      // Payroll holidays: one trigger function and one trigger that refuse to add, change or delete a holiday in a month whose payroll is locked (no table, column, row or policy changed). Rehearsed in a rolled-back transaction. APPLIED 2026-12-07 11:52 IST.
+      '20270921000000_payroll_holiday_lock_guard.sql',
     ])
   })
 
@@ -2091,6 +2093,8 @@ describe('the applied migrations are frozen', () => {
       '20270919000000_pricing_training_questions.sql',
       // Pricing Training: proposals the admin decides, two more named parts, the amount question. NOT APPLIED, so it belongs here rather than in FROZEN.
       '20270920000000_pricing_training_learned_questions.sql',
+      // Payroll holidays: the database rule that refuses holiday changes in a locked payroll month. APPLIED 2026-12-07 11:52 IST.
+      '20270921000000_payroll_holiday_lock_guard.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
