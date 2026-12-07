@@ -61,7 +61,7 @@ const COVER_22 = { id: 'red-1', employee_id: EMP, attendance_date: '2026-07-22',
 function fakeSvc(tables: Record<string, unknown[]>) {
   const chain = (table: string): Record<string, unknown> => {
     const c: Record<string, unknown> = {}
-    for (const op of ['select', 'eq', 'neq', 'is', 'gte', 'lt', 'in', 'or', 'order', 'limit', 'range']) c[op] = () => c
+    for (const op of ['select', 'eq', 'neq', 'is', 'gte', 'lt', 'in', 'or', 'lte', 'order', 'limit', 'range']) c[op] = () => c
     const rows = () => tables[table] ?? []
     c.single      = () => Promise.resolve({ data: rows()[0] ?? null, error: rows()[0] ? null : { message: `${table}: no row` } })
     c.maybeSingle = () => Promise.resolve({ data: rows()[0] ?? null, error: null })
@@ -81,7 +81,7 @@ function world(opts: { storedTotal: number; activeRedemptions: unknown[]; status
     boe_credit_settings: [{ id: 's-1', review_reward_credits: 1, credit_value: 100, half_day_redemption_credits: prices.half_day, full_day_redemption_credits: prices.absent, minimum_monthly_reviews: 3, half_day_redemption_enabled: true, full_day_redemption_enabled: true, note: null, created_at: '2026-09-01T00:00:00Z', created_by: null }],
     boe_credit_payroll_applications: [],
     boe_credit_balances: [],
-    payroll_periods: [{ id: PERIOD, payroll_month: 7, payroll_year: 2026, status: opts.status ?? 'generated', locked_at: null, settings_snapshot: null }],
+    payroll_periods: [{ id: PERIOD, payroll_month: 7, payroll_year: 2026, status: opts.status ?? 'generated', locked_at: null, settings_snapshot: null }, EARLIER_PERIOD],
     payroll_results: [{
       id: 'res-1', employee_id: EMP, monthly_salary: 26_000, working_days_in_month: 27, days_present: 25, days_absent: 2, half_day_count: 0,
       gross_salary: 26_000, total_deductions: opts.storedTotal, pending_adjustment_total: 0, net_salary: 26_000 - opts.storedTotal,
@@ -99,6 +99,9 @@ function world(opts: { storedTotal: number; activeRedemptions: unknown[]; status
     boe_credit_attendance_redemptions: opts.activeRedemptions,
   })
 }
+
+/** May, with no June: the month before July in the payroll SEQUENCE, not on the calendar. */
+const EARLIER_PERIOD = { id: 'period-may', payroll_month: 5, payroll_year: 2026, status: 'locked', locked_at: null, settings_snapshot: null }
 
 async function payload(opts: Parameters<typeof world>[0], canRedeem = true) {
   const out = await buildResultDetailPayload(world(opts), { periodId: PERIOD, employeeId: EMP, canEdit: false, editBlocked: null, canRedeem })
@@ -173,4 +176,9 @@ describe('what the employee is offered', () => {
     assert.equal(admin.can_redeem, false)
     assert.deepEqual(admin.redeemable_dates, [])
   })
+})
+
+test('the payload names the previous payroll month, for the Last month button', async () => {
+  const p = await payload({ storedTotal: 0, activeRedemptions: [] })
+  assert.equal(p.previous_period?.id, 'period-may')
 })
