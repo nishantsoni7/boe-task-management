@@ -9,7 +9,7 @@ The Holidays screen's route already refuses to add, change or delete a holiday i
 - Changing only the **name** is still allowed. Months with no payroll yet, draft or generated are unchanged (generated still gets the page's warning).
 - No table, column, row or policy is changed, and no existing holiday is read or rewritten. **No backup is needed before applying**: it only adds a function and a trigger, and the rollback below removes them.
 
-**Apply state: NOT APPLIED.** Rehearsed against the linked database (Mumbai) inside a transaction that was rolled back: all 11 assertions pass (insert, delete, move out, move in, type change, two locked months named, error code, unlock), the same assertions fail when the trigger is absent, and nothing was left behind. Applying it needs the owner's yes.
+**Apply state: APPLIED to production 2026-12-07 11:52 IST** on the owner's yes (`supabase db push`, only this file was pending). Checked on the live database afterwards: the function exists, is security definer with `search_path = public, pg_temp`, the trigger is enabled, no rehearsal fixture is left, the four existing holidays are untouched, and `supabase migration list --linked` shows `20270921000000` on the remote. Before applying, it was rehearsed against the linked database (Mumbai) inside a transaction that was rolled back: all 11 assertions pass (insert, delete, move out, move in, type change, two locked months named, error code, unlock), the same assertions fail when the trigger is absent, and nothing was left behind.
 
 Not covered: the trigger takes no lock on the payroll period, so a payroll lock taken in the very same instant as a holiday write could lose the race (the settlement guard works the same way).
 
