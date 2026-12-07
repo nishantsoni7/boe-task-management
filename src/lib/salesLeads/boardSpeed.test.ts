@@ -286,7 +286,7 @@ describe('the popup, as approved on the clickable previews (owner, 2026-11-14 an
 
   // Files on an update (owner, 2026-11-15): Attach files, drag and drop, paste.
   test('the update box takes files by a button, by drag and drop and by paste, and an update of only files says so', () => {
-    const composer = panel.slice(panel.indexOf('function Composer('), panel.indexOf('function KindIcon('))
+    const composer = panel.slice(panel.indexOf('function Composer('), panel.indexOf('export function FileChips('))
     assert.ok(composer.includes('accept={LEAD_FILE_ACCEPT}') && composer.includes('multiple') && composer.includes('picker.current?.click()'), 'Attach files')
     assert.ok(composer.includes('files.add(Array.from(e.dataTransfer.files))') && composer.includes('onDrop='), 'drop')
     assert.ok(composer.includes("i.kind === 'file'") && composer.includes('onPaste=') && composer.includes('e.preventDefault()'), 'paste, with no file name pasted as text')
@@ -296,9 +296,9 @@ describe('the popup, as approved on the clickable previews (owner, 2026-11-14 an
   })
 
   test('each file in the box shows its state and can be tried again or removed; refusals are said in words', () => {
-    const composer = panel.slice(panel.indexOf('function Composer('), panel.indexOf('function KindIcon('))
+    const composer = panel.slice(panel.indexOf('function Composer('), panel.indexOf('export function FileChips('))
     assert.ok(composer.includes('<FileChips items={files.items} onRetry={files.retry} onRemove={files.remove} />') && composer.includes('files.refusal'))
-    const chips = panel.slice(panel.indexOf('export function FileChips('), panel.indexOf('function KindIcon('))
+    const chips = panel.slice(panel.indexOf('export function FileChips('))
     assert.ok(chips.includes('onRetry(f.id)') && chips.includes('onRemove(f.id)') && chips.includes('data-status={f.status}'))
     assert.ok(/\.mDrop \{[^}]*pointer-events: none;/.test(css), 'the drop veil does not catch the mouse')
     assert.ok(/@media \(prefers-reduced-motion: reduce\) \{ \.mSpin \{ animation: none; \} \}/.test(css))
@@ -314,10 +314,13 @@ describe('the popup, as approved on the clickable previews (owner, 2026-11-14 an
   })
 
   test('the files of an update show under its words through links signed once, only for a lead that has files', () => {
-    assert.ok(panel.includes('createSignedUrls(paths, 300)') && panel.includes('enabled: paths.length > 0 && !filling'))
+    // Since 2026-12-07 the list and the links live in LeadFileList.tsx, shared with the Lead Master drawer.
+    const shared = read('src/components/salesLeads/LeadFileList.tsx')
+    assert.ok(shared.includes('createSignedUrls(paths, 300)') && shared.includes('enabled: paths.length > 0 && ready'))
+    assert.ok(panel.includes('const links = useFileLinks(work.supabase, detail.lead.id, paths, !filling)'))
     assert.ok(panel.includes('{e.files.length > 0 && <FileList files={e.files} links={links} />}'))
     assert.ok(panel.includes("...e.files.map(f => f.name)"), 'a search finds a file by its name')
-    const list = panel.slice(panel.indexOf('function FileList('))
+    const list = shared.slice(shared.indexOf('function FileList('))
     assert.ok(list.includes('canPreview(f.type)') && list.includes('target="_blank" rel="noopener noreferrer"'))
   })
 

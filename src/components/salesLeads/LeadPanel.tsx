@@ -15,6 +15,7 @@ import { formFromLead, toInput, validateLead, type LeadForm } from '@/lib/salesL
 import { createClient } from '@/lib/supabase/client'
 import { AllotPicker, Holder } from './AllotParts'
 import { eventBy, eventLine } from './LeadBits'
+import { FileList, useFileLinks } from './LeadFileList'
 import { DetailFields, DupCallout, phoneCanSave, PhoneField, SourceField, usePhoneStatus } from './LeadFields'
 import { useDialogFocus } from './useDialogFocus'
 import s from './salesLeads.module.css'
@@ -47,6 +48,13 @@ export function LeadPanel({ leadId, people, canAssign, canEdit, saving, onClose,
   useEffect(() => { closeButton.current?.focus() }, [])
 
   const lead = detail.data?.lead
+  // The updates that brought photos or files, newest first, and links to those files (the same as the Lead Board's).
+  const filed = useMemo(
+    () => (detail.data?.activities ?? []).filter(a => (a.files ?? []).length > 0).sort((a, b) => b.at.localeCompare(a.at)),
+    [detail.data],
+  )
+  const paths = useMemo(() => filed.flatMap(a => (a.files ?? []).map(f => f.path)), [filed])
+  const links = useFileLinks(supabase, leadId, paths, true)
 
   return (
     <>
@@ -115,6 +123,20 @@ export function LeadPanel({ leadId, people, canAssign, canEdit, saving, onClose,
                   <dt>Requirement</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{lead.requirement ?? '–'}</dd>
                 </dl>
               </div>
+
+              {filed.length > 0 && (
+                <div>
+                  <h3 className={s.secTitle}>Photos and files ({paths.length})</h3>
+                  <ul className={s.drawerFiles}>
+                    {filed.map(a => (
+                      <li key={a.id}>
+                        <small>{a.kind === 'imported' ? 'From ClickUp' : a.actor_name ?? 'A former colleague'} · {whenLabel(a.at)}</small>
+                        <FileList files={a.files ?? []} links={links} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <div>
                 <h3 className={s.secTitle}>History</h3>

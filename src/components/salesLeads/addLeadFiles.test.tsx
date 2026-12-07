@@ -81,6 +81,24 @@ describe('the repeat enquiry migration', () => {
   })
 })
 
+describe('the Lead Master drawer', () => {
+  const drawer = read('src/components/salesLeads/LeadPanel.tsx')
+
+  test('it lists the photos and files of every update that brought some, newest first, as the Lead Board draws them', () => {
+    assert.ok(drawer.includes("import { FileList, useFileLinks } from './LeadFileList'"), 'the same list and links as the Lead Board')
+    assert.ok(drawer.includes('.filter(a => (a.files ?? []).length > 0).sort((a, b) => b.at.localeCompare(a.at))'))
+    assert.ok(drawer.includes('{filed.length > 0 && ('), 'no section for a lead without files')
+    assert.ok(drawer.includes('Photos and files ({paths.length})') && drawer.includes('<FileList files={a.files ?? []} links={links} />'))
+    assert.ok(drawer.indexOf('Photos and files (') < drawer.indexOf('>History</h3>'), 'between Details and History')
+    assert.ok(read('src/lib/salesLeads/api.ts').includes('activities?: Activity[] }'), 'the drawer reads the updates get_sales_lead already returns')
+  })
+
+  test('the drawer does not load the Lead Board popup to draw them', () => {
+    assert.ok(!drawer.includes("from './WorkPanel'"))
+    assert.ok(!read('src/components/salesLeads/LeadFileList.tsx').includes("from './WorkPanel'"))
+  })
+})
+
 describe('the screen', () => {
   const add = read('src/components/salesLeads/AddLeadScreen.tsx')
   const files = read('src/components/salesLeads/AddLeadFiles.tsx')
