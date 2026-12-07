@@ -76,32 +76,44 @@ export const partKey = (name: string): string => 'x_' + name.trim().toLowerCase(
 export type Followed = { key: string; element: string; was: number | null; now: number; percent: boolean }
 
 /**
+ * An Overhead row IS your overhead percentage and a Margin row IS your margin: the row's own kind says which
+ * Rates entry it is, so nothing has to be picked or tagged for it (owner, 7 Dec 2026).
+ */
+const IMPLIED_BY_KIND: Record<string, string> = { overhead: 'oh', margin: 'mg' }
+
+/**
  * The rows that follow a Rates entry, worked at today's rates (29 Nov 2026). A plain quantity x rate row takes today's rate; so does a panel
  * by sq ft (the cane on a chair back, 6 Dec 2026), whose square feet stay as taught; an overhead or margin percentage takes today's
  * percentage; every other row, and a row whose key has no rate today, stays as it was. Pure: the case page,
  * the quotation's taught price and the re-price all use this one rule.
+ *
+ * With `impliedPercents` an overhead or margin percentage counts as following your percentage even when nobody
+ * picked it from the list (7 Dec 2026: 37 of 41 such rows never were). The re-price list passes it, so a product
+ * is SHOWN as behind and a person presses Re-price or Keep as taught; a quotation's taught price does NOT, so a
+ * percentage someone typed on purpose keeps the figure it was taught with until that case is re-priced.
  */
-export function followRates(lines: readonly Line[], book: RateBook): { lines: Line[]; changes: Followed[] } {
+export function followRates(lines: readonly Line[], book: RateBook, opts?: { impliedPercents?: boolean }): { lines: Line[]; changes: Followed[] } {
   const changes: Followed[] = []
   const out = lines.map((l): Line => {
-    const today = l.rate_key ? book[l.rate_key] : undefined
+    const key = l.rate_key || (opts?.impliedPercents && l.calc?.type === 'percent' ? IMPLIED_BY_KIND[l.kind] ?? '' : '')
+    const today = key ? book[key] : undefined
     if (today === undefined) return l
     if (l.calc?.type === 'percent') {
       const was = num(l.calc.pct)
       if (was === today) return l
-      changes.push({ key: l.rate_key, element: l.element, was, now: today, percent: true })
+      changes.push({ key, element: l.element, was, now: today, percent: true })
       return { ...l, calc: { ...l.calc, pct: String(today) } }
     }
     if (l.calc?.type === 'panel') {
       const was = num(l.calc.rate)
       if (was === today) return l
-      changes.push({ key: l.rate_key, element: l.element, was, now: today, percent: false })
+      changes.push({ key, element: l.element, was, now: today, percent: false })
       return { ...l, calc: { ...l.calc, rate: String(today) } }
     }
     if (l.calc || !usesQuantity(l)) return l
     const was = num(l.rate)
     if (was === today) return l
-    changes.push({ key: l.rate_key, element: l.element, was, now: today, percent: false })
+    changes.push({ key, element: l.element, was, now: today, percent: false })
     return { ...l, rate: String(today) }
   })
   return { lines: out, changes }

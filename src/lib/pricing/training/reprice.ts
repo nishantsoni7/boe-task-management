@@ -22,7 +22,9 @@ const n = (v: number | null) => (v === null || v === undefined ? null : Number(v
 export function followNow(c: Followable, book: Record<string, number>): Worked {
   const lines = c.lines.map(l => toLine(l))
   const size = { width: n(c.width_in), depth: n(c.depth_in), height: n(c.height_in) }
-  const next = followRates(lines, book)
+  // The list and the re-price button count an overhead or margin percentage as yours by its kind; a quotation's
+  // taught price does not, so nothing a salesperson sees moves until this case is actually re-priced.
+  const next = followRates(lines, book, { impliedPercents: true })
   return { lines: next.lines, before: totals(lines, size).total, after: totals(next.lines, size).total, changes: next.changes }
 }
 
