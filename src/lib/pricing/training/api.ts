@@ -72,8 +72,9 @@ export type AnswerFacts = { size?: { width_in?: number; depth_in?: number; heigh
 export const answerCase = (s: Supabase, id: string, key: string, value: Record<string, unknown>, facts: AnswerFacts | null = null) => call<null>(() => s.rpc('pricing_training_answer', { p_id: id, p_key: key, p_value: value, p_facts: facts }))
 /** The admin's question list (20270919000000): the six built-in questions with their on/off switch, and his own. */
 export const fetchQuestions = (s: Supabase) => call<import('./ask').Question[]>(() => s.rpc('pricing_training_questions_list'))
-/** Admin only. No key: a new question of his own. A built-in key: only `active` is read. Returns the question's key. */
-export const saveQuestion = (s: Supabase, key: string | null, doc: Partial<Pick<import('./ask').Question, 'family' | 'ask' | 'answer' | 'unit' | 'active'>>) => call<string>(() => s.rpc('pricing_training_question_save', { p_key: key, p_doc: doc }))
+/** Admin only. No key: a new question of his own. A built-in key: only `active` is read. A proposal's key with its `rule`: the
+ *  admin's decision on it (20270920000000; `active` false declines). Returns the question's key. */
+export const saveQuestion = (s: Supabase, key: string | null, doc: Partial<Pick<import('./ask').Question, 'family' | 'ask' | 'answer' | 'unit' | 'active' | 'rule' | 'part'>>) => call<string>(() => s.rpc('pricing_training_question_save', { p_key: key, p_doc: doc }))
 /** Forgets one answer, so its question is asked again. Nothing on the case moves. */
 export const clearAnswer = (s: Supabase, id: string, key: string) => call<null>(() => s.rpc('pricing_training_answer_clear', { p_id: id, p_key: key }))
 

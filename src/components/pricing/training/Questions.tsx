@@ -91,8 +91,9 @@ export function Questions({ caseId, client }: { caseId?: string; client?: Return
           {q.type === 'cane' && <>{box(id, 'width_in', 'Cane width (in)', false, undefined, 130)}<span className={t.muted}>×</span>{box(id, 'height_in', 'Cane height (in)', false, undefined, 130)}<span className={t.muted}>or</span>{box(id, 'sqft', 'Sq ft')}</>}
           {q.type === 'frame' && <>{box(id, 'kg', 'Weight')}<span className={t.muted}>kg</span></>}
           {q.type === 'wood' && <>{box(id, 'text', 'The wood', true, 'training-ask-woods')}</>}
-          {q.type === 'what' && <>{(q.chips ?? []).map(chip => <button key={chip} type="button" className={t.chip} disabled={off} onClick={() => keep(id, c, q, buildAnswer(q, { text: chip }))}>{chip}</button>)}{box(id, 'text', q.chips?.length ? 'Something else' : 'What it covers', true)}</>}
-          {q.type === 'pct' && box(id, 'text', 'The reason', true)}
+          {(q.type === 'what' || q.type === 'usual') && <>{(q.chips ?? []).map(chip => <button key={chip} type="button" className={t.chip} disabled={off} onClick={() => keep(id, c, q, buildAnswer(q, { text: chip }))}>{chip}</button>)}{box(id, 'text', q.type === 'usual' ? 'Where it is priced' : q.chips?.length ? 'Something else' : 'What it covers', true)}</>}
+          {q.type === 'material' && box(id, 'text', 'What it is made of', true)}
+          {(q.type === 'pct' || q.type === 'amount') && box(id, 'text', 'The reason', true)}
           {q.type === 'own' && (q.chips ? q.chips.map(chip => <button key={chip} type="button" className={t.chip} disabled={off} onClick={() => keep(id, c, q, buildAnswer(q, { text: chip }))}>{chip}</button>)
             : q.own?.answer === 'number' ? <>{box(id, 'text', 'Number')}{q.own.unit && <span className={t.muted}>{q.own.unit}</span>}</> : box(id, 'text', 'Your answer', true))}
         </div>

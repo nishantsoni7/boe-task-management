@@ -1,19 +1,20 @@
-// Pricing > Training: what a row IS (cane weaving, wood finish, metal finish) apart from how it is added up (its kind), and
+// Pricing > Training: what a row IS (cane weaving, wood finish, metal finish, upholstery, seat cushion) apart from how it is added up (its kind), and
 // what kind of product a case is (owner, 6 Dec 2026). In the first 21 cases cane was typed six ways ("Back weaving", "Cane",
 // "Back panel"...) and finish three, and every case carried the same default kind, so nothing could tell a cane chair from a
 // table. A part is a label: it never changes a price. Pure: no network, no React (20270917000000).
 
 import { PRODUCT_TYPES, productType } from '@/lib/pricing/features'
 
-export const PARTS = ['cane', 'wood_finish', 'metal_finish'] as const
+// Upholstery and Seat cushion joined on 7 Dec 2026 (20270920000000): both are on about half the chairs taught so far.
+export const PARTS = ['cane', 'wood_finish', 'metal_finish', 'upholstery', 'cushion'] as const
 export type Part = (typeof PARTS)[number]
 /** '' = nobody has said; 'none' = a person looked and it is none of the named parts. */
 export type PartTag = Part | 'none' | ''
-export const PART_LABEL: Record<Part, string> = { cane: 'Cane weaving', wood_finish: 'Wood finish', metal_finish: 'Metal finish' }
+export const PART_LABEL: Record<Part, string> = { cane: 'Cane weaving', wood_finish: 'Wood finish', metal_finish: 'Metal finish', upholstery: 'Upholstery', cushion: 'Seat cushion' }
 export const isPart = (v: unknown): v is Part => (PARTS as readonly unknown[]).includes(v)
 export const partTag = (v: unknown): PartTag => (isPart(v) || v === 'none' ? v : '')
 /** The Rates entry a part's row follows by itself when it is first chosen. Wood finish has two (Polish, chair and armchair), so the person picks. */
-export const PART_RATE_KEY: Partial<Record<Part, string>> = { cane: 'cane', metal_finish: 'metal_finish' }
+export const PART_RATE_KEY: Partial<Record<Part, string>> = { cane: 'cane', metal_finish: 'metal_finish', cushion: 'cushion' }
 
 /** What a row looks like from its words. A suggestion for a person to confirm; never saved by itself on a taught case. */
 export function guessPart(l: { element: string; material?: string | null; unit?: string | null }): Part | null {
@@ -22,6 +23,8 @@ export function guessPart(l: { element: string; material?: string | null; unit?:
   // "Back panel, 2.25 sq ft": a back priced by area is the cane panel in every case taught so far.
   if (/\bback\b/.test(words) && /sq\.?\s*ft/.test((l.unit ?? '').toLowerCase())) return 'cane'
   if (/powder|plating|plated|\bpvd\b|metal (finish|polish|coat)/.test(words)) return 'metal_finish'
+  if (/cushion|\bfoam\b/.test(words)) return 'cushion'
+  if (/upholst|fabric|leather|rexine/.test(words)) return 'upholstery'
   if (/polish|lacquer|melamine|\bstain|\bfinish/.test(words)) return 'wood_finish'
   return null
 }

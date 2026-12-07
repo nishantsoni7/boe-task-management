@@ -59,10 +59,10 @@ describe('Follows Rates on a row', () => {
 // Named parts (owner, 6 Dec 2026; 20270917000000): cane weaving, wood finish and metal finish are choices in the row's own list.
 describe('a named part on a row', () => {
   const kind = (ui: ReturnType<typeof row>['ui']) => ui.one<HTMLSelectElement>('select[aria-label="Kind of element 1"]')
-  test('the list offers the three parts, and a row shows its part', () => {
+  test('the list offers the five parts, and a row shows its part', () => {
     const { ui } = row({ part: 'cane' }, false)
     assert.equal(kind(ui).value, 'cane')
-    assert.deepEqual([...kind(ui).options].map(o => o.textContent), ['Wooden structure', 'Metal frame', 'Material', 'Cane weaving', 'Wood finish', 'Metal finish', 'Labour', 'Other'])
+    assert.deepEqual([...kind(ui).options].map(o => o.textContent), ['Wooden structure', 'Metal frame', 'Material', 'Cane weaving', 'Wood finish', 'Metal finish', 'Upholstery', 'Seat cushion', 'Labour', 'Other'])
   })
   test('choosing Cane weaving on a row with no price starts a panel by sq ft at the cane rate, following Rates', () => {
     const { ui, patches } = row({ element: '' }, false)

@@ -4,13 +4,16 @@
 // built-in questions (ask.ts) each have a switch; the admin adds questions of his own for one kind of product or for every
 // kind, answered with a number, a few words, or yes or no. Everyone Pricing is open to can read the list; only an admin
 // changes it (pricing_training_question_save, 20270919000000). A question never blocks a save or a submit.
+// Part 2 (20270920000000): Training proposes questions from what is usual in the submitted products of one kind (learn.ts); the
+// admin approves or declines each one here, and can switch a decided one on or off later. Nothing is asked before he approves.
 
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { createClient } from '@/lib/supabase/client'
-import { fetchAccess, fetchQuestions, saveQuestion, trainingKeys, type TrainingError } from '@/lib/pricing/training/api'
-import { ASK_ORDER, BUILTIN, kindLabel, type Question } from '@/lib/pricing/training/ask'
+import { fetchAccess, fetchPartsReview, fetchQuestions, saveQuestion, trainingKeys, type TrainingError } from '@/lib/pricing/training/api'
+import { BUILTIN, BUILTIN_TYPES, kindLabel, type Question } from '@/lib/pricing/training/ask'
+import { LEARN_MIN, proposals, type Proposal } from '@/lib/pricing/training/learn'
 import { PRODUCT_KINDS } from '@/lib/pricing/training/parts'
 import t from './training.module.css'
 
@@ -28,8 +31,12 @@ export function QuestionSetup({ client }: { client?: ReturnType<typeof createCli
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const admin = !!access.data?.admin
-  const rows = list.data ?? []
-  const own = rows.filter(q => !q.builtin)
+  // The products are read only for an admin: proposing is for the person who can decide.
+  const review = useQuery({ queryKey: trainingKeys.partsReview, queryFn: () => fetchPartsReview(supabase), enabled: admin, retry: false })
+  const rows = useMemo(() => list.data ?? [], [list.data])
+  const own = rows.filter(q => !q.builtin && !q.rule)
+  const learned = rows.filter(q => q.rule)
+  const proposed = useMemo(() => proposals(review.data ?? [], rows), [review.data, rows])
   const loadErr = (access.error ?? list.error) as TrainingError | null
 
   async function save(id: string, key: string | null, doc: Parameters<typeof saveQuestion>[2], after?: () => void) {
@@ -45,6 +52,7 @@ export function QuestionSetup({ client }: { client?: ReturnType<typeof createCli
     if (ask.length < 3) { setError('Write the question first.'); return }
     void save('form', draft.key, { family: draft.family || null, ask, answer: draft.answer, unit: draft.answer === 'number' ? draft.unit.trim() || null : null }, () => setDraft(EMPTY))
   }
+  const decide = (p: Proposal, active: boolean) => void save(p.key, p.key, { rule: p.rule, family: p.family, part: p.part, ask: p.ask, active })
   const toggle = (q: Pick<Question, 'key' | 'active'>, label: string) => (
     <label className={t.row} style={{ whiteSpace: 'nowrap' }}>
       <input type="checkbox" checked={q.active} disabled={!admin || busy !== ''} aria-label={`Ask: ${label}`} onChange={e => void save(q.key, q.key, { active: e.target.checked })} /> Ask this
@@ -68,10 +76,30 @@ export function QuestionSetup({ client }: { client?: ReturnType<typeof createCli
       {list.isSuccess && <>
         <section className={t.card} aria-label="Standing questions">
           <div className={t.cardH}><span>Standing questions <span className={t.muted}>· asked whenever a product leaves this unsaid</span></span></div>
-          {ASK_ORDER.flatMap(type => (type === 'own' ? [] : [type])).map(type => (
+          {BUILTIN_TYPES.map(type => (
             <div key={type} className={`${t.oldCase} ${t.head}`}>
               <div style={{ minWidth: 0 }}><b>{BUILTIN[type].title}</b><div className={t.muted}>{BUILTIN[type].when}</div></div>
               {toggle(rows.find(q => q.key === type) ?? { key: type, active: true }, BUILTIN[type].title)}
+            </div>
+          ))}
+        </section>
+
+        <section className={t.card} aria-label="Learned from your products">
+          <div className={t.cardH}><span>Learned from your products <span className={t.muted}>· {proposed.length ? `${proposed.length} to decide` : learned.length}</span></span></div>
+          {proposed.length === 0 && learned.length === 0 && <div className={t.cardB}><p className={t.muted} style={{ margin: 0 }}>Nothing yet. Training proposes a question once {LEARN_MIN} submitted products of one kind agree. Example: most chairs have a wood finish row, so a chair without one is asked where it is priced. Only products whose kind someone chose are counted, so do &quot;Check the old cases&quot; on the Training page first.</p></div>}
+          {proposed.map(p => (
+            <div key={p.key} className={`${t.oldCase} ${t.head}`}>
+              <div style={{ minWidth: 0 }}><b>{p.ask}</b><div className={t.muted}>Proposed · {p.evidence}</div></div>
+              <div className={t.row}>
+                <button type="button" className="boe-btn boe-btn-primary" disabled={busy !== ''} aria-label={`Approve: ${p.ask}`} onClick={() => decide(p, true)}>Approve</button>
+                <button type="button" className="boe-btn boe-btn-secondary" disabled={busy !== ''} aria-label={`No: ${p.ask}`} onClick={() => decide(p, false)}>No</button>
+              </div>
+            </div>
+          ))}
+          {learned.map(q => (
+            <div key={q.key} className={`${t.oldCase} ${t.head}`}>
+              <div style={{ minWidth: 0 }}><b>{q.ask}</b><div className={t.muted}>{q.active ? 'Approved' : 'Declined'} · proposed by Training</div></div>
+              {toggle(q, q.ask ?? '')}
             </div>
           ))}
         </section>

@@ -1436,8 +1436,10 @@ describe('the applied migrations are frozen', () => {
       '20270917000000_pricing_training_named_parts.sql',
       // Pricing Training asks what it needs to know (one new table pricing_training_answers, closed to the browser; one new function pricing_training_answer that keeps an answer and fills blanks only; pricing_training_parts_review re-created with each case's size and answers). No existing row is changed. APPLIED 2026-12-07 09:20 IST.
       '20270918000000_pricing_training_answers.sql',
-      // Pricing Training: the admin's list of questions (one new table pricing_training_questions, closed to the browser, seeded with the six built-in questions all on; pricing_training_questions_list; pricing_training_question_save for the admin only; pricing_training_answer_clear forgets one answer). No existing row is changed. Rehearsed in a rolled-back transaction. NOT APPLIED.
+      // Pricing Training: the admin's list of questions (one new table pricing_training_questions, closed to the browser, seeded with the six built-in questions all on; pricing_training_questions_list; pricing_training_question_save for the admin only; pricing_training_answer_clear forgets one answer). No existing row is changed. APPLIED 2026-12-07.
       '20270919000000_pricing_training_questions.sql',
+      // Pricing Training proposes questions, the admin approves (the part check on pricing_training_lines widened to allow 'upholstery' and 'cushion'; two new nullable columns rule and part on pricing_training_questions with its key check widened to 80 characters; one new built-in row 'amount'; pricing_training_questions_list and pricing_training_question_save re-created, same signatures and grants). No existing row is changed. Rehearsed in a rolled-back transaction. NOT APPLIED.
+      '20270920000000_pricing_training_learned_questions.sql',
     ])
   })
 
@@ -2085,8 +2087,10 @@ describe('the applied migrations are frozen', () => {
       '20270917000000_pricing_training_named_parts.sql',
       // Pricing Training: the answers to what Training asks about a taught product (APPLIED 2026-12-07 09:20 IST).
       '20270918000000_pricing_training_answers.sql',
-      // Pricing Training: the admin's list of questions and asking an answer again. NOT APPLIED, so it belongs here rather than in FROZEN.
+      // Pricing Training: the admin's list of questions and asking an answer again (APPLIED 2026-12-07).
       '20270919000000_pricing_training_questions.sql',
+      // Pricing Training: proposals the admin decides, two more named parts, the amount question. NOT APPLIED, so it belongs here rather than in FROZEN.
+      '20270920000000_pricing_training_learned_questions.sql',
     ])
     // 115, 116 and 20261105000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

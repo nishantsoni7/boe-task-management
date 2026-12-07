@@ -25,7 +25,7 @@ const recipeParts = (order: OrderSize, caneSqFt: number): Part[] => [
   { key: order === 'above40' ? 'struct_gt40' : 'struct_le40', element: 'Wooden structure', kind: 'structure', quantity: 1, unit: 'frame' },
   { key: 'polish', element: 'Finish', kind: 'material', quantity: 1, unit: 'chair', part: 'wood_finish' },
   { key: 'cane', element: 'Cane weaving', kind: 'material', quantity: caneSqFt, unit: 'sq ft', part: 'cane' },
-  { key: 'cushion', element: 'Seat cushion', kind: 'material', quantity: 1, unit: 'chair' },
+  { key: 'cushion', element: 'Seat cushion', kind: 'material', quantity: 1, unit: 'chair', part: 'cushion' },
   { key: 'misc', element: 'Miscellaneous', kind: 'other', quantity: 1, unit: 'chair' },
 ]
 const label = (r: Pick<PartRate, 'name' | 'detail'>) => (r.detail ? `${r.name} (${r.detail})` : r.name)
