@@ -147,7 +147,7 @@ describe('the line about today', () => {
   const view = (state: MachineDayView['health']['state'], entries: MachineDayEntry[]): MachineDayView => ({
     date: '2026-11-30', today: '2026-11-30', earliest: '2026-11-01',
     health: { state, today: '2026-11-30', lastPunch: null },
-    entries, counts: {} as MachineDayView['counts'], strays: [],
+    entries, counts: {} as MachineDayView['counts'], strays: [], nonSales: [],
   })
 
   test('counts who has punched, out of who was expected', () => {

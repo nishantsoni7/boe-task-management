@@ -1477,6 +1477,12 @@ describe('the applied migrations are frozen', () => {
       // the live database on 7 Dec 2026 at 23:37 IST. Read back live: both CHECKs name the nine values, 66 expenses
       // and 7 captures unchanged.
       '20270927000000_expense_payment_modes_hdfc.sql',
+      // Attendance: names for the Machine IDs of factory and operations staff, who are not BOE One employees
+      // (new table minop_non_sales_staff: Machine ID, name, type, department, active; RLS on with no policy,
+      // nothing granted to anon or authenticated, service role only). No existing table, column, row, policy or
+      // function is changed and the file loads no rows (public repository: the names go straight into production).
+      // Rehearsed in a rolled-back transaction, then APPLIED to the live database on 7 Dec 2026 at 23:53 IST and 168 names loaded.
+      '20270928000000_minop_non_sales_staff.sql',
       // Expenses: category clean-up. Renames Software Susbcription, moves 19 live expenses to the category they belong
       // in (category_id only), retires Maintenance and Repairing. Data only, no row deleted. Rehearsed in an aborted
       // transaction, then backed up and APPLIED to the live database on 8 Dec 2026 at 00:15 IST. Read back live: 63 live
@@ -2145,6 +2151,8 @@ describe('the applied migrations are frozen', () => {
       '20270926000000_pricing_training_followers_percents.sql',
       // Expenses: payment mode CHECKs learn hdfc and hdfc_sec; retired values stay storable. APPLIED 7 Dec 2026 23:37 IST.
       '20270927000000_expense_payment_modes_hdfc.sql',
+      // Attendance: Non Sales staff names for Machine IDs (new table minop_non_sales_staff, service role only). APPLIED 7 Dec 2026 23:53 IST.
+      '20270928000000_minop_non_sales_staff.sql',
       // Expenses: category clean-up (rename, 19 moves, two categories retired). Data only. APPLIED 8 Dec 2026 00:15 IST.
       '20270929000000_expense_category_cleanup.sql',
     ])
