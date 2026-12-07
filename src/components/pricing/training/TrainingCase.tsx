@@ -28,6 +28,7 @@ import { setFeedbackStatus } from '@/lib/pricing/learning/api'
 import { ElementRow } from './ElementRow'
 import { PriceBuildUp } from './PriceBuildUp'
 import { Questions } from './Questions'
+import { Related } from './Related'
 import t from './training.module.css'
 
 /**
@@ -320,6 +321,8 @@ export function TrainingCase({ embedded }: { embedded?: EmbeddedCase } = {}) {
       {c && !dirty && <div className={`boe-callout ${c.status === 'submitted' ? 'boe-callout-success' : 'boe-callout-info'}`} role="status">{statusText(c)}</div>}
       {/* Only on a saved case with nothing typed over it: an answer reloads the form, which would drop unsaved typing. */}
       {c && !dirty && !embedded && a?.create && <Questions caseId={routeId} />}
+      {/* Piece 3 part 1: a notice when this looks like a product already taught (it never blocks a save), and the related products. */}
+      <Related caseId={isNew ? undefined : routeId} name={form.name} family={kind} size={form} embedded={!!embedded} />
       {form.price_level !== 'selling' && <div className="boe-callout boe-callout-info" role="status">The price estimator learns only BOE selling prices. This one is marked {PRICE_LEVEL_LABEL[form.price_level]}.{form.price_level === 'cost' ? ' Add overhead % or margin % and mark it as a BOE selling price to have it learned.' : ''}</div>}
       {behind && <div className="boe-callout boe-callout-warning" role="status"><div>
         <span className="boe-callout-title">Rates have changed since this case was taught.</span>

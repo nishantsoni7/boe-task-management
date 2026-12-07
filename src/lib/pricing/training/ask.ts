@@ -10,7 +10,7 @@ import { KIND_LABEL, caseForm, num, toLine, totals, workCase, type Kind, type Li
 import { newCalc, panelArea, type Calc } from './calc'
 import { PRODUCT_KINDS, guessKind, guessPart, isPart, productKind, type ReviewCase, type ReviewLine } from './parts'
 import { fetchCase, saveCase, sendMessage, submitCase, TrainingError, type AnswerFacts, type CaseFull } from './api'
-import { AMOUNT_FAR, GROUP_LABEL, groupOf, isGroup, usualAmounts } from './learn'
+import { AMOUNT_FAR, GROUP_LABEL, groupOf, isFrame, isGroup, usualAmounts } from './learn'
 
 type Supabase = ReturnType<typeof createClient>
 
@@ -48,7 +48,6 @@ export type Usual = Partial<Record<'overhead' | 'margin', number>> & { amounts?:
 const low = (s: string) => s.trim().toLowerCase()
 const bySqFt = (l: ReviewLine) => l.calc_type === 'panel' || (/sq\.?\s*ft/i.test(l.unit ?? '') && l.quantity !== null && l.rate !== null)
 const isCane = (l: ReviewLine) => l.part === 'cane' || (!l.part && guessPart(l) === 'cane')
-const isFrame = (l: ReviewLine) => l.kind === 'metal' || /metal frame|ms frame|iron frame|metal structure/.test(low(`${l.element} ${l.material ?? ''}`))
 const weighed = (l: ReviewLine) => l.calc_type === 'metal' || (/kg/i.test(l.unit ?? '') && l.quantity !== null)
 /** A row name that does not say what was paid for, with the usual answers to offer. */
 const VAGUE: Record<string, string[]> = { other: [], others: [], misc: [], miscellaneous: [], back: ['Cane', 'Upholstery', 'Wood'], seat: ['Cushion', 'Upholstery', 'Cane', 'Wood'], top: ['Wood', 'Stone', 'Glass'], legs: ['Wood', 'Metal'], base: ['Wood', 'Metal'] }
