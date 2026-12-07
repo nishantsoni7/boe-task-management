@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 228   API routes (`route.ts`): 250
-- Migrations: 543 (first `20260530_create_positions.sql`, latest `20270927000000_expense_payment_modes_hdfc.sql`)
+- Migrations: 544 (first `20260530_create_positions.sql`, latest `20270929000000_expense_category_cleanup.sql`)
 - Tables ever created: 294 (dropped at some point: 8)   SQL functions: 1168   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -520,7 +520,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270831000100_incentives_orders_and_facts.sql`
 - `20270901000000_incentives_approvals_and_help.sql`
 - `20270902000000_incentives_team_doors.sql`
 - `20270903000000_incentive_notification_types.sql`
@@ -550,6 +549,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270925000000_pricing_training_library_set_and_level.sql`
 - `20270926000000_pricing_training_followers_percents.sql`
 - `20270927000000_expense_payment_modes_hdfc.sql`
+- `20270929000000_expense_category_cleanup.sql`
 
 ## All SQL function names
 
