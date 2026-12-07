@@ -21,7 +21,7 @@ No expense was changed. One saved as UPI or Debit Card still shows that in the l
 
 Migration `20270927000000_expense_payment_modes_hdfc.sql` re-creates the two rules that list an expense's payment modes (`expenses.payment_mode`, `expense_drafts.parsed_payment_mode`) so they also accept `hdfc` and `hdfc_sec`. The five old values stay accepted. No row is written, changed or removed.
 
-It must be applied **before** the code is merged: without it the database refuses an expense saved as HDFC Prim or HDFC Sec.
+It had to be in place before the code, because without it the database refuses an expense saved as HDFC Prim or HDFC Sec. It was rehearsed on the live database inside a transaction that was thrown away, a fresh backup was taken and verified, and it was **applied on 7 Dec 2026 at 23:37 IST**. Reading it back: both rules accept the four current and five old values, and the 66 expenses and 7 captures are exactly as they were (32 Cash, 21 UPI, 11 Bank Transfer, 2 Debit Card).
 
 **Not changed**
 
