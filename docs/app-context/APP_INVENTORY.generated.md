@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 228   API routes (`route.ts`): 250
-- Migrations: 540 (first `20260530_create_positions.sql`, latest `20270924000000_sales_repeat_enquiry_files.sql`)
+- Migrations: 541 (first `20260530_create_positions.sql`, latest `20270925000000_pricing_training_library_set_and_level.sql`)
 - Tables ever created: 294 (dropped at some point: 8)   SQL functions: 1168   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -520,7 +520,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270830000000_pricing_training_rate_key.sql`
 - `20270830000100_pricing_training_reprice.sql`
 - `20270831000000_incentives_foundation.sql`
 - `20270831000100_incentives_orders_and_facts.sql`
@@ -550,6 +549,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20270922000000_pricing_training_merge.sql`
 - `20270923000000_sales_add_lead_files.sql`
 - `20270924000000_sales_repeat_enquiry_files.sql`
+- `20270925000000_pricing_training_library_set_and_level.sql`
 
 ## All SQL function names
 

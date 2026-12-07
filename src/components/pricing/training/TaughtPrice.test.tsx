@@ -32,6 +32,30 @@ describe('taught price on a quotation line', () => {
     for (const h of [at(50, 50), at(80, 50), at(12, null), at(undefined, 50), at(0, 50)]) assert.ok(!h.includes('pieces or more.'))
   })
 
+  it('shows a figure that is not a per-piece selling price, but never offers Use for it', () => {
+    const at = (c: Partial<TaughtCase>) => renderToStaticMarkup(
+      <TaughtPrice library={lib({ ...CHAIR, ...c })} photo={p => p} line={{ name: 'Chair C - 1' }} note="[Taught case #12]" price={null} editable onNote={() => {}} onUse={() => {}} />)
+    const set = at({ per_set: 2 })
+    assert.ok(set.includes('5,500'), 'the figure is still shown: reading it helps')
+    assert.ok(set.includes('the price of a set of 2'), 'and it says what the figure is')
+    assert.ok(!set.includes('>Use<'), 'a set price must never fill a line')
+    const cost = at({ price_level: 'cost' })
+    assert.ok(!cost.includes('>Use<') && cost.includes('a factory cost'))
+    assert.ok(!at({ price_level: 'mrp' }).includes('>Use<'))
+    // An ordinary per-piece selling price is untouched, and so is an older library that sends neither key.
+    for (const c of [{ per_set: null, price_level: 'selling' }, { per_set: 1 }, {}]) assert.ok(at(c).includes('>Use<'), JSON.stringify(c))
+  })
+
+  it('passes the server\'s warnings about size and uncounted parts on to whoever is quoting', () => {
+    const at = (warn: string[] | undefined) => renderToStaticMarkup(
+      <TaughtPrice library={lib(CHAIR)} photo={p => p} line={{ name: 'Chair C - 1' }} note="[Taught case #12]" price={null} editable onNote={() => {}} onUse={() => {}}
+        rework={{ key: 'k', caseNo: 12, taught: 5500, price: 5900, sized: false, wood: 'Sheesham', warn }} />)
+    assert.ok(at(['Priced at the size it was taught (20 × 21 × 33 in), not at this line: no part of this product is priced by area.']).includes('not at this line'))
+    assert.ok(at(['Back weaving could not be worked out, so it adds nothing to this price.']).includes('adds nothing'))
+    assert.ok(!at([]).includes('adds nothing'))
+    assert.ok(!at(undefined).includes('adds nothing'), 'a tab open across the deploy gets no warnings and must still render')
+  })
+
   it('shows what the price is made of only when the database sent the elements', () => {
     assert.ok(!html({ note: '[Taught case #12]' }).includes('What it is made of'))
     const withLines = { ...CHAIR, lines: [{ element: 'Margin', kind: 'margin', amount: 900, material: null }] }

@@ -29,6 +29,13 @@ export type Reworked = {
   /** For people with Pricing only: each row worked out, and what changed from the taught case. */
   rows: { element: string; kind: string; amount: number; note: string }[]
   changes: string[]
+  /**
+   * Said to EVERYONE who may quote, not only Pricing (7 Dec 2026, owner): the two ways this price can be quietly
+   * wrong. Either the line's own size was not used (the product has no part priced by area, or the size could not
+   * be read), or a row could not be worked out and so adds nothing — and the percentages then take their cut of
+   * the smaller cost. Both were silent before: `sized` was never said and `problem` was dropped here.
+   */
+  warn: string[]
 }
 
 const r2 = (x: number) => Math.round(x * 100) / 100
@@ -73,9 +80,16 @@ export function rework(c: ReworkCase, line: ForLine, rates: RateBook, learned: L
   const hasArea = lines.some(l => l.calc?.type === 'area')
   const sized = !!lineSize && hasArea && (lineSize.width !== caseSize.width || lineSize.depth !== caseSize.depth || lineSize.height !== caseSize.height)
   const size = sized ? lineSize! : caseSize
+  const dims = (s: Size) => [s.width, s.depth, s.height].filter(x => x !== null).join(' × ')
+  const warn: string[] = []
   if (sized) {
-    const dims = (s: Size) => [s.width, s.depth, s.height].filter(x => x !== null).join(' × ')
     changes.push(`Area worked out for ${dims(size)} in (taught at ${dims(caseSize) || 'no size'})`)
+  } else if ((line.size ?? '').trim()) {
+    // The line wrote a size and it was NOT used. Say so: the number below is for another size.
+    const why = !lineSize ? 'this line’s size could not be read'
+      : !hasArea ? 'no part of this product is priced by area'
+      : null
+    if (why) warn.push(`Priced at the size it was taught${dims(caseSize) ? ` (${dims(caseSize)} in)` : ', and it was taught without a size'}, not at this line’s: ${why}.`)
   }
 
   const wanted = line.wood ? rates.woods.get(low(line.wood)) ?? null : null
@@ -135,9 +149,15 @@ export function rework(c: ReworkCase, line: ForLine, rates: RateBook, learned: L
   }
   const done = followed.lines
   const worked = workCase(done, size)
+  // A row that cannot be worked out counts as nothing, and the percentages take their cut of the smaller cost.
+  const stuck = done.flatMap((l, i) => (worked[i].problem ? [l.element] : []))
+  if (stuck.length > 0) {
+    const named = stuck.slice(0, 2).join(', ') + (stuck.length > 2 ? ` and ${stuck.length - 2} more` : '')
+    warn.push(`${named} could not be worked out, so ${stuck.length > 1 ? 'they add' : 'it adds'} nothing to this price.`)
+  }
   return {
     caseNo: c.case_no, taught, price: Math.round(totals(done, size).total), sized, wood,
     rows: done.map((l, i) => ({ element: l.element, kind: l.kind, amount: worked[i].amount, note: worked[i].note })),
-    changes,
+    changes, warn,
   }
 }

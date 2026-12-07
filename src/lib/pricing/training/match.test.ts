@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { adjustment, borrowable, byLikeness, difference, lineWood, pickedCaseNo, pickFor, pickPrice, quotedAgainst, readPick, taughtNow, taughtPrice, withPick, writePick, type TaughtCase, type TaughtQuote } from './match'
+import { notPerPiece } from './match'
 
 const WOODS = ['Sheesham', 'Teak', 'Mango']
 const CHAIR: TaughtCase = { id: 'a', case_no: 12, name: 'Arm chair, cane back', variant: null, image_path: null, total: 5500, wood: 'sheesham', wood_amount: 2300, in_wood: { teak: 7800 } }
@@ -155,5 +156,33 @@ describe('a line that picked an entry since merged into another case', () => {
   it('is counted by the watcher under the kept case', () => {
     const q: TaughtQuote = { name: 'Chair', quotation_id: 'q1', quote_no: null, status: 'draft', updated_at: '', owner_name: null, unit_price: 5500, internal_note: hidden }
     assert.equal(quotedAgainst(lib, [q]).get(12)!.lines, 1)
+  })
+})
+
+describe('a taught total that is not the price of one piece (7 Dec 2026)', () => {
+  it('names the reason for a set price and for anything that is not a selling price', () => {
+    assert.equal(notPerPiece({ per_set: 2, price_level: 'selling' }), 'the price of a set of 2, not of one piece')
+    assert.equal(notPerPiece({ per_set: 50, price_level: 'selling' }), 'the price of a set of 50, not of one piece')
+    assert.equal(notPerPiece({ per_set: null, price_level: 'cost' }), 'taught as a factory cost, not a selling price')
+    assert.equal(notPerPiece({ per_set: null, price_level: 'mrp' }), 'taught as an MRP, not a selling price')
+    assert.equal(notPerPiece({ per_set: null, price_level: 'last_negotiable' }), 'taught as a last negotiable price, not a selling price')
+    // A level nobody has taught yet is still refused, in its own words.
+    assert.equal(notPerPiece({ per_set: null, price_level: 'wholesale' }), 'taught as wholesale, not a selling price')
+  })
+
+  it('lets an ordinary per-piece selling price through, including an older library that sends neither key', () => {
+    for (const c of [{ per_set: null, price_level: 'selling' }, { per_set: 1, price_level: 'selling' }, {}, { per_set: null }, { price_level: '  selling ' }]) {
+      assert.equal(notPerPiece(c), null, JSON.stringify(c))
+    }
+  })
+
+  it('gives "Why this price" no costing from such a case, because a set price compares with nothing', () => {
+    const set = { cases: [{ ...CHAIR, per_set: 2 }], woods: WOODS }
+    assert.equal(taughtNow(set, { name: 'Chair' }, withPick('', 12)), null)
+    const cost = { cases: [{ ...CHAIR, price_level: 'cost' }], woods: WOODS }
+    assert.equal(taughtNow(cost, { name: 'Chair' }, withPick('', 12)), null)
+    // Unchanged for a normal case.
+    const ok = { cases: [{ ...CHAIR, per_set: null, price_level: 'selling' }], woods: WOODS }
+    assert.equal(taughtNow(ok, { name: 'Chair' }, withPick('', 12))!.price, 5500)
   })
 })
