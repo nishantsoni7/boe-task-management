@@ -13,6 +13,8 @@
 // The copy is the picture's storage path behind a marker, as text on the clipboard: the same file is used again, nothing is
 // uploaded twice, and the link still opens only for whoever may open the quotation's pictures.
 
+import { useSyncExternalStore } from 'react'
+
 export const PICTURE_MARK = 'boe-quote-picture:'
 
 export type PictureTarget = {
@@ -25,6 +27,18 @@ export type PictureTarget = {
 
 let hovered: PictureTarget | null = null
 let installed = false
+
+// The Copy and Paste buttons under the picture (owner, 7 Dec 2026): the picture copied last in this tab, by the Copy button or
+// Ctrl+C, so every other product can offer Paste. The button also puts it on the clipboard, so Ctrl+V works after it too.
+let copied: string | null = null
+const watchers = new Set<() => void>()
+const subscribe = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w) } }
+function remember(path: string): void { copied = path; watchers.forEach(w => w()) }
+export const useCopiedPicture = () => useSyncExternalStore(subscribe, () => copied, () => null)
+export function copyPicture(path: string): void {
+  remember(path)
+  void navigator.clipboard?.writeText(PICTURE_MARK + path).catch(() => {}) // a refused clipboard still leaves the Paste button
+}
 
 /** A storage path the paste may take: letters, digits and / . _ - only, never ".." and never absolute. */
 export const validPicturePath = (p: string) => p.length > 0 && p.length < 400 && /^[\w./-]+$/.test(p) && !p.includes('..') && !p.startsWith('/')
@@ -41,6 +55,7 @@ export function onCopy(e: ClipboardEvent): void {
   if (!t?.path || textSelected()) return
   e.clipboardData?.setData('text/plain', PICTURE_MARK + t.path)
   e.preventDefault()
+  remember(t.path)
   t.flash('Picture copied. Point at another product and press Ctrl+V.')
 }
 

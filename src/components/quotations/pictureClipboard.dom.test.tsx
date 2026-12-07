@@ -47,7 +47,7 @@ describe('product picture copy and paste', () => {
     const a = row(line('a', 'q/1/chair.jpg'))
     await enter(a.pic)
     const { e, store } = clip('copy')
-    onCopy(e)
+    act(() => { onCopy(e) }) // it also tells every product's Paste button
     assert.equal(store['text/plain'], `${PICTURE_MARK}q/1/chair.jpg`)
     assert.equal(e.defaultPrevented, true)
     a.ui.unmount()
@@ -88,6 +88,25 @@ describe('product picture copy and paste', () => {
     onPaste(clip('paste', { text: `${PICTURE_MARK}q/1/chair.jpg` }).e)
     assert.deepEqual(locked.changes, [])
     locked.ui.unmount()
+  })
+
+  test('the Copy button under a picture offers Paste on the other products, empty or not; a locked product shows neither', () => {
+    const a = row(line('a', 'q/1/bed.jpg'))
+    const b = row(line('b', null))
+    const c = row(line('c', 'q/1/side.jpg'))
+    const locked = row(line('d', null), false)
+    const btns = (r: ReturnType<typeof row>) => [...r.ui.container.querySelectorAll<HTMLButtonElement>('.plCopyRow button')]
+    const press = (r: ReturnType<typeof row>, text: string) => r.ui.click(btns(r).find(x => x.textContent?.startsWith(text))!)
+    press(a, 'Copy') // an earlier test's Ctrl+C may already have copied a picture, so this one may read "Copy" for now
+    assert.deepEqual(btns(a).map(x => x.textContent), ['Copy picture'], 'no Paste on the product it came from')
+    assert.deepEqual(btns(b).map(x => x.textContent), ['Paste picture'])
+    assert.deepEqual(btns(c).map(x => x.textContent), ['Copy', 'Paste'])
+    assert.equal(btns(locked).length, 0)
+    press(b, 'Paste picture')
+    press(c, 'Paste')
+    assert.deepEqual(b.changes, [{ image_path: 'q/1/bed.jpg' }])
+    assert.deepEqual(c.changes, [{ image_path: 'q/1/bed.jpg' }])
+    for (const r of [a, b, c, locked]) r.ui.unmount()
   })
 
   test('only a plain storage path is taken', () => {
