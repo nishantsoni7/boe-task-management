@@ -344,6 +344,13 @@ export const addComment = (s: Supabase, id: string, a: { note: string; tag: Comm
     p_id: id, p_note: a.note, p_tag: a.tag, p_next_due: a.nextDue ?? null, ...(a.files && a.files.length > 0 ? { p_files: a.files } : {}),
   }))
 
+/**
+ * The photos and files that came with the enquiry, put on a lead by the person who has just added it (add_sales_lead_enquiry_files,
+ * 20270923000000). They show on the Lead Board as one entry of the lead's activity; nothing else on the lead changes.
+ */
+export const addEnquiryFiles = (s: Supabase, id: string, files: { path: string; name: string }[]) =>
+  call<{ status: 'saved'; activity_id: string; files: number }>(() => s.rpc('add_sales_lead_enquiry_files', { p_id: id, p_files: files }))
+
 /** Moves the follow-up date of an open lead, in any stage (change_sales_lead_due, 20270703000100). */
 export const changeDue = (s: Supabase, id: string, due: string) =>
   call<{ status: 'saved' | 'unchanged'; lead: WorkLead }>(() => s.rpc('change_sales_lead_due', { p_id: id, p_due: due }))
