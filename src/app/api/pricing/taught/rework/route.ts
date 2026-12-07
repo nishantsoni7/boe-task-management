@@ -14,7 +14,7 @@ export const runtime = 'nodejs'
 
 const MAX_LINES = 60
 type Ask = { key: string; caseNo: number; size: string | null; wood: string | null }
-export type ReworkAnswer = { key: string } & Pick<Reworked, 'caseNo' | 'taught' | 'price' | 'sized' | 'wood'> & Partial<Pick<Reworked, 'rows' | 'changes'>>
+export type ReworkAnswer = { key: string } & Pick<Reworked, 'caseNo' | 'taught' | 'price' | 'sized' | 'wood' | 'warn'> & Partial<Pick<Reworked, 'rows' | 'changes'>>
 type Reply = { ok: true; results: ReworkAnswer[] } | { ok: false; error: string }
 const reply = (body: Reply, status = 200) => NextResponse.json(body, { status })
 
@@ -83,7 +83,8 @@ export async function POST(req: NextRequest) {
     const c = byNo.get(a.caseNo)
     if (!c) return []
     const w = rework(c, { size: a.size, wood: a.wood }, book, learned, partRates)
-    const base = { key: a.key, caseNo: w.caseNo, taught: w.taught, price: w.price, sized: w.sized, wood: w.wood }
+    // `warn` goes to everyone who may quote: it says the price is for another size, or that a part adds nothing.
+    const base = { key: a.key, caseNo: w.caseNo, taught: w.taught, price: w.price, sized: w.sized, wood: w.wood, warn: w.warn }
     return [sees ? { ...base, rows: w.rows, changes: w.changes } : base]
   })
   return reply({ ok: true, results })

@@ -26,6 +26,35 @@ describe('a taught case worked out again for one quotation line', () => {
     }
   })
 
+  test('says, to everyone, when the line wrote a size that was not used', () => {
+    // Nothing in this product is priced by area, so a size cannot move the price at all.
+    const plain: ReworkCase = { ...table, rows: [row({ element: 'Top', amount: 6600 }), row({ element: 'Finishing', kind: 'labour', amount: 800 })] }
+    const w = rework(plain, { size: '48 x 24 x 18', wood: null }, book)
+    assert.equal(w.sized, false); assert.equal(w.price, 7400)
+    assert.equal(w.warn.length, 1)
+    assert.match(w.warn[0], /Priced at the size it was taught \(36 × 36 × 24 in\), not at this line/)
+    assert.match(w.warn[0], /no part of this product is priced by area/)
+    // Words where a size should be: say it could not be read rather than pricing on silently.
+    assert.match(rework(table, { size: 'Standard size', wood: null }, book).warn[0], /could not be read/)
+    // Nothing to say when the size WAS used, when it matches what was taught, or when none was written.
+    for (const size of ['48 x 24 x 18', '36 x 36 x 24', null]) {
+      assert.deepEqual(rework(table, { size, wood: null }, book).warn, [], String(size))
+    }
+  })
+
+  test('says when a row could not be worked out, because it then adds nothing', () => {
+    // An area row by top and sides needs the height. Without it the row is 0 AND the percentage below it
+    // takes its cut of the smaller cost, so the whole price is quietly lower.
+    const noHeight: ReworkCase = { ...table, height_in: null }
+    const w = rework(noHeight, { size: null, wood: null }, book)
+    assert.equal(w.rows[0].amount, 0, 'the area row counts as nothing')
+    assert.deepEqual(w.warn, ['Top and sides could not be worked out, so it adds nothing to this price.'])
+    assert.equal(w.price, 1040, '800 of labour plus 30% of it, and nothing for the top')
+    // Two stuck rows are named together.
+    const two: ReworkCase = { ...noHeight, rows: [...noHeight.rows, row({ element: 'Side panel', quantity: 2, unit: 'sq ft', rate: 150, amount: 300, calc: { type: 'area', faces: 'all', rate: 150 } })] }
+    assert.match(rework(two, { size: null, wood: null }, book).warn[0], /Top and sides, Side panel could not be worked out, so they add nothing/)
+  })
+
   const chair: ReworkCase = { case_no: 2, name: 'Dining chair', width_in: 18, depth_in: 20, height_in: 34, per_set: null, rows: [
     row({ element: 'Wooden structure', kind: 'structure', material: 'Acacia', amount: 1803.33, wood_amount: 953.33,
       calc: { type: 'wood', waste_pct: 30, rate: 2200, labour: 700, hardware: 150, parts: [{ name: 'Back legs', qty: 2, length: 36, width: 3, thick: 2 }, { name: 'Front legs', qty: 2, length: 18, width: 2, thick: 2 }] } }),
