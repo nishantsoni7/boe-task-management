@@ -44,8 +44,11 @@ export function AddLeadScreen() {
   /** The lead is saved but not every file went up: the form is locked until the person tries again or goes on without them. */
   const [after, setAfter] = useState<{ lead: SalesLead; andAnother: boolean } | null>(null)
   const numberBox = useRef<HTMLDivElement>(null)
+  /** Recording a repeat enquiry and sending its files. */
+  const [repeating, setRepeating] = useState(false)
+  const repeated = useRef(new Set<string>())
   const files = useEnquiryFiles(supabase)
-  const dropping = usePageFiles(files.add, ready && canCreate && !after && !saving)
+  const dropping = usePageFiles(files.add, ready && canCreate && !after && !saving && !repeating)
 
   const phone = usePhoneStatus(supabase, form.countryCode, form.number)
   const errors = validateLead(form)
@@ -119,10 +122,27 @@ export function AddLeadScreen() {
     done(after.lead, after.andAnother)
   }
 
-  // The same customer asked again: it goes on the lead they already are, and back to the top of its holder's day.
-  async function repeatEnquiry(lead: SalesLead) {
-    await recordEnquiry(supabase, lead.id, form.source ? sourceLabel(form.source) : 'Not said', form.requirement)
-    await queryClient.invalidateQueries({ queryKey: [SALES_KEY] })
+  // The same customer asked again: it goes on the lead they already are, and back to the top of its holder's day. The queued
+  // photos and files go on that lead too (20270924000000). A retry after a file failed does not record the enquiry twice.
+  // A returned sentence means the enquiry is recorded but the files are not on the lead yet.
+  async function repeatEnquiry(lead: SalesLead): Promise<string | void> {
+    setRepeating(true)
+    try {
+      if (!repeated.current.has(lead.id)) {
+        await recordEnquiry(supabase, lead.id, form.source ? sourceLabel(form.source) : 'Not said', form.requirement)
+        repeated.current.add(lead.id)
+        void queryClient.invalidateQueries({ queryKey: [SALES_KEY] })
+      }
+      if (files.items.length === 0) return
+      if (!(await files.upload(lead.id))) return 'The enquiry is recorded. Not every file uploaded: try again, or remove the ones marked.'
+      try {
+        await files.attach(lead.id)
+      } catch (e) {
+        return `The enquiry is recorded. ${e instanceof SalesRequestError ? e.message : 'The files could not be added. Try again.'}`
+      }
+    } finally {
+      setRepeating(false)
+    }
   }
 
   const missing: string[] = []
@@ -175,8 +195,8 @@ export function AddLeadScreen() {
             <div className={s.addCol}>
               <div className={s.divider}>Contact</div>
               <div ref={numberBox}>
-                <PhoneField form={form} onChange={change} status={phone} inputId="sales-add-phone" onRepeat={repeatEnquiry} />
-                {raced && phone.kind !== 'taken' && <DupCallout lead={raced} onRepeat={repeatEnquiry} />}
+                <PhoneField form={form} onChange={change} status={phone} inputId="sales-add-phone" onRepeat={repeatEnquiry} repeatFiles={queued} />
+                {raced && phone.kind !== 'taken' && <DupCallout lead={raced} onRepeat={repeatEnquiry} files={queued} />}
               </div>
               <SourceField form={form} onChange={change} error={undefined} />
               <ContactFields form={form} onChange={change} errors={errors} idPrefix="sales-add" />
@@ -184,7 +204,7 @@ export function AddLeadScreen() {
             <div className={s.addCol}>
               <div className={s.divider}>Enquiry <span>· optional, add what you know</span></div>
               <RequirementField form={form} onChange={change} errors={errors} idPrefix="sales-add" rows={5} />
-              <EnquiryFilesField files={files} locked={saving || after !== null} />
+              <EnquiryFilesField files={files} locked={saving || after !== null || repeating} />
             </div>
           </fieldset>
 

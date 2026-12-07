@@ -64,15 +64,25 @@ export function usePhoneStatus(supabase: Supabase, countryCode: string, number: 
 /** True when the number may go to the database: valid, and not known to be taken. */
 export const phoneCanSave = (p: PhoneStatus) => p.kind === 'free' || p.kind === 'unknown'
 
-export function DupCallout({ lead, onRepeat }: { lead: SalesLead; onRepeat?: (lead: SalesLead) => Promise<void> }) {
+/** Records a repeat enquiry. A returned sentence: recorded, but its files are not on the lead yet (shown, and the button stays). */
+type OnRepeat = (lead: SalesLead) => Promise<string | void>
+const filesWord = (n: number) => (n === 1 ? '1 file' : `${n} files`)
+
+export function DupCallout({ lead, onRepeat, files = 0 }: { lead: SalesLead; onRepeat?: OnRepeat; files?: number }) {
   const [repeat, setRepeat] = useState<'idle' | 'saving' | 'done' | 'failed'>('idle')
+  const [failure, setFailure] = useState('That did not save. Try again.')
+  const [sent, setSent] = useState(0)
   async function record() {
     if (!onRepeat) return
     setRepeat('saving')
+    const count = files
     try {
-      await onRepeat(lead)
+      const problem = await onRepeat(lead)
+      if (problem) { setFailure(problem); setRepeat('failed'); return }
+      setSent(count)
       setRepeat('done')
     } catch {
+      setFailure('That did not save. Try again.')
       setRepeat('failed')
     }
   }
@@ -102,9 +112,9 @@ export function DupCallout({ lead, onRepeat }: { lead: SalesLead; onRepeat?: (le
           {onRepeat && (
             <div className={s.repeat}>
               {repeat === 'done'
-                ? <span role="status">Recorded{lead.holder_name ? `. ${lead.holder_name} sees it at the top of their day.` : '.'}</span>
-                : <button type="button" className="boe-btn boe-btn-secondary" disabled={repeat === 'saving'} onClick={() => void record()}>{repeat === 'saving' ? 'Saving…' : 'Same customer: record a repeat enquiry'}</button>}
-              {repeat === 'failed' && <span role="alert">That did not save. Try again.</span>}
+                ? <span role="status">Recorded{sent > 0 ? ` with ${filesWord(sent)}` : ''}{lead.holder_name ? `. ${lead.holder_name} sees it at the top of their day.` : '.'}</span>
+                : <button type="button" className="boe-btn boe-btn-secondary" disabled={repeat === 'saving'} onClick={() => void record()}>{repeat === 'saving' ? 'Saving…' : `Same customer: record a repeat enquiry${files > 0 ? ` with ${filesWord(files)}` : ''}`}</button>}
+              {repeat === 'failed' && <span role="alert">{failure}</span>}
             </div>
           )}
         </div>
@@ -132,7 +142,7 @@ function PhoneNote({ status }: { status: PhoneStatus }) {
 
 type PatchProps = { form: LeadForm; onChange: (patch: Partial<LeadForm>) => void }
 
-export function PhoneField({ form, onChange, status, inputId, onRepeat }: PatchProps & { status: PhoneStatus; inputId: string; onRepeat?: (lead: SalesLead) => Promise<void> }) {
+export function PhoneField({ form, onChange, status, inputId, onRepeat, repeatFiles }: PatchProps & { status: PhoneStatus; inputId: string; onRepeat?: OnRepeat; repeatFiles?: number }) {
   const tone = status.kind === 'bad' ? ` ${s.inputBad}` : status.kind === 'taken' ? ` ${s.inputDup}` : ''
   return (
     <div className={s.field}>
@@ -159,7 +169,7 @@ export function PhoneField({ form, onChange, status, inputId, onRepeat }: PatchP
         />
       </div>
       <PhoneNote status={status} />
-      {status.kind === 'taken' && <DupCallout lead={status.lead} onRepeat={onRepeat} />}
+      {status.kind === 'taken' && <DupCallout lead={status.lead} onRepeat={onRepeat} files={repeatFiles} />}
     </div>
   )
 }
