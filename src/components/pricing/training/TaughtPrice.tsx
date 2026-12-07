@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { formatINR } from '@/lib/currency'
 import { useDialogFocus } from '@/components/salesLeads/useDialogFocus'
 import { KIND_LABEL, type Kind } from '@/lib/pricing/training/doc'
-import { adjustment, borrowable, byLikeness, difference, pickFor, REASONS, sameElement, taughtPrice, withPick, writePick, type Library, type LineWords, type LinePick, type TaughtCase } from '@/lib/pricing/training/match'
+import { adjustment, borrowable, byLikeness, difference, notPerPiece, pickFor, REASONS, sameElement, taughtPrice, withPick, writePick, type Library, type LineWords, type LinePick, type TaughtCase } from '@/lib/pricing/training/match'
 import type { ReworkAnswer } from '@/lib/pricing/training/api'
 import t from './training.module.css'
 
@@ -42,8 +42,11 @@ export function TaughtPrice({ library, photo, line, note, price, qty, editable, 
   const adj = c && pick ? adjustment(c, pick, library.cases) : null
   const p = base && adj ? { ...base, price: base.price + adj.delta } : null
   const differs = !!adj && (adj.without.length > 0 || adj.with.length > 0)
+  // Why this taught figure must not be used as a line price (7 Dec 2026): a set price, or a cost or MRP. The figure
+  // is still shown — reading it helps — but Use is not offered, and there is nothing to compare a quote against.
+  const blocked = c ? notPerPiece(c) : null
   // The watcher (owner, 16 Nov 2026): more than 5% from the taught price, the person is asked why. Never forced.
-  const gap = p ? difference(price, p.price) : null
+  const gap = p && !blocked ? difference(price, p.price) : null
   const say = () => {
     if (!c || !p || !pick || !reason || price === null) return
     onNote(writePick(note, { ...pick, why: reason }))
@@ -71,7 +74,7 @@ export function TaughtPrice({ library, photo, line, note, price, qty, editable, 
               {p.noRate && <> · {c.wood_amount === null ? `the case has no wood share yet, so no ${p.noRate} price` : `no rate for ${p.noRate} or ${c.wood} yet, so no ${p.noRate} price`}</>}
             </span>
           </span>
-          {editable && price !== p.price && <button type="button" className={t.taughtUse} onClick={() => onUse(p.price)}>Use</button>}
+          {editable && !blocked && price !== p.price && <button type="button" className={t.taughtUse} onClick={() => onUse(p.price)}>Use</button>}
           {fresh?.rows ? (
             <details className={t.taughtWhy}>
               <summary>How it is worked out for this line</summary>
@@ -90,6 +93,14 @@ export function TaughtPrice({ library, photo, line, note, price, qty, editable, 
           )}
         </>
       )}
+      {c && blocked ? (
+        <div className={t.taughtAsk} role="status">
+          <span><b>This is {blocked}.</b> The figure above is the whole taught amount, so work out this line&apos;s price and type it yourself.</span>
+        </div>
+      ) : null}
+      {(fresh?.warn ?? []).map((w, i) => (
+        <div key={`w${i}`} className={t.taughtAsk} role="status"><span>{w}</span></div>
+      ))}
       {c?.moq && qty !== undefined && qty > 0 && qty < c.moq ? (
         <div className={t.taughtAsk} role="status">
           <span><b>This price is for {c.moq} pieces or more.</b> This line has {qty}. Check the price before you use it.</span>

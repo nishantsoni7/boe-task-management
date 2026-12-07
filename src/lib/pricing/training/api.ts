@@ -197,7 +197,10 @@ export const fetchTaughtQuotes = (s: Supabase) => call<import('./match').TaughtQ
 /** One quotation line that picked a taught case, as the server needs it to work the price out again. */
 export type ReworkAsk = { key: string; caseNo: number; size: string | null; wood: string | null }
 /** A taught price worked out for a line. `rows` and `changes` come only to people who may open Pricing. */
-export type ReworkAnswer = { key: string; caseNo: number; taught: number; price: number; sized: boolean; wood: string | null; rows?: { element: string; kind: string; amount: number; note: string }[]; changes?: string[] }
+export type ReworkAnswer = { key: string; caseNo: number; taught: number; price: number; sized: boolean; wood: string | null; rows?: { element: string; kind: string; amount: number; note: string }[]; changes?: string[]
+  /** Said to EVERYONE who may quote: the line's size was not used, or a part adds nothing. Optional, because a tab
+   * left open across the deploy is answered by the older server, which sends none. */
+  warn?: string[] }
 /** Asks the server to work out each picked case for its line (POST /api/pricing/taught/rework). */
 export async function fetchRework(s: Supabase, lines: readonly ReworkAsk[]): Promise<Map<string, ReworkAnswer>> {
   const { data: { session } } = await s.auth.getSession()

@@ -1451,6 +1451,12 @@ describe('the applied migrations are frozen', () => {
       '20270922000000_pricing_training_merge.sql',
       // Sales, Add lead: photos and files with a new lead (sales_lead_files_can_write re-created with one more way in, the person who added the lead for 30 minutes; new function add_sales_lead_enquiry_files puts them on one 'note' entry of the lead's activity and changes nothing else on the lead). No table, column, policy or row is changed. Rehearsed in a rolled-back transaction. APPLIED 2026-12-07 15:47 IST.
       '20270923000000_sales_add_lead_files.sql',
+      // Pricing Training on a quotation line: the taught list also says whether a figure is the price of ONE piece
+      // (pricing_training_library re-created with per_set and price_level on every case; same gate, same submitted-only
+      // filter, same parts for everyone and lines for Pricing people only). Case #2 is a set of 2, so the screen now
+      // shows the figure and refuses to offer Use for it. One function body, no table, column, row, policy or grant
+      // changed. Rehearsed in a rolled-back transaction. NOT APPLIED.
+      '20270925000000_pricing_training_library_set_and_level.sql',
     ])
   })
 
@@ -2106,6 +2112,8 @@ describe('the applied migrations are frozen', () => {
       '20270922000000_pricing_training_merge.sql',
       // Sales, Add lead: photos and files with a new lead (APPLIED 2026-12-07 15:47 IST).
       '20270923000000_sales_add_lead_files.sql',
+      // Pricing Training: the taught list says whether a figure is a per-piece selling price (per_set, price_level). NOT APPLIED.
+      '20270925000000_pricing_training_library_set_and_level.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

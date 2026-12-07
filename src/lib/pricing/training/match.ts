@@ -9,6 +9,10 @@ export type TaughtCase = {
   total: number
   /** The smallest quantity the price is for ("MOQ 50" on our sheet). Absent or null: any quantity. */
   moq?: number | null
+  /** How many pieces the total covers together (20270925000000). Absent or null: one piece. */
+  per_set?: number | null
+  /** What kind of figure the total is (20270925000000): only 'selling' may be quoted as it stands. */
+  price_level?: string | null
   /** The wood picked on the structure row, and how much of the total is that wood (both may be missing). */
   wood: string | null; wood_amount: number | null
   /** The total in every other wood that has a rate, worked out in the database: lower-case wood name -> price. */
@@ -127,6 +131,23 @@ export function adjustment(c: TaughtCase, pick: LinePick, cases: readonly Taught
   return out
 }
 
+/**
+ * Why this taught total is NOT the price of one piece to quote, or null when it is (20270925000000, owner 7 Dec 2026).
+ * pricing_pool() has always refused these cases, so the quotation line must not offer them either: case #2 is
+ * 17,448.75 for a PAIR of nesting tables, and the two are not the same table, so there is no per-piece price to
+ * work out from it. A reason here means the card shows the figure but offers no Use.
+ */
+export function notPerPiece(c: Pick<TaughtCase, 'per_set' | 'price_level'>): string | null {
+  const set = c.per_set === null || c.per_set === undefined ? null : Number(c.per_set)
+  if (set !== null && set > 1) return `the price of a set of ${set}, not of one piece`
+  const level = (c.price_level ?? '').trim()
+  // An older library that does not send the level at all is taken as a selling price, as it was before.
+  if (level && level !== 'selling') return `taught as ${PRICE_LEVEL_SAID[level] ?? level}, not a selling price`
+  return null
+}
+/** The price levels in the words a salesperson reads (the same labels as the Training case page). */
+const PRICE_LEVEL_SAID: Record<string, string> = { cost: 'a factory cost', mrp: 'an MRP', last_negotiable: 'a last negotiable price' }
+
 /** The price of a picked case for a line: in the wood the line names when that can be worked out, else as taught. */
 export function taughtPrice(c: TaughtCase, line: LineWords, woods: readonly string[]): { price: number; wood: string | null; swapped: boolean; noRate: string | null } {
   const wood = lineWood(line, woods)
@@ -140,12 +161,13 @@ export function taughtPrice(c: TaughtCase, line: LineWords, woods: readonly stri
 /**
  * What the case a line picked comes to for that line, as the line's Taught price shows it: the server's answer when it has one (the case
  * worked out for the line's size, wood and today's rates), else the price as taught in the line's wood, plus what the line leaves out or adds.
- * "Why this price" shows it as "Your costing". Null when the line picked nothing, or the case is no longer submitted.
+ * "Why this price" shows it as "Your costing". Null when the line picked nothing, the case is no longer submitted,
+ * or its total is not a per-piece selling price (a set price next to a per-piece estimate compares nothing).
  */
 export function taughtNow(lib: Library, line: LineWords, note: string | null | undefined, rework?: { caseNo: number; price: number } | null): { caseNo: number; name: string; price: number } | null {
   const pick = pickFor(lib, note)
   const c = pick && lib.cases.find(x => x.case_no === pick.caseNo)
-  if (!pick || !c) return null
+  if (!pick || !c || notPerPiece(c)) return null
   const base = rework && rework.caseNo === c.case_no ? rework.price : taughtPrice(c, line, lib.woods).price
   return { caseNo: c.case_no, name: c.name, price: base + adjustment(c, pick, lib.cases).delta }
 }
