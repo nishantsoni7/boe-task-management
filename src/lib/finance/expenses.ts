@@ -35,21 +35,34 @@ import { sumExact, exactToString, parseExact } from './exactMoney'
 // finance_payment_requests_enforce_current_payment_mode. Reusing a domain the
 // database is actively rejecting would have been the worst of both.
 //
-// So: one small outgoing list, matching how these payments are actually made.
-// The two columns are independent and neither constrains the other. The same
-// seven values are a CHECK constraint on public.expenses.payment_mode.
+// So: one small outgoing list. The two columns are independent and neither
+// constrains the other.
+//
+// SINCE 7 DEC 2026 (owner) THE LIST IS WHICH POCKET PAID: the two HDFC accounts,
+// cash, or anything else. `hdfc` and `hdfc_sec` are spelled as Finance spells
+// the same two accounts, but this is still the expense's own column and CHECK.
 
 export const EXPENSE_PAYMENT_MODES = [
-  { value: 'cash',          label: 'Cash' },
+  { value: 'hdfc',     label: 'HDFC Prim' },
+  { value: 'hdfc_sec', label: 'HDFC Sec' },
+  { value: 'cash',     label: 'Cash' },
+  { value: 'other',    label: 'Other' },
+] as const
+
+export type ExpensePaymentMode = typeof EXPENSE_PAYMENT_MODES[number]['value']
+
+/**
+ * Offered until 7 Dec 2026. No longer a choice for a new expense, but still
+ * storable (the CHECK keeps them) so an older expense reads as it was recorded:
+ * nobody knows which HDFC account an old "UPI" left from, so none is converted.
+ */
+export const RETIRED_EXPENSE_PAYMENT_MODES = [
   { value: 'upi',           label: 'UPI' },
   { value: 'bank_transfer', label: 'Bank Transfer' },
   { value: 'credit_card',   label: 'Credit Card' },
   { value: 'debit_card',    label: 'Debit Card' },
   { value: 'cheque',        label: 'Cheque' },
-  { value: 'other',         label: 'Other' },
 ] as const
-
-export type ExpensePaymentMode = typeof EXPENSE_PAYMENT_MODES[number]['value']
 
 export const EXPENSE_PAYMENT_MODE_VALUES: readonly ExpensePaymentMode[] =
   EXPENSE_PAYMENT_MODES.map(m => m.value)
@@ -61,8 +74,13 @@ export function isExpensePaymentMode(value: string | null | undefined): value is
   return (EXPENSE_PAYMENT_MODE_VALUES as readonly string[]).includes(value ?? '')
 }
 
+/** A mode only an older expense carries. Kept on an edit, never offered new. */
+export function isRetiredExpensePaymentMode(value: string | null | undefined): boolean {
+  return RETIRED_EXPENSE_PAYMENT_MODES.some(m => m.value === value)
+}
+
 const EXPENSE_PAYMENT_MODE_LABEL: Record<string, string> =
-  Object.fromEntries(EXPENSE_PAYMENT_MODES.map(m => [m.value, m.label]))
+  Object.fromEntries([...EXPENSE_PAYMENT_MODES, ...RETIRED_EXPENSE_PAYMENT_MODES].map(m => [m.value, m.label]))
 
 /**
  * How a stored mode is written down.
@@ -368,7 +386,10 @@ export function validateExpenseForm(
     else if (!isValidAmount(amount)) errors.amount = 'Enter an amount greater than zero.'
   }
 
-  if (!isExpensePaymentMode(form.paymentMode)) {
+  // A retired mode passes: only an older expense being edited can carry one
+  // (the form offers it for that row alone), and correcting its remark must not
+  // force a guess about which account paid.
+  if (!isExpensePaymentMode(form.paymentMode) && !isRetiredExpensePaymentMode(form.paymentMode)) {
     errors.paymentMode = 'Choose how it was paid.'
   }
 

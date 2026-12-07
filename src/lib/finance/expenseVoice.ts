@@ -1,6 +1,6 @@
 // ── Turning a spoken sentence into a filled-in expense form ──────────────────
 //
-// "Paid 850 rupees to Ramesh for diesel by UPI, remark site visit."
+// "Paid 850 rupees to Ramesh for diesel by cash, remark site visit."
 //
 // WHAT THIS IS. A small, deterministic, entirely offline parser. It reads a
 // transcript the BROWSER produced (Web Speech API, feature-detected at the call
@@ -58,46 +58,53 @@ import {
 
 /**
  * The phrase somebody actually says, and the mode it means. Multi-word phrases
- * are matched before their own first word, so "credit card" never resolves as
- * the bare "card".
+ * are matched before their own first word, so "hdfc sec" never resolves as the
+ * bare "hdfc".
  *
- * PAYTM, GPAY AND PHONEPE ARE UPI. On the expense side these are how a UPI
- * payment is described, not accounts money arrives into — unrelated to
- * finance_payment_requests' `paytm`, which names a BOE cash route.
+ * `mode: null` IS A WAY OF PAYING THAT DOES NOT NAME THE ACCOUNT, AND IS NOT
+ * GUESSED. Since 7 Dec 2026 the mode says which pocket paid (HDFC Prim, HDFC
+ * Sec, cash, other); "by UPI", "by card" or a bare "HDFC" does not say which,
+ * and picking one would be inventing a fact about a payment. The phrase is still
+ * CONSUMED, so it cannot end up inside the payee's name, and a note asks the one
+ * short question instead of silently choosing.
+ *
+ * The real modes come first, so a sentence that also names the account
+ * resolves to it.
  */
-const MODE_PHRASES: { words: string[]; mode: ExpensePaymentMode }[] = [
-  { words: ['credit', 'card'],   mode: 'credit_card' },
-  { words: ['debit', 'card'],    mode: 'debit_card' },
-  { words: ['bank', 'transfer'], mode: 'bank_transfer' },
-  { words: ['net', 'banking'],   mode: 'bank_transfer' },
-  { words: ['google', 'pay'],    mode: 'upi' },
-  { words: ['phone', 'pay'],     mode: 'upi' },
-  { words: ['upi'],              mode: 'upi' },
-  { words: ['gpay'],             mode: 'upi' },
-  { words: ['phonepe'],          mode: 'upi' },
-  { words: ['paytm'],            mode: 'upi' },
-  { words: ['neft'],             mode: 'bank_transfer' },
-  { words: ['rtgs'],             mode: 'bank_transfer' },
-  { words: ['imps'],             mode: 'bank_transfer' },
-  { words: ['transfer'],         mode: 'bank_transfer' },
-  { words: ['cheque'],           mode: 'cheque' },
-  { words: ['check'],            mode: 'cheque' },
-  { words: ['cash'],             mode: 'cash' },
-  { words: ['nagad'],            mode: 'cash' },
+const MODE_PHRASES: { words: string[]; mode: ExpensePaymentMode | null }[] = [
+  { words: ['hdfc', 'secondary'], mode: 'hdfc_sec' },
+  { words: ['hdfc', 'second'],    mode: 'hdfc_sec' },
+  { words: ['hdfc', 'sec'],       mode: 'hdfc_sec' },
+  { words: ['hdfc', 'primary'],   mode: 'hdfc' },
+  { words: ['hdfc', 'prim'],      mode: 'hdfc' },
+  { words: ['hdfc', 'main'],      mode: 'hdfc' },
+  { words: ['cash'],              mode: 'cash' },
+  { words: ['nagad'],             mode: 'cash' },
+  { words: ['credit', 'card'],    mode: null },
+  { words: ['debit', 'card'],     mode: null },
+  { words: ['bank', 'transfer'],  mode: null },
+  { words: ['net', 'banking'],    mode: null },
+  { words: ['google', 'pay'],     mode: null },
+  { words: ['phone', 'pay'],      mode: null },
+  { words: ['hdfc'],              mode: null },
+  { words: ['upi'],               mode: null },
+  { words: ['gpay'],              mode: null },
+  { words: ['phonepe'],           mode: null },
+  { words: ['paytm'],             mode: null },
+  { words: ['neft'],              mode: null },
+  { words: ['rtgs'],              mode: null },
+  { words: ['imps'],              mode: null },
+  { words: ['transfer'],          mode: null },
+  { words: ['cheque'],            mode: null },
+  { words: ['check'],             mode: null },
+  { words: ['card'],              mode: null },
   // Spoken rarely, but it keeps the vocabulary TOTAL: every value the form
   // offers has a spoken form, which the test asserts.
-  { words: ['other'],            mode: 'other' },
+  { words: ['other'],             mode: 'other' },
 ]
 
-/**
- * "card" ON ITS OWN IS NOT A MODE, AND IS NOT GUESSED.
- *
- * "Paid 2400 by card" does not say credit or debit, and picking one would be
- * inventing a fact about a payment. The phrase is still CONSUMED — so it cannot
- * end up inside the payee's name — and the ambiguity is reported, so the form
- * can ask the one short question instead of silently choosing.
- */
-const AMBIGUOUS_MODE_WORDS = new Set(['card'])
+/** "HDFC Prim, HDFC Sec, Cash or Other" — built from the list so it cannot drift. */
+const MODE_CHOICES = EXPENSE_PAYMENT_MODES.map(m => m.label).join(', ').replace(/, ([^,]*)$/, ' or $1')
 
 /** Words that introduce the mode, and are swallowed with it. */
 const MODE_PREPOSITIONS = new Set(['by', 'via', 'through', 'mode', 'using', 'with', 'in', 'se'])
@@ -417,17 +424,9 @@ export function parseExpenseSpeech(transcript: string, todayIso: string): Expens
       consume(tokens, i, i + phrase.words.length - 1)
       // The preposition that introduced it belongs to it.
       if (i > 0 && MODE_PREPOSITIONS.has(tokens[i - 1].lower)) consume(tokens, i - 1, i - 1)
+      // Heard, but it does not say which account paid: asked, never guessed.
+      if (phrase.mode === null) notes.push(`Heard "${phrase.words.join(' ')}" — choose ${MODE_CHOICES}.`)
       break outer
-    }
-  }
-  if (paymentMode === null) {
-    // A bare "card" — consumed so it cannot land in the payee, but never guessed.
-    for (let i = 0; i < tokens.length; i++) {
-      if (tokens[i].consumed || !AMBIGUOUS_MODE_WORDS.has(tokens[i].lower)) continue
-      consume(tokens, i, i)
-      if (i > 0 && MODE_PREPOSITIONS.has(tokens[i - 1].lower)) consume(tokens, i - 1, i - 1)
-      notes.push('Heard "card" — choose Credit Card or Debit Card.')
-      break
     }
   }
 
@@ -547,7 +546,7 @@ export function resolveVoiceParse(
 
 /** The example read out under the microphone, so the shape is learned by using it. */
 export const VOICE_EXAMPLE_PHRASE =
-  'Paid 850 rupees to Ramesh for diesel by UPI, remark site visit.'
+  'Paid 850 rupees to Ramesh for diesel by cash, remark site visit.'
 
 /** Shown when the browser has no speech recognition, or the microphone is refused. */
 export const VOICE_UNSUPPORTED_MESSAGE =
@@ -561,7 +560,7 @@ export const VOICE_MODE_VOCABULARY: readonly string[] =
 
 /** Every mode in EXPENSE_PAYMENT_MODES is reachable by voice. Asserted in the test. */
 export const VOICE_REACHABLE_MODES: ReadonlySet<ExpensePaymentMode> =
-  new Set(MODE_PHRASES.map(p => p.mode))
+  new Set(MODE_PHRASES.flatMap(p => (p.mode === null ? [] : [p.mode])))
 
 // Referenced so the mode list and the vocabulary cannot drift apart unnoticed:
 // the test asserts every value in EXPENSE_PAYMENT_MODES is in VOICE_REACHABLE_MODES.

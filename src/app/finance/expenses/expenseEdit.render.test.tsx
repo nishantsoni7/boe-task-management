@@ -103,7 +103,9 @@ describe('the form loads the correct existing values', () => {
   })
 
   test('the payment mode is the stored one, selected', () => {
-    assert.ok(html.includes('>UPI</option>'))
+    // A retired mode is offered for THIS row only, so a correction keeps it.
+    assert.ok(html.includes('>UPI (older)</option>'))
+    assert.ok(html.includes('>HDFC Prim</option>'))
     assert.ok(/<select[^>]*id="expense-mode"[\s\S]*?<\/select>/.test(html))
   })
 
