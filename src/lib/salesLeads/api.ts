@@ -60,7 +60,8 @@ export type LeadEvent = {
   at: string
 }
 
-export type LeadDetail = { lead: SalesLead; events: LeadEvent[] }
+/** get_sales_lead: the same answer as the Lead Board's (WorkDetail); the Lead Master drawer reads these parts of it. */
+export type LeadDetail = { lead: SalesLead; events: LeadEvent[]; activities?: Activity[] }
 
 export type PhoneCheck =
   | { state: 'invalid' }

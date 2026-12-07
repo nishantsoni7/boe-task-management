@@ -110,6 +110,9 @@
 .timeline li::after { content: ''; position: absolute; left: 6.5px; top: 18px; bottom: -16px; width: 1px; background: #E4DED7; }
 .timeline li:last-child::after { display: none; }
 .timeline small { display: block; color: #686D6C; font-size: 12px; margin-top: 2px; }
+/* The lead's photos and files, one row per update that brought some (2026-12-07). */
+.drawerFiles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.drawerFiles small { display: block; color: #686D6C; font-size: 12px; }
 .drawerFoot { padding: 12px 20px; border-top: 1px solid #ECE7E0; display: flex; gap: 8px; }
 
 /* ── Add lead ───────────────────────────────────────────────────────── */

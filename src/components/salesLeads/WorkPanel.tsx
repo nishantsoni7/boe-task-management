@@ -3,15 +3,15 @@
 import { Fragment, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
-  Ban, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, Copy, Eye, FileSpreadsheet, FileText, Image as ImageIcon, LoaderCircle, Mail,
-  MessageCircle, Paperclip, Pencil, Phone, Presentation, RotateCw, Search, TriangleAlert, X,
+  Ban, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, Copy, Eye, LoaderCircle, Mail,
+  MessageCircle, Paperclip, Pencil, Phone, RotateCw, Search, TriangleAlert, X,
 } from 'lucide-react'
 import { formatPhone, telHref } from '@/lib/exhibitionLeads/phone'
 import {
   addComment, changeDue, fetchWorkLead, SALES_KEY, updateFacts,
   type LeadFacts, type LeadFile, type WorkDetail, type WorkLead,
 } from '@/lib/salesLeads/api'
-import { canPreview, fileKind, formatBytes, LEAD_FILE_ACCEPT, LEAD_FILES_BUCKET, noteForFiles, type FileKind } from '@/lib/salesLeads/files'
+import { fileKind, formatBytes, LEAD_FILE_ACCEPT, noteForFiles } from '@/lib/salesLeads/files'
 import {
   activityTag, boqFollowUp, CLIENT_TYPES, CONTACT_ROLES, dueAfterUpdate, dueOf, followUpChoices, isSunday, lastOf, marketLabel, nextStepOf, parseValue,
   QUICK_NOTES, roleLabel, SEGMENTS, stageLabel, STAGE_GUIDE, TEMPERATURES, valueLabel,
@@ -20,6 +20,7 @@ import {
 import { sourceLabel } from '@/lib/salesLeads/constants'
 import { dayHeading, dayLabelLong, dayShort, initialsOf, istDayOf, timeLabel } from '@/lib/salesLeads/format'
 import { eventBy, eventLine, leadTitle } from './LeadBits'
+import { FileList, KindIcon, useFileLinks } from './LeadFileList'
 import { LeadQuotes } from './LeadQuotes'
 import { useDialogFocus } from './useDialogFocus'
 import { useLeadFiles, type QueuedFile } from './useLeadFiles'
@@ -577,19 +578,7 @@ function ActivitySide({ detail, work, canWrite, focusLog, onPosted, filling, loa
   // The links to the files of the updates, signed for five minutes in one call, after the lead is here: the bucket is private.
   // Nothing is asked for a lead with no files (every ClickUp lead), so opening a lead costs nothing more.
   const paths = useMemo(() => detail.activities.flatMap(a => (a.files ?? []).map(f => f.path)), [detail.activities])
-  const signed = useQuery({
-    queryKey: [SALES_KEY, 'file-links', detail.lead.id, paths.join('|')],
-    enabled: paths.length > 0 && !filling,
-    staleTime: 240_000,
-    queryFn: async () => {
-      const { data, error } = await work.supabase.storage.from(LEAD_FILES_BUCKET).createSignedUrls(paths, 300)
-      if (error) throw error
-      const links: Record<string, string> = {}
-      for (const x of data ?? []) if (x.path && x.signedUrl) links[x.path] = x.signedUrl
-      return links
-    },
-  })
-  const links = signed.data ?? {}
+  const links = useFileLinks(work.supabase, detail.lead.id, paths, !filling)
 
   return (
     <div className={s.mRight} aria-label="Activity">
@@ -817,43 +806,5 @@ export function FileChips({ items, onRetry, onRemove }: { items: readonly Queued
         </li>
       ))}
     </ul>
-  )
-}
-
-/** The icon of a kind of file, where a picture cannot be drawn. */
-function KindIcon({ kind }: { kind: FileKind }) {
-  if (kind === 'image') return <ImageIcon />
-  if (kind === 'sheet') return <FileSpreadsheet />
-  if (kind === 'slides') return <Presentation />
-  return <FileText />
-}
-
-/**
- * The files of one update, under its words: pictures as small squares, everything else as a chip with its name and size. Both
- * open in a new tab through a link that is signed for five minutes (the bucket is private); until the links have come, the
- * squares and chips are there without one.
- */
-export function FileList({ files, links }: { files: readonly LeadFile[]; links: Readonly<Record<string, string>> }) {
-  return (
-    <div className={s.mAtt}>
-      {files.map(f => {
-        const href = links[f.path]
-        const label = `${f.name}, ${formatBytes(f.size)}`
-        if (canPreview(f.type)) {
-          return href
-            ? (
-              <a key={f.id} className={s.mAttImg} href={href} target="_blank" rel="noopener noreferrer" title={label}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- a short-lived signed URL of a private file */}
-                <img src={href} alt={f.name} loading="lazy" decoding="async" />
-              </a>
-            )
-            : <span key={f.id} className={`${s.mAttImg} ${s.mAttWait}`} role="img" aria-label={`${label}, loading`} />
-        }
-        const inner = <><span className={s.mFileIc} aria-hidden="true"><KindIcon kind={fileKind(f.type)} /></span><span className={s.mFileName}>{f.name}</span><span className={s.mFileMeta}>{formatBytes(f.size)}</span></>
-        return href
-          ? <a key={f.id} className={s.mAttFile} href={href} target="_blank" rel="noopener noreferrer" title={label}>{inner}</a>
-          : <span key={f.id} className={`${s.mAttFile} ${s.mAttWait}`} title={label}>{inner}</span>
-      })}
-    </div>
   )
 }
