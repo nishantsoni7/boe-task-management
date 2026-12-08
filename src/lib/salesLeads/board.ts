@@ -183,6 +183,19 @@ export const FACT_LABELS: Record<NeededFact, string> = {
 }
 /** The facts a person can type; the other two are things that have to happen, and are logged. */
 export const TYPED_FACTS: readonly NeededFact[] = ['requirement', 'quantity', 'value', 'timeline']
+
+/**
+ * What move_sales_lead asks before Converted (20270728000100), read from the lead itself, so it is asked BEFORE the PI draft is made
+ * and not after. The database still decides: if it asks for more, the same box asks again.
+ */
+export function convertNeeds(lead: { stage: Stage; first_contact_at: string | null; requirement: string | null; expected_value_paise: number | null }): NeededFact[] {
+  const worked = lead.stage === 'under_process' || lead.stage === 'visit_meeting' || lead.stage === 'potential' || lead.stage === 'negotiation'
+  return [
+    ...(!worked && !lead.first_contact_at ? ['contact' as const] : []),
+    ...(lead.requirement === null ? ['requirement' as const] : []),
+    ...(lead.expected_value_paise === null ? ['value' as const] : []),
+  ]
+}
 export const FACT_HINTS: Partial<Record<NeededFact, string>> = {
   requirement: 'What do they want?', quantity: 'e.g. 80 chairs, 20 tables', value: 'Roughly, in ₹ (e.g. 8 L)', timeline: 'When do they need it?',
 }

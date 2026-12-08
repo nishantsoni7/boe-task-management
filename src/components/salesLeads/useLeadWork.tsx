@@ -10,13 +10,14 @@ import {
   type LeadFacts, type WorkLead,
 } from '@/lib/salesLeads/api'
 import {
-  BOARD_STAGES, DEAD_REASONS, FACT_HINTS, FACT_LABELS, NEXT_STAGE, parseValue, quickMessages, stageLabel, TYPED_FACTS, whatsAppLink, whenFrom,
+  BOARD_STAGES, convertNeeds, DEAD_REASONS, FACT_HINTS, FACT_LABELS, NEXT_STAGE, parseValue, quickMessages, stageLabel, TYPED_FACTS, whatsAppLink, whenFrom,
   type DeadReason, type NeededFact, type Stage,
 } from '@/lib/salesLeads/board'
 import { settleWritten, type Written } from '@/lib/salesLeads/cache'
 import { dayShort } from '@/lib/salesLeads/format'
 import { istToday } from '@/lib/istDate'
 import { createClient } from '@/lib/supabase/client'
+import { ConvertLead } from './ConvertDialog'
 import { leadTitle } from './LeadBits'
 import { useDialogFocus } from './useDialogFocus'
 import { useToast } from './useToast'
@@ -24,7 +25,8 @@ import s from './leadBoard.module.css'
 
 // Everything that happens to a lead from a button, in one place, so My day, the board and the lead panel behave the
 // same. Everyday actions do not ask "are you sure?": they happen, and a message offers Undo. Only Dead asks, because it
-// needs a reason. A missing fact is asked for in a small box, never shown as an error.
+// needs a reason. A missing fact is asked for in a small box, never shown as an error. Converted is not a plain move (owner,
+// 8 Dec 2026): it opens "Client confirmed the order?", which makes the PI draft in Orders first and moves the lead after.
 
 type Dialog =
   | { type: 'move'; lead: WorkLead }
@@ -32,7 +34,8 @@ type Dialog =
   | { type: 'three'; lead: WorkLead }
   | { type: 'dead'; lead: WorkLead; note?: string }
   | { type: 'park'; lead: WorkLead }
-  | { type: 'gate'; lead: WorkLead; to: Stage; missing: NeededFact[] }
+  | { type: 'gate'; lead: WorkLead; to: Stage; missing: NeededFact[]; pick?: string }
+  | { type: 'convert'; lead: WorkLead; pick?: string }
 
 /** Tells `guarded` that the database has just answered for a lead, which was in `from` before the action (null when not known). */
 export type Note = (lead: WorkLead, from: Stage | null) => void
@@ -40,7 +43,7 @@ export type Note = (lead: WorkLead, from: Stage | null) => void
 export function useLeadWork() {
   const supabase = useMemo(() => createClient(), [])
   const queryClient = useQueryClient()
-  const { profile } = usePermissionContext()
+  const { profile, role, permissionsByModule } = usePermissionContext()
   // Read once here, so the lead popup does not start its own permission read each time it opens.
   const { readOnly } = useSalesAccess()
   const toast = useToast()
@@ -118,23 +121,38 @@ export function useLeadWork() {
     }
   }
 
+  /**
+   * Converted: what the lead itself still needs is asked first, then the pop-up that makes the PI draft. `pick` is the quotation whose
+   * "Create PI draft" was pressed. A lead that is already Converted only gets its PI draft made.
+   */
+  function openConvert(lead: WorkLead, pick?: string) {
+    const missing = lead.stage === 'converted' ? [] : convertNeeds(lead)
+    setDialog(missing.length > 0 ? { type: 'gate', lead, to: 'converted', missing, pick } : { type: 'convert', lead, pick })
+  }
+
   /** Every way of moving a lead comes through here: a drag, the Move sheet, the panel's buttons. */
   function moveTo(lead: WorkLead, to: Stage, note?: string) {
     if (to === lead.stage) return
+    if (to === 'converted') return openConvert(lead)
     if (to === 'dead') return setDialog({ type: 'dead', lead, note })
     if (to === 'follow_up_later') return setDialog({ type: 'park', lead })
     void guarded(note => doMove(note, lead, to))
   }
 
-  const saveAndMove = (lead: WorkLead, to: Stage, facts: LeadFacts) => guarded(async note => {
+  const saveAndMove = (lead: WorkLead, to: Stage, facts: LeadFacts, pick?: string) => guarded(async note => {
+    let now = lead
     if (Object.keys(facts).length > 0) {
       const r = await updateFacts(supabase, lead.id, facts)
       note(r.lead, lead.stage)
+      now = r.lead
     }
+    // The facts are saved; the lead itself moves only after its PI draft is made.
+    if (to === 'converted') return setDialog({ type: 'convert', lead: now, pick })
     await doMove(note, { ...lead }, to)
   })
 
   const sender = profile?.full_name ?? ''
+  const mayMakePi = role === 'admin' || (permissionsByModule.get('orders') ?? []).some(p => p.actionKey === 'create' && p.allowed)
 
   const node = (
     <>
@@ -177,7 +195,19 @@ export function useLeadWork() {
           missing={dialog.missing}
           busy={busy}
           onClose={() => setDialog(null)}
-          onConfirm={facts => void saveAndMove(dialog.lead, dialog.to, facts)}
+          onConfirm={facts => void saveAndMove(dialog.lead, dialog.to, facts, dialog.pick)}
+        />
+      )}
+      {dialog?.type === 'convert' && (
+        <ConvertLead
+          lead={dialog.lead}
+          pick={dialog.pick ?? null}
+          supabase={supabase}
+          mayMakePi={mayMakePi}
+          mayMakeQuotation={!readOnly}
+          onClose={() => setDialog(null)}
+          onMoved={(lead, from) => settleWritten(queryClient, [{ lead, from }], today)}
+          onNeeds={(lead, missing, pick) => setDialog({ type: 'gate', lead, to: 'converted', missing, pick })}
         />
       )}
       {toast.node}
@@ -191,6 +221,7 @@ export function useLeadWork() {
     /** Three tries with no answer: asks what next (a "Client not responding" comment can be the third). */
     threeTries: (lead: WorkLead) => setDialog({ type: 'three', lead }),
     openMove: (lead: WorkLead) => setDialog({ type: 'move', lead }),
+    openConvert,
     openWhatsApp: (lead: WorkLead) => setDialog({ type: 'whatsapp', lead }),
   }
 }
@@ -222,7 +253,7 @@ function MoveSheet({ lead, onClose, onPick }: { lead: WorkLead; onClose: () => v
         </button>
       ))}
       <div className={s.sheetLine} />
-      <button type="button" className={`${s.sheetOption} ${s.sheetWin}`} onClick={() => onPick('converted')}>Converted</button>
+      <button type="button" className={`${s.sheetOption} ${s.sheetWin}`} onClick={() => onPick('converted')}>Converted<small>makes the PI draft</small></button>
       <button type="button" className={`${s.sheetOption} ${s.sheetDead}`} onClick={() => onPick('dead')}>Dead<small>asks why</small></button>
     </Sheet>
   )
