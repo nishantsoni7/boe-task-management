@@ -131,10 +131,11 @@ const KEYWORD_CANONICAL: Record<string, string> = {
   // Labour
   labour: 'labour', labor: 'labour', mazdoor: 'labour', worker: 'labour',
   workers: 'labour', coolie: 'labour', helper: 'labour', wages: 'labour',
-  // Utilities
-  electricity: 'utilities', power: 'utilities', internet: 'utilities',
-  broadband: 'utilities', recharge: 'utilities', mobile: 'utilities',
-  telephone: 'utilities', wifi: 'utilities',
+  // Electricity, and internet and phone: two concepts, not one "utilities", so a
+  // wifi recharge is never read as the same thing as a power bill.
+  electricity: 'electricity', power: 'electricity',
+  internet: 'telecom', broadband: 'telecom', recharge: 'telecom',
+  mobile: 'telecom', telephone: 'telecom', wifi: 'telecom',
   // Packing
   packing: 'packing', packaging: 'packing', carton: 'packing',
   cartons: 'packing', tape: 'packing', wrapping: 'packing',
@@ -146,16 +147,22 @@ const KEYWORD_CANONICAL: Record<string, string> = {
  * "Prefer broader reusable categories over narrow one-time categories" is the
  * whole of this table: a concept maps to the name a company would still be using
  * in a year, never to the words of the sentence in front of us.
+ *
+ * THE NAMES ARE THE COMPANY'S OWN (owner, 8 Dec 2026): each is the name of a
+ * category on the list BOE settled on, so a proposal never creates a second
+ * spelling of one that exists or is about to. Labour has no category on that list
+ * and keeps its name.
  */
 const CANONICAL_NEW_NAME: Record<string, string> = {
   fuel: 'Fuel',
-  transport: 'Transport',
+  transport: 'Local Transport',
   maintenance: 'Factory Maintenance',
-  refreshments: 'Staff Refreshments',
-  travel: 'Travel',
-  stationery: 'Stationery',
+  refreshments: 'Staff Welfare',
+  travel: 'Travelling',
+  stationery: 'Office Supplies',
   labour: 'Labour',
-  utilities: 'Utilities',
+  electricity: 'Electricity & Water',
+  telecom: 'Internet & Phone',
   packing: 'Packing Material',
 }
 
