@@ -1,13 +1,14 @@
 'use client'
 
-// ── PI details, and the Submit card beside the payment ───────────────────────
+// ── PI details, and the next steps above them ────────────────────────────────
 //
 // THE ONE PLACE (owner, 2026-10-30): everything Submit for approval needs sits
 // together near the top of the PI Draft page. The left card holds the details —
 // Client, Order details, Supporting details — each section with its own status
-// and its own editor; the right column holds the payment and, for whoever can
-// submit, this file's Submit card: one line per part of the PI and the Submit
-// control under them.
+// and its own editor; the right column holds the payment. For whoever can
+// submit, this file's next steps (owner, 2026-12-08) sit first on the page: the
+// four steps in order, with the Submit control on the last one. They replaced
+// the Submit card that stood beside the payment.
 //
 // It is presentation only: every field is still saved by the editor and the RPC
 // that already owns it, and every requirement it names is one the code and the
@@ -15,13 +16,13 @@
 // authority — `canEdit`, `locked` and `submit` come from the page's own answers
 // and each RPC re-derives them.
 
-import { AlertCircle, Check, ClipboardCheck, FileText, Lock, Minus, Pencil, Send, Upload } from 'lucide-react'
+import { Check, ClipboardCheck, FileText, Lock, Pencil } from 'lucide-react'
 import { colors } from '@/lib/tokens'
 import { RequiredMark, SectionChip } from './PiFormParts'
 import {
   type CompletionFact,
   type CompletionItem,
-  type SubmitCheck,
+  type NextStep,
 } from '@/lib/orders/piCompletion'
 
 export const COMPLETION_TITLE = 'PI details'
@@ -30,7 +31,6 @@ export const COMPLETION_LOCKED_HINT = 'Locked while this PI is with management.'
 export const COMPLETION_SUBTITLE = 'Everything Submit for approval needs'
 export const COMPLETION_LOCKED_SUBTITLE = 'What Sales submitted'
 export const COMPLETION_LOCKED_CHIP = 'Locked while with management'
-export const SUBMIT_CARD_TITLE = 'Submit for approval'
 
 /**
  * One read-out group (the client) with its single edit control.
@@ -100,7 +100,7 @@ export function PiCompletionFacts({ title, facts, editLabel, canEdit, locked, on
  *   locked    the PI is with management: every section legible, editing muted
  *   read      anybody else: the same sections, read-only, no status
  *
- * The Submit control is NOT here: it is the Submit card's, beside the payment.
+ * The Submit control is NOT here: it is the last of the next steps (PiNextSteps).
  */
 export function PiCompletionPanel({ mode, neededCount, groups }: {
   mode: 'complete' | 'locked' | 'read'
@@ -136,66 +136,54 @@ export function PiCompletionPanel({ mode, neededCount, groups }: {
   )
 }
 
-const CHECK_ICON = { ok: Check, need: AlertCircle, optional: Minus } as const
-
 /**
- * THE SUBMIT CARD, beside the payment, for whoever can submit this PI.
- *
- * One line per part of the PI — done, still needed, or optional — then the
- * Submit control, full width, and under it the one sentence that says why it
- * cannot be pressed yet. Each "Add" takes the person to the editor that owns the
- * item. Change PI (a corrected workbook) is the quiet control at the foot.
+ * THE NEXT STEPS, first thing on a draft for whoever can submit it (owner,
+ * 2026-12-08): the four steps in order, one of them "now" and holding the page's
+ * one solid button. Every button runs a door the page already has.
  */
-export function PiSubmitCard({ checks, onFix, disabled, submit, onChangePi }: {
-  checks: readonly SubmitCheck[]
-  /** Takes the person to an item's editor; null when this viewer may not edit. */
+export function PiNextSteps({ steps, onFix, onAddPayment, onChangePi, submit, disabled }: {
+  steps: readonly NextStep[]
   onFix: ((item: CompletionItem) => void) | null
-  /** While anything is being sent. */
-  disabled: boolean
-  submit: { label: string; disabled: boolean; reason: string | null; onSubmit: () => void }
+  /** Null when this viewer may not record a payment. */
+  onAddPayment: (() => void) | null
+  /** A corrected workbook: step 1's control once it is done, and while only a corrected workbook can finish it. Null when this viewer may not change the PI. */
   onChangePi: (() => void) | null
+  submit: { label: string; disabled: boolean; onSubmit: () => void }
+  disabled: boolean
 }) {
+  const action = (step: NextStep): { label: string; run: () => void; off: boolean } | null => {
+    if (step.key === 'submit') return step.canSubmit ? { label: step.state === 'now' ? submit.label : 'Submit with a reason', run: submit.onSubmit, off: submit.disabled } : null
+    if (step.key === 'pi' && (step.state === 'done' || !step.fix)) return onChangePi ? { label: 'Change PI', run: onChangePi, off: disabled } : null
+    if (step.state === 'done') return null
+    if (step.key === 'payment') return onAddPayment ? { label: 'Add payment', run: onAddPayment, off: disabled } : null
+    const fix = step.fix
+    return fix && onFix ? { label: step.key === 'details' ? 'Fill order details' : 'Add it', run: () => onFix(fix), off: disabled } : null
+  }
   return (
-    <section aria-label={SUBMIT_CARD_TITLE} className="pi-submit-card">
-      <h2 className="pi-submit-title">{submit.label}</h2>
-      <ul className="pi-submit-checks">
-        {checks.map(check => {
-          const Icon = CHECK_ICON[check.state]
+    <section aria-label="Next steps">
+      <ol className="pi-steps-list">
+        {steps.map((step, i) => {
+          const act = action(step)
           return (
-            <li key={check.key} className={`pi-submit-check pi-submit-check--${check.state}`} data-check={check.key}>
-              <span className="pi-submit-check-icon" aria-hidden="true"><Icon size={12} strokeWidth={3} /></span>
-              <span className="pi-submit-check-text">
-                <strong>{check.label}</strong>
-                <span>{check.text}</span>
+            <li key={step.key} className={`pi-step pi-step--${step.state}`} data-step={step.key} aria-current={step.state === 'now' ? 'step' : undefined}>
+              <span className="pi-step-head">
+                <span className="pi-step-mark" aria-hidden="true">{step.state === 'done' ? <Check size={13} strokeWidth={3} /> : i + 1}</span>
+                <strong className="pi-step-title">{step.title}</strong>
+                {step.state === 'now' && <span className="pi-step-now">Next</span>}
               </span>
-              {check.fix && onFix && (
-                <button type="button" className="pi-submit-check-fix" disabled={disabled} onClick={() => onFix(check.fix as CompletionItem)}>
-                  Add
+              <span className="pi-step-text">{step.text}</span>
+              {act && (
+                <button type="button" className={`boe-btn ${step.state === 'now' ? 'boe-btn-primary' : 'boe-btn-ghost'} pi-step-action`} disabled={act.off} onClick={act.run}>
+                  {act.label}
                 </button>
               )}
             </li>
           )
         })}
-      </ul>
-      <button
-        type="button"
-        className="boe-btn boe-btn-primary pi-submit-button"
-        onClick={submit.onSubmit}
-        disabled={submit.disabled}
-        title={submit.reason ?? undefined}
-      >
-        <Send size={14} strokeWidth={2} aria-hidden="true" /> {submit.label}
-      </button>
-      {submit.reason && <p data-testid="pi-submit-reason" className="pi-submit-reason">{submit.reason}.</p>}
-      {onChangePi && (
-        <button type="button" className="boe-btn boe-btn-ghost pi-submit-change" onClick={onChangePi} disabled={disabled}>
-          <Upload size={13} strokeWidth={2} aria-hidden="true" /> Change PI
-        </button>
-      )}
+      </ol>
     </section>
   )
 }
-
 
 /**
  * THE STATUS NOTICE for a PI that is with management: prominent, plain, and with

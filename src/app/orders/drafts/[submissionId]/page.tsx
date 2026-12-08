@@ -125,12 +125,13 @@ import {
   PiCompletionFacts,
   PiCompletionPanel,
   PiLockedNotice,
-  PiSubmitCard,
+  PiNextSteps,
 } from '@/components/orders/PiCompletionPanel'
 import { SectionChip } from '@/components/orders/PiFormParts'
 import {
   PI_LOCKED_TITLE,
   buildCompletionFacts,
+  buildNextSteps,
   buildSubmitChecks,
   joinItemNames,
   describeLockedNotice,
@@ -2428,7 +2429,7 @@ function PiDraftDetailPageInner() {
   /** The area is drawn for whoever can submit, and — locked — for everybody. */
   const showCompletion = actions.canSubmit || isLocked
   const completionFacts = buildCompletionFacts(submission)
-  /** Said under Submit in the Submit card, and as the button's tooltip. */
+  /** Why Submit cannot be pressed yet; the next steps name the same items on steps 1 and 2. */
   const submitBlockedReason =
     draft.blocking.length > 0 ? 'Fix the issues in the PI first'
     : completion.requiredMissing.length > 0 ? `Needed to submit: ${joinItemNames(completion.requiredMissing)}`
@@ -2589,18 +2590,21 @@ function PiDraftDetailPageInner() {
   const panelInRail = actions.canRequestChanges || actions.canReject || advanceActions.canDecide
   /** Client items Submit still waits for, for the Client section's status. */
   const clientNeeded = completion.requiredMissing.filter(item => item.where === 'client').length
-  /** The Submit card's lines, from the same lists the sections mark. */
-  const submitChecks = buildSubmitChecks({
-    completion,
-    blockingCount: draft.blocking.length,
-    // No line about the advance while the summary is unread, or where no
-    // standard advance applies.
-    advance: paymentStatus === null || paymentStatus.thresholdPercent === null ? null : {
-      met: paymentStatus.requirementMet,
-      receivedPercent: paymentStatus.receivedPercent,
-      standard: paymentStatus.thresholdLabel,
-    },
-  })
+  // Nothing about the advance while the summary is unread, or where no standard
+  // advance applies.
+  const advanceStanding = paymentStatus === null || paymentStatus.thresholdPercent === null ? null : {
+    met: paymentStatus.requirementMet,
+    receivedPercent: paymentStatus.receivedPercent,
+    standard: paymentStatus.thresholdLabel,
+  }
+  /**
+   * The four next steps, from the same lists the sections mark. Somebody who
+   * may not record a payment is not sent to the payment step: Submit is theirs.
+   */
+  const nextSteps = buildNextSteps(
+    buildSubmitChecks({ completion, blockingCount: draft.blocking.length, advance: advanceStanding }),
+    canAddPayment ? advanceStanding : null,
+  )
   const costSummary = productCosts ? productCostSummary(productCosts) : null
   /** Pieces across the lines — a count, not money. */
   const piecesTotal = products.reduce((sum, p) => sum + (p.quantity ?? 0), 0)
@@ -2677,6 +2681,25 @@ function PiDraftDetailPageInner() {
             became. A reviewer reads the same panel under the payment. */}
         {!panelInRail && workflowPanel}
 
+        {/* ── 0. The next steps, for whoever can submit (owner, 2026-12-08) ──
+            Check the PI, Order details, Payment, Submit: four steps in order,
+            one of them "Next" and holding the page's one solid button. Each
+            button runs a door this page already has; Submit is the last step. */}
+        {actions.canSubmit && (
+          <PiNextSteps
+            steps={nextSteps}
+            onFix={mayEditPi || canEditInternalDetails ? fixCompletionItem : null}
+            onAddPayment={canAddPayment ? () => setPaymentDialog('add') : null}
+            onChangePi={actions.canChangePi ? () => router.push(changePiHref(submissionId)) : null}
+            submit={{
+              label: submitButtonLabel(submission.status),
+              disabled: acting || submitBlockedReason !== null,
+              onSubmit: openSubmit,
+            }}
+            disabled={acting}
+          />
+        )}
+
         {/* ── 1. The top card ──
             Order | Client | Dates: three groups in one card on a
             wide column, stacked in that order on a phone, and the first thing
@@ -2735,9 +2758,9 @@ function PiDraftDetailPageInner() {
         {/* ── 2. THE ONE PLACE (owner, 2026-10-30) ──
             Everything Submit for approval needs, together: the PI details card
             on the left (Client, Order details, Supporting details — each with
-            its own status and its own editor), and on the right the payment
-            and, for whoever can submit, the Submit card; for a reviewer, the
-            management review under the payment. The same arrangement for every
+            its own status and its own editor), and on the right the payment;
+            for a reviewer, the management review under the payment. Submit is
+            the last of the next steps, above. The same arrangement for every
             viewer; what is editable is each editor's own answer. */}
         <div className="pi-zone">
           <div className="pi-zone-grid">
@@ -2796,27 +2819,11 @@ function PiDraftDetailPageInner() {
                 onOpenDetails={filter => { setPaymentFilter(filter); setPaymentDialog('details') }}
                 notice={paymentNotice}
                 onDismissNotice={() => setPaymentNotice(null)}
+                /* The next steps hold the page's one solid button. */
+                quietAdd={actions.canSubmit}
               />
 
-              {/* ── 2b. Submit, for whoever can submit ──
-                  One line per part of the PI, then the control. What stops it is
-                  said by name, and each name takes the person to its editor. */}
-              {actions.canSubmit && (
-                <PiSubmitCard
-                  checks={submitChecks}
-                  onFix={mayEditPi || canEditInternalDetails ? fixCompletionItem : null}
-                  disabled={acting}
-                  submit={{
-                    label: submitButtonLabel(submission.status),
-                    disabled: acting || submitBlockedReason !== null,
-                    reason: submitBlockedReason,
-                    onSubmit: openSubmit,
-                  }}
-                  onChangePi={actions.canChangePi ? () => router.push(changePiHref(submissionId)) : null}
-                />
-              )}
-
-              {/* ── 2c. The management review, under the payment it decides on ── */}
+              {/* ── 2b. The management review, under the payment it decides on ── */}
               {panelInRail && workflowPanel}
             </div>
           </div>

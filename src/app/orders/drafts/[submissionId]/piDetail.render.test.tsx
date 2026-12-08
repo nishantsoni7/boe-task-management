@@ -3326,10 +3326,13 @@ describe('the layout is CSS, at real breakpoints', () => {
     for (const part of ['<PiCompletionFacts', '<PiOrderDetailsSection', '{supportingDetails}']) {
       assert.ok(at(part) > at('<PiCompletionPanel') && at(part) < rail, `${part} is in the details card`)
     }
-    assert.ok(rail < at('<PiPaymentStatusCard') && at('<PiPaymentStatusCard') < at('<PiSubmitCard')
-      && at('<PiSubmitCard') < at('{panelInRail && workflowPanel}'),
-      'the payment, then Submit, then the management review')
-    assert.ok(/actions\.canSubmit && \(\s*<PiSubmitCard/.test(zone), 'Submit only for whoever can submit')
+    assert.ok(rail < at('<PiPaymentStatusCard') && at('<PiPaymentStatusCard') < at('{panelInRail && workflowPanel}'),
+      'the payment, then the management review')
+    // Submit is the last of the next steps, above the top card (owner, 2026-12-08).
+    assert.ok(!zone.includes('PiSubmitCard') && !zone.includes('<PiNextSteps'), 'no Submit control beside the payment any more')
+    assert.ok(/actions\.canSubmit && \(\s*<PiNextSteps/.test(page), 'the next steps only for whoever can submit')
+    assert.ok(page.indexOf('<PiNextSteps') < page.indexOf('<PiTopCard'))
+    assert.ok(zone.includes('quietAdd={actions.canSubmit}'), 'beside the next steps, the card’s Add payment is the quiet one')
     assert.ok(/const panelInRail = actions\.canRequestChanges \|\| actions\.canReject \|\| advanceActions\.canDecide/.test(page))
     assert.ok(page.indexOf('{!panelInRail && workflowPanel}') < page.indexOf('<PiTopCard'),
       'everybody else reads what management asked at the very top')
@@ -3498,6 +3501,8 @@ describe('the page is assembled in the redesigned scan order', () => {
     const order = [
       '{justSaved && <PiSavedStrip />}',
       '{!panelInRail && workflowPanel}',
+      // The next steps, with Submit as the last of them (owner, 2026-12-08).
+      '<PiNextSteps',
       '<PiTopCard',
       '<PiCompletionPanel',
       '<PiCompletionFacts',
@@ -3506,7 +3511,6 @@ describe('the page is assembled in the redesigned scan order', () => {
       '<PiOrderDetailsSection',
       '{supportingDetails}',
       '<PiPaymentStatusCard',
-      '<PiSubmitCard',
       '{panelInRail && workflowPanel}',
     ].map(at)
     assert.deepEqual([...order].sort((a, b) => a - b), order)

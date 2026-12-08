@@ -662,6 +662,8 @@ type PiPaymentStatusCardProps = {
    * payment position, never what the PI is worth. Omitted, nothing is drawn.
    */
   figures?: readonly SummaryFigure[]
+  /** Add payment drawn quiet: the page's next steps hold the one solid button (owner, 2026-12-08). */
+  quietAdd?: boolean
 }
 
 /**
@@ -682,7 +684,7 @@ type PiPaymentStatusCardProps = {
  */
 export function PiPaymentStatusCardView({
   status, canAdd, canVerify, decidableCount, onAddPayment, onOpenDetails, notice, onDismissNotice,
-  figures, expanded, onToggleExpanded,
+  figures, quietAdd, expanded, onToggleExpanded,
 }: PiPaymentStatusCardProps & {
   expanded: boolean
   onToggleExpanded: () => void
@@ -756,7 +758,7 @@ export function PiPaymentStatusCardView({
                 </button>
               )}
               {canAdd && (
-                <button type="button" className="boe-btn boe-btn-primary" onClick={onAddPayment} aria-haspopup="dialog">
+                <button type="button" className={`boe-btn ${quietAdd ? 'boe-btn-ghost' : 'boe-btn-primary'}`} onClick={onAddPayment} aria-haspopup="dialog">
                   Add payment
                 </button>
               )}

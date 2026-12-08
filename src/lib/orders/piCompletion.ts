@@ -201,6 +201,50 @@ export function buildSubmitChecks(input: {
   return checks
 }
 
+// ── The four steps, in order ────────────────────────────────────────────────
+//
+// The same answers as the checks above, as the order a salesperson works in
+// (owner, 2026-12-08: the page must say the next step by itself): check the PI,
+// fill the order details, add the payment, submit. Exactly one step is "now".
+// The payment never blocks Submit: below the advance, the Submit sequence asks
+// for the reason, so step 4 is open as soon as steps 1 and 2 are done.
+
+export type NextStep = {
+  key: 'pi' | 'details' | 'payment' | 'submit'
+  title: string
+  text: string
+  state: 'done' | 'now' | 'todo'
+  /** The item a form can fix (steps 1 and 2); null when none can. */
+  fix: CompletionItem | null
+  /** Steps 1 and 2 are done, so Submit can be pressed (step 4, and step 3 while the advance is short). */
+  canSubmit: boolean
+}
+
+export function buildNextSteps(
+  checks: readonly SubmitCheck[],
+  /** The same answer buildSubmitChecks was given: null while the payment is unread, or where no standard advance applies. */
+  advance: { met: boolean; receivedPercent: string; standard: string | null } | null,
+): NextStep[] {
+  const need = (key: SubmitCheck['key']) => checks.find(c => c.key === key && c.state === 'need') ?? null
+  const pi = need('products') ?? need('client')
+  const details = need('details')
+  // No standard advance to reach (or not read yet): the payment is not what stands between the PI and Submit.
+  const paid = advance === null || advance.met
+  const standard = advance?.standard ?? 'the standard advance'
+  const payment = advance === null ? 'Add the payment received, if any'
+    : advance.met ? `${advance.receivedPercent} received: ${standard} reached`
+    : `${advance.receivedPercent} received so far. The standard advance is ${standard}.`
+  const canSubmit = !pi && !details
+  const now: NextStep['key'] = pi ? 'pi' : details ? 'details' : paid ? 'submit' : 'payment'
+  const state = (key: NextStep['key'], done: boolean): NextStep['state'] => (key === now ? 'now' : done ? 'done' : 'todo')
+  return [
+    { key: 'pi', title: 'Check the PI', text: pi ? `${pi.label}: ${pi.text}` : 'Client and products are complete', state: state('pi', !pi), fix: pi?.fix ?? null, canSubmit },
+    { key: 'details', title: 'Order details', text: details ? details.text : 'Complete', state: state('details', !details), fix: details?.fix ?? null, canSubmit },
+    { key: 'payment', title: 'Payment', text: payment, state: state('payment', advance !== null && advance.met), fix: null, canSubmit },
+    { key: 'submit', title: 'Submit for approval', text: canSubmit ? (paid ? 'Everything is in place' : 'Below the advance? Submit with a reason and the approver decides.') : 'After steps 1 and 2', state: state('submit', false), fix: null, canSubmit },
+  ]
+}
+
 /** The question the Submit sequence asks when optional items are still empty. */
 export const PROCEED_WITHOUT_QUESTION = 'Would you like to proceed without these details?'
 export const PROCEED_WITHOUT_TITLE = 'Proceed without these details?'

@@ -125,9 +125,11 @@ describe('the two PI screens put the answer above the product table', () => {
     assert.ok(panels[0] < at(s, 'PiTopCard'),
       'what management asked comes first, above the top card')
     assert.ok(at(s, 'PiTopCard') < at(s, 'PiCompletionPanel'), 'who and when, above the details')
-    assert.ok(at(s, 'PiCompletionPanel') === at(s, 'PiPaymentStatusCard')
-      && at(s, 'PiPaymentStatusCard') === at(s, 'PiSubmitCard') && at(s, 'PiSubmitCard') === panels[1],
-      'the details, the payment, Submit and the review are one place')
+    assert.ok(at(s, 'PiCompletionPanel') === at(s, 'PiPaymentStatusCard') && at(s, 'PiPaymentStatusCard') === panels[1],
+      'the details, the payment and the review are one place')
+    // The next steps (owner, 2026-12-08) hold Submit: after what management asked, above the top card.
+    assert.ok(panels[0] < at(s, 'PiNextSteps') && at(s, 'PiNextSteps') < at(s, 'PiTopCard'),
+      'the next steps are read before the PI itself')
     assert.ok(at(s, 'PiCompletionPanel') < at(s, 'PiDetailProductHead'),
       'the details a PI needs are completed above the products, not below them')
     assert.ok(at(s, 'PiTopCard') < at(s, 'PiDetailProductHead'),
