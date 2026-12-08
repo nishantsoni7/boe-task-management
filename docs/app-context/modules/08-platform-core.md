@@ -332,7 +332,7 @@ Modules launcher (`src/app/modules/page.tsx`):
        Respond and resubmit. Whoever the answer door lets answer sees it (PI creator/submitter with orders.create, or an
        active admin); it leaves when answered, accepted, replaced or cancelled. A database without the function shows nothing.
      - A PI draft to finish (owner 2026-12-08, `pi_draft_unsent`, Optional and ON by default, people with Order
-       Management; branch `feat/unsent-drafts-and-trail`, no SQL): one card per PI draft the reader MADE and has not submitted
+       Management; PR #1208 merged as `aa8a49a3`, live 8 Dec 2026 21:27 IST; no SQL): one card per PI draft the reader MADE and has not submitted
        ("PI draft to finish · 2 days", the client, the reference and the next step; "Open PI draft" opens
        `/orders/drafts/<id>`; urgent-styled from the third day). `unsentDraftsQuery` (`src/lib/orders/unsentDrafts.ts`)
        reads `order_submissions` under the reader's own RLS (`status = 'draft'`, `created_by` = the reader, not

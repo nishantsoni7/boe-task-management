@@ -1764,4 +1764,59 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   ok('the view function and the client document function are still closed to anyone signed out')
 }
 
+// ── 20271002000000: where a quotation that became a PI stands, on its way to an aligned Order (read-only) ──
+{
+  const L1 = '00000000-0000-0000-0000-0000000001a1'
+  // The Orders columns the function reads, on the stubs: the PI's Order, and the Order's number, status and alignment.
+  await db.exec(`alter table public.order_submissions add column if not exists order_id uuid;
+    create table public.orders (id uuid primary key default gen_random_uuid(), display_number text, status text not null default 'running',
+      production_alignment text not null default 'not_aligned');`)
+  await db.exec(mig('20271002000000_quotation_trails.sql'))
+  const trails = async (uid, leads, quotes) => (await as(uid, 'select public.quotation_trails($1::uuid[], $2::uuid[]) as r', [leads, quotes])).rows[0].r
+  const pi = async status => (await db.query('insert into public.order_submissions (created_by, status, draft_reference) values ($1, $2, $3) returning id',
+    [U.sales, status, `PID-T-${status}`])).rows[0].id
+  const linkPi = (q, s, minutesAgo) => db.query(`update public.quotations set pi_submission_id = $2, pi_linked_at = now() - make_interval(mins => $3) where id = $1`, [q, s, minutesAgo])
+
+  const qPlain = await rpc(U.sales, 'quotation_start', L1, {})
+  const qDraft = await rpc(U.sales, 'quotation_start', L1, {})
+  const qDone = await rpc(U.sales, 'quotation_start', L1, {})
+  const qOther = await rpc(U.admin, 'quotation_start', L1, { owner_id: U.sales2 })
+  const mine = [qPlain, qDraft, qDone, qOther]
+  const only = r => r.filter(x => mine.includes(x.quotation_id))
+
+  const sDone = await pi('approved')
+  const order = (await db.query(`insert into public.orders (display_number) values ('777') returning id`)).rows[0].id
+  await db.query('update public.order_submissions set order_id = $1 where id = $2', [order, sDone])
+  await linkPi(qDraft, await pi('draft'), 1)
+  await linkPi(qDone, sDone, 5)
+  await linkPi(qOther, await pi('submitted'), 9)
+
+  let r = only(await trails(U.sales, [L1], null))
+  assert.deepEqual(r.map(x => x.quotation_id), [qDraft, qDone])
+  assert.ok(r[0].quote_no.startsWith('QT-'))
+  assert.deepEqual([r[0].lead_id, r[0].pi_reference, r[0].pi_status, r[0].order_number, r[0].order_cancelled, r[0].aligned], [L1, 'PID-T-draft', 'draft', null, false, false])
+  assert.deepEqual([r[1].pi_status, r[1].order_number, r[1].order_cancelled, r[1].aligned], ['approved', '777', false, false])
+  assert.deepEqual(Object.keys(r[0]).sort(), ['aligned', 'lead_id', 'linked_at', 'order_cancelled', 'order_number', 'pi_reference', 'pi_status', 'quotation_id', 'quote_no'])
+  ok('by lead: the owner gets one row per quotation that HAS a PI, newest link first, with the PI status and the Order number; no ids to open, no money')
+
+  await db.query(`update public.orders set production_alignment = 'aligned' where id = $1`, [order])
+  assert.equal(only(await trails(U.sales, [L1], null))[1].aligned, true)
+  await db.query(`update public.orders set status = 'cancelled' where id = $1`, [order])
+  assert.equal(only(await trails(U.sales, [L1], null))[1].order_cancelled, true)
+  ok('alignment by Operations and a cancelled Order show on the row')
+
+  assert.deepEqual(only(await trails(U.sales, null, [qDraft, qPlain, qOther])).map(x => x.quotation_id), [qDraft])
+  assert.deepEqual(await trails(U.sales, null, null), [])
+  assert.deepEqual(await trails(U.sales, [], []), [])
+  ok('by quotation: only what was asked for; a quotation with no PI has no row; asking for nothing answers nothing')
+
+  assert.deepEqual(only(await trails(U.sales2, null, [qOther, qDraft])).map(x => x.quotation_id), [qOther])
+  for (const uid of [U.manager, U.admin]) assert.deepEqual(only(await trails(uid, [L1], null)).map(x => x.quotation_id), [qDraft, qDone, qOther])
+  ok('each person gets the quotations they may see by the Quotations rule: their own, or all with view_all or Admin')
+
+  assert.deepEqual(await trails(U.nobody, [L1], [qDraft]), [])
+  await assert.rejects(() => as(null, 'select public.quotation_trails($1::uuid[], $2::uuid[])', [[L1], null], 'anon'), /permission denied/)
+  ok('no Quotations access answers an empty list; signed out is refused')
+}
+
 console.log(`all ${checks} checks passed`)

@@ -11,6 +11,7 @@ import { useSalesAccess } from '@/hooks/useSalesAccess'
 import { idParam, optionParam, textParam } from '@/lib/listState'
 import { fetchBoard, fetchBoardPage, SALES_KEY, type BoardData, type BoardFilter, type WorkLead } from '@/lib/salesLeads/api'
 import { COLUMN_PAGE, nextOffset, uniqueRows } from '@/lib/salesLeads/boardPage'
+import { buildTrail, fetchTrails, trailByLead, type TrailRow } from '@/lib/quotations/trail'
 import {
   BOARD_STAGES, dueOf, MARKETS, MARKET_VALUES, SEGMENTS, SEGMENT_VALUES, stageLabel, STAGE_KEYS, TEMPERATURES,
   TEMPERATURE_VALUES, valueLabel, type Stage,
@@ -355,6 +356,13 @@ function Column({ stage, filter, data, supabase, today, enabled, current, over, 
   const latestRows = useRef(rows)
   useEffect(() => { latestRows.current = rows })
   const openCard = useCallback((id: string) => onOpen(stage, id, latestRows.current), [onOpen, stage])
+  // The Converted list says where each lead's order stands (20271002000000): one read for the cards shown, and only for this column.
+  const leadIds = useMemo(() => (stage === 'converted' ? rows.map(r => r.id) : []), [stage, rows])
+  const trails = useQuery({
+    queryKey: [SALES_KEY, 'trails', leadIds], queryFn: () => fetchTrails(supabase, leadIds, []),
+    enabled: leadIds.length > 0, retry: false, staleTime: 60_000, placeholderData: keepPreviousData,
+  })
+  const trailOf = useMemo(() => trailByLead(trails.data ?? []), [trails.data])
   // A column that is not being read (folded) keeps the numbers of the filter it last had; show the board's own instead.
   const first = q.isPlaceholderData ? undefined : q.data?.pages[0]
   const n = first?.n ?? data?.stages[stage]?.n ?? 0
@@ -395,6 +403,7 @@ function Column({ stage, filter, data, supabase, today, enabled, current, over, 
       <div ref={list} className={s.colList}>
         {rows.map(lead => (
           <Card key={lead.id} lead={lead} today={today} canWork={canWork(lead)} showHolder={showHolder} open={openId === lead.id} dragged={dragging?.id === lead.id}
+            trail={trailOf.get(lead.id)}
             onOpen={openCard} onDrag={onLeadDrag} onDragEnd={onLeadDragEnd} />
         ))}
         {q.isPending && enabled && <div role="status" aria-label={`Loading ${stageLabel(stage)}`} style={{ display: 'contents' }}><SkeletonCards count={4} /></div>}
@@ -430,13 +439,21 @@ function Exit({ stage, count, hint, over, dragging, gone, onShow, ...drop }: {
   )
 }
 
+/** Where a converted lead's order stands, in a few words; the full sentence is the tooltip and what a screen reader hears. */
+function TrailLine({ row }: { row: TrailRow }) {
+  const t = buildTrail(row)
+  return <div className={s.cardTrail} data-tone={t.tone} title={t.now}><span aria-hidden="true">{t.short}</span><span className="boe-sr-only">{t.now}</span></div>
+}
+
 /**
  * A card, small on purpose and with no buttons (owner, 2026-11-14): the client's name, their number, Hot / Warm / Cold and the
  * next follow-up. Memoized, and given only values and handlers that stay the same between draws, so a draw of the board
  * leaves every card that did not change alone.
  */
-const Card = memo(function Card({ lead, today, canWork, showHolder, open, dragged, onOpen, onDrag, onDragEnd }: {
+const Card = memo(function Card({ lead, today, canWork, showHolder, open, dragged, trail, onOpen, onDrag, onDragEnd }: {
   lead: WorkLead; today: string; canWork: boolean; showHolder: boolean; open: boolean; dragged: boolean
+  /** Converted list only: where the lead's order stands. The same object between draws while the read is unchanged. */
+  trail?: TrailRow
   onOpen: (id: string) => void; onDrag: (lead: WorkLead) => void; onDragEnd: () => void
 }) {
   const cls = [s.card, open && s.cardOpen, lead.stuck && s.cardStuck, dragged && s.cardDragging].filter(Boolean).join(' ')
@@ -464,6 +481,7 @@ const Card = memo(function Card({ lead, today, canWork, showHolder, open, dragge
         <TempChip value={lead.temperature} />
         <span className={s.cardDue} title="Next follow-up"><CalendarDays aria-hidden="true" /><Due lead={lead} today={today} plain /></span>
       </div>
+      {trail && <TrailLine row={trail} />}
     </article>
   )
 })
