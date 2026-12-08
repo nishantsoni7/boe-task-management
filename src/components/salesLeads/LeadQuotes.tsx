@@ -14,8 +14,10 @@ import { FileCheck2, FileText, Plus } from 'lucide-react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { errorText, fetchLeadQuotations, fetchQuotation, leadQuotationsKey, startQuotation, STATUS_LABEL, type LeadQuotation, type LeadQuotations } from '@/lib/quotations/api'
 import { draftDetailHref } from '@/lib/orders/draftsView'
+import { OrderTrail } from '@/components/quotations/OrderTrail'
+import { fetchTrails } from '@/lib/quotations/trail'
 import { valueLabel } from '@/lib/salesLeads/board'
-import type { WorkLead } from '@/lib/salesLeads/api'
+import { SALES_KEY, type WorkLead } from '@/lib/salesLeads/api'
 import type { LeadWork } from './useLeadWork'
 import s from './leadBoard.module.css'
 
@@ -85,6 +87,12 @@ function Band({ lead, work, data, mayMake }: { lead: WorkLead; work: LeadWork; d
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [first, ...rest] = data.quotations
+  // Where the confirmed quotation's PI stands (20271002000000). Asked only when a quotation is Confirmed, the one status that has a PI,
+  // so the popup of every other lead makes no extra read. Under SALES_KEY, so whatever refreshes the lead refreshes it.
+  const trails = useQuery({
+    queryKey: [SALES_KEY, 'trail', lead.id], queryFn: () => fetchTrails(work.supabase, [lead.id], []),
+    enabled: data.quotations.some(x => x.status === 'confirmed'), retry: false, staleTime: 60_000,
+  })
 
   async function make() {
     setBusy(true); setErr('')
@@ -120,6 +128,7 @@ function Band({ lead, work, data, mayMake }: { lead: WorkLead; work: LeadWork; d
         )}
       </div>
       {err && <p className={s.qErr} role="alert">{err}</p>}
+      {trails.data?.map(t => <OrderTrail key={t.quotation_id} row={t} showQuote={trails.data.length > 1} />)}
       {more && (
         <ul className={s.qList}>
           {rest.map(x => (

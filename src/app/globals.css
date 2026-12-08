@@ -13517,6 +13517,24 @@ label.bank-match-row { cursor: pointer; }
   .pi-step--now .pi-step-action { min-height: 44px; }
 }
 
+/* ── The progress trail of a confirmed quotation (owner, 2026-12-08) ──
+   Quotation → PI draft → In review → Order confirmed → Aligned, and one sentence under it. Shared by the lead popup
+   and the quotation page (components/quotations/OrderTrail.tsx). Information only: it holds no buttons. */
+.q2o-trail { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
+.q2o-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.q2o-step { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: #686D6C; white-space: nowrap; }
+.q2o-step + .q2o-step::before { content: ''; width: 14px; height: 1px; background: #CFC8BF; }
+.q2o-dot { flex: 0 0 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; line-height: 1; background: #EEECE8; color: #595D5B; }
+.q2o-step[data-state='done'] { color: #303536; }
+.q2o-step[data-state='done'] .q2o-dot { background: #E8F2EC; color: #276247; }
+.q2o-step[data-state='now'] { color: #86311F; font-weight: 700; }
+.q2o-step[data-state='now'] .q2o-dot { background: #B9472E; box-shadow: inset 0 0 0 4px #F1D5CB; }
+.q2o-step[data-state='stopped'] { color: #B42332; font-weight: 700; }
+.q2o-step[data-state='stopped'] .q2o-dot { background: #FBE9EC; color: #B42332; }
+.q2o-now { margin: 0; font-size: 12.5px; line-height: 1.45; color: #4C5352; }
+.q2o-now[data-tone='alert'] { color: #8E2B22; }
+.q2o-now[data-tone='good'] { color: #1B6B3A; }
+
 /* ── The management review, under the payment ──
    The pending advance decision as a tinted box first, then Approve full width,
    the sentence about it, and Return / Close as a pair under it. */

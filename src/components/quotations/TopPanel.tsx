@@ -6,6 +6,7 @@
 // Lost box and the "what is missing" row are gone; a PI draft is made from Lead Management (LeadQuotes.tsx). "Save first" while there are unsaved
 // edits, as before. Reopen of a locked quotation sits in the builder's lock notice.
 
+import { useEffect, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { Check, Copy, FileCheck2, FileSpreadsheet, Link2, MessageCircle, Printer } from 'lucide-react'
 import { MoreActionsMenu, type MoreActionItem } from '@/app/orders/[id]/MoreActionsMenu'
@@ -14,7 +15,9 @@ import { draftDetailHref } from '@/lib/orders/draftsView'
 import type { Quotation, QuotationStatus } from '@/lib/quotations/api'
 import { whatsappLink } from '@/lib/quotations/math'
 import { waitsFor } from '@/lib/quotations/piWorkbook'
+import { fetchTrails, type TrailRow } from '@/lib/quotations/trail'
 import { AskButton, AskNote } from './AskCard'
+import { OrderTrail } from './OrderTrail'
 import { LeadCard } from './LeadCard'
 import s from './quotations.module.css'
 
@@ -26,6 +29,30 @@ export const LOCKED: QuotationStatus[] = ['confirmed', 'lost', 'archived']
 export { waitsFor }
 
 export type Outcome = 'unshare' | 'delete'
+
+/**
+ * ORDER: where this quotation's PI stands, from the PI draft to an aligned Order (owner, 8 Dec 2026; quotation_trails,
+ * 20271002000000). Read once the quotation has a PI. It draws nothing until the read lands, and nothing when the database
+ * does not have the function yet or the read fails: the "PI draft … · status" words beside Open the PI draft stay either way.
+ */
+function OrderRow({ supabase, id }: { supabase: Supabase; id: string }) {
+  const [row, setRow] = useState<TrailRow | null>(null)
+  useEffect(() => {
+    let live = true
+    void fetchTrails(supabase, [], [id]).then(rows => { if (live) setRow(rows[0] ?? null) })
+    return () => { live = false }
+  }, [supabase, id])
+  return row && <OrderRowView row={row} />
+}
+
+export function OrderRowView({ row }: { row: TrailRow }) {
+  return (
+    <div className={s.prow} role="group" aria-label="Order progress">
+      <span className={s.tileLab}>Order</span>
+      <div className={s.prc}><OrderTrail row={row} /></div>
+    </div>
+  )
+}
 
 type Props = {
   supabase: Supabase; id: string; base: Quotation; dirty: boolean; busy: boolean
@@ -59,6 +86,7 @@ export function TopPanel({
     <section className={s.panel} aria-label="Status, lead and sharing">
       <LeadCard supabase={supabase} base={base} dirty={dirty} onChanged={onChanged} />
       <AskNote supabase={supabase} base={base} />
+      {base.pi && <OrderRow key={`${base.pi.id}:${base.pi.status}`} supabase={supabase} id={id} />}
 
       <div className={`${s.prow} ${s.pbar}`} role="group" aria-label="Share">
         <span className={s.tileLab}>Share</span>

@@ -119,6 +119,14 @@
 .cardPhone { font-size: 12.5px; font-variant-numeric: tabular-nums; color: #4C5352; }
 .cardDue { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
 .cardDue svg { width: 13px; height: 13px; color: #686D6C; flex-shrink: 0; }
+/* Converted list (8 Dec 2026): where the lead's order stands, one line at the foot of the card. */
+.cardTrail { font-size: 12px; font-weight: 600; line-height: 1.35; color: #4C5352; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cardTrail[data-tone='warn'] { color: #805B0D; }
+.cardTrail[data-tone='alert'] { color: #B42332; }
+.cardTrail[data-tone='good'] { color: #1B6B3A; }
+/* The progress trail under the lead's quotation line (8 Dec 2026): two short lines, only for a lead whose quotation has a PI. */
+.qBand :global(.q2o-trail) { padding: 6px 0 7px; border-top: 1px solid #ECE7E0; }
+.qBand :global(.q2o-step + .q2o-step)::before { width: 8px; }
 /* Phone-only piece of the board (Phase 4): the queue chip in the stage row. */
 .queueChip { display: none; }
 
