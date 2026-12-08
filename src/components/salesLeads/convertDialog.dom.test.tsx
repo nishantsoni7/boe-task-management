@@ -185,7 +185,7 @@ describe('Client confirmed the order? — the rules behind it', () => {
     const src = readFileSync('src/components/salesLeads/ConvertDialog.tsx', 'utf8')
     const made = src.indexOf('await makePiDraft('), moved = src.indexOf("await moveLead(supabase, lead.id, 'converted'")
     assert.ok(made > 0 && moved > made)
-    assert.match(src, /if \(q\.status === 'draft'\) await setStatus\(supabase, q\.id, 'negotiating'\)\n\s*const r = await makePiDraft/)
+    assert.match(src, /if \(q\.status === 'draft'\) await setStatus\(supabase, q\.id, 'negotiating'\)\s*const r = await makePiDraft/) // \s*: the CI checkout is CRLF
     const work = readFileSync('src/components/salesLeads/useLeadWork.tsx', 'utf8')
     assert.ok(work.includes("if (to === 'converted') return openConvert(lead)"))
     assert.ok(work.includes("if (to === 'converted') return setDialog({ type: 'convert', lead: now, pick })"), 'the box that asks a fact hands over to the pop-up, it does not move the lead')
