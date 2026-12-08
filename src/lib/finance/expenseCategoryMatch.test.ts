@@ -312,17 +312,27 @@ describe('a NEW category is proposed only when nothing existing fits', () => {
   test('IT IS LABELLED AS A SUGGESTION AND CREATES NOTHING', () => {
     const sparse: ExpenseCategory[] = [{ id: 'misc', name: 'Miscellaneous', is_active: true }]
     const result = suggestCategories({ paidTo: 'Tempo Wala', purpose: 'freight' }, sparse, [])
-    assert.equal(result.newCategory?.name, 'Transport')
+    assert.equal(result.newCategory?.name, 'Local Transport')
     // No id: it does not exist, and nothing in this result could select it.
     assert.equal('categoryId' in (result.newCategory ?? {}), false)
   })
 
   test('BROAD, REUSABLE NAMES — not a fragment of the sentence', () => {
     assert.equal(proposeNewCategoryName({ paidTo: 'x', purpose: 'diesel for the bolero' }), 'Fuel')
-    assert.equal(proposeNewCategoryName({ paidTo: 'x', purpose: 'tempo charges' }), 'Transport')
+    assert.equal(proposeNewCategoryName({ paidTo: 'x', purpose: 'tempo charges' }), 'Local Transport')
     assert.equal(proposeNewCategoryName({ paidTo: 'x', purpose: 'welding repair' }), 'Factory Maintenance')
-    assert.equal(proposeNewCategoryName({ paidTo: 'x', purpose: 'tea and snacks' }), 'Staff Refreshments')
-    assert.equal(proposeNewCategoryName({ paidTo: 'x', purpose: 'hotel in Delhi' }), 'Travel')
+    assert.equal(proposeNewCategoryName({ paidTo: 'x', purpose: 'tea and snacks' }), 'Staff Welfare')
+    assert.equal(proposeNewCategoryName({ paidTo: 'x', purpose: 'hotel in Delhi' }), 'Travelling')
+  })
+
+  test('THE PROPOSED NAMES MATCH THE COMPANY LIST (owner, 8 Dec 2026)', () => {
+    const name = (purpose: string) => proposeNewCategoryName({ paidTo: 'x', purpose })
+    assert.equal(name('electricity bill'), 'Electricity & Water')
+    assert.equal(name('wifi recharge'), 'Internet & Phone')
+    assert.equal(name('printer cartridge'), 'Office Supplies')
+    assert.equal(name('cartons for packing'), 'Packing Material')
+    // A power bill and a wifi recharge are different things.
+    assert.notEqual(name('electricity bill'), name('wifi recharge'))
   })
 
   test('A PERSON IS NEVER A CATEGORY', () => {
@@ -376,7 +386,7 @@ describe('a NEW category is proposed only when nothing existing fits', () => {
       { id: 'stat', name: 'Stationary Items', is_active: true },
     ]
     const result = suggestCategories({ paidTo: 'Office Mart', purpose: 'printer cartridge' }, cats, [])
-    assert.equal(result.newCategory?.name, 'Stationery')
+    assert.equal(result.newCategory?.name, 'Office Supplies')
     assert.deepEqual(result.newCategory?.similar.map(s => s.categoryName), ['Stationary Items'],
       'the commonest way a log becomes unusable is a new category beside one that would have done')
     assert.ok(result.newCategory!.reasonText.includes('Check the ones below first'))
