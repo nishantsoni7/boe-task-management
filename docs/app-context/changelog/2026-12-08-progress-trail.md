@@ -27,7 +27,7 @@ Five steps: **Quotation, PI draft, In review, Order confirmed, Aligned.** Finish
 
 **Technical**
 
-- One read-only database function, `quotation_trails` (migration `20271002000000_quotation_trails.sql`). No table, column or data changes. **Not applied to production yet**; until it is, the screens simply show no trail.
+- One read-only database function, `quotation_trails` (migration `20271002000000_quotation_trails.sql`). No table, column or data changes. **Applied to production on 8 Dec 2026 at 22:47 IST**, before the merge, and verified there: signed-in people only, read-only, and it answers the one quotation that has a PI today. A database without the function simply shows no trail.
 - Rehearsed on in-memory Postgres with the real migration: `supabase/tests/quotations_pglite.mjs` (172 checks pass).
 - Tests: `src/lib/quotations/trail.test.tsx`.
 - Not seen signed in.

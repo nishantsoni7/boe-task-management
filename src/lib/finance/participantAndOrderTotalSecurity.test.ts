@@ -1499,7 +1499,7 @@ describe('the applied migrations are frozen', () => {
       '20271001000000_customer_review_passbook.sql',
       // Quotations: the progress trail of a confirmed quotation. One read-only function, quotation_trails(uuid[], uuid[]):
       // the PI's status, the Order's number and whether it is aligned, for quotations the caller may see. No table, row,
-      // policy or grant on a table changed. Rehearsed on in-memory Postgres; NOT applied to production yet.
+      // policy or grant on a table changed. Rehearsed on in-memory Postgres, then APPLIED on 8 Dec 2026.
       '20271002000000_quotation_trails.sql',
     ])
   })
@@ -2172,7 +2172,7 @@ describe('the applied migrations are frozen', () => {
       '20270930000000_customer_review_on_hold_and_notices.sql',
       // Review Workflow: review passbook (one read-only function). APPLIED 8 Dec 2026.
       '20271001000000_customer_review_passbook.sql',
-      // Quotations: progress trail (one read-only function). NOT applied to production yet.
+      // Quotations: progress trail (one read-only function). APPLIED 8 Dec 2026.
       '20271002000000_quotation_trails.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
