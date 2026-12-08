@@ -1483,6 +1483,11 @@ describe('the applied migrations are frozen', () => {
       // function is changed and the file loads no rows (public repository: the names go straight into production).
       // Rehearsed in a rolled-back transaction, then APPLIED to the live database on 7 Dec 2026 at 23:53 IST and 168 names loaded.
       '20270928000000_minop_non_sales_staff.sql',
+      // Expenses: category clean-up. Renames Software Susbcription, moves 19 live expenses to the category they belong
+      // in (category_id only), retires Maintenance and Repairing. Data only, no row deleted. Rehearsed in an aborted
+      // transaction, then backed up and APPLIED to the live database on 8 Dec 2026 at 00:15 IST. Read back live: 63 live
+      // expenses and 274,790.58 unchanged, every moved expense under its new category, the two categories retired.
+      '20270929000000_expense_category_cleanup.sql',
     ])
   })
 
@@ -2148,6 +2153,8 @@ describe('the applied migrations are frozen', () => {
       '20270927000000_expense_payment_modes_hdfc.sql',
       // Attendance: Non Sales staff names for Machine IDs (new table minop_non_sales_staff, service role only). APPLIED 7 Dec 2026 23:53 IST.
       '20270928000000_minop_non_sales_staff.sql',
+      // Expenses: category clean-up (rename, 19 moves, two categories retired). Data only. APPLIED 8 Dec 2026 00:15 IST.
+      '20270929000000_expense_category_cleanup.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
