@@ -10852,29 +10852,6 @@ select.boe-req-control {
   border-top: 1px solid #CFC8BF;
 }
 
-.pi-submit-reason {
-  margin-right: auto;
-  min-width: 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: #805B0D;
-}
-
-.pi-submit-reason-item {
-  padding: 0;
-  background: none;
-  border: 0;
-  font: inherit;
-  color: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.pi-submit-reason-item:disabled {
-  cursor: default;
-  text-decoration: none;
-}
-
 .pi-sr-only {
   position: absolute;
   width: 1px;
@@ -13518,48 +13495,26 @@ label.bank-match-row { cursor: pointer; }
 .pi-zone-rail .pi-detail-paystatus-metric-shortfall .pi-detail-paystatus-metric-value { color: #303536; }
 .pi-zone-rail .pi-detail-paystatus-actions > .boe-btn { flex: 1 1 0; justify-content: center; }
 
-/* ── The Submit card ── */
-.pi-submit-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px 20px 20px;
-  border: 1px solid #ECE7E0;
-  border-radius: 12px;
-  background: #FFFFFF;
+/* ── Next steps: the four steps between a draft and management, in order ──
+   One step is "now": the terracotta ring and the page's one solid button. */
+.pi-steps-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.pi-step { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 14px 14px; border: 1px solid #ECE7E0; border-radius: 12px; background: #FFFFFF; }
+.pi-step--now { border-color: #B9472E; box-shadow: inset 0 0 0 1px #B9472E; background: #FDF6F3; }
+.pi-step-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pi-step-mark { flex: 0 0 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: #EEECE8; color: #595D5B; }
+.pi-step--done .pi-step-mark { background: #E8F2EC; color: #276247; }
+.pi-step--now .pi-step-mark { background: #B9472E; color: #FFFFFF; }
+.pi-step-title { font-size: 14px; font-weight: 700; color: #303536; }
+.pi-step-now { margin-left: auto; padding: 1px 8px; border-radius: 6px; background: #F1D5CB; color: #86311F; font-size: 11.5px; font-weight: 600; }
+.pi-step-text { font-size: 12.5px; line-height: 1.45; color: #4C5352; }
+.pi-step--todo .pi-step-title, .pi-step--todo .pi-step-text { color: #686D6C; }
+.pi-step-action { margin-top: auto; align-self: flex-start; }
+.pi-step--now .pi-step-action { align-self: stretch; justify-content: center; min-height: 40px; margin-top: 4px; }
+@media (max-width: 900px) {
+  .pi-steps-list { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .pi-step--done, .pi-step--todo { padding: 10px 14px; }
+  .pi-step--now .pi-step-action { min-height: 44px; }
 }
-.pi-submit-title { margin: 0; font-size: 15px; font-weight: 700; color: #303536; }
-.pi-submit-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.pi-submit-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.45; color: #4C5352; }
-.pi-submit-check-icon {
-  flex: 0 0 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.pi-submit-check--ok .pi-submit-check-icon { background: #E8F2EC; color: #276247; }
-.pi-submit-check--need .pi-submit-check-icon { background: #FAF0DA; color: #805B0D; }
-.pi-submit-check--optional .pi-submit-check-icon { background: #EEECE8; color: #595D5B; }
-.pi-submit-check-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-.pi-submit-check-text strong { font-size: 13.5px; color: #303536; }
-.pi-submit-check-fix {
-  flex: 0 0 auto;
-  padding: 2px 0;
-  background: none;
-  border: 0;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  color: #B9472E;
-  cursor: pointer;
-}
-.pi-submit-check-fix:hover { text-decoration: underline; }
-.pi-submit-check-fix:focus-visible { outline: 2px solid #B9472E; outline-offset: 2px; border-radius: 4px; }
-.pi-submit-button { width: 100%; justify-content: center; min-height: 46px; font-size: 15px; }
-.pi-submit-card .pi-submit-reason { margin: -6px 0 0; text-align: center; }
-.pi-submit-change { align-self: center; }
 
 /* ── The management review, under the payment ──
    The pending advance decision as a tinted box first, then Approve full width,

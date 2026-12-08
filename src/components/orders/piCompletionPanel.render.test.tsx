@@ -1,6 +1,6 @@
 /**
- * PI DETAILS AND THE SUBMIT CARD, ACTUALLY RENDERED — the grouped facts, the
- * Submit card's lines and control, and the locked state.
+ * PI DETAILS AND THE NEXT STEPS, ACTUALLY RENDERED — the grouped facts, the
+ * four next steps with the Submit control on the last, and the locked state.
  *
  * Static markup cannot press a button, so behaviour that needs a press is held
  * two ways: each state is drawn from props (the states are real states, arrived
@@ -27,11 +27,12 @@ import {
   PiCompletionFacts,
   PiCompletionPanel,
   PiLockedNotice,
-  PiSubmitCard,
+  PiNextSteps,
 } from './PiCompletionPanel'
 import {
   PI_LOCKED_TITLE,
   buildCompletionFacts,
+  buildNextSteps,
   buildSubmitChecks,
   describeLockedNotice,
   type LockedViewer,
@@ -45,7 +46,7 @@ const noop = () => {}
 const item = (over: Partial<CompletionItem> & { key: string; label: string }): CompletionItem =>
   ({ need: 'submission', where: 'client', ...over })
 
-describe('the Submit card: one line per part of the PI, then the control (owner, 2026-10-30)', () => {
+describe('the checks behind the next steps: one per part of the PI (owner, 2026-10-30)', () => {
   const missing = [
     item({ key: 'client_city', label: 'Client city' }),
     item({ key: 'order_details:due_date', label: 'Dispatch Date Finalized', where: 'internal', field: 'due_date' }),
@@ -57,10 +58,17 @@ describe('the Submit card: one line per part of the PI, then the control (owner,
   const checks = (over: Partial<Parameters<typeof buildSubmitChecks>[0]> = {}) => buildSubmitChecks({
     completion: { requiredMissing: missing, optionalMissing: optional }, blockingCount: 0, advance, ...over,
   })
-  const draw = (over: Partial<Parameters<typeof PiSubmitCard>[0]> = {}) => renderToStaticMarkup(
-    <PiSubmitCard checks={checks()} onFix={noop} disabled={false}
-      submit={{ label: 'Submit for Approval', disabled: true, reason: 'Needed to submit: Client city', onSubmit: noop }}
-      onChangePi={noop} {...over} />)
+  type Advance = typeof advance
+  /** The steps the page builds: the checks, then the same advance answer. */
+  const steps = (required: CompletionItem[], adv: Advance | null, blockingCount = 0) =>
+    buildNextSteps(checks({ completion: { requiredMissing: required, optionalMissing: optional }, advance: adv, blockingCount }), adv)
+  const draw = (list: ReturnType<typeof steps>, over: Partial<Parameters<typeof PiNextSteps>[0]> = {}) => renderToStaticMarkup(
+    <PiNextSteps steps={list} onFix={noop} onAddPayment={noop} onChangePi={noop} disabled={false}
+      submit={{ label: 'Submit for Approval', disabled: false, onSubmit: noop }} {...over} />)
+  /** Every button drawn, as "solid: label" or "quiet: label", in order. */
+  const buttons = (html: string) => [...html.matchAll(/<button[^>]*class="boe-btn (boe-btn-[a-z]+)[^"]*"[^>]*>([\s\S]*?)<\/button>/g)]
+    .map(m => `${m[1] === 'boe-btn-primary' ? 'solid' : 'quiet'}: ${text(m[2])}`)
+  const PAID = { ...advance, met: true, receivedPercent: '44.44%' }
 
   test('the lines are grouped by where each item is filled in, from the same lists the sections mark', () => {
     const lines = checks()
@@ -100,31 +108,61 @@ describe('the Submit card: one line per part of the PI, then the control (owner,
     assert.equal(lines[0].fix?.key, 'client_city')
     assert.equal(lines[1].fix?.key, 'order_details:due_date')
     assert.equal(lines[2].fix?.key, 'product_lines_incomplete', 'the workbook item is skipped for the one Edit PI can fix')
-    const html = draw()
-    assert.equal((html.match(/class="pi-submit-check-fix"/g) ?? []).length, 3)
-    assert.ok(!draw({ onFix: null }).includes('pi-submit-check-fix'), 'a viewer who cannot edit gets the names as plain text')
-    assert.ok(/<button[^>]*class="pi-submit-check-fix"[^>]*disabled=""/.test(draw({ disabled: true })) ||
-      /<button[^>]*disabled=""[^>]*class="pi-submit-check-fix"/.test(draw({ disabled: true })), 'disabled while a write is in flight')
   })
 
-  test('Submit is full width under the lines, disabled with its reason said under it; Change PI is the quiet control last', () => {
-    const html = draw()
-    assert.ok(html.indexOf('pi-submit-checks') < html.indexOf('pi-submit-button'))
-    assert.ok(/<button[^>]*class="boe-btn boe-btn-primary pi-submit-button"[^>]*disabled=""/.test(html))
-    assert.ok(text(html).includes('Needed to submit: Client city.'))
-    const buttons = [...html.matchAll(/<button[^>]*class="boe-btn[^"]*"[^>]*>([\s\S]*?)<\/button>/g)].map(m => text(m[1]))
-    assert.deepEqual(buttons, ['Submit for Approval', 'Change PI'])
+  // ── The next steps (owner, 2026-12-08): the same answers, as the order a salesperson works in ──
+
+  test('four steps in order, exactly one of them next: the first thing still missing', () => {
+    const states = (list: ReturnType<typeof steps>) => list.map(s => s.state)
+    assert.deepEqual(steps(missing, advance).map(s => s.key), ['pi', 'details', 'payment', 'submit'])
+    assert.deepEqual(states(steps(missing, advance)), ['now', 'todo', 'todo', 'todo'], 'the PI itself first')
+    assert.deepEqual(states(steps([missing[1]], advance)), ['done', 'now', 'todo', 'todo'], 'then the order details')
+    assert.deepEqual(states(steps([], advance)), ['done', 'done', 'now', 'todo'], 'then the payment, while the advance is short')
+    assert.deepEqual(states(steps([], PAID)), ['done', 'done', 'done', 'now'], 'then Submit')
+    assert.deepEqual(states(steps([], null)), ['done', 'done', 'todo', 'now'], 'no advance to reach: Submit is next, the payment is not marked done')
+    for (const list of [steps(missing, advance), steps([missing[1]], advance), steps([], advance), steps([], PAID), steps([], null)]) {
+      assert.equal(list.filter(s => s.state === 'now').length, 1)
+      assert.equal((draw(list).match(/boe-btn-primary/g) ?? []).length, 1, 'one solid button on the guide, on the step that is next')
+      assert.equal((draw(list).match(/aria-current="step"/g) ?? []).length, 1)
+    }
   })
 
-  test('a complete PI says nothing under Submit, and Submit is live', () => {
-    const html = draw({ submit: { label: 'Submit for Approval', disabled: false, reason: null, onSubmit: noop } })
-    assert.ok(!html.includes('pi-submit-reason'))
-    assert.ok(!/<button[^>]*pi-submit-button[^>]*disabled/.test(html))
+  test('each step says what it waits for, in the checks’ own words', () => {
+    const [pi, details, payment, submit] = steps(missing, advance)
+    assert.equal(pi.text, 'Products and workbook: The uploaded PI workbook and 2 product lines are missing a name are needed')
+    assert.equal(details.text, 'Dispatch Date Finalized is needed')
+    assert.equal(payment.text, '13.18% received so far. The standard advance is 40%.')
+    assert.equal(submit.text, 'After steps 1 and 2')
+    assert.equal(steps([missing[0]], advance)[0].text, 'Client: Client city is needed', 'the client is part of checking the PI')
+    assert.equal(steps([], PAID)[2].text, '44.44% received: 40% reached')
+    assert.equal(steps([], PAID)[3].text, 'Everything is in place')
+    assert.equal(steps([], advance)[3].text, 'Below the advance? Submit with a reason and the approver decides.')
   })
 
-  test('a resubmission is offered the same control under its own label, as the card’s title too', () => {
-    const t = text(draw({ submit: { label: 'Resubmit for Approval', disabled: false, reason: null, onSubmit: noop } }))
-    assert.equal((t.match(/Resubmit for Approval/g) ?? []).length, 2)
+  test('every button runs a door the page already has, and only the next step’s is solid', () => {
+    assert.deepEqual(buttons(draw(steps(missing, advance))), ['solid: Add it', 'quiet: Fill order details', 'quiet: Add payment'],
+      'Submit is not offered until steps 1 and 2 are done')
+    assert.deepEqual(buttons(draw(steps([missing[1]], advance))), ['quiet: Change PI', 'solid: Fill order details', 'quiet: Add payment'])
+    assert.deepEqual(buttons(draw(steps([], advance))), ['quiet: Change PI', 'solid: Add payment', 'quiet: Submit with a reason'],
+      'the payment never blocks Submit: below the advance, the Submit sequence asks for the reason (owner decision 2)')
+    assert.deepEqual(buttons(draw(steps([], PAID))), ['quiet: Change PI', 'solid: Submit for Approval'])
+    assert.deepEqual(buttons(draw(steps([], null))), ['quiet: Change PI', 'quiet: Add payment', 'solid: Submit for Approval'])
+  })
+
+  test('workbook issues: only a corrected workbook finishes step 1, so its button is Change PI', () => {
+    const blocked = steps([], advance, 2)
+    assert.equal(blocked[0].state, 'now')
+    assert.equal(blocked[0].text, 'Products and workbook: Fix the issues in the PI first')
+    assert.deepEqual(buttons(draw(blocked)), ['solid: Change PI', 'quiet: Add payment'])
+    assert.deepEqual(buttons(draw(blocked, { onChangePi: null })), ['quiet: Add payment'], 'nothing to press for somebody who may not change the PI')
+  })
+
+  test('a viewer is offered only what they may do; everything is off while a write is in flight', () => {
+    assert.deepEqual(buttons(draw(steps(missing, advance), { onFix: null, onAddPayment: null, onChangePi: null })), [])
+    assert.deepEqual(buttons(draw(steps([], advance), { onAddPayment: null })), ['quiet: Change PI', 'quiet: Submit with a reason'])
+    const busy = draw(steps([], PAID), { disabled: true, submit: { label: 'Resubmit for Approval', disabled: true, onSubmit: noop } })
+    assert.deepEqual(buttons(busy), ['quiet: Change PI', 'solid: Resubmit for Approval'], 'a resubmission under its own label')
+    assert.equal((busy.match(/<button[^>]*disabled=""/g) ?? []).length, 2)
   })
 })
 
@@ -188,7 +226,7 @@ describe('the PI details card: a title row, then the sections', () => {
     assert.ok(html.indexOf('pi-completion-head') < html.indexOf('data-testid="groups"'))
   })
 
-  test('the Submit control is no longer here — it is the Submit card’s, beside the payment', () => {
+  test('the Submit control is not here — it is the last of the next steps', () => {
     assert.ok(!draw().includes('<button'))
     assert.ok(!draw().includes('pi-completion-actions'))
   })
@@ -302,7 +340,9 @@ describe('the page wiring', () => {
   test('the card is drawn for everybody; Submit only for whoever can submit', () => {
     assert.ok(page.includes("const isLocked = submission.status === 'submitted'"))
     assert.equal((page.match(/<PiCompletionPanel/g) ?? []).length, 1)
-    assert.ok(/\{actions\.canSubmit && \(\s*<PiSubmitCard/.test(page))
+    assert.ok(/\{actions\.canSubmit && \(\s*<PiNextSteps/.test(page))
+    assert.ok(!page.includes('PiSubmitCard'), 'the next steps replaced the Submit card (owner, 2026-12-08)')
+    assert.ok(page.includes('canAddPayment ? advanceStanding : null'), 'nobody is sent to a payment step they may not use')
     // The workflow panel still draws no owner controls of its own on this page.
     assert.ok(page.includes('const showCompletion = actions.canSubmit || isLocked'))
     assert.ok(page.includes('ownerActionsElsewhere={showCompletion}'))
