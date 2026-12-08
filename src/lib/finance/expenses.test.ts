@@ -583,3 +583,28 @@ describe('the indexes back reads the list actually performs', () => {
     assert.ok(MIGRATION.includes('expenses_created_by_date_idx'))
   })
 })
+
+describe('the category clean-up migration (owner, 8 Dec 2026)', () => {
+  const CLEANUP = read('supabase/migrations/20270929000000_expense_category_cleanup.sql')
+  const moves = [...CLEANUP.matchAll(/^\s+\('([^']+)',\s+'([^']+)',\s+'(\d{4}-\d{2}-\d{2})',\s+'([\d.]+)',\s+'([^']+)'\),?$/gm)]
+
+  test('it moves exactly the 19 approved expenses, each found by category, payee, date and amount', () => {
+    assert.equal(moves.length, 19)
+    assert.ok(CLEANUP.includes('v_moved <> 19'), 'the statement must abort if it touches any other count')
+    const keys = new Set(moves.map(m => `${m[1]}|${m[3]}|${m[4]}|${m[5]}`))
+    assert.equal(keys.size, 19, 'no expense is listed twice')
+  })
+
+  test('only the category changes, nothing is deleted, and only the two emptied categories are retired', () => {
+    assert.equal(/\b(delete|drop|insert|truncate)\b/i.test(CLEANUP.replace(/--.*$/gm, '')), false)
+    const sets = [...CLEANUP.replace(/--.*$/gm, '').matchAll(/\bset\s+([a-z_]+)\s*=/gi)].map(m => m[1])
+    assert.deepEqual(sets, ['name', 'category_id', 'is_active'])
+    assert.ok(/where name in \('Maintenance', 'Repairing'\)/.test(CLEANUP))
+  })
+
+  test('every destination category is checked to exist before anything moves', () => {
+    for (const to of new Set(moves.map(m => m[2]))) {
+      assert.ok(CLEANUP.includes(`('${to}')`) || to === 'Software Subscription', `${to} is not pre-checked`)
+    }
+  })
+})
