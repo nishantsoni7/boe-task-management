@@ -1493,6 +1493,10 @@ describe('the applied migrations are frozen', () => {
       // (hold, release, the daily reminder). No row changed. Rehearsed in a rolled-back transaction, then backed up and
       // APPLIED to the live database on 8 Dec 2026.
       '20270930000000_customer_review_on_hold_and_notices.sql',
+      // Review Workflow: the review passbook and month report. One read-only function, customer_review_passbook(uuid):
+      // reviews with their dates plus the BOE Credits ledger of the same people (verify: everyone; others: themselves).
+      // No table, row, policy or grant on a table changed. Rehearsed in a discarded transaction, then APPLIED on 8 Dec 2026.
+      '20271001000000_customer_review_passbook.sql',
     ])
   })
 
@@ -2162,6 +2166,8 @@ describe('the applied migrations are frozen', () => {
       '20270929000000_expense_category_cleanup.sql',
       // Review Workflow: On hold + notices (hold columns, five notice types, guard/trail, three functions). APPLIED 8 Dec 2026.
       '20270930000000_customer_review_on_hold_and_notices.sql',
+      // Review Workflow: review passbook (one read-only function). APPLIED 8 Dec 2026.
+      '20271001000000_customer_review_passbook.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

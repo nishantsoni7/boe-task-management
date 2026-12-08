@@ -1,0 +1,50 @@
+/* Review passbook and month report: a table on a desktop, one card per row on a phone (same breakpoint as
+   the Reports page, 560px), so nothing has to be scrolled sideways to be read. */
+
+.wideOnly { display: block; overflow-x: auto; }
+.narrowList { display: none; flex-direction: column; gap: 8px; margin: 0; padding: 0; }
+
+@media (max-width: 560px) {
+  .wideOnly { display: none; }
+  .narrowList { display: flex; }
+}
+
+.rowCard {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #CFC8BF;
+  background: #FFFFFF;
+  min-width: 0;
+}
+
+.rowTitle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.facts > div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.facts dt { color: #4C5352; }
+.facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+
+.where {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: #1F2726;
+  line-height: 1.45;
+}
