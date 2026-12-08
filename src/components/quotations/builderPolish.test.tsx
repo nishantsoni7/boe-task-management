@@ -311,7 +311,8 @@ describe('the top panel of 24 Nov 2026 (owner: smartly designed, no wasted heigh
     assert.ok(read('src/components/quotations/PricingDesk.tsx').includes('export function PriceBlock'), 'kept for when the system is trained')
   })
   test('Create PI draft (in Lead Management now) moves a Draft to Negotiating first, because the database confirms only a Sent or Negotiating quotation', () => {
-    assert.match(LEAD_QUOTES, /if \(q\.status === 'draft'\) await setStatus\(work\.supabase, q\.id, 'negotiating'\)\n\s*const r = await makePiDraft/)
+    // Since 8 Dec 2026 the button opens "Client confirmed the order?", which makes the PI draft (ConvertDialog.tsx).
+    assert.match(read('src/components/salesLeads/ConvertDialog.tsx'), /if \(q\.status === 'draft'\) await setStatus\(supabase, q\.id, 'negotiating'\)\n\s*const r = await makePiDraft/)
     assert.ok(read('supabase/migrations/20270617000000_quotation_pricing_desk.sql').includes("q.status not in ('sent', 'negotiating')"), 'the rule this works around')
     assert.match(LEAD_QUOTES, /Nothing is sent to anyone: the PI stays a Draft until you submit it there\./, 'its tooltip')
   })

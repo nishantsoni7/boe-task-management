@@ -449,6 +449,23 @@ textarea.input { height: auto; min-height: 66px; padding: 10px 12px; line-height
 .reason { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; font-size: 14px; color: #303536; cursor: pointer; }
 .reason:hover { background: #FAF8F5; }
 .reason input { width: 16px; height: 16px; accent-color: #B9472E; margin: 0; }
+/* Client confirmed the order? (ConvertDialog): the lead's quotations as a choice, then what was checked on the picked one. */
+.cvList { display: flex; flex-direction: column; gap: 6px; }
+.cvQuote { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border: 1px solid #E4DED7; border-radius: 10px; cursor: pointer; }
+.cvQuote:hover { background: #FAF8F5; }
+.cvQuoteOn, .cvQuoteOn:hover { border-color: #B9472E; background: #FDF6F3; box-shadow: inset 0 0 0 1px #B9472E; }
+.cvQuote input { width: 16px; height: 16px; accent-color: #B9472E; margin: 0; flex: 0 0 auto; }
+.cvMain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; font-size: 12.5px; color: #686D6C; }
+.cvMain b { font: 600 14px var(--boe-font-body); color: #303536; overflow-wrap: anywhere; }
+.cvVal { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; font: 600 14px var(--boe-font-body); color: #303536; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cvVal small { font-size: 11.5px; font-weight: 400; color: #686D6C; }
+.cvChecks { list-style: none; margin: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: #FBFAF8; border: 1px solid #ECE7E0; border-radius: 10px; }
+.cvChecks li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.4; color: #4C5352; }
+.cvChecks svg { width: 15px; height: 15px; margin-top: 2px; flex: 0 0 auto; }
+.cv_ok svg { color: #276247; }
+.cvChecks .cv_warn { color: #805B0D; }
+.cvChecks .cv_stop { color: #A12438; font-weight: 500; }
+.cvNote { margin: 0; font-size: 12.5px; line-height: 1.5; color: #686D6C; }
 .sheetScrim { position: fixed; inset: 0; background: rgba(48,53,54,.32); z-index: 70; }
 .sheet { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(480px, 100%); z-index: 71; background: #fff; border-radius: 16px 16px 0 0; padding: 8px 0 18px; box-shadow: var(--boe-shadow-dialog); outline: none; max-height: 85vh; overflow-y: auto; }
 .grab { width: 36px; height: 4px; border-radius: 2px; background: #CFC8BF; margin: 4px auto 8px; }

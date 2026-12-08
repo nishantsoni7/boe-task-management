@@ -38,15 +38,16 @@ function fake(d: LeadQuotations, refuse: Record<string, string> = {}, got: unkno
 
 const mounted: Array<{ unmount: () => void }> = []
 afterEach(() => { for (const m of mounted.splice(0)) m.unmount() })
-function ui(sb: ReturnType<typeof fake>, o: { canMake?: boolean; filling?: boolean } = {}) {
+function ui(sb: ReturnType<typeof fake>, o: { canMake?: boolean; filling?: boolean; readOnly?: boolean } = {}) {
   const pushes: string[] = []
+  const opened: string[] = []
   const router = { push: (href: string) => { pushes.push(href) }, replace() {}, prefetch() {}, back() {}, forward() {}, refresh() {} }
   const m = mount(
     createElement(AppRouterContext.Provider, { value: router as never },
       createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }) },
-        createElement(LeadQuotes, { lead: LEAD as never, work: { supabase: sb.client } as never, canMake: o.canMake ?? true, filling: o.filling ?? false }))))
+        createElement(LeadQuotes, { lead: LEAD as never, work: { supabase: sb.client, readOnly: o.readOnly ?? false, openConvert: (l: { id: string }, q?: string) => { opened.push(`${l.id}:${q}`) } } as never, canMake: o.canMake ?? true, filling: o.filling ?? false }))))
   mounted.push(m)
-  return { u: m, pushes }
+  return { u: m, pushes, opened }
 }
 const ready = async (u: { settle: () => Promise<void> }) => { await u.settle(); await u.settle() }
 
@@ -113,7 +114,7 @@ const line = (o: Record<string, unknown> = {}) => ({ id: 'l1', area_id: null, na
   qty_per_unit: null, qty_fixed: 10, unit_price: 5000, tax_rate: 18, image_path: 'p/chair.jpg', is_optional: false, client_note: '', ...o })
 const got = (o: Record<string, unknown> = {}) => ({ quotation: { id: 'q1', quote_no: 'QT-MS-01001', status: 'sent' }, owner_name: 'Mohit Sharma', may_edit: true,
   areas: [], lines: [line()], events: [], pi: null, ...o })
-// The click reads the quotation and loads the PI code on demand: wait for the line to change rather than a fixed number of turns.
+// The click reads the quotation: wait for the line to change rather than a fixed number of turns.
 async function until(u: { settle: () => Promise<void>; text: () => string }, re: RegExp) { for (let i = 0; i < 40 && !re.test(u.text()); i++) await u.settle() }
 
 describe('the lead popup: Create PI draft (owner, 25 Nov 2026: the PI is made from Lead Management)', () => {
@@ -126,25 +127,22 @@ describe('the lead popup: Create PI draft (owner, 25 Nov 2026: the PI is made fr
     assert.match(rows[0], /Create PI draft/); assert.match(rows[1], /Open the PI draft/)
     assert.ok(!/PI draft/.test(rows[2]) && !/PI draft/.test(rows[3]), 'nothing for Lost and Archived')
   })
-  test('a quotation that already has its PI opens that PI and changes nothing', async () => {
-    const sb = fake(data(), {}, got({ pi: { id: 'sub-9', draft_reference: 'D-9', status: 'draft' } })); const { u, pushes } = ui(sb); await ready(u)
-    u.click(u.button(/Create PI draft/))
-    for (let i = 0; i < 40 && pushes.length === 0; i++) await u.settle()
+  test('Create PI draft is the same door as Converted (owner, 8 Dec 2026): it opens "Client confirmed the order?" with that quotation picked, and reads or writes nothing itself', async () => {
+    const sb = fake(data({ quotations: [quote(1), quote(2)] })); const { u, pushes, opened } = ui(sb); await ready(u)
+    u.click(u.button(/Create PI draft/)); await u.settle()
+    assert.deepEqual(opened, ['lead-1:q1'])
+    u.click(u.button('+1 more')); await u.settle()
+    u.click(u.all('li')[0].querySelector('button')!); await u.settle()
+    assert.deepEqual(opened, ['lead-1:q1', 'lead-1:q2'])
+    assert.deepEqual(sb.calls.map(c => c.fn), ['quotation_for_lead']); assert.deepEqual(pushes, [])
+  })
+  test('while previewing somebody else nothing is made or moved: no Create PI draft, but a PI that exists still opens', async () => {
+    const sb = fake(data({ quotations: [quote(1), quote(2, { status: 'confirmed' })] }), {}, got({ pi: { id: 'sub-9', draft_reference: 'D-9', status: 'draft' } }))
+    const { u, pushes } = ui(sb, { readOnly: true }); await ready(u)
+    assert.ok(!u.all('button').some(b => /Create PI draft/.test(b.textContent ?? '')))
+    u.click(u.button('+1 more')); await u.settle()
+    u.click(u.button(/Open the PI draft/)); for (let i = 0; i < 40 && pushes.length === 0; i++) await u.settle()
     assert.deepEqual(pushes, ['/orders/drafts/sub-9'])
-    assert.ok(!sb.calls.some(c => c.fn === 'quotation_set_status'), 'nothing is changed')
-  })
-  test('what Orders needs is checked first: a product without a picture stops it, the line says so and nothing changes', async () => {
-    const sb = fake(data(), {}, got({ lines: [line({ image_path: null })] })); const { u, pushes } = ui(sb); await ready(u)
-    u.click(u.button(/Create PI draft/)); await until(u, /Open the quotation to fix it/)
-    assert.match(u.text(), /QT-MS-01001: 1 product needs a picture .* before this can become a PI\. Open the quotation to fix it\./)
-    assert.deepEqual(pushes, []); assert.ok(!sb.calls.some(c => c.fn === 'quotation_set_status'))
-    assert.equal(u.button(/Create PI draft/).disabled, false, 'it can be tried again after the fix')
-  })
-  test('somebody who may not edit the quotation is told who can, and nothing changes', async () => {
-    const sb = fake(data(), {}, got({ may_edit: false })); const { u } = ui(sb); await ready(u)
-    u.click(u.button(/Create PI draft/)); await until(u, /Only the owner/)
-    assert.match(u.text(), /Only the owner of QT-MS-01001, or someone with Edit and See all, can make its PI draft/)
-    assert.ok(!sb.calls.some(c => c.fn === 'quotation_set_status'))
   })
   test('a Confirmed quotation with no PI says so and opens nothing', async () => {
     const sb = fake(data({ quotations: [quote(1, { status: 'confirmed' })] }), {}, got({ quotation: { id: 'q1', quote_no: 'QT-MS-01001', status: 'confirmed' } })); const { u, pushes } = ui(sb); await ready(u)
