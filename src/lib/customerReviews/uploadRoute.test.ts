@@ -81,14 +81,14 @@ describe('the endpoint', () => {
       }
       return out
     }
-    // NINE routes, and naming each is the point: a tenth appearing without
+    // TEN routes, and naming each is the point: an eleventh appearing without
     // anybody noticing is what this assertion exists to catch. The photos route
     // is the only writer of a test screenshot; the images route is the only
     // writer of a review image; the image-groups route is the only writer of a
     // project image; the whatsapp route is the only builder of a wa.me link.
     // None of them is a general service.
     const routes = walk(apiDir).map(f => f.replace(/\\/g, '/')).sort()
-    assert.equal(routes.length, 9, `unexpected routes: ${routes.join(', ')}`)
+    assert.equal(routes.length, 10, `unexpected routes: ${routes.join(', ')}`)
     assert.ok(routes.some(r => r.endsWith('customer-reviews/photos/route.ts')))
     assert.ok(routes.some(r => r.endsWith('customer-reviews/whatsapp/route.ts')))
     // Review images: the same byte pipeline as photos, a different
@@ -119,6 +119,9 @@ describe('the endpoint', () => {
     // no file: it REMOVES every file under one card's prefix through the
     // Storage API, which SQL cannot do, between two service-role functions.
     assert.ok(routes.some(r => r.endsWith('customer-reviews/test-cards/purge/route.ts')))
+    // The daily approver nudge (20270930000000). Vercel Cron with CRON_SECRET; it writes no file and
+    // only calls customer_review_send_hold_reminders(), which the service role alone may run.
+    assert.ok(routes.some(r => r.endsWith('customer-reviews/reminders/route.ts')))
   })
 
   test('and APPROVING adds no route at all', () => {

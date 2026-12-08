@@ -10,8 +10,9 @@ import {
   CUSTOM_REVIEW_TYPE_LABELS,
   CUSTOM_SUBMISSION_EVENT_COLUMNS,
   CUSTOM_SUBMISSION_EVENT_LABELS,
-  CUSTOM_SUBMISSION_STATUS_META,
   formatSubmissionDay,
+  holdSummary,
+  submissionStatusMeta,
   type CustomReviewSubmission,
   type CustomSubmissionEvent,
 } from '@/lib/customerReviews/customSubmissions'
@@ -125,8 +126,11 @@ export function CustomSubmissionFacts({
     { label: 'Reviewer Name', value: recordedOrNot(row.reviewer_name) },
     { label: 'Review Text',  value: recordedOrNot(row.review_text) },
     { label: 'Remark',       value: row.remark ?? '—' },
-    { label: 'Status',       value: CUSTOM_SUBMISSION_STATUS_META[row.status].label },
+    { label: 'Status',       value: submissionStatusMeta(row).label },
   )
+  if (row.hold_started_at && row.status === 'pending_verification') {
+    facts.push({ label: 'On Hold', value: holdSummary(row) })
+  }
   if (row.reapplication_count > 0) {
     facts.push({
       label: 'Reapplied',
@@ -175,6 +179,9 @@ const EVENT_TONE: Record<CustomSubmissionEvent['event_type'], string> = {
   deleted:   '#686D6C',
   duplicate_flagged: '#805B0D',
   duplicate_decided: '#686D6C',
+  held:           '#335A86',
+  hold_rechecked: '#335A86',
+  hold_released:  '#276247',
 }
 
 function typeLabel(value: unknown): string | null {
@@ -287,6 +294,9 @@ export function CustomSubmissionTrail({
                     {e.details?.by_owner === false ? 'Deleted by an administrator · ' : ''}Was {typeof e.details?.status_at_delete === 'string' ? String(e.details.status_at_delete).replace('pending_verification', 'pending approval') : 'submitted'}
                     {e.details?.credits_reversed === true ? ' · credit reversed' : ''}
                   </div>
+                )}
+                {(e.event_type === 'held' || e.event_type === 'hold_rechecked') && typeof e.details?.next_check_at === 'string' && (
+                  <div style={{ color: colors.secondary }}>Next check {formatSubmissionDay(istDateOf(e.details.next_check_at))}</div>
                 )}
                 {e.event_type === 'approved' && e.details?.credits_awarded != null && (
                   <div style={{ color: '#276247' }}>{formatCredits(Number(e.details.credits_awarded), { signed: true })}</div>

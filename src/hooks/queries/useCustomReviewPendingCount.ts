@@ -32,6 +32,8 @@ export function useCustomReviewPendingCount(enabled: boolean): number | undefine
         .eq('status', 'pending_verification')
         // An employee's deleted review is kept for history, not queued.
         .is('deleted_at', null)
+        // A review on hold (20270930000000) counts only once its Google check is due.
+        .or(`hold_started_at.is.null,hold_next_check_at.lte.${new Date().toISOString()}`)
       // A refusal is not a zero.
       return result.error ? null : (result.count ?? 0)
     },

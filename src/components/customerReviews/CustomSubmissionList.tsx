@@ -7,7 +7,9 @@ import { formatCredits } from '@/lib/boeCredits/ledger'
 import { REVIEW_TYPE_META } from '@/lib/customerReviews/types'
 import {
   CUSTOM_REVIEW_TYPE_LABELS,
-  CUSTOM_SUBMISSION_STATUS_META,
+  holdCheckDue,
+  isOnHold,
+  submissionStatusMeta,
   type CustomReviewSubmission,
 } from '@/lib/customerReviews/customSubmissions'
 import {
@@ -107,7 +109,15 @@ export function CustomSubmissionList(props: ListProps) {
     <>
       {row.deleted_at
         ? <ReviewBadge meta={{ label: 'Deleted', bg: '#F1EEE9', color: '#4C5352', border: '#CFC8BF' }} />
-        : <ReviewBadge meta={CUSTOM_SUBMISSION_STATUS_META[row.status]} />}
+        : <ReviewBadge meta={submissionStatusMeta(row)} />}
+      {isOnHold(row) && holdCheckDue(row) && (
+        <span style={{
+          fontSize: '12px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px',
+          background: '#FAF0DA', color: '#805B0D', border: '1px solid #E6D2A0',
+        }}>
+          Check Google again
+        </span>
+      )}
       <DuplicateBadge summary={duplicates?.get(row.id)} />
       {row.reward_held && !row.deleted_at && (
         <span style={{

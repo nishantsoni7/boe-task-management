@@ -15,6 +15,7 @@
 
 import { formatCredits, hasCreditPrecision } from '../boeCredits/ledger'
 import { MAX_REVIEW_REWARD_CREDITS } from '../boeCredits/settings'
+import { istDateOf } from '../istDate'
 import type { BadgeMeta, ReviewType } from './types'
 
 /** The private bucket the proof screenshots live in. Must match the migration. */
@@ -84,10 +85,17 @@ export type CustomReviewSubmission = {
   /** The customer or reviewer name and the review text, as the employee typed them. Optional. */
   reviewer_name: string | null
   review_text: string | null
+  /** Set while the review is On hold: waiting for Google to show it. Still pending_verification. */
+  hold_started_at: string | null
+  hold_started_by: string | null
+  /** When a reviewer should check Google again (3 days after the last check). */
+  hold_next_check_at: string | null
+  /** Times a reviewer found it not live yet while on hold; 1 = the first hold, 0 = not on hold. */
+  hold_check_count: number
 }
 
 export const CUSTOM_SUBMISSION_COLUMNS =
-  'id, submission_ref, submitted_by, review_type, published_on, remark, proof_storage_path, proof_file_name, status, submitted_at, approved_by, approved_at, credits_awarded, rejected_by, rejected_at, rejection_reason, candidate_note, reapplication_count, last_reapplied_at, edit_count, last_edited_at, reward_held, deleted_at, deleted_by, reward_reversal_transaction_id, reviewer_name, review_text'
+  'id, submission_ref, submitted_by, review_type, published_on, remark, proof_storage_path, proof_file_name, status, submitted_at, approved_by, approved_at, credits_awarded, rejected_by, rejected_at, rejection_reason, candidate_note, reapplication_count, last_reapplied_at, edit_count, last_edited_at, reward_held, deleted_at, deleted_by, reward_reversal_transaction_id, reviewer_name, review_text, hold_started_at, hold_started_by, hold_next_check_at, hold_check_count'
 
 export function isCustomSubmissionStatus(value: unknown): value is CustomSubmissionStatus {
   return typeof value === 'string' && (CUSTOM_SUBMISSION_STATUSES as readonly string[]).includes(value)
@@ -97,6 +105,7 @@ export function isCustomSubmissionStatus(value: unknown): value is CustomSubmiss
 
 export const CUSTOM_SUBMISSION_EVENT_TYPES = [
   'submitted', 'rejected', 'reapplied', 'approved', 'edited', 'deleted', 'duplicate_flagged', 'duplicate_decided',
+  'held', 'hold_rechecked', 'hold_released',
 ] as const
 export type CustomSubmissionEventType = (typeof CUSTOM_SUBMISSION_EVENT_TYPES)[number]
 
@@ -126,6 +135,61 @@ export const CUSTOM_SUBMISSION_EVENT_LABELS: Record<CustomSubmissionEventType, s
   deleted:   'Deleted',
   duplicate_flagged: 'Possible duplicate flagged',
   duplicate_decided: 'Duplicate decision recorded',
+  held:           'On hold: not visible on Google yet',
+  hold_rechecked: 'Checked again: still not visible on Google',
+  hold_released:  'Employee says it is live now',
+}
+
+// ─── On hold: waiting for Google ──────────────────────────────────────────────
+//
+// A review the client posted but Google does not show yet. Still pending_verification
+// (20270930000000): approve and reject work as for any pending review and end the hold.
+// A reviewer checks again every HOLD_RECHECK_DAYS; after HOLD_SUGGEST_REJECT_DAYS the
+// screens suggest rejecting it, which stays a person's decision.
+
+export const HOLD_RECHECK_DAYS = 3
+export const HOLD_SUGGEST_REJECT_DAYS = 10
+
+export const ON_HOLD_META: BadgeMeta = { label: 'On hold: waiting for Google', bg: '#EEF2F8', color: '#335A86', border: 'rgba(51,90,134,0.30)' }
+
+export function isOnHold(row: Pick<CustomReviewSubmission, 'status' | 'hold_started_at' | 'deleted_at'>): boolean {
+  return row.status === 'pending_verification' && row.hold_started_at != null && row.deleted_at == null
+}
+
+/** The badge a review shows: its stored status, or On hold. */
+export function submissionStatusMeta(row: Pick<CustomReviewSubmission, 'status' | 'hold_started_at' | 'deleted_at'>): BadgeMeta {
+  return isOnHold(row) ? ON_HOLD_META : CUSTOM_SUBMISSION_STATUS_META[row.status]
+}
+
+/** Whole days a review has been on hold, counted in Asia/Kolkata days. */
+export function daysOnHold(holdStartedAt: string, now: Date = new Date()): number {
+  const day = (d: Date) => Math.floor((d.getTime() + 5.5 * 3600 * 1000) / 86_400_000)
+  return Math.max(0, day(now) - day(new Date(holdStartedAt)))
+}
+
+/** True once the next check is due. */
+export function holdCheckDue(row: Pick<CustomReviewSubmission, 'hold_next_check_at'>, now: Date = new Date()): boolean {
+  return row.hold_next_check_at != null && new Date(row.hold_next_check_at).getTime() <= now.getTime()
+}
+
+/** "On hold for 4 days · checked 2 times · next check 12 Dec 2026". */
+export function holdSummary(
+  row: Pick<CustomReviewSubmission, 'hold_started_at' | 'hold_check_count' | 'hold_next_check_at'>,
+  now: Date = new Date(),
+): string {
+  if (!row.hold_started_at) return ''
+  const days = daysOnHold(row.hold_started_at, now)
+  const since = days === 0 ? 'On hold since today' : `On hold for ${days} ${days === 1 ? 'day' : 'days'}`
+  const checks = `checked ${row.hold_check_count} ${row.hold_check_count === 1 ? 'time' : 'times'}`
+  const next = row.hold_next_check_at
+    ? (holdCheckDue(row, now) ? 'check again now' : `next check ${formatSubmissionDay(istDateOf(row.hold_next_check_at))}`)
+    : ''
+  return [since, checks, next].filter(Boolean).join(' · ')
+}
+
+/** True when the screens should suggest rejecting: on hold this long and still not live. */
+export function holdSuggestsReject(row: Pick<CustomReviewSubmission, 'hold_started_at'>, now: Date = new Date()): boolean {
+  return row.hold_started_at != null && daysOnHold(row.hold_started_at, now) >= HOLD_SUGGEST_REJECT_DAYS
 }
 
 // ─── The submission form ──────────────────────────────────────────────────────

@@ -45,10 +45,17 @@ import {
   CUSTOM_REVIEW_TYPE_LABELS,
   CUSTOM_SUBMISSION_COLUMNS,
   CUSTOM_SUBMISSION_STATUS_META,
+  HOLD_RECHECK_DAYS,
+  HOLD_SUGGEST_REJECT_DAYS,
   MAX_REJECTION_REASON_LENGTH,
+  ON_HOLD_META,
   approvalCreditsIssue,
   customSubmissionErrorMessage,
   formatSubmissionDay,
+  holdSuggestsReject,
+  holdSummary,
+  isOnHold,
+  submissionStatusMeta,
   rejectionReasonIssue,
   type CustomReviewSubmission,
 } from '@/lib/customerReviews/customSubmissions'
@@ -103,6 +110,7 @@ export function CustomSubmissionsScreen() {
   const [thumbs, setThumbs] = useState<Map<string, string | null>>(new Map())
   const [filterSource, setFilterSource] = useState<{ submitted_by: string; submitted_at: string }[]>([])
   const [pendingCount, setPendingCount] = useState<number | null>(null)
+  const [holdCount, setHoldCount] = useState<number | null>(null)
   const [rewards, setRewards] = useState<Rewards | null>(null)
   // Possible-duplicate state for the rows on screen. A failed read leaves it null: no badge, never a "clear".
   const [duplicates, setDuplicates] = useState<Map<string, DuplicateSummary> | null>(null)
@@ -156,23 +164,35 @@ export function CustomSubmissionsScreen() {
       .from('customer_review_custom_submissions')
       .select(CUSTOM_SUBMISSION_COLUMNS, { count: 'exact' })
     query = f.status === 'deleted' ? query.not('deleted_at', 'is', null) : query.is('deleted_at', null)
-    if (f.status !== 'all' && f.status !== 'deleted') query = query.eq('status', f.status)
+    // On hold = pending and waiting for Google (20270930000000); Pending Approval leaves those out.
+    if (f.status === 'on_hold') query = query.eq('status', 'pending_verification').not('hold_started_at', 'is', null)
+    else if (f.status === 'pending_verification') query = query.eq('status', f.status).is('hold_started_at', null)
+    else if (f.status !== 'all' && f.status !== 'deleted') query = query.eq('status', f.status)
     if (f.employeeId) query = query.eq('submitted_by', f.employeeId)
     const range = reviewMonthRange(f.month)
     if (range) query = query.gte('submitted_at', range.from).lt('submitted_at', range.to)
     // Oldest pending first — that queue is worked in order; everything else, newest first.
     query = f.status === 'pending_verification'
       ? query.order('submitted_at', { ascending: true })
-      : f.status === 'deleted'
+      : f.status === 'on_hold'
+        ? query.order('hold_next_check_at', { ascending: true })
+        : f.status === 'deleted'
         ? query.order('deleted_at', { ascending: false })
-        : query.order('submitted_at', { ascending: false })
+          : query.order('submitted_at', { ascending: false })
 
-    const [list, pending] = await Promise.all([
+    const [list, pending, held] = await Promise.all([
       query.limit(rowLimit),
       supabase
         .from('customer_review_custom_submissions')
         .select('id', { count: 'exact', head: true })
         .eq('status', 'pending_verification')
+        .is('hold_started_at', null)
+        .is('deleted_at', null),
+      supabase
+        .from('customer_review_custom_submissions')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending_verification')
+        .not('hold_started_at', 'is', null)
         .is('deleted_at', null),
     ])
     if (ticket !== loadTicket.current) return
@@ -189,6 +209,7 @@ export function CustomSubmissionsScreen() {
     setTotal(list.count ?? found.length)
     setLoadedKey(key)
     setPendingCount(pending.error ? null : pending.count ?? null)
+    setHoldCount(held.error ? null : held.count ?? null)
     setNamesReady(false)
     await rememberNames(found)
     if (ticket !== loadTicket.current) return
@@ -297,7 +318,7 @@ export function CustomSubmissionsScreen() {
     <CustomerReviewsLayout
       profile={profile}
       title="Custom Submissions"
-      subtitle="Every custom review — pending, approved and rejected"
+      subtitle="Every custom review — pending, on hold, approved and rejected"
       canVerify={caps.canVerify}
       onSignOut={signOut}
     >
@@ -313,7 +334,9 @@ export function CustomSubmissionsScreen() {
               ? { label: 'Deleted', bg: '#F1EEE9', color: '#4C5352', border: '#CFC8BF' }
               : s === 'all'
                 ? { label: 'All', bg: 'rgba(51,90,134,0.10)', color: '#335A86', border: 'rgba(51,90,134,0.25)' }
-                : CUSTOM_SUBMISSION_STATUS_META[s]
+                : s === 'on_hold'
+                  ? ON_HOLD_META
+                  : CUSTOM_SUBMISSION_STATUS_META[s]
             return (
               <button
                 key={s}
@@ -329,7 +352,7 @@ export function CustomSubmissionsScreen() {
                   color: active ? meta.color : colors.secondary,
                 }}
               >
-                {SUBMISSION_STATUS_FILTER_LABELS[s]}{s === 'pending_verification' && pendingCount != null ? ` · ${pendingCount}` : ''}
+                {SUBMISSION_STATUS_FILTER_LABELS[s]}{s === 'pending_verification' && pendingCount != null ? ` · ${pendingCount}` : ''}{s === 'on_hold' && holdCount != null ? ` · ${holdCount}` : ''}
               </button>
             )
           })}
@@ -522,6 +545,7 @@ function DecisionSheet({
   const own = row.submitted_by === viewerId
   const pending = row.status === 'pending_verification' && row.deleted_at == null
   const held = row.reward_held
+  const onHold = isOnHold(row)
   const employee = names.get(row.submitted_by) ?? 'the employee'
   const typeMeta = REVIEW_TYPE_META[row.review_type]
 
@@ -585,6 +609,34 @@ function DecisionSheet({
           : `${row.submission_ref} rejected. No credits were awarded; ${employee} can correct it and reapply.`)
     } catch {
       setError('That submission could not be rejected. Check your connection and try again.')
+    } finally {
+      acting.current = false
+      setBusy(false)
+    }
+  }
+
+  // Not live on Google yet: keep it waiting instead of rejecting it. A second press is a re-check.
+  const hold = async () => {
+    if (acting.current) return
+    acting.current = true
+    setBusy(true)
+    setError(null)
+    try {
+      const { data, error: rpcError } = await supabase.rpc('hold_customer_review_custom_submission', {
+        p_submission_id: row.id,
+      })
+      if (rpcError) {
+        setError(customSubmissionErrorMessage(rpcError.message, 'That review could not be put on hold.'))
+        return
+      }
+      const result = data as { already_checked?: boolean; rechecked?: boolean } | null
+      await onDecided(result?.already_checked
+        ? `${row.submission_ref} was already checked a moment ago. Nothing more changed.`
+        : result?.rechecked
+          ? `${row.submission_ref} checked again: still not live. ${employee} was told; next check in ${HOLD_RECHECK_DAYS} days.`
+          : `${row.submission_ref} is on hold until it shows on Google. ${employee} was told; you will be reminded to check again in ${HOLD_RECHECK_DAYS} days.`)
+    } catch {
+      setError('That review could not be put on hold. Check your connection and try again.')
     } finally {
       acting.current = false
       setBusy(false)
@@ -657,6 +709,16 @@ function DecisionSheet({
           </button>
           <button
             type="button"
+            className="boe-btn boe-btn-ghost"
+            onClick={() => { void hold() }}
+            disabled={busy}
+            title="The client posted it, but Google is not showing it yet. Keep it waiting instead of rejecting it."
+            style={{ ...buttonStyle, color: ON_HOLD_META.color }}
+          >
+            {onHold ? 'Still not live' : 'Not live yet: hold'}
+          </button>
+          <button
+            type="button"
             className="boe-btn boe-btn-primary"
             onClick={() => { void approve() }}
             disabled={busy || creditsIssue != null}
@@ -678,7 +740,7 @@ function DecisionSheet({
   return (
     <ReviewSheet
       title={`${employee} · ${CUSTOM_REVIEW_TYPE_LABELS[row.review_type]}`}
-      subtitle={`${row.submission_ref} · ${CUSTOM_SUBMISSION_STATUS_META[row.status].label}${row.reapplication_count > 0 ? ' · Reapplied' : ''}`}
+      subtitle={`${row.submission_ref} · ${submissionStatusMeta(row).label}${row.reapplication_count > 0 ? ' · Reapplied' : ''}`}
       maxWidth="720px"
       dismissOnBackdrop={!busy}
       onClose={() => { if (!busy) onClose() }}
@@ -697,6 +759,21 @@ function DecisionSheet({
             <strong>Deleted by {row.deleted_by && row.deleted_by !== row.submitted_by ? (names.get(row.deleted_by) ?? 'an administrator') : (names.get(row.deleted_by ?? '') ?? 'the employee')} on {formatSubmissionDay(istDateOf(row.deleted_at))}.</strong>{' '}
             The record is kept as history and as duplicate-check evidence.
             {row.reward_reversal_transaction_id ? ' Its credit was reversed.' : ''}
+          </section>
+        )}
+
+        {onHold && (
+          <section style={{
+            padding: '10px 12px', borderRadius: '8px', border: `1px solid ${ON_HOLD_META.border}`, background: ON_HOLD_META.bg,
+            fontSize: '12.5px', color: ON_HOLD_META.color, lineHeight: 1.55,
+          }}>
+            <strong>On hold: waiting for Google.</strong> {holdSummary(row)}.
+            {' '}Check Google: approve it once it shows, or press Still not live to look again in {HOLD_RECHECK_DAYS} days.
+            {holdSuggestsReject(row) && (
+              <div style={{ marginTop: '4px', fontWeight: 700, color: '#B42332' }}>
+                On hold for {HOLD_SUGGEST_REJECT_DAYS} days or more. Reject it if it is still not live.
+              </div>
+            )}
           </section>
         )}
 

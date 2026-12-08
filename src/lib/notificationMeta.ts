@@ -424,6 +424,38 @@ export function getNotificationMeta(n: Notification): NotificationMeta {
     }
   }
 
+  // The employee's own review was decided or put on hold: their list is on the module landing page.
+  if (type === 'customer_review_approved' || type === 'customer_review_rejected' || type === 'customer_review_on_hold') {
+    return {
+      category: 'other',
+      heading: 'Review Workflow',
+      headingIsActor: false,
+      badge: type === 'customer_review_approved'
+        ? { label: 'Approved', color: colors.green, bg: colors.greenTint }
+        : type === 'customer_review_rejected'
+          ? { label: 'Rejected', color: colors.red, bg: colors.redTint }
+          : { label: 'On hold',  color: colors.blue, bg: colors.blueTint },
+      href: '/customer-reviews',
+      actionLabel: 'See my reviews',
+    }
+  }
+
+  // To the reviewers: a held review is live now (opens it), or the daily nudge (opens the queue).
+  if (type === 'customer_review_live_again' || type === 'customer_review_reminder') {
+    return {
+      category: 'other',
+      heading: 'Review Workflow',
+      headingIsActor: false,
+      badge: type === 'customer_review_live_again'
+        ? { label: 'Live now',       color: colors.amber, bg: colors.amberTint }
+        : { label: 'Reviews to check', color: colors.amber, bg: colors.amberTint },
+      href: type === 'customer_review_live_again' && n.entity_id
+        ? `/customer-reviews/custom?submission=${n.entity_id}`
+        : '/customer-reviews/custom',
+      actionLabel: type === 'customer_review_live_again' ? 'Open review' : 'Open the queue',
+    }
+  }
+
   // ── Finance cash handover ──────────────────────────────────────────────────
   // entity_id is the HANDOVER. /handover/[id] is open to its two participants
   // whether or not they hold Finance access, so the link works for any employee.

@@ -17,8 +17,9 @@ import {
 import {
   CUSTOM_REVIEW_TYPE_LABELS,
   CUSTOM_SUBMISSION_COLUMNS,
-  CUSTOM_SUBMISSION_STATUS_META,
   APPROVED_EDIT_NOTICE,
+  HOLD_RECHECK_DAYS,
+  ON_HOLD_META,
   MAX_CANDIDATE_NOTE_LENGTH,
   MAX_CUSTOM_REMARK_LENGTH,
   MAX_REVIEWER_NAME_LENGTH,
@@ -26,11 +27,15 @@ import {
   canDeleteSubmission,
   canEditSubmission,
   canReapplySubmission,
+  customSubmissionErrorMessage,
   deleteConfirmationText,
   editSendsBackForApproval,
   formatSubmissionDay,
+  holdSummary,
+  isOnHold,
   parseCustomReapplicationInput,
   parseCustomSubmissionInput,
+  submissionStatusMeta,
   type CustomReviewSubmission,
 } from '@/lib/customerReviews/customSubmissions'
 import {
@@ -193,6 +198,7 @@ export function CustomReviewSubmissions({
   }, [recent, history, rules])
 
   const rejected = history.filter(r => r.status === 'rejected')
+  const [releasing, setReleasing] = useState<string | null>(null)
 
   // ONE availability for both entry points (this section's button and the page header's).
   const availability = useMemo(() => submitAvailability({
@@ -212,6 +218,25 @@ export function CustomReviewSubmissions({
     void queryClient.invalidateQueries({ queryKey: REVIEW_LEADERBOARD_KEY })
     void queryClient.invalidateQueries({ queryKey: REVIEW_LEADER_CARD_KEY })
     await load()
+  }
+
+  // "It is live now": a review on hold goes back to the reviewers' queue, and they are told.
+  const releaseHold = async (row: CustomReviewSubmission) => {
+    if (releasing) return
+    setReleasing(row.id)
+    setNotice(null)
+    try {
+      const { error } = await supabase.rpc('release_customer_review_custom_hold', { p_submission_id: row.id })
+      if (error) {
+        setNotice(customSubmissionErrorMessage(error.message, 'That could not be sent. Try again.'))
+        return
+      }
+      await afterChange(`${row.submission_ref} is back with the reviewers. They were told it is live now.`)
+    } catch {
+      setNotice('That could not be sent. Check your connection and try again.')
+    } finally {
+      setReleasing(null)
+    }
   }
 
   return (
@@ -300,6 +325,9 @@ export function CustomReviewSubmissions({
               onReapply={() => { setNotice(null); setForm({ mode: 'reapply', row }) }}
               onEdit={() => { setNotice(null); setForm({ mode: 'edit', row }) }}
               onDelete={() => { setNotice(null); setDeleting(row) }}
+              canRelease={canSubmit && row.submitted_by === profileId}
+              releasing={releasing === row.id}
+              onRelease={() => { void releaseHold(row) }}
             />
           ))}
         </ul>
@@ -327,7 +355,7 @@ export function CustomReviewSubmissions({
       {viewing && (
         <ReviewSheet
           title={CUSTOM_REVIEW_TYPE_LABELS[viewing.review_type]}
-          subtitle={`${viewing.submission_ref} · ${CUSTOM_SUBMISSION_STATUS_META[viewing.status].label}`}
+          subtitle={`${viewing.submission_ref} · ${submissionStatusMeta(viewing).label}`}
           maxWidth="640px"
           onClose={() => setViewing(null)}
         >
@@ -348,7 +376,7 @@ export function CustomReviewSubmissions({
 }
 
 function SubmissionRow({
-  row, rejectedBy, canReapply, canEdit, canDelete, onView, onReapply, onEdit, onDelete,
+  row, rejectedBy, canReapply, canEdit, canDelete, onView, onReapply, onEdit, onDelete, canRelease, releasing, onRelease,
 }: {
   row: CustomReviewSubmission
   rejectedBy: string | null
@@ -359,6 +387,9 @@ function SubmissionRow({
   onReapply: () => void
   onEdit: () => void
   onDelete: () => void
+  canRelease: boolean
+  releasing: boolean
+  onRelease: () => void
 }) {
   const Icon = row.review_type === 'image' ? ImageIcon : FileText
   return (
@@ -373,7 +404,7 @@ function SubmissionRow({
           <span style={{ fontSize: '13px', fontWeight: 700, color: colors.primary }}>
             {CUSTOM_REVIEW_TYPE_LABELS[row.review_type]}
           </span>
-          <ReviewBadge meta={CUSTOM_SUBMISSION_STATUS_META[row.status]} />
+          <ReviewBadge meta={submissionStatusMeta(row)} />
           {row.reapplication_count > 0 && row.status === 'pending_verification' && (
             <span style={{ fontSize: '12px', fontWeight: 600, color: '#335A86' }}>Reapplied</span>
           )}
@@ -390,6 +421,13 @@ function SubmissionRow({
           <div style={{ fontSize: '12px', color: '#B42332', marginTop: '4px', overflowWrap: 'anywhere', lineHeight: 1.5 }}>
             Rejected {formatSubmissionMoment(row.rejected_at)}{rejectedBy ? ` by ${rejectedBy}` : ''}
             {row.rejection_reason ? <> — {row.rejection_reason}</> : null}
+          </div>
+        )}
+        {isOnHold(row) && (
+          <div style={{ fontSize: '12px', color: ON_HOLD_META.color, marginTop: '4px', lineHeight: 1.5 }}>
+            The client posted it, but Google is not showing it yet. Nothing is wrong with your review:
+            the reviewer checks Google again every {HOLD_RECHECK_DAYS} days and approves it once it shows.
+            Ask the client not to delete and repost it. {holdSummary(row)}.
           </div>
         )}
       </div>
@@ -415,6 +453,18 @@ function SubmissionRow({
         >
           View Proof
         </button>
+        {canRelease && isOnHold(row) && (
+          <button
+            type="button"
+            className="boe-btn boe-btn-primary"
+            onClick={onRelease}
+            disabled={releasing}
+            title="You can see it on Google now: send it back to the reviewers to check"
+            style={{ padding: '7px 12px', fontSize: '12px', minHeight: '44px' }}
+          >
+            {releasing ? 'Sending…' : 'It is live now'}
+          </button>
+        )}
         {canReapply && (
           <button
             type="button"
