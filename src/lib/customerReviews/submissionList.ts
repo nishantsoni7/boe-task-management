@@ -10,21 +10,25 @@
 import { formatCredits } from '../boeCredits/ledger'
 import { istDateOf } from '../istDate'
 import {
-  CUSTOM_SUBMISSION_STATUSES,
   formatSubmissionDay,
+  isOnHold,
   type CustomReviewSubmission,
   type CustomSubmissionStatus,
 } from './customSubmissions'
 
 // ─── Filters ──────────────────────────────────────────────────────────────────
 
-/** The status filter: every live review, one status, or the deleted ones (history). */
-export const SUBMISSION_STATUS_FILTERS = ['all', ...CUSTOM_SUBMISSION_STATUSES, 'deleted'] as const
+/**
+ * The status filter: every live review, one status, the reviews on hold (pending, waiting for
+ * Google), or the deleted ones (history). Pending Approval leaves the held reviews out.
+ */
+export const SUBMISSION_STATUS_FILTERS = ['all', 'pending_verification', 'on_hold', 'approved', 'rejected', 'deleted'] as const
 export type SubmissionStatusFilter = (typeof SUBMISSION_STATUS_FILTERS)[number]
 
 export const SUBMISSION_STATUS_FILTER_LABELS: Record<SubmissionStatusFilter, string> = {
   all: 'All',
   pending_verification: 'Pending Approval',
+  on_hold: 'On hold',
   approved: 'Approved',
   rejected: 'Rejected',
   deleted: 'Deleted',
@@ -167,6 +171,7 @@ export function adminDeleteDoneMessage(
 }
 
 /** The stored status as the filter bar shows it. */
-export function statusFilterOf(row: Pick<CustomReviewSubmission, 'status' | 'deleted_at'>): SubmissionStatusFilter {
-  return row.deleted_at ? 'deleted' : (row.status satisfies CustomSubmissionStatus)
+export function statusFilterOf(row: Pick<CustomReviewSubmission, 'status' | 'deleted_at' | 'hold_started_at'>): SubmissionStatusFilter {
+  if (row.deleted_at) return 'deleted'
+  return isOnHold(row) ? 'on_hold' : (row.status satisfies CustomSubmissionStatus)
 }

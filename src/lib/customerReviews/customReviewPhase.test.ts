@@ -55,8 +55,9 @@ const WORKSPACE = read('src/components/customerReviews/CustomReviewSubmissions.t
 
 describe('a submission and a reapplication notify the reviewers', () => {
   test('two notification types, added before any code can write them', () => {
-    assert.deepEqual([...REVIEW_NOTIFICATION_TYPES], ['customer_review_submitted', 'customer_review_reapplied'])
-    for (const t of REVIEW_NOTIFICATION_TYPES) {
+    // 20270930000000 added five more (approved, rejected, on hold, live again, reminder); this file added the first two.
+    assert.deepEqual(REVIEW_NOTIFICATION_TYPES.slice(0, 2), ['customer_review_submitted', 'customer_review_reapplied'])
+    for (const t of REVIEW_NOTIFICATION_TYPES.slice(0, 2)) {
       assert.ok(SQL.includes(`alter type notification_type add value if not exists '${t}';`), t)
     }
   })
@@ -99,7 +100,7 @@ describe('a submission and a reapplication notify the reviewers', () => {
   })
 
   test('they have their own feed, count and cache keys', () => {
-    assert.equal(getNotificationCategoryFilter('review'), 'type.in.(customer_review_submitted,customer_review_reapplied)')
+    assert.equal(getNotificationCategoryFilter('review'), `type.in.(${REVIEW_NOTIFICATION_TYPES.join(',')})`)
     assert.ok(resolveNotificationCategory('review').ok)
     assert.ok(NOTIFICATION_CATEGORIES.includes('review'))
     assert.deepEqual(notificationKeys.count('review'), ['notifications', 'count', 'review'])

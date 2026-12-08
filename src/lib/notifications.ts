@@ -297,9 +297,22 @@ const TASK_STRUCTURAL_OR = 'task_id.not.is.null'
 //                               reapplied — the same review, not a new one.
 //
 // entity_id carries the SUBMISSION id; the link opens it in Custom Submissions.
+//
+// On hold and notices (20270930000000):
+//   customer_review_approved    to the employee: their review was approved (+ credits).
+//   customer_review_rejected    to the employee: rejected, or an approval taken back.
+//   customer_review_on_hold     to the employee: Google is not showing it yet; next check date.
+//   customer_review_live_again  to the reviewers: the employee says a held review is live now.
+//   customer_review_reminder    to each reviewer, once a day: holds due, old holds, reviews waiting.
+//                               entity_id is null.
 export const REVIEW_NOTIFICATION_TYPES = [
   'customer_review_submitted',
   'customer_review_reapplied',
+  'customer_review_approved',
+  'customer_review_rejected',
+  'customer_review_on_hold',
+  'customer_review_live_again',
+  'customer_review_reminder',
 ] as const
 
 // Inventory (20270314000000). Written by the database in the same transaction as the booking change:

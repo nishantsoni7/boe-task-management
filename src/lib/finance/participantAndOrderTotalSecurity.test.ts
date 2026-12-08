@@ -1488,6 +1488,11 @@ describe('the applied migrations are frozen', () => {
       // transaction, then backed up and APPLIED to the live database on 8 Dec 2026 at 00:15 IST. Read back live: 63 live
       // expenses and 274,790.58 unchanged, every moved expense under its new category, the two categories retired.
       '20270929000000_expense_category_cleanup.sql',
+      // Review Workflow: On hold (Google not showing the review yet) and notices. Four hold columns and a CHECK on
+      // customer_review_custom_submissions, five notification types, the guard and trail re-created, three functions
+      // (hold, release, the daily reminder). No row changed. Rehearsed in a rolled-back transaction, then backed up and
+      // APPLIED to the live database on 8 Dec 2026.
+      '20270930000000_customer_review_on_hold_and_notices.sql',
     ])
   })
 
@@ -2155,6 +2160,8 @@ describe('the applied migrations are frozen', () => {
       '20270928000000_minop_non_sales_staff.sql',
       // Expenses: category clean-up (rename, 19 moves, two categories retired). Data only. APPLIED 8 Dec 2026 00:15 IST.
       '20270929000000_expense_category_cleanup.sql',
+      // Review Workflow: On hold + notices (hold columns, five notice types, guard/trail, three functions). APPLIED 8 Dec 2026.
+      '20270930000000_customer_review_on_hold_and_notices.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

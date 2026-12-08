@@ -38,8 +38,9 @@ const row = (over: Partial<Parameters<typeof canAdminRejectApproved>[0]> = {}) =
 })
 
 describe('the status filter', () => {
-  test('it offers every live review, each status, and the deleted ones — Pending, Approved and Rejected all visible', () => {
-    assert.deepEqual([...SUBMISSION_STATUS_FILTERS], ['all', 'pending_verification', 'approved', 'rejected', 'deleted'])
+  test('it offers every live review, each status, On hold, and the deleted ones — Pending, Approved and Rejected all visible', () => {
+    assert.deepEqual([...SUBMISSION_STATUS_FILTERS], ['all', 'pending_verification', 'on_hold', 'approved', 'rejected', 'deleted'])
+    assert.equal(SUBMISSION_STATUS_FILTER_LABELS.on_hold, 'On hold')
     assert.equal(NO_SUBMISSION_FILTERS.status, 'all')
     assert.equal(SUBMISSION_STATUS_FILTER_LABELS.pending_verification, 'Pending Approval')
     for (const f of SUBMISSION_STATUS_FILTERS) assert.ok(isSubmissionStatusFilter(f))
@@ -47,8 +48,13 @@ describe('the status filter', () => {
   })
 
   test('a deleted row is "deleted" whatever its stored status', () => {
-    assert.equal(statusFilterOf({ status: 'approved', deleted_at: '2026-10-01T00:00:00Z' }), 'deleted')
-    assert.equal(statusFilterOf({ status: 'rejected', deleted_at: null }), 'rejected')
+    assert.equal(statusFilterOf({ status: 'approved', deleted_at: '2026-10-01T00:00:00Z', hold_started_at: null }), 'deleted')
+    assert.equal(statusFilterOf({ status: 'rejected', deleted_at: null, hold_started_at: null }), 'rejected')
+  })
+
+  test('a pending review with a hold is "on_hold"; without one it stays Pending Approval', () => {
+    assert.equal(statusFilterOf({ status: 'pending_verification', deleted_at: null, hold_started_at: '2026-12-08T04:00:00Z' }), 'on_hold')
+    assert.equal(statusFilterOf({ status: 'pending_verification', deleted_at: null, hold_started_at: null }), 'pending_verification')
   })
 })
 

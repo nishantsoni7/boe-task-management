@@ -409,6 +409,11 @@ describe('the read side excludes system types too', () => {
     // senior that a PERSON sent a note naming them, and tells the salesperson what the senior answered and what the approver
     // decided, in the transaction of that person's own action. The four Incentive types only; no figure; nothing scheduled.
     const INCENTIVE_NOTIFY = '20270903000100_incentive_notifications.sql'
+    // 20270930000000, Review Workflow On hold: the same review trail trigger (on customer_review_custom_submissions, not
+    // on notifications) now also tells the EMPLOYEE that a reviewer approved, rejected or held their review, and tells
+    // reviewers that the employee says a held review is live. Its daily reminder is a service-role function the Vercel
+    // cron calls (/api/customer-reviews/reminders); nothing is scheduled in the database and no system type is written.
+    const REVIEW_ON_HOLD = '20270930000000_customer_review_on_hold_and_notices.sql'
     assertNamedSuccessors(inserters, [
       '20260833000000_task_creator_approval.sql',
       '20261016000000_notifications_link_activity_log.sql',
@@ -604,6 +609,15 @@ describe('the read side excludes system types too', () => {
       for (const type of sent) assert.ok(type.startsWith('sales_'), `${SALES_GO_LIVE} must write only Sales types, not ${type}`)
     }
     {
+      const sql = read(join(dir, REVIEW_ON_HOLD))
+      assert.match(sql, /create trigger customer_review_custom_submissions_trail\s+after insert or update of status, deleted_at, edit_count, hold_started_at, hold_check_count\s+on public\.customer_review_custom_submissions/,
+        `${REVIEW_ON_HOLD}: it fires on a person's own change to a submission`)
+      assert.equal(/create\s+(or\s+replace\s+)?trigger[\s\S]{0,200}on\s+(public\.)?notifications/i.test(sql), false)
+      assert.equal(/cron\.schedule|pg_net|http_post/i.test(sql), false, `${REVIEW_ON_HOLD}: nothing is scheduled in the database`)
+      assert.ok(sql.includes('revoke execute on function public.customer_review_send_hold_reminders() from public, anon, authenticated;'))
+      for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${REVIEW_ON_HOLD} must not write ${t}`)
+    }
+    {
       // Incentives: an AFTER trigger on the notes (not on notifications), one function, the four Incentive types only, nothing scheduled.
       const sql = read(join(dir, INCENTIVE_NOTIFY))
       assert.match(sql, /create trigger incentive_order_notes_notify\s*\n\s*after insert or update on public\.incentive_order_notes/, `${INCENTIVE_NOTIFY}: it fires on a note`)
@@ -613,7 +627,7 @@ describe('the read side excludes system types too', () => {
       assert.deepEqual([...new Set(types)].sort(), ['incentive_help_answered', 'incentive_help_requested', 'incentive_note_approved', 'incentive_note_returned'])
       for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${INCENTIVE_NOTIFY} must not write ${t}`)
     }
-    for (const f of inserters.filter(name => name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY)) {
+    for (const f of inserters.filter(name => name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD)) {
       const rpc = read(join(dir, f))
       assert.ok(rpc.includes('v_uid        uuid := auth.uid()'), `${f}: it acts as a signed-in person`)
       assert.ok(rpc.includes('transition_task_review'), `${f}: and it is that one function`)
