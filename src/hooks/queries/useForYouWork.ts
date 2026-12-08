@@ -11,6 +11,7 @@ import { readFlaggedPis, type FlaggedPi } from '@/lib/orders/flaggedPis'
 import { bundledRead } from '@/lib/modules/forYouBundle'
 import type { WaitingAnswer, WaitingPart } from '@/lib/incentive/waiting'
 import { isDashboardFunctionMissing } from '@/lib/orders/salespersonDashboard'
+import { unsentDraftsQuery, type UnsentDraftRow } from '@/lib/orders/unsentDrafts'
 import { dueRates, type DueRate, type RateRow } from '@/lib/pricing/rateReview'
 import {
   FOR_YOU_PAYMENT_SCAN_LIMIT,
@@ -24,6 +25,7 @@ import {
   operationsCard,
   paymentRequestCard,
   piApprovalCard,
+  piDraftCard,
   ratesDueCard,
   sentBackCard,
   verifyCardApplies,
@@ -121,6 +123,10 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
     .eq('status', 'submitted')
     .order('submitted_at', { ascending: true })
     .limit(FOR_YOU_READ_LIMIT) as unknown as PromiseLike<Answer>)
+
+  // The reader's own PI drafts not submitted yet (owner, 2026-12-08), oldest first: the same read as the Orders dashboard strip.
+  const piDrafts = useWorkRead<UnsentDraftRow>('pi_draft_unsent', userId, wanted('pi_draft_unsent'), () =>
+    unsentDraftsQuery(createClient(), userId!, FOR_YOU_READ_LIMIT) as unknown as PromiseLike<Answer>)
 
   const changes = useWorkRead<ChangeRequestRow>('order_change_request', userId, wanted('order_change_request'), () => createClient()
     .from('order_change_requests')
@@ -229,6 +235,15 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
       moreLabel: n => `${n} more ${n === 1 ? 'PI' : 'PIs'} waiting →`,
       failed: piApprovals.isError,
       failedLabel: 'PIs waiting for approval',
+    },
+    {
+      item: 'pi_draft_unsent',
+      cards: (piDrafts.data?.rows ?? []).map(r => piDraftCard(r)),
+      unread: unread(piDrafts.data),
+      moreHref: '/orders/drafts',
+      moreLabel: n => `${n} more ${n === 1 ? 'draft' : 'drafts'} to finish →`,
+      failed: piDrafts.isError,
+      failedLabel: 'PI drafts to finish',
     },
     {
       item: 'pi_flagged_by_operations',

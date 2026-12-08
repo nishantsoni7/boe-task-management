@@ -9873,7 +9873,8 @@ a.spd-row:hover { background: #F1EEE9; }
 @media (max-width: 899px) {
   .spd-grid { display: flex; flex-direction: column; gap: 12px; }
   .spd-col { display: contents; }
-  .spd-returned { order: 1; }
+  /* Inside the grid only: the strips above the dashboard share this class and must stay on top. */
+  .spd-grid .spd-returned { order: 1; }
   .spd-sales { order: 2; }
   .spd-chips { display: flex; order: 3; }
   .spd-list[data-area='advance'] { order: 4; }

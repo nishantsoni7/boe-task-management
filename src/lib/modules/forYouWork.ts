@@ -21,6 +21,7 @@ import { displayOrderNumber } from '@/lib/orderNumbering'
 import { draftDetailHref } from '@/lib/orders/draftsView'
 import { flaggedBrief, flaggedHref, flaggedLabel, reasonLine, type FlaggedPi } from '@/lib/orders/flaggedPis'
 import { OPERATIONS_REVIEW_ANCHOR } from '@/lib/orders/operationsHandoff'
+import { UNSENT_DRAFT_NEXT, draftAgeSeconds, draftClient, isDraftOverdue, type UnsentDraftRow } from '@/lib/orders/unsentDrafts'
 import { dueText, REVIEW_DAYS, type DueRate } from '@/lib/pricing/rateReview'
 import { timeAgo } from '@/lib/ui'
 
@@ -46,7 +47,7 @@ export const FOR_YOU_READ_LIMIT = 20
 
 export type WorkItemKey = Extract<ForYouItemKey,
   'payment_request' | 'payment_sent_back' | 'pi_waiting_approval' | 'order_change_request' | 'pi_waiting_operations' | 'pi_flagged_by_operations'
-  | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting'>
+  | 'pi_draft_unsent' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting'>
 
 export type WorkCard = {
   /** Clear all's key: the record and its version. */
@@ -185,6 +186,19 @@ export function piApprovalCard(r: PiApprovalRow): WorkCard {
     detail: [r.draft_reference, by ? `Submitted by ${by}` : null].filter(Boolean).join(' · '),
     action: 'Review',
     href: draftDetailHref(r.id),
+  }
+}
+
+/** A PI draft the reader made and has not submitted (owner, 2026-12-08). Red from the third day, like a PI returned to Sales. */
+export function piDraftCard(r: UnsentDraftRow, now = Date.now()): WorkCard {
+  return {
+    key: itemKeys.work('pi-draft', r.id, null),
+    label: `PI draft to finish · ${timeAgo(r.created_at)}`,
+    brief: draftClient(r),
+    detail: [r.draft_reference, UNSENT_DRAFT_NEXT].filter(Boolean).join(' · '),
+    action: 'Open PI draft',
+    href: draftDetailHref(r.id),
+    urgent: isDraftOverdue(draftAgeSeconds(r, now)),
   }
 }
 

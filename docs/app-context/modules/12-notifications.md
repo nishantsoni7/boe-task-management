@@ -156,6 +156,7 @@ A second delivery of rows already in `notifications`; it creates no rows, adds n
 | PI submitted, awaiting approval | `orders.approve_order` holders | Yes: Needs your decision; For you `pi_waiting_approval` (default Off) |
 | PI revision pending (V2+); Design Files / Client PO awaiting admin | approvers | Yes: Needs your decision |
 | PI returned for changes | the PI's salesperson / creator / submitter | Yes: salesperson strip + For you `pi_returned` |
+| PI draft made but not submitted (`order_submissions` `draft`) | whoever made the draft | **YES since 2026-12-08** (branch `feat/unsent-drafts-and-trail`, no SQL): "PI drafts to finish" strip on the Orders dashboards + For you `pi_draft_unsent` (Optional, on by default). ONE read for both, `unsentDraftsQuery` (`src/lib/orders/unsentDrafts.ts`): the reader's own rows under RLS, no function. No notice and no phone alert |
 | PI version awaiting Operations review | the one assigned reviewer | Queue link on /orders, Operations dashboard; For you `pi_waiting_operations` (default Off) |
 | Order change / cancellation request | admins | For you `order_change_request` (default Off); Orders "Needs your decision" (acting admin) |
 | Payment awaiting verification | `finance.approve` (+ `view_all`; HDFC also `reconcile`) | For you `payment_request` (Optional); Finance Payment Requests, Pending tab. The notice goes to role=admin only |
