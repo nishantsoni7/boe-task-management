@@ -11,6 +11,7 @@ import { CustomerReviewsLayout } from '@/components/layout/CustomerReviewsLayout
 import { ReviewSheet } from '@/components/customerReviews/ReviewSheet'
 import { ReviewBadge } from '@/components/customerReviews/ReviewPieces'
 import { StackedBarChart } from '@/components/customerReviews/ReviewCharts'
+import { ReviewMonthReport } from '@/components/customerReviews/ReviewPassbook'
 import { PhoneFilterSheet } from '@/components/ui/PhoneFilters'
 import styles from './reports.module.css'
 import { useCustomerReviews } from '@/hooks/useCustomerReviews'
@@ -141,6 +142,8 @@ export function ReportsScreen() {
             onOpen={(focus, employee, employeeName) => setOpen({ focus, employee: employee ?? null, employeeName: employeeName ?? null })}
           />
         )}
+
+        {caps.canVerify && <ReviewMonthReport supabase={supabase} />}
       </div>
 
       {open && report && (

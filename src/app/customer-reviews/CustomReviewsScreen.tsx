@@ -3,6 +3,7 @@
 import { LoadingScreen } from '@/components/ui/atoms'
 import { CustomerReviewsLayout } from '@/components/layout/CustomerReviewsLayout'
 import { CustomReviewSubmissions } from '@/components/customerReviews/CustomReviewSubmissions'
+import { ReviewPassbook } from '@/components/customerReviews/ReviewPassbook'
 import { ReviewsLeaderboardPanel } from '@/components/customerReviews/ReviewsLeaderboardPanel'
 import { SubmitControlProvider, SubmitReviewHeaderButton } from '@/components/customerReviews/CustomReviewSubmitControl'
 import { useCustomerReviews } from '@/hooks/useCustomerReviews'
@@ -44,6 +45,7 @@ function LandingScreen() {
         {profile && (
           <CustomReviewSubmissions supabase={supabase} profileId={profile.id} canSubmit={caps.canUse} />
         )}
+        {profile && <ReviewPassbook supabase={supabase} profileId={profile.id} />}
         <ReviewsLeaderboardPanel />
       </div>
     </CustomerReviewsLayout>
