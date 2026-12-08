@@ -113,6 +113,17 @@ export const FOR_YOU_ITEMS = [
     applies: a => a.orders,
   },
   {
+    // On by default (owner, 2026-12-08): a lead marked Converted makes a PI draft, and a draft left alone
+    // reaches nobody. Whoever made it is reminded until it is submitted or deleted.
+    key: 'pi_draft_unsent',
+    label: 'PI draft to finish',
+    meaning: 'A PI draft you made has not been submitted yet.',
+    audience: 'Whoever made the draft',
+    forWhom: 'for whoever made the draft',
+    defaultMode: 'optional',
+    applies: a => a.orders,
+  },
+  {
     // Always on (owner, 2026-11-11): a PI Operations cannot accept holds its Order On Hold, and it was missed
     // when it was only a notification. Whoever the answer door lets answer (my_flagged_pis) sees it until they have.
     key: 'pi_flagged_by_operations',

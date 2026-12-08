@@ -41,6 +41,7 @@ import { FlaggedPiStrip } from '@/components/orders/dashboard/FlaggedPiStrip'
 import { startDecisionRead, type EarlyDecisionRead } from '@/components/orders/dashboard/DecisionQueue'
 import { useViewAs } from '@/contexts/ViewAsContext'
 import { SalespersonDashboardView } from '@/components/orders/dashboard/SalespersonDashboardView'
+import { UnsentDraftsStrip } from '@/components/orders/dashboard/UnsentDraftsStrip'
 import { OperationsDashboardView, OperationsResponses, type OpsHandoffsState } from '@/components/orders/dashboard/OperationsDashboardView'
 import { DASHBOARD_HANDOFF_COLUMNS, ordersWithSales, type DashboardHandoff } from '@/lib/orders/operationsHandoff'
 import { handoffInfoByOrder } from '@/lib/orders/operationsCards'
@@ -327,6 +328,8 @@ export default function OrdersDashboardPage() {
         <div className="od-stack">
           {/* A PI Operations flagged waits on them: first, above everything. Draws nothing when none does. */}
           <FlaggedPiStrip supabase={supabase} viewingAs={!!viewAsUserId} reloadKey={reloadTick} />
+          {/* PI drafts they made and have not submitted (owner, 2026-12-08). Draws nothing when there is none. */}
+          <UnsentDraftsStrip supabase={supabase} userId={profile?.id ?? null} viewingAs={!!viewAsUserId} reloadKey={reloadTick} />
           {personal.kind === 'ready' ? (
             <SalespersonDashboardView data={personal.data} />
           ) : (
@@ -370,6 +373,11 @@ export default function OrdersDashboardPage() {
             ("Needs your decision" below) carries them for an approver, so no second copy there. */}
         {summary.kind === 'ready' && !approverView ? (
           <FlaggedPiStrip supabase={supabase} viewingAs={!!viewAsUserId} reloadKey={reloadTick} />
+        ) : null}
+        {/* ── PI DRAFTS TO FINISH ── the reader's own drafts not submitted yet (owner, 2026-12-08): an approver
+            who makes a PI forgets a draft as easily as anybody. Draws nothing when there is none. */}
+        {summary.kind === 'ready' ? (
+          <UnsentDraftsStrip supabase={supabase} userId={profile?.id ?? null} viewingAs={!!viewAsUserId} reloadKey={reloadTick} />
         ) : null}
         {/* ── WHAT OPERATIONS ANSWERED ── advice on changes to orders in production, for a reader who is not on the
             approver's cards (there the answers that still ask something are rows of "Clarifications from

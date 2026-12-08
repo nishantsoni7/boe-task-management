@@ -331,6 +331,14 @@ Modules launcher (`src/app/modules/page.tsx`):
        (20270611000000) is the one read; the card is urgent-styled, "Respond" opens `/orders/<id>`, where the red banner holds
        Respond and resubmit. Whoever the answer door lets answer sees it (PI creator/submitter with orders.create, or an
        active admin); it leaves when answered, accepted, replaced or cancelled. A database without the function shows nothing.
+     - A PI draft to finish (owner 2026-12-08, `pi_draft_unsent`, Optional and ON by default, people with Order
+       Management; branch `feat/unsent-drafts-and-trail`, no SQL): one card per PI draft the reader MADE and has not submitted
+       ("PI draft to finish · 2 days", the client, the reference and the next step; "Open PI draft" opens
+       `/orders/drafts/<id>`; urgent-styled from the third day). `unsentDraftsQuery` (`src/lib/orders/unsentDrafts.ts`)
+       reads `order_submissions` under the reader's own RLS (`status = 'draft'`, `created_by` = the reader, not
+       reserved for deletion, oldest first). The "PI drafts to finish" strip on the Orders dashboard (dossier 01)
+       calls the same function, so the two cannot disagree. It leaves when the PI is submitted or deleted. By
+       MAKER: a draft somebody else made for a salesperson shows for the maker, not the salesperson.
      - Four more, OFF by default, added from Control Center: Payment sent back to you (own `needs_clarification`),
        PI waiting for approval (`orders.approve_order`), Order change request (admins, because the Order page offers
        the review to an acting admin alone), PI waiting for Operations (own `awaiting` handoff, cancelled Orders dropped).
@@ -354,7 +362,7 @@ Modules launcher (`src/app/modules/page.tsx`):
     (`src/lib/modules/forYouSnooze.ts`, localStorage `boe.forYou.cleared.<userId>`; a key names the thing AND what it
     says, so a new or changed item shows at once; a timer brings everything back at `until`; an event keeps the panel
     and the strip in step). Nothing is deleted, decided or marked read.
-  - Which items show (owner 2026-10-31; `src/lib/modules/forYouCatalogue.ts`, the one list of 15 items, each with its
+  - Which items show (owner 2026-10-31; `src/lib/modules/forYouCatalogue.ts`, the one list of 19 items, each with its
     words, default and who it applies to). Control Center › For you sets each item Off, Optional or Always on through
     `set_for_you_item_mode` (active admin, database-enforced), stored in `for_you_item_settings`; no row = the default
     in the list, so a new item needs no seed. Each person turns Optional items off in Account Settings
@@ -538,7 +546,7 @@ At #327 a clean `main` has 0 failures without a database (live-DB suites SKIP; `
 into a failure). Never run two suites at once against the same linked project (shared fixtures).
 Relevant: `src/lib/auth/recoveryLink.test.ts`, `src/lib/safeReturnPath.test.ts`, `src/lib/supabase/adminClient.test.ts`,
 `src/lib/viewAs.test.ts`, `src/lib/modules/moduleOrder.test.ts`, `moduleOrderStorage.test.ts`,
-`src/lib/modules/forYouCatalogue.test.ts`, `forYouWork.test.ts`, `forYouPending.test.ts`, `src/app/modules/forYouSettings.test.ts`,
+`src/lib/modules/forYouCatalogue.test.ts`, `forYouWork.test.ts`, `src/lib/orders/unsentDrafts.test.tsx`, `forYouPending.test.ts`, `src/app/modules/forYouSettings.test.ts`,
 `src/lib/permissions/moduleParentGate.test.ts`, `moduleVisibility.test.ts`, `uiEnforcement.test.ts`,
 `src/lib/users/noStarSelect.test.ts`, `src/lib/security/usersPrivateColumns.test.ts` (live DB),
 `src/lib/navigation/*.test.ts*`, `src/components/layout/controlCenterNav.test.ts`, `boeOsDrawerInert.test.ts`,

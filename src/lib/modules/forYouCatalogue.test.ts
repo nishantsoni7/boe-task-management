@@ -88,6 +88,7 @@ describe('never wider than access', () => {
   test('each gated item follows its own access', () => {
     const cases: [ForYouItemKey, Partial<ForYouAccess>][] = [
       ['pi_returned', { orders: true }],
+      ['pi_draft_unsent', { orders: true }],
       ['machine_stopped', { admin: true }],
       ['leave_late', { admin: true }],
       ['cash_not_with_company', { seesAllCash: true }],
