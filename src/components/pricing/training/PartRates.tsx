@@ -7,13 +7,13 @@
 // "Raise several at once" (6 Dec 2026): tick several rates and type one percentage; it only fills the same typed boxes a
 // person would type by hand, so the preview and Save below are unchanged and nothing is saved until Save is pressed.
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Info, Plus, Save, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { num, shortDate } from '@/lib/pricing/training/doc'
 import { fetchFollowers, fetchPartRates, removePartRate, savePartRate, trainingKeys, type TrainingError } from '@/lib/pricing/training/api'
-import { followNow } from '@/lib/pricing/training/reprice'
+import { followNow, notInRates, type RateGap } from '@/lib/pricing/training/reprice'
 import { isDue, REVIEW_DAYS } from '@/lib/pricing/rateReview'
 import { partKey, rateBook, rateText, recipeEffect, type PartRate } from '@/lib/pricing/partRates'
 import t from './training.module.css'
@@ -45,6 +45,7 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [bulkPct, setBulkPct] = useState('')
   const [add, setAdd] = useState({ name: '', unit: 'each', rate: '' })
+  const addName = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
@@ -63,6 +64,9 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
   const changed = Object.keys(changes)
   const effect = changed.length ? recipeEffect(book, changes) : null
   const taught = followers.isSuccess && Array.isArray(followers.data) ? followers.data : null
+  // What the taught products price that this list does not hold (8 Dec 2026). Since 20270926000000 the followers read
+  // returns every submitted case with its rows, so this is arithmetic on what the page already has: no extra read.
+  const gap = taught ? notInRates(taught, rows) : null
   const reach = changed.length ? (taught ?? []).flatMap(c => { const w = followNow(c, changes); return w.changes.length ? [{ c, diff: w.after - w.before }] : [] }) : []
 
   const refresh = () => Promise.all([trainingKeys.partRates, trainingKeys.partRateHistory, ['for-you', 'work', 'pricing_rates_due']].map(queryKey => qc.invalidateQueries({ queryKey })))
@@ -97,6 +101,14 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
     return run(async () => { await savePartRate(supabase, { key: null, name: add.name.trim(), detail: '', unit: add.unit.trim() || 'each', rate }); setAdd({ name: '', unit: 'each', rate: '' }) })
   }
   const remove = (r: PartRate) => run(() => removePartRate(supabase, r.key))
+  // "Add as a rate" only FILLS the Add a rate boxes above, so the unit can be checked and the existing Add button saves it:
+  // one write path, and nothing is saved by pressing a row in the list below.
+  const prefill = (g: RateGap) => {
+    setError(''); setDone('')
+    setAdd({ name: g.name, unit: g.unit || 'each', rate: String(g.rate) })
+    addName.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    addName.current?.focus()
+  }
 
   if (rates.isError) {
     const e = rates.error as TrainingError
@@ -142,7 +154,7 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
           })}
           {may && g === 'parts' && (
             <div className={`${t.part} ${t.partAdd}`}>
-              <label className={t.field}><span className="boe-input-label">Add a rate</span><input className="boe-input" value={add.name} onChange={e => setAdd(x => ({ ...x, name: e.target.value }))} placeholder="e.g. Foam" maxLength={60} /></label>
+              <label className={t.field}><span className="boe-input-label">Add a rate</span><input ref={addName} className="boe-input" value={add.name} onChange={e => setAdd(x => ({ ...x, name: e.target.value }))} placeholder="e.g. Foam" maxLength={60} /></label>
               <label className={t.field}><span className="boe-input-label">Rate (₹)</span>
                 <span className={t.rateBox}><input className="boe-input" inputMode="decimal" value={add.rate} onChange={e => setAdd(x => ({ ...x, rate: e.target.value }))} placeholder="Rate" onKeyDown={e => { if (e.key === 'Enter') void addOne() }} /><input className={t.unitIn} list="part-units" aria-label="Unit of the new rate" value={add.unit} maxLength={20} onChange={e => setAdd(x => ({ ...x, unit: e.target.value }))} /></span></label>
               <span />
@@ -152,6 +164,50 @@ export function PartRates({ ready, may, client }: { ready: boolean; may: boolean
           )}
         </div>
       ))}
+      {gap && (gap.add.length > 0 || gap.spread.length > 0) && (
+        <div className={t.card}>
+          <div className={t.cardH}>Priced in your taught products, but not in your Rates</div>
+          <p className={t.partNote}>
+            Each figure below is a price a taught product works to on a quantity x rate row that follows no entry above, so a rate
+            rise never reaches it. Nothing here changes a price: it only shows what this list does not hold yet.
+          </p>
+          {gap.add.length > 0 && (
+            <>
+              <p className={t.partNote}><b>Add these.</b> Each is priced one way everywhere it is used, so one rate can hold it.</p>
+              {gap.add.map(g => (
+                <div key={`${g.name}|${g.rate}`} className={t.gap}>
+                  <span className={t.gapName}>
+                    <b>{g.name}</b>
+                    <small>{g.cases.length === 1 ? `Product #${g.cases[0]}` : `${g.cases.length} products: ${g.cases.map(n => `#${n}`).join(', ')}`}</small>
+                  </span>
+                  <span className={t.gapPrice}>{inr(g.rate)}{g.unit ? ` ${g.unit}` : ''}</span>
+                  {may
+                    ? <button type="button" className="boe-btn boe-btn-secondary" disabled={busy} onClick={() => prefill(g)}>Add as a rate</button>
+                    : <span />}
+                </div>
+              ))}
+            </>
+          )}
+          {gap.spread.length > 0 && (
+            <>
+              <p className={t.partNote}>
+                <b>These need your decision.</b> One name, priced several ways, so no single rate can hold it. Say what the price
+                depends on, such as the product or its size, and it can be built the way your structure rates already work.
+              </p>
+              {gap.spread.map(s => (
+                <div key={s.name} className={t.gap}>
+                  <span className={t.gapName}>
+                    <b>{s.name}</b>
+                    <small>{s.prices.length} different prices, on {s.cases.length} product{s.cases.length === 1 ? '' : 's'}</small>
+                  </span>
+                  <span className={t.gapPrice}>{inr(s.prices[0])} to {inr(s.prices[s.prices.length - 1])}</span>
+                  <span />
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
       {may && (
         <div className={t.card}>
           <div className={t.cardH}>Raise several at once</div>

@@ -221,3 +221,50 @@ describe('raising several rates at once (6 Dec 2026)', () => {
     assert.deepEqual(new Set(calls.filter(c => c.fn === 'pricing_part_rate_save').map(c => c.args.p_rate)), new Set([364, 104]))
   })
 })
+
+// Piece 2 step 2 (owner, 8 Dec 2026): the figures the taught products price that this list does not hold. The card is
+// arithmetic on the followers read the page already makes, and "Add as a rate" only fills the Add a rate boxes.
+describe('priced in the taught products, but not in Rates', () => {
+  const line = (element: string, rate: number, more: Record<string, unknown> = {}) =>
+    ({ element, kind: 'material', material: null, quantity: 1, unit: null, rate, amount: rate, reasoning: null, from_ai: false, wood_amount: null, calc: null, rate_key: null, ...more })
+  const caseOf = (case_no: number, lines: unknown[]) =>
+    ({ id: `c${case_no}`, case_no, name: 'Chair', variant: null, status: 'submitted', width_in: null, depth_in: null, height_in: null, rates_checked_at: null, updated_at: iso(1), lines })
+  const FOLLOWERS = [
+    caseOf(1, [line('Hardware', 100), line('Finish', 550)]),
+    caseOf(2, [line('Hardware', 100), line('Finish', 2000)]),
+  ]
+
+  test('one price gets an Add button; one name at several prices is shown as a question instead', async () => {
+    const { ui } = await open({ followers: FOLLOWERS })
+    assert.match(ui.text(), /Priced in your taught products, but not in your Rates/)
+    // Hardware is 100 on both products, so it can become a rate.
+    assert.match(ui.text(), /Hardware/); assert.match(ui.text(), /2 products: #1, #2/)
+    // Finish is 550 and 2,000: no Add, just the range and the question.
+    assert.match(ui.text(), /2 different prices, on 2 products/)
+    assert.match(ui.text(), /₹550 to ₹2,000/)
+    assert.match(ui.text(), /These need your decision/)
+    assert.equal(ui.all('button').filter(b => /Add as a rate/.test(b.textContent ?? '')).length, 1)
+  })
+
+  test('Add as a rate fills the Add a rate boxes and saves nothing by itself', async () => {
+    const { ui, calls } = await open({ followers: FOLLOWERS })
+    ui.click(ui.button('Add as a rate'))
+    await ui.settle()
+    assert.equal(ui.one<HTMLInputElement>('input[placeholder="e.g. Foam"]').value, 'Hardware')
+    assert.equal(field(ui, 'Unit of the new rate').value, 'each')
+    assert.equal(ui.one<HTMLInputElement>('input[placeholder="Rate"]').value, '100')
+    // Nothing is written until the existing Add button is pressed: one write path, as before.
+    assert.equal(calls.some(c => c.fn === 'pricing_part_rate_save'), false)
+  })
+
+  test('a person who may only look sees the figures but is offered no Add', async () => {
+    const { ui } = await open({ may: false, followers: FOLLOWERS })
+    assert.match(ui.text(), /Priced in your taught products, but not in your Rates/)
+    assert.equal(ui.all('button').filter(b => /Add as a rate/.test(b.textContent ?? '')).length, 0)
+  })
+
+  test('nothing is drawn when every row already follows a rate', async () => {
+    const { ui } = await open({ followers: [caseOf(3, [line('Cane weaving', 350, { rate_key: 'cane' })])] })
+    assert.doesNotMatch(ui.text(), /but not in your Rates/)
+  })
+})

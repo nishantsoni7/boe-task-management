@@ -4,7 +4,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { behindRates, changeText, followNow, keepCase, keepNote, repriceCase, repriceNote } from './reprice'
+import { behindRates, changeText, followNow, keepCase, keepNote, notInRates, repriceCase, repriceNote } from './reprice'
 import type { PartRate } from '@/lib/pricing/partRates'
 import type { CaseFull, Follower, SavedLine } from './api'
 
@@ -196,5 +196,61 @@ describe('the screens (source pins; the case page needs a router and a session t
     assert.match(page, /if \(p\.kind === 'wood'\) await saveWood\(supabase, p\.name, p\.after\)/)
     assert.match(page, /else await saveMetal\(supabase, p\.name, null, p\.after\)/)
     assert.match(page, /Old prices already taught or ordered never change\./)
+  })
+})
+
+// Piece 2 step 2 (owner, 8 Dec 2026): what the taught products price that the Rates list does not hold. The live
+// measurement behind it: 84 of 143 rows follow nothing, using 64 name-and-price pairs; "Finish" alone is priced 8 ways.
+describe('what the taught products price that Rates does not hold', () => {
+  const priced = (element: string, rate: number, more: Partial<SavedLine> = {}) =>
+    row({ element, quantity: 1, rate, amount: rate, ...more })
+
+  test('a name priced one way becomes something to add; a name priced several ways becomes a question (8 Dec 2026)', () => {
+    const g = notInRates([
+      follower({ case_no: 1, lines: [priced('Hardware', 100), priced('Finish', 550)] }),
+      follower({ case_no: 2, lines: [priced('Hardware', 100), priced('Finish', 2000)] }),
+    ], RATES_OLD)
+    // Hardware is 100 on both, so one rate can hold it. It is on two products, so it sorts first.
+    assert.deepEqual(g.add, [{ name: 'Hardware', unit: '', rate: 100, cases: [1, 2] }])
+    // Finish is 550 on one and 2,000 on the other: no single rate can hold that, so it is not offered as an Add.
+    assert.deepEqual(g.spread, [{ name: 'Finish', prices: [550, 2000], cases: [1, 2] }])
+  })
+
+  test('a figure that IS already a saved rate is left out: it is typed by hand, not missing (8 Dec 2026)', () => {
+    // Seat cushion at 350 is the entry 'cushion'; "Cane Weaving" at 350 is 'cane' under another spelling.
+    const g = notInRates([follower({ case_no: 4, lines: [priced('Seat cushion', 350), priced('Cane Weaving', 350), priced('Hardware', 100)] })], RATES_OLD)
+    assert.deepEqual(g.add.map(a => a.name), ['Hardware'])
+    assert.deepEqual(g.spread, [])
+    // Same money under a name that is NOT that rate is still missing: 350 is no "Edge banding" rate.
+    const other = notInRates([follower({ case_no: 5, lines: [priced('Edge banding', 350)] })], RATES_OLD)
+    assert.deepEqual(other.add, [{ name: 'Edge banding', unit: '', rate: 350, cases: [5] }])
+  })
+
+  test('only a quantity x rate row following nothing counts (8 Dec 2026)', () => {
+    const g = notInRates([follower({ case_no: 6, lines: [
+      priced('Cane weaving', 380, { rate_key: 'cane' }),            // already follows an entry
+      row({ element: 'Polish', amount: 900 }),                      // one typed amount: no rate to follow
+      row({ element: 'Overhead', kind: 'overhead', rate: 20, amount: 500 }), // the owner's own percentage
+      priced('Legs', 500),
+    ] })], RATES_OLD)
+    assert.deepEqual(g.add, [{ name: 'Legs', unit: '', rate: 500, cases: [6] }])
+    assert.deepEqual(g.spread, [])
+  })
+
+  test('the unit is kept, repeats are grouped, and the busiest name is first (8 Dec 2026)', () => {
+    const g = notInRates([
+      follower({ case_no: 7, lines: [priced('Back panel', 350, { unit: 'sq ft' }), priced('Weaving', 3000)] }),
+      follower({ case_no: 8, lines: [priced('Back panel', 350, { unit: 'sq ft' })] }),
+      follower({ case_no: 9, lines: [priced('back panel', 350)] }),  // the same name, typed in lower case
+    ], RATES_OLD)
+    assert.deepEqual(g.add, [
+      { name: 'Back panel', unit: 'sq ft', rate: 350, cases: [7, 8, 9] },
+      { name: 'Weaving', unit: '', rate: 3000, cases: [7] },
+    ])
+  })
+
+  test('nothing taught, or nothing unlinked, says nothing (8 Dec 2026)', () => {
+    assert.deepEqual(notInRates([], RATES_OLD), { add: [], spread: [] })
+    assert.deepEqual(notInRates([follower()], RATES_OLD), { add: [], spread: [] })
   })
 })
