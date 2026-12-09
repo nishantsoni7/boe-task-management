@@ -22,7 +22,7 @@ import {
   sha256Hex,
   type ObjectReader,
 } from '@/lib/orders/confirmedExcel'
-import { buildConfirmedPdfModel } from '@/lib/orders/confirmedPdf'
+import { buildConfirmedPdfModel, pictureNotesByItem } from '@/lib/orders/confirmedPdf'
 import { renderConfirmedPdf } from '@/lib/orders/confirmedPdfRender'
 import { ORDER_FILES_BUCKET, PI_DRAFT_ITEM_COLUMNS, type PersistedItem } from '@/lib/orders/draftsView'
 import { ORDER_PI_HANDOFF_COLUMNS, type OrderPiRow } from '@/lib/orders/orderPiHandoff'
@@ -356,7 +356,7 @@ async function generate(input: {
       service.from('order_submissions').select(WORKBOOK_COLUMNS).eq('id', submissionId).maybeSingle(),
       service.from('order_submission_items').select(PI_DRAFT_ITEM_COLUMNS)
         .eq('submission_id', submissionId).order('sort_order', { ascending: true }),
-      service.from('order_submission_item_images').select('item_id, role, position, storage_path')
+      service.from('order_submission_item_images').select('item_id, role, position, storage_path, note')
         .eq('submission_id', submissionId).order('position', { ascending: true }),
       service.from('order_product_codes')
         .select('submission_item_id, boe_sequence, source_product_code, source_item_sequence')
@@ -454,6 +454,7 @@ async function generate(input: {
     items,
     imageRows: new Set(pathByRow.keys()),
     productCodes: productCodesByItemId,
+    pictureNotes: pictureNotesByItem(images),
   })
 
   let pdf: Buffer

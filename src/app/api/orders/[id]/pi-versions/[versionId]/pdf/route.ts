@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createClient } from '@/lib/supabase/server'
 import { adminClient } from '@/lib/supabase/admin'
 import { isUuid } from '@/lib/orders/submissionPayload'
-import { buildConfirmedPdfModel } from '@/lib/orders/confirmedPdf'
+import { buildConfirmedPdfModel, pictureNotesByItem } from '@/lib/orders/confirmedPdf'
 import { renderConfirmedPdf } from '@/lib/orders/confirmedPdfRender'
 import { ORDER_FILES_BUCKET, PI_DRAFT_ITEM_COLUMNS, type PersistedItem } from '@/lib/orders/draftsView'
 import { ORDER_PI_HANDOFF_COLUMNS, type OrderPiRow } from '@/lib/orders/orderPiHandoff'
@@ -100,19 +100,21 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   let items: PersistedItem[]
   let pictureByItem: Map<string, string>
   let productCodes: ReadonlyMap<string, string>
+  let pictureNotes: Map<string, string[]>
 
   if (d.source === 'live') {
     const [{ data: piRow }, { data: itemRows }, { data: imageRows }] = await Promise.all([
       service.from('order_submissions').select(ORDER_PI_HANDOFF_COLUMNS).eq('id', submissionId).maybeSingle(),
       service.from('order_submission_items').select(PI_DRAFT_ITEM_COLUMNS)
         .eq('submission_id', submissionId).order('sort_order', { ascending: true }),
-      service.from('order_submission_item_images').select('item_id, role, position, storage_path')
+      service.from('order_submission_item_images').select('item_id, role, position, storage_path, note')
         .eq('submission_id', submissionId).order('position', { ascending: true }),
     ])
     if (!piRow) return fail(500, 'PI_UNREADABLE', 'This PI could not be read. Please try again.')
     submission = piRow as unknown as OrderPiRow
     items = (itemRows ?? []) as unknown as PersistedItem[]
     pictureByItem = new Map()
+    pictureNotes = pictureNotesByItem((imageRows ?? []) as { item_id: string; role: string; position: number; note: string | null }[])
     for (const m of (imageRows ?? []) as { item_id: string; role: string; storage_path: string }[]) {
       if (m.role === 'representative' && !pictureByItem.has(m.item_id)
           && isCanonicalPiImageKey(m.storage_path, { submissionId, itemId: m.item_id, role: 'representative' })) {
@@ -123,7 +125,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   } else {
     const src = piVersionPdfSource({ detail: d, submissionId, orderDisplayNumber: displayNumber, liveCodes })
     if (!src.ok) return fail(409, src.code, src.message)
-    ;({ submission, items, pictureByItem, productCodes } = src)
+    ;({ submission, items, pictureByItem, pictureNotes, productCodes } = src)
   }
 
   const pathByRow = new Map<number, string>()
@@ -133,7 +135,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 
   const model = buildConfirmedPdfModel({
-    orderNumber, submission, items, imageRows: new Set(pathByRow.keys()), productCodes,
+    orderNumber, submission, items, imageRows: new Set(pathByRow.keys()), productCodes, pictureNotes,
   })
 
   let pdf: Buffer
