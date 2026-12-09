@@ -1503,7 +1503,7 @@ describe('the applied migrations are frozen', () => {
       '20271002000000_quotation_trails.sql',
       // Quotations: the client backs out. One trigger function and one BEFORE DELETE trigger on order_submissions:
       // deleting a PI reopens the Confirmed quotation it was made from (Negotiating, link cleared, history row). No
-      // table, column, policy or grant changed; no existing row changes on apply. NOT applied to production yet.
+      // table, column, policy or grant changed; no existing row changes on apply. APPLIED to production 9 Dec 2026 06:14 IST.
       '20271003000000_quotation_reopens_when_pi_deleted.sql',
     ])
   })
@@ -2178,7 +2178,7 @@ describe('the applied migrations are frozen', () => {
       '20271001000000_customer_review_passbook.sql',
       // Quotations: progress trail (one read-only function). APPLIED 8 Dec 2026.
       '20271002000000_quotation_trails.sql',
-      // Quotations: a deleted PI reopens its quotation (one trigger). NOT applied to production yet.
+      // Quotations: a deleted PI reopens its quotation (one trigger). APPLIED to production 9 Dec 2026 06:14 IST.
       '20271003000000_quotation_reopens_when_pi_deleted.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been

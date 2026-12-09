@@ -21,7 +21,7 @@ Fourth and last release of "a lead marked Converted makes its PI draft". Until n
 
 **Technical**
 
-- One database trigger, `order_submissions_reopen_quotation` (migration `20271003000000_quotation_reopens_when_pi_deleted.sql`). No table, column or data changes. **Not applied to production yet**: it needs its own go-ahead.
+- One database trigger, `order_submissions_reopen_quotation` (migration `20271003000000_quotation_reopens_when_pi_deleted.sql`). No table, column or data changes. **Applied to production on 9 Dec 2026 at 06:14 IST**, before the merge, and verified there: the trigger is on, and clients cannot call its function.
 - Rehearsed on in-memory Postgres with the real migration: `supabase/tests/quotations_pglite.mjs` (178 checks pass).
 - Tests: `src/lib/quotations/backOut.test.tsx`; the success-line checks in `submissionDeletion.test.ts` and `piDeleteModal.render.test.tsx` follow the new words.
 - Not seen signed in.

@@ -763,7 +763,7 @@ Read first, in this order:
 - **Proof.** `src/lib/orders/unsentDrafts.test.tsx`: the read's filters, the ages, the For you card, the catalogue defaults, and the strip drawn from the real component.
 - **Rollback.** Revert the PR; nothing is stored.
 
-## Deleting a PI made from a quotation reopens the quotation (2026-12-09, owner, release 4 of "Converted makes the PI draft"; branch `feat/pi-draft-back-out`; migration `20271003000000_quotation_reopens_when_pi_deleted.sql`, one trigger, NOT applied to production yet)
+## Deleting a PI made from a quotation reopens the quotation (2026-12-09, owner, release 4 of "Converted makes the PI draft"; branch `feat/pi-draft-back-out`; migration `20271003000000_quotation_reopens_when_pi_deleted.sql`, one trigger, APPLIED to production 9 Dec 2026 06:14 IST)
 - **What.** A BEFORE DELETE trigger on `order_submissions` turns the Confirmed quotation the PI was made from back to Negotiating and records it in the quotation's history; any error there is a warning, never a stopped deletion (the route removes files first). The rules are in dossier 29, section 46.
 - **PI Drafts.** The delete dialog (`PiDeleteConfirmModal`, new optional `notice`) says "Made from quotation QT-…. Deleting it opens QT-… again …"; after the delete the success line adds "QT-… is open again", or, for a lead still Converted, "Where does the lead go now?" opens (dossier 28).
 - **Traps.** Every deletable status reopens the quotation, a submitted or rejected PI too. The quotation and lead are read when the dialog opens: after the delete the link is gone.
