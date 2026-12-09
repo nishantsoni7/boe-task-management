@@ -1507,7 +1507,7 @@ describe('the applied migrations are frozen', () => {
       '20271003000000_quotation_reopens_when_pi_deleted.sql',
       // Pricing > Rates step 3: data only. The owner's rates (polish armchair 600, metal finish by chair type, booth
       // sofa per seat, table tops and finish per sq ft, misc for tables) and 48 taught rows linked to them; no taught
-      // amount changes. No table, column, function, policy or grant. NOT applied to production yet.
+      // amount changes. No table, column, function, policy or grant. APPLIED to production 9 Dec 2026 09:39 IST.
       '20271004000000_pricing_rates_link_taught_rows.sql',
     ])
   })
@@ -2184,7 +2184,7 @@ describe('the applied migrations are frozen', () => {
       '20271002000000_quotation_trails.sql',
       // Quotations: a deleted PI reopens its quotation (one trigger). APPLIED to production 9 Dec 2026 06:14 IST.
       '20271003000000_quotation_reopens_when_pi_deleted.sql',
-      // Pricing > Rates step 3: the owner's rates and 48 taught rows linked (data only). NOT applied to production yet.
+      // Pricing > Rates step 3: the owner's rates and 48 taught rows linked (data only). APPLIED to production 9 Dec 2026 09:39 IST.
       '20271004000000_pricing_rates_link_taught_rows.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been

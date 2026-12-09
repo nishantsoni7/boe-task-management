@@ -21,6 +21,6 @@ Step 3 of making a rate change reach every taught product. Until now only 4 of t
 
 **Technical**
 
-- One data migration, `20271004000000_pricing_rates_link_taught_rows.sql`. No table, column or function changes. **Not applied to production yet**: it changes data, so a backup comes first, on your yes.
+- One data migration, `20271004000000_pricing_rates_link_taught_rows.sql`. No table, column or function changes. **Applied to production on 9 Dec 2026 at 09:39 IST**, after a fresh verified backup, and checked there: 48 rows linked, the 14 rates and your two changes in, no amount moved.
 - Rehearsed on the live database inside a rolled-back transaction: every self-check passed (48 rows linked, no amount moved, 14 rates added).
 - Test: `src/lib/pricing/ratesLinkStep3.test.ts`. Not seen signed in.
