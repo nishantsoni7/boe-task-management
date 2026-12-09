@@ -9,7 +9,7 @@
 // this draws it. The product's own photo is not part of it.
 
 import { useEffect, useRef, useState } from 'react'
-import { ImagePlus, Plus, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ImagePlus, Plus, X } from 'lucide-react'
 import { PI_EDIT_MAX_PICTURES, type PiEditPicture } from '@/lib/orders/piEdit'
 
 export const PICTURES_HINT = 'Show the change in pictures: sketches, reference photos, fabric swatches.'
@@ -22,7 +22,7 @@ export function fitPictures(offered: number, have: number, uploading: number): {
   return { take, left: offered - take }
 }
 
-export function PiPictureStrip({ productLabel, pictures, urls, uploading, disabled, onChange, onAdd }: {
+export function PiPictureStrip({ productLabel, pictures, urls, uploading, disabled, onChange, onAdd, onMove }: {
   /** "Product 1", for the screen reader. */
   productLabel: string
   pictures: readonly PiEditPicture[]
@@ -33,6 +33,8 @@ export function PiPictureStrip({ productLabel, pictures, urls, uploading, disabl
   disabled: boolean
   onChange: (next: PiEditPicture[]) => void
   onAdd: (files: File[]) => void
+  /** Swap the picture at `from` with its neighbour at `to`. */
+  onMove?: (from: number, to: number) => void
 }) {
   const [removed, setRemoved] = useState<{ picture: PiEditPicture; index: number } | null>(null)
   const [over, setOver] = useState(false)
@@ -77,6 +79,14 @@ export function PiPictureStrip({ productLabel, pictures, urls, uploading, disabl
                 ? <img src={urls[p.storage_path]} alt={`Customization picture ${i + 1}`} />
                 : <span className="pi-pics-wait">Loading…</span>}
               <span className="pi-pics-num" aria-hidden="true">{i + 1}</span>
+              {onMove && count > 1 && (
+                <span className="pi-pics-move">
+                  <button type="button" disabled={disabled || i === 0} aria-label={`Move customization picture ${i + 1} earlier`} title="Move earlier"
+                    onClick={() => onMove(i, i - 1)}><ChevronLeft size={15} aria-hidden="true" /></button>
+                  <button type="button" disabled={disabled || i === count - 1} aria-label={`Move customization picture ${i + 1} later`} title="Move later"
+                    onClick={() => onMove(i, i + 1)}><ChevronRight size={15} aria-hidden="true" /></button>
+                </span>
+              )}
               <button type="button" className="pi-pics-x" disabled={disabled}
                 aria-label={`Remove customization picture ${i + 1}`} title="Remove picture"
                 onClick={() => {
