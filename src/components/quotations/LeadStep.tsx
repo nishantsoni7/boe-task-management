@@ -6,15 +6,19 @@
 //
 // An administrator or the pricing desk may also put the quotation on somebody else's page ("On whose page?"): an Excel quotation the owner
 // received for a salesperson belongs to that salesperson's My quotations. The person defaults to the lead's holder.
+//
+// No lead yet (owner, 9 Dec 2026)? "New lead" adds it in this same window (NewLeadInline.tsx) and goes straight on with it. Coming back
+// from Sales' full Add lead, `initialLeadId` arrives already chosen.
 
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Search } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import type { createClient } from '@/lib/supabase/client'
-import { fetchLeadPage, type SalesLead } from '@/lib/salesLeads/api'
+import { fetchLead, fetchLeadPage, type SalesLead } from '@/lib/salesLeads/api'
 import { fetchMakers, makersKey, errorText } from '@/lib/quotations/api'
 import { formatPhone } from '@/lib/exhibitionLeads/phone'
 import { useDialogFocus } from '@/components/salesLeads/useDialogFocus'
+import { NewLeadInline } from './NewLeadInline'
 import s from './quotations.module.css'
 
 type Supabase = ReturnType<typeof createClient>
@@ -23,10 +27,14 @@ export type StartChoice = { lead: SalesLead; ownerId: string | null; alreadySent
 
 export const leadName = (l: Pick<SalesLead, 'name' | 'lead_no'>) => l.name?.trim() || `Lead ${l.lead_no}`
 
-export function LeadStep({ supabase, userId, canAssign, title, action, askSent, hint, alt, onClose, onPick }: {
+export function LeadStep({ supabase, userId, canAssign, canAddLead, initialLeadId, title, action, askSent, hint, alt, onClose, onPick }: {
   supabase: Supabase; userId: string
   /** An administrator or the pricing desk: may put the quotation on a salesperson's page. */
   canAssign: boolean
+  /** Holds Sales' Create right: may add the lead here when it is not in the list. */
+  canAddLead?: boolean
+  /** A lead to start on already chosen (the way back from Sales' Add lead). */
+  initialLeadId?: string | null
   title: string
   /** The primary button. */
   action: string
@@ -41,7 +49,9 @@ export function LeadStep({ supabase, userId, canAssign, title, action, askSent, 
 }) {
   const [typed, setTyped] = useState('')
   const [term, setTerm] = useState('')
-  const [lead, setLead] = useState<SalesLead | null>(null)
+  /** undefined = nothing chosen by hand yet: the lead from `initialLeadId`, if any, stands. */
+  const [chosen, setLead] = useState<SalesLead | null | undefined>(undefined)
+  const [adding, setAdding] = useState(false)
   const [owner, setOwner] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -53,6 +63,11 @@ export function LeadStep({ supabase, userId, canAssign, title, action, askSent, 
     queryKey: ['quotations', 'lead-pick', term], staleTime: 30_000, retry: false,
     queryFn: () => fetchLeadPage(supabase, { period: 'all', from: '', to: '', holder: '', source: '', q: term, limit: 8, offset: 0 }),
   })
+  const pre = useQuery({
+    queryKey: ['quotations', 'lead-pre', initialLeadId], enabled: !!initialLeadId, staleTime: 30_000, retry: false,
+    queryFn: () => fetchLead(supabase, initialLeadId!),
+  })
+  const lead = chosen === undefined ? (pre.data?.lead ?? null) : chosen
   const makers = useQuery({ queryKey: makersKey, queryFn: () => fetchMakers(supabase), enabled: canAssign, staleTime: 300_000, retry: false })
 
   const people = makers.data ?? []
@@ -66,10 +81,11 @@ export function LeadStep({ supabase, userId, canAssign, title, action, askSent, 
     try { await pick({ lead, ownerId: canAssign && chosenOwner !== userId ? chosenOwner : null, alreadySent: !!askSent && sent }) }
     catch (x) { setErr(errorText(x)); setBusy(false) }
   }
-  const submit = (e: React.FormEvent) => { e.preventDefault(); void go(onPick) }
+  // Enter inside the New lead fields must not start the quotation.
+  const submit = (e: React.FormEvent) => { e.preventDefault(); if (!adding) void go(onPick) }
 
   // A tap outside or Escape closes it only while nothing is chosen.
-  const holding = busy || !!lead
+  const holding = busy || !!lead || adding
   const dialogRef = useDialogFocus<HTMLFormElement>(() => { if (!holding) onClose() })
 
   return (
@@ -80,7 +96,11 @@ export function LeadStep({ supabase, userId, canAssign, title, action, askSent, 
           {hint && <div className={s.notice}>{hint}</div>}
           <p className={`${s.small} ${s.muted}`} style={{ margin: 0 }}>Every quotation starts from a lead in Sales. Choose it and the client&apos;s details come across by themselves.</p>
 
-          {!lead && (
+          {!lead && adding && (
+            <NewLeadInline supabase={supabase} typed={typed} onBack={() => setAdding(false)} onLead={l => { setAdding(false); setLead(l); setErr('') }} />
+          )}
+
+          {!lead && !adding && (
             <>
               <label className={s.search} style={{ position: 'relative' }}>
                 <Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--boe-text-muted)' }} aria-hidden />
@@ -88,7 +108,14 @@ export function LeadStep({ supabase, userId, canAssign, title, action, askSent, 
               </label>
               {found.isLoading && <div className={`${s.small} ${s.muted}`}>Loading leads…</div>}
               {found.isError && <div className={`${s.notice} ${s.noticeBad}`} role="alert">{errorText(found.error)}</div>}
-              {found.data && found.data.rows.length === 0 && <div className={`${s.small} ${s.muted}`}>{term ? 'No lead you can see matches that.' : 'No leads to show yet. Add the lead in Sales first.'}</div>}
+              {found.data && (canAddLead
+                ? (
+                  <div className={s.addLeadRow}>
+                    <span className={`${s.small} ${s.muted}`}>{found.data.rows.length === 0 ? (term ? 'No lead you can see matches that.' : 'No leads to show yet.') : 'Client not in the list?'}</span>
+                    <button type="button" className={`${s.btn} ${s.btnSm}${found.data.rows.length === 0 ? ` ${s.btnPrimary}` : ''}`} onClick={() => { setAdding(true); setErr('') }}><Plus size={14} aria-hidden /> New lead</button>
+                  </div>
+                )
+                : found.data.rows.length === 0 && <div className={`${s.small} ${s.muted}`}>{term ? 'No lead you can see matches that.' : 'No leads to show yet.'} Adding a lead needs the Create right on Sales: ask an administrator, or whoever adds leads.</div>)}
               {found.data && found.data.rows.length > 0 && (
                 <ul className={s.pickList}>
                   {found.data.rows.map(l => (
@@ -135,8 +162,8 @@ export function LeadStep({ supabase, userId, canAssign, title, action, askSent, 
         </div>
         <div className={s.cardHead} style={{ borderTop: '1px solid var(--boe-border)', borderBottom: 0, justifyContent: 'flex-end' }}>
           <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Cancel</button>
-          {alt && <button type="button" className={s.btn} disabled={busy || !lead} onClick={() => void go(alt.onPick)}>{alt.label}</button>}
-          <button type="submit" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || !lead}>{busy ? 'Starting…' : action}</button>
+          {alt && !adding && <button type="button" className={s.btn} disabled={busy || !lead} onClick={() => void go(alt.onPick)}>{alt.label}</button>}
+          {!adding && <button type="submit" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || !lead}>{busy ? 'Starting…' : action}</button>}
         </div>
       </form>
     </div>
