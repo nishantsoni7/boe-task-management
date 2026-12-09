@@ -157,6 +157,10 @@
 .tbl.ptbl .grp td.r { font-size: calc(1.6 * var(--u)); color: var(--muted); }
 .optRow .tb { opacity: .85; }
 .optRow td.r { color: var(--muted); }
+/* the print page's "Hide prices" (10 Dec 2026): Qty is the last column */
+.ptbl.noPrice tr { grid-template-columns: calc(14 * var(--u)) minmax(0, 1fr) calc(6 * var(--u)); }
+/* the ex-factory note the print page prints above the totals (10 Dec 2026) */
+.priceNote { margin: calc(1.6 * var(--u)) 0 0; padding: calc(1 * var(--u)) calc(1.6 * var(--u)); border-left: calc(.3 * var(--u)) solid var(--terra); background: var(--paper2); font-size: calc(1.4 * var(--u)); line-height: 1.5; color: var(--deep); white-space: pre-line; overflow-wrap: anywhere; }
 .subr td small.spoint { display: inline; margin: 0 0 0 calc(1.2 * var(--u)); font-size: calc(1.1 * var(--u)); letter-spacing: .04em; color: var(--muted); }
 
 /* ── the investment ── */
@@ -342,6 +346,8 @@
   .ptbl tr:not(.grp) td:nth-child(3)::before { content: 'Qty'; }
   .ptbl tr:not(.grp) td:nth-child(4)::before { content: 'Rate'; }
   .ptbl tr:not(.grp) td:nth-child(5)::before { content: 'Amount'; }
+  .ptbl.noPrice tbody tr { grid-template-columns: 64px repeat(3, minmax(0, 1fr)); }
+  .priceNote { font-size: 13px; }
   .pbody { grid-column: 1 / -1; margin-top: 2px; border-top-width: 1px !important; padding-top: 10px !important; }
   .pfacts { font-size: 13.5px; gap: 2px 18px; margin-bottom: 6px; }
   .pfacts span { gap: 0 7px; }
