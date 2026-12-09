@@ -13394,6 +13394,11 @@ label.bank-match-row { cursor: pointer; }
 .pi-zone .pi-completion-head { flex-wrap: wrap; gap: 6px 10px; padding: 18px 24px 16px; }
 .pi-completion-subtitle { font-size: 13px; color: #686D6C; }
 .pi-completion-head > .pi-chip { margin-left: auto; }
+/* Folded once complete (Phase 2, 2026-12-09): the head, one line, the sections hidden (kept mounted). */
+.pi-completion-groups[hidden] { display: none; }
+.pi-completion-fold { min-height: 32px; padding: 4px 8px; font-weight: 600; }
+.pi-completion-fold svg { transition: transform 0.16s ease; }
+.pi-completion-summary { margin: -8px 0 0; padding: 0 24px 16px; font-size: 13px; line-height: 1.5; color: #4C5352; }
 .pi-zone .pi-completion-groups > .pi-client-facts,
 .pi-zone .pi-completion .pi-form-card { padding: 18px 24px 20px; border-top-color: #ECE7E0; }
 .pi-zone .pi-section-head,

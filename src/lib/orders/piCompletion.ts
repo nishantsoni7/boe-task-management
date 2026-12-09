@@ -329,6 +329,21 @@ export function buildCompletionFacts(row: CompletionFactsRow): CompletionFact[] 
   ]
 }
 
+/**
+ * THE ONE LINE a finished PI details card folds to (Phase 2, 2026-12-09): who
+ * the client is, that the order details are complete, and what optional is still
+ * empty — so nothing is hidden without being named. Only drawn when nothing
+ * required is missing.
+ */
+export function foldedDetailsSummary(facts: readonly CompletionFact[], optionalMissing: readonly Pick<CompletionItem, 'label'>[]): string {
+  const value = (key: string) => facts.find(f => f.key === key)?.value ?? null
+  const client = [value('client_name'), value('client_city')].filter(Boolean).join(', ')
+  const optional = optionalMissing.length === 0
+    ? 'All optional details added'
+    : `Optional, not added: ${optionalMissing.map(item => item.label).join(', ')}`
+  return [client ? `Client: ${client}` : null, 'Order details complete', optional].filter(Boolean).join(' · ')
+}
+
 // ── The locked state, in words ──────────────────────────────────────────────
 
 export const PI_LOCKED_TITLE = 'Submitted — this PI is locked'

@@ -16,7 +16,7 @@
 // authority — `canEdit`, `locked` and `submit` come from the page's own answers
 // and each RPC re-derives them.
 
-import { Check, ClipboardCheck, FileText, Lock, Pencil } from 'lucide-react'
+import { Check, ChevronDown, ClipboardCheck, FileText, Lock, Pencil } from 'lucide-react'
 import { colors } from '@/lib/tokens'
 import { RequiredMark, SectionChip } from './PiFormParts'
 import {
@@ -101,13 +101,20 @@ export function PiCompletionFacts({ title, facts, editLabel, canEdit, locked, on
  *   read      anybody else: the same sections, read-only, no status
  *
  * The Submit control is NOT here: it is the last of the next steps (PiNextSteps).
+ *
+ * FOLDED (Phase 2, 2026-12-09): once nothing required is missing, the card can
+ * fold to its header and one line naming what it holds (`fold`). The sections are
+ * HIDDEN, never unmounted: they read their own data and report some of it back to
+ * the page (the order highlight), which the Submit checks use.
  */
-export function PiCompletionPanel({ mode, neededCount, groups }: {
+export function PiCompletionPanel({ mode, neededCount, groups, fold = null }: {
   mode: 'complete' | 'locked' | 'read'
   /** Items Submit still waits for, from piCompletion's requiredMissing. */
   neededCount: number
   /** The grouped sections: Client, Order details, Supporting details. */
   groups: React.ReactNode
+  /** Null where the card never folds (a reviewer, a locked PI, something still needed). */
+  fold?: { folded: boolean; summary: string; onToggle: () => void } | null
 }) {
   const locked = mode === 'locked'
   const title = locked ? COMPLETION_LOCKED_TITLE : COMPLETION_TITLE
@@ -129,9 +136,16 @@ export function PiCompletionPanel({ mode, neededCount, groups }: {
         {mode === 'complete' && (neededCount > 0
           ? <SectionChip tone="amber">{neededCount} needed to submit</SectionChip>
           : <SectionChip tone="green">Ready to submit</SectionChip>)}
+        {fold && (
+          <button type="button" className="boe-btn boe-btn-text pi-completion-fold" aria-expanded={!fold.folded} aria-controls="pi-complete-groups" onClick={fold.onToggle}>
+            {fold.folded ? 'Show details' : 'Hide details'}
+            <ChevronDown size={15} aria-hidden="true" style={{ transform: fold.folded ? undefined : 'rotate(180deg)' }} />
+          </button>
+        )}
       </div>
+      {fold?.folded && <p className="pi-completion-summary">{fold.summary}</p>}
 
-      <div className="pi-completion-groups">{groups}</div>
+      <div id="pi-complete-groups" className="pi-completion-groups" hidden={fold?.folded ?? false}>{groups}</div>
     </section>
   )
 }
