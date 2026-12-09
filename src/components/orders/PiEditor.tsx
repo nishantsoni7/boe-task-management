@@ -22,6 +22,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
+import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { FileSpreadsheet, ImagePlus, Paperclip, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { askBeforeLeaving } from '@/lib/navigation/leaveGuard'
@@ -114,7 +115,7 @@ function Section({ id, title, summary, children, aside }: {
 }
 
 export function PiEditor({
-  supabase, mode, submissionId, orderId, orderNumber = null, backHref, context, onDone, attachments,
+  supabase, mode, submissionId, orderId, orderNumber = null, backHref, context, onDone, attachments, preloaded = null,
 }: {
   supabase: SupabaseClient
   mode: Mode
@@ -145,9 +146,12 @@ export function PiEditor({
     /** Why the upload doors are closed, when they are. */
     note: string | null
   }
+  /** The PI as the page already read it (loadPiContentAsViewer), so the form draws at once instead of reading it again. */
+  preloaded?: PiContent | null
 }) {
-  const [current, setCurrent] = useState<PiContent | null>(null)
-  const [state, setState] = useState<PiEditState | null>(null)
+  const [first] = useState(() => (preloaded ? initialEditState(preloaded) : null))
+  const [current, setCurrent] = useState<PiContent | null>(preloaded)
+  const [state, setState] = useState<PiEditState | null>(first)
   const [reason, setReason] = useState('')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [busy, setBusy] = useState<null | 'save' | 'submit' | 'photo'>(null)
@@ -157,7 +161,7 @@ export function PiEditor({
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
   const [reviewing, setReviewing] = useState(false)
   // What was last saved (or loaded), to tell unsaved edits from saved ones.
-  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null)
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(first ? JSON.stringify({ edit: first, reason: '' }) : null)
   // The PI's Fabric & Finish sheet (20270431000000). When it carries figures,
   // the Fabric cost and Packing cost lines follow it — in this preview and on
   // the server, which reads the same rows and prices with the same function.
@@ -166,31 +170,36 @@ export function PiEditor({
   useEffect(() => {
     let live = true
     void (async () => {
-      const content = await loadPiContentAsViewer(supabase, submissionId)
+      const content = preloaded ?? await loadPiContentAsViewer(supabase, submissionId)
       if (!live) return
       if (!content) { setLoadError('This PI could not be opened for editing. Reload the page and try again.'); return }
-      const initial = initialEditState(content)
-      setCurrent(content)
-      setState(initial)
-      setSavedSnapshot(JSON.stringify({ edit: initial, reason: '' }))
-      const sheet = await supabase.rpc('order_submission_fabric_finish_read', { p_submission_id: submissionId })
-      if (live) setSheetLines(sheet.error ? [] : (parseFabricFinishData(sheet.data)?.lines ?? []))
-      if (mode === 'propose' && orderId) {
-        const { data } = await supabase.from('order_pi_edit_drafts')
-          .select('edit, reason, updated_at').eq('order_id', orderId).maybeSingle()
-        if (live && data) setResumable({ edit: data.edit as PiEditState, reason: data.reason ?? '', at: data.updated_at })
+      if (!preloaded) {
+        const initial = initialEditState(content)
+        setCurrent(content)
+        setState(initial)
+        setSavedSnapshot(JSON.stringify({ edit: initial, reason: '' }))
       }
-      // Signed links for the pictures already on the PI (private bucket).
+      // The sheet, a resumable edit and the picture links do not depend on each other: asked together, not one after another.
       const paths = content.images.filter(i => i.role === 'representative').map(i => i.storage_path)
-      if (paths.length > 0) {
-        const { data: signed } = await supabase.storage.from('order-files').createSignedUrls(paths, 600)
-        if (live && signed) {
-          setPhotoUrls(Object.fromEntries(signed.filter(s => s.signedUrl && s.path).map(s => [s.path as string, s.signedUrl as string])))
-        }
-      }
+      await Promise.all([
+        supabase.rpc('order_submission_fabric_finish_read', { p_submission_id: submissionId }).then(sheet => {
+          if (live) setSheetLines(sheet.error ? [] : (parseFabricFinishData(sheet.data)?.lines ?? []))
+        }),
+        mode === 'propose' && orderId
+          ? supabase.from('order_pi_edit_drafts').select('edit, reason, updated_at').eq('order_id', orderId).maybeSingle().then(({ data }) => {
+            if (live && data) setResumable({ edit: data.edit as PiEditState, reason: data.reason ?? '', at: data.updated_at })
+          })
+          : null,
+        // Signed links for the pictures already on the PI (private bucket).
+        paths.length > 0
+          ? supabase.storage.from('order-files').createSignedUrls(paths, 600).then(({ data: signed }) => {
+            if (live && signed) setPhotoUrls(Object.fromEntries(signed.filter(s => s.signedUrl && s.path).map(s => [s.path as string, s.signedUrl as string])))
+          })
+          : null,
+      ])
     })()
     return () => { live = false }
-  }, [supabase, submissionId, orderId, mode])
+  }, [supabase, submissionId, orderId, mode, preloaded])
 
   // A resumed edit can carry photos uploaded in an earlier session: sign them
   // too, so the preview shows what will be submitted rather than "No photo".
@@ -248,6 +257,7 @@ export function PiEditor({
   // first (the app's existing pattern: permissions pages, DiscardGuard).
   const dirty = !!state && savedSnapshot !== null && JSON.stringify({ edit: state, reason }) !== savedSnapshot
   const dirtyRef = useRef(false)
+  const router = useRouter()
   useEffect(() => { dirtyRef.current = dirty && busy !== 'submit' }, [dirty, busy])
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -323,7 +333,8 @@ export function PiEditor({
       return
     }
     dirtyRef.current = false
-    window.location.assign(href)
+    // Within the app, not a full reload: the record page goes to the section itself once it has drawn.
+    router.push(href)
   }
 
   const reasonRequired = mode === 'propose'

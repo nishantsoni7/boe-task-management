@@ -288,10 +288,16 @@ describe('the detail page renders only what it fetched', () => {
 
   test('the query string decides a message and nothing else', () => {
     const reads = [...source.matchAll(/searchParams\.get\('([^']+)'\)/g)].map(m => m[1])
-    assert.deepEqual(reads, ['saved'], 'the only query parameter read is the success flag')
+    // 9 Dec 2026: "Make PI draft" on a lead says which quotation made it and how many pictures were left off.
+    assert.deepEqual(reads, ['saved', 'made', 'extras'], 'the query parameters read are the three message flags')
     assert.ok(source.includes("const justSaved = searchParams.get('saved') === '1'"))
     assert.ok(source.includes('{justSaved && <PiSavedStrip />}'),
       'and it gates one confirmation strip, not any data')
+    assert.ok(source.includes("const madeNotice = draftMadeNotice(searchParams.get('made'), searchParams.get('extras'))"))
+    assert.ok(source.includes('{madeNotice && <PiSavedStrip text={madeNotice.made} />}'), 'made and extras only word a strip')
+    // Edit PI's outcome is one of five known words, each a fixed sentence.
+    assert.ok(source.includes('const editOutcome = readEditPiOutcome(searchParams.get(EDIT_PI_OUTCOME_PARAM))'))
+    assert.ok(source.includes('{editOutcome && <PiSavedStrip text={EDIT_PI_OUTCOME_NOTICE[editOutcome]} />}'))
   })
 
   test('no preview or workbook state can reach this screen', () => {

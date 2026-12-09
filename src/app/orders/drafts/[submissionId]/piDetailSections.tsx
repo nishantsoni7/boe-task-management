@@ -2057,18 +2057,21 @@ export function PiStoredCopyNote() {
 
 // ── The transient save confirmation ───────────────────────────────────────────
 
-/** Shown once, after a save, and never load-bearing. */
-export function PiSavedStrip() {
+/**
+ * Shown once, after a save, and never load-bearing. Also says what brought you here: a PI made from a quotation, or an edit
+ * saved (9 Dec 2026). `tone="note"` is a thing to know that is not a failure, such as pictures left off.
+ */
+export function PiSavedStrip({ text = 'Draft saved. This is the copy the server verified and stored.', tone = 'done' }: { text?: string; tone?: 'done' | 'note' }) {
+  const note = tone === 'note'
+  const Icon = note ? AlertTriangle : CheckCircle2
   return (
-    <div style={{
+    <div role="status" style={{
       display: 'flex', gap: '9px', alignItems: 'center',
       padding: '9px 14px', borderRadius: '8px',
-      background: colors.greenTint, border: '1px solid rgba(39,98,71,0.35)',
+      background: note ? colors.amberTint : colors.greenTint, border: `1px solid ${note ? 'rgba(128,91,13,0.35)' : 'rgba(39,98,71,0.35)'}`,
     }}>
-      <CheckCircle2 size={15} strokeWidth={1.9} color={colors.green} style={{ flexShrink: 0 }} />
-      <span style={{ fontSize: '12px', color: colors.primary }}>
-        Draft saved. This is the copy the server verified and stored.
-      </span>
+      <Icon size={15} strokeWidth={1.9} color={note ? colors.amber : colors.green} style={{ flexShrink: 0 }} />
+      <span style={{ fontSize: '13px', color: colors.primary }}>{text}</span>
     </div>
   )
 }

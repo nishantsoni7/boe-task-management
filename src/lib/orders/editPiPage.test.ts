@@ -70,3 +70,23 @@ describe('an approver\'s own revision', () => {
     assert.doesNotMatch(EDIT_PI_OUTCOME_NOTICE.in_force, /Admin approval/)
   })
 })
+
+describe('Edit PI on a PI draft: opening and coming back (owner, 9 Dec 2026)', () => {
+  const page = readFileSync('src/app/orders/drafts/[submissionId]/edit-pi/page.tsx', 'utf8')
+  const editor = readFileSync('src/components/orders/PiEditor.tsx', 'utf8')
+  test('the PI is read once, beside the access checks, and handed to the form', () => {
+    assert.ok(page.includes('loadPiContentAsViewer(supabase, submissionId),\n      ])') || page.includes('loadPiContentAsViewer(supabase, submissionId),\r\n      ])'))
+    assert.ok(page.includes('preloaded={ready.content}'))
+    assert.ok(editor.includes('const content = preloaded ?? await loadPiContentAsViewer(supabase, submissionId)'), 'the form reads it only when it was not handed it')
+  })
+  test('a failed read says so and offers Try again; only an absent PI is "not found"', () => {
+    assert.ok(page.includes("if (subRes.error || (canEdit.error && canAdmin.error)) { setAccess({ kind: 'failed' }); return }"))
+    assert.ok(page.includes("if (!draft) { setAccess({ kind: 'missing' }); return }"))
+    assert.ok(page.includes('The PI could not be loaded. Check your connection and try again.'))
+  })
+  test('it returns with its outcome, replacing itself so Back does not reopen it; Upload files moves within the app', () => {
+    assert.ok(page.includes('onDone={outcome => router.replace(editPiReturnHref(draftHref, outcome))}'))
+    assert.ok(readFileSync('src/app/orders/[id]/edit-pi/page.tsx', 'utf8').includes('router.replace(editPiReturnHref(orderHref, outcome))'))
+    assert.ok(!editor.includes('window.location.assign'), 'no full reload out of the editor')
+  })
+})

@@ -65,9 +65,8 @@ export async function piWorkbookFor(s: Supabase, q: Quotation): Promise<{ bytes:
   return { bytes, extrasLeftOut }
 }
 
-/** What to tell the person when some of the client's extra pictures did not go on the PI. */
-export const extrasLeftOutText = (n: number) =>
-  `${n} of the client's extra picture${n === 1 ? ' was' : 's were'} left off the PI, to keep it under the 10 MB upload limit (or could not be loaded). They stay on the quotation.`
+// The wording lives with the PI draft page, which says it on arrival.
+export { extrasLeftOutText } from '@/lib/orders/draftsView'
 
 export async function makePiDraft(s: Supabase, q: Quotation, onStage: (stage: PiStage) => void): Promise<PiDraftResult> {
   onStage('pictures')

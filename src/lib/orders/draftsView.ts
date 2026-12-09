@@ -696,6 +696,28 @@ export function draftSavedHref(submissionId: string): string {
 }
 
 /**
+ * Where "Make PI draft" on a lead goes (owner, 9 Dec 2026): the new draft, told which quotation made it and how many of the
+ * client's extra pictures were left off. Like `saved`, both are MESSAGES only: the page shows a line, nothing else reads them.
+ */
+export function draftMadeHref(submissionId: string, quoteNo: string, extrasLeftOut: number): string {
+  const q = new URLSearchParams({ made: quoteNo })
+  if (extrasLeftOut > 0) q.set('extras', String(extrasLeftOut))
+  return `${draftDetailHref(submissionId)}?${q}`
+}
+
+/** The arrival lines draftMadeHref asks for, or null. A quotation number is at most 40 characters, else it is ignored. */
+export function draftMadeNotice(made: string | null, extras: string | null): { made: string; extrasNote: string | null } | null {
+  const quote = (made ?? '').trim()
+  if (!quote || quote.length > 40) return null
+  const n = Number(extras)
+  return { made: `PI draft made from ${quote}. Check it, then follow the next steps.`, extrasNote: Number.isInteger(n) && n > 0 ? extrasLeftOutText(n) : null }
+}
+
+/** What to tell the person when some of the client's extra pictures did not go on the PI. */
+export const extrasLeftOutText = (n: number) =>
+  `${n} of the client's extra picture${n === 1 ? ' was' : 's were'} left off the PI, to keep it under the 10 MB upload limit (or could not be loaded). They stay on the quotation.`
+
+/**
  * One list row, from the submission and the number of product lines stored
  * against it.
  *

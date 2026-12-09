@@ -360,3 +360,7 @@ Connecting the number: `src/app/admin/control-center/whatsapp-connection/page.ts
 ## 12. Recheck before changing
 
 Read the LATEST definition of each function (`grep -ln "function public.<name>" supabase/migrations/*`). `supabase migration list --linked` for the apply state. Run `src/lib/salesLeads/*.test.ts`, `src/components/salesLeads/salesLeads.test.tsx`, both PGlite suites and `npm run permissions:check`.
+
+## Make PI draft shows its steps (2026-12-09, owner, phase 1 of the lead-to-PI review; branch `feat/pi-smooth-handoffs`; no SQL)
+- `ConvertDialog` takes `steps`: while it runs, an ordered list replaces the checks and the explanation, each finished step ticked, the current one turning. `ConvertLead.go()` is guarded by a ref, so a second press in the same instant does nothing.
+- On success a PI made here opens `draftMadeHref(id, quote_no, extrasLeftOut)`: the PI page says what made it and any left-off pictures. A failed `quotation_link_pi` still stops on the pop-up (the quotation could otherwise make a second PI). `extrasLeftOutText` moved to `draftsView.ts` (re-exported from `toPiDraft.ts`).
