@@ -28,7 +28,7 @@ import {
   fetchSuggestionSettings, suggestionsKey, fetchPaymentDetails, deleteCheckKey, fetchDeleteCheck,
 } from '@/lib/quotations/api'
 import {
-  DIMENSION_UNITS, MAX_CHOICES, SUPPLY_STATES, choiceCounts, choiceLabel, computeTotals, copyChoiceTo, costingSums, formatDateIN, gstModeForState, validUntil,
+  DIMENSION_UNITS, MAX_CHOICES, SUPPLY_STATES, choiceCounts, choiceLabel, computeTotals, copyChoiceTo, costingSums, formatDateIN, gstModeForState, moveLineToArea, validUntil,
   type ChoiceKey, type QuoteArea, type QuoteLine,
 } from '@/lib/quotations/math'
 import { CLOSING, DEFAULT_CLIENT_NOTE, EXPECTATIONS, EXPECTATIONS_TITLE, TERMS } from '@/lib/quotations/terms'
@@ -42,7 +42,7 @@ import { VersionsCard } from './VersionsCard'
 import { RequestCard } from './RequestCard'
 import { DeleteQuotationDialog } from './DeleteQuotationDialog'
 import { ProductRow } from './ProductLine'
-import { useRowActions } from './rowActions'
+import { NEW_AREA, useRowActions } from './rowActions'
 import { CopyChoiceDialog } from './ChoicesPanel'
 import { CostingPage } from './CostingPage'
 import { effectiveLeadTime } from './LeadTime'
@@ -352,9 +352,14 @@ export default function BuilderScreen() {
     setLines(p => { const i = p.findIndex(x => x.key === key); if (i < 0) return p; const n = [...p]; n.splice(i + 1, 0, { ...p[i], key: newKey() }); return n })
     touch()
   }
+  const moveToArea = (key: string, target: string) => {
+    let areaKey: string | null = target || null
+    if (target === NEW_AREA) { areaKey = newKey(); const k = areaKey; setAreas(p => [...p, { key: k, name: `Area ${p.length + 1}`, style: '', multiplier: 1, unit_label: 'rooms' }]) }
+    setLines(p => moveLineToArea(p, key, areaKey)); touch()
+  }
   const openChoices = (key: string, open: boolean) => setChOpen(p => { const n = new Set(p); if (open) n.add(key); else n.delete(key); return n })
   const rowActions = useRowActions({
-    change: updLine, upload, improve: setStudioFor, view: setViewing, remove: removeLine, move: moveLine, duplicate: duplicateLine,
+    change: updLine, upload, improve: setStudioFor, view: setViewing, remove: removeLine, move: moveLine, duplicate: duplicateLine, moveToArea,
     choicesOpen: openChoices, copyChoice: (key, choice) => setCopying({ from: key, key: choice }), teach: (key, note) => setTeachFor({ key, note }), editTaught: (key, caseId) => setTeachFor({ key, note: '', caseId }),
   })
   const uploadSwatch = useCallback((f: File) => (profile ? uploadPicture(supabase, profile.id, f) : Promise.reject(new Error('Sign in again to add a picture'))), [supabase, profile])
@@ -560,7 +565,7 @@ export default function BuilderScreen() {
                     </div>
                   ) : null}
                   {g.lines.map((l, li) => (
-                    <ProductRow key={l.key} l={l} n={lineNo.get(l.key) ?? li + 1} area={g.area} unit={unit} editable={editable} qty={totals.lineQty[l.key] ?? 0} total={totals.lineTotal[l.key] ?? 0}
+                    <ProductRow key={l.key} l={l} n={lineNo.get(l.key) ?? li + 1} area={g.area} areas={areas} unit={unit} editable={editable} qty={totals.lineQty[l.key] ?? 0} total={totals.lineTotal[l.key] ?? 0}
                       first={li === 0} last={li === g.lines.length - 1} url={picSrc} actions={rowActions} onUploadSwatch={uploadSwatch}
                       choicesOpen={chOpen.has(l.key)} canCopyChoice={editable && lines.length > 1} canTeach={mayTeach && editable}
                       hint={suggestOn ? hintFor.get(l.name.trim()) : undefined} model={suggestOn ? modelFor.get(l.key) : null} taught={suggestOn ? taught : undefined}

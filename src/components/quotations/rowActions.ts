@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { ChoiceKey, QuoteLine } from '@/lib/quotations/math'
 
+/** The Area picker's value for "New area…". */
+export const NEW_AREA = '__new'
+
 /** What a product row can ask the builder to do; the builder is told which product by its key. */
 export type RowActions = {
   change: (key: string, patch: Partial<QuoteLine>) => void
@@ -10,6 +13,8 @@ export type RowActions = {
   remove: (key: string) => void
   move: (key: string, dir: -1 | 1) => void
   duplicate: (key: string) => void
+  /** Into another area: an area's key, '' for not in an area, NEW_AREA for a new one. */
+  moveToArea: (key: string, target: string) => void
   choicesOpen: (key: string, open: boolean) => void
   copyChoice: (key: string, choice: ChoiceKey) => void
   teach: (key: string, note: string) => void
@@ -32,6 +37,7 @@ export function useRowActions(actions: RowActions): RowActions {
     remove: key => live.current.remove(key),
     move: (key, dir) => live.current.move(key, dir),
     duplicate: key => live.current.duplicate(key),
+    moveToArea: (key, target) => live.current.moveToArea(key, target),
     choicesOpen: (key, open) => live.current.choicesOpen(key, open),
     copyChoice: (key, choice) => live.current.copyChoice(key, choice),
     teach: (key, note) => live.current.teach(key, note),

@@ -15,7 +15,7 @@ import { withUsedTag } from '@/lib/pricing/echo'
 import { Pic } from './Pic'
 import { ChoicesPanel, ChoicesSummary } from './ChoicesPanel'
 import { copyPicture, forgetPicture, pointAtPicture, useCopiedPicture, type PictureTarget } from './pictureClipboard'
-import type { RowActions } from './rowActions'
+import { NEW_AREA, type RowActions } from './rowActions'
 import s from './quotations.module.css'
 
 /**
@@ -33,7 +33,7 @@ export const REF_LABEL: Record<LineRef['kind'], string> = { swatch: 'Swatch', dr
 /** 13500 → "13,500" (Indian grouping); the box shows the plain digits while it is being typed in. */
 const grouped = (n: number | null) => (n === null ? '' : n.toLocaleString('en-IN'))
 
-export function LineRow({ l, n, area, unit, editable, qty, total, first, last, url, choicesOpen, onChoicesOpen, onCopyChoice, onChange, onUpload, onUploadSwatch, onImprove, onView, hint, model, feedbackCtx, taught, onTeach, onEditTaught, onRemove, onMove, onDuplicate }: {
+export function LineRow({ l, n, area, unit, editable, qty, total, first, last, url, choicesOpen, onChoicesOpen, onCopyChoice, onChange, onUpload, onUploadSwatch, onImprove, onView, hint, model, feedbackCtx, taught, onTeach, onEditTaught, onRemove, onMove, onDuplicate, areas, onMoveToArea }: {
   l: QuoteLine; n: number; area: QuoteArea | null; unit: DimensionUnit; editable: boolean; qty: number; total: number; first: boolean; last: boolean
   url: (p: string) => string
   /** Whether the Client choices are open; the builder holds it, so its Client choices bar can open or close them all (25 Nov 2026). */
@@ -51,6 +51,8 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
   /** "Edit" on the Taught price: opens the picked case in the same panel (6 Dec 2026); for the same people as Teach. */
   onEditTaught?: (caseId: string) => void
   onRemove: () => void; onMove: (d: -1 | 1) => void; onDuplicate: () => void
+  /** The quotation's areas, for the Area picker (owner, 9 Dec 2026); shown only when there is at least one area and a handler. */
+  areas?: readonly QuoteArea[]; onMoveToArea?: (target: string) => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [noteOpen, setNoteOpen] = useState(false)
@@ -197,6 +199,13 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
         </button>
         {editable && (
           <div className={s.plTools} role="group" aria-label="Product tools">
+            {onMoveToArea && areas && areas.length > 0 && (
+              <select aria-label="Area" title="Move to another area" className={s.plAreaSel} value={area?.key ?? ''} onChange={e => onMoveToArea(e.target.value)}>
+                {areas.map((a, i) => <option key={a.key} value={a.key}>{a.name.trim() || `Area ${i + 1}`}</option>)}
+                <option value="">Not in an area</option>
+                <option value={NEW_AREA}>New area…</option>
+              </select>
+            )}
             <button className={s.iconBtn} onClick={() => onMove(-1)} disabled={first} aria-label="Move up" title="Move up"><ArrowUp size={16} /></button>
             <button className={s.iconBtn} onClick={() => onMove(1)} disabled={last} aria-label="Move down" title="Move down"><ArrowDown size={16} /></button>
             <button className={s.iconBtn} onClick={onDuplicate} aria-label="Duplicate" title="Duplicate"><Copy size={16} /></button>
@@ -221,7 +230,7 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
 }
 
 type LineRowProps = Parameters<typeof LineRow>[0]
-type RowProps = Omit<LineRowProps, 'onChange' | 'onUpload' | 'onImprove' | 'onView' | 'onRemove' | 'onMove' | 'onDuplicate' | 'onChoicesOpen' | 'onCopyChoice' | 'onTeach' | 'onEditTaught'>
+type RowProps = Omit<LineRowProps, 'onChange' | 'onUpload' | 'onImprove' | 'onView' | 'onRemove' | 'onMove' | 'onDuplicate' | 'onMoveToArea' | 'onChoicesOpen' | 'onCopyChoice' | 'onTeach' | 'onEditTaught'>
   & { actions: RowActions; canCopyChoice: boolean; canTeach: boolean }
 // The builder rebuilds these three on every keystroke with the same values (a new price suggestion object, a new feedback object,
 // a new hint), so they are compared by what they hold; every other prop by identity.
@@ -246,6 +255,7 @@ function Row({ actions, canCopyChoice, canTeach, ...rest }: RowProps) {
     onRemove: () => actions.remove(key),
     onMove: (dir: -1 | 1) => actions.move(key, dir),
     onDuplicate: () => actions.duplicate(key),
+    onMoveToArea: (target: string) => actions.moveToArea(key, target),
     onChoicesOpen: (open: boolean) => actions.choicesOpen(key, open),
     // Copy to… only where there is another product, Teach only for people who may teach: undefined hides the button, as before.
     onCopyChoice: canCopyChoice ? (choice: ChoiceKey) => actions.copyChoice(key, choice) : undefined,

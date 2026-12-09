@@ -109,6 +109,13 @@ export function choiceNamed(c: LineChoices | undefined, name: string): ChoiceKey
   return choiceKeys(c).find(k => choiceLabel(k, c![k]).toLowerCase() === want)
 }
 
+/** Moves one product into another area (null = not in an area), at the bottom of it. Owner, 9 Dec 2026. */
+export function moveLineToArea(lines: readonly QuoteLine[], key: string, areaKey: string | null): QuoteLine[] {
+  const line = lines.find(l => l.key === key)
+  if (!line || line.area_key === areaKey) return [...lines]
+  return [...lines.filter(l => l.key !== key), { ...line, area_key: areaKey }]
+}
+
 /**
  * "Copy to…" (owner, 25 Nov 2026, for a PI of 50 products): one product's choice goes to each picked product, the whole of it (photo, name,
  * code, note, confirmed). A product that has a choice of the same name gets it replaced; a product already holding MAX_CHOICES is left out.

@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { computeTotals, gstModeForState, lineQty, sizeInInches, validUntil, whatsappLink, type QuoteArea, type QuoteLine } from './math'
+import { computeTotals, gstModeForState, lineQty, moveLineToArea, sizeInInches, validUntil, whatsappLink, type QuoteArea, type QuoteLine } from './math'
 
 const areas: QuoteArea[] = [
   { key: 'a', name: 'Corporate room', style: 'Contemporary', multiplier: 18, unit_label: 'rooms' },
@@ -95,5 +95,16 @@ describe('small rules', () => {
   test('valid until counts days from the issue date', () => {
     assert.equal(validUntil('2026-11-12', 7), '2026-11-19')
     assert.equal(validUntil('2026-12-28', 7), '2027-01-04')
+  })
+})
+
+describe('moving a product to another area', () => {
+  test('goes to the bottom of the new area, or out of every area', () => {
+    const lines = [L({ key: '1', area_key: 'a' }), L({ key: '2', area_key: 'b' }), L({ key: '3', area_key: 'a' })]
+    const moved = moveLineToArea(lines, '1', 'b')
+    assert.deepEqual(moved.map(l => `${l.key}${l.area_key}`), ['2b', '3a', '1b'])
+    assert.equal(moveLineToArea(lines, '3', null).at(-1)?.area_key, null)
+    assert.deepEqual(moveLineToArea(lines, '1', 'a'), lines, 'same area changes nothing')
+    assert.equal(lines[0].area_key, 'a', 'the old list is left as it was')
   })
 })

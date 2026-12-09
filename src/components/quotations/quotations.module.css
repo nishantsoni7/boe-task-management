@@ -252,6 +252,7 @@ textarea.t3 { min-height: 86px; }
 .plPieces { text-align: right; }
 .plTools { display: flex; justify-content: flex-start; margin-left: -6px; }
 .plTools .iconBtn { width: 24px; height: 24px; }
+.plAreaSel { height: 26px; max-width: 160px; margin-right: 6px; padding: 0 6px; border: 1px solid var(--boe-border); border-radius: 6px; background: var(--boe-surface); font: 12.5px var(--boe-font-body); color: var(--boe-text-strong); }
 .optLab { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--boe-text-strong); cursor: pointer; }
 .optLab input { accent-color: var(--boe-brand); width: 16px; height: 16px; }
 
@@ -354,6 +355,7 @@ textarea.t3 { min-height: 86px; }
   .qtyBox, .rupeeBox { height: 44px; }
   .qtyIn, .rupeeIn, .qtySel { font-size: 16px; }
   .plTools .iconBtn { width: 44px; height: 44px; }
+  .plAreaSel { height: 44px; }
   .statusBar { padding: 10px 12px; }
   .desktopOnly { display: none; }
   .mobileOnly { display: block; }
