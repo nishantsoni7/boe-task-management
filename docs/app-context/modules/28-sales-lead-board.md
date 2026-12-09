@@ -371,3 +371,12 @@ Read the LATEST definition of each function (`grep -ln "function public.<name>" 
 - **One picture wave.** `loadPictures` downloads the main pictures and the extras in one `Promise.all`; a missing main picture still throws, a missing extra is still left out.
 - **Measured before.** QT-N-01031, 4 lines: 5.25 s from Negotiating to linked (2.1 s pictures and workbook, 0.85 s create and upload, 1.4 s server read, 0.36 s server pictures, 0.44 s link). Read `quotation_events`, `order_submissions`, `storage.objects` and `order_submission_activity` for the next PI to compare.
 - **Tests.** `convertDialog.dom.test.tsx` ("Make PI draft, faster"), `builderPolish.test.tsx` (the status wiring).
+
+## Make PI draft runs on the server (2026-12-09, owner: "the bigger no-Excel speed change"; branch `feat/pi-draft-on-server`; no SQL)
+- **Press.** `go()` POSTs `{ quotationId }` to `/api/quotations/make-pi`. Answers: 200 `{ submissionId, draftReference, linkError, extrasLeftOut, existed }`; 409 `{ error: 'CHANGED' }`, after which the pop-up re-reads the quotation; otherwise `{ message }`. A thrown fetch says "No answer from the server. Look in Orders → PI Drafts…". The browser no longer loads ExcelJS or `toPiDraft`; `preloadPiWorkbook` and `PI_STAGE_LABEL` are gone.
+- **Server.** The route uses `createClient` (the caller's cookies), never the service role. In order:
+  - `fetchQuotation`;
+  - `q.pi` → `existed: true`; changed → 409;
+  - Draft → `setStatus('negotiating')` alongside the pictures;
+  - `makePiDraft(s, q, { ready, shrink, process })`, where `shrink` is sharp (800 px, white, JPEG 82) and `process` is `processDraftFor(user.id, …)` from the process-draft route.
+- **Traps.** `toPiDraft.ts` now runs only on the server; it must never call `fetch`. The process-draft POST must keep signing in from its own session before calling `processDraftFor`. The route must stay named in `next.config.ts` `outputFileTracingIncludes` (sharp's files), pinned by `sharpTracing.test.ts`. Tests: `convertDialog.dom.test.tsx`, which stubs `fetch` for the one request.

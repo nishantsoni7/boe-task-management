@@ -5,7 +5,7 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 228   API routes (`route.ts`): 251
+- Pages (`page.tsx`): 228   API routes (`route.ts`): 252
 - Migrations: 551 (first `20260530_create_positions.sql`, latest `20271005000000_order_submission_picture_notes.sql`)
 - Tables ever created: 295 (dropped at some point: 8)   SQL functions: 1174   Enums: 0
 - Next.js 16.2.6, React 19.2.4
@@ -98,7 +98,7 @@
 - **permanently-delete-user** (1): ` [POST]`
 - **pricing** (4): `/photo-facts/read [POST]`, `/taught/rework [POST]`, `/training/draft [POST]`, `/training/read [POST]`
 - **push** (3): `/dispatch [POST]`, `/preferences [GET,PUT]`, `/subscription [DELETE,POST]`
-- **quotations** (4): `/picture [POST]`, `/picture-file [GET]`, `/picture-mark [POST]`, `/scan [POST]`
+- **quotations** (5): `/make-pi [POST]`, `/picture [POST]`, `/picture-file [GET]`, `/picture-mark [POST]`, `/scan [POST]`
 - **reset-password** (1): ` [POST]`
 - **restore-task** (1): ` [POST]`
 - **restore-user** (1): ` [POST]`

@@ -1,6 +1,8 @@
 // Confirm → PI draft: the saved quotation goes through the SAME Upload PI path as every PI (src/app/orders/import),
 // as the person pressing Confirm, so Orders' own checks decide what is saved:
-//   create_order_submission → the workbook into order-files → POST /api/orders/import/process-draft → quotation_link_pi.
+//   create_order_submission → the workbook into order-files → process-draft's checks → quotation_link_pi.
+// ON THE SERVER since 2026-12-09 (/api/quotations/make-pi): the pictures, the workbook and the checks run next to the
+// database, with the caller's own session, instead of in the browser with the workbook sent over the office line.
 // A failure before the server has saved the PI discards the empty draft (as the upload page does); after it, the
 // PI draft is real and is kept.
 
@@ -8,27 +10,23 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { describeSaveFailure, discardUnsavedDraft, WORKBOOK_UPLOAD_MIME, workbookObjectPath } from '@/lib/orders/saveDraftFlow'
 import { classifyError, type Quotation } from './api'
 import { ORIGINALS_BUCKET } from './pictureStore'
-import { toJpeg } from '@/lib/inventory/images'
 import { buildPiWorkbook, extraPathsOf, fitExtras, piLines } from './piWorkbook'
 
 type Supabase = SupabaseClient
-export type PiStage = 'pictures' | 'creating' | 'uploading' | 'verifying' | 'linking'
-export const PI_STAGE_LABEL: Record<PiStage, string> = {
-  pictures: 'Collecting the pictures…', creating: 'Starting the PI draft…', uploading: 'Storing the PI…',
-  verifying: 'Orders is checking the PI…', linking: 'Linking it to this quotation…',
-}
-
 export type PiDraftResult = { submissionId: string; draftReference: string | null; linkError: string | null; extrasLeftOut: number }
 
 /** Extra pictures (swatch, drawing, reference) go on the PI at this size: enough to see a fabric or read a drawing. */
-const EXTRA_EDGE_PX = 800
+export const EXTRA_EDGE_PX = 800
+
+/** Makes an extra picture a JPEG no larger than EXTRA_EDGE_PX on its long edge (sharp, on the server). */
+export type ShrinkPicture = (picture: Blob) => Promise<Uint8Array>
 
 /**
  * Every picture the PI needs, as bytes, clean, from the private originals bucket. Main pictures always (a line without one is
  * skipped; the PI then refuses it as before). Each line's other pictures are made smaller and added while the PI stays
  * under its upload limit; a missing or unreadable extra is simply left out, never a reason to fail the PI.
  */
-export async function loadPictures(s: Supabase, q: Pick<Quotation, 'lines'>): Promise<{ pictures: Map<string, Uint8Array>; extrasLeftOut: number }> {
+export async function loadPictures(s: Supabase, q: Pick<Quotation, 'lines'>, shrink: ShrinkPicture): Promise<{ pictures: Map<string, Uint8Array>; extrasLeftOut: number }> {
   const lines = piLines(q.lines)
   const paths = [...new Set(lines.map(l => l.image_path).filter((p): p is string => !!p))]
   const out = new Map<string, Uint8Array>()
@@ -46,7 +44,7 @@ export async function loadPictures(s: Supabase, q: Pick<Quotation, 'lines'>): Pr
     Promise.all(extraPaths.map(async path => {
       try {
         const { data: blob } = await s.storage.from(ORIGINALS_BUCKET).download(path)
-        return blob ? new Uint8Array(await (await toJpeg(blob, 0.82, EXTRA_EDGE_PX)).arrayBuffer()) : null
+        return blob ? await shrink(blob) : null
       } catch { return null }
     })),
   ])
@@ -58,9 +56,9 @@ export async function loadPictures(s: Supabase, q: Pick<Quotation, 'lines'>): Pr
 }
 
 /** The PI workbook, and how many extra pictures had to be left out of it (to say so). */
-export async function piWorkbookFor(s: Supabase, q: Quotation): Promise<{ bytes: Uint8Array; extrasLeftOut: number }> {
+export async function piWorkbookFor(s: Supabase, q: Quotation, shrink: ShrinkPicture): Promise<{ bytes: Uint8Array; extrasLeftOut: number }> {
   const h = q.header
-  const { pictures, extrasLeftOut } = await loadPictures(s, q)
+  const { pictures, extrasLeftOut } = await loadPictures(s, q, shrink)
   const bytes = await buildPiWorkbook({
     quoteNo: q.quote_no, clientName: h.client_name, projectName: h.project_name, contactPhone: h.contact_phone,
     supplyState: h.supply_state, createdByName: q.owner_name, transportNote: h.transport_note,
@@ -76,12 +74,15 @@ export { extrasLeftOutText } from '@/lib/orders/draftsView'
  * `ready`: work the caller started alongside the pictures (moving a Draft quotation to Negotiating, 2026-12-09, phase 3).
  * It is waited for before anything is created, so if it fails nothing has been made, as when it ran first.
  */
-export async function makePiDraft(s: Supabase, q: Quotation, onStage: (stage: PiStage) => void, ready: Promise<unknown> | null = null): Promise<PiDraftResult> {
-  onStage('pictures')
-  const { bytes, extrasLeftOut } = await piWorkbookFor(s, q)
-  await ready
+export async function makePiDraft(s: Supabase, q: Quotation, how: {
+  ready: Promise<unknown> | null
+  shrink: ShrinkPicture
+  /** process-draft's checks, lease, parse and save for this draft and workbook path (processDraftFor). */
+  process: (submissionId: string, sourceWorkbookPath: string) => Promise<Response>
+}): Promise<PiDraftResult> {
+  const { bytes, extrasLeftOut } = await piWorkbookFor(s, q, how.shrink)
+  await how.ready
 
-  onStage('creating')
   const created = await s.rpc('create_order_submission', { p_client_name: null, p_idempotency_key: crypto.randomUUID() })
   if (created.error) {
     throw new Error(created.error.code === '42501'
@@ -103,21 +104,16 @@ export async function makePiDraft(s: Supabase, q: Quotation, onStage: (stage: Pi
     },
   })
 
-  onStage('uploading')
   const path = workbookObjectPath(submissionId, crypto.randomUUID())
   const up = await s.storage.from('order-files').upload(path, new Blob([bytes as BlobPart], { type: WORKBOOK_UPLOAD_MIME }), { contentType: WORKBOOK_UPLOAD_MIME })
   if (up.error) { await discard([path]); throw new Error(describeSaveFailure('UPLOAD_FAILED').message) }
 
-  onStage('verifying')
   let res: Response
   try {
-    res = await fetch('/api/orders/import/process-draft', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ submissionId, sourceWorkbookPath: path }),
-    })
+    res = await how.process(submissionId, path)
   } catch {
-    // No answer: the server may still save it, so nothing is discarded.
-    throw new Error('No answer from the server. Look in Orders → PI Drafts before trying again, so you do not make it twice.')
+    // It stopped without an answer: it may have saved, so nothing is discarded.
+    throw new Error('Orders could not finish checking the PI. Look in Orders → PI Drafts before trying again, so you do not make it twice.')
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({})) as { error?: unknown }
@@ -126,7 +122,6 @@ export async function makePiDraft(s: Supabase, q: Quotation, onStage: (stage: Pi
     throw new Error(describeSaveFailure(typeof body.error === 'string' ? body.error : null).message)
   }
 
-  onStage('linking')
   const linked = await s.rpc('quotation_link_pi', { p_id: q.id, p_submission_id: submissionId })
   if (linked.error) return { submissionId, draftReference: null, linkError: classifyError(linked.error).message, extrasLeftOut }
   return { submissionId, draftReference: (linked.data as { draft_reference: string | null }).draft_reference, linkError: null, extrasLeftOut }

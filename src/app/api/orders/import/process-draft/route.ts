@@ -124,6 +124,16 @@ export async function POST(req: NextRequest) {
     return fail(400, 'BAD_REQUEST', 'A submission id and workbook path are required.')
   }
 
+  return processDraftFor(user.id, body)
+}
+
+/**
+ * Steps 2 to 20 for a signed-in employee. EXPORTED for /api/quotations/make-pi (2026-12-09), which builds a quotation's
+ * workbook on the server, stores it under the draft as the browser would, and hands it here: the same checks, lease,
+ * parse and save as every uploaded PI, without the workbook crossing the office line twice.
+ */
+export async function processDraftFor(userId: string, body: ProcessRequest): Promise<NextResponse> {
+  const user = { id: userId }
   const submissionId = typeof body.submissionId === 'string' ? body.submissionId : ''
   const workbookPath = typeof body.sourceWorkbookPath === 'string' ? body.sourceWorkbookPath : ''
   const changeReason = typeof body.changeReason === 'string' ? body.changeReason.trim() : ''

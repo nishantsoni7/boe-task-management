@@ -183,14 +183,6 @@ export function piFigures(input: Pick<PiWorkbookInput, 'money' | 'areas' | 'line
   return { lines, gross, discount, subtotal, fabric, packing, total, gstRate, gst, grandTotal: r2(total + gst) }
 }
 
-/**
- * Fetches the code buildPiWorkbook loads on demand, so a press does not wait for it (2026-12-09, phase 3). The Make PI draft pop-up
- * calls it on opening. Never fails: if it does not arrive, buildPiWorkbook loads it as before.
- */
-export function preloadPiWorkbook(): void {
-  void Promise.all([import('exceljs'), import('@/lib/pi/masterSheetParser'), import('./toPiDraft')]).catch(() => {})
-}
-
 /** The quotation as a PI workbook (.xlsx bytes). Every product must already have its picture in `pictures`. */
 export async function buildPiWorkbook(input: PiWorkbookInput): Promise<Uint8Array> {
   // Loaded on demand, so the builder screen does not carry ExcelJS or the PI parser until someone uses them.

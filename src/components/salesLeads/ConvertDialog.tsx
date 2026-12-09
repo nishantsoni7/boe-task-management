@@ -12,7 +12,7 @@ import { AlertTriangle, Check, FileCheck2, FileText, Loader2, Plus, X } from 'lu
 import { formatINR } from '@/lib/currency'
 import { draftDetailHref, draftMadeHref } from '@/lib/orders/draftsView'
 import {
-  errorText, fetchLeadQuotations, fetchQuotation, leadQuotationsKey, setStatus, startQuotation, STATUS_LABEL,
+  errorText, fetchLeadQuotations, fetchQuotation, leadQuotationsKey, startQuotation, STATUS_LABEL,
   type LeadQuotation, type QuotationStatus,
 } from '@/lib/quotations/api'
 import { moveLead, SalesRequestError, type WorkLead } from '@/lib/salesLeads/api'
@@ -163,8 +163,7 @@ export function ConvertDialog({ lead, quotes, picked, checks, hasPi, done, close
 async function readPicked(supabase: Supabase, x: LeadQuotation) {
   const q = await fetchQuotation(supabase, x.id)
   if (q.pi) return { q, waits: null, products: 0, changedSince: null }
-  const { conversionProblems, piLines, waitsFor, preloadPiWorkbook } = await import('@/lib/quotations/piWorkbook')
-  preloadPiWorkbook() // the Excel and PI code arrive while the person reads the pop-up, not after they press
+  const { conversionProblems, piLines, waitsFor } = await import('@/lib/quotations/piWorkbook')
   const problems = conversionProblems(q.areas, q.lines)
   let changedSince: number | null = null
   if (x.version_no) {
@@ -238,29 +237,30 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
     busy.current = true
     setError(''); setSteps([])
     const step = (label: string) => { setRunning(label); setSteps(p => (p[p.length - 1] === label ? p : [...p, label])) }
-    step('Checking the quotation…')
     let id = piId
     let madeHere = false
     let extrasLeftOut = 0
     let linkError: string | null = null
     try {
       if (!id) {
-        const q = await fetchQuotation(supabase, x.id) // the saved copy as it is at the press, not as it was when the pop-up opened
-        if (q.pi) id = q.pi.id
-        else {
-          const { conversionProblems } = await import('@/lib/quotations/piWorkbook')
-          // It changed under the pop-up: show what it says now instead of making anything.
-          if (q.status === 'confirmed' || !q.may_edit || conversionProblems(q.areas, q.lines).length > 0) { await read.refetch(); return }
-          const { makePiDraft, PI_STAGE_LABEL } = await import('@/lib/quotations/toPiDraft')
-          // The database confirms only a Sent or Negotiating quotation. Moved while the pictures load; makePiDraft waits for it before creating anything.
-          const negotiating = q.status === 'draft' ? setStatus(supabase, q.id, 'negotiating') : null
-          negotiating?.catch(() => {}) // makePiDraft reads its failure; this only keeps an early one from being reported as unhandled
-          const r = await makePiDraft(supabase, q, st => step(PI_STAGE_LABEL[st]), negotiating)
-          id = r.submissionId
-          madeHere = true
-          linkError = r.linkError
-          extrasLeftOut = r.extrasLeftOut
+        // ON THE SERVER (2026-12-09): it reads the saved quotation at the press, makes the workbook and runs Orders' own
+        // checks next to the database, in one request instead of the browser's five (/api/quotations/make-pi).
+        step('Making the PI draft…')
+        let res: Response
+        try {
+          res = await fetch('/api/quotations/make-pi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quotationId: x.id }) })
+        } catch {
+          throw new Error('No answer from the server. Look in Orders → PI Drafts before trying again, so you do not make it twice.')
         }
+        const r = await res.json().catch(() => ({})) as { error?: string; message?: string; submissionId?: string; linkError?: string | null; extrasLeftOut?: number; existed?: boolean }
+        // It changed under the pop-up: show what it says now instead of making anything.
+        if (res.status === 409 && r.error === 'CHANGED') { await read.refetch(); return }
+        // No usable answer (a timeout) may still have saved it, so the person is sent to look first.
+        if (!res.ok || !r.submissionId) throw new Error(r.message ?? 'The PI draft may not have been made. Look in Orders → PI Drafts before trying again, so you do not make it twice.')
+        id = r.submissionId
+        madeHere = !r.existed
+        linkError = r.linkError ?? null
+        extrasLeftOut = r.extrasLeftOut ?? 0
         setMade(id)
       }
       if (!moved) {

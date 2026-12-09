@@ -804,3 +804,7 @@ Read first, in this order:
 - **Header.** Both Edit PI buttons carry `pi-hdr-edit`. `body:has(.pi-phonebar) .boe-page-header .pi-hdr-edit` hides them on a phone, so the title is less cut.
 - **One solid button.** On a phone, `.pi-stepbar-actions > .boe-btn-primary` is hidden, and the actions row is hidden when it has no quiet button.
 - **Traps.** The bar must stay OUTSIDE `.pi-stepbar-zone`: `container-type` contains layout, so a fixed bar inside it would be pinned to the zone. Tests that count step-bar buttons slice the markup at `</section>` (the phone bar repeats the solid one). `.boe-page-body:has(.pi-phonebar)` adds bottom padding so the last card is not hidden.
+
+## process-draft's steps as a function: `processDraftFor` (2026-12-09; branch `feat/pi-draft-on-server`; no SQL)
+- **What.** The POST signs in, reads the body, then returns `processDraftFor(user.id, body)`: steps 2 to 20 unchanged (account, orders.create, ownership, path, lease, download, parse, pictures, save, release).
+- **Caller.** `/api/quotations/make-pi` (dossier 28 "Make PI draft runs on the server") calls it directly after storing the workbook it built, with the caller's session, instead of the browser uploading the file and calling this route.
