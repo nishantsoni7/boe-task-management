@@ -59,6 +59,7 @@ import {
   PI_THUMBNAIL_SIZE,
   type PiThumbnailProps,
 } from '@/components/orders/piPreview'
+import { PiGalleryToggle, PiProductGallery, type PiProductsMode } from '@/components/orders/PiProductGallery'
 import { colors } from '@/lib/tokens'
 import {
   ORDER_COMMERCIAL_TITLE,
@@ -634,6 +635,7 @@ export function OrderPiProducts({
   }
 }) {
   const [openLot, setOpenLot] = useState<string | null>(null)
+  const [mode, setMode] = useState<PiProductsMode>('list')
   const sheetView = views && (views.view === 'cost' || views.view === 'approvals') ? views.view : null
   const open = sheetView ? views : null
   const dispatch = views?.view === 'dispatch' ? views.dispatch ?? null : null
@@ -685,7 +687,8 @@ export function OrderPiProducts({
         ) : open ? (
           open.data?.canEdit && <WorkbookRefresh submissionId={open.submissionId} onDone={open.onChanged} />
         ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <PiGalleryToggle mode={mode} onChange={setMode} />
             {unresolvedImages > 0 && (
               <span style={{
                 display: 'inline-flex', alignItems: 'center', gap: '5px',
@@ -734,6 +737,12 @@ export function OrderPiProducts({
           pieces={pieces}
           animate={open.animate}
           onChanged={open.onChanged}
+        />
+      ) : mode === 'gallery' ? (
+        <PiProductGallery
+          products={products}
+          representativeThumbnail={representativeThumbnail}
+          customizationThumbnails={customizationThumbnails}
         />
       ) : isMobile ? (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
