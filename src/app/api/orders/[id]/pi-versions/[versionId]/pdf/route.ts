@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { adminClient } from '@/lib/supabase/admin'
 import { isUuid } from '@/lib/orders/submissionPayload'
 import { buildConfirmedPdfModel, pictureNotesByItem } from '@/lib/orders/confirmedPdf'
+import { customizationGallery } from '@/lib/orders/confirmedPdfGallery'
 import { renderConfirmedPdf } from '@/lib/orders/confirmedPdfRender'
 import { ORDER_FILES_BUCKET, PI_DRAFT_ITEM_COLUMNS, type PersistedItem } from '@/lib/orders/draftsView'
 import { ORDER_PI_HANDOFF_COLUMNS, type OrderPiRow } from '@/lib/orders/orderPiHandoff'
@@ -101,6 +102,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   let pictureByItem: Map<string, string>
   let productCodes: ReadonlyMap<string, string>
   let pictureNotes: Map<string, string[]>
+  let allImageRows: Record<string, unknown>[]
 
   if (d.source === 'live') {
     const [{ data: piRow }, { data: itemRows }, { data: imageRows }] = await Promise.all([
@@ -114,6 +116,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     submission = piRow as unknown as OrderPiRow
     items = (itemRows ?? []) as unknown as PersistedItem[]
     pictureByItem = new Map()
+    allImageRows = (imageRows ?? []) as Record<string, unknown>[]
     pictureNotes = pictureNotesByItem((imageRows ?? []) as { item_id: string; role: string; position: number; note: string | null }[])
     for (const m of (imageRows ?? []) as { item_id: string; role: string; storage_path: string }[]) {
       if (m.role === 'representative' && !pictureByItem.has(m.item_id)
@@ -125,7 +128,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   } else {
     const src = piVersionPdfSource({ detail: d, submissionId, orderDisplayNumber: displayNumber, liveCodes })
     if (!src.ok) return fail(409, src.code, src.message)
-    ;({ submission, items, pictureByItem, pictureNotes, productCodes } = src)
+    ;({ submission, items, pictureByItem, pictureNotes, productCodes, imageRows: allImageRows } = src)
   }
 
   const pathByRow = new Map<number, string>()
@@ -147,6 +150,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       // Order's internal confirm date (20270122000000).
       metadata: {
         title: `Order ${orderNumber} — PI V${version.version_number}`,
+      },
+      gallery: customizationGallery({ items, products: model.products, rows: allImageRows, submissionId }),
+      loadGalleryImage: async (path) => {
+        if (!isCanonicalPiImageKey(path, { submissionId })) return null
+        const { data, error } = await service.storage.from(ORDER_FILES_BUCKET).download(path)
+        if (error || !data) return null
+        return new Uint8Array(await data.arrayBuffer())
       },
       loadImage: async (row) => {
         const path = pathByRow.get(row)

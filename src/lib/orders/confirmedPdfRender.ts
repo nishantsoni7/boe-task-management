@@ -38,6 +38,18 @@ import {
   type PdfPage,
   type PdfProductRow,
 } from './confirmedPdf'
+import {
+  PDF_GALLERY_CAPTION_H,
+  PDF_GALLERY_COLUMNS,
+  PDF_GALLERY_HEADING_H,
+  PDF_GALLERY_IMAGE_H,
+  PDF_GALLERY_BAND_H,
+  PDF_GALLERY_TITLE,
+  PDF_GALLERY_TOP,
+  paginateGallery,
+  type PdfGalleryBlock,
+  type PdfGalleryPage,
+} from './confirmedPdfGallery'
 
 // pdfkit is CJS; Next may wrap it so the constructor lands on `.default`. The
 // same two lines the showroom quotation route already uses.
@@ -149,6 +161,21 @@ export type RenderConfirmedPdfInput = {
   /** The BOE mark, already read from disk. Optional: a missing logo falls back
    *  to the wordmark, exactly as the quotation PDF does. */
   logo?: Uint8Array | null
+  /** Customization pictures, printed on pages after the totals. */
+  gallery?: readonly PdfGalleryBlock[]
+  /** Reads one gallery picture by its storage key; null when it cannot be read. */
+  loadGalleryImage?: ((path: string) => Promise<Uint8Array | null>) | null
+}
+
+/** A gallery picture shrunk to what a 3-up grid needs, so a PI with many pictures stays a sensible size. */
+async function toGalleryImage(bytes: Uint8Array | null): Promise<Buffer | null> {
+  if (!bytes || bytes.length < 12) return null
+  try {
+    return await sharp(Buffer.from(bytes), { failOn: 'none' })
+      .rotate().resize(600, 600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer()
+  } catch {
+    return null
+  }
 }
 
 export async function renderConfirmedPdf(input: RenderConfirmedPdfInput): Promise<Buffer> {
@@ -177,6 +204,26 @@ export async function renderConfirmedPdf(input: RenderConfirmedPdfInput): Promis
     }))
     for (const [row, buf] of loaded) if (buf) images.set(row, buf)
   }
+
+  // The gallery's pictures are fetched here too, before any ink. A picture that
+  // cannot be read is left out (its number is skipped, not renumbered), and a
+  // product left with none draws no heading.
+  const galleryImages = new Map<string, Buffer>()
+  if (input.gallery?.length && input.loadGalleryImage) {
+    const paths = [...new Set(input.gallery.flatMap(b => b.pictures.map(p => p.path)))]
+    await Promise.all(paths.map(async path => {
+      try {
+        const buf = await toGalleryImage(await input.loadGalleryImage!(path))
+        if (buf) galleryImages.set(path, buf)
+      } catch { /* one unreachable picture must not take the document down */ }
+    }))
+  }
+  const galleryPages = paginateGallery(
+    (input.gallery ?? [])
+      .map(b => ({ ...b, pictures: b.pictures.filter(p => galleryImages.has(p.path)) }))
+      .filter(b => b.pictures.length > 0),
+  )
+  const totalPages = pages.length + galleryPages.length
 
   const logo = input.logo ? Buffer.from(input.logo) : null
 
@@ -239,12 +286,21 @@ export async function renderConfirmedPdf(input: RenderConfirmedPdfInput): Promis
           drawTail(doc, model, y)
         }
 
-        drawFooter(doc, page, pages.length)
+        drawFooter(doc, page, totalPages)
 
         if (added !== page.index) {
           throw new Error(`PDF_PAGINATION_DRIFT: drawing page ${page.index} added ${added - page.index} unplanned page(s)`)
         }
       }
+      galleryPages.forEach((gp, n) => {
+        const index = pages.length + n + 1
+        doc.addPage({ size: 'A4', margins: { top: PDF_MARGIN, left: PDF_MARGIN, right: PDF_MARGIN, bottom: 0 } })
+        if (added !== index) throw new Error(`PDF_PAGINATION_DRIFT: expected page ${index}, pdfkit is on ${added}`)
+        drawContinuationHeader(doc, model)
+        drawGalleryPage(doc, gp, galleryImages, n === 0)
+        drawFooter(doc, { index, rows: [], tableHead: false }, totalPages)
+        if (added !== index) throw new Error(`PDF_PAGINATION_DRIFT: drawing page ${index} added ${added - index} unplanned page(s)`)
+      })
       doc.end()
     } catch (err) {
       reject(err)
@@ -486,6 +542,40 @@ function drawTail(doc: Doc, model: ConfirmedPdfModel, top: number): void {
 
   doc.fontSize(6.5).font('Helvetica').fillColor(LGRAY)
      .text(model.currencyNote, L, y + 10, { width: CONTENT_W })
+}
+
+function drawGalleryPage(doc: Doc, page: PdfGalleryPage, images: Map<string, Buffer>, first: boolean): void {
+  if (first) {
+    doc.fontSize(9).font('Helvetica-Bold').fillColor(DARK).text(PDF_GALLERY_TITLE, L, PDF_GALLERY_TOP - 22)
+  }
+  const gap = 10
+  const cellW = (CONTENT_W - gap * (PDF_GALLERY_COLUMNS - 1)) / PDF_GALLERY_COLUMNS
+  let y = PDF_GALLERY_TOP
+  for (const { block, pictures, continued } of page.placements) {
+    doc.fontSize(8).font('Helvetica-Bold').fillColor(DARK)
+       .text(`${block.code}  ${block.name}${continued ? '  (continued)' : ''}`, L, y + 4,
+         { width: CONTENT_W, height: 12, ellipsis: true, lineBreak: false })
+    y += PDF_GALLERY_HEADING_H
+    pictures.forEach((pic, n) => {
+      const x = L + (n % PDF_GALLERY_COLUMNS) * (cellW + gap)
+      const top = y + Math.floor(n / PDF_GALLERY_COLUMNS) * PDF_GALLERY_BAND_H
+      doc.rect(x, top, cellW, PDF_GALLERY_IMAGE_H).strokeColor(BORDER).lineWidth(0.5).stroke()
+      const img = images.get(pic.path)
+      if (img) {
+        try {
+          doc.image(img, x + 2, top + 2, { fit: [cellW - 4, PDF_GALLERY_IMAGE_H - 4], align: 'center', valign: 'center' })
+        } catch { /* a picture pdfkit refuses leaves its empty frame */ }
+      }
+      doc.fontSize(7).font('Helvetica-Bold').fillColor(DARK)
+         .text(`Picture ${pic.number}`, x, top + PDF_GALLERY_IMAGE_H + 4, { width: cellW, lineBreak: false })
+      if (pic.note) {
+        doc.fontSize(7).font('Helvetica').fillColor(GRAY)
+           .text(pic.note, x, top + PDF_GALLERY_IMAGE_H + 14,
+             { width: cellW, height: PDF_GALLERY_CAPTION_H - 14, ellipsis: true })
+      }
+    })
+    y += Math.ceil(pictures.length / PDF_GALLERY_COLUMNS) * PDF_GALLERY_BAND_H
+  }
 }
 
 function drawFooter(doc: Doc, page: PdfPage, total: number): void {
