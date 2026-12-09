@@ -163,7 +163,8 @@ export function ConvertDialog({ lead, quotes, picked, checks, hasPi, done, close
 async function readPicked(supabase: Supabase, x: LeadQuotation) {
   const q = await fetchQuotation(supabase, x.id)
   if (q.pi) return { q, waits: null, products: 0, changedSince: null }
-  const { conversionProblems, piLines, waitsFor } = await import('@/lib/quotations/piWorkbook')
+  const { conversionProblems, piLines, waitsFor, preloadPiWorkbook } = await import('@/lib/quotations/piWorkbook')
+  preloadPiWorkbook() // the Excel and PI code arrive while the person reads the pop-up, not after they press
   const problems = conversionProblems(q.areas, q.lines)
   let changedSince: number | null = null
   if (x.version_no) {
@@ -251,9 +252,10 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
           // It changed under the pop-up: show what it says now instead of making anything.
           if (q.status === 'confirmed' || !q.may_edit || conversionProblems(q.areas, q.lines).length > 0) { await read.refetch(); return }
           const { makePiDraft, PI_STAGE_LABEL } = await import('@/lib/quotations/toPiDraft')
-          // The database confirms only a Sent or Negotiating quotation.
-          if (q.status === 'draft') await setStatus(supabase, q.id, 'negotiating')
-          const r = await makePiDraft(supabase, q, st => step(PI_STAGE_LABEL[st]))
+          // The database confirms only a Sent or Negotiating quotation. Moved while the pictures load; makePiDraft waits for it before creating anything.
+          const negotiating = q.status === 'draft' ? setStatus(supabase, q.id, 'negotiating') : null
+          negotiating?.catch(() => {}) // makePiDraft reads its failure; this only keeps an early one from being reported as unhandled
+          const r = await makePiDraft(supabase, q, st => step(PI_STAGE_LABEL[st]), negotiating)
           id = r.submissionId
           madeHere = true
           linkError = r.linkError

@@ -218,10 +218,33 @@ describe('Client confirmed the order? — the rules behind it', () => {
     const src = readFileSync('src/components/salesLeads/ConvertDialog.tsx', 'utf8')
     const made = src.indexOf('await makePiDraft('), moved = src.indexOf("await moveLead(supabase, lead.id, 'converted'")
     assert.ok(made > 0 && moved > made)
-    assert.match(src, /if \(q\.status === 'draft'\) await setStatus\(supabase, q\.id, 'negotiating'\)\s*const r = await makePiDraft/) // \s*: the CI checkout is CRLF
+    assert.match(src, /const negotiating = q\.status === 'draft' \? setStatus\(supabase, q\.id, 'negotiating'\) : null[\s\S]{0,260}const r = await makePiDraft\(supabase, q, st => step\(PI_STAGE_LABEL\[st\]\), negotiating\)/) // \s*: the CI checkout is CRLF
     const work = readFileSync('src/components/salesLeads/useLeadWork.tsx', 'utf8')
     assert.ok(work.includes("if (to === 'converted') return openConvert(lead)"))
     assert.ok(work.includes("if (to === 'converted') return setDialog({ type: 'convert', lead: now, pick })"), 'the box that asks a fact hands over to the pop-up, it does not move the lead')
     assert.ok(readFileSync('src/components/salesLeads/LeadQuotes.tsx', 'utf8').includes('work.openConvert(lead, x.id)'), 'one door (owner decision 3)')
+  })
+})
+
+describe('Make PI draft, faster (phase 3, 9 Dec 2026)', () => {
+  const src = (p: string) => readFileSync(p, 'utf8').replace(/\r/g, '')
+  test('the moved status is waited for after the pictures and BEFORE anything is created, so its failure still makes nothing', () => {
+    const lib = src('src/lib/quotations/toPiDraft.ts')
+    const built = lib.indexOf('const { bytes, extrasLeftOut } = await piWorkbookFor(s, q)')
+    const ready = lib.indexOf('await ready', built)
+    const create = lib.indexOf("s.rpc('create_order_submission'")
+    assert.ok(built > 0 && built < ready && ready < create)
+    assert.ok(src('src/components/salesLeads/ConvertDialog.tsx').includes('negotiating?.catch(() => {})'), 'an early failure is not reported as unhandled')
+  })
+  test('the main pictures and the extras download in one wave; a missing main picture still stops it, a missing extra never does', () => {
+    const lib = src('src/lib/quotations/toPiDraft.ts')
+    const body = lib.slice(lib.indexOf('export async function loadPictures'), lib.indexOf('export async function piWorkbookFor'))
+    assert.ok(body.includes('const [, loaded] = await Promise.all([') && (body.match(/await Promise\.all\(/g) ?? []).length === 1, 'one wait, not two in a row')
+    assert.ok(body.includes("throw new Error('A product picture could not be loaded.") && body.includes('} catch { return null }'))
+  })
+  test('the Excel and PI code is fetched when the pop-up reads the quotation, not on the press', () => {
+    assert.ok(src('src/components/salesLeads/ConvertDialog.tsx').includes('preloadPiWorkbook() // the Excel and PI code arrive while the person reads the pop-up'))
+    const wb = src('src/lib/quotations/piWorkbook.ts')
+    assert.ok(wb.includes("void Promise.all([import('exceljs'), import('@/lib/pi/masterSheetParser'), import('./toPiDraft')]).catch(() => {})"), 'the same modules buildPiWorkbook loads, and it never fails')
   })
 })

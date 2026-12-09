@@ -32,20 +32,24 @@ export async function loadPictures(s: Supabase, q: Pick<Quotation, 'lines'>): Pr
   const lines = piLines(q.lines)
   const paths = [...new Set(lines.map(l => l.image_path).filter((p): p is string => !!p))]
   const out = new Map<string, Uint8Array>()
-  await Promise.all(paths.map(async p => {
-    // The PI is a factory document: it gets the CLEAN original, not the logo-marked client copy (18 Nov 2026).
-    const { data: blob } = await s.storage.from(ORIGINALS_BUCKET).download(p)
-    if (!blob) throw new Error('A product picture could not be loaded. Check your connection and try again.')
-    out.set(p, new Uint8Array(await blob.arrayBuffer()))
-  }))
-  const extraPaths = [...new Set(lines.flatMap(l => extraPathsOf(l)))].filter(p => !out.has(p))
+  const main = new Set(paths)
+  const extraPaths = [...new Set(lines.flatMap(l => extraPathsOf(l)))].filter(p => !main.has(p))
   const extras: { path: string; data: Uint8Array }[] = []
-  const loaded = await Promise.all(extraPaths.map(async path => {
-    try {
-      const { data: blob } = await s.storage.from(ORIGINALS_BUCKET).download(path)
-      return blob ? new Uint8Array(await (await toJpeg(blob, 0.82, EXTRA_EDGE_PX)).arrayBuffer()) : null
-    } catch { return null }
-  }))
+  // One wave (2026-12-09, phase 3): the main pictures and the extras download together, not one set after the other.
+  const [, loaded] = await Promise.all([
+    Promise.all(paths.map(async p => {
+      // The PI is a factory document: it gets the CLEAN original, not the logo-marked client copy (18 Nov 2026).
+      const { data: blob } = await s.storage.from(ORIGINALS_BUCKET).download(p)
+      if (!blob) throw new Error('A product picture could not be loaded. Check your connection and try again.')
+      out.set(p, new Uint8Array(await blob.arrayBuffer()))
+    })),
+    Promise.all(extraPaths.map(async path => {
+      try {
+        const { data: blob } = await s.storage.from(ORIGINALS_BUCKET).download(path)
+        return blob ? new Uint8Array(await (await toJpeg(blob, 0.82, EXTRA_EDGE_PX)).arrayBuffer()) : null
+      } catch { return null }
+    })),
+  ])
   loaded.forEach((data, i) => { if (data) extras.push({ path: extraPaths[i], data }) })
   const mainBytes = [...out.values()].reduce((n, b) => n + b.byteLength, 0)
   const { keep, leftOut } = fitExtras(mainBytes, extras.map(e => ({ path: e.path, bytes: e.data.byteLength })))
@@ -68,9 +72,14 @@ export async function piWorkbookFor(s: Supabase, q: Quotation): Promise<{ bytes:
 // The wording lives with the PI draft page, which says it on arrival.
 export { extrasLeftOutText } from '@/lib/orders/draftsView'
 
-export async function makePiDraft(s: Supabase, q: Quotation, onStage: (stage: PiStage) => void): Promise<PiDraftResult> {
+/**
+ * `ready`: work the caller started alongside the pictures (moving a Draft quotation to Negotiating, 2026-12-09, phase 3).
+ * It is waited for before anything is created, so if it fails nothing has been made, as when it ran first.
+ */
+export async function makePiDraft(s: Supabase, q: Quotation, onStage: (stage: PiStage) => void, ready: Promise<unknown> | null = null): Promise<PiDraftResult> {
   onStage('pictures')
   const { bytes, extrasLeftOut } = await piWorkbookFor(s, q)
+  await ready
 
   onStage('creating')
   const created = await s.rpc('create_order_submission', { p_client_name: null, p_idempotency_key: crypto.randomUUID() })

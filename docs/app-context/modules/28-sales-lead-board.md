@@ -364,3 +364,10 @@ Read the LATEST definition of each function (`grep -ln "function public.<name>" 
 ## Make PI draft shows its steps (2026-12-09, owner, phase 1 of the lead-to-PI review; branch `feat/pi-smooth-handoffs`; no SQL)
 - `ConvertDialog` takes `steps`: while it runs, an ordered list replaces the checks and the explanation, each finished step ticked, the current one turning. `ConvertLead.go()` is guarded by a ref, so a second press in the same instant does nothing.
 - On success a PI made here opens `draftMadeHref(id, quote_no, extrasLeftOut)`: the PI page says what made it and any left-off pictures. A failed `quotation_link_pi` still stops on the pop-up (the quotation could otherwise make a second PI). `extrasLeftOutText` moved to `draftsView.ts` (re-exported from `toPiDraft.ts`).
+
+## Make PI draft, faster (2026-12-09, owner, phase 3 of the lead-to-PI review; branch `feat/pi-draft-speed`; no SQL)
+- **Preload.** `readPicked` (when the pop-up reads the quotation) calls `preloadPiWorkbook()` (`lib/quotations/piWorkbook.ts`), which fetches `exceljs`, the PI parser and `toPiDraft` in the background and never fails.
+- **Status alongside.** `go()` starts `setStatus(..., 'negotiating')` for a Draft and passes the promise to `makePiDraft(..., ready)`. `makePiDraft` awaits it after building the workbook and BEFORE `create_order_submission`, so a failed move still makes nothing. `negotiating?.catch(() => {})` only marks an early rejection handled.
+- **One picture wave.** `loadPictures` downloads the main pictures and the extras in one `Promise.all`; a missing main picture still throws, a missing extra is still left out.
+- **Measured before.** QT-N-01031, 4 lines: 5.25 s from Negotiating to linked (2.1 s pictures and workbook, 0.85 s create and upload, 1.4 s server read, 0.36 s server pictures, 0.44 s link). Read `quotation_events`, `order_submissions`, `storage.objects` and `order_submission_activity` for the next PI to compare.
+- **Tests.** `convertDialog.dom.test.tsx` ("Make PI draft, faster"), `builderPolish.test.tsx` (the status wiring).
