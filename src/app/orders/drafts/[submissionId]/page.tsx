@@ -161,6 +161,7 @@ import {
   PI_THUMBNAIL_SIZE,
   type PiThumbnailProps,
 } from '@/components/orders/piPreview'
+import { PiGalleryToggle, PiProductGallery, type PiProductsMode } from '@/components/orders/PiProductGallery'
 import {
   PiBillingPercentageModal,
   PiClientDetailsEditModal,
@@ -485,6 +486,7 @@ function PiDraftDetailPageInner() {
   // plays once someone has switched, never when the page first draws.
   const [productView, setProductView] = useState<ProductView>('details')
   const [productViewMoved, setProductViewMoved] = useState(false)
+  const [productsMode, setProductsMode] = useState<PiProductsMode>('list')
   // The payment whose Edit form is open (the payments dialog is hidden meanwhile).
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null)
   // Which rows Payment details opens on: every one, or the rows behind one of
@@ -1839,6 +1841,7 @@ function PiDraftDetailPageInner() {
   }
 
   const itemByKey = (key: string) => draft?.viewerItems.find(item => item.key === key)
+  const draftSiblings = viewerItem ? draft?.viewerItems.filter(item => item.row === viewerItem.row) : undefined
 
   const thumbnailFor = (key: string, url: string | undefined): PiThumbnailProps => ({
     url,
@@ -2897,7 +2900,8 @@ function PiDraftDetailPageInner() {
                 <WorkbookRefresh submissionId={submissionId} onDone={() => setCostSheetSaves(n => n + 1)} />
               )
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <PiGalleryToggle mode={productsMode} onChange={setProductsMode} />
                 {draft.unresolvedImages > 0 && (
                   <span style={{
                     display: 'inline-flex', alignItems: 'center', gap: '5px',
@@ -2943,6 +2947,12 @@ function PiDraftDetailPageInner() {
               pieces={piecesTotal}
               animate={productViewMoved}
               onChanged={() => setCostSheetSaves(n => n + 1)}
+            />
+          ) : productsMode === 'gallery' ? (
+            <PiProductGallery
+              products={products}
+              representativeThumbnail={representativeThumbnail}
+              customizationThumbnails={customizationThumbnails}
             />
           ) : isMobile ? (
             <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -3464,6 +3474,8 @@ function PiDraftDetailPageInner() {
           onClose={closeViewer}
           onPrev={() => stepViewer(nav.prevIndex)}
           onNext={() => stepViewer(nav.nextIndex)}
+          siblings={draftSiblings}
+          onPick={openViewer}
         />
       )}
       </AmountMaskRegion>

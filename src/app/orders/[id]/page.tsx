@@ -2426,6 +2426,8 @@ export default function OrderDetailPage() {
     viewerOpenedFrom.current = piImages.viewerItems[index]?.key ?? viewerOpenedFrom.current
   }
 
+  const viewerSiblings = viewerItem ? piImages.viewerItems.filter(item => item.row === viewerItem.row) : undefined
+
   const thumbnailFor = (key: string, url: string | undefined): PiThumbnailProps => ({
     url,
     label: piImages.viewerItems.find(item => item.key === key)?.label,
@@ -4303,6 +4305,8 @@ export default function OrderDetailPage() {
           onClose={closeViewer}
           onPrev={() => stepViewer(viewerNavState.prevIndex)}
           onNext={() => stepViewer(viewerNavState.nextIndex)}
+          siblings={viewerSiblings}
+          onPick={openViewer}
         />
       )}
 

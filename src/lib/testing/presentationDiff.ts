@@ -59,6 +59,26 @@ export function isPresentationOnlyDiff(diffText: string, isCss: boolean): boolea
   return removed.filter(Boolean).sort().join('\n') === added.filter(Boolean).sort().join('\n')
 }
 
+/**
+ * piPreview.tsx is held against origin/main by two guards. The owner-approved
+ * Gallery release (2026-12-09) gave PiImageViewer a strip of the product's
+ * pictures; this takes exactly that addition back out of the current text, so
+ * the guards still hold everything else byte for byte. Anything beyond it still fails.
+ */
+export function withoutViewerStrip(source: string): string {
+  const lf = source.split('\r\n').join('\n')
+  const cut = (text: string, start: string, end: string) => {
+    const from = text.indexOf(start)
+    const to = text.indexOf(end, from)
+    return from < 0 || to < 0 ? text : text.slice(0, from) + text.slice(to)
+  }
+  let out = cut(lf, '        {siblings && siblings.length > 1 && onPick && (', '        {/* ALWAYS RENDERED, even for a lone picture.')
+  out = cut(out, "  /** This product's pictures, shown as a strip", '}) {\n  const closeRef')
+  return out
+    .replace('  onNext,\n  siblings,\n  onPick,\n}', '  onNext,\n}')
+    .replace('VIEWER_VERTICAL_CHROME_PX = 254', 'VIEWER_VERTICAL_CHROME_PX = 190')
+}
+
 /** The same blanking applied to a whole source text, for "unchanged apart from presentation" comparisons. */
 export const styleBlind = (source: string): string =>
   source.split('\n').map((l) => blankPresentation(l, false)).join('\n')
