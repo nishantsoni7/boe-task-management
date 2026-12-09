@@ -289,7 +289,7 @@ import { clientContactText } from '@/app/orders/drafts/[submissionId]/piDetailVi
 // One payment, its allocations and every gate belong to
 // record_payment_with_allocations(); this page supplies a door and a seed.
 import { RecordSplitPaymentModal } from '@/app/finance/received/RecordSplitPaymentModal'
-import { EDIT_PI_BLOCKED_NOTE, PiVersionHistory, isOpenRevision } from '@/components/orders/PiVersionsPanel'
+import { EDIT_PI_BLOCKED_NOTE, PiRevisionReview, PiVersionHistory, isOpenRevision } from '@/components/orders/PiVersionsPanel'
 import {
   EDIT_PI_OUTCOME_NOTICE,
   EDIT_PI_OUTCOME_PARAM,
@@ -952,6 +952,7 @@ export default function OrderDetailPage() {
     | { kind: 'propose' }
     | { kind: 'approve'; version: PiVersionView }
     | { kind: 'reject'; version: PiVersionView }
+    | { kind: 'review'; version: PiVersionView }
     | null
   >(null)
   const [revisionBusy,  setRevisionBusy]  = useState(false)
@@ -3733,8 +3734,8 @@ export default function OrderDetailPage() {
             onOpenFile={openDocFile}
             fileError={piDownloadError ?? docError}
             onReviewRevision={mayReviewRevision ? () => { void openRevisionReview() } : undefined}
-            onApproveRevision={mayDecideRevision ? version => { setRevisionError(null); setRevisionDialog({ kind: 'approve', version }) } : undefined}
-            onRejectRevision={mayDecideRevision ? version => { setRevisionError(null); setRevisionDialog({ kind: 'reject', version }) } : undefined}
+            onApproveRevision={mayDecideRevision ? version => { setRevisionError(null); setRevisionDialog({ kind: 'review', version }) } : undefined}
+            onRejectRevision={mayDecideRevision ? version => { setRevisionError(null); setRevisionDialog({ kind: 'review', version }) } : undefined}
             onOpenProposal={v => { void openVersionFile(v, 'view') }}
             revisionApproverInactive={revisionApproverInactive}
             reapprove={mayReapproveRevision ? {
@@ -4091,8 +4092,8 @@ export default function OrderDetailPage() {
           canPropose={mayProposeRevision}
           onPropose={() => { setRevisionError(null); setRevisionDialog({ kind: 'propose' }) }}
           canDecide={mayDecideRevision}
-          onApprove={version => { setRevisionError(null); setRevisionDialog({ kind: 'approve', version }) }}
-          onReject={version => { setRevisionError(null); setRevisionDialog({ kind: 'reject', version }) }}
+          onApprove={version => { setRevisionError(null); setRevisionDialog({ kind: 'review', version }) }}
+          onReject={version => { setRevisionError(null); setRevisionDialog({ kind: 'review', version }) }}
           error={revisionDialog === null ? revisionError : null}
           supporting={<SubmissionHistoryList api={docSubs} formatWhen={docWhen} onOpenFile={openDocFile} />}
         />
@@ -4153,6 +4154,17 @@ export default function OrderDetailPage() {
           failure={revisionError}
           onClose={() => { if (!revisionBusy) setRevisionDialog(null) }}
           onConfirm={proposeRevision}
+        />
+      )}
+      {revisionDialog?.kind === 'review' && order.source_order_submission_id && (
+        <PiRevisionReview
+          supabase={supabase}
+          versionId={revisionDialog.version.id}
+          orderId={order.id}
+          submissionId={order.source_order_submission_id}
+          isAdmin={mayDecideRevision}
+          onClose={() => setRevisionDialog(null)}
+          onDecided={message => { setRevisionDialog(null); setPiNotice(message); void loadOrder() }}
         />
       )}
       {revisionDialog?.kind === 'approve' && (

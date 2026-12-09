@@ -62,7 +62,7 @@ describe('V1 stays the current PI; V2 is a change, shown apart', () => {
     assert.ok(text(panel(noop)).includes('Needs your action'))
     assert.ok(text(panel()).includes('Document changes'), 'Sales sees where it stands, not an action')
   })
-  test('Admin approves or rejects a V2 still pending Admin from the panel — and only then', () => {
+  test('Admin reviews a V2 still pending Admin from the panel (one Review changes door) — and only then', () => {
     const pending = describePiVersionHistory([
       row({ id: 'v2', version_number: 2, status: 'pending', workbook_path: 'k2', decided_by: null, decided_at: null, revision_reason: 'qty' }),
       row({}),
@@ -73,9 +73,10 @@ describe('V1 stays the current PI; V2 is a change, shown apart', () => {
         onView={noop} onDownload={noop} onHistory={noop} onManageDesign={noop} viewing={false} downloading={false}
         onApproveRevision={noop} onRejectRevision={noop} />)
     assert.ok(text(html).includes('Waiting for Admin'))
-    assert.ok(text(html).includes('Approve revision') && text(html).includes('Reject revision'))
+    assert.ok(text(html).includes('Review changes'))
+    assert.ok(!text(html).includes('Approve revision') && !text(html).includes('Reject revision'))
     // Once staged for Operations, the admin decision is over.
-    assert.equal(text(panel(undefined, { onApprove: noop, onReject: noop })).includes('Approve revision'), false)
+    assert.equal(text(panel(undefined, { onApprove: noop, onReject: noop })).includes('Review changes'), false)
   })
 })
 

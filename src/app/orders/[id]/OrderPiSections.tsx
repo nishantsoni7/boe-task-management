@@ -23,14 +23,13 @@
 import { Fragment, useState } from 'react'
 import { ChevronRight, Download, FileSpreadsheet, Truck, Upload } from 'lucide-react'
 import {
-  APPROVE_REVISION_BUTTON_LABEL,
+  REVIEW_PI_CHANGES_LABEL,
   OPEN_VERSION_LABEL,
   PI_HISTORY_CURRENT_HEADING,
   PI_HISTORY_EMPTY,
   PI_HISTORY_PAST_HEADING,
   PI_HISTORY_PENDING_HEADING,
   PI_HISTORY_TITLE,
-  REJECT_REVISION_BUTTON_LABEL,
   UPLOAD_REVISION_BUTTON_LABEL,
   type PiVersionHistory,
   type PiVersionTone,
@@ -978,7 +977,7 @@ function PiVersionRow({
 }
 
 export function OrderPiHistoryCard({
-  history, canPropose, canDecide, onPropose, onApprove, onReject, onOpen,
+  history, canPropose, canDecide, onPropose, onApprove, onOpen,
   opening, busy, error, embedded = false,
 }: {
   history: PiVersionHistory
@@ -1041,16 +1040,7 @@ export function OrderPiHistoryCard({
                   disabled={busy}
                   style={{ background: '#276247', borderColor: '#276247' }}
                 >
-                  {APPROVE_REVISION_BUTTON_LABEL}
-                </button>
-                <button
-                  type="button"
-                  className="boe-btn boe-btn-ghost"
-                  onClick={() => onReject(pending)}
-                  disabled={busy}
-                  style={{ color: colors.red, borderColor: 'rgba(180,35,50,0.35)' }}
-                >
-                  {REJECT_REVISION_BUTTON_LABEL}
+                  {REVIEW_PI_CHANGES_LABEL}
                 </button>
               </>
             ) : undefined}

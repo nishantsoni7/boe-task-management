@@ -34,7 +34,8 @@ import {
   type PiContentImage,
   type PiContentItem,
 } from '@/lib/orders/piEdit'
-import { PiDiffView, loadPiContentAsViewer } from './PiEditor'
+import { loadPiContentAsViewer } from './PiEditor'
+import { PiFullReview, reviewChanges, sendBackDraft } from './PiFullReview'
 import { PiLineReview, requestPiRevisionApproval, type PiLineReviewData } from './PiLineReview'
 import { percentText, rupees, type AdvanceReadiness } from '@/lib/orders/advanceReadiness'
 import {
@@ -353,6 +354,28 @@ export function PiVersionHistory({
   )
 }
 
+/** The review door: opens one version's dialog from its id, without the history list. */
+export function PiRevisionReview({ supabase, versionId, orderId, submissionId, isAdmin, onClose, onDecided }: {
+  supabase: SupabaseClient
+  versionId: string
+  orderId: string
+  submissionId: string
+  isAdmin: boolean
+  onClose: () => void
+  onDecided: (message: string) => void
+}) {
+  const [row, setRow] = useState<PiVersionRow | null>(null)
+  useEffect(() => {
+    let live = true
+    void supabase.from('order_pi_versions')
+      .select('id, version_number, status, source_kind, uploaded_by, uploaded_at, decided_by, decided_at, revision_reason, decision_reason, operations_reason, proposal, workbook_path')
+      .eq('id', versionId).maybeSingle().then(({ data }) => { if (live && data) setRow(data as unknown as PiVersionRow) })
+    return () => { live = false }
+  }, [supabase, versionId])
+  if (!row) return null
+  return <PiVersionDialog supabase={supabase} version={row} orderId={orderId} submissionId={submissionId} isAdmin={isAdmin} onClose={onClose} onDecided={onDecided} />
+}
+
 /** One version: its products and figures, and — while proposed — how it differs from the one in force. */
 function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, onClose, onDecided }: {
   supabase: SupabaseClient
@@ -375,6 +398,10 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, on
   const [workbookPreview, setWorkbookPreview] = useState<'loading' | 'ready' | 'failed' | null>(null)
   const [linesToMatch, setLinesToMatch] = useState<WorkbookLineReview[]>([])
   const [verified, setVerified] = useState<number | null>(null)
+  // THE APPROVER'S CHECKS: each change ticked against the design, and a remark on it.
+  const [checked, setChecked] = useState<Record<string, boolean>>({})
+  const [remarks, setRemarks] = useState<Record<string, string>>({})
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
 
   useEffect(() => {
     let live = true
@@ -434,6 +461,22 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, on
 
   const open = version.status === 'pending' || version.status === 'admin_approved'
   const diff = useMemo(() => (open && content && current ? diffPi(current, content) : null), [open, content, current])
+  const changeList = useMemo(() => (diff ? reviewChanges(diff) : []), [diff])
+  // Passing a revision on needs every change ticked; nothing to compare = nothing to tick.
+  const allChecked = changeList.every(c => checked[c.id])
+
+  // Sign every photo of both versions so the review shows the real product.
+  useEffect(() => {
+    if (!open) return
+    const paths = [...new Set([...(current?.lines ?? []), ...(content?.lines ?? [])].flatMap(l => (l.photo ? [l.photo] : [])))]
+    if (paths.length === 0) return
+    let live = true
+    void supabase.storage.from(ORDER_FILES_BUCKET).createSignedUrls(paths, 600).then(({ data }) => {
+      if (!live || !data) return
+      setPhotoUrls(Object.fromEntries(data.filter(x => x.signedUrl && x.path).map(x => [x.path as string, x.signedUrl as string])))
+    })
+    return () => { live = false }
+  }, [supabase, open, current, content])
 
   const approve = async (lineMap?: Record<string, string>) => {
     setBusy(true); setFailure(null)
@@ -458,15 +501,15 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, on
       const { error } = await supabase.rpc('reject_order_pi_revision', { p_version_id: version.id, p_reason: reason.trim() })
       if (error) { setFailure('This revision could not be rejected just now.'); return }
       void notifyPiSubmission({ event: 'pi_revision_rejected', submissionId })
-      onDecided(`PI V${version.version_number} rejected. The current PI is unchanged.`)
+      onDecided(`PI V${version.version_number} sent back to Sales with your comments. The current PI is unchanged.`)
     } finally { setBusy(false) }
   }
 
   return (
     <div className="boe-modal-overlay" role="dialog" aria-modal="true" aria-label={`PI V${version.version_number}`}>
-      <div className="boe-modal-sheet" style={{ maxWidth: '860px' }}>
+      <div className="boe-modal-sheet" style={{ maxWidth: '1120px' }}>
         <div className="boe-modal-header" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <strong style={{ flex: 1, fontSize: '15px' }}>PI V{version.version_number} · {VERSION_STATUS_LABEL[version.status]}</strong>
+          <strong style={{ flex: 1, fontSize: '15px' }}>{version.status === 'pending' ? `Review revised PI V${version.version_number}` : `PI V${version.version_number} · ${VERSION_STATUS_LABEL[version.status]}`}</strong>
           {/* THIS version's own PDF, rendered from its own content (20270116000000). */}
           {content && !unavailable && workbookPreview !== 'ready' && (
             <>
@@ -510,13 +553,16 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, on
               <div role="note" style={{ fontSize: '12px', color: '#805B0D', background: colors.amberTint, borderRadius: '8px', padding: '8px 10px' }}>{note}</div>
             ) : null
           })()}
-          {diff && (
-            <div style={{ border: `1px solid ${colors.border}`, borderRadius: '8px', padding: '10px 12px' }}>
-              <div style={{ fontWeight: 700, fontSize: '12.5px', marginBottom: '6px' }}>Compared with the PI in force</div>
-              <PiDiffView diff={diff} />
-            </div>
+          {open && version.revision_reason && (
+            <div style={{ fontSize: '12.5px' }}><strong>Sales says:</strong> “{version.revision_reason}”</div>
           )}
-          {content && (
+          {diff && current && content && (
+            <PiFullReview current={current} revised={content} diff={diff} revisedLabel={`V${version.version_number}`} photoUrls={photoUrls}
+              checked={checked} remarks={remarks}
+              onCheck={(id, v) => setChecked(c => ({ ...c, [id]: v }))}
+              onRemark={(id, v) => setRemarks(r => ({ ...r, [id]: v }))} />
+          )}
+          {content && !diff && (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
                 <thead><tr style={{ textAlign: 'left', color: colors.muted, fontSize: '12px' }}>
@@ -541,23 +587,24 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, on
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderTop: `1px solid ${colors.border}`, paddingTop: '10px' }}>
               {rejecting ? (
                 <>
-                  <label style={{ fontSize: '12px', fontWeight: 600 }}>Why is it rejected? *
+                  <label style={{ fontSize: '12px', fontWeight: 600 }}>Your comments for Sales (why it is sent back) *
                     <textarea rows={2} maxLength={1000} value={reason} onChange={e => setReason(e.target.value)}
                       style={{ width: '100%', boxSizing: 'border-box', marginTop: '4px', padding: '7px', borderRadius: '6px', border: `1px solid ${colors.border}` }} />
                   </label>
                   <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                     <button type="button" className="boe-btn boe-btn-ghost" onClick={() => setRejecting(false)} disabled={busy}>Back</button>
-                    <button type="button" className="boe-btn boe-btn-primary" disabled={busy || reason.trim() === ''} onClick={() => void reject()}>Reject PI V{version.version_number}</button>
+                    <button type="button" className="boe-btn boe-btn-primary" disabled={busy || reason.trim() === ''} onClick={() => void reject()}>Send back to Sales</button>
                   </div>
                 </>
               ) : (
                 <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                   <span style={{ flex: 1, fontSize: '12px', color: colors.muted, minWidth: '200px' }}>
-                    Approving puts it in force now and amends the Order to its values (recorded with the old and new values). Operations is then sent it for review.
+                    Pass to Operations puts it in force now and amends the Order to its values (recorded with the old and new values). Operations is then sent it for review. Send back keeps the current PI and tells Sales.
                   </span>
-                  <button type="button" className="boe-btn boe-btn-ghost" onClick={() => setRejecting(true)} disabled={busy}>Reject…</button>
-                  <button type="button" className="boe-btn boe-btn-primary" onClick={() => void approve()} disabled={busy}>
-                    {busy ? 'Approving…' : `Approve PI V${version.version_number}`}
+                  <button type="button" className="boe-btn boe-btn-ghost" onClick={() => { if (reason.trim() === '') setReason(sendBackDraft(changeList, remarks)); setRejecting(true) }} disabled={busy}>Send back to Sales…</button>
+                  <button type="button" className="boe-btn boe-btn-primary" onClick={() => void approve()} disabled={busy || !allChecked}
+                    title={allChecked ? undefined : 'Tick every change in the list first'}>
+                    {busy ? 'Passing on…' : `Pass V${version.version_number} to Operations`}
                   </button>
                 </div>
               )}

@@ -89,6 +89,8 @@ export const PI_VERSION_STATUS_TONE: Record<PiVersionStatus, PiVersionTone> = {
 export const UPLOAD_REVISION_BUTTON_LABEL = 'Upload revised PI'
 export const UPLOAD_REVISION_DIALOG_TITLE = 'Upload revised PI'
 export const UPLOAD_REVISION_CONFIRM_LABEL = 'Propose revision'
+/** The one door to a revision decision: it opens the current PI beside the revised one. */
+export const REVIEW_PI_CHANGES_LABEL = 'Review changes'
 export const APPROVE_REVISION_BUTTON_LABEL = 'Approve revision'
 export const REJECT_REVISION_BUTTON_LABEL = 'Reject revision'
 export const REJECT_REVISION_DIALOG_TITLE = 'Reject revised PI'
