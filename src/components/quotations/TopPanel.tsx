@@ -28,7 +28,7 @@ export const LOCKED: QuotationStatus[] = ['confirmed', 'lost', 'archived']
 /** The "what Orders still needs" line; it lives in piWorkbook.ts so Lead Management says the same words. */
 export { waitsFor }
 
-export type Outcome = 'unshare' | 'delete'
+export type Outcome = 'unshare' | 'duplicate' | 'delete'
 
 /**
  * ORDER: where this quotation's PI stands, from the PI draft to an aligned Order (owner, 8 Dec 2026; quotation_trails,
@@ -62,23 +62,26 @@ type Props = {
   onCopy: () => void; onExcel: () => void; onShare: (on: boolean) => void
   /** 20270817000000: the database says this person may delete this quotation now; the item opens the confirm. */
   canDelete?: boolean; onDelete?: () => void
+  /** Duplicate (10 Dec 2026): for anyone who may start quotations; it copies the saved quotation, so not while there are unsaved changes. */
+  onDuplicate?: () => void
   /** The lead or the ask changed something the quotation shows: read it again. */
   onChanged: () => void; onSentBack?: () => void
 }
 
 export function TopPanel({
-  supabase, id, base, dirty, busy, lineCount, phone, waText, copied, markOn, onMark, onCopy, onExcel, onShare, canDelete, onDelete, onChanged, onSentBack,
+  supabase, id, base, dirty, busy, lineCount, phone, waText, copied, markOn, onMark, onCopy, onExcel, onShare, canDelete, onDelete, onDuplicate, onChanged, onSentBack,
 }: Props) {
   const status = base.status
   const may = base.may_edit
   const off = busy || dirty
   const saveFirst = dirty ? 'Save first' : undefined
 
-  // Turning the client link off and Delete, behind the ⋯ menu (it draws nothing when neither applies).
+  // Turning the client link off, Duplicate and Delete, behind the ⋯ menu (it draws nothing when neither applies).
   const items: MoreActionItem<Outcome>[] = []
   if (may && base.share_token) items.push({ key: 'unshare', label: 'Turn the client link off', disabled: off, title: saveFirst })
+  if (onDuplicate) items.push({ key: 'duplicate', label: 'Duplicate…', disabled: off, title: saveFirst })
   if (canDelete && onDelete) items.push({ key: 'delete', label: 'Delete…', disabled: busy, danger: true })
-  const pick = (k: Outcome) => (k === 'unshare' ? onShare(false) : onDelete?.())
+  const pick = (k: Outcome) => (k === 'unshare' ? onShare(false) : k === 'duplicate' ? onDuplicate?.() : onDelete?.())
 
   const logoOn = markOn !== false
 
