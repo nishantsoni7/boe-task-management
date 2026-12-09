@@ -6,6 +6,7 @@
  */
 
 import { test, describe } from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PiPictureStrip, fitPictures } from './PiPictureStrip'
@@ -55,5 +56,31 @@ describe('the strip', () => {
     assert.deepEqual(fitPictures(5, 6, 0), { take: 2, left: 3 })
     assert.deepEqual(fitPictures(2, 8, 0), { take: 0, left: 2 })
     assert.deepEqual(fitPictures(3, 2, 4), { take: 2, left: 1 })
+  })
+})
+
+describe('reordering and adding a generated picture', () => {
+  const withMove = (pictures: PiEditPicture[], disabled = false) => renderToStaticMarkup(
+    <PiPictureStrip productLabel="Product 1" pictures={pictures} urls={{}} uploading={0} disabled={disabled}
+      onChange={() => undefined} onAdd={() => undefined} onMove={() => undefined} />,
+  )
+
+  test('each picture can move earlier or later, and the ends cannot step off', () => {
+    const html = withMove([pic(0), pic(1), pic(2)])
+    assert.match(html, /Move customization picture 2 earlier/)
+    assert.match(html, /disabled=""[^>]*aria-label="Move customization picture 1 earlier"/)
+    assert.match(html, /disabled=""[^>]*aria-label="Move customization picture 3 later"/)
+  })
+
+  test('a lone picture has nothing to move past', () => {
+    assert.doesNotMatch(withMove([pic(0)]), /Move customization picture/)
+  })
+
+  test('the editor stores a moved picture under the other one\u2019s slot, and Customize image can add to the strip', () => {
+    const read = (p: string) => readFileSync(p, 'utf8').replace(/\r/g, '')
+    const editor = read('src/components/orders/PiEditor.tsx')
+    assert.match(editor, /restore\(a, b\.position\), restore\(b, a\.position\)/)
+    assert.match(editor, /onAddToPictures=\{/)
+    assert.match(read('src/components/orders/PiImageRegenerate.tsx'), /Add to pictures/)
   })
 })

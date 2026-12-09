@@ -353,6 +353,52 @@ export function PiEditor({
     if (signed.length > 0) setPhotoUrls(u => ({ ...u, ...Object.fromEntries(signed) }))
   }
 
+  /**
+   * Swaps two neighbouring pictures. The slot is part of a picture's storage key,
+   * so each one is stored again under the other's slot (the bytes are fetched from
+   * the signed link and sent through the same upload route); nothing is changed on
+   * the PI until the edit is saved. A failure leaves the order as it was.
+   */
+  const movePicture = async (item: PiEditItem, from: number, to: number) => {
+    const have = itemPictures(current, item)
+    const a = have[from], b = have[to]
+    if (!a || !b) return
+    setBusy('photo'); setFailure(null)
+    const restore = async (p: PiEditPicture, position: number): Promise<PiEditPicture | null> => {
+      try {
+        const url = photoUrls[p.storage_path] ?? (await supabase.storage.from('order-files').createSignedUrl(p.storage_path, 600)).data?.signedUrl
+        if (!url) return null
+        const blob = await (await fetch(url)).blob()
+        const form = new FormData()
+        form.set('submissionId', submissionId)
+        form.set('itemId', item.id ?? item.key)
+        form.set('role', 'customization')
+        form.set('position', String(position))
+        form.set('file', blob, 'picture.jpg')
+        const res = await fetch('/api/orders/pi-edits/photo', { method: 'POST', body: form })
+        const body = await res.json().catch(() => ({}))
+        return res.ok ? { storage_path: body.storage_path, sha256: body.sha256, mime_type: body.mime_type, position } : null
+      } catch { return null }
+    }
+    const [na, nb] = await Promise.all([restore(a, b.position), restore(b, a.position)])
+    setBusy(null)
+    if (!na || !nb) { setFailure('The pictures could not be reordered. Nothing was changed; please try again.'); return }
+    const next = have.map(p => (p === a ? na : p === b ? nb : p)).sort((x, y) => x.position - y.position)
+    set(s => ({ ...s, items: s.items.map(i => (i.key === item.key ? { ...i, pictures: next } : i)) }))
+    const { data } = await supabase.storage.from('order-files').createSignedUrls([na.storage_path, nb.storage_path], 600)
+    const signed = (data ?? []).filter(x => x.signedUrl && x.path).map(x => [x.path as string, x.signedUrl as string])
+    if (signed.length > 0) setPhotoUrls(u => ({ ...u, ...Object.fromEntries(signed) }))
+  }
+
+  /** Customize image's "Add to pictures": the generated picture joins the strip and the product photo stays. */
+  const addGenerated = async (item: PiEditItem, url: string | null) => {
+    if (!url) { setFailure('That picture could not be added. Use it as the product photo or try again.'); return }
+    try {
+      const blob = await (await fetch(url)).blob()
+      await addPictures(item, [new File([blob], 'customized.jpg', { type: blob.type || 'image/jpeg' })])
+    } catch { setFailure('That picture could not be added. Please try again.') }
+  }
+
   /** Saves the unsent edit (propose mode). Resolves true when it is safe to leave. */
   const saveDraft = async (): Promise<boolean> => {
     if (!state || !orderId) return false
@@ -592,6 +638,7 @@ export function PiEditor({
                               if (url) setPhotoUrls(u => ({ ...u, [photo.storage_path]: url }))
                             }}
                             onRevert={() => setItem(item.key, { photo: { kind: 'keep' } })}
+                            onAddToPictures={(_photo, url) => { void addGenerated(item, url) }}
                             trailing={photoButtons} />
                         )}
                         {mode !== 'apply' && <div className="pi-edit-photo-actions">{photoButtons}</div>}
@@ -621,7 +668,8 @@ export function PiEditor({
                           <div className="pi-edit-field--wide">
                             <PiPictureStrip productLabel={`Product ${n + 1}`} pictures={itemPictures(current, item)} urls={photoUrls}
                               uploading={uploadingPics[item.key] ?? 0} disabled={busy !== null}
-                              onChange={next => setPictures(item, next)} onAdd={files => { void addPictures(item, files) }} />
+                              onChange={next => setPictures(item, next)} onAdd={files => { void addPictures(item, files) }}
+                              onMove={(from, to) => { void movePicture(item, from, to) }} />
                           </div>
                         </div>
                       </div>
