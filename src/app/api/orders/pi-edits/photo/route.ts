@@ -1,7 +1,7 @@
 // ── A product photo for Edit PI (20270115000000) ──────────────────────────────
 //
 // Stores ONE picture under the PI's own content-addressed image key —
-// submissions/{pi}/images/{line}/representative/0-{sha256}.{ext}, the shape the
+// submissions/{pi}/images/{line}/{role}/{position}-{sha256}.{ext}, the shape the
 // image table's check constraint requires — and returns the key. Nothing on the
 // PI changes: the picture becomes part of it only when the edit is applied (a
 // draft) or when a proposed version is accepted (an approved PI).
@@ -34,6 +34,13 @@ export async function POST(req: NextRequest) {
   const submissionId = String(form.get('submissionId') ?? '')
   const itemId = String(form.get('itemId') ?? '')
   const file = form.get('file')
+  // The product's own photo (slot 0), or one of its customization pictures: the
+  // caller chooses the slot, the key stays content-addressed.
+  const role = form.get('role') === 'customization' ? 'customization' : 'representative'
+  const position = role === 'representative' ? 0 : Number(form.get('position'))
+  if (!Number.isInteger(position) || position < 0 || position > 9999) {
+    return fail(400, 'BAD_REQUEST', 'The photo could not be read.')
+  }
   if (!isUuid(submissionId) || !isUuid(itemId) || !(file instanceof Blob)) {
     return fail(400, 'BAD_REQUEST', 'The photo could not be read.')
   }
@@ -61,7 +68,7 @@ export async function POST(req: NextRequest) {
     return fail(400, 'PHOTO_TYPE', 'A product photo must be a PNG, JPEG or WebP image.')
   }
   const sha256 = sha256Hex(bytes)
-  const storagePath = `submissions/${submissionId}/images/${itemId}/representative/0-${sha256}.${EXT[format]}`
+  const storagePath = `submissions/${submissionId}/images/${itemId}/${role}/${position}-${sha256}.${EXT[format]}`
 
   const admin = adminClient()
   if (!admin.ok) return fail(500, 'SERVER_NOT_CONFIGURED', 'Photo upload is not configured on this deployment.')

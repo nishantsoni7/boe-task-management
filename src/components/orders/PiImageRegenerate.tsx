@@ -53,7 +53,7 @@ async function shrinkToDataUrl(file: File): Promise<string | null> {
 
 export function PiImageRegenerate({
   supabase, submissionId, itemId, sourcePath, customization, productName, dimensions, material,
-  disabled, canRevert, onUse, onRevert,
+  disabled, canRevert, onUse, onRevert, trailing,
 }: {
   supabase: SupabaseClient
   submissionId: string
@@ -69,6 +69,8 @@ export function PiImageRegenerate({
   canRevert: boolean
   onUse: (photo: RegeneratedPhoto, signedUrl: string | null) => void
   onRevert: () => void
+  /** More icon buttons for the same row (Replace photo, Remove photo), drawn after this one. */
+  trailing?: React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const [comment, setComment] = useState('')
@@ -89,7 +91,8 @@ export function PiImageRegenerate({
   /** Set by "Change this picture further": the next change starts from the preview. */
   const [refineFrom, setRefineFrom] = useState<{ photo: RegeneratedPhoto; url: string | null } | null>(null)
 
-  if (!sourcePath) return null
+  // No picture to change: only the row's other buttons (Replace photo / Add photo) remain.
+  if (!sourcePath) return <div className="pi-regen"><div className="pi-edit-photo-actions">{trailing}</div></div>
   const startFrom = refineFrom?.photo.storage_path ?? sourcePath
 
   const openPanel = () => {
@@ -170,15 +173,19 @@ export function PiImageRegenerate({
 
   return (
     <div className="pi-regen">
-      <button type="button" className="boe-btn boe-btn-ghost pi-edit-photo-btn" disabled={disabled}
-        aria-expanded={open} onClick={openPanel}>
-        <Sparkles size={12} aria-hidden="true" /> Customize image
-      </button>
-      {canRevert && (
-        <button type="button" className="boe-btn boe-btn-ghost pi-edit-photo-btn" disabled={disabled} onClick={onRevert}>
-          <RotateCcw size={12} aria-hidden="true" /> Back to standard picture
+      <div className="pi-edit-photo-actions">
+        <button type="button" className="boe-btn boe-btn-ghost pi-edit-icon-btn" disabled={disabled}
+          title="Customize image" aria-label="Customize image" aria-expanded={open} onClick={openPanel}>
+          <Sparkles size={16} aria-hidden="true" />
         </button>
-      )}
+        {trailing}
+        {canRevert && (
+          <button type="button" className="boe-btn boe-btn-ghost pi-edit-icon-btn" disabled={disabled} onClick={onRevert}
+            title="Back to standard picture" aria-label="Back to standard picture">
+            <RotateCcw size={16} aria-hidden="true" />
+          </button>
+        )}
+      </div>
       {open && (
         <div className="pi-regen-panel" role="group" aria-label="Customize image">
           {refineFrom && (

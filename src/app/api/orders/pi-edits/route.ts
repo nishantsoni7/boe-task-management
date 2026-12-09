@@ -102,6 +102,20 @@ async function save(req: NextRequest) {
     }
   }
 
+  // Customization pictures: the same whole-key rule, for this line and this
+  // role, each for its own slot and bytes.
+  for (const item of edit.items) {
+    for (const picture of item.pictures ?? []) {
+      if (!picture || !isCanonicalPiImageKey(picture.storage_path, {
+        submissionId, itemId: item.id ?? item.key, role: 'customization',
+        position: typeof picture.position === 'number' ? picture.position : -1,
+        sha256: typeof picture.sha256 === 'string' ? picture.sha256 : '',
+      })) {
+        return fail(400, 'EDIT_INVALID', PHOTO_NOT_THIS_PI)
+      }
+    }
+  }
+
   // The PI's Fabric & Finish sheet (20270431000000): when it carries figures,
   // the Fabric cost and Packing cost lines are ITS totals for the quantities
   // this edit proposes — the owner's rule that the two must match (2026-10-29).

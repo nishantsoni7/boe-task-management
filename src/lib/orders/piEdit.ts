@@ -117,6 +117,12 @@ export type PiEditPhoto =
   | { kind: 'remove' }
   | { kind: 'new'; storage_path: string; sha256: string; mime_type: string }
 
+/** A customization picture of one line, as the editor holds it: already stored, or just uploaded. */
+export type PiEditPicture = { storage_path: string; sha256: string; mime_type: string; position: number }
+
+/** Most customization pictures one product may carry. */
+export const PI_EDIT_MAX_PICTURES = 8
+
 export type PiEditItem = {
   /** Stable key for the editor. An existing line's id, or 'new-…'. */
   key: string
@@ -133,6 +139,11 @@ export type PiEditItem = {
   quantity: string
   cost_per_piece: string
   photo: PiEditPhoto
+  /**
+   * The line's customization pictures, in the order shown. Absent on an edit
+   * saved before pictures could be edited: absent means "keep the stored ones".
+   */
+  pictures?: PiEditPicture[]
 }
 
 export type PiEditState = {
@@ -190,6 +201,20 @@ const amountText = (v: unknown): string => {
 
 // ── Opening the editor on the version in force ───────────────────────────────
 
+/** A line's stored customization pictures, in order, as the editor holds them. */
+function storedPictures(images: readonly PiContentImage[], itemId: string): PiEditPicture[] {
+  return images
+    .filter(m => m.item_id === itemId && m.role === 'customization')
+    .sort((a, b) => a.position - b.position)
+    .map(m => ({ storage_path: m.storage_path, sha256: str(m.sha256), mime_type: str(m.mime_type), position: m.position }))
+}
+
+/** The pictures a line shows now: the editor's list, or (an edit saved before pictures were editable) what is stored. */
+export function itemPictures(current: PiContent | null, item: PiEditItem): PiEditPicture[] {
+  if (item.pictures) return item.pictures
+  return item.id && current ? storedPictures(current.images, item.id) : []
+}
+
 export function initialEditState(current: PiContent): PiEditState {
   const s = current.submission
   const header = Object.fromEntries(PI_EDIT_HEADER_FIELDS.map(f => [f.key, str(s[f.key])])) as Record<PiEditHeaderKey, string>
@@ -228,6 +253,7 @@ export function initialEditState(current: PiContent): PiEditState {
         quantity: amountText(i.quantity),
         cost_per_piece: amountText(i.cost_per_piece),
         photo: { kind: 'keep' },
+        pictures: storedPictures(current.images, i.id),
       })),
   }
 }
@@ -236,7 +262,7 @@ export function newEditItem(key: string): PiEditItem {
   return {
     key, id: null, removed: false,
     source_product_code: '', item_sequence: '', product_name: '', dimensions: '', material: '', customization: '',
-    quantity: '1', cost_per_piece: '', photo: { kind: 'keep' },
+    quantity: '1', cost_per_piece: '', photo: { kind: 'keep' }, pictures: [],
   }
 }
 
@@ -286,6 +312,14 @@ export function validateEdit(state: PiEditState): PiEditProblem[] {
     const r = parseAmount(item.cost_per_piece)
     // The database's own rule (order_submission_items): a price is more than 0.
     if (r === null || Number.isNaN(r) || r <= 0) problems.push({ where: at, message: `${at}: price must be more than 0.` })
+    const pictures = item.pictures ?? []
+    if (pictures.length > PI_EDIT_MAX_PICTURES) {
+      problems.push({ where: at, message: `${at}: at most ${PI_EDIT_MAX_PICTURES} customization pictures.` })
+    }
+    if (new Set(pictures.map(p => p.position)).size !== pictures.length
+      || pictures.some(p => !Number.isInteger(p.position) || p.position < 0 || p.position > 9999)) {
+      problems.push({ where: at, message: `${at}: the customization pictures could not be read. Reload the page and try again.` })
+    }
     for (const [k, label, max] of [['dimensions', 'dimensions', 500], ['material', 'material', 1000],
       ['customization', 'customization', 2000], ['source_product_code', 'code', 100]] as const) {
       if (item[k].length > max) problems.push({ where: at, message: `${at}: ${label} may be at most ${max} characters.` })
@@ -568,7 +602,19 @@ export function buildEditProposal(input: {
             return r ? { ...r } : null
           })()
     if (representative) images.push(representative)
-    for (const m of kept.filter(m => m.role === 'customization')) images.push({ ...m })
+    // The line's customization pictures: the editor's list when it carries one
+    // (a stored picture keeps its own row, source and anchor), else what is stored.
+    const storedPictures = kept.filter(m => m.role === 'customization')
+    const pictures = line.item.pictures
+      ? [...line.item.pictures].sort((a, b) => a.position - b.position).map(p => {
+        const stored = storedPictures.find(m => m.storage_path === p.storage_path)
+        return stored ? { ...stored } : {
+          item_id: id, role: 'customization', position: p.position, storage_path: p.storage_path,
+          mime_type: p.mime_type, sha256: p.sha256, source_media_path: null, anchor_row: sourceRow,
+        }
+      })
+      : storedPictures.map(m => ({ ...m }))
+    for (const m of pictures) images.push(m)
     items.push({
       id,
       source_row: sourceRow,
@@ -660,6 +706,8 @@ export type NormalizedLine = {
   rate: number | null
   total: number | null
   photo: string | null
+  /** The customization pictures' files, in order. */
+  pictures: string[]
 }
 
 export type NormalizedPi = {
@@ -699,6 +747,10 @@ const describe = (i: { dimensions?: unknown; material?: unknown; customization?:
 
 export function normalizePi(content: PiContent): NormalizedPi {
   const photo = new Map(content.images.filter(m => m.role === 'representative').map(m => [m.item_id, m.storage_path]))
+  const pictures = new Map<string, string[]>()
+  for (const m of [...content.images].filter(m => m.role === 'customization').sort((a, b) => a.position - b.position)) {
+    pictures.set(m.item_id, [...(pictures.get(m.item_id) ?? []), m.storage_path])
+  }
   const fields: Record<string, string> = {}
   for (const key of Object.keys(DIFF_FIELD_LABELS)) fields[key] = fieldText(key, content.submission[key])
   return {
@@ -710,6 +762,7 @@ export function normalizePi(content: PiContent): NormalizedPi {
         id: i.id, name: str(i.product_name), code: str(i.source_product_code), description: describe(i),
         dimensions: str(i.dimensions).trim(), material: str(i.material).trim(), customization: str(i.customization).trim(),
         quantity: num(i.quantity), rate: num(i.cost_per_piece), total: num(i.total_amount), photo: photo.get(i.id) ?? null,
+        pictures: pictures.get(i.id) ?? [],
       })),
   }
 }
@@ -773,6 +826,9 @@ export function diffPi(before: NormalizedPi, after: NormalizedPi): PiDiff {
     cmp('Quantity', b.quantity, a.quantity)
     cmp('Price', b.rate, a.rate)
     cmp('Line total', b.total, a.total)
+    if (b.pictures.join('|') !== a.pictures.join('|')) {
+      changes.push({ label: 'Customization pictures', before: String(b.pictures.length), after: String(a.pictures.length) })
+    }
     const photoChanged = b.photo !== a.photo
     if (photoChanged) changes.push({ label: 'Photo', before: b.photo ? 'Photo' : 'No photo', after: a.photo ? (b.photo ? 'New photo' : 'Photo') : 'No photo' })
     if (changes.length > 0) {

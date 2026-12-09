@@ -443,3 +443,75 @@ describe('the Edit PI route logs what it cannot explain', () => {
     assert.ok(editor.includes('setFailure(piSaveFailureText(res.status, body))'))
   })
 })
+
+describe('customization pictures in Edit PI', () => {
+  const SHA2 = 'd'.repeat(64)
+  const pic = (item: string, position: number) => ({
+    storage_path: `submissions/${SUB}/images/${item}/customization/${position}-${SHA2}.jpg`,
+    sha256: SHA2, mime_type: 'image/jpeg', position,
+  })
+  type Row = { item_id: string; role: string; position: number; storage_path: string; anchor_row: number; source_media_path: string | null }
+  const customization = (p: ReturnType<typeof build>, item: string) =>
+    (p.payload.item_images as Row[]).filter(m => m.item_id === item && m.role === 'customization')
+
+  test('the editor opens on the stored pictures, in order', () => {
+    const s = initialEditState(current())
+    assert.deepEqual(s.items[0].pictures, [])
+    assert.deepEqual(s.items[1].pictures?.map(p => p.position), [1])
+    assert.equal(s.items[1].pictures?.[0].storage_path, `submissions/${SUB}/images/${B}/customization/1-${SHA}.png`)
+  })
+
+  test('an edit saved before pictures were editable keeps the stored ones', () => {
+    const s = initialEditState(current())
+    delete s.items[1].pictures
+    assert.deepEqual(customization(build(s), B).map(m => m.position), [1])
+  })
+
+  test('added pictures are carried in slot order and a stored one keeps its own row', () => {
+    const s = initialEditState(current())
+    s.items[1].pictures = [...(s.items[1].pictures ?? []), pic(B, 3)]
+    const rows = customization(build(s), B)
+    assert.deepEqual(rows.map(m => m.position), [1, 3])
+    assert.equal(rows[0].anchor_row, 33)
+    assert.equal(rows[1].source_media_path, null)
+    assert.equal(rows[1].anchor_row, 33, 'a new picture anchors to its own line')
+  })
+
+  test('a line with no pictures stored takes its first one', () => {
+    const s = initialEditState(current())
+    s.items[0].pictures = [pic(A, 0), pic(A, 1)]
+    assert.deepEqual(customization(build(s), A).map(m => m.position), [0, 1])
+  })
+
+  test('a removed picture is dropped from the proposal', () => {
+    const s = initialEditState(current())
+    s.items[1].pictures = []
+    assert.deepEqual(customization(build(s), B), [])
+  })
+
+  test('a change to the pictures alone is a change, and says so', () => {
+    const s = initialEditState(current())
+    s.items[0].pictures = [pic(A, 0)]
+    const diff = diffPi(normalizePi(current()), normalizeProposal(build(s)))
+    assert.equal(editChangesSomething(diff), true, 'otherwise the save is refused as "nothing changed"')
+    assert.deepEqual(diff.changed[0].changes, [{ label: 'Customization pictures', before: '0', after: '1' }])
+  })
+
+  test('at most 8 pictures a product, each in its own slot', () => {
+    const s = initialEditState(current())
+    s.items[0].pictures = Array.from({ length: 9 }, (_, i) => pic(A, i))
+    assert.match(validateEdit(s)[0].message, /at most 8 customization pictures/)
+    s.items[0].pictures = [pic(A, 2), pic(A, 2)]
+    assert.match(validateEdit(s)[0].message, /could not be read/)
+    s.items[0].pictures = Array.from({ length: 8 }, (_, i) => pic(A, i))
+    assert.deepEqual(validateEdit(s), [])
+  })
+
+  test('the upload route stores a customization slot and the save route checks every picture key', () => {
+    const upload = readFileSync('src/app/api/orders/pi-edits/photo/route.ts', 'utf8').replace(/\r/g, '')
+    assert.match(upload, /form\.get\('role'\) === 'customization' \? 'customization' : 'representative'/)
+    assert.match(upload, /images\/\$\{itemId\}\/\$\{role\}\/\$\{position\}-\$\{sha256\}/)
+    const save = readFileSync('src/app/api/orders/pi-edits/route.ts', 'utf8').replace(/\r/g, '')
+    assert.match(save, /for \(const picture of item\.pictures \?\? \[\]\)[\s\S]*?role: 'customization'/)
+  })
+})
