@@ -51,6 +51,28 @@ describe('reading a BOQ grid', () => {
     assert.equal(rows[0].source, 'Row 5')
   })
 
+  test('BOE\'s own quotation Excel: Product is the name, Description gives size and material (9 Dec 2026)', () => {
+    const grid: Cell[][] = [
+      ['PRODUCTS'],
+      ['#', 'IMAGE', 'PRODUCT', 'DESCRIPTION', 'QTY', 'UNIT PRICE', 'LINE TOTAL'],
+      [1, null, 'CONTEMPORARY/ BED', `BED: 4' x 6'6" x 1'6" - ASH VENEER, METAL LEG\nBACK PANEL: 11'6"x3'6"x3" - ASH VENEER`, 18, 64000, null],
+      [2, null, 'CONTEMPORARY/ BEDSIDE TABLE', `2'4" x 1'6" x 1'6"H - ASH WOOD AND MS LEGS`, 18, 10800, null],
+      [3, null, 'BOHO/ BEDSIDE TABLE', `1'6" x 1'6" x 1'6"- ASH WOOD and ASH VENEER and MS Legs`, 112, 11900, null],
+      [4, null, 'BOHO TV Unit', 'Fluted shutters', 14, 9000, null],
+    ]
+    const { rows, headerRow } = readGrid(grid)
+    assert.equal(headerRow, 2)
+    assert.deepEqual(rows.map(r => [r.name, r.size, r.material, r.spec, r.price]), [
+      ['CONTEMPORARY/ BED', '', '', `BED: 4' x 6'6" x 1'6" - ASH VENEER, METAL LEG\nBACK PANEL: 11'6"x3'6"x3" - ASH VENEER`, 64000],
+      ['CONTEMPORARY/ BEDSIDE TABLE', `2'4" x 1'6" x 1'6"H`, 'ASH WOOD AND MS LEGS', '', 10800],
+      ['BOHO/ BEDSIDE TABLE', `1'6" x 1'6" x 1'6"`, 'ASH WOOD and ASH VENEER and MS Legs', '', 11900],
+      ['BOHO TV Unit', '', '', 'Fluted shutters', 9000],
+    ])
+    assert.ok(rows[0].doubtful.includes('size')) // two pieces in one cell: left whole in Remarks, size to check
+    // a sheet whose only name column is "Description" still reads it as the name
+    assert.equal(readGrid([['Description', 'Qty'], ['Sofa', 2]]).rows[0].name, 'Sofa')
+  })
+
   test('room counts and quantities are read from the usual ways of writing them', () => {
     assert.equal(roomsOf('BOHO ROOM (56 ROOMS)'), 56)
     assert.equal(roomsOf('Suite – 4 keys'), 4)

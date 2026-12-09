@@ -54,7 +54,7 @@ export type ImportRow = {
 export type RowPicture = { picture: number; kind: 'swatch' | 'drawing' | 'reference'; note: string }
 
 export type Cell = string | number | null | undefined
-type Col = 'sno' | 'name' | 'size' | 'qty' | 'room' | 'material' | 'finish' | 'spec' | 'custom' | 'note' | 'picture' | 'price' | 'priceWeak'
+type Col = 'sno' | 'desc' | 'name' | 'size' | 'qty' | 'room' | 'material' | 'finish' | 'spec' | 'custom' | 'note' | 'picture' | 'price' | 'priceWeak'
 
 // Header words, compared after lower-casing and dropping everything but letters and digits ("Qty (Nos.)" → "qtynos").
 // A heading matches a key when it STARTS with one of its words. Order matters: the first key that matches wins.
@@ -96,7 +96,22 @@ function headerCols(row: Cell[]): Partial<Record<Col, number>> {
       if (words.some(w => n.startsWith(w))) { found[col] = i; return }
     }
   })
+  // "Product | Description" (BOE's own quotation Excel): the product is the name, the description its size and material.
+  const desc = row.findIndex(c => norm(c).startsWith('description'))
+  const taken = new Set(Object.entries(found).filter(([k]) => k !== 'name').map(([, i]) => i))
+  const other = row.findIndex((c, i) => i !== desc && !taken.has(i) && norm(c).length <= 40 && NAME_WORDS.some(w => norm(c).startsWith(w)))
+  if (desc >= 0 && other >= 0) { found.name = other; found.desc = desc }
   return found
+}
+
+const NAME_WORDS = HEADERS.find(([c]) => c === 'name')![1]
+
+/** `2'4" x 1'6" - ASH WOOD AND MS LEGS` → size and material; anything else stays whole, for Remarks. */
+export function splitDescription(v: Cell): { size: string; material: string; rest: string } {
+  const all = String(v ?? '').trim()
+  const m = /^([^\n]+?)\s*[-–]\s+([a-z][^\n]*)$/i.exec(all)
+  if (m && /\d\s*['"]?\s*[x×*]\s*\d/i.test(m[1])) return { size: text(m[1]), material: text(m[2]), rest: '' }
+  return { size: '', material: '', rest: all.split(/\r?\n/).map(text).filter(Boolean).join('\n') }
 }
 
 /** A number from "2", "2 nos", "2.5", 2; null when there is none. */
@@ -167,8 +182,10 @@ export function readGrid(grid: Cell[][], pictureRows: ReadonlyMap<number, number
     const row = grid[r] ?? []
     const at = (c: Col) => (cols[c] === undefined ? null : row[cols[c]!])
     let name: string, qtyCell: Cell, size: string
+    let fromDesc = { size: '', material: '', rest: '' }
     if (headerRow !== null) {
-      name = text(at('name')); qtyCell = at('qty'); size = text(at('size'))
+      fromDesc = splitDescription(at('desc'))
+      name = text(at('name')); qtyCell = at('qty'); size = text(at('size')) || fromDesc.size
     } else {
       const cells = row.map(text)
       name = cells.find(c => c && !/^\d+(\.\d+)?$/.test(c)) ?? ''
@@ -198,8 +215,8 @@ export function readGrid(grid: Cell[][], pictureRows: ReadonlyMap<number, number
     if (priceCol !== undefined && (price === null || cols.price === undefined)) doubtful.push('price')
     rows.push({
       id: rid(), include: true, room: roomCell ? roomTitle(roomCell) || roomCell : thisRoom, rooms: thisRooms,
-      name, size, material: text(at('material')), finish: text(at('finish')),
-      spec: [text(at('spec')), text(at('custom'))].filter(Boolean).join('\n'),
+      name, size, material: text(at('material')) || fromDesc.material, finish: text(at('finish')),
+      spec: [fromDesc.rest, text(at('spec')), text(at('custom'))].filter(Boolean).join('\n'),
       qty: placed.qty, qtyMode: placed.qtyMode, price, note: text(at('note')),
       internalNote: sideCols.map(c => text(row[c])).filter(t => /[a-z]/i.test(t)).join('\n'),
       picture: pictureRows.get(r + 1) ?? null, doubtful, source: `Row ${r + 1}`,
