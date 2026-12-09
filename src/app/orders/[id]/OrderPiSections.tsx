@@ -59,7 +59,7 @@ import {
   PI_THUMBNAIL_SIZE,
   type PiThumbnailProps,
 } from '@/components/orders/piPreview'
-import { PiGalleryToggle, PiProductGallery, type PiProductsMode } from '@/components/orders/PiProductGallery'
+import { PiGalleryToggle, PiProductGallery, type PiPictureNotes, type PiProductsMode } from '@/components/orders/PiProductGallery'
 import { colors } from '@/lib/tokens'
 import {
   ORDER_COMMERCIAL_TITLE,
@@ -603,8 +603,10 @@ function OrderProductTableHead() {
 }
 
 export function OrderPiProducts({
-  products, isMobile, representativeThumbnail, customizationThumbnails, unresolvedImages, views, lineFlags,
+  products, isMobile, representativeThumbnail, customizationThumbnails, unresolvedImages, views, lineFlags, pictureNotes,
 }: {
+  /** Notes on the customization pictures, for the Gallery view. */
+  pictureNotes?: PiPictureNotes
   products: readonly PersistedProduct[]
   /** Operations' flags on the live PI review, by item id (20270616000000). Drawn under each flagged row. */
   lineFlags?: ReadonlyMap<string, LineFlag>
@@ -743,6 +745,7 @@ export function OrderPiProducts({
           products={products}
           representativeThumbnail={representativeThumbnail}
           customizationThumbnails={customizationThumbnails}
+          notes={pictureNotes}
         />
       ) : isMobile ? (
         <div style={{ display: 'flex', flexDirection: 'column' }}>

@@ -3609,6 +3609,13 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
 .pi-pics-x { position: absolute; right: 5px; top: 5px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.95); color: #B42332; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(48,53,54,0.35); cursor: pointer; opacity: 0; transition: opacity 0.15s; }
 .pi-pics-x:hover { background: #FBE9EC; }
 .pi-pics-tile:hover .pi-pics-x, .pi-pics-x:focus-visible { opacity: 1; }
+.pi-pics-note { width: 100%; margin-top: 6px; min-height: 32px; padding: 0 8px; border: 1px solid #D9D2C9; border-radius: 6px; background: #FFFFFF; color: #303536; font-size: 12px; }
+.pi-pics-note:focus { outline: 2px solid #963B27; outline-offset: 1px; }
+.pi-pics-move { position: absolute; left: 5px; bottom: 5px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; }
+.pi-pics-move button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.95); color: #303536; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(48,53,54,0.35); cursor: pointer; }
+.pi-pics-move button:disabled { opacity: 0.35; cursor: not-allowed; }
+.pi-pics-tile:hover .pi-pics-move, .pi-pics-move:focus-within { opacity: 1; }
+@media (hover: none) { .pi-pics-move, .pi-pics-x { opacity: 1; } }
 @media (hover: none) { .pi-pics-x { opacity: 1; } }
 .pi-pics-add { width: 136px; aspect-ratio: 4 / 3; border: 2px dashed #CFC8BF; border-radius: 8px; background: #FFFFFF; color: #963B27; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px; font: inherit; font-size: 13px; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
 .pi-pics-add small { font-size: 11px; color: #686D6C; }

@@ -64,6 +64,7 @@ export function isPresentationOnlyDiff(diffText: string, isCss: boolean): boolea
  * Gallery release (2026-12-09) gave PiImageViewer a strip of the product's
  * pictures; this takes exactly that addition back out of the current text, so
  * the guards still hold everything else byte for byte. Anything beyond it still fails.
+ * Applied to BOTH sides: once the strip is on main, the base has it too.
  */
 export function withoutViewerStrip(source: string): string {
   const lf = source.split('\r\n').join('\n')

@@ -139,6 +139,7 @@ import {
 } from '@/lib/orders/draftsView'
 import { buildImageViewerItems, formatInr, viewerNav, type PiViewerItem } from '@/lib/pi/previewView'
 import { PiImageViewer, type PiThumbnailProps } from '@/components/orders/piPreview'
+import { noteLabeller, usePictureNotes } from '@/components/orders/PiProductGallery'
 import { PiClientDetailsModal } from '@/components/orders/piReviewModals'
 import {
   OrderCommercialBreakdown,
@@ -1034,6 +1035,7 @@ export default function OrderDetailPage() {
   // The sheet behind the product list's tabs. Nothing of it runs at startup:
   // the one read is taken when a tab is first opened.
   const costSubmissionId = viewAsUserId ? null : order?.source_order_submission_id ?? null
+  const pictureNotes = usePictureNotes(costSubmissionId)
   const productCosts = useProductCosts(costSubmissionId ?? '', costSheetSaves, costSubmissionId !== null && (productView === 'cost' || productView === 'approvals'))
   const switchProductView = (view: OrderProductView) => { setProductView(view); setProductViewMoved(true) }
   // Dispatched and pending (20270520000000). Read beside the Order, not awaited
@@ -2426,6 +2428,7 @@ export default function OrderDetailPage() {
     viewerOpenedFrom.current = piImages.viewerItems[index]?.key ?? viewerOpenedFrom.current
   }
 
+  const labelled = noteLabeller(piProducts, piImages.viewerItems, pictureNotes)
   const viewerSiblings = viewerItem ? piImages.viewerItems.filter(item => item.row === viewerItem.row) : undefined
 
   const thumbnailFor = (key: string, url: string | undefined): PiThumbnailProps => ({
@@ -3296,6 +3299,7 @@ export default function OrderDetailPage() {
       isMobile={isMobile}
       representativeThumbnail={representativeThumbnail}
       customizationThumbnails={customizationThumbnails}
+      pictureNotes={pictureNotes}
       unresolvedImages={piImages.unresolved}
       lineFlags={new Map((lineFlagsRead?.flags ?? []).flatMap(f => (f.itemId ? [[f.itemId, f] as const] : [])))}
       views={costSubmissionId ? {
@@ -4300,7 +4304,7 @@ export default function OrderDetailPage() {
       {viewerItem && viewerNavState && (
         <PiImageViewer
           key={viewerItem.key}
-          item={viewerItem}
+          item={labelled(viewerItem)}
           nav={viewerNavState}
           onClose={closeViewer}
           onPrev={() => stepViewer(viewerNavState.prevIndex)}

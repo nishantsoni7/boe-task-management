@@ -161,7 +161,7 @@ import {
   PI_THUMBNAIL_SIZE,
   type PiThumbnailProps,
 } from '@/components/orders/piPreview'
-import { PiGalleryToggle, PiProductGallery, type PiProductsMode } from '@/components/orders/PiProductGallery'
+import { PiGalleryToggle, PiProductGallery, noteLabeller, usePictureNotes, type PiProductsMode } from '@/components/orders/PiProductGallery'
 import {
   PiBillingPercentageModal,
   PiClientDetailsEditModal,
@@ -487,6 +487,7 @@ function PiDraftDetailPageInner() {
   const [productView, setProductView] = useState<ProductView>('details')
   const [productViewMoved, setProductViewMoved] = useState(false)
   const [productsMode, setProductsMode] = useState<PiProductsMode>('list')
+  const pictureNotes = usePictureNotes(submissionId)
   // The payment whose Edit form is open (the payments dialog is hidden meanwhile).
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null)
   // Which rows Payment details opens on: every one, or the rows behind one of
@@ -1841,6 +1842,7 @@ function PiDraftDetailPageInner() {
   }
 
   const itemByKey = (key: string) => draft?.viewerItems.find(item => item.key === key)
+  const labelled = noteLabeller(draft?.products ?? [], draft?.viewerItems ?? [], pictureNotes)
   const draftSiblings = viewerItem ? draft?.viewerItems.filter(item => item.row === viewerItem.row) : undefined
 
   const thumbnailFor = (key: string, url: string | undefined): PiThumbnailProps => ({
@@ -2953,6 +2955,7 @@ function PiDraftDetailPageInner() {
               products={products}
               representativeThumbnail={representativeThumbnail}
               customizationThumbnails={customizationThumbnails}
+              notes={pictureNotes}
             />
           ) : isMobile ? (
             <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -3469,7 +3472,7 @@ function PiDraftDetailPageInner() {
       {viewerItem && nav && (
         <PiImageViewer
           key={viewerItem.key}
-          item={viewerItem}
+          item={labelled(viewerItem)}
           nav={nav}
           onClose={closeViewer}
           onPrev={() => stepViewer(nav.prevIndex)}

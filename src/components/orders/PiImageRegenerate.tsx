@@ -53,7 +53,7 @@ async function shrinkToDataUrl(file: File): Promise<string | null> {
 
 export function PiImageRegenerate({
   supabase, submissionId, itemId, sourcePath, customization, productName, dimensions, material,
-  disabled, canRevert, onUse, onRevert, trailing,
+  disabled, canRevert, onUse, onRevert, onAddToPictures, trailing,
 }: {
   supabase: SupabaseClient
   submissionId: string
@@ -69,6 +69,8 @@ export function PiImageRegenerate({
   canRevert: boolean
   onUse: (photo: RegeneratedPhoto, signedUrl: string | null) => void
   onRevert: () => void
+  /** "Add to pictures": keep the product photo and add this picture to the customization pictures. */
+  onAddToPictures?: (photo: RegeneratedPhoto, signedUrl: string | null) => void
   /** More icon buttons for the same row (Replace photo, Remove photo), drawn after this one. */
   trailing?: React.ReactNode
 }) {
@@ -273,6 +275,12 @@ export function PiImageRegenerate({
                   onClick={() => { report('used'); onUse(preview.photo, preview.url); setPreview(null); setRefineFrom(null); setOpen(false) }}>
                   Use this image
                 </button>
+                {onAddToPictures && (
+                  <button type="button" className="boe-btn boe-btn-ghost" disabled={busy}
+                    onClick={() => { report('used'); onAddToPictures(preview.photo, preview.url); setPreview(null); setRefineFrom(null); setOpen(false) }}>
+                    Add to pictures
+                  </button>
+                )}
                 <button type="button" className="boe-btn boe-btn-ghost" disabled={busy} onClick={refineFurther}>Change this picture further</button>
                 <button type="button" className="boe-btn boe-btn-ghost" disabled={busy} onClick={() => { report('discarded'); setPreview(null) }}>Discard</button>
               </div>

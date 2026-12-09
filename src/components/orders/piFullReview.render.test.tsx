@@ -14,7 +14,7 @@ import { PiFullReview, reviewChanges, sendBackDraft } from './PiFullReview'
 
 const line = (id: string, name: string, quantity: number, rate: number, over: Partial<NormalizedLine> = {}): NormalizedLine => ({
   id, name, code: `C-${id}`, description: '', dimensions: '84 x 34 in', material: 'Teak legs', customization: '', quantity, rate,
-  total: quantity * rate, photo: null, pictures: [], ...over,
+  total: quantity * rate, photo: null, pictures: [], pictureNotes: [], ...over,
 })
 const pi = (lines: NormalizedLine[], fields: Record<string, string> = {}): NormalizedPi =>
   ({ fields, lines, grandTotal: lines.reduce((t, l) => t + (l.total ?? 0), 0) })
