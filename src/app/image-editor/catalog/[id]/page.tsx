@@ -182,12 +182,17 @@ export default function HotelCatalogCollectionPage() {
     }
   }
 
-  const addPhoto = async (file: File | undefined) => {
-    if (!file) return
-    let photo: Blob
-    try { photo = await shrinkPhoto(file) } catch (e) { setError(e instanceof Error ? e.message : 'This photo could not be opened.'); return }
-    const answer = await run('photo', `${base}/references`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: photo }, 'The photograph could not be added.')
-    if (answer?.picture) setPictures(list => [...list, answer.picture!])
+  /** Owner, 9 Dec 2026: several photos can be chosen at once; they go up one after another, up to the limit. */
+  const addPhotos = async (files: File[]) => {
+    const room = MAX_REFERENCES - references.length
+    for (const file of files.slice(0, room)) {
+      let photo: Blob
+      try { photo = await shrinkPhoto(file) } catch (e) { setError(e instanceof Error ? e.message : 'This photo could not be opened.'); return }
+      const answer = await run('photo', `${base}/references`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: photo }, 'The photograph could not be added.')
+      if (!answer?.picture) return
+      setPictures(list => [...list, answer.picture!])
+    }
+    if (files.length > room) setError(`A collection takes up to ${MAX_REFERENCES} photographs, so only the first ${room} ${room === 1 ? 'was' : 'were'} added.`)
   }
 
   const removePhoto = async (pictureId: string) => {
@@ -549,8 +554,8 @@ export default function HotelCatalogCollectionPage() {
                       )}
                     </div>
                     <input
-                      ref={fileRef} type="file" accept="image/*" hidden
-                      onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void addPhoto(file) }}
+                      ref={fileRef} type="file" accept="image/*" multiple hidden
+                      onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ''; void addPhotos(files) }}
                     />
                     {references.length === 0 && !canWork && <p style={{ ...help, margin: '8px 0 0' }}>No photographs were added.</p>}
                   </div>
