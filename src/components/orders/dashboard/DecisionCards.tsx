@@ -16,7 +16,8 @@
 // Which group a row sits in is lib/orders/adminDashboard.ts (splitCards): who holds the next move right now. This file only draws it.
 // The row that has waited longest on the sheet is the "Start with" row: its button is the only solid one, and it is the only row tinted.
 
-import { useState, type ReactNode } from 'react'
+import { useContext, useEffect, useState, type ReactNode } from 'react'
+import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { ChevronRight, CircleCheck, Clock, FileText, TriangleAlert } from 'lucide-react'
 import { formatWaiting } from '@/lib/orders/orderDashboardSummary'
@@ -184,7 +185,15 @@ export function WatchingSection({ rows, hint = WATCHING_HINT }: { rows: Decision
   )
 }
 
+/** Where an approver lands when nothing waits anywhere: an empty dashboard is a poor first page (owner, 2026-12-09). */
+export const EMPTY_DASHBOARD_REDIRECT = '/orders/all'
+
 export function DecisionCards({ state }: { state: DecisionState }) {
+  // The context, not useRouter(): that throws where no router is mounted (the screen tests render this on its own).
+  const router = useContext(AppRouterContext)
+  // Only a fully read, genuinely empty list leaves: never while loading, on a failed read, or under View As.
+  const empty = state.kind === 'ready' && !state.flaggedFailed && !state.changesFailed && state.rows.length === 0
+  useEffect(() => { if (empty) router?.replace(EMPTY_DASHBOARD_REDIRECT) }, [empty, router])
   if (state.kind === 'loading') {
     return <div className={styles.skeleton} aria-busy="true" aria-label="Loading what is waiting for you" />
   }
