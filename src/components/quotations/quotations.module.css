@@ -476,6 +476,13 @@ textarea.t3 { min-height: 86px; }
 .pickName { font-weight: 600; }
 .fromLead { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--boe-border); border-radius: var(--boe-radius-control); background: var(--boe-surface-sunken); }
 .fromLeadList { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13.5px; }
+/* New quotation → New lead, added in the same window (9 Dec 2026). The fields are Sales' own (LeadFields.tsx). */
+.addLeadRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.newLead { display: grid; gap: 12px; padding: 12px 14px; border: 1px solid var(--boe-border); border-radius: var(--boe-radius-control); background: var(--boe-surface-sunken); }
+.newLeadFields { display: grid; gap: 12px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.newLeadFull { display: inline-flex; align-items: center; gap: 4px; color: var(--boe-text-muted); justify-self: start; }
+.newLeadFull:hover { color: var(--boe-brand); }
+.bad { color: var(--boe-error); }
 .fromLeadList dt { color: var(--boe-text-muted); }
 .fromLeadList dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

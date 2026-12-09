@@ -2,7 +2,7 @@
 
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { Lock, Upload } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
@@ -24,6 +24,8 @@ import s from './salesLeads.module.css'
 // from the list. This screen only reads the answer. The received date is today in India, filled in by the database.
 // Since 2026-12-07 the screen is two columns (who it is, what they asked for) so it needs no scrolling on a laptop, and the
 // photos and files of the enquiry go with the lead (AddLeadFiles.tsx).
+// Opened from New quotation (`?for=quotation`, 9 Dec 2026): saving goes back to the New quotation window with this lead chosen,
+// and "Back to the quotation" returns without saving.
 
 const filesWord = (n: number) => (n === 1 ? '1 file' : `${n} files`)
 
@@ -31,6 +33,7 @@ export function AddLeadScreen() {
   const { ready } = usePermissionContext()
   const { canCreate, canAssign } = useSalesAccess()
   const router = useRouter()
+  const forQuote = useSearchParams().get('for') === 'quotation'
   const queryClient = useQueryClient()
   const supabase = useMemo(() => createClient(), [])
   const [form, setForm] = useState<LeadForm>(EMPTY_FORM)
@@ -68,7 +71,7 @@ export function AddLeadScreen() {
       setJustSaved(lead)
       numberBox.current?.querySelector('input')?.focus()
     } else {
-      router.push('/sales/lead-master')
+      router.push(forQuote ? `/quotations?new=1&lead=${lead.id}` : '/sales/lead-master')
     }
   }
 
@@ -171,6 +174,15 @@ export function AddLeadScreen() {
   } else {
     body = (
       <div className={`${s.wrap} ${s.wrapForm} ${s.wrapWide}`}>
+        {forQuote && (
+          <div className="boe-callout" role="status" style={{ marginBottom: 14 }}>
+            <div>
+              <span className="boe-callout-title">Adding the lead for a new quotation</span>
+              <span>Save it and you go straight back to the quotation, with this lead chosen.</span>
+              <Link className="boe-btn boe-btn-secondary" style={{ marginTop: 8, alignSelf: 'flex-start' }} href="/quotations?new=1">Back to the quotation without saving</Link>
+            </div>
+          </div>
+        )}
         {justSaved && (
           <div className="boe-callout boe-callout-success" role="status" style={{ marginBottom: 14 }}>
             <div>
@@ -216,8 +228,8 @@ export function AddLeadScreen() {
               </>
             ) : (
               <>
-                <button type="submit" className="boe-btn boe-btn-primary" disabled={!canSave || saving}>{phase === 'files' ? 'Uploading files…' : saving ? 'Saving…' : 'Save lead'}</button>
-                <button type="button" className="boe-btn boe-btn-secondary" disabled={!canSave || saving} onClick={() => void submit(true)}>Save and add another</button>
+                <button type="submit" className="boe-btn boe-btn-primary" disabled={!canSave || saving}>{phase === 'files' ? 'Uploading files…' : saving ? 'Saving…' : forQuote ? 'Save lead and make the quotation' : 'Save lead'}</button>
+                {!forQuote && <button type="button" className="boe-btn boe-btn-secondary" disabled={!canSave || saving} onClick={() => void submit(true)}>Save and add another</button>}
               </>
             )}
             <span className={`${s.actionsWhy}${after ? ` ${s.actionsWarn}` : ''}`} aria-live="polite">{problem ?? why}</span>

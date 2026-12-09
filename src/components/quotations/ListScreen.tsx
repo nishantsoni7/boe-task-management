@@ -9,6 +9,7 @@ import { FileText, FileUp, ImageIcon, Plus, Search, Trash2, User } from 'lucide-
 import { QuotationsLayout } from '@/components/layout/QuotationsLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useQuotations } from '@/hooks/useQuotations'
+import { useSalesAccess } from '@/hooks/useSalesAccess'
 import { useOpenQuotation } from './useOpenQuotation'
 import { formatINR } from '@/lib/currency'
 import { istDateOf } from '@/lib/istDate'
@@ -49,6 +50,8 @@ export default function ListScreen() {
   // The row whose bin was pressed (only rows the database marked may_delete have one).
   const [toDelete, setToDelete] = useState<ListRow | null>(null)
   const qc = useQueryClient()
+  // Holds Sales' Create right: may add a missing lead inside the New quotation window (9 Dec 2026).
+  const { canCreate: canAddLead } = useSalesAccess()
 
   const listQ = useQuery({ queryKey: quotationKeys.list(scope), queryFn: () => fetchList(supabase, scope), enabled: accessLoaded, staleTime: 20_000 })
   const rows = useMemo(() => listQ.data ?? [], [listQ.data])
@@ -73,6 +76,7 @@ export default function ListScreen() {
     await qc.invalidateQueries({ queryKey: ['quotations', 'list'] })
     router.push(`/quotations/${id}`)
   }
+  // Also drops ?lead= (the lead chosen on the way back from Sales' Add lead).
   // The History API, not router.replace: on a page opened straight at ?new=1 (the menu's New quotation, a refresh),
   // router.replace left ?new=1 in the address, so Cancel and × did nothing.
   const closeNew = () => window.history.replaceState(null, '', '/quotations')
@@ -135,12 +139,12 @@ export default function ListScreen() {
       </div>
       {toDelete && <DeleteQuotationDialog supabase={supabase} target={toDelete} onClose={() => setToDelete(null)} onDeleted={() => setToDelete(null)} />}
       {showNew && profile && !picked && (
-        <LeadStep supabase={supabase} userId={profile.id} canAssign={canAssign} title="New quotation" action="Read the client’s message or file" onClose={closeNew}
+        <LeadStep supabase={supabase} userId={profile.id} canAssign={canAssign} canAddLead={canAddLead} initialLeadId={params.get('lead')} title="New quotation" action="Read the client’s message or file" onClose={closeNew}
           hint="Has the client sent a message, photos or a file? Choose the lead, then let BOE read it: the products, sizes and quantities fill in by themselves."
           onPick={async c => { setPicked(c); setFlow('file'); closeNew() }} alt={{ label: 'Start empty', onPick: begin }} />
       )}
       {flow === 'file' && profile && !picked && (
-        <LeadStep supabase={supabase} userId={profile.id} canAssign={canAssign} askSent={canAssign} title="Start from the client’s message or file" action="Next"
+        <LeadStep supabase={supabase} userId={profile.id} canAssign={canAssign} canAddLead={canAddLead} askSent={canAssign} title="Start from the client’s message or file" action="Next"
           onClose={() => setFlow(null)} onPick={async c => { setPicked(c) }} />
       )}
       {flow === 'file' && profile && picked && (
