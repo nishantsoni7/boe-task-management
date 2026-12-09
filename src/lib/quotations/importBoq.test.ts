@@ -59,16 +59,23 @@ describe('reading a BOQ grid', () => {
       [2, null, 'CONTEMPORARY/ BEDSIDE TABLE', `2'4" x 1'6" x 1'6"H - ASH WOOD AND MS LEGS`, 18, 10800, null],
       [3, null, 'BOHO/ BEDSIDE TABLE', `1'6" x 1'6" x 1'6"- ASH WOOD and ASH VENEER and MS Legs`, 112, 11900, null],
       [4, null, 'BOHO TV Unit', 'Fluted shutters', 14, 9000, null],
+      [5, null, 'BOHO LUGGAGE RACK', `6'0" x 2'7" x 2'0" Ash Wood Veneer\nNote: LUGGAGE RACK - Wood`, 56, 23200, null],
+      [6, null, 'MDF SHELF', '18 x 20 MDF', 2, 900, null],
     ]
     const { rows, headerRow } = readGrid(grid)
     assert.equal(headerRow, 2)
     assert.deepEqual(rows.map(r => [r.name, r.size, r.material, r.spec, r.price]), [
-      ['CONTEMPORARY/ BED', '', '', `BED: 4' x 6'6" x 1'6" - ASH VENEER, METAL LEG\nBACK PANEL: 11'6"x3'6"x3" - ASH VENEER`, 64000],
-      ['CONTEMPORARY/ BEDSIDE TABLE', `2'4" x 1'6" x 1'6"H`, 'ASH WOOD AND MS LEGS', '', 10800],
-      ['BOHO/ BEDSIDE TABLE', `1'6" x 1'6" x 1'6"`, 'ASH WOOD and ASH VENEER and MS Legs', '', 11900],
+      // two pieces in one cell (10 Dec 2026, owner's pick): each piece labelled in both boxes
+      ['CONTEMPORARY/ BED', 'Bed 48 × 78 × 18; Back panel 138 × 42 × 3', 'Bed: ASH VENEER, METAL LEG; Back panel: ASH VENEER', '', 64000],
+      ['CONTEMPORARY/ BEDSIDE TABLE', '28 × 18 × 18', 'ASH WOOD AND MS LEGS', '', 10800], // the "H" of 1'6"H no longer stops inches
+      ['BOHO/ BEDSIDE TABLE', '18 × 18 × 18', 'ASH WOOD and ASH VENEER and MS Legs', '', 11900],
       ['BOHO TV Unit', '', '', 'Fluted shutters', 9000],
+      ['BOHO LUGGAGE RACK', '72 × 31 × 24', 'Ash Wood Veneer', 'Note: LUGGAGE RACK - Wood', 23200], // no dash; the note line goes to Remarks
+      ['MDF SHELF', '18 x 20', 'MDF', '', 900], // the M of MDF is not taken for metres
     ])
-    assert.ok(rows[0].doubtful.includes('size')) // two pieces in one cell: left whole in Remarks, size to check
+    // pieces too long for the boxes stay whole in Remarks rather than being cut
+    const long = readGrid([['Product', 'Description', 'Qty'], ['Set', `A: 1' x 1' - ${'oak '.repeat(20)}\nB: 2' x 2' - ${'teak '.repeat(20)}`, 1]]).rows[0]
+    assert.deepEqual([long.size, long.material, long.spec.split('\n').length], ['', '', 2])
     // a sheet whose only name column is "Description" still reads it as the name
     assert.equal(readGrid([['Description', 'Qty'], ['Sofa', 2]]).rows[0].name, 'Sofa')
   })

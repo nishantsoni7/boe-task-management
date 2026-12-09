@@ -106,12 +106,31 @@ function headerCols(row: Cell[]): Partial<Record<Col, number>> {
 
 const NAME_WORDS = HEADERS.find(([c]) => c === 'name')![1]
 
-/** `2'4" x 1'6" - ASH WOOD AND MS LEGS` → size and material; anything else stays whole, for Remarks. */
+// One measure (4', 6'6", 18", 1'6"H, 450 mm); a piece line is "[LABEL:] measure x measure [x measure] [-] material".
+const DIM = String.raw`\d+(?:\.\d+)?\s*(?:'\s*(?:\d+(?:\.\d+)?\s*")?|"|(?:mm|cm|m|ft|in|inch|inches)\b)?(?:\s*[HWDL]\b)?`
+const PIECE = new RegExp(String.raw`^(?:([a-z][a-z /&-]*?)\s*:\s*)?(${DIM}(?:\s*[x×*]\s*${DIM}){1,2})\s*[-–:,]?\s*(.*)$`, 'i')
+
+/**
+ * A Description cell → Dimensions, Material and what is left for Remarks. Each line that starts with a size is a piece;
+ * several pieces are labelled ("Bed 48 × 78 × 18; Back panel 138 × 42 × 3"). Other lines, or pieces too long for the
+ * boxes, go to Remarks as written.
+ */
 export function splitDescription(v: Cell): { size: string; material: string; rest: string } {
-  const all = String(v ?? '').trim()
-  const m = /^([^\n]+?)\s*[-–]\s+([a-z][^\n]*)$/i.exec(all)
-  if (m && /\d\s*['"]?\s*[x×*]\s*\d/i.test(m[1])) return { size: text(m[1]), material: text(m[2]), rest: '' }
-  return { size: '', material: '', rest: all.split(/\r?\n/).map(text).filter(Boolean).join('\n') }
+  const lines = String(v ?? '').split(/\r?\n/).map(text).filter(Boolean)
+  const pieces: { label: string; size: string; material: string }[] = []
+  const rest: string[] = []
+  for (const l of lines) {
+    const m = PIECE.exec(l)
+    if (!m) { rest.push(l); continue }
+    const label = m[1] ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : ''
+    pieces.push({ label, size: sizeToInches(m[2].replace(/(['"\d])\s*[HWDL]\b/gi, '$1')) ?? text(m[2]), material: m[3] })
+  }
+  if (pieces.length === 1) return { size: pieces[0].size, material: pieces[0].material, rest: rest.join('\n') }
+  const size = pieces.map(p => [p.label, p.size].filter(Boolean).join(' ')).join('; ')
+  const material = pieces.filter(p => p.material).map(p => (p.label ? `${p.label}: ${p.material}` : p.material)).join('; ')
+  // Dimensions and Material are cut at 80 and 120 characters on the way in (addToQuote): never cut a description.
+  if (size.length > 80 || material.length > 120) return { size: '', material: '', rest: lines.join('\n') }
+  return { size, material, rest: rest.join('\n') }
 }
 
 /** A number from "2", "2 nos", "2.5", 2; null when there is none. */
