@@ -226,6 +226,34 @@ export type ConfirmedPdfInput = {
    * back to its raw item_sequence — never a hole in the printed table.
    */
   productCodes?: ReadonlyMap<string, string>
+  /** Notes on each item's customization pictures, from pictureNotesByItem(). */
+  pictureNotes?: ReadonlyMap<string, readonly string[]>
+}
+
+/**
+ * The notes on each item's customization pictures, as the PDF prints them
+ * ("Picture 2: gold edge"). The number is the picture's place among that item's
+ * customization pictures, as the gallery counts it. Pictures without a note
+ * print nothing. Rows may be a stored version's, which can lack `note` entirely.
+ */
+export function pictureNotesByItem(
+  rows: readonly { item_id?: unknown; role?: unknown; position?: unknown; note?: unknown }[],
+): Map<string, string[]> {
+  const byItem = new Map<string, { position: number; note: unknown }[]>()
+  for (const r of rows) {
+    if (r.role !== 'customization' || typeof r.item_id !== 'string') continue
+    const list = byItem.get(r.item_id) ?? []
+    list.push({ position: Number(r.position ?? 0), note: r.note })
+    byItem.set(r.item_id, list)
+  }
+  const out = new Map<string, string[]>()
+  for (const [item, list] of byItem) {
+    const lines = list.sort((a, b) => a.position - b.position)
+      .map((p, n) => typeof p.note === 'string' && p.note.trim() !== '' ? `Picture ${n + 1}: ${p.note.trim()}` : '')
+      .filter(Boolean)
+    if (lines.length > 0) out.set(item, lines)
+  }
+  return out
 }
 
 const clean = (v: string | null | undefined): string => {
@@ -293,7 +321,7 @@ export function buildConfirmedPdfModel(input: ConfirmedPdfInput): ConfirmedPdfMo
       clean(sub.client_city)),
     shipTo: party(clean(sub.ship_to_name), clean(sub.shipping_address), clean(sub.ship_to_phone)),
     meta,
-    products: products.map(p => productRow(p, input.imageRows, input.productCodes)),
+    products: products.map(p => productRow(p, input.imageRows, input.productCodes, input.pictureNotes)),
     commercial: rows.map(commercialRow),
     // The sentence, never the stored code: a PDF must not print “client”.
     fabricResponsibility: (() => {
@@ -337,7 +365,10 @@ function productRow(
   p: PersistedProduct,
   imageRows?: ReadonlySet<number>,
   productCodes?: ReadonlyMap<string, string>,
+  pictureNotes?: ReadonlyMap<string, readonly string[]>,
 ): PdfProductRow {
+  const customization = [p.customization?.trim() ? p.customization : '', ...(pictureNotes?.get(p.id) ?? [])]
+    .filter(Boolean).join(' | ')
   return {
     row: p.row,
     code: toPdfText(orDash(productCodes?.get(p.id) ?? p.itemSequence)),
@@ -345,7 +376,7 @@ function productRow(
     quantity: p.quantity === null ? '—' : String(p.quantity),
     dimensions: toPdfText(orDash(p.dimensions)),
     material: toPdfText(orDash(p.material)),
-    customization: toPdfText(orDash(p.customization)),
+    customization: toPdfText(orDash(customization)),
     rate: pdfAmount(formatInr(p.costPerPiece)),
     lineTotal: pdfAmount(formatInr(p.lineTotal)),
     height: 0,
