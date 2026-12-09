@@ -24,7 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { FileSpreadsheet, ImagePlus, Paperclip, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { FileSpreadsheet, ImagePlus, Paperclip, Plus, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react'
 import { askBeforeLeaving } from '@/lib/navigation/leaveGuard'
 import { colors } from '@/lib/tokens'
 import { formatInr } from '@/lib/pi/previewView'
@@ -39,6 +39,7 @@ import {
   editChangesSomething,
   editQuantities,
   initialEditState,
+  itemPictures,
   newEditItem,
   normalizePi,
   editProductFigures,
@@ -50,8 +51,12 @@ import {
   type PiContentImage,
   type PiContentItem,
   type PiEditItem,
+  type PiEditPicture,
   type PiEditState,
+  PI_EDIT_MAX_PICTURES,
 } from '@/lib/orders/piEdit'
+import { toJpeg } from '@/lib/inventory/images'
+import { PiPictureStrip, fitPictures } from './PiPictureStrip'
 import type { EditPiOutcome } from '@/lib/orders/editPiPage'
 import { parseFabricFinishData, sheetCostsForEdit, type FabricFinishLine } from '@/lib/orders/fabricFinishCost'
 import { formatBoeItemCode, formatOrderOperationalNumber, formatPiLineCode, piLineNumber } from '@/lib/orders/orderProductCodes'
@@ -155,6 +160,10 @@ export function PiEditor({
   const [reason, setReason] = useState('')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [busy, setBusy] = useState<null | 'save' | 'submit' | 'photo'>(null)
+  // Customization pictures being uploaded, per product; and the highest slot each product has used this session,
+  // so a picture removed and another added never share a slot (Undo would otherwise collide).
+  const [uploadingPics, setUploadingPics] = useState<Record<string, number>>({})
+  const usedSlot = useRef<Record<string, number>>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [savedAt, setSavedAt] = useState<string | null>(null)
   const [resumable, setResumable] = useState<{ edit: PiEditState; reason: string; at: string } | null>(null)
@@ -180,7 +189,7 @@ export function PiEditor({
         setSavedSnapshot(JSON.stringify({ edit: initial, reason: '' }))
       }
       // The sheet, a resumable edit and the picture links do not depend on each other: asked together, not one after another.
-      const paths = content.images.filter(i => i.role === 'representative').map(i => i.storage_path)
+      const paths = content.images.map(i => i.storage_path)
       await Promise.all([
         supabase.rpc('order_submission_fabric_finish_read', { p_submission_id: submissionId }).then(sheet => {
           if (live) setSheetLines(sheet.error ? [] : (parseFabricFinishData(sheet.data)?.lines ?? []))
@@ -204,7 +213,7 @@ export function PiEditor({
   // A resumed edit can carry photos uploaded in an earlier session: sign them
   // too, so the preview shows what will be submitted rather than "No photo".
   const unsignedNewPhotos = useMemo(() => (state?.items ?? [])
-    .flatMap(i => (i.photo.kind === 'new' ? [i.photo.storage_path] : []))
+    .flatMap(i => [...(i.photo.kind === 'new' ? [i.photo.storage_path] : []), ...(i.pictures ?? []).map(p => p.storage_path)])
     .filter(path => !photoUrls[path]), [state, photoUrls])
   useEffect(() => {
     if (unsignedNewPhotos.length === 0) return
@@ -240,10 +249,15 @@ export function PiEditor({
       const r = l.item.id ? rep.get(l.item.id) : undefined
       return r ? [r] : []
     })
+    const pictureRows = priced.lines.flatMap(l => {
+      const id = l.item.id ?? l.item.key
+      return itemPictures(current, l.item).map(p => ({ item_id: id, role: 'customization' as const, position: p.position,
+        storage_path: p.storage_path, mime_type: p.mime_type, sha256: p.sha256, anchor_row: 1 }))
+    })
     return diffPi(normalizePi(current), normalizePi({
       submission: { ...current.submission, ...state.header, ...state.terms, ...priced.commercial,
         client_city: state.header.client_city },
-      items: lines as PiContentItem[], images,
+      items: lines as PiContentItem[], images: [...images, ...pictureRows],
     }))
   }, [current, state, priced])
 
@@ -290,6 +304,53 @@ export function PiEditor({
       const { data } = await supabase.storage.from('order-files').createSignedUrl(body.storage_path, 600)
       if (data?.signedUrl) setPhotoUrls(u => ({ ...u, [body.storage_path]: data.signedUrl }))
     } finally { setBusy(null) }
+  }
+
+  /** Sets a product's customization pictures, remembering every slot it has used. */
+  const setPictures = (item: PiEditItem, next: PiEditPicture[]) => {
+    const seen = Math.max(usedSlot.current[item.key] ?? -1, ...itemPictures(current, item).map(p => p.position), ...next.map(p => p.position))
+    usedSlot.current[item.key] = seen
+    setItem(item.key, { pictures: next })
+  }
+
+  /** Adds customization pictures: each shrunk to a JPEG in the browser, stored, then appended in the order chosen. */
+  const addPictures = async (item: PiEditItem, offered: File[]) => {
+    const have = itemPictures(current, item)
+    const { take, left } = fitPictures(offered.length, have.length, uploadingPics[item.key] ?? 0)
+    if (left > 0) setFailure(`Only ${PI_EDIT_MAX_PICTURES} customization pictures fit on a product. ${left} not added.`)
+    else setFailure(null)
+    if (take === 0) return
+    const files = offered.slice(0, take)
+    const first = Math.max(usedSlot.current[item.key] ?? -1, ...have.map(p => p.position)) + 1
+    usedSlot.current[item.key] = first + files.length - 1
+    setUploadingPics(u => ({ ...u, [item.key]: (u[item.key] ?? 0) + files.length }))
+    setBusy('photo')
+    const results = await Promise.all(files.map(async (file, i): Promise<PiEditPicture | null> => {
+      try {
+        const jpeg = await toJpeg(file, 0.86, 1600)
+        const form = new FormData()
+        form.set('submissionId', submissionId)
+        form.set('itemId', item.id ?? item.key)
+        form.set('role', 'customization')
+        form.set('position', String(first + i))
+        form.set('file', jpeg, 'picture.jpg')
+        const res = await fetch('/api/orders/pi-edits/photo', { method: 'POST', body: form })
+        const body = await res.json().catch(() => ({}))
+        if (!res.ok) return null
+        return { storage_path: body.storage_path, sha256: body.sha256, mime_type: body.mime_type, position: first + i }
+      } catch { return null }
+    }))
+    const stored = results.filter((r): r is PiEditPicture => r !== null)
+    setUploadingPics(u => ({ ...u, [item.key]: Math.max(0, (u[item.key] ?? 0) - files.length) }))
+    setBusy(null)
+    if (stored.length < files.length) {
+      setFailure(`${files.length - stored.length} of ${files.length} pictures could not be added. Check the file and try again.`)
+    }
+    if (stored.length === 0) return
+    set(s => ({ ...s, items: s.items.map(i => (i.key === item.key ? { ...i, pictures: [...itemPictures(current, i), ...stored] } : i)) }))
+    const { data } = await supabase.storage.from('order-files').createSignedUrls(stored.map(p => p.storage_path), 600)
+    const signed = (data ?? []).filter(x => x.signedUrl && x.path).map(x => [x.path as string, x.signedUrl as string])
+    if (signed.length > 0) setPhotoUrls(u => ({ ...u, ...Object.fromEntries(signed) }))
   }
 
   /** Saves the unsent edit (propose mode). Resolves true when it is safe to leave. */
@@ -472,6 +533,23 @@ export function PiEditor({
                   : item.photo.kind === 'remove' ? null
                   : current?.images.find(m => m.item_id === item.id && m.role === 'representative')?.storage_path ?? null
                 const line = priced?.lines.find(l => l.item.key === item.key)
+                const photoButtons = (
+                  <>
+                    <label className="boe-btn boe-btn-ghost pi-edit-icon-btn" title={repPath ? 'Replace photo' : 'Add photo'}>
+                      {repPath ? <RefreshCw size={16} aria-hidden="true" /> : <ImagePlus size={16} aria-hidden="true" />}
+                      <input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={busy !== null}
+                        aria-label={`${repPath ? 'Replace' : 'Add'} photo for product ${n + 1}`}
+                        onChange={e => { void uploadPhoto(item, e.target.files?.[0]); e.target.value = '' }} />
+                    </label>
+                    {repPath && (
+                      <button type="button" className="boe-btn boe-btn-ghost pi-edit-icon-btn" title="Remove photo"
+                        aria-label={`Remove photo of product ${n + 1}`}
+                        onClick={() => setItem(item.key, { photo: { kind: 'remove' } })}>
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    )}
+                  </>
+                )
                 const label = item.removed ? `Product ${n + 1} — will be removed`
                   : item.id === null ? [lineCode, 'New product'].filter(Boolean).join(' · ')
                   : [lineCode, item.product_name].map(s => (s ?? '').trim()).filter(Boolean).join(' · ') || `Product ${n + 1}`
@@ -498,46 +576,11 @@ export function PiEditor({
                     </div>
                     {!item.removed && (
                       <div className="pi-edit-product-body">
-                        <div className="pi-edit-photo">
-                          <div className="pi-edit-photo-frame">
-                            {/* eslint-disable-next-line @next/next/no-img-element -- a short-lived signed URL from a private bucket */}
-                            {repPath && photoUrls[repPath] ? <img src={photoUrls[repPath]} alt="" /> : <span>No photo</span>}
-                          </div>
-                          <label className="boe-btn boe-btn-ghost pi-edit-photo-btn">
-                            <ImagePlus size={12} aria-hidden="true" /> {repPath ? 'Replace' : 'Add'} photo
-                            <input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={busy !== null}
-                              aria-label={`Photo for product ${n + 1}`}
-                              onChange={e => { void uploadPhoto(item, e.target.files?.[0]); e.target.value = '' }} />
-                          </label>
-                          {repPath && (
-                            <button type="button" className="boe-btn boe-btn-ghost pi-edit-photo-btn"
-                              onClick={() => setItem(item.key, { photo: { kind: 'remove' } })}>Remove photo</button>
-                          )}
+                        <div className="pi-edit-photo-frame">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- a short-lived signed URL from a private bucket */}
+                          {repPath && photoUrls[repPath] ? <img src={photoUrls[repPath]} alt="" /> : <span>No photo</span>}
                         </div>
-                        <div className="pi-edit-grid pi-edit-grid--product">
-                          <label className="pi-edit-field pi-edit-field--wide"><span>Name *</span>
-                            <input value={item.product_name} maxLength={300} className="boe-input" onChange={e => setItem(item.key, { product_name: e.target.value })} /></label>
-                          {orderCode(item) !== null ? (
-                            /* AN ORDER'S CODE IS ITS OWN (owner, 2026-10-27): 537-BE0001, never
-                               the workbook's cell (538-B001 on a sheet whose order number was
-                               typed one ahead). Read-only; the stored workbook code is kept. */
-                            <label className="pi-edit-field"><span>Code</span>
-                              <input value={orderCode(item) ?? ''} readOnly className="boe-input" /></label>
-                          ) : (
-                            <label className="pi-edit-field"><span>Code</span>
-                              <input value={item.source_product_code} maxLength={100} className="boe-input" onChange={e => setItem(item.key, { source_product_code: e.target.value })} /></label>
-                          )}
-                          <label className="pi-edit-field"><span>Quantity *</span>
-                            <input inputMode="decimal" value={item.quantity} className="boe-input" onChange={e => setItem(item.key, { quantity: e.target.value })} /></label>
-                          <label className="pi-edit-field"><span>Price per piece (₹) *</span>
-                            <input inputMode="decimal" value={item.cost_per_piece} className="boe-input" onChange={e => setItem(item.key, { cost_per_piece: e.target.value })} /></label>
-                          <label className="pi-edit-field"><span>Dimensions</span>
-                            <input value={item.dimensions} maxLength={500} className="boe-input" onChange={e => setItem(item.key, { dimensions: e.target.value })} /></label>
-                          <label className="pi-edit-field pi-edit-field--wide"><span>Material</span>
-                            <textarea rows={2} value={item.material} maxLength={1000} className="boe-input" onChange={e => setItem(item.key, { material: e.target.value })} /></label>
-                          <label className="pi-edit-field pi-edit-field--wide"><span>Customization / description</span>
-                            <textarea rows={2} value={item.customization} maxLength={2000} className="boe-input" onChange={e => setItem(item.key, { customization: e.target.value })} /></label>
-                        </div>
+                        {/* One row of icon buttons under the photo, as in Quotations: Customize image (a draft), Replace photo, Remove photo. */}
                         {mode === 'apply' && (
                           <PiImageRegenerate supabase={supabase} submissionId={submissionId} itemId={item.id ?? item.key}
                             sourcePath={repPath} customization={item.customization} disabled={busy !== null}
@@ -548,8 +591,39 @@ export function PiEditor({
                               setItem(item.key, { photo: { kind: 'new', ...photo } })
                               if (url) setPhotoUrls(u => ({ ...u, [photo.storage_path]: url }))
                             }}
-                            onRevert={() => setItem(item.key, { photo: { kind: 'keep' } })} />
+                            onRevert={() => setItem(item.key, { photo: { kind: 'keep' } })}
+                            trailing={photoButtons} />
                         )}
+                        {mode !== 'apply' && <div className="pi-edit-photo-actions">{photoButtons}</div>}
+                        <div className="pi-edit-grid pi-edit-grid--product">
+                          {orderCode(item) !== null ? (
+                            /* AN ORDER'S CODE IS ITS OWN (owner, 2026-10-27): 537-BE0001, never
+                               the workbook's cell (538-B001 on a sheet whose order number was
+                               typed one ahead). Read-only; the stored workbook code is kept. */
+                            <label className="pi-edit-field pi-edit-f2"><span>Code</span>
+                              <input value={orderCode(item) ?? ''} readOnly className="boe-input" /></label>
+                          ) : (
+                            <label className="pi-edit-field pi-edit-f2"><span>Code</span>
+                              <input value={item.source_product_code} maxLength={100} className="boe-input" onChange={e => setItem(item.key, { source_product_code: e.target.value })} /></label>
+                          )}
+                          <label className="pi-edit-field pi-edit-field--wide pi-edit-f5"><span>Name *</span>
+                            <input value={item.product_name} maxLength={300} className="boe-input" onChange={e => setItem(item.key, { product_name: e.target.value })} /></label>
+                          <label className="pi-edit-field pi-edit-f2"><span>Qty *</span>
+                            <input inputMode="decimal" value={item.quantity} className="boe-input" onChange={e => setItem(item.key, { quantity: e.target.value })} /></label>
+                          <label className="pi-edit-field pi-edit-f3"><span>Price per piece (₹) *</span>
+                            <input inputMode="decimal" value={item.cost_per_piece} className="boe-input" onChange={e => setItem(item.key, { cost_per_piece: e.target.value })} /></label>
+                          <label className="pi-edit-field pi-edit-f6"><span>Dimensions</span>
+                            <textarea rows={2} value={item.dimensions} maxLength={500} className="boe-input" onChange={e => setItem(item.key, { dimensions: e.target.value })} /></label>
+                          <label className="pi-edit-field pi-edit-f6"><span>Material</span>
+                            <textarea rows={2} value={item.material} maxLength={1000} className="boe-input" onChange={e => setItem(item.key, { material: e.target.value })} /></label>
+                          <label className="pi-edit-field pi-edit-field--wide"><span>Customization / Remarks</span>
+                            <textarea rows={2} value={item.customization} maxLength={2000} className="boe-input" onChange={e => setItem(item.key, { customization: e.target.value })} /></label>
+                          <div className="pi-edit-field--wide">
+                            <PiPictureStrip productLabel={`Product ${n + 1}`} pictures={itemPictures(current, item)} urls={photoUrls}
+                              uploading={uploadingPics[item.key] ?? 0} disabled={busy !== null}
+                              onChange={next => setPictures(item, next)} onAdd={files => { void addPictures(item, files) }} />
+                          </div>
+                        </div>
                       </div>
                     )}
                   </li>

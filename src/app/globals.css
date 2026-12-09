@@ -3581,7 +3581,42 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
 .pi-edit-product-title { flex: 1 1 auto; min-width: 0; font-size: 13px; color: #303536; overflow-wrap: anywhere; }
 .pi-edit-product-total { font-size: 13px; font-weight: 700; color: #303536; white-space: nowrap; }
 .pi-edit-product-toggle { padding: 4px 9px; font-size: 12px; }
-.pi-edit-product-body { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 14px; margin-top: 10px; }
+.pi-edit-product-body { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 8px 14px; margin-top: 10px; align-items: start; grid-template-rows: auto auto 1fr auto; }
+/* Photo, then one row of icon buttons under it; the fields stand to the right across both rows; Customize image's panel spans the width below. */
+.pi-edit-product-body > .pi-edit-photo-frame { grid-column: 1; grid-row: 1; }
+.pi-edit-product-body > .pi-edit-photo-actions { grid-column: 1; grid-row: 2; }
+.pi-edit-product-body > .pi-edit-grid--product { grid-column: 2; grid-row: 1 / span 3; }
+.pi-edit-product-body > .pi-regen { display: contents; }
+.pi-edit-product-body .pi-regen > .pi-edit-photo-actions { grid-column: 1; grid-row: 2; }
+.pi-edit-product-body .pi-regen > .pi-regen-panel { grid-column: 1 / -1; grid-row: 4; }
+.pi-edit-photo-actions { display: flex; gap: 6px; }
+.pi-edit-icon-btn { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0; justify-content: center; cursor: pointer; }
+/* Customization pictures (Edit PI): a strip of numbered thumbnails and one Add tile. */
+.pi-pics { display: flex; flex-direction: column; gap: 8px; }
+.pi-pics-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.pi-pics-title { font-size: 12px; font-weight: 600; color: #4C5352; }
+.pi-pics-count { font-size: 12px; font-weight: 600; color: #686D6C; background: #F1EEE9; border-radius: 999px; padding: 1px 9px; }
+.pi-pics-count--full { color: #963B27; background: #F8EAE4; }
+.pi-pics-hint { margin: 0; flex: 1 1 220px; font-size: 12px; color: #686D6C; }
+.pi-pics-strip { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; border: 1px solid #E4DED7; border-radius: 8px; background: #FBFAF8; outline-offset: 2px; }
+.pi-pics-strip--over { border-color: #B9472E; background: #F8EAE4; }
+.pi-pics-tile { width: 136px; }
+.pi-pics-thumb { position: relative; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; border: 1px solid #CFC8BF; background: #F1EEE9; display: flex; align-items: center; justify-content: center; }
+.pi-pics-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pi-pics-thumb--busy { border-style: dashed; }
+.pi-pics-wait { font-size: 12px; color: #686D6C; }
+.pi-pics-num { position: absolute; left: 6px; top: 6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: rgba(48,53,54,0.82); color: #FFFFFF; font-size: 12px; font-weight: 600; display: grid; place-items: center; }
+.pi-pics-x { position: absolute; right: 5px; top: 5px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.95); color: #B42332; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(48,53,54,0.35); cursor: pointer; opacity: 0; transition: opacity 0.15s; }
+.pi-pics-x:hover { background: #FBE9EC; }
+.pi-pics-tile:hover .pi-pics-x, .pi-pics-x:focus-visible { opacity: 1; }
+@media (hover: none) { .pi-pics-x { opacity: 1; } }
+.pi-pics-add { width: 136px; aspect-ratio: 4 / 3; border: 2px dashed #CFC8BF; border-radius: 8px; background: #FFFFFF; color: #963B27; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px; font: inherit; font-size: 13px; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.pi-pics-add small { font-size: 11px; color: #686D6C; }
+.pi-pics-add:hover:not(:disabled) { background: #F8EAE4; border-color: #B9472E; }
+.pi-pics-add:disabled { cursor: not-allowed; opacity: 0.6; }
+.pi-pics-empty { margin: 0; font-size: 12px; color: #686D6C; }
+.pi-pics-undo { margin: 0; font-size: 12.5px; color: #4C5352; }
+.pi-pics-undo-btn { border: 0; background: none; padding: 2px 4px; font: inherit; font-weight: 700; color: #963B27; cursor: pointer; text-decoration: underline; }
 .pi-edit-photo { display: flex; flex-direction: column; gap: 6px; }
 .pi-edit-photo-frame { aspect-ratio: 1; border-radius: 8px; border: 1px solid #F1EEE9; background: #FBFAF8; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #686D6C; }
 .pi-edit-photo-frame img { width: 100%; height: 100%; object-fit: contain; }
@@ -3662,15 +3697,21 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
 @media (min-width: 1000px) {
   .pi-edit-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pi-edit-figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  /* Code, quantity, price and dimensions on one line; name and the long text across. */
-  .pi-edit-grid--product { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* Row 1: Code, Name, Qty, Price. Row 2: Dimensions, Material. Row 3: Customization / Remarks (and the pictures). */
+  .pi-edit-grid--product { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .pi-edit-grid--product .pi-edit-f2 { grid-column: span 2; }
+  .pi-edit-grid--product .pi-edit-f3 { grid-column: span 3; }
+  .pi-edit-grid--product .pi-edit-f5 { grid-column: span 5; }
+  .pi-edit-grid--product .pi-edit-f6 { grid-column: span 6; }
 }
 @media (max-width: 560px) {
   .pi-edit-card-head { padding: 12px 14px 10px; flex-wrap: wrap; }
   .pi-edit-card-body { padding: 14px; }
-  .pi-edit-product-body { grid-template-columns: minmax(0, 1fr); }
-  .pi-edit-photo { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 6px 10px; align-items: start; }
-  .pi-edit-photo-frame { grid-row: span 2; }
+  .pi-edit-product-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .pi-edit-product-body > .pi-edit-photo-frame, .pi-edit-product-body > .pi-edit-photo-actions,
+  .pi-edit-product-body .pi-regen > .pi-edit-photo-actions { grid-column: 1; grid-row: auto; max-width: 180px; }
+  .pi-edit-product-body > .pi-edit-grid--product, .pi-edit-product-body .pi-regen > .pi-regen-panel { grid-column: 1; grid-row: auto; }
+  .pi-pics-tile, .pi-pics-add { width: calc(50% - 6px); }
   .pi-edit-attach-item { flex-wrap: wrap; }
   .pi-edit-attach-item > .boe-btn { width: 100%; justify-content: center; }
   .pi-edit-bar { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
