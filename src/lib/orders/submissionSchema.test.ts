@@ -248,7 +248,17 @@ describe('the migration itself', () => {
           ? text
               .replace(/drop\s+trigger\s+if\s+exists\s+order_submissions_record_reserved_number\s+on\s+public\.order_submissions\s*;/i, '')
               .replace(/create\s+trigger\s+order_submissions_record_reserved_number\s+after\s+insert\s+or\s+update\s+of\s+reserved_order_number\s+or\s+delete\s+on\s+public\.order_submissions/i, '')
-          : text
+          // A THIRD NAMED EXCEPTION (20271003000000, owner 8 Dec 2026): a BEFORE
+          // DELETE trigger on order_submissions that reopens the Confirmed
+          // quotation a deleted PI was made from. It writes ONLY quotations and
+          // quotation_events, and returns old (never stops or changes the delete);
+          // with its two statements removed the file must still neither reshape
+          // nor write any submission table.
+          : file === '20271003000000_quotation_reopens_when_pi_deleted.sql'
+            ? text
+                .replace(/drop\s+trigger\s+if\s+exists\s+order_submissions_reopen_quotation\s+on\s+public\.order_submissions\s*;/i, '')
+                .replace(/create\s+trigger\s+order_submissions_reopen_quotation\s+before\s+delete\s+on\s+public\.order_submissions/i, '')
+            : text
 
       for (const table of ALL_TABLES) {
         assert.ok(

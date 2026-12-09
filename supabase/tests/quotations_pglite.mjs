@@ -1819,4 +1819,67 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   ok('no Quotations access answers an empty list; signed out is refused')
 }
 
+// ── 20271003000000: the client backs out; deleting the PI reopens the Confirmed quotation it was made from ──
+{
+  const L1 = '00000000-0000-0000-0000-0000000001a1'
+  await db.exec(mig('20271003000000_quotation_reopens_when_pi_deleted.sql'))
+  const quote = async id => (await db.query('select status, pi_submission_id, pi_linked_at from public.quotations where id = $1', [id])).rows[0]
+  const events = async id => (await db.query(`select actor_id, detail from public.quotation_events where quotation_id = $1 and kind = 'status' order by id`, [id])).rows
+  const newPi = async (status = 'draft') => (await db.query('insert into public.order_submissions (created_by, status, draft_reference) values ($1, $2, $3) returning id',
+    [U.sales, status, `PID-B-${status}`])).rows[0].id
+  const confirmWith = (q, s) => db.query(`update public.quotations set status = 'confirmed', pi_submission_id = $2, pi_linked_at = now() where id = $1`, [q, s])
+  // The deletion as the delete route does it: the signed-in person's own session (finalize_order_submission_deletion runs as them).
+  const deleteAs = async (uid, s) => {
+    await db.exec(`select set_config('request.jwt.claim.sub', '${uid}', false)`)
+    try { await db.query('delete from public.order_submissions where id = $1', [s]) } finally { await db.exec(`select set_config('request.jwt.claim.sub', '', false)`) }
+  }
+
+  const q = await rpc(U.sales, 'quotation_start', L1, {})
+  const s = await newPi()
+  await confirmWith(q, s)
+  await deleteAs(U.sales, s)
+  assert.deepEqual(await quote(q), { status: 'negotiating', pi_submission_id: null, pi_linked_at: null })
+  const ev = (await events(q)).at(-1)
+  assert.equal(ev.actor_id, U.sales)
+  assert.deepEqual([ev.detail.from, ev.detail.to, ev.detail.pi_deleted], ['confirmed', 'negotiating', 'PID-B-draft'])
+  assert.match(ev.detail.note, /^PI draft PID-B-draft was deleted/)
+  ok('deleting the PI draft reopens its Confirmed quotation as Negotiating, clears the link and records who and which PI')
+
+  await rpc(U.sales, 'quotation_save', q, { header: { client_name: 'Reopened', valid_days: 7, gst_mode: 'igst' }, areas: [], lines: [{ name: 'Table', qty_fixed: 2, unit_price: 1000, tax_rate: 18 }] })
+  ok('the reopened quotation can be changed again by its owner, with no administrator')
+
+  const s2 = await newPi('rejected')
+  await confirmWith(q, s2)
+  await deleteAs(U.admin, s2)
+  assert.equal((await quote(q)).status, 'negotiating')
+  ok('a deleted PI in any deletable state (here a rejected one, deleted by an administrator) reopens it too')
+
+  const qLost = await rpc(U.sales, 'quotation_start', L1, {})
+  const s3 = await newPi()
+  await db.query(`update public.quotations set status = 'lost', pi_submission_id = $2 where id = $1`, [qLost, s3])
+  const before = (await events(qLost)).length
+  await deleteAs(U.sales, s3)
+  assert.deepEqual([(await quote(qLost)).status, (await quote(qLost)).pi_submission_id, (await events(qLost)).length], ['lost', null, before])
+  const s4 = await newPi()
+  await deleteAs(U.sales, s4)
+  ok('a quotation that is not Confirmed only loses the link, and a PI with no quotation deletes as before')
+
+  // A failure inside the trigger must never stop the deletion (the route has already removed the PI's files).
+  const q5 = await rpc(U.sales, 'quotation_start', L1, {})
+  const s5 = await newPi()
+  await confirmWith(q5, s5)
+  await db.exec(`create function pg_temp.zz_no() returns trigger language plpgsql as $f$ begin raise exception 'boom'; end $f$;
+    create trigger zz_events_fail before insert on public.quotation_events for each row execute function pg_temp.zz_no();`)
+  await deleteAs(U.sales, s5)
+  await db.exec('drop trigger zz_events_fail on public.quotation_events')
+  assert.equal((await db.query('select count(*)::int n from public.order_submissions where id = $1', [s5])).rows[0].n, 0)
+  assert.deepEqual([(await quote(q5)).status, (await quote(q5)).pi_submission_id], ['confirmed', null])
+  ok('if reopening fails, the PI is still deleted and the quotation keeps the old behaviour (link cleared, Confirmed)')
+
+  const g = (await db.query(`select has_function_privilege('authenticated', 'public.quotation_reopen_when_pi_deleted()', 'EXECUTE') a,
+    has_function_privilege('anon', 'public.quotation_reopen_when_pi_deleted()', 'EXECUTE') b`)).rows[0]
+  assert.deepEqual([g.a, g.b], [false, false])
+  ok('the trigger function cannot be called by clients')
+}
+
 console.log(`all ${checks} checks passed`)
