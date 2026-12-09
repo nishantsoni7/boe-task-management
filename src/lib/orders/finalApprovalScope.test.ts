@@ -171,7 +171,7 @@ describe('the PI product table is byte-for-byte what it was', () => {
   test('the shared table head and thumbnails are untouched', () => {
     const base = atBase(PREVIEW)
     if (base === null) return
-    assert.equal(styleBlind(previewFurniture(withoutViewerStrip(now(PREVIEW)), 'current')), styleBlind(previewFurniture(base, 'base')),
+    assert.equal(styleBlind(previewFurniture(withoutViewerStrip(now(PREVIEW)), 'current')), styleBlind(previewFurniture(withoutViewerStrip(base), 'base')),
       'piPreview.tsx is shared with the import preview; a change here changes two screens')
   })
 
