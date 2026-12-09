@@ -131,6 +131,7 @@ import { SectionChip } from '@/components/orders/PiFormParts'
 import {
   PI_LOCKED_TITLE,
   buildCompletionFacts,
+  foldedDetailsSummary,
   buildNextSteps,
   buildSubmitChecks,
   joinItemNames,
@@ -636,7 +637,10 @@ function PiDraftDetailPageInner() {
   // Set by the readiness checklist and the commission card: open the Internal
   // order details form and focus this field. The nonce re-fires a repeat press.
   const [detailsFocus, setDetailsFocus] = useState<{ field: OrderDetailsFieldKey; nonce: number } | null>(null)
-  const focusOrderDetails = (field: OrderDetailsFieldKey) => setDetailsFocus({ field, nonce: Date.now() })
+  // A complete PI details card is folded until the reader opens it (Phase 2, 2026-12-09);
+  // arriving from Edit PI's "Upload files" (#pi-draft-attachments) opens it, as does any door into it.
+  const [detailsOpen, setDetailsOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === '#pi-draft-attachments')
+  const focusOrderDetails = (field: OrderDetailsFieldKey) => { setDetailsOpen(true); setDetailsFocus({ field, nonce: Date.now() }) }
   /**
    * What the approval RPC returned, kept ONLY so the number is on screen the
    * instant the call commits.
@@ -2797,6 +2801,12 @@ function PiDraftDetailPageInner() {
             <PiCompletionPanel
               mode={actions.canSubmit ? 'complete' : isLocked ? 'locked' : 'read'}
               neededCount={completion.requiredMissing.length}
+              /* Folds only for whoever is preparing it, and only with nothing required missing. */
+              fold={actions.canSubmit && completion.requiredMissing.length === 0 && draft.blocking.length === 0 ? {
+                folded: !detailsOpen,
+                summary: foldedDetailsSummary(completionFacts, completion.optionalMissing),
+                onToggle: () => setDetailsOpen(open => !open),
+              } : null}
               groups={<>
                 <PiCompletionFacts
                   title="Client"
@@ -3380,6 +3390,7 @@ function PiDraftDetailPageInner() {
           laterMissing={completion.laterMissing.map(item => item.label)}
           onGoBack={() => {
             closeDialog()
+            setDetailsOpen(true)
             document.getElementById('pi-complete-details')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
           }}
           missingSupporting={supporting.missing}

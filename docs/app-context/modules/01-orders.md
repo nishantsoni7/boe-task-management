@@ -776,7 +776,7 @@ Read first, in this order:
 - **PiEditor.** Uses `preloaded` when given; the sheet, the resumable edit and the picture links load together. `leaveFor` uses `router.push`; the draft page scrolls to `#pi-draft-attachments` once drawn.
 - **Traps.** Two source-text tests pin these lines (`draftsAccess.test.ts`, `phoneOrders.render.test.tsx`). Phases 2 (page redesign, mockup first), 3 (speed) and 4 (phones) each need the owner's yes.
 
-## Next steps as one bar (2026-12-09, owner, phase 2 of the lead-to-PI review, first part; branch `feat/pi-draft-next-step`; no SQL)
+## Next steps as one bar (2026-12-09, owner, phase 2 of the lead-to-PI review, first part; PR #1218 merged as `7b63b16f`, live 9 Dec 2026 14:46 IST; no SQL)
 - **What.** `PiNextSteps` (`components/orders/PiCompletionPanel.tsx`) draws the same four steps from `buildNextSteps` as one bar (`.pi-stepbar` inside `.pi-stepbar-zone`). The step that is "now" is tinted and underlined; the step texts are clamped to two lines.
 - **Buttons.** At the bar's end, the "now" step's action is the one solid button. Beside it, quiet, only Change PI (step 1 done) and Submit with a reason (payment is next, Submit allowed). Quiet buttons for later steps (Fill order details, Add payment) were dropped from the bar; each is in its own section. The rules in `action()` are unchanged.
 - **Jumps.** Each step with a section is a `button.pi-step-jump` that scrolls to it (`STEP_SECTION`): `#pi-products` (an id on the Products title `.pv-title`, not on `PiCard`), `#pi-complete-details` (also for step 1 when the client is what is missing) and `.pi-zone-rail`. Submit is a plain span.
@@ -784,3 +784,9 @@ Read first, in this order:
 - **Layout.** Container queries, not window width: the buttons go under the steps below 1280 px of bar width, and the steps go two by two below 600 px.
 - **Traps.** `piPreview.tsx` (PiCard) is held byte-for-byte by `orderStartupShape.test.ts` and `finalApprovalScope.test.ts`: do not add props there. The button order is pinned by `piCompletionPanel.render.test.tsx`, and the Edit PI class string by `phoneOrders.render.test.tsx`.
 - **Next.** The second part (finished sections fold to one line) is a separate PR.
+
+## A finished PI details card folds (2026-12-09, owner, phase 2 of the lead-to-PI review, second part; branch `feat/pi-draft-fold`; no SQL)
+- **What.** `PiCompletionPanel` takes `fold` (`{ folded, summary, onToggle }`, or null). Folded, it draws the head with a Show details / Hide details text button (`aria-expanded`, `aria-controls="pi-complete-groups"`) and one line from `foldedDetailsSummary` (`lib/orders/piCompletion.ts`): the client's name and city, "Order details complete", and every optional item still empty, named.
+- **When.** The page passes `fold` only while `actions.canSubmit`, `completion.requiredMissing` is empty and there are no workbook blocking issues. `detailsOpen` (page state) starts open when the address ends `#pi-draft-attachments`. `focusOrderDetails` and the Submit sequence's `onGoBack` open it.
+- **Traps.** The groups are HIDDEN (`hidden` attribute), never unmounted: `PiSupportingDetails` reports the order highlight back (`onHighlightRead`), and the completion checks use it. `.pi-completion-groups` is `display: flex`, so `.pi-completion-groups[hidden] { display: none; }` is required. Pinned by `piCompletionPanel.render.test.tsx`.
+- **Not folded.** Products (the owner has not said whether checked products should fold), payment, activity (already the latest five).

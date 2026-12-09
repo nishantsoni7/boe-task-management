@@ -32,6 +32,7 @@ import {
 import {
   PI_LOCKED_TITLE,
   buildCompletionFacts,
+  foldedDetailsSummary,
   buildNextSteps,
   buildSubmitChecks,
   describeLockedNotice,
@@ -264,6 +265,38 @@ describe('the PI details card: a title row, then the sections', () => {
     assert.ok(body.indexOf('<PiOrderDetailsSection') < body.indexOf('{supportingDetails}'))
     assert.ok(!body.includes('PI terms') && !body.includes('Edit PI terms'))
     assert.ok(page.includes("mode={actions.canSubmit ? 'complete' : isLocked ? 'locked' : 'read'}"), 'one card for every viewer')
+  })
+
+  // ── Folded once complete (Phase 2, 2026-12-09) ──
+
+  test('folded: the head, one line naming what it holds, and the sections hidden but still drawn', () => {
+    const fold = { folded: true, summary: 'Client: Kalyan, Pune · Order details complete · All optional details added', onToggle: noop }
+    const html = draw({ fold })
+    assert.ok(text(html).includes(fold.summary))
+    assert.ok(/<div id="pi-complete-groups" class="pi-completion-groups" hidden="">/.test(html), 'hidden, never unmounted: the sections report the highlight back to the page')
+    assert.ok(html.includes('data-testid="groups"'))
+    assert.ok(/<button[^>]*aria-expanded="false"[^>]*aria-controls="pi-complete-groups"[^>]*>Show details/.test(html))
+    const open = draw({ fold: { ...fold, folded: false } })
+    assert.ok(!text(open).includes(fold.summary) && !open.includes('hidden=""'))
+    assert.ok(/aria-expanded="true"[^>]*>Hide details/.test(open))
+    assert.ok(!draw().includes('<button') && !draw().includes('hidden=""'), 'no fold given: no button, nothing hidden')
+    assert.ok(read('src/app/globals.css').includes('.pi-completion-groups[hidden] { display: none; }'), 'display:flex would otherwise beat the hidden attribute')
+  })
+
+  test('the one line: who the client is, order details complete, and every optional item still empty, named', () => {
+    const facts = buildCompletionFacts({ client_name: 'Mr. Arvind Thennaman', client_city: 'Chennai' })
+    assert.equal(foldedDetailsSummary(facts, [{ label: 'Client PO' }, { label: 'Design Files' }]),
+      'Client: Mr. Arvind Thennaman, Chennai · Order details complete · Optional, not added: Client PO, Design Files')
+    assert.equal(foldedDetailsSummary(buildCompletionFacts({ client_name: 'Kalyan' }), []), 'Client: Kalyan · Order details complete · All optional details added')
+    assert.equal(foldedDetailsSummary(buildCompletionFacts({}), []), 'Order details complete · All optional details added')
+  })
+
+  test('the page folds it only for whoever is preparing it, only with nothing required missing, and opens it at every door', () => {
+    const page = read('src/app/orders/drafts/[submissionId]/page.tsx')
+    assert.ok(page.includes('fold={actions.canSubmit && completion.requiredMissing.length === 0 && draft.blocking.length === 0 ? {'))
+    assert.ok(page.includes("useState(() => typeof window !== 'undefined' && window.location.hash === '#pi-draft-attachments')"), 'Upload files from Edit PI arrives open')
+    assert.ok(page.includes('const focusOrderDetails = (field: OrderDetailsFieldKey) => { setDetailsOpen(true);'))
+    assert.ok(/onGoBack=\{\(\) => \{\s*closeDialog\(\)\s*setDetailsOpen\(true\)/.test(page), '"Go back and fill them" opens it')
   })
 
   test('each section carries its own status beside its title', () => {
