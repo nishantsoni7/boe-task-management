@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 228   API routes (`route.ts`): 251
-- Migrations: 549 (first `20260530_create_positions.sql`, latest `20271003000000_quotation_reopens_when_pi_deleted.sql`)
+- Migrations: 550 (first `20260530_create_positions.sql`, latest `20271004000000_pricing_rates_link_taught_rows.sql`)
 - Tables ever created: 295 (dropped at some point: 8)   SQL functions: 1174   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -146,7 +146,7 @@
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 20 source, 33 test
 - `src/lib/pi` — 10 source, 7 test
-- `src/lib/pricing` — 37 source, 31 test
+- `src/lib/pricing` — 37 source, 32 test
 - `src/lib/push` — 3 source, 1 test
 - `src/lib/queryPersist` — 1 source, 1 test
 - `src/lib/quotations` — 35 source, 34 test
@@ -521,7 +521,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270904000000_finance_view_all_expenses_and_hide_cash_journeys.sql`
 - `20270905000000_finance_switch_payment_bank_account.sql`
 - `20270906000000_pricing_training_workings.sql`
 - `20270907000000_hotel_catalog_collections.sql`
@@ -551,6 +550,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271001000000_customer_review_passbook.sql`
 - `20271002000000_quotation_trails.sql`
 - `20271003000000_quotation_reopens_when_pi_deleted.sql`
+- `20271004000000_pricing_rates_link_taught_rows.sql`
 
 ## All SQL function names
 
