@@ -479,7 +479,7 @@ export function PiDiagnosticList({ entries, tone }: {
  * header that wraps on a narrow screen. `max(160px, …)` keeps a very short
  * window showing SOMETHING rather than collapsing to nothing.
  */
-const VIEWER_VERTICAL_CHROME_PX = 190
+const VIEWER_VERTICAL_CHROME_PX = 254
 const VIEWER_HORIZONTAL_CHROME_PX = 58
 /** The widest the panel gets on a large monitor. */
 const VIEWER_MAX_PANEL_PX = 1100
@@ -508,12 +508,17 @@ export function PiImageViewer({
   onClose,
   onPrev,
   onNext,
+  siblings,
+  onPick,
 }: {
   item: PiViewerItem
   nav: PiViewerNav
   onClose: () => void
   onPrev: () => void
   onNext: () => void
+  /** This product's pictures, shown as a strip to jump between (release 2). */
+  siblings?: readonly PiViewerItem[]
+  onPick?: (key: string) => void
 }) {
   const closeRef = useRef<HTMLButtonElement | null>(null)
 
@@ -663,6 +668,23 @@ export function PiImageViewer({
             }}
           />
         </div>
+
+        {siblings && siblings.length > 1 && onPick && (
+          <div className="pi-viewer-strip" role="group" aria-label="Pictures of this product">
+            {siblings.map(x => (
+              <button
+                key={x.key}
+                type="button"
+                aria-current={x.key === item.key}
+                aria-label={x.roleLabel}
+                onClick={() => onPick(x.key)}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={x.url} alt="" />
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* ALWAYS RENDERED, even for a lone picture. Two reasons: the height
             budget above is exact only if the footer is always there, and a
