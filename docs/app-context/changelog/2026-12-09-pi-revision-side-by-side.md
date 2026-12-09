@@ -1,0 +1,9 @@
+# 2026-12-09 — Revised PI: the approver reads the whole PI, ticks every change, then decides
+
+Owner, 9 Dec 2026: when Sales sent a changed PI he could not see the revised version, only an Approve / Reject pair that decided blind. A late change (e.g. "legs in MS") may be impossible once the design is seen, so the review needs the complete PI, not only the lines that moved.
+
+- Every door to a revision decision (the "Needs your action" strip on the Documents card, the PI history section) is now one **Review changes** button. It opens one review window: Sales' reason, then the **whole revised PI** — every product with its photo, size, material, customisation, quantity, rate and total, plus every header fact — with a switch: **Revised PI / Changes highlighted / Current PI (in force)**. In "Changes highlighted" each old value is struck out beside the new one, new products are tagged NEW and removed ones REMOVED.
+- Beside it, **every change is a tick-box** (size, material and customisation are compared separately, so "Material: Teak → MS" is its own item) with an optional remark and a Show button that scrolls to the product. A progress bar counts them.
+- **Pass V2 to Operations** (the existing approve) stays locked until every change is ticked. **Send back to Sales** (the existing reject, comments required) opens with the remarks already written into the comments.
+- No SQL; same database functions and permission (`orders.approve_order`). Files: `PiFullReview.tsx` (new), `PiVersionsPanel.tsx` (`PiRevisionReview`), `piEdit.ts` (lines carry size / material / customisation), `OrderStatusWorkspace.tsx`, `OrderPiSections.tsx`, `page.tsx`.
+- Not covered: ticks and remarks live only in the open window (closing it forgets them); a revised workbook is still compared after reading the file in the browser (if it cannot be read the window says so and nothing is ticked). Try-out owed with a real pending revision, signed in as the approver.

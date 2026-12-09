@@ -35,8 +35,7 @@ import {
   type PiTimelineEntry,
 } from '@/lib/orders/orderMainPi'
 import {
-  APPROVE_REVISION_BUTTON_LABEL,
-  REJECT_REVISION_BUTTON_LABEL,
+  REVIEW_PI_CHANGES_LABEL,
   UPLOAD_REVISION_BUTTON_LABEL,
   type PiVersionTone,
   REAPPROVE_REVISION_CONFIRM,
@@ -288,7 +287,7 @@ export function OrderDocumentsPanel({
   downloading,
   mainPiOperations,
   supporting, changes = [], onReviewChange, onResubmitChange, onOpenFile, fileError = null,
-  onReviewRevision, onApproveRevision, onRejectRevision, onOpenProposal, revisionApproverInactive = false, reapprove,
+  onReviewRevision, onApproveRevision, onOpenProposal, revisionApproverInactive = false, reapprove,
   onOpenPdf, piVersions, pictures, onDownloadFile, footer,
 }: {
   /**
@@ -472,13 +471,8 @@ export function OrderDocumentsPanel({
                     {onApproveRevision && p.status === 'pending' && (
                       <>
                         <button type="button" className="boe-btn boe-btn-primary order-doc-action" onClick={() => onApproveRevision(p)}>
-                          {APPROVE_REVISION_BUTTON_LABEL}
+                          {REVIEW_PI_CHANGES_LABEL}
                         </button>
-                        {onRejectRevision && (
-                          <button type="button" className="boe-btn boe-btn-ghost order-doc-action" onClick={() => onRejectRevision(p)}>
-                            {REJECT_REVISION_BUTTON_LABEL}
-                          </button>
-                        )}
                       </>
                     )}
                     {reapprove && !reapprove.confirming && (
@@ -1172,7 +1166,7 @@ export function OrderEvidenceDialog({ url, failure, onClose }: {
  */
 export function PiHistoryModal({
   entries, onClose, onView, onDownload, busyId,
-  canPropose, onPropose, canDecide, onApprove, onReject, error, supporting,
+  canPropose, onPropose, canDecide, onApprove, error, supporting,
 }: {
   entries: readonly PiTimelineEntry[]
   onClose: () => void
@@ -1262,11 +1256,7 @@ export function PiHistoryModal({
                     <>
                       <button type="button" className="boe-btn boe-btn-primary order-status-action"
                         onClick={() => onApprove(v)}>
-                        {APPROVE_REVISION_BUTTON_LABEL}
-                      </button>
-                      <button type="button" className="boe-btn boe-btn-ghost order-status-action"
-                        onClick={() => onReject(v)}>
-                        {REJECT_REVISION_BUTTON_LABEL}
+                        {REVIEW_PI_CHANGES_LABEL}
                       </button>
                     </>
                   )}

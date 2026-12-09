@@ -653,6 +653,9 @@ export type NormalizedLine = {
   name: string
   code: string
   description: string
+  dimensions: string
+  material: string
+  customization: string
   quantity: number | null
   rate: number | null
   total: number | null
@@ -705,6 +708,7 @@ export function normalizePi(content: PiContent): NormalizedPi {
       .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
       .map(i => ({
         id: i.id, name: str(i.product_name), code: str(i.source_product_code), description: describe(i),
+        dimensions: str(i.dimensions).trim(), material: str(i.material).trim(), customization: str(i.customization).trim(),
         quantity: num(i.quantity), rate: num(i.cost_per_piece), total: num(i.total_amount), photo: photo.get(i.id) ?? null,
       })),
   }
@@ -763,7 +767,9 @@ export function diffPi(before: NormalizedPi, after: NormalizedPi): PiDiff {
     }
     cmp('Name', b.name, a.name)
     cmp('Code', b.code, a.code)
-    cmp('Description', b.description, a.description)
+    cmp('Size', b.dimensions, a.dimensions)
+    cmp('Material', b.material, a.material)
+    cmp('Customization', b.customization, a.customization)
     cmp('Quantity', b.quantity, a.quantity)
     cmp('Price', b.rate, a.rate)
     cmp('Line total', b.total, a.total)
