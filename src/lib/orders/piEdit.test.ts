@@ -515,3 +515,44 @@ describe('customization pictures in Edit PI', () => {
     assert.match(save, /for \(const picture of item\.pictures \?\? \[\]\)[\s\S]*?role: 'customization'/)
   })
 })
+
+describe('notes on customization pictures', () => {
+  const SHA2 = 'e'.repeat(64)
+  const pic = (item: string, position: number, note?: string | null) => ({
+    storage_path: `submissions/${SUB}/images/${item}/customization/${position}-${SHA2}.jpg`,
+    sha256: SHA2, mime_type: 'image/jpeg', position, ...(note === undefined ? {} : { note }),
+  })
+  type Row = { position: number; note: string | null }
+  const rows = (s: ReturnType<typeof initialEditState>, item: string) =>
+    ((build(s).payload.item_images as (Row & { item_id: string; role: string })[]).filter(m => m.item_id === item && m.role === 'customization'))
+
+  test('a note is trimmed, empty means none, and it travels with its picture', () => {
+    const s = initialEditState(current())
+    s.items[0].pictures = [pic(A, 0, '  fabric: Sula 102 '), pic(A, 1, '   '), pic(A, 2)]
+    assert.deepEqual(rows(s, A).map(m => m.note), ['fabric: Sula 102', null, null])
+  })
+
+  test('an edit saved before notes existed keeps the stored note', () => {
+    const s = initialEditState(current())
+    const stored = s.items[1].pictures![0]
+    s.items[1].pictures = [{ storage_path: stored.storage_path, sha256: stored.sha256, mime_type: stored.mime_type, position: stored.position }]
+    const before = rows(initialEditState(current()), B)[0].note
+    assert.equal(rows(s, B)[0].note, before)
+  })
+
+  test('changing only a note is a change, and says so', () => {
+    const s = initialEditState(current())
+    s.items[1].pictures = s.items[1].pictures!.map(p => ({ ...p, note: 'legs 4 in taller' }))
+    const diff = diffPi(normalizePi(current()), normalizeProposal(build(s)))
+    assert.equal(editChangesSomething(diff), true)
+    assert.deepEqual(diff.changed[0].changes, [{ label: 'Customization picture notes', before: '0 notes', after: '1 note' }])
+  })
+
+  test('a note over 200 characters is refused before saving', () => {
+    const s = initialEditState(current())
+    s.items[0].pictures = [pic(A, 0, 'x'.repeat(201))]
+    assert.match(validateEdit(s)[0].message, /at most 200 characters/)
+    s.items[0].pictures = [pic(A, 0, 'x'.repeat(200))]
+    assert.deepEqual(validateEdit(s), [])
+  })
+})

@@ -10,7 +10,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ImagePlus, Plus, X } from 'lucide-react'
-import { PI_EDIT_MAX_PICTURES, type PiEditPicture } from '@/lib/orders/piEdit'
+import { PI_EDIT_MAX_NOTE, PI_EDIT_MAX_PICTURES, type PiEditPicture } from '@/lib/orders/piEdit'
 
 export const PICTURES_HINT = 'Show the change in pictures: sketches, reference photos, fabric swatches.'
 export const PICTURES_FULL_TEXT = `Limit reached (${PI_EDIT_MAX_PICTURES}). Remove one to add another.`
@@ -22,7 +22,7 @@ export function fitPictures(offered: number, have: number, uploading: number): {
   return { take, left: offered - take }
 }
 
-export function PiPictureStrip({ productLabel, pictures, urls, uploading, disabled, onChange, onAdd, onMove }: {
+export function PiPictureStrip({ productLabel, pictures, urls, uploading, disabled, onChange, onAdd, onMove, onNote }: {
   /** "Product 1", for the screen reader. */
   productLabel: string
   pictures: readonly PiEditPicture[]
@@ -35,6 +35,8 @@ export function PiPictureStrip({ productLabel, pictures, urls, uploading, disabl
   onAdd: (files: File[]) => void
   /** Swap the picture at `from` with its neighbour at `to`. */
   onMove?: (from: number, to: number) => void
+  /** The note under a picture was edited. */
+  onNote?: (index: number, note: string) => void
 }) {
   const [removed, setRemoved] = useState<{ picture: PiEditPicture; index: number } | null>(null)
   const [over, setOver] = useState(false)
@@ -96,6 +98,12 @@ export function PiPictureStrip({ productLabel, pictures, urls, uploading, disabl
                 <X size={15} aria-hidden="true" />
               </button>
             </div>
+            {onNote && (
+              <input type="text" className="pi-pics-note" maxLength={PI_EDIT_MAX_NOTE} disabled={disabled}
+                value={p.note ?? ''} placeholder="Add a note"
+                aria-label={`Note on customization picture ${i + 1}`}
+                onChange={e => onNote(i, e.target.value)} />
+            )}
           </div>
         ))}
         {Array.from({ length: uploading }, (_, i) => (

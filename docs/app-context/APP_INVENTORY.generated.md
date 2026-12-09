@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 228   API routes (`route.ts`): 251
-- Migrations: 550 (first `20260530_create_positions.sql`, latest `20271004000000_pricing_rates_link_taught_rows.sql`)
+- Migrations: 551 (first `20260530_create_positions.sql`, latest `20271005000000_order_submission_picture_notes.sql`)
 - Tables ever created: 295 (dropped at some point: 8)   SQL functions: 1174   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -141,7 +141,7 @@
 - `src/lib/modules` — 7 source, 8 test
 - `src/lib/navigation` — 7 source, 10 test
 - `src/lib/notifications` — 9 source, 26 test
-- `src/lib/orders` — 116 source, 176 test
+- `src/lib/orders` — 116 source, 177 test
 - `src/lib/payroll` — 38 source, 40 test
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 20 source, 33 test
@@ -521,7 +521,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270905000000_finance_switch_payment_bank_account.sql`
 - `20270906000000_pricing_training_workings.sql`
 - `20270907000000_hotel_catalog_collections.sql`
 - `20270908000000_hotel_catalog_piece_locks.sql`
@@ -551,6 +550,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271002000000_quotation_trails.sql`
 - `20271003000000_quotation_reopens_when_pi_deleted.sql`
 - `20271004000000_pricing_rates_link_taught_rows.sql`
+- `20271005000000_order_submission_picture_notes.sql`
 
 ## All SQL function names
 

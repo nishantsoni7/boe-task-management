@@ -8,8 +8,59 @@
 // thumbnails the page already holds (PiThumbnailProps), so the two views can
 // never disagree about which picture belongs to which product.
 
+import { useEffect, useState } from 'react'
 import { ImageIcon, LayoutGrid, Rows3 } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import type { PiViewerItem } from '@/lib/pi/previewView'
 import type { PiThumbnailProps } from './piPreview'
+
+/** Notes on a PI's customization pictures: per product line, in picture order (null where a picture has none). */
+export type PiPictureNotes = ReadonlyMap<string, readonly (string | null)[]>
+
+/**
+ * Reads the notes (20271005000000). Quiet by design: on a database without the
+ * column, or any failure, there are simply no notes and the labels stay "Customization n".
+ */
+export function usePictureNotes(submissionId: string | null): PiPictureNotes {
+  const [notes, setNotes] = useState<PiPictureNotes>(new Map())
+  useEffect(() => {
+    if (!submissionId) return
+    let live = true
+    void createClient().from('order_submission_item_images')
+      .select('item_id, note, position').eq('submission_id', submissionId).eq('role', 'customization')
+      .order('position', { ascending: true })
+      .then(({ data, error }: { data: unknown; error: unknown }) => {
+        if (!live || error || !data) return
+        const map = new Map<string, (string | null)[]>()
+        for (const r of data as { item_id: string; note: string | null }[]) map.set(r.item_id, [...(map.get(r.item_id) ?? []), r.note?.trim() || null])
+        setNotes(map)
+      })
+    return () => { live = false }
+  }, [submissionId])
+  return notes
+}
+
+/** A line's note for picture `index`, only when the notes and the shown pictures agree in number. */
+export function noteAt(notes: PiPictureNotes | undefined, itemId: string, index: number, shown: number): string | null {
+  const list = notes?.get(itemId)
+  return list && list.length === shown ? list[index] ?? null : null
+}
+
+/** Puts a picture's note after the product name in the viewer's title line. */
+export function noteLabeller(
+  products: readonly { id: string; row: number }[],
+  items: readonly PiViewerItem[],
+  notes: PiPictureNotes,
+): (item: PiViewerItem) => PiViewerItem {
+  return item => {
+    const m = /^customization-\d+-(\d+)$/.exec(item.key)
+    const product = m ? products.find(p => p.row === item.row) : undefined
+    if (!m || !product) return item
+    const shown = items.filter(x => x.row === item.row && x.role === 'customization').length
+    const note = noteAt(notes, product.id, Number(m[1]), shown)
+    return note ? { ...item, name: `${item.name} · ${note}` } : item
+  }
+}
 
 export type PiProductsMode = 'list' | 'gallery'
 
@@ -50,13 +101,14 @@ function Tile({ props: { url, label, onOpen, buttonRef }, tag, cover }: { props:
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={url} alt="" loading="lazy" />
-      <span className="pi-gal-tag">{tag}</span>
+      <span className="pi-gal-tag" title={tag}>{tag}</span>
     </button>
   )
 }
 
-export function PiProductGallery({ products, representativeThumbnail, customizationThumbnails }: {
+export function PiProductGallery({ products, representativeThumbnail, customizationThumbnails, notes }: {
   products: readonly GalleryProduct[]
+  notes?: PiPictureNotes
   representativeThumbnail: (row: number) => PiThumbnailProps
   customizationThumbnails: (row: number) => { key: string; props: PiThumbnailProps }[]
 }) {
@@ -78,7 +130,7 @@ export function PiProductGallery({ products, representativeThumbnail, customizat
             <div className="pi-gal-mos">
               <Tile props={representativeThumbnail(p.row)} tag="Product photo" cover />
               {custom.map((c, i) => (
-                <Tile key={c.key} props={c.props} tag={`Customization ${i + 1}`} />
+                <Tile key={c.key} props={c.props} tag={noteAt(notes, p.id, i, custom.length) ?? `Customization ${i + 1}`} />
               ))}
               {custom.length === 0 && (
                 <div className="pi-gal-empty"><ImageIcon size={18} aria-hidden="true" />{PI_GALLERY_NO_PICTURES}</div>
