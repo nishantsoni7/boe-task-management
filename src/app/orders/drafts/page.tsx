@@ -42,6 +42,9 @@ import { createClient } from '@/lib/supabase/client'
 import { OrdersRouteFallback } from '@/components/layout/ModuleRouteFallback'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
 import { PiDeleteConfirmModal } from '@/components/orders/piReviewModals'
+import { BackOutDialog } from '@/components/salesLeads/BackOutDialog'
+import { asksWhereLeadGoes, backOutDone, backOutNotice, moveAfterBackOut, readBackOut, type BackOutChoice, type BackOutContext, type BackOutLead } from '@/lib/quotations/backOut'
+import { errorText } from '@/lib/quotations/api'
 import {
   FinanceEmpty,
   FinanceStatusCards,
@@ -169,6 +172,14 @@ export default function PiDraftsPage() {
   /** The row whose confirmation dialog is open, or null. */
   const [pendingDelete, setPendingDelete] = useState<PiDraftListEntry | null>(null)
   const [deleting, setDeleting] = useState(false)
+  /**
+   * The client backs out (owner, 8 Dec 2026): the quotation and lead of the PI whose delete dialog is open, read when it
+   * opens (the link is gone after the delete). After the delete, a lead still Converted is asked where it goes.
+   */
+  const [backOut, setBackOut] = useState<{ id: string; ctx: BackOutContext | null } | null>(null)
+  const [askLead, setAskLead] = useState<(BackOutContext & { lead: BackOutLead }) | null>(null)
+  const [moving, setMoving] = useState(false)
+  const [moveError, setMoveError] = useState('')
   /**
    * The route's last answer about this deletion, described.
    *
@@ -407,14 +418,35 @@ export default function PiDraftsPage() {
       // something this call already knows.
       setEntries(current => (current ?? []).filter(row => row.id !== entry.id))
       setPendingDelete(null)
-      setDeleted(DELETE_PI_SUCCESS)
+      const ctx = backOut?.id === entry.id ? backOut.ctx : null
+      if (asksWhereLeadGoes(ctx)) { setMoveError(''); setAskLead(ctx) } else setDeleted(backOutDone(ctx, DELETE_PI_SUCCESS))
     } catch {
       setDeleteFailure(describeDeletionFailure('DELETE_FAILED'))
     } finally {
       deletingRef.current = false
       setDeleting(false)
     }
-  }, [pendingDelete, load, setEntries])
+  }, [pendingDelete, load, setEntries, backOut])
+
+  // The quotation and lead of the PI about to be deleted. A PI not made from a quotation reads as null and asks nothing.
+  const pendingId = pendingDelete?.id ?? null
+  useEffect(() => {
+    if (!pendingId) return
+    let live = true
+    void readBackOut(supabase, pendingId).then(ctx => { if (live) setBackOut({ id: pendingId, ctx }) }, () => { if (live) setBackOut({ id: pendingId, ctx: null }) })
+    return () => { live = false }
+  }, [pendingId, supabase])
+
+  const moveLeadAfter = useCallback(async (choice: BackOutChoice) => {
+    if (!askLead) return
+    setMoving(true); setMoveError('')
+    try {
+      setDeleted(await moveAfterBackOut(supabase, askLead, choice))
+      setAskLead(null)
+    } catch (e) {
+      setMoveError(errorText(e))
+    } finally { setMoving(false) }
+  }, [askLead, supabase])
 
   const closeDeleteDialog = useCallback(() => {
     if (deletingRef.current) return
@@ -849,7 +881,14 @@ export default function PiDraftsPage() {
           failure={deleteFailure}
           onCancel={closeDeleteDialog}
           onConfirm={confirmDelete}
+          notice={backOut?.id === pendingDelete.id && backOut.ctx ? backOutNotice(backOut.ctx) : null}
         />
+      )}
+
+      {askLead && (
+        <BackOutDialog ctx={askLead} busy={moving} error={moveError}
+          onLater={() => { setAskLead(null); setDeleted(backOutDone(askLead, DELETE_PI_SUCCESS)) }}
+          onMove={choice => void moveLeadAfter(choice)} />
       )}
     </OrdersLayout>
   )

@@ -252,6 +252,6 @@ describe('the dialog distinguishes running, retryable, blocked and completed', (
     // notice belongs to the list that still exists afterwards.
     const page = readFileSync(join(process.cwd(), 'src/app/orders/drafts/page.tsx'), 'utf8')
     assert.ok(page.includes('setPendingDelete(null)'))
-    assert.ok(page.includes('setDeleted(DELETE_PI_SUCCESS)'))
+    assert.ok(page.includes('setDeleted(backOutDone(ctx, DELETE_PI_SUCCESS))'))
   })
 })

@@ -351,7 +351,7 @@ describe('the list can answer the ownership question it is asked', () => {
     const page = read('src/app/orders/drafts/page.tsx')
     assert.ok(page.includes('setEntries(current => (current ?? []).filter(row => row.id !== entry.id))'))
     assert.ok(!page.includes('window.location.reload'))
-    assert.ok(page.includes('setDeleted(DELETE_PI_SUCCESS)'))
+    assert.ok(page.includes('setDeleted(backOutDone(ctx, DELETE_PI_SUCCESS))'), 'the success line, plus "<quotation> is open again" when the PI came from one')
   })
 
   test('a stale failure re-reads the list so the row shows the truth', () => {
@@ -823,7 +823,7 @@ describe('a deletion that already happened is a success, not a 404', () => {
     const page = read('src/app/orders/drafts/page.tsx')
     const success = page.slice(page.indexOf('setEntries(current =>'))
     assert.ok(success.includes('setPendingDelete(null)'))
-    assert.ok(success.includes('setDeleted(DELETE_PI_SUCCESS)'))
+    assert.ok(success.includes('setDeleted(backOutDone(ctx, DELETE_PI_SUCCESS))'))
   })
 })
 

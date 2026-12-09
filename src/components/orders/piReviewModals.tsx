@@ -1587,10 +1587,13 @@ export function PiDeleteConfirmModal({
   failure,
   onCancel,
   onConfirm,
+  notice,
 }: {
   client: string
   /** The record's raw status; rendered through the shared label map. */
   status: string
+  /** One more line, when the PI was made from a quotation: what deleting it does to that quotation (lib/quotations/backOut.ts). */
+  notice?: string | null
   deleting: boolean
   /** The route's last answer, described. Null before the first attempt. */
   failure: SubmissionDeletionFailure | null
@@ -1652,6 +1655,8 @@ export function PiDeleteConfirmModal({
             <AlertTriangle size={14} strokeWidth={2} color={colors.red} style={{ flexShrink: 0, marginTop: '1px' }} />
             <span>{DELETE_PI_WARNING}</span>
           </div>
+
+          {notice && <p data-back-out-notice="true" style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5, color: colors.primary }}>{notice}</p>}
 
           {/* role=alert, so a reason that appears after the button was pressed —
               and that may have just disabled it — is announced rather than only
