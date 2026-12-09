@@ -55,6 +55,8 @@ export type PiContentImage = {
   sha256: string | null
   source_media_path?: string | null
   anchor_row: number | null
+  /** A short note on the picture (20271005000000); null or absent when none. */
+  note?: string | null
 }
 
 /** Everything a PI version contains, in the shape the rows have. */
@@ -82,7 +84,7 @@ export const PI_EDIT_SUBMISSION_COLUMNS = [
 export const PI_EDIT_ITEM_COLUMNS =
   'id, source_row, item_sequence, source_product_code, product_name, quantity, dimensions, material, customization, cost_per_piece, total_amount, sort_order'
 export const PI_EDIT_IMAGE_COLUMNS =
-  'item_id, role, position, storage_path, mime_type, sha256, source_media_path, anchor_row'
+  'item_id, role, position, storage_path, mime_type, sha256, source_media_path, anchor_row, note'
 
 // ── The edit ──────────────────────────────────────────────────────────────────
 
@@ -118,7 +120,13 @@ export type PiEditPhoto =
   | { kind: 'new'; storage_path: string; sha256: string; mime_type: string }
 
 /** A customization picture of one line, as the editor holds it: already stored, or just uploaded. */
-export type PiEditPicture = { storage_path: string; sha256: string; mime_type: string; position: number }
+export type PiEditPicture = { storage_path: string; sha256: string; mime_type: string; position: number; note?: string | null }
+
+/** Longest note on a picture (the column's own check). */
+export const PI_EDIT_MAX_NOTE = 200
+
+/** A note as stored: trimmed, and null when empty. */
+export const cleanNote = (note: string | null | undefined): string | null => (note ?? '').trim() || null
 
 /** Most customization pictures one product may carry. */
 export const PI_EDIT_MAX_PICTURES = 8
@@ -206,7 +214,7 @@ function storedPictures(images: readonly PiContentImage[], itemId: string): PiEd
   return images
     .filter(m => m.item_id === itemId && m.role === 'customization')
     .sort((a, b) => a.position - b.position)
-    .map(m => ({ storage_path: m.storage_path, sha256: str(m.sha256), mime_type: str(m.mime_type), position: m.position }))
+    .map(m => ({ storage_path: m.storage_path, sha256: str(m.sha256), mime_type: str(m.mime_type), position: m.position, note: m.note ?? null }))
 }
 
 /** The pictures a line shows now: the editor's list, or (an edit saved before pictures were editable) what is stored. */
@@ -315,6 +323,9 @@ export function validateEdit(state: PiEditState): PiEditProblem[] {
     const pictures = item.pictures ?? []
     if (pictures.length > PI_EDIT_MAX_PICTURES) {
       problems.push({ where: at, message: `${at}: at most ${PI_EDIT_MAX_PICTURES} customization pictures.` })
+    }
+    if (pictures.some(p => (cleanNote(p.note) ?? '').length > PI_EDIT_MAX_NOTE)) {
+      problems.push({ where: at, message: `${at}: a picture note can be at most ${PI_EDIT_MAX_NOTE} characters.` })
     }
     if (new Set(pictures.map(p => p.position)).size !== pictures.length
       || pictures.some(p => !Number.isInteger(p.position) || p.position < 0 || p.position > 9999)) {
@@ -608,9 +619,11 @@ export function buildEditProposal(input: {
     const pictures = line.item.pictures
       ? [...line.item.pictures].sort((a, b) => a.position - b.position).map(p => {
         const stored = storedPictures.find(m => m.storage_path === p.storage_path)
-        return stored ? { ...stored } : {
+        // An edit saved before notes existed has no note field: keep the stored one.
+        const note = p.note === undefined ? (stored?.note ?? null) : cleanNote(p.note)
+        return stored ? { ...stored, note } : {
           item_id: id, role: 'customization', position: p.position, storage_path: p.storage_path,
-          mime_type: p.mime_type, sha256: p.sha256, source_media_path: null, anchor_row: sourceRow,
+          mime_type: p.mime_type, sha256: p.sha256, source_media_path: null, anchor_row: sourceRow, note,
         }
       })
       : storedPictures.map(m => ({ ...m }))
@@ -708,6 +721,8 @@ export type NormalizedLine = {
   photo: string | null
   /** The customization pictures' files, in order. */
   pictures: string[]
+  /** Their notes, in the same order ('' for none). */
+  pictureNotes: string[]
 }
 
 export type NormalizedPi = {
@@ -748,8 +763,10 @@ const describe = (i: { dimensions?: unknown; material?: unknown; customization?:
 export function normalizePi(content: PiContent): NormalizedPi {
   const photo = new Map(content.images.filter(m => m.role === 'representative').map(m => [m.item_id, m.storage_path]))
   const pictures = new Map<string, string[]>()
+  const pictureNotes = new Map<string, string[]>()
   for (const m of [...content.images].filter(m => m.role === 'customization').sort((a, b) => a.position - b.position)) {
     pictures.set(m.item_id, [...(pictures.get(m.item_id) ?? []), m.storage_path])
+    pictureNotes.set(m.item_id, [...(pictureNotes.get(m.item_id) ?? []), cleanNote(m.note) ?? ''])
   }
   const fields: Record<string, string> = {}
   for (const key of Object.keys(DIFF_FIELD_LABELS)) fields[key] = fieldText(key, content.submission[key])
@@ -763,6 +780,7 @@ export function normalizePi(content: PiContent): NormalizedPi {
         dimensions: str(i.dimensions).trim(), material: str(i.material).trim(), customization: str(i.customization).trim(),
         quantity: num(i.quantity), rate: num(i.cost_per_piece), total: num(i.total_amount), photo: photo.get(i.id) ?? null,
         pictures: pictures.get(i.id) ?? [],
+        pictureNotes: pictureNotes.get(i.id) ?? [],
       })),
   }
 }
@@ -828,6 +846,9 @@ export function diffPi(before: NormalizedPi, after: NormalizedPi): PiDiff {
     cmp('Line total', b.total, a.total)
     if (b.pictures.join('|') !== a.pictures.join('|')) {
       changes.push({ label: 'Customization pictures', before: String(b.pictures.length), after: String(a.pictures.length) })
+    } else if (JSON.stringify(b.pictureNotes) !== JSON.stringify(a.pictureNotes)) {
+      const noted = (n: string[]) => `${n.filter(Boolean).length} note${n.filter(Boolean).length === 1 ? '' : 's'}`
+      changes.push({ label: 'Customization picture notes', before: noted(b.pictureNotes), after: noted(a.pictureNotes) })
     }
     const photoChanged = b.photo !== a.photo
     if (photoChanged) changes.push({ label: 'Photo', before: b.photo ? 'Photo' : 'No photo', after: a.photo ? (b.photo ? 'New photo' : 'Photo') : 'No photo' })

@@ -377,7 +377,7 @@ export function PiEditor({
         form.set('file', blob, 'picture.jpg')
         const res = await fetch('/api/orders/pi-edits/photo', { method: 'POST', body: form })
         const body = await res.json().catch(() => ({}))
-        return res.ok ? { storage_path: body.storage_path, sha256: body.sha256, mime_type: body.mime_type, position } : null
+        return res.ok ? { storage_path: body.storage_path, sha256: body.sha256, mime_type: body.mime_type, position, note: p.note } : null
       } catch { return null }
     }
     const [na, nb] = await Promise.all([restore(a, b.position), restore(b, a.position)])
@@ -669,7 +669,8 @@ export function PiEditor({
                             <PiPictureStrip productLabel={`Product ${n + 1}`} pictures={itemPictures(current, item)} urls={photoUrls}
                               uploading={uploadingPics[item.key] ?? 0} disabled={busy !== null}
                               onChange={next => setPictures(item, next)} onAdd={files => { void addPictures(item, files) }}
-                              onMove={(from, to) => { void movePicture(item, from, to) }} />
+                              onMove={(from, to) => { void movePicture(item, from, to) }}
+                              onNote={(index, note) => setPictures(item, itemPictures(current, item).map((p, j) => (j === index ? { ...p, note } : p)))} />
                           </div>
                         </div>
                       </div>

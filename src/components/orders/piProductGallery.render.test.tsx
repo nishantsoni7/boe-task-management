@@ -9,7 +9,7 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { PiGalleryToggle, PiProductGallery } from './PiProductGallery'
+import { PiGalleryToggle, PiProductGallery, noteLabeller } from './PiProductGallery'
 import { PiImageViewer } from './piPreview'
 import type { PiViewerItem } from '@/lib/pi/previewView'
 
@@ -87,4 +87,35 @@ test('both PI pages offer the toggle and the gallery, and pass the strip to the 
     assert.match(src, /<PiProductGallery/)
   }
   for (const src of [draft, orderPage]) assert.match(src, /siblings=\{/)
+})
+
+describe('notes', () => {
+  const notes = new Map([['p1', ['fabric: Sula 102', null]]])
+  test('a note replaces "Customization n" on its tile; no note keeps the label', () => {
+    const html = renderToStaticMarkup(
+      <PiProductGallery products={[product(1, 'Sofa')]} notes={notes}
+        representativeThumbnail={() => thumb('https://signed/p')}
+        customizationThumbnails={() => [{ key: 'a', props: thumb('https://signed/1') }, { key: 'b', props: thumb('https://signed/2') }]} />,
+    )
+    assert.match(html, /fabric: Sula 102/)
+    assert.match(html, /Customization 2/)
+    assert.doesNotMatch(html, /Customization 1</)
+  })
+
+  test('notes that do not line up with the pictures shown are ignored, never put on the wrong picture', () => {
+    const html = renderToStaticMarkup(
+      <PiProductGallery products={[product(1, 'Sofa')]} notes={notes}
+        representativeThumbnail={() => thumb('https://signed/p')}
+        customizationThumbnails={() => [{ key: 'a', props: thumb('https://signed/1') }]} />,
+    )
+    assert.doesNotMatch(html, /Sula/)
+  })
+
+  test('the viewer title carries the note', () => {
+    const items = [{ key: 'customization-1-0', row: 1, role: 'customization', roleLabel: 'x', sequence: 'BE1', name: 'Sofa', url: 'u', label: 'l' },
+      { key: 'customization-1-1', row: 1, role: 'customization', roleLabel: 'x', sequence: 'BE1', name: 'Sofa', url: 'u', label: 'l' }] as PiViewerItem[]
+    const label = noteLabeller([{ id: 'p1', row: 1 }], items, notes)
+    assert.equal(label(items[0]).name, 'Sofa · fabric: Sula 102')
+    assert.equal(label(items[1]).name, 'Sofa')
+  })
 })
