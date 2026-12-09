@@ -771,13 +771,13 @@ describe('the PI history modal', () => {
   })
 
   test('the decision controls appear only on the PENDING version, and only for a decider', () => {
-    assert.ok(!text(modal(FOUR)).includes('Approve revision'))
+    assert.ok(!text(modal(FOUR)).includes('Review changes'))
     const html = modal(FOUR, { canDecide: true })
     const body = text(html)
-    assert.ok(body.includes('Approve revision'))
-    assert.ok(body.includes('Reject revision'))
-    // One pending row, so one pair of controls.
-    assert.equal((html.match(/Approve revision/g) ?? []).length, 1)
+    assert.ok(body.includes('Review changes'))
+    assert.ok(!body.includes('Approve revision') && !body.includes('Reject revision'))
+    // One pending row, so one door.
+    assert.equal((html.match(/Review changes/g) ?? []).length, 1)
   })
 
   test('the row being signed is held, and no other row is', () => {

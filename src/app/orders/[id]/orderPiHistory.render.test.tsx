@@ -14,13 +14,12 @@ import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { OrderPiHistoryCard } from './OrderPiSections'
 import {
-  APPROVE_REVISION_BUTTON_LABEL,
+  REVIEW_PI_CHANGES_LABEL,
   PI_HISTORY_CURRENT_HEADING,
   PI_HISTORY_EMPTY,
   PI_HISTORY_PAST_HEADING,
   PI_HISTORY_PENDING_HEADING,
   PI_HISTORY_TITLE,
-  REJECT_REVISION_BUTTON_LABEL,
   UPLOAD_REVISION_BUTTON_LABEL,
   describePiVersionHistory,
   type PersistedPiVersion,
@@ -114,15 +113,14 @@ describe('the PI History card', () => {
     assert.ok(text(render([row({})], { canPropose: true })).includes(UPLOAD_REVISION_BUTTON_LABEL))
   })
 
-  test('approve and reject appear only on a pending revision, and only for a decider', () => {
+  test('the one Review changes door appears only on a pending revision, and only for a decider (no blind Approve / Reject)', () => {
     const rows = [row({}), row({ version_number: 2, status: 'pending', decided_by: null, decided_at: null, revision_reason: 'r' })]
     const without = text(render(rows))
-    assert.ok(!without.includes(APPROVE_REVISION_BUTTON_LABEL))
-    assert.ok(!without.includes(REJECT_REVISION_BUTTON_LABEL))
+    assert.ok(!without.includes(REVIEW_PI_CHANGES_LABEL))
     const withDecider = text(render(rows, { canDecide: true }))
-    assert.ok(withDecider.includes(APPROVE_REVISION_BUTTON_LABEL))
-    assert.ok(withDecider.includes(REJECT_REVISION_BUTTON_LABEL))
-    assert.ok(!text(render([row({})], { canDecide: true })).includes(APPROVE_REVISION_BUTTON_LABEL),
+    assert.ok(withDecider.includes(REVIEW_PI_CHANGES_LABEL))
+    assert.ok(!withDecider.includes('Approve revision') && !withDecider.includes('Reject revision'), 'the decision is made inside the review window, after the comparison')
+    assert.ok(!text(render([row({})], { canDecide: true })).includes(REVIEW_PI_CHANGES_LABEL),
       'nothing to decide on an Order with no pending revision')
   })
 
