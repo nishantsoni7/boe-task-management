@@ -474,6 +474,13 @@ textarea.input { height: auto; min-height: 66px; padding: 10px 12px; line-height
 .cvChecks .cv_warn { color: #805B0D; }
 .cvChecks .cv_stop { color: #A12438; font-weight: 500; }
 .cvNote { margin: 0; font-size: 12.5px; line-height: 1.5; color: #686D6C; }
+/* Making the PI: each step ticked as it finishes, the one under way turning (owner, 9 Dec 2026). */
+.cvSteps { list-style: none; margin: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: #FBFAF8; border: 1px solid #ECE7E0; border-radius: 10px; }
+.cvSteps li { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.4; color: #686D6C; }
+.cvSteps svg { width: 15px; height: 15px; flex: 0 0 auto; color: #276247; }
+.cvSteps .cvStepNow { color: #303536; font-weight: 600; }
+.cvSteps .cvStepNow svg { color: #B9472E; animation: mSpin .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .cvSteps .cvStepNow svg { animation: none; } }
 .sheetScrim { position: fixed; inset: 0; background: rgba(48,53,54,.32); z-index: 70; }
 .sheet { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(480px, 100%); z-index: 71; background: #fff; border-radius: 16px 16px 0 0; padding: 8px 0 18px; box-shadow: var(--boe-shadow-dialog); outline: none; max-height: 85vh; overflow-y: auto; }
 .grab { width: 36px; height: 4px; border-radius: 2px; background: #CFC8BF; margin: 4px auto 8px; }

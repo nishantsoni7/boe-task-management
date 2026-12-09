@@ -126,7 +126,8 @@ export default function EditOrderPiPage() {
             if (outcome === 'proposed') void notifyPiSubmission({ event: 'pi_revision_proposed', submissionId: ready.submissionId })
             // An approver's own revision is already approved: Operations is told, not an Admin.
             if (outcome === 'in_force') void notifyPiSubmission({ event: 'pi_revision_approved', submissionId: ready.submissionId })
-            router.push(editPiReturnHref(orderHref, outcome))
+            // Replace, so Back from the Order does not reopen the editor (9 Dec 2026).
+            router.replace(editPiReturnHref(orderHref, outcome))
           }}
           attachments={{
             designFiles: filesLine(supportingRow(docs, 'design_files', absenceLine(docs.absence, 'design_files', () => null, () => ''))),

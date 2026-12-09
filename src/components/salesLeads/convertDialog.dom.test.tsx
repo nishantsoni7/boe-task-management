@@ -10,7 +10,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import type { LeadQuotation, LeadQuotations } from '@/lib/quotations/api'
 import { convertNeeds } from '@/lib/salesLeads/board'
-import { convertChecks, ConvertLead } from './ConvertDialog'
+import { draftMadeHref, draftMadeNotice } from '@/lib/orders/draftsView'
+import { convertChecks, ConvertDialog, ConvertLead } from './ConvertDialog'
 
 const LEAD = { id: 'lead-1', lead_no: 1201, name: 'Hotel Aravali', phone: '+919876543210', stage: 'negotiation' }
 const quote = (n: number, o: Partial<LeadQuotation> = {}): LeadQuotation => ({
@@ -157,6 +158,38 @@ describe('Client confirmed the order? — what it does', () => {
     o.got = got({ lines: [line({ image_path: null })] })
     u.click(u.button(/Make PI draft/)); await until(u, /before this can become a PI/)
     assert.deepEqual(seen.pushes, []); assert.equal(called(sb, 'create_order_submission').length + called(sb, 'move_sales_lead').length + called(sb, 'quotation_set_status').length, 0)
+  })
+})
+
+describe('Client confirmed the order? — while the PI is made (9 Dec 2026)', () => {
+  test('each step is listed as it starts: the finished ones ticked, the one under way named, the button busy', () => {
+    const m = mount(createElement(ConvertDialog, {
+      lead: LEAD as never, quotes: [quote(1)], picked: 'q1', checks: [], hasPi: false, done: false, closedOnly: false, blank: null,
+      mayMakeQuotation: true, running: 'Storing the PI…', steps: ['Checking the quotation…', 'Collecting the pictures…', 'Storing the PI…'], error: '',
+      onPick() {}, onClose() {}, onGo() {}, onMakeQuotation() {}, onOpenQuotation: null,
+    }))
+    mounted.push(m)
+    const items = m.all('ol[aria-label="Making the PI draft"] li')
+    assert.deepEqual(items.map(li => li.textContent), ['Checking the quotation…', 'Collecting the pictures…', 'Storing the PI…'])
+    assert.equal(items.filter(li => li.className).length, 1, 'only the last one is the step under way')
+    assert.equal(m.button(/Storing the PI…/).disabled, true)
+    assert.doesNotMatch(m.text(), /Makes a PI draft in Orders/, 'the explanation gives way to the progress')
+  })
+  test('one press runs once: a second press while it runs is ignored', () => {
+    const src = readFileSync('src/components/salesLeads/ConvertDialog.tsx', 'utf8')
+    assert.ok(src.includes('if (!x || busy.current) return'))
+    assert.ok(src.includes('busy.current = false'), 'and is released when the run ends, so a failure can be tried again')
+  })
+  test('a PI made here opens with what made it; left-off pictures are said there, a failed link is said here', () => {
+    assert.equal(draftMadeHref('sub-1', 'QT-N-01031', 0), '/orders/drafts/sub-1?made=QT-N-01031')
+    assert.equal(draftMadeHref('sub-1', 'QT-N-01031', 2), '/orders/drafts/sub-1?made=QT-N-01031&extras=2')
+    assert.deepEqual(draftMadeNotice('QT-N-01031', null), { made: 'PI draft made from QT-N-01031. Check it, then follow the next steps.', extrasNote: null })
+    assert.match(draftMadeNotice('QT-N-01031', '2')?.extrasNote ?? '', /^2 of the client's extra pictures were left off the PI/)
+    assert.equal(draftMadeNotice(null, '2'), null); assert.equal(draftMadeNotice('x'.repeat(41), null), null)
+    assert.equal(draftMadeNotice('QT-1', 'abc')?.extrasNote, null); assert.equal(draftMadeNotice('QT-1', '-1')?.extrasNote, null)
+    const src = readFileSync('src/components/salesLeads/ConvertDialog.tsx', 'utf8')
+    assert.ok(src.includes('if (linkError) setError('), 'a failed link stays on the pop-up: the quotation could otherwise make a second PI')
+    assert.ok(src.includes('else leave(madeHere ? draftMadeHref(id, x.quote_no, extrasLeftOut) : draftDetailHref(id))'))
   })
 })
 

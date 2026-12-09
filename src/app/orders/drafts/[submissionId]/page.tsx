@@ -102,7 +102,7 @@ import {
   type ProductViewRow,
 } from '@/components/orders/ProductViews'
 import { productCostSummary } from '@/lib/orders/productCostColumns'
-import { draftEditPiPageHref } from '@/lib/orders/editPiPage'
+import { draftEditPiPageHref, EDIT_PI_OUTCOME_NOTICE, EDIT_PI_OUTCOME_PARAM, editPiPageHref, readEditPiOutcome } from '@/lib/orders/editPiPage'
 import { usePiSupportingDocuments } from '@/components/orders/PiSupportingDocuments'
 import { PiDiscountWordingNotice } from '@/components/orders/PiInternalDetails'
 import { PiOrderDetailsSection } from '@/components/orders/PiOrderDetailsSection'
@@ -138,7 +138,7 @@ import {
   buildPiCompletion,
   type CompletionItem,
 } from '@/lib/orders/piCompletion'
-import { Pencil } from 'lucide-react'
+import { Loader2, Pencil } from 'lucide-react'
 import { changesSinceReturn, type ResubmissionChanges } from '@/lib/orders/resubmissionChanges'
 import {
   PI_COMMISSION_COLUMNS,
@@ -295,6 +295,7 @@ import {
   type PersistedItemImage,
   type PersistedProduct,
   type PersistedSubmission,
+  draftMadeNotice,
 } from '@/lib/orders/draftsView'
 // ── The page's own view layer ──
 //
@@ -439,6 +440,11 @@ function PiDraftDetailPageInner() {
    * checked and rendered exactly as it would be without it.
    */
   const justSaved = searchParams.get('saved') === '1'
+  // The same kind of message from "Make PI draft" on a lead, and from Edit PI on its way back (owner, 9 Dec 2026).
+  const madeNotice = draftMadeNotice(searchParams.get('made'), searchParams.get('extras'))
+  const editOutcome = readEditPiOutcome(searchParams.get(EDIT_PI_OUTCOME_PARAM))
+  // Edit PI says it heard the press at once; the app's loader only shows after 1.2 s.
+  const [openingEditor, setOpeningEditor] = useState(false)
 
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
@@ -1846,6 +1852,13 @@ function PiDraftDetailPageInner() {
       return { key, props: thumbnailFor(key, url) }
     })
 
+  // Edit PI's "Upload files" arrives at #pi-draft-attachments before the section exists: go to it once the page has drawn.
+  const drawn = load.kind === 'ready' && capsKnown
+  useEffect(() => {
+    if (!drawn || window.location.hash !== '#pi-draft-attachments') return
+    document.getElementById('pi-draft-attachments')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [drawn])
+
   if (load.kind === 'loading' || (load.kind === 'ready' && !capsKnown)) return <OrdersRouteFallback />
 
   if (load.kind !== 'ready' || !draft) {
@@ -2492,21 +2505,34 @@ function PiDraftDetailPageInner() {
    * bar it replaced: the one editor while this PI may be edited, and on an
    * approved PI that is an Order, the way to propose a new version from it.
    */
+  /** Leaves for an editor, saying so on the button at once. If the page never arrives the button comes back after the app's give-up time. */
+  const openEditor = (href: string) => {
+    if (openingEditor) return
+    setOpeningEditor(true)
+    window.setTimeout(() => setOpeningEditor(false), 15_000)
+    router.push(href)
+  }
+  const editIcon = openingEditor
+    ? <Loader2 size={13} strokeWidth={2.2} aria-hidden="true" className="boe-spin" />
+    : <Pencil size={13} strokeWidth={2.2} aria-hidden="true" />
   const editPiAction = mayEditPi ? (
-    <button type="button" className="boe-btn boe-btn-primary orders-hdr-iconbtn orders-hdr-primary" onClick={() => router.push(draftEditPiPageHref(submissionId))}>
-      <Pencil size={13} strokeWidth={2.2} aria-hidden="true" />
+    <button type="button" className="boe-btn boe-btn-primary orders-hdr-iconbtn orders-hdr-primary" disabled={openingEditor} aria-busy={openingEditor} onClick={() => openEditor(draftEditPiPageHref(submissionId))}>
+      {editIcon}
       {/* On a phone the header is one row: the pencil alone, the words its name. */}
-      <span className="orders-hdr-label">{EDIT_PI_LABEL}</span>
+      <span className="orders-hdr-label">{openingEditor ? 'Opening…' : EDIT_PI_LABEL}</span>
     </button>
   ) : piIsOrder && submission.status === 'approved' && mayEditOnOrder && approvedOrder ? (
     <button
       type="button"
       className="boe-btn boe-btn-ghost orders-hdr-iconbtn"
       title="This PI is approved and in force. It changes only as a new version, proposed from its Order."
-      onClick={() => router.push(orderHref(approvedOrder.orderId))}
+      disabled={openingEditor}
+      aria-busy={openingEditor}
+      // Straight to the Order's editor: the Order page would only ask for Edit PI a second time.
+      onClick={() => openEditor(editPiPageHref(approvedOrder.orderId))}
     >
-      <Pencil size={13} strokeWidth={2.2} aria-hidden="true" />
-      <span className="orders-hdr-label">{EDIT_PI_LABEL} on the Order</span>
+      {editIcon}
+      <span className="orders-hdr-label">{openingEditor ? 'Opening…' : `${EDIT_PI_LABEL} on the Order`}</span>
     </button>
   ) : null
 
@@ -2653,6 +2679,9 @@ function PiDraftDetailPageInner() {
         <FromQuotationMark supabase={supabase} submissionId={submissionId} />
 
         {justSaved && <PiSavedStrip />}
+        {madeNotice && <PiSavedStrip text={madeNotice.made} />}
+        {madeNotice?.extrasNote && <PiSavedStrip text={madeNotice.extrasNote} tone="note" />}
+        {editOutcome && <PiSavedStrip text={EDIT_PI_OUTCOME_NOTICE[editOutcome]} />}
 
         {/* ── THE LOCK, said first. A PI with management is read-only for
             everybody; its owner is shown the one way back. Enforced by the

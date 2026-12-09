@@ -5,12 +5,12 @@
 // leaves the lead where it was. ConvertDialog is the drawing; ConvertLead reads the quotations and runs the steps. useLeadWork opens it
 // for every way of marking a lead Converted, and for "Create PI draft" on the lead's quotation line.
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle, Check, FileCheck2, FileText, Plus, X } from 'lucide-react'
+import { AlertTriangle, Check, FileCheck2, FileText, Loader2, Plus, X } from 'lucide-react'
 import { formatINR } from '@/lib/currency'
-import { draftDetailHref } from '@/lib/orders/draftsView'
+import { draftDetailHref, draftMadeHref } from '@/lib/orders/draftsView'
 import {
   errorText, fetchLeadQuotations, fetchQuotation, leadQuotationsKey, setStatus, startQuotation, STATUS_LABEL,
   type LeadQuotation, type QuotationStatus,
@@ -54,7 +54,7 @@ export function convertChecks(i: {
   return { checks, fixable: !!i.waits }
 }
 
-export function ConvertDialog({ lead, quotes, picked, checks, hasPi, done, closedOnly, blank, mayMakeQuotation, running, error, onPick, onClose, onGo, onMakeQuotation, onOpenQuotation }: {
+export function ConvertDialog({ lead, quotes, picked, checks, hasPi, done, closedOnly, blank, mayMakeQuotation, running, steps = [], error, onPick, onClose, onGo, onMakeQuotation, onOpenQuotation }: {
   lead: WorkLead
   /** The lead's quotations that can become a PI, or already did. */
   quotes: readonly LeadQuotation[]
@@ -72,6 +72,8 @@ export function ConvertDialog({ lead, quotes, picked, checks, hasPi, done, close
   mayMakeQuotation: boolean
   /** What is being done right now ("Storing the PI…"), or null. Nothing can be pressed while it runs. */
   running: string | null
+  /** The steps of the press so far, in order: every one finished but the last, which is under way while `running`. */
+  steps?: readonly string[]
   error: string
   onPick: (id: string) => void
   onClose: () => void
@@ -112,7 +114,14 @@ export function ConvertDialog({ lead, quotes, picked, checks, hasPi, done, close
                   </label>
                 ))}
               </div>
-              {picked && (checks ? (
+              {running && steps.length > 0 ? (
+                <ol className={s.cvSteps} aria-live="polite" aria-label="Making the PI draft">
+                  {steps.map((t, i) => {
+                    const now = i === steps.length - 1
+                    return <li key={t} className={now ? s.cvStepNow : undefined}>{now ? <Loader2 aria-hidden="true" /> : <Check aria-hidden="true" />}{t}</li>
+                  })}
+                </ol>
+              ) : picked && (checks ? (
                 <ul className={s.cvChecks}>
                   {checks.map(c => {
                     const Icon = CHECK_ICON[c.state]
@@ -120,7 +129,7 @@ export function ConvertDialog({ lead, quotes, picked, checks, hasPi, done, close
                   })}
                 </ul>
               ) : <p className={s.cvNote}>Checking the quotation…</p>)}
-              {!stopped && !done && <p className={s.cvNote}>
+              {!stopped && !done && !(running && steps.length > 0) && <p className={s.cvNote}>
                 {hasPi
                   ? 'This quotation already has its PI draft. The lead moves to Converted and the draft opens.'
                   : `Makes a PI draft in Orders from the saved quotation${moves ? ', then moves this lead to Converted' : ''}. Nothing is sent to anyone: the PI stays a Draft until you submit it there.`}
@@ -196,6 +205,9 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
   const x = quotes.find(q => q.id === chosen) ?? (quotes.length === 1 ? quotes[0] : null)
   const read = useQuery({ queryKey: ['quotations', 'convert', x?.id ?? null], queryFn: () => readPicked(supabase, x as LeadQuotation), enabled: !!x, retry: false, staleTime: 0, gcTime: 0 })
   const [running, setRunning] = useState<string | null>(null)
+  const [steps, setSteps] = useState<string[]>([])
+  // A second press in the same instant, before the button has redrawn as disabled, must not start a second run.
+  const busy = useRef(false)
   const [error, setError] = useState('')
   /** The PI draft this pop-up made. */
   const [made, setMade] = useState<string | null>(null)
@@ -220,11 +232,16 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
   }
 
   async function go() {
-    if (!x) return
+    if (!x || busy.current) return
     if (moved && piId) return leave(draftDetailHref(piId))
-    setRunning('Checking…'); setError('')
+    busy.current = true
+    setError(''); setSteps([])
+    const step = (label: string) => { setRunning(label); setSteps(p => (p[p.length - 1] === label ? p : [...p, label])) }
+    step('Checking the quotation…')
     let id = piId
-    const notes: string[] = []
+    let madeHere = false
+    let extrasLeftOut = 0
+    let linkError: string | null = null
     try {
       if (!id) {
         const q = await fetchQuotation(supabase, x.id) // the saved copy as it is at the press, not as it was when the pop-up opened
@@ -233,30 +250,32 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
           const { conversionProblems } = await import('@/lib/quotations/piWorkbook')
           // It changed under the pop-up: show what it says now instead of making anything.
           if (q.status === 'confirmed' || !q.may_edit || conversionProblems(q.areas, q.lines).length > 0) { await read.refetch(); return }
-          const { makePiDraft, PI_STAGE_LABEL, extrasLeftOutText } = await import('@/lib/quotations/toPiDraft')
+          const { makePiDraft, PI_STAGE_LABEL } = await import('@/lib/quotations/toPiDraft')
           // The database confirms only a Sent or Negotiating quotation.
           if (q.status === 'draft') await setStatus(supabase, q.id, 'negotiating')
-          const r = await makePiDraft(supabase, q, st => setRunning(PI_STAGE_LABEL[st]))
+          const r = await makePiDraft(supabase, q, st => step(PI_STAGE_LABEL[st]))
           id = r.submissionId
-          if (r.linkError) notes.push(`${x.quote_no} could not be linked to it: ${r.linkError}`)
-          if (r.extrasLeftOut) notes.push(extrasLeftOutText(r.extrasLeftOut))
+          madeHere = true
+          linkError = r.linkError
+          extrasLeftOut = r.extrasLeftOut
         }
         setMade(id)
       }
       if (!moved) {
-        setRunning('Moving the lead to Converted…')
+        step('Moving the lead to Converted…')
         const m = await moveLead(supabase, lead.id, 'converted', lead.stage)
         if (m.status === 'needs') return onNeeds(m.lead, m.missing, x.id)
         onMoved(m.lead, lead.stage)
         setMoved(true)
       }
-      // Something the person must read first: the button now opens the draft.
-      if (notes.length > 0) setError(`The PI draft is made (Orders → PI Drafts). ${notes.join(' ')}`)
-      else leave(draftDetailHref(id))
+      // A failed link must be read here: the quotation stays open and could make a second PI. Left-off pictures are said on the PI.
+      if (linkError) setError(`The PI draft is made (Orders → PI Drafts). ${x.quote_no} could not be linked to it: ${linkError}`)
+      else leave(madeHere ? draftMadeHref(id, x.quote_no, extrasLeftOut) : draftDetailHref(id))
     } catch (e) {
       const text = e instanceof SalesRequestError ? e.message : errorText(e)
       setError(id ? `The PI draft is made (Orders → PI Drafts), but the lead was not moved to Converted: ${text}` : text)
     } finally {
+      busy.current = false
       setRunning(null)
       void qc.invalidateQueries({ queryKey: leadQuotationsKey(lead.id) }) // a Draft may now be Negotiating, or Confirmed with its PI
     }
@@ -270,7 +289,7 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
   return (
     <ConvertDialog
       lead={lead} quotes={quotes} picked={x?.id ?? null} checks={view?.checks ?? null} hasPi={!!piId} done={moved && !!piId}
-      closedOnly={all.length > 0} blank={blank} mayMakeQuotation={mayMakeQuotation && !!list.data?.may_create} running={running} error={error}
+      closedOnly={all.length > 0} blank={blank} mayMakeQuotation={mayMakeQuotation && !!list.data?.may_create} running={running} steps={steps} error={error}
       onPick={id => { if (!made) { setChosen(id); setError('') } }} onClose={onClose} onGo={() => void go()} onMakeQuotation={() => void makeQuotation()}
       onOpenQuotation={x && view?.fixable ? () => leave(`/quotations/${x.id}`) : null}
     />

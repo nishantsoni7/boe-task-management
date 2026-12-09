@@ -14,8 +14,9 @@ import { createClient } from '@/lib/supabase/client'
 import { useQueryClient } from '@tanstack/react-query'
 import { callerProfile } from '@/hooks/queries/usePermissionContext'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
-import { EDIT_PI_LABEL, PiEditor } from '@/components/orders/PiEditor'
-import { editPiPageHref } from '@/lib/orders/editPiPage'
+import { EDIT_PI_LABEL, PiEditor, loadPiContentAsViewer } from '@/components/orders/PiEditor'
+import { editPiPageHref, editPiReturnHref } from '@/lib/orders/editPiPage'
+import type { PiContent } from '@/lib/orders/piEdit'
 import type { UserProfile } from '@/lib/types'
 
 type Draft = { id: string; client_name: string | null; draft_reference: string | null; order_id: string | null }
@@ -23,8 +24,9 @@ type Draft = { id: string; client_name: string | null; draft_reference: string |
 type Access =
   | { kind: 'loading' }
   | { kind: 'missing' }
+  | { kind: 'failed' }
   | { kind: 'denied'; reason: string; orderId: string | null }
-  | { kind: 'ready'; draft: Draft }
+  | { kind: 'ready'; draft: Draft; content: PiContent | null }
 
 export default function EditDraftPiPage() {
   const { submissionId } = useParams<{ submissionId: string }>()
@@ -33,6 +35,7 @@ export default function EditDraftPiPage() {
   const qc = useQueryClient()
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [access, setAccess] = useState<Access>({ kind: 'loading' })
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let live = true
@@ -41,16 +44,20 @@ export default function EditDraftPiPage() {
       if (!session) { router.replace('/login'); return }
       // Profile and Orders permissions come from what the Orders guard just read when under 30 s old
       // (callerProfile / callerModulePermissions, 2026-11-15): one request fewer beside this page's own.
-      const [me, subRes, canEdit, canAdmin] = await Promise.all([
+      // The PI itself is read in the same round (9 Dec 2026), so the form draws with the answer instead of reading it again after.
+      const [me, subRes, canEdit, canAdmin, content] = await Promise.all([
         callerProfile(qc, session.user.id).then(data => ({ data })),
         supabase.from('order_submissions').select('id, client_name, draft_reference, order_id').eq('id', submissionId).maybeSingle(),
         supabase.rpc('can_edit_order_submission', { p_submission_id: submissionId }),
         supabase.rpc('can_admin_edit_order_submission', { p_submission_id: submissionId }),
+        loadPiContentAsViewer(supabase, submissionId),
       ])
       if (!live) return
       if (me.data) setProfile(me.data as UserProfile)
       const draft = subRes.data as Draft | null
-      if (subRes.error || !draft) { setAccess({ kind: 'missing' }); return }
+      // A read that failed is not a missing PI: it says so and offers the read again.
+      if (subRes.error || (canEdit.error && canAdmin.error)) { setAccess({ kind: 'failed' }); return }
+      if (!draft) { setAccess({ kind: 'missing' }); return }
       if (draft.order_id) {
         setAccess({ kind: 'denied', reason: 'This PI is approved and in force. It changes only as a new version, proposed from its Order.', orderId: draft.order_id })
         return
@@ -59,21 +66,32 @@ export default function EditDraftPiPage() {
         setAccess({ kind: 'denied', reason: 'You cannot edit this PI now. Its owner can while it is a draft or returned for changes; an Admin can at any stage before it is an Order.', orderId: null })
         return
       }
-      setAccess({ kind: 'ready', draft })
+      setAccess({ kind: 'ready', draft, content })
     })()
     return () => { live = false }
-  }, [supabase, qc, submissionId, router])
+  }, [supabase, qc, submissionId, router, attempt])
 
   const draftHref = `/orders/drafts/${submissionId}`
   const handleSignOut = async () => {
     await supabase.auth.signOut()
     router.replace('/login')
   }
-  const ready = access.kind === 'ready' ? access.draft : null
+  const ready = access.kind === 'ready' ? access : null
 
   return (
     <OrdersLayout profile={profile} title={EDIT_PI_LABEL} onSignOut={handleSignOut} showRefresh={false}>
       {access.kind === 'loading' && <div className="pi-edit-loading" role="status">Opening the PI…</div>}
+      {access.kind === 'failed' && (
+        <div className="pi-edit-page">
+          <div className="pi-edit-card">
+            <div className="pi-edit-card-body">
+              <p className="pi-edit-denied" role="alert">The PI could not be loaded. Check your connection and try again.</p>
+              <button type="button" className="boe-btn boe-btn-primary" onClick={() => { setAccess({ kind: 'loading' }); setAttempt(n => n + 1) }}>Try again</button>
+              <Link href={draftHref} className="boe-btn boe-btn-ghost">Back to the PI</Link>
+            </div>
+          </div>
+        </div>
+      )}
       {(access.kind === 'missing' || access.kind === 'denied') && (
         <div className="pi-edit-page">
           <div className="pi-edit-card">
@@ -90,12 +108,13 @@ export default function EditDraftPiPage() {
         <PiEditor
           supabase={supabase}
           mode="apply"
-          submissionId={ready.id}
+          submissionId={ready.draft.id}
           orderId={null}
           backHref={draftHref}
-          context={[ready.draft_reference, ready.client_name].filter(Boolean).join(' · ') || 'PI draft'}
-          // The draft page reads the PI afresh on arrival, so the change is simply there.
-          onDone={() => router.push(draftHref)}
+          preloaded={ready.content}
+          context={[ready.draft.draft_reference, ready.draft.client_name].filter(Boolean).join(' · ') || 'PI draft'}
+          // The draft page reads the PI afresh and says it was updated. Replace, so Back does not reopen the editor.
+          onDone={outcome => router.replace(editPiReturnHref(draftHref, outcome))}
           attachments={{
             designFiles: 'attached on the PI draft',
             clientPo: 'attached on the PI draft',
