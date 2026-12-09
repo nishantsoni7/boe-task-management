@@ -2515,8 +2515,9 @@ function PiDraftDetailPageInner() {
   const editIcon = openingEditor
     ? <Loader2 size={13} strokeWidth={2.2} aria-hidden="true" className="boe-spin" />
     : <Pencil size={13} strokeWidth={2.2} aria-hidden="true" />
+  /* Outlined while the next steps are drawn: their bar holds the page's one solid button (Phase 2, 2026-12-09). */
   const editPiAction = mayEditPi ? (
-    <button type="button" className="boe-btn boe-btn-primary orders-hdr-iconbtn orders-hdr-primary" disabled={openingEditor} aria-busy={openingEditor} onClick={() => openEditor(draftEditPiPageHref(submissionId))}>
+    <button type="button" className={`boe-btn ${actions.canSubmit ? 'boe-btn-ghost' : 'boe-btn-primary orders-hdr-primary'} orders-hdr-iconbtn`} disabled={openingEditor} aria-busy={openingEditor} onClick={() => openEditor(draftEditPiPageHref(submissionId))}>
       {editIcon}
       {/* On a phone the header is one row: the pencil alone, the words its name. */}
       <span className="orders-hdr-label">{openingEditor ? 'Opening…' : EDIT_PI_LABEL}</span>
@@ -2870,12 +2871,13 @@ function PiDraftDetailPageInner() {
             Three tabs (owner, 2026-10-30): Product details, F&P Cost and
             Approvals. No cost shows until one of the last two is opened, and
             the columns right of Qty are what change. Under the lines, as an
-            invoice draws it, the Commercial terms beside the breakdown. */}
+            invoice draws it, the Commercial terms beside the breakdown.
+            The next steps' "Check the PI" scrolls to its title (#pi-products). */}
         <PiCard>
           <PiCardHeader
             style={{ flexWrap: 'wrap' }}
             title={
-              <span className="pv-title">
+              <span className="pv-title" id="pi-products">
                 Products
                 <ProductViewTabs view={productView} onChange={switchProductView} pending={costSummary?.approvals.pending ?? null} />
               </span>
