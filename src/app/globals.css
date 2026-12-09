@@ -13587,6 +13587,24 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
   .pi-stepbar-actions > .boe-btn-primary { flex-basis: 100%; order: -1; }
 }
 
+/* ── PI draft on a phone (Phase 4, 2026-12-09): Edit PI, in words, and the next step's solid button sit in a bar
+   fixed to the bottom of the screen, in thumb reach; the header gives their room back to the PI's title. Outside
+   .pi-stepbar-zone on purpose: its container query contains layout, which would pin a fixed bar to the zone. ── */
+.pi-phonebar { display: none; }
+@media (max-width: 767px) {
+  .pi-phonebar {
+    display: flex; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: #FFFFFF; border-top: 1px solid #E4DED7; box-shadow: 0 -6px 18px rgba(48, 53, 54, 0.08);
+  }
+  .pi-phonebar > .boe-btn { flex: 1 1 0; min-width: 0; min-height: 44px; justify-content: center; gap: 6px; }
+  .boe-page-body:has(.pi-phonebar) { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.pi-phonebar) .boe-page-header .pi-hdr-edit { display: none; }
+  /* The bar holds the solid button; the step bar keeps only the quiet ones (Change PI, Submit with a reason). */
+  .pi-stepbar-actions > .boe-btn-primary { display: none; }
+  .pi-stepbar-actions:not(:has(> .boe-btn-ghost)) { display: none; }
+}
+
 /* ── The progress trail of a confirmed quotation (owner, 2026-12-08) ──
    Quotation → PI draft → In review → Order confirmed → Aligned, and one sentence under it. Shared by the lead popup
    and the quotation page (components/quotations/OrderTrail.tsx). Information only: it holds no buttons. */

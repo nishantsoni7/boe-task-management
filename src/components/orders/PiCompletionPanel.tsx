@@ -167,7 +167,7 @@ const STEP_SECTION: Record<NextStep['key'], string | null> = {
  * (Add payment, Fill order details) is in its section, which pressing the step
  * scrolls to. Every button runs a door the page already has.
  */
-export function PiNextSteps({ steps, onFix, onAddPayment, onChangePi, submit, disabled }: {
+export function PiNextSteps({ steps, onFix, onAddPayment, onChangePi, submit, disabled, phoneEdit = null }: {
   steps: readonly NextStep[]
   onFix: ((item: CompletionItem) => void) | null
   /** Null when this viewer may not record a payment. */
@@ -176,6 +176,8 @@ export function PiNextSteps({ steps, onFix, onAddPayment, onChangePi, submit, di
   onChangePi: (() => void) | null
   submit: { label: string; disabled: boolean; onSubmit: () => void }
   disabled: boolean
+  /** The page's Edit PI button, drawn again in the phone bar, where it shows its words. */
+  phoneEdit?: React.ReactNode
 }) {
   const action = (step: NextStep): { label: string; run: () => void; off: boolean } | null => {
     if (step.key === 'submit') return step.canSubmit ? { label: step.state === 'now' ? submit.label : 'Submit with a reason', run: submit.onSubmit, off: submit.disabled } : null
@@ -198,6 +200,7 @@ export function PiNextSteps({ steps, onFix, onAddPayment, onChangePi, submit, di
   const jump = (selector: string) =>
     document.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   return (
+    <>
     <section aria-label="Next steps" className="pi-stepbar-zone"><div className="pi-stepbar">
       <ol className="pi-steps-list">
         {steps.map((step, i) => {
@@ -229,6 +232,14 @@ export function PiNextSteps({ steps, onFix, onAddPayment, onChangePi, submit, di
         </div>
       )}
     </div></section>
+    {/* On a phone only: the same solid button, with Edit PI, in a bar at the bottom of the screen (Phase 4, 2026-12-09). */}
+    {(phoneEdit || next) && (
+      <div className="pi-phonebar">
+        {phoneEdit}
+        {next && <button type="button" className="boe-btn boe-btn-primary" disabled={next.off} onClick={next.run}>{next.label}</button>}
+      </div>
+    )}
+    </>
   )
 }
 

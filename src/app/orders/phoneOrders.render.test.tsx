@@ -202,7 +202,7 @@ describe('Phase 4 on a phone', () => {
     assert.ok(amountMask.includes('className="boe-btn boe-btn-ghost pi-amounts-toggle orders-hdr-iconbtn"'))
     assert.ok(amountMask.includes('<span className="pi-amounts-toggle-label orders-hdr-label">'))
     // Outlined while the next steps hold the one solid button; the filled square otherwise (Phase 2, 9 Dec 2026).
-    assert.ok(draft.includes("className={`boe-btn ${actions.canSubmit ? 'boe-btn-ghost' : 'boe-btn-primary orders-hdr-primary'} orders-hdr-iconbtn`} disabled={openingEditor} aria-busy={openingEditor} onClick={() => openEditor(draftEditPiPageHref(submissionId))}"))
+    assert.ok(draft.includes("className={`boe-btn ${actions.canSubmit ? 'boe-btn-ghost' : 'boe-btn-primary orders-hdr-primary'} orders-hdr-iconbtn pi-hdr-edit`} disabled={openingEditor} aria-busy={openingEditor} onClick={() => openEditor(draftEditPiPageHref(submissionId))}"))
     // The words stay (for a screen reader on a phone), and say "Opening…" the moment it is pressed (9 Dec 2026).
     assert.ok(draft.includes("<span className=\"orders-hdr-label\">{openingEditor ? 'Opening…' : EDIT_PI_LABEL}</span>"))
     assert.ok(draft.includes("<span className=\"orders-hdr-label\">{openingEditor ? 'Opening…' : `${EDIT_PI_LABEL} on the Order`}</span>"))

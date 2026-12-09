@@ -798,3 +798,9 @@ Read first, in this order:
 - **What.** Step 16 of `/api/orders/import/process-draft` uploads product pictures `IMAGE_UPLOADS_AT_ONCE` (4) at a time. Then it records every success in `created`, then reads the outcomes in order: an existing object is verified (409 `IMAGE_INTEGRITY` if not reusable), any other error is 502 `IMAGE_UPLOAD_FAILED`, each after `rollbackCreated()`.
 - **Why.** Measured on QT-N-01031: 0.12 s per picture one at a time.
 - **Traps.** Record ALL successes before reading failures: otherwise pictures uploaded after the failing one would be left behind. `processDraftRoute.test.ts` pins the order (batch loop, then record, then read). The client side of this phase is in dossier 28.
+
+## PI draft on a phone: Edit PI and the next step in a bottom bar (2026-12-09, owner, phase 4 of the lead-to-PI review; branch `feat/pi-phones`; no SQL)
+- **What.** Below 768 px, `.pi-phonebar` is fixed to the bottom of the screen. `PiNextSteps` draws it AFTER its `</section>`, holding `phoneEdit` (the page's `editPiAction`) and the same `next` solid button. When `!actions.canSubmit`, the page draws `<div className="pi-phonebar">{editPiAction}</div>` itself. On wider screens it is `display: none`.
+- **Header.** Both Edit PI buttons carry `pi-hdr-edit`. `body:has(.pi-phonebar) .boe-page-header .pi-hdr-edit` hides them on a phone, so the title is less cut.
+- **One solid button.** On a phone, `.pi-stepbar-actions > .boe-btn-primary` is hidden, and the actions row is hidden when it has no quiet button.
+- **Traps.** The bar must stay OUTSIDE `.pi-stepbar-zone`: `container-type` contains layout, so a fixed bar inside it would be pinned to the zone. Tests that count step-bar buttons slice the markup at `</section>` (the phone bar repeats the solid one). `.boe-page-body:has(.pi-phonebar)` adds bottom padding so the last card is not hidden.

@@ -67,7 +67,7 @@ describe('the checks behind the next steps: one per part of the PI (owner, 2026-
     <PiNextSteps steps={list} onFix={noop} onAddPayment={noop} onChangePi={noop} disabled={false}
       submit={{ label: 'Submit for Approval', disabled: false, onSubmit: noop }} {...over} />)
   /** Every button drawn, as "solid: label" or "quiet: label", in order. */
-  const buttons = (html: string) => [...html.matchAll(/<button[^>]*class="boe-btn (boe-btn-[a-z]+)[^"]*"[^>]*>([\s\S]*?)<\/button>/g)]
+  const buttons = (html: string) => [...html.slice(0, html.indexOf('</section>')).matchAll(/<button[^>]*class="boe-btn (boe-btn-[a-z]+)[^"]*"[^>]*>([\s\S]*?)<\/button>/g)]
     .map(m => `${m[1] === 'boe-btn-primary' ? 'solid' : 'quiet'}: ${text(m[2])}`)
   const PAID = { ...advance, met: true, receivedPercent: '44.44%' }
 
@@ -123,7 +123,7 @@ describe('the checks behind the next steps: one per part of the PI (owner, 2026-
     assert.deepEqual(states(steps([], null)), ['done', 'done', 'todo', 'now'], 'no advance to reach: Submit is next, the payment is not marked done')
     for (const list of [steps(missing, advance), steps([missing[1]], advance), steps([], advance), steps([], PAID), steps([], null)]) {
       assert.equal(list.filter(s => s.state === 'now').length, 1)
-      assert.equal((draw(list).match(/boe-btn-primary/g) ?? []).length, 1, 'one solid button on the guide, on the step that is next')
+      assert.equal((draw(list).split('</section>')[0].match(/boe-btn-primary/g) ?? []).length, 1, 'one solid button on the guide, on the step that is next (the phone bar repeats it, shown only on a phone)')
       assert.equal((draw(list).match(/aria-current="step"/g) ?? []).length, 1)
     }
   })
@@ -174,7 +174,23 @@ describe('the checks behind the next steps: one per part of the PI (owner, 2026-
     assert.deepEqual(buttons(draw(steps([], advance), { onAddPayment: null })), ['quiet: Change PI', 'quiet: Submit with a reason'])
     const busy = draw(steps([], PAID), { disabled: true, submit: { label: 'Resubmit for Approval', disabled: true, onSubmit: noop } })
     assert.deepEqual(buttons(busy), ['quiet: Change PI', 'solid: Resubmit for Approval'], 'a resubmission under its own label')
-    assert.equal((busy.match(/<button[^>]*disabled=""/g) ?? []).length, 2)
+    assert.equal((busy.slice(0, busy.indexOf('</section>')).match(/<button[^>]*disabled=""/g) ?? []).length, 2)
+  })
+  test('on a phone the solid button and Edit PI sit in a bar at the bottom of the screen; the header gives Edit PI up (Phase 4, 2026-12-09)', () => {
+    const edit = <button type="button" className="boe-btn boe-btn-ghost">Edit PI</button>
+    const html = draw(steps([], advance), { phoneEdit: edit })
+    const bar = html.slice(html.indexOf('<div class="pi-phonebar">'))
+    assert.ok(html.indexOf('</section>') < html.indexOf('<div class="pi-phonebar">'), 'outside the step bar zone: its container query would pin a fixed bar to the zone')
+    assert.deepEqual([...bar.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map(m => text(m[1])), ['Edit PI', 'Add payment'])
+    assert.ok(!draw(steps(missing, advance), { onFix: null, onAddPayment: null, onChangePi: null }).includes('pi-phonebar'), 'nothing to press, no bar')
+    const css = read('src/app/globals.css')
+    assert.ok(css.includes('.pi-phonebar { display: none; }'), 'never on a wider screen')
+    assert.ok(css.includes('body:has(.pi-phonebar) .boe-page-header .pi-hdr-edit { display: none; }'))
+    assert.ok(css.includes('.pi-stepbar-actions > .boe-btn-primary { display: none; }'), 'one solid button on the screen')
+    const page = read('src/app/orders/drafts/[submissionId]/page.tsx')
+    assert.ok(page.includes('phoneEdit={editPiAction}'))
+    assert.ok(page.includes('{!actions.canSubmit && editPiAction && <div className="pi-phonebar">{editPiAction}</div>}'), 'whoever has no next steps still gets Edit PI in words')
+    assert.equal((page.match(/orders-hdr-iconbtn pi-hdr-edit/g) ?? []).length, 2, 'both Edit PI buttons leave the phone header')
   })
 })
 
