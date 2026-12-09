@@ -22,7 +22,7 @@ import {
   sha256Hex,
   type ObjectReader,
 } from '@/lib/orders/confirmedExcel'
-import { buildConfirmedPdfModel, pictureNotesByItem } from '@/lib/orders/confirmedPdf'
+import { buildConfirmedPdfModel } from '@/lib/orders/confirmedPdf'
 import { customizationGallery } from '@/lib/orders/confirmedPdfGallery'
 import { renderConfirmedPdf } from '@/lib/orders/confirmedPdfRender'
 import { ORDER_FILES_BUCKET, PI_DRAFT_ITEM_COLUMNS, type PersistedItem } from '@/lib/orders/draftsView'
@@ -455,7 +455,6 @@ async function generate(input: {
     items,
     imageRows: new Set(pathByRow.keys()),
     productCodes: productCodesByItemId,
-    pictureNotes: pictureNotesByItem(images),
   })
 
   let pdf: Buffer

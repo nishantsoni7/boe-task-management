@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createClient } from '@/lib/supabase/server'
 import { adminClient } from '@/lib/supabase/admin'
 import { isUuid } from '@/lib/orders/submissionPayload'
-import { buildConfirmedPdfModel, pictureNotesByItem } from '@/lib/orders/confirmedPdf'
+import { buildConfirmedPdfModel } from '@/lib/orders/confirmedPdf'
 import { customizationGallery } from '@/lib/orders/confirmedPdfGallery'
 import { renderConfirmedPdf } from '@/lib/orders/confirmedPdfRender'
 import { ORDER_FILES_BUCKET, PI_DRAFT_ITEM_COLUMNS, type PersistedItem } from '@/lib/orders/draftsView'
@@ -101,7 +101,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   let items: PersistedItem[]
   let pictureByItem: Map<string, string>
   let productCodes: ReadonlyMap<string, string>
-  let pictureNotes: Map<string, string[]>
   let allImageRows: Record<string, unknown>[]
 
   if (d.source === 'live') {
@@ -117,7 +116,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     items = (itemRows ?? []) as unknown as PersistedItem[]
     pictureByItem = new Map()
     allImageRows = (imageRows ?? []) as Record<string, unknown>[]
-    pictureNotes = pictureNotesByItem((imageRows ?? []) as { item_id: string; role: string; position: number; note: string | null }[])
     for (const m of (imageRows ?? []) as { item_id: string; role: string; storage_path: string }[]) {
       if (m.role === 'representative' && !pictureByItem.has(m.item_id)
           && isCanonicalPiImageKey(m.storage_path, { submissionId, itemId: m.item_id, role: 'representative' })) {
@@ -128,7 +126,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   } else {
     const src = piVersionPdfSource({ detail: d, submissionId, orderDisplayNumber: displayNumber, liveCodes })
     if (!src.ok) return fail(409, src.code, src.message)
-    ;({ submission, items, pictureByItem, pictureNotes, productCodes, imageRows: allImageRows } = src)
+    ;({ submission, items, pictureByItem, productCodes, imageRows: allImageRows } = src)
   }
 
   const pathByRow = new Map<number, string>()
@@ -138,7 +136,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 
   const model = buildConfirmedPdfModel({
-    orderNumber, submission, items, imageRows: new Set(pathByRow.keys()), productCodes, pictureNotes,
+    orderNumber, submission, items, imageRows: new Set(pathByRow.keys()), productCodes,
   })
 
   let pdf: Buffer

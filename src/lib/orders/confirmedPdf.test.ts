@@ -43,7 +43,6 @@ import {
   measureRowHeight,
   paginateProductRows,
   pdfAmount,
-  pictureNotesByItem,
   toPdfText,
   type PdfProductRow,
 } from './confirmedPdf'
@@ -815,29 +814,5 @@ describe('product images', () => {
       loadImage: async (row) => { asked.push(row); return PNG_1x1 },
     })
     assert.deepEqual(asked.sort((a, b) => a - b), [33, 35])
-  })
-})
-
-describe('notes on customization pictures', () => {
-  const rows = [
-    { item_id: 'item-0', role: 'customization', position: 2, note: ' gold edge ' },
-    { item_id: 'item-0', role: 'customization', position: 1, note: null },
-    { item_id: 'item-0', role: 'customization', position: 3, note: 'matt' },
-    { item_id: 'item-0', role: 'representative', position: 1, note: 'ignored' },
-    { item_id: 'item-1', role: 'customization', position: 1 },
-  ]
-
-  test('are numbered by picture order, skip empty ones and ignore the main photo', () => {
-    assert.deepEqual([...pictureNotesByItem(rows)], [['item-0', ['Picture 2: gold edge', 'Picture 3: matt']]])
-  })
-
-  test('print after the customization text, or alone when there is none', () => {
-    const pictureNotes = pictureNotesByItem(rows)
-    const withText = buildConfirmedPdfModel({
-      orderNumber: 'BOE/0001', submission: submission(), items: items(1, { customization: 'Black frame' }), pictureNotes,
-    })
-    assert.equal(withText.products[0].customization, 'Black frame | Picture 2: gold edge | Picture 3: matt')
-    assert.equal(model(1, {}, { pictureNotes }).products[0].customization, 'Picture 2: gold edge | Picture 3: matt')
-    assert.equal(model(1).products[0].customization, '—')
   })
 })
