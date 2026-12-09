@@ -32,6 +32,7 @@ import {
 import {
   PI_LOCKED_TITLE,
   buildCompletionFacts,
+  foldedDetailsSummary,
   buildNextSteps,
   buildSubmitChecks,
   describeLockedNotice,
@@ -139,22 +140,33 @@ describe('the checks behind the next steps: one per part of the PI (owner, 2026-
     assert.equal(steps([], advance)[3].text, 'Below the advance? Submit with a reason and the approver decides.')
   })
 
-  test('every button runs a door the page already has, and only the next step’s is solid', () => {
-    assert.deepEqual(buttons(draw(steps(missing, advance))), ['solid: Add it', 'quiet: Fill order details', 'quiet: Add payment'],
-      'Submit is not offered until steps 1 and 2 are done')
-    assert.deepEqual(buttons(draw(steps([missing[1]], advance))), ['quiet: Change PI', 'solid: Fill order details', 'quiet: Add payment'])
-    assert.deepEqual(buttons(draw(steps([], advance))), ['quiet: Change PI', 'solid: Add payment', 'quiet: Submit with a reason'],
+  test('the bar ends in the next step’s solid button; beside it, quiet, only Change PI and Submit with a reason (Phase 2)', () => {
+    assert.deepEqual(buttons(draw(steps(missing, advance))), ['solid: Add it'],
+      'Submit is not offered until steps 1 and 2 are done; a later step’s button is in its own section')
+    assert.deepEqual(buttons(draw(steps([missing[1]], advance))), ['quiet: Change PI', 'solid: Fill order details'])
+    assert.deepEqual(buttons(draw(steps([], advance))), ['quiet: Change PI', 'quiet: Submit with a reason', 'solid: Add payment'],
       'the payment never blocks Submit: below the advance, the Submit sequence asks for the reason (owner decision 2)')
     assert.deepEqual(buttons(draw(steps([], PAID))), ['quiet: Change PI', 'solid: Submit for Approval'])
-    assert.deepEqual(buttons(draw(steps([], null))), ['quiet: Change PI', 'quiet: Add payment', 'solid: Submit for Approval'])
+    assert.deepEqual(buttons(draw(steps([], null))), ['quiet: Change PI', 'solid: Submit for Approval'],
+      'Add payment stays on the payment card, which pressing the step scrolls to')
+  })
+
+  test('each step with a section of its own is a button that scrolls to it; Submit is not', () => {
+    const html = draw(steps([missing[1]], advance))
+    assert.equal((html.match(/<button type="button" class="pi-step-jump"/g) ?? []).length, 3)
+    assert.ok(/data-step="submit"[^>]*><span class="pi-step-jump"/.test(html))
+    const src = read('src/components/orders/PiCompletionPanel.tsx')
+    assert.ok(src.includes("pi: '#pi-products'") && src.includes("details: '#pi-complete-details'") && src.includes("payment: '.pi-zone-rail'"))
+    assert.ok(src.includes('id="pi-complete-details"'), 'the details card carries its own anchor')
+    assert.ok(read('src/app/orders/drafts/[submissionId]/page.tsx').includes('<span className="pv-title" id="pi-products">'), 'the products card title carries the anchor')
   })
 
   test('workbook issues: only a corrected workbook finishes step 1, so its button is Change PI', () => {
     const blocked = steps([], advance, 2)
     assert.equal(blocked[0].state, 'now')
     assert.equal(blocked[0].text, 'Products and workbook: Fix the issues in the PI first')
-    assert.deepEqual(buttons(draw(blocked)), ['solid: Change PI', 'quiet: Add payment'])
-    assert.deepEqual(buttons(draw(blocked, { onChangePi: null })), ['quiet: Add payment'], 'nothing to press for somebody who may not change the PI')
+    assert.deepEqual(buttons(draw(blocked)), ['solid: Change PI'])
+    assert.deepEqual(buttons(draw(blocked, { onChangePi: null })), [], 'nothing to press for somebody who may not change the PI')
   })
 
   test('a viewer is offered only what they may do; everything is off while a write is in flight', () => {
@@ -253,6 +265,38 @@ describe('the PI details card: a title row, then the sections', () => {
     assert.ok(body.indexOf('<PiOrderDetailsSection') < body.indexOf('{supportingDetails}'))
     assert.ok(!body.includes('PI terms') && !body.includes('Edit PI terms'))
     assert.ok(page.includes("mode={actions.canSubmit ? 'complete' : isLocked ? 'locked' : 'read'}"), 'one card for every viewer')
+  })
+
+  // ── Folded once complete (Phase 2, 2026-12-09) ──
+
+  test('folded: the head, one line naming what it holds, and the sections hidden but still drawn', () => {
+    const fold = { folded: true, summary: 'Client: Kalyan, Pune · Order details complete · All optional details added', onToggle: noop }
+    const html = draw({ fold })
+    assert.ok(text(html).includes(fold.summary))
+    assert.ok(/<div id="pi-complete-groups" class="pi-completion-groups" hidden="">/.test(html), 'hidden, never unmounted: the sections report the highlight back to the page')
+    assert.ok(html.includes('data-testid="groups"'))
+    assert.ok(/<button[^>]*aria-expanded="false"[^>]*aria-controls="pi-complete-groups"[^>]*>Show details/.test(html))
+    const open = draw({ fold: { ...fold, folded: false } })
+    assert.ok(!text(open).includes(fold.summary) && !open.includes('hidden=""'))
+    assert.ok(/aria-expanded="true"[^>]*>Hide details/.test(open))
+    assert.ok(!draw().includes('<button') && !draw().includes('hidden=""'), 'no fold given: no button, nothing hidden')
+    assert.ok(read('src/app/globals.css').includes('.pi-completion-groups[hidden] { display: none; }'), 'display:flex would otherwise beat the hidden attribute')
+  })
+
+  test('the one line: who the client is, order details complete, and every optional item still empty, named', () => {
+    const facts = buildCompletionFacts({ client_name: 'Mr. Arvind Thennaman', client_city: 'Chennai' })
+    assert.equal(foldedDetailsSummary(facts, [{ label: 'Client PO' }, { label: 'Design Files' }]),
+      'Client: Mr. Arvind Thennaman, Chennai · Order details complete · Optional, not added: Client PO, Design Files')
+    assert.equal(foldedDetailsSummary(buildCompletionFacts({ client_name: 'Kalyan' }), []), 'Client: Kalyan · Order details complete · All optional details added')
+    assert.equal(foldedDetailsSummary(buildCompletionFacts({}), []), 'Order details complete · All optional details added')
+  })
+
+  test('the page folds it only for whoever is preparing it, only with nothing required missing, and opens it at every door', () => {
+    const page = read('src/app/orders/drafts/[submissionId]/page.tsx')
+    assert.ok(page.includes('fold={actions.canSubmit && completion.requiredMissing.length === 0 && draft.blocking.length === 0 ? {'))
+    assert.ok(page.includes("useState(() => typeof window !== 'undefined' && window.location.hash === '#pi-draft-attachments')"), 'Upload files from Edit PI arrives open')
+    assert.ok(page.includes('const focusOrderDetails = (field: OrderDetailsFieldKey) => { setDetailsOpen(true);'))
+    assert.ok(/onGoBack=\{\(\) => \{\s*closeDialog\(\)\s*setDetailsOpen\(true\)/.test(page), '"Go back and fill them" opens it')
   })
 
   test('each section carries its own status beside its title', () => {

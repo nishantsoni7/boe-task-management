@@ -16,7 +16,7 @@
 // authority — `canEdit`, `locked` and `submit` come from the page's own answers
 // and each RPC re-derives them.
 
-import { Check, ClipboardCheck, FileText, Lock, Pencil } from 'lucide-react'
+import { Check, ChevronDown, ClipboardCheck, FileText, Lock, Pencil } from 'lucide-react'
 import { colors } from '@/lib/tokens'
 import { RequiredMark, SectionChip } from './PiFormParts'
 import {
@@ -101,13 +101,20 @@ export function PiCompletionFacts({ title, facts, editLabel, canEdit, locked, on
  *   read      anybody else: the same sections, read-only, no status
  *
  * The Submit control is NOT here: it is the last of the next steps (PiNextSteps).
+ *
+ * FOLDED (Phase 2, 2026-12-09): once nothing required is missing, the card can
+ * fold to its header and one line naming what it holds (`fold`). The sections are
+ * HIDDEN, never unmounted: they read their own data and report some of it back to
+ * the page (the order highlight), which the Submit checks use.
  */
-export function PiCompletionPanel({ mode, neededCount, groups }: {
+export function PiCompletionPanel({ mode, neededCount, groups, fold = null }: {
   mode: 'complete' | 'locked' | 'read'
   /** Items Submit still waits for, from piCompletion's requiredMissing. */
   neededCount: number
   /** The grouped sections: Client, Order details, Supporting details. */
   groups: React.ReactNode
+  /** Null where the card never folds (a reviewer, a locked PI, something still needed). */
+  fold?: { folded: boolean; summary: string; onToggle: () => void } | null
 }) {
   const locked = mode === 'locked'
   const title = locked ? COMPLETION_LOCKED_TITLE : COMPLETION_TITLE
@@ -129,17 +136,36 @@ export function PiCompletionPanel({ mode, neededCount, groups }: {
         {mode === 'complete' && (neededCount > 0
           ? <SectionChip tone="amber">{neededCount} needed to submit</SectionChip>
           : <SectionChip tone="green">Ready to submit</SectionChip>)}
+        {fold && (
+          <button type="button" className="boe-btn boe-btn-text pi-completion-fold" aria-expanded={!fold.folded} aria-controls="pi-complete-groups" onClick={fold.onToggle}>
+            {fold.folded ? 'Show details' : 'Hide details'}
+            <ChevronDown size={15} aria-hidden="true" style={{ transform: fold.folded ? undefined : 'rotate(180deg)' }} />
+          </button>
+        )}
       </div>
+      {fold?.folded && <p className="pi-completion-summary">{fold.summary}</p>}
 
-      <div className="pi-completion-groups">{groups}</div>
+      <div id="pi-complete-groups" className="pi-completion-groups" hidden={fold?.folded ?? false}>{groups}</div>
     </section>
   )
 }
 
+/** Where pressing a step takes the reader; Submit has no section of its own. */
+const STEP_SECTION: Record<NextStep['key'], string | null> = {
+  pi: '#pi-products',
+  details: '#pi-complete-details',
+  payment: '.pi-zone-rail',
+  submit: null,
+}
+
 /**
  * THE NEXT STEPS, first thing on a draft for whoever can submit it (owner,
- * 2026-12-08): the four steps in order, one of them "now" and holding the page's
- * one solid button. Every button runs a door the page already has.
+ * 2026-12-08), drawn as one slim bar (Phase 2, 2026-12-09): the four steps in
+ * order, one of them "now", and at the bar's end the page's one solid button,
+ * the next step's own. Beside it, quiet, only the two doors nothing else on the
+ * page offers: Change PI and Submit with a reason. A later step's own button
+ * (Add payment, Fill order details) is in its section, which pressing the step
+ * scrolls to. Every button runs a door the page already has.
  */
 export function PiNextSteps({ steps, onFix, onAddPayment, onChangePi, submit, disabled }: {
   steps: readonly NextStep[]
@@ -159,29 +185,50 @@ export function PiNextSteps({ steps, onFix, onAddPayment, onChangePi, submit, di
     const fix = step.fix
     return fix && onFix ? { label: step.key === 'details' ? 'Fill order details' : 'Add it', run: () => onFix(fix), off: disabled } : null
   }
+  /** The quiet doors first, the next step's solid one last, at the bar's end. */
+  const quiet = steps
+    .filter(step => step.state !== 'now' && (step.key === 'pi' || step.key === 'submit'))
+    .map(step => action(step))
+    .filter(act => act !== null)
+  const nowStep = steps.find(step => step.state === 'now')
+  const next = nowStep ? action(nowStep) : null
+  /** The client lives in the details card; anything else about the PI is its products. */
+  const sectionOf = (step: NextStep) =>
+    step.key === 'pi' && step.fix?.where === 'client' ? STEP_SECTION.details : STEP_SECTION[step.key]
+  const jump = (selector: string) =>
+    document.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   return (
-    <section aria-label="Next steps">
+    <section aria-label="Next steps" className="pi-stepbar-zone"><div className="pi-stepbar">
       <ol className="pi-steps-list">
         {steps.map((step, i) => {
-          const act = action(step)
+          const target = sectionOf(step)
+          const body = <>
+            <span className="pi-step-mark" aria-hidden="true">{step.state === 'done' ? <Check size={13} strokeWidth={3} /> : i + 1}</span>
+            <span className="pi-step-words">
+              <strong className="pi-step-title">{step.title}</strong>
+              <span className="pi-step-text">{step.text}</span>
+            </span>
+          </>
           return (
             <li key={step.key} className={`pi-step pi-step--${step.state}`} data-step={step.key} aria-current={step.state === 'now' ? 'step' : undefined}>
-              <span className="pi-step-head">
-                <span className="pi-step-mark" aria-hidden="true">{step.state === 'done' ? <Check size={13} strokeWidth={3} /> : i + 1}</span>
-                <strong className="pi-step-title">{step.title}</strong>
-                {step.state === 'now' && <span className="pi-step-now">Next</span>}
-              </span>
-              <span className="pi-step-text">{step.text}</span>
-              {act && (
-                <button type="button" className={`boe-btn ${step.state === 'now' ? 'boe-btn-primary' : 'boe-btn-ghost'} pi-step-action`} disabled={act.off} onClick={act.run}>
-                  {act.label}
-                </button>
-              )}
+              {target
+                ? <button type="button" className="pi-step-jump" onClick={() => jump(target)}>{body}</button>
+                : <span className="pi-step-jump">{body}</span>}
             </li>
           )
         })}
       </ol>
-    </section>
+      {(quiet.length > 0 || next) && (
+        <div className="pi-stepbar-actions">
+          {quiet.map(act => (
+            <button key={act.label} type="button" className="boe-btn boe-btn-ghost" disabled={act.off} onClick={act.run}>{act.label}</button>
+          ))}
+          {next && (
+            <button type="button" className="boe-btn boe-btn-primary" disabled={next.off} onClick={next.run}>{next.label}</button>
+          )}
+        </div>
+      )}
+    </div></section>
   )
 }
 
