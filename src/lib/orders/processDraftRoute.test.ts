@@ -254,7 +254,7 @@ describe('a live image object is never overwritten', () => {
   })
 
   test('an unverifiable existing object fails the attempt rather than being trusted', () => {
-    const uploadBlock = route.slice(route.indexOf('for (const image of plan.images)'))
+    const uploadBlock = route.slice(route.indexOf('for (const [i, image] of plan.images.entries())'))
     assert.ok(uploadBlock.includes('if (reusable) continue'))
     assert.ok(uploadBlock.includes("fail(502, 'IMAGE_UPLOAD_FAILED'"))
   })
@@ -264,6 +264,17 @@ describe('a live image object is never overwritten', () => {
     assert.ok(route.includes('created.push(image.storagePath)'))
     // A reused object is not pushed — `continue` skips the push entirely.
     assert.ok(!/if \(reusable\) \{[\s\S]{0,80}created\.push/.test(route))
+  })
+
+  test('pictures upload four at a time; every one created is recorded BEFORE any failure is read, and failures are read in order (phase 3)', () => {
+    assert.ok(route.includes('const IMAGE_UPLOADS_AT_ONCE = 4'))
+    const batchAt = route.indexOf('for (let at = 0; at < plan.images.length; at += IMAGE_UPLOADS_AT_ONCE)')
+    const recordAt = route.indexOf('plan.images.forEach((image, i) => { if (!uploads[i].error) created.push(image.storagePath) })')
+    const readAt = route.indexOf('for (const [i, image] of plan.images.entries())')
+    assert.ok(batchAt > -1 && batchAt < recordAt && recordAt < readAt,
+      'a failure after the batch must also roll back the pictures uploaded after it')
+    assert.ok(route.slice(batchAt, recordAt).includes('await Promise.all(plan.images.slice(at, at + IMAGE_UPLOADS_AT_ONCE).map(uploadOne))'))
+    assert.ok(route.includes('upsert: false'), 'never overwrites')
   })
 
   test('the key is content-addressed, which is what makes rollback safe', () => {
@@ -298,7 +309,7 @@ describe('cleanup ordering', () => {
 
   test('a failed reference lookup deletes nothing at all', () => {
     const rollbackAt = route.indexOf('const rollbackCreated = async () =>')
-    const block = route.slice(rollbackAt, route.indexOf('for (const image of plan.images)', rollbackAt))
+    const block = route.slice(rollbackAt, route.indexOf('for (let at = 0; at < plan.images.length', rollbackAt))
     assert.ok(block.includes('if (error) return'),
       'an unreferenced leftover is cheaper than deleting a referenced object')
   })
@@ -713,7 +724,7 @@ describe('unsupported image formats are refused, not skipped', () => {
 
   test('the refusal happens BEFORE anything is uploaded', () => {
     const guardAt = route.indexOf('plan.counts.skippedImages > 0')
-    const uploadAt = route.indexOf('for (const image of plan.images)')
+    const uploadAt = route.indexOf('for (let at = 0; at < plan.images.length')
     const leaseAt = route.indexOf("service.rpc('begin_order_submission_processing'")
     assert.ok(guardAt > -1 && guardAt < uploadAt, 'no object is written for a refused plan')
     assert.ok(guardAt > leaseAt, 'and it happens under the lease, like the rest')

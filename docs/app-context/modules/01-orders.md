@@ -791,3 +791,8 @@ Read first, in this order:
 - **When.** The page passes `fold` only while `actions.canSubmit`, `completion.requiredMissing` is empty and there are no workbook blocking issues. `detailsOpen` (page state) starts open when the address ends `#pi-draft-attachments`. `focusOrderDetails` and the Submit sequence's `onGoBack` open it.
 - **Traps.** The groups are HIDDEN (`hidden` attribute), never unmounted: `PiSupportingDetails` reports the order highlight back (`onHighlightRead`), and the completion checks use it. `.pi-completion-groups` is `display: flex`, so `.pi-completion-groups[hidden] { display: none; }` is required. Pinned by `piCompletionPanel.render.test.tsx`.
 - **Not folded.** Products (the owner has not said whether checked products should fold), payment, activity (already the latest five).
+
+## Make PI draft, faster: pictures stored four at a time (2026-12-09, owner, phase 3 of the lead-to-PI review; branch `feat/pi-draft-speed`; no SQL)
+- **What.** Step 16 of `/api/orders/import/process-draft` uploads product pictures `IMAGE_UPLOADS_AT_ONCE` (4) at a time. Then it records every success in `created`, then reads the outcomes in order: an existing object is verified (409 `IMAGE_INTEGRITY` if not reusable), any other error is 502 `IMAGE_UPLOAD_FAILED`, each after `rollbackCreated()`.
+- **Why.** Measured on QT-N-01031: 0.12 s per picture one at a time.
+- **Traps.** Record ALL successes before reading failures: otherwise pictures uploaded after the failing one would be left behind. `processDraftRoute.test.ts` pins the order (batch loop, then record, then read). The client side of this phase is in dossier 28.

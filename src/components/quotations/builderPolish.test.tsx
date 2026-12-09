@@ -312,7 +312,7 @@ describe('the top panel of 24 Nov 2026 (owner: smartly designed, no wasted heigh
   })
   test('Create PI draft (in Lead Management now) moves a Draft to Negotiating first, because the database confirms only a Sent or Negotiating quotation', () => {
     // Since 8 Dec 2026 the button opens "Client confirmed the order?", which makes the PI draft (ConvertDialog.tsx).
-    assert.match(read('src/components/salesLeads/ConvertDialog.tsx'), /if \(q\.status === 'draft'\) await setStatus\(supabase, q\.id, 'negotiating'\)\n\s*const r = await makePiDraft/)
+    assert.match(read('src/components/salesLeads/ConvertDialog.tsx'), /const negotiating = q\.status === 'draft' \? setStatus\(supabase, q\.id, 'negotiating'\) : null[\s\S]{0,260}const r = await makePiDraft\(supabase, q, st => step\(PI_STAGE_LABEL\[st\]\), negotiating\)/)
     assert.ok(read('supabase/migrations/20270617000000_quotation_pricing_desk.sql').includes("q.status not in ('sent', 'negotiating')"), 'the rule this works around')
     assert.match(LEAD_QUOTES, /Nothing is sent to anyone: the PI stays a Draft until you submit it there\./, 'its tooltip')
   })

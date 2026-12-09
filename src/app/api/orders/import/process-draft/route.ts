@@ -82,6 +82,9 @@ export const CHANGE_REASON_MAX = 500
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
+/** Product pictures stored at once (step 16). Small, so a 40-line PI never opens 40 uploads together. */
+const IMAGE_UPLOADS_AT_ONCE = 4
+
 // THE PRIVILEGED CLIENT COMES FROM ONE PLACE, and it is checked.
 //
 // This route used to build it inline with two non-null assertions. When either
@@ -552,15 +555,27 @@ export async function processUnderLease(ctx: {
     await removeObjects(service, created.filter(p => !referenced.has(p)))
   }
 
-  for (const image of plan.images) {
-    const { error } = await service.storage
-      .from('order-files')
-      .upload(image.storagePath, image.bytes, {
-        contentType: image.mimeType,
-        upsert: false,
-      })
+  // FOUR AT A TIME (2026-12-09, phase 3): each picture is its own content-
+  // addressed object, so the uploads do not depend on each other. One at a time
+  // took about 0.12 s a picture. The outcomes are then read IN ORDER, as the
+  // one-at-a-time loop read them, so the first failure still decides the answer;
+  // every object this attempt created is recorded first, so a failure rolls
+  // back the ones uploaded after it too.
+  const uploadOne = (image: (typeof plan.images)[number]) => service.storage
+    .from('order-files')
+    .upload(image.storagePath, image.bytes, {
+      contentType: image.mimeType,
+      upsert: false,
+    })
+  const uploads: Awaited<ReturnType<typeof uploadOne>>[] = []
+  for (let at = 0; at < plan.images.length; at += IMAGE_UPLOADS_AT_ONCE) {
+    uploads.push(...await Promise.all(plan.images.slice(at, at + IMAGE_UPLOADS_AT_ONCE).map(uploadOne)))
+  }
+  plan.images.forEach((image, i) => { if (!uploads[i].error) created.push(image.storagePath) })
 
-    if (!error) { created.push(image.storagePath); continue }
+  for (const [i, image] of plan.images.entries()) {
+    const { error } = uploads[i]
+    if (!error) continue
 
     // The key is taken. That is the ordinary retry case — but it is verified
     // rather than assumed, because "the path looks right" is not evidence about
