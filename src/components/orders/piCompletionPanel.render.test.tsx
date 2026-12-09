@@ -139,22 +139,33 @@ describe('the checks behind the next steps: one per part of the PI (owner, 2026-
     assert.equal(steps([], advance)[3].text, 'Below the advance? Submit with a reason and the approver decides.')
   })
 
-  test('every button runs a door the page already has, and only the next step’s is solid', () => {
-    assert.deepEqual(buttons(draw(steps(missing, advance))), ['solid: Add it', 'quiet: Fill order details', 'quiet: Add payment'],
-      'Submit is not offered until steps 1 and 2 are done')
-    assert.deepEqual(buttons(draw(steps([missing[1]], advance))), ['quiet: Change PI', 'solid: Fill order details', 'quiet: Add payment'])
-    assert.deepEqual(buttons(draw(steps([], advance))), ['quiet: Change PI', 'solid: Add payment', 'quiet: Submit with a reason'],
+  test('the bar ends in the next step’s solid button; beside it, quiet, only Change PI and Submit with a reason (Phase 2)', () => {
+    assert.deepEqual(buttons(draw(steps(missing, advance))), ['solid: Add it'],
+      'Submit is not offered until steps 1 and 2 are done; a later step’s button is in its own section')
+    assert.deepEqual(buttons(draw(steps([missing[1]], advance))), ['quiet: Change PI', 'solid: Fill order details'])
+    assert.deepEqual(buttons(draw(steps([], advance))), ['quiet: Change PI', 'quiet: Submit with a reason', 'solid: Add payment'],
       'the payment never blocks Submit: below the advance, the Submit sequence asks for the reason (owner decision 2)')
     assert.deepEqual(buttons(draw(steps([], PAID))), ['quiet: Change PI', 'solid: Submit for Approval'])
-    assert.deepEqual(buttons(draw(steps([], null))), ['quiet: Change PI', 'quiet: Add payment', 'solid: Submit for Approval'])
+    assert.deepEqual(buttons(draw(steps([], null))), ['quiet: Change PI', 'solid: Submit for Approval'],
+      'Add payment stays on the payment card, which pressing the step scrolls to')
+  })
+
+  test('each step with a section of its own is a button that scrolls to it; Submit is not', () => {
+    const html = draw(steps([missing[1]], advance))
+    assert.equal((html.match(/<button type="button" class="pi-step-jump"/g) ?? []).length, 3)
+    assert.ok(/data-step="submit"[^>]*><span class="pi-step-jump"/.test(html))
+    const src = read('src/components/orders/PiCompletionPanel.tsx')
+    assert.ok(src.includes("pi: '#pi-products'") && src.includes("details: '#pi-complete-details'") && src.includes("payment: '.pi-zone-rail'"))
+    assert.ok(src.includes('id="pi-complete-details"'), 'the details card carries its own anchor')
+    assert.ok(read('src/app/orders/drafts/[submissionId]/page.tsx').includes('<span className="pv-title" id="pi-products">'), 'the products card title carries the anchor')
   })
 
   test('workbook issues: only a corrected workbook finishes step 1, so its button is Change PI', () => {
     const blocked = steps([], advance, 2)
     assert.equal(blocked[0].state, 'now')
     assert.equal(blocked[0].text, 'Products and workbook: Fix the issues in the PI first')
-    assert.deepEqual(buttons(draw(blocked)), ['solid: Change PI', 'quiet: Add payment'])
-    assert.deepEqual(buttons(draw(blocked, { onChangePi: null })), ['quiet: Add payment'], 'nothing to press for somebody who may not change the PI')
+    assert.deepEqual(buttons(draw(blocked)), ['solid: Change PI'])
+    assert.deepEqual(buttons(draw(blocked, { onChangePi: null })), [], 'nothing to press for somebody who may not change the PI')
   })
 
   test('a viewer is offered only what they may do; everything is off while a write is in flight', () => {
