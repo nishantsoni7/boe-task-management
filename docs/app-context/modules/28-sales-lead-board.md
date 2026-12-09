@@ -379,4 +379,4 @@ Read the LATEST definition of each function (`grep -ln "function public.<name>" 
   - `q.pi` → `existed: true`; changed → 409;
   - Draft → `setStatus('negotiating')` alongside the pictures;
   - `makePiDraft(s, q, { ready, shrink, process })`, where `shrink` is sharp (800 px, white, JPEG 82) and `process` is `processDraftFor(user.id, …)` from the process-draft route.
-- **Traps.** `toPiDraft.ts` now runs only on the server; it must never call `fetch`. The process-draft POST must keep signing in from its own session before calling `processDraftFor`. Tests: `convertDialog.dom.test.tsx`, which stubs `fetch` for the one request.
+- **Traps.** `toPiDraft.ts` now runs only on the server; it must never call `fetch`. The process-draft POST must keep signing in from its own session before calling `processDraftFor`. The route must stay named in `next.config.ts` `outputFileTracingIncludes` (sharp's files), pinned by `sharpTracing.test.ts`. Tests: `convertDialog.dom.test.tsx`, which stubs `fetch` for the one request.

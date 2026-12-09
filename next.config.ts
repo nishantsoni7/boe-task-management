@@ -71,6 +71,8 @@ const nextConfig: NextConfig = {
     '/api/orders/\\[id\\]/dispatch/read-paper': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     // Quotation Clean up draws its camera guide (an SVG) into a PNG with sharp (6 Dec 2026).
     '/api/quotations/picture': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
+    // Make PI draft on the server shrinks a quotation's extra pictures with sharp (9 Dec 2026).
+    '/api/quotations/make-pi': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     // Hotel Catalog draws the bed's size guide (an SVG) into a PNG with sharp.
     '/api/image-editor/catalog/collections/\\[id\\]/generate': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     // Locking a catalog picture makes its 4K picture with sharp; the catalog PDF shrinks pictures and draws the logo.
