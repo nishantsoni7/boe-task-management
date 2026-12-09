@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Source code + all branches + PR heads | GitHub `nishantsoni7/boe-task-management` (**public**) and the laptop | yes (git) | local mirror, local bundle, GitHub Action bundle, optional private mirror repo |
 | Database **schema, RLS, functions, triggers** | `supabase/migrations/*.sql` in git (330+ files) | yes — replay in order | code backup (it *is* the code) |
-| Database **data** (≈150 tables) | Supabase Postgres, project ref `axgygvxbtujkhgevwzim` (Mumbai, since 29 Nov 2026; the old Tokyo project `albnsrohngkljfsrrrhf` is frozen until 13 Dec) | **no** — only by backup | `backup-database.mjs` (JSONL, encrypted) + Supabase's own backups |
+| Database **data** (≈150 tables) | Supabase Postgres, project ref `axgygvxbtujkhgevwzim` (Mumbai, since 29 Nov 2026; the old Tokyo project `albnsrohngkljfsrrrhf` was deleted on 9 Dec 2026, see 5.6) | **no** — only by backup | `backup-database.mjs` (JSONL, encrypted) + Supabase's own backups |
 | Auth users (email, metadata, ids) | Supabase Auth | no | `_auth_users` export. **Passwords cannot be exported**; users reset via "Forgot password" (shipped, #315) |
 | Uploaded files (payment proofs, images, attachments) | Supabase Storage buckets | no | `storage/` mirror, incremental |
 | Secrets / env values | `.env.local` (laptop) and Vercel project env | no | encrypted copy in `secrets/`; owner's password manager |
@@ -126,6 +126,12 @@ What the database export needs: only Node 20+ and `.env.local` (`NEXT_PUBLIC_SUP
 
 ### 5.5 Everything lost except one copy
 Any one of: the L10 second copy, a GitHub artifact + password manager, or the private mirror repo plus Supabase platform backups, is enough to rebuild. This is why L10 and the password-manager copy of the passphrase are strongly recommended.
+
+### 5.6 The old Tokyo database (deleted 9 Dec 2026)
+Production moved to Mumbai on 29 Nov 2026. The Tokyo project `boe-task-management` (ref `albnsrohngkljfsrrrhf`) stayed frozen read-only as a safety net, and was deleted on the owner's yes on 9 Dec 2026. Supabase keeps nothing after a delete: these copies are the only record of it, and they are kept permanently.
+- `%USERPROFILE%\BOE-Development\backups\TOKYO-FINAL-albnsrohngkljfsrrrhf\`: two database snapshots (`database\20261203T085057Z` and `database\20261209T174029Z`, identical: 281 tables equal to the 29 Nov cutover counts, 477,137 rows, 21 sign-in users, the 3 restricted finance tables in the pg_dump file), the README and `TOKYO-FILE-LIST.tsv` (its 4,357 stored files, which are in `backups\boe-task-management\storage`).
+- The same folder in Google Drive: `G:\My Drive\BOE-Backups\TOKYO-FINAL-albnsrohngkljfsrrrhf` (574 files, SHA-256 checked equal on 9 Dec).
+- The files are encrypted with the usual backup passphrase (`backups\.keys` and the owner's password manager). Check one with `restore-rehearsal.mjs` under `BOE_BACKUP_ROOT=<that folder>` and `--snapshot <name>`: 281 tables and 477,162 rows load; the 5 listed problems are expected (2 views, 3 pg_dump tables).
 
 ## 6. Manual / owner-side items that cannot be scripted
 
