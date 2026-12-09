@@ -2526,7 +2526,7 @@ function PiDraftDetailPageInner() {
     : <Pencil size={13} strokeWidth={2.2} aria-hidden="true" />
   /* Outlined while the next steps are drawn: their bar holds the page's one solid button (Phase 2, 2026-12-09). */
   const editPiAction = mayEditPi ? (
-    <button type="button" className={`boe-btn ${actions.canSubmit ? 'boe-btn-ghost' : 'boe-btn-primary orders-hdr-primary'} orders-hdr-iconbtn`} disabled={openingEditor} aria-busy={openingEditor} onClick={() => openEditor(draftEditPiPageHref(submissionId))}>
+    <button type="button" className={`boe-btn ${actions.canSubmit ? 'boe-btn-ghost' : 'boe-btn-primary orders-hdr-primary'} orders-hdr-iconbtn pi-hdr-edit`} disabled={openingEditor} aria-busy={openingEditor} onClick={() => openEditor(draftEditPiPageHref(submissionId))}>
       {editIcon}
       {/* On a phone the header is one row: the pencil alone, the words its name. */}
       <span className="orders-hdr-label">{openingEditor ? 'Opening…' : EDIT_PI_LABEL}</span>
@@ -2534,7 +2534,7 @@ function PiDraftDetailPageInner() {
   ) : piIsOrder && submission.status === 'approved' && mayEditOnOrder && approvedOrder ? (
     <button
       type="button"
-      className="boe-btn boe-btn-ghost orders-hdr-iconbtn"
+      className="boe-btn boe-btn-ghost orders-hdr-iconbtn pi-hdr-edit"
       title="This PI is approved and in force. It changes only as a new version, proposed from its Order."
       disabled={openingEditor}
       aria-busy={openingEditor}
@@ -2736,8 +2736,11 @@ function PiDraftDetailPageInner() {
               onSubmit: openSubmit,
             }}
             disabled={acting}
+            phoneEdit={editPiAction}
           />
         )}
+        {/* On a phone, Edit PI in words at the bottom of the screen, also for whoever has no next steps (Phase 4, 2026-12-09). */}
+        {!actions.canSubmit && editPiAction && <div className="pi-phonebar">{editPiAction}</div>}
 
         {/* ── 1. The top card ──
             Order | Client | Dates: three groups in one card on a
