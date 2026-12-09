@@ -18,7 +18,6 @@
 
 import type { OrderPiRow } from './orderPiHandoff'
 import type { PersistedItem } from './draftsView'
-import { pictureNotesByItem } from './confirmedPdf'
 import { formatOrderProductCode } from './orderProductCodes'
 import { isCanonicalPiImageKey } from './piImageKey'
 
@@ -31,8 +30,6 @@ export type PiVersionPdfSource =
       items: PersistedItem[]
       /** Representative picture per item id (a storage key). */
       pictureByItem: Map<string, string>
-      /** Notes on customization pictures per item id (none when the version predates notes). */
-      pictureNotes: Map<string, string[]>
       /** The version's stored picture rows, for the customization pictures. */
       imageRows: Record<string, unknown>[]
       /** The BOE code per item id, as the version itself held them. */
@@ -110,7 +107,6 @@ export function piVersionPdfSource(input: {
       submission: { id: submissionId, ...obj(c.submission) } as unknown as OrderPiRow,
       items,
       pictureByItem: pictures(arr(c.images), submissionId),
-      pictureNotes: pictureNotesByItem(arr(c.images)),
       imageRows: arr(c.images),
       productCodes: codes,
     }
@@ -137,7 +133,6 @@ export function piVersionPdfSource(input: {
       } as unknown as OrderPiRow,
       items,
       pictureByItem: pictures(arr(payload.item_images), submissionId),
-      pictureNotes: pictureNotesByItem(arr(payload.item_images)),
       imageRows: arr(payload.item_images),
       productCodes: codes,
     }
