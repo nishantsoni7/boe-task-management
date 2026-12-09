@@ -46,7 +46,14 @@ function fake(d: LeadQuotations, o: { got?: unknown; refuse?: Record<string, str
 }
 
 const mounted: Array<{ unmount: () => void }> = []
-afterEach(() => { for (const m of mounted.splice(0)) m.unmount() })
+const realFetch = globalThis.fetch
+afterEach(() => { for (const m of mounted.splice(0)) m.unmount(); globalThis.fetch = realFetch })
+/** Stands in for /api/quotations/make-pi; returns what the pop-up asked. */
+function server(answer: () => Response) {
+  const asked: Array<{ url: string; body: unknown }> = []
+  globalThis.fetch = (async (url: string, init?: RequestInit) => { asked.push({ url: String(url), body: JSON.parse(String(init?.body ?? 'null')) }); return answer() }) as typeof fetch
+  return asked
+}
 function ui(sb: ReturnType<typeof fake>, o: { lead?: Record<string, unknown>; pick?: string | null; mayMakePi?: boolean } = {}) {
   const seen = { pushes: [] as string[], moved: [] as string[], needs: [] as unknown[], closed: 0 }
   const router = { push: (href: string) => { seen.pushes.push(href) }, replace() {}, prefetch() {}, back() {}, forward() {}, refresh() {} }
@@ -152,12 +159,31 @@ describe('Client confirmed the order? — what it does', () => {
     u.click(u.button(/Open the PI draft/))
     assert.deepEqual(seen.pushes, ['/orders/drafts/sub-9']); assert.equal(called(sb, 'move_sales_lead').length, 0)
   })
-  test('the quotation lost its picture while the pop-up was open: the press reads it again and makes nothing', async () => {
+  test('the quotation lost its picture while the pop-up was open: the server says so, the pop-up reads it again, nothing is made', async () => {
     const o: { got: unknown } = { got: got() }
     const sb = fake(data(), o); const { u, seen } = ui(sb); await until(u, /each with a name/)
     o.got = got({ lines: [line({ image_path: null })] })
+    const asked = server(() => new Response(JSON.stringify({ error: 'CHANGED' }), { status: 409 }))
     u.click(u.button(/Make PI draft/)); await until(u, /before this can become a PI/)
-    assert.deepEqual(seen.pushes, []); assert.equal(called(sb, 'create_order_submission').length + called(sb, 'move_sales_lead').length + called(sb, 'quotation_set_status').length, 0)
+    assert.match(u.text(), /before this can become a PI/)
+    assert.deepEqual(asked, [{ url: '/api/quotations/make-pi', body: { quotationId: 'q1' } }], 'one request')
+    assert.deepEqual(seen.pushes, []); assert.equal(called(sb, 'move_sales_lead').length, 0)
+  })
+  test('made on the server: one request, then the lead moves and the new PI opens with what made it', async () => {
+    const sb = fake(data()); const { u, seen } = ui(sb); await until(u, /each with a name/)
+    const asked = server(() => new Response(JSON.stringify({ submissionId: 'sub-1', draftReference: 'D-1', linkError: null, extrasLeftOut: 2, existed: false })))
+    u.click(u.button(/Make PI draft/)); for (let i = 0; i < 40 && seen.pushes.length === 0; i++) await u.settle()
+    assert.equal(asked.length, 1)
+    assert.deepEqual(seen.moved, ['negotiation>converted']); assert.deepEqual(seen.pushes, ['/orders/drafts/sub-1?made=QT-MS-01001&extras=2'])
+    assert.equal(called(sb, 'create_order_submission').length + called(sb, 'quotation_set_status').length, 0, 'the browser makes nothing itself')
+  })
+  test('no answer from the server: the person is told to look in PI Drafts first, and the lead stays', async () => {
+    const sb = fake(data()); const { u, seen } = ui(sb); await until(u, /each with a name/)
+    server(() => { throw new TypeError('Failed to fetch') })
+    u.click(u.button(/Make PI draft/)); await until(u, /No answer from the server/)
+    assert.match(u.text(), /Look in Orders → PI Drafts before trying again, so you do not make it twice\./)
+    assert.deepEqual(seen.pushes, []); assert.equal(called(sb, 'move_sales_lead').length, 0)
+    assert.equal(u.button(/Make PI draft/).disabled, false, 'it can be tried again')
   })
 })
 
@@ -216,9 +242,9 @@ describe('Client confirmed the order? — the rules behind it', () => {
   })
   test('the order is the safety: the PI draft is made first, the lead moves after; every move to Converted opens the pop-up', () => {
     const src = readFileSync('src/components/salesLeads/ConvertDialog.tsx', 'utf8')
-    const made = src.indexOf('await makePiDraft('), moved = src.indexOf("await moveLead(supabase, lead.id, 'converted'")
+    const made = src.indexOf("await fetch('/api/quotations/make-pi'"), moved = src.indexOf("await moveLead(supabase, lead.id, 'converted'")
     assert.ok(made > 0 && moved > made)
-    assert.match(src, /const negotiating = q\.status === 'draft' \? setStatus\(supabase, q\.id, 'negotiating'\) : null[\s\S]{0,260}const r = await makePiDraft\(supabase, q, st => step\(PI_STAGE_LABEL\[st\]\), negotiating\)/) // \s*: the CI checkout is CRLF
+    assert.match(readFileSync('src/app/api/quotations/make-pi/route.ts', 'utf8'), /const ready = q\.status === 'draft' \? setStatus\(s as never, q\.id, 'negotiating'\) : null\s*ready\?\.catch[\s\S]{0,200}const made = await makePiDraft\(s, q, \{/) // the server moves it while the pictures load
     const work = readFileSync('src/components/salesLeads/useLeadWork.tsx', 'utf8')
     assert.ok(work.includes("if (to === 'converted') return openConvert(lead)"))
     assert.ok(work.includes("if (to === 'converted') return setDialog({ type: 'convert', lead: now, pick })"), 'the box that asks a fact hands over to the pop-up, it does not move the lead')
@@ -226,15 +252,16 @@ describe('Client confirmed the order? — the rules behind it', () => {
   })
 })
 
-describe('Make PI draft, faster (phase 3, 9 Dec 2026)', () => {
+describe('Make PI draft, faster (phase 3, 9 Dec 2026), and on the server (9 Dec 2026)', () => {
   const src = (p: string) => readFileSync(p, 'utf8').replace(/\r/g, '')
+  const ROUTE = 'src/app/api/quotations/make-pi/route.ts'
   test('the moved status is waited for after the pictures and BEFORE anything is created, so its failure still makes nothing', () => {
     const lib = src('src/lib/quotations/toPiDraft.ts')
-    const built = lib.indexOf('const { bytes, extrasLeftOut } = await piWorkbookFor(s, q)')
-    const ready = lib.indexOf('await ready', built)
+    const built = lib.indexOf('const { bytes, extrasLeftOut } = await piWorkbookFor(s, q, how.shrink)')
+    const ready = lib.indexOf('await how.ready', built)
     const create = lib.indexOf("s.rpc('create_order_submission'")
     assert.ok(built > 0 && built < ready && ready < create)
-    assert.ok(src('src/components/salesLeads/ConvertDialog.tsx').includes('negotiating?.catch(() => {})'), 'an early failure is not reported as unhandled')
+    assert.ok(src(ROUTE).includes('ready?.catch(() => {})'), 'an early failure is not reported as unhandled')
   })
   test('the main pictures and the extras download in one wave; a missing main picture still stops it, a missing extra never does', () => {
     const lib = src('src/lib/quotations/toPiDraft.ts')
@@ -242,9 +269,22 @@ describe('Make PI draft, faster (phase 3, 9 Dec 2026)', () => {
     assert.ok(body.includes('const [, loaded] = await Promise.all([') && (body.match(/await Promise\.all\(/g) ?? []).length === 1, 'one wait, not two in a row')
     assert.ok(body.includes("throw new Error('A product picture could not be loaded.") && body.includes('} catch { return null }'))
   })
-  test('the Excel and PI code is fetched when the pop-up reads the quotation, not on the press', () => {
-    assert.ok(src('src/components/salesLeads/ConvertDialog.tsx').includes('preloadPiWorkbook() // the Excel and PI code arrive while the person reads the pop-up'))
-    const wb = src('src/lib/quotations/piWorkbook.ts')
-    assert.ok(wb.includes("void Promise.all([import('exceljs'), import('@/lib/pi/masterSheetParser'), import('./toPiDraft')]).catch(() => {})"), 'the same modules buildPiWorkbook loads, and it never fails')
+  test('the server makes it with the CALLER\'s session and Orders\' own checks: no privilege of its own, the workbook still stored', () => {
+    const route = src(ROUTE)
+    assert.ok(route.includes("import { createClient } from '@/lib/supabase/server'") && !route.includes('adminClient'), 'the caller\'s cookies, never the service role')
+    assert.ok(route.includes('process: (submissionId, sourceWorkbookPath) => processDraftFor(user.id, { submissionId, sourceWorkbookPath })'), 'the same checks, lease, parse and save as an uploaded PI')
+    const lib = src('src/lib/quotations/toPiDraft.ts')
+    assert.ok(lib.includes("s.storage.from('order-files').upload(path,") && !lib.includes('fetch('), 'the workbook is stored under the draft; nothing goes back over the office line')
+    const pd = src('src/app/api/orders/import/process-draft/route.ts')
+    const post = pd.slice(pd.indexOf('export async function POST'), pd.indexOf('export async function processDraftFor'))
+    assert.ok(post.includes('await authClient.auth.getUser()') && post.includes('return processDraftFor(user.id, body)'), 'an upload still signs in from its own session first')
+    assert.ok(route.includes(".resize(EXTRA_EDGE_PX, EXTRA_EDGE_PX, { fit: 'inside', withoutEnlargement: true })") && route.includes(".flatten({ background: '#ffffff' })") && route.includes('.jpeg({ quality: 82 })'), 'extra pictures as the browser made them')
+    assert.ok(route.includes("return NextResponse.json({ error: 'CHANGED' }, { status: 409 })") && route.includes('existed: true'), 'a changed quotation makes nothing; one with its PI only says which')
+  })
+  test('the pop-up presses once: one request to the server, then the lead moves', () => {
+    const dialog = src('src/components/salesLeads/ConvertDialog.tsx')
+    assert.equal((dialog.match(/fetch\('\/api\/quotations\/make-pi'/g) ?? []).length, 1)
+    assert.ok(!dialog.includes('makePiDraft') && !dialog.includes('preloadPiWorkbook'), 'no Excel code in the browser any more')
+    assert.ok(dialog.includes("if (res.status === 409 && r.error === 'CHANGED') { await read.refetch(); return }"))
   })
 })
