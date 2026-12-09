@@ -34,6 +34,7 @@ import {
   PayrollDetailWorkspace,
   fmtDayDate,
   fmt,
+  setAmountsMasked,
   CLASSIFICATION_LABELS,
   type DetailPayload,
   type TabKey,
@@ -135,6 +136,10 @@ export default function PayrollResultDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error,   setError]   = useState<string | null>(null)
   const [token,   setToken]   = useState('')
+
+  // Salaries stay masked until asked for: this page is often open in front of staff.
+  const [showAmounts, setShowAmounts] = useState(false)
+  setAmountsMasked(!showAmounts)
 
   const [tab, setTab] = useState<TabKey>('deductions')
   const [editingDate, setEditingDate] = useState<string | null>(null)
@@ -466,6 +471,17 @@ export default function PayrollResultDetailPage() {
       profile={profile}
       title="Payroll Result Detail"
       onSignOut={handleSignOut}
+      actions={
+        <button
+          type="button"
+          onClick={() => setShowAmounts(v => !v)}
+          aria-pressed={showAmounts}
+          className="boe-btn boe-btn-ghost"
+          style={{ whiteSpace: 'nowrap' }}
+        >
+          {showAmounts ? 'Hide salaries' : 'Show salaries'}
+        </button>
+      }
     >
       {error && (
         <div style={{

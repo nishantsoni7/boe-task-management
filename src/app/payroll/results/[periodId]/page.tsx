@@ -84,6 +84,8 @@ export default function PayrollResultsPage() {
   const [token,       setToken]       = useState('')
   const [locking,     setLocking]     = useState(false)
   const [lockError,   setLockError]   = useState<string | null>(null)
+  // Salaries stay masked until asked for: this page is often open in front of staff.
+  const [showAmounts, setShowAmounts] = useState(false)
 
   // What employees have reported about this period, so a complaint travels
   // with the row instead of living only in the queue above the table.
@@ -172,6 +174,8 @@ export default function PayrollResultsPage() {
     ? `${MONTHS[period.payroll_month - 1]} ${period.payroll_year}`
     : ''
 
+  const money = (n: number | null) => (showAmounts ? fmt(n) : '₹ ******')
+
   const reviewedCount = results.filter(r => r.employee_reviewed_at).length
   const totalCount    = results.length
 
@@ -217,8 +221,17 @@ export default function PayrollResultsPage() {
         // The processing report reads the same stored results this page shows,
         // so it is reachable from here rather than from a separate nav entry.
         <HeaderActions
-          items={[{ key: 'report', label: 'Salary Processing Report', onSelect: () => router.push(`/payroll/results/${periodId}/salary-report`) }]}
+          items={[{ key: 'amounts', label: showAmounts ? 'Hide salaries' : 'Show salaries', onSelect: () => setShowAmounts(v => !v) }, { key: 'report', label: 'Salary Processing Report', onSelect: () => router.push(`/payroll/results/${periodId}/salary-report`) }]}
         >
+          <button
+            type="button"
+            onClick={() => setShowAmounts(v => !v)}
+            aria-pressed={showAmounts}
+            className="boe-btn boe-btn-ghost"
+            style={{ whiteSpace: 'nowrap' }}
+          >
+            {showAmounts ? 'Hide salaries' : 'Show salaries'}
+          </button>
           <Link
             href={`/payroll/results/${periodId}/salary-report`}
             className="boe-btn boe-btn-ghost"
@@ -334,10 +347,10 @@ export default function PayrollResultsPage() {
                           {r.employee_code && <div className={ui.sub}>{r.employee_code}</div>}
                         </td>
                         <td className={ui.num}>{r.working_days_in_month ?? '—'}</td>
-                        <td className={ui.num}>{fmt(r.gross_salary)}</td>
-                        <td className={`${ui.num} ${r.total_deductions ? styles.neg : ''}`}>{fmt(r.total_deductions)}</td>
-                        <td className={ui.num}>{fmt(r.pending_adjustment_total)}</td>
-                        <td className={`${ui.num} ${ui.strong}`}>{fmt(r.net_salary)}</td>
+                        <td className={ui.num}>{money(r.gross_salary)}</td>
+                        <td className={`${ui.num} ${r.total_deductions ? styles.neg : ''}`}>{money(r.total_deductions)}</td>
+                        <td className={ui.num}>{money(r.pending_adjustment_total)}</td>
+                        <td className={`${ui.num} ${ui.strong}`}>{money(r.net_salary)}</td>
                         <td>{reviewCell(r)}</td>
                         <td className={ui.nowrap}>
                           <Link href={`/payroll/results/${periodId}/${r.employee_id}`} className={ui.link}>
@@ -352,10 +365,10 @@ export default function PayrollResultsPage() {
                       <tr className={styles.totalRow}>
                         <td>Total ({totalCount})</td>
                         <td />
-                        <td className={ui.num}>{fmt(totals.gross)}</td>
-                        <td className={`${ui.num} ${totals.deductions > 0 ? styles.neg : ''}`}>{fmt(totals.deductions)}</td>
-                        <td className={ui.num}>{fmt(totals.adjustments)}</td>
-                        <td className={ui.num}>{fmt(totals.net)}</td>
+                        <td className={ui.num}>{money(totals.gross)}</td>
+                        <td className={`${ui.num} ${totals.deductions > 0 ? styles.neg : ''}`}>{money(totals.deductions)}</td>
+                        <td className={ui.num}>{money(totals.adjustments)}</td>
+                        <td className={ui.num}>{money(totals.net)}</td>
                         <td />
                         <td />
                       </tr>
@@ -370,10 +383,10 @@ export default function PayrollResultsPage() {
             {totals && (
               <ul className="ap4-chips" aria-label="Totals">
                 <li><strong>{totalCount}</strong> employees</li>
-                <li>net <strong>{fmt(totals.net)}</strong></li>
-                <li>gross <strong>{fmt(totals.gross)}</strong></li>
-                <li className={totals.deductions > 0 ? 'is-bad' : undefined}>deductions <strong>{fmt(totals.deductions)}</strong></li>
-                <li>adjustments <strong>{fmt(totals.adjustments)}</strong></li>
+                <li>net <strong>{money(totals.net)}</strong></li>
+                <li>gross <strong>{money(totals.gross)}</strong></li>
+                <li className={totals.deductions > 0 ? 'is-bad' : undefined}>deductions <strong>{money(totals.deductions)}</strong></li>
+                <li>adjustments <strong>{money(totals.adjustments)}</strong></li>
               </ul>
             )}
             <ul className={ui.cards} aria-label="Employee results">
@@ -390,12 +403,12 @@ export default function PayrollResultsPage() {
                       </Link>
                       {r.employee_code && <span className={ui.muted} style={{ fontSize: 12, marginLeft: 6 }}>{r.employee_code}</span>}
                     </div>
-                    <div className={`${styles.cardNet} ${ui.strong}`}>{fmt(r.net_salary)}</div>
+                    <div className={`${styles.cardNet} ${ui.strong}`}>{money(r.net_salary)}</div>
                   </div>
                   <div className={styles.factLine}>
-                    {r.working_days_in_month ?? '—'} days · gross {fmt(r.gross_salary)}
-                    {' · '}<span className={r.total_deductions ? styles.neg : ''}>ded. {fmt(r.total_deductions)}</span>
-                    {r.pending_adjustment_total ? <> · adj. {fmt(r.pending_adjustment_total)}</> : null}
+                    {r.working_days_in_month ?? '—'} days · gross {money(r.gross_salary)}
+                    {' · '}<span className={r.total_deductions ? styles.neg : ''}>ded. {money(r.total_deductions)}</span>
+                    {r.pending_adjustment_total ? <> · adj. {money(r.pending_adjustment_total)}</> : null}
                   </div>
                   {reviewCell(r)}
                 </li>

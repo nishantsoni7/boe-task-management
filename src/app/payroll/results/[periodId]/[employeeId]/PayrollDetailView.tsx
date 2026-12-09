@@ -253,8 +253,15 @@ export type TabKey = 'deductions' | 'considered'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+// shortcut: module-level flag set by the page during render, so every fmt()
+// call below masks without threading a prop; move to context if a second
+// page ever needs its own setting.
+let amountsMasked = false
+export function setAmountsMasked(v: boolean) { amountsMasked = v }
+
 export function fmt(n: number | null): string {
   if (n == null) return '—'
+  if (amountsMasked) return '₹ ******'
   // Whole rupees: every payroll figure is stored whole since the whole-rupee
   // rule, and a payslip that printed paise would not match what was paid.
   return formatRupees(n)
