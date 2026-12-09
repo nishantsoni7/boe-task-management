@@ -138,7 +138,8 @@
 .cardsWrap { display: flex; flex-direction: column; gap: 32px; min-width: 0; }
 
 .sheet, .watch { container-type: inline-size; container-name: grid; min-width: 0; border: 1px solid transparent; border-radius: 12px; --cols: 96px 200px minmax(0, 1fr) 120px 112px 104px; --pad: 24px; }
-.sheet { background: var(--boe-surface); border-color: var(--boe-border); box-shadow: var(--boe-shadow-panel); overflow: hidden; }
+.sheet, .watch { background: var(--boe-surface); border-color: var(--boe-border); box-shadow: var(--boe-shadow-panel); overflow: hidden; }
+.watch .clist > li:last-child .row { border-bottom: 0; }
 .hd { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-height: 64px; padding: 16px var(--pad); }
 .hdTitle { margin: 0; font-family: var(--boe-font-heading); font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -0.01em; color: var(--boe-text); }
 .hdTitleFlat { margin: 0; font-family: var(--boe-font-heading); font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; color: var(--boe-text-strong); }
@@ -162,7 +163,7 @@ button.row { width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px 
 .answer { padding: 8px var(--pad) 16px; background: var(--boe-surface-quiet); border-bottom: 1px solid #EFEAE3; }
 .row:focus-visible { outline: 2px solid var(--boe-brand); outline-offset: -2px; }
 .watch .row { border-bottom-color: var(--boe-border); }
-.watch .row:hover { background: rgba(255, 255, 255, 0.7); }
+.watch .row:hover { background: #FAF8F5; }
 .cOrd, .cCli, .cAsk, .cWho, .cAge, .cAct { min-width: 0; padding-block: 6px; font-size: 14px; line-height: 20px; }
 .cOrd { font-weight: 600; color: var(--boe-text-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .oi { display: none; }

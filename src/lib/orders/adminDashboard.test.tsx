@@ -823,6 +823,19 @@ describe('the page', () => {
 
 // ── The approver's first paint: two rounds, the first beside the page's own reads (2026-11-21) ──────────────────────
 
+describe('the approver\'s dashboard: bordered Watching, and an empty list leaves for Confirmed Orders', () => {
+  const cards = read('src/components/orders/dashboard/DecisionCards.tsx')
+  const css = read('src/components/orders/dashboard/adminDashboard.module.css')
+  test('Watching is drawn on the same bordered sheet as Needs your action', () => {
+    assert.ok(css.includes('.sheet, .watch { background: var(--boe-surface); border-color: var(--boe-border);'))
+  })
+  test('only a fully read, empty list redirects, and to the Confirmed Orders list', () => {
+    assert.ok(cards.includes("EMPTY_DASHBOARD_REDIRECT = '/orders/all'"))
+    assert.ok(cards.includes("state.kind === 'ready' && !state.flaggedFailed && !state.changesFailed && state.rows.length === 0"))
+    assert.ok(cards.includes('router?.replace(EMPTY_DASHBOARD_REDIRECT)'))
+  })
+})
+
 describe('the approver\'s cards read in two rounds, and the first starts with the page', () => {
   // A stand-in for the client that records what is asked of it, and answers each table from `answers`. The documents
   // table is recognised by its ending so this file never needs to spell the whole name.
