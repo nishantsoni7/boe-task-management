@@ -23,6 +23,7 @@ import {
   type ObjectReader,
 } from '@/lib/orders/confirmedExcel'
 import { buildConfirmedPdfModel, pictureNotesByItem } from '@/lib/orders/confirmedPdf'
+import { customizationGallery } from '@/lib/orders/confirmedPdfGallery'
 import { renderConfirmedPdf } from '@/lib/orders/confirmedPdfRender'
 import { ORDER_FILES_BUCKET, PI_DRAFT_ITEM_COLUMNS, type PersistedItem } from '@/lib/orders/draftsView'
 import { ORDER_PI_HANDOFF_COLUMNS, type OrderPiRow } from '@/lib/orders/orderPiHandoff'
@@ -467,6 +468,11 @@ async function generate(input: {
       // confirm date is not in the file (20270122000000).
       metadata: {
         title: `Confirmed Order ${orderNumber}`,
+      },
+      gallery: customizationGallery({ items, products: model.products, rows: images, submissionId }),
+      loadGalleryImage: async (path) => {
+        if (!isCanonicalPiImageKey(path, { submissionId })) return null
+        return read(path)
       },
       loadImage: async (row) => {
         const path = pathByRow.get(row)
