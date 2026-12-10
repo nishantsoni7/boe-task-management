@@ -139,9 +139,9 @@ describe('the card\'s styles', () => {
     assert.match(block, /\.order-top \.order-docs \.order-pic \{ display: flex; flex-direction: column; align-items: stretch;/)
   })
 
-  test('the strip is four columns, 30 / 30 / 20 / 20, divided by light rules; two in a narrow card, one on a phone', () => {
-    assert.match(block, /\.order-pic-strip \{\s*display: grid; grid-template-columns: minmax\(0, 3fr\) minmax\(0, 3fr\) minmax\(0, 2fr\) minmax\(0, 2fr\); gap: 0;/)
-    assert.match(block, /\.order-pic-strip--short \{ grid-template-columns: minmax\(0, 3fr\) minmax\(0, 2fr\) minmax\(0, 2fr\); \}/)
+  test('the strip is four columns, the PI one a little wider (5 / 4 / 4 / 4), divided by light rules; two in a narrow card, one on a phone', () => {
+    assert.match(block, /\.order-pic-strip \{\s*display: grid; grid-template-columns: minmax\(0, 5fr\) minmax\(0, 4fr\) minmax\(0, 4fr\) minmax\(0, 4fr\); gap: 0;/)
+    assert.match(block, /\.order-pic-strip--short \{ grid-template-columns: minmax\(0, 5fr\) minmax\(0, 4fr\) minmax\(0, 4fr\); \}/)
     assert.match(block, /\.order-pic-strip > :not\(:first-child\) \{ border-left: 1px solid #ECE7E0; \}/)
     assert.match(block, /\.order-pic-strip > :first-child \{ padding-left: 0; \}/)
     // a container query, not the viewport: the sidebar takes a different share at every desktop size
@@ -149,9 +149,15 @@ describe('the card\'s styles', () => {
     assert.match(block, /@container \(max-width: 640px\)[\s\S]*?grid-template-columns: minmax\(0, 1fr\);[\s\S]*?min-height: 44px/)
   })
 
-  test('every column label shares one size and line height so the labels sit on one line', () => {
-    assert.match(block, /\.order-doc-prop-label,\s*\.order-top \.order-docs \.order-pic \.order-pic-strip \.order-doc-row-title,\s*\.order-top \.order-docs \.order-pic \.order-pic-strip \.order-doc-pictures-title \{\s*margin: 0; font-family: var\(--boe-font-body\); font-size: 13px; font-weight: 500; letter-spacing: 0; line-height: 20px; text-transform: none;/)
-    assert.match(block, /\.order-doc-row-head \{ display: flex; align-items: center; min-height: 20px; margin: 0; font-size: 13px; line-height: 20px; \}/)
+  test('every column label shares one small-caps style and line height so the labels sit on one line', () => {
+    assert.match(block, /\.order-doc-prop-label,\s*\.order-top \.order-docs \.order-pic \.order-pic-strip \.order-doc-row-title,\s*\.order-top \.order-docs \.order-pic \.order-pic-strip \.order-doc-pictures-title \{\s*margin: 0; font-family: var\(--boe-font-body\); font-size: 12px; font-weight: 600; letter-spacing: 0\.06em; line-height: 24px; text-transform: uppercase;/)
+    assert.match(block, /\.order-doc-row-head \{ display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 0; font-size: 12px; line-height: 24px; \}/)
+  })
+
+  test('a file is one box with its download inside; an empty column is a dashed box of the same height', () => {
+    assert.match(block, /\.order-pic-strip \.order-doc-file-row \{[^}]*min-height: 40px; border: 1px solid #E4DED7; border-radius: 8px;[^}]*overflow: hidden;/)
+    assert.match(block, /\.order-pic-strip \.order-doc-file-download \{[^}]*border-left: 1px solid #E4DED7;/)
+    assert.match(block, /\.order-pic-strip \.order-doc-empty \{[^}]*min-height: 40px;[^}]*border: 1px dashed #CFC8BF;/)
   })
 
   test('an empty footer takes no space, and the one grid area left has no empty row under the card', () => {
