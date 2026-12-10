@@ -252,3 +252,32 @@ describe('the wiring', () => {
     assert.ok(!b.includes('expenseReimbursementExport'), 'the old plain writer is no longer used for the quotation')
   })
 })
+
+describe('the print page choices, in the Excel too (owner, 10 Dec 2026)', () => {
+  const opts = (o: WorkbookInput['options']) => make({ options: o, money: money({ discount_pct: 5, packing_amount: 12000 }), payment: { account_holder: 'BOE', bank: 'HDFC', account_no: '123', ifsc: 'H1', branch: 'J', upi_id: '' } })
+  test('no options: the same workbook as before', async () => {
+    const a = everything((await make()).ws), b = everything((await make({ options: undefined })).ws)
+    assert.equal(a, b)
+  })
+  test('without prices: no rupee figure is written anywhere, the money columns are hidden and empty; the specifications stay', async () => {
+    const { ws } = await opts({ prices: false, priceNote: 'Prices shared are ex-factory.' })
+    const all = everything(ws)
+    assert.deepEqual(all.match(/56000|Subtotal|Taxable|GST @|Total|Account no|Prices shared are ex-factory|"Yes"/g), null, "no price, total, bank block, price note or Counted in total")
+    for (const c of [7, 8, 9]) { assert.equal(ws.getColumn(c).hidden, true); ws.eachRow(row => assert.equal(num(row.getCell(c).value), undefined)) }
+    assert.ok(all.includes('Bed') && all.includes('Ash wood') && all.includes('Walnut headboard'))
+  })
+  test('before GST: the last line is "Total before GST" = the taxable value, and GST is said to be extra', async () => {
+    const { ws, input } = await opts({ withGst: false })
+    const t = computeTotals(input.money, input.areas, input.lines)
+    assert.equal(num(totalOf(ws, 'Total before GST')), t.taxable)
+    assert.equal(totalOf(ws, 'Total including GST'), undefined)
+    assert.equal(totalOf(ws, 'GST @18%'), undefined)
+    assert.ok(everything(ws).includes('GST @18% extra, as applicable'))
+  })
+  test('the note prints once, above the Subtotal', async () => {
+    const { ws } = await opts({ priceNote: 'Ex-factory, Jodhpur.' })
+    let noteRow = 0, subRow = 0
+    ws.eachRow((row, r) => { if (text(row.getCell(1).value) === 'Ex-factory, Jodhpur.') noteRow = r; if (text(row.getCell(4).value) === 'Subtotal') subRow = r })
+    assert.ok(noteRow > 0 && noteRow < subRow)
+  })
+})

@@ -70,13 +70,16 @@ export async function downloadClientWorkbook(input: {
   srcOf: (path: string) => string
   /** The bank account and UPI QR to print, as read from quotation_payment_details; null prints nothing. */
   payment?: (WorkbookInput['payment'] & { qr_image?: string | null }) | null
+  /** The print page's choices (prices, GST, the note); absent = the full quotation. */
+  options?: WorkbookInput['options']
 }): Promise<{ missing: number }> {
   const { buildClientWorkbook } = await import('./clientWorkbook')
   // the products' pictures and the swatches of their client choices (the second sheet); a swatch that cannot be loaded is counted like a picture
   const paths = input.lines.flatMap(l => [l.image_path, ...choiceKeys(l.choices).map(k => l.choices?.[k]?.photo)]).filter((p): p is string => !!p)
   const [{ pictures, missing }, logo] = await Promise.all([loadSheetPictures(paths, input.srcOf), loadLogo()])
   const qr = await loadDataUrl(input.payment?.qr_image)
-  const bytes = await buildClientWorkbook({ head: input.head, money: input.money, areas: input.areas, lines: input.lines, pictures, logo, payment: input.payment, qr })
-  saveBytes(clientSheetFileName(input.head.quoteNo), bytes)
+  const bytes = await buildClientWorkbook({ head: input.head, money: input.money, areas: input.areas, lines: input.lines, pictures, logo, payment: input.payment, qr, options: input.options })
+  const name = clientSheetFileName(input.head.quoteNo)
+  saveBytes(input.options?.prices === false ? name.replace(/\.xlsx$/, ' without prices.xlsx') : name, bytes)
   return { missing }
 }
