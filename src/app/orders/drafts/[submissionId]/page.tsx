@@ -2891,18 +2891,6 @@ function PiDraftDetailPageInner() {
 
               {/* ── 2b. The management review, under the payment it decides on ── */}
               {panelInRail && workflowPanel}
-
-              {/* ── 2c. The newest three events, in the rail where they cannot push
-                  the breakdown away (owner, 2026-12-10); the full trail opens under Products. */}
-              <PiRecentActivity
-                entries={draft.activity}
-                open={activityOpen}
-                onToggle={() => {
-                  const opening = !activityOpen
-                  setActivityOpen(opening)
-                  if (opening) requestAnimationFrame(() => document.getElementById('pi-activity-full')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-                }}
-              />
             </div>
           </div>
         </div>
@@ -3178,10 +3166,6 @@ function PiDraftDetailPageInner() {
           />
         </PiCard>
 
-        {/* ── 6b. The full trail, on request from the recent events in the rail, still
-            last: the current state is understood before the history that produced it. */}
-        {activityOpen && <div id="pi-activity-full"><PiActivityTimeline entries={draft.activity} /></div>}
-
         {/* ── 7. Worth checking ──
             Below the grid and quieter than the blocking panel: nothing here
             stops a submission, so nothing here may compete with the actions. */}
@@ -3192,6 +3176,12 @@ function PiDraftDetailPageInner() {
         {/* ── 8. One muted line, in place of the paragraph that used to explain
             at length that no order number exists. */}
         <PiStoredCopyNote />
+
+        {/* ── 9. Activity, full width, at the very bottom (owner, 2026-12-10): the
+            newest three, and the full trail under them on request. Last, so a long
+            trail never pushes the figures out of view. */}
+        <PiRecentActivity entries={draft.activity} open={activityOpen} onToggle={() => setActivityOpen(o => !o)} />
+        {activityOpen && <div id="pi-activity-full"><PiActivityTimeline entries={draft.activity} /></div>}
       </div>
 
       {/* Every payment recorded against this PI, opened from the summary's

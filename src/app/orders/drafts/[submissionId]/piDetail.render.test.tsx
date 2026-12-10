@@ -3337,9 +3337,9 @@ describe('the page is assembled in the redesigned scan order', () => {
     assert.ok(!page.includes('<PiLowerGrid'), 'the lower band is gone')
   })
 
-  test('warnings sit below the trail, and the footnote last', () => {
-    assert.ok(at('<PiActivityTimeline') < at('<PiWarningPanel'))
+  test('warnings, then the footnote, then the activity at the very bottom (owner, 2026-12-10)', () => {
     assert.ok(at('<PiWarningPanel') < at('<PiStoredCopyNote'))
+    assert.ok(at('<PiStoredCopyNote') < at('<PiRecentActivity') && at('<PiRecentActivity') < at('<PiActivityTimeline'))
   })
 
   test('blocking issues still stay above warnings', () => {

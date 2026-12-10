@@ -13853,9 +13853,10 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
 .order-timeline-bare { min-width: 0; }
 .pi-band + .pi-detail-dates { padding: 8px 18px 12px; border-top: 1px solid #E4DED7; }
 
-/* The newest three events, a card of their own in the rail under the payment. */
+/* The newest three events, a full-width card at the bottom of the page. */
 .pi-recent-activity {
   min-width: 0;
+  container-type: inline-size;
   padding: 16px 20px;
   background: #FFFFFF;
   border: 1px solid #ECE7E0;
@@ -13892,6 +13893,11 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
 .pi-recent-activity-figures,
 .pi-recent-activity-by { color: #686D6C; font-variant-numeric: tabular-nums; }
 .pi-recent-activity-empty { font-size: 12.5px; color: #686D6C; }
+/* Wide enough: when, then what, on one line. */
+@container (min-width: 560px) {
+  .pi-recent-activity-list li { grid-template-columns: 10px 170px minmax(0, 1fr); gap: 10px; }
+  .pi-recent-activity-what { grid-column: auto; }
+}
 
 /* Add payment in the soft brand colour: Edit PI or the next steps hold the one solid button. */
 .boe-btn.pi-pay-add { background: #F8EAE4; border-color: #F1D5CB; color: #963B27; }
