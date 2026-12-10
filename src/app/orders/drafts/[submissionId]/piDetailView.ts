@@ -1424,3 +1424,20 @@ export function buildBreakdownView(
   })
   return { rows: shown }
 }
+
+/**
+ * THE SUMMARY BAND'S TOTAL (owner, 2026-12-10): the breakdown's own Grand Total
+ * line, and under it the Total before GST and the GST it is made of. Selection
+ * only: nothing is added up here. Null when the Grand Total is not recorded.
+ */
+export function bandTotal(view: BreakdownView): { value: string; detail: string | null } | null {
+  const shown = (key: string) => {
+    const row = view.rows.find(r => r.key === key)
+    return row && row.kind !== 'missing' ? row.value : null
+  }
+  const value = shown('grandTotal')
+  if (!value) return null
+  const beforeGst = shown('beforeGst')
+  const gst = shown('gst')
+  return { value, detail: beforeGst && gst ? `${beforeGst} + GST ${gst}` : null }
+}

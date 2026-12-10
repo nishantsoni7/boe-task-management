@@ -1247,10 +1247,11 @@ describe('the page identity is a strip, not a card that repeats the title', () =
   const screen = detailScreen()
   const page = read(DETAIL_PAGE)
 
-  test('the layout header carries the client, and stops there', () => {
+  test('the layout header carries the client, and under it only the draft reference', () => {
     assert.ok(page.includes('title={clientLabel}'))
-    assert.ok(!page.includes('subtitle='),
-      '"Saved PI submission · Draft" restated the badge one line below it')
+    // Owner, 2026-12-10: the client once on the page, with its draft reference under it.
+    assert.ok(page.includes('subtitle={submission.draft_reference ?? undefined}'),
+      '"Saved PI submission · Draft" restated the badge; the reference is the one thing the band does not say')
     assert.ok(!/<PiCardHeader\s+title="PI Draft"/.test(page))
     assert.ok(!screen.includes('Draft overview'),
       'a fourth restatement of what this record is')
@@ -1293,8 +1294,8 @@ describe('the page identity is a strip, not a card that repeats the title', () =
     // A labelled hole is worse than the absence it reports. The Rivoli draft has
     // no stored filename, which is exactly the case this covers.
     assert.ok(page.includes("const workbookName = submission.source_workbook_name?.trim() || null"))
-    assert.ok(read(DETAIL_SECTIONS).includes('{workbookName && ('),
-      'the block is conditional on there being a name')
+    assert.ok(read(DETAIL_SECTIONS).includes('title={workbookName ?? undefined}'),
+      'the upload line names it in its tooltip, and only when there is a name')
   })
 
   test('the file is a quiet treatment, never a heading or a control', () => {
@@ -1319,17 +1320,13 @@ describe('the top summary answers four questions and repeats none of them', () =
     for (const heading of ['<GroupLabel>', 'Financial summary', 'Payment received']) {
       assert.ok(!sections.includes(heading), `${heading} is a label for something already obvious`)
     }
-    assert.ok(sections.includes('pi-detail-top-grid'),
-      'the order, the client and the sale are one card of three groups')
-    assert.ok(sections.includes('pi-detail-dates'),
-      'the two dates share one band rather than one carrying a box of its own')
+    // Owner, 2026-12-10: one summary band of six cells, each fact once.
+    assert.ok(sections.includes('pi-band-grid'),
+      'the order, the stage, the sale, the dates and the total are one band')
     assert.ok(sections.includes('pi-detail-figures'),
       'and the three figures fill their own card')
-    // The client's own two facts sit ABOVE the dates, in the Client group, and
-    // the dates (the Order page's timeline) in the Dates group after it.
-    assert.ok(sections.indexOf('{CLIENT_CONTACT_LABEL}') > 0)
-    assert.ok(sections.indexOf('{CLIENT_CONTACT_LABEL}') < sections.indexOf('<OrderDatesTimelineCard'),
-      'the client’s contact and location read before the dates')
+    // The client is the page title and its facts are in the Client section: the band repeats none of them.
+    assert.ok(!sections.includes('{CLIENT_CONTACT_LABEL}') && !sections.includes('clientContactText'))
     assert.ok(!sections.includes('pi-detail-summary-divided'),
       'the vertical rules that made it read as a form are gone')
   })
@@ -1340,8 +1337,9 @@ describe('the top summary answers four questions and repeats none of them', () =
     // with, so they moved behind the name — and must not be printed twice.
     assert.ok(page.includes('buildClientDetails({'))
     assert.ok(!sections.includes('Bill to') && !sections.includes('Ship to'))
-    assert.ok(sections.includes('onOpenClient'), 'the name opens the dialog')
-    assert.ok(sections.includes('aria-haspopup="dialog"'))
+    // The name is the page title now; Contact in the Client section opens the dialog (owner, 2026-12-10).
+    assert.ok(page.includes('onOpenContact={() => setClientDialog(true)}'), 'Contact opens the dialog')
+    assert.ok(read('src/components/orders/PiCompletionPanel.tsx').includes('onClick={onOpenContact} aria-haspopup="dialog"'))
     for (const moved of ['billing_address', 'client.phone', 'Contact not provided']) {
       assert.ok(!sections.includes(moved), `${moved} belongs to the dialog now`)
     }

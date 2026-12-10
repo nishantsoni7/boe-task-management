@@ -181,8 +181,15 @@ function BillingCell({ supabase, submissionId, row, rowVersion, canEdit, grandTo
  */
 export function PiOrderDetailsSection({
   supabase, submissionId, row, rowVersion, canEdit, salesDetailsAvailable, people, grandTotal, fabricCost,
-  focus, onSaved, locked = false, billingValue = null,
+  focus, onSaved, locked = false, billingValue = null, shownAbove = null,
 }: {
+  /**
+   * What the summary band at the top already shows (owner, 2026-12-10: each fact
+   * once). A filled date, and an assigned salesperson whose name the band shows,
+   * are left out of the read view; a missing one still shows here, marked. The
+   * editor still holds every field.
+   */
+  shownAbove?: { dates: boolean; salesperson: string | null } | null
   supabase: SupabaseClient
   submissionId: string
   row: OrderDetailsRow
@@ -278,11 +285,16 @@ export function PiOrderDetailsSection({
   const field = (key: keyof OrderDetailsForm) => (attempted || form[key] !== orderDetailsForm(row)[key] ? errors[key] : undefined)
   const fabricNote = fabricResponsibilityNeedsConfirmation({ next: form.fabric_responsibility || null, fabricCost })
   // A commission answered Yes without its details is a gap keyed middleman_structure; the read view shows it on the commission line.
+  const shownInBand = (key: OrderDetailsFieldKey, r: OrderDetailsReviewRow) => Boolean(shownAbove && r.value && (
+    ((key === 'order_confirmation_date' || key === 'due_date') && shownAbove.dates)
+    || (key === 'salesperson_id' && shownAbove.salesperson !== null && r.value === shownAbove.salesperson)))
   const cells = (keys: readonly OrderDetailsFieldKey[]) => keys.map(key => {
     const r = reviewByKey.get(key)
     const missing = gaps.has(key) || (key === 'middleman_commission' && gaps.has('middleman_structure'))
-    return r ? <ReviewCell key={key} row={r} missing={missing} /> : null
+    return r && !(shownInBand(key, r) && !missing) ? <ReviewCell key={key} row={r} missing={missing} /> : null
   })
+  const readCells = [...cells(ROW_ONE), ...cells(ROW_TWO_BEFORE_BILLING)].filter(Boolean).length + 1
+    + cells(ROW_TWO_AFTER_BILLING).filter(Boolean).length
   const billingError = field('billing_percentage')
 
   return (
@@ -318,7 +330,8 @@ export function PiOrderDetailsSection({
 
       {!editing ? (
         <div className="pi-form-body">
-          <dl className="pi-od-grid">
+          {/* Five or six facts sit three to a row; eight sit four to a row. */}
+          <dl className="pi-od-grid" data-cells={readCells <= 6 ? 'three' : undefined}>
             {cells(ROW_ONE)}
             {cells(ROW_TWO_BEFORE_BILLING)}
             <BillingCell

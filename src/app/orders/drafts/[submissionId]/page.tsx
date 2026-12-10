@@ -308,6 +308,7 @@ import {
 // permissions and the RPCs, which is the part that has authority behind it.
 import {
   buildBillingSummary,
+  bandTotal,
   buildBreakdownView,
   buildClientDetails,
   buildDateSummary,
@@ -321,6 +322,7 @@ import {
 } from './piDetailView'
 import {
   PiActivityTimeline,
+  PiRecentActivity,
   PiAdvanceBand,
   PiBlockingPanel,
   PiCommercialBreakdown,
@@ -646,6 +648,8 @@ function PiDraftDetailPageInner() {
   const [detailsFocus, setDetailsFocus] = useState<{ field: OrderDetailsFieldKey; nonce: number } | null>(null)
   // A complete PI details card is folded until the reader opens it (Phase 2, 2026-12-09);
   // arriving from Edit PI's "Upload files" (#pi-draft-attachments) opens it, as does any door into it.
+  /** The full activity trail under the Products card, opened from the recent events in its foot. */
+  const [activityOpen, setActivityOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === '#pi-draft-attachments')
   const focusOrderDetails = (field: OrderDetailsFieldKey) => { setDetailsOpen(true); setDetailsFocus({ field, nonce: Date.now() }) }
   /**
@@ -2677,10 +2681,10 @@ function PiDraftDetailPageInner() {
   return (
     <OrdersLayout
       profile={profile}
-      // The client, and nothing after it. The subtitle used to read "Saved PI
-      // submission · Draft", which restated the badge one line below it and the
-      // page the reader had just navigated from.
+      // The client, once on the page (owner, 2026-12-10), and under it only the
+      // draft's own reference: the summary band says the status and the number.
       title={clientLabel}
+      subtitle={submission.draft_reference ?? undefined}
       onSignOut={handleSignOut}
       // The header control re-reads in place: the record stays on screen, the
       // scroll position is kept, and the spinner in the header is the feedback.
@@ -2753,9 +2757,10 @@ function PiDraftDetailPageInner() {
         {!actions.canSubmit && editPiAction && <div className="pi-phonebar">{editPiAction}</div>}
 
         {/* ── 1. The top card ──
-            Order | Client | Dates: three groups in one card on a
-            wide column, stacked in that order on a phone, and the first thing
-            under any save banner. Edit PI is in the header, top right. */}
+            The summary band (owner, 2026-12-10): Order, Stage, Salesperson,
+            Confirmed, Dispatch due and Grand total in one row, each fact once.
+            The client is the page title; the client facts are in the Client
+            section below. Edit PI is in the header, top right. */}
         <PiTopCard
           reservation={reservationView}
           confirmedNumber={draft.orderDisplayNumber}
@@ -2765,8 +2770,6 @@ function PiDraftDetailPageInner() {
           context={submissionContext}
           statusLabel={draftStatusLabel(submission.status)}
           tone={tone}
-          client={clientDetails}
-          onOpenClient={() => setClientDialog(true)}
           /* The same two authorities the billing control uses. The owner rule
              covers a draft; the admin rule covers every stage after it. Edit PI
              is the one editor now, so these stay off. */
@@ -2800,6 +2803,7 @@ function PiDraftDetailPageInner() {
           overdue={datesTimeline.daysToDue !== null && datesTimeline.daysToDue < 0}
           uploadedOn={submission.created_at ? formatSavedAt(submission.created_at) : null}
           approvedOn={submission.approved_at ? formatSavedAt(submission.approved_at) : null}
+          total={bandTotal(breakdown)}
         />
         {/* Edit PI is a page now (/orders/drafts/[submissionId]/edit-pi); it
             returns here, and this page reads the draft afresh on arrival. */}
@@ -2828,7 +2832,9 @@ function PiDraftDetailPageInner() {
               groups={<>
                 <PiCompletionFacts
                   title="Client"
-                  facts={completionFacts}
+                  /* The name is the page title: shown here only while it is missing. */
+                  facts={completionFacts.filter(f => !(f.key === 'client_name' && f.value))}
+                  onOpenContact={() => setClientDialog(true)}
                   editLabel="Edit client details"
                   canEdit={canEditInternalDetails}
                   locked={isLocked}
@@ -2856,6 +2862,8 @@ function PiDraftDetailPageInner() {
                   focus={detailsFocus}
                   onSaved={() => loadDraft({ quiet: true })}
                   billingValue={billingValueText}
+                  /* The band shows the two dates and the workbook salesperson. */
+                  shownAbove={{ dates: true, salesperson: submissionContext.salesperson }}
                 />
                 {supportingDetails}
               </>}
@@ -2929,7 +2937,8 @@ function PiDraftDetailPageInner() {
                   </span>
                 )}
                 <span style={{ fontSize: '12px', color: colors.muted, whiteSpace: 'nowrap' }}>
-                  {products.length} line{products.length !== 1 ? 's' : ''} · {piecesTotal} piece{piecesTotal === 1 ? '' : 's'}
+                  {/* The pieces are in the totals row under the lines. */}
+                  {products.length} line{products.length !== 1 ? 's' : ''}
                 </span>
                 {/* Reordering is one write over every line, so it is its own
                     control and its own dialog — never a side effect of editing
@@ -3154,12 +3163,14 @@ function PiDraftDetailPageInner() {
                 </button>
               </div>
             ) : null}
+            /* The newest events beside the breakdown, under the terms (owner, 2026-12-10). */
+            aside={<PiRecentActivity entries={draft.activity} open={activityOpen} onToggle={() => setActivityOpen(o => !o)} />}
           />
         </PiCard>
 
-        {/* ── 6b. Activity, full width, last — the current state is understood
-            before the history that produced it (owner, 2026-10-29). */}
-        <PiActivityTimeline entries={draft.activity} />
+        {/* ── 6b. The full trail, on request from the recent events above, still
+            last: the current state is understood before the history that produced it. */}
+        {activityOpen && <div id="pi-activity-full"><PiActivityTimeline entries={draft.activity} /></div>}
 
         {/* ── 7. Worth checking ──
             Below the grid and quieter than the blocking panel: nothing here

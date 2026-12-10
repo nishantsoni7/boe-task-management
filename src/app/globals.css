@@ -6762,91 +6762,12 @@ button.order-pay-metric--awaiting:hover { background: rgba(196,138,26,0.12); }
   padding-bottom: 0;
 }
 
-/* ── The top card ─────────────────────────────────────────────────────────────
-   Order | Client | Sales and dates — ONE card, three columns once the card is
-   wide enough, stacked in that reading order below it. Measured on the card,
-   not the viewport, so the sidebar cannot squeeze three columns. The divider
-   is each later group's own edge: a top rule while stacked, a left rule side
-   by side — never both. */
-
-.pi-detail-top {
-  container-type: inline-size;
-  min-width: 0;
-}
-
-.pi-detail-top-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.pi-detail-context-cell {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 20px 18px;
-}
-
-.pi-detail-context-cell + .pi-detail-context-cell {
-  border-top: 1px solid #E4DED7;
-}
-
-@container (min-width: 820px) {
-  .pi-detail-top-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
-  }
-  .pi-detail-context-cell + .pi-detail-context-cell {
-    border-top: none;
-    border-left: 1px solid #E4DED7;
-  }
-}
-
-/* The client's contact and location, one per line in their column. */
-.pi-detail-top .pi-detail-meta {
-  flex-direction: column;
-  gap: 6px;
-}
-
-/* A long client name takes the column; its Edit or Request correction wraps
-   under it rather than squeezing the name into a narrow strip. */
-.pi-detail-top .pi-detail-summary-party {
-  flex-wrap: wrap;
-  row-gap: 4px;
-}
-
-.pi-detail-top .pi-detail-overview-file {
-  margin-top: 0;
-}
-
-/* BOE's side of the PI (salesperson, submitter, Order type), under a hairline in
-   the Client column. */
-.pi-detail-sales-block {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 6px;
-  padding-top: 12px;
-  border-top: 1px solid #E4DED7;
-  min-width: 0;
-}
-
 .pi-detail-ordertype {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 10px;
   min-width: 0;
-}
-
-/* The Order page's timeline, drawn inside the Dates band instead of its own card. */
-.pi-detail-dates .order-timeline-bare {
-  min-width: 0;
-}
-
-.pi-detail-context-who-label {
-  flex-basis: 100%;
-  font-size: 12px;
-  color: #686D6C;
 }
 
 .pi-detail-context-head {
@@ -13465,6 +13386,13 @@ label.bank-match-row { cursor: pointer; }
 .pi-zone .pi-od-sub { text-align: left; }
 @container (max-width: 760px) { .pi-zone .pi-od-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 400px) { .pi-zone .pi-od-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Each fact once (owner, 2026-12-10): with the dates and the salesperson in the
+   summary band, Order details holds five or six facts, three to a row, and the
+   Client four (its name is the page title). */
+@container (min-width: 761px) {
+  .pi-zone .pi-od-grid[data-cells='three'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pi-zone .pi-client-body[data-count='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 
 /* Supporting details: one row of equal tiles — Order highlight, Sample,
    Client PO, Design files — wrapping on a narrow card. */
@@ -13838,6 +13766,133 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
   .pi-detail-breakdown--invoice { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; }
   .pi-detail-breakdown-figures { order: -1; }
 }
+
+/* ══ PI SUMMARY BAND (owner, 2026-12-10: "each fact once, least empty space") ══
+   PiTopCard in piDetailSections.tsx: Order, Stage, Salesperson, Confirmed,
+   Dispatch due and Grand total in one row on a wide card, three to a row from
+   620px of card width, two under that. Measured on the card, not the viewport.
+   The divider is each cell's own edge, set again in every width. */
+.pi-band { container-type: inline-size; min-width: 0; }
+.pi-band-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pi-band-cell {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px;
+  border-top: 1px solid #E4DED7;
+  border-left: 1px solid #E4DED7;
+}
+.pi-band-cell:nth-child(odd) { border-left: 0; }
+.pi-band-cell:nth-child(-n+2) { border-top: 0; }
+@container (min-width: 620px) {
+  .pi-band-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pi-band-cell:nth-child(n) { border-top: 1px solid #E4DED7; border-left: 1px solid #E4DED7; }
+  .pi-band-cell:nth-child(3n+1) { border-left: 0; }
+  .pi-band-cell:nth-child(-n+3) { border-top: 0; }
+}
+@container (min-width: 1100px) {
+  .pi-band-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1.15fr) minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 1.1fr); }
+  .pi-band-cell:nth-child(n) { border-top: 0; border-left: 1px solid #E4DED7; }
+  .pi-band-cell:first-child { border-left: 0; }
+}
+.pi-band-label {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #686D6C;
+  white-space: nowrap;
+}
+.pi-band-value {
+  min-width: 0;
+  font-family: var(--boe-font-heading);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #303536;
+  overflow-wrap: anywhere;
+}
+.pi-band-value--absent { font-size: 15px; font-weight: 600; color: #686D6C; }
+.pi-band-number { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.pi-band .pi-detail-context-number { font-size: 19px; }
+.pi-band-total { font-size: 19px; font-variant-numeric: tabular-nums; }
+.pi-band-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #686D6C;
+}
+.pi-band-lines .pi-band-hint { flex-wrap: nowrap; align-items: baseline; }
+.pi-band-lines .pi-detail-context-dot { flex-shrink: 0; margin-top: 0; transform: translateY(-1px); }
+/* Contact beside Edit client details: only the first action takes the free space. */
+.pi-section-action + .pi-section-action { margin-left: 0; }
+.pi-band-lines { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.pi-band-due { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
+.pi-band-left { font-size: 12.5px; font-weight: 600; color: #276247; white-space: nowrap; }
+.pi-band-left.is-late { color: #B42332; }
+.pi-band-bar { margin: 4px 0 0; height: 6px; }
+.pi-band-cell .pi-detail-summary-inline-action { align-self: flex-start; }
+.pi-band-missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  font-size: 12.5px;
+  color: #805B0D;
+  background: #FDF6EE;
+  border-bottom: 1px solid #E4DED7;
+}
+/* The Order page's timeline drawn inside a card of its own heading (its Dates group). */
+.order-timeline-bare { min-width: 0; }
+.pi-band + .pi-detail-dates { padding: 8px 18px 12px; border-top: 1px solid #E4DED7; }
+
+/* The newest events under the Commercial terms, beside the breakdown. */
+.pi-recent-activity { min-width: 0; }
+.pi-recent-activity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #686D6C;
+}
+.pi-recent-activity-head .pi-detail-activity-link { text-transform: none; letter-spacing: 0; }
+.pi-recent-activity-list { margin: 0; padding: 0; list-style: none; }
+.pi-recent-activity-list li {
+  display: grid;
+  grid-template-columns: 10px 150px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #303536;
+}
+.pi-recent-activity-dot { width: 8px; height: 8px; border-radius: 50%; transform: translateY(-1px); }
+.pi-recent-activity-when { font-size: 12.5px; color: #686D6C; white-space: nowrap; }
+.pi-recent-activity-what { min-width: 0; overflow-wrap: anywhere; }
+.pi-recent-activity-figures,
+.pi-recent-activity-by { color: #686D6C; font-variant-numeric: tabular-nums; }
+.pi-recent-activity-empty { font-size: 12.5px; color: #686D6C; }
+@media (max-width: 767px) {
+  .pi-recent-activity-list li { grid-template-columns: 10px minmax(0, 1fr); gap: 2px 8px; }
+  .pi-recent-activity-what { grid-column: 2; }
+}
+
+/* Add payment in the soft brand colour: Edit PI or the next steps hold the one solid button. */
+.boe-btn.pi-pay-add { background: #F8EAE4; border-color: #F1D5CB; color: #963B27; }
+.boe-btn.pi-pay-add:hover:not(:disabled) { background: #F1D5CB; }
 
 /* ══ PRODUCT LIST TABS — Product details, F&P Cost, Approvals (owner, 2026-10-30) ══
    components/orders/ProductViews.tsx and FabricFinishLineEditor.tsx, on the PI

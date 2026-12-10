@@ -47,9 +47,12 @@ import {
   PiBlockingPanel,
   PiCommercialBreakdown,
   PiTopCard,
-  TOP_CLIENT_LABEL,
   TOP_ORDER_LABEL,
-  TOP_DATES_LABEL,
+  TOP_STAGE_LABEL,
+  TOP_SALESPERSON_LABEL,
+  TOP_CONFIRMED_LABEL,
+  TOP_DUE_LABEL,
+  TOP_TOTAL_LABEL,
   PI_DETAIL_PRODUCT_COLUMNS,
   PI_DETAIL_PRODUCT_THUMBNAIL,
   PiPaymentStatusCard,
@@ -61,10 +64,6 @@ import {
   statusTone,
 } from './piDetailSections'
 import {
-  CLIENT_CONTACT_LABEL,
-  CLIENT_FACT_ABSENT,
-  CLIENT_LOCATION_LABEL,
-  CREATED_LABEL,
   PAYMENT_COLLAPSED_HINT,
   PAYMENT_PANEL_ID,
   PAYMENT_STATUS_TITLE,
@@ -78,8 +77,8 @@ import {
   buildPaymentStatusView,
   buildSubmissionContext,
   NOT_PROVIDED,
+  bandTotal,
   buildDateSummary,
-  DATE_SET_AT_SUBMISSION,
   PRODUCT_VALUE_BEFORE_DISCOUNT_LABEL,
   BREAKDOWN_FABRIC_BY_BOE,
   BREAKDOWN_FABRIC_BY_CLIENT,
@@ -95,8 +94,6 @@ import {
   STORED_COPY_NOTE,
   WORKFLOW_HEADING,
 } from './piDetailView'
-// The top card labels the PI workbook's name, not the Order's assigned salesperson (#259).
-import { WORKBOOK_SALESPERSON_LABEL as SALESPERSON_LABEL } from '@/lib/orders/orderConfirmation'
 import { orderDatesTimeline } from '@/lib/orders/orderDatesTimeline'
 import { RESERVE_ACTION_LABEL, type ReservationView } from '@/lib/orders/orderNumberReservation'
 import {
@@ -131,7 +128,6 @@ import { ADVANCE_NOT_A_PAYMENT_NOTE, buildCommercialRows, formatInr } from '@/li
 import {
   draftStatusLabel,
   draftStatusTone,
-  NUMBER_NOT_ALLOTTED,
   persistedCommercial,
   type PersistedSubmission,
 } from '@/lib/orders/draftsView'
@@ -400,18 +396,6 @@ const HELD: ReservationView = {
   canCopy: true,
 }
 
-/** The client the card fixtures describe unless a test says otherwise. */
-const KALYAN: Parameters<typeof buildClientDetails>[0] = {
-  clientName: 'Kalyan Interiors',
-  clientCity: 'Bengaluru',
-  billToName: 'Kalyan Interiors',
-  shipToName: 'Kalyan Interiors',
-  billToPhone: '+91 98450 22222',
-  shipToPhone: null,
-  billingAddress: '12 Residency Road\nBengaluru 560025',
-  shippingAddress: null,
-}
-
 type TopOver = {
   status?: string
   salesperson?: string | null
@@ -439,6 +423,8 @@ type TopOver = {
   dueDate?: string | null
   overdue?: boolean
   approvedOn?: string | null
+  total?: { value: string; detail: string | null } | null
+  now?: string
 }
 
 /** THE TOP CARD: Order | Client | Dates. */
@@ -463,8 +449,6 @@ const topHtml = (over: TopOver = {}) => {
       })}
       statusLabel={draftStatusLabel(status)}
       tone={statusTone(draftStatusTone(status))}
-      client={buildClientDetails(over.client ?? KALYAN)}
-      onOpenClient={() => {}}
       workbookName={over.workbookName === undefined ? 'Kalyan-PI-Aug.xlsx' : over.workbookName}
       canEditDetails={over.canEditDetails ?? false}
       onEditDetails={() => {}}
@@ -478,147 +462,148 @@ const topHtml = (over: TopOver = {}) => {
         confirmDate: over.confirmDate === undefined ? '2026-01-31' : over.confirmDate,
         uploadedAt: over.uploadedAt === undefined ? '2026-02-03T05:00:00Z' : over.uploadedAt,
         dueDate: over.dueDate === undefined ? '2026-03-25' : over.dueDate,
-        now: new Date('2026-02-10T05:00:00Z'),
+        now: new Date(over.now ?? '2026-02-10T05:00:00Z'),
       })}
       overdue={over.overdue ?? false}
       uploadedOn={over.uploadedAt === null ? null : '03 Feb 2026, 10:30 am'}
       approvedOn={over.approvedOn ?? null}
+      total={over.total ?? null}
     />,
   )
 }
 const contextHtml = topHtml
 
-/** One group of the top card, found by its accessible name. */
+/** One cell of the summary band, found by its accessible name. */
 const groupOf = (html: string, label: string): string => {
   const start = html.indexOf(`aria-label="${label}"`)
-  assert.notEqual(start, -1, `no ${label} group in the card`)
-  const next = html.indexOf('class="pi-detail-context-cell"', start)
+  assert.notEqual(start, -1, `no ${label} cell in the band`)
+  const next = html.indexOf('class="pi-band-cell"', start)
   return html.slice(start, next === -1 ? undefined : next)
 }
-/** The client's own part of the Client group — the client, and nothing of BOE's
- *  (BOE's side sits under a rule in the same column: salesperson, Order type). */
-const clientHtml = (over: TopOver = {}) => {
-  const group = groupOf(topHtml(over), TOP_CLIENT_LABEL)
-  const boe = group.indexOf('class="pi-detail-sales-block"')
-  return boe === -1 ? group : group.slice(0, boe)
-}
-/** BOE's side of the Client column: salesperson, submitter and Order type. */
-const salesBlockHtml = (over: TopOver = {}) => {
-  const group = groupOf(topHtml(over), TOP_CLIENT_LABEL)
-  const boe = group.indexOf('class="pi-detail-sales-block"')
-  assert.notEqual(boe, -1, 'the salesperson block is in the Client column')
-  return group.slice(boe)
-}
+
+describe('the summary band says each fact once (owner, 2026-12-10)', () => {
+  const BAND = [TOP_ORDER_LABEL, TOP_STAGE_LABEL, TOP_SALESPERSON_LABEL, TOP_CONFIRMED_LABEL, TOP_DUE_LABEL, TOP_TOTAL_LABEL]
+  test('six cells in reading order: Order number, Stage, Salesperson, Confirmed, Dispatch due, Grand total', () => {
+    const html = topHtml({ total: { value: '₹15,33,292', detail: '₹12,99,400 + GST ₹2,33,892' } })
+    assert.equal((html.match(/class="pi-band-cell"/g) ?? []).length, 6)
+    const at = BAND.map(label => html.indexOf(`aria-label="${label}"`))
+    assert.ok(at.every(i => i > 0) && at.every((v, i) => i === 0 || at[i - 1] < v), 'in this order, which is also how they wrap')
+    assert.ok(text(groupOf(html, TOP_TOTAL_LABEL)).includes('₹15,33,292'))
+    assert.ok(text(groupOf(html, TOP_TOTAL_LABEL)).includes('₹12,99,400 + GST ₹2,33,892'))
+    assert.equal((topHtml().match(/class="pi-band-cell"/g) ?? []).length, 5, 'no recorded Grand Total, no total cell')
+  })
+
+  test('the client is not in the band: the name is the page title, the facts are in the Client section', () => {
+    const t = text(topHtml())
+    for (const gone of ['Kalyan Interiors', '+91 98450 22222', 'Bengaluru', 'Residency Road']) {
+      assert.ok(!t.includes(gone), `${gone} is not repeated in the band`)
+    }
+  })
+
+  test('a held reservation is shown, copyable; with no number, "Not allotted", and the draft reference is not repeated', () => {
+    const held = topHtml()
+    assert.ok(text(groupOf(held, TOP_ORDER_LABEL)).includes('Reserved number 0521'))
+    assert.ok(held.includes('aria-label="Copy Order number 0521"'))
+    assert.ok(text(topHtml({ copied: true })).includes('Copied'))
+    const none: ReservationView = {
+      state: 'blocked', number: null, standing: 'BOE allots the Order number when this PI is approved.',
+      blockedReason: null, canCopy: false,
+    }
+    const quiet = topHtml({ reservation: none })
+    assert.ok(!buttonLabels(quiet).includes(RESERVE_ACTION_LABEL), 'a PI Draft does not reserve (20270114000000)')
+    assert.ok(text(groupOf(quiet, TOP_ORDER_LABEL)).includes('Not allotted'))
+    assert.ok(quiet.includes(`title="BOE allots the Order number when this PI is approved."`), 'the explanation is the value’s tooltip')
+    assert.ok(!text(quiet).includes('PID-00042'), 'the draft reference is the page subtitle, not repeated here')
+    assert.ok(!quiet.includes('Copy Order number'))
+  })
+
+  test('the Confirmed Order number, once there is one, stands alone', () => {
+    const none: ReservationView = { state: 'blocked', number: null, standing: 'BOE allots the Order number when this PI is approved.', blockedReason: null, canCopy: false }
+    const t = text(groupOf(topHtml({ status: 'approved', reservation: none, confirmedNumber: '0526', draftReference: 'PID-00001' }), TOP_ORDER_LABEL))
+    assert.ok(t.includes('0526'))
+    assert.ok(!t.includes('Not allotted'), '"not allotted" contradicts the number')
+  })
+
+  test('ORDER TYPE under the number: a full order is quiet; sampling first says so; a sample order is the red badge', () => {
+    assert.ok(text(groupOf(topHtml(), TOP_ORDER_LABEL)).includes('Full order'))
+    assert.ok(text(groupOf(topHtml({ sampleType: 'sampling_needed' }), TOP_ORDER_LABEL)).includes('Full order · sampling first'))
+    const sample = groupOf(topHtml({ sampleType: 'sample_order' }), TOP_ORDER_LABEL)
+    assert.ok(text(sample).includes('Sample order') && !text(sample).includes('Full order'))
+    assert.ok(sample.includes('class="order-stage-sample"'))
+  })
+
+  test('STAGE: the badge, where review stands with a dot beside its words, and the approval date once there is one', () => {
+    const stage = groupOf(topHtml(), TOP_STAGE_LABEL)
+    assert.ok(text(stage).includes('Submitted for Review'))
+    assert.ok(text(stage).includes('Awaiting management review'))
+    assert.ok(/class="pi-detail-context-dot"[^>]*aria-hidden="true"/.test(stage), 'colour is never the only channel')
+    assert.ok(text(groupOf(topHtml({ approvedOn: '05 Feb 2026, 11:00 am' }), TOP_STAGE_LABEL)).includes('Approved 05 Feb 2026, 11:00 am'))
+    assert.ok(text(groupOf(topHtml({ status: 'draft', submittedAt: null, submitterName: null }), TOP_STAGE_LABEL)).includes('Draft — not yet with management'))
+  })
+
+  test('SALESPERSON: the workbook’s name, when it was uploaded, a late upload flagged, and who submitted it', () => {
+    const cell = groupOf(topHtml({ confirmDate: '2026-01-01', uploadedAt: '2026-01-20T05:00:00Z' }), TOP_SALESPERSON_LABEL)
+    const t = text(cell)
+    assert.ok(t.includes('Dhruv Mehta'))
+    assert.ok(t.includes('Uploaded 03 Feb 2026, 10:30 am'))
+    assert.ok(t.includes('19 days after the confirm date'), 'a late upload is flagged with the delay')
+    assert.ok(t.includes(`${SUBMITTED_BY_LABEL} Nishant Soni`))
+    assert.ok(cell.includes('title="Kalyan-PI-Aug.xlsx"'), 'the workbook is named in the tooltip')
+    assert.ok(!text(groupOf(topHtml(), TOP_SALESPERSON_LABEL)).includes('days after the confirm date'), 'an upload within the week is not flagged')
+    assert.ok(text(groupOf(topHtml({ salesperson: null }), TOP_SALESPERSON_LABEL)).includes(SALESPERSON_ABSENT))
+  })
+
+  test('DATES: confirmed and due as the page words them, the countdown, Overdue, and "Set at submission" on a draft', () => {
+    const dates = buildDateSummary({ confirmed: '31 Jan 2026', due: '25 Mar 2026' })
+    const html = topHtml({ dates })
+    assert.ok(text(groupOf(html, TOP_CONFIRMED_LABEL)).includes('31 Jan 2026'))
+    const due = groupOf(html, TOP_DUE_LABEL)
+    assert.ok(text(due).includes('25 Mar 2026') && /days left/.test(text(due)))
+    assert.ok(due.includes('order-timeline-bar'), 'how far today is between upload and due')
+    assert.ok(text(groupOf(topHtml({ dates, overdue: true, now: '2026-04-01T05:00:00Z' }), TOP_DUE_LABEL)).includes('Overdue'))
+    const blank = topHtml({ dates: buildDateSummary({ confirmed: null, due: null, beforeSubmission: true }), dueDate: null })
+    assert.ok(text(groupOf(blank, TOP_CONFIRMED_LABEL)).includes('Set at submission'))
+    assert.ok(text(groupOf(blank, TOP_DUE_LABEL)).includes('Set at submission'))
+    assert.ok(!blank.includes('pi-band-left'), 'no countdown without a due date')
+  })
+
+  test('the workbook’s disagreeing dates are said once, under the band', () => {
+    const note = 'The PI workbook says the order was confirmed on 29 Jan 2026.'
+    const html = topHtml({ dateNotes: [note] })
+    assert.equal(text(html).split(note).length - 1, 1)
+    assert.ok(html.indexOf('pi-detail-dates-workbook') > html.lastIndexOf('pi-band-cell'))
+    assert.ok(!topHtml().includes('pi-detail-dates-workbook'))
+  })
+
+  test('the owner’s correction channel is in the Stage cell, or in the missing strip — never both, and never beside an edit control', () => {
+    const own = topHtml({ onRequestCorrection: () => {} })
+    assert.equal(buttonLabels(own).filter(l => l === 'Request correction').length, 1)
+    const missing = topHtml({ onRequestCorrection: () => {}, missingSummary: 'Add the client city before a payment.' })
+    assert.equal(buttonLabels(missing).filter(l => l === 'Request correction').length, 1, 'the strip holds it')
+    assert.ok(!buttonLabels(topHtml({ onRequestCorrection: () => {}, canEditDetails: true })).includes('Request correction'))
+  })
+
+  test('the dates editor is in the Dispatch due cell, only for whoever may edit', () => {
+    assert.ok(groupOf(topHtml({ canEditDetails: true }), TOP_DUE_LABEL).includes('pi-detail-dates-edit'))
+    assert.ok(!topHtml().includes('pi-detail-dates-edit'))
+  })
+
+  test('the band is CSS on the card’s own width: two, then three, then six to a row', () => {
+    const css = read(GLOBAL_CSS)
+    assert.ok(/\.pi-band \{[^}]*container-type: inline-size/.test(css))
+    assert.ok(/\.pi-band-grid \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(css))
+    assert.ok(/@container \(min-width: 620px\) \{\s*\.pi-band-grid \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/.test(css))
+    assert.ok(/@container \(min-width: 1100px\) \{\s*\.pi-band-grid \{ grid-template-columns: minmax\(0, 1\.1fr\)/.test(css))
+    assert.ok(/\.pi-band-cell \{[^}]*min-width: 0/.test(css), 'each cell may shrink')
+  })
+})
 
 describe('the context row puts the reserved number beside where review stands', () => {
-  test('one card, three groups: Order, then Client, then Dates', () => {
-    const html = contextHtml()
-    assert.ok(html.includes('class="pi-detail-top-grid"'))
-    assert.equal((html.match(/class="pi-detail-context-cell"/g) ?? []).length, 3)
-    const at = (label: string) => html.indexOf(`aria-label="${label}"`)
-    assert.ok(at(TOP_ORDER_LABEL) > 0 && at(TOP_ORDER_LABEL) < at(TOP_CLIENT_LABEL)
-      && at(TOP_CLIENT_LABEL) < at(TOP_DATES_LABEL),
-      'the reading order, which is also the order they stack in on a phone')
-    const t = text(html)
-    assert.ok(t.indexOf('Reserved number 0521') < t.indexOf('Kalyan Interiors')
-      && t.indexOf('Kalyan Interiors') < t.indexOf(SALESPERSON_LABEL))
-    assert.equal((t.match(/Kalyan Interiors/g) ?? []).length, 1, 'the client is named once, in its own group')
-  })
 
-  test('the status is shown clearly, in the Order group', () => {
-    const order = groupOf(contextHtml(), TOP_ORDER_LABEL)
-    assert.ok(text(order).includes('Submitted for Review'), 'the badge is in the Order group')
+  test('the status is shown clearly, in the Stage cell', () => {
+    const order = groupOf(contextHtml(), TOP_STAGE_LABEL)
+    assert.ok(text(order).includes('Submitted for Review'), 'the badge is in the Stage cell')
     assert.ok(text(order).includes('Awaiting management review'), 'with where review stands')
-  })
-
-  test('the number is prominent, copyable, and explained in exactly one line', () => {
-    const html = contextHtml()
-    assert.ok(html.includes('class="pi-detail-context-number"'))
-    assert.ok(text(html).includes('Reserved number 0521'),
-      'a held reservation reads "Reserved number 0521" (20270114000000)')
-    assert.ok(text(html).includes(NUMBER_NOT_ALLOTTED),
-      'and, until the Order exists, says in words that no Order number is allotted')
-    assert.ok(text(html).includes('Draft reference PID-00042'), 'beside the draft’s own reference')
-    assert.ok(html.includes('aria-label="Copy Order number 0521"'))
-    assert.equal((text(html).match(/Reserved for this PI/g) ?? []).length, 1)
-    assert.ok(text(contextHtml({ copied: true })).includes('Copied'))
-  })
-
-  test('no number: "Order number not allotted", the draft reference, and no Reserve control', () => {
-    const none: ReservationView = {
-      state: 'blocked', number: null, standing: 'BOE allots the Order number when this PI is approved.',
-      blockedReason: null, canCopy: false,
-    }
-    const quiet = contextHtml({ reservation: none })
-    assert.ok(!buttonLabels(quiet).includes(RESERVE_ACTION_LABEL), 'a PI Draft no longer reserves (20270114000000)')
-    assert.ok(text(quiet).includes(NUMBER_NOT_ALLOTTED))
-    assert.equal((text(quiet).match(/Order number not allotted/g) ?? []).length, 1, 'said once')
-    assert.ok(text(quiet).includes('Draft reference PID-00042'))
-    assert.ok(/class="pi-detail-context-number"[^>]*>PID-00042</.test(quiet),
-      'before approval the draft’s own reference leads — it is not an Order number, and the line under it says so')
-    assert.ok(!quiet.includes('Copy Order number'), 'nothing to copy')
-    assert.ok(!text(quiet).includes('Reserved number'), 'and no number is implied')
-  })
-
-  test('the Confirmed Order number, once there is one, keeps its own label', () => {
-    const t = text(contextHtml({ status: 'approved', confirmedNumber: '0521' }))
-    assert.ok(t.includes('Confirmed Order number 0521'))
-    assert.ok(!t.includes(NUMBER_NOT_ALLOTTED), 'and "not allotted" is gone once it is')
-  })
-
-  test('numbered at conversion (no reservation): once approved, the Order number stands alone — never "not allotted" beside it', () => {
-    // Acceptance review of #209, 2026-09-26: the approved PID-00001 read "Order
-    // number not allotted … BOE allots the Order number when this PI is
-    // approved" and "Confirmed Order number 0526" at once.
-    const none: ReservationView = {
-      state: 'blocked', number: null, standing: 'BOE allots the Order number when this PI is approved.',
-      blockedReason: null, canCopy: false,
-    }
-    const t = text(contextHtml({ status: 'approved', reservation: none, confirmedNumber: '0526', draftReference: 'PID-00001' }))
-    assert.ok(t.includes('Confirmed Order number 0526'))
-    assert.ok(t.includes('Draft reference PID-00001'))
-    assert.ok(!t.includes(NUMBER_NOT_ALLOTTED), '"not allotted" contradicts the number')
-    assert.ok(!t.includes('BOE allots the Order number when this PI is approved'), 'the pre-approval explanation is gone')
-  })
-
-  test('THE SALESPERSON AND ORDER TYPE are in the CENTRE column, under the client; the right column is dates only', () => {
-    const sales = salesBlockHtml()
-    const t = text(sales)
-    assert.ok(t.includes(SALESPERSON_LABEL), 'the small label says whose name this is')
-    assert.ok(t.includes('Dhruv Mehta'), 'and the name the PI itself carries is shown')
-    assert.ok(sales.includes('class="pi-detail-context-name"'), 'at the headline weight')
-    assert.ok(t.indexOf('Dhruv Mehta') < t.indexOf(SUBMITTED_BY_LABEL), 'then who submitted it')
-    assert.ok(t.indexOf(SUBMITTED_BY_LABEL) < t.indexOf('Order type'), 'then the Order type')
-    const dates = text(groupOf(contextHtml(), TOP_DATES_LABEL))
-    for (const notThere of ['Dhruv Mehta', SALESPERSON_LABEL, SUBMITTED_BY_LABEL, 'Order type', CREATED_LABEL]) {
-      assert.ok(!dates.includes(notThere), `${notThere} is not in the dates column`)
-    }
-  })
-
-  test('ORDER TYPE: a full order is quiet; sampling first says so; a sample order is the red badge', () => {
-    assert.ok(text(salesBlockHtml()).includes('Full order'))
-    assert.ok(!text(salesBlockHtml()).includes('sampling first'))
-    assert.ok(text(salesBlockHtml({ sampleType: 'sampling_needed' })).includes('Full order · sampling first'))
-    const sample = salesBlockHtml({ sampleType: 'sample_order' })
-    assert.ok(text(sample).includes('Sample order') && !text(sample).includes('Full order'))
-    assert.ok(sample.includes('class="order-stage-sample"') && sample.includes('class="order-sample-dot"'))
-  })
-
-  test('THE DATES ARE THE ORDER PAGE’S TIMELINE: confirmed, uploaded, approved, due, with the delay and the countdown', () => {
-    const dates = buildDateSummary({ confirmed: '31 Jan 2026', due: '25 Mar 2026' })
-    const html = groupOf(contextHtml({ dates, confirmDate: '2026-01-01', uploadedAt: '2026-01-20T05:00:00Z' }), TOP_DATES_LABEL)
-    assert.ok(html.includes('class="order-timeline"'))
-    const t = text(html)
-    const order = ['Confirmed', 'PI uploaded by salesperson', 'Approved by admin team', 'Due date'].map(s => t.indexOf(s))
-    assert.ok(order.every(i => i >= 0) && order.every((v, i) => i === 0 || order[i - 1] < v), 'the four stops, in order')
-    assert.ok(t.includes('31 Jan 2026') && t.includes('25 Mar 2026'), 'the confirm and due dates as the page words them')
-    assert.ok(t.includes('Awaiting'), 'an approval that has not happened is awaited')
-    assert.ok(t.includes('19 days after the confirm date'), 'a late upload is flagged with the delay')
-    assert.ok(html.includes('class="order-timeline-bar"'), 'and how far today is between upload and due')
-    assert.ok(/Uploaded \d+ days? ago/.test(t) && /days left/.test(t))
-    assert.ok(!text(groupOf(contextHtml({ dates }), TOP_DATES_LABEL)).includes('days after the confirm date'),
-      'an upload within the week is not flagged')
-    assert.ok(text(groupOf(contextHtml({ approvedOn: '05 Feb 2026, 11:00 am' }), TOP_DATES_LABEL)).includes('05 Feb 2026, 11:00 am'))
   })
 
   test('the SUBMITTER is named separately — never borrowed from the salesperson', () => {
@@ -628,13 +613,6 @@ describe('the context row puts the reserved number beside where review stands', 
     // Two different people, each printed once under their own label.
     assert.equal(t.split('Dhruv Mehta').length - 1, 1)
     assert.equal(t.split('Nishant Soni').length - 1, 1)
-  })
-
-  test('the CREATED DATE is here, where the PI is described', () => {
-    const t = text(contextHtml({ createdOn: '02 Sep 2026' }))
-    assert.ok(t.includes(`${CREATED_LABEL} 02 Sep 2026`))
-    // A record with no date at all prints no labelled hole.
-    assert.ok(!text(contextHtml({ createdOn: null })).includes(CREATED_LABEL))
   })
 
   test('a PI that named no salesperson says so quietly, and still shows the rest', () => {
@@ -661,29 +639,6 @@ describe('the context row puts the reserved number beside where review stands', 
       'the PI-level finance line was removed by 20261226000000')
   })
 
-  test('a draft says it has not been submitted, and raises no finance question', () => {
-    const t = text(contextHtml({ status: 'draft', submittedAt: null, submitterName: null }))
-    assert.ok(t.includes('Not submitted yet'))
-    assert.ok(!t.includes('Finance'), 'no finance line exists on any record')
-    assert.ok(t.includes('Draft — not yet with management'))
-  })
-
-  test('every state has its own words, and colour is never the only channel', () => {
-    const line = (status: string, extra: Partial<Parameters<typeof buildSubmissionContext>[0]> = {}) =>
-      buildSubmissionContext({
-        status, salesperson: 'D', submitterName: 'N', submittedAt: 'x', createdOn: '01 Aug 2026',
-        piApprovedLine: null, rejectedLine: null, hasOrder: false, ...extra,
-      }).lines[0]
-    assert.deepEqual(line('needs_changes'), { key: 'review', label: 'Review', text: 'Returned for changes', tone: 'amber' })
-    assert.equal(line('rejected', { rejectedLine: 'Rejected by R · 05 Aug' }).text, 'Rejected by R · 05 Aug')
-    assert.equal(line('rejected', { rejectedLine: 'Rejected by R · 05 Aug' }).tone, 'red')
-    assert.equal(line('approved', { hasOrder: true }).text, 'Approved · Order created')
-    assert.equal(line('submitted').text, 'Awaiting management review')
-    const html = contextHtml()
-    assert.ok((html.match(/class="pi-detail-context-line-label"/g) ?? []).length >= 1,
-      'each dot sits beside a word saying what it means')
-    assert.ok(/class="pi-detail-context-dot"[^>]*aria-hidden="true"/.test(html))
-  })
 })
 
 // ── 2. The PI overview ───────────────────────────────────────────────────────
@@ -708,84 +663,6 @@ const figuresHtml = (over: FiguresOver = {}) => renderToStaticMarkup(
 const summaryHtml = (over: TopOver & FiguresOver = {}) => topHtml(over) + figuresHtml(over)
 
 describe('the card headed by the client name carries the CLIENT, and nobody else', () => {
-  test('THE BOE SIDE IS GONE from under the client name', () => {
-    const t = text(clientHtml())
-    // Each of these used to sit in a four-item strip under the client's name,
-    // where three BOE facts and a date read as the client's own.
-    for (const gone of ['Salesperson', 'Salesperson contact', 'PI submitted by', 'Created date']) {
-      assert.ok(!t.includes(gone), `${gone} belongs to the context row now, not to the client`)
-    }
-    for (const retired of ['PI created by', 'Sales candidate', 'Sales Candidate', 'Assignee']) {
-      assert.ok(!t.includes(retired), `${retired} is a second word for somebody already named`)
-    }
-  })
-
-  test('the salesperson’s number is nowhere near the client’s contact line', () => {
-    // order_submissions.contact_number is the BOE-side number at workbook G22.
-    // It is the one value that must never be printed as the client's, because
-    // a reader who presses "call the client" would be dialling BOE.
-    const html = clientHtml({ client: {
-      clientName: 'Kalyan Interiors', clientCity: 'Bengaluru',
-      billToName: 'Kalyan Interiors', shipToName: null,
-      billToPhone: '+91 98450 22222', shipToPhone: null,
-      billingAddress: null, shippingAddress: null,
-    } })
-    const sections = readFileSync(
-      join(process.cwd(), 'src/app/orders/drafts/[submissionId]/piDetailSections.tsx'), 'utf8')
-    assert.ok(!sections.includes('contact_number'), 'the card never reads that column')
-    assert.ok(!sections.includes('salespersonPhone'))
-    assert.ok(text(html).includes('+91 98450 22222'), 'the number shown is the client’s own')
-  })
-
-  test('the client’s two facts sit under the name, each labelled and iconed once', () => {
-    const html = clientHtml()
-    const t = text(html)
-    for (const label of [CLIENT_CONTACT_LABEL, CLIENT_LOCATION_LABEL]) {
-      assert.equal(t.split(label).length - 1, 1, `${label} appears once`)
-    }
-    assert.ok(t.includes('+91 98450 22222'), 'the client’s contact number')
-    assert.ok(t.includes('Bengaluru'), 'and where they are')
-    assert.ok(t.indexOf('Kalyan Interiors') < t.indexOf(CLIENT_CONTACT_LABEL)
-      && t.indexOf(CLIENT_CONTACT_LABEL) < t.indexOf(CLIENT_LOCATION_LABEL), 'name, then contact, then location')
-    const strip = html.slice(html.indexOf('class="pi-detail-meta"'), html.indexOf('</dl>'))
-    assert.equal((strip.match(/aria-hidden="true"/g) ?? []).length, 2, 'two icons, both hidden')
-  })
-
-  test('a long client name wraps inside its column rather than widening the card', () => {
-    const long = 'Rivoli Hospitality and Luxury Residences Private Limited — Bandra Kurla Complex Flagship'
-    const t = text(clientHtml({ client: { ...KALYAN, clientName: long } }))
-    assert.ok(t.includes(long), 'printed whole')
-    const css = pageCss()
-    assert.ok(/\.pi-detail-context-cell \{[^}]*min-width: 0/.test(css), 'each group may shrink')
-    assert.ok(/\.pi-detail-top-grid \{[^}]*grid-template-columns: minmax\(0, 1fr\)/.test(css))
-  })
-
-  test('a number that cannot be dialled is still shown, as the text it is', () => {
-    const t = text(clientHtml({ client: {
-      clientName: 'Kalyan Interiors', clientCity: 'Bengaluru',
-      billToName: null, shipToName: null,
-      billToPhone: 'ext 4102', shipToPhone: null,
-      billingAddress: null, shippingAddress: null,
-    } }))
-    assert.ok(t.includes('ext 4102'), 'what the document said beats being told there is nothing')
-  })
-
-  test('an empty contact or location is a quiet absence, not a fault', () => {
-    const t = text(clientHtml({ client: {
-      clientName: 'Kalyan Interiors', clientCity: null,
-      billToName: null, shipToName: null, billToPhone: null, shipToPhone: null,
-      billingAddress: null, shippingAddress: null,
-    } }))
-    assert.equal(t.split(CLIENT_FACT_ABSENT).length - 1, 2, 'both say it the same quiet way')
-    assert.ok(!t.includes('Contact not provided'))
-    assert.ok(!t.includes('Location not provided'))
-  })
-
-  test('the workbook is named quietly, and a record with none shows no block', () => {
-    assert.ok(text(clientHtml()).includes('Kalyan-PI-Aug.xlsx'))
-    assert.ok(!topHtml({ workbookName: null }).includes('pi-detail-overview-file'),
-      'a labelled hole is worse than the absence')
-  })
 
   test('there is no payment in the top or commercial card — payment has its own card', () => {
     const html = summaryHtml()
@@ -913,40 +790,6 @@ describe('the overview repeats two commercial figures, and only two', () => {
 })
 
 describe('the card names the client, and holds the ADDRESSES behind that name', () => {
-  test('the name once, the contact and city shown, the addresses still in the dialog', () => {
-    const html = text(summaryHtml())
-    assert.equal((html.match(/Kalyan Interiors/g) ?? []).length, 1,
-      'bill-to and ship-to are the same party here, and the name is printed once')
-    assert.ok(!html.includes('Bill to') && !html.includes('Ship to'))
-    assert.ok(!html.includes('12 Residency Road'), 'the address is not in the card')
-    assert.ok(html.includes('98450'), 'but the client’s own number now is')
-    assert.ok(!summaryHtml().includes('href="tel:'),
-      'as TEXT — the dialog behind the name is the one place a number is offered to press')
-  })
-
-  test('the name is a control, and still reads as the name', () => {
-    const html = summaryHtml()
-    assert.ok(html.includes('pi-detail-summary-client'), 'a button carries Enter, Space and focus')
-    assert.ok(html.includes('aria-haspopup="dialog"'), 'and says what it opens')
-    assert.ok(html.includes('pi-detail-summary-client-more'), 'with an affordance beside it')
-    const css = pageCss()
-    assert.ok(/\.pi-detail-summary-client \{[^}]*background: none/.test(css))
-    assert.ok(/\.pi-detail-summary-client \{[^}]*border: none/.test(css))
-    assert.ok(/\.pi-detail-summary-client:focus-visible \{[^}]*outline/.test(css),
-      'but it is still visibly focusable')
-  })
-
-  test('a client that gave nothing but a name still shows the name', () => {
-    const html = text(topHtml({ client: {
-      clientName: 'Kalyan Interiors', clientCity: null, billToName: null, shipToName: null,
-      billToPhone: null, shipToPhone: null,
-      billingAddress: null, shippingAddress: null,
-    } }))
-    assert.ok(html.includes('Kalyan Interiors'))
-    assert.ok(!html.includes('Contact not provided'))
-    assert.ok(!html.includes('Location not provided'))
-    assert.equal((html.match(/Not set/g) ?? []).length, 1)
-  })
 
   test('a number too short to dial is not offered as a link', () => {
     assert.equal(telLink('12345'), null)
@@ -1564,32 +1407,6 @@ describe('the overview states the two dates it has, large, and pauses the one it
     assert.ok(html.includes('31 Jan 2026'))
   })
 
-  test('the dates band holds the four timeline stops and nothing else', () => {
-    const html = topHtml()
-    const band = html.slice(html.indexOf('class="pi-detail-dates"'))
-    const labels = [...band.matchAll(/class="order-timeline-label">([^<]+)</g)].map(m => m[1])
-    assert.deepEqual(labels, ['Confirmed', 'PI uploaded by salesperson', 'Approved by admin team', 'Due date'])
-    const t = text(html)
-    assert.ok(!t.includes('Dispatch'))
-    assert.ok(!t.includes('weeks from date of confirmation'))
-  })
-
-  test('an absent due date renders “Not set”, never a date derived from prose', () => {
-    const dates = buildDateSummary({ confirmed: '31 Jan 2026' })
-    assert.deepEqual(dates.map(d => d.key), ['confirmed', 'due'])
-    assert.equal(dates[1].value, null)
-
-    const html = text(topHtml({
-      dates: buildDateSummary({
-        confirmed: '31 Jan 2026', commitment: '6 weeks from date of confirmation',
-      }),
-    }))
-    assert.ok(html.includes('Due date'))
-    assert.ok(html.includes('Not set'))
-    assert.ok(html.includes('Commitment: 6 weeks from date of confirmation'))
-    assert.ok(!/Due date\s*6 weeks/.test(html), 'the prose never occupies the date slot')
-  })
-
   test('a stored due date renders as a date, and drops the commitment line', () => {
     const html = text(topHtml({
       dates: buildDateSummary({
@@ -1606,19 +1423,6 @@ describe('the overview states the two dates it has, large, and pauses the one it
     const html = text(topHtml({ confirmed: null }))
     assert.ok(html.includes('Confirmed'))
     assert.ok(!html.includes('—'))
-  })
-
-  test('BEFORE SUBMISSION a blank date is "Set at submission" — neutral, never a warning', () => {
-    const dates = buildDateSummary({ confirmed: null, due: null, beforeSubmission: true })
-    assert.deepEqual(dates.map(d => d.absent), [DATE_SET_AT_SUBMISSION, DATE_SET_AT_SUBMISSION])
-    assert.ok(dates.every(d => d.pending))
-    const html = topHtml({ status: 'draft', dates })
-    const datesGroup = text(groupOf(html, TOP_DATES_LABEL))
-    assert.equal((datesGroup.match(/Set at submission/g) ?? []).length, 2, 'the confirm and due stops')
-    assert.ok(!html.includes('pi-detail-date-absent'), 'not the warm "missing" treatment')
-    const t = text(html)
-    assert.ok(!t.includes('Not provided') && !t.includes('Not set'))
-    assert.ok(!/Needed|required|warning/i.test(datesGroup))
   })
 
   test('once submitted, a date the record lacks is said as before', () => {
@@ -1996,6 +1800,13 @@ describe('the commercial breakdown is nine lines of arithmetic that end at the G
     assert.equal(drawn[8].value, 'Not recorded')
     assert.notEqual(drawn[3].value, formatInr(0))
     assert.notEqual(drawn[8].value, formatInr(0))
+  })
+
+  test('the band’s Grand total is the breakdown’s own row, with its parts; none recorded, no figure', () => {
+    const total = bandTotal(view)
+    const row = (k: string) => view.rows.find(r => r.key === k)!.value
+    assert.deepEqual(total, { value: row('grandTotal'), detail: `${row('beforeGst')} + GST ${row('gst')}` })
+    assert.equal(bandTotal(buildBreakdownView(rows.filter(r => r.key !== 'grandTotal'))), null)
   })
 
   test('a row the builder did not supply at all is still drawn, as “Not recorded”', () => {
@@ -3270,17 +3081,6 @@ describe('the breakdown is the foot of the Products card, as an invoice draws it
 describe('the layout is CSS, at real breakpoints', () => {
   const css = pageCss()
 
-  test('the top card is one column, then three from a wide card, measured on the card itself', () => {
-    assert.ok(/\.pi-detail-top \{[^}]*container-type: inline-size/.test(css))
-    assert.ok(/\.pi-detail-top-grid \{[^}]*grid-template-columns: minmax\(0, 1fr\)/.test(css))
-    assert.ok(/@container \(min-width: 820px\) \{\s*\.pi-detail-top-grid \{\s*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\) minmax\(0, 1\.15fr\)/.test(css))
-    // The divider is each later group's own edge: a rule on top while stacked,
-    // on its left side by side — never both.
-    assert.ok(/\.pi-detail-context-cell \+ \.pi-detail-context-cell \{[^}]*border-top: 1px solid/.test(css))
-    assert.ok(/@container \(min-width: 820px\)[\s\S]*?\.pi-detail-context-cell \+ \.pi-detail-context-cell \{\s*border-top: none;\s*border-left: 1px solid/.test(css))
-    assert.ok(!/^\.pi-detail-overview \{/m.test(css), 'the retired two-column overview left no rule behind')
-  })
-
   test('the commercial figures sit two by two in their column, measured on the column itself', () => {
     assert.ok(/\.pi-detail-figures \{[^}]*container-type: inline-size/.test(css))
     assert.ok(/\.pi-detail-figures-grid \{[^}]*grid-template-columns: minmax\(0, 1fr\)/.test(css))
@@ -4044,52 +3844,8 @@ describe('the redesign added no route, no query, no RPC and no permission', () =
 // perform.
 
 describe('each edit control sits beside what it edits', () => {
-  /**
-   * The markup between two named regions. Boundaries are given EXPLICITLY: the
-   * card's regions appear in a known order, so naming both ends is both simpler
-   * and correct.
-   */
-  const region = (html: string, from: string, to: string): string => {
-    const start = html.indexOf(`class="${from}"`)
-    assert.notEqual(start, -1, `no .${from} in the card`)
-    const end = html.indexOf(to, start)
-    assert.notEqual(end, -1, `no .${to} after .${from}`)
-    return html.slice(start, end)
-  }
-
-  const editable = { canEditDetails: true, canEditBilling: true }
-
-  test('the client editor is reachable from the customer area', () => {
-    const html = summaryHtml(editable)
-    const party = region(html, 'pi-detail-summary-party', 'pi-detail-meta')
-    assert.match(party, /aria-label="Edit customer details"/,
-      'the control beside the name must open the client editor')
-    assert.ok(!/pi-detail-summary-client"[^>]*>[\s\S]{0,400}?aria-label="Edit customer details"[\s\S]{0,80}?<\/button>\s*<\/button>/.test(html),
-      'the edit control must not be nested inside the name button')
-  })
-
   test('the client editor is NOT reachable without permission', () => {
     assert.ok(!summaryHtml({ canEditDetails: false }).includes('aria-label="Edit customer details"'))
-  })
-
-  test('the owner’s correction channel takes the same slot, and never both', () => {
-    const html = summaryHtml({ canEditDetails: false, onRequestCorrection: () => {} })
-    const party = region(html, 'pi-detail-summary-party', 'pi-detail-meta')
-    assert.match(party, /Request correction/)
-    assert.ok(!party.includes('aria-label="Edit customer details"'))
-
-    const both = region(summaryHtml({ ...editable, onRequestCorrection: () => {} }),
-                        'pi-detail-summary-party', 'pi-detail-meta')
-    assert.match(both, /aria-label="Edit customer details"/)
-    assert.ok(!both.includes('Request correction'))
-  })
-
-  test('the dates editor is inside the dates band, not in the figures column', () => {
-    const html = summaryHtml(editable)
-    const band = region(html, 'pi-detail-dates', '</section></section>')
-    assert.match(band, /aria-label="Edit dates and terms"/)
-    const figures = html.slice(html.indexOf('class="pi-detail-figures"'))
-    assert.ok(!figures.includes('Dates and terms') && !figures.includes('Edit dates and terms'))
   })
 
   test('the dates band has no control where there is nothing to press', () => {
@@ -4102,11 +3858,6 @@ describe('each edit control sits beside what it edits', () => {
     assert.match(html, /aria-label="Edit dates and terms"/, 'the two authorities are separate')
   })
 
-  test('exactly two edit controls here, and none for billing', () => {
-    const html = summaryHtml({ ...editable, onRequestCorrection: () => {} })
-    assert.equal((html.match(/pi-detail-summary-inline-action/g) ?? []).length, 2, 'customer and dates')
-    assert.equal((html.match(/pi-detail-summary-billing-action/g) ?? []).length, 0, 'billing percentage moved to Internal order details')
-  })
 })
 
 describe('the three dialogs stay separate', () => {
