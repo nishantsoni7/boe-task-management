@@ -32,7 +32,7 @@ so the code works either way (unverified whether applied; check `\d notification
 
 Pages above (all render `src/components/notifications/NotificationsView.tsx` with a `category` prop and a module `Layout`).
 API (`src/app/api/notifications/`): `GET /api/notifications?category=&limit=&count=1` (list or unread count), `DELETE /api/notifications` (delete all in category),
-`DELETE /api/notifications/[id]`, `POST /api/notifications/mark-read` (body: exactly one of `id`, `ids`, `taskId`, `entityId`, `all`+`category`),
+`DELETE /api/notifications/[id]`, `POST /api/notifications/mark-read` (body: exactly one of `id`, `ids`, `taskId`, `entityId`, `all`+`category`; since 2026-12-10 `entityId` ignores the category and marks every unread row of the caller about that record, because the routine Order-update types are in no inbox category and the old category path never cleared the Confirmed Orders "New update" mark),
 `POST /api/notifications/delete-selected` (max `MAX_IDS` ids). Writers: `POST /api/notify-status-update`, `/api/finance/notify`, `/api/orders/[id]/notify`,
 `/api/orders/submissions/notify`, `/api/samples/notify`, `/api/assets/notify` (+ `/api/assets/warranty-sweep`), `/api/objections*`,
 `/api/cancel-task`, `/api/restore-task`, `/api/tasks/[id]/notify-assignment` (now writes nothing), plus SECURITY DEFINER RPCs/triggers in migrations (task review,

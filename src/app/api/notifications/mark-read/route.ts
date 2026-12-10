@@ -109,7 +109,18 @@ export async function POST(req: NextRequest) {
 
   const update = { is_read: true, read_at: new Date().toISOString() }
   let query = supabase.from('notifications').update(update).eq('user_id', user.id)
-  if (all || taskId != null || entityId != null) {
+  if (entityId != null) {
+    // ── entityId: every unread notification about ONE non-task record ──
+    //
+    // Opening a Confirmed Order marks that reader's rows about it read —
+    // including ones older than the browser's page window. It is NOT run through
+    // a category: the routine Order-update types that feed the Confirmed Orders
+    // "New update" mark are in no inbox category (the major-only inbox hides
+    // them), and the old path, defaulting to 'task', matched none of them, so
+    // the mark never cleared (owner, 2026-12-10). Every condition sits on top of
+    // `user_id = caller`, so only the caller's own rows can flip.
+    query = query.eq('entity_id', entityId as string).eq('is_read', false)
+  } else if (all || taskId != null) {
     const categoryResult = resolveNotificationCategory(category)
     if (!categoryResult.ok) {
       return NextResponse.json({ error: categoryResult.error }, { status: 400 })
@@ -130,7 +141,6 @@ export async function POST(req: NextRequest) {
         userId: user.id,
         unreadOnly: true,
         taskId: taskId != null ? taskId as string : null,
-        entityId: entityId != null ? entityId as string : null,
       })
       if (visible.error) {
         console.error('[notifications/mark-read] visible set failed:', visible.error.message)
@@ -165,20 +175,6 @@ export async function POST(req: NextRequest) {
     // filters, never a replacement for them, so it cannot reach a row the feed
     // does not show.
     if (taskId != null) query = query.eq('task_id', taskId as string)
-    // ── entityId: every notification about ONE non-task record ──
-    //
-    // The same argument `taskId` makes, for the modules whose rows point at a
-    // record through `entity_id` rather than `task_id`. Opening a Confirmed
-    // Order marks that reader's updates for THAT Order read — including the
-    // ones older than the browser's page window, which an id list would
-    // silently leave unread and the badge wrong about.
-    //
-    // PER USER, INHERENTLY. Every condition here is on top of the
-    // `user_id = caller` above, so this can only ever flip the caller's own
-    // rows. Another recipient's unread state for the same Order is a different
-    // row and is not touched — which is the whole reason unread lives in
-    // `notifications` and not in a column on `orders`.
-    if (entityId != null) query = query.eq('entity_id', entityId as string)
   } else if (idList) {
     // Scoped to the caller by the `.eq('user_id', …)` above, so an id belonging
     // to somebody else simply matches nothing.
