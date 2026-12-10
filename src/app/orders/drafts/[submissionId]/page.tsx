@@ -246,6 +246,7 @@ import {
   latestSubmissionReply,
   type ActivityEntry,
   type PersistedActivity,
+  lastSubmitterId,
 } from '@/lib/orders/submissionActivity'
 import {
   ADVANCE_REJECTED_INSTRUCTION,
@@ -356,6 +357,9 @@ type Draft = {
   /** Who submitted it, and who rejected it. Null when the record has not
    *  reached that state, or when the name could not be resolved. */
   submitterName: string | null
+  /** Who pressed Submit last (the history's newest 'submitted' actor), for the
+   *  "Submitted by" line only. Falls back to submitterName. */
+  lastSubmitterName: string | null
   rejectedByName: string | null
   /** Who proposed the advance exception, and who settled it. Resolved in the
    *  SAME users read as every other name on this page. */
@@ -933,6 +937,7 @@ function PiDraftDetailPageInner() {
         activity: describeActivityEntries(history, namesById, formatSavedAt),
         resubmission: changesSinceReturn(history),
         submitterName: row.submitted_by ? namesById.get(row.submitted_by) ?? null : null,
+        lastSubmitterName: namesById.get(lastSubmitterId(history) ?? row.submitted_by ?? '') ?? null,
         rejectedByName: row.rejected_by ? namesById.get(row.rejected_by) ?? null : null,
         advanceRequesterName: row.advance_exception_requested_by
           ? namesById.get(row.advance_exception_requested_by) ?? null : null,
@@ -1351,7 +1356,11 @@ function PiDraftDetailPageInner() {
     // are saved, while it is still editable — so a submitted PI always names
     // its salesperson and management is not asked for one.
     const send = async () => {
-      const named = await nameSubmitterAsSalesperson(supabase, submissionId, salesDetails, viewerId)
+      // An admin submitting somebody else's PI (owner, 2026-12-10) names the
+      // PI's owner, never themself: the order stays the salesperson's.
+      const own = !draftRow || draftRow.created_by === viewerId || draftRow.submitted_by === viewerId
+      const salespersonIfNone = own ? viewerId : (draftRow.created_by ?? viewerId)
+      const named = await nameSubmitterAsSalesperson(supabase, submissionId, salesDetails, salespersonIfNone)
       if (named.error) return { data: null, error: named.error }
       return supporting.send({ note, terms, acknowledgedMissing })
     }
@@ -1948,6 +1957,7 @@ function PiDraftDetailPageInner() {
     viewerId,
     canCreate,
     canApproveSubmission: canReview,
+    canEditSubmission,
   })
 
   const submittedAt = submission.submitted_at ? formatSavedAt(submission.submitted_at) : null
@@ -2125,7 +2135,7 @@ function PiDraftDetailPageInner() {
     actions,
     hasBlockingIssues: draft.blocking.length > 0,
     submittedAt,
-    submitterName: draft.submitterName,
+    submitterName: draft.lastSubmitterName ?? draft.submitterName,
     rejectedAt,
     rejectedByName: draft.rejectedByName,
   })
@@ -2154,7 +2164,7 @@ function PiDraftDetailPageInner() {
   const submissionContext = buildSubmissionContext({
     status: submission.status,
     salesperson: documentAuthor,
-    submitterName: draft.submitterName,
+    submitterName: draft.lastSubmitterName ?? draft.submitterName,
     submittedAt,
     createdOn: omitDash(headerValue('created')) ?? formatDateOnly(submission.created_at),
     piApprovedLine: piApprovedText,

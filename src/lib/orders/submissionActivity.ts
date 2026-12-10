@@ -53,6 +53,20 @@ export type PersistedActivity = {
  * read at all, so they cannot be rendered by accident, and `metadata` is read
  * only so the curated advance figures can be built from two named keys of it.
  */
+/**
+ * WHO PRESSED SUBMIT LAST: the actor of the newest 'submitted' event. Not
+ * order_submissions.submitted_by, which is fixed at upload and names the PI's
+ * owner; an admin may submit somebody else's PI (owner, 2026-12-10), and
+ * "Submitted by" must then name the admin while the PI stays the salesperson's.
+ */
+export function lastSubmitterId(history: readonly PersistedActivity[]): string | null {
+  let latest: PersistedActivity | null = null
+  for (const e of history) {
+    if (e.action === 'submitted' && e.actor_id && (!latest || e.created_at > latest.created_at)) latest = e
+  }
+  return latest?.actor_id ?? null
+}
+
 export const PI_ACTIVITY_COLUMNS =
   ['id', 'action', 'actor_id', 'note', 'created_at', 'metadata'].join(', ')
 

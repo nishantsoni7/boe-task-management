@@ -1283,7 +1283,7 @@ describe('the page identity is a strip, not a card that repeats the title', () =
       'no second word for the same person')
     assert.ok(page.includes('salesperson: documentAuthor,'),
       'the salesperson is whoever the PI document itself named')
-    assert.ok(page.includes('submitterName: draft.submitterName,'))
+    assert.ok(page.includes('submitterName: draft.lastSubmitterName ?? draft.submitterName,'))
     assert.ok(page.includes('context={submissionContext}'))
     assert.ok(page.includes('workbookName={workbookName}'),
       'and the workbook stays in the card rather than being dropped')
@@ -1809,7 +1809,7 @@ describe('the submitter and the submission time are shown', () => {
     assert.ok(!source.includes('describeSubmissionBanner'))
     assert.ok(read(DETAIL_VIEW).includes("function actorLine("))
     assert.ok(read(DETAIL_SECTIONS).includes('{panel.meta}'))
-    for (const id of ['submitterName: draft.submitterName', 'rejectedByName: draft.rejectedByName']) {
+    for (const id of ['submitterName: draft.lastSubmitterName ?? draft.submitterName', 'rejectedByName: draft.rejectedByName']) {
       assert.ok(source.includes(id), `${id} still reaches the panel`)
     }
   })
@@ -2006,7 +2006,7 @@ describe('the resubmission reply reaches the database and the trail', () => {
     // Since 2026-10-30 it is preceded, when Sales chose nobody, by naming the
     // person submitting as the salesperson — a separate field write.)
     assert.ok(source.includes('return supporting.send({ note, terms, acknowledgedMissing })'))
-    assert.ok(source.includes('nameSubmitterAsSalesperson(supabase, submissionId, salesDetails, viewerId)'))
+    assert.ok(source.includes('nameSubmitterAsSalesperson(supabase, submissionId, salesDetails, salespersonIfNone)'))
     assert.ok(supportingSource.includes("await supabase.rpc('submit_pi_for_review_with_documents', {"))
     assert.ok(supportingSource.includes('p_note: input.note,'))
     assert.ok(supportingSource.includes('p_reason: input.terms.reason,'))
