@@ -51,7 +51,7 @@ describe('the page: the facts line, then ONE card', () => {
   })
 })
 
-describe('the facts line: plain text, not cells', () => {
+describe('the facts line: one chip per fact', () => {
   const gates = orderBarGates({
     advance: null, dueDate: '10 Jan 2027', daysToDue: 47,
   } as Parameters<typeof orderBarGates>[0])
@@ -77,13 +77,14 @@ describe('the facts line: plain text, not cells', () => {
     assert.ok(old.includes('style="background:'))
   })
 
-  test('CSS: the line has no background, border or card of its own', () => {
+  test('CSS: the line has no box of its own; each fact is a chip of one height, tinted only when green or red', () => {
     const rule = block.match(/\n\.order-stages--bar \{([^}]*)\}/)
     assert.ok(rule)
     assert.ok(/background: transparent; border: 0; border-radius: 0/.test(rule[1]))
     const cell = block.match(/\n\.order-stages--bar > \.order-stage \{([^}]*)\}/)
     assert.ok(cell)
-    assert.ok(/background: transparent; border: 0; border-radius: 0/.test(cell[1]))
+    assert.ok(/min-height: 32px; padding: 0 12px; background: #fff; border: 1px solid #E4DED7; border-radius: 999px/.test(cell[1]))
+    assert.match(block, /\.order-stages--bar > \.order-stage:has\(\.order-bar-chip--green\) \{ background: #E8F2EC;/)
     assert.match(block, /\.order-bar-chip \{ display: inline; min-height: 0; padding: 0; border-radius: 0; background: transparent;/)
   })
 })
@@ -127,13 +128,16 @@ describe('the card\'s styles', () => {
     assert.equal(/overflow/.test(rule[1]), false)
   })
 
-  test('the notices are quiet rows: no tint, no frame, no thick left edge, a dot for the tone', () => {
+  test('the notices are tinted strips per tone: no frame, no thick left edge, the icon in a white circle', () => {
     const rule = block.match(/\.order-top \.order-notice \{([^}]*)\}/)
     assert.ok(rule)
-    assert.ok(/background: transparent; border: 0; border-radius: 0/.test(rule[1]))
+    assert.ok(/background: #FAF0DA; border: 0; border-radius: 0/.test(rule[1]))
     assert.equal(/border-left/.test(rule[1]), false)
-    assert.match(block, /\.order-top \.order-notice-icon svg \{ display: none; \}/)
-    assert.match(block, /\.order-top \.order-notice-icon \{[^}]*border-radius: 50%;/)
+    assert.match(block, /\.order-top \.order-notice--blue \{ background: #EAF0F8; \}/)
+    assert.match(block, /\.order-top \.order-notice--red \{ background: #FBE9EC; \}/)
+    assert.match(block, /\.order-top \.order-notice-icon svg \{ display: block; \}/)
+    assert.match(block, /\.order-top \.order-notice-icon \{[^}]*border-radius: 50%; background: #fff;/)
+    assert.match(block, /\.order-top \.order-notice-actions \.boe-btn \{[^}]*border: 1px solid #CFC8BF;[^}]*background: #fff;/)
   })
 
   test('the strip cells, the footer and the Needs-your-action block have no box: bands ruled by horizontal lines, the four columns by light vertical ones', () => {
