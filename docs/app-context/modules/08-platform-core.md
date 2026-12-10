@@ -419,6 +419,11 @@ View As (`src/lib/viewAs.ts`, `src/contexts/ViewAsContext.tsx`, `src/hooks/queri
   The open list grows toward the roomier side (`flip` in the widget). A drag does not open the list: pointer capture starts after 6 px and the click that ends
   a drag is swallowed. Lint trap: `react-hooks/set-state-in-effect` is on, so no setState in an effect body (`useSyncExternalStore` for the phone width, a
   ResizeObserver callback for the clamp). Pinned in `impersonation.test.ts`.
+  FAST LIST (owner, 2026-12-10: the member list was very slow to appear): the list the admin last loaded is kept for the tab (`boeLoginAsMembers` in
+  sessionStorage, tied to that admin id, cleared on sign-out; `readMembersCache`, `writeMembersCache` in `impersonation.ts`) and shown at once, then refreshed by one
+  server read per page, started on hover or focus of the button (never on page load, the load-on-click rule) or on opening. `/api/impersonation/members` reads
+  the list beside `requireAdmin` (Promise.all) and sends nothing until the check passes; no bearer token = 401 before any read. Search uses one
+  lower-cased string per member (`memberSearchText`) and `useDeferredValue`. Pinned in `impersonation.test.ts`.
   ON A PHONE (owner, 2026-11-04, PR #610 squash-merged as d3c61d98, deployed): below 768px the round button is a slim tab (24px) flush with the right edge,
   because it covered search boxes and rows (Confirmed Orders). Position and trigger shape are CSS (`.boe-viewas`,
   `.boe-viewas-trigger` in globals.css), not inline styles, so the phone rule can win. While acting as a member the

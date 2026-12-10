@@ -96,6 +96,45 @@ export function writeStash(stash: ImpersonationStash | null): void {
   }
 }
 
+// THE MEMBER LIST, KEPT FOR THIS TAB (owner, 2026-12-10: the list took too long to appear, and every
+// swap reloads the page, so it was fetched again on each open). Shown at once, then refreshed quietly.
+// sessionStorage: gone when the tab closes. Tied to the admin who loaded it, so nobody else reads it.
+export const IMPERSONATION_MEMBERS_KEY = 'boeLoginAsMembers'
+
+export function parseMembersCache(raw: string | null, adminId: string): ImpersonationMember[] | null {
+  if (!raw) return null
+  try {
+    const v = JSON.parse(raw) as { adminId?: unknown; members?: unknown } | null
+    if (!v || v.adminId !== adminId || !Array.isArray(v.members)) return null
+    return v.members as ImpersonationMember[]
+  } catch {
+    return null
+  }
+}
+
+export function readMembersCache(adminId: string): ImpersonationMember[] | null {
+  try {
+    return parseMembersCache(window.sessionStorage.getItem(IMPERSONATION_MEMBERS_KEY), adminId)
+  } catch {
+    return null
+  }
+}
+
+export function writeMembersCache(adminId: string, members: ImpersonationMember[] | null): void {
+  try {
+    if (members) window.sessionStorage.setItem(IMPERSONATION_MEMBERS_KEY, JSON.stringify({ adminId, members }))
+    else window.sessionStorage.removeItem(IMPERSONATION_MEMBERS_KEY)
+  } catch {
+    // Storage blocked: the list still loads, just not instantly on the next page.
+  }
+}
+
+/** One lower-cased string per member, built once, so a keystroke is a single includes() per row. */
+export function memberSearchText(m: ImpersonationMember): string {
+  return [m.full_name, m.email, m.team, m.position, m.designation_level, m.employee_code, m.role]
+    .map(v => (v ?? '').toLowerCase()).join('\n')
+}
+
 // WHERE THE FLOATING BUTTON IS PARKED (owner, 2026-11-25: it sat on top of page content).
 // Pixels from the window's right and bottom edges, so a resize keeps it near the same edge.
 // A per-browser convenience only: nothing here is a credential, and nothing needs it.
