@@ -1,7 +1,7 @@
 'use client'
 
 import {
-  useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore,
+  useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore,
   type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { usePathname } from 'next/navigation'
@@ -14,8 +14,11 @@ import { initials } from '@/lib/ui'
 import {
   IMPERSONATION_STASH_KEY,
   clampPosition,
+  memberSearchText,
+  readMembersCache,
   readPosition,
   readStash,
+  writeMembersCache,
   writePosition,
   writeStash,
   type FloatPosition,
@@ -113,7 +116,8 @@ export default function LoginAsMemberWidget() {
       } else {
         setStash(s)
       }
-      if (!session) { setIsAdmin(false); return }
+      // Signed out: the kept member list must not wait in this tab for whoever signs in next.
+      if (!session) { writeMembersCache('', null); setIsAdmin(false); return }
       if (s && session.user.id === s.target.id) { setIsAdmin(false); return }
       const userId = session.user.id
       let entry = roleRead.current
@@ -219,20 +223,39 @@ export default function LoginAsMemberWidget() {
     if (justDragged.current) { e.preventDefault(); e.stopPropagation() }
   }
 
-  const loadMembers = useCallback(async () => {
-    setError('')
-    // While impersonating, the live session is the member's; the list needs the admin's.
-    const token = stash ? await freshAdminToken(stash) : (await supabase.auth.getSession()).data.session?.access_token
-    if (!token) { setError('Your admin session has expired. Return to your admin account.'); return }
-    const res = await fetch('/api/impersonation/members', { headers: { Authorization: `Bearer ${token}` } })
-    if (!res.ok) { setError('Could not load members.'); return }
-    const json = await res.json() as { members: ImpersonationMember[] }
-    setMembers(json.members)
+  // One server read per page, started by hovering the button or by opening it, whichever comes first.
+  // The list kept for this tab shows at once meanwhile (owner, 2026-12-10: it was too slow to appear).
+  const loading = useRef<Promise<boolean> | null>(null)
+  const loadMembers = useCallback(() => {
+    loading.current ??= (async () => {
+      setError('')
+      // While impersonating, the live session is the member's; the list needs the admin's.
+      const session = stash ? null : (await supabase.auth.getSession()).data.session
+      const adminId = stash ? stash.admin.id : session?.user.id
+      if (adminId) {
+        const kept = readMembersCache(adminId)
+        if (kept) setMembers(m => m ?? kept)
+      }
+      const token = stash ? await freshAdminToken(stash) : session?.access_token
+      if (!token || !adminId) { setError('Your admin session has expired. Return to your admin account.'); return false }
+      const res = await fetch('/api/impersonation/members', { headers: { Authorization: `Bearer ${token}` } })
+      if (!res.ok) { setError('Could not load members.'); return false }
+      const json = await res.json() as { members: ImpersonationMember[] }
+      setMembers(json.members)
+      writeMembersCache(adminId, json.members)
+      return true
+    })().catch(() => { setError('Could not load members.'); return false })
+      // A failed read is not remembered, so the next open asks again.
+      .then(ok => { if (!ok) loading.current = null; return ok })
+    return loading.current
   }, [supabase, stash])
+
+  // Hovering the button starts the read, so the list is usually there by the click. Never on page load.
+  const warm = () => { if (!open) void loadMembers() }
 
   const toggle = () => {
     if (!open) {
-      if (members === null) void loadMembers()
+      void loadMembers()
       setTimeout(() => searchRef.current?.focus(), 30)
       const r = boxRef.current?.getBoundingClientRect()
       if (r) {
@@ -341,14 +364,14 @@ export default function LoginAsMemberWidget() {
     }
   }
 
+  const searchable = useMemo(() => (members ?? []).map(m => ({ m, text: memberSearchText(m) })), [members])
+  // The box shows each keystroke at once; the list catches up a moment later instead of holding the typing back.
+  const deferredQuery = useDeferredValue(query)
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    const list = members ?? []
-    if (!q) return list
-    return list.filter(m =>
-      [m.full_name, m.email, m.team, m.position, m.designation_level, m.employee_code, m.role]
-        .some(v => (v ?? '').toLowerCase().includes(q)))
-  }, [members, query])
+    const q = deferredQuery.trim().toLowerCase()
+    if (!q) return members ?? []
+    return searchable.filter(r => r.text.includes(q)).map(r => r.m)
+  }, [members, searchable, deferredQuery])
 
   if (PUBLIC_PATHS.some(p => pathname === p || pathname.startsWith(`${p}/`))) return null
   if (!impersonating && !isAdmin) return null
@@ -479,7 +502,7 @@ export default function LoginAsMemberWidget() {
       {/* touch-action none: a finger that drags one of these buttons moves it instead of scrolling the page. */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end', touchAction: 'none' }}>
         {impersonating && stash && (
-          <button type="button" onClick={toggle}
+          <button type="button" onClick={toggle} onPointerEnter={warm} onFocus={warm}
             style={{
               display: 'flex', alignItems: 'center', gap: 8, maxWidth: 'calc(100vw - 96px)',
               padding: '8px 12px', borderRadius: 999, cursor: 'pointer',
@@ -504,7 +527,8 @@ export default function LoginAsMemberWidget() {
           </button>
         )}
         {!impersonating && (
-          <button type="button" onClick={toggle} aria-label="Login as member" title="Login as member (drag to move)"
+          <button type="button" onClick={toggle} onPointerEnter={warm} onFocus={warm}
+            aria-label="Login as member" title="Login as member (drag to move)"
             className="boe-viewas-trigger"
             style={{ background: accentBg, boxShadow: `0 6px 20px rgba(0,0,0,0.25), 0 0 0 2px ${accent}33` }}>
             {open ? <X size={20} /> : <UserCog size={20} />}
