@@ -13785,6 +13785,7 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
   font-weight: 700;
   color: #303536;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap; /* a 3-digit piece count broke over two lines in the 52px Qty column */
 }
 
 /* The invoice foot: terms and the workbook note left, the figures right. */
