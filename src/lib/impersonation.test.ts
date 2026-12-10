@@ -7,7 +7,7 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { isEligibleImpersonator, startRefusal, parseStash, clampPosition, parsePosition } from './impersonation'
+import { isEligibleImpersonator, startRefusal, parseStash, clampPosition, parsePosition, parseMembersCache, memberSearchText } from './impersonation'
 
 const read = (p: string) => readFileSync(p, 'utf8')
 
@@ -136,5 +136,38 @@ describe('the routes', () => {
     const phone = css.slice(css.indexOf('.boe-viewas:not(.is-acting) { right: 0; }'))
     assert.ok(phone.startsWith('.boe-viewas:not(.is-acting) { right: 0; }'))
     assert.ok(phone.includes('border-radius: 12px 0 0 12px'))
+  })
+})
+
+describe('the member list kept for this tab (owner, 2026-12-10)', () => {
+  const m = { id: 'u1', full_name: 'Asha Rao', email: 'asha@boe.in', role: 'member', team: 'Sales',
+    position: null, designation_level: 'L2', is_active: true, employee_code: 'E-7' }
+
+  test('only the admin who loaded it gets it back; anything malformed is ignored', () => {
+    const raw = JSON.stringify({ adminId: 'a1', members: [m] })
+    assert.deepEqual(parseMembersCache(raw, 'a1'), [m])
+    assert.equal(parseMembersCache(raw, 'a2'), null)
+    assert.equal(parseMembersCache(null, 'a1'), null)
+    assert.equal(parseMembersCache('nope', 'a1'), null)
+    assert.equal(parseMembersCache('{"adminId":"a1","members":{}}', 'a1'), null)
+  })
+
+  test('search text covers every field the box promises, lower-cased', () => {
+    const t = memberSearchText(m)
+    for (const q of ['asha', 'boe.in', 'sales', 'l2', 'e-7', 'member']) assert.ok(t.includes(q), q)
+  })
+
+  test('the widget shows the kept list, reads once per page, and clears it on sign-out', () => {
+    const w = read('src/components/layout/LoginAsMemberWidget.tsx')
+    assert.ok(w.includes('loading.current ??='))
+    assert.ok(w.includes('readMembersCache(adminId)') && w.includes('writeMembersCache(adminId, json.members)'))
+    assert.ok(w.includes("if (!session) { writeMembersCache('', null)"))
+    assert.ok(w.includes('useDeferredValue(query)'))
+  })
+
+  test('the route reads the list beside the admin check but sends nothing before it passes', () => {
+    const r = read('src/app/api/impersonation/members/route.ts')
+    assert.ok(r.includes('Promise.all([') && r.includes('requireAdmin(req)'))
+    assert.ok(r.indexOf('if (isResponse(auth)) return auth') < r.indexOf('members: data'))
   })
 })
