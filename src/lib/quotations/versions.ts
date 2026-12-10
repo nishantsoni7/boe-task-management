@@ -18,6 +18,8 @@ export type VersionDoc = {
   company_name?: string | null; client_gstin?: string | null; dimension_unit?: string | null
   /** Missing in a copy frozen before 20270717000000, and whenever they are not set. */
   project_type?: string | null; seats?: number | null; lead_time_weeks?: number | null
+  /** The words above the totals (20271006000000); missing in a copy frozen before, '' = none. */
+  price_note?: string | null
   areas: DocArea[]; lines: DocLine[]
 }
 
@@ -75,6 +77,7 @@ export function compareDocs(a: VersionDoc, b: VersionDoc): Comparison {
   h('Seats', a.seats, b.seats)
   h('Lead time (weeks)', a.lead_time_weeks, b.lead_time_weeks)
   h('Notes for the client', a.notes, b.notes)
+  h('Note above the totals', a.price_note, b.price_note)
 
   const unmatched = [...B.refs]
   const removed: LineRef[] = []

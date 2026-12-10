@@ -1882,4 +1882,49 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   ok('the trigger function cannot be called by clients')
 }
 
+// ── 20271006000000: the note above the totals, saved per quotation, reaching the client with the next version ──
+{
+  const L1 = '00000000-0000-0000-0000-0000000001a1'
+  const header = { client_name: 'Note Hotel', valid_days: 7, gst_mode: 'igst' }
+  const lines = [{ name: 'N1 Chair', qty_fixed: 2, unit_price: 10000, tax_rate: 18 }]
+  const pub = async tok => (await as(null, `select public.quotation_public($1) as r`, [tok], 'anon')).rows[0].r
+  const make = async () => {
+    const id = await rpc(U.sales, 'quotation_start', L1, {})
+    await rpc(U.sales, 'quotation_save', id, { header, areas: [], lines })
+    return { id, tok: await rpc(U.sales, 'quotation_share', id, true) }
+  }
+  const before = await make() // v1 frozen BEFORE the migration
+  await db.exec(mig('20271006000000_quotation_price_note.sql'))
+  assert.equal((await pub(before.tok)).price_note, undefined, 'a version sent before has no note')
+  ok('a version sent before the change shows no note on the client link')
+
+  const STANDARD = /PRICE_NOTE_DEFAULT = '([^']+)'/.exec(readFileSync(`${REPO}/src/components/quotations/QuotationDocument.tsx`, 'utf8'))[1]
+  assert.equal((await db.query('select public.quotation_price_note_default() as d')).rows[0].d, STANDARD)
+  ok('the standard note in the database is word for word the one the print page shows')
+
+  const q = await make() // v1 after the migration, nothing saved: the standard note, written out
+  assert.equal((await pub(q.tok)).price_note, STANDARD)
+  ok('a quotation with no saved note sends the standard note, in words')
+
+  assert.equal(await rpc(U.sales, 'quotation_price_note_set', q.id, '  Ex-factory Jodhpur.  '), 'Ex-factory Jodhpur.')
+  assert.equal((await pub(q.tok)).price_note, STANDARD, 'the link keeps the version that was sent')
+  assert.equal(await rpc(U.sales, 'quotation_version_create', q.id, 'note'), 2)
+  assert.equal((await pub(q.tok)).price_note, 'Ex-factory Jodhpur.')
+  ok('a saved note reaches the client only with the next version, which a note-only change may send')
+
+  assert.equal(await rpc(U.sales, 'quotation_price_note_set', q.id, ''), '')
+  assert.equal(await rpc(U.sales, 'quotation_version_create', q.id, 'no note'), 3)
+  assert.equal((await pub(q.tok)).price_note, '')
+  assert.equal(await rpc(U.sales, 'quotation_price_note_set', q.id, null), STANDARD)
+  assert.equal((await db.query('select price_note from public.quotations where id = $1', [q.id])).rows[0].price_note, null)
+  ok('an empty note is no note; null goes back to the standard one')
+
+  await fails(U.sales, `select public.quotation_price_note_set($1::uuid, $2)`, [q.id, 'x'.repeat(601)], /at most 600/)
+  await fails(U.manager, `select public.quotation_price_note_set($1::uuid, 'x')`, [q.id], /QUOTATIONS_FORBIDDEN/)
+  await fails(U.sales2, `select public.quotation_price_note_set($1::uuid, 'x')`, [q.id], /QUOTATION_NOT_FOUND/)
+  await fails(null, `select public.quotation_price_note_set($1::uuid, 'x')`, [q.id], /permission denied/, 'anon')
+  await fails(null, `select public.quotation_price_note_default()`, [], /permission denied/, 'anon')
+  ok('only someone who may edit the quotation saves its note; 600 characters at most; closed to anyone signed out')
+}
+
 console.log(`all ${checks} checks passed`)
