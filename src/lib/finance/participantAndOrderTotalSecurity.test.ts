@@ -1512,6 +1512,9 @@ describe('the applied migrations are frozen', () => {
       // Customization pictures release 3: a nullable note column on order_submission_item_images and
       // replace_order_submission_parse restated (only its insert differs). APPLIED to production 9 Dec 2026.
       '20271005000000_order_submission_picture_notes.sql',
+      // Quotations: the note above the totals saved per quotation (one column, two functions, quotation_client_doc restated).
+      // APPLIED to production 10 Dec 2026 about 08:15 IST after a verified backup.
+      '20271006000000_quotation_price_note.sql',
     ])
   })
 
@@ -2191,6 +2194,8 @@ describe('the applied migrations are frozen', () => {
       '20271004000000_pricing_rates_link_taught_rows.sql',
       // Picture notes: a nullable column and one restated function. APPLIED to production 9 Dec 2026 about 3:30 pm IST after a verified backup.
       '20271005000000_order_submission_picture_notes.sql',
+      // Saved price note: one column, two functions, quotation_client_doc restated. APPLIED to production 10 Dec 2026 about 08:15 IST after a verified backup.
+      '20271006000000_quotation_price_note.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

@@ -46,4 +46,8 @@ describe('comparing two versions', () => {
     const same = compareDocs(v1, { ...v1, areas: [{ ...v1.areas[0], id: 'zz' }], lines: v1.lines.map(l => ({ ...l, area_id: 'zz' })) })
     assert.deepEqual([same.header.length, same.added.length, same.removed.length, same.changed.length], [0, 0, 0, 0])
   })
+  test('the note above the totals is a change the salesperson sees before sending (20271006000000)', () => {
+    const c = compareDocs({ ...v1 }, { ...v1, price_note: 'Prices are ex-factory.' })
+    assert.deepEqual(c.header.map(x => x.label), ['Note above the totals'])
+  })
 })

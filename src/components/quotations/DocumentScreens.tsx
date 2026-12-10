@@ -3,12 +3,12 @@
 import { useMemo, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { useParams } from 'next/navigation'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Download, UserRound } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useQuotations } from '@/hooks/useQuotations'
 import { createClient } from '@/lib/supabase/client'
-import { errorText, fetchPaymentDetails, fetchPublic, fetchPictureMark, fetchQuotation, pictureMarkKey, pictureSrc, quotationKeys } from '@/lib/quotations/api'
+import { errorText, fetchPaymentDetails, fetchPublic, fetchPictureMark, fetchQuotation, pictureMarkKey, pictureSrc, quotationKeys, savePriceNote } from '@/lib/quotations/api'
 import { documentFileName } from '@/lib/quotations/documentPlan'
 import { hasSheet, sheetName } from '@/lib/quotations/costingDoc'
 import { formatDateIN, validUntil, type QuoteLine } from '@/lib/quotations/math'
@@ -65,10 +65,14 @@ export function PrintScreen() {
   const [details, setDetails] = useState(false)
   const [prices, setPrices] = useState(true)
   const [withGst, setWithGst] = useState(true)
-  const [priceNote, setPriceNote] = useState(PRICE_NOTE_DEFAULT)
+  // the note as typed here; null = the quotation's saved note (20271006000000)
+  const [noteDraft, setNoteDraft] = useState<string | null>(null)
+  const [noteBusy, setNoteBusy] = useState(false)
+  const [noteMsg, setNoteMsg] = useState('')
   const [excelBusy, setExcelBusy] = useState(false)
   const [excelMsg, setExcelMsg] = useState('')
-  const q =useQuery({ queryKey: quotationKeys.one(id), queryFn: () => fetchQuotation(supabase, id), enabled: accessLoaded, retry: false })
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: quotationKeys.one(id), queryFn: () => fetchQuotation(supabase, id), enabled: accessLoaded, retry: false })
   // The newest sent version dates the print, as on the client link; waited for, so a PDF never carries the first send's date.
   const vq = useQuery({ queryKey: ['quotations', 'versions', id, q.data?.updated_at], queryFn: () => fetchVersions(supabase, id), enabled: accessLoaded && !!q.data, retry: false })
   // The pictures the client gets: with the logo mark off (20270806000200) the print shows them clean too.
@@ -92,6 +96,21 @@ export function PrintScreen() {
     areas: x.areas, lines: x.lines,
   }
   const fileName = documentFileName(x.quote_no, x.header.project_name, x.header.client_name)
+  const savedNote = x.price_note ?? PRICE_NOTE_DEFAULT
+  const priceNote = noteDraft ?? savedNote
+  const noteChanged = noteDraft !== null && noteDraft.trim() !== savedNote
+  const saveNote = async () => {
+    if (noteBusy || noteDraft === null) return
+    setNoteBusy(true)
+    setNoteMsg('')
+    try {
+      await savePriceNote(supabase, id, noteDraft)
+      await qc.invalidateQueries({ queryKey: quotationKeys.one(id) })
+      setNoteDraft(null)
+      setNoteMsg(x.share_token ? 'Saved. The client link shows it with the next version you send.' : 'Saved.')
+    } catch (e) { setNoteMsg(errorText(e)) }
+    finally { setNoteBusy(false) }
+  }
   const downloadExcel = async () => {
     if (excelBusy) return
     setExcelBusy(true)
@@ -120,13 +139,19 @@ export function PrintScreen() {
       </>} />
       {mine && !x.owner_card_saved && <div className={p.bar}><div style={{ flex: 1 }}><MyDetailsReminder supabase={supabase} /></div></div>}
       {details && <MyDetailsDialog supabase={supabase} onClose={() => setDetails(false)} />}
-      {/* owner, 10 Dec 2026: a copy without prices for the client's architect, totals before GST, and the ex-factory note; nothing is saved */}
+      {/* owner, 10 Dec 2026: a copy without prices for the client's architect and totals before GST (this download only), and the ex-factory note,
+          which is saved with the quotation and reaches the client link with the next version sent (20271006000000) */}
       <div className={`${p.bar} ${p.printOpts}`} role="group" aria-label="What this download shows">
         <label><input type="checkbox" checked={prices} onChange={e => setPrices(e.target.checked)} /> Show prices</label>
         <label><input type="checkbox" checked={withGst} disabled={!prices} onChange={e => setWithGst(e.target.checked)} /> Add GST to the total</label>
         <label className={p.printNote}>Note above the totals (clear it to leave it off)
-          <textarea rows={2} maxLength={600} value={priceNote} disabled={!prices} onChange={e => setPriceNote(e.target.value)} />
+          <textarea rows={2} maxLength={600} value={priceNote} disabled={!prices} onChange={e => { setNoteDraft(e.target.value); setNoteMsg('') }} />
         </label>
+        {x.may_edit ? <>
+          <button className={p.btn} disabled={!noteChanged || noteBusy} onClick={() => void saveNote()}>{noteBusy ? 'Saving…' : 'Save note'}</button>
+          {priceNote !== PRICE_NOTE_DEFAULT ? <button className={p.btn} onClick={() => { setNoteDraft(PRICE_NOTE_DEFAULT); setNoteMsg('') }}>Standard note</button> : null}
+        </> : null}
+        {noteMsg ? <span className={p.barHint} role="status">{noteMsg}</span> : null}
         {/* the Excel with the same choices (owner, 10 Dec 2026); the builder's own Download Excel stays the full quotation */}
         <button className={p.btn} disabled={excelBusy} onClick={() => void downloadExcel()}><Download size={15} aria-hidden /> {excelBusy ? 'Preparing Excel…' : 'Download Excel'}</button>
         {excelMsg ? <span className={p.barHint} role="status">{excelMsg}</span> : null}
@@ -154,7 +179,8 @@ export function PublicScreen() {
   return (
     <div className={p.page}>
       <Bar lines={q.data.lines} fileName={documentFileName(q.data.quote_no, q.data.project_name, q.data.client_name)} />
-      <QuotationDocument doc={q.data} payment={pq.data} pictureUrl={path => pictureSrc(supabase, path, { token })} />
+      {/* the note frozen with the version the client sees; a version sent before 20271006000000 has none */}
+      <QuotationDocument doc={q.data} payment={pq.data} pictureUrl={path => pictureSrc(supabase, path, { token })} options={{ priceNote: q.data.price_note ?? '' }} />
       <CostingDocument doc={q.data} pictureUrl={path => pictureSrc(supabase, path, { token })} />
       <p className={p.privacy}>Opening this link is recorded so your Best of Exports contact knows it reached you.</p>
     </div>

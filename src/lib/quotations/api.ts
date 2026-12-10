@@ -55,6 +55,8 @@ export type Quotation = {
   owner_phone: string | null; owner_email: string | null
   /** The salesperson's own details for the document, once they have filled them in (20270801000000); before that the name is owner_name. */
   owner_id: string; owner_display_name: string | null; owner_title: string | null; owner_card_saved: boolean
+  /** The note above the totals (20271006000000): null = the standard note, '' = none. Saved on its own (savePriceNote), never by quotation_save. */
+  price_note?: string | null
   /** The Sales lead it was made from (null for an old quotation never linked); Duplicate offers "same lead" only when set. */
   lead_id?: string | null
   header: Header; areas: QuoteArea[]; lines: QuoteLine[]; events: QuotationEvent[]
@@ -98,6 +100,8 @@ export type PublicQuotation = {
   company_name?: string | null; client_gstin?: string | null; dimension_unit?: DimensionUnit | null
   /** The version the client is seeing (20270623000000); null for a link shared before versions existed. */
   version_no?: number | null
+  /** The words printed above the totals, frozen with the version (20271006000000); absent in a version sent before, '' = none. */
+  price_note?: string
   /** Set only when set (20270717000000); a copy sent before has none. The salesperson's contact is live, not frozen. */
   project_type?: string | null; seats?: number | null; lead_time_weeks?: number | null
   salesperson_phone?: string | null; salesperson_email?: string | null; salesperson_title?: string | null
@@ -204,6 +208,7 @@ export async function fetchQuotation(s: Supabase, id: string): Promise<Quotation
     sent_at: (q.sent_at as string | null) ?? null, created_at: str('created_at'), updated_at: str('updated_at'),
     owner_name: r.owner_name, owner_phone: r.owner_phone ?? null, owner_email: r.owner_email ?? null, may_edit: r.may_edit,
     owner_id: str('owner_id'), lead_id: (q.lead_id as string | null) ?? null, owner_display_name: r.owner_display_name ?? null, owner_title: r.owner_title ?? null, owner_card_saved: !!r.owner_card_saved,
+    price_note: (q.price_note as string | null | undefined) ?? null,
     header: {
       client_name: str('client_name'), project_name: str('project_name'), contact_name: str('contact_name'),
       contact_phone: str('contact_phone'), contact_role: str('contact_role'), client_type: str('client_type'),
@@ -239,6 +244,10 @@ export const startQuotation = (s: Supabase, leadId: string, o: { ownerId?: strin
 export type Maker = { id: string; full_name: string | null }
 export const makersKey = ['quotations', 'makers'] as const
 export const fetchMakers = (s: Supabase) => call<Maker[]>(() => s.rpc('quotation_makers'))
+
+/** Saves the note above the totals (20271006000000); null goes back to the standard note. Returns the words that will print. */
+export const savePriceNote = (s: Supabase, id: string, note: string | null) =>
+  call<string>(() => s.rpc('quotation_price_note_set', { p_id: id, p_note: note }))
 
 /** The whole quotation in one go; the database refuses it if somebody saved after `expectedUpdatedAt`. */
 export function saveDoc(header: Header, areas: QuoteArea[], lines: QuoteLine[], expectedUpdatedAt: string) {
