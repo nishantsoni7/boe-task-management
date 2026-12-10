@@ -13,7 +13,7 @@ import { documentFileName } from '@/lib/quotations/documentPlan'
 import { hasSheet, sheetName } from '@/lib/quotations/costingDoc'
 import type { QuoteLine } from '@/lib/quotations/math'
 import { fetchVersions, issuedAt } from '@/lib/quotations/versions'
-import { QuotationDocument, type DocData } from './QuotationDocument'
+import { PRICE_NOTE_DEFAULT, QuotationDocument, type DocData } from './QuotationDocument'
 import { CostingDocument } from './CostingDocument'
 import { MyDetailsDialog, MyDetailsReminder } from './MyDetails'
 import p from './screens.module.css'
@@ -62,6 +62,9 @@ export function PrintScreen() {
   const { id } = useParams<{ id: string }>()
   const { supabase, profile, loading, accessLoaded } = useQuotations()
   const [details, setDetails] = useState(false)
+  const [prices, setPrices] = useState(true)
+  const [withGst, setWithGst] = useState(true)
+  const [priceNote, setPriceNote] = useState(PRICE_NOTE_DEFAULT)
   const q = useQuery({ queryKey: quotationKeys.one(id), queryFn: () => fetchQuotation(supabase, id), enabled: accessLoaded, retry: false })
   // The newest sent version dates the print, as on the client link; waited for, so a PDF never carries the first send's date.
   const vq = useQuery({ queryKey: ['quotations', 'versions', id, q.data?.updated_at], queryFn: () => fetchVersions(supabase, id), enabled: accessLoaded && !!q.data, retry: false })
@@ -85,16 +88,26 @@ export function PrintScreen() {
     packing_amount: x.header.packing_amount, transport_note: x.header.transport_note || null, notes: x.header.notes || null,
     areas: x.areas, lines: x.lines,
   }
+  const fileName = documentFileName(x.quote_no, x.header.project_name, x.header.client_name)
   return (
     <div className={p.page}>
-      <Bar lines={x.lines} fileName={documentFileName(x.quote_no, x.header.project_name, x.header.client_name)} back={<>
+      {/* the second PDF carries prices per piece, so it goes with the prices */}
+      <Bar lines={prices ? x.lines : []} fileName={prices ? fileName : `${fileName} without prices`} back={<>
         <Link className={p.btn} href={`/quotations/${id}`}><ArrowLeft size={15} aria-hidden /> Back to the quotation</Link>
         {mine && <button className={p.btn} onClick={() => setDetails(true)}><UserRound size={15} aria-hidden /> My details</button>}
       </>} />
       {mine && !x.owner_card_saved && <div className={p.bar}><div style={{ flex: 1 }}><MyDetailsReminder supabase={supabase} /></div></div>}
       {details && <MyDetailsDialog supabase={supabase} onClose={() => setDetails(false)} />}
-      <QuotationDocument payment={pq.data} pictureUrl={pictureUrl} doc={doc} />
-      <CostingDocument pictureUrl={pictureUrl} doc={doc} />
+      {/* owner, 10 Dec 2026: a copy without prices for the client's architect, totals before GST, and the ex-factory note; nothing is saved */}
+      <div className={`${p.bar} ${p.printOpts}`} role="group" aria-label="What this download shows">
+        <label><input type="checkbox" checked={prices} onChange={e => setPrices(e.target.checked)} /> Show prices</label>
+        <label><input type="checkbox" checked={withGst} disabled={!prices} onChange={e => setWithGst(e.target.checked)} /> Add GST to the total</label>
+        <label className={p.printNote}>Note above the totals (clear it to leave it off)
+          <textarea rows={2} maxLength={600} value={priceNote} disabled={!prices} onChange={e => setPriceNote(e.target.value)} />
+        </label>
+      </div>
+      <QuotationDocument payment={pq.data} pictureUrl={pictureUrl} doc={doc} options={{ prices, withGst, priceNote }} />
+      {prices ? <CostingDocument pictureUrl={pictureUrl} doc={doc} /> : null}
     </div>
   )
 }

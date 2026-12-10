@@ -121,7 +121,20 @@ function PayBlock({ p }: { p: PaymentDetails }) {
   )
 }
 
-export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; pictureUrl: (path: string) => string; payment?: PaymentDetails | null }) {
+/** What the print page prefills above the totals (owner, 10 Dec 2026); the salesperson may change or clear it before downloading. */
+export const PRICE_NOTE_DEFAULT = 'Prices shared are ex-factory. Fabric and packing, if not considered, will be charged extra as applicable.'
+
+/**
+ * The print page's choices (owner, 10 Dec 2026), none saved: `prices` false leaves every rate, amount and total off (a copy for the
+ * client's architect to check the specifications); `withGst` false ends the totals before GST; `priceNote` prints above the totals.
+ * The client link passes none of them and so is unchanged.
+ */
+export type PrintOptions = { prices?: boolean; withGst?: boolean; priceNote?: string }
+
+export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: DocData; pictureUrl: (path: string) => string; payment?: PaymentDetails | null; options?: PrintOptions }) {
+  const prices = options?.prices !== false
+  const withGst = options?.withGst !== false
+  const priceNote = prices ? (options?.priceNote ?? '').trim() : ''
   // Pictures below the first screen load as the reader scrolls to them (a quotation can hold 60 pictures of a few hundred KB each).
   // Printing needs every one of them, so the moment a print starts they all load.
   useEffect(() => {
@@ -139,7 +152,10 @@ export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; 
   const sumRows = 1 + (t.discount > 0 ? 1 : 0) + (doc.fabric_amount > 0 ? 1 : 0) + (doc.packing_amount > 0 ? 1 : 0) + (t.discount > 0 || doc.fabric_amount > 0 || doc.packing_amount > 0 ? 1 : 0) + t.gst.length * (doc.gst_mode === 'cgst_sgst' ? 2 : 1)
   // the notes (what is included and what is not) print right under the total, where the client reads the price
   const hasNotes = !!(doc.notes || doc.transport_note)
-  const tablePages = planTablePages(groups, summaryUnits(sumRows, hasNotes ? noteLinesOf(doc.notes, doc.transport_note) : 0))
+  const priceNoteUnits = priceNote ? 3 + 2.9 * noteLinesOf(priceNote, null) : 0
+  const tablePages = planTablePages(groups, summaryUnits(sumRows, hasNotes ? noteLinesOf(doc.notes, doc.transport_note) : 0) + priceNoteUnits)
+  // without GST the last figure is the taxable value: the line amounts and room totals are before GST already
+  const finalTotal = withGst ? t.grand : t.taxable
   // the fabric and packing prices per piece are worked out in the second PDF; the two totals here point to it
   const worked = hasCostingSheet(doc.lines) ? <small className={d.spoint}>worked out in the Fabric and packing sheet</small> : null
   const termPages = planTermsPages([{ heading: EXPECTATIONS_TITLE, items: EXPECTATIONS }, { heading: 'Terms and Conditions', items: TERMS }])
@@ -161,8 +177,9 @@ export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; 
   if (countsSeats(type) && doc.seats) stats.push({ value: doc.seats.toLocaleString('en-IN'), label: 'Seats' })
   else if (rooms > 1) stats.push({ value: rooms.toLocaleString('en-IN'), label: capitalised(unitWord) })
   stats.push({ value: t.pieces.toLocaleString('en-IN'), label: 'Pieces' }, { value: String(productCount), label: productCount === 1 ? 'Product' : 'Products' })
-  const total = compactAmount(t.grand)
-  stats.push({ value: total.unit === 'Rupees' ? formatINR(t.grand) : `₹${total.value}`, label: total.unit === 'Rupees' ? 'Including GST' : `${total.unit}, including GST` })
+  const total = compactAmount(finalTotal)
+  const gstWords = withGst ? 'including GST' : 'before GST'
+  if (prices) stats.push({ value: total.unit === 'Rupees' ? formatINR(finalTotal) : `₹${total.value}`, label: total.unit === 'Rupees' ? capitalised(gstWords) : `${total.unit}, ${gstWords}` })
   const headline = countsSeats(type) && doc.seats ? `Seating for ${doc.seats.toLocaleString('en-IN')} guests, made in our own Jodhpur workshop.`
     : rooms > 1 ? `${capitalised(numberInWords(rooms))} ${unitWord}, made in our own Jodhpur workshop.`
     : `${t.pieces.toLocaleString('en-IN')} ${t.pieces === 1 ? 'piece' : 'pieces'}, made in our own Jodhpur workshop.`
@@ -175,7 +192,7 @@ export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; 
   if (doc.packing_amount > 0) included.push('Packing, in the total')
   if (doc.fabric_amount > 0) included.push('Fabric, in the total')
   if (doc.transport_note) included.push(`Transport: ${doc.transport_note}`)
-  included.push('GST shown separately')
+  if (prices) included.push(withGst ? 'GST shown separately' : 'GST @18% extra')
   const weeks = doc.lead_time_weeks && doc.lead_time_weeks > 0 ? doc.lead_time_weeks : null
 
   const tableRow = (r: TableRow) => {
@@ -183,7 +200,7 @@ export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; 
       return (
         <tr key={`g${r.area.key}${r.continued ? 'c' : ''}`} className={d.grp}>
           <td colSpan={4}>{areaTitle(r.area)}{r.continued ? <span className={d.cont}> · continued</span> : null}</td>
-          <td className={d.r}>{r.continued ? '' : formatINR(t.areaTotal[r.area.key] ?? 0)}</td>
+          {prices ? <td className={d.r}>{r.continued ? '' : formatINR(t.areaTotal[r.area.key] ?? 0)}</td> : null}
         </tr>
       )
     }
@@ -201,8 +218,8 @@ export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; 
         <td className={d.thumb}>{l.image_path ? <div className={d.tb}><Pic src={pictureUrl(l.image_path)} alt={l.name} lazy /></div> : null}</td>
         <td className={d.ptitle}>{code ? <span className={d.pcode}>{code}</span> : null}<b className={d.pname}>{name}</b></td>
         <td className={d.r}>{q.toLocaleString('en-IN')}</td>
-        <td className={d.r}>{l.unit_price === null ? '—' : formatINR(l.unit_price)}</td>
-        <td className={`${d.r} ${d.amt}`}>{l.is_optional && l.unit_price !== null ? `(${amount})` : amount}</td>
+        {prices ? <td className={d.r}>{l.unit_price === null ? '—' : formatINR(l.unit_price)}</td> : null}
+        {prices ? <td className={`${d.r} ${d.amt}`}>{l.is_optional && l.unit_price !== null ? `(${amount})` : amount}</td> : null}
         {body ? (
           <td className={d.pbody}>
             {size || l.material || per ? (
@@ -263,7 +280,7 @@ export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; 
           <div className={d.blk}>
             <h3>Your next step</h3>
             <div className={d.steps}>
-              <div className={d.step}><b>1</b><p><strong>Review</strong>Check the pieces, sizes and prices on the next pages.</p></div>
+              <div className={d.step}><b>1</b><p><strong>Review</strong>Check the pieces, sizes{prices ? ' and prices' : ''} on the next pages.</p></div>
               <div className={d.step}><b>2</b><p><strong>Approve</strong>Reply “Approved” to {who}{doc.salesperson_phone ? ' on WhatsApp' : ''}.</p></div>
               <div className={d.step}><b>3</b><p><strong>Advance {ADVANCE_PCT}%</strong>Production starts after the advance is received.</p></div>
             </div>
@@ -294,25 +311,27 @@ export function QuotationDocument({ doc, pictureUrl, payment }: { doc: DocData; 
 
       {/* ── 4 · the products and their prices, one table ── */}
       {tablePages.map((pg, pi) => (
-        <Page key={`i${pi}`} n={firstTable + pi} section="Products and prices" kicker="Products and prices" title={pi === 0 ? 'Every piece, line by line.' : undefined}>
+        <Page key={`i${pi}`} n={firstTable + pi} section={prices ? 'Products and prices' : 'Products'} kicker={prices ? 'Products and prices' : 'Products'} title={pi === 0 ? 'Every piece, line by line.' : undefined}>
           {pg.rows.length ? (
-            <table className={`${d.tbl} ${d.ptbl}`}>
-              <thead><tr><th className={d.thumb} aria-label="Picture" /><th>Product</th><th className={d.r}>Qty</th><th className={d.r}>Rate</th><th className={d.r}>Amount</th></tr></thead>
+            <table className={`${d.tbl} ${d.ptbl} ${prices ? '' : d.noPrice}`}>
+              <thead><tr><th className={d.thumb} aria-label="Picture" /><th>Product</th><th className={d.r}>Qty</th>{prices ? <><th className={d.r}>Rate</th><th className={d.r}>Amount</th></> : null}</tr></thead>
               <tbody>{pg.rows.map(tableRow)}</tbody>
             </table>
           ) : null}
           {pg.summary ? (
             <>
-              <table className={`${d.tbl} ${d.sum}`}><tbody>
+              {priceNote ? <p className={d.priceNote}>{priceNote}</p> : null}
+              {prices ? <><table className={`${d.tbl} ${d.sum}`}><tbody>
                 <tr className={d.subr}><td colSpan={3}>Subtotal</td><td className={d.r}>{formatINR(t.subtotal)}</td></tr>
                 {t.discount > 0 && <tr className={d.subr}><td colSpan={3}>Discount {doc.discount_pct}%</td><td className={d.r}>− {formatINR(t.discount)}</td></tr>}
                 {doc.fabric_amount > 0 && <tr className={d.subr}><td colSpan={3}>Fabric{worked}</td><td className={d.r}>{formatINR(doc.fabric_amount)}</td></tr>}
                 {doc.packing_amount > 0 && <tr className={d.subr}><td colSpan={3}>Packing{worked}</td><td className={d.r}>{formatINR(doc.packing_amount)}</td></tr>}
-                {(t.discount > 0 || doc.fabric_amount > 0 || doc.packing_amount > 0) && <tr className={d.subr}><td colSpan={3}>Taxable value</td><td className={d.r}>{formatINR(t.taxable)}</td></tr>}
-                {t.gst.map(r => <tr key={r.rate} className={d.subr}><td colSpan={3}>GST @{r.rate}%</td><td className={d.r}>{formatINR(r.gst)}</td></tr>)}
-                <tr className={d.tot}><td colSpan={3}>Grand total</td><td className={d.r}>{formatINR(t.grand)}</td></tr>
+                {withGst && (t.discount > 0 || doc.fabric_amount > 0 || doc.packing_amount > 0) && <tr className={d.subr}><td colSpan={3}>Taxable value</td><td className={d.r}>{formatINR(t.taxable)}</td></tr>}
+                {withGst && t.gst.map(r => <tr key={r.rate} className={d.subr}><td colSpan={3}>GST @{r.rate}%</td><td className={d.r}>{formatINR(r.gst)}</td></tr>)}
+                <tr className={d.tot}><td colSpan={3}>{withGst ? 'Grand total' : 'Total before GST'}</td><td className={d.r}>{formatINR(finalTotal)}</td></tr>
               </tbody></table>
-              <p className={d.words}>{rupeesInWords(t.grand)}</p>
+              <p className={d.words}>{rupeesInWords(finalTotal)}</p>
+              {withGst ? null : <p className={d.words}>GST @18% extra, as applicable</p>}</> : null}
               {hasNotes ? notesBox : null}
               <div className={d.sched}><div className={d.a}><b>{ADVANCE_PCT}%</b>Advance, on confirmation of the order</div><div className={d.b}><b>{100 - ADVANCE_PCT}%</b>Before dispatch</div></div>
               <div className={d.tline}>
