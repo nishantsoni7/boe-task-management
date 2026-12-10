@@ -590,7 +590,7 @@ describe('bulk scope', () => {
     const { status, body } = await send(MARK_READ, U1, '/api/notifications/mark-read', { method: 'POST', body: { entityId: ORDER } })
     assert.equal(status, 200)
     assert.equal(body.updatedCount, 2)
-    assert.ok(!unreadIds(U1).some(id => id.startsWith('order-')), 'both of the reader\'s Order rows are read')
+    assert.ok(!unreadIds(U1).some(id => String(id).startsWith('order-')), 'both of the reader\'s Order rows are read')
     assert.ok(unreadIds(U1).includes('visible-new'), 'rows about anything else stay unread')
     assert.equal(db.notifications.find(n => n.id === 'order-other-reader')?.is_read, false, 'another reader keeps their own mark')
   })
