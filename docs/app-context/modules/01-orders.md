@@ -251,7 +251,7 @@ Admin role: all true **except** `canApproveOrderSubmission`, which is resolved f
 | --- | --- |
 | Upload PI / create draft | `orders.create` (admin passes) |
 | Edit draft | owner while `draft`/`needs_changes`; `can_admin_edit_order_submission` for admins (submitted PIs) |
-| Submit for review | owner; internal details must be confirmed; payment route chosen by DB |
+| Submit for review | owner, or an active admin on any salesperson's PI (owner, 2026-12-10; `can_edit_order_submission` already admitted admins, the screen now follows it); internal details must be confirmed; payment route chosen by DB. An admin cannot ask for an advance exception (DB refuses `ADVANCE_NOT_OWNER`) and is not offered Change PI (owner-only storage). "Submitted by" shows who pressed Submit last (`lastSubmitterId`, from the trail); `submitted_by` stays the PI owner, and an empty salesperson is filled with the PI owner, not the admin |
 | Return / reject / approve PI, convert to Order | `orders.approve_order` (+ admin only if also granted) |
 | Decide PI advance exception | `orders.approve_advance_exception` or admin |
 | Propose PI revision / edit | PI owner holding `orders.create`, or an admin; reason required |

@@ -387,7 +387,7 @@ describe('the salesperson is never asked again when the PI or its submitter name
 
     const page = readFileSync('src/app/orders/drafts/[submissionId]/page.tsx', 'utf8')
     const send = page.slice(page.indexOf('const send = async () => {'), page.indexOf('return supporting.send('))
-    assert.ok(send.includes('nameSubmitterAsSalesperson(supabase, submissionId, salesDetails, viewerId)'),
+    assert.ok(send.includes('nameSubmitterAsSalesperson(supabase, submissionId, salesDetails, salespersonIfNone)'),
       'run inside the send step, after the dates are saved')
     assert.ok(send.includes('if (named.error) return { data: null, error: named.error }'), 'a refusal sends nothing')
   })

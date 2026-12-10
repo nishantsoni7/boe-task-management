@@ -33,6 +33,7 @@ import {
   UNKNOWN_ACTOR,
   activityActorIds,
   describeActivityEntries,
+  lastSubmitterId,
   type PersistedActivity,
 } from './submissionActivity'
 import { formatSavedAt } from './draftsView'
@@ -347,5 +348,24 @@ describe('internal bookkeeping stays internal', () => {
     const [entry] = describe_([row({ created_at: '2026-08-16T09:00:00.000Z' })])
     assert.equal(entry.at, formatSavedAt('2026-08-16T09:00:00.000Z'))
     assert.ok(entry.at.includes('2026'), 'so every "when" in Orders is written the same way')
+  })
+})
+
+describe('lastSubmitterId: who pressed Submit last (owner, 2026-12-10)', () => {
+  const ev = (id: string, action: string, actor: string | null, at: string): PersistedActivity =>
+    ({ id, action, actor_id: actor, note: null, created_at: at })
+
+  test('the newest submitted event wins, whatever the row order', () => {
+    const history = [
+      ev('3', 'submitted', 'admin', '2026-12-10T10:00:00Z'),
+      ev('1', 'submitted', 'sales', '2026-12-01T10:00:00Z'),
+      ev('2', 'changes_requested', 'reviewer', '2026-12-05T10:00:00Z'),
+    ]
+    assert.equal(lastSubmitterId(history), 'admin')
+  })
+
+  test('no submitted event, or one without an actor, gives null', () => {
+    assert.equal(lastSubmitterId([]), null)
+    assert.equal(lastSubmitterId([ev('1', 'submitted', null, '2026-12-01T10:00:00Z')]), null)
   })
 })

@@ -552,3 +552,29 @@ describe('the optional reply an employee sends with a resubmission', () => {
       'the label itself says the field may be left alone')
   })
 })
+
+// ── An admin submitting somebody else's PI (owner, 2026-12-10) ───────────────
+
+describe('an active admin may submit any salesperson\'s PI', () => {
+  const admin = (over: Partial<SubmissionActionInput> = {}) =>
+    describeSubmissionActions(input({ viewerId: REVIEWER, canEditSubmission: true, ...over }))
+
+  test('a draft or a returned PI can be submitted, but its workbook is not theirs to replace', () => {
+    for (const status of ['draft', 'needs_changes']) {
+      const actions = admin({ status })
+      assert.equal(actions.isOwner, false, 'the PI stays the salesperson\'s')
+      assert.equal(actions.canSubmit, true)
+      assert.equal(actions.canChangePi, false, 'the storage write policy is owner-only')
+      assert.equal(actions.isReadOnly, false)
+    }
+  })
+
+  test('nothing past the two editable states, and never without orders.create', () => {
+    for (const status of ['submitted', 'rejected', 'approved']) assert.equal(admin({ status }).canSubmit, false)
+    assert.equal(admin({ canCreate: false }).canSubmit, false, 'the RPC requires orders.create')
+  })
+
+  test('a non-owner the database does not admit gets no Submit', () => {
+    assert.equal(describeSubmissionActions(input({ viewerId: REVIEWER })).canSubmit, false)
+  })
+})

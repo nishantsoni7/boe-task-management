@@ -193,13 +193,19 @@ export type SubmissionActionInput = {
   canCreate: boolean
   /** orders.approve_order, as deriveOrdersCapabilities resolved it. */
   canApproveSubmission: boolean
+  /**
+   * can_edit_order_submission's own answer for the signed-in user: the owner,
+   * or an active admin (owner, 2026-12-10: an admin may submit any
+   * salesperson's PI). Omitted means false.
+   */
+  canEditSubmission?: boolean
 }
 
 export type SubmissionActions = {
   isOwner: boolean
-  /** Submit for Approval — a draft or a returned submission, by its owner. */
+  /** Submit for Approval — a draft or a returned submission, by its owner or an active admin. */
   canSubmit: boolean
-  /** Change PI — the same window as submitting, and the same owner. */
+  /** Change PI — the same window as submitting, owner only (the storage write policy is owner-only). */
   canChangePi: boolean
   canRequestChanges: boolean
   canReject: boolean
@@ -235,17 +241,18 @@ export function describeSubmissionActions(input: SubmissionActionInput): Submiss
     && viewer !== ''
     && (input.createdBy === viewer || input.submittedBy === viewer)
 
-  const editable = EDITABLE.includes(input.status) && isOwner && input.canCreate
+  const open = EDITABLE.includes(input.status) && input.canCreate
+  const canSubmit = open && (isOwner || input.canEditSubmission === true)
   const underReview = input.status === 'submitted' && input.canApproveSubmission
 
   return {
     isOwner,
-    canSubmit: editable,
-    canChangePi: editable,
+    canSubmit,
+    canChangePi: open && isOwner,
     canRequestChanges: underReview,
     canReject: underReview,
     canApprove: underReview,
-    isReadOnly: !editable && !underReview,
+    isReadOnly: !canSubmit && !underReview,
   }
 }
 
