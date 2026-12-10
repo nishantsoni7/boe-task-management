@@ -794,9 +794,8 @@ export const BREAKDOWN_TITLE = 'Commercial breakdown'
  * THE QUALIFIER IS NOT A COMMERCIAL ROW and is never built as one. It carries
  * no amount and enters no arithmetic; buildBreakdownView attaches it.
  */
-export function PiCommercialBreakdown({ view, commercialTerms, onEditTerms, layout = 'card', note = null, aside = null }: {
+export function PiCommercialBreakdown({ view, commercialTerms, onEditTerms, layout = 'card', note = null }: {
   /** Under the terms and the note, in the invoice layout only: the recent activity (owner, 2026-12-10). */
-  aside?: React.ReactNode
   view: BreakdownView
   /** The stored commercial terms note, or null. */
   commercialTerms?: string | null
@@ -878,7 +877,6 @@ export function PiCommercialBreakdown({ view, commercialTerms, onEditTerms, layo
         <div className="pi-detail-breakdown-side">
           {termsBlock}
           {note}
-          {aside}
         </div>
         <div className="pi-detail-breakdown-figures">
           <div className="pi-detail-breakdown-title">{BREAKDOWN_TITLE}</div>

@@ -1331,6 +1331,16 @@ describe('the top summary answers four questions and repeats none of them', () =
       'the vertical rules that made it read as a form are gone')
   })
 
+  test('recent activity is in the rail under the payment, never at the breakdown’s foot (owner, 2026-12-10)', () => {
+    // A trail beside the breakdown grows and pushes the figures out of view.
+    const rail = page.slice(page.indexOf('<div className="pi-zone-rail">'), page.indexOf('{/* ── 4. Products'))
+    assert.ok(rail.includes('<PiRecentActivity'), 'the newest events sit in the rail')
+    assert.ok(rail.indexOf('<PiPaymentStatusCard') < rail.indexOf('<PiRecentActivity'), 'under the payment')
+    assert.equal(page.split('<PiRecentActivity').length - 1, 1, 'and only there')
+    assert.ok(!sections.includes('aside'), 'the breakdown has no slot for it')
+    assert.ok(sections.includes('.slice(0, RECENT_ACTIVITY_COUNT)'), 'three at most, so the rail cannot grow')
+  })
+
   test('the card shows the name; the dialog behind it shows the rest', () => {
     // The contact number and the two addresses are reference material. Keeping
     // them on the card cost three lines under a name nobody was reading them

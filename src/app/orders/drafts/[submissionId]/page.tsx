@@ -2891,6 +2891,18 @@ function PiDraftDetailPageInner() {
 
               {/* ── 2b. The management review, under the payment it decides on ── */}
               {panelInRail && workflowPanel}
+
+              {/* ── 2c. The newest three events, in the rail where they cannot push
+                  the breakdown away (owner, 2026-12-10); the full trail opens under Products. */}
+              <PiRecentActivity
+                entries={draft.activity}
+                open={activityOpen}
+                onToggle={() => {
+                  const opening = !activityOpen
+                  setActivityOpen(opening)
+                  if (opening) requestAnimationFrame(() => document.getElementById('pi-activity-full')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+                }}
+              />
             </div>
           </div>
         </div>
@@ -3163,12 +3175,10 @@ function PiDraftDetailPageInner() {
                 </button>
               </div>
             ) : null}
-            /* The newest events beside the breakdown, under the terms (owner, 2026-12-10). */
-            aside={<PiRecentActivity entries={draft.activity} open={activityOpen} onToggle={() => setActivityOpen(o => !o)} />}
           />
         </PiCard>
 
-        {/* ── 6b. The full trail, on request from the recent events above, still
+        {/* ── 6b. The full trail, on request from the recent events in the rail, still
             last: the current state is understood before the history that produced it. */}
         {activityOpen && <div id="pi-activity-full"><PiActivityTimeline entries={draft.activity} /></div>}
 

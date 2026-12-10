@@ -13853,8 +13853,14 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
 .order-timeline-bare { min-width: 0; }
 .pi-band + .pi-detail-dates { padding: 8px 18px 12px; border-top: 1px solid #E4DED7; }
 
-/* The newest events under the Commercial terms, beside the breakdown. */
-.pi-recent-activity { min-width: 0; }
+/* The newest three events, a card of their own in the rail under the payment. */
+.pi-recent-activity {
+  min-width: 0;
+  padding: 16px 20px;
+  background: #FFFFFF;
+  border: 1px solid #ECE7E0;
+  border-radius: 12px;
+}
 .pi-recent-activity-head {
   display: flex;
   align-items: center;
@@ -13871,24 +13877,21 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
 .pi-recent-activity-list { margin: 0; padding: 0; list-style: none; }
 .pi-recent-activity-list li {
   display: grid;
-  grid-template-columns: 10px 150px minmax(0, 1fr);
+  grid-template-columns: 10px minmax(0, 1fr);
   align-items: baseline;
-  gap: 10px;
+  gap: 2px 8px;
   padding: 6px 0;
   font-size: 13.5px;
   line-height: 1.45;
   color: #303536;
 }
 .pi-recent-activity-dot { width: 8px; height: 8px; border-radius: 50%; transform: translateY(-1px); }
-.pi-recent-activity-when { font-size: 12.5px; color: #686D6C; white-space: nowrap; }
-.pi-recent-activity-what { min-width: 0; overflow-wrap: anywhere; }
+.pi-recent-activity-list li + li { border-top: 1px solid #F1EDE7; }
+.pi-recent-activity-when { font-size: 12px; color: #686D6C; white-space: nowrap; }
+.pi-recent-activity-what { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
 .pi-recent-activity-figures,
 .pi-recent-activity-by { color: #686D6C; font-variant-numeric: tabular-nums; }
 .pi-recent-activity-empty { font-size: 12.5px; color: #686D6C; }
-@media (max-width: 767px) {
-  .pi-recent-activity-list li { grid-template-columns: 10px minmax(0, 1fr); gap: 2px 8px; }
-  .pi-recent-activity-what { grid-column: 2; }
-}
 
 /* Add payment in the soft brand colour: Edit PI or the next steps hold the one solid button. */
 .boe-btn.pi-pay-add { background: #F8EAE4; border-color: #F1D5CB; color: #963B27; }
