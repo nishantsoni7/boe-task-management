@@ -14,7 +14,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import '@/lib/testing/cssModuleStub'
-import { QuotationDocument, type DocData } from './QuotationDocument'
+import { PRICE_NOTE_DEFAULT, QuotationDocument, type DocData } from './QuotationDocument'
 import { EXPECTATIONS, TERMS } from '@/lib/quotations/terms'
 import { PROOF, groupsOf, planTablePages, summaryUnits } from '@/lib/quotations/documentPlan'
 import { fetchQuotation, type Quotation } from '@/lib/quotations/api'
@@ -267,5 +267,35 @@ describe('the data behind it', () => {
     assert.deepEqual([q.owner_phone, q.owner_email, q.header.project_type, q.header.seats, q.header.lead_time_weeks, q.header.lead_time_reason], ['+91 1', 'n@x.example', 'restaurant', 220, 10, ''])
     const old = await fetchQuotation({ rpc: async () => ({ data: { quotation: { ...row, project_type: null, seats: null, lead_time_weeks: null }, owner_name: null, may_edit: true, areas: [], lines: [], events: [] }, error: null }) } as never, 'q')
     assert.deepEqual([old.owner_phone, old.header.project_type, old.header.seats, old.header.lead_time_weeks], [null, '', null, null], 'before the migration: blanks, never undefined')
+  })
+})
+
+describe('the print page choices (owner, 10 Dec 2026): without prices, before GST, the ex-factory note', () => {
+  const one = doc({ discount_pct: 0, packing_amount: 0, fabric_amount: 0, notes: null, transport_note: null, lines: [L(1, 'a', 'Bed', { unit_price: 100000 })] })
+  const withOpts = (o: Parameters<typeof QuotationDocument>[0]['options'], d = one) =>
+    plain(renderToStaticMarkup(<QuotationDocument doc={d} pictureUrl={p => `https://img.example/${p}`} options={o} />))
+  test('no options: unchanged, and no note (the client link passes none)', () => {
+    assert.equal(withOpts(undefined), plain(html(one)))
+    assert.ok(!withOpts(undefined).includes(PRICE_NOTE_DEFAULT))
+  })
+  test('without prices: no rupee amount anywhere, no Rate or Amount column, no totals; the specifications stay', () => {
+    const t = withOpts({ prices: false, priceNote: PRICE_NOTE_DEFAULT })
+    assert.ok(!t.includes('₹'), 'no amount')
+    assert.ok(!/\bRate\b|\bAmount\b|Grand total|Subtotal|GST @|Rupees /.test(t))
+    assert.ok(t.includes('Bed') && t.includes('Ash wood') && t.includes('83 × 68'))
+    assert.ok(!t.includes(PRICE_NOTE_DEFAULT), 'the note is about prices: it goes with them')
+    assert.ok(t.includes('Products') && !t.includes('Products and prices'))
+  })
+  test('before GST: the total is the taxable value, labelled so, and GST is said to be extra', () => {
+    const t = withOpts({ withGst: false })
+    // 1 per room × 56 rooms × ₹1,00,000 = ₹56,00,000, and no 18% on top
+    assert.ok(t.includes('Total before GST ₹56,00,000') && t.includes('Rupees fifty-six lakh only') && t.includes('GST @18% extra'))
+    assert.ok(!t.includes('Grand total') && !t.includes('66,08,000') && !t.includes('including GST'))
+  })
+  test('the note prints above the totals, as typed; an empty one prints nothing', () => {
+    const t = withOpts({ priceNote: 'Ex-factory, Jodhpur.' })
+    assert.ok(t.indexOf('Ex-factory, Jodhpur.') > -1 && t.indexOf('Ex-factory, Jodhpur.') < t.indexOf('Subtotal'))
+    assert.equal(withOpts({ priceNote: '  ' }), withOpts(undefined))
+    assert.ok(CSS.includes('.priceNote {') && CSS.includes('.ptbl.noPrice tr {'))
   })
 })
