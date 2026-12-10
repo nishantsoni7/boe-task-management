@@ -55,6 +55,8 @@ export type Quotation = {
   owner_phone: string | null; owner_email: string | null
   /** The salesperson's own details for the document, once they have filled them in (20270801000000); before that the name is owner_name. */
   owner_id: string; owner_display_name: string | null; owner_title: string | null; owner_card_saved: boolean
+  /** The Sales lead it was made from (null for an old quotation never linked); Duplicate offers "same lead" only when set. */
+  lead_id?: string | null
   header: Header; areas: QuoteArea[]; lines: QuoteLine[]; events: QuotationEvent[]
   /** The PI draft this quotation was confirmed into (20270615000000), or null. */
   pi: { id: string; draft_reference: string | null; status: string } | null
@@ -201,7 +203,7 @@ export async function fetchQuotation(s: Supabase, id: string): Promise<Quotation
     id: str('id'), quote_no: str('quote_no'), status: q.status as QuotationStatus, share_token: (q.share_token as string | null) ?? null,
     sent_at: (q.sent_at as string | null) ?? null, created_at: str('created_at'), updated_at: str('updated_at'),
     owner_name: r.owner_name, owner_phone: r.owner_phone ?? null, owner_email: r.owner_email ?? null, may_edit: r.may_edit,
-    owner_id: str('owner_id'), owner_display_name: r.owner_display_name ?? null, owner_title: r.owner_title ?? null, owner_card_saved: !!r.owner_card_saved,
+    owner_id: str('owner_id'), lead_id: (q.lead_id as string | null) ?? null, owner_display_name: r.owner_display_name ?? null, owner_title: r.owner_title ?? null, owner_card_saved: !!r.owner_card_saved,
     header: {
       client_name: str('client_name'), project_name: str('project_name'), contact_name: str('contact_name'),
       contact_phone: str('contact_phone'), contact_role: str('contact_role'), client_type: str('client_type'),
