@@ -53,6 +53,12 @@ export type WorkbookInput = {
   /** The bank account and UPI QR (20270807000000), printed below the totals; nothing prints when it is absent or empty. */
   payment?: { account_holder: string; bank: string; account_no: string; ifsc: string; branch: string; upi_id: string } | null
   qr?: SheetPicture | null
+  /**
+   * The print page's choices, as for the PDF (owner, 10 Dec 2026). `prices` false: no rate, amount or total is written anywhere (the
+   * columns are hidden AND empty, so unhiding shows nothing), and no Fabric and packing sheet or bank block. `withGst` false: the totals
+   * end at "Total before GST". `priceNote`: a line just above the totals. Absent: the full quotation, as the builder downloads it.
+   */
+  options?: { prices?: boolean; withGst?: boolean; priceNote?: string }
 }
 
 export const BRAND = 'B9472E'
@@ -403,8 +409,11 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
   WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w })
 
   const { head, money, areas, lines } = input
+  const prices = input.options?.prices !== false
+  const withGst = input.options?.withGst !== false
+  const priceNote = prices ? (input.options?.priceNote ?? '').trim() : ''
   const t = computeTotals(money, areas, lines)
-  const fp = fabricPackingPlan(input)
+  const fp = prices ? fabricPackingPlan(input) : null
   const qtyRowOf = new Map<string, number>(), imageOf = new Map<string, number>() // for the Fabric and packing sheet: a product's row here, and its picture (stored once)
 
   // ── the title band and the details ─────────────────────────────────────────────────────────────────
@@ -438,7 +447,7 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
   const p = head.preparedBy
   const contact = [p.phone, p.email].filter(Boolean).join('  ·  ')
   const left: [string, string, boolean][] = [['Quotation no.', head.quoteNo, true], ['Prepared for', head.clientName, true], ['Project', head.projectName, false], ['Date', head.issuedOn, false]]
-  const right: [string, string, boolean][] = [['Valid until', head.validUntilOn, false], ['Prepared by', [p.name, p.title].filter(Boolean).join(', '), true], ['Contact', contact, false], ['Prices', 'In Indian rupees, GST as shown below', false]]
+  const right: [string, string, boolean][] = [['Valid until', head.validUntilOn, false], ['Prepared by', [p.name, p.title].filter(Boolean).join(', '), true], ['Contact', contact, false], ...(prices ? [['Prices', withGst ? 'In Indian rupees, GST as shown below' : 'In Indian rupees, before GST', false] as [string, string, boolean]] : [])]
   left.forEach(([l, v, b], i) => { const r = 3 + i; ws.getRow(r).height = 20; label(r, 1, l, 2); value(r, 3, v, 4, b) })
   right.forEach(([l, v, b], i) => { const r = 3 + i; label(r, 5, l); value(r, 6, v, LAST, b) })
 
@@ -454,6 +463,8 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
     c.border = box
   })
   ws.pageSetup.printTitlesRow = `${headRow}:${headRow}`
+  // without prices the three money columns are hidden and nothing is written in them (a hidden column a client unhides shows nothing)
+  if (!prices) for (const c of [COL.rate, COL.amount, COL.counted]) { ws.getColumn(c).hidden = true; ws.getCell(headRow, c).value = null }
 
   const known = new Set(areas.map(a => a.key))
   const groups: { label: string; lines: QuoteLine[] }[] = [
@@ -502,10 +513,12 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
       put(COL.material, l.material || null)
       put(COL.qty, t.lineQty[l.key], 'General', 'center') // General: 56 reads 56, never "56."
       qtyRowOf.set(l.key, r)
-      put(COL.rate, Number(l.unit_price) || 0, RUPEES, 'right')
-      put(COL.amount, { formula: `ROUND(F${r}*G${r},0)`, result: t.lineTotal[l.key] }, RUPEES, 'right', true)
-      put(COL.counted, opt ? 'No' : 'Yes', undefined, 'center')
-      ws.getCell(r, COL.counted).dataValidation = { type: 'list', allowBlank: false, formulae: ['"Yes,No"'], showErrorMessage: true, errorTitle: 'Counted in total', error: 'Choose Yes or No.' }
+      if (prices) {
+        put(COL.rate, Number(l.unit_price) || 0, RUPEES, 'right')
+        put(COL.amount, { formula: `ROUND(F${r}*G${r},0)`, result: t.lineTotal[l.key] }, RUPEES, 'right', true)
+        put(COL.counted, opt ? 'No' : 'Yes', undefined, 'center')
+        ws.getCell(r, COL.counted).dataValidation = { type: 'list', allowBlank: false, formulae: ['"Yes,No"'], showErrorMessage: true, errorTitle: 'Counted in total', error: 'Choose Yes or No.' }
+      }
       put(COL.remarks, remarksText || null)
       ws.getCell(r, COL.remarks).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + REMARKS_BODY } }
       if (pic) {
@@ -521,8 +534,21 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
   const rng = (col: string) => `$${col}$${firstRow}:$${col}$${lastRow}`
 
   // ── the totals: the only place GST appears ────────────────────────────────────────────────────────
+  if (prices) { // no totals at all in a copy without prices (the block below is not re-indented, to keep the diff small)
+  if (priceNote) {
+    // the print page's note, just above the totals (owner, 10 Dec 2026)
+    r += 2
+    ws.mergeCells(r, 1, r, LAST)
+    const c = ws.getCell(r, 1)
+    c.value = priceNote
+    c.font = { name: 'Calibri', size: 10.5, italic: true, color: { argb: 'FF' + INK } }
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + SAND } }
+    c.border = { left: { style: 'thick', color: { argb: 'FF' + BRAND } } }
+    c.alignment = { vertical: 'middle', wrapText: true, indent: 1 }
+    ws.getRow(r).height = Math.max(22, 15 * wrappedLines(priceNote, 125) + 8)
+  }
   r += 2
-  const total = (name: string, f: { formula: string; result: number } | number, opts: { bold?: boolean; pct?: number; strong?: boolean } = {}): number => {
+  const total =(name: string, f: { formula: string; result: number } | number, opts: { bold?: boolean; pct?: number; strong?: boolean } = {}): number => {
     ws.mergeCells(r, COL.size, r, COL.qty)
     const lab = ws.getCell(r, COL.size)
     lab.value = name
@@ -563,16 +589,26 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
   if (money.packing_amount > 0) { r++; extraRows.push(total('Packing', fromSheet(money.packing_amount, fp?.packingTotal, 'K'))) }
   r++
   const taxableF = `${A}${subRow}${discRow ? `-${A}${discRow}` : ''}${extraRows.map(x => `+${A}${x}`).join('')}`
-  const taxRow = total('Taxable value', { formula: taxableF, result: t.taxable }, { bold: true })
-
-  const gstRows: number[] = []
-  for (const g of t.gst) { r++; gstRows.push(total(`GST @${g.rate}%`, { formula: `ROUND(${A}${taxRow}*${g.rate}/100,0)`, result: g.gst })) }
-  r++
-  total('Total including GST', { formula: `${A}${taxRow}${gstRows.map(x => `+${A}${x}`).join('')}`, result: t.grand }, { strong: true })
+  if (withGst) {
+    const taxRow = total('Taxable value', { formula: taxableF, result: t.taxable }, { bold: true })
+    const gstRows: number[] = []
+    for (const g of t.gst) { r++; gstRows.push(total(`GST @${g.rate}%`, { formula: `ROUND(${A}${taxRow}*${g.rate}/100,0)`, result: g.gst })) }
+    r++
+    total('Total including GST', { formula: `${A}${taxRow}${gstRows.map(x => `+${A}${x}`).join('')}`, result: t.grand }, { strong: true })
+  } else {
+    total('Total before GST', { formula: taxableF, result: t.taxable }, { strong: true })
+    r++
+    ws.mergeCells(r, COL.size, r, COL.amount)
+    const g = ws.getCell(r, COL.size)
+    g.value = 'GST @18% extra, as applicable'
+    g.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF' + MUTED } }
+    g.alignment = { horizontal: 'right', vertical: 'middle' }
+  }
+  }
 
   // ── payment details and the UPI QR (owner, 18 Nov 2026) ─────────────────────────────────────────────
   const pay = input.payment
-  if (pay && (pay.account_no || pay.upi_id)) {
+  if (prices && pay && (pay.account_no || pay.upi_id)) {
     r += 2
     ws.mergeCells(r, 1, r, LAST)
     const ph = ws.getCell(r, 1)
@@ -638,12 +674,12 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
       ws.getRow(r).height = Math.max(20, 14.5 * Math.ceil((e.no.length + e.title.length + 2 + e.text.length) / TEXT_CHARS) + 6)
     }
   }
-  termsBlock('Terms and conditions', TERMS, PRICE_TERM)
+  termsBlock('Terms and conditions', TERMS, prices ? PRICE_TERM : undefined)
   termsBlock(EXPECTATIONS_TITLE, EXPECTATIONS)
   r += 2
   ws.mergeCells(r, 1, r, LAST)
   const how = ws.getCell(r, 1)
-  how.value = 'To change this quotation in Excel: edit Qty, Rate (₹), the discount % or “Counted in total”. Amounts and totals recalculate.'
+  how.value = prices ? 'To change this quotation in Excel: edit Qty, Rate (₹), the discount % or “Counted in total”. Amounts and totals recalculate.' : 'This copy lists the products and their specifications, without prices.'
   how.font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF' + MUTED } }
   if (fp) addFabricPackingSheet(wb, input, fp, qtyRowOf, imageOf)
   addChoicesSheet(wb, input)

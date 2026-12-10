@@ -11,7 +11,8 @@ import { createClient } from '@/lib/supabase/client'
 import { errorText, fetchPaymentDetails, fetchPublic, fetchPictureMark, fetchQuotation, pictureMarkKey, pictureSrc, quotationKeys } from '@/lib/quotations/api'
 import { documentFileName } from '@/lib/quotations/documentPlan'
 import { hasSheet, sheetName } from '@/lib/quotations/costingDoc'
-import type { QuoteLine } from '@/lib/quotations/math'
+import { formatDateIN, validUntil, type QuoteLine } from '@/lib/quotations/math'
+import { istDateOf } from '@/lib/istDate'
 import { fetchVersions, issuedAt } from '@/lib/quotations/versions'
 import { PRICE_NOTE_DEFAULT, QuotationDocument, type DocData } from './QuotationDocument'
 import { CostingDocument } from './CostingDocument'
@@ -65,7 +66,9 @@ export function PrintScreen() {
   const [prices, setPrices] = useState(true)
   const [withGst, setWithGst] = useState(true)
   const [priceNote, setPriceNote] = useState(PRICE_NOTE_DEFAULT)
-  const q = useQuery({ queryKey: quotationKeys.one(id), queryFn: () => fetchQuotation(supabase, id), enabled: accessLoaded, retry: false })
+  const [excelBusy, setExcelBusy] = useState(false)
+  const [excelMsg, setExcelMsg] = useState('')
+  const q =useQuery({ queryKey: quotationKeys.one(id), queryFn: () => fetchQuotation(supabase, id), enabled: accessLoaded, retry: false })
   // The newest sent version dates the print, as on the client link; waited for, so a PDF never carries the first send's date.
   const vq = useQuery({ queryKey: ['quotations', 'versions', id, q.data?.updated_at], queryFn: () => fetchVersions(supabase, id), enabled: accessLoaded && !!q.data, retry: false })
   // The pictures the client gets: with the logo mark off (20270806000200) the print shows them clean too.
@@ -89,6 +92,25 @@ export function PrintScreen() {
     areas: x.areas, lines: x.lines,
   }
   const fileName = documentFileName(x.quote_no, x.header.project_name, x.header.client_name)
+  const downloadExcel = async () => {
+    if (excelBusy) return
+    setExcelBusy(true)
+    setExcelMsg('')
+    try {
+      const h = x.header, issued = istDateOf(doc.issued_at)
+      const { downloadClientWorkbook } = await import('@/lib/quotations/clientWorkbookDownload')
+      const { missing } = await downloadClientWorkbook({
+        head: {
+          quoteNo: x.quote_no, clientName: h.client_name, projectName: h.project_name, issuedOn: formatDateIN(issued), validUntilOn: formatDateIN(validUntil(issued, h.valid_days)),
+          unit: h.dimension_unit, transportNote: h.transport_note, notes: h.notes,
+          preparedBy: { name: x.owner_display_name ?? x.owner_name ?? '', title: x.owner_title ?? '', phone: x.owner_phone ?? '', email: x.owner_email ?? '' },
+        },
+        money: h, areas: x.areas, lines: x.lines, srcOf: pictureUrl, payment: pq.data ?? null, options: { prices, withGst, priceNote },
+      })
+      if (missing > 0) setExcelMsg(`Downloaded; ${missing} picture${missing === 1 ? ' was' : 's were'} left out (could not be loaded).`)
+    } catch (e) { setExcelMsg(errorText(e)) }
+    finally { setExcelBusy(false) }
+  }
   return (
     <div className={p.page}>
       {/* the second PDF carries prices per piece, so it goes with the prices */}
@@ -105,6 +127,9 @@ export function PrintScreen() {
         <label className={p.printNote}>Note above the totals (clear it to leave it off)
           <textarea rows={2} maxLength={600} value={priceNote} disabled={!prices} onChange={e => setPriceNote(e.target.value)} />
         </label>
+        {/* the Excel with the same choices (owner, 10 Dec 2026); the builder's own Download Excel stays the full quotation */}
+        <button className={p.btn} disabled={excelBusy} onClick={() => void downloadExcel()}><Download size={15} aria-hidden /> {excelBusy ? 'Preparing Excel…' : 'Download Excel'}</button>
+        {excelMsg ? <span className={p.barHint} role="status">{excelMsg}</span> : null}
       </div>
       <QuotationDocument payment={pq.data} pictureUrl={pictureUrl} doc={doc} options={{ prices, withGst, priceNote }} />
       {prices ? <CostingDocument pictureUrl={pictureUrl} doc={doc} /> : null}
