@@ -191,11 +191,12 @@ describe('7/8. the server decides the set, and decides it narrowly', () => {
 
   test('8. a task-group action carries the SAME category and system filters as the list', () => {
     // mark-read: the taskId branch is the all-branch plus one condition.
-    // `entityId` joined the same branch (20261202000000): it is the non-task
-    // equivalent of `taskId` and takes the identical category and system
-    // filters. Adding it here rather than beside `id` is the whole point —
-    // a selector that reached rows the feed does not show would be a leak.
-    assert.ok(MARK_ROUTE.includes('if (all || taskId != null || entityId != null) {'))
+    // `entityId` LEFT this branch (owner, 2026-12-10): the routine Order-update
+    // rows behind the Confirmed Orders "New update" mark are in no inbox
+    // category, so a category filter matched none of them and the mark never
+    // cleared. It flips only the caller's own unread rows about one record.
+    assert.ok(MARK_ROUTE.includes('} else if (all || taskId != null) {'))
+    assert.ok(MARK_ROUTE.includes("query = query.eq('entity_id', entityId as string).eq('is_read', false)"))
     assert.ok(MARK_ROUTE.includes("if (taskId != null) query = query.eq('task_id', taskId as string)"))
     assert.ok(MARK_ROUTE.includes('getNotificationCategoryFilter(categoryResult.category)'))
     assert.ok(MARK_ROUTE.includes("SYSTEM_TYPE_EXCLUSION"))

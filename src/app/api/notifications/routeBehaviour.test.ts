@@ -579,6 +579,22 @@ describe('bulk scope', () => {
     assert.ok(unreadIds(U1).includes('hidden-approval'), 'the approval row on the same task stays unread')
   })
 
+  test('opening a Confirmed Order marks the reader\'s updates about it read (the "New update" mark clears)', async () => {
+    const ORDER = 'd0000000-0000-4000-8000-000000000005'
+    db.notifications.push(
+      note('order-production', { task_id: null, entity_id: ORDER, type: 'order_update_production', title: 'Production alignment changed' }),
+      note('order-status', { task_id: null, entity_id: ORDER, type: 'order_update_status', title: 'Order on hold' }),
+      note('order-other-reader', { user_id: U2, task_id: null, entity_id: ORDER, type: 'order_update_production' }),
+    )
+    // Exactly what the Order page sends: no category.
+    const { status, body } = await send(MARK_READ, U1, '/api/notifications/mark-read', { method: 'POST', body: { entityId: ORDER } })
+    assert.equal(status, 200)
+    assert.equal(body.updatedCount, 2)
+    assert.ok(!unreadIds(U1).some(id => String(id).startsWith('order-')), 'both of the reader\'s Order rows are read')
+    assert.ok(unreadIds(U1).includes('visible-new'), 'rows about anything else stay unread')
+    assert.equal(db.notifications.find(n => n.id === 'order-other-reader')?.is_read, false, 'another reader keeps their own mark')
+  })
+
   test('a large inbox is mutated in concurrent chunks, within the bound', async () => {
     for (let i = 0; i < 450; i++) db.notifications.push(note(`bulk-${i}`, { created_at: at(10) }))
     mutationDelayMs = 15
