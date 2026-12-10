@@ -41,6 +41,8 @@ import { TeachPanel } from './TeachPanel'
 import { VersionsCard } from './VersionsCard'
 import { RequestCard } from './RequestCard'
 import { DeleteQuotationDialog } from './DeleteQuotationDialog'
+import { DuplicateQuotationDialog } from './DuplicateQuotationDialog'
+import { useSalesAccess } from '@/hooks/useSalesAccess'
 import { ProductRow } from './ProductLine'
 import { NEW_AREA, useRowActions } from './rowActions'
 import { CopyChoiceDialog } from './ChoicesPanel'
@@ -106,6 +108,8 @@ export default function BuilderScreen() {
   // Products, or the Fabric and packing sheet (21 Nov 2026); both edit the same lines.
   const [tab, setTab] = useState<'products' | 'costing'>('products')
   const [deleting, setDeleting] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
+  const { canCreate: canAddLead } = useSalesAccess()
   // Client choices (step 3, 25 Nov 2026): which products have theirs open (the bar opens or closes them all), and the choice being copied.
   const [chOpen, setChOpen] = useState<ReadonlySet<string>>(() => new Set())
   const [copying, setCopying] = useState<{ from: string; key: ChoiceKey } | null>(null)
@@ -481,6 +485,8 @@ export default function BuilderScreen() {
       {deleting && <DeleteQuotationDialog supabase={supabase} onClose={() => setDeleting(false)}
         target={{ id, quote_no: base.quote_no, client_name: h.client_name, project_name: h.project_name || null, status: base.status }}
         onDeleted={() => { dirtyRef.current = false; router.push('/quotations') }} />}
+      {duplicating && profile && <DuplicateQuotationDialog supabase={supabase} base={base} userId={profile.id} canAssign={isDesk} canAddLead={canAddLead}
+        onClose={() => setDuplicating(false)} onMade={newId => { setDuplicating(false); router.push(`/quotations/${newId}`) }} />}
 
       {/* no product yet (owner, 6 Dec 2026): the quickest start is on top, so nobody types what the client already sent */}
       {editable && profile && !lines.some(l => l.name.trim()) && (
@@ -497,6 +503,7 @@ export default function BuilderScreen() {
           markOn={markQ.data} onMark={on => act(async () => { await setPictureMark(supabase, id, on); qc.setQueryData(pictureMarkKey(id), on) }, on ? 'The Best of Exports logo is on the pictures.' : 'The pictures are clean, without the logo.')}
           onCopy={copy} onExcel={downloadExcel} onShare={on => act(async () => { await shareQuotation(supabase, id, on) }, on ? 'The client link is on.' : 'The client link is off.')}
           canDelete={delQ.data?.may === true} onDelete={() => setDeleting(true)}
+          onDuplicate={access.create || access.admin ? () => setDuplicating(true) : undefined}
           onChanged={() => { quoteQ.refetch() }} />
       </div>
 

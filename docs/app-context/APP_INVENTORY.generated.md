@@ -149,7 +149,7 @@
 - `src/lib/pricing` — 37 source, 32 test
 - `src/lib/push` — 3 source, 1 test
 - `src/lib/queryPersist` — 1 source, 1 test
-- `src/lib/quotations` — 35 source, 34 test
+- `src/lib/quotations` — 36 source, 35 test
 - `src/lib/salesLeads` — 17 source, 17 test
 - `src/lib/samples` — 1 source, 1 test
 - `src/lib/scoreboard` — 6 source, 4 test
