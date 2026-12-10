@@ -40,7 +40,7 @@ export const COMPLETION_LOCKED_CHIP = 'Locked while with management'
  * width away from its label. `chip` is the section's one status — "Complete" or
  * "1 needed" — drawn beside the title.
  */
-export function PiCompletionFacts({ title, facts, editLabel, canEdit, locked, onEdit, chip = null }: {
+export function PiCompletionFacts({ title, facts, editLabel, canEdit, locked, onEdit, chip = null, onOpenContact = null }: {
   title: string
   facts: readonly CompletionFact[]
   editLabel: string
@@ -48,6 +48,8 @@ export function PiCompletionFacts({ title, facts, editLabel, canEdit, locked, on
   locked: boolean
   onEdit: () => void
   chip?: React.ReactNode
+  /** Opens the client dialog (dial link, billing and shipping parties in full); its name is the page title now. */
+  onOpenContact?: (() => void) | null
 }) {
   const isAddress = (f: CompletionFact) => f.key === 'billing_address' || f.key === 'shipping_address'
   const details = facts.filter(f => !isAddress(f))
@@ -68,6 +70,11 @@ export function PiCompletionFacts({ title, facts, editLabel, canEdit, locked, on
       <div className="pi-section-head">
         <h3 className="pi-section-title">{title}</h3>
         {chip}
+        {onOpenContact && (
+          <button type="button" className="boe-btn boe-btn-ghost pi-section-action" onClick={onOpenContact} aria-haspopup="dialog">
+            Contact
+          </button>
+        )}
         {(canEdit || locked) && (
           <button
             type="button"
@@ -84,7 +91,7 @@ export function PiCompletionFacts({ title, facts, editLabel, canEdit, locked, on
       </div>
       {/* The client's own details, then the billing address and the shipping
           address. Same five facts, same order, same words. */}
-      <div className="pi-client-body">
+      <div className="pi-client-body" data-count={facts.length}>
         <dl className="pi-client-col pi-client-col--details">{details.map(fact)}</dl>
         {addresses.map(a => <dl key={a.key} className="pi-client-col pi-client-col--address">{fact(a)}</dl>)}
       </div>

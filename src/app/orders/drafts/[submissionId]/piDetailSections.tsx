@@ -20,12 +20,12 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle, ArrowRight, Ban, Check, CheckCircle2, ChevronDown, ChevronRight, ChevronUp,
-  Clock, Copy, FileSpreadsheet, Hash, History, Info, MapPin, Pencil, Percent, Phone, Send, ShieldCheck,
-  ThumbsUp, Undo2, Upload, User,
+  Clock, Copy, History, Info, Pencil, Percent, Send, ShieldCheck,
+  ThumbsUp, Undo2, Upload,
 } from 'lucide-react'
 import { MultilineText } from '@/components/ui/MultilineText'
-import { OrderDatesTimelineCard, OrderTypeValue, ORDER_TYPE_STAGE_LABEL } from '@/app/orders/[id]/OrderRedesign'
-import type { OrderDatesTimeline } from '@/lib/orders/orderDatesTimeline'
+import { OrderTypeValue } from '@/app/orders/[id]/OrderRedesign'
+import { dueCountdownLabel, uploadGapLabel, type OrderDatesTimeline } from '@/lib/orders/orderDatesTimeline'
 import { SAMPLE_TYPE_LABEL, type SampleType } from '@/lib/orders/sampleType'
 import {
   PI_CUSTOMIZATION_HEADER_RED,
@@ -83,11 +83,6 @@ import {
 import {
   ADVANCE_BAND_TITLE,
   BLOCKING_INSTRUCTION,
-  CLIENT_CONTACT_LABEL,
-  CLIENT_FACT_ABSENT,
-  CLIENT_LOCATION_LABEL,
-  CREATED_LABEL,
-  NOT_SUBMITTED_TEXT,
   PAYMENT_COLLAPSED_HINT,
   PAYMENT_PANEL_ID,
   PAYMENT_STATUS_LABEL,
@@ -96,12 +91,10 @@ import {
   STORED_COPY_NOTE,
   SUBMITTED_BY_LABEL,
   buildPaymentMetrics,
-  clientContactText,
   describeReceivedHeadline,
   describeRequestedException,
   type ApprovedOrderView,
   type BreakdownView,
-  type ClientDetails,
   type DateSummary,
   type PaymentMetric,
   type PaymentStatusView,
@@ -177,47 +170,62 @@ export function PiStatusBadge({ label, tone }: { label: string; tone: ToneStyle 
   )
 }
 
-// ── 1. The top card ───────────────────────────────────────────────────────────
+// ── 1. The summary band ───────────────────────────────────────────────────────
 
-/** The three groups' own labels. */
-export const TOP_ORDER_LABEL = 'Order'
-export const TOP_CLIENT_LABEL = 'Client'
-export const TOP_DATES_LABEL = 'Dates'
+/** The band's cells' own labels, read left to right. */
+export const TOP_ORDER_LABEL = 'Order number'
+/** The band says it under its own label, so the short form. */
+export const BAND_NOT_ALLOTTED = 'Not allotted'
+export const TOP_STAGE_LABEL = 'Stage'
+export const TOP_SALESPERSON_LABEL = 'Salesperson'
+export const TOP_CONFIRMED_LABEL = 'Confirmed'
+export const TOP_DUE_LABEL = 'Dispatch due'
+export const TOP_TOTAL_LABEL = 'Grand total'
+
+/** One cell of the band: a small label, one value line, then quiet lines under it. */
+function BandCell({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <section className="pi-band-cell" aria-label={label}>
+      <div className="pi-band-label">{label}</div>
+      {children}
+    </section>
+  )
+}
 
 /**
- * THE PI AT A GLANCE, in ONE card of three groups read left to right:
+ * THE PI AT A GLANCE (owner, 2026-12-10: "each fact once, least empty space"):
+ * one band of six cells read left to right, about 90px tall on a wide column.
  *
- *   ORDER            the Order number this PI will carry (or, before approval,
- *                    the draft's own reference and the words "Order number not
- *                    allotted" — a reserved or future number is never shown as
- *                    one already allotted), with the status badge and where the
- *                    PI stands with management;
- *   CLIENT           the client's name — which opens the contact dialog — then
- *                    the client's own contact and location; under a rule, BOE's
- *                    side: the salesperson, who submitted it, and the Order type;
- *   DATES            Confirmed, PI uploaded, Approved and Due as the Order
- *                    page's timeline, with the delay in uploading flagged.
+ *   ORDER         the Order number (or "Order number not allotted" before
+ *                 approval) and the Order type, a sample marked as before;
+ *   STAGE         the status badge, where the PI stands with management, and the
+ *                 approval date once there is one; Request correction for the
+ *                 owner whose PI has left their hands;
+ *   SALESPERSON   the salesperson the workbook names, when it was uploaded (a late
+ *                 upload flagged) and who submitted it;
+ *   CONFIRMED     the confirmation date;
+ *   DISPATCH DUE  the due date, the days left (or Overdue) and the progress bar;
+ *   GRAND TOTAL   the stored Grand Total, with the total before GST and the GST.
  *
- * Three columns with a hairline between them on a wide column; stacked in that
- * same reading order, a rule above each, on a phone — the `pi-detail-top`
- * block in globals.css, measured on the card itself.
+ * The client's name is the page title, and the client's phone, city and
+ * addresses are in the Client section below: the band does not repeat them.
+ * Six columns from 1180px of card width, three from 620px, two under that (the
+ * `pi-band` block in globals.css, measured on the card itself).
  *
- * THE DATES ARE INTERNAL. They are never printed on the client PI, and while the
- * PI is being prepared a blank one reads "Set at submission" in neutral type:
- * Submit for Approval asks for both, so a draft is never warned about them.
+ * THE DATES ARE INTERNAL, never printed on the client PI; on a draft a blank one
+ * reads "Set at submission" in neutral type.
  *
  * DRAWING ONLY. describeReservation decides the number's standing;
- * buildSubmissionContext words the status; buildClientDetails resolves the
- * client; buildDateSummary words the dates. Every edit control is drawn from a
- * capability the page asked the database for, and every write re-derives it.
+ * buildSubmissionContext words the status; buildDateSummary words the dates;
+ * the breakdown's own stored figures give the total. Every edit control is drawn
+ * from a capability the page asked the database for, and every write re-derives it.
  */
 export function PiTopCard({
   reservation, confirmedNumber, draftReference, onCopy, copied,
-  context, statusLabel, tone,
-  client, onOpenClient, workbookName,
+  context, statusLabel, tone, workbookName,
   canEditDetails, onEditDetails, onEditSchedule, onRequestCorrection, missingSummary,
   dates, dateNotes = [],
-  sampleType, timeline, overdue, uploadedOn, approvedOn,
+  sampleType, timeline, overdue, uploadedOn, approvedOn, total = null,
 }: {
   reservation: ReservationView
   /** The Confirmed Order's number, once there is one and this viewer can read it. */
@@ -229,11 +237,7 @@ export function PiTopCard({
   context: SubmissionContext
   statusLabel: string
   tone: ToneStyle
-  client: ClientDetails
-  /** Opens the client dialog. The card states who the client is; the dialog
-      carries the billing and shipping parties in full. */
-  onOpenClient: () => void
-  /** Provenance, only when the record names a workbook. */
+  /** Provenance, only when the record names a workbook: the upload line's tooltip. */
   workbookName: string | null
   /** The owner in draft/needs_changes, or an active admin at any stage. The
       client-details RPC re-derives the whole rule. */
@@ -247,7 +251,7 @@ export function PiTopCard({
   /** What this PI still needs before it can take a payment, or null. */
   missingSummary: string | null
   dates: readonly DateSummary[]
-  /** Where the app's dates and the uploaded workbook's disagree, said under the dates. */
+  /** Where the app's dates and the uploaded workbook's disagree, said under the band. */
   dateNotes?: readonly string[]
   /** The PI's order type choice; null = a full order. */
   sampleType: SampleType | null
@@ -258,27 +262,23 @@ export function PiTopCard({
   uploadedOn: string | null
   /** When management approved it, already formatted, or null while it is awaited. */
   approvedOn: string | null
+  /** The breakdown's stored Grand Total and, under it, what it is made of; null draws no cell. */
+  total?: { value: string; detail: string | null } | null
 }) {
   const number = reservation.number
   const headline = orderHeadline({ reservation, confirmedNumber, draftReference })
-  // SELECTION, NOT RESOLUTION: buildClientDetails already decided which stored
-  // number is the client's and whether it can be dialled.
-  const contact = clientContactText(client)
+  // The draft's own reference is the page's subtitle: the cell shows a number or says there is none.
+  const shownNumber = headline.value && headline.value !== draftReference ? headline.value : null
   const confirmDate = dates.find(d => d.key === 'confirmed')
   const dueDate = dates.find(d => d.key === 'due')
+  const standing = !(confirmedNumber && !number)
+    ? (!number && reservation.blockedReason ? reservation.blockedReason : reservation.standing)
+    : null
   return (
     <PiCard>
       {/* ── What is still missing, and the way to fix it ── */}
       {missingSummary && (
-        <div
-          role="status"
-          style={{
-            display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center',
-            padding: '10px 18px', fontSize: '12.5px',
-            background: '#fdf6ee', borderBottom: `1px solid ${colors.border}`,
-            color: '#805B0D',
-          }}
-        >
+        <div role="status" className="pi-band-missing">
           <span style={{ flex: '1 1 240px', minWidth: 0 }}>{missingSummary}</span>
           {canEditDetails && (
             <button type="button" className="boe-btn boe-btn-ghost" onClick={onEditDetails}>
@@ -293,25 +293,13 @@ export function PiTopCard({
         </div>
       )}
 
-      <div className="pi-detail-top">
-        <div className="pi-detail-top-grid">
+      <div className="pi-band">
+        <div className="pi-band-grid">
 
-          {/* ══ ORDER ══ */}
-          <section className="pi-detail-context-cell" aria-label={TOP_ORDER_LABEL}>
-            <div className="pi-detail-context-label">
-              <Hash size={12} strokeWidth={2.2} aria-hidden="true" />
-              {TOP_ORDER_LABEL}
-            </div>
-
-            {/* WHAT THE HEADLINE IS, said above it. Before approval there is no
-                Order number: the draft's own reference leads, and the line under
-                it says in words that no Order number is allotted (20270114000000).
-                A held reservation reads "Reserved number 0525" — a reserved number
-                is not yet an allotted one. Once the Order exists, its number. */}
-            {headline.caption && <div className="pi-detail-context-note">{headline.caption}</div>}
-            {headline.value ? (
-              <div className="pi-detail-context-number-row">
-                <span className="pi-detail-context-number">{headline.value}</span>
+          <BandCell label={TOP_ORDER_LABEL}>
+            {shownNumber ? (
+              <div className="pi-band-value pi-band-number">
+                <span className="pi-detail-context-number">{shownNumber}</span>
                 {number && headline.copyable && reservation.canCopy && (
                   <button
                     type="button"
@@ -326,211 +314,109 @@ export function PiTopCard({
                   </button>
                 )}
               </div>
-            ) : null}
-            {!confirmedNumber && reservation.state !== 'used' && (
-              <div className="pi-detail-context-absent">{NUMBER_NOT_ALLOTTED}</div>
+            ) : (
+              <div className="pi-band-value pi-band-value--absent" title={standing ?? NUMBER_NOT_ALLOTTED}>
+                {reservation.state === 'used' ? ORDER_CREATED_HEADLINE : BAND_NOT_ALLOTTED}
+              </div>
             )}
-
-            <div className="pi-detail-context-head">
-              <PiStatusBadge label={statusLabel} tone={tone} />
+            <div className="pi-band-hint pi-detail-ordertype" title={sampleType ? SAMPLE_TYPE_LABEL[sampleType] : undefined}>
+              <OrderTypeValue
+                isSample={sampleType === 'sample_order'}
+                fullNote={sampleType === 'sampling_needed' ? 'sampling first' : null}
+              />
             </div>
+          </BandCell>
 
-            <div className="pi-detail-context-meta">
-              {draftReference && headline.value !== draftReference && (
-                <div className="pi-detail-context-note">
-                  {DRAFT_REFERENCE_LABEL} <strong>{draftReference}</strong>
-                </div>
-              )}
-              {/* ONE LINE saying where the number stands. Once the Order exists
-                  without a reservation, that explanation is history. */}
-              {!(confirmedNumber && !number) && (
-                <div className="pi-detail-context-note">
-                  {!number && reservation.blockedReason ? reservation.blockedReason : reservation.standing}
-                </div>
-              )}
-            </div>
-
+          <BandCell label={TOP_STAGE_LABEL}>
+            <div className="pi-band-value"><PiStatusBadge label={statusLabel} tone={tone} /></div>
             {/* Colour is never the only channel: every dot sits beside its words. */}
-            <ul className="pi-detail-context-lines">
+            <ul className="pi-band-lines">
               {context.lines.map(line => (
-                <li key={line.key} className="pi-detail-context-line">
-                  <span
-                    className="pi-detail-context-dot"
-                    style={{ background: CONTEXT_DOT[line.tone] }}
-                    aria-hidden="true"
-                  />
-                  <span className="pi-detail-context-line-label">{line.label}</span>
-                  <span className="pi-detail-context-line-text">{line.text}</span>
+                <li key={line.key} className="pi-band-hint">
+                  <span className="pi-detail-context-dot" style={{ background: CONTEXT_DOT[line.tone] }} aria-hidden="true" />
+                  <span>{line.text}</span>
                 </li>
               ))}
+              {approvedOn && <li className="pi-band-hint">Approved {approvedOn}</li>}
             </ul>
-          </section>
+            {!canEditDetails && onRequestCorrection && !missingSummary && (
+              <button type="button" className="pi-detail-summary-inline-action" onClick={onRequestCorrection} aria-haspopup="dialog">
+                Request correction
+              </button>
+            )}
+          </BandCell>
 
-          {/* ══ CLIENT ══ the client, and only the client. */}
-          <section className="pi-detail-context-cell" aria-label={TOP_CLIENT_LABEL}>
-            <div className="pi-detail-context-label">
-              <User size={12} strokeWidth={2.2} aria-hidden="true" />
-              {TOP_CLIENT_LABEL}
+          <BandCell label={TOP_SALESPERSON_LABEL}>
+            <div className="pi-band-value" title={WORKBOOK_SALESPERSON_LABEL}>
+              {context.salesperson ?? <span className="pi-band-value--absent">{context.salespersonAbsent}</span>}
             </div>
+            {uploadedOn && (
+              <div className="pi-band-hint" title={workbookName ?? undefined}>
+                Uploaded {uploadedOn}
+                {timeline.gapFlagged && timeline.uploadGapDays !== null && (
+                  <span className="order-timeline-flag" role="note">{uploadGapLabel(timeline.uploadGapDays)}</span>
+                )}
+              </div>
+            )}
+            {context.submittedAt && (
+              <div className="pi-band-hint">
+                {SUBMITTED_BY_LABEL} {context.submittedBy ?? 'A colleague'} · {context.submittedAt}
+              </div>
+            )}
+          </BandCell>
 
-            {/* THE NAME IS THE CONTROL, and it still looks like the name. The
-                edit control is a sibling, never nested. */}
-            <div className="pi-detail-summary-party">
+          <BandCell label={TOP_CONFIRMED_LABEL}>
+            <div className={confirmDate?.value ? 'pi-band-value' : 'pi-band-value pi-band-value--absent'}>
+              {confirmDate?.value ?? confirmDate?.absent ?? 'Not available'}
+            </div>
+          </BandCell>
+
+          <BandCell label={TOP_DUE_LABEL}>
+            <div className="pi-band-due">
+              <div className={dueDate?.value ? 'pi-band-value' : 'pi-band-value pi-band-value--absent'}>
+                {dueDate?.value ?? dueDate?.absent ?? 'Not available'}
+              </div>
+              {timeline.daysToDue !== null && (
+                <strong className={overdue ? 'pi-band-left is-late' : 'pi-band-left'}>
+                  {overdue ? 'Overdue' : dueCountdownLabel(timeline.daysToDue)}
+                </strong>
+              )}
+            </div>
+            {timeline.progressPercent !== null && (
+              <div className="order-timeline-bar pi-band-bar" aria-hidden="true">
+                <i style={{ width: `${Math.max(timeline.progressPercent, 2)}%` }} />
+              </div>
+            )}
+            {dueDate?.note && <div className="pi-band-hint">{dueDate.note}</div>}
+            {canEditDetails && (
               <button
                 type="button"
-                onClick={onOpenClient}
-                className="pi-detail-summary-client"
+                onClick={onEditSchedule}
+                className="pi-detail-summary-inline-action pi-detail-dates-edit"
                 aria-haspopup="dialog"
-                title="Contact number, billing and shipping details"
+                aria-label="Edit dates and terms"
               >
-                <MultilineText style={{
-                  fontSize: '18px', fontWeight: 700, color: colors.primary, margin: 0, lineHeight: 1.25,
-                }}>
-                  {client.name}
-                </MultilineText>
-                <ChevronRight size={15} strokeWidth={2.2} className="pi-detail-summary-client-more" />
+                <Pencil size={11} strokeWidth={2.1} aria-hidden="true" />
+                Edit
               </button>
-
-              {canEditDetails && (
-                <button
-                  type="button"
-                  onClick={onEditDetails}
-                  className="pi-detail-summary-inline-action"
-                  aria-haspopup="dialog"
-                  aria-label="Edit customer details"
-                >
-                  <Pencil size={11} strokeWidth={2.1} aria-hidden="true" />
-                  Edit
-                </button>
-              )}
-              {!canEditDetails && onRequestCorrection && (
-                <button
-                  type="button"
-                  onClick={onRequestCorrection}
-                  className="pi-detail-summary-inline-action"
-                  aria-haspopup="dialog"
-                >
-                  Request correction
-                </button>
-              )}
-            </div>
-
-            {/* Shown as TEXT rather than as a dial link — the dialog behind the
-                name is where a number is offered to press. */}
-            <dl className="pi-detail-meta">
-              <div className="pi-detail-meta-item">
-                <Phone size={13} strokeWidth={2} className="pi-detail-meta-icon" aria-hidden="true" />
-                <dt className="pi-detail-meta-label">{CLIENT_CONTACT_LABEL}</dt>
-                <dd className={contact ? 'pi-detail-meta-value' : 'pi-detail-meta-absent'}>
-                  {contact ?? CLIENT_FACT_ABSENT}
-                </dd>
-              </div>
-              <div className="pi-detail-meta-item">
-                <MapPin size={13} strokeWidth={2} className="pi-detail-meta-icon" aria-hidden="true" />
-                <dt className="pi-detail-meta-label">{CLIENT_LOCATION_LABEL}</dt>
-                <dd className={client.city ? 'pi-detail-meta-value' : 'pi-detail-meta-absent'}>
-                  {client.city ?? CLIENT_FACT_ABSENT}
-                </dd>
-              </div>
-            </dl>
-
-            {workbookName && (
-              <span className="pi-detail-overview-file" title={workbookName}>
-                <FileSpreadsheet size={11.5} strokeWidth={1.9} style={{ flexShrink: 0 }} aria-hidden="true" />
-                <span className="pi-detail-summary-file-name">{workbookName}</span>
-              </span>
             )}
+          </BandCell>
 
-            {/* ── BOE'S SIDE, under a rule: who the PI is from and what kind of
-                Order it is. The submitter is NOT the salesperson — two labels,
-                two people. ── */}
-            <div className="pi-detail-sales-block">
-              <div className="pi-detail-context-who">
-                <span className="pi-detail-context-who-label">{WORKBOOK_SALESPERSON_LABEL}</span>
-                {context.salesperson ? (
-                  <span className="pi-detail-context-name">{context.salesperson}</span>
-                ) : (
-                  <span className="pi-detail-context-absent">{context.salespersonAbsent}</span>
-                )}
-              </div>
-
-              <div className="pi-detail-context-meta">
-                {context.submittedAt ? (
-                  <div className="pi-detail-context-note">
-                    {SUBMITTED_BY_LABEL}{' '}
-                    <span className="pi-detail-context-meta-name">{context.submittedBy ?? 'A colleague'}</span>
-                    <span className="pi-detail-context-when"> · {context.submittedAt}</span>
-                  </div>
-                ) : (
-                  <div className="pi-detail-context-note">{NOT_SUBMITTED_TEXT}</div>
-                )}
-                {context.createdOn && (
-                  <div className="pi-detail-context-note">
-                    {CREATED_LABEL}{' '}
-                    <span className="pi-detail-context-meta-name">{context.createdOn}</span>
-                  </div>
-                )}
-              </div>
-
-              <div
-                className="pi-detail-ordertype"
-                title={sampleType ? SAMPLE_TYPE_LABEL[sampleType] : undefined}
-              >
-                <span className="pi-detail-context-who-label">{ORDER_TYPE_STAGE_LABEL}</span>
-                <OrderTypeValue
-                  isSample={sampleType === 'sample_order'}
-                  fullNote={sampleType === 'sampling_needed' ? 'sampling first' : null}
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* ══ DATES ══ the Order page's timeline, and nothing else: Confirmed,
-              PI uploaded (flagged when it came late), Approved, Due. */}
-          <section className="pi-detail-context-cell" aria-label={TOP_DATES_LABEL}>
-            <div className="pi-detail-context-label">
-              <Clock size={12} strokeWidth={2.2} aria-hidden="true" />
-              {TOP_DATES_LABEL}
-            </div>
-
-            {/* The internal dates, never printed on the client PI. */}
-            <section className="pi-detail-dates" aria-label="Order dates">
-              <OrderDatesTimelineCard
-                bare
-                title="Order dates"
-                confirm={confirmDate?.value ?? null}
-                upload={uploadedOn}
-                approved={approvedOn}
-                due={dueDate?.value ?? null}
-                timeline={timeline}
-                overdue={overdue}
-                absent={{
-                  confirm: confirmDate?.absent,
-                  due: dueDate?.absent,
-                  // A draft has not been uploaded for approval yet; the stored upload date is always there.
-                  upload: 'Not available',
-                }}
-                dueNote={dueDate?.note ?? null}
-              />
-              {dateNotes.map(note => (
-                <p key={note} className="pi-detail-dates-workbook">{note}</p>
-              ))}
-              {canEditDetails && (
-                <button
-                  type="button"
-                  onClick={onEditSchedule}
-                  className="pi-detail-summary-inline-action pi-detail-dates-edit"
-                  aria-haspopup="dialog"
-                  aria-label="Edit dates and terms"
-                >
-                  <Pencil size={11} strokeWidth={2.1} aria-hidden="true" />
-                  Edit
-                </button>
-              )}
-            </section>
-          </section>
+          {total && (
+            <BandCell label={TOP_TOTAL_LABEL}>
+              <div className="pi-band-value pi-band-total">{total.value}</div>
+              {total.detail && <div className="pi-band-hint">{total.detail}</div>}
+            </BandCell>
+          )}
         </div>
       </div>
+
+      {/* The internal dates, never printed on the client PI: where the workbook disagrees, said once under the band. */}
+      {dateNotes.length > 0 && (
+        <div className="pi-detail-dates">
+          {dateNotes.map(note => <p key={note} className="pi-detail-dates-workbook">{note}</p>)}
+        </div>
+      )}
     </PiCard>
   )
 }
@@ -758,7 +644,8 @@ export function PiPaymentStatusCardView({
                 </button>
               )}
               {canAdd && (
-                <button type="button" className={`boe-btn ${quietAdd ? 'boe-btn-ghost' : 'boe-btn-primary'}`} onClick={onAddPayment} aria-haspopup="dialog">
+                /* Soft brand colour, never solid: Edit PI or the next steps hold the page's one solid button (owner, 2026-12-10). */
+                <button type="button" className={`boe-btn boe-btn-ghost${quietAdd ? '' : ' pi-pay-add'}`} onClick={onAddPayment} aria-haspopup="dialog">
                   Add payment
                 </button>
               )}
@@ -908,6 +795,7 @@ export const BREAKDOWN_TITLE = 'Commercial breakdown'
  * no amount and enters no arithmetic; buildBreakdownView attaches it.
  */
 export function PiCommercialBreakdown({ view, commercialTerms, onEditTerms, layout = 'card', note = null }: {
+  /** Under the terms and the note, in the invoice layout only: the recent activity (owner, 2026-12-10). */
   view: BreakdownView
   /** The stored commercial terms note, or null. */
   commercialTerms?: string | null
@@ -1796,6 +1684,56 @@ export function isMinorPiEvent(label: string): boolean {
  * NEWEST FIRST, unchanged. describeActivityEntries decides the order and has
  * done since the trail existed; this only decides how many are on screen.
  */
+/** How many events the foot of the Products card shows. */
+export const RECENT_ACTIVITY_COUNT = 3
+export const RECENT_ACTIVITY_TITLE = 'Recent activity'
+
+/**
+ * THE LATEST EVENTS, under the Commercial terms (owner, 2026-12-10): the space
+ * beside the tall breakdown carries the newest three main events, and one button
+ * opens the full trail (PiActivityTimeline, with its filters and key events)
+ * under the Products card. Minor events (an edit, a file) are left to the full
+ * trail. Newest first, as describeActivityEntries orders them. Display only.
+ */
+export function PiRecentActivity({ entries, open, onToggle }: {
+  entries: readonly ActivityEntry[]
+  /** Whether the full trail is drawn under the card. */
+  open: boolean
+  onToggle: () => void
+}) {
+  const main = entries.filter(e => !isMinorPiEvent(e.label))
+  const recent = (main.length > 0 ? main : entries).slice(0, RECENT_ACTIVITY_COUNT)
+  return (
+    <section className="pi-recent-activity" aria-label={RECENT_ACTIVITY_TITLE}>
+      <div className="pi-recent-activity-head">
+        <span>{RECENT_ACTIVITY_TITLE}</span>
+        {entries.length > 0 && (
+          <button type="button" className="pi-detail-activity-link" aria-expanded={open} aria-controls="pi-activity-full" onClick={onToggle}>
+            {open ? 'Hide all activity' : `All activity (${entries.length})`}
+          </button>
+        )}
+      </div>
+      {recent.length === 0 ? (
+        <div className="pi-recent-activity-empty">No activity has been recorded against this PI yet.</div>
+      ) : (
+        <ol className="pi-recent-activity-list">
+          {recent.map(entry => (
+            <li key={entry.key}>
+              <span className="pi-recent-activity-dot" style={{ background: TIMELINE_MARKER[entry.tone] }} aria-hidden="true" />
+              <span className="pi-recent-activity-when">{entry.at}</span>
+              <span className="pi-recent-activity-what">
+                {entry.label}
+                {entry.figures && <span className="pi-recent-activity-figures"> · {entry.figures}</span>}
+                {entry.actor && <span className="pi-recent-activity-by"> · {entry.actor}</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+}
+
 export function PiActivityTimeline({ entries }: { entries: readonly ActivityEntry[] }) {
   const [expanded, setExpanded] = useState(false)
   const [showMinor, setShowMinor] = useState(false)
