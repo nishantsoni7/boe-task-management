@@ -485,7 +485,7 @@ export default function BuilderScreen() {
       {deleting && <DeleteQuotationDialog supabase={supabase} onClose={() => setDeleting(false)}
         target={{ id, quote_no: base.quote_no, client_name: h.client_name, project_name: h.project_name || null, status: base.status }}
         onDeleted={() => { dirtyRef.current = false; router.push('/quotations') }} />}
-      {duplicating && profile && <DuplicateQuotationDialog supabase={supabase} base={base} userId={profile.id} canAssign={isDesk} canAddLead={canAddLead}
+      {duplicating && profile && <DuplicateQuotationDialog supabase={supabase} id={id} userId={profile.id} canAssign={isDesk} canAddLead={canAddLead}
         onClose={() => setDuplicating(false)} onMade={newId => { setDuplicating(false); router.push(`/quotations/${newId}`) }} />}
 
       {/* no product yet (owner, 6 Dec 2026): the quickest start is on top, so nobody types what the client already sent */}
