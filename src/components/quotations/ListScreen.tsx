@@ -5,7 +5,7 @@ import { PriceQueue } from './PricingDesk'
 import { useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, FileUp, ImageIcon, Plus, Search, Trash2, User } from 'lucide-react'
+import { Copy, FileText, FileUp, ImageIcon, Plus, Search, Trash2, User } from 'lucide-react'
 import { QuotationsLayout } from '@/components/layout/QuotationsLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useQuotations } from '@/hooks/useQuotations'
@@ -21,6 +21,7 @@ import { formatDateIN, gstModeForState } from '@/lib/quotations/math'
 import { pendingFrom } from '@/lib/quotations/pendingFrom'
 import { ImportDialog } from './ImportDialog'
 import { DeleteQuotationDialog } from './DeleteQuotationDialog'
+import { DuplicateQuotationDialog } from './DuplicateQuotationDialog'
 import { HomeCards } from './HomeCards'
 import { LeadStep, leadName, type StartChoice } from './LeadStep'
 import s from './quotations.module.css'
@@ -49,6 +50,7 @@ export default function ListScreen() {
   const [picked, setPicked] = useState<StartChoice | null>(null)
   // The row whose bin was pressed (only rows the database marked may_delete have one).
   const [toDelete, setToDelete] = useState<ListRow | null>(null)
+  const [toCopy, setToCopy] = useState<string | null>(null)
   const qc = useQueryClient()
   // Holds Sales' Create right: may add a missing lead inside the New quotation window (9 Dec 2026).
   const { canCreate: canAddLead } = useSalesAccess()
@@ -129,14 +131,16 @@ export default function ListScreen() {
             {visible.length > 0 && (
               <div className={s.tableWrap}>
                 <table className={`${s.table} ${s.lsTable}`}>
-                  <thead><tr><th aria-label="Picture" /><th>Client Details</th><th className={s.lsWho}>Sales person</th><th className={s.right}>Before GST</th><th className={s.lsStatus}>Status</th><th className={s.lsPend}>Pending from</th><th className={s.lsAct}>Last activity</th><th aria-label="Delete" /></tr></thead>
-                  <tbody>{visible.map(r => <Row key={r.id} r={r} now={now} opening={opening === r.id} url={p => pictureUrl(supabase, p)} onOpen={() => openQuotation(r.id)} onDelete={() => setToDelete(r)} />)}</tbody>
+                  <thead><tr><th aria-label="Picture" /><th>Client Details</th><th className={s.lsWho}>Sales person</th><th className={s.right}>Before GST</th><th className={s.lsStatus}>Status</th><th className={s.lsPend}>Pending from</th><th className={s.lsAct}>Last activity</th><th aria-label="Duplicate and delete" /></tr></thead>
+                  <tbody>{visible.map(r => <Row key={r.id} r={r} now={now} opening={opening === r.id} url={p => pictureUrl(supabase, p)} onOpen={() => openQuotation(r.id)} onDelete={() => setToDelete(r)} onDuplicate={access.create || access.admin ? () => setToCopy(r.id) : undefined} />)}</tbody>
                 </table>
               </div>
             )}
           </div>
         )}
       </div>
+      {toCopy && profile && <DuplicateQuotationDialog supabase={supabase} id={toCopy} userId={profile.id} canAssign={canAssign} canAddLead={canAddLead}
+        onClose={() => setToCopy(null)} onMade={newId => { setToCopy(null); openQuotation(newId) }} />}
       {toDelete && <DeleteQuotationDialog supabase={supabase} target={toDelete} onClose={() => setToDelete(null)} onDeleted={() => setToDelete(null)} />}
       {showNew && profile && !picked && (
         <LeadStep supabase={supabase} userId={profile.id} canAssign={canAssign} canAddLead={canAddLead} initialLeadId={params.get('lead')} title="New quotation" action="Read the client’s message or file" onClose={closeNew}
@@ -171,7 +175,7 @@ export default function ListScreen() {
 // Columns (owner, 23 Nov 2026): Client Details (the client, then the project, number and lines), Sales person, Before GST, Status, Pending from,
 // Last activity. On a phone each row is a card: the status, the wait and the sales person sit under the client (`lsMeta`) and the cells
 // that carry them on a desktop are hidden; `lsMeta` is hidden on a desktop.
-export function Row({ r, now, opening, url, onOpen, onDelete }: { r: ListRow; now: number; opening: boolean; url: (p: string) => string; onOpen: () => void; onDelete: () => void }) {
+export function Row({ r, now, opening, url, onOpen, onDelete, onDuplicate }: { r: ListRow; now: number; opening: boolean; url: (p: string) => string; onOpen: () => void; onDelete: () => void; onDuplicate?: () => void }) {
   const day = (iso: string) => formatDateIN(istDateOf(iso))
   const pend = pendingFrom(r, now)
   const band = pend ? s[`pend_${pend.band}`] : s.pend_none
@@ -194,6 +198,10 @@ export function Row({ r, now, opening, url, onOpen, onDelete }: { r: ListRow; no
       <td className={`${s.lsPend} ${band}`}>{pend ? <><b>{pend.label}</b><span>{pend.note}</span></> : <b>—</b>}</td>
       <td className={`${s.lsAct} ${s.small}`}>{r.last_opened_at ? <>Opened by the client {day(r.last_opened_at)}</> : <>Changed {day(r.updated_at)}</>}</td>
       <td className={`${s.right} ${s.lsBin}`}>
+        {onDuplicate && (
+          <button type="button" className={s.iconBtn} aria-label={`Duplicate ${r.quote_no}`} title="Duplicate"
+            onClick={e => { e.stopPropagation(); onDuplicate() }} onKeyDown={e => e.stopPropagation()}><Copy size={15} aria-hidden /></button>
+        )}
         {r.may_delete && (
           <button type="button" className={`${s.iconBtn} ${s.btnQuietDanger}`} aria-label={`Delete ${r.quote_no}`} title="Delete"
             onClick={e => { e.stopPropagation(); onDelete() }} onKeyDown={e => e.stopPropagation()}><Trash2 size={15} aria-hidden /></button>
