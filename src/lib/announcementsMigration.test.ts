@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { assertNamedSuccessors } from '@/lib/testing/migrationOrder'
-import { ANNOUNCEMENT_FILE_TYPES } from '@/lib/announcements'
+import { ANNOUNCEMENT_FILE_TYPES, ANNOUNCEMENT_MAX_FILES } from '@/lib/announcements'
 
 // CRLF matters on Windows: `.` does not match \r, so comment stripping would fail.
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8').replace(/\r\n/g, '\n')
@@ -147,24 +147,61 @@ describe('the migration', () => {
   })
 })
 
-describe('pictures as well as PDFs (20271008000000)', () => {
-  const PICTURES = read('supabase/migrations/20271008000000_announcement_picture_attachments.sql')
+describe('several files per announcement (20271010000000)', () => {
+  const FILES = read('supabase/migrations/20271010000000_announcement_attachments.sql')
     .split('\n').map(l => l.replace(/--.*$/, '')).join('\n')
+  const fnBlock = (name: string) => (FILES.match(new RegExp(`function public\\.${name}\\([\\s\\S]*?\\$\\$;`)) ?? [''])[0]
 
-  test('the bucket accepts exactly the types the form uploads, and stays private at 10 MiB', () => {
+  test('the bucket accepts exactly the types the form uploads; the key reader exactly their endings', () => {
     // The update sets the types and nothing else, so the bucket stays private at 10 MiB.
-    const m = /update storage\.buckets\s+set allowed_mime_types = array\[([^\]]+)\]\s+where id = 'announcement-files';/.exec(PICTURES)
+    const m = /update storage\.buckets\s+set allowed_mime_types = array\[([^\]]+)\]\s+where id = 'announcement-files';/.exec(FILES)
     assert.ok(m, 'the bucket update is missing')
-    const types = m[1].split(',').map(s => s.trim().replace(/'/g, ''))
-    assert.deepEqual(types, Object.keys(ANNOUNCEMENT_FILE_TYPES))
-    assert.match(PICTURES, /id = 'announcement-files' and public = false and file_size_limit = 10485760/)
+    assert.deepEqual(m[1].split(',').map(s => s.trim().replace(/'/g, '')), Object.keys(ANNOUNCEMENT_FILE_TYPES))
+    const endings = /\\\.\(([a-z|]+)\)\$'/.exec(FILES)
+    assert.ok(endings, 'the key reader pattern is missing')
+    assert.deepEqual(new Set(endings[1].split('|')), new Set([...Object.values(ANNOUNCEMENT_FILE_TYPES), 'jpeg']))
+    assert.match(FILES, /create or replace function public\.announcement_file_announcement_id\(p_name text\)\s+returns uuid\s+language sql\s+immutable\s+set search_path = public, pg_temp/)
   })
 
-  test('only the key reader changes; no policy is touched', () => {
-    assert.match(PICTURES, /\\\.\(pdf\|jpg\|jpeg\|png\|webp\)\$'/)
-    assert.match(PICTURES, /create or replace function public\.announcement_file_announcement_id\(p_name text\)\s+returns uuid\s+language sql\s+immutable\s+set search_path = public, pg_temp/)
-    assert.doesNotMatch(PICTURES, /create policy|drop policy|alter policy/)
-    assert.match(PICTURES, /^begin;$[\s\S]*^commit;$/m)
+  test('the files table: RLS forced, clients only read, writes only through announcement_set_attachments', () => {
+    assert.match(FILES, /alter table public\.announcement_attachments enable row level security/)
+    assert.match(FILES, /alter table public\.announcement_attachments force\s+row level security/)
+    assert.match(FILES, /revoke all on table public\.announcement_attachments from public, anon, authenticated;\s+grant select on table public\.announcement_attachments to authenticated;/)
+    assert.deepEqual(FILES.match(/create policy "announcement_attachments_[a-z]+"/g), ['create policy "announcement_attachments_select"'])
+    assert.match(FILES, /revoke execute on function public\.announcement_set_attachments\(uuid, jsonb\) from public, anon, authenticated;/)
+    assert.match(fnBlock('announcement_set_attachments'), new RegExp(`jsonb_array_length\\(v_list\\) > ${ANNOUNCEMENT_MAX_FILES}`))
+    assert.match(FILES, /check \(position between 0 and 9\)/)
+    for (const fn of ['create_announcement', 'update_announcement']) {
+      assert.match(fnBlock(fn), /perform public\.announcement_set_attachments\(p_id, p_attachments\)/, fn)
+      assert.match(fnBlock(fn), /announcement_caller_is_admin\(\)/, fn)
+    }
+  })
+
+  test('storage policies read the files table; upload is untouched; still no UPDATE policy', () => {
+    for (const p of ['select', 'delete']) {
+      const block = (FILES.match(new RegExp(`create policy "announcement_files_${p}"[\\s\\S]*?\\);`)) ?? [''])[0]
+      assert.match(block, /public\.announcement_attachments f\s+where f\.path = storage\.objects\.name/, p)
+    }
+    assert.doesNotMatch(FILES, /policy "announcement_files_(insert|update)"/)
+  })
+
+  test('existing files are copied before the old columns and functions go', () => {
+    const copy = FILES.indexOf('insert into public.announcement_attachments (announcement_id, path, name, size, position)\nselect')
+    const drop = FILES.indexOf('drop column if exists attachment_path')
+    assert.ok(copy > 0 && drop > copy)
+    assert.match(FILES, /drop function if exists public\.create_announcement\(uuid, text, text, text, date, date, uuid\[\], text, text, integer\);/)
+    assert.match(FILES, /drop function if exists public\.update_announcement\(uuid, text, text, text, date, date, uuid\[\], text, text, integer\);/)
+    assert.match(FILES, /drop function if exists public\.announcement_check_attachment\(uuid, text, text, integer\);/)
+    assert.match(fnBlock('my_announcements'), /attachments jsonb/)
+    assert.match(fnBlock('my_announcements'), /order by f\.position/)
+  })
+
+  test('every SECURITY DEFINER function pins search_path; one transaction', () => {
+    const blocks = FILES.match(/create (or replace )?function[\s\S]*?\$\$;/g) ?? []
+    const definers = blocks.filter(b => /security definer/.test(b))
+    assert.equal(definers.length, 4)
+    for (const b of definers) assert.match(b, /set search_path = public, pg_temp/, b.slice(0, 80))
+    assert.match(FILES, /^begin;$[\s\S]*^commit;$/m)
   })
 })
 
@@ -216,7 +253,8 @@ describe('the wiring', () => {
     const upload = form.indexOf('.upload(newPath')
     const rpc = form.indexOf("rpc(existing ? 'update_announcement' : 'create_announcement'")
     assert.ok(upload > 0 && rpc > upload)
-    assert.match(form, /if \(newPath\) await supabase\.storage\.from\(ANNOUNCEMENT_BUCKET\)\.remove\(\[newPath\]\)/)
+    assert.match(form, /if \(uploaded\.length\) await supabase\.storage\.from\(ANNOUNCEMENT_BUCKET\)\.remove\(uploaded\.map\(u => u\.path\)\)/)
+    assert.match(form, /p_attachments: \[\.\.\.kept, \.\.\.uploaded\]/)
     assert.match(form, /<MeetingModal/)
   })
 })

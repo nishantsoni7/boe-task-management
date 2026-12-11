@@ -3,14 +3,14 @@
 import { useMemo, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, Image as ImageIcon, Plus } from 'lucide-react'
+import { Paperclip, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useAdminMembers } from '@/hooks/queries/useControlCenterData'
 import { MeetingModal, MeetingModalActions, MeetingModalError } from '@/components/meetings/MeetingModal'
 import { Toast, useToast } from '@/components/ui/toast'
 import { AnnouncementForm } from './AnnouncementForm'
 import {
-  announcementErrorMessage, announcementStatus, formatAnnouncementDate, indiaDate, isAnnouncementPicture,
+  announcementErrorMessage, announcementFileCount, announcementStatus, formatAnnouncementDate, indiaDate,
   type AdminAnnouncement, type AnnouncementStatus,
 } from '@/lib/announcements'
 
@@ -37,7 +37,7 @@ export default function ControlCenterAnnouncementsPage() {
     queryFn: async () => {
       const { data, error } = await createClient()
         .from('announcements')
-        .select('id, title, summary, body, starts_on, ends_on, attachment_path, attachment_name, attachment_size, ended_at, created_at, announcement_recipients(user_id), announcement_reads(user_id, read_at)')
+        .select('id, title, summary, body, starts_on, ends_on, ended_at, created_at, announcement_attachments(path, name, size, position), announcement_recipients(user_id), announcement_reads(user_id, read_at)')
         .order('created_at', { ascending: false })
       if (error) throw error
       return (data ?? []) as AdminAnnouncement[]
@@ -105,9 +105,9 @@ export default function ControlCenterAnnouncementsPage() {
                   <div className="boe-announce-card-meta">
                     <span className={`boe-announce-status s-${status}`}>{STATUS_LABEL[status]}</span>
                     {formatAnnouncementDate(a.starts_on)} – {formatAnnouncementDate(a.ends_on)}
-                    {a.attachment_path && (isAnnouncementPicture(a.attachment_path)
-                      ? <> · <ImageIcon size={12} aria-hidden="true" /> Picture</>
-                      : <> · <FileText size={12} aria-hidden="true" /> PDF</>)}
+                    {a.announcement_attachments.length > 0 && (
+                      <> · <Paperclip size={12} aria-hidden="true" /> {announcementFileCount(a.announcement_attachments.length)}</>
+                    )}
                   </div>
                   <div className="boe-announce-title">{a.title}</div>
                   <div className="boe-announce-summary">{a.summary}</div>

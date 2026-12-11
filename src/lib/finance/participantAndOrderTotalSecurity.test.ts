@@ -1518,9 +1518,9 @@ describe('the applied migrations are frozen', () => {
       // Quotations: an internal name per quotation (one column, quotation_rename, quotation_list restated with quote_name and may_edit).
       // No row changes; the client document is not touched. APPLIED to production 11 Dec 2026 about 12:05 IST after a verified backup.
       '20271007000000_quotation_name.sql',
-      // Announcements: the one attachment may be a picture (JPG, PNG, WebP) as well as a PDF. One storage.buckets
-      // setting and announcement_file_announcement_id restated; no table, policy or BOE row. NOT APPLIED yet.
-      '20271008000000_announcement_picture_attachments.sql',
+      // Announcements: up to 10 files each (PDF, Word, Excel, PowerPoint, pictures). New table announcement_attachments, existing
+      // attachments copied into it, the three attachment columns dropped, two storage policies and four functions restated. NOT APPLIED yet.
+      '20271010000000_announcement_attachments.sql',
     ])
   })
 
@@ -2204,8 +2204,8 @@ describe('the applied migrations are frozen', () => {
       '20271006000000_quotation_price_note.sql',
       // Quotation name: one column, one new function, quotation_list restated. APPLIED to production 11 Dec 2026 about 12:05 IST after a verified backup.
       '20271007000000_quotation_name.sql',
-      // Announcement pictures: one bucket setting and one restated function. NOT APPLIED yet.
-      '20271008000000_announcement_picture_attachments.sql',
+      // Announcement files: a new table (existing attachments copied, old columns dropped), policies and functions restated. NOT APPLIED yet.
+      '20271010000000_announcement_attachments.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

@@ -9199,7 +9199,6 @@ tr:hover .boe-payment-id-copy,
   color: #4C5352;
 }
 .boe-announce-pdf-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: #303536; overflow-wrap: anywhere; }
-.boe-announce-pdf-frame { width: 100%; height: 70vh; min-height: 420px; border: 1px solid #E4DED7; border-radius: 8px; background: #F7F5F1; }
 .boe-announce-picture { display: block; max-width: 100%; max-height: 80vh; width: auto; height: auto; border: 1px solid #E4DED7; border-radius: 8px; background: #F7F5F1; }
 .boe-announce-btn {
   display: inline-flex;
@@ -9254,7 +9253,8 @@ tr:hover .boe-payment-id-copy,
 .boe-announce-readers li { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: #303536; }
 .boe-announce-readers .read   { color: #276247; font-weight: 600; }
 .boe-announce-readers .unread { color: #686D6C; }
-.boe-announce-form-file { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #303536; }
+.boe-announce-form-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.boe-announce-form-file { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #303536; overflow-wrap: anywhere; }
 .boe-announce-form-file .boe-btn { padding: 4px 10px; font-size: 12px; }
 .boe-announce-form-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
@@ -9267,7 +9267,6 @@ tr:hover .boe-payment-id-copy,
   .boe-announce-more { padding-left: 0; }
   .boe-announce-detail { padding: 16px 14px; border-radius: 12px; }
   .boe-announce-detail-title { font-size: 18px; }
-  .boe-announce-pdf-frame { display: none; }      /* a phone opens the PDF in its own viewer */
   .boe-announce-ack .boe-announce-btn-primary { width: 100%; }
   .boe-announce-admin-row { flex-direction: column; }
   .boe-announce-admin-actions { justify-content: flex-start; }

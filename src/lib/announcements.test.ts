@@ -4,15 +4,15 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   indiaDate, addDays, defaultAnnouncementWindow, announcementStatus, bannerContent,
-  validateAnnouncementFile, announcementFileType, buildAnnouncementFilePath, isAnnouncementPicture,
+  validateAnnouncementFile, announcementFileType, buildAnnouncementFilePath, announcementFileKind, announcementFileCount,
   announcementErrorMessage, validateAnnouncementDraft, announcementSummaryFromBody,
-  ANNOUNCEMENT_BANNER_MAX_ROWS, ANNOUNCEMENT_FILE_TYPES, ANNOUNCEMENT_LIMITS,
+  ANNOUNCEMENT_BANNER_MAX_ROWS, ANNOUNCEMENT_FILE_ACCEPT, ANNOUNCEMENT_FILE_TYPES, ANNOUNCEMENT_LIMITS, ANNOUNCEMENT_MAX_FILES,
   type AnnouncementFileType, type MyAnnouncement,
 } from './announcements'
 
 const mk = (id: string, read = false): MyAnnouncement => ({
   id, title: `T${id}`, summary: `S${id}`, body: 'b', starts_on: '2026-10-01', ends_on: '2026-10-15',
-  attachment_path: null, attachment_name: null, attachment_size: null,
+  attachments: [],
   created_at: '2026-10-01T00:00:00Z', read_at: read ? '2026-10-02T00:00:00Z' : null,
 })
 
@@ -59,48 +59,66 @@ describe('the banner shows unread only, compactly', () => {
   })
 })
 
-describe('the attachment: one PDF or one picture', () => {
-  test('mirrors the bucket: PDF, JPG, PNG or WebP, non-empty, under 10 MB', () => {
-    assert.equal(validateAnnouncementFile({ name: 'g.pdf', size: 1000, type: 'application/pdf' }), null)
-    assert.equal(validateAnnouncementFile({ name: 'G.PDF', size: 1000, type: '' }), null)
-    assert.equal(validateAnnouncementFile({ name: 'p.jpg', size: 1000, type: 'image/jpeg' }), null)
-    assert.equal(validateAnnouncementFile({ name: 'p.png', size: 1000, type: 'image/png' }), null)
-    assert.equal(validateAnnouncementFile({ name: 'p.webp', size: 1000, type: 'image/webp' }), null)
-    assert.equal(validateAnnouncementFile({ name: 'P.JPEG', size: 1000, type: '' }), null)
-    assert.match(validateAnnouncementFile({ name: 'g.pdf', size: 0, type: 'application/pdf' })!, /empty/)
-    assert.match(validateAnnouncementFile({ name: 'p.png', size: 10 * 1024 * 1024 + 1, type: 'image/png' })!, /10 MB/)
-    assert.match(validateAnnouncementFile({ name: 'g.docx', size: 10, type: 'application/msword' })!, /Only a PDF or a picture/)
-    assert.match(validateAnnouncementFile({ name: 'p.gif', size: 10, type: 'image/gif' })!, /Only a PDF or a picture/)
-    assert.match(validateAnnouncementFile({ name: 'p.heic', size: 10, type: '' })!, /Only a PDF or a picture/)
-    // An extension cannot launder a reported type the bucket refuses.
-    assert.match(validateAnnouncementFile({ name: 'g.png', size: 10, type: 'image/svg+xml' })!, /Only a PDF or a picture/)
+describe('the files: up to 10, PDF, Word, Excel, PowerPoint or pictures', () => {
+  const MB = 1024 * 1024
+  test('mirrors the bucket: the allowed types, non-empty, under 10 MB each', () => {
+    for (const [name, type] of [
+      ['g.pdf', 'application/pdf'], ['G.PDF', ''], ['p.jpg', 'image/jpeg'], ['P.JPEG', ''], ['p.png', 'image/png'],
+      ['p.webp', 'image/webp'], ['d.doc', 'application/msword'], ['d.docx', ''], ['s.xls', 'application/vnd.ms-excel'],
+      ['s.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], ['s.csv', 'text/csv'],
+      // Windows often reports a .csv as an Excel file.
+      ['s.csv', 'application/vnd.ms-excel'], ['k.ppt', ''], ['k.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+    ]) assert.equal(validateAnnouncementFile({ name, size: 1000, type }), null, `${name} ${type}`)
+    assert.match(validateAnnouncementFile({ name: 'g.pdf', size: 0, type: 'application/pdf' })!, /g\.pdf is empty/)
+    assert.match(validateAnnouncementFile({ name: 'p.png', size: 10 * MB + 1, type: 'image/png' })!, /p\.png is over 10 MB/)
+    for (const [name, type] of [
+      ['p.gif', 'image/gif'], ['p.heic', ''], ['m.xlsm', ''], ['m.docm', 'application/vnd.ms-word.document.macroEnabled.12'],
+      ['run.exe', 'application/x-msdownload'], ['noext', ''],
+      // An extension cannot launder a reported type the bucket refuses.
+      ['g.png', 'image/svg+xml'],
+    ]) assert.match(validateAnnouncementFile({ name, size: 10, type })!, /cannot be attached/, `${name} ${type}`)
   })
 
   test('the upload type follows the reported type, else the extension', () => {
     assert.equal(announcementFileType({ name: 'x.pdf', type: 'image/png' }), 'image/png')
     assert.equal(announcementFileType({ name: 'x.jpeg', type: '' }), 'image/jpeg')
+    assert.equal(announcementFileType({ name: 'x.XLSX', type: '' }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     assert.equal(announcementFileType({ name: 'noext', type: '' }), null)
+  })
+
+  test('the picker offers every type and every ending', () => {
+    for (const t of Object.keys(ANNOUNCEMENT_FILE_TYPES)) assert.ok(ANNOUNCEMENT_FILE_ACCEPT.split(',').includes(t), t)
+    for (const e of ['.pdf', '.jpg', '.jpeg', '.png', '.webp', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.ppt', '.pptx']) {
+      assert.ok(ANNOUNCEMENT_FILE_ACCEPT.split(',').includes(e), e)
+    }
   })
 
   test('the object key has the shape the storage policies accept', () => {
     const id = '0f6692f7-1111-4222-8333-444455556666'
-    // The same pattern as public.announcement_file_announcement_id() since 20271008000000.
-    const policyKey = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[^/]+\.(pdf|jpg|jpeg|png|webp)$/
+    // The same pattern as public.announcement_file_announcement_id() since 20271010000000.
+    const policyKey = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[^/]+\.(pdf|jpg|jpeg|png|webp|doc|docx|xls|xlsx|csv|ppt|pptx)$/
     for (const type of Object.keys(ANNOUNCEMENT_FILE_TYPES) as AnnouncementFileType[]) {
-      const path = buildAnnouncementFilePath(id, type)
-      assert.match(path, policyKey)
+      const path = buildAnnouncementFilePath(id, { name: 'Any Name.bin', type })
+      assert.match(path, policyKey, type)
       assert.ok(path.startsWith(`${id}/`))
+      assert.ok(!path.includes('Any Name'), 'the stored name is generated')
     }
-    assert.match(buildAnnouncementFilePath(id, 'application/pdf'), /\.pdf$/)
-    assert.match(buildAnnouncementFilePath(id, 'image/jpeg'), /\.jpg$/)
+    // The file's own ending is kept when it matches its type; otherwise the type's.
+    assert.match(buildAnnouncementFilePath(id, { name: 'a.JPEG', type: 'image/jpeg' }), /\.jpeg$/)
+    assert.match(buildAnnouncementFilePath(id, { name: 'a.png', type: 'image/jpeg' }), /\.jpg$/)
+    assert.match(buildAnnouncementFilePath(id, { name: 'a.csv', type: 'text/csv' }), /\.csv$/)
+    assert.match(buildAnnouncementFilePath(id, { name: 'a.csv', type: 'application/vnd.ms-excel' }), /\.xls$/)
   })
 
-  test('a stored picture is told apart from a PDF by its key', () => {
-    assert.equal(isAnnouncementPicture('a/1_x.jpg'), true)
-    assert.equal(isAnnouncementPicture('a/1_x.PNG'), true)
-    assert.equal(isAnnouncementPicture('a/1_x.webp'), true)
-    assert.equal(isAnnouncementPicture('a/1_x.pdf'), false)
-    assert.equal(isAnnouncementPicture(null), false)
+  test('the page shows a picture inline, opens a PDF and downloads the rest', () => {
+    assert.equal(announcementFileKind('a/1_x.jpg'), 'picture')
+    assert.equal(announcementFileKind('a/1_x.jpeg'), 'picture')
+    assert.equal(announcementFileKind('a/1_x.webp'), 'picture')
+    assert.equal(announcementFileKind('a/1_x.pdf'), 'pdf')
+    for (const e of ['doc', 'docx', 'xls', 'xlsx', 'csv', 'ppt', 'pptx']) assert.equal(announcementFileKind(`a/1_x.${e}`), 'download')
+    assert.equal(announcementFileCount(1), '1 file')
+    assert.equal(announcementFileCount(3), '3 files')
+    assert.equal(ANNOUNCEMENT_MAX_FILES, 10)
   })
 })
 

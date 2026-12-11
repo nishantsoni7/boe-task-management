@@ -7,9 +7,9 @@ import {
 } from '@/components/meetings/MeetingModal'
 import { ModuleMemberPicker, type PickableMember } from '../ModuleMemberPicker'
 import {
-  ANNOUNCEMENT_BUCKET, ANNOUNCEMENT_LIMITS, announcementErrorMessage, announcementFileType, announcementSummaryFromBody,
-  buildAnnouncementFilePath, defaultAnnouncementWindow, formatFileSize, validateAnnouncementDraft, validateAnnouncementFile,
-  type AdminAnnouncement,
+  ANNOUNCEMENT_BUCKET, ANNOUNCEMENT_FILE_ACCEPT, ANNOUNCEMENT_LIMITS, ANNOUNCEMENT_MAX_FILES, announcementErrorMessage,
+  announcementFileType, announcementSummaryFromBody, buildAnnouncementFilePath, defaultAnnouncementWindow, formatFileSize,
+  validateAnnouncementDraft, validateAnnouncementFile, type AdminAnnouncement, type AnnouncementAttachment,
 } from '@/lib/announcements'
 
 // Create or edit one announcement. A form modal, so it follows the Form Modal
@@ -17,11 +17,12 @@ import {
 // nothing, and a failed save keeps every value.
 //
 // THE WRITE ORDER, and why:
-//   1. upload the file (PDF or picture, if a new one was chosen) under {id}/ — storage lets only
-//      an admin do this;
-//   2. call create/update_announcement, which refuses a path naming no object;
-//   3. on failure, remove the just-uploaded file (an unclaimed object, which the
-//      delete policy allows); on success, remove a replaced/removed old file.
+//   1. upload each newly chosen file (up to 10 in all) under {id}/ — storage
+//      lets only an admin do this;
+//   2. call create/update_announcement with the whole list (kept + new, in
+//      order), which refuses a path naming no object;
+//   3. on failure, remove the just-uploaded files (unclaimed objects, which the
+//      delete policy allows); on success, remove the old files no longer listed.
 // The database re-checks admin in step 2; this screen being admin-only is the
 // UI half.
 export function AnnouncementForm({
@@ -39,27 +40,32 @@ export function AnnouncementForm({
   const [endsOn, setEndsOn]     = useState(existing?.ends_on ?? initialWindow.endsOn)
   const [recipientIds, setRecipientIds] = useState<string[]>(
     existing?.announcement_recipients.map(r => r.user_id) ?? [])
-  const [file, setFile] = useState<File | null>(null)
-  const [removeExisting, setRemoveExisting] = useState(false)
+  // Files already saved that stay attached, in their order; then the newly chosen ones.
+  const [kept, setKept] = useState<AnnouncementAttachment[]>(() =>
+    [...(existing?.announcement_attachments ?? [])].sort((a, b) => a.position - b.position)
+      .map(({ path, name, size }) => ({ path, name, size })))
+  const [files, setFiles] = useState<File[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const fileCount = kept.length + files.length
 
   const toggle = (id: string) =>
     setRecipientIds(ids => (ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]))
 
-  const onPickFile = (f: File | null) => {
-    setError(null)
-    if (!f) { setFile(null); return }
-    const problem = validateAnnouncementFile(f)
-    if (problem) {
-      setError(problem)
-      setFile(null)
-      if (fileRef.current) fileRef.current.value = ''
-      return
-    }
-    setFile(f)
-    setRemoveExisting(false)
+  const onPickFiles = (list: FileList | null) => {
+    const picked = Array.from(list ?? [])
+    if (fileRef.current) fileRef.current.value = ''  // so the same file can be chosen again
+    const problems: string[] = []
+    const ok = picked.filter(f => {
+      const problem = validateAnnouncementFile(f)
+      if (problem) problems.push(problem)
+      return !problem
+    })
+    const room = Math.max(ANNOUNCEMENT_MAX_FILES - fileCount, 0)
+    if (ok.length > room) problems.push(`Up to ${ANNOUNCEMENT_MAX_FILES} files; ${ok.length - room} not added.`)
+    setFiles(fs => [...fs, ...ok.slice(0, room)])
+    setError(problems.length ? problems.join(' ') : null)
   }
 
   const save = async () => {
@@ -75,29 +81,18 @@ export function AnnouncementForm({
     setError(null)
     const supabase = createClient()
     const id = existing?.id ?? crypto.randomUUID()
-    const oldPath = existing?.attachment_path ?? null
-    let newPath: string | null = null
+    const uploaded: AnnouncementAttachment[] = []
 
     try {
-      if (file) {
-        const contentType = announcementFileType(file)!  // onPickFile only keeps a file that has one
-        newPath = buildAnnouncementFilePath(id, contentType)
+      for (const f of files) {
+        const contentType = announcementFileType(f)!  // onPickFiles only keeps files that have one
+        const newPath = buildAnnouncementFilePath(id, { name: f.name, type: contentType })
         const { error: upErr } = await supabase.storage
           .from(ANNOUNCEMENT_BUCKET)
-          .upload(newPath, file, { contentType, upsert: false })
-        if (upErr) {
-          setError('The file could not be uploaded. Please try again.')
-          setSaving(false)
-          return
-        }
+          .upload(newPath, f, { contentType, upsert: false })
+        if (upErr) throw new Error(`ANNOUNCEMENT_UPLOAD: ${f.name} could not be uploaded. Please try again.`)
+        uploaded.push({ path: newPath, name: f.name, size: f.size })
       }
-
-      const keepOld = !file && !removeExisting && !!oldPath
-      const attachment = newPath
-        ? { p_attachment_path: newPath, p_attachment_name: file!.name, p_attachment_size: file!.size }
-        : keepOld
-          ? { p_attachment_path: oldPath, p_attachment_name: existing!.attachment_name, p_attachment_size: existing!.attachment_size }
-          : { p_attachment_path: null, p_attachment_name: null, p_attachment_size: null }
 
       const { error: rpcErr } = await supabase.rpc(existing ? 'update_announcement' : 'create_announcement', {
         p_id: id,
@@ -107,24 +102,23 @@ export function AnnouncementForm({
         p_starts_on: startsOn,
         p_ends_on: endsOn,
         p_recipient_ids: recipientIds,
-        ...attachment,
+        p_attachments: [...kept, ...uploaded],
       })
       if (rpcErr) throw rpcErr
 
-      // The old file is no longer named by any announcement, so it may go.
-      if (oldPath && oldPath !== attachment.p_attachment_path) {
-        await supabase.storage.from(ANNOUNCEMENT_BUCKET).remove([oldPath])
-      }
+      // Files the announcement no longer names may go.
+      const keptPaths = new Set(kept.map(k => k.path))
+      const gone = (existing?.announcement_attachments ?? []).map(a => a.path).filter(p => !keptPaths.has(p))
+      if (gone.length) await supabase.storage.from(ANNOUNCEMENT_BUCKET).remove(gone)
       onSaved(existing ? 'Announcement updated.' : 'Announcement published.')
     } catch (e) {
-      if (newPath) await supabase.storage.from(ANNOUNCEMENT_BUCKET).remove([newPath])
+      if (uploaded.length) await supabase.storage.from(ANNOUNCEMENT_BUCKET).remove(uploaded.map(u => u.path))
       setError(announcementErrorMessage(e))
       setSaving(false)
     }
   }
 
   const activeCount = members.length
-  const hasExistingFile = !!existing?.attachment_path && !removeExisting && !file
 
   return (
     <MeetingModal
@@ -143,27 +137,32 @@ export function AnnouncementForm({
           onChange={e => setBody(e.target.value)} style={{ resize: 'vertical', minHeight: 120 }} />
       </MeetingField>
 
-      <MeetingField label="Attachment" optional group
-        hint="One PDF or picture (JPG, PNG, WebP), up to 10 MB. Employees see it in the announcement.">
-        {hasExistingFile ? (
-          <div className="boe-announce-form-file">
-            <span>{existing!.attachment_name} · {formatFileSize(existing!.attachment_size ?? 0)}</span>
-            <button type="button" className="boe-btn boe-btn-ghost" onClick={() => fileRef.current?.click()}>Replace</button>
-            <button type="button" className="boe-btn boe-btn-ghost" onClick={() => setRemoveExisting(true)}>Remove</button>
-          </div>
-        ) : file ? (
-          <div className="boe-announce-form-file">
-            <span>{file.name} · {formatFileSize(file.size)}</span>
-            <button type="button" className="boe-btn boe-btn-ghost"
-              onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = '' }}>Remove</button>
-          </div>
-        ) : (
-          <button type="button" className="boe-btn boe-btn-ghost" style={{ alignSelf: 'flex-start' }}
-            onClick={() => fileRef.current?.click()}>Choose file…</button>
+      <MeetingField label="Attachments" optional group
+        hint={`Up to ${ANNOUNCEMENT_MAX_FILES} files: PDF, Word, Excel, PowerPoint or pictures (JPG, PNG, WebP), each up to 10 MB.`}>
+        {fileCount > 0 && (
+          <ul className="boe-announce-form-files">
+            {kept.map(k => (
+              <li key={k.path} className="boe-announce-form-file">
+                <span>{k.name} · {formatFileSize(k.size)}</span>
+                <button type="button" className="boe-btn boe-btn-ghost"
+                  onClick={() => setKept(ks => ks.filter(x => x.path !== k.path))}>Remove</button>
+              </li>
+            ))}
+            {files.map((f, i) => (
+              <li key={`new-${i}-${f.name}`} className="boe-announce-form-file">
+                <span>{f.name} · {formatFileSize(f.size)}</span>
+                <button type="button" className="boe-btn boe-btn-ghost"
+                  onClick={() => setFiles(fs => fs.filter((_, j) => j !== i))}>Remove</button>
+              </li>
+            ))}
+          </ul>
         )}
-        <input ref={fileRef} type="file" hidden aria-label="Attachment"
-          accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
-          onChange={e => onPickFile(e.target.files?.[0] ?? null)} />
+        {fileCount < ANNOUNCEMENT_MAX_FILES && (
+          <button type="button" className="boe-btn boe-btn-ghost" style={{ alignSelf: 'flex-start' }}
+            onClick={() => fileRef.current?.click()}>{fileCount > 0 ? 'Add files…' : 'Choose files…'}</button>
+        )}
+        <input ref={fileRef} type="file" multiple hidden aria-label="Attachments" accept={ANNOUNCEMENT_FILE_ACCEPT}
+          onChange={e => onPickFiles(e.target.files)} />
       </MeetingField>
 
       <div className="boe-announce-form-dates">

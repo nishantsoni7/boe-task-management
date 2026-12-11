@@ -45,11 +45,15 @@ export function useAcknowledgeAnnouncement(userId: string | null) {
   })
 }
 
-/** A short-lived signed URL for a PDF; storage RLS decides whether it is issued. */
-export async function signAnnouncementPdf(path: string, ttlSeconds: number): Promise<string> {
+/**
+ * A short-lived signed URL for one file; storage RLS decides whether it is issued.
+ * `downloadAs` makes the browser save it under the name it was uploaded with
+ * (the stored key is generated).
+ */
+export async function signAnnouncementFile(path: string, ttlSeconds: number, downloadAs?: string): Promise<string> {
   const { data, error } = await createClient().storage
     .from('announcement-files')
-    .createSignedUrl(path, ttlSeconds)
-  if (error || !data?.signedUrl) throw error ?? new Error('Could not open the PDF.')
+    .createSignedUrl(path, ttlSeconds, downloadAs ? { download: downloadAs } : undefined)
+  if (error || !data?.signedUrl) throw error ?? new Error('Could not open the file.')
   return data.signedUrl
 }
