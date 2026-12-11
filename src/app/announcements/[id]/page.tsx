@@ -2,27 +2,25 @@
 
 import { useParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { CheckCircle2, FileText, ExternalLink } from 'lucide-react'
+import { CheckCircle2, Download, FileText, ExternalLink } from 'lucide-react'
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { createClient } from '@/lib/supabase/client'
 import { AnnouncementsShell } from '../AnnouncementsShell'
 import {
-  useMyAnnouncements, useAcknowledgeAnnouncement, signAnnouncementPdf,
+  useMyAnnouncements, useAcknowledgeAnnouncement, signAnnouncementFile,
 } from '@/hooks/queries/useAnnouncements'
 import {
-  ANNOUNCEMENT_PDF_URL_TTL_SECONDS, announcementErrorMessage, formatAnnouncementDate, formatFileSize,
+  ANNOUNCEMENT_FILE_URL_TTL_SECONDS, announcementErrorMessage, announcementFileKind, formatAnnouncementDate, formatFileSize,
+  type AnnouncementAttachment,
 } from '@/lib/announcements'
 
 type Shown = {
   id: string
   title: string
-  summary: string
   body: string
   starts_on: string
   ends_on: string
-  attachment_path: string | null
-  attachment_name: string | null
-  attachment_size: number | null
+  attachments: AnnouncementAttachment[]
   read_at: string | null
   /** False for an admin previewing an announcement they are not a recipient of. */
   recipient: boolean
@@ -50,26 +48,35 @@ function AnnouncementDetail({ id, userId, isAdmin }: { id: string; userId: strin
     queryFn: async () => {
       const { data, error } = await createClient()
         .from('announcements')
-        .select('id, title, summary, body, starts_on, ends_on, attachment_path, attachment_name, attachment_size')
+        .select('id, title, body, starts_on, ends_on, announcement_attachments(path, name, size, position)')
         .eq('id', id)
         .maybeSingle()
       if (error) throw error
-      return data
+      if (!data) return null
+      const { announcement_attachments: rows, ...rest } = data
+      return { ...rest, attachments: [...rows].sort((a, b) => a.position - b.position) }
     },
   })
 
   const shown: Shown | null = own
     ? { ...own, recipient: true }
     : preview.data ? { ...preview.data, read_at: null, recipient: false } : null
+  const files = shown?.attachments ?? []
 
-  const pdf = useQuery({
-    queryKey: ['announcements', 'pdf', shown?.attachment_path ?? null],
-    enabled: !!shown?.attachment_path,
-    queryFn: () => signAnnouncementPdf(shown!.attachment_path!, ANNOUNCEMENT_PDF_URL_TTL_SECONDS),
-    // Re-sign before the link expires, so a page left open still opens.
-    staleTime: (ANNOUNCEMENT_PDF_URL_TTL_SECONDS - 60) * 1000,
-    refetchInterval: (ANNOUNCEMENT_PDF_URL_TTL_SECONDS - 60) * 1000,
+  // One signed link per file; a file that cannot be signed shows its own message, the rest still open.
+  const links = useQuery({
+    queryKey: ['announcements', 'files', files.map(f => f.path)],
+    enabled: files.length > 0,
+    queryFn: async () => Object.fromEntries(await Promise.all(files.map(async f => [
+      f.path,
+      await signAnnouncementFile(f.path, ANNOUNCEMENT_FILE_URL_TTL_SECONDS,
+        announcementFileKind(f.path) === 'download' ? f.name : undefined).catch(() => null),
+    ] as const))),
+    // Re-sign before the links expire, so a page left open still opens.
+    staleTime: (ANNOUNCEMENT_FILE_URL_TTL_SECONDS - 60) * 1000,
+    refetchInterval: (ANNOUNCEMENT_FILE_URL_TTL_SECONDS - 60) * 1000,
   })
+  const pending = (what: string) => (links.isPending ? 'Preparing…' : `The ${what} could not be opened.`)
 
   const ack = useAcknowledgeAnnouncement(userId)
 
@@ -93,7 +100,6 @@ function AnnouncementDetail({ id, userId, isAdmin }: { id: string; userId: strin
 
       <header className="boe-announce-detail-head">
         <h2 className="boe-announce-detail-title">{shown.title}</h2>
-        <p className="boe-announce-detail-summary">{shown.summary}</p>
         <p className="boe-announce-card-meta">
           Active {formatAnnouncementDate(shown.starts_on)} – {formatAnnouncementDate(shown.ends_on)}
         </p>
@@ -101,26 +107,42 @@ function AnnouncementDetail({ id, userId, isAdmin }: { id: string; userId: strin
 
       <div className="boe-announce-detail-body">{shown.body}</div>
 
-      {shown.attachment_path && (
-        <section className="boe-announce-pdf" aria-label="Attached PDF">
-          <div className="boe-announce-pdf-row">
-            <FileText size={18} aria-hidden="true" />
-            <span className="boe-announce-pdf-name">
-              {shown.attachment_name}
-              {shown.attachment_size != null && <span className="boe-announce-muted"> · {formatFileSize(shown.attachment_size)}</span>}
-            </span>
-            {pdf.data ? (
-              <a className="boe-announce-btn" href={pdf.data} target="_blank" rel="noopener noreferrer">
-                Open PDF <ExternalLink size={14} aria-hidden="true" />
-              </a>
-            ) : (
-              <span className="boe-announce-muted">{pdf.isError ? 'The PDF could not be opened.' : 'Preparing…'}</span>
-            )}
-          </div>
-          {/* Inline preview on wider screens; a phone opens the PDF in its own viewer. */}
-          {pdf.data && (
-            <iframe className="boe-announce-pdf-frame" src={pdf.data} title={shown.attachment_name ?? 'Announcement PDF'} />
-          )}
+      {files.length > 0 && (
+        <section className="boe-announce-pdf" aria-label="Attached files">
+          {files.map(f => {
+            const url = links.data?.[f.path] ?? null
+            const kind = announcementFileKind(f.path)
+            if (kind === 'picture') {
+              return url ? (
+                <a key={f.path} href={url} target="_blank" rel="noopener noreferrer" title="Open the picture full size">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL from a private bucket */}
+                  <img className="boe-announce-picture" src={url} alt={f.name} />
+                </a>
+              ) : (
+                <span key={f.path} className="boe-announce-muted">{pending('picture')}</span>
+              )
+            }
+            return (
+              <div key={f.path} className="boe-announce-pdf-row">
+                <FileText size={18} aria-hidden="true" />
+                <span className="boe-announce-pdf-name">
+                  {f.name}<span className="boe-announce-muted"> · {formatFileSize(f.size)}</span>
+                </span>
+                {!url ? (
+                  <span className="boe-announce-muted">{pending('file')}</span>
+                ) : kind === 'pdf' ? (
+                  <a className="boe-announce-btn" href={url} target="_blank" rel="noopener noreferrer">
+                    Open <ExternalLink size={14} aria-hidden="true" />
+                  </a>
+                ) : (
+                  // The signed link carries the file's own name, so it saves as that name.
+                  <a className="boe-announce-btn" href={url}>
+                    Download <Download size={14} aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            )
+          })}
         </section>
       )}
 

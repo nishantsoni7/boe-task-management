@@ -5,12 +5,16 @@
 // supabase/migrations/20270110000000_announcements.sql). What lives here is
 // presentation and form logic: the India date the form defaults to, how an
 // admin row is labelled, which unread announcements the banner shows, and the
-// PDF checks that mirror the bucket so an upload is refused before it starts.
+// file checks (up to 10 files: PDF, Word, Excel, PowerPoint, pictures; see
+// 20271012000000) that mirror the bucket so an upload is refused before it starts.
 
 export const ANNOUNCEMENT_BUCKET = 'announcement-files'
 
-/** Mirrors the bucket's file_size_limit. */
-export const ANNOUNCEMENT_PDF_MAX_BYTES = 10 * 1024 * 1024
+/** Mirrors the bucket's file_size_limit (per file). */
+export const ANNOUNCEMENT_FILE_MAX_BYTES = 10 * 1024 * 1024
+
+/** Mirrors announcement_set_attachments() and the position CHECK (0-9). */
+export const ANNOUNCEMENT_MAX_FILES = 10
 
 /** Mirrors the table's CHECK constraints. */
 export const ANNOUNCEMENT_LIMITS = { title: 120, summary: 280, body: 20000 } as const
@@ -18,13 +22,16 @@ export const ANNOUNCEMENT_LIMITS = { title: 120, summary: 280, body: 20000 } as 
 /** A new announcement runs for this many days, counting the start day. */
 export const ANNOUNCEMENT_DEFAULT_DAYS = 15
 
-/** Signed URLs for the PDF are short-lived; the button asks for a fresh one. */
-export const ANNOUNCEMENT_PDF_URL_TTL_SECONDS = 300
+/** Signed URLs for the files are short-lived; the page asks for fresh ones. */
+export const ANNOUNCEMENT_FILE_URL_TTL_SECONDS = 300
 
 /** How many unread announcements the Modules banner lists before "View all". */
 export const ANNOUNCEMENT_BANNER_MAX_ROWS = 3
 
-/** One row of public.my_announcements(). */
+/** One file of an announcement: its object key, the name it was uploaded under, its size. */
+export type AnnouncementAttachment = { path: string; name: string; size: number }
+
+/** One row of public.my_announcements(). `attachments` is in order. */
 export type MyAnnouncement = {
   id: string
   title: string
@@ -32,14 +39,12 @@ export type MyAnnouncement = {
   body: string
   starts_on: string
   ends_on: string
-  attachment_path: string | null
-  attachment_name: string | null
-  attachment_size: number | null
+  attachments: AnnouncementAttachment[]
   created_at: string
   read_at: string | null
 }
 
-/** An announcement as the admin screen reads it. */
+/** An announcement as the admin screen reads it (rows of announcement_attachments, unordered). */
 export type AdminAnnouncement = {
   id: string
   title: string
@@ -47,9 +52,7 @@ export type AdminAnnouncement = {
   body: string
   starts_on: string
   ends_on: string
-  attachment_path: string | null
-  attachment_name: string | null
-  attachment_size: number | null
+  announcement_attachments: (AnnouncementAttachment & { position: number })[]
   ended_at: string | null
   created_at: string
   announcement_recipients: { user_id: string }[]
@@ -116,26 +119,72 @@ export function bannerContent(list: MyAnnouncement[]): {
   return { unread, shown, more: unread.length - shown.length }
 }
 
-// ── The PDF ──────────────────────────────────────────────────────────────────
+// ── The files: up to 10, PDF, Word, Excel, PowerPoint or pictures ────────────
+
+/** Mirrors the bucket's allowed_mime_types (20271012000000, same order), with the key ending each is stored under. */
+export const ANNOUNCEMENT_FILE_TYPES = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.ms-excel': 'xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'text/csv': 'csv',
+  'application/vnd.ms-powerpoint': 'ppt',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+} as const
+
+export type AnnouncementFileType = keyof typeof ANNOUNCEMENT_FILE_TYPES
+
+const EXTENSION_TYPES: Record<string, AnnouncementFileType> = {
+  ...Object.fromEntries(Object.entries(ANNOUNCEMENT_FILE_TYPES).map(([type, ext]) => [ext, type as AnnouncementFileType])),
+  jpeg: 'image/jpeg',
+}
+
+/** What the file picker offers: every type and every ending the bucket takes. */
+export const ANNOUNCEMENT_FILE_ACCEPT = [...Object.keys(ANNOUNCEMENT_FILE_TYPES), ...Object.keys(EXTENSION_TYPES).map(e => `.${e}`)].join(',')
+
+const extensionOf = (name: string) => /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? ''
+
+/** The file's type when it may be attached, else null. A blank reported type falls back to the extension. */
+export function announcementFileType(file: { name: string; type: string }): AnnouncementFileType | null {
+  if (file.type) return file.type in ANNOUNCEMENT_FILE_TYPES ? (file.type as AnnouncementFileType) : null
+  return EXTENSION_TYPES[extensionOf(file.name)] ?? null
+}
 
 /** Returns an error to show, or null when the file may be uploaded. */
-export function validateAnnouncementPdf(file: { name: string; size: number; type: string }): string | null {
-  if (file.size === 0) return 'The selected file is empty.'
-  if (file.size > ANNOUNCEMENT_PDF_MAX_BYTES) return 'The PDF must be under 10 MB.'
-  const isPdfType = file.type === 'application/pdf'
-  const isPdfName = /\.pdf$/i.test(file.name)
-  // A reported type must be PDF; a blank type falls back to the extension.
-  if (file.type ? !isPdfType : !isPdfName) return 'Only PDF files can be attached.'
+export function validateAnnouncementFile(file: { name: string; size: number; type: string }): string | null {
+  if (file.size === 0) return `${file.name} is empty.`
+  if (file.size > ANNOUNCEMENT_FILE_MAX_BYTES) return `${file.name} is over 10 MB.`
+  if (!announcementFileType(file)) return `${file.name} cannot be attached: only PDF, Word, Excel, PowerPoint or a picture (JPG, PNG, WebP).`
   return null
 }
 
 /**
- * The object key for a PDF: {announcementId}/{generated}.pdf. The first segment
- * is what the storage policies and create/update_announcement check; the name
- * is generated, never user-controlled.
+ * The object key for a file: {announcementId}/{generated}.{ending}. The ending is
+ * the file's own when it matches its type (so .jpeg stays .jpeg), else the type's.
+ * The first segment is what the storage policies and create/update_announcement
+ * check; the name is generated, never user-controlled.
  */
-export function buildAnnouncementPdfPath(announcementId: string, now: number = Date.now()): string {
-  return `${announcementId}/${now}_${Math.random().toString(36).slice(2, 10)}.pdf`
+export function buildAnnouncementFilePath(
+  announcementId: string, file: { name: string; type: AnnouncementFileType }, now: number = Date.now(),
+): string {
+  const own = extensionOf(file.name)
+  const ext = EXTENSION_TYPES[own] === file.type ? own : ANNOUNCEMENT_FILE_TYPES[file.type]
+  return `${announcementId}/${now}_${Math.random().toString(36).slice(2, 10)}.${ext}`
+}
+
+/** How the announcement page shows a stored file: a picture inline, a PDF to open, anything else to download. */
+export function announcementFileKind(path: string): 'picture' | 'pdf' | 'download' {
+  if (/\.(jpe?g|png|webp)$/i.test(path)) return 'picture'
+  return /\.pdf$/i.test(path) ? 'pdf' : 'download'
+}
+
+/** "1 file" / "3 files", for the list rows. */
+export function announcementFileCount(n: number): string {
+  return `${n} ${n === 1 ? 'file' : 'files'}`
 }
 
 export function formatFileSize(bytes: number): string {
@@ -158,9 +207,20 @@ export function announcementErrorMessage(err: unknown, fallback = 'Something wen
 
 // ── Form validation, mirroring the table's constraints ───────────────────────
 
+/**
+ * The summary column (required, 1-280 characters) written from the full text,
+ * since the form has no summary box (owner, 2026-12-11). The lists clamp it to
+ * two lines, so it reads as a preview. Cut by code points, as Postgres counts,
+ * so an emoji is never split.
+ */
+export function announcementSummaryFromBody(body: string): string {
+  const chars = Array.from(body.replace(/\s+/g, ' ').trim())
+  const max = ANNOUNCEMENT_LIMITS.summary
+  return chars.length > max ? `${chars.slice(0, max - 1).join('').trimEnd()}…` : chars.join('')
+}
+
 export type AnnouncementDraft = {
   title: string
-  summary: string
   body: string
   startsOn: string
   endsOn: string
@@ -179,8 +239,6 @@ export function validateAnnouncementDraft(
 ): string | null {
   if (!d.title.trim()) return 'Add a title.'
   if (d.title.trim().length > ANNOUNCEMENT_LIMITS.title) return `The title must be ${ANNOUNCEMENT_LIMITS.title} characters or fewer.`
-  if (!d.summary.trim()) return 'Add a short summary.'
-  if (d.summary.trim().length > ANNOUNCEMENT_LIMITS.summary) return `The summary must be ${ANNOUNCEMENT_LIMITS.summary} characters or fewer.`
   if (!d.body.trim()) return 'Add the full text.'
   if (d.body.trim().length > ANNOUNCEMENT_LIMITS.body) return 'The full text is too long.'
   if (!d.startsOn || !d.endsOn) return 'Choose a start and an end date.'

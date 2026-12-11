@@ -9,7 +9,7 @@ import type { MyAnnouncement } from '@/lib/announcements'
 
 const mk = (id: string, title: string, read = false): MyAnnouncement => ({
   id, title, summary: `About ${title}`, body: 'Full text', starts_on: '2026-10-01', ends_on: '2026-10-15',
-  attachment_path: null, attachment_name: null, attachment_size: null,
+  attachments: [],
   created_at: '2026-10-01T00:00:00Z', read_at: read ? '2026-10-02T00:00:00Z' : null,
 })
 

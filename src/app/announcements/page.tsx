@@ -1,10 +1,10 @@
 'use client'
 
 import { AppLink as Link } from '@/components/ui/AppLink'
-import { ChevronRight, FileText } from 'lucide-react'
+import { ChevronRight, Paperclip } from 'lucide-react'
 import { AnnouncementsShell } from './AnnouncementsShell'
 import { useMyAnnouncements } from '@/hooks/queries/useAnnouncements'
-import { formatAnnouncementDate } from '@/lib/announcements'
+import { announcementFileCount, formatAnnouncementDate } from '@/lib/announcements'
 
 // Every announcement active for this person, read or not, for its whole window.
 // An expired or ended one simply is not returned by my_announcements().
@@ -42,7 +42,9 @@ function AnnouncementList({ userId, isAdmin }: { userId: string; isAdmin: boolea
                   <span className="boe-announce-card-meta">
                     {a.read_at ? 'Read' : <strong>New</strong>}
                     {' · '}until {formatAnnouncementDate(a.ends_on)}
-                    {a.attachment_path && <><span aria-hidden="true"> · </span><FileText size={12} aria-hidden="true" /> PDF</>}
+                    {a.attachments.length > 0 && (
+                      <><span aria-hidden="true"> · </span><Paperclip size={12} aria-hidden="true" /> {announcementFileCount(a.attachments.length)}</>
+                    )}
                   </span>
                   <span className="boe-announce-title">{a.title}</span>
                   <span className="boe-announce-summary">{a.summary}</span>
