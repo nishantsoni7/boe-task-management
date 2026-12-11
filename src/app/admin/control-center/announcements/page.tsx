@@ -3,14 +3,14 @@
 import { useMemo, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, Plus } from 'lucide-react'
+import { FileText, Image as ImageIcon, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useAdminMembers } from '@/hooks/queries/useControlCenterData'
 import { MeetingModal, MeetingModalActions, MeetingModalError } from '@/components/meetings/MeetingModal'
 import { Toast, useToast } from '@/components/ui/toast'
 import { AnnouncementForm } from './AnnouncementForm'
 import {
-  announcementErrorMessage, announcementStatus, formatAnnouncementDate, indiaDate,
+  announcementErrorMessage, announcementStatus, formatAnnouncementDate, indiaDate, isAnnouncementPicture,
   type AdminAnnouncement, type AnnouncementStatus,
 } from '@/lib/announcements'
 
@@ -105,7 +105,9 @@ export default function ControlCenterAnnouncementsPage() {
                   <div className="boe-announce-card-meta">
                     <span className={`boe-announce-status s-${status}`}>{STATUS_LABEL[status]}</span>
                     {formatAnnouncementDate(a.starts_on)} – {formatAnnouncementDate(a.ends_on)}
-                    {a.attachment_path && <> · <FileText size={12} aria-hidden="true" /> PDF</>}
+                    {a.attachment_path && (isAnnouncementPicture(a.attachment_path)
+                      ? <> · <ImageIcon size={12} aria-hidden="true" /> Picture</>
+                      : <> · <FileText size={12} aria-hidden="true" /> PDF</>)}
                   </div>
                   <div className="boe-announce-title">{a.title}</div>
                   <div className="boe-announce-summary">{a.summary}</div>

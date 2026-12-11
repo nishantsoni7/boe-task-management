@@ -1515,6 +1515,9 @@ describe('the applied migrations are frozen', () => {
       // Quotations: the note above the totals saved per quotation (one column, two functions, quotation_client_doc restated).
       // APPLIED to production 10 Dec 2026 about 08:15 IST after a verified backup.
       '20271006000000_quotation_price_note.sql',
+      // Announcements: the one attachment may be a picture (JPG, PNG, WebP) as well as a PDF. One storage.buckets
+      // setting and announcement_file_announcement_id restated; no table, policy or BOE row. NOT APPLIED yet.
+      '20271008000000_announcement_picture_attachments.sql',
     ])
   })
 
@@ -2196,6 +2199,8 @@ describe('the applied migrations are frozen', () => {
       '20271005000000_order_submission_picture_notes.sql',
       // Saved price note: one column, two functions, quotation_client_doc restated. APPLIED to production 10 Dec 2026 about 08:15 IST after a verified backup.
       '20271006000000_quotation_price_note.sql',
+      // Announcement pictures: one bucket setting and one restated function. NOT APPLIED yet.
+      '20271008000000_announcement_picture_attachments.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

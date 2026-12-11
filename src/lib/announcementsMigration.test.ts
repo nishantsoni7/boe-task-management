@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { assertNamedSuccessors } from '@/lib/testing/migrationOrder'
+import { ANNOUNCEMENT_FILE_TYPES } from '@/lib/announcements'
 
 // CRLF matters on Windows: `.` does not match \r, so comment stripping would fail.
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8').replace(/\r\n/g, '\n')
@@ -143,6 +144,27 @@ describe('the migration', () => {
 
       '20270314000100_inventory_booking_notifications.sql',
     ])
+  })
+})
+
+describe('pictures as well as PDFs (20271008000000)', () => {
+  const PICTURES = read('supabase/migrations/20271008000000_announcement_picture_attachments.sql')
+    .split('\n').map(l => l.replace(/--.*$/, '')).join('\n')
+
+  test('the bucket accepts exactly the types the form uploads, and stays private at 10 MiB', () => {
+    // The update sets the types and nothing else, so the bucket stays private at 10 MiB.
+    const m = /update storage\.buckets\s+set allowed_mime_types = array\[([^\]]+)\]\s+where id = 'announcement-files';/.exec(PICTURES)
+    assert.ok(m, 'the bucket update is missing')
+    const types = m[1].split(',').map(s => s.trim().replace(/'/g, ''))
+    assert.deepEqual(types, Object.keys(ANNOUNCEMENT_FILE_TYPES))
+    assert.match(PICTURES, /id = 'announcement-files' and public = false and file_size_limit = 10485760/)
+  })
+
+  test('only the key reader changes; no policy is touched', () => {
+    assert.match(PICTURES, /\\\.\(pdf\|jpg\|jpeg\|png\|webp\)\$'/)
+    assert.match(PICTURES, /create or replace function public\.announcement_file_announcement_id\(p_name text\)\s+returns uuid\s+language sql\s+immutable\s+set search_path = public, pg_temp/)
+    assert.doesNotMatch(PICTURES, /create policy|drop policy|alter policy/)
+    assert.match(PICTURES, /^begin;$[\s\S]*^commit;$/m)
   })
 })
 

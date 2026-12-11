@@ -7,8 +7,8 @@ import {
 } from '@/components/meetings/MeetingModal'
 import { ModuleMemberPicker, type PickableMember } from '../ModuleMemberPicker'
 import {
-  ANNOUNCEMENT_BUCKET, ANNOUNCEMENT_LIMITS, announcementErrorMessage, buildAnnouncementPdfPath,
-  defaultAnnouncementWindow, formatFileSize, validateAnnouncementDraft, validateAnnouncementPdf,
+  ANNOUNCEMENT_BUCKET, ANNOUNCEMENT_LIMITS, announcementErrorMessage, announcementFileType,
+  buildAnnouncementFilePath, defaultAnnouncementWindow, formatFileSize, validateAnnouncementDraft, validateAnnouncementFile,
   type AdminAnnouncement,
 } from '@/lib/announcements'
 
@@ -17,7 +17,7 @@ import {
 // nothing, and a failed save keeps every value.
 //
 // THE WRITE ORDER, and why:
-//   1. upload the PDF (if a new one was chosen) under {id}/ — storage lets only
+//   1. upload the file (PDF or picture, if a new one was chosen) under {id}/ — storage lets only
 //      an admin do this;
 //   2. call create/update_announcement, which refuses a path naming no object;
 //   3. on failure, remove the just-uploaded file (an unclaimed object, which the
@@ -52,7 +52,7 @@ export function AnnouncementForm({
   const onPickFile = (f: File | null) => {
     setError(null)
     if (!f) { setFile(null); return }
-    const problem = validateAnnouncementPdf(f)
+    const problem = validateAnnouncementFile(f)
     if (problem) {
       setError(problem)
       setFile(null)
@@ -81,12 +81,13 @@ export function AnnouncementForm({
 
     try {
       if (file) {
-        newPath = buildAnnouncementPdfPath(id)
+        const contentType = announcementFileType(file)!  // onPickFile only keeps a file that has one
+        newPath = buildAnnouncementFilePath(id, contentType)
         const { error: upErr } = await supabase.storage
           .from(ANNOUNCEMENT_BUCKET)
-          .upload(newPath, file, { contentType: 'application/pdf', upsert: false })
+          .upload(newPath, file, { contentType, upsert: false })
         if (upErr) {
-          setError('The PDF could not be uploaded. Please try again.')
+          setError('The file could not be uploaded. Please try again.')
           setSaving(false)
           return
         }
@@ -124,7 +125,7 @@ export function AnnouncementForm({
   }
 
   const activeCount = members.length
-  const hasExistingPdf = !!existing?.attachment_path && !removeExisting && !file
+  const hasExistingFile = !!existing?.attachment_path && !removeExisting && !file
 
   return (
     <MeetingModal
@@ -148,9 +149,9 @@ export function AnnouncementForm({
           onChange={e => setBody(e.target.value)} style={{ resize: 'vertical', minHeight: 120 }} />
       </MeetingField>
 
-      <MeetingField label="PDF attachment" optional group
-        hint="PDF only, up to 10 MB. Employees open it from the announcement.">
-        {hasExistingPdf ? (
+      <MeetingField label="Attachment" optional group
+        hint="One PDF or picture (JPG, PNG, WebP), up to 10 MB. Employees see it in the announcement.">
+        {hasExistingFile ? (
           <div className="boe-announce-form-file">
             <span>{existing!.attachment_name} · {formatFileSize(existing!.attachment_size ?? 0)}</span>
             <button type="button" className="boe-btn boe-btn-ghost" onClick={() => fileRef.current?.click()}>Replace</button>
@@ -164,9 +165,10 @@ export function AnnouncementForm({
           </div>
         ) : (
           <button type="button" className="boe-btn boe-btn-ghost" style={{ alignSelf: 'flex-start' }}
-            onClick={() => fileRef.current?.click()}>Choose PDF…</button>
+            onClick={() => fileRef.current?.click()}>Choose file…</button>
         )}
-        <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden aria-label="PDF attachment"
+        <input ref={fileRef} type="file" hidden aria-label="Attachment"
+          accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
           onChange={e => onPickFile(e.target.files?.[0] ?? null)} />
       </MeetingField>
 
@@ -188,7 +190,7 @@ export function AnnouncementForm({
           label="Show to"
           describeSelection={n => (n === 0
             ? 'Nobody selected yet. Only the people you choose will see this announcement.'
-            : `Only ${n === 1 ? 'this person' : `these ${n} people`} will see it. Nobody else can open it or its PDF.`)}
+            : `Only ${n === 1 ? 'this person' : `these ${n} people`} will see it. Nobody else can open it or its attachment.`)}
         />
         <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
           <button type="button" className="boe-btn boe-btn-ghost" style={{ fontSize: 12, padding: '4px 10px' }}

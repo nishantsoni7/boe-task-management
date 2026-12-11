@@ -4,8 +4,9 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   indiaDate, addDays, defaultAnnouncementWindow, announcementStatus, bannerContent,
-  validateAnnouncementPdf, buildAnnouncementPdfPath, announcementErrorMessage,
-  validateAnnouncementDraft, ANNOUNCEMENT_BANNER_MAX_ROWS, type MyAnnouncement,
+  validateAnnouncementFile, announcementFileType, buildAnnouncementFilePath, isAnnouncementPicture,
+  announcementErrorMessage, validateAnnouncementDraft, ANNOUNCEMENT_BANNER_MAX_ROWS, ANNOUNCEMENT_FILE_TYPES,
+  type AnnouncementFileType, type MyAnnouncement,
 } from './announcements'
 
 const mk = (id: string, read = false): MyAnnouncement => ({
@@ -57,23 +58,48 @@ describe('the banner shows unread only, compactly', () => {
   })
 })
 
-describe('the PDF', () => {
-  test('mirrors the bucket: PDF only, non-empty, under 10 MB', () => {
-    assert.equal(validateAnnouncementPdf({ name: 'g.pdf', size: 1000, type: 'application/pdf' }), null)
-    assert.equal(validateAnnouncementPdf({ name: 'G.PDF', size: 1000, type: '' }), null)
-    assert.match(validateAnnouncementPdf({ name: 'g.pdf', size: 0, type: 'application/pdf' })!, /empty/)
-    assert.match(validateAnnouncementPdf({ name: 'g.pdf', size: 10 * 1024 * 1024 + 1, type: 'application/pdf' })!, /10 MB/)
-    assert.match(validateAnnouncementPdf({ name: 'g.docx', size: 10, type: 'application/msword' })!, /Only PDF/)
-    // An extension cannot launder a reported non-PDF type.
-    assert.match(validateAnnouncementPdf({ name: 'g.pdf', size: 10, type: 'image/png' })!, /Only PDF/)
+describe('the attachment: one PDF or one picture', () => {
+  test('mirrors the bucket: PDF, JPG, PNG or WebP, non-empty, under 10 MB', () => {
+    assert.equal(validateAnnouncementFile({ name: 'g.pdf', size: 1000, type: 'application/pdf' }), null)
+    assert.equal(validateAnnouncementFile({ name: 'G.PDF', size: 1000, type: '' }), null)
+    assert.equal(validateAnnouncementFile({ name: 'p.jpg', size: 1000, type: 'image/jpeg' }), null)
+    assert.equal(validateAnnouncementFile({ name: 'p.png', size: 1000, type: 'image/png' }), null)
+    assert.equal(validateAnnouncementFile({ name: 'p.webp', size: 1000, type: 'image/webp' }), null)
+    assert.equal(validateAnnouncementFile({ name: 'P.JPEG', size: 1000, type: '' }), null)
+    assert.match(validateAnnouncementFile({ name: 'g.pdf', size: 0, type: 'application/pdf' })!, /empty/)
+    assert.match(validateAnnouncementFile({ name: 'p.png', size: 10 * 1024 * 1024 + 1, type: 'image/png' })!, /10 MB/)
+    assert.match(validateAnnouncementFile({ name: 'g.docx', size: 10, type: 'application/msword' })!, /Only a PDF or a picture/)
+    assert.match(validateAnnouncementFile({ name: 'p.gif', size: 10, type: 'image/gif' })!, /Only a PDF or a picture/)
+    assert.match(validateAnnouncementFile({ name: 'p.heic', size: 10, type: '' })!, /Only a PDF or a picture/)
+    // An extension cannot launder a reported type the bucket refuses.
+    assert.match(validateAnnouncementFile({ name: 'g.png', size: 10, type: 'image/svg+xml' })!, /Only a PDF or a picture/)
+  })
+
+  test('the upload type follows the reported type, else the extension', () => {
+    assert.equal(announcementFileType({ name: 'x.pdf', type: 'image/png' }), 'image/png')
+    assert.equal(announcementFileType({ name: 'x.jpeg', type: '' }), 'image/jpeg')
+    assert.equal(announcementFileType({ name: 'noext', type: '' }), null)
   })
 
   test('the object key has the shape the storage policies accept', () => {
     const id = '0f6692f7-1111-4222-8333-444455556666'
-    const path = buildAnnouncementPdfPath(id)
-    // The same pattern as public.announcement_file_announcement_id().
-    assert.match(path, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[^/]+\.pdf$/)
-    assert.ok(path.startsWith(`${id}/`))
+    // The same pattern as public.announcement_file_announcement_id() since 20271008000000.
+    const policyKey = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[^/]+\.(pdf|jpg|jpeg|png|webp)$/
+    for (const type of Object.keys(ANNOUNCEMENT_FILE_TYPES) as AnnouncementFileType[]) {
+      const path = buildAnnouncementFilePath(id, type)
+      assert.match(path, policyKey)
+      assert.ok(path.startsWith(`${id}/`))
+    }
+    assert.match(buildAnnouncementFilePath(id, 'application/pdf'), /\.pdf$/)
+    assert.match(buildAnnouncementFilePath(id, 'image/jpeg'), /\.jpg$/)
+  })
+
+  test('a stored picture is told apart from a PDF by its key', () => {
+    assert.equal(isAnnouncementPicture('a/1_x.jpg'), true)
+    assert.equal(isAnnouncementPicture('a/1_x.PNG'), true)
+    assert.equal(isAnnouncementPicture('a/1_x.webp'), true)
+    assert.equal(isAnnouncementPicture('a/1_x.pdf'), false)
+    assert.equal(isAnnouncementPicture(null), false)
   })
 })
 

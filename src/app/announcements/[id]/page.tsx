@@ -11,6 +11,7 @@ import {
 } from '@/hooks/queries/useAnnouncements'
 import {
   ANNOUNCEMENT_PDF_URL_TTL_SECONDS, announcementErrorMessage, formatAnnouncementDate, formatFileSize,
+  isAnnouncementPicture,
 } from '@/lib/announcements'
 
 type Shown = {
@@ -101,7 +102,20 @@ function AnnouncementDetail({ id, userId, isAdmin }: { id: string; userId: strin
 
       <div className="boe-announce-detail-body">{shown.body}</div>
 
-      {shown.attachment_path && (
+      {shown.attachment_path && isAnnouncementPicture(shown.attachment_path) && (
+        <section className="boe-announce-pdf" aria-label="Attached picture">
+          {pdf.data ? (
+            <a href={pdf.data} target="_blank" rel="noopener noreferrer" title="Open the picture full size">
+              {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL from a private bucket */}
+              <img className="boe-announce-picture" src={pdf.data} alt={shown.attachment_name ?? 'Announcement picture'} />
+            </a>
+          ) : (
+            <span className="boe-announce-muted">{pdf.isError ? 'The picture could not be opened.' : 'Preparing…'}</span>
+          )}
+        </section>
+      )}
+
+      {shown.attachment_path && !isAnnouncementPicture(shown.attachment_path) && (
         <section className="boe-announce-pdf" aria-label="Attached PDF">
           <div className="boe-announce-pdf-row">
             <FileText size={18} aria-hidden="true" />

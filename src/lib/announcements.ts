@@ -5,7 +5,8 @@
 // supabase/migrations/20270110000000_announcements.sql). What lives here is
 // presentation and form logic: the India date the form defaults to, how an
 // admin row is labelled, which unread announcements the banner shows, and the
-// PDF checks that mirror the bucket so an upload is refused before it starts.
+// attachment checks (PDF or picture) that mirror the bucket so an upload is
+// refused before it starts.
 
 export const ANNOUNCEMENT_BUCKET = 'announcement-files'
 
@@ -116,26 +117,50 @@ export function bannerContent(list: MyAnnouncement[]): {
   return { unread, shown, more: unread.length - shown.length }
 }
 
-// ── The PDF ──────────────────────────────────────────────────────────────────
+// ── The attachment: one PDF or one picture ───────────────────────────────────
+
+/** Mirrors the bucket's allowed_mime_types (20271008000000), with the key ending each is stored under. */
+export const ANNOUNCEMENT_FILE_TYPES = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+} as const
+
+export type AnnouncementFileType = keyof typeof ANNOUNCEMENT_FILE_TYPES
+
+const EXTENSION_TYPES: Record<string, AnnouncementFileType> = {
+  pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+}
+
+/** The file's type when it may be attached, else null. A blank reported type falls back to the extension. */
+export function announcementFileType(file: { name: string; type: string }): AnnouncementFileType | null {
+  if (file.type) return file.type in ANNOUNCEMENT_FILE_TYPES ? (file.type as AnnouncementFileType) : null
+  return EXTENSION_TYPES[/\.([a-z]+)$/i.exec(file.name)?.[1].toLowerCase() ?? ''] ?? null
+}
 
 /** Returns an error to show, or null when the file may be uploaded. */
-export function validateAnnouncementPdf(file: { name: string; size: number; type: string }): string | null {
+export function validateAnnouncementFile(file: { name: string; size: number; type: string }): string | null {
   if (file.size === 0) return 'The selected file is empty.'
-  if (file.size > ANNOUNCEMENT_PDF_MAX_BYTES) return 'The PDF must be under 10 MB.'
-  const isPdfType = file.type === 'application/pdf'
-  const isPdfName = /\.pdf$/i.test(file.name)
-  // A reported type must be PDF; a blank type falls back to the extension.
-  if (file.type ? !isPdfType : !isPdfName) return 'Only PDF files can be attached.'
+  if (file.size > ANNOUNCEMENT_PDF_MAX_BYTES) return 'The file must be under 10 MB.'
+  if (!announcementFileType(file)) return 'Only a PDF or a picture (JPG, PNG, WebP) can be attached.'
   return null
 }
 
 /**
- * The object key for a PDF: {announcementId}/{generated}.pdf. The first segment
- * is what the storage policies and create/update_announcement check; the name
- * is generated, never user-controlled.
+ * The object key for the attachment: {announcementId}/{generated}.{pdf|jpg|png|webp}.
+ * The first segment is what the storage policies and create/update_announcement
+ * check; the name is generated, never user-controlled.
  */
-export function buildAnnouncementPdfPath(announcementId: string, now: number = Date.now()): string {
-  return `${announcementId}/${now}_${Math.random().toString(36).slice(2, 10)}.pdf`
+export function buildAnnouncementFilePath(
+  announcementId: string, type: AnnouncementFileType, now: number = Date.now(),
+): string {
+  return `${announcementId}/${now}_${Math.random().toString(36).slice(2, 10)}.${ANNOUNCEMENT_FILE_TYPES[type]}`
+}
+
+/** True when a stored attachment is a picture (shown inline) rather than a PDF. */
+export function isAnnouncementPicture(path: string | null): boolean {
+  return !!path && /\.(jpe?g|png|webp)$/i.test(path)
 }
 
 export function formatFileSize(bytes: number): string {
