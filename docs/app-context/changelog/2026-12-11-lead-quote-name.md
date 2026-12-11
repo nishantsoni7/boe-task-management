@@ -1,6 +1,6 @@
 # 2026-12-11 — Lead Management: the quotation's name on the lead
 
-Owner: "show the name on the lead page too", after quotations got an internal name earlier the same day (#1245). This change has a migration: `20271009000000_quotation_for_lead_name.sql`. It is read-only (one function restated), so it needs no new backup. Not yet applied.
+Owner: "show the name on the lead page too", after quotations got an internal name earlier the same day (#1245). This change has a migration: `20271009000000_quotation_for_lead_name.sql`. It is read-only (one function restated), so it needs no new backup. APPLIED to production 11 Dec 2026 about 12:31 IST, after a dry run that listed only this file.
 
 - The lead panel's Quotations line shows the name after the number, on the first line and in the "+N more" rows. A long name is cut with … and shown whole on hover.
 - The "Client confirmed the order?" box shows "QT-… · name" beside each quotation, so the right one is picked.
