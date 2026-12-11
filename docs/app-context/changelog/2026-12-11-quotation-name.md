@@ -1,6 +1,6 @@
 # 2026-12-11 — Quotations: a name for each quotation, seen only inside BOE
 
-Owner: "When we create multiple quotations for same customer, we should be able to rename it so we can differentiate from the name how the given quotations are different from each other", then "Yes, build it". This change has a migration: `20271007000000_quotation_name.sql` (it adds a column, so a backup comes first). Not yet applied.
+Owner: "When we create multiple quotations for same customer, we should be able to rename it so we can differentiate from the name how the given quotations are different from each other", then "Yes, build it". This change has a migration: `20271007000000_quotation_name.sql` (it adds a column, so a backup comes first). APPLIED to production 11 Dec 2026 about 12:05 IST, after a verified backup, a dry run and a rolled-back rehearsal on the live schema.
 
 - The list shows the name after the client ("Jaivardhan · Teak, no fabric"), and search finds it. A pencil on the row renames it, for whoever may edit that quotation.
 - The quotation page shows it in the title. **Rename…** is in its ⋯ menu and works with unsaved changes on screen.
