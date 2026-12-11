@@ -377,6 +377,8 @@
 .qRow .qPi { height: 26px; align-self: center; }
 .qNo { font-weight: 700; color: #303536; text-decoration: none; white-space: nowrap; }
 .qNo:hover { text-decoration: underline; }
+/* the quotation's internal name (11 Dec 2026): one line, cut with … so the band stays one line on a laptop; the full name is its title */
+.qName { min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: #303536; }
 .qMeta { color: #4C5352; white-space: nowrap; }
 .qVal { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qNone { font-size: 12.5px; color: #686D6C; }

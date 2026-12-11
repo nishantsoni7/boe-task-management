@@ -63,6 +63,14 @@ describe('the lead popup: its quotations', () => {
     u.click(u.button('Show less')); await u.settle()
     assert.ok(!/QT-MS-01002/.test(u.text()))
   })
+  test('a quotation\'s name (11 Dec 2026) follows its number, on the line and in the rows, with the whole name as its title; no name shows nothing', async () => {
+    const { u } = ui(fake(data({ quotations: [quote(1, { quote_name: 'Teak, no fabric' }), quote(2, { quote_name: 'Budget option' }), quote(3)] }))); await ready(u)
+    assert.match(u.text(), /QT-MS-01001Teak, no fabricv2 · Sent/)
+    assert.equal(u.all('span[title="Teak, no fabric"]').length, 1)
+    u.click(u.button('+2 more')); await u.settle()
+    assert.match(u.all('li')[0].textContent ?? '', /^QT-MS-01002Budget option/)
+    assert.match(u.all('li')[1].textContent ?? '', /^QT-MS-01003v2 · Sent/)
+  })
   test('many quotations: still one line until "+N more" is pressed, then the rest are rows', async () => {
     const { u } = ui(fake(data({ quotations: [1, 2, 3, 4, 5].map(n => quote(n)) }))); await ready(u)
     assert.equal(u.all('li').length, 0)
