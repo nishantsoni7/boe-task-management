@@ -4,12 +4,13 @@ Verified against checkout `852e0493`. Shipped by #215 (`528d3557`), form fix #21
 
 ## 1. Purpose & users
 
-- An administrator publishes a short notice (title, one-line summary, full text, optional PDF) to NAMED employees for a window of India dates. While active, each recipient sees it on the Modules page until they press "I have read this", and can reopen it from Announcements for the rest of the window. Nobody else sees it at all.
+- An administrator publishes a short notice (title, one-line summary, full text, one optional attachment: a PDF or, since 2026-12-11, a picture) to NAMED employees for a window of India dates. While active, each recipient sees it on the Modules page until they press "I have read this", and can reopen it from Announcements for the rest of the window. Nobody else sees it at all.
 - Users: administrators (`users.role = 'admin'`, active, not deleted) write; named recipients read and acknowledge. An administrator may also be a recipient (their own banner follows).
 
 ## 2. Status at commit 852e0493
 
 - SHIPPED. One migration, `20270110000000_announcements.sql`, idempotent and purely additive (touches no existing table, function, policy, `notifications` or the `notification_type` enum). Production apply state not recorded in memory; the feature is on the Modules launcher in released code (#218/#262), so it is applied in practice (unverified; check `supabase migration list --linked`).
+- 2026-12-11 (branch `feat/announcement-picture-attachment`): `20271008000000_announcement_picture_attachments.sql` lets the one attachment be a picture. NOT APPLIED yet at the time of writing; a rolled-back rehearsal on the live database passed and the dry run lists only this file. See section 13.
 - No memory notes exist for this module; this dossier is derived from code and the migration header.
 
 ## 3. Pages and API routes
@@ -33,7 +34,7 @@ Functions: helpers `announcement_india_date(timestamptz default now())`, `announ
 
 Row security: announcements: admin all, others only those `announcement_visible_to_caller`; recipients and reads: admin all, others own rows.
 
-Storage: bucket `announcement-files` PRIVATE, PDF only, 10 MiB. Policies: SELECT admin OR a current recipient for whom the announcement is live AND whose row names exactly this object (a replaced PDF or an ended announcement cannot be opened by employees); INSERT admin only under `{uuid}/{name}.pdf`; DELETE admin only and only an object no announcement currently names (orphans); no UPDATE. The browser uploads first, then calls create/update, which refuse a path naming a missing object.
+Storage: bucket `announcement-files` PRIVATE, 10 MiB; PDF only until `20271008000000`, which adds `image/jpeg`, `image/png` and `image/webp`. Policies: SELECT admin OR a current recipient for whom the announcement is live AND whose row names exactly this object (a replaced file or an ended announcement cannot be opened by employees); INSERT admin only under `{uuid}/{name}.pdf` (and, since `20271008000000`, `.jpg`, `.jpeg`, `.png`, `.webp`; the policies did not change, the key reader `announcement_file_announcement_id` did); DELETE admin only and only an object no announcement currently names (orphans); no UPDATE. The browser uploads first, then calls create/update, which refuse a path naming a missing object.
 
 Dates: INDIA dates, both ends inclusive (visible from 00:00 IST on `starts_on` to 23:59:59 IST on `ends_on`), computed on every read: no scheduled job. Verification block at the end of the migration raises if any object did not take.
 
@@ -51,7 +52,7 @@ Migration: `20270110000000_announcements.sql`. Local proof: `supabase/tests/run_
 - Audience must be at least one named, ACTIVE employee; otherwise refused.
 - Default window in the form: today (IST) through day 15 inclusive (`ANNOUNCEMENT_DEFAULT_DAYS = 15` => `defaultAnnouncementWindow`). Creating with an end date already passed is refused (`ANNOUNCEMENT_DATES: the end date has already passed`).
 - Admin may end one early (`end_announcement`, recorded: `ended_at/by`). Status labels for admin rows (`announcementStatus`): scheduled, active, expired, ended (UI mirror of `announcement_is_live`; the database decides visibility).
-- PDF: only PDF, > 0 bytes, under 10 MB (`ANNOUNCEMENT_PDF_MAX_BYTES`); blank type falls back to the `.pdf` extension; object key `{announcementId}/{timestamp}_{random}.pdf`; signed URL TTL 300 s (`ANNOUNCEMENT_PDF_URL_TTL_SECONDS`).
+- Attachment: ONE file, a PDF or (since 2026-12-11) a JPG, PNG or WebP picture (`ANNOUNCEMENT_FILE_TYPES`, must equal the bucket list; `announcementsMigration.test.ts` checks it), > 0 bytes, under 10 MB (`ANNOUNCEMENT_PDF_MAX_BYTES`, the name kept); a blank reported type falls back to the extension; object key `{announcementId}/{timestamp}_{random}.{pdf|jpg|png|webp}` (`buildAnnouncementFilePath`); signed URL TTL 300 s (`ANNOUNCEMENT_PDF_URL_TTL_SECONDS`, also used for pictures). A picture is told apart by its key ending (`isAnnouncementPicture`): it shows inline on `/announcements/[id]` (also on a phone) and opens full size on tap; a PDF keeps its Open PDF button and desktop preview. The lists show "Picture" or "PDF". No HEIC (browsers cannot show it); GIF and SVG refused.
 - Limits in `ANNOUNCEMENT_LIMITS`: title 120, summary 280, body 20000.
 - One query feeds banner, header panel and list: React Query key `['announcements','mine', userId]`, `staleTime` 60 s; acknowledging updates all three. Page load writes nothing. Admin list key `['announcements','admin']`.
 - The left-nav "Announcements" entry is drawn by `BoeOsLayout` only while `my_announcements()` returns at least one row (read or not) and not in View As; admins follow the same rule. The layout loads the list itself (no prop), so every page using it agrees.
@@ -59,7 +60,7 @@ Migration: `20270110000000_announcements.sql`. Local proof: `supabase/tests/run_
 
 ## 7. Key components & lib files
 
-`src/lib/announcements.ts` (constants, `indiaDate`, `addDays`, `defaultAnnouncementWindow`, `formatAnnouncementDate`, `announcementStatus`, `bannerContent`, `validateAnnouncementPdf`, `buildAnnouncementPdfPath`), `src/hooks/queries/useAnnouncements.ts` (`useMyAnnouncements`, `useAcknowledgeAnnouncement`, `announcementKeys`), `src/app/announcements/*`, `src/app/admin/control-center/announcements/*`, `src/components/announcements/*`, `src/app/modules/page.tsx` (banner integration, "latest announcement" in the compact launcher).
+`src/lib/announcements.ts` (constants, `indiaDate`, `addDays`, `defaultAnnouncementWindow`, `formatAnnouncementDate`, `announcementStatus`, `bannerContent`, `ANNOUNCEMENT_FILE_TYPES`, `announcementFileType`, `validateAnnouncementFile`, `buildAnnouncementFilePath`, `isAnnouncementPicture`), `src/hooks/queries/useAnnouncements.ts` (`useMyAnnouncements`, `useAcknowledgeAnnouncement`, `announcementKeys`), `src/app/announcements/*`, `src/app/admin/control-center/announcements/*`, `src/components/announcements/*`, `src/app/modules/page.tsx` (banner integration, "latest announcement" in the compact launcher).
 
 ## 8. Decisions made & why
 
@@ -86,7 +87,7 @@ Migration: `20270110000000_announcements.sql`. Local proof: `supabase/tests/run_
 
 ## 10. Tests that guard it
 
-- `src/lib/announcements.test.ts` (window, status, banner, PDF validation, paths), `src/lib/announcementsMigration.test.ts` (migration contract), `src/components/announcements/announcements.render.test.tsx`. Run `npx tsx --test src/lib/announcements.test.ts src/lib/announcementsMigration.test.ts src/components/announcements/announcements.render.test.tsx`.
+- `src/lib/announcements.test.ts` (window, status, banner, attachment validation for PDF and pictures, paths), `src/lib/announcementsMigration.test.ts` (migration contract), `src/components/announcements/announcements.render.test.tsx`. Run `npx tsx --test src/lib/announcements.test.ts src/lib/announcementsMigration.test.ts src/components/announcements/announcements.render.test.tsx`.
 - SQL: `supabase/tests/announcements_assertions.sql` via `run_announcements_local.sh` (disposable DB only).
 
 ## 11. Open items / next planned work
@@ -98,4 +99,12 @@ Migration: `20270110000000_announcements.sql`. Local proof: `supabase/tests/run_
 
 - Read: `20270110000000_announcements.sql` (header + sections 4-9), `src/lib/announcements.ts`, `useAnnouncements.ts`, `src/app/modules/page.tsx` banner usage, `src/app/admin/control-center/announcements/page.tsx`.
 - Query: `select * from my_announcements()` as a recipient (with `request.jwt.claims` set in a disposable DB), storage policies on `announcement-files`.
-- Run: the three test files above and `run_announcements_local.sh`; manually test as admin and as a named non-admin: banner, acknowledge, PDF open, ended early, expired.
+- Run: the three test files above and `run_announcements_local.sh`; manually test as admin and as a named non-admin: banner, acknowledge, PDF open, picture shown inline, ended early, expired.
+
+## 13. Pictures as well as PDFs (2026-12-11)
+
+- Owner: "Images as attachments should also be allowed", then "Yes, one file" (one attachment per announcement, a PDF or a picture; several pictures was offered and not chosen, it would need a new table).
+- Migration `20271008000000_announcement_picture_attachments.sql`: the bucket's `allowed_mime_types` becomes PDF, JPEG, PNG, WebP; `announcement_file_announcement_id` (same signature, still IMMUTABLE, never raises) reads `\.(pdf|jpg|jpeg|png|webp)$` keys. No policy, table or row changes, so who may upload, open or delete is unchanged. Its own self-check asserts the bucket, the key reader on good and bad keys, the grants, and exactly three non-UPDATE policies.
+- Proof before merge: a rolled-back rehearsal on the live database (admin uploads PNG, JPG, WebP and PDF; a GIF is refused; a non-admin can neither upload nor see unclaimed files), a residue check (live bucket still PDF only), and `db push --dry-run` listing only this file.
+- Unchanged on purpose: `announcement_check_attachment` still words its rare errors as "the PDF ..." (reached only by a failed upload or a hand-made call); the constants `ANNOUNCEMENT_PDF_MAX_BYTES` / `ANNOUNCEMENT_PDF_URL_TTL_SECONDS`, `signAnnouncementPdf` and the `boe-announce-pdf*` classes keep their names; `supabase/tests/announcements_assertions.sql` still tests the PDF path only.
+- Rollback (only once no announcement names a picture): re-run section 8 and the `announcement_file_announcement_id` definition of `20270110000000`, then revert the code.

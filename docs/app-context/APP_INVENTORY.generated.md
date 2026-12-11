@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 228   API routes (`route.ts`): 252
-- Migrations: 553 (first `20260530_create_positions.sql`, latest `20271007000000_quotation_name.sql`)
+- Migrations: 554 (first `20260530_create_positions.sql`, latest `20271008000000_announcement_picture_attachments.sql`)
 - Tables ever created: 295 (dropped at some point: 8)   SQL functions: 1177   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -521,7 +521,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270908000000_hotel_catalog_piece_locks.sql`
 - `20270909000000_hotel_catalog_sizes.sql`
 - `20270910000000_follow_ups.sql`
 - `20270911000000_hotel_catalog_design_theme.sql`
@@ -551,6 +550,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271005000000_order_submission_picture_notes.sql`
 - `20271006000000_quotation_price_note.sql`
 - `20271007000000_quotation_name.sql`
+- `20271008000000_announcement_picture_attachments.sql`
 
 ## All SQL function names
 
