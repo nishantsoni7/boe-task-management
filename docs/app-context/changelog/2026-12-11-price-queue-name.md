@@ -1,6 +1,6 @@
 # 2026-12-11 — Quotations: the quotation's name in the price-approval queue
 
-Owner: "show the name in the price review queue too", after quotations got an internal name (#1245) and the lead began showing it (#1247) the same day. This change has a migration: `20271011000000_quotation_price_queue_name.sql`. It is read-only (one function restated), so it needs no new backup. Not yet applied.
+Owner: "show the name in the price review queue too", after quotations got an internal name (#1245) and the lead began showing it (#1247) the same day. This change has a migration: `20271011000000_quotation_price_queue_name.sql`. It is read-only (one function restated), so it needs no new backup. APPLIED to production 11 Dec 2026 about 12:56 IST, after a dry run that listed only this file.
 
 - The pricing desk's **Waiting for price approval** card shows the name after the number ("QT-NS-01044 · Teak, no fabric"), as the list does.
 - No name shows the number alone.

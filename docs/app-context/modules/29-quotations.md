@@ -759,7 +759,7 @@ Owner, 9 Dec 2026: "many times i start directly by going to Quotation tab and th
 - **Renaming** stays in Quotations (list pencil, ⋯ menu, Duplicate); the lead shows the name only.
 - **Proof.** PGlite (2 checks: applies twice; the lead's rows carry `quote_name` and no other new key, null when unnamed, signed out refused), `leadQuotes.dom.test.tsx` (the name after the number, in the rows, full name as title), `convertDialog.dom.test.tsx` (the two choices read apart). Not tried signed in.
 
-## 54. The quotation's name in the price-approval queue (owner, 11 Dec 2026: "show the name in the price review queue too"; branch `feat/price-queue-name`; migration `20271011000000_quotation_price_queue_name.sql`, read-only, NOT YET APPLIED)
+## 54. The quotation's name in the price-approval queue (owner, 11 Dec 2026: "show the name in the price review queue too"; branch `feat/price-queue-name`; migration `20271011000000_quotation_price_queue_name.sql`, read-only, APPLIED to production 11 Dec 2026 about 12:56 IST)
 
 - **Where.** The pricing desk's **Waiting for price approval** card on the Quotations page (`PriceQueue` in `PricingDesk.tsx`): the name follows the number, as in the list ("QT-NS-01044 · Teak, no fabric", class `qName`). No name shows the number alone.
 - **Database.** `quotation_price_queue` (restated from 20270617000000, never restated before) adds `quote_name` to each row; nothing else in it changed (a text diff of the two bodies shows one line). Read-only. The card reads the name only when it is there, so code and migration can go out in either order.
