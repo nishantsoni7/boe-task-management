@@ -21,7 +21,7 @@ const NEW = (lead: string) => ({
   owner_name: 'Asha', may_edit: true, events: [], areas: [], lines: [],
 })
 
-function fake(lead: string, failSave = false) {
+function fake(lead: string, failSave = false, failRename = false) {
   const calls: { fn: string; args: Record<string, unknown> }[] = []
   const client = {
     rpc: async (fn: string, args: Record<string, unknown> = {}) => {
@@ -29,6 +29,7 @@ function fake(lead: string, failSave = false) {
       if (fn === 'quotation_start') return { data: 'new', error: null }
       if (fn === 'quotation_get') return { data: args.p_id === 'src' ? SRC : NEW(lead), error: null }
       if (fn === 'quotation_save') return failSave ? { data: null, error: { message: 'boom' } } : { data: { updated_at: 'x', value_before_gst: 1 }, error: null }
+      if (fn === 'quotation_rename') return failRename ? { data: null, error: { message: 'boom' } } : { data: { quote_name: args.p_name, updated_at: 'y' }, error: null }
       return { data: null, error: { message: `unexpected ${fn}` } }
     },
   }
@@ -75,6 +76,23 @@ describe('Duplicate a quotation', () => {
     const f = fake('lead-a', true)
     const source = await fetchQuotation(f.client, 'src')
     await assert.rejects(duplicateQuotation(f.client, source, 'lead-a', null), /QT-S-00002 was started but its products could not be copied/)
+  })
+
+  test('the copy gets the name typed for it, never the source\'s name (20271007000000)', async () => {
+    const f = fake('lead-a')
+    const source = { ...(await fetchQuotation(f.client, 'src')), quote_name: 'Teak option' }
+    await duplicateQuotation(f.client, source, 'lead-a', null, 'Budget option')
+    assert.deepEqual(f.calls.filter(c => c.fn === 'quotation_rename').map(c => c.args), [{ p_id: 'new', p_name: 'Budget option' }])
+    assert.equal('quote_name' in saved(f.calls).header, false, 'the save never carries a name')
+    const g = fake('lead-a')
+    await duplicateQuotation(g.client, source, 'lead-a', null, '   ')
+    assert.equal(g.calls.some(c => c.fn === 'quotation_rename'), false, 'no name typed: no rename, the copy has none')
+  })
+
+  test('a failed rename says the copy was made and how to name it', async () => {
+    const f = fake('lead-a', false, true)
+    const source = await fetchQuotation(f.client, 'src')
+    await assert.rejects(duplicateQuotation(f.client, source, 'lead-a', null, 'Budget option'), /QT-S-00002 was made with all its products, but its name could not be saved.*Rename it from the list/)
   })
 
   test('every client field is a real header field and copyHeader takes each from the new lead', () => {

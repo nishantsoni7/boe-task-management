@@ -41,6 +41,7 @@ import { TeachPanel } from './TeachPanel'
 import { VersionsCard } from './VersionsCard'
 import { RequestCard } from './RequestCard'
 import { DeleteQuotationDialog } from './DeleteQuotationDialog'
+import { RenameQuotationDialog } from './RenameQuotationDialog'
 import { DuplicateQuotationDialog } from './DuplicateQuotationDialog'
 import { useSalesAccess } from '@/hooks/useSalesAccess'
 import { ProductRow } from './ProductLine'
@@ -109,6 +110,7 @@ export default function BuilderScreen() {
   const [tab, setTab] = useState<'products' | 'costing'>('products')
   const [deleting, setDeleting] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
+  const [renaming, setRenaming] = useState(false)
   const { canCreate: canAddLead } = useSalesAccess()
   // Client choices (step 3, 25 Nov 2026): which products have theirs open (the bar opens or closes them all), and the choice being copied.
   const [chOpen, setChOpen] = useState<ReadonlySet<string>>(() => new Set())
@@ -487,6 +489,10 @@ export default function BuilderScreen() {
         onDeleted={() => { dirtyRef.current = false; router.push('/quotations') }} />}
       {duplicating && profile && <DuplicateQuotationDialog supabase={supabase} id={id} userId={profile.id} canAssign={isDesk} canAddLead={canAddLead}
         onClose={() => setDuplicating(false)} onMade={newId => { setDuplicating(false); router.push(`/quotations/${newId}`) }} />}
+      {/* the stamp goes with the rename and the new one comes back, so unsaved changes on screen still save after it */}
+      {renaming && <RenameQuotationDialog supabase={supabase} id={id} quoteNo={base.quote_no} name={base.quote_name ?? null} expectedUpdatedAt={base.updated_at}
+        onClose={() => setRenaming(false)}
+        onRenamed={r => { setRenaming(false); setBase(b => (b ? { ...b, quote_name: r.quote_name, updated_at: r.updated_at } : b)); quoteQ.refetch() }} />}
 
       {/* no product yet (owner, 6 Dec 2026): the quickest start is on top, so nobody types what the client already sent */}
       {editable && profile && !lines.some(l => l.name.trim()) && (
@@ -504,6 +510,7 @@ export default function BuilderScreen() {
           onCopy={copy} onExcel={downloadExcel} onShare={on => act(async () => { await shareQuotation(supabase, id, on) }, on ? 'The client link is on.' : 'The client link is off.')}
           canDelete={delQ.data?.may === true} onDelete={() => setDeleting(true)}
           onDuplicate={access.create || access.admin ? () => setDuplicating(true) : undefined}
+          onRename={() => setRenaming(true)}
           onChanged={() => { quoteQ.refetch() }} />
       </div>
 
@@ -682,7 +689,7 @@ export default function BuilderScreen() {
       )}
     </div>
   )
-  return layout(base.quote_no, body, `${h.project_name || h.client_name}${base.owner_name ? ` · ${base.owner_name}` : ''}`, actions)
+  return layout(base.quote_name ? `${base.quote_no} · ${base.quote_name}` : base.quote_no, body, `${h.project_name || h.client_name}${base.owner_name ? ` · ${base.owner_name}` : ''}`, actions)
 }
 
 function describe(e: { kind: string; detail: Record<string, unknown> }): string {
