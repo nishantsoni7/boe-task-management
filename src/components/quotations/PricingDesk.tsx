@@ -182,7 +182,7 @@ export function PriceQueue({ supabase }: { supabase: Supabase }) {
           <tbody>
             {q.data.map(r => (
               <tr key={r.id}>
-                <td><Link href={`/quotations/${r.id}`} className={s.name}>{r.quote_no}</Link><div className={s.sub}>{r.client_name}{r.owner_name ? ` · ${r.owner_name}` : ''}</div></td>
+                <td><Link href={`/quotations/${r.id}`} className={s.name}>{r.quote_no}</Link>{r.quote_name && <span className={s.qName}> · {r.quote_name}</span>}<div className={s.sub}>{r.client_name}{r.owner_name ? ` · ${r.owner_name}` : ''}</div></td>
                 <td className={s.small}>{r.reasons.map((x, i) => <div key={i}>{reasonText(x)}</div>)}</td>
                 <td className={s.right}>{formatINR(Number(r.value_before_gst))}</td>
                 <td className={s.desktopOnly}>{formatDateIN(istDateOf(r.requested_at))}</td>
