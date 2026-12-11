@@ -1998,6 +1998,23 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   assert.ok(onLead.filter(x => x.id !== id).every(x => x.quote_name === null), 'a quotation with no name answers null')
   await fails(null, `select public.quotation_for_lead($1::uuid)`, [L1], /permission denied/, 'anon')
   ok('the lead\'s quotations carry the name and nothing else new; still closed to anyone signed out')
+
+  // ── 20271011000000: the price-approval queue carries the name ──
+  await db.exec(mig('20271011000000_quotation_price_queue_name.sql'))
+  await db.exec(mig('20271011000000_quotation_price_queue_name.sql'))
+  ok('the queue migration applies, and applies again unchanged')
+  const asked = await rpc(U.sales, 'quotation_start', L1, {})
+  await rpc(U.sales, 'quotation_save', asked, priced(50000))
+  assert.equal((await rpc(U.sales, 'quotation_price_request', asked)).state, 'requested')
+  const inQueue = async () => (await rpc(U.editor, 'quotation_price_queue')).find(x => x.id === asked)
+  assert.equal((await inQueue()).quote_name, null, 'no name answers null')
+  await rpc(U.sales, 'quotation_rename', asked, 'Budget option')
+  const qrow = await inQueue()
+  assert.equal(qrow.quote_name, 'Budget option')
+  assert.deepEqual(Object.keys(qrow).sort(), ['client_name', 'id', 'owner_name', 'project_name', 'quote_name', 'quote_no', 'reasons', 'requested_at', 'value_before_gst'])
+  await fails(U.sales, `select public.quotation_price_queue()`, [], /only the pricing desk/)
+  await fails(null, `select public.quotation_price_queue()`, [], /permission denied/, 'anon')
+  ok('the desk\'s queue carries the name and nothing else new; still the desk\'s only, closed to anyone signed out')
 }
 
 console.log(`all ${checks} checks passed`)

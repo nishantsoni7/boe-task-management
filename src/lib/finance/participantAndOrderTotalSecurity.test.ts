@@ -1520,6 +1520,8 @@ describe('the applied migrations are frozen', () => {
       '20271007000000_quotation_name.sql',
       // The lead's quotations carry that name: quotation_for_lead restated with quote_name. Read-only. APPLIED to production 11 Dec 2026 about 12:31 IST.
       '20271009000000_quotation_for_lead_name.sql',
+      // The price-approval queue carries that name: quotation_price_queue restated with quote_name. Read-only. APPLIED to production 11 Dec 2026 about 12:56 IST.
+      '20271011000000_quotation_price_queue_name.sql',
       // Announcements: up to 10 files each (PDF, Word, Excel, PowerPoint, pictures). New table announcement_attachments, existing
       // attachments copied into it, the three attachment columns dropped, two storage policies and four functions restated. NOT APPLIED yet.
       '20271010000000_announcement_attachments.sql',
@@ -2208,6 +2210,8 @@ describe('the applied migrations are frozen', () => {
       '20271007000000_quotation_name.sql',
       // Quotation name on the lead: quotation_for_lead restated, read-only. APPLIED to production 11 Dec 2026 about 12:31 IST.
       '20271009000000_quotation_for_lead_name.sql',
+      // Quotation name in the price-approval queue: quotation_price_queue restated, read-only. APPLIED to production 11 Dec 2026 about 12:56 IST.
+      '20271011000000_quotation_price_queue_name.sql',
       // Announcement files: a new table (existing attachments copied, old columns dropped), policies and functions restated. NOT APPLIED yet.
       '20271010000000_announcement_attachments.sql',
     ])

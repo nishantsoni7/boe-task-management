@@ -89,6 +89,8 @@ export type PriceHint = {
 export type QueueRow = {
   id: string; quote_no: string; client_name: string; project_name: string | null; owner_name: string | null
   value_before_gst: number; requested_at: string; reasons: PriceReason[]
+  /** The internal name (20271011000000); absent before that migration = none shown. */
+  quote_name?: string | null
 }
 /** Who sees the suggested prices (20270731000000): everyone, or only the people listed. */
 /** The salesperson's details printed on their quotations, filled in once and editable (20270801000000). */
