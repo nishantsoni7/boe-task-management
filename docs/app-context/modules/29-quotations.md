@@ -749,7 +749,7 @@ Owner, 9 Dec 2026: "many times i start directly by going to Quotation tab and th
   - The quotation page sends its own stamp: a stale page is refused, and the page takes the new stamp back, so its unsaved changes still save after a rename. The list and Duplicate send no stamp.
   - `quotation_list` (restated from 20270817000000) adds `quote_name` and `may_edit`. `quotation_get` needed no change: it returns `to_jsonb(q)`.
   - `quotation_save` ignores a `quote_name` key. `quotation_client_doc` and `quotation_public` are unchanged: the client never sees the name, and a rename alone is no change to send as a new version (the database answers "nothing has changed since v1").
-- **Not shown yet.** The price-review queue, Requests, reports and the PI draft. The lead page shows it since section 53.
+- **Not shown yet.** Requests, reports and the PI draft. The lead page shows it since section 53, the price-approval queue since section 54.
 - **Proof.** PGlite suite (13 checks): it applies twice, list fields, trim, client link and document clean, save leaves the name, rename-then-save with the returned stamp, stale refused, 80 characters, a confirmed quotation renamed, and manager / other salesperson / signed out refused. Also `duplicate.test.ts` (the copy's name, never the source's; a failed rename) and `listColumns.dom.test.tsx` (the name follows the client; the pencil does not open the row). Not tried signed in.
 
 ## 53. The quotation's name on the lead (owner, 11 Dec 2026: "show the name on the lead page too"; branch `feat/lead-quote-name`; migration `20271009000000_quotation_for_lead_name.sql`, read-only, APPLIED to production 11 Dec 2026 about 12:31 IST)
@@ -758,3 +758,9 @@ Owner, 9 Dec 2026: "many times i start directly by going to Quotation tab and th
 - **Database.** `quotation_for_lead` (restated from 20270812000000) adds `q.quote_name` to each row; nothing else in it changed (a text diff of the two bodies shows one line). Read-only: no backup is needed while a verified one from the same day stands. The screens read the name only when it is there, so code and migration can go out in either order.
 - **Renaming** stays in Quotations (list pencil, ⋯ menu, Duplicate); the lead shows the name only.
 - **Proof.** PGlite (2 checks: applies twice; the lead's rows carry `quote_name` and no other new key, null when unnamed, signed out refused), `leadQuotes.dom.test.tsx` (the name after the number, in the rows, full name as title), `convertDialog.dom.test.tsx` (the two choices read apart). Not tried signed in.
+
+## 54. The quotation's name in the price-approval queue (owner, 11 Dec 2026: "show the name in the price review queue too"; branch `feat/price-queue-name`; migration `20271011000000_quotation_price_queue_name.sql`, read-only, NOT YET APPLIED)
+
+- **Where.** The pricing desk's **Waiting for price approval** card on the Quotations page (`PriceQueue` in `PricingDesk.tsx`): the name follows the number, as in the list ("QT-NS-01044 · Teak, no fabric", class `qName`). No name shows the number alone.
+- **Database.** `quotation_price_queue` (restated from 20270617000000, never restated before) adds `quote_name` to each row; nothing else in it changed (a text diff of the two bodies shows one line). Read-only. The card reads the name only when it is there, so code and migration can go out in either order.
+- **Proof.** PGlite (2 checks: applies twice; the queue row carries `quote_name` and no other new key, null when unnamed, a salesperson and anyone signed out refused), `priceQueue.dom.test.tsx` (the name after the number). Not tried signed in.
