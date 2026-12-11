@@ -12,6 +12,7 @@ import { duplicateQuotation } from '@/lib/quotations/duplicate'
 import { OPEN_FRESH_MS } from '@/lib/quotations/openQuotation'
 import { useDialogFocus } from '@/components/salesLeads/useDialogFocus'
 import { LeadStep, type StartChoice } from './LeadStep'
+import { QUOTE_NAME_MAX } from './RenameQuotationDialog'
 import s from './quotations.module.css'
 
 type Supabase = ReturnType<typeof createClient>
@@ -26,10 +27,12 @@ export function DuplicateQuotationDialog({ supabase, id, userId, canAssign, canA
   const [chose, setOther] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  // The copy's own name (11 Dec 2026), asked here so two quotations for one client never read the same.
+  const [name, setName] = useState('')
   const dialogRef = useDialogFocus<HTMLDivElement>(() => { if (!busy) onClose() })
 
   const make = async (leadId: string, ownerId: string | null) => {
-    const newId = await duplicateQuotation(supabase, base!, leadId, ownerId)
+    const newId = await duplicateQuotation(supabase, base!, leadId, ownerId, name)
     void qc.invalidateQueries({ queryKey: ['quotations', 'list'] })
     onMade(newId)
   }
@@ -53,6 +56,11 @@ export function DuplicateQuotationDialog({ supabase, id, userId, canAssign, canA
           {srcQ.isError && <div className={`${s.notice} ${s.noticeBad}`} role="alert">{errorText(srcQ.error)}</div>}
           {!base && !srcQ.isError && <div className={`${s.small} ${s.muted}`}>Loading the quotation…</div>}
           {base && <p style={{ margin: 0 }}>A new Draft with its own number, with the same products, rooms, prices and terms. Who is it for?</p>}
+          {base && (
+            <label className={s.field}><span>Name for the copy (only BOE sees it)</span>
+              <input className={s.input} value={name} maxLength={QUOTE_NAME_MAX} onChange={e => setName(e.target.value)} placeholder="e.g. Budget option" disabled={busy} />
+            </label>
+          )}
           {err && <div className={`${s.notice} ${s.noticeBad}`} role="alert">{err}</div>}
           {base && (
             <div className={s.row} style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>

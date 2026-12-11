@@ -1927,4 +1927,65 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   ok('only someone who may edit the quotation saves its note; 600 characters at most; closed to anyone signed out')
 }
 
+// ── 20271007000000: a name for each quotation, seen only inside BOE ──
+{
+  const L1 = '00000000-0000-0000-0000-0000000001a1'
+  const header = { client_name: 'Name Hotel', valid_days: 7, gst_mode: 'igst' }
+  const lines = [{ name: 'Q1 Chair', qty_fixed: 2, unit_price: 10000, tax_rate: 18 }]
+  const id = await rpc(U.sales, 'quotation_start', L1, {})
+  await rpc(U.sales, 'quotation_save', id, { header, areas: [], lines })
+  const tok = await rpc(U.sales, 'quotation_share', id, true)
+  await db.exec(mig('20271007000000_quotation_name.sql'))
+  await db.exec(mig('20271007000000_quotation_name.sql'))
+  ok('the migration applies, and applies again unchanged')
+
+  const row = async uid => (await rpc(uid, 'quotation_list', 'all')).find(r => r.id === id)
+  const stamp = async () => (await rpc(U.sales, 'quotation_get', id)).quotation.updated_at
+  assert.deepEqual([(await row(U.sales)).quote_name, (await row(U.sales)).may_edit], [null, true])
+  assert.equal((await row(U.manager)).may_edit, false, 'seeing everyone is not editing')
+  assert.equal((await row(U.editor)).may_edit, true, 'the pricing desk edits')
+  ok('the list carries the name (none yet) and whether the caller may rename')
+
+  const r1 = await rpc(U.sales, 'quotation_rename', id, '  Teak, no fabric  ')
+  assert.equal(r1.quote_name, 'Teak, no fabric')
+  assert.equal(r1.updated_at, await stamp(), 'the new save stamp comes back')
+  assert.equal((await row(U.sales)).quote_name, 'Teak, no fabric')
+  assert.equal((await rpc(U.sales, 'quotation_get', id)).quotation.quote_name, 'Teak, no fabric')
+  ok('the name is saved trimmed, and the list and the quotation show it')
+
+  await fails(U.sales, `select public.quotation_version_create($1::uuid, 'with a name')`, [id], /nothing has changed since v1/)
+  const pub =(await as(null, `select public.quotation_public($1) as r`, [tok], 'anon')).rows[0].r
+  assert.equal(JSON.stringify(pub).includes('Teak, no fabric'), false)
+  assert.equal(JSON.stringify((await db.query('select public.quotation_client_doc($1) as d', [id])).rows[0].d).includes('Teak, no fabric'), false)
+  ok('the client link and the client document never carry the name; a rename alone is no change to send the client')
+
+  await rpc(U.sales, 'quotation_save', id, { expected_updated_at: await stamp(), header: { ...header, quote_name: 'Sneaked in' }, areas: [], lines })
+  assert.equal((await row(U.sales)).quote_name, 'Teak, no fabric')
+  ok('a save never changes the name')
+
+  const before = await stamp()
+  const r2 = await rpc(U.sales, 'quotation_rename', id, 'Budget option', before)
+  await rpc(U.sales, 'quotation_save', id, { expected_updated_at: r2.updated_at, header, areas: [], lines })
+  ok('the builder\'s flow: rename with its stamp, then its unsaved changes still save with the stamp that came back')
+  await fails(U.sales, `select public.quotation_rename($1::uuid, 'x', $2::timestamptz)`, [id, before], /QUOTATION_STALE/)
+  ok('renaming over somebody else\'s later save is refused when the stamp is sent')
+
+  assert.equal((await rpc(U.sales, 'quotation_rename', id, '   ')).quote_name, null)
+  assert.equal((await rpc(U.sales, 'quotation_rename', id, null)).quote_name, null)
+  assert.equal((await row(U.sales)).quote_name, null)
+  await fails(U.sales, `select public.quotation_rename($1::uuid, $2)`, [id, 'x'.repeat(81)], /at most 80/)
+  assert.equal((await rpc(U.sales, 'quotation_rename', id, 'x'.repeat(80))).quote_name.length, 80)
+  ok('empty means no name; 80 characters at most')
+
+  await db.query(`update public.quotations set status = 'confirmed' where id = $1`, [id])
+  assert.equal((await rpc(U.sales, 'quotation_rename', id, 'Final')).quote_name, 'Final')
+  ok('a confirmed quotation may still be renamed: the name is internal')
+
+  await fails(U.manager, `select public.quotation_rename($1::uuid, 'x')`, [id], /QUOTATIONS_FORBIDDEN/)
+  await fails(U.sales2, `select public.quotation_rename($1::uuid, 'x')`, [id], /QUOTATION_NOT_FOUND/)
+  await fails(null, `select public.quotation_rename($1::uuid, 'x')`, [id], /permission denied/, 'anon')
+  assert.equal((await row(U.sales)).quote_name, 'Final')
+  ok('only someone who may edit the quotation renames it; closed to anyone signed out')
+}
+
 console.log(`all ${checks} checks passed`)

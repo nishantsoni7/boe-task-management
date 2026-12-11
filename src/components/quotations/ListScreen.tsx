@@ -5,7 +5,7 @@ import { PriceQueue } from './PricingDesk'
 import { useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, FileText, FileUp, ImageIcon, Plus, Search, Trash2, User } from 'lucide-react'
+import { Copy, FileText, FileUp, ImageIcon, Pencil, Plus, Search, Trash2, User } from 'lucide-react'
 import { QuotationsLayout } from '@/components/layout/QuotationsLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useQuotations } from '@/hooks/useQuotations'
@@ -22,6 +22,7 @@ import { pendingFrom } from '@/lib/quotations/pendingFrom'
 import { ImportDialog } from './ImportDialog'
 import { DeleteQuotationDialog } from './DeleteQuotationDialog'
 import { DuplicateQuotationDialog } from './DuplicateQuotationDialog'
+import { RenameQuotationDialog } from './RenameQuotationDialog'
 import { HomeCards } from './HomeCards'
 import { LeadStep, leadName, type StartChoice } from './LeadStep'
 import s from './quotations.module.css'
@@ -51,6 +52,7 @@ export default function ListScreen() {
   // The row whose bin was pressed (only rows the database marked may_delete have one).
   const [toDelete, setToDelete] = useState<ListRow | null>(null)
   const [toCopy, setToCopy] = useState<string | null>(null)
+  const [toRename, setToRename] = useState<ListRow | null>(null)
   const qc = useQueryClient()
   // Holds Sales' Create right: may add a missing lead inside the New quotation window (9 Dec 2026).
   const { canCreate: canAddLead } = useSalesAccess()
@@ -65,7 +67,7 @@ export default function ListScreen() {
   const visible = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return rows.filter(r => (filter === 'all' ? true : filter === 'open' ? OPEN.includes(r.status) : r.status === filter))
-      .filter(r => !needle || [r.quote_no, r.client_name, r.project_name, r.owner_name].some(v => (v ?? '').toLowerCase().includes(needle)))
+      .filter(r => !needle || [r.quote_no, r.quote_name, r.client_name, r.project_name, r.owner_name].some(v => (v ?? '').toLowerCase().includes(needle)))
   }, [rows, filter, q])
   const openValue = useMemo(() => rows.filter(r => OPEN.includes(r.status)).reduce((t, r) => t + Number(r.value_before_gst || 0), 0), [rows])
 
@@ -110,7 +112,7 @@ export default function ListScreen() {
             <div className={s.toolbar}>
               <label className={s.search} style={{ position: 'relative' }}>
                 <Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--boe-text-muted)' }} aria-hidden />
-                <input className={s.input} style={{ paddingLeft: 32 }} placeholder="Search number, client, project, sales person" value={q} onChange={e => setQ(e.target.value)} aria-label="Search quotations" />
+                <input className={s.input} style={{ paddingLeft: 32 }} placeholder="Search number, name, client, project, sales person" value={q} onChange={e => setQ(e.target.value)} aria-label="Search quotations" />
               </label>
               <div className={s.chips}>
                 {FILTERS.map(([k, label]) => (
@@ -131,8 +133,8 @@ export default function ListScreen() {
             {visible.length > 0 && (
               <div className={s.tableWrap}>
                 <table className={`${s.table} ${s.lsTable}`}>
-                  <thead><tr><th aria-label="Picture" /><th>Client Details</th><th className={s.lsWho}>Sales person</th><th className={s.right}>Before GST</th><th className={s.lsStatus}>Status</th><th className={s.lsPend}>Pending from</th><th className={s.lsAct}>Last activity</th><th aria-label="Duplicate and delete" /></tr></thead>
-                  <tbody>{visible.map(r => <Row key={r.id} r={r} now={now} opening={opening === r.id} url={p => pictureUrl(supabase, p)} onOpen={() => openQuotation(r.id)} onDelete={() => setToDelete(r)} onDuplicate={access.create || access.admin ? () => setToCopy(r.id) : undefined} />)}</tbody>
+                  <thead><tr><th aria-label="Picture" /><th>Client Details</th><th className={s.lsWho}>Sales person</th><th className={s.right}>Before GST</th><th className={s.lsStatus}>Status</th><th className={s.lsPend}>Pending from</th><th className={s.lsAct}>Last activity</th><th aria-label="Rename, duplicate and delete" /></tr></thead>
+                  <tbody>{visible.map(r => <Row key={r.id} r={r} now={now} opening={opening === r.id} url={p => pictureUrl(supabase, p)} onOpen={() => openQuotation(r.id)} onDelete={() => setToDelete(r)} onDuplicate={access.create || access.admin ? () => setToCopy(r.id) : undefined} onRename={r.may_edit ? () => setToRename(r) : undefined} />)}</tbody>
                 </table>
               </div>
             )}
@@ -141,6 +143,8 @@ export default function ListScreen() {
       </div>
       {toCopy && profile && <DuplicateQuotationDialog supabase={supabase} id={toCopy} userId={profile.id} canAssign={canAssign} canAddLead={canAddLead}
         onClose={() => setToCopy(null)} onMade={newId => { setToCopy(null); openQuotation(newId) }} />}
+      {toRename && <RenameQuotationDialog supabase={supabase} id={toRename.id} quoteNo={toRename.quote_no} name={toRename.quote_name ?? null}
+        onClose={() => setToRename(null)} onRenamed={() => { setToRename(null); void qc.invalidateQueries({ queryKey: quotationKeys.one(toRename.id) }) }} />}
       {toDelete && <DeleteQuotationDialog supabase={supabase} target={toDelete} onClose={() => setToDelete(null)} onDeleted={() => setToDelete(null)} />}
       {showNew && profile && !picked && (
         <LeadStep supabase={supabase} userId={profile.id} canAssign={canAssign} canAddLead={canAddLead} initialLeadId={params.get('lead')} title="New quotation" action="Read the client’s message or file" onClose={closeNew}
@@ -175,7 +179,7 @@ export default function ListScreen() {
 // Columns (owner, 23 Nov 2026): Client Details (the client, then the project, number and lines), Sales person, Before GST, Status, Pending from,
 // Last activity. On a phone each row is a card: the status, the wait and the sales person sit under the client (`lsMeta`) and the cells
 // that carry them on a desktop are hidden; `lsMeta` is hidden on a desktop.
-export function Row({ r, now, opening, url, onOpen, onDelete, onDuplicate }: { r: ListRow; now: number; opening: boolean; url: (p: string) => string; onOpen: () => void; onDelete: () => void; onDuplicate?: () => void }) {
+export function Row({ r, now, opening, url, onOpen, onDelete, onDuplicate, onRename }: { r: ListRow; now: number; opening: boolean; url: (p: string) => string; onOpen: () => void; onDelete: () => void; onDuplicate?: () => void; onRename?: () => void }) {
   const day = (iso: string) => formatDateIN(istDateOf(iso))
   const pend = pendingFrom(r, now)
   const band = pend ? s[`pend_${pend.band}`] : s.pend_none
@@ -184,7 +188,7 @@ export function Row({ r, now, opening, url, onOpen, onDelete, onDuplicate }: { r
     <tr onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen() }} tabIndex={0} className={opening ? s.rowOpening : undefined} aria-busy={opening || undefined}>
       <td className={s.lsPic}>{r.first_image ? <Pic className={s.thumb} src={url(r.first_image)} alt="" lazy /> : <span className={s.thumbEmpty}><ImageIcon size={16} aria-hidden /></span>}</td>
       <td className={s.lsName}>
-        <div className={s.name}>{r.client_name}{opening && <span className={s.chip} style={{ marginLeft: 8 }} role="status">Opening…</span>}</div>
+        <div className={s.name}>{r.client_name}{r.quote_name && <span className={s.qName}> · {r.quote_name}</span>}{opening && <span className={s.chip} style={{ marginLeft: 8 }} role="status">Opening…</span>}</div>
         <div className={`${s.sub} ${s.num}`}>{project}{r.quote_no} · {Number(r.line_count)} lines</div>
         <div className={s.lsMeta}>
           <StatusPill status={r.status} />
@@ -198,6 +202,10 @@ export function Row({ r, now, opening, url, onOpen, onDelete, onDuplicate }: { r
       <td className={`${s.lsPend} ${band}`}>{pend ? <><b>{pend.label}</b><span>{pend.note}</span></> : <b>—</b>}</td>
       <td className={`${s.lsAct} ${s.small}`}>{r.last_opened_at ? <>Opened by the client {day(r.last_opened_at)}</> : <>Changed {day(r.updated_at)}</>}</td>
       <td className={`${s.right} ${s.lsBin}`}>
+        {onRename && (
+          <button type="button" className={s.iconBtn} aria-label={`Rename ${r.quote_no}`} title="Rename"
+            onClick={e => { e.stopPropagation(); onRename() }} onKeyDown={e => e.stopPropagation()}><Pencil size={15} aria-hidden /></button>
+        )}
         {onDuplicate && (
           <button type="button" className={s.iconBtn} aria-label={`Duplicate ${r.quote_no}`} title="Duplicate"
             onClick={e => { e.stopPropagation(); onDuplicate() }} onKeyDown={e => e.stopPropagation()}><Copy size={15} aria-hidden /></button>
