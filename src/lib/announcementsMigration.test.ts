@@ -147,8 +147,8 @@ describe('the migration', () => {
   })
 })
 
-describe('several files per announcement (20271010000000)', () => {
-  const FILES = read('supabase/migrations/20271010000000_announcement_attachments.sql')
+describe('several files per announcement (20271012000000)', () => {
+  const FILES = read('supabase/migrations/20271012000000_announcement_attachments.sql')
     .split('\n').map(l => l.replace(/--.*$/, '')).join('\n')
   const fnBlock = (name: string) => (FILES.match(new RegExp(`function public\\.${name}\\([\\s\\S]*?\\$\\$;`)) ?? [''])[0]
 

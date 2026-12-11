@@ -95,7 +95,7 @@ describe('the files: up to 10, PDF, Word, Excel, PowerPoint or pictures', () => 
 
   test('the object key has the shape the storage policies accept', () => {
     const id = '0f6692f7-1111-4222-8333-444455556666'
-    // The same pattern as public.announcement_file_announcement_id() since 20271010000000.
+    // The same pattern as public.announcement_file_announcement_id() since 20271012000000.
     const policyKey = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[^/]+\.(pdf|jpg|jpeg|png|webp|doc|docx|xls|xlsx|csv|ppt|pptx)$/
     for (const type of Object.keys(ANNOUNCEMENT_FILE_TYPES) as AnnouncementFileType[]) {
       const path = buildAnnouncementFilePath(id, { name: 'Any Name.bin', type })

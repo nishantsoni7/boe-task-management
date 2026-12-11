@@ -1524,7 +1524,7 @@ describe('the applied migrations are frozen', () => {
       '20271011000000_quotation_price_queue_name.sql',
       // Announcements: up to 10 files each (PDF, Word, Excel, PowerPoint, pictures). New table announcement_attachments, existing
       // attachments copied into it, the three attachment columns dropped, two storage policies and four functions restated. NOT APPLIED yet.
-      '20271010000000_announcement_attachments.sql',
+      '20271012000000_announcement_attachments.sql',
     ])
   })
 
@@ -2213,7 +2213,7 @@ describe('the applied migrations are frozen', () => {
       // Quotation name in the price-approval queue: quotation_price_queue restated, read-only. APPLIED to production 11 Dec 2026 about 12:56 IST.
       '20271011000000_quotation_price_queue_name.sql',
       // Announcement files: a new table (existing attachments copied, old columns dropped), policies and functions restated. NOT APPLIED yet.
-      '20271010000000_announcement_attachments.sql',
+      '20271012000000_announcement_attachments.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

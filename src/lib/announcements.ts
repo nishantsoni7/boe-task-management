@@ -6,7 +6,7 @@
 // presentation and form logic: the India date the form defaults to, how an
 // admin row is labelled, which unread announcements the banner shows, and the
 // file checks (up to 10 files: PDF, Word, Excel, PowerPoint, pictures; see
-// 20271010000000) that mirror the bucket so an upload is refused before it starts.
+// 20271012000000) that mirror the bucket so an upload is refused before it starts.
 
 export const ANNOUNCEMENT_BUCKET = 'announcement-files'
 
@@ -121,7 +121,7 @@ export function bannerContent(list: MyAnnouncement[]): {
 
 // ── The files: up to 10, PDF, Word, Excel, PowerPoint or pictures ────────────
 
-/** Mirrors the bucket's allowed_mime_types (20271010000000, same order), with the key ending each is stored under. */
+/** Mirrors the bucket's allowed_mime_types (20271012000000, same order), with the key ending each is stored under. */
 export const ANNOUNCEMENT_FILE_TYPES = {
   'application/pdf': 'pdf',
   'image/jpeg': 'jpg',
