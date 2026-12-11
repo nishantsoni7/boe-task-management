@@ -94,7 +94,6 @@ function AnnouncementDetail({ id, userId, isAdmin }: { id: string; userId: strin
 
       <header className="boe-announce-detail-head">
         <h2 className="boe-announce-detail-title">{shown.title}</h2>
-        <p className="boe-announce-detail-summary">{shown.summary}</p>
         <p className="boe-announce-card-meta">
           Active {formatAnnouncementDate(shown.starts_on)} – {formatAnnouncementDate(shown.ends_on)}
         </p>

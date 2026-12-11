@@ -183,9 +183,20 @@ export function announcementErrorMessage(err: unknown, fallback = 'Something wen
 
 // ── Form validation, mirroring the table's constraints ───────────────────────
 
+/**
+ * The summary column (required, 1-280 characters) written from the full text,
+ * since the form has no summary box (owner, 2026-12-11). The lists clamp it to
+ * two lines, so it reads as a preview. Cut by code points, as Postgres counts,
+ * so an emoji is never split.
+ */
+export function announcementSummaryFromBody(body: string): string {
+  const chars = Array.from(body.replace(/\s+/g, ' ').trim())
+  const max = ANNOUNCEMENT_LIMITS.summary
+  return chars.length > max ? `${chars.slice(0, max - 1).join('').trimEnd()}…` : chars.join('')
+}
+
 export type AnnouncementDraft = {
   title: string
-  summary: string
   body: string
   startsOn: string
   endsOn: string
@@ -204,8 +215,6 @@ export function validateAnnouncementDraft(
 ): string | null {
   if (!d.title.trim()) return 'Add a title.'
   if (d.title.trim().length > ANNOUNCEMENT_LIMITS.title) return `The title must be ${ANNOUNCEMENT_LIMITS.title} characters or fewer.`
-  if (!d.summary.trim()) return 'Add a short summary.'
-  if (d.summary.trim().length > ANNOUNCEMENT_LIMITS.summary) return `The summary must be ${ANNOUNCEMENT_LIMITS.summary} characters or fewer.`
   if (!d.body.trim()) return 'Add the full text.'
   if (d.body.trim().length > ANNOUNCEMENT_LIMITS.body) return 'The full text is too long.'
   if (!d.startsOn || !d.endsOn) return 'Choose a start and an end date.'

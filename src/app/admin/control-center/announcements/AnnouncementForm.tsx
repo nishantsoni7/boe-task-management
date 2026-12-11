@@ -7,7 +7,7 @@ import {
 } from '@/components/meetings/MeetingModal'
 import { ModuleMemberPicker, type PickableMember } from '../ModuleMemberPicker'
 import {
-  ANNOUNCEMENT_BUCKET, ANNOUNCEMENT_LIMITS, announcementErrorMessage, announcementFileType,
+  ANNOUNCEMENT_BUCKET, ANNOUNCEMENT_LIMITS, announcementErrorMessage, announcementFileType, announcementSummaryFromBody,
   buildAnnouncementFilePath, defaultAnnouncementWindow, formatFileSize, validateAnnouncementDraft, validateAnnouncementFile,
   type AdminAnnouncement,
 } from '@/lib/announcements'
@@ -34,7 +34,6 @@ export function AnnouncementForm({
 }) {
   const initialWindow = useMemo(() => defaultAnnouncementWindow(), [])
   const [title, setTitle]       = useState(existing?.title ?? '')
-  const [summary, setSummary]   = useState(existing?.summary ?? '')
   const [body, setBody]         = useState(existing?.body ?? '')
   const [startsOn, setStartsOn] = useState(existing?.starts_on ?? initialWindow.startsOn)
   const [endsOn, setEndsOn]     = useState(existing?.ends_on ?? initialWindow.endsOn)
@@ -66,7 +65,7 @@ export function AnnouncementForm({
   const save = async () => {
     if (saving) return
     const draftError = validateAnnouncementDraft(
-      { title, summary, body, startsOn, endsOn, recipientIds },
+      { title, body, startsOn, endsOn, recipientIds },
       undefined,
       { allowPastEnd: !!existing },
     )
@@ -103,7 +102,7 @@ export function AnnouncementForm({
       const { error: rpcErr } = await supabase.rpc(existing ? 'update_announcement' : 'create_announcement', {
         p_id: id,
         p_title: title.trim(),
-        p_summary: summary.trim(),
+        p_summary: announcementSummaryFromBody(body),
         p_body: body.trim(),
         p_starts_on: startsOn,
         p_ends_on: endsOn,
@@ -137,11 +136,6 @@ export function AnnouncementForm({
       <MeetingField label="Title">
         <input className="boe-input" value={title} maxLength={ANNOUNCEMENT_LIMITS.title}
           onChange={e => setTitle(e.target.value)} placeholder="e.g. Exhibition staff guidelines" />
-      </MeetingField>
-
-      <MeetingField label="Short summary" hint="One or two lines. Shown on the Modules page banner.">
-        <input className="boe-input" value={summary} maxLength={ANNOUNCEMENT_LIMITS.summary}
-          onChange={e => setSummary(e.target.value)} />
       </MeetingField>
 
       <MeetingField label="Full text">

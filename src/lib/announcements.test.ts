@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 import {
   indiaDate, addDays, defaultAnnouncementWindow, announcementStatus, bannerContent,
   validateAnnouncementFile, announcementFileType, buildAnnouncementFilePath, isAnnouncementPicture,
-  announcementErrorMessage, validateAnnouncementDraft, ANNOUNCEMENT_BANNER_MAX_ROWS, ANNOUNCEMENT_FILE_TYPES,
+  announcementErrorMessage, validateAnnouncementDraft, announcementSummaryFromBody,
+  ANNOUNCEMENT_BANNER_MAX_ROWS, ANNOUNCEMENT_FILE_TYPES, ANNOUNCEMENT_LIMITS,
   type AnnouncementFileType, type MyAnnouncement,
 } from './announcements'
 
@@ -112,9 +113,20 @@ describe('errors and form validation', () => {
     assert.equal(announcementErrorMessage(null, 'X'), 'X')
   })
 
-  const ok = { title: 't', summary: 's', body: 'b', startsOn: '2026-10-01', endsOn: '2026-10-15', recipientIds: ['u'] }
-  test('a complete draft passes', () => {
+  const ok = { title: 't', body: 'b', startsOn: '2026-10-01', endsOn: '2026-10-15', recipientIds: ['u'] }
+  test('a complete draft passes; there is no summary box to fill', () => {
     assert.equal(validateAnnouncementDraft(ok, '2026-10-01'), null)
+  })
+
+  test('the summary is written from the full text: one line, at most 280 characters, an emoji never split', () => {
+    assert.equal(announcementSummaryFromBody('  Dear team,\n\nDispatch   moves to Monday. '), 'Dear team, Dispatch moves to Monday.')
+    const long = announcementSummaryFromBody('a'.repeat(400))
+    assert.equal(Array.from(long).length, ANNOUNCEMENT_LIMITS.summary)
+    assert.ok(long.endsWith('…'))
+    // 279 code points before the cut, the last of them an emoji: kept whole.
+    const emoji = announcementSummaryFromBody('a'.repeat(278) + '🤝' + 'b'.repeat(50))
+    assert.equal(emoji, 'a'.repeat(278) + '🤝…')
+    assert.equal(announcementSummaryFromBody('Short.'), 'Short.')
   })
   test('named recipients are required — it is never shown to everyone by default', () => {
     assert.match(validateAnnouncementDraft({ ...ok, recipientIds: [] }, '2026-10-01')!, /at least one person/)
