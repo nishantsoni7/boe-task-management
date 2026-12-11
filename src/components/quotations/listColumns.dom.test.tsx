@@ -20,8 +20,8 @@ const base: ListRow = {
 }
 const mounted: Array<{ unmount: () => void }> = []
 afterEach(() => { for (const m of mounted.splice(0)) m.unmount() })
-function show(r: Partial<ListRow>, calls: string[] = [], dup = false) {
-  const m = mount(createElement('table', null, createElement('tbody', null, createElement(Row, { r: { ...base, ...r }, now: NOW, opening: false, url: p => p, onOpen: () => { calls.push('open') }, onDelete: () => { calls.push('delete') }, ...(dup ? { onDuplicate: () => { calls.push('duplicate') } } : {}) })))); mounted.push(m)
+function show(r: Partial<ListRow>, calls: string[] = [], dup = false, rename = false) {
+  const m = mount(createElement('table', null, createElement('tbody', null, createElement(Row, { r: { ...base, ...r }, now: NOW, opening: false, url: p => p, onOpen: () => { calls.push('open') }, onDelete: () => { calls.push('delete') }, ...(dup ? { onDuplicate: () => { calls.push('duplicate') } } : {}), ...(rename ? { onRename: () => { calls.push('rename') } } : {}) })))); mounted.push(m)
   return m
 }
 const cells = (m: ReturnType<typeof show>) => m.all('td').map(td => (td.textContent ?? '').replace(/\s+/g, ' ').trim())
@@ -73,5 +73,15 @@ describe('a row of the Quotations list', () => {
     const calls: string[] = []
     const m = show({ may_delete: false }, calls, true)
     m.click(m.one('button[aria-label="Duplicate QT-N-01008"]')); assert.deepEqual(calls, ['duplicate'])
+  })
+
+  test('the quotation\'s name (11 Dec 2026) follows the client; Rename only where offered, and it does not open the row', () => {
+    const calls: string[] = []
+    const m = show({ quote_name: 'Teak, no fabric', may_delete: false }, calls, false, true)
+    assert.match(cells(m)[1], /^Srujan · Teak, no fabricQT-N-01008 · 15 lines/)
+    m.click(m.one('button[aria-label="Rename QT-N-01008"]')); assert.deepEqual(calls, ['rename'])
+    mounted.pop()!.unmount()
+    const n = show({ quote_name: null, may_delete: false })
+    assert.match(cells(n)[1], /^SrujanQT-N-01008/); assert.equal(n.all('button').length, 0)
   })
 })

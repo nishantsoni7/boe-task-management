@@ -1515,6 +1515,9 @@ describe('the applied migrations are frozen', () => {
       // Quotations: the note above the totals saved per quotation (one column, two functions, quotation_client_doc restated).
       // APPLIED to production 10 Dec 2026 about 08:15 IST after a verified backup.
       '20271006000000_quotation_price_note.sql',
+      // Quotations: an internal name per quotation (one column, quotation_rename, quotation_list restated with quote_name and may_edit).
+      // No row changes; the client document is not touched. APPLIED to production 11 Dec 2026 about 12:05 IST after a verified backup.
+      '20271007000000_quotation_name.sql',
     ])
   })
 
@@ -2196,6 +2199,8 @@ describe('the applied migrations are frozen', () => {
       '20271005000000_order_submission_picture_notes.sql',
       // Saved price note: one column, two functions, quotation_client_doc restated. APPLIED to production 10 Dec 2026 about 08:15 IST after a verified backup.
       '20271006000000_quotation_price_note.sql',
+      // Quotation name: one column, one new function, quotation_list restated. APPLIED to production 11 Dec 2026 about 12:05 IST after a verified backup.
+      '20271007000000_quotation_name.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

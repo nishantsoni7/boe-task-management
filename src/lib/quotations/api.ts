@@ -31,6 +31,8 @@ export type ListRow = {
   last_opened_at: string | null
   /** 20270817000000: the caller may delete this row (an unsent draft they made, or anything for an administrator). Absent before that migration = no. */
   may_delete?: boolean
+  /** 20271007000000: the internal name (never printed) and whether the caller may rename it. Absent before that migration = no name, no rename. */
+  quote_name?: string | null; may_edit?: boolean
 }
 
 export type Header = {
@@ -57,6 +59,8 @@ export type Quotation = {
   owner_id: string; owner_display_name: string | null; owner_title: string | null; owner_card_saved: boolean
   /** The note above the totals (20271006000000): null = the standard note, '' = none. Saved on its own (savePriceNote), never by quotation_save. */
   price_note?: string | null
+  /** The name BOE gives it (20271007000000), to tell apart quotations for one client; never printed. Saved on its own (renameQuotation), never by quotation_save. */
+  quote_name?: string | null
   /** The Sales lead it was made from (null for an old quotation never linked); Duplicate offers "same lead" only when set. */
   lead_id?: string | null
   header: Header; areas: QuoteArea[]; lines: QuoteLine[]; events: QuotationEvent[]
@@ -209,6 +213,7 @@ export async function fetchQuotation(s: Supabase, id: string): Promise<Quotation
     owner_name: r.owner_name, owner_phone: r.owner_phone ?? null, owner_email: r.owner_email ?? null, may_edit: r.may_edit,
     owner_id: str('owner_id'), lead_id: (q.lead_id as string | null) ?? null, owner_display_name: r.owner_display_name ?? null, owner_title: r.owner_title ?? null, owner_card_saved: !!r.owner_card_saved,
     price_note: (q.price_note as string | null | undefined) ?? null,
+    quote_name: (q.quote_name as string | null | undefined) ?? null,
     header: {
       client_name: str('client_name'), project_name: str('project_name'), contact_name: str('contact_name'),
       contact_phone: str('contact_phone'), contact_role: str('contact_role'), client_type: str('client_type'),
@@ -248,6 +253,10 @@ export const fetchMakers = (s: Supabase) => call<Maker[]>(() => s.rpc('quotation
 /** Saves the note above the totals (20271006000000); null goes back to the standard note. Returns the words that will print. */
 export const savePriceNote = (s: Supabase, id: string, note: string | null) =>
   call<string>(() => s.rpc('quotation_price_note_set', { p_id: id, p_note: note }))
+
+/** Names the quotation (20271007000000); '' = no name. With `expectedUpdatedAt` the database refuses it if somebody saved after that stamp. */
+export const renameQuotation = (s: Supabase, id: string, name: string, expectedUpdatedAt?: string) =>
+  call<{ quote_name: string | null; updated_at: string }>(() => s.rpc('quotation_rename', { p_id: id, p_name: name, ...(expectedUpdatedAt ? { p_expected_updated_at: expectedUpdatedAt } : {}) }))
 
 /** The whole quotation in one go; the database refuses it if somebody saved after `expectedUpdatedAt`. */
 export function saveDoc(header: Header, areas: QuoteArea[], lines: QuoteLine[], expectedUpdatedAt: string) {
