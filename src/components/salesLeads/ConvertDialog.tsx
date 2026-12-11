@@ -107,7 +107,7 @@ export function ConvertDialog({ lead, quotes, picked, checks, hasPi, done, close
                   <label key={x.id} className={`${s.cvQuote} ${picked === x.id ? s.cvQuoteOn : ''}`}>
                     <input type="radio" name="convert-quote" checked={picked === x.id} disabled={!!running} onChange={() => onPick(x.id)} />
                     <span className={s.cvMain}>
-                      <b>{x.quote_no}</b>
+                      <b>{x.quote_no}{x.quote_name ? ` · ${x.quote_name}` : ''}</b>
                       <span>{x.version_no ? `v${x.version_no} · ` : ''}{STATUS_LABEL[x.status] ?? x.status}{x.owner_name ? ` · ${x.owner_name}` : ''}</span>
                     </span>
                     <span className={s.cvVal}>{formatINR(Math.round(x.value))}<small>before GST</small></span>

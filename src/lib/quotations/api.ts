@@ -370,7 +370,11 @@ export const linkLead = (s: Supabase, id: string, leadId: string | null) => call
  * The quotations linked to a lead, for the lead popup (20270812000000). `open` is false for somebody with no Quotations access (the popup
  * shows no section), `may_create` offers "Make quotation". `version_no` and `value` are the latest sent version's.
  */
-export type LeadQuotation = { id: string; quote_no: string; status: QuotationStatus; updated_at: string; owner_name: string | null; version_no: number | null; value: number }
+export type LeadQuotation = {
+  id: string; quote_no: string; status: QuotationStatus; updated_at: string; owner_name: string | null; version_no: number | null; value: number
+  /** The internal name (20271009000000); absent before that migration = none shown. */
+  quote_name?: string | null
+}
 export type LeadQuotations = { open: boolean; may_create: boolean; quotations: LeadQuotation[] }
 export const leadQuotationsKey = (leadId: string) => ['quotations', 'for-lead', leadId] as const
 export const fetchLeadQuotations = (s: Supabase, leadId: string) => call<LeadQuotations>(() => s.rpc('quotation_for_lead', { p_lead: leadId }))
