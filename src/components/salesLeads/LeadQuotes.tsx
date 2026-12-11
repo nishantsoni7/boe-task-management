@@ -36,11 +36,12 @@ export function LeadQuotes({ lead, work, canMake, filling }: { lead: WorkLead; w
   return <Band lead={lead} work={work} data={d} mayMake={mayMake} />
 }
 
-/** "QT-MS-01001" (a link), "v2 · Sent", "₹ 4.5 L". */
+/** "QT-MS-01001" (a link), its name when it has one (11 Dec 2026), "v2 · Sent", "₹ 4.5 L". */
 function Item({ x }: { x: LeadQuotation }) {
   return (
     <>
       <Link href={`/quotations/${x.id}`} className={s.qNo}>{x.quote_no}</Link>
+      {x.quote_name && <span className={s.qName} title={x.quote_name}>{x.quote_name}</span>}
       <span className={s.qMeta}>{x.version_no ? `v${x.version_no} · ` : ''}{STATUS_LABEL[x.status] ?? x.status}</span>
       <span className={s.qVal}>{valueLabel(Math.round(x.value) * 100)}</span>
     </>

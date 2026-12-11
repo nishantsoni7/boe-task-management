@@ -82,8 +82,10 @@ describe('Client confirmed the order? — what it shows', () => {
     assert.deepEqual([...new Set(sb.calls.map(c => c.fn))], ['quotation_for_lead', 'quotation_get'], 'opening the pop-up only reads')
   })
   test('several quotations: nothing is picked for the person, and the button waits for the choice; Lost and Archived are not offered', async () => {
-    const sb = fake(data({ quotations: [quote(1), quote(2), quote(3, { status: 'lost' }), quote(4, { status: 'archived' })] })); const { u } = ui(sb); await until(u, /QT-MS-01002/)
+    const sb = fake(data({ quotations: [quote(1, { quote_name: 'Teak, no fabric' }), quote(2), quote(3, { status: 'lost' }), quote(4, { status: 'archived' })] })); const { u } = ui(sb); await until(u, /QT-MS-01002/)
     assert.equal(u.all('input[type=radio]').length, 2); assert.equal(u.button(/Make PI draft/).disabled, true)
+    // the internal name (11 Dec 2026) tells the two apart; a quotation with none shows its number alone
+    assert.deepEqual(u.all('label b').map(b => b.textContent), ['QT-MS-01001 · Teak, no fabric', 'QT-MS-01002'])
     assert.equal(called(sb, 'quotation_get').length, 0)
     u.click(u.all('input[type=radio]')[1]); await until(u, /each with a name/)
     assert.equal(called(sb, 'quotation_get')[0].args.p_id, 'q2'); assert.equal(u.button(/Make PI draft/).disabled, false)

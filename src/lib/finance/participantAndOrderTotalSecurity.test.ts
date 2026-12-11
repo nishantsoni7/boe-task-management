@@ -1518,6 +1518,8 @@ describe('the applied migrations are frozen', () => {
       // Quotations: an internal name per quotation (one column, quotation_rename, quotation_list restated with quote_name and may_edit).
       // No row changes; the client document is not touched. APPLIED to production 11 Dec 2026 about 12:05 IST after a verified backup.
       '20271007000000_quotation_name.sql',
+      // The lead's quotations carry that name: quotation_for_lead restated with quote_name. Read-only. NOT YET APPLIED (11 Dec 2026).
+      '20271009000000_quotation_for_lead_name.sql',
     ])
   })
 
@@ -2201,6 +2203,8 @@ describe('the applied migrations are frozen', () => {
       '20271006000000_quotation_price_note.sql',
       // Quotation name: one column, one new function, quotation_list restated. APPLIED to production 11 Dec 2026 about 12:05 IST after a verified backup.
       '20271007000000_quotation_name.sql',
+      // Quotation name on the lead: quotation_for_lead restated, read-only. NOT YET APPLIED (11 Dec 2026).
+      '20271009000000_quotation_for_lead_name.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

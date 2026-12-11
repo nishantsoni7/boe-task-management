@@ -1986,6 +1986,18 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   await fails(null, `select public.quotation_rename($1::uuid, 'x')`, [id], /permission denied/, 'anon')
   assert.equal((await row(U.sales)).quote_name, 'Final')
   ok('only someone who may edit the quotation renames it; closed to anyone signed out')
+
+  // ── 20271009000000: the lead's quotations carry the name ──
+  await db.exec(mig('20271009000000_quotation_for_lead_name.sql'))
+  await db.exec(mig('20271009000000_quotation_for_lead_name.sql'))
+  ok('the lead migration applies, and applies again unchanged')
+  const onLead = (await as(U.sales, 'select public.quotation_for_lead($1::uuid) as r', [L1])).rows[0].r.quotations
+  const mine = onLead.find(x => x.id === id)
+  assert.equal(mine.quote_name, 'Final')
+  assert.deepEqual(Object.keys(mine).sort(), ['id', 'owner_name', 'quote_name', 'quote_no', 'status', 'updated_at', 'value', 'version_no'])
+  assert.ok(onLead.filter(x => x.id !== id).every(x => x.quote_name === null), 'a quotation with no name answers null')
+  await fails(null, `select public.quotation_for_lead($1::uuid)`, [L1], /permission denied/, 'anon')
+  ok('the lead\'s quotations carry the name and nothing else new; still closed to anyone signed out')
 }
 
 console.log(`all ${checks} checks passed`)
