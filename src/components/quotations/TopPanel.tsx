@@ -28,7 +28,7 @@ export const LOCKED: QuotationStatus[] = ['confirmed', 'lost', 'archived']
 /** The "what Orders still needs" line; it lives in piWorkbook.ts so Lead Management says the same words. */
 export { waitsFor }
 
-export type Outcome = 'unshare' | 'rename' | 'duplicate' | 'delete'
+export type Outcome = 'unshare' | 'rename' | 'owner' | 'duplicate' | 'delete'
 
 /**
  * ORDER: where this quotation's PI stands, from the PI draft to an aligned Order (owner, 8 Dec 2026; quotation_trails,
