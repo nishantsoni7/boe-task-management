@@ -176,6 +176,7 @@ export default function ListScreen() {
             // A quotation that already went out as Excel: record it as Sent (the date of the first send is today; the owner can reopen it).
             if (picked.alreadySent) await setStatus(supabase, id, 'sent', 'Added from a quotation already sent to the client')
             await qc.invalidateQueries({ queryKey: ['quotations', 'list'] })
+            started.current = null
             router.push(`/quotations/${id}`)
           }} />
       )}

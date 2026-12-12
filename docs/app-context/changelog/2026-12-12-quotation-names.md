@@ -1,6 +1,6 @@
 # 2026-12-12 — Quotations: every quotation has its own name, shown apart from the lead
 
-Owner: "Quotation name to be kept seperate then the Lead Name" and "each quotation will require its own unique name", then "Yes, build it". This change has a migration: `20271015000000_quotation_name_unique_per_lead.sql` (one unique index, four functions restated). NOT YET APPLIED. Back up first, then apply before the code merges.
+Owner: "Quotation name to be kept seperate then the Lead Name" and "each quotation will require its own unique name", then "Yes, build it". This change has a migration: `20271015000000_quotation_name_unique_per_lead.sql` (one unique index, four functions restated). Applied to production on 12 Dec 2026, before the merge, after a verified backup.
 
 - A name is asked whenever a quotation is started, including a duplicate. No two quotations on one lead share it.
 - Requests and the Quotations list have separate Lead and Quotation columns.
