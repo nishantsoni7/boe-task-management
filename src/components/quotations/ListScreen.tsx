@@ -5,7 +5,8 @@ import { PriceQueue } from './PricingDesk'
 import { useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Copy, FileText, FileUp, ImageIcon, Pencil, Plus, Search, Trash2, User } from 'lucide-react'
+import { ChevronDown, FileText, FileUp, ImageIcon, Plus, Search, User } from 'lucide-react'
+import { MoreActionsMenu, type MoreActionItem } from '@/app/orders/[id]/MoreActionsMenu'
 import { QuotationsLayout } from '@/components/layout/QuotationsLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useQuotations } from '@/hooks/useQuotations'
@@ -18,7 +19,6 @@ import {
   type ListRow, type QuotationStatus,
 } from '@/lib/quotations/api'
 import { formatDateIN, gstModeForState } from '@/lib/quotations/math'
-import { pendingFrom } from '@/lib/quotations/pendingFrom'
 import { ImportDialog } from './ImportDialog'
 import { DeleteQuotationDialog } from './DeleteQuotationDialog'
 import { DuplicateQuotationDialog } from './DuplicateQuotationDialog'
@@ -45,7 +45,7 @@ export default function ListScreen() {
   const [scope, setScope] = useState<'mine' | 'all'>('mine')
   const [filter, setFilter] = useState<StatusFilter>('open')
   const [q, setQ] = useState('')
-  const [now] = useState(() => Date.now())
+  const [order, setOrder] = useState<ListOrder>('activity')
   // Every quotation starts from a Sales lead (20 Nov 2026): "file" = choose the lead, then read the client's message or file
   // (a pasted message, Excel, PDF, photo). New quotation offers the same reading first (6 Dec 2026), "Start empty" beside it.
   const [flow, setFlow] = useState<'file' | null>(null)
@@ -116,13 +116,19 @@ export default function ListScreen() {
             <div className={s.toolbar}>
               <label className={s.search} style={{ position: 'relative' }}>
                 <Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--boe-text-muted)' }} aria-hidden />
-                <input className={s.input} style={{ paddingLeft: 32 }} placeholder="Search number, name, client, project, sales person" value={q} onChange={e => setQ(e.target.value)} aria-label="Search quotations" />
+                <input className={s.input} style={{ paddingLeft: 32 }} placeholder="Search lead, quotation or person" value={q} onChange={e => setQ(e.target.value)} aria-label="Search quotations" />
               </label>
               <div className={s.chips}>
-                {FILTERS.map(([k, label]) => (
+                {/* Lost and Archived only when there is something in them. */}
+                {FILTERS.filter(([k]) => (k !== 'lost' && k !== 'archived') || counts[k] || filter === k).map(([k, label]) => (
                   <button key={k} className={s.fchip} aria-pressed={filter === k} onClick={() => setFilter(k)}>{label} <span className={s.muted}>{counts[k] ?? 0}</span></button>
                 ))}
               </div>
+              <label className={s.lsOrder}>Order by
+                <select className={s.input} value={order} onChange={e => setOrder(e.target.value as ListOrder)}>
+                  {ORDERS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </label>
             </div>
             {listQ.isLoading && <div className={s.empty}>Loading quotations…</div>}
             {listQ.isError && <div className={s.cardBody}><div className={`${s.notice} ${s.noticeBad}`}>{errorText(listQ.error)}</div></div>}
@@ -135,10 +141,12 @@ export default function ListScreen() {
               </div>
             )}
             {visible.length > 0 && (
-              <div className={s.tableWrap}>
+              <div className={s.lsWrap}>
                 <table className={`${s.table} ${s.lsTable}`}>
-                  <thead><tr><th aria-label="Picture" /><th>Lead</th><th className={s.lsQuote}>Quotation</th><th className={s.lsWho}>Sales person</th><th className={s.right}>Before GST</th><th className={s.lsStatus}>Status</th><th className={s.lsPend}>Pending from</th><th className={s.lsAct}>Last activity</th><th aria-label="Rename, duplicate and delete" /></tr></thead>
-                  <tbody>{visible.map(r => <Row key={r.id} r={r} now={now} opening={opening === r.id} url={p => pictureUrl(supabase, p)} onOpen={() => openQuotation(r.id)} onDelete={() => setToDelete(r)} onDuplicate={access.create || access.admin ? () => setToCopy(r.id) : undefined} onRename={r.may_edit ? () => setToRename(r) : undefined} onSalesPerson={canAssign ? () => setToReassign(r) : undefined} />)}</tbody>
+                  <thead><tr><th>Lead</th><th aria-label="Picture" /><th className={s.lsQuote}>Quotation</th><th className={s.lsWho}>Sales person</th><th className={s.right}>Before GST</th><th className={s.lsStatus}>Status</th><th className={s.lsAct}>Last activity</th><th aria-label="Actions" /></tr></thead>
+                  {byLead(sortRows(visible, order)).map(group => (
+                    <tbody key={group[0].id}>{group.map((r, i) => <Row key={r.id} r={r} lead={i ? 0 : group.length} opening={opening === r.id} url={p => pictureUrl(supabase, p)} onOpen={() => openQuotation(r.id)} onDelete={() => setToDelete(r)} onDuplicate={access.create || access.admin ? () => setToCopy(r.id) : undefined} onRename={r.may_edit ? () => setToRename(r) : undefined} onSalesPerson={canAssign ? () => setToReassign(r) : undefined} />)}</tbody>
+                  ))}
                 </table>
               </div>
             )}
@@ -184,33 +192,71 @@ export default function ListScreen() {
   )
 }
 
-// Columns (owner, 23 Nov and 12 Dec 2026): Lead (the client, then the project), Quotation (its own name, number and lines), Sales person, Before GST, Status, Pending from,
-// Last activity. On a phone each row is a card: the status, the wait and the sales person sit under the client (`lsMeta`) and the cells
-// that carry them on a desktop are hidden; `lsMeta` is hidden on a desktop.
-export function Row({ r, now, opening, url, onOpen, onDelete, onDuplicate, onRename, onSalesPerson }: { r: ListRow; now: number; opening: boolean; url: (p: string) => string; onOpen: () => void; onDelete: () => void; onDuplicate?: () => void; onRename?: () => void; onSalesPerson?: () => void }) {
-  const day = (iso: string) => formatDateIN(istDateOf(iso))
-  const pend = pendingFrom(r, now)
-  const band = pend ? s[`pend_${pend.band}`] : s.pend_none
+// Columns (owner, 12 Dec 2026, design B): Lead (the client's name, once for all of its quotations), picture, Quotation (its name, number
+// and the project when it differs), Sales person, Before GST, Status, Last activity, and a ⋯ menu. On a phone the lead is a heading
+// over its cards; the status, the sales person and the last activity sit under the quotation (`lsMeta`, hidden on a desktop).
+
+/** The latest thing that happened to a quotation: it was changed, or the client opened it. */
+export function lastActivity(r: ListRow): { at: number; what: string; day: string } {
+  const opened = r.last_opened_at && Date.parse(r.last_opened_at) > Date.parse(r.updated_at) ? r.last_opened_at : null
+  const iso = opened ?? r.updated_at
+  return { at: Date.parse(iso), what: opened ? 'Opened by the client' : 'Changed', day: formatDateIN(istDateOf(iso)) }
+}
+
+// The order of the list (owner, 12 Dec 2026). The quote number's running part is after the last dash; the letters are the person.
+const ORDERS = [['activity', 'Last activity: newest'], ['activity_old', 'Last activity: oldest'], ['quote', 'Quote no: newest'], ['quote_old', 'Quote no: oldest']] as const
+export type ListOrder = (typeof ORDERS)[number][0]
+export function sortRows(rows: ListRow[], order: ListOrder): ListRow[] {
+  const key = order.startsWith('quote') ? (r: ListRow) => Number(r.quote_no.slice(r.quote_no.lastIndexOf('-') + 1)) : (r: ListRow) => lastActivity(r).at
+  const newest = order.endsWith('_old') ? 1 : -1
+  return [...rows].sort((a, b) => newest * (key(a) - key(b)))
+}
+
+/** A lead's quotations sit together, where its first one in the chosen order is. A different client name keeps its own group, so no row is shown under another's name. */
+export function byLead(rows: ListRow[]): ListRow[][] {
+  const groups = new Map<string, ListRow[]>()
+  for (const r of rows) {
+    const key = r.lead_id ? `${r.lead_id} ${r.client_name}` : r.id
+    const g = groups.get(key)
+    if (g) g.push(r)
+    else groups.set(key, [r])
+  }
+  return [...groups.values()]
+}
+
+type MenuKey = 'rename' | 'duplicate' | 'delete'
+
+/** `lead`: how many quotations share the lead cell this row draws; 0 = the row above draws it. */
+export function Row({ r, lead = 1, opening, url, onOpen, onDelete, onDuplicate, onRename, onSalesPerson }: { r: ListRow; lead?: number; opening: boolean; url: (p: string) => string; onOpen: () => void; onDelete: () => void; onDuplicate?: () => void; onRename?: () => void; onSalesPerson?: () => void }) {
   const project = r.project_name && r.project_name !== r.client_name ? r.project_name : ''
+  const { what, day } = lastActivity(r)
+  // The date stays whole when the column is narrow.
+  const activity = <>{what} <span className={s.lsNoWrap}>{day}</span></>
+  const actions: MoreActionItem<MenuKey>[] = []
+  if (onRename) actions.push({ key: 'rename', label: 'Rename…' })
+  if (onDuplicate) actions.push({ key: 'duplicate', label: 'Duplicate…' })
+  if (r.may_delete) actions.push({ key: 'delete', label: 'Delete…', danger: true })
   return (
     <tr onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen() }} tabIndex={0} className={opening ? s.rowOpening : undefined} aria-busy={opening || undefined}>
+      {lead > 0 && (
+        // With several quotations beside it the name opens none of them.
+        <td className={`${s.lsLead} ${lead > 1 ? s.lsLeadMany : ''}`} rowSpan={lead} onClick={lead > 1 ? e => e.stopPropagation() : undefined}>
+          <div className={s.name}>{r.client_name}</div>
+          {lead > 1 && <div className={s.sub}>{lead} quotations</div>}
+        </td>
+      )}
       <td className={s.lsPic}>{r.first_image ? <Pic className={s.thumb} src={url(r.first_image)} alt="" lazy /> : <span className={s.thumbEmpty}><ImageIcon size={16} aria-hidden /></span>}</td>
-      <td className={s.lsName}>
-        <div className={s.name}>{r.client_name}{opening && <span className={s.chip} style={{ marginLeft: 8 }} role="status">Opening…</span>}</div>
-        {project && <div className={s.sub}>{project}</div>}
-        <div className={s.lsQuote2}>{r.quote_name ?? 'No name yet'} <span className={`${s.sub} ${s.num}`}>{r.quote_no} · {Number(r.line_count)} lines</span></div>
-        <div className={s.lsMeta}>
-          <StatusPill status={r.status} />
-          {pend && <span className={`${s.lsPm} ${band}`}><b>{pend.label}</b> pending</span>}
-          <span className={s.lsWho2}><User size={14} aria-hidden /> {r.owner_name ?? '—'}</span>
-        </div>
-      </td>
       <td className={s.lsQuote}>
         {r.quote_name ? <div className={s.name}>{r.quote_name}</div> : onRename ? (
-          <button type="button" className={`${s.whoBtn} ${s.muted}`} aria-label={`Add a name to ${r.quote_no}`}
-            onClick={e => { e.stopPropagation(); onRename() }} onKeyDown={e => e.stopPropagation()}><Pencil size={13} aria-hidden /> Add name</button>
+          <button type="button" className={s.addName} aria-label={`Add a name to ${r.quote_no}`}
+            onClick={e => { e.stopPropagation(); onRename() }} onKeyDown={e => e.stopPropagation()}>Add name</button>
         ) : <div className={`${s.small} ${s.muted}`}>No name yet</div>}
-        <div className={`${s.sub} ${s.num}`}>{r.quote_no} · {Number(r.line_count)} lines</div>
+        <div className={`${s.sub} ${s.num}`}><span className={s.lsNoWrap}>{r.quote_no}</span>{project && ` · ${project}`}{opening && <span className={s.chip} style={{ marginLeft: 8 }} role="status">Opening…</span>}</div>
+        <div className={s.lsMeta}>
+          <StatusPill status={r.status} />
+          <span className={s.lsWho2}><User size={14} aria-hidden /> {r.owner_name ?? '—'}</span>
+          <span className={s.sub}>{activity}</span>
+        </div>
       </td>
       <td className={s.lsWho}>{onSalesPerson ? (
         <button type="button" className={s.whoBtn} aria-label={`Change the sales person of ${r.quote_no}`} title="Change sales person"
@@ -218,21 +264,10 @@ export function Row({ r, now, opening, url, onOpen, onDelete, onDuplicate, onRen
       ) : (r.owner_name ?? '—')}</td>
       <td className={`${s.right} ${s.num} ${s.lsVal}`}><b>{formatINR(Number(r.value_before_gst || 0))}</b></td>
       <td className={s.lsStatus}><StatusPill status={r.status} /></td>
-      <td className={`${s.lsPend} ${band}`}>{pend ? <><b>{pend.label}</b><span>{pend.note}</span></> : <b>—</b>}</td>
-      <td className={`${s.lsAct} ${s.small}`}>{r.last_opened_at ? <>Opened by the client {day(r.last_opened_at)}</> : <>Changed {day(r.updated_at)}</>}</td>
-      <td className={`${s.right} ${s.lsBin}`}>
-        {onRename && (
-          <button type="button" className={s.iconBtn} aria-label={`Rename ${r.quote_no}`} title="Rename"
-            onClick={e => { e.stopPropagation(); onRename() }} onKeyDown={e => e.stopPropagation()}><Pencil size={15} aria-hidden /></button>
-        )}
-        {onDuplicate && (
-          <button type="button" className={s.iconBtn} aria-label={`Duplicate ${r.quote_no}`} title="Duplicate"
-            onClick={e => { e.stopPropagation(); onDuplicate() }} onKeyDown={e => e.stopPropagation()}><Copy size={15} aria-hidden /></button>
-        )}
-        {r.may_delete && (
-          <button type="button" className={`${s.iconBtn} ${s.btnQuietDanger}`} aria-label={`Delete ${r.quote_no}`} title="Delete"
-            onClick={e => { e.stopPropagation(); onDelete() }} onKeyDown={e => e.stopPropagation()}><Trash2 size={15} aria-hidden /></button>
-        )}
+      <td className={`${s.small} ${s.muted} ${s.lsAct}`}>{activity}</td>
+      <td className={`${s.right} ${s.lsMore}`} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+        <MoreActionsMenu items={actions} ariaLabel={`Actions for ${r.quote_no}`} triggerClassName={s.iconBtn}
+          onSelect={k => (k === 'rename' ? onRename?.() : k === 'duplicate' ? onDuplicate?.() : onDelete())} />
       </td>
     </tr>
   )

@@ -33,6 +33,8 @@ export type ListRow = {
   may_delete?: boolean
   /** 20271007000000: the internal name (never printed) and whether the caller may rename it. Absent before that migration = no name, no rename. */
   quote_name?: string | null; may_edit?: boolean
+  /** 20271016000000: the lead, to group the list by. Absent before that migration = every quotation on its own. */
+  lead_id?: string | null
 }
 
 export type Header = {

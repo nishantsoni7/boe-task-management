@@ -551,30 +551,44 @@ a.stat:hover { background: var(--boe-surface-hover); }
   .chHead .spacer { display: none; }
 }
 
-/* The list's columns (owner, 23 Nov and 12 Dec 2026): Lead, Quotation, Sales person, Before GST, Status, Pending from, Last activity. A desktop row is a table row;
-   on a phone it is a card (picture | client, project, number, status, wait, sales person | value and bin). */
+/* The list (owner, 12 Dec 2026, design B): Lead once for its quotations, picture, Quotation, Sales person, Before GST, Status, Last activity, ⋯ menu.
+   A desktop row is a table row; on a phone the lead heads its cards (picture | quotation, status, sales person, last activity | value and ⋯). */
 .chips { display: contents; }
-.lsMeta, .lsQuote2 { display: none; }
+.lsMeta { display: none; }
 .lsPic { width: 72px; }
-.lsWho { width: 150px; }
+.lsLead { width: 260px; border-right: 1px solid var(--boe-border); }
+.table td.lsLead { padding: 22px 12px 12px 20px; vertical-align: top; }
+.lsLeadMany { cursor: default; }
+.table tbody tr:hover td.lsLeadMany { background: var(--boe-surface); }
+.lsTable th:first-child { padding-left: 20px; }
+.lsTable tbody + tbody { border-top: 2px solid var(--boe-border); }
+.lsWho { width: 170px; }
 .whoBtn { display: inline-flex; align-items: center; gap: 4px; margin-left: -7px; padding: 4px 6px; border: 1px solid transparent; border-radius: var(--boe-radius-control); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .whoBtn:hover, .whoBtn:focus-visible { border-color: var(--boe-border-strong); background: var(--boe-surface); }
 .whoBtn svg { flex: none; color: var(--boe-text-muted); }
+/* With a mouse, the arrow beside the sales person shows on the row under the pointer; touch screens always have it. */
+@media (hover: hover) {
+  .lsTable .whoBtn svg { opacity: 0; }
+  .lsTable tr:hover .whoBtn svg, .lsTable .whoBtn:focus-visible svg { opacity: 1; }
+}
+.addName { padding: 0; border: 0; background: none; color: var(--boe-brand-ink); font: 500 13.5px var(--boe-font-body); line-height: 1.3; cursor: pointer; }
+.addName:hover { text-decoration: underline; }
 .whoFor { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .whoFor legend { margin-bottom: 6px; padding: 0; font-size: 12px; font-weight: 600; color: var(--boe-text-strong); }
 @media (max-width: 767px) { .whoFor button, .whoFor select { height: 44px; } }
-.lsStatus { width: 130px; }
-.lsPend { width: 215px; }
-/* rename, duplicate and delete stay on one line */
-.lsBin { white-space: nowrap; }
-.lsPend span { white-space: nowrap; }
-.lsPend b { display: block; font-weight: 600; font-size: 13.5px; color: var(--boe-text-strong); }
-.lsPend span { display: block; margin-top: 1px; font-size: 12px; color: var(--boe-text-muted); }
-.lsPend.pend_aging b, .lsPm.pend_aging b { color: var(--boe-waiting-fg); }
-.lsPend.pend_late b, .lsPm.pend_late b { color: var(--boe-blocked-fg); }
-.lsPend.pend_none b { font-weight: 500; color: var(--boe-text-muted); }
-/* A tablet or a small laptop has no room for the last column: Lead and Quotation would be squeezed to a few letters. */
-@media (min-width: 768px) and (max-width: 1365px) { .lsAct { display: none; } }
+.lsQuote { width: 26%; }
+.lsNoWrap { white-space: nowrap; }
+.lsVal { width: 150px; }
+.lsStatus { width: 140px; white-space: nowrap; }
+.lsAct { width: 230px; }
+.lsOrder { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 12.5px; color: var(--boe-text-muted); white-space: nowrap; }
+.lsOrder select { width: auto; }
+/* A small laptop: the fixed columns give room back to the names. */
+@media (min-width: 768px) and (max-width: 1439px) { .lsLead { width: 180px; } .lsWho, .lsStatus, .lsAct { width: auto; } }
+.lsMore { width: 64px; }
+/* The ⋯ menu drops outside the table; only a narrow desktop window needs the sideways scroll. */
+.lsWrap { overflow: visible; }
+@media (min-width: 768px) and (max-width: 1023px) { .lsWrap { overflow-x: auto; } }
 @media (max-width: 767px) {
   .chips { display: flex; gap: 8px; width: 100%; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
   .chips .fchip { flex: none; min-height: 44px; display: inline-flex; align-items: center; gap: 4px; }
@@ -582,18 +596,17 @@ a.stat:hover { background: var(--boe-surface-hover); }
   .table.lsTable, .table.lsTable tbody, .table.lsTable tr, .table.lsTable td { display: block; width: auto; }
   .table.lsTable tr { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 12px; padding: 12px; border-bottom: 1px solid var(--boe-surface-sunken); }
   .table.lsTable td { padding: 0; border: 0; }
-  .table.lsTable td.lsPic { grid-column: 1; grid-row: 1 / 3; }
-  .table.lsTable td.lsName { grid-column: 2; grid-row: 1 / 3; min-width: 0; }
-  .table.lsTable td.lsVal { grid-column: 3; grid-row: 1; }
-  .table.lsTable td.lsBin { grid-column: 3; grid-row: 2; align-self: end; }
-  .table.lsTable td.lsQuote, .table.lsTable td.lsWho, .table.lsTable td.lsStatus, .table.lsTable td.lsPend, .table.lsTable td.lsAct { display: none; }
+  .table.lsTable td.lsLead { grid-column: 1 / -1; grid-row: 1; padding: 0 0 8px; }
+  .table.lsTable td.lsPic { grid-column: 1; grid-row: 2 / 4; }
+  .table.lsTable td.lsQuote { grid-column: 2; grid-row: 2 / 4; min-width: 0; }
+  .table.lsTable td.lsVal { grid-column: 3; grid-row: 2; }
+  .table.lsTable td.lsMore { grid-column: 3; grid-row: 3; align-self: end; }
+  .table.lsTable td.lsWho, .table.lsTable td.lsStatus, .table.lsTable td.lsAct { display: none; }
+  .lsOrder { width: 100%; margin-left: 0; }
+  .lsOrder select { flex: 1; min-height: 44px; }
   .lsTable .thumb, .lsTable .thumbEmpty { width: 56px; height: 48px; }
   .lsTable .name { font-size: 15px; }
-  .lsQuote2 { display: block; margin-top: 3px; font-weight: 500; color: var(--boe-text-strong); }
-  .lsQuote2 .sub { display: block; }
   .lsMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
-  .lsPm { font-size: 12.5px; color: var(--boe-text-muted); }
-  .lsPm b { font-weight: 600; color: var(--boe-text-strong); }
   .lsWho2 { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--boe-text-muted); }
 }
 
