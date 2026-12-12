@@ -19,7 +19,8 @@ const quote = (n: number, o: Partial<LeadQuotation> = {}): LeadQuotation => ({
 const data = (o: Partial<LeadQuotations> = {}): LeadQuotations => ({ open: true, may_create: true, quotations: [quote(1)], ...o })
 
 type Reply = { data: unknown; error: { message: string } | null }
-function fake(d: LeadQuotations, refuse: Record<string, string> = {}, got: unknown = null) {
+const SALES_PERSON = { create: true, edit: false, view_all: false, admin: false }
+function fake(d: LeadQuotations, refuse: Record<string, string> = {}, got: unknown = null, access: unknown = SALES_PERSON) {
   const calls: Array<{ fn: string; args: Record<string, unknown> }> = []
   return {
     calls,
@@ -28,6 +29,7 @@ function fake(d: LeadQuotations, refuse: Record<string, string> = {}, got: unkno
         calls.push({ fn, args })
         if (fn in refuse) return { data: null, error: { message: refuse[fn] } }
         if (fn === 'quotation_for_lead') return { data: d, error: null }
+        if (fn === 'quotation_my_access') return { data: access, error: null }
         if (fn === 'quotation_start') return { data: 'new-q', error: null }
         if (fn === 'quotation_get') return { data: got, error: null }
         return { data: null, error: null }
@@ -107,6 +109,14 @@ describe('the lead popup: Make quotation', () => {
     assert.deepEqual(start.args, { p_lead: 'lead-1', p_data: {} })
     assert.ok(!sb.calls.some(c => c.fn === 'quotation_create' || c.fn === 'quotation_link_lead'), 'no typed details, no second call to link')
     assert.deepEqual(pushes, ['/quotations/new-q'])
+  })
+  test('an administrator or the pricing desk is asked who it is for: nothing is made here, the New quotation window opens with this lead', async () => {
+    for (const access of [{ ...SALES_PERSON, admin: true }, { ...SALES_PERSON, edit: true, view_all: true }]) {
+      const sb = fake(data({ quotations: [] }), {}, null, access); const { u, pushes } = ui(sb); await ready(u)
+      u.click(u.button(/Make quotation/)); await ready(u)
+      assert.ok(!sb.calls.some(c => c.fn === 'quotation_start'))
+      assert.deepEqual(pushes, ['/quotations?new=1&lead=lead-1'])
+    }
   })
   test('if the quotation cannot be made the reason shows and nothing opens', async () => {
     const sb = fake(data({ quotations: [] }), { quotation_start: 'QUOTATION_LEAD_CLOSED: Lead 7 is marked Dead; reopen the lead on the Lead Board before making a quotation' }); const { u, pushes } = ui(sb); await ready(u)

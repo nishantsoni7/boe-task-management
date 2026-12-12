@@ -5,7 +5,7 @@ import '@/lib/testing/cssModuleStub'
 import { afterEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { createElement } from 'react'
+import { act, createElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LeadStep, type StartChoice } from './LeadStep'
 
@@ -69,20 +69,34 @@ describe('New quotation: choose the lead', () => {
     u.click(u.button('Change lead')); await u.settle()
     assert.match(u.text(), /Babylon Resort/)
   })
-  test('the desk may put it on a salesperson\'s page: defaults to the lead\'s holder, and may mark an Excel quotation as already sent', async () => {
-    const sb = fake([{ id: 'u-me', full_name: 'Nitish Bansal' }, { id: 'u-mohit', full_name: 'Mohit Sharma' }, { id: 'u-prerna', full_name: 'Prerna Purohit' }])
-    const { u, picks } = ui(sb, { canAssign: true, askSent: true }); await ready(u)
+  const DESK = [{ id: 'u-me', full_name: 'Nitish Bansal' }, { id: 'u-mohit', full_name: 'Mohit Sharma' }, { id: 'u-prerna', full_name: 'Prerna Purohit' }]
+  const choose = (sel: HTMLSelectElement, value: string) => {
+    const w = sel.ownerDocument.defaultView!
+    act(() => { Object.getOwnPropertyDescriptor(w.HTMLSelectElement.prototype, 'value')!.set!.call(sel, value); sel.dispatchEvent(new w.Event('change', { bubbles: true })) })
+  }
+  test('the desk is always asked who it is for: nothing is chosen beforehand, and it cannot start until answered', async () => {
+    const sb = fake(DESK); const { u, picks } = ui(sb, { canAssign: true, askSent: true, alt: { label: 'Start empty', onPick: async () => {} } }); await ready(u)
     u.click(u.button(/Babylon Resort/)); await ready(u)
+    assert.match(u.text(), /Who is this quotation for\?/)
+    assert.equal(u.all('select').length, 0, 'no person is pre-selected, not even the lead\'s holder')
+    assert.deepEqual([u.button('Start quotation').disabled, u.button('Start empty').disabled], [true, true])
+    u.click(u.button('A sales person')); await u.settle()
     const sel = u.one<HTMLSelectElement>('select')
-    assert.equal(sel.value, 'u-mohit'); assert.match(u.text(), /holds the lead/); assert.match(u.text(), /Nitish Bansal \(me\)/)
+    assert.equal(sel.value, ''); assert.match(u.text(), /Mohit Sharma · holds the lead/); assert.ok(![...sel.options].some(o => o.value === 'u-me'), '"Me" is its own button')
+    assert.equal(u.button('Start quotation').disabled, true, 'choosing "A sales person" is not yet an answer')
+    choose(sel, 'u-mohit')
     u.click(u.one<HTMLInputElement>('input[type="checkbox"]'))
     u.click(u.button('Start quotation')); await ready(u)
     assert.equal(picks[0].ownerId, 'u-mohit'); assert.equal(picks[0].alreadySent, true)
   })
-  test('for the desk, a lead nobody holds defaults to the person starting it (no owner is sent)', async () => {
-    const sb = fake([{ id: 'u-me', full_name: 'Nitish Bansal' }, { id: 'u-mohit', full_name: 'Mohit Sharma' }])
-    const { u, picks } = ui(sb, { canAssign: true }); await ready(u)
+  test('the desk answering "Me" starts it on their own page (no owner is sent); changing to a sales person asks which one again', async () => {
+    const sb = fake(DESK); const { u, picks } = ui(sb, { canAssign: true }); await ready(u)
     u.click(u.button(/Lead 12407/)); await ready(u)
+    u.click(u.button('Me')); await u.settle()
+    assert.equal(u.button('Start quotation').disabled, false)
+    u.click(u.button('A sales person')); await u.settle()
+    assert.equal(u.button('Start quotation').disabled, true)
+    u.click(u.button('Me')); await u.settle()
     u.click(u.button('Start quotation')); await ready(u)
     assert.equal(picks[0].ownerId, null)
   })

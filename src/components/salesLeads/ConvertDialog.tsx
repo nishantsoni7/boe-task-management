@@ -12,7 +12,7 @@ import { AlertTriangle, Check, FileCheck2, FileText, Loader2, Plus, X } from 'lu
 import { formatINR } from '@/lib/currency'
 import { draftDetailHref, draftMadeHref } from '@/lib/orders/draftsView'
 import {
-  errorText, fetchLeadQuotations, fetchQuotation, leadQuotationsKey, startQuotation, STATUS_LABEL,
+  errorText, fetchAccess, fetchLeadQuotations, fetchQuotation, leadQuotationsKey, mayAssign, newQuotationHref, quotationKeys, startQuotation, STATUS_LABEL,
   type LeadQuotation, type QuotationStatus,
 } from '@/lib/quotations/api'
 import { moveLead, SalesRequestError, type WorkLead } from '@/lib/salesLeads/api'
@@ -225,6 +225,9 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
   async function makeQuotation() {
     setRunning('Making…'); setError('')
     try {
+      // An administrator or the pricing desk must say who it is for first (12 Dec 2026): the New quotation window asks.
+      const access = await qc.fetchQuery({ queryKey: quotationKeys.access, queryFn: () => fetchAccess(supabase), staleTime: 300_000 })
+      if (mayAssign(access)) return leave(newQuotationHref(lead.id))
       const id = await startQuotation(supabase, lead.id)
       void qc.invalidateQueries({ queryKey: leadQuotationsKey(lead.id) })
       leave(`/quotations/${id}`)

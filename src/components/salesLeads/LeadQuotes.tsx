@@ -12,7 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { FileCheck2, FileText, Plus } from 'lucide-react'
 import { AppLink as Link } from '@/components/ui/AppLink'
-import { errorText, fetchLeadQuotations, fetchQuotation, leadQuotationsKey, startQuotation, STATUS_LABEL, type LeadQuotation, type LeadQuotations } from '@/lib/quotations/api'
+import { errorText, fetchAccess, fetchLeadQuotations, fetchQuotation, leadQuotationsKey, mayAssign, newQuotationHref, quotationKeys, startQuotation, STATUS_LABEL, type LeadQuotation, type LeadQuotations } from '@/lib/quotations/api'
 import { draftDetailHref } from '@/lib/orders/draftsView'
 import { OrderTrail } from '@/components/quotations/OrderTrail'
 import { fetchTrails } from '@/lib/quotations/trail'
@@ -98,6 +98,9 @@ function Band({ lead, work, data, mayMake }: { lead: WorkLead; work: LeadWork; d
   async function make() {
     setBusy(true); setErr('')
     try {
+      // An administrator or the pricing desk must say who it is for first: the New quotation window asks, with this lead chosen (12 Dec 2026).
+      const access = await qc.fetchQuery({ queryKey: quotationKeys.access, queryFn: () => fetchAccess(work.supabase), staleTime: 300_000 })
+      if (mayAssign(access)) return router.push(newQuotationHref(lead.id))
       // The database copies the lead's name, phone, city, venue and requirement into the quotation and links it in one step (20270814000000).
       const id = await startQuotation(work.supabase, lead.id)
       void qc.invalidateQueries({ queryKey: leadQuotationsKey(lead.id) })

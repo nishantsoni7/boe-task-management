@@ -35,6 +35,7 @@ function fake(d: LeadQuotations, o: { got?: unknown; refuse?: Record<string, str
         calls.push({ fn, args })
         if (o.refuse && fn in o.refuse) return { data: null, error: { message: o.refuse[fn] } }
         if (fn === 'quotation_for_lead') return { data: d, error: null }
+        if (fn === 'quotation_my_access') return { data: { create: true, edit: false, view_all: false, admin: false }, error: null }
         if (fn === 'quotation_start') return { data: 'new-q', error: null }
         if (fn === 'quotation_get') return { data: o.got ?? got(), error: null }
         if (fn === 'quotation_version_get') return { data: o.versions?.[args.p_version_no as number] ?? null, error: null }

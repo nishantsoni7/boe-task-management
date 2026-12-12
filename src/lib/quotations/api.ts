@@ -251,6 +251,12 @@ export const startQuotation = (s: Supabase, leadId: string, o: { ownerId?: strin
 export type Maker = { id: string; full_name: string | null }
 export const makersKey = ['quotations', 'makers'] as const
 export const fetchMakers = (s: Supabase) => call<Maker[]>(() => s.rpc('quotation_makers'))
+/** An administrator or the pricing desk: may put a quotation on a sales person's page, so they are always asked who it is for. */
+export const mayAssign = (a: QuotationAccess) => a.admin || (a.edit && a.view_all)
+/** For "Make quotation" on a lead: such a person goes to the New quotation window, which asks who it is for. */
+export const newQuotationHref = (leadId: string) => `/quotations?new=1&lead=${leadId}`
+/** Change the sales person of a quotation already made (20271013000000). Its number stays. */
+export const setQuotationOwner = (s: Supabase, id: string, ownerId: string) => call<null>(() => s.rpc('quotation_set_owner', { p_id: id, p_owner: ownerId }))
 
 /** Saves the note above the totals (20271006000000); null goes back to the standard note. Returns the words that will print. */
 export const savePriceNote = (s: Supabase, id: string, note: string | null) =>

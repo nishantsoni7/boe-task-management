@@ -2017,4 +2017,47 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   ok('the desk\'s queue carries the name and nothing else new; still the desk\'s only, closed to anyone signed out')
 }
 
+// ── 20271013000000: change the sales person of a quotation ──
+{
+  const L1 = '00000000-0000-0000-0000-0000000001a1'
+  const id = await rpc(U.admin, 'quotation_start', L1, {})
+  const row = async (uid, scope = 'mine') => (await rpc(uid, 'quotation_list', scope)).find(r => r.id === id)
+  const quoteNo = (await row(U.admin)).quote_no
+  assert.equal(await row(U.sales), undefined)
+  await db.exec(mig('20271013000000_quotation_set_owner.sql'))
+  await db.exec(mig('20271013000000_quotation_set_owner.sql'))
+  ok('the sales person migration applies, and applies again unchanged')
+
+  const set = (uid, owner, q = id) => as(uid, 'select public.quotation_set_owner($1::uuid, $2::uuid)', [q, owner])
+  await set(U.admin, U.sales)
+  assert.equal((await row(U.sales)).owner_name, 'Mohit Sharma')
+  assert.equal((await row(U.sales)).may_edit, true)
+  assert.equal((await row(U.admin)).quote_no, quoteNo, 'the maker still sees it, under the same number')
+  const events = async () => (await db.query(`select actor_id, detail from public.quotation_events where quotation_id = $1 and detail ? 'owner_to'`, [id])).rows
+  assert.deepEqual(await events(), [{ actor_id: U.admin, detail: { owner_from: U.admin, owner_to: U.sales } }])
+  ok('it moves to the sales person\'s own list, keeps its number, stays with its maker, and is recorded')
+
+  await set(U.editor, U.sales)
+  assert.equal((await events()).length, 1, 'the same person again records nothing')
+  await set(U.editor, U.sales2)
+  assert.equal(await row(U.sales), undefined)
+  assert.equal((await row(U.sales2)).owner_name, 'Prerna Purohit')
+  ok('the pricing desk may move it on; the earlier sales person no longer lists it')
+
+  await db.query(`update public.quotations set status = 'confirmed' where id = $1`, [id])
+  await set(U.admin, U.sales)
+  assert.equal((await row(U.sales)).status, 'confirmed')
+  ok('a confirmed quotation can be moved too: only the sales person changes')
+
+  await fails(U.sales, 'select public.quotation_set_owner($1::uuid, $2::uuid)', [id, U.sales2], /only an administrator or the pricing desk/)
+  await fails(U.manager, 'select public.quotation_set_owner($1::uuid, $2::uuid)', [id, U.sales2], /only an administrator or the pricing desk/)
+  await fails(U.nobody, 'select public.quotation_set_owner($1::uuid, $2::uuid)', [id, U.sales2], /QUOTATIONS_FORBIDDEN/)
+  await fails(null, 'select public.quotation_set_owner($1::uuid, $2::uuid)', [id, U.sales2], /permission denied/, 'anon')
+  await assert.rejects(() => set(U.admin, U.nobody), /cannot own quotations/)
+  await assert.rejects(() => set(U.admin, U.manager), /cannot own quotations/)
+  await assert.rejects(() => set(U.admin, null), /cannot own quotations/)
+  await assert.rejects(() => set(U.admin, U.sales, '00000000-0000-0000-0000-00000000dead'), /QUOTATION_NOT_FOUND/)
+  ok('refused: a sales person, a viewer, nobody, signed out, a person who cannot own quotations, a quotation that does not exist')
+}
+
 console.log(`all ${checks} checks passed`)
