@@ -5,7 +5,7 @@ import { PriceQueue } from './PricingDesk'
 import { useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, FileText, FileUp, ImageIcon, Pencil, Plus, Search, Trash2, User } from 'lucide-react'
+import { ChevronDown, Copy, FileText, FileUp, ImageIcon, Pencil, Plus, Search, Trash2, User } from 'lucide-react'
 import { QuotationsLayout } from '@/components/layout/QuotationsLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useQuotations } from '@/hooks/useQuotations'
@@ -14,7 +14,7 @@ import { useOpenQuotation } from './useOpenQuotation'
 import { formatINR } from '@/lib/currency'
 import { istDateOf } from '@/lib/istDate'
 import {
-  STATUS_LABEL, errorText, fetchList, fetchQuotation, pictureUrl, quotationKeys, saveDoc, saveQuotation, setStatus, startQuotation,
+  STATUS_LABEL, errorText, fetchList, fetchQuotation, mayAssign, pictureUrl, quotationKeys, saveDoc, saveQuotation, setStatus, startQuotation,
   type ListRow, type QuotationStatus,
 } from '@/lib/quotations/api'
 import { formatDateIN, gstModeForState } from '@/lib/quotations/math'
@@ -23,6 +23,7 @@ import { ImportDialog } from './ImportDialog'
 import { DeleteQuotationDialog } from './DeleteQuotationDialog'
 import { DuplicateQuotationDialog } from './DuplicateQuotationDialog'
 import { RenameQuotationDialog } from './RenameQuotationDialog'
+import { ChangeSalesPersonDialog } from './SalesPerson'
 import { HomeCards } from './HomeCards'
 import { LeadStep, leadName, type StartChoice } from './LeadStep'
 import s from './quotations.module.css'
@@ -53,6 +54,7 @@ export default function ListScreen() {
   const [toDelete, setToDelete] = useState<ListRow | null>(null)
   const [toCopy, setToCopy] = useState<string | null>(null)
   const [toRename, setToRename] = useState<ListRow | null>(null)
+  const [toReassign, setToReassign] = useState<ListRow | null>(null)
   const qc = useQueryClient()
   // Holds Sales' Create right: may add a missing lead inside the New quotation window (9 Dec 2026).
   const { canCreate: canAddLead } = useSalesAccess()
@@ -74,7 +76,7 @@ export default function ListScreen() {
   if (loading) return <LoadingScreen />
   const showNew = shown && params.get('new') === '1' && access.create
   // The desk (edit + see all) and Admin may put a quotation on a salesperson's page, e.g. an Excel quotation they were sent.
-  const canAssign = access.admin || (access.edit && access.view_all)
+  const canAssign = mayAssign(access)
   const begin = async (c: StartChoice) => {
     const id = await startQuotation(supabase, c.lead.id, { ownerId: c.ownerId })
     await qc.invalidateQueries({ queryKey: ['quotations', 'list'] })
@@ -134,7 +136,7 @@ export default function ListScreen() {
               <div className={s.tableWrap}>
                 <table className={`${s.table} ${s.lsTable}`}>
                   <thead><tr><th aria-label="Picture" /><th>Client Details</th><th className={s.lsWho}>Sales person</th><th className={s.right}>Before GST</th><th className={s.lsStatus}>Status</th><th className={s.lsPend}>Pending from</th><th className={s.lsAct}>Last activity</th><th aria-label="Rename, duplicate and delete" /></tr></thead>
-                  <tbody>{visible.map(r => <Row key={r.id} r={r} now={now} opening={opening === r.id} url={p => pictureUrl(supabase, p)} onOpen={() => openQuotation(r.id)} onDelete={() => setToDelete(r)} onDuplicate={access.create || access.admin ? () => setToCopy(r.id) : undefined} onRename={r.may_edit ? () => setToRename(r) : undefined} />)}</tbody>
+                  <tbody>{visible.map(r => <Row key={r.id} r={r} now={now} opening={opening === r.id} url={p => pictureUrl(supabase, p)} onOpen={() => openQuotation(r.id)} onDelete={() => setToDelete(r)} onDuplicate={access.create || access.admin ? () => setToCopy(r.id) : undefined} onRename={r.may_edit ? () => setToRename(r) : undefined} onSalesPerson={canAssign ? () => setToReassign(r) : undefined} />)}</tbody>
                 </table>
               </div>
             )}
@@ -145,6 +147,8 @@ export default function ListScreen() {
         onClose={() => setToCopy(null)} onMade={newId => { setToCopy(null); openQuotation(newId) }} />}
       {toRename && <RenameQuotationDialog supabase={supabase} id={toRename.id} quoteNo={toRename.quote_no} name={toRename.quote_name ?? null}
         onClose={() => setToRename(null)} onRenamed={() => { setToRename(null); void qc.invalidateQueries({ queryKey: quotationKeys.one(toRename.id) }) }} />}
+      {toReassign && profile && <ChangeSalesPersonDialog supabase={supabase} id={toReassign.id} quoteNo={toReassign.quote_no} ownerId={toReassign.owner_id} ownerName={toReassign.owner_name} userId={profile.id}
+        onClose={() => setToReassign(null)} onChanged={() => setToReassign(null)} />}
       {toDelete && <DeleteQuotationDialog supabase={supabase} target={toDelete} onClose={() => setToDelete(null)} onDeleted={() => setToDelete(null)} />}
       {showNew && profile && !picked && (
         <LeadStep supabase={supabase} userId={profile.id} canAssign={canAssign} canAddLead={canAddLead} initialLeadId={params.get('lead')} title="New quotation" action="Read the client’s message or file" onClose={closeNew}
@@ -179,7 +183,7 @@ export default function ListScreen() {
 // Columns (owner, 23 Nov 2026): Client Details (the client, then the project, number and lines), Sales person, Before GST, Status, Pending from,
 // Last activity. On a phone each row is a card: the status, the wait and the sales person sit under the client (`lsMeta`) and the cells
 // that carry them on a desktop are hidden; `lsMeta` is hidden on a desktop.
-export function Row({ r, now, opening, url, onOpen, onDelete, onDuplicate, onRename }: { r: ListRow; now: number; opening: boolean; url: (p: string) => string; onOpen: () => void; onDelete: () => void; onDuplicate?: () => void; onRename?: () => void }) {
+export function Row({ r, now, opening, url, onOpen, onDelete, onDuplicate, onRename, onSalesPerson }: { r: ListRow; now: number; opening: boolean; url: (p: string) => string; onOpen: () => void; onDelete: () => void; onDuplicate?: () => void; onRename?: () => void; onSalesPerson?: () => void }) {
   const day = (iso: string) => formatDateIN(istDateOf(iso))
   const pend = pendingFrom(r, now)
   const band = pend ? s[`pend_${pend.band}`] : s.pend_none
@@ -196,7 +200,10 @@ export function Row({ r, now, opening, url, onOpen, onDelete, onDuplicate, onRen
           <span className={s.lsWho2}><User size={14} aria-hidden /> {r.owner_name ?? '—'}</span>
         </div>
       </td>
-      <td className={s.lsWho}>{r.owner_name ?? '—'}</td>
+      <td className={s.lsWho}>{onSalesPerson ? (
+        <button type="button" className={s.whoBtn} aria-label={`Change the sales person of ${r.quote_no}`} title="Change sales person"
+          onClick={e => { e.stopPropagation(); onSalesPerson() }} onKeyDown={e => e.stopPropagation()}>{r.owner_name ?? '—'} <ChevronDown size={14} aria-hidden /></button>
+      ) : (r.owner_name ?? '—')}</td>
       <td className={`${s.right} ${s.num} ${s.lsVal}`}><b>{formatINR(Number(r.value_before_gst || 0))}</b></td>
       <td className={s.lsStatus}><StatusPill status={r.status} /></td>
       <td className={`${s.lsPend} ${band}`}>{pend ? <><b>{pend.label}</b><span>{pend.note}</span></> : <b>—</b>}</td>

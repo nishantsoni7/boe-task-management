@@ -553,6 +553,12 @@ a.stat:hover { background: var(--boe-surface-hover); }
 .lsMeta { display: none; }
 .lsPic { width: 72px; }
 .lsWho { width: 150px; }
+.whoBtn { display: inline-flex; align-items: center; gap: 4px; margin-left: -7px; padding: 4px 6px; border: 1px solid transparent; border-radius: var(--boe-radius-control); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.whoBtn:hover, .whoBtn:focus-visible { border-color: var(--boe-border-strong); background: var(--boe-surface); }
+.whoBtn svg { flex: none; color: var(--boe-text-muted); }
+.whoFor { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.whoFor legend { margin-bottom: 6px; padding: 0; font-size: 12px; font-weight: 600; color: var(--boe-text-strong); }
+@media (max-width: 767px) { .whoFor button, .whoFor select { height: 44px; } }
 .lsStatus { width: 130px; }
 .lsPend { width: 215px; }
 /* rename, duplicate and delete stay on one line */

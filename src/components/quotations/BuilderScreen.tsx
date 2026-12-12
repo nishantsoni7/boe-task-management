@@ -43,6 +43,7 @@ import { RequestCard } from './RequestCard'
 import { DeleteQuotationDialog } from './DeleteQuotationDialog'
 import { RenameQuotationDialog } from './RenameQuotationDialog'
 import { DuplicateQuotationDialog } from './DuplicateQuotationDialog'
+import { ChangeSalesPersonDialog } from './SalesPerson'
 import { useSalesAccess } from '@/hooks/useSalesAccess'
 import { ProductRow } from './ProductLine'
 import { NEW_AREA, useRowActions } from './rowActions'
@@ -111,6 +112,7 @@ export default function BuilderScreen() {
   const [deleting, setDeleting] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
   const [renaming, setRenaming] = useState(false)
+  const [reassigning, setReassigning] = useState(false)
   const { canCreate: canAddLead } = useSalesAccess()
   // Client choices (step 3, 25 Nov 2026): which products have theirs open (the bar opens or closes them all), and the choice being copied.
   const [chOpen, setChOpen] = useState<ReadonlySet<string>>(() => new Set())
@@ -489,6 +491,8 @@ export default function BuilderScreen() {
         onDeleted={() => { dirtyRef.current = false; router.push('/quotations') }} />}
       {duplicating && profile && <DuplicateQuotationDialog supabase={supabase} id={id} userId={profile.id} canAssign={isDesk} canAddLead={canAddLead}
         onClose={() => setDuplicating(false)} onMade={newId => { setDuplicating(false); router.push(`/quotations/${newId}`) }} />}
+      {reassigning && profile && <ChangeSalesPersonDialog supabase={supabase} id={id} quoteNo={base.quote_no} ownerId={base.owner_id} ownerName={base.owner_name} userId={profile.id}
+        onClose={() => setReassigning(false)} onChanged={() => { setReassigning(false); setMsg({ tone: 'ok', text: 'The sales person is changed.' }) }} />}
       {/* the stamp goes with the rename and the new one comes back, so unsaved changes on screen still save after it */}
       {renaming && <RenameQuotationDialog supabase={supabase} id={id} quoteNo={base.quote_no} name={base.quote_name ?? null} expectedUpdatedAt={base.updated_at}
         onClose={() => setRenaming(false)}
@@ -511,6 +515,7 @@ export default function BuilderScreen() {
           canDelete={delQ.data?.may === true} onDelete={() => setDeleting(true)}
           onDuplicate={access.create || access.admin ? () => setDuplicating(true) : undefined}
           onRename={() => setRenaming(true)}
+          onSalesPerson={isDesk ? () => setReassigning(true) : undefined}
           onChanged={() => { quoteQ.refetch() }} />
       </div>
 
