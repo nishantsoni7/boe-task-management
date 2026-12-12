@@ -1531,6 +1531,8 @@ describe('the applied migrations are frozen', () => {
       '20271014000000_quotation_my_list_holder_only.sql',
       // Quotations: every quotation its own name, never twice on one lead (one unique index, four functions restated). APPLIED to production 12 Dec 2026.
       '20271015000000_quotation_name_unique_per_lead.sql',
+      // Quotations list grouped by lead: quotation_list restated to also return lead_id (one function). NOT YET APPLIED.
+      '20271016000000_quotation_list_lead.sql',
     ])
   })
 
@@ -2226,6 +2228,8 @@ describe('the applied migrations are frozen', () => {
       '20271014000000_quotation_my_list_holder_only.sql',
       // Quotation names unique on a lead: one unique index, four functions restated. APPLIED to production 12 Dec 2026.
       '20271015000000_quotation_name_unique_per_lead.sql',
+      // Quotations list grouped by lead: quotation_list restated to also return lead_id (one function). NOT YET APPLIED.
+      '20271016000000_quotation_list_lead.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

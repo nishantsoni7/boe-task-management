@@ -2123,4 +2123,18 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   ok('a quotation with no name cannot go to a senior; the Requests list carries the name')
 }
 
+// ── 20271016000000: the list says which lead each quotation belongs to ──
+{
+  const L1 = '00000000-0000-0000-0000-0000000001a1'
+  const id = await rpc(U.sales, 'quotation_start', L1, {})
+  const find = async () => (await rpc(U.sales, 'quotation_list', 'mine')).find(r => r.id === id)
+  assert.equal((await find()).lead_id, undefined, 'before')
+  await db.exec(mig('20271016000000_quotation_list_lead.sql'))
+  await db.exec(mig('20271016000000_quotation_list_lead.sql'))
+  assert.equal((await find()).lead_id, L1)
+  assert.equal((await find()).may_edit, true)
+  await fails(null, `select public.quotation_list('mine')`, [], /permission denied/, 'anon')
+  ok('each row of the list carries its lead')
+}
+
 console.log(`all ${checks} checks passed`)

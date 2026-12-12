@@ -103,10 +103,9 @@ describe('the top panel\'s Delete item (in the ⋯ menu)', () => {
 
 describe('where the Delete is wired', () => {
   const read = (p: string) => readFileSync(p, 'utf8').replace(/\r/g, '')
-  test('the list shows a bin only on a row the database marked may_delete, and the click does not open the row', () => {
+  test('the list offers Delete only on a row the database marked may_delete, from the ⋯ menu', () => {
     const list = read('src/components/quotations/ListScreen.tsx')
-    assert.match(list, /\{r\.may_delete && \(\s*<button[^>]*aria-label=\{`Delete \$\{r\.quote_no\}`\}/)
-    assert.match(list, /onClick=\{e => \{ e\.stopPropagation\(\); onDelete\(\) \}\}/)
+    assert.match(list, /if \(r\.may_delete\) actions\.push\(\{ key: 'delete', label: 'Delete…', danger: true \}\)/)
     assert.match(list, /<DeleteQuotationDialog supabase=\{supabase\} target=\{toDelete\}/)
   })
   test('the page asks quotation_delete_check, leaves for the list after a delete, and clears its unsaved-edits guard first', () => {
