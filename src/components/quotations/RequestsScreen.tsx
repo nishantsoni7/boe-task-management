@@ -45,7 +45,7 @@ export default function RequestsScreen() {
   const list = useQuery({ queryKey: askKeys.list, queryFn: () => fetchRequests(supabase), enabled: accessLoaded, staleTime: 20_000 })
   const rows = useMemo(() => list.data ?? [], [list.data])
   const needle = q.trim().toLowerCase()
-  const match = (r: RequestRow) => !needle || [r.quote_no, r.client_name, r.project_name, r.from_name, r.to_name, r.note].some(v => (v ?? '').toLowerCase().includes(needle))
+  const match = (r: RequestRow) => !needle || [r.quote_no, r.quote_name, r.client_name, r.project_name, r.from_name, r.to_name, r.note].some(v => (v ?? '').toLowerCase().includes(needle))
   const waiting = useMemo(() => rows.filter(r => r.status === 'pending').filter(match), [rows, needle]) // eslint-disable-line react-hooks/exhaustive-deps
   const done = useMemo(() => rows.filter(r => r.status !== 'pending').filter(match), [rows, needle]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -77,7 +77,7 @@ export default function RequestsScreen() {
           <div className={s.toolbar}>
             <label className={s.search} style={{ position: 'relative' }}>
               <Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--boe-text-muted)' }} aria-hidden />
-              <input className={s.input} style={{ paddingLeft: 32 }} placeholder="Search client, number, person, note" value={q} onChange={e => setQ(e.target.value)} aria-label="Search requests" />
+              <input className={s.input} style={{ paddingLeft: 32 }} placeholder="Search lead, quotation, person, note" value={q} onChange={e => setQ(e.target.value)} aria-label="Search requests" />
             </label>
           </div>
 
@@ -95,7 +95,7 @@ export default function RequestsScreen() {
               {visible.length > 0 && (
                 <div className={s.tableWrap}>
                   <table className={s.table}>
-                    <thead><tr><th>Quotation</th><th className={s.desktopOnly}>From</th><th className={s.desktopOnly}>Sent to</th><th>Needs</th><th className={s.right}>Before GST</th><th>{tab === 'waiting' ? 'Waiting' : 'Completed'}</th></tr></thead>
+                    <thead><tr><th>Lead</th><th className={s.desktopOnly}>Quotation</th><th className={s.desktopOnly}>From</th><th className={s.desktopOnly}>Sent to</th><th>Needs</th><th className={s.right}>Before GST</th><th>{tab === 'waiting' ? 'Waiting' : 'Completed'}</th></tr></thead>
                     <tbody>{visible.map(r => {
                       const wait = r.status === 'pending' ? quotationWait(r.created_at, now) : null
                       const mine = r.to_id === userId && r.status === 'pending'
@@ -103,9 +103,15 @@ export default function RequestsScreen() {
                         <tr key={r.id} onClick={() => open(r)} onKeyDown={e => { if (e.key === 'Enter') open(r) }} tabIndex={0}
                           className={opening === r.quotation_id ? s.rowOpening : undefined} aria-busy={opening === r.quotation_id || undefined}>
                           <td>
-                            <div className={s.name}>{r.project_name || r.client_name}{opening === r.quotation_id ? <span className={s.chip} style={{ marginLeft: 8 }} role="status">Opening…</span> : mine && <span className={s.chip} style={{ marginLeft: 8 }}>Waiting for you</span>}</div>
-                            <div className={`${s.sub} ${s.num}`}>{r.quote_no}{r.lead_no ? ` · Lead ${r.lead_no}` : ''}{r.project_name ? ` · ${r.client_name}` : ''}</div>
+                            <div className={s.name}>{r.client_name}{opening === r.quotation_id ? <span className={s.chip} style={{ marginLeft: 8 }} role="status">Opening…</span> : mine && <span className={s.chip} style={{ marginLeft: 8 }}>Waiting for you</span>}</div>
+                            <div className={`${s.sub} ${s.num}`}>{[r.lead_no && r.client_name !== `Lead ${r.lead_no}` ? `Lead ${r.lead_no}` : '', r.project_name && r.project_name !== r.client_name ? r.project_name : ''].filter(Boolean).join(' · ')}</div>
+                            <div className={`${s.sub} ${s.mobileOnly}`}>{r.quote_name ?? 'No name yet'} · <span style={{ whiteSpace: 'nowrap' }}>{r.quote_no}</span></div>
                             <div className={`${s.sub} ${s.mobileOnly}`}>{r.from_name} → {r.to_name}</div>
+                            {r.note && <div className={`${s.sub} ${s.mobileOnly}`}>“{r.note}”</div>}
+                          </td>
+                          <td className={s.desktopOnly}>
+                            <div className={r.quote_name ? s.name : `${s.small} ${s.muted}`}>{r.quote_name ?? 'No name yet'}</div>
+                            <div className={`${s.sub} ${s.num}`}>{r.quote_no}</div>
                             {r.note && <div className={s.sub}>“{r.note}”</div>}
                           </td>
                           <td className={`${s.desktopOnly} ${s.small}`}>{r.from_name}</td>

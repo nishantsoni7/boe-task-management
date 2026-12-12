@@ -2,7 +2,7 @@
 
 import { useModuleShown } from '@/lib/moduleShown'
 import { PriceQueue } from './PricingDesk'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, Copy, FileText, FileUp, ImageIcon, Pencil, Plus, Search, Trash2, User } from 'lucide-react'
@@ -50,6 +50,8 @@ export default function ListScreen() {
   // (a pasted message, Excel, PDF, photo). New quotation offers the same reading first (6 Dec 2026), "Start empty" beside it.
   const [flow, setFlow] = useState<'file' | null>(null)
   const [picked, setPicked] = useState<StartChoice | null>(null)
+  /** The draft the file flow has already started, so trying again does not start a second one. */
+  const started = useRef<string | null>(null)
   // The row whose bin was pressed (only rows the database marked may_delete have one).
   const [toDelete, setToDelete] = useState<ListRow | null>(null)
   const [toCopy, setToCopy] = useState<string | null>(null)
@@ -78,7 +80,7 @@ export default function ListScreen() {
   // The desk (edit + see all) and Admin may put a quotation on a salesperson's page, e.g. an Excel quotation they were sent.
   const canAssign = mayAssign(access)
   const begin = async (c: StartChoice) => {
-    const id = await startQuotation(supabase, c.lead.id, { ownerId: c.ownerId })
+    const id = await startQuotation(supabase, c.lead.id, { name: c.name, ownerId: c.ownerId })
     await qc.invalidateQueries({ queryKey: ['quotations', 'list'] })
     router.push(`/quotations/${id}`)
   }
@@ -135,7 +137,7 @@ export default function ListScreen() {
             {visible.length > 0 && (
               <div className={s.tableWrap}>
                 <table className={`${s.table} ${s.lsTable}`}>
-                  <thead><tr><th aria-label="Picture" /><th>Client Details</th><th className={s.lsWho}>Sales person</th><th className={s.right}>Before GST</th><th className={s.lsStatus}>Status</th><th className={s.lsPend}>Pending from</th><th className={s.lsAct}>Last activity</th><th aria-label="Rename, duplicate and delete" /></tr></thead>
+                  <thead><tr><th aria-label="Picture" /><th>Lead</th><th className={s.lsQuote}>Quotation</th><th className={s.lsWho}>Sales person</th><th className={s.right}>Before GST</th><th className={s.lsStatus}>Status</th><th className={s.lsPend}>Pending from</th><th className={s.lsAct}>Last activity</th><th aria-label="Rename, duplicate and delete" /></tr></thead>
                   <tbody>{visible.map(r => <Row key={r.id} r={r} now={now} opening={opening === r.id} url={p => pictureUrl(supabase, p)} onOpen={() => openQuotation(r.id)} onDelete={() => setToDelete(r)} onDuplicate={access.create || access.admin ? () => setToCopy(r.id) : undefined} onRename={r.may_edit ? () => setToRename(r) : undefined} onSalesPerson={canAssign ? () => setToReassign(r) : undefined} />)}</tbody>
                 </table>
               </div>
@@ -160,10 +162,11 @@ export default function ListScreen() {
           onClose={() => setFlow(null)} onPick={async c => { setPicked(c) }} />
       )}
       {flow === 'file' && profile && picked && (
-        <ImportDialog supabase={supabase} userId={profile.id} areas={[]} start lead={{ name: leadName(picked.lead) }} onClose={() => { setPicked(null); setFlow(null) }}
+        <ImportDialog supabase={supabase} userId={profile.id} areas={[]} start lead={{ name: leadName(picked.lead) }} onClose={() => { started.current = null; setPicked(null); setFlow(null) }}
           onAdd={async (areas, lines, info) => {
             // The quotation from the lead (the client's details are the lead's), then its rooms and products in one save; the builder opens on it.
-            const id = await startQuotation(supabase, picked.lead.id, { ownerId: picked.ownerId, source: 'Client file' })
+            // A retry after a failed save goes on with the draft already started: its name is taken on this lead.
+            const id = (started.current ??= await startQuotation(supabase, picked.lead.id, { name: picked.name, ownerId: picked.ownerId, source: 'Client file' }))
             const q = await fetchQuotation(supabase, id)
             const header = {
               ...q.header, project_name: info.project_name.trim() || q.header.project_name, supply_state: info.supply_state || q.header.supply_state,
@@ -173,6 +176,7 @@ export default function ListScreen() {
             // A quotation that already went out as Excel: record it as Sent (the date of the first send is today; the owner can reopen it).
             if (picked.alreadySent) await setStatus(supabase, id, 'sent', 'Added from a quotation already sent to the client')
             await qc.invalidateQueries({ queryKey: ['quotations', 'list'] })
+            started.current = null
             router.push(`/quotations/${id}`)
           }} />
       )}
@@ -180,25 +184,33 @@ export default function ListScreen() {
   )
 }
 
-// Columns (owner, 23 Nov 2026): Client Details (the client, then the project, number and lines), Sales person, Before GST, Status, Pending from,
+// Columns (owner, 23 Nov and 12 Dec 2026): Lead (the client, then the project), Quotation (its own name, number and lines), Sales person, Before GST, Status, Pending from,
 // Last activity. On a phone each row is a card: the status, the wait and the sales person sit under the client (`lsMeta`) and the cells
 // that carry them on a desktop are hidden; `lsMeta` is hidden on a desktop.
 export function Row({ r, now, opening, url, onOpen, onDelete, onDuplicate, onRename, onSalesPerson }: { r: ListRow; now: number; opening: boolean; url: (p: string) => string; onOpen: () => void; onDelete: () => void; onDuplicate?: () => void; onRename?: () => void; onSalesPerson?: () => void }) {
   const day = (iso: string) => formatDateIN(istDateOf(iso))
   const pend = pendingFrom(r, now)
   const band = pend ? s[`pend_${pend.band}`] : s.pend_none
-  const project = r.project_name && r.project_name !== r.client_name ? `${r.project_name} · ` : ''
+  const project = r.project_name && r.project_name !== r.client_name ? r.project_name : ''
   return (
     <tr onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen() }} tabIndex={0} className={opening ? s.rowOpening : undefined} aria-busy={opening || undefined}>
       <td className={s.lsPic}>{r.first_image ? <Pic className={s.thumb} src={url(r.first_image)} alt="" lazy /> : <span className={s.thumbEmpty}><ImageIcon size={16} aria-hidden /></span>}</td>
       <td className={s.lsName}>
-        <div className={s.name}>{r.client_name}{r.quote_name && <span className={s.qName}> · {r.quote_name}</span>}{opening && <span className={s.chip} style={{ marginLeft: 8 }} role="status">Opening…</span>}</div>
-        <div className={`${s.sub} ${s.num}`}>{project}{r.quote_no} · {Number(r.line_count)} lines</div>
+        <div className={s.name}>{r.client_name}{opening && <span className={s.chip} style={{ marginLeft: 8 }} role="status">Opening…</span>}</div>
+        {project && <div className={s.sub}>{project}</div>}
+        <div className={s.lsQuote2}>{r.quote_name ?? 'No name yet'} <span className={`${s.sub} ${s.num}`}>{r.quote_no} · {Number(r.line_count)} lines</span></div>
         <div className={s.lsMeta}>
           <StatusPill status={r.status} />
           {pend && <span className={`${s.lsPm} ${band}`}><b>{pend.label}</b> pending</span>}
           <span className={s.lsWho2}><User size={14} aria-hidden /> {r.owner_name ?? '—'}</span>
         </div>
+      </td>
+      <td className={s.lsQuote}>
+        {r.quote_name ? <div className={s.name}>{r.quote_name}</div> : onRename ? (
+          <button type="button" className={`${s.whoBtn} ${s.muted}`} aria-label={`Add a name to ${r.quote_no}`}
+            onClick={e => { e.stopPropagation(); onRename() }} onKeyDown={e => e.stopPropagation()}><Pencil size={13} aria-hidden /> Add name</button>
+        ) : <div className={`${s.small} ${s.muted}`}>No name yet</div>}
+        <div className={`${s.sub} ${s.num}`}>{r.quote_no} · {Number(r.line_count)} lines</div>
       </td>
       <td className={s.lsWho}>{onSalesPerson ? (
         <button type="button" className={s.whoBtn} aria-label={`Change the sales person of ${r.quote_no}`} title="Change sales person"

@@ -8,11 +8,11 @@
 // measured to fit without scrolling, so this lives on the right, where the activity scrolls.
 
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { FileCheck2, FileText, Plus } from 'lucide-react'
 import { AppLink as Link } from '@/components/ui/AppLink'
-import { errorText, fetchAccess, fetchLeadQuotations, fetchQuotation, leadQuotationsKey, mayAssign, newQuotationHref, quotationKeys, startQuotation, STATUS_LABEL, type LeadQuotation, type LeadQuotations } from '@/lib/quotations/api'
+import { errorText, fetchLeadQuotations, fetchQuotation, leadQuotationsKey, newQuotationHref, STATUS_LABEL, type LeadQuotation, type LeadQuotations } from '@/lib/quotations/api'
 import { draftDetailHref } from '@/lib/orders/draftsView'
 import { OrderTrail } from '@/components/quotations/OrderTrail'
 import { fetchTrails } from '@/lib/quotations/trail'
@@ -83,9 +83,7 @@ function PiAction({ x, lead, work, onErr }: { x: LeadQuotation; lead: WorkLead; 
 // Its own component so that only a lead that really shows the band needs the router.
 function Band({ lead, work, data, mayMake }: { lead: WorkLead; work: LeadWork; data: LeadQuotations; mayMake: boolean }) {
   const router = useRouter()
-  const qc = useQueryClient()
   const [more, setMore] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [first, ...rest] = data.quotations
   // Where the confirmed quotation's PI stands (20271002000000). Asked only when a quotation is Confirmed, the one status that has a PI,
@@ -94,22 +92,6 @@ function Band({ lead, work, data, mayMake }: { lead: WorkLead; work: LeadWork; d
     queryKey: [SALES_KEY, 'trail', lead.id], queryFn: () => fetchTrails(work.supabase, [lead.id], []),
     enabled: data.quotations.some(x => x.status === 'confirmed'), retry: false, staleTime: 60_000,
   })
-
-  async function make() {
-    setBusy(true); setErr('')
-    try {
-      // An administrator or the pricing desk must say who it is for first: the New quotation window asks, with this lead chosen (12 Dec 2026).
-      const access = await qc.fetchQuery({ queryKey: quotationKeys.access, queryFn: () => fetchAccess(work.supabase), staleTime: 300_000 })
-      if (mayAssign(access)) return router.push(newQuotationHref(lead.id))
-      // The database copies the lead's name, phone, city, venue and requirement into the quotation and links it in one step (20270814000000).
-      const id = await startQuotation(work.supabase, lead.id)
-      void qc.invalidateQueries({ queryKey: leadQuotationsKey(lead.id) })
-      router.push(`/quotations/${id}`)
-    } catch (e) {
-      setErr(errorText(e))
-      setBusy(false)
-    }
-  }
 
   return (
     <section className={s.qBand} aria-label="Quotations">
@@ -124,8 +106,9 @@ function Band({ lead, work, data, mayMake }: { lead: WorkLead; work: LeadWork; d
           <span className={s.qActs}>
             {first && <PiAction x={first} lead={lead} work={work} onErr={setErr} />}
             {mayMake && (
-              <button type="button" className={s.qMake} disabled={busy} onClick={() => void make()}>
-                <Plus aria-hidden="true" />{busy ? 'Making…' : 'Make quotation'}
+              // The New quotation window, with this lead chosen: it asks the quotation's name, and who it is for.
+              <button type="button" className={s.qMake} onClick={() => router.push(newQuotationHref(lead.id))}>
+                <Plus aria-hidden="true" />Make quotation
               </button>
             )}
           </span>

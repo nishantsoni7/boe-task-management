@@ -44,6 +44,7 @@ describe('Duplicate, same lead', () => {
   const dup = (sb: ReturnType<typeof fake>, canAssign: boolean) => ui(createElement(DuplicateQuotationDialog, {
     supabase: sb.client as never, id: 'q1', userId: 'u-me', canAssign, canAddLead: false, onClose: () => {}, onMade: () => {} }))
   const start = (sb: ReturnType<typeof fake>) => sb.calls.find(c => c.fn === 'quotation_start')
+  const name = (u: ReturnType<typeof dup>) => u.type(u.one<HTMLInputElement>('input[placeholder="e.g. Teak, no fabric"]'), 'Budget option')
 
   test('the desk must say who the copy is for, and it goes to that sales person', async () => {
     const sb = fake(); const u = dup(sb, true); await ready(u)
@@ -51,12 +52,16 @@ describe('Duplicate, same lead', () => {
     assert.equal(u.button(/^Same lead/).disabled, true)
     u.click(u.button('A sales person')); await ready(u)
     choose(u.one<HTMLSelectElement>('select'), 'u-saksham')
+    assert.equal(u.button(/^Same lead/).disabled, true, 'the copy has no name yet')
+    name(u); await ready(u)
     u.click(u.button(/^Same lead/)); await ready(u)
     assert.equal((start(sb)!.args.p_data as { owner_id?: string }).owner_id, 'u-saksham')
+    assert.equal((start(sb)!.args.p_data as { quote_name?: string }).quote_name, 'Budget option')
   })
   test('a sales person is not asked: the copy is theirs', async () => {
     const sb = fake(); const u = dup(sb, false); await ready(u)
     assert.ok(!/Who is this quotation for/.test(u.text()))
+    name(u); await ready(u)
     u.click(u.button(/^Same lead/)); await ready(u)
     assert.ok(!('owner_id' in (start(sb)!.args.p_data as object)))
   })

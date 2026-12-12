@@ -12,7 +12,7 @@ import { AlertTriangle, Check, FileCheck2, FileText, Loader2, Plus, X } from 'lu
 import { formatINR } from '@/lib/currency'
 import { draftDetailHref, draftMadeHref } from '@/lib/orders/draftsView'
 import {
-  errorText, fetchAccess, fetchLeadQuotations, fetchQuotation, leadQuotationsKey, mayAssign, newQuotationHref, quotationKeys, startQuotation, STATUS_LABEL,
+  errorText, fetchLeadQuotations, fetchQuotation, leadQuotationsKey, newQuotationHref, STATUS_LABEL,
   type LeadQuotation, type QuotationStatus,
 } from '@/lib/quotations/api'
 import { moveLead, SalesRequestError, type WorkLead } from '@/lib/salesLeads/api'
@@ -222,18 +222,6 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
 
   const leave = (href: string) => { router.push(href); onClose() }
 
-  async function makeQuotation() {
-    setRunning('Making…'); setError('')
-    try {
-      // An administrator or the pricing desk must say who it is for first (12 Dec 2026): the New quotation window asks.
-      const access = await qc.fetchQuery({ queryKey: quotationKeys.access, queryFn: () => fetchAccess(supabase), staleTime: 300_000 })
-      if (mayAssign(access)) return leave(newQuotationHref(lead.id))
-      const id = await startQuotation(supabase, lead.id)
-      void qc.invalidateQueries({ queryKey: leadQuotationsKey(lead.id) })
-      leave(`/quotations/${id}`)
-    } catch (e) { setError(errorText(e)); setRunning(null) }
-  }
-
   async function go() {
     if (!x || busy.current) return
     if (moved && piId) return leave(draftDetailHref(piId))
@@ -295,7 +283,7 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
     <ConvertDialog
       lead={lead} quotes={quotes} picked={x?.id ?? null} checks={view?.checks ?? null} hasPi={!!piId} done={moved && !!piId}
       closedOnly={all.length > 0} blank={blank} mayMakeQuotation={mayMakeQuotation && !!list.data?.may_create} running={running} steps={steps} error={error}
-      onPick={id => { if (!made) { setChosen(id); setError('') } }} onClose={onClose} onGo={() => void go()} onMakeQuotation={() => void makeQuotation()}
+      onPick={id => { if (!made) { setChosen(id); setError('') } }} onClose={onClose} onGo={() => void go()} onMakeQuotation={() => leave(newQuotationHref(lead.id))}
       onOpenQuotation={x && view?.fixable ? () => leave(`/quotations/${x.id}`) : null}
     />
   )

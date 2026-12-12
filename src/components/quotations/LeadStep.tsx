@@ -9,6 +9,7 @@
 //
 // No lead yet (owner, 9 Dec 2026)? "New lead" adds it in this same window (NewLeadInline.tsx) and goes straight on with it. Coming back
 // from Sales' full Add lead, `initialLeadId` arrives already chosen.
+// Every quotation is named here (owner, 12 Dec 2026), differently from the others on the lead.
 
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -20,15 +21,16 @@ import { formatPhone } from '@/lib/exhibitionLeads/phone'
 import { useDialogFocus } from '@/components/salesLeads/useDialogFocus'
 import { NewLeadInline } from './NewLeadInline'
 import { WhoFor } from './SalesPerson'
+import { QuoteNameField, useQuoteName } from './RenameQuotationDialog'
 import s from './quotations.module.css'
 
 type Supabase = ReturnType<typeof createClient>
 
-export type StartChoice = { lead: SalesLead; ownerId: string | null; alreadySent: boolean }
+export type StartChoice = { lead: SalesLead; name: string; ownerId: string | null; alreadySent: boolean }
 
 export const leadName = (l: Pick<SalesLead, 'name' | 'lead_no'>) => l.name?.trim() || `Lead ${l.lead_no}`
 
-export function LeadStep({ supabase, userId, canAssign, canAddLead, initialLeadId, initialOwner, title, action, askSent, hint, alt, onClose, onPick }: {
+export function LeadStep({ supabase, userId, canAssign, canAddLead, initialLeadId, initialOwner, initialName, title, action, askSent, hint, alt, onClose, onPick }: {
   supabase: Supabase; userId: string
   /** An administrator or the pricing desk: may put the quotation on a salesperson's page. */
   canAssign: boolean
@@ -38,6 +40,8 @@ export function LeadStep({ supabase, userId, canAssign, canAddLead, initialLeadI
   initialLeadId?: string | null
   /** "Who is this quotation for?" already answered (the Duplicate window). */
   initialOwner?: string
+  /** A name already typed (the Duplicate window). */
+  initialName?: string
   title: string
   /** The primary button. */
   action: string
@@ -72,12 +76,15 @@ export function LeadStep({ supabase, userId, canAssign, canAddLead, initialLeadI
   })
   const lead = chosen === undefined ? (pre.data?.lead ?? null) : chosen
   const unanswered = canAssign && !owner
+  const qname = useQuoteName(supabase, lead?.id ?? null, initialName)
+  const notReady = !lead || unanswered || !qname.ok
 
   const go = async (pick: (c: StartChoice) => Promise<void>) => {
     if (!lead) { setErr('Choose the lead first.'); return }
     if (unanswered) { setErr('Say who this quotation is for.'); return }
+    if (!qname.ok) { setErr(qname.taken ? 'This lead already has a quotation with that name.' : 'Give this quotation a name.'); return }
     setBusy(true); setErr('')
-    try { await pick({ lead, ownerId: canAssign && owner !== userId ? owner : null, alreadySent: !!askSent && sent }) }
+    try { await pick({ lead, name: qname.name.trim(), ownerId: canAssign && owner !== userId ? owner : null, alreadySent: !!askSent && sent }) }
     catch (x) { setErr(errorText(x)); setBusy(false) }
   }
   // Enter inside the New lead fields must not start the quotation.
@@ -146,6 +153,7 @@ export function LeadStep({ supabase, userId, canAssign, canAddLead, initialLeadI
                 <p className={`${s.small} ${s.muted}`} style={{ margin: 0 }}>These are copied into the quotation. You can still correct them in the builder.</p>
               </div>
               {canAssign && <WhoFor supabase={supabase} userId={userId} holderId={lead.assigned_to} value={owner} disabled={busy} onChange={id => { setOwner(id); setErr('') }} />}
+              <QuoteNameField field={qname} disabled={busy} autoFocus={!canAssign} />
               {askSent && (
                 <label className={s.row} style={{ gap: 8 }}><input type="checkbox" checked={sent} onChange={e => setSent(e.target.checked)} disabled={busy} /><span>Already sent to the client</span></label>
               )}
@@ -155,8 +163,8 @@ export function LeadStep({ supabase, userId, canAssign, canAddLead, initialLeadI
         </div>
         <div className={s.cardHead} style={{ borderTop: '1px solid var(--boe-border)', borderBottom: 0, justifyContent: 'flex-end' }}>
           <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Cancel</button>
-          {alt && !adding && <button type="button" className={s.btn} disabled={busy || !lead || unanswered} onClick={() => void go(alt.onPick)}>{alt.label}</button>}
-          {!adding && <button type="submit" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || !lead || unanswered}>{busy ? 'Starting…' : action}</button>}
+          {alt && !adding && <button type="button" className={s.btn} disabled={busy || notReady} onClick={() => void go(alt.onPick)}>{alt.label}</button>}
+          {!adding && <button type="submit" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || notReady}>{busy ? 'Starting…' : action}</button>}
         </div>
       </form>
     </div>
