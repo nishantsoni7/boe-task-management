@@ -2060,4 +2060,27 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   ok('refused: a sales person, a viewer, nobody, signed out, a person who cannot own quotations, a quotation that does not exist')
 }
 
+// ── 20271014000000: "My quotations" is the sales person's own list (owner, 12 Dec 2026) ──
+{
+  const L1 = '00000000-0000-0000-0000-0000000001a1'
+  const id = await rpc(U.admin, 'quotation_start', L1, { owner_id: U.sales2 })
+  const list = (uid, scope = 'mine') => rpc(uid, 'quotation_list', scope)
+  const has = async (uid, scope) => (await list(uid, scope)).some(x => x.id === id)
+  const open = async uid => (await list(uid)).filter(x => ['draft', 'sent', 'negotiating'].includes(x.status)).length
+  const card = uid => as(uid, 'select public.quotation_cards($1::date, $2::date, null) as r', ['2020-01-01', '2099-12-31']).then(r => r.rows[0].r.me.open_count)
+  assert.equal(await has(U.admin), true, 'before: the maker lists a quotation made for someone else')
+  const before = await card(U.admin)
+
+  await db.exec(mig('20271014000000_quotation_my_list_holder_only.sql'))
+  await db.exec(mig('20271014000000_quotation_my_list_holder_only.sql'))
+  assert.equal(await has(U.admin), false)
+  assert.equal(await has(U.sales2), true)
+  assert.equal(await has(U.admin, 'all'), true)
+  await rpc(U.admin, 'quotation_get', id)
+  assert.equal(await card(U.admin), await open(U.admin))
+  assert.ok(await card(U.admin) < before)
+  assert.equal(await card(U.sales2), await open(U.sales2))
+  ok('My and the Open card count only what the person is the sales person of; the maker still opens it and finds it under All')
+}
+
 console.log(`all ${checks} checks passed`)
