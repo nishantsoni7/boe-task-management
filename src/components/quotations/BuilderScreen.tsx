@@ -44,6 +44,8 @@ import { DeleteQuotationDialog } from './DeleteQuotationDialog'
 import { RenameQuotationDialog } from './RenameQuotationDialog'
 import { DuplicateQuotationDialog } from './DuplicateQuotationDialog'
 import { ChangeSalesPersonDialog } from './SalesPerson'
+import { SavingCover } from './SavingCover'
+import { SAVE_LIMIT_MS, slowSaveNote, withLimit } from '@/lib/quotations/saveGuard'
 import { useSalesAccess } from '@/hooks/useSalesAccess'
 import { ProductRow } from './ProductLine'
 import { NEW_AREA, useRowActions } from './rowActions'
@@ -300,13 +302,22 @@ export default function BuilderScreen() {
     try {
       const costed = costingSums(areas, lines)
       const header = costed.any ? { ...h, fabric_amount: costed.fabric, packing_amount: costed.packing } : h
-      const r = await saveQuotation(supabase, base.id, saveDoc({ ...header, lead_time_weeks: effectiveLeadTime(h, areas) }, areas, lines, base.updated_at))
+      const doc = saveDoc({ ...header, lead_time_weeks: effectiveLeadTime(h, areas) }, areas, lines, base.updated_at)
+      const started = performance.now()
+      let sent = started
+      const r = await withLimit(SAVE_LIMIT_MS, async signal => {
+        await supabase.auth.getSession() // the sign-in read every request waits for, timed on its own
+        sent = performance.now()
+        return saveQuotation(supabase, base.id, doc, signal)
+      })
+      const slow = slowSaveNote(started, sent, performance.now())
       setBase(b => (b ? { ...b, updated_at: r.updated_at } : b))
       // Typed while the save was on its way: that is still unsaved (it used to be marked saved and then replaced by the server's copy),
       // and its kept copy is written again, over this save.
       const now = latest.current
       if (now.h === h && now.areas === areas && now.lines === lines) { setDirty(false); dirtyRef.current = false; if (dKey) clearDraft(dKey) } else kept.current = null
       setMsg(null) // the header's "✓ Saved" says it; a message left from before is cleared
+      if (slow) setMsg({ tone: 'warn', text: slow })
       qc.invalidateQueries({ queryKey: ['quotations', 'list'] })
       quoteQ.refetch()
     } catch (e) {
@@ -692,6 +703,7 @@ export default function BuilderScreen() {
       {viewing && viewerAt >= 0 && (
         <PictureViewer items={viewerItems} index={viewerAt} url={picSrc} onIndex={i => setViewing(viewerItems[i]?.key ?? null)} onClose={() => setViewing(null)} />
       )}
+      {saving && <SavingCover />}
     </div>
   )
   return layout(base.quote_name ? `${base.quote_no} · ${base.quote_name}` : base.quote_no, body, `${h.project_name || h.client_name}${base.owner_name ? ` · ${base.owner_name}` : ''}`, actions)

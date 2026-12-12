@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 228   API routes (`route.ts`): 252
-- Migrations: 557 (first `20260530_create_positions.sql`, latest `20271013000000_quotation_set_owner.sql`)
+- Migrations: 558 (first `20260530_create_positions.sql`, latest `20271014000000_quotation_my_list_holder_only.sql`)
 - Tables ever created: 296 (dropped at some point: 8)   SQL functions: 1179   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -149,7 +149,7 @@
 - `src/lib/pricing` — 37 source, 32 test
 - `src/lib/push` — 3 source, 1 test
 - `src/lib/queryPersist` — 1 source, 1 test
-- `src/lib/quotations` — 36 source, 35 test
+- `src/lib/quotations` — 37 source, 36 test
 - `src/lib/salesLeads` — 17 source, 17 test
 - `src/lib/samples` — 1 source, 1 test
 - `src/lib/scoreboard` — 6 source, 4 test
@@ -522,7 +522,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270912000000_hotel_catalog_range_brief.sql`
 - `20270913000000_hotel_catalog_editions.sql`
 - `20270914000000_quotation_costing_view_metres_rate.sql`
 - `20270915000000_pricing_training_photos.sql`
@@ -552,6 +551,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271011000000_quotation_price_queue_name.sql`
 - `20271012000000_announcement_attachments.sql`
 - `20271013000000_quotation_set_owner.sql`
+- `20271014000000_quotation_my_list_holder_only.sql`
 
 ## All SQL function names
 

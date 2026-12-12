@@ -1527,6 +1527,8 @@ describe('the applied migrations are frozen', () => {
       '20271012000000_announcement_attachments.sql',
       // Quotations: change the sales person of a quotation (one new function, quotation_set_owner). APPLIED to production 12 Dec 2026 about 14:42 IST.
       '20271013000000_quotation_set_owner.sql',
+      // Quotations: My quotations is the sales person's own list (two functions restated). APPLIED to production 12 Dec 2026 about 16:20 IST.
+      '20271014000000_quotation_my_list_holder_only.sql',
     ])
   })
 
@@ -2218,6 +2220,8 @@ describe('the applied migrations are frozen', () => {
       '20271012000000_announcement_attachments.sql',
       // Change a quotation's sales person: one new function. APPLIED to production 12 Dec 2026 about 14:42 IST.
       '20271013000000_quotation_set_owner.sql',
+      // Quotations: My quotations is the sales person's own list (two functions restated). APPLIED to production 12 Dec 2026 about 16:20 IST.
+      '20271014000000_quotation_my_list_holder_only.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

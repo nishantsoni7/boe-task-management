@@ -283,8 +283,11 @@ export function saveDoc(header: Header, areas: QuoteArea[], lines: QuoteLine[], 
   }
 }
 
-export const saveQuotation = (s: Supabase, id: string, doc: ReturnType<typeof saveDoc>) =>
-  call<{ updated_at: string; value_before_gst: number }>(() => s.rpc('quotation_save', { p_id: id, p_doc: doc }))
+export const saveQuotation = (s: Supabase, id: string, doc: ReturnType<typeof saveDoc>, signal?: AbortSignal) =>
+  call<{ updated_at: string; value_before_gst: number }>(() => {
+    const request = s.rpc('quotation_save', { p_id: id, p_doc: doc })
+    return signal ? request.abortSignal(signal) : request
+  })
 
 /** `reason`: one of the lead's eleven Dead reasons (20270813000000), sent only when given; the database part must be applied before the code that sends it. */
 export const setStatus = (s: Supabase, id: string, status: QuotationStatus, note?: string, reason?: string) =>

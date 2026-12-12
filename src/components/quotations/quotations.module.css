@@ -79,6 +79,10 @@ textarea.input { height: auto; min-height: 64px; padding: 8px 10px; line-height:
 /* modal */
 .scrim { position: fixed; inset: 0; background: rgba(48,53,54,.42); z-index: 300; display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px 16px; overflow: auto; }
 .modal { background: var(--boe-surface); border-radius: var(--boe-radius-panel); box-shadow: var(--boe-shadow-dialog); width: 100%; max-width: 620px; }
+/* the cover while a quotation saves (SavingCover.tsx): the backdrop is the whole page */
+.savingCover { margin: auto; border: 0; border-radius: var(--boe-radius-panel); box-shadow: var(--boe-shadow-dialog); background: var(--boe-surface); color: inherit; padding: 20px 34px; font-size: 16px; font-weight: 600; }
+.savingCover p { margin: 0; }
+.savingCover::backdrop { background: rgba(48,53,54,.42); }
 
 /* builder: one column, full width (owner, 13 Nov 2026): client and status on top, products, totals and terms, then the cards */
 
