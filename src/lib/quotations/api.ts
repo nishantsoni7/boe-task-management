@@ -137,6 +137,8 @@ export function classifyError(err: Raw): QuotationError {
   if (/QUOTATION_LEAD_CLOSED/.test(m)) return new QuotationError('invalid', m.replace(/^.*QUOTATION_LEAD_CLOSED:\s*/, ''))
   if (/QUOTATIONS_FORBIDDEN/.test(m) || err.code === '42501') return new QuotationError('forbidden', m.replace(/^.*QUOTATIONS_FORBIDDEN:\s*/, '') || 'You do not have access to this.')
   if (/QUOTATION_NOT_FOUND/.test(m)) return new QuotationError('not_found', 'This quotation does not exist or is not yours to see.')
+  // Two quotations on one lead with one name (the unique index of 20271015000000), whichever function hit it.
+  if (/quotations_lead_name_key/.test(m)) return new QuotationError('invalid', 'This lead already has a quotation with that name. Use a different name.')
   if (/QUOTATION_STALE/.test(m)) return new QuotationError('stale', 'Somebody saved this quotation after you opened it. Reload to see their changes; your edits are still on screen.')
   if (/QUOTATION_LOCKED/.test(m)) return new QuotationError('locked', m.replace(/^.*QUOTATION_LOCKED:\s*/, ''))
   if (/QUOTATION_INVALID/.test(m)) return new QuotationError('invalid', 'Check the quotation: ' + m.replace(/^.*QUOTATION_INVALID:\s*/, ''))
@@ -244,8 +246,8 @@ export async function fetchPublic(s: Supabase, token: string): Promise<PublicQuo
  * Start a quotation FROM a Sales lead (20270814000000): the client's name, phone, e-mail, city, venue and requirement are copied from the lead by
  * the database, nothing is typed. `ownerId` puts it on somebody else's page (an administrator or the pricing desk only).
  */
-export const startQuotation = (s: Supabase, leadId: string, o: { ownerId?: string | null; source?: string } = {}) =>
-  call<string>(() => s.rpc('quotation_start', { p_lead: leadId, p_data: { ...(o.ownerId ? { owner_id: o.ownerId } : {}), ...(o.source ? { source: o.source } : {}) } }))
+export const startQuotation = (s: Supabase, leadId: string, o: { name: string; ownerId?: string | null; source?: string }) =>
+  call<string>(() => s.rpc('quotation_start', { p_lead: leadId, p_data: { quote_name: o.name, ...(o.ownerId ? { owner_id: o.ownerId } : {}), ...(o.source ? { source: o.source } : {}) } }))
 
 /** The people a quotation may be put on (administrator or pricing desk only), the caller first. */
 export type Maker = { id: string; full_name: string | null }
@@ -262,7 +264,7 @@ export const setQuotationOwner = (s: Supabase, id: string, ownerId: string) => c
 export const savePriceNote = (s: Supabase, id: string, note: string | null) =>
   call<string>(() => s.rpc('quotation_price_note_set', { p_id: id, p_note: note }))
 
-/** Names the quotation (20271007000000); '' = no name. With `expectedUpdatedAt` the database refuses it if somebody saved after that stamp. */
+/** Names the quotation (20271007000000); a name cannot be cleared (20271015000000). With `expectedUpdatedAt` the database refuses it if somebody saved after that stamp. */
 export const renameQuotation = (s: Supabase, id: string, name: string, expectedUpdatedAt?: string) =>
   call<{ quote_name: string | null; updated_at: string }>(() => s.rpc('quotation_rename', { p_id: id, p_name: name, ...(expectedUpdatedAt ? { p_expected_updated_at: expectedUpdatedAt } : {}) }))
 
@@ -402,7 +404,7 @@ export type AskRequest = {
   answered_at: string | null; answer_note: string | null; from_id: string; from_name: string | null; to_id: string; to_name: string | null; answered_by_name: string | null
 }
 export type AskState = { open: AskRequest | null; last: AskRequest | null; may_ask: boolean; may_answer: boolean; may_withdraw: boolean }
-export type RequestRow = AskRequest & { quotation_id: string; quote_no: string; client_name: string; project_name: string | null; quotation_status: QuotationStatus; value: number; lead_no: number | null }
+export type RequestRow = AskRequest & { quotation_id: string; quote_no: string; client_name: string; project_name: string | null; quotation_status: QuotationStatus; value: number; lead_no: number | null; quote_name?: string | null }
 export const askKeys = {
   state: (id: string) => ['quotations', 'ask', id] as const,
   list: ['quotations', 'requests'] as const,

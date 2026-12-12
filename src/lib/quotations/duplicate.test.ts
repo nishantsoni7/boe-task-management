@@ -21,15 +21,14 @@ const NEW = (lead: string) => ({
   owner_name: 'Asha', may_edit: true, events: [], areas: [], lines: [],
 })
 
-function fake(lead: string, failSave = false, failRename = false) {
+function fake(lead: string, failSave = false, taken = false) {
   const calls: { fn: string; args: Record<string, unknown> }[] = []
   const client = {
     rpc: async (fn: string, args: Record<string, unknown> = {}) => {
       calls.push({ fn, args })
-      if (fn === 'quotation_start') return { data: 'new', error: null }
+      if (fn === 'quotation_start') return taken ? { data: null, error: { message: 'duplicate key value violates unique constraint "quotations_lead_name_key"' } } : { data: 'new', error: null }
       if (fn === 'quotation_get') return { data: args.p_id === 'src' ? SRC : NEW(lead), error: null }
       if (fn === 'quotation_save') return failSave ? { data: null, error: { message: 'boom' } } : { data: { updated_at: 'x', value_before_gst: 1 }, error: null }
-      if (fn === 'quotation_rename') return failRename ? { data: null, error: { message: 'boom' } } : { data: { quote_name: args.p_name, updated_at: 'y' }, error: null }
       return { data: null, error: { message: `unexpected ${fn}` } }
     },
   }
@@ -43,10 +42,10 @@ describe('Duplicate a quotation', () => {
     const f = fake('lead-a')
     const source = await fetchQuotation(f.client, 'src')
     assert.equal(source.lead_id, 'lead-a')
-    assert.equal(await duplicateQuotation(f.client, source, 'lead-a', null), 'new')
+    assert.equal(await duplicateQuotation(f.client, source, 'lead-a', null, 'Budget option'), 'new')
     const start = f.calls.find(c => c.fn === 'quotation_start')!.args
     assert.equal(start.p_lead, 'lead-a')
-    assert.deepEqual(start.p_data, { source: 'Copy of QT-S-00001' })
+    assert.deepEqual(start.p_data, { quote_name: 'Budget option', source: 'Copy of QT-S-00001' })
     const doc = saved(f.calls)
     assert.equal(f.calls.find(c => c.fn === 'quotation_save')!.args.p_id, 'new')
     assert.equal(doc.expected_updated_at, '2026-12-10T10:00:00Z')
@@ -59,8 +58,8 @@ describe('Duplicate a quotation', () => {
   test('a different lead: the client comes from that lead, the terms from the source', async () => {
     const f = fake('lead-b')
     const source = await fetchQuotation(f.client, 'src')
-    await duplicateQuotation(f.client, source, 'lead-b', 'u9')
-    assert.deepEqual(f.calls.find(c => c.fn === 'quotation_start')!.args.p_data, { owner_id: 'u9', source: 'Copy of QT-S-00001' })
+    await duplicateQuotation(f.client, source, 'lead-b', 'u9', 'Budget option')
+    assert.deepEqual(f.calls.find(c => c.fn === 'quotation_start')!.args.p_data, { quote_name: 'Budget option', owner_id: 'u9', source: 'Copy of QT-S-00001' })
     const h = saved(f.calls).header
     assert.equal(h.client_name, 'Resort B')
     assert.equal(h.contact_phone, '+922')
@@ -75,24 +74,23 @@ describe('Duplicate a quotation', () => {
   test('a failed save names the empty draft left behind', async () => {
     const f = fake('lead-a', true)
     const source = await fetchQuotation(f.client, 'src')
-    await assert.rejects(duplicateQuotation(f.client, source, 'lead-a', null), /QT-S-00002 was started but its products could not be copied/)
+    await assert.rejects(duplicateQuotation(f.client, source, 'lead-a', null, 'Budget option'), /QT-S-00002 was started but its products could not be copied/)
   })
 
-  test('the copy gets the name typed for it, never the source\'s name (20271007000000)', async () => {
+  test('the copy gets the name typed for it, sent with the start: never the source\'s, and the save never carries one', async () => {
     const f = fake('lead-a')
     const source = { ...(await fetchQuotation(f.client, 'src')), quote_name: 'Teak option' }
     await duplicateQuotation(f.client, source, 'lead-a', null, 'Budget option')
-    assert.deepEqual(f.calls.filter(c => c.fn === 'quotation_rename').map(c => c.args), [{ p_id: 'new', p_name: 'Budget option' }])
-    assert.equal('quote_name' in saved(f.calls).header, false, 'the save never carries a name')
-    const g = fake('lead-a')
-    await duplicateQuotation(g.client, source, 'lead-a', null, '   ')
-    assert.equal(g.calls.some(c => c.fn === 'quotation_rename'), false, 'no name typed: no rename, the copy has none')
+    assert.equal((f.calls.find(c => c.fn === 'quotation_start')!.args.p_data as { quote_name: string }).quote_name, 'Budget option')
+    assert.equal('quote_name' in saved(f.calls).header, false)
+    assert.equal(f.calls.some(c => c.fn === 'quotation_rename'), false)
   })
 
-  test('a failed rename says the copy was made and how to name it', async () => {
+  test('a name already on the lead makes no copy at all, and says why', async () => {
     const f = fake('lead-a', false, true)
     const source = await fetchQuotation(f.client, 'src')
-    await assert.rejects(duplicateQuotation(f.client, source, 'lead-a', null, 'Budget option'), /QT-S-00002 was made with all its products, but its name could not be saved.*Rename it from the list/)
+    await assert.rejects(duplicateQuotation(f.client, source, 'lead-a', null, 'Budget option'), /already has a quotation with that name/)
+    assert.equal(f.calls.some(c => c.fn === 'quotation_save'), false)
   })
 
   test('every client field is a real header field and copyHeader takes each from the new lead', () => {

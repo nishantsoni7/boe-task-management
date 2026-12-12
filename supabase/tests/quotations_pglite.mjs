@@ -2083,4 +2083,44 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   ok('My and the Open card count only what the person is the sales person of; the maker still opens it and finds it under All')
 }
 
+// ── 20271015000000: every quotation its own name, never twice on one lead ──
+{
+  const L1 = '00000000-0000-0000-0000-0000000001a1', L2 = '00000000-0000-0000-0000-0000000001a2', DESK = '00000000-0000-0000-0000-0000000000f6'
+  const file = '20271015000000_quotation_name_unique_per_lead.sql'
+  const startNamed = (name, lead = L1, uid = U.sales) => rpc(uid, 'quotation_start', lead, name === undefined ? {} : { quote_name: name })
+  const rename = (id, name, uid = U.sales) => rpc(uid, 'quotation_rename', id, name)
+  const nameOf = async id => (await db.query('select quote_name from public.quotations where id = $1', [id])).rows[0].quote_name
+
+  const a = await startNamed(), b = await startNamed()
+  await rename(a, 'Twin'); await rename(b, 'twin')
+  await assert.rejects(() => db.exec(mig(file)), /already share a name/)
+  await db.exec('rollback')
+  await rename(b, 'Twin without fabric')
+  await db.exec(mig(file))
+  await db.exec(mig(file))
+  ok('the migration refuses to run over two same names on one lead; then it applies, and applies again unchanged')
+
+  const id = await startNamed('  Budget   fabric ')
+  assert.equal(await nameOf(id), 'Budget fabric')
+  const same = /quotations_lead_name_key/
+  await assert.rejects(() => startNamed('BUDGET fabric'), same)
+  await assert.rejects(() => rename(b, 'budget  FABRIC'), same)
+  await assert.rejects(() => startNamed('x'.repeat(81)), /at most 80/)
+  await assert.rejects(() => rename(id, '   '), /give this quotation a name/)
+  await startNamed('Budget fabric', L2, U.sales2)
+  ok('a start saves the name; no second one on that lead, capitals and spaces aside; another lead may use it; a name cannot be cleared')
+
+  const bare = await startNamed()
+  await startNamed()
+  ok('a start with no name is still accepted (screens on the old code), any number of them')
+
+  const send = q => as(U.sales, 'select public.quotation_request_send($1::uuid, $2::uuid, $3, $4)', [q, DESK, 'price', null])
+  await assert.rejects(() => send(bare), /name this quotation first/)
+  await send(id)
+  const asked = (await rpc(U.sales, 'quotation_requests_list')).find(r => r.quotation_id === id)
+  assert.equal(asked.quote_name, 'Budget fabric')
+  await fails(null, 'select public.quotation_requests_list()', [], /permission denied/, 'anon')
+  ok('a quotation with no name cannot go to a senior; the Requests list carries the name')
+}
+
 console.log(`all ${checks} checks passed`)

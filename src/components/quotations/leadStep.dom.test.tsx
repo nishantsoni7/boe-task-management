@@ -45,6 +45,8 @@ function ui(sb: ReturnType<typeof fake>, o: { canAssign?: boolean; askSent?: boo
   return { u: m, picks }
 }
 const ready = async (u: { settle: () => Promise<void> }) => { await u.settle(); await u.settle(); await u.settle() }
+/** Every quotation is named as it is started (12 Dec 2026). */
+const name = (u: ReturnType<typeof ui>['u'], text = 'Budget option') => u.type(u.one<HTMLInputElement>('input[placeholder="e.g. Teak, no fabric"]'), text)
 
 describe('New quotation: choose the lead', () => {
   test('lists the leads the person may see; nothing is typed about the client; Start waits for a lead', async () => {
@@ -59,7 +61,12 @@ describe('New quotation: choose the lead', () => {
     u.click(u.button(/Babylon Resort/)); await u.settle()
     assert.match(u.text(), /Hyderabad/); assert.match(u.text(), /56 rooms, teak/); assert.match(u.text(), /gm@example\.invalid/); assert.match(u.text(), /Mohit Sharma/)
     assert.match(u.text(), /copied into the quotation/)
+    assert.equal(u.button('Start quotation').disabled, true, 'it has no name yet')
+    name(u, '   '); await u.settle()
+    assert.equal(u.button('Start quotation').disabled, true, 'spaces are no name')
+    name(u, '  Teak, no fabric '); await u.settle()
     u.click(u.button('Start quotation')); await ready(u)
+    assert.equal(picks[0].name, 'Teak, no fabric')
     assert.equal(picks.length, 1); assert.equal(picks[0].lead.id, 'lead-1'); assert.equal(picks[0].ownerId, null); assert.equal(picks[0].alreadySent, false)
   })
   test('a lead with no name is offered as "Lead N"; Change lead goes back to the list', async () => {
@@ -85,6 +92,7 @@ describe('New quotation: choose the lead', () => {
     assert.equal(sel.value, ''); assert.match(u.text(), /Mohit Sharma · holds the lead/); assert.ok(![...sel.options].some(o => o.value === 'u-me'), '"Me" is its own button')
     assert.equal(u.button('Start quotation').disabled, true, 'choosing "A sales person" is not yet an answer')
     choose(sel, 'u-mohit')
+    name(u)
     u.click(u.one<HTMLInputElement>('input[type="checkbox"]'))
     u.click(u.button('Start quotation')); await ready(u)
     assert.equal(picks[0].ownerId, 'u-mohit'); assert.equal(picks[0].alreadySent, true)
@@ -92,6 +100,7 @@ describe('New quotation: choose the lead', () => {
   test('the desk answering "Me" starts it on their own page (no owner is sent); changing to a sales person asks which one again', async () => {
     const sb = fake(DESK); const { u, picks } = ui(sb, { canAssign: true }); await ready(u)
     u.click(u.button(/Lead 12407/)); await ready(u)
+    name(u)
     u.click(u.button('Me')); await u.settle()
     assert.equal(u.button('Start quotation').disabled, false)
     u.click(u.button('A sales person')); await u.settle()
@@ -103,8 +112,24 @@ describe('New quotation: choose the lead', () => {
   test('a refusal from the database shows its reason and the button works again', async () => {
     const { u } = ui(fake(), { onPick: async () => { throw new Error('Lead 12406 is marked Dead; reopen the lead on the Lead Board before making a quotation') } }); await ready(u)
     u.click(u.button(/Babylon Resort/)); await u.settle()
+    name(u)
     u.click(u.button('Start quotation')); await ready(u)
     assert.match(u.text(), /marked Dead/); assert.equal(u.button('Start quotation').disabled, false)
+  })
+})
+
+describe('New quotation: its own name (12 Dec 2026)', () => {
+  test('the names already on the lead are shown, and none of them can be used again, capitals and spaces aside', async () => {
+    const sb = fake([], { quotation_for_lead: () => ({ open: true, may_create: true, quotations: [{ id: 'q1', quote_name: 'Teak, no fabric' }, { id: 'q2', quote_name: null }] }) })
+    const { u, picks } = ui(sb); await ready(u)
+    u.click(u.button(/Babylon Resort/)); await ready(u)
+    assert.equal(sb.args.quotation_for_lead.p_lead, 'lead-1')
+    assert.match(u.text(), /Already on this lead: Teak, no fabric\./)
+    name(u, 'TEAK,  no fabric '); await u.settle()
+    assert.match(u.text(), /already has a quotation with that name/); assert.equal(u.button('Start quotation').disabled, true)
+    name(u, 'Teak with fabric'); await u.settle()
+    u.click(u.button('Start quotation')); await ready(u)
+    assert.equal(picks[0].name, 'Teak with fabric')
   })
 })
 
@@ -115,6 +140,7 @@ describe('New quotation reads the client\'s message or file first (6 Dec 2026)',
     assert.match(u.text(), /Has the client sent a message/)
     assert.equal(u.button('Start empty').disabled, true)
     u.click(u.button(/Babylon Resort/)); await u.settle()
+    name(u)
     u.click(u.button('Start empty')); await ready(u)
     assert.equal(alts.length, 1); assert.equal(alts[0].lead.id, 'lead-1'); assert.equal(picks.length, 0)
   })
@@ -135,7 +161,7 @@ describe('the old typed-in start is gone', () => {
     const api = readFileSync('src/lib/quotations/api.ts', 'utf8')
     assert.ok(!/rpc\('quotation_create'/.test(api)); assert.match(api, /rpc\('quotation_start'/)
     const popup = readFileSync('src/components/salesLeads/LeadQuotes.tsx', 'utf8')
-    assert.ok(!/createQuotation|linkLead/.test(popup)); assert.match(popup, /startQuotation\(work\.supabase, lead\.id\)/)
+    assert.ok(!/createQuotation|linkLead|startQuotation/.test(popup)); assert.match(popup, /router\.push\(newQuotationHref\(lead\.id\)\)/)
   })
 })
 
@@ -166,6 +192,7 @@ describe('New quotation: a client who is not a lead yet', () => {
     u.click(u.button('Save lead and continue')); await ready(u)
     assert.equal(sb.args.create_sales_lead.p_phone, '+919812345678'); assert.equal(sb.args.create_sales_lead.p_source, 'whatsapp'); assert.equal(sb.args.create_sales_lead.p_name, 'Hotel Saffron')
     assert.match(u.text(), /Hotel Saffron/); assert.match(u.text(), /copied into the quotation/)
+    name(u)
     u.click(u.button('Start quotation')); await ready(u)
     assert.equal(picks[0].lead.id, 'lead-new')
   })
@@ -177,6 +204,7 @@ describe('New quotation: a client who is not a lead yet', () => {
     u.type(u.one<HTMLInputElement>('#quote-lead-phone'), '9876543210'); await debounced(u)
     assert.match(u.text(), /already in Lead Master/)
     u.click(u.button('Make the quotation for lead #12406')); await ready(u)
+    name(u)
     u.click(u.button('Start quotation')); await ready(u)
     assert.equal(picks[0].lead.id, 'lead-1'); assert.ok(!sb.calls.includes('create_sales_lead'))
   })
@@ -196,6 +224,7 @@ describe('New quotation: a client who is not a lead yet', () => {
     const { u, picks } = ui(sb, { initialLeadId: 'lead-new' }); await ready(u)
     assert.equal(sb.args.get_sales_lead.p_id, 'lead-new')
     assert.match(u.text(), /Lead 15074/); assert.match(u.text(), /Jaipur/)
+    name(u)
     u.click(u.button('Start quotation')); await ready(u)
     assert.equal(picks[0].lead.id, 'lead-new')
   })

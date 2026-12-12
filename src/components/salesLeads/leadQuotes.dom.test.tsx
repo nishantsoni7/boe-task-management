@@ -101,29 +101,15 @@ describe('the lead popup: its quotations', () => {
 })
 
 describe('the lead popup: Make quotation', () => {
-  test('starts the quotation FROM the lead in one database call (the database copies the details and links it) and opens it', async () => {
-    const sb = fake(data({ quotations: [] })); const { u, pushes } = ui(sb); await ready(u)
-    assert.deepEqual(sb.calls.map(c => c.fn), ['quotation_for_lead'], 'opening the popup writes nothing')
-    u.click(u.button(/Make quotation/)); await ready(u)
-    const start = sb.calls.find(c => c.fn === 'quotation_start')!
-    assert.deepEqual(start.args, { p_lead: 'lead-1', p_data: {} })
-    assert.ok(!sb.calls.some(c => c.fn === 'quotation_create' || c.fn === 'quotation_link_lead'), 'no typed details, no second call to link')
-    assert.deepEqual(pushes, ['/quotations/new-q'])
-  })
-  test('an administrator or the pricing desk is asked who it is for: nothing is made here, the New quotation window opens with this lead', async () => {
-    for (const access of [{ ...SALES_PERSON, admin: true }, { ...SALES_PERSON, edit: true, view_all: true }]) {
+  // The New quotation window asks the quotation's name (12 Dec 2026) and, of an administrator or the desk, who it is for.
+  test('opens the New quotation window with this lead chosen, for everybody: nothing is made or written here', async () => {
+    for (const access of [SALES_PERSON, { ...SALES_PERSON, admin: true }]) {
       const sb = fake(data({ quotations: [] }), {}, null, access); const { u, pushes } = ui(sb); await ready(u)
       u.click(u.button(/Make quotation/)); await ready(u)
-      assert.ok(!sb.calls.some(c => c.fn === 'quotation_start'))
+      assert.deepEqual(sb.calls.map(c => c.fn), ['quotation_for_lead'])
       assert.deepEqual(pushes, ['/quotations?new=1&lead=lead-1'])
+      u.unmount(); mounted.pop() // the helpers search the whole page
     }
-  })
-  test('if the quotation cannot be made the reason shows and nothing opens', async () => {
-    const sb = fake(data({ quotations: [] }), { quotation_start: 'QUOTATION_LEAD_CLOSED: Lead 7 is marked Dead; reopen the lead on the Lead Board before making a quotation' }); const { u, pushes } = ui(sb); await ready(u)
-    u.click(u.button(/Make quotation/)); await ready(u)
-    assert.match(u.text(), /marked Dead/)
-    assert.deepEqual(pushes, [])
-    assert.equal(u.button(/Make quotation/).disabled, false, 'it can be tried again')
   })
 })
 

@@ -14,7 +14,7 @@ import { OPEN_FRESH_MS } from '@/lib/quotations/openQuotation'
 import { useDialogFocus } from '@/components/salesLeads/useDialogFocus'
 import { LeadStep, type StartChoice } from './LeadStep'
 import { WhoFor } from './SalesPerson'
-import { QUOTE_NAME_MAX } from './RenameQuotationDialog'
+import { QuoteNameField, useQuoteName } from './RenameQuotationDialog'
 import s from './quotations.module.css'
 
 type Supabase = ReturnType<typeof createClient>
@@ -30,25 +30,25 @@ export function DuplicateQuotationDialog({ supabase, id, userId, canAssign, canA
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   // The copy's own name (11 Dec 2026), asked here so two quotations for one client never read the same.
-  const [name, setName] = useState('')
+  const qname = useQuoteName(supabase, base?.lead_id ?? null)
   const [owner, setOwner] = useState('')
   const unanswered = canAssign && !owner
   const dialogRef = useDialogFocus<HTMLDivElement>(() => { if (!busy) onClose() })
 
-  const make = async (leadId: string, ownerId: string | null) => {
+  const make = async (leadId: string, ownerId: string | null, name: string) => {
     const newId = await duplicateQuotation(supabase, base!, leadId, ownerId, name)
     void qc.invalidateQueries({ queryKey: ['quotations', 'list'] })
     onMade(newId)
   }
   const sameLead = async () => {
     setBusy(true); setErr('')
-    try { await make(base!.lead_id!, canAssign && owner !== userId ? owner : null) } catch (e) { setErr(errorText(e)); setBusy(false) }
+    try { await make(base!.lead_id!, canAssign && owner !== userId ? owner : null, qname.name) } catch (e) { setErr(errorText(e)); setBusy(false) }
   }
 
   // An old quotation with no lead can only go to a lead chosen now.
   if (base && (chose || !base.lead_id)) {
-    return <LeadStep supabase={supabase} userId={userId} canAssign={canAssign} canAddLead={canAddLead} initialOwner={owner} title={`Duplicate ${base.quote_no} for…`}
-      action="Make the copy" onClose={onClose} onPick={(c: StartChoice) => make(c.lead.id, c.ownerId)}
+    return <LeadStep supabase={supabase} userId={userId} canAssign={canAssign} canAddLead={canAddLead} initialOwner={owner} initialName={qname.name} title={`Duplicate ${base.quote_no} for…`}
+      action="Make the copy" onClose={onClose} onPick={(c: StartChoice) => make(c.lead.id, c.ownerId, c.name)}
       hint="The products, rooms, prices and terms are copied. The client's details come from the lead you choose." />
   }
 
@@ -60,17 +60,13 @@ export function DuplicateQuotationDialog({ supabase, id, userId, canAssign, canA
           {srcQ.isError && <div className={`${s.notice} ${s.noticeBad}`} role="alert">{errorText(srcQ.error)}</div>}
           {!base && !srcQ.isError && <div className={`${s.small} ${s.muted}`}>Loading the quotation…</div>}
           {base && <p style={{ margin: 0 }}>A new Draft with its own number, with the same products, rooms, prices and terms. The original is under {base.owner_name ?? 'nobody'}.</p>}
-          {base && (
-            <label className={s.field}><span>Name for the copy (only BOE sees it)</span>
-              <input className={s.input} value={name} maxLength={QUOTE_NAME_MAX} onChange={e => setName(e.target.value)} placeholder="e.g. Budget option" disabled={busy} />
-            </label>
-          )}
+          {base?.lead_id && <QuoteNameField field={qname} disabled={busy} autoFocus />}
           {base && canAssign && <WhoFor supabase={supabase} userId={userId} value={owner} disabled={busy} onChange={setOwner} />}
           {err && <div className={`${s.notice} ${s.noticeBad}`} role="alert">{err}</div>}
           {base && (
             <div className={s.row} style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
               <button type="button" className={s.btn} onClick={() => setOther(true)} disabled={busy}>A different lead</button>
-              <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={sameLead} disabled={busy || unanswered} autoFocus>
+              <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={sameLead} disabled={busy || unanswered || !qname.ok}>
                 {busy ? 'Copying…' : `Same lead (${base.header.client_name || 'this client'})`}
               </button>
             </div>

@@ -118,11 +118,11 @@ describe('Client confirmed the order? — what it shows', () => {
     const { u } = ui(fake(data()), { mayMakePi: false }); await until(u, /Order Management → Create/)
     assert.equal(u.button(/Make PI draft/).disabled, true)
   })
-  test('no quotation yet: make the quotation first (owner decision 1), and the button starts one from the lead', async () => {
+  test('no quotation yet: make the quotation first (owner decision 1), and the button opens New quotation with this lead', async () => {
     const sb = fake(data({ quotations: [] })); const { u, seen } = ui(sb); await until(u, /has no quotation yet/)
     assert.match(u.text(), /A PI you already have in Excel can be imported into it\./)
     u.click(u.button(/Make quotation/)); for (let i = 0; i < 20 && seen.pushes.length === 0; i++) await u.settle()
-    assert.deepEqual(called(sb, 'quotation_start')[0].args, { p_lead: 'lead-1', p_data: {} }); assert.deepEqual(seen.pushes, ['/quotations/new-q'])
+    assert.equal(called(sb, 'quotation_start').length, 0, 'the New quotation window asks its name and makes it'); assert.deepEqual(seen.pushes, ['/quotations?new=1&lead=lead-1'])
     assert.equal(called(sb, 'move_sales_lead').length, 0, 'the lead stays where it is')
   })
   test('only Lost or Archived quotations: said as it is', async () => {
