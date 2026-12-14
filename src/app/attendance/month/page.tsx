@@ -2,6 +2,7 @@
 
 // Month: everyone's attendance for a month, one row each (MonthRegister). The
 // month is in the address (?year=&month=); with none it is the current IST month.
+// `&view=times` shows arrival and hours in each day instead of the code.
 // It reads the same two routes as the Overview and changes nothing. Admins only:
 // AttendanceGuard sends everyone else to /my-attendance, and the routes check
 // requireAdmin themselves.
@@ -21,7 +22,7 @@ import {
   isFutureMonth, isMachineMonth, machineMonthEmptyMessage, monthNotImportedMessage, selectableYears,
 } from '@/lib/attendance/monthAvailability'
 import type { MachineDayView } from '@/lib/minop/machineDayView'
-import { MonthRegister } from './MonthRegister'
+import { MonthRegister, type MonthView } from './MonthRegister'
 
 function monthFromParams(params: URLSearchParams): { year: number; month: number } | null {
   const year = Number(params.get('year'))
@@ -110,7 +111,10 @@ function MonthScreen() {
   if (!profile) return <LoadingScreen />
 
   const monthName = `${MONTH_NAMES[month - 1]} ${year}`
-  const pick = (y: number, m: number) => router.replace(`/attendance/month?year=${y}&month=${m}`, { scroll: false })
+  const view: MonthView = params.get('view') === 'times' ? 'times' : 'codes'
+  const go = (y: number, m: number, v: MonthView) =>
+    router.replace(`/attendance/month?year=${y}&month=${m}${v === 'times' ? '&view=times' : ''}`, { scroll: false })
+  const pick = (y: number, m: number) => go(y, m, view)
 
   return (
     <AttendancePayrollLayout
@@ -144,7 +148,7 @@ function MonthScreen() {
 
         {data && !error && (
           data.coverageThrough && data.people.length > 0
-            ? <MonthRegister data={data} today={today} />
+            ? <MonthRegister data={data} today={today} view={view} onViewChange={v => go(year, month, v)} />
             : (
               <StateBlock kind="empty" title={`No attendance for ${MONTH_NAMES[month - 1]} yet`}>
                 {isMachineMonth(year, month) ? machineMonthEmptyMessage(monthName) : monthNotImportedMessage(monthName)}

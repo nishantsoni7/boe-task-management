@@ -10,7 +10,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { Download, Search, X } from 'lucide-react'
 import { MONTH_NAMES, StatusFilter, ui } from '@/components/attendancePayroll/ui'
-import type { OverviewData, OverviewPerson, ScoreBand, StripDay } from '@/lib/attendance/attendanceScore'
+import { clockLabel, type OverviewData, type OverviewPerson, type ScoreBand, type StripDay } from '@/lib/attendance/attendanceScore'
+import { istMinutesOfDay } from '@/lib/istDate'
 import { todayLine } from '@/lib/attendance/overviewToday'
 import type { MachineDayEntry, MachineDayView } from '@/lib/minop/machineDayView'
 import styles from './month.module.css'
@@ -92,6 +93,22 @@ const duration = (hours: number | null | undefined) => {
 const reviewPath = (p: OverviewPerson, data: OverviewData) =>
   `/attendance/monthly-review/${p.id}?year=${data.year}&month=${data.month}`
 
+/** Codes: one letter code a day. Times: arrival over hours, Option B of the mockups (owner, 14 Dec 2026). */
+export type MonthView = 'codes' | 'times'
+
+/** The Times view of one day: arrival (24-hour, IST) over hours worked. Null on a day with no punch, which keeps its code. */
+export function timeCell(day: StripDay, entry?: MachineDayEntry): { top: string; bottom: string } | null {
+  const checkIn = entry ? entry.checkInAt : day.checkInAt
+  const checkOut = entry ? entry.checkOutAt : day.checkOutAt
+  if (!checkIn && !checkOut) return null
+  const minutes = Math.round(((entry ? entry.hoursWorked : day.hours) ?? 0) * 60)
+  const bottom = entry?.status === 'in_office' ? 'in now'
+    : !checkOut ? 'no out'
+    : !checkIn ? 'no in'
+    : minutes > 0 ? `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}` : '—'
+  return { top: checkIn ? clockLabel(istMinutesOfDay(checkIn)) : '—', bottom }
+}
+
 type Open = { person: OverviewPerson; day: StripDay; cell: DayCell; entry?: MachineDayEntry; x: number; y: number; from: HTMLElement }
 
 function DayPopover({ open, data, onClose }: { open: Open; data: OverviewData; onClose: () => void }) {
@@ -155,11 +172,18 @@ function Tile({ label, value, sub }: { label: string; value: React.ReactNode; su
 
 type Filter = 'all' | 'attention'
 
-export function MonthRegister({ data, today }: { data: OverviewData; today: MachineDayView | null }) {
+export function MonthRegister({ data, today, view = 'codes', onViewChange }: {
+  data: OverviewData
+  today: MachineDayView | null
+  /** The page keeps it in the address (?view=times), so a refresh or a link keeps it. */
+  view?: MonthView
+  onViewChange?: (view: MonthView) => void
+}) {
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState<Open | null>(null)
   const [saving, setSaving] = useState(false)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   // The register reads by name, like a muster roll; the Overview ranks.
   const everyone = useMemo(() => [...data.people].sort((a, b) => a.name.localeCompare(b.name)), [data.people])
@@ -184,8 +208,17 @@ export function MonthRegister({ data, today }: { data: OverviewData; today: Mach
   const line = todayDate ? todayLine(today!) : null
   const monthName = `${MONTH_NAMES[data.month - 1]} ${data.year}`
 
-  const cellFor = (p: OverviewPerson, day: StripDay) =>
-    dayCell(day, day.date === todayDate ? entries.get(p.id) : undefined)
+  const entryFor = (p: OverviewPerson, day: StripDay) => (day.date === todayDate ? entries.get(p.id) : undefined)
+  const cellFor = (p: OverviewPerson, day: StripDay) => dayCell(day, entryFor(p, day))
+  const times = view === 'times'
+
+  // Times is wider than the screen, so it opens with today and the days before it in sight.
+  useEffect(() => {
+    const box = scrollRef.current
+    const th = box?.querySelector<HTMLElement>('[data-today]')
+    if (!box || !th) return
+    box.scrollLeft = times ? Math.max(0, th.offsetLeft + th.offsetWidth - box.clientWidth + 3 * 46) : 0
+  }, [times, todayDate])
 
   const download = async () => {
     setSaving(true)
@@ -195,7 +228,10 @@ export function MonthRegister({ data, today }: { data: OverviewData; today: Mach
         'On time', 'Late', 'Left early', 'Missing punch', 'Half day', 'Absent', 'Leave', 'Score']
       const rows = shown.map(p => {
         const t = p.tally
-        return [p.name, p.machineId ?? '', ...p.strip.map(d => cellFor(p, d).code),
+        return [p.name, p.machineId ?? '', ...p.strip.map(d => {
+          const time = times ? timeCell(d, entryFor(p, d)) : null
+          return time ? `${time.top} ${time.bottom}` : cellFor(p, d).code
+        }),
           t.ok, t.late, t.early, t.miss, t.half, t.absent, t.leave, p.score ?? '']
       })
       const book = XLSX.utils.book_new()
@@ -240,6 +276,14 @@ export function MonthRegister({ data, today }: { data: OverviewData; today: Mach
 
       <section className={ui.surface} aria-label={`Everyone's attendance, ${monthName}`}>
         <div className={styles.tools}>
+          {onViewChange && (
+            <StatusFilter
+              label="Each day shows"
+              value={view}
+              options={[{ key: 'codes', label: 'Codes' }, { key: 'times', label: 'Times' }]}
+              onChange={onViewChange}
+            />
+          )}
           <StatusFilter
             label="Show"
             value={filter}
@@ -257,15 +301,15 @@ export function MonthRegister({ data, today }: { data: OverviewData; today: Mach
           </button>
         </div>
 
-        <div className={styles.scroll}>
-          <table className={styles.grid}>
+        <div ref={scrollRef} className={styles.scroll}>
+          <table className={`${styles.grid} ${times ? styles.timesMode : ''}`}>
             <thead>
               <tr>
                 <th scope="col" className={styles.emp}>Employee</th>
                 {dates.map(date => {
                   const sun = weekday(date) === SUNDAY
                   return (
-                    <th key={date} scope="col" className={`${styles.day} ${sun ? styles.sun : ''}`}>
+                    <th key={date} scope="col" className={`${styles.day} ${sun ? styles.sun : ''}`} data-today={date === todayDate || undefined}>
                       <span className={`${styles.dh} ${date === todayDate ? styles.dhToday : ''}`}>
                         <b>{Number(date.slice(8))}</b>
                         {'SMTWTFS'[weekday(date)]}
@@ -293,6 +337,7 @@ export function MonthRegister({ data, today }: { data: OverviewData; today: Mach
                     </th>
                     {p.strip.map(day => {
                       const cell = cellFor(p, day)
+                      const time = times ? timeCell(day, entryFor(p, day)) : null
                       const sun = weekday(day.date) === SUNDAY
                       const cls = `${styles.day} ${sun ? styles.sun : ''} ${day.date === todayDate ? styles.todayCol : ''}`
                       // A day with nothing to say is not a button: nothing would open.
@@ -303,12 +348,14 @@ export function MonthRegister({ data, today }: { data: OverviewData; today: Mach
                         <td key={day.date} className={cls}>
                           <button
                             type="button"
-                            className={`${styles.chip} ${TONE_CLASS[cell.tone]} ${open?.person.id === p.id && open.day.date === day.date ? styles.sel : ''}`}
+                            className={`${time ? styles.tcell : styles.chip} ${TONE_CLASS[cell.tone]} ${open?.person.id === p.id && open.day.date === day.date ? styles.sel : ''}`}
                             aria-label={`${p.name}, ${longDate(day.date)}: ${cell.label}`}
                             aria-haspopup="dialog"
                             onClick={e => openDay(e, p, day, cell)}
                           >
-                            {cell.code}
+                            {time
+                              ? <><span className={styles.tIn}>{(cell.code === 'LT' || entryFor(p, day)?.lateMinutes != null) && <span className={styles.tMark}>▲</span>}{time.top}</span><span className={styles.tHr}>{time.bottom}</span></>
+                              : cell.code}
                           </button>
                         </td>
                       )
@@ -340,7 +387,10 @@ export function MonthRegister({ data, today }: { data: OverviewData; today: Mach
               <span className={`${styles.chip} ${TONE_CLASS[l.tone]}`} aria-hidden="true">{l.code}</span>{l.label}
             </span>
           ))}
-          <span className={styles.legendNote}>Click a day to see its punches. Click a name for the month in Monthly Review.</span>
+          <span className={styles.legendNote}>
+            {times ? 'Times: arrival (24-hour) over hours worked, ▲ came late (amber with no ▲ left early), coloured as the codes. ' : ''}
+            Click a day to see its punches. Click a name for the month in Monthly Review.
+          </span>
         </div>
       </section>
 
