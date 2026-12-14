@@ -257,7 +257,7 @@ describe('Phase 4: attendance pages', () => {
     assert.ok(read('src/app/attendance/today/page.tsx').includes('<summary>What to check</summary>'))
     // The phone cards carry the last working days too, the seven sharing the card width.
     const todayPage = read('src/app/attendance/today/page.tsx')
-    assert.ok(todayPage.slice(todayPage.indexOf('<ul className={ui.cards}')).includes('<WeekCells days={weekOf(entry.userId)}'))
+    assert.ok(todayPage.slice(todayPage.indexOf('<ul className={ui.cards}')).includes('<WeekCells days={week} name={entry.name} />'))
     assert.match(phoneRules(read('src/app/attendance/month/month.module.css')), /\.weekSlot, \.weekDay \{ flex: 1 1 0; width: auto; min-width: 0; \}/)
     const review = read('src/app/attendance/monthly-review/page.tsx')
     assert.ok(review.includes('<ul className="ap4-chips" aria-label="Month totals">'))

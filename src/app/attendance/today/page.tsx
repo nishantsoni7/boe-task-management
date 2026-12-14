@@ -26,7 +26,7 @@ import { formatPunchMoment, punchLagLabel, type MachineHealth } from '@/lib/mino
 import type { MachineDayEntry, MachineDayGroup, MachineDayStatus, MachineDayView } from '@/lib/minop/machineDayView'
 import type { OverviewData, StripDay } from '@/lib/attendance/attendanceScore'
 import { workingDaysBefore } from '@/lib/attendance/monthCalendar'
-import { WeekCells, WeekHead } from '../month/MonthRegister'
+import { WeekCells, WeekHead, weekHours } from '../month/MonthRegister'
 import styles from './today.module.css'
 
 type Filter = 'all' | MachineDayGroup
@@ -90,6 +90,7 @@ async function fetchMonth(token: string, ym: string): Promise<OverviewData | nul
   }
 }
 
+/** The same as TODAY_WEEK_DAYS, which the Non Sales rows are read with. */
 const WEEK_DAYS = 7
 
 function MachineStrip({ health }: { health: MachineHealth }) {
@@ -169,6 +170,102 @@ function StatusCell({ entry }: { entry: MachineDayEntry }) {
     </>
   )
 }
+
+type ListRow = { entry: MachineDayEntry; sub: string; week: StripDay[] }
+
+/** Sales and Non Sales staff are drawn alike (owner, 14 Dec 2026): name, last working days, their hours, the day's pair and status. */
+function StaffList({ rows, weekDates, label, plain = false }: {
+  rows: ListRow[]
+  weekDates: readonly string[]
+  label: string
+  /** Inside a box already: the table draws no box of its own. */
+  plain?: boolean
+}) {
+  return (
+    <>
+      <section className={`${plain ? '' : ui.surface} ${ui.desktopOnly}`} aria-label={label}>
+        <div className={ui.tableWrap}>
+          <table className={ui.table}>
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>
+                  <div>Last {WEEK_DAYS} working days</div>
+                  <WeekHead dates={weekDates} />
+                </th>
+                <th>{WEEK_DAYS}-day hours</th>
+                <th>In</th>
+                <th>Out</th>
+                <th>Hours</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ entry, sub, week }) => (
+                <tr key={entry.userId}>
+                  <td>
+                    <div className={ui.strong}>{entry.name}</div>
+                    <div className={ui.sub}>{sub}</div>
+                  </td>
+                  <td><WeekCells days={week} name={entry.name} /></td>
+                  <td className={`${ui.nowrap} ${ui.strong}`}>{fmtHours(weekHours(week))}</td>
+                  <td className={ui.nowrap}>{fmtTime(entry.checkInAt)}</td>
+                  <td className={ui.nowrap}>{fmtTime(entry.checkOutAt)}</td>
+                  <td className={ui.nowrap}>{fmtHours(entry.hoursWorked)}</td>
+                  <td><StatusCell entry={entry} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <ul className={ui.cards} aria-label={label}>
+        {rows.map(({ entry, week }) => (
+          <li key={entry.userId} className={`${ui.surface} ${ui.card}`}>
+            <div className={ui.cardHead}>
+              <span className={ui.strong}>{entry.name}</span>
+              <Badge tone={entry.status === 'no_punch_yet' && entry.approved ? 'neutral' : STATUS[entry.status].tone}>
+                {STATUS[entry.status].label}
+              </Badge>
+            </div>
+            {(entry.checkInAt || entry.checkOutAt) && (
+              <div className={ui.sub}>
+                {[
+                  entry.checkInAt && `In ${fmtTime(entry.checkInAt)}`,
+                  entry.checkOutAt && `Out ${fmtTime(entry.checkOutAt)}`,
+                  entry.hoursWorked !== null && fmtHours(entry.hoursWorked),
+                  entry.lateMinutes !== null && `late ${entry.lateMinutes} min`,
+                ].filter(Boolean).join(', ')}
+              </div>
+            )}
+            <div className={styles.cardWeek} aria-label={`Last ${WEEK_DAYS} working days`}>
+              <WeekHead dates={weekDates} />
+              <WeekCells days={week} name={entry.name} />
+              <div className={ui.sub}>{WEEK_DAYS}-day hours: <strong>{fmtHours(weekHours(week))}</strong></div>
+            </div>
+            {entry.note && <div className={ui.sub}>{entry.note}</div>}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** A Non Sales row in the shape the list draws. They have no schedule, leave or filter of their own. */
+const nonSalesEntry = (row: MachineDayView['nonSales'][number]): MachineDayEntry => ({
+  userId: `machine-${row.machineId}`,
+  name: row.name ?? 'Name not known',
+  machineId: row.machineId,
+  checkInAt: row.checkInAt,
+  checkOutAt: row.checkOutAt,
+  hoursWorked: row.hoursWorked,
+  lateMinutes: null,
+  status: row.status,
+  group: null,
+  approved: false,
+  note: null,
+})
 
 export default function AttendanceTodayPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
@@ -360,70 +457,11 @@ export default function AttendanceTodayPage() {
                   : 'Nobody on this day matches that filter.'}
               </StateBlock>
             ) : (
-              <>
-                <section className={`${ui.surface} ${ui.desktopOnly}`} aria-label="Staff on this day">
-                  <div className={ui.tableWrap}>
-                    <table className={ui.table}>
-                      <thead>
-                        <tr>
-                          <th>Employee</th>
-                          <th>
-                            <div>Last {WEEK_DAYS} working days</div>
-                            <WeekHead dates={weekDates} />
-                          </th>
-                          <th>In</th>
-                          <th>Out</th>
-                          <th>Hours</th>
-                          <th>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rows.map(entry => (
-                          <tr key={entry.userId}>
-                            <td>
-                              <div className={ui.strong}>{entry.name}</div>
-                              <div className={ui.sub}>{machineLabel(entry)}</div>
-                            </td>
-                            <td><WeekCells days={weekOf(entry.userId)} name={entry.name} /></td>
-                            <td className={ui.nowrap}>{fmtTime(entry.checkInAt)}</td>
-                            <td className={ui.nowrap}>{fmtTime(entry.checkOutAt)}</td>
-                            <td className={ui.nowrap}>{fmtHours(entry.hoursWorked)}</td>
-                            <td><StatusCell entry={entry} /></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-
-                <ul className={ui.cards} aria-label="Staff on this day">
-                  {rows.map(entry => (
-                    <li key={entry.userId} className={`${ui.surface} ${ui.card}`}>
-                      <div className={ui.cardHead}>
-                        <span className={ui.strong}>{entry.name}</span>
-                        <Badge tone={entry.status === 'no_punch_yet' && entry.approved ? 'neutral' : STATUS[entry.status].tone}>
-                          {STATUS[entry.status].label}
-                        </Badge>
-                      </div>
-                      {(entry.checkInAt || entry.checkOutAt) && (
-                        <div className={ui.sub}>
-                          {[
-                            entry.checkInAt && `In ${fmtTime(entry.checkInAt)}`,
-                            entry.checkOutAt && `Out ${fmtTime(entry.checkOutAt)}`,
-                            entry.hoursWorked !== null && fmtHours(entry.hoursWorked),
-                            entry.lateMinutes !== null && `late ${entry.lateMinutes} min`,
-                          ].filter(Boolean).join(', ')}
-                        </div>
-                      )}
-                      <div className={styles.cardWeek} aria-label={`Last ${WEEK_DAYS} working days`}>
-                        <WeekHead dates={weekDates} />
-                        <WeekCells days={weekOf(entry.userId)} name={entry.name} />
-                      </div>
-                      {entry.note && <div className={ui.sub}>{entry.note}</div>}
-                    </li>
-                  ))}
-                </ul>
-              </>
+              <StaffList
+                label="Staff on this day"
+                weekDates={weekDates}
+                rows={rows.map(entry => ({ entry, sub: machineLabel(entry), week: weekOf(entry.userId) }))}
+              />
             )}
 
             {view.nonSales.length > 0 && (
@@ -432,31 +470,16 @@ export default function AttendanceTodayPage() {
                   Non Sales staff: {view.nonSales.filter(r => r.firstIn).length} punched
                   {silent ? '' : `, ${view.nonSales.filter(r => !r.firstIn).length} no punch`}
                 </summary>
-                <div className={ui.tableWrap}>
-                  <table className={ui.table}>
-                    <thead>
-                      <tr>
-                        <th scope="col">Machine ID</th>
-                        <th scope="col">Name</th>
-                        <th scope="col">In</th>
-                        <th scope="col">Out</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {view.nonSales.map(row => (
-                        <tr key={row.machineId}>
-                          <td className={ui.nowrap}>{row.machineId}</td>
-                          <td>
-                            {row.name ? <div className={ui.strong}>{row.name}</div> : <span className={ui.sub}>Name not known</span>}
-                            {row.staffType && <div className={ui.sub}>{row.staffType.toLowerCase()}</div>}
-                          </td>
-                          <td className={ui.nowrap}>{row.firstIn ?? '—'}</td>
-                          <td className={ui.nowrap}>{row.lastOut ?? '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <StaffList
+                  plain
+                  label="Non Sales staff on this day"
+                  weekDates={weekDates}
+                  rows={view.nonSales.map(row => ({
+                    entry: nonSalesEntry(row),
+                    sub: [`Machine ID ${row.machineId}`, row.staffType?.toLowerCase()].filter(Boolean).join(' · '),
+                    week: row.week,
+                  }))}
+                />
               </details>
             )}
 

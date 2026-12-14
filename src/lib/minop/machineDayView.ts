@@ -18,7 +18,8 @@
 // start. It is information only. The month views use the same rule.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { isWeeklyOff } from '../attendance/monthCalendar'
+import type { StripDay } from '../attendance/attendanceScore'
+import { isWeeklyOff, workingDaysBefore } from '../attendance/monthCalendar'
 import { toClock, type HalfSession, type RequestType } from '../attendance/requests'
 import { computeWorkedDuration } from '../attendance/workedDuration'
 import { istDayEndUtc, istDayStartUtc, istMinutesOfDay, istToday } from '../istDate'
@@ -126,8 +127,20 @@ export type MachineDayView = {
   /** Punches on an ID that belongs to a BOE One person who is no longer active. */
   strays: StrayPunches[]
   /** Everyone else on the machine: who punched first, then active staff with no punch. */
-  nonSales: NonSalesDayRow[]
+  nonSales: (NonSalesDayRow & NonSalesTimes)[]
 }
+
+/** A Non Sales row drawn like a BOE One row: the day's pair, hours and status, and the working days before it. */
+export type NonSalesTimes = {
+  checkInAt: string | null
+  checkOutAt: string | null
+  hoursWorked: number | null
+  status: MachineDayStatus
+  week: StripDay[]
+}
+
+/** How many working days before the day each Today row shows. */
+export const TODAY_WEEK_DAYS = 7
 
 type DaySettings = Pick<PayrollSettings,
   'scheduled_in_minutes' | 'grace_end_minutes' | 'lunch_in_before_minutes' | 'lunch_out_after_minutes' | 'lunch_hours'>
@@ -240,6 +253,67 @@ function noteFor(status: MachineDayStatus, approved: string | null, input: Machi
   }
 }
 
+/** After lunch, the figure the month views use. Null without a complete pair. */
+function hoursAfterLunch(checkInAt: string | null, checkOutAt: string | null, settings: DaySettings): number | null {
+  if (!checkInAt || !checkOutAt) return null
+  const elapsed = (Date.parse(checkOutAt) - Date.parse(checkInAt)) / 3_600_000
+  return computeWorkedDuration(istMinutesOfDay(checkInAt), istMinutesOfDay(checkOutAt), elapsed, {
+    start: settings.lunch_out_after_minutes,
+    end: settings.lunch_in_before_minutes,
+    maxHours: settings.lunch_hours,
+  }).paid_hours
+}
+
+/**
+ * One Non Sales person's day and the working days before it, read with the same
+ * buildMachineDay and lunch rule as a BOE One row. They have no schedule, so
+ * nobody is late: a day with both punches reads P, one punch MP, none A, and a
+ * holiday H. A date nobody at all punched on stays blank, as in the month views.
+ */
+export function nonSalesTimes(
+  punches: MachineDayPunch[],
+  input: {
+    date: string
+    today: string
+    weekDates: readonly string[]
+    holidays: ReadonlySet<string>
+    /** Dates on which the machine sent nothing for anyone. */
+    silentDates: ReadonlySet<string>
+    machineStopped: boolean
+    settings: DaySettings
+  },
+): NonSalesTimes {
+  const onDate = (d: string) => punches.filter(p => machineDateOf(p.punch_local) === d)
+  const pairOf = (d: string) => {
+    const day = buildMachineDay(onDate(d))
+    return { checkInAt: day?.check_in_at ?? null, checkOutAt: day?.check_out_at ?? null }
+  }
+
+  const { date, today } = input
+  const { checkInAt, checkOutAt } = pairOf(date)
+  const dayOff = isWeeklyOff(date) || input.holidays.has(date)
+  const silent = !dayOff && (date === today ? input.machineStopped : input.silentDates.has(date))
+  let status: MachineDayStatus
+  if (checkInAt && checkOutAt) status = 'left'
+  else if (checkOutAt) status = 'morning_missing'
+  else if (checkInAt) status = date === today ? 'in_office' : 'evening_missing'
+  else if (dayOff) status = 'day_off'
+  else if (silent) status = 'cant_tell'
+  else status = date === today ? 'no_punch_yet' : 'no_punch'
+
+  const week = input.weekDates.map((d): StripDay => {
+    const pair = pairOf(d)
+    const hours = hoursAfterLunch(pair.checkInAt, pair.checkOutAt, input.settings)
+    if (pair.checkInAt || pair.checkOutAt) {
+      return { date: d, kind: pair.checkInAt && pair.checkOutAt ? 'ok' : 'miss', ...pair, hours }
+    }
+    if (input.holidays.has(d)) return { date: d, kind: 'off' }
+    return { date: d, kind: input.silentDates.has(d) ? 'pending' : 'absent' }
+  })
+
+  return { checkInAt, checkOutAt, hoursWorked: hoursAfterLunch(checkInAt, checkOutAt, input.settings), status, week }
+}
+
 function entryFor(person: MachineDayPerson, punches: MachineDayPunch[], input: MachineDayInput, silent: boolean, dayOff: boolean): MachineDayEntry {
   const { date, today, settings } = input
   const day = buildMachineDay(punches)
@@ -259,15 +333,7 @@ function entryFor(person: MachineDayPerson, punches: MachineDayPunch[], input: M
   const checkInAt = day?.check_in_at ?? null
   const checkOutAt = day?.check_out_at ?? null
 
-  let hoursWorked: number | null = null
-  if (checkInAt && checkOutAt) {
-    const elapsed = (Date.parse(checkOutAt) - Date.parse(checkInAt)) / 3_600_000
-    hoursWorked = computeWorkedDuration(istMinutesOfDay(checkInAt), istMinutesOfDay(checkOutAt), elapsed, {
-      start: settings.lunch_out_after_minutes,
-      end: settings.lunch_in_before_minutes,
-      maxHours: settings.lunch_hours,
-    }).paid_hours
-  }
+  const hoursWorked = hoursAfterLunch(checkInAt, checkOutAt, settings)
 
   const inMinutes = checkInAt ? istMinutesOfDay(checkInAt) : null
   const lateMinutes = inMinutes !== null && !dayOff && inMinutes > settings.grace_end_minutes
@@ -391,7 +457,8 @@ export function buildNonSalesDay(
 /** Everything the Today tab shows for one date. A failed read throws. */
 export async function readMachineDay(svc: Service, date: string, now: Date = new Date()): Promise<MachineDayView> {
   const today = istToday(now)
-  const [health, active, holidays, requests, people, punches, staff] = await Promise.all([
+  const weekDates = workingDaysBefore(date, TODAY_WEEK_DAYS)
+  const [health, active, holidays, requests, people, punches, staff, weekPunches, weekHolidays] = await Promise.all([
     readMachineHealth(svc, now),
     fetchActiveSettings(svc),
     svc.from('payroll_holidays').select('holiday_date, holiday_type').eq('holiday_date', date),
@@ -415,8 +482,21 @@ export async function readMachineDay(svc: Service, date: string, now: Date = new
         .range(from, to),
     ),
     readNonSalesStaff(svc),
+    // Only the Non Sales rows use these: BOE One rows read their days through payroll.
+    fetchAllRows<MachineDayPunch>((from, to) =>
+      svc.from('minop_punches')
+        .select('minop_user_id, punch_local, punch_at, first_seen_at')
+        .gte('punch_at', istDayStartUtc(weekDates[0]))
+        .lte('punch_at', istDayEndUtc(weekDates[weekDates.length - 1]))
+        .order('id', { ascending: true })
+        .range(from, to),
+    ),
+    svc.from('payroll_holidays').select('holiday_date, holiday_type')
+      .gte('holiday_date', weekDates[0])
+      .lte('holiday_date', date),
   ])
   if (holidays.error) throw new Error(holidays.error.message)
+  if (weekHolidays.error) throw new Error(weekHolidays.error.message)
   if (requests.error) throw new Error(requests.error.message)
 
   const allPeople = unwrapPagedRows('Employees', people)
@@ -439,6 +519,23 @@ export async function readMachineDay(svc: Service, date: string, now: Date = new
   const listedIds = new Set(entries.flatMap(e => (e.machineId ? [e.machineId] : [])))
   const strays = findStrayPunches(realPunches, listedIds, allPeople)
   const boeIds = new Set(allPeople.flatMap(p => (p.minop_user_id ? [p.minop_user_id] : [])))
+
+  const pastPunches = unwrapPagedRows('Minop punches', weekPunches)
+    .filter(p => weekDates.includes(machineDateOf(p.punch_local)) && isPlausiblePunchTime(p.punch_at, p.first_seen_at))
+  const punchesById = new Map<string, MachineDayPunch[]>()
+  for (const p of [...pastPunches, ...realPunches]) {
+    punchesById.set(p.minop_user_id, [...(punchesById.get(p.minop_user_id) ?? []), p])
+  }
+  const punchedDates = new Set([...pastPunches, ...realPunches].map(p => machineDateOf(p.punch_local)))
+  const timesInput = {
+    date,
+    today,
+    weekDates,
+    holidays: new Set((weekHolidays.data ?? []).filter(isFullDayHoliday).map(h => String(h.holiday_date))),
+    silentDates: new Set([...weekDates, date].filter(d => !punchedDates.has(d))),
+    machineStopped: health.state === 'stopped',
+    settings: active.settings,
+  }
   return {
     date,
     today,
@@ -447,6 +544,7 @@ export async function readMachineDay(svc: Service, date: string, now: Date = new
     entries,
     counts: countMachineDay(entries),
     strays: strays.filter(s => s.ownerName),
-    nonSales: buildNonSalesDay(strays.filter(s => !s.ownerName), staff.filter(s => !boeIds.has(s.minop_user_id))),
+    nonSales: buildNonSalesDay(strays.filter(s => !s.ownerName), staff.filter(s => !boeIds.has(s.minop_user_id)))
+      .map(row => ({ ...row, ...nonSalesTimes(punchesById.get(row.machineId) ?? [], timesInput) })),
   }
 }

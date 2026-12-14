@@ -20,6 +20,7 @@ import {
   earliestMachineDay,
   findStrayPunches,
   isMachineDayParam,
+  nonSalesTimes,
   readMachineDay,
   type MachineDayInput,
   type MachineDayPerson,
@@ -278,6 +279,33 @@ test('Non Sales staff: who punched first, then active staff with no punch; an un
     { machineId: '9024', name: null, staffType: null, firstIn: '08:31 am', lastOut: null },
     { machineId: '143', name: 'Monica', staffType: 'LADIES', firstIn: null, lastOut: null },
   ])
+})
+
+test('Non Sales times: the same pair and lunch rule as a BOE One row, and their last working days', () => {
+  const week = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', MONDAY]
+  const punches = [
+    punch('113', MONDAY, '08:26'), punch('113', MONDAY, '13:02'), punch('113', MONDAY, '18:24'),
+    punch('113', '2026-12-05', '08:30'),
+    punch('113', TUESDAY, '08:31'),
+  ]
+  const times = nonSalesTimes(punches, {
+    date: TUESDAY,
+    today: TUESDAY,
+    weekDates: week,
+    holidays: new Set(['2026-12-04']),
+    silentDates: new Set(['2026-12-03']),
+    machineStopped: false,
+    settings: DEFAULT_PAYROLL_SETTINGS,
+  })
+  assert.equal(times.status, 'in_office')
+  assert.equal(times.checkInAt, ist(TUESDAY, '08:31').toISOString())
+  assert.equal(times.hoursWorked, null)
+  assert.deepEqual(times.week.map(d => d.kind), ['absent', 'absent', 'absent', 'pending', 'off', 'miss', 'ok'])
+  // The hours are the ones a BOE One person with the same punches gets.
+  const [boe] = buildMachineDayEntries(input({ date: MONDAY, today: TUESDAY, people: [person('a', '113')], punches: punches.slice(0, 3) }))
+  assert.equal(times.week[6].hours, boe.hoursWorked)
+  assert.ok(boe.hoursWorked! > 8 && boe.hoursWorked! < 9.97, 'lunch taken off')
+  assert.equal(times.week[5].checkOutAt, null)
 })
 
 test('the clock reads the way the module does', () => {
