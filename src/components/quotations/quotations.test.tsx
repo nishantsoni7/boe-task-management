@@ -96,6 +96,11 @@ describe('the printed quotation (real Resort Shamshabad quote)', () => {
 })
 
 describe('the save document and errors', () => {
+  test('a product whose room type is gone saves outside any room type (QT-D-01037)', () => {
+    const areas = [{ key: 'a1', name: 'Deluxe', style: '', multiplier: 4, unit_label: 'rooms' }]
+    const d = saveDoc({} as never, areas, [L(1, 'a1', 'Bed', '', 100), L(2, 'gone', 'Table', '', 100), L(3, null as never, 'Rack', '', 100)], 'x')
+    assert.deepEqual(d.lines.map(l => l.area_key), ['a1', null, null])
+  })
   test('a line saves exactly one quantity field, per room or fixed', () => {
     const d = saveDoc({} as never, REAL.areas, REAL.lines, '2026-11-12T00:00:00Z')
     assert.equal(d.lines[8].qty_per_unit, 2); assert.equal(d.lines[8].qty_fixed, null)
