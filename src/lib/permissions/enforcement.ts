@@ -147,7 +147,7 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
   // tables refuse direct writes. Entry: src/app/inventory/layout.tsx via ModuleGuard.
   inventory: {
     state: 'enforced',
-    detail: 'View is enforced in the screen and in the database (products and own requests). Create, Edit and Delete are enforced in the save/delete functions; Approve is enforced in the decision/reversal functions and in the RLS that exposes every request. The overbooking guard is a CHECK on the product row.',
+    detail: 'View is enforced in the screen and in the database (products and own requests). Create, Edit and Delete are enforced in the save/delete functions; Approve is enforced in the decision/reversal functions and in the RLS that exposes every request. The overbooking guard is a CHECK on the product row. Manage Fabrics is enforced in the fabric_* save functions and the fabric-swatches upload policy; Fabric Library reads need Inventory or Quotations entry (RLS).',
   },
 
   // Sales: every read is RLS on the sales_lead* tables (module_entry_open('sales') and sales_lead_visible) or a SECURITY

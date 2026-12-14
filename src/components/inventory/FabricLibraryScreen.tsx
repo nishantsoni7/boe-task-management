@@ -1,0 +1,133 @@
+'use client'
+
+import { useCallback, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useQuery } from '@tanstack/react-query'
+import { Palette, Plus, Search, X } from 'lucide-react'
+import { AppLink as Link } from '@/components/ui/AppLink'
+import { InventoryLayout } from '@/components/layout/InventoryLayout'
+import { LoadingScreen } from '@/components/ui/atoms'
+import { useInventory } from '@/hooks/useInventory'
+import { errorMessage } from '@/lib/inventory/errors'
+import { imageUrl } from '@/lib/inventory/images'
+import {
+  FABRIC_BUCKET, catalogsKey, fetchCatalogs, fetchShades, rupees, shadesKey, type FabricCatalog, type FabricShade,
+} from '@/lib/inventory/fabrics'
+import { Notice } from './parts'
+import { CatalogSheet } from './FabricSheets'
+import s from './inventory.module.css'
+import f from './fabrics.module.css'
+
+/** Inventory › Fabric Library: the BOE Standard catalogs (owner, 14 Dec 2026). Everyone in Inventory reads; managers add. */
+export default function FabricLibraryScreen() {
+  const router = useRouter()
+  const { supabase, profile, loading, signOut, access, pending } = useInventory()
+  const manage = !!access.manage_fabrics
+  const [q, setQ] = useState('')
+  const [adding, setAdding] = useState(false)
+
+  const catsQ = useQuery({ queryKey: catalogsKey, queryFn: () => fetchCatalogs(supabase), enabled: !loading, staleTime: 30_000 })
+  const shadesQ = useQuery({ queryKey: shadesKey('all'), queryFn: () => fetchShades(supabase, 'all'), enabled: !loading, staleTime: 30_000 })
+  const toUrl = useCallback((p: string) => imageUrl(supabase, p, FABRIC_BUCKET), [supabase])
+
+  const byCat = useMemo(() => {
+    const m = new Map<string, FabricShade[]>()
+    for (const sh of shadesQ.data ?? []) m.set(sh.catalog_id, [...(m.get(sh.catalog_id) ?? []), sh])
+    return m
+  }, [shadesQ.data])
+
+  const needle = q.trim().toLowerCase()
+  const shown = useMemo(() => (catsQ.data ?? []).flatMap(c => {
+    const sh = byCat.get(c.id) ?? []
+    if (!needle) return [{ c, sh, hits: [] as FabricShade[] }]
+    const own = [c.name, c.fabric_type, c.supplier].some(x => (x ?? '').toLowerCase().includes(needle))
+    const hits = sh.filter(x => x.code.toLowerCase().includes(needle) || (x.colour ?? '').toLowerCase().includes(needle))
+    return own || hits.length ? [{ c, sh, hits }] : []
+  }), [catsQ.data, byCat, needle])
+
+  if (loading) return <LoadingScreen />
+  const total = (catsQ.data ?? []).length
+
+  return (
+    <InventoryLayout
+      profile={profile} access={access} pending={pending} onSignOut={signOut}
+      title="Fabric Library" subtitle={catsQ.isSuccess ? `${total} BOE Standard catalog${total === 1 ? '' : 's'} · ${(shadesQ.data ?? []).length} shades` : undefined}
+      actions={manage ? <button type="button" className={`${s.btn} ${s.btnPrimary} ${s.btnSm}`} onClick={() => setAdding(true)}><Plus size={16} /> New catalog</button> : undefined}
+    >
+      <div className={s.wrap}>
+        <p className={s.hint} style={{ margin: 0 }}>
+          What sales see when they pick a BOE Standard fabric in a quotation: the catalog first, then the shade with its photo.
+          Rates are per metre, for the client, before GST.
+        </p>
+
+        <div className={s.search} style={{ maxWidth: 480 }}>
+          <Search size={18} className={s.searchIcon} aria-hidden="true" />
+          <input className={s.searchInput} type="search" autoComplete="off" placeholder="Search a catalog or a code, e.g. F18"
+            aria-label="Search catalogs or a fabric code" value={q} onChange={e => setQ(e.target.value)} />
+          {q && <button type="button" className={s.searchClear} onClick={() => setQ('')} aria-label="Clear search"><X size={18} /></button>}
+        </div>
+
+        {(catsQ.isError || shadesQ.isError) && (
+          <Notice kind="err">{errorMessage(catsQ.error ?? shadesQ.error)} <button type="button" className={s.linkBtn} onClick={() => { void catsQ.refetch(); void shadesQ.refetch() }}>Try again</button></Notice>
+        )}
+
+        {catsQ.isLoading ? (
+          <div className={f.cats} aria-busy="true" aria-label="Loading catalogs" />
+        ) : catsQ.isSuccess && total === 0 ? (
+          <div className={s.empty}>
+            <div className={s.emptyIcon}><Palette size={26} /></div>
+            <div className={s.emptyTitle}>No fabric catalogs yet</div>
+            <div className={s.emptyText}>{manage
+              ? 'Add a catalog with its rate per metre, then drop in the shade photos. Name each photo with its code (F18.jpg) and the code fills itself.'
+              : 'Catalogs appear here once the person who manages fabrics adds them.'}</div>
+            {manage && <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => setAdding(true)}><Plus size={18} /> Add the first catalog</button>}
+          </div>
+        ) : shown.length === 0 ? (
+          <div className={s.empty}>
+            <div className={s.emptyIcon}><Search size={26} /></div>
+            <div className={s.emptyTitle}>Nothing matches</div>
+            <button type="button" className={`${s.btn} ${s.btnDark}`} onClick={() => setQ('')}>Clear search</button>
+          </div>
+        ) : (
+          <div className={f.cats}>
+            {shown.map(({ c, sh, hits }) => <CatalogCard key={c.id} c={c} shades={sh} hits={hits} toUrl={toUrl} />)}
+          </div>
+        )}
+      </div>
+
+      {adding && (
+        <CatalogSheet supabase={supabase} catalog={null} onClose={() => setAdding(false)}
+          onSaved={id => { setAdding(false); router.push(`/inventory/fabrics/${id}`) }} />
+      )}
+    </InventoryLayout>
+  )
+}
+
+function CatalogCard({ c, shades, hits, toUrl }: { c: FabricCatalog; shades: FabricShade[]; hits: FabricShade[]; toUrl: (p: string) => string }) {
+  const own = shades.filter(x => x.own_rate !== null).length
+  return (
+    <Link href={`/inventory/fabrics/${c.id}`} className={f.cat}>
+      <div className={f.mosaic} aria-hidden="true">
+        {shades.slice(0, 4).map(x => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={x.id} src={toUrl(x.photo_path)} alt="" loading="lazy" decoding="async" />
+        ))}
+      </div>
+      <div className={f.catBody}>
+        <div className={f.catHead}>
+          <div style={{ minWidth: 0 }}>
+            <div className={f.catName}>{c.name}</div>
+            <div className={f.catMeta}>{[c.fabric_type, c.supplier].filter(Boolean).join(' · ') || 'BOE Standard'}</div>
+          </div>
+          <span className={`${f.pill} ${c.shown_to_sales ? f.pillLive : f.pillHidden}`}>{c.shown_to_sales ? 'Shown to sales' : 'Hidden from sales'}</span>
+        </div>
+        <div className={f.rateRow}>
+          <span className={f.rate}>{rupees(c.rate)}</span><span className={f.perM}>/ metre</span>
+          <span className={f.catMeta} style={{ marginLeft: 'auto' }}>{shades.length} shade{shades.length === 1 ? '' : 's'}</span>
+        </div>
+        {own > 0 && <span className={f.ownNote}>{own} shade{own === 1 ? ' has its' : 's have their'} own rate</span>}
+        {hits.length > 0 && <span className={f.catMeta}>Matches: {hits.slice(0, 6).map(h => h.code).join(', ')}{hits.length > 6 ? ` +${hits.length - 6}` : ''}</span>}
+      </div>
+    </Link>
+  )
+}

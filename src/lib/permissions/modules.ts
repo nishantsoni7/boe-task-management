@@ -501,6 +501,9 @@ registerModule({
     // approve: see EVERY booking request and confirm, reject or reverse them. Registered by 20270313000000;
     // off for everybody until an administrator grants it.
     { actionKey: 'approve', displayName: 'Approve' },
+    // manage_fabrics: the Fabric Library (20271019000000): add and change BOE Standard catalogs, shades, photos and
+    // rates. Protected, granted per person (the owner names Nitish and the person who shoots the swatches).
+    { actionKey: 'manage_fabrics', displayName: 'Manage Fabrics' },
   ],
 })
 

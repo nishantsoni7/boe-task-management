@@ -6,7 +6,9 @@ export type InventoryErrorKind =
 export type InventoryErrorDetail = { kind: InventoryErrorKind; message: string }
 
 type Raw = { message?: string; code?: string; status?: number } | null | undefined
-const AFTER_PREFIX = /^INVENTORY_[A-Z_]+:\s*/
+// The Fabric Library (20271019000000) raises FABRIC_<KIND> the same way.
+const AFTER_PREFIX = /^(?:INVENTORY|FABRIC)_[A-Z_]+:\s*/
+const is = (message: string, kind: string) => message.startsWith(`INVENTORY_${kind}`) || message.startsWith(`FABRIC_${kind}`)
 
 export function classifyInventoryError(err: Raw): InventoryErrorDetail {
   const message = (err?.message ?? '').trim()
@@ -16,13 +18,13 @@ export function classifyInventoryError(err: Raw): InventoryErrorDetail {
   if (/JWT|not authenticated|Auth session missing/i.test(message) || code === 'PGRST301' || err?.status === 401) {
     return { kind: 'auth', message: 'Your session has expired. Sign in again.' }
   }
-  if (message.startsWith('INVENTORY_FORBIDDEN') || code === '42501') {
+  if (is(message, 'FORBIDDEN') || code === '42501') {
     return { kind: 'forbidden', message: 'You do not have access to this.' }
   }
-  if (message.startsWith('INVENTORY_NOT_FOUND')) return { kind: 'not_found', message: sentence || 'That is no longer available.' }
-  if (message.startsWith('INVENTORY_DUPLICATE_CODE')) return { kind: 'duplicate_code', message: sentence }
-  if (message.startsWith('INVENTORY_INSUFFICIENT')) return { kind: 'insufficient', message: sentence }
-  if (message.startsWith('INVENTORY_INVALID')) return { kind: 'invalid', message: sentence }
+  if (is(message, 'NOT_FOUND')) return { kind: 'not_found', message: sentence || 'That is no longer available.' }
+  if (is(message, 'DUPLICATE_CODE')) return { kind: 'duplicate_code', message: sentence }
+  if (is(message, 'INSUFFICIENT')) return { kind: 'insufficient', message: sentence }
+  if (is(message, 'INVALID')) return { kind: 'invalid', message: sentence }
   if (err?.status === 0 || /Failed to fetch|NetworkError|Load failed|network/i.test(message)) {
     return { kind: 'uncertain', message: 'No connection. Check your network and try again.' }
   }

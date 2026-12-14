@@ -237,6 +237,9 @@ export const PROTECTED_ACTIONS: ReadonlySet<string> = new Set([
   // Verifying and approving what a salesperson entered about an Order's incentive (20270831000100). Protected:
   // it decides what people are paid, so nobody acquires it by picking a level.
   'approve_incentives',
+  // Adding and re-pricing the Fabric Library: its rates go into every quotation that picks a fabric. Granted per
+  // person, never by a preset. Registered by 20271019000000.
+  'manage_fabrics',
 ])
 
 export function isProtectedAction(actionKey: string): boolean {
@@ -305,6 +308,8 @@ export const ACTION_DEPENDENCIES: Readonly<Record<string, string>> = {
   can_be_order_assignee: 'view',
   // An approver has to see what they are approving: every salesperson's numbers.
   approve_incentives: 'view_all',
+  // The Fabric Library lives inside Inventory, behind its module gate.
+  manage_fabrics: 'view',
   // Customer Review Outreach expresses module entry as `use`, not `view` (it
   // registers no `view` at all — see modules.ts). A verifier who cannot open
   // the module cannot verify anything, so ticking Verify in Custom brings Use

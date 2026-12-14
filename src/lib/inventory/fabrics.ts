@@ -1,0 +1,170 @@
+import type { createClient } from '@/lib/supabase/client'
+import { classifyInventoryError, InventoryRequestError } from './errors'
+
+// The Fabric Library (owner, 14 Dec 2026; migration 20271019000000): BOE Standard catalogs, each shade with its code,
+// photo and the rate per metre the CLIENT is charged. Managed in Inventory, picked in Quotations. Reads go straight to
+// the tables (RLS shows managers hidden rows too); every write is a SECURITY DEFINER function that re-checks the caller.
+
+type Supabase = ReturnType<typeof createClient>
+type RpcResult<T> = { data: T | null; error: { message?: string; code?: string; status?: number } | null }
+
+export const FABRIC_BUCKET = 'fabric-swatches'
+export const MAX_SHADES_PER_ADD = 300
+export const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,39}$/
+
+export type FabricCatalog = {
+  id: string
+  name: string
+  fabric_type: string | null
+  supplier: string | null
+  details: string | null
+  /** Whole rupees per metre, for the client, before GST. */
+  rate: number
+  shown_to_sales: boolean
+  updated_at: string
+}
+
+export type FabricShade = {
+  id: string
+  catalog_id: string
+  code: string
+  colour: string | null
+  photo_path: string
+  /** NULL = the catalog rate. */
+  own_rate: number | null
+  shown_to_sales: boolean
+}
+
+export type FabricEvent = { id: number; kind: string; detail: Record<string, unknown>; actor: string; created_at: string; actor_name?: string | null }
+
+export const FABRIC_KEY = ['inventory', 'fabrics'] as const
+export const catalogsKey = [...FABRIC_KEY, 'catalogs'] as const
+export const shadesKey = (catalogId: string | 'all') => [...FABRIC_KEY, 'shades', catalogId] as const
+export const fabricEventsKey = (catalogId: string) => [...FABRIC_KEY, 'events', catalogId] as const
+
+async function call<T>(run: () => PromiseLike<RpcResult<T>>): Promise<T> {
+  let res: RpcResult<T>
+  try {
+    res = await run()
+  } catch (e) {
+    throw new InventoryRequestError(classifyInventoryError({ message: e instanceof Error ? e.message : 'Failed to fetch', status: 0 }))
+  }
+  if (res.error) throw new InventoryRequestError(classifyInventoryError(res.error))
+  return res.data as T
+}
+
+const CATALOG_COLUMNS = 'id, name, fabric_type, supplier, details, rate, shown_to_sales, updated_at'
+const SHADE_COLUMNS = 'id, catalog_id, code, colour, photo_path, own_rate, shown_to_sales'
+
+export const fetchCatalogs = (s: Supabase) =>
+  call<FabricCatalog[]>(async () => {
+    const { data, error } = await s.from('fabric_catalogs').select(CATALOG_COLUMNS).order('name').range(0, 999)
+    return { data: data as FabricCatalog[] | null, error }
+  })
+
+/** One catalog's shades, or every shade the reader may see ('all', for the library cards and the picker's search). */
+export const fetchShades = (s: Supabase, catalogId: string | 'all') =>
+  call<FabricShade[]>(async () => {
+    let q = s.from('fabric_shades').select(SHADE_COLUMNS)
+    if (catalogId !== 'all') q = q.eq('catalog_id', catalogId)
+    // shortcut: one page of 5000 shades; page with fetchAllRows when a library grows past that.
+    const { data, error } = await q.order('code').range(0, 4999)
+    return { data: data as FabricShade[] | null, error }
+  })
+
+export const fetchFabricEvents = (s: Supabase, catalogId: string) =>
+  call<FabricEvent[]>(async () => {
+    const { data, error } = await s.from('fabric_events').select('id, kind, detail, actor, created_at')
+      .eq('catalog_id', catalogId).order('created_at', { ascending: false }).range(0, 49)
+    const rows = (data ?? []) as FabricEvent[]
+    const ids = [...new Set(rows.map(r => r.actor))]
+    if (error || !ids.length) return { data: rows, error }
+    // id and full_name only: users has private columns (src/lib/users/safeColumns.ts).
+    const { data: people } = await s.from('users').select('id, full_name').in('id', ids)
+    const names = new Map(((people ?? []) as { id: string; full_name: string | null }[]).map(p => [p.id, p.full_name]))
+    return { data: rows.map(r => ({ ...r, actor_name: names.get(r.actor) ?? null })), error: null }
+  })
+
+export type CatalogInput = { name: string; fabric_type: string; supplier: string; details: string; rate: number; shown_to_sales: boolean }
+export const saveCatalog = (s: Supabase, id: string | null, data: CatalogInput) =>
+  call<string>(() => s.rpc('fabric_save_catalog', { p_id: id, p_data: data }))
+export const removeCatalog = (s: Supabase, id: string) => call<null>(() => s.rpc('fabric_remove_catalog', { p_id: id }))
+
+export type ShadeRow = { code: string; colour?: string; own_rate?: number | null; photo_path: string; replace?: boolean }
+export const addShades = (s: Supabase, catalogId: string, rows: ShadeRow[]) =>
+  call<{ added: number; replaced: number }>(() => s.rpc('fabric_add_shades', { p_catalog_id: catalogId, p_rows: rows }))
+export const updateShade = (s: Supabase, id: string, data: { code: string; colour: string; photo_path?: string }) =>
+  call<null>(() => s.rpc('fabric_update_shade', { p_shade_id: id, p_data: data }))
+export const changeShades = (s: Supabase, catalogId: string, ids: string[], change: 'show' | 'hide' | 'remove') =>
+  call<number>(() => s.rpc('fabric_change_shades', { p_catalog_id: catalogId, p_shade_ids: ids, p_change: change }))
+
+export type RateMode = 'set' | 'percent' | 'clear'
+export type RateChange = { shadeIds: string[] | null; mode: RateMode; value: number; includeOwn: boolean }
+export const setRates = (s: Supabase, catalogId: string, c: RateChange) =>
+  call<{ catalog_rate: number; shades: number }>(() => s.rpc('fabric_set_rates', {
+    p_catalog_id: catalogId, p_shade_ids: c.shadeIds, p_mode: c.mode, p_value: c.mode === 'clear' ? null : c.value, p_include_own: c.includeOwn,
+  }))
+
+/** The rate a shade is sold at: its own, else its catalog's. */
+export const shadeRate = (sh: Pick<FabricShade, 'own_rate'>, cat: Pick<FabricCatalog, 'rate'>): number => sh.own_rate ?? cat.rate
+
+const MAX_RATE = 1_000_000
+const pct = (rate: number, p: number) => Math.min(MAX_RATE, Math.round(rate * (1 + p / 100)))
+
+/**
+ * What fabric_set_rates will do, worked out the same way (the "What will change" box). Returns the new catalog rate and
+ * each shade's new own rate (null = takes the catalog rate). Keep in step with the SQL: same rounding, same rules.
+ */
+export function planRates(cat: Pick<FabricCatalog, 'rate'>, shades: readonly Pick<FabricShade, 'id' | 'own_rate'>[], c: RateChange):
+  { catalogRate: number; own: Map<string, number | null> } {
+  const own = new Map(shades.map(sh => [sh.id, sh.own_rate] as [string, number | null]))
+  if (c.shadeIds === null) {
+    const catalogRate = c.mode === 'set' ? c.value : c.mode === 'percent' ? pct(cat.rate, c.value) : cat.rate
+    for (const sh of shades) {
+      if (sh.own_rate === null) continue
+      if (c.mode === 'clear' || (c.mode === 'set' && c.includeOwn)) own.set(sh.id, null)
+      else if (c.mode === 'percent' && c.includeOwn) own.set(sh.id, pct(sh.own_rate, c.value))
+    }
+    return { catalogRate, own }
+  }
+  const picked = new Set(c.shadeIds)
+  for (const sh of shades) {
+    if (!picked.has(sh.id)) continue
+    const next = c.mode === 'set' ? c.value : c.mode === 'percent' ? pct(sh.own_rate ?? cat.rate, c.value) : null
+    own.set(sh.id, next === cat.rate ? null : next)
+  }
+  return { catalogRate: cat.rate, own }
+}
+
+/** A plain summary of planRates for the panel: how many shades end at which rate. */
+export function rateSummary(cat: Pick<FabricCatalog, 'rate'>, shades: readonly Pick<FabricShade, 'id' | 'own_rate'>[], c: RateChange) {
+  const { catalogRate, own } = planRates(cat, shades, c)
+  const moves: { from: number; to: number; count: number }[] = []
+  let kept = 0
+  for (const sh of shades) {
+    const from = shadeRate(sh, cat), to = own.get(sh.id) ?? catalogRate
+    if (from === to) { kept++; continue }
+    const m = moves.find(x => x.from === from && x.to === to)
+    if (m) m.count++
+    else moves.push({ from, to, count: 1 })
+  }
+  return { catalogRate, moves, kept, changed: shades.length - kept }
+}
+
+const CAMERA_NAME = /^(img|dsc|dscn|dcim|pxl|whatsapp|screenshot|photo|image|picture|scan)([\s_-]|\d|$)/i
+
+/**
+ * The code (and a colour, when the name carries one) from a photo's file name: "F18.jpg" → F18, "F04 navy.jpeg" →
+ * F04 + Navy, "Oslo-12a.png" → Oslo-12a. A camera's own name ("IMG_20261214_1043.jpg") gives no code: it is typed.
+ */
+export function codeFromFileName(fileName: string): { code: string; colour: string } | null {
+  const base = fileName.replace(/\.[a-z0-9]{2,5}$/i, '').trim()
+  if (!base || CAMERA_NAME.test(base)) return null
+  const [code, ...rest] = base.split(/\s+/)
+  if (!CODE_RE.test(code) || /^\d{6,}$/.test(code)) return null
+  const colour = rest.join(' ').replace(/[_-]+/g, ' ').trim()
+  return { code, colour: colour ? colour.charAt(0).toUpperCase() + colour.slice(1) : '' }
+}
+
+/** Rupees per metre in Indian digits: ₹1,250. */
+export const rupees = (n: number) => '₹' + n.toLocaleString('en-IN')

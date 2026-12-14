@@ -41,10 +41,10 @@ export async function toJpeg(file: Blob, quality = 0.86, maxEdge = MAX_EDGE): Pr
 /** '{uploader}/{uuid}.jpg' — the shape the bucket policy and the table CHECK both require. */
 export const newImagePath = (userId: string) => `${userId}/${crypto.randomUUID()}.jpg`
 
-export async function uploadImage(s: Supabase, userId: string, file: Blob): Promise<string> {
+export async function uploadImage(s: Supabase, userId: string, file: Blob, bucket: string = INVENTORY_BUCKET): Promise<string> {
   const jpeg = await toJpeg(file)
   const path = newImagePath(userId)
-  const { error } = await s.storage.from(INVENTORY_BUCKET).upload(path, jpeg, {
+  const { error } = await s.storage.from(bucket).upload(path, jpeg, {
     contentType: 'image/jpeg', upsert: false, cacheControl: '31536000',
   })
   if (error) throw new Error(error.message || 'The picture could not be uploaded')
@@ -52,12 +52,12 @@ export async function uploadImage(s: Supabase, userId: string, file: Blob): Prom
 }
 
 /** An absolute, public address: it must open for a customer who is not signed in. */
-export function imageUrl(s: Supabase, path: string): string {
-  return s.storage.from(INVENTORY_BUCKET).getPublicUrl(path).data.publicUrl
+export function imageUrl(s: Supabase, path: string, bucket: string = INVENTORY_BUCKET): string {
+  return s.storage.from(bucket).getPublicUrl(path).data.publicUrl
 }
 
 /** Remove uploads that were never attached to a product (the form was abandoned). Best effort. */
-export async function discardUploads(s: Supabase, paths: string[]): Promise<void> {
+export async function discardUploads(s: Supabase, paths: string[], bucket: string = INVENTORY_BUCKET): Promise<void> {
   if (!paths.length) return
-  try { await s.storage.from(INVENTORY_BUCKET).remove(paths) } catch { /* the bucket policy refuses anything that is attached */ }
+  try { await s.storage.from(bucket).remove(paths) } catch { /* the bucket policy refuses anything that is attached */ }
 }
