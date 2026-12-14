@@ -109,6 +109,47 @@ export function timeCell(day: StripDay, entry?: MachineDayEntry): { top: string;
   return { top: checkIn ? clockLabel(istMinutesOfDay(checkIn)) : '—', bottom }
 }
 
+/** What a day cell holds: the code, or in Times the arrival over the hours. */
+function DayInside({ cell, time, late }: { cell: DayCell; time: { top: string; bottom: string } | null; late: boolean }) {
+  if (!time) return <>{cell.code}</>
+  return (
+    <>
+      <span className={styles.tIn}>{late && <span className={styles.tMark}>▲</span>}{time.top}</span>
+      <span className={styles.tHr}>{time.bottom}</span>
+    </>
+  )
+}
+
+/** One past day drawn as in Times, read-only. Today puts the last working days beside each person. */
+export function DayTimeChip({ day, name }: { day: StripDay; name: string }) {
+  const cell = dayCell(day)
+  const time = timeCell(day)
+  const label = `${name}, ${longDate(day.date)}: ${cell.label}${time ? `, in ${time.top}, ${time.bottom}` : ''}`
+  return (
+    <span role="img" aria-label={label} title={label} className={`${time ? styles.tcell : styles.chip} ${TONE_CLASS[cell.tone]} ${styles.still}`}>
+      <DayInside cell={cell} time={time} late={cell.code === 'LT'} />
+    </span>
+  )
+}
+
+/** A person's days in a row, each in a fixed slot so they line up under WeekHead. */
+export function WeekCells({ days, name }: { days: readonly StripDay[]; name: string }) {
+  return (
+    <span className={styles.weekRow}>
+      {days.map(d => <span key={d.date} className={styles.weekSlot}><DayTimeChip day={d} name={name} /></span>)}
+    </span>
+  )
+}
+
+/** Day labels lined up over a row of WeekCells. */
+export function WeekHead({ dates }: { dates: readonly string[] }) {
+  return (
+    <span className={styles.weekRow} aria-hidden="true">
+      {dates.map(d => <span key={d} className={styles.weekDay}>{'SMTWTFS'[weekday(d)]} {Number(d.slice(8))}</span>)}
+    </span>
+  )
+}
+
 type Open = { person: OverviewPerson; day: StripDay; cell: DayCell; entry?: MachineDayEntry; x: number; y: number; from: HTMLElement }
 
 function DayPopover({ open, data, onClose }: { open: Open; data: OverviewData; onClose: () => void }) {
@@ -353,9 +394,7 @@ export function MonthRegister({ data, today, view = 'codes', onViewChange }: {
                             aria-haspopup="dialog"
                             onClick={e => openDay(e, p, day, cell)}
                           >
-                            {time
-                              ? <><span className={styles.tIn}>{(cell.code === 'LT' || entryFor(p, day)?.lateMinutes != null) && <span className={styles.tMark}>▲</span>}{time.top}</span><span className={styles.tHr}>{time.bottom}</span></>
-                              : cell.code}
+                            <DayInside cell={cell} time={time} late={cell.code === 'LT' || entryFor(p, day)?.lateMinutes != null} />
                           </button>
                         </td>
                       )
