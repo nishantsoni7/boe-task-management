@@ -61,6 +61,21 @@ export function isWeeklyOff(date: string): boolean {
 }
 
 /**
+ * The `count` days before `date` that are not the weekly off, oldest first. They
+ * may cross into the month before. Holidays stay in: the row shows them as H.
+ */
+export function workingDaysBefore(date: string, count: number): string[] {
+  const out: string[] = []
+  let ms = Date.parse(`${date}T00:00:00Z`)
+  while (out.length < count) {
+    ms -= 86_400_000
+    const day = new Date(ms).toISOString().slice(0, 10)
+    if (!isWeeklyOff(day)) out.unshift(day)
+  }
+  return out
+}
+
+/**
  * The dates in the month an employee was expected to be at work.
  *
  * ISO dates sort and compare lexicographically, which is what makes the

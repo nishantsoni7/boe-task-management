@@ -2,11 +2,13 @@
 
 // Today: who has punched on the attendance machine, and whether the machine is
 // sending. It shows what the machine recorded and changes nothing: a missing
-// punch is still fixed in Monthly Review. The rules are in
+// punch is still fixed in Monthly Review. Beside each person sit their last seven
+// working days, read through the payroll engine like the Month page (owner,
+// 14 Dec 2026), so today reads against their usual pattern. The rules are in
 // src/lib/minop/machineDayView.ts and machineHealth.ts, and the route answers
 // admins only, like every screen under /attendance.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -22,6 +24,9 @@ import { istAddDays } from '@/lib/istDate'
 import { MACHINE_ATTENDANCE_FROM } from '@/lib/minop/machineDay'
 import { formatPunchMoment, punchLagLabel, type MachineHealth } from '@/lib/minop/machineHealth'
 import type { MachineDayEntry, MachineDayGroup, MachineDayStatus, MachineDayView } from '@/lib/minop/machineDayView'
+import type { OverviewData, StripDay } from '@/lib/attendance/attendanceScore'
+import { workingDaysBefore } from '@/lib/attendance/monthCalendar'
+import { WeekCells, WeekHead } from '../month/MonthRegister'
 import styles from './today.module.css'
 
 type Filter = 'all' | MachineDayGroup
@@ -72,6 +77,20 @@ async function fetchDay(token: string, day: string | null): Promise<{ view: Mach
     return { error: 'Could not reach the server. Check your connection and try again.' }
   }
 }
+
+/** The past days are extra: when a month cannot be read its cells stay blank and the day still stands. */
+async function fetchMonth(token: string, ym: string): Promise<OverviewData | null> {
+  try {
+    const res = await fetch(`/api/attendance/overview?year=${ym.slice(0, 4)}&month=${Number(ym.slice(5))}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    return res.ok ? (await res.json() as OverviewData) : null
+  } catch {
+    return null
+  }
+}
+
+const WEEK_DAYS = 7
 
 function MachineStrip({ health }: { health: MachineHealth }) {
   const last = health.lastPunch
@@ -212,6 +231,40 @@ export default function AttendanceTodayPage() {
     setDate(day)
   }
 
+  // A month is read once per refresh, so the day arrows do not read it again.
+  const [months, setMonths] = useState<Record<string, OverviewData>>({})
+  const asked = useRef(new Set<string>())
+  const weekDates = useMemo(() => (view ? workingDaysBefore(view.date, WEEK_DAYS) : []), [view])
+
+  useEffect(() => {
+    if (!token) return
+    for (const ym of new Set(weekDates.map(d => d.slice(0, 7)))) {
+      const key = `${refreshKey}|${ym}`
+      if (asked.current.has(key)) continue
+      asked.current.add(key)
+      void fetchMonth(token, ym).then(data => {
+        if (data) setMonths(m => ({ ...m, [key]: data }))
+        else asked.current.delete(key)
+      })
+    }
+  }, [token, weekDates, refreshKey])
+
+  const pastDays = useMemo(() => {
+    const byPerson = new Map<string, Map<string, StripDay>>()
+    for (const [key, data] of Object.entries(months)) {
+      if (!key.startsWith(`${refreshKey}|`)) continue
+      for (const p of data.people) {
+        const days = byPerson.get(p.id) ?? new Map<string, StripDay>()
+        for (const d of p.strip) days.set(d.date, d)
+        byPerson.set(p.id, days)
+      }
+    }
+    return byPerson
+  }, [months, refreshKey])
+
+  const weekOf = (userId: string): StripDay[] =>
+    weekDates.map(date => pastDays.get(userId)?.get(date) ?? { date, kind: 'pending' })
+
   const rows = useMemo(() => {
     const entries = view?.entries ?? []
     return filter === 'all' ? entries : entries.filter(e => e.group === filter)
@@ -314,6 +367,10 @@ export default function AttendanceTodayPage() {
                       <thead>
                         <tr>
                           <th>Employee</th>
+                          <th>
+                            <div>Last {WEEK_DAYS} working days</div>
+                            <WeekHead dates={weekDates} />
+                          </th>
                           <th>In</th>
                           <th>Out</th>
                           <th>Hours</th>
@@ -327,6 +384,7 @@ export default function AttendanceTodayPage() {
                               <div className={ui.strong}>{entry.name}</div>
                               <div className={ui.sub}>{machineLabel(entry)}</div>
                             </td>
+                            <td><WeekCells days={weekOf(entry.userId)} name={entry.name} /></td>
                             <td className={ui.nowrap}>{fmtTime(entry.checkInAt)}</td>
                             <td className={ui.nowrap}>{fmtTime(entry.checkOutAt)}</td>
                             <td className={ui.nowrap}>{fmtHours(entry.hoursWorked)}</td>

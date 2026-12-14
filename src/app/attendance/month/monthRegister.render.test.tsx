@@ -5,13 +5,15 @@ import { before, test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import Module from 'node:module'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { MonthRegister as Register, dayCell as DayCellFn, timeCell as TimeCellFn } from './MonthRegister'
+import type { MonthRegister as Register, dayCell as DayCellFn, timeCell as TimeCellFn, WeekCells as WeekCellsFn, WeekHead as WeekHeadFn } from './MonthRegister'
 import { emptyTally, type OverviewData, type OverviewPerson, type StripDay, type StripDayKind } from '@/lib/attendance/attendanceScore'
 import type { MachineDayEntry, MachineDayStatus, MachineDayView } from '@/lib/minop/machineDayView'
 
 let MonthRegister: typeof Register
 let dayCell: typeof DayCellFn
 let timeCell: typeof TimeCellFn
+let WeekCells: typeof WeekCellsFn
+let WeekHead: typeof WeekHeadFn
 
 // The runner cannot load a CSS module, so for this file each class is its own name.
 before(async () => {
@@ -19,7 +21,7 @@ before(async () => {
   loaders['.css'] = mod => {
     mod.exports = { __esModule: true, default: new Proxy({}, { get: (_, name) => String(name) }) }
   }
-  ;({ MonthRegister, dayCell, timeCell } = await import('./MonthRegister'))
+  ;({ MonthRegister, dayCell, timeCell, WeekCells, WeekHead } = await import('./MonthRegister'))
 })
 
 // December 2026: the 6th is a Sunday, the 7th a Monday, the 8th today.
@@ -129,6 +131,24 @@ describe('the Times view', () => {
     assert.equal(html.includes('Each day shows'), false)
     assert.equal(html.includes('timesMode'), false)
     assert.ok(html.includes('>LT</button>'))
+  })
+})
+
+describe('the last working days on Today', () => {
+  test('each past day is a read-only time cell that says what it is', () => {
+    const html = renderToStaticMarkup(<WeekCells days={strip.slice(0, 4)} name="Zoya Sample" />)
+    assert.ok(html.includes('aria-label="Zoya Sample, Friday 4 December: Absent"'))
+    assert.ok(html.includes('aria-label="Zoya Sample, Saturday 5 December: Late, in 10:51, 6h51"'))
+    assert.ok(html.includes('▲</span>10:51'), 'a late arrival is marked')
+    assert.ok(html.includes('aria-label="Zoya Sample, Monday 7 December: On time, in 9:58, 7h36"'))
+    assert.equal(html.includes('<button'), false, 'nothing to click')
+    assert.equal((html.match(/class="weekSlot"/g) ?? []).length, 4, 'one slot a day, so they line up')
+  })
+
+  test('the labels name the weekday and date of each slot', () => {
+    const html = renderToStaticMarkup(<WeekHead dates={['2026-12-05', '2026-12-07']} />)
+    assert.ok(html.includes('>S 5</span>'))
+    assert.ok(html.includes('>M 7</span>'))
   })
 })
 

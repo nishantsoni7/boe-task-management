@@ -123,6 +123,13 @@ thead .tot { font-size: 10.5px; line-height: 1.2; }
 .popLink { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px solid #EFEAE4; font-weight: 600; color: #963B27; text-decoration: none; }
 .popLink:hover { text-decoration: underline; }
 
+/* ── Today's last working days: the same cells, read-only, in a row ────────── */
+
+.weekRow { display: flex; gap: 3px; }
+.weekDay { width: 42px; text-align: center; font-size: 10.5px; font-weight: 600; color: #686D6C; white-space: nowrap; }
+.weekSlot { width: 42px; display: flex; justify-content: center; }
+.still, .still:hover { cursor: default; filter: none; }
+
 /* ── Times view: arrival over hours, wider days, Sundays narrow ───────────── */
 
 .timesMode .day { width: 46px; min-width: 46px; height: 48px; }

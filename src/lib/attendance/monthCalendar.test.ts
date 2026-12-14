@@ -12,7 +12,22 @@
 
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { monthDates, monthRange, isWeeklyOff, workingDatesInMonth, nonWorkingReason } from './monthCalendar'
+import { monthDates, monthRange, isWeeklyOff, workingDatesInMonth, nonWorkingReason, workingDaysBefore } from './monthCalendar'
+
+describe('workingDaysBefore', () => {
+  test('the seven days before a Monday skip both Sundays, oldest first', () => {
+    // 14 Dec 2026 is a Monday; the 13th and 6th are Sundays.
+    assert.deepEqual(workingDaysBefore('2026-12-14', 7),
+      ['2026-12-05', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'])
+  })
+
+  test('crosses into the month before, and never includes the day itself', () => {
+    const days = workingDaysBefore('2026-12-03', 7)
+    assert.equal(days[days.length - 1], '2026-12-02')
+    assert.equal(days[0], '2026-11-25')
+    assert.equal(days.includes('2026-11-29'), false, 'a Sunday')
+  })
+})
 
 describe('monthDates', () => {
   test('covers every calendar day, first to last', () => {
