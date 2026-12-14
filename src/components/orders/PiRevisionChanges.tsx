@@ -50,7 +50,7 @@ export function PiRevisionChanges({ supabase, submissionId, previous, current, c
   const rows = useMemo(() => (typeof pair === 'object' ? revisionChangeRows(diffPi(pair.before, pair.after), previous.versionNumber) : []), [pair, previous.versionNumber])
 
   return (
-    <div className="order-notice-revision" data-pi-revision-changes="true" style={{ marginTop: '6px', display: 'grid', gap: '6px' }}>
+    <div data-pi-revision-changes="true" style={{ marginTop: '6px', display: 'grid', gap: '6px' }}>
       {changedLine && <span style={{ fontSize: '12.5px', color: colors.secondary }}>{changedLine}</span>}
       {reason && (
         <span style={{ fontSize: '12.5px' }}>
@@ -90,7 +90,7 @@ export function PiRevisionChanges({ supabase, submissionId, previous, current, c
         <span style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', fontSize: '12.5px', color: colors.secondary }}>
           {revisionChangeFooter(rows.length, pair.before.grandTotal, pair.after.grandTotal)}
           {onOpenFull && (
-            <button type="button" className="boe-btn-link" onClick={onOpenFull}
+            <button type="button" onClick={onOpenFull}
               style={{ background: 'none', border: 'none', padding: 0, color: colors.blue, cursor: 'pointer', fontSize: '12.5px', textDecoration: 'underline' }}>
               Open full PI V{current} with photos
             </button>
