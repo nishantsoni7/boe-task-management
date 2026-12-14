@@ -88,3 +88,24 @@ export function keepOrder(order: string[], ranked: string[]): string[] {
   const kept = order.filter(id => ranked.includes(id))
   return [...ranked.filter(id => !order.includes(id)), ...kept]
 }
+
+/**
+ * Boxes into columns (owner, 14 Dec): in order, each into the shortest column, so short boxes stack and no gaps open.
+ * Laid out afresh only when the column count changes; otherwise boxes keep their columns (a box that moved columns
+ * would lose the point being typed), a gone box drops, and a new box goes to the top of the first column.
+ */
+export function placeColumns(prev: string[][], order: string[], size: (id: string) => number, count: number): string[][] {
+  if (prev.length !== count) {
+    const cols: string[][] = Array.from({ length: count }, () => [])
+    const heights = cols.map(() => 0)
+    for (const id of order) {
+      const at = heights.indexOf(Math.min(...heights))
+      cols[at].push(id)
+      heights[at] += size(id)
+    }
+    return cols
+  }
+  const cols = prev.map(col => col.filter(id => order.includes(id)))
+  cols[0].unshift(...order.filter(id => !prev.some(col => col.includes(id))))
+  return cols
+}

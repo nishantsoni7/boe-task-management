@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { daysOpen, isHidden, isOpen, keepOrder, matchPeople, rankFavourites, rankPeople, returnDate, type FollowUpItem } from './followUps'
+import { daysOpen, isHidden, isOpen, keepOrder, matchPeople, placeColumns, rankFavourites, rankPeople, returnDate, type FollowUpItem } from './followUps'
 
 const item = (id: string, person_id: string, over: Partial<FollowUpItem> = {}): FollowUpItem =>
   ({ id, person_id, task_id: null, title: id, hidden_until: null, done_at: null, created_at: '2026-12-01T06:00:00Z', ...over })
@@ -58,4 +58,15 @@ test('boxes keep their places; a new one goes first and a gone one drops', () =>
   assert.deepEqual(keepOrder([], ['a', 'b']), ['a', 'b'])
   assert.deepEqual(keepOrder(['a', 'b'], ['b', 'c', 'a']), ['c', 'a', 'b'])
   assert.deepEqual(keepOrder(['a', 'b'], ['b']), ['b'])
+})
+
+test('boxes fill the shortest column, then hold their columns until the width changes', () => {
+  const sizes: Record<string, number> = { a: 3, b: 9, c: 5, d: 4, e: 3, f: 4 }
+  const size = (id: string) => sizes[id]
+  const four = placeColumns([], ['a', 'b', 'c', 'd', 'e', 'f'], size, 4)
+  assert.deepEqual(four, [['a', 'e'], ['b'], ['c'], ['d', 'f']])
+  // A box growing does not move anything; a new box goes first; a gone one drops.
+  sizes.e = 20
+  assert.deepEqual(placeColumns(four, ['n', 'a', 'b', 'c', 'd', 'e'], size, 4), [['n', 'a', 'e'], ['b'], ['c'], ['d']])
+  assert.deepEqual(placeColumns(four, ['a', 'b'], size, 1), [['a', 'b']])
 })
