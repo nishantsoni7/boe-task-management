@@ -1,5 +1,5 @@
 // The box that asks for what a lead still needs before it moves (owner, 14 Dec 2026): a New lead's first contact is written
-// here as "what happened", instead of sending the person back to the lead to log it.
+// here as a brief of the conversation, instead of sending the person back to the lead to log it.
 // Run: npm run test:file -- src/components/salesLeads/gateDialog.dom.test.tsx
 import { mount } from '@/lib/testing/domHarness'
 import '@/lib/testing/cssModuleStub'
@@ -27,7 +27,8 @@ describe('Before Converted — the first contact', () => {
     const { u, got } = ui(['contact'])
     assert.match(u.text(), /One fact before Converted/)
     assert.doesNotMatch(u.text(), /Open the lead and log it/)
-    assert.match(u.text(), /What happened with this client\?/)
+    assert.match(u.text(), /has no conversation logged yet\. Write a short brief of it/); assert.match(u.text(), /Brief of your conversation with the client/)
+    assert.match(u.one<HTMLTextAreaElement>('#gate-contact').placeholder, /what they confirmed/)
     assert.equal(u.button(/Save and move/).disabled, true)
     u.type(u.one<HTMLTextAreaElement>('#gate-contact'), '  Spoke to them, order confirmed  ')
     assert.equal(u.button(/Save and move/).disabled, false)

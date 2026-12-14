@@ -380,12 +380,21 @@ export function GateDialog({ lead, to, missing, busy, onClose, onConfirm }: {
             <b>{leadTitle(lead)}</b> needs {missing.filter(f => !TYPED_FACTS.includes(f)).map(f => FACT_LABELS[f].toLowerCase()).join(' and ')} logged first. Open the lead and log it, then move it.
           </div>
         ) : (
-          <div className={s.dialogLead}><b>{leadTitle(lead)}</b> needs this to move on. Add it here and the lead moves straight away.</div>
+          <div className={s.dialogLead}>
+            {askContact
+              ? <><b>{leadTitle(lead)}</b> has no conversation logged yet. Write a short brief of it: it is saved in the lead&apos;s activity, and the lead moves straight away.</>
+              : <><b>{leadTitle(lead)}</b> needs this to move on. Add it here and the lead moves straight away.</>}
+          </div>
         )}
         {logged.length === 0 && askContact && (
           <div className={s.field}>
-            <label className={s.label} htmlFor="gate-contact">What happened with this client?<span className="boe-req" aria-hidden="true">*</span></label>
-            <textarea id="gate-contact" className={s.input} maxLength={4000} placeholder="e.g. Spoke to them on the phone, they confirmed the order" value={values.contact ?? ''} onChange={e => setValues(v => ({ ...v, contact: e.target.value }))} />
+            <label className={s.label} htmlFor="gate-contact">Brief of your conversation with the client<span className="boe-req" aria-hidden="true">*</span></label>
+            <textarea
+              id="gate-contact" className={s.input} maxLength={4000} value={values.contact ?? ''} onChange={e => setValues(v => ({ ...v, contact: e.target.value }))}
+              placeholder={to === 'converted'
+                ? 'Who you spoke to and what they confirmed, e.g. Spoke to Mr Sharma on the phone; confirmed 40 bar stools at ₹51,200, delivery in January'
+                : 'Who you spoke to and what they need, e.g. Spoke to Mr Sharma on the phone; needs 40 bar stools by January'}
+            />
           </div>
         )}
         {logged.length === 0 && typed.map(f => (

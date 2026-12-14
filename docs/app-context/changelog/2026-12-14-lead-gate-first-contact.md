@@ -4,6 +4,6 @@ Owner, on a salesperson's screenshot: moving a new lead (Isprout) to Converted s
 
 No migration.
 
-- The box asks "What happened with this client?" when the first contact is missing. Save and move saves that line as an ordinary update (the contact is logged and a New lead becomes Under Process), then saves any other facts asked, then moves the lead; for Converted it opens "Client confirmed the order?" as before.
+- The box asks "Brief of your conversation with the client" (owner's wording request, 14 Dec: a brief of the conversation, with an example of what to write) when the first contact is missing. Save and move saves that line as an ordinary update (the contact is logged and a New lead becomes Under Process), then saves any other facts asked, then moves the lead; for Converted it opens "Client confirmed the order?" as before.
 - A missing quotation still has to be logged on the lead.
 - Code: `src/components/salesLeads/useLeadWork.tsx` (`GateDialog`, `saveAndMove`); test `gateDialog.dom.test.tsx`. Dossier 28, last section.
