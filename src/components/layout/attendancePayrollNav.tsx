@@ -81,7 +81,8 @@ export type AttendancePayrollSection = AttendancePayrollNavItem & {
  * the configuration behind all of it.
  *
  * Section paths are where clicking the sidebar lands:
- *   Attendance → Today (the everyday view since the machine became the source)
+ *   Attendance → Month (everyone's month, one row each, today live; owner,
+ *                14 Dec 2026: the Today list alone was not the way to read attendance)
  *   Payroll    → Payroll Runs (`/payroll`, the module's historic front door)
  *
  * Holidays is an Attendance tab, beside Monthly Review (owner, 7 Dec 2026): the
@@ -115,14 +116,15 @@ export const ATTENDANCE_PAYROLL_ADMIN_SECTIONS: AttendancePayrollSection[] = [
   {
     key: 'attendance',
     label: 'Attendance',
-    path: '/attendance/today',
+    path: '/attendance/month',
     // Nothing under /attendance/* that another section owns.
     alsoActiveFor: [
-      '/attendance/records', '/attendance/upload', '/attendance/monthly-review', '/attendance/requests',
+      '/attendance/today', '/attendance/records', '/attendance/upload', '/attendance/monthly-review', '/attendance/requests',
       '/attendance/holidays',
     ],
     icon: <CalendarDays size={15} strokeWidth={1.8} />,
     tabs: [
+      { label: 'Month',          path: '/attendance/month' },
       { label: 'Today',          path: '/attendance/today' },
       { label: 'Records',        path: '/attendance/records' },
       { label: 'Upload',         path: '/attendance/upload' },

@@ -193,6 +193,20 @@ describe('the month', () => {
     assert.equal(p.strip.find(d => d.date === '2026-09-06')?.kind, 'off')
   })
 
+  test('a scored day carries the punches and hours payroll used, for the Month view', () => {
+    const data = overview([person('a')], september('a', { '2026-09-07': ['10:40', '18:45'], '2026-09-08': null }))
+    const [p] = data.people
+    assert.equal(p.machineId, 'a')
+    const late = p.strip.find(d => d.date === '2026-09-07')!
+    assert.equal(late.kind, 'late')
+    assert.equal(late.checkInAt, '2026-09-07T10:40:00+05:30')
+    assert.equal(late.checkOutAt, '2026-09-07T18:45:00+05:30')
+    assert.equal(Math.round(late.hours! * 60), 7 * 60 + 5, '8h05 less the lunch hour')
+    const absent = p.strip.find(d => d.date === '2026-09-08')!
+    assert.equal(absent.checkInAt, null)
+    assert.equal(p.strip.find(d => d.date === '2026-09-06')?.checkInAt, undefined, 'a Sunday is not scored')
+  })
+
   test('days before joining are not absences', () => {
     const employee = person('a', { joining_date: '2026-09-21' })
     const data = overview([employee], september('a').filter(r => r.attendance_date >= '2026-09-21'))

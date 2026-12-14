@@ -33,6 +33,7 @@ const person = (over: Partial<OverviewPerson>): OverviewPerson => ({
   id: 'a',
   name: 'Sample Person',
   code: '0001',
+  machineId: '7',
   strip,
   tally: { ...emptyTally(), ok: 20, late: 2 },
   counted: 22,

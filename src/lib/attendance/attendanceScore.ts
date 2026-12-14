@@ -195,12 +195,21 @@ export function sparkLine(
 
 // ─── What the Overview receives ───────────────────────────────────────────────
 
-export type StripDay = { date: string; kind: StripDayKind }
+export type StripDay = {
+  date: string
+  kind: StripDayKind
+  /** The punches payroll used and the hours after lunch, on a day that was scored. */
+  checkInAt?: string | null
+  checkOutAt?: string | null
+  hours?: number | null
+}
 
 export type OverviewPerson = {
   id: string
   name: string
   code: string | null
+  /** The person's ID on the attendance machine, or null when none is set. */
+  machineId: string | null
   strip: StripDay[]
   tally: DayTally
   counted: number
