@@ -415,6 +415,10 @@ export default function AttendanceTodayPage() {
                           ].filter(Boolean).join(', ')}
                         </div>
                       )}
+                      <div className={styles.cardWeek} aria-label={`Last ${WEEK_DAYS} working days`}>
+                        <WeekHead dates={weekDates} />
+                        <WeekCells days={weekOf(entry.userId)} name={entry.name} />
+                      </div>
                       {entry.note && <div className={ui.sub}>{entry.note}</div>}
                     </li>
                   ))}
