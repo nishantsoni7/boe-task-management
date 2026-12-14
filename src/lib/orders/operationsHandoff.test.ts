@@ -234,15 +234,19 @@ describe('a later version does not inherit an acceptance or an alignment', () =>
     assert.match(view.priorAcceptedNotice ?? '', /earlier version was accepted .* PI V2 has not been/)
   })
 
-  test('an alignment that predated V2 is warned about — as RESET, never as covering V2', () => {
-    const view = describeOperationsHandoff({ ...base, live: handoff({ ...v2, production_alignment_at_approval: 'aligned' }) })
+  test('an Order already on the ERP stays Aligned while V2 waits for Operations (owner, 14 Dec 2026)', () => {
+    const view = describeOperationsHandoff({ ...base, productionAligned: true, live: handoff({ ...v2, production_alignment_at_approval: 'aligned' }) })
     if (view.kind !== 'recorded') throw new Error('recorded')
-    assert.match(view.alignmentWarning ?? '', /Production was aligned before PI V2/)
-    assert.match(view.alignmentWarning ?? '', /has been reset; it does not cover PI V2/)
-    // Once V2 is accepted, the warning is gone and the Order is aligned against V2.
+    assert.equal(view.alignment.label, 'Aligned')
+    assert.equal(view.alignment.aligned, true)
+    assert.equal(view.alignment.summary, 'PI V2 awaiting operations review.')
+    assert.match(view.sharedLine, /^Shared with Operations by .+ · /)
+    const flagged = describeOperationsHandoff({ ...base, productionAligned: true, live: handoff({ ...v2, status: 'clarification_needed' }) })
+    if (flagged.kind !== 'recorded') throw new Error('recorded')
+    assert.equal(flagged.alignment.label, 'Aligned', 'a question about V2 does not take the Order off the ERP')
+    // Once V2 is accepted, the Order is aligned against V2.
     const acceptedV2 = describeOperationsHandoff({ ...base, productionAligned: true, live: accepted({ ...v2over, production_alignment_at_approval: 'aligned' }) })
     if (acceptedV2.kind !== 'recorded') throw new Error('recorded')
-    assert.equal(acceptedV2.alignmentWarning, null)
     assert.equal(acceptedV2.alignment.label, 'Aligned · PI V2')
   })
 
@@ -368,21 +372,23 @@ describe('the attention strip and the dashboard', () => {
     const reason = 'Nitish Bansal cannot accept PI V1 yet. Reason: Need thumbnail image. It can be accepted once this is settled, or a revised PI brings a new version.'
     const withReason = orderAttentionItems({ ...quiet, operationsReview: { versionNumber: 1, status: 'clarification_needed', unassigned: false, reasonLine: reason } })
     assert.equal(withReason[0].detail, reason)
-    assert.deepEqual(orderAttentionItems({ ...quiet, alignmentPredatesVersion: 2 }).map(i => i.label), ['Production was aligned before PI V2'])
+    // The awaiting item says who shared it and when, when nothing else is said (owner, 14 Dec 2026).
+    const shared = orderAttentionItems({ ...quiet, operationsReview: { versionNumber: 2, status: 'awaiting', unassigned: false, sharedLine: 'Shared with Operations by Nishant Soni · 12 Dec 2026, 4:18 pm' } })
+    assert.equal(shared[0].detail, 'Shared with Operations by Nishant Soni · 12 Dec 2026, 4:18 pm')
   })
   test('ONE line about production: the handoff item replaces "Production not aligned" on a handoff Order', () => {
     const items = orderAttentionItems({ ...quiet, productionAligned: false, operationsReview: { versionNumber: 1, status: 'awaiting', unassigned: false } })
     assert.deepEqual(items.map(i => i.key), ['operations_review'])
     assert.deepEqual(orderAttentionItems({ ...quiet, productionAligned: false }).map(i => i.key), ['production'], 'a legacy Order keeps the old line')
   })
-  test('a dispatched Order still names its undecided review (the RPC still takes it); the alignment warning does not follow', () => {
-    assert.deepEqual(orderAttentionItems({ ...quiet, status: 'dispatched', operationsReview: { versionNumber: 1, status: 'awaiting', unassigned: true }, alignmentPredatesVersion: 1 }).map(i => i.key),
+  test('a dispatched Order still names its undecided review (the RPC still takes it)', () => {
+    assert.deepEqual(orderAttentionItems({ ...quiet, status: 'dispatched', operationsReview: { versionNumber: 1, status: 'awaiting', unassigned: true } }).map(i => i.key),
       ['operations_unassigned', 'operations_review'])
     assert.deepEqual(orderAttentionItems({ ...quiet, status: 'dispatched', operationsReview: { versionNumber: 1, status: 'clarification_needed', unassigned: false } }).map(i => i.label),
       ['PI V1 flagged by operations: clarification needed'])
   })
   test('nothing is raised on a cancelled Order, and older callers raise nothing', () => {
-    assert.deepEqual(orderAttentionItems({ ...quiet, status: 'cancelled', operationsReview: { versionNumber: 1, status: 'awaiting', unassigned: true }, alignmentPredatesVersion: 1 }), [])
+    assert.deepEqual(orderAttentionItems({ ...quiet, status: 'cancelled', operationsReview: { versionNumber: 1, status: 'awaiting', unassigned: true } }), [])
     assert.deepEqual(orderAttentionItems(quiet), [])
   })
   test('the dashboard has no Operations Review card: what needs the reader is in Needs your action (owner, 2026-11-21)', () => {

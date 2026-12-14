@@ -438,7 +438,10 @@ describe('no Order screen waits more than it must', () => {
       // are shared, and one request fewer waits beside the page's data. The data reads are unchanged.
       // ALL 8 -> 7 and RETIRED_NOTICE 3 -> 2 (2026-11-15): their own profile read now comes from the guard's answer
       // (callerProfile) when under 30 s old, as DETAIL/DRAFTS/PI_DETAIL did on 2026-11-14. IMPORT is deliberately untouched.
-      [GUARD]: 0, [DASHBOARD]: 5, [ALL]: 7, [DETAIL]: 45,
+      // DETAIL 45 -> 46 (20271017000000, owner 14 Dec 2026): withdraw_order_pi_revision, the approver's
+      // Withdraw request / Withdraw and send to sales — a SAVE on a click, never on the startup path. The
+      // PI V2 change list reads in PiRevisionChanges (its own file, nothing awaits it).
+      [GUARD]: 0, [DASHBOARD]: 5, [ALL]: 7, [DETAIL]: 46,
       // PI_DETAIL went 19 -> 20: can_admin_edit_order_submission, the second
       // capability probe added in 20260927000000. It is resolved INSIDE the
       // page's existing Promise.all, so the count grew and the number of times

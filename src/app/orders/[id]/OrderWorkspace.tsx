@@ -88,11 +88,13 @@ const TONE: Record<WorkspaceTone, { dot: string; text: string }> = {
  * that one is not showing. `id` lets the notification and action-queue links
  * land here.
  */
-export function OrderAttentionBar({ items, actions, reviewThread, id }: {
+export function OrderAttentionBar({ items, actions, reviewThread, revision, id }: {
   items: readonly OrderAttentionItem[]
   actions?: React.ReactNode
   /** The PI review thread's link, drawn inside the operations-review notice (owner, 14 Nov 2026). */
   reviewThread?: React.ReactNode
+  /** What was asked of Operations — who changed the PI, why, every change — inside the same notice (owner, 14 Dec 2026). */
+  revision?: React.ReactNode
   id?: string
 }) {
   if (items.length === 0) return null
@@ -118,6 +120,7 @@ export function OrderAttentionBar({ items, actions, reviewThread, id }: {
                 <span className="order-notice-sent-comment">“{item.sent.comment}”</span>
               </span>
             )}
+            {item.key === 'operations_review' && revision}
             {item.key === 'operations_review' && reviewThread}
           </div>
           {actions && item.key === actionHost && <div className="order-notice-actions">{actions}</div>}

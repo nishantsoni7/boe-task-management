@@ -17,9 +17,11 @@
  * date source populated with distinctive values, and searches the text drawn:
  *
  *   the confirmed-order PDF   POST /api/orders/[id]/documents  (buildConfirmedPdfModel)
- *   the PI version PDF        GET  /api/orders/[id]/pi-versions/[versionId]/pdf
- *                             (piVersionPdfSource → buildConfirmedPdfModel), for a
- *                             live row and for a captured version
+ *   the PI version's client copy, in the quotation's format since 14 Dec 2026
+ *                             /orders/[id]/client-pdf/[versionId] (piVersionPdfSource →
+ *                             piClientDocument → QuotationDocument, saved by the
+ *                             browser), for a live row and for a captured version:
+ *                             its pages are read back as rendered markup
  *
  * NOT generated here, and NOT changed by this work: the ORIGINAL uploaded
  * workbook (served byte-for-byte by signed URL) and the confirmed Excel copy
@@ -38,6 +40,11 @@ import { buildConfirmedPdfModel } from './confirmedPdf'
 import { renderConfirmedPdf } from './confirmedPdfRender'
 import { CONFIRMED_EDITABLE_CELLS } from './confirmedWorkbook'
 import { piVersionPdfSource } from './piVersionPdf'
+import { piClientDocument } from './piClientDocument'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import '@/lib/testing/cssModuleStub'
+import { QuotationDocument } from '@/components/quotations/QuotationDocument'
 import type { PersistedItem } from './draftsView'
 import type { OrderPiRow } from './orderPiHandoff'
 
@@ -175,30 +182,33 @@ describe('the confirmed-order PDF and the live PI version PDF (same builder, sam
   })
 })
 
-describe('the PI version PDF for a CAPTURED version', () => {
-  test('a captured version carrying every date and the middleman answers prints none of them', async () => {
+describe('the PI version\'s client copy (the quotation\'s format), live and CAPTURED', () => {
+  const clientCopy = (submission: OrderPiRow) => {
     const src = piVersionPdfSource({
-      detail: {
-        source: 'captured',
-        content: {
-          submission: row(),
-          items: [{ id: 'item-0', source_row: 32, item_sequence: '1', product_name: 'Cane Lounge Chair',
-            quantity: 1, cost_per_piece: '3494400.00', total_amount: '3494400.00', sort_order: 0 }],
-          images: [],
-          codes: {},
-        },
-      },
-      submissionId: SUB,
-      orderDisplayNumber: '0525',
-      liveCodes: new Map(),
+      detail: { source: 'captured', content: { submission, items: ITEMS, images: [], codes: {} } },
+      submissionId: SUB, orderDisplayNumber: '0525', liveCodes: new Map(),
     })
     assert.equal(src.ok, true)
-    if (!src.ok) return
-    const model = buildConfirmedPdfModel({ orderNumber: 'BOE/0525', submission: src.submission, items: src.items })
-    const text = pdfText(await renderConfirmedPdf({ model, metadata: METADATA }))
-    assert.ok(text.includes('Cane Lounge Chair'), 'the version rendered')
-    assertNoDatesOrInternal(text, 'the captured version PDF')
+    if (!src.ok) throw new Error('unreachable')
+    const doc = piClientDocument({
+      submission: src.submission as unknown as Record<string, unknown>, items: src.items, pictureByItem: src.pictureByItem,
+      productCodes: src.productCodes, orderNumber: '0525', versionNumber: 2, issuedAt: '2026-12-14T05:00:00Z', validDays: 7,
+    })
+    const html = renderToStaticMarkup(createElement(QuotationDocument, { doc, pictureUrl: (p: string) => p }))
+    return { data: JSON.stringify(doc), text: html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ') }
+  }
+  test('a version carrying every date and the middleman answers prints none of them', () => {
+    const { data, text } = clientCopy(row())
+    assert.ok(text.includes('Cane Lounge Chair') && text.includes('Order 0525'), 'the version rendered')
+    assert.ok(text.includes('₹42,12,670.8'), 'its own Grand Total')
+    assertNoDatesOrInternal(text, 'the client copy')
+    assertNoDatesOrInternal(data, 'the client copy\'s data')
     assert.ok(/\bDiscount\b/.test(text) && !/Design Fee/i.test(text))
+  })
+  test('the print page dates the copy the day it is made, from no Order or PI date', () => {
+    const page = fs.readFileSync('src/app/orders/[id]/client-pdf/[versionId]/page.tsx', 'utf8')
+    assert.ok(page.includes('issuedAt: new Date().toISOString()'))
+    assert.ok(!/confirm_date|due_date|order_confirmation_date|dispatch_commitment/.test(page))
   })
 })
 
@@ -226,9 +236,8 @@ describe('the PDF FILE, not only its pages: no date in its metadata', () => {
     }
   })
 
-  test('neither PDF route passes a date to the renderer', () => {
-    for (const route of ['src/app/api/orders/[id]/documents/route.ts',
-                         'src/app/api/orders/[id]/pi-versions/[versionId]/pdf/route.ts']) {
+  test('the PDF route passes no date to the renderer', () => {
+    for (const route of ['src/app/api/orders/[id]/documents/route.ts']) {
       const source = fs.readFileSync(route, 'utf8').replace(/\r/g, '')
       const at = source.indexOf('metadata: {')
       assert.ok(at > -1, `${route} renders with metadata`)

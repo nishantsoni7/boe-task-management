@@ -50,7 +50,10 @@ import {
   CANNOT_ACCEPT_LABEL,
   RECOVER_ALIGNMENT_LABEL,
   type OperationsHandoffView,
+  type PersistedOperationsHandoff,
 } from '@/lib/orders/operationsHandoff'
+import { piPdfChoice, PI_PDF_ACCEPTED_LABEL, PI_PDF_PENDING_LABEL } from '@/lib/orders/piClientDocument'
+import { MoreActionsMenu } from './MoreActionsMenu'
 import {
   DOCUMENTS_TITLE,
   DOC_CLIENT_PO_TITLE,
@@ -288,8 +291,13 @@ export function OrderDocumentsPanel({
   mainPiOperations,
   supporting, changes = [], onReviewChange, onResubmitChange, onOpenFile, fileError = null,
   onReviewRevision, onApproveRevision, onOpenProposal, revisionApproverInactive = false, reapprove,
-  onOpenPdf, piVersions, pictures, onDownloadFile, footer,
+  onOpenPdf, piVersions, pictures, onDownloadFile, footer, handoffs,
 }: {
+  /**
+   * The Operations handoffs, live and superseded: while the version in force waits for Operations, PDF offers it and the
+   * version they last accepted (owner, 14 Dec 2026). Absent: PDF opens the version in force.
+   */
+  handoffs?: { live: PersistedOperationsHandoff | null; history: readonly PersistedOperationsHandoff[] }
   /**
    * What sits under the strip inside the card: the Sales highlight and the Order's
    * notes (Nitish / Operations, 24 Nov 2026: they used to be two more cards above and
@@ -373,6 +381,8 @@ export function OrderDocumentsPanel({
   }
 }) {
   const open = (f: PersistedDocumentFile) => onOpenFile?.(f)
+  const pdfChoice = handoffs && mainPi.kind === 'ready'
+    ? piPdfChoice({ current: mainPi.version, proposal: mainPi.proposal, handoffs }) : null
   const piHistoryLink = piVersions ? (
     <button type="button" className="order-docs-link order-doc-pi-history" onClick={piVersions.onOpen} aria-haspopup="dialog">
       <Layers size={13} strokeWidth={2} aria-hidden="true" />
@@ -599,9 +609,20 @@ export function OrderDocumentsPanel({
                       {pictures.erpBusy ? 'Preparing…' : DL_ERP_LABEL}
                     </button>
                   )}
-                  {/* THE PI AS A DOCUMENT: this version's PDF, generated from its
-                      own details — for a workbook version and an edited one alike. */}
-                  {onOpenPdf && (
+                  {/* THE PI AS THE CLIENT'S DOCUMENT, in the quotation's format (owner, 14 Dec 2026). While this version
+                      waits for Operations, the choice of it or the version they accepted: said here, never on the PDF. */}
+                  {onOpenPdf && pdfChoice && (
+                    <MoreActionsMenu<'pending' | 'accepted'>
+                      label={DL_PDF_LABEL}
+                      triggerClassName="boe-btn boe-btn-secondary order-dl-btn"
+                      items={[
+                        { key: 'pending', label: PI_PDF_PENDING_LABEL(pdfChoice.pending.versionNumber) },
+                        { key: 'accepted', label: PI_PDF_ACCEPTED_LABEL(pdfChoice.accepted.versionNumber) },
+                      ]}
+                      onSelect={k => onOpenPdf(pdfChoice[k].id, true)}
+                    />
+                  )}
+                  {onOpenPdf && !pdfChoice && (
                     <button
                       type="button"
                       className="boe-btn boe-btn-secondary order-dl-btn"

@@ -112,13 +112,12 @@ describe('every privileged reader uses it', () => {
     assert.ok(route.includes('proposalImagesAreCanonical(proposal.payload, submissionId)'))
     assert.ok(!route.includes(".startsWith(`submissions/${submissionId}/images/`)"), 'no prefix test is left')
   })
-  test('the PDF route checks the live rows and again right before the service-role download', () => {
-    const route = read('src/app/api/orders/[id]/pi-versions/[versionId]/pdf/route.ts')
-    assert.ok(route.includes("isCanonicalPiImageKey(m.storage_path, { submissionId, itemId: m.item_id, role: 'representative' })"))
-    const guard = route.indexOf('!isCanonicalPiImageKey(path, { submissionId })')
-    const download = route.indexOf('.download(path)')
-    assert.ok(guard > 0 && download > guard, 'the last check sits before the download')
-    assert.ok(route.includes('version.submission_id !== submissionId'), 'the version must belong to this Order’s PI')
+  test('the client copy (14 Dec 2026) reads as the reader: the live rows go through the same filter, nothing with the service role', () => {
+    const page = read('src/app/orders/[id]/client-pdf/[versionId]/page.tsx')
+    assert.ok(page.includes('piVersionPdfSource({ detail: d, submissionId'), 'live rows and versions alike pass piVersionPdfSource')
+    assert.ok(page.includes('createSignedUrls(paths'), 'its pictures are signed through the reader’s own session')
+    assert.equal(/adminClient|\.download\(/.test(page), false, 'no service-role read')
+    assert.ok(page.includes('version.submission_id !== submissionId'), 'the version must belong to this Order’s PI')
   })
   test('a version’s content is filtered the same way', () => {
     assert.ok(read('src/lib/orders/piVersionPdf.ts').includes("isCanonicalPiImageKey(path, { submissionId, itemId: item, role: 'representative' })"))
@@ -138,8 +137,7 @@ describe('every privileged reader uses it', () => {
     assert.ok(guard > 0 && download > guard)
   })
   test('no service-role product-image read is left without it', () => {
-    for (const file of ['src/app/api/orders/[id]/documents/route.ts', 'src/app/api/orders/[id]/pi-versions/[versionId]/pdf/route.ts',
-                        'src/app/api/orders/import/process-draft/route.ts']) {
+    for (const file of ['src/app/api/orders/[id]/documents/route.ts', 'src/app/api/orders/import/process-draft/route.ts']) {
       assert.ok(read(file).includes('isCanonicalPiImageKey('), file)
     }
   })

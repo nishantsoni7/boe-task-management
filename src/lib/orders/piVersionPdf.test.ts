@@ -1,8 +1,9 @@
 /**
  * ONE PI VERSION'S PDF, FROM ITS OWN CONTENT (20270116000000) — the pure half.
  *
- * Offline. The route (src/app/api/orders/[id]/pi-versions/[versionId]/pdf)
- * reads and renders; this proves WHAT it renders for each kind of version.
+ * Offline. The client's print page (src/app/orders/[id]/client-pdf/[versionId],
+ * the quotation's format since 14 Dec 2026) reads and renders; this proves WHAT
+ * it is given for each kind of version.
  *
  * Run:
  *   npx tsx --test src/lib/orders/piVersionPdf.test.ts
@@ -109,9 +110,9 @@ describe('the actions and the file', () => {
   test('labels say what they open', () => {
     assert.equal(PI_VERSION_PDF_VIEW_LABEL(2), 'View PI V2 (PDF)')
   })
-  test('the route, and a filename a person recognises', () => {
-    assert.equal(piVersionPdfHref('o', 'v', false), '/api/orders/o/pi-versions/v/pdf')
-    assert.equal(piVersionPdfHref('o', 'v', true), '/api/orders/o/pi-versions/v/pdf?download=1')
+  test('the print page, and a filename a person recognises', () => {
+    assert.equal(piVersionPdfHref('o', 'v', false), '/orders/o/client-pdf/v')
+    assert.equal(piVersionPdfHref('o', 'v', true), '/orders/o/client-pdf/v?download=1')
     assert.equal(piVersionPdfFilename('524', 2), 'Order-524-PI-V2.pdf')
     assert.equal(piVersionPdfFilename('5"2;4', 1), 'Order-524-PI-V1.pdf', 'nothing can break out of the header')
   })
@@ -131,43 +132,30 @@ describe('each version prints the Order number stored on it (20270201000000)', (
   })
 })
 
-describe('the route prints the stored number, and refuses without one', () => {
-  const route = readFileSync('src/app/api/orders/[id]/pi-versions/[versionId]/pdf/route.ts', 'utf8').replace(/\r\n/g, '\n')
-  test('the version is read, as the caller, with its stored number', () => {
-    assert.match(route, /\.from\('order_pi_versions'\)\.select\('id, order_id, submission_id, version_number, status, pdf_order_number'\)/)
-    assert.ok(route.includes('const orderNumber = piVersionPdfOrderNumber(version.pdf_order_number)'))
+describe('the print page prints the stored number, and refuses without one', () => {
+  const page = readFileSync('src/app/orders/[id]/client-pdf/[versionId]/page.tsx', 'utf8').replace(/\r\n/g, '\n')
+  test('the version is read, as the reader, with its stored number', () => {
+    assert.ok(page.includes(".from('order_pi_versions').select('id, order_id, submission_id, version_number, pdf_order_number')"))
+    assert.ok(page.includes('const orderNumber = piVersionPdfOrderNumber(version.pdf_order_number)'))
   })
-  test('the header, title and filename all use that one value', () => {
-    assert.equal((route.match(/const orderNumber =/g) ?? []).length, 1, 'orderNumber is set once')
-    assert.ok(route.includes('orderNumber, submission, items'), 'the PDF header (the Confirmed PDF model)')
-    assert.ok(route.includes('title: `Order ${orderNumber} — PI V${version.version_number}`'), 'the PDF title')
-    assert.ok(route.includes('piVersionPdfFilename(orderNumber, version.version_number)'), 'the filename')
+  test('the document and the filename use that one value', () => {
+    assert.equal((page.match(/const orderNumber =/g) ?? []).length, 1, 'orderNumber is set once')
+    assert.ok(page.includes('piVersionPdfFilename(orderNumber, version.version_number)'), 'the filename')
+    assert.ok(page.includes('orderNumber, versionNumber: version.version_number'), 'the document')
   })
-  test('the Order\'s number is no longer formatted for the PDF: it would rewrite issued PDFs', () => {
-    assert.equal(/formatOrderOperationalNumber/.test(route), false)
-    assert.equal(/orderNumber\s*=\s*[^\n]*display_number/.test(route), false)
+  test('the Order\'s number is never formatted for the PDF: it would rewrite issued PDFs', () => {
+    assert.equal(/formatOrderOperationalNumber/.test(page), false)
+    assert.equal(/orderNumber\s*=\s*[^\n]*display_number/.test(page), false)
   })
-  test('a missing value is refused before anything is read with the service role', () => {
-    const refusal = route.indexOf("'PI_PDF_ORDER_NUMBER_MISSING'")
-    assert.ok(refusal > 0 && refusal < route.indexOf('adminClient()'))
-    assert.match(route, /if \(!orderNumber\) \{\n\s*return fail\(500, 'PI_PDF_ORDER_NUMBER_MISSING'/)
+  test('a missing value is refused before the content is read', () => {
+    const refusal = page.indexOf('if (!orderNumber) return fail(')
+    assert.ok(refusal > 0 && refusal < page.indexOf("rpc('order_pi_version_detail'"))
   })
-})
-
-describe('the route asks as the reader, and renders from rows', () => {
-  const route = readFileSync('src/app/api/orders/[id]/pi-versions/[versionId]/pdf/route.ts', 'utf8')
-  test('the Order and the version are read as the caller before the service role reads anything', () => {
-    const asCaller = route.indexOf("authClient.rpc('order_pi_version_detail'")
-    const orderRead = route.search(/authClient\s*\.from\('orders'\)/)
-    assert.ok(asCaller > 0 && orderRead > 0 && orderRead < asCaller)
-    assert.ok(route.indexOf('adminClient()') > asCaller)
-  })
-  test('the version must belong to the Order in the URL', () => {
-    assert.ok(route.includes('version.order_id !== orderId'))
-  })
-  test('the PDF comes from the Confirmed PDF model, never from the workbook', () => {
-    assert.ok(route.includes('buildConfirmedPdfModel(') && route.includes('renderConfirmedPdf('))
-    assert.equal(/loadApprovedWorkbook|buildConfirmedWorkbook|source_workbook_path/.test(route), false)
+  test('the version must belong to this Order\'s PI, and the content is asked for as the reader', () => {
+    assert.ok(page.includes('version.order_id !== id || version.submission_id !== submissionId'))
+    assert.ok(page.includes("supabase.rpc('order_pi_version_detail', { p_version_id: versionId })"))
+    assert.equal(/adminClient|service_role|SERVICE_ROLE/.test(page), false, 'nothing is read with the service role')
+    assert.equal(/loadApprovedWorkbook|buildConfirmedWorkbook|source_workbook_path/.test(page), false, 'never from the workbook')
   })
 })
 

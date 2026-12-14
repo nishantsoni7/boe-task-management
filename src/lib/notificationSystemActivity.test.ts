@@ -414,6 +414,10 @@ describe('the read side excludes system types too', () => {
     // reviewers that the employee says a held review is live. Its daily reminder is a service-role function the Vercel
     // cron calls (/api/customer-reviews/reminders); nothing is scheduled in the database and no system type is written.
     const REVIEW_ON_HOLD = '20270930000000_customer_review_on_hold_and_notices.sql'
+    // 20271017000000 (owner, 14 Dec 2026): decide_order_operations_handoff restated (its one decision notice kept), and
+    // withdraw_order_pi_revision, an approver's own press, which tells the salesperson when the revised PI goes back to
+    // them. The one Orders type only; no trigger on notifications; nothing scheduled.
+    const PI_WITHDRAW = '20271017000000_order_submission_pi_withdraw.sql'
     assertNamedSuccessors(inserters, [
       '20260833000000_task_creator_approval.sql',
       '20261016000000_notifications_link_activity_log.sql',
@@ -627,7 +631,16 @@ describe('the read side excludes system types too', () => {
       assert.deepEqual([...new Set(types)].sort(), ['incentive_help_answered', 'incentive_help_requested', 'incentive_note_approved', 'incentive_note_returned'])
       for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${INCENTIVE_NOTIFY} must not write ${t}`)
     }
-    for (const f of inserters.filter(name => name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD)) {
+    {
+      const sql = read(join(dir, PI_WITHDRAW))
+      const types = [...sql.matchAll(/'(\w+)'::notification_type/g)].map(m => m[1])
+      assert.deepEqual(types, ['order_operations_review_decided', 'order_operations_review_decided'], `${PI_WITHDRAW}: the decision notice and the send-back notice`)
+      assert.ok(sql.includes('public.assert_order_submission_actor()'), `${PI_WITHDRAW}: it acts as a signed-in person`)
+      assert.equal(/create\s+(or\s+replace\s+)?trigger[\s\S]{0,200}on\s+(public\.)?notifications/i.test(sql), false)
+      assert.equal(/cron\.schedule|pg_net|http_post/i.test(sql), false, `${PI_WITHDRAW}: nothing is scheduled`)
+      for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${PI_WITHDRAW} must not write ${t}`)
+    }
+    for (const f of inserters.filter(name => name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD && name !== PI_WITHDRAW)) {
       const rpc = read(join(dir, f))
       assert.ok(rpc.includes('v_uid        uuid := auth.uid()'), `${f}: it acts as a signed-in person`)
       assert.ok(rpc.includes('transition_task_review'), `${f}: and it is that one function`)

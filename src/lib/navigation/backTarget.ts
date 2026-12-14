@@ -33,6 +33,8 @@ const PARENT_OVERRIDES: ReadonlyArray<readonly [RegExp, string]> = [
   // An Order's own list is Confirmed Orders, not the Orders dashboard.
   [new RegExp(`^/orders/${UUID}$`, 'i'), '/orders/all'],
   [new RegExp(`^/orders/(${UUID})/dispatch/[^/]+$`, 'i'), '/orders/$1'],
+  // A PI version's client PDF (print page) goes back to its Order.
+  [new RegExp(`^/orders/(${UUID})/client-pdf/[^/]+$`, 'i'), '/orders/$1'],
   // Task Detail's own default list; every other Tasks list goes up to the Tasks home.
   [new RegExp(`^/tasks/${UUID}$`, 'i'), '/tasks/my'],
   [/^\/tasks\/[^/]+$/, '/dashboard'],

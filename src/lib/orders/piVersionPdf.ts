@@ -14,7 +14,8 @@
 // no header, terms or pictures: printing one would invent a document, so it is
 // refused in words instead.
 //
-// Pure: the route does the reading and the rendering.
+// Pure: the client's print page (src/app/orders/[id]/client-pdf/[versionId], since 14 Dec 2026 in the
+// quotation's format, piClientDocument.ts) does the reading and the rendering.
 
 import type { OrderPiRow } from './orderPiHandoff'
 import type { PersistedItem } from './draftsView'
@@ -151,8 +152,9 @@ export const PI_UPLOADED_WORKBOOK_LABEL = 'Uploaded workbook (.xlsx)'
 export const PI_EDITED_VERSION_WORKBOOK_NOTE = (versionNumber: number) =>
   `V${versionNumber} was edited in the app and has no workbook of its own. Its PDF is generated from its details; the uploaded workbook belongs to V1.`
 
+/** The client's copy in the quotation's format (owner, 14 Dec 2026); download opens the print window at once. */
 export function piVersionPdfHref(orderId: string, versionId: string, download: boolean): string {
-  return `/api/orders/${orderId}/pi-versions/${versionId}/pdf${download ? '?download=1' : ''}`
+  return `/orders/${orderId}/client-pdf/${versionId}${download ? '?download=1' : ''}`
 }
 
 /** The Order reference a version's PDF prints — in its header, its title and
@@ -160,8 +162,8 @@ export function piVersionPdfHref(orderId: string, versionId: string, download: b
  *  (order_pi_versions.pdf_order_number, 20270201000000): "526" for a version
  *  created before 20270202000000, "0526" for one created after. The PDF is rendered on
  *  every open, so it is never re-derived from the Order's number: that would
- *  change PDFs already issued. Null when nothing usable is stored; the route
- *  then refuses rather than guess. */
+ *  change PDFs already issued. Null when nothing usable is stored; the print
+ *  page then refuses rather than guess. */
 export function piVersionPdfOrderNumber(stored: string | null | undefined): string | null {
   if (typeof stored !== 'string') return null
   const value = stored.trim()

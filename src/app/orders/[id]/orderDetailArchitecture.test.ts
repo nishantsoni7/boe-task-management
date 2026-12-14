@@ -762,14 +762,14 @@ describe('every supporting record opens over the Order, not in another module', 
     assert.equal(/router\.push|href=/.test(fn), false)
   })
 
-  test('A PI VERSION\'S PDF IS A FILE HAND-OFF TOO (20270116000000)', () => {
-    // Rendered by the server from that version's own details. The browser is
-    // handed a PDF document in a new tab — never an app page.
+  test('A PI VERSION\'S PDF OPENS ITS PRINT PAGE IN A NEW TAB (14 Dec 2026)', () => {
+    // The client's copy in the quotation's format: this Order's own print page,
+    // from that version's own details, in a new tab, so the Order stays open.
     const fn = page.slice(page.indexOf('const openVersionPdf'), page.indexOf('const viewEvidence'))
     assert.ok(fn.includes('piVersionPdfHref('))
     assert.ok(fn.includes("'_blank', 'noopener,noreferrer'"))
     assert.equal(/router\.push|href=/.test(fn), false)
-    assert.ok(read('src/lib/orders/piVersionPdf.ts').includes('/pi-versions/${versionId}/pdf'))
+    assert.ok(read('src/lib/orders/piVersionPdf.ts').includes('/orders/${orderId}/client-pdf/${versionId}'))
   })
 
   test('no dialog navigates with the browser', () => {

@@ -40,7 +40,7 @@ describe('below 40% on the amended value', () => {
   })
   test('the attention strip carries it in amber, with a title and one reason', () => {
     const label = advanceAttentionLabel(short)
-    assert.equal(label, 'Production blocked: advance below 40% — see Payment')
+    assert.equal(label, 'Advance below 40% — see Payment', 'a warning, never "blocked" (owner, 14 Dec 2026)')
     const items = orderAttentionItems({
       status: 'running', productionAligned: false, hasSalesperson: true, hasDueDate: true, hasLeadSource: true,
       isOverdue: false, awaitingVerificationCount: 0, pendingChangeRequests: 0, pendingPiRevision: false,
@@ -56,19 +56,19 @@ describe('below 40% on the amended value', () => {
       documentsFailed: false, documentsOutdated: false, advanceBelowLabel: label, advanceBelowParts: parts,
     })
     assert.deepEqual(withParts.find(i => i.key === 'advance_below'), {
-      key: 'advance_below', label, tone: 'amber', title: 'Production blocked', detail: 'Verified advance is below 40%.',
+      key: 'advance_below', label, tone: 'amber', title: 'Advance below 40%', detail: 'Verified advance is below 40%.',
     })
   })
 
   test('title and reason follow the real state: held, restored, covered by an approval — never a literal 40%', () => {
     assert.deepEqual(advanceAttentionParts({ ...short, hold: { id: 'h', cause: 'value_changed', held_at: null, order_value: '1', previous_order_value: '1', verified: '1', percent: '10', shortfall: '1' } }),
-      { title: 'Production on hold', detail: 'Verified advance is below 40%.' })
+      { title: 'Advance below 40%', detail: 'Verified advance is below 40%.' })
     assert.equal(advanceAttentionParts({ ...short, below: false, ready: true }), null)
     const held = { id: 'h', cause: 'value_changed', held_at: null, order_value: '1', previous_order_value: '1', verified: '1', percent: '10', shortfall: '1' }
     const restored = { ...short, below: false, ready: true, hold: held }
-    assert.deepEqual(advanceRealignParts(restored, 'realign'), { title: 'Production on hold', detail: 'Advance restored to 40%. Align production again.' })
-    assert.deepEqual(advanceRealignParts(restored, 'recover'), { title: 'Production on hold', detail: 'Advance restored to 40%. An administrator can recover the alignment.' })
-    assert.deepEqual(advanceRealignParts(restored, null), { title: 'Production on hold', detail: 'Advance restored to 40%. Production alignment pending.' })
+    assert.deepEqual(advanceRealignParts(restored, 'realign'), { title: 'Waiting to be aligned again', detail: 'Advance restored to 40%. Align production again.' })
+    assert.deepEqual(advanceRealignParts(restored, 'recover'), { title: 'Waiting to be aligned again', detail: 'Advance restored to 40%. An administrator can recover the alignment.' })
+    assert.deepEqual(advanceRealignParts(restored, null), { title: 'Waiting to be aligned again', detail: 'Advance restored to 40%. Production alignment pending.' })
     const excepted = { ...short, below: true, ready: true, hold: held, exception: { source: 'order' as const, approved_by: 'a', approved_at: null } }
     assert.equal(advanceRealignParts(excepted, 'realign')?.detail, 'Production is approved below 40%. Align production again.', 'an approval is not "restored"')
     assert.equal(advanceRealignParts({ ...restored, hold: null }, 'realign'), null, 'no hold, no hold wording')
@@ -154,8 +154,8 @@ describe('an aligned Order that fell short is ON HOLD, and says when and why', (
     assert.equal(valueChangeWord('NaN', '1'), 'changed')
     assert.equal(valueChangeWord('5', '5'), 'changed')
   })
-  test('the attention strip says "on hold"', () => {
-    assert.equal(advanceAttentionLabel(held), 'Production on hold: advance below 40% — see Payment')
+  test('the attention strip names the shortfall only: no hold is opened any more (owner, 14 Dec 2026)', () => {
+    assert.equal(advanceAttentionLabel(held), 'Advance below 40% — see Payment')
   })
 })
 

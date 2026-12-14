@@ -134,9 +134,9 @@ describe('N1: a held Order whose advance is covered is awaiting realignment, not
 describe('N2: the strip names THIS reader\'s action, and says it once', () => {
   const r = { ...base, hold }
   test('the reviewer is told to align production again; the admin to recover it; anyone else what it awaits', () => {
-    assert.equal(advanceRealignLabel(r, 'realign'), 'Production on hold — the advance is covered again; align production again')
-    assert.equal(advanceRealignLabel(r, 'recover'), 'Production on hold — the advance is covered again; recover production alignment')
-    assert.equal(advanceRealignLabel(r, null), 'Production on hold — the advance is covered again; awaiting production realignment')
+    assert.equal(advanceRealignLabel(r, 'realign'), 'Waiting to be aligned again — the advance is covered again; align production again')
+    assert.equal(advanceRealignLabel(r, 'recover'), 'Waiting to be aligned again — the advance is covered again; recover production alignment')
+    assert.equal(advanceRealignLabel(r, null), 'Waiting to be aligned again — the advance is covered again; awaiting production realignment')
   })
   const quiet = {
     status: 'running', productionAligned: false, hasSalesperson: true, hasDueDate: true, hasLeadSource: true,
@@ -158,7 +158,7 @@ describe('W3: a held Order that is ready again says so', () => {
   test('ready and still held: an amber line, and no blocking label', () => {
     const r = { ...base, hold }
     assert.equal(advanceAttentionLabel(r), null, 'nothing blocks it — the button stays enabled')
-    assert.equal(advanceRealignLabel(r), 'Production on hold — the advance is covered again; awaiting production realignment')
+    assert.equal(advanceRealignLabel(r), 'Waiting to be aligned again — the advance is covered again; awaiting production realignment')
     const items = orderAttentionItems({
       status: 'running', productionAligned: false, hasSalesperson: true, hasDueDate: true, hasLeadSource: true,
       isOverdue: false, awaitingVerificationCount: 0, pendingChangeRequests: 0, pendingPiRevision: false,

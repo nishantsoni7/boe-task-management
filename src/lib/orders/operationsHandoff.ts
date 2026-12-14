@@ -191,9 +191,6 @@ export const REVISION_COMPARE_NOTE =
 export const OPEN_CURRENT_PI_LABEL = (version: number) => `Open current PI (V${version})`
 export const OPEN_PREVIOUS_PI_LABEL = (version: number) => `Open previous PI (V${version})`
 
-export const ALIGNMENT_PREDATES_VERSION_WARNING = (version: number) =>
-  `Production was aligned before PI V${version} was approved. That alignment has been reset; it does not cover PI V${version}, which has not been reviewed by operations yet.`
-
 // ── The view ─────────────────────────────────────────────────────────────────
 
 export type OperationsHandoffTone = 'green' | 'amber' | 'red' | 'neutral'
@@ -243,8 +240,8 @@ export type OperationsHandoffView =
       revisionReason: string | null
       /** Set when the previous version had been accepted and this one has not. */
       priorAcceptedNotice: string | null
-      /** Set when the Order was aligned for production before this version. */
-      alignmentWarning: string | null
+      /** "Shared with Operations by X · when": who sent this version to Operations, and when. */
+      sharedLine: string
       /** What the Order's alignment says as a result of this handoff. */
       alignment: { label: string; line: string | null; summary: string | null; aligned: boolean; held: boolean }
       /** Which control, if any, this reader is offered. */
@@ -388,6 +385,21 @@ export function describeHandoffAlignment(input: {
         : accepted,
     }
   }
+  if (input.productionAligned === true) {
+    // ALREADY ON THE ERP (owner, 14 Dec 2026): a revised PI sent to Operations,
+    // or their question about it, does not take an aligned Order off the ERP.
+    return {
+      aligned: true,
+      held: false,
+      label: 'Aligned',
+      summary: live.status === 'clarification_needed'
+        ? `${versionLabel(live.version_number)} flagged for clarification by operations.`
+        : `${versionLabel(live.version_number)} awaiting operations review.`,
+      line: live.status === 'clarification_needed'
+        ? `${versionLabel(live.version_number)} flagged for clarification`
+        : `Awaiting operations acceptance of ${versionLabel(live.version_number)}`,
+    }
+  }
   return {
     aligned: false,
     held: false,
@@ -471,14 +483,6 @@ export function describeOperationsHandoff(input: {
       ? `An earlier version was accepted for production. ${versionLabel(live.version_number)} has not been.`
       : null
 
-  // The handoff records what alignment said when this version was approved:
-  // 'aligned' means the Order was in production against an earlier version,
-  // and the database reset it. Warn until this version is accepted.
-  const alignmentWarning =
-    live.production_alignment_at_approval === 'aligned' && live.status !== 'accepted'
-      ? ALIGNMENT_PREDATES_VERSION_WARNING(live.version_number)
-      : null
-
   const mayDecide = canDecideOperationsHandoff({
     viewerId: input.viewerId,
     viewingAs: input.viewingAs,
@@ -510,7 +514,7 @@ export function describeOperationsHandoff(input: {
     withdrawn,
     revisionReason: live.version_number > 1 ? (input.revisionReason?.trim() || null) : null,
     priorAcceptedNotice,
-    alignmentWarning,
+    sharedLine: `Shared with Operations by ${approverName ?? 'an administrator'} · ${formatWhen(live.approved_at)}`,
     alignment: describeHandoffAlignment({ live, reviewerName: name(live.accepted_by), formatWhen, productionAligned: input.productionAligned, realignment: input.realignment ?? null, holdCovered: input.holdCovered ?? false }),
     actions: {
       accept: mayDecide && live.status !== 'accepted',
