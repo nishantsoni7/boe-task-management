@@ -13,9 +13,11 @@ import { useState } from 'react'
 import { colors } from '@/lib/tokens'
 import { ADVANCE_EXCEPTION_ACTION, advanceGateView, describeAdvanceRefusal, type AdvanceReadiness } from '@/lib/orders/advanceReadiness'
 
-export function AdvanceGatePanel({ readiness, versionNumber, isAdmin, approverName, formatWhen, onApprove }: {
+export function AdvanceGatePanel({ readiness, versionNumber, aligned, isAdmin, approverName, formatWhen, onApprove }: {
   readiness: AdvanceReadiness | null
   versionNumber: number | null
+  /** The Order is aligned on the ERP: the shortfall is a warning only. */
+  aligned?: boolean
   /** An active administrator, not under View As. The database re-checks. */
   isAdmin: boolean
   approverName?: string | null
@@ -23,7 +25,7 @@ export function AdvanceGatePanel({ readiness, versionNumber, isAdmin, approverNa
   /** Calls approve_order_advance_exception; returns the refusal, if any. */
   onApprove: (reason: string) => Promise<{ error?: { message?: string } | null }>
 }) {
-  const view = advanceGateView(readiness, { versionNumber, approverName, formatWhen })
+  const view = advanceGateView(readiness, { versionNumber, approverName, formatWhen, aligned })
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)

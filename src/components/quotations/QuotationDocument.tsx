@@ -3,7 +3,7 @@
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import { formatINR } from '@/lib/currency'
 import { istDateOf } from '@/lib/istDate'
-import type { DimensionUnit, GstMode, QuoteArea, QuoteLine } from '@/lib/quotations/math'
+import type { DimensionUnit, GstMode, QuoteArea, QuoteLine, Totals } from '@/lib/quotations/math'
 import { computeTotals, formatDateIN, sizeInInches, sizeWithUnit, toDimensionUnit, validUntil } from '@/lib/quotations/math'
 import { CLOSING, EXPECTATIONS, EXPECTATIONS_TITLE, TERMS } from '@/lib/quotations/terms'
 import {
@@ -55,6 +55,10 @@ export type DocData = {
   notes: string | null
   areas: QuoteArea[]
   lines: QuoteLine[]
+  /** A confirmed Order's PI (orders/piClientDocument.ts): its stored figures, printed as they are instead of worked out from the lines. A quotation has none. */
+  totals?: Totals
+  /** The PI's transport charge, a row of its own in the totals. A quotation has only the transport note. */
+  transport_amount?: number
 }
 
 // The inches line is only for sizes written with their own unit in an inches quotation (6'0" × 6'6" → 72 × 78 in).
@@ -142,14 +146,15 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
     window.addEventListener('beforeprint', all)
     return () => window.removeEventListener('beforeprint', all)
   }, [])
-  const t = computeTotals(doc, doc.areas, doc.lines)
+  const t = doc.totals ?? computeTotals(doc, doc.areas, doc.lines)
+  const transport = doc.transport_amount ?? 0
   const unit = toDimensionUnit(doc.dimension_unit)
   const issued = istDateOf(doc.issued_at)
   const until = formatDateIN(validUntil(issued, doc.valid_days))
   const type = toProjectType(doc.project_type)
   const rooms = roomsOf(doc.areas)
   const groups = groupsOf(doc.areas, doc.lines)
-  const sumRows = 1 + (t.discount > 0 ? 1 : 0) + (doc.fabric_amount > 0 ? 1 : 0) + (doc.packing_amount > 0 ? 1 : 0) + (t.discount > 0 || doc.fabric_amount > 0 || doc.packing_amount > 0 ? 1 : 0) + t.gst.length * (doc.gst_mode === 'cgst_sgst' ? 2 : 1)
+  const sumRows = 1 + (t.discount > 0 ? 1 : 0) + (doc.fabric_amount > 0 ? 1 : 0) + (doc.packing_amount > 0 ? 1 : 0) + (transport > 0 ? 1 : 0) + (t.discount > 0 || doc.fabric_amount > 0 || doc.packing_amount > 0 || transport > 0 ? 1 : 0) + t.gst.length * (doc.gst_mode === 'cgst_sgst' ? 2 : 1)
   // the notes (what is included and what is not) print right under the total, where the client reads the price
   const hasNotes = !!(doc.notes || doc.transport_note)
   const priceNoteUnits = priceNote ? 3 + 2.9 * noteLinesOf(priceNote, null) : 0
@@ -192,6 +197,7 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
   if (doc.packing_amount > 0) included.push('Packing, in the total')
   if (doc.fabric_amount > 0) included.push('Fabric, in the total')
   if (doc.transport_note) included.push(`Transport: ${doc.transport_note}`)
+  else if (transport > 0) included.push('Transport, in the total')
   if (prices) included.push(withGst ? 'GST shown separately' : 'GST @18% extra')
   const weeks = doc.lead_time_weeks && doc.lead_time_weeks > 0 ? doc.lead_time_weeks : null
 
@@ -323,10 +329,11 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
               {priceNote ? <p className={d.priceNote}>{priceNote}</p> : null}
               {prices ? <><table className={`${d.tbl} ${d.sum}`}><tbody>
                 <tr className={d.subr}><td colSpan={3}>Subtotal</td><td className={d.r}>{formatINR(t.subtotal)}</td></tr>
-                {t.discount > 0 && <tr className={d.subr}><td colSpan={3}>Discount {doc.discount_pct}%</td><td className={d.r}>− {formatINR(t.discount)}</td></tr>}
+                {t.discount > 0 && <tr className={d.subr}><td colSpan={3}>{doc.discount_pct > 0 ? <>Discount {doc.discount_pct}%</> : 'Discount'}</td><td className={d.r}>− {formatINR(t.discount)}</td></tr>}
                 {doc.fabric_amount > 0 && <tr className={d.subr}><td colSpan={3}>Fabric{worked}</td><td className={d.r}>{formatINR(doc.fabric_amount)}</td></tr>}
                 {doc.packing_amount > 0 && <tr className={d.subr}><td colSpan={3}>Packing{worked}</td><td className={d.r}>{formatINR(doc.packing_amount)}</td></tr>}
-                {withGst && (t.discount > 0 || doc.fabric_amount > 0 || doc.packing_amount > 0) && <tr className={d.subr}><td colSpan={3}>Taxable value</td><td className={d.r}>{formatINR(t.taxable)}</td></tr>}
+                {transport > 0 && <tr className={d.subr}><td colSpan={3}>Transport</td><td className={d.r}>{formatINR(transport)}</td></tr>}
+                {withGst && (t.discount > 0 || doc.fabric_amount > 0 || doc.packing_amount > 0 || transport > 0) && <tr className={d.subr}><td colSpan={3}>Taxable value</td><td className={d.r}>{formatINR(t.taxable)}</td></tr>}
                 {withGst && t.gst.map(r => <tr key={r.rate} className={d.subr}><td colSpan={3}>GST @{r.rate}%</td><td className={d.r}>{formatINR(r.gst)}</td></tr>)}
                 <tr className={d.tot}><td colSpan={3}>{withGst ? 'Grand total' : 'Total before GST'}</td><td className={d.r}>{formatINR(finalTotal)}</td></tr>
               </tbody></table>

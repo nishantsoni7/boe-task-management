@@ -56,6 +56,8 @@ import {
   orderSummaryView,
   orderProductValue,
   orderSummaryFields,
+  PRODUCTION_NOT_STARTED,
+  productionNotStarted,
   SUMMARY_GROUP_TITLE,
   type OrderHeaderActionKey,
   type WorkspaceTone,
@@ -211,6 +213,7 @@ import {
   OperationsHandoffDecisionModal,
   RespondToOperationsModal,
   SendBackToSalesModal,
+  WithdrawRevisionModal,
   ForwardToOperationsModal,
   ProductionRecoveryModal,
   ProductionAlignmentModal,
@@ -291,6 +294,8 @@ import { clientContactText } from '@/app/orders/drafts/[submissionId]/piDetailVi
 // record_payment_with_allocations(); this page supplies a door and a seed.
 import { RecordSplitPaymentModal } from '@/app/finance/received/RecordSplitPaymentModal'
 import { EDIT_PI_BLOCKED_NOTE, PiRevisionReview, PiVersionHistory, isOpenRevision } from '@/components/orders/PiVersionsPanel'
+import { PiRevisionChanges } from '@/components/orders/PiRevisionChanges'
+import { canWithdrawRevision, describeWithdrawFailure, WITHDRAW_REQUEST_LABEL, WITHDRAW_TO_SALES_LABEL, type WithdrawMode } from '@/lib/orders/piRevisionWithdraw'
 import {
   EDIT_PI_OUTCOME_NOTICE,
   EDIT_PI_OUTCOME_PARAM,
@@ -1014,6 +1019,7 @@ export default function OrderDetailPage() {
   const [respondOpen, setRespondOpen] = useState(false)
   // The approver's comment to the salesperson (20270619000000).
   const [sendBackOpen, setSendBackOpen] = useState(false)
+  const [withdrawMode, setWithdrawMode] = useState<WithdrawMode | null>(null)
   // The approver passes the PI on to Operations (20270718000000).
   const [forwardOpen, setForwardOpen] = useState(false)
   // An administrator's recovery of a held Order no reviewer can realign (review R1).
@@ -1939,6 +1945,32 @@ export default function OrderDetailPage() {
   }
 
   /**
+   * WITHDRAW THE REVISED PI IN FORCE (owner, 14 Dec 2026; 20271017000000): the version it replaced is in force
+   * again and Operations' request goes, so the whole Order is read again. The RPC re-derives every rule.
+   */
+  const withdrawRevision = async (comment: string | null) => {
+    const live = splitOperationsHandoffs(handoffs).live
+    if (!order || handoffBusy || !live || !withdrawMode) return
+    setHandoffBusy(true)
+    setHandoffError(null)
+    try {
+      const { error } = await supabase.rpc('withdraw_order_pi_revision', {
+        p_version_id: live.pi_version_id,
+        p_send_to_sales: withdrawMode === 'to_sales',
+        p_comment: comment,
+      })
+      if (error) { setHandoffError(describeWithdrawFailure(error.message)); return }
+      setPiNotice(withdrawMode === 'to_sales'
+        ? `PI V${live.version_number} was withdrawn and sent back to the salesperson. The previous PI is in force again.`
+        : `PI V${live.version_number} was withdrawn. The previous PI is in force again; PI V${live.version_number} waits for your decision.`)
+      setWithdrawMode(null)
+      await loadOrder()
+    } finally {
+      setHandoffBusy(false)
+    }
+  }
+
+  /**
    * Pass the PI version on to Operations (20270718000000), with the salesperson's reply or the approver's own
    * note. The RPC re-derives who may and that the version can still be passed on; the handoff goes back to
    * awaiting and the history gets the hop, so both are re-read.
@@ -2216,9 +2248,9 @@ export default function OrderDetailPage() {
    * bucket's SELECT policy — which asks can_view_order — decides again at that
    * moment. No proof is signed at load, and a key never reaches the markup.
    */
-  // A PI VERSION'S PDF (20270116000000): the third file hand-off. Rendered by
-  // the server from that version's own details; the browser gets a document,
-  // never another module's page.
+  // A PI VERSION'S PDF: since 14 Dec 2026 the client's copy in the quotation's
+  // format, this Order's own print page (client-pdf/[versionId]) in a new tab,
+  // from that version's own details.
   const openVersionPdf = (versionId: string, download: boolean) => {
     window.open(piVersionPdfHref(id, versionId, download), '_blank', 'noopener,noreferrer')
   }
@@ -3125,8 +3157,7 @@ export default function OrderDetailPage() {
     pendingChangeRequests: pendingRequests.length,
     pendingPiRevision: piHistory.pending !== null,
     // The operations handoff for the version in force, while it is undecided
-    // or flagged — and the one warning a quiet "Not aligned" cannot carry:
-    // production aligned against an EARLIER version than the one now in force.
+    // or flagged: one item, with who shared it and when (owner, 14 Dec 2026).
     operationsReview: operationsView?.kind === 'recorded' && operationsView.status !== 'accepted'
       ? {
           versionNumber: operationsView.versionNumber, status: operationsView.status, unassigned: operationsView.unassigned,
@@ -3135,10 +3166,8 @@ export default function OrderDetailPage() {
           returned: salesReturn,
           replied: !!operationsReply,
           round: chainRound,
+          sharedLine: operationsView.sharedLine,
         }
-      : null,
-    alignmentPredatesVersion: operationsView?.kind === 'recorded' && operationsView.alignmentWarning
-      ? operationsView.versionNumber
       : null,
     // THE DOCUMENT STATES ARE NOT RAISED HERE ANY MORE. The Documents section
     // and the Generate control left this page, so a reader told that documents
@@ -3180,6 +3209,20 @@ export default function OrderDetailPage() {
     maySend: actingAsAdmin || mayDecidePiAsAdmin,
     viewingAs: !!viewAsUserId,
   })
+  // WITHDRAW A REVISED PI SENT BY MISTAKE (owner, 14 Dec 2026), before Operations accepts it.
+  const liveHandoff = splitOperationsHandoffs(handoffs).live
+  const withdrawOffered = operationsReviewOpen && canWithdrawRevision({
+    mayApproveRevision: mayDecideRevision,
+    viewingAs: !!viewAsUserId,
+    orderStatus: order.status,
+    liveVersionNumber: liveHandoff?.version_number ?? null,
+    liveHandoffStatus: liveHandoff?.status ?? null,
+  })
+  // What was asked of Operations: the version the live one replaced, and who changed the PI when.
+  const liveVersionRow = liveHandoff ? piVersions.find(v => v.id === liveHandoff.pi_version_id) ?? null : null
+  const replacedVersionRow = liveHandoff && liveHandoff.version_number > 1
+    ? piVersions.find(v => v.status === 'superseded' && v.version_number < liveHandoff.version_number) ?? null
+    : null
   // THE APPROVER PASSES IT ON TO OPERATIONS (20270718000000), while the approver or Sales holds it. With the
   // salesperson's reply waiting it forwards that reply (its note is optional); otherwise the approver's own
   // note is required.
@@ -3421,6 +3464,7 @@ export default function OrderDetailPage() {
       <AdvanceGatePanel
         readiness={advance}
         versionNumber={mainPi.kind === 'ready' ? mainPi.version.versionNumber : null}
+        aligned={productionAligned}
         isAdmin={mayApproveBelowAdvance}
         approverName={advance?.exception?.approved_by ? piNames.get(advance.exception.approved_by) ?? null : null}
         formatWhen={iso => (iso ? fmtDateTime(iso) : '—')}
@@ -3583,7 +3627,9 @@ export default function OrderDetailPage() {
             (columns, then the Sales highlight and the Notes) ruled by single lines; nothing inside it is a card. */}
         <OrderStatusStrip
           erp={{ label: summaryView.sales.production.label, tone: summaryView.sales.production.tone, line: summaryView.sales.production.line }}
-          production={{ label: STATUS_META[order.status]?.label ?? order.status, tone: statusTone }}
+          production={productionNotStarted(order.status, productionAligned, handoffs.some(h => h.accepted_at !== null))
+            ? { label: PRODUCTION_NOT_STARTED, tone: 'neutral' }
+            : { label: STATUS_META[order.status]?.label ?? order.status, tone: statusTone }}
           isSample={sampleType === 'sample_order'}
           sampleLabel={sampleType ? SAMPLE_TYPE_LABEL[sampleType] : null}
           fullNote={sampleType === 'sampling_needed' ? 'sampling first' : null}
@@ -3605,7 +3651,23 @@ export default function OrderDetailPage() {
               orderNumber={order.display_number}
             />
           }
-          actions={operationsDecisionOffered || respondOffered || sendBackOffered || forwardOffered || operationsLockedForSales ? (
+          // WHAT WAS ASKED OF OPERATIONS (owner, 14 Dec 2026): who changed the PI, why, and every change.
+          revision={operationsReviewOpen && liveHandoff && replacedVersionRow && order.source_order_submission_id ? (
+            <PiRevisionChanges
+              supabase={supabase}
+              submissionId={order.source_order_submission_id}
+              previous={{ id: replacedVersionRow.id, versionNumber: replacedVersionRow.version_number }}
+              current={liveHandoff.version_number}
+              changedLine={liveVersionRow
+                ? `PI changed by ${(liveVersionRow.uploaded_by ? piNames.get(liveVersionRow.uploaded_by) : null) ?? 'the salesperson'} · ${fmtDateTime(liveVersionRow.uploaded_at)}`
+                : null}
+              reason={liveVersionRow?.revision_reason ?? null}
+              onOpenFull={piHistory.current && piHistory.current.id === liveHandoff.pi_version_id
+                ? () => { const v = piHistory.current; if (v) { setRevisionError(null); setRevisionDialog({ kind: 'review', version: v }) } }
+                : undefined}
+            />
+          ) : undefined}
+          actions={operationsDecisionOffered || respondOffered || sendBackOffered || forwardOffered || withdrawOffered || operationsLockedForSales ? (
             <>
               {operationsLockedForSales && (
                 <span className="order-notice-locked" data-locked-for-sales="true">{OPERATIONS_LOCKED_FOR_SALES}</span>
@@ -3637,6 +3699,18 @@ export default function OrderDetailPage() {
                   onClick={() => { setHandoffError(null); setForwardOpen(true) }}>
                   {operationsReply ? FORWARD_REPLY_BUTTON_LABEL : FORWARD_BUTTON_LABEL}
                 </button>
+              )}
+              {withdrawOffered && (
+                <>
+                  <button type="button" className="boe-btn" disabled={handoffBusy} data-withdraw="request"
+                    onClick={() => { setHandoffError(null); setWithdrawMode('withdraw') }}>
+                    {WITHDRAW_REQUEST_LABEL}
+                  </button>
+                  <button type="button" className="boe-btn" disabled={handoffBusy} data-withdraw="to-sales"
+                    onClick={() => { setHandoffError(null); setWithdrawMode('to_sales') }}>
+                    {WITHDRAW_TO_SALES_LABEL}
+                  </button>
+                </>
               )}
               {sendBackOffered && (
                 <button type="button" className="boe-btn" disabled={handoffBusy}
@@ -3698,6 +3772,7 @@ export default function OrderDetailPage() {
             clientPo={clientPo}
             onDownload={v => { void openVersionFile(v, 'download') }}
             onOpenPdf={openVersionPdf}
+            handoffs={operationsSplit}
             onHistory={() => { setRevisionError(null); setHistoryOpen(true) }}
             downloading={piFileBusy !== null}
             pictures={{
@@ -4276,6 +4351,18 @@ export default function OrderDetailPage() {
           failure={handoffError}
           onClose={() => { if (!handoffBusy) setSendBackOpen(false) }}
           onConfirm={comment => sendBackToSales(comment)}
+        />
+      )}
+      {withdrawMode && liveHandoff && replacedVersionRow && (
+        <WithdrawRevisionModal
+          mode={withdrawMode}
+          orderNumber={order.display_number}
+          versionNumber={liveHandoff.version_number}
+          previousNumber={replacedVersionRow.version_number}
+          saving={handoffBusy}
+          failure={handoffError}
+          onClose={() => { if (!handoffBusy) setWithdrawMode(null) }}
+          onConfirm={comment => withdrawRevision(comment)}
         />
       )}
       {forwardOpen && operationsView?.kind === 'recorded' && (

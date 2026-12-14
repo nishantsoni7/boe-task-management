@@ -60,6 +60,7 @@ export const ORDER_EVENT_LABEL: Record<string, string> = {
   pi_revision_proposed:         'Revised PI uploaded',
   pi_revision_approved:         'Revised PI approved',
   pi_revision_rejected:         'Revised PI rejected',
+  pi_revision_withdrawn:        'Revised PI withdrawn',
   production_alignment_changed: 'Production alignment changed',
   payment_verified:             'Payment verified by Finance',
   payment_rejected:             'Payment rejected by Finance',
@@ -91,6 +92,7 @@ export const ORDER_EVENT_TONE: Record<string, PiActivityTone> = {
   pi_revision_proposed:         'amber',
   pi_revision_approved:         'green',
   pi_revision_rejected:         'red',
+  pi_revision_withdrawn:        'amber',
   production_alignment_changed: 'blue',
   payment_verified:             'green',
   payment_rejected:             'red',
@@ -138,6 +140,13 @@ export function describeOrderEvent(row: OrderActivityRow): string | null {
     case 'pi_revision_rejected': {
       const v = typeof p.version_number === 'number' ? `PI V${p.version_number}` : null
       return [v, text(p.reason)].filter(Boolean).join(' · ') || null
+    }
+    // 20271017000000: taken back before Operations accepted it; the version it replaced is in force again.
+    case 'pi_revision_withdrawn': {
+      const v = typeof p.version_number === 'number' ? `PI V${p.version_number} withdrawn` : null
+      const back = typeof p.restored_version_number === 'number' ? `PI V${p.restored_version_number} is current again` : null
+      const to = p.sent_to_sales === true ? 'sent back to Sales' : null
+      return [v, back, to, text(p.comment)].filter(Boolean).join(' · ') || null
     }
     case 'production_alignment_changed': {
       const from = p.from === 'aligned' ? 'Aligned' : 'Not Aligned'

@@ -32,6 +32,17 @@ export function isOrderClosed(status: string): boolean {
   return ORDER_CLOSED_STATUSES.includes(status)
 }
 
+/**
+ * PRODUCTION BEFORE OPERATIONS ACCEPTS THE ORDER (owner, 14 Dec 2026). An Order
+ * is born 'running', but production starts when Operations accepts it and the
+ * ERP status turns Aligned. Until a version has ever been accepted, the
+ * Production chip says "Not started"; after that it shows the status as set.
+ */
+export const PRODUCTION_NOT_STARTED = 'Not started'
+export function productionNotStarted(status: string, productionAligned: boolean, everAccepted: boolean): boolean {
+  return status === 'running' && !productionAligned && !everAccepted
+}
+
 // ── The attention bar ─────────────────────────────────────────────────────────
 
 export type OrderAttentionItem = {
@@ -48,7 +59,6 @@ export type OrderAttentionItem = {
     | 'awaiting_verification'
     | 'operations_review'
     | 'operations_unassigned'
-    | 'alignment_predates_version'
     | 'advance_below'
     | 'advance_realign'
   label: string
@@ -112,9 +122,9 @@ export type OrderAttentionInput = {
     replied?: boolean
     /** How many times Operations has flagged this version; said from the second on, so a loop is seen. */
     round?: number
+    /** "Shared with Operations by X · when" (sharedLine): the awaiting item's reason line when nothing else is said. */
+    sharedLine?: string | null
   } | null
-  /** Production was aligned before this PI version was approved. */
-  alignmentPredatesVersion?: number | null
   /**
    * The verified advance is below 40% of the Order's (amended) value and no
    * below-40% approval covers it (20270116000000): production cannot be
@@ -199,22 +209,12 @@ export function orderAttentionItems(input: OrderAttentionInput): OrderAttentionI
       title: 'PI modified', detail: 'A revised PI was uploaded and is waiting for a decision.',
     })
   }
-  // THE OPERATIONS HANDOFF. An aligned Order whose current PI version has not
-  // been accepted is the case the strip exists for: "Production not aligned"
-  // is quiet, and a reader would otherwise take the alignment as covering a
-  // version nobody has reviewed.
-  if (open && input.alignmentPredatesVersion) {
-    items.push({
-      key: 'alignment_predates_version',
-      label: `Production was aligned before PI V${input.alignmentPredatesVersion}`,
-      tone: 'amber',
-    })
-  }
   // A PENDING REVIEW OUTLIVES DISPATCH. decide_order_operations_handoff()
   // refuses only a CANCELLED Order, and the review queue, the dashboard count
   // and reviewer reassignment all treat a dispatched Order's undecided version
   // as live work — so the strip names it until the Order is cancelled, not
-  // until it is closed. The alignment warning above stays an open-Order gap.
+  // until it is closed. ONE item says it (owner, 14 Dec 2026): what changed,
+  // when and by whom is drawn under it; the ERP status is not touched by it.
   if (input.status !== 'cancelled' && input.operationsReview) {
     const r = input.operationsReview
     if (r.unassigned) {
@@ -242,7 +242,7 @@ export function orderAttentionItems(input: OrderAttentionInput): OrderAttentionI
         r.status === 'clarification_needed'
           ? (r.reasonLine ?? 'Operations needs a clarification before it can accept this PI.')
           // A resubmitted version carries the answer to Operations' objection.
-          : (r.reasonLine ?? 'Operations has not accepted this PI version yet.'),
+          : (r.reasonLine ?? r.sharedLine ?? 'Operations has not accepted this PI version yet.'),
       ].filter(Boolean).join(' '),
       ...(r.sentBack ? { sent: r.sentBack } : {}),
     })

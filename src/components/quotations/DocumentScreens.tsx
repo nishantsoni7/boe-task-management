@@ -30,7 +30,7 @@ import p from './screens.module.css'
 // Since 5 Dec 2026 there are two PDFs: the quotation, and the fabric and packing sheet drawn under it (CostingDocument.tsx). Both are
 // on the page; a download marks <html> with the one it wants and the print stylesheet hides the other (plain Ctrl+P prints the quotation).
 
-async function savePdf(fileName: string, sheet = false) {
+export async function savePdf(fileName: string, sheet = false) {
   const old = document.title
   document.title = fileName
   if (sheet) document.documentElement.dataset.printDoc = 'sheet'

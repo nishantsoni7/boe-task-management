@@ -48,6 +48,9 @@ test('every API route that reaches sharp is named in outputFileTracingIncludes',
   assert.deepEqual(missing, [], 'these routes load sharp but would ship without libvips')
 })
 
-test('the PI version PDF route (#209) is traced', () => {
-  assert.ok(config.includes(`'/api/orders/\\\\[id\\\\]/pi-versions/\\\\[versionId\\\\]/pdf'`))
+// The PI version PDF route (#209) is gone (14 Dec 2026): the client's copy is the browser's Save as PDF of
+// /orders/[id]/client-pdf/[versionId], so no server render and no sharp.
+test('the retired PI version PDF route is neither on disk nor traced', () => {
+  assert.equal(config.includes('pi-versions'), false)
+  assert.equal(routes(join(root, 'src', 'app', 'api')).some(f => f.includes('pi-versions')), false)
 })

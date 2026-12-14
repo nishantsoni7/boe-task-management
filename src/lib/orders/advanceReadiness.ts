@@ -122,7 +122,7 @@ export function advanceHoldSentence(h: AdvanceHold | null | undefined, formatWhe
   return `Production readiness was removed${when} because ${why}: ${where}.`
 }
 
-export function advanceGateView(r: AdvanceReadiness | null, input: { versionNumber: number | null; approverName?: string | null; formatWhen?: (iso: string | null) => string }): AdvanceGateView {
+export function advanceGateView(r: AdvanceReadiness | null, input: { versionNumber: number | null; approverName?: string | null; formatWhen?: (iso: string | null) => string; /** The Order is on the ERP (aligned): the shortfall is then a warning only (owner, 14 Dec 2026). */ aligned?: boolean }): AdvanceGateView {
   if (!r || !r.below) return { kind: 'none' }
   const threshold = percentText(r.threshold_percent)
   const valueKnown = r.value_known !== false
@@ -147,7 +147,9 @@ export function advanceGateView(r: AdvanceReadiness | null, input: { versionNumb
     kind: 'blocked',
     headline: held
       ? `Production on hold — advance below ${threshold}`
-      : `Advance below ${threshold} — production cannot be aligned`,
+      : input.aligned
+        ? `Advance below ${threshold}`
+        : `Advance below ${threshold} — production cannot be aligned`,
     hold: advanceHoldSentence(r.hold, input.formatWhen),
     figures,
     shortfall: valueKnown
@@ -156,7 +158,9 @@ export function advanceGateView(r: AdvanceReadiness | null, input: { versionNumb
     awaiting: num(r.awaiting) > 0 ? `${rupees(r.awaiting)} is awaiting Finance verification and does not count yet.` : null,
     action: held
       ? `Operations can align production again against ${version} once Finance verifies the payment, or an administrator approves production below ${threshold}.`
-      : `Operations can accept ${version} for production once Finance verifies the payment, or an administrator approves production below ${threshold}.`,
+      : input.aligned
+        ? 'A warning only: the Order stays Aligned and its production status does not change.'
+        : `Operations can accept ${version} for production once Finance verifies the payment, or an administrator approves production below ${threshold}.`,
   }
 }
 
@@ -178,7 +182,7 @@ export function advanceRealignLabel(
   const next = action === 'realign' ? 'align production again'
     : action === 'recover' ? 'recover production alignment'
     : 'awaiting production realignment'
-  return `Production on hold — the advance is covered again; ${next}`
+  return `Waiting to be aligned again — the advance is covered again; ${next}`
 }
 
 /** A held Order whose advance is covered again, waiting only to be aligned again (review N1). */
@@ -193,8 +197,8 @@ export function advanceHoldCovered(r: AdvanceReadiness | null): boolean {
  */
 export function advanceAttentionLabel(r: AdvanceReadiness | null): string | null {
   if (!r || !r.below || r.ready) return null
-  if (r.hold) return `Production on hold: advance below ${percentText(r.threshold_percent)} — see Payment`
-  return `Production blocked: advance below ${percentText(r.threshold_percent)} — see Payment`
+  // A WARNING, NOT A STATUS (owner, 14 Dec 2026): nothing is put on hold.
+  return `Advance below ${percentText(r.threshold_percent)} — see Payment`
 }
 
 /**
@@ -202,9 +206,9 @@ export function advanceAttentionLabel(r: AdvanceReadiness | null): string | null
  * states advanceAttentionLabel / advanceRealignLabel word as one line. The
  * threshold is the one the database measured against, never a literal.
  *
- *   short, aligned-or-not, no cover   "Production on hold" / "Production blocked"
+ *   short, aligned-or-not, no cover   "Advance below 40%" (a warning; owner, 14 Dec 2026)
  *                                      + "Verified advance is below 40%."
- *   held, advance covered again       "Production on hold"
+ *   held, advance covered again       "Waiting to be aligned again"
  *                                      + "Advance restored to 40%. <what happens next>"
  *                                      or, when an approval covers it, "Production is approved
  *                                      below 40%. <what happens next>"
@@ -214,7 +218,7 @@ export type AdvanceAttentionParts = { title: string; detail: string }
 export function advanceAttentionParts(r: AdvanceReadiness | null): AdvanceAttentionParts | null {
   if (!r || !r.below || r.ready) return null
   return {
-    title: r.hold ? 'Production on hold' : 'Production blocked',
+    title: `Advance below ${percentText(r.threshold_percent)}`,
     detail: `Verified advance is below ${percentText(r.threshold_percent)}.`,
   }
 }
@@ -232,7 +236,7 @@ export function advanceRealignParts(
   const lead = r.below && r.exception
     ? `Production is approved below ${threshold}.`
     : `Advance restored to ${threshold}.`
-  return { title: 'Production on hold', detail: `${lead} ${next}` }
+  return { title: 'Waiting to be aligned again', detail: `${lead} ${next}` }
 }
 
 /** The database's refusal, in the words a person reads. */

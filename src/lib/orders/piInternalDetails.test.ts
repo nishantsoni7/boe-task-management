@@ -177,7 +177,7 @@ describe('internal details — CLIENT PRIVACY', () => {
     for (const c of PI_INTERNAL_DETAIL_COLUMNS) assert.ok(PI_DRAFT_DETAIL_COLUMNS.includes(c), c)
   })
 
-  test('the column list behind the Order screen and BOTH PDF routes names no middleman or confirmation column', () => {
+  test('the column list behind the Order screen, the PDF route and the client copy names no middleman or confirmation column', () => {
     for (const c of ORDER_PI_HANDOFF_COLUMNS) {
       for (const bad of INTERNAL) assert.ok(!String(c).includes(bad), `ORDER_PI_HANDOFF_COLUMNS carries ${c}`)
     }
@@ -189,7 +189,8 @@ describe('internal details — CLIENT PRIVACY', () => {
       'src/lib/orders/confirmedPdfRender.ts',
       'src/lib/orders/piVersionPdf.ts',
       'src/app/api/orders/[id]/documents/route.ts',
-      'src/app/api/orders/[id]/pi-versions/[versionId]/pdf/route.ts',
+      'src/lib/orders/piClientDocument.ts',
+      'src/app/orders/[id]/client-pdf/[versionId]/page.tsx',
       'src/app/api/orders/submissions/notify/route.ts',
       'src/lib/pi/previewView.ts',
     ]) {

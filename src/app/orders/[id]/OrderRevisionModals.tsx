@@ -20,6 +20,10 @@ import {
   OrderModal, OrderField, OrderModalActions, OrderModalError, OrderModalNotice,
 } from '@/components/orders/OrderModal'
 import {
+  WITHDRAW_COMMENT_LABEL, WITHDRAW_COMMENT_MAX_LENGTH, WITHDRAW_REQUEST_LABEL, WITHDRAW_TO_SALES_LABEL,
+  withdrawDialogTitle, withdrawNote, type WithdrawMode,
+} from '@/lib/orders/piRevisionWithdraw'
+import {
   APPROVE_REVISION_NOTE,
   REJECT_REVISION_DIALOG_TITLE,
   REVISION_DECISION_REASON_LABEL,
@@ -638,6 +642,60 @@ export function ProductionRecoveryModal({ orderNumber, versionLabel, saving, fai
         saving={saving}
         disabled={touched && !check.ok}
         saveLabel={RECOVER_SAVE_LABEL}
+      />
+    </OrderModal>
+  )
+}
+
+/**
+ * WITHDRAW A REVISED PI (owner, 14 Dec 2026; 20271017000000): the version it
+ * replaced is in force again and Operations' request goes. "Withdraw request"
+ * asks for nothing more; "Withdraw and send to sales" needs a comment for the
+ * salesperson. withdraw_order_pi_revision() re-derives every rule.
+ */
+export function WithdrawRevisionModal({
+  mode, orderNumber, versionNumber, previousNumber, saving, failure, onClose, onConfirm,
+}: {
+  mode: WithdrawMode
+  orderNumber: string
+  versionNumber: number
+  previousNumber: number
+  saving: boolean
+  failure: string | null
+  onClose: () => void
+  onConfirm: (comment: string | null) => void
+}) {
+  const [text, setText] = useState('')
+  const [touched, setTouched] = useState(false)
+  const comment = text.trim()
+  const missing = mode === 'to_sales' && comment === ''
+  return (
+    <OrderModal title={withdrawDialogTitle(mode, versionNumber)} subtitle={`Order ${orderNumber}`} onClose={onClose}>
+      <OrderModalNotice tone="warning">{withdrawNote(mode, versionNumber, previousNumber)}</OrderModalNotice>
+      {mode === 'to_sales' && (
+        <OrderField label={WITHDRAW_COMMENT_LABEL} error={touched && missing ? 'Say what Sales should change.' : undefined}>
+          <textarea
+            value={text}
+            onChange={e => setText(e.target.value)}
+            maxLength={WITHDRAW_COMMENT_MAX_LENGTH}
+            disabled={saving}
+            rows={4}
+            style={TEXTAREA}
+          />
+        </OrderField>
+      )}
+      {failure && <OrderModalError message={failure} />}
+      <OrderModalActions
+        onClose={onClose}
+        onSave={() => {
+          setTouched(true)
+          if (missing || saving) return
+          onConfirm(comment === '' ? null : comment)
+        }}
+        saving={saving}
+        disabled={touched && missing}
+        destructive
+        saveLabel={mode === 'withdraw' ? WITHDRAW_REQUEST_LABEL : WITHDRAW_TO_SALES_LABEL}
       />
     </OrderModal>
   )
