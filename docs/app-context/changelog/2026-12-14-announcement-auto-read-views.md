@@ -2,7 +2,7 @@
 
 Owner: remove the "I have read this" button ("no one presses it"); opening the announcement counts as read; an option to see who viewed each announcement, when and how many times; this record is not needed after the announcement is over, so delete it 15 days later. "Yes, build it" to the plan.
 
-Migration `20271018000000_announcement_views.sql` (adds a table and a step that deletes rows: backup before applying). NOT YET APPLIED.
+Migration `20271018000000_announcement_views.sql` (adds a table and a step that deletes rows: backup before applying). APPLIED to production 14 Dec 2026 15:47 IST, after a verified backup and a rolled-back rehearsal on the live database (dry run listed only this file). Checked after: RLS forced, the 15 existing reads copied in as 15 views, recorded in the migration history, the cleanup helper not callable by clients, no rehearsal rows left.
 
 - New table `announcement_views`: one row each time a recipient opens an announcement. RLS forced; admins only may read; clients write nothing. Every existing read was copied in as one opening at its read time.
 - `acknowledge_announcement(uuid)` keeps its name, signature and checks. The announcement page now calls it on every opening (no button): first read time kept, one view added each time.
