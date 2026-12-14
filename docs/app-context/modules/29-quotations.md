@@ -810,3 +810,11 @@ This replaces the columns and "Pending from" of section 28, and the list's part 
 - **Widths.** From 768 to 1439 px the fixed columns give room to the names. The ⋯ menu drops outside the table (`lsWrap`); only 768 to 1023 px keeps the sideways scroll.
 - **Proof.** `listColumns.dom.test.tsx`, `deleteQuotation.dom.test.tsx`, PGlite (1 check, 209 in all). Drawn from the real `Row` and stylesheets with the owner's rows at 1528 (125%), 1280, 1024 and 390; the head and toolbar in the drawing were copied by hand. Not seen signed in; a real phone not tried; the ⋯ menu's clicks are tested in jsdom only.
 - **Rollout and rollback.** Function only, so no backup; either order with the code is safe. Rollback: run `quotation_list` from 20271014000000 again and revert the code.
+
+## 35. Pick a BOE Standard fabric (owner, 14 Dec 2026; branch `feat/fabric-library`; migration `20271019000000_fabric_library.sql`, NOT YET APPLIED; the library itself is dossier 17 §14)
+
+- In a product's Client choices, the Fabric choice with "BOE Standard" (the source was called "From our catalog" in the builder) gets a **Pick from BOE Standard** button. `FabricPicker.tsx` opens a dialog: catalogs on the left (or search any code across all catalogs), the shades of one catalog as photos in the middle, the chosen shade large on the right with its rate, then **Use F18**. On a phone it is one column at a time.
+- On Use: the shade's photo is fetched and saved through the builder's own `uploadSwatch`, so the photo lives in the quotation's pictures like one added by hand (PDF, client link and marks unchanged). The choice gets source `catalog`, name = catalog name, code = shade code (with the colour). When the choice is the Fabric one, `costing.fabric.rate` is set to the shade's rate in the same change (`ChoicesPanel` `onPickFabric` → `ProductLine`); metres are still typed in Fabric and packing, and the rate can still be changed there.
+- The rate is copied, not linked: a later change in the library never changes a quotation already made.
+- The client's documents still say "From our catalog" (`choicesDoc.ts` `sourceText`, pinned by `clientChoicesOutput.test.tsx`); only the builder's label says "BOE Standard".
+- Only catalogs and shades shown to sales are offered, even to a manager.

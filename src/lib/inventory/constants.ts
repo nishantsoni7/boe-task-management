@@ -78,7 +78,7 @@ export type Booking = {
   item_available: number
 }
 
-export type InventoryAccess = { create: boolean; edit: boolean; delete: boolean; approve: boolean }
+export type InventoryAccess = { create: boolean; edit: boolean; delete: boolean; approve: boolean; manage_fabrics?: boolean }
 
 export type HistoryEntry = {
   id: string

@@ -9,6 +9,7 @@ import {
   type ChoiceKey, type LineChoice, type LineChoices, type QuoteLine,
 } from '@/lib/quotations/math'
 import { Pic } from './Pic'
+import { FabricPicker, type FabricPick } from './FabricPicker'
 import s from './quotations.module.css'
 
 /**
@@ -22,7 +23,9 @@ import s from './quotations.module.css'
 
 /** The names the Choice box suggests: the four fixed kinds, then the common others from the owner's mockup. */
 const MORE_NAMES = ['Leather', 'Cane', 'Glass', 'Metal', 'Marble', 'Wood']
-const SOURCE_TEXT: Record<LineChoice['source'], string> = { catalog: 'From our catalog', client: 'Client’s own', code: 'Client’s code, we source it' }
+// 'catalog' reads BOE Standard here (owner, 14 Dec 2026): the Fabric Library in Inventory. The client's documents keep
+// "From our catalog" (choicesDoc.ts).
+const SOURCE_TEXT: Record<LineChoice['source'], string> = { catalog: 'BOE Standard', client: 'Client’s own', code: 'Client’s code, we source it' }
 
 /** What was chosen, in a few words: the name and code, or whose it is when it has neither. */
 export function choiceText(c: LineChoice): string {
@@ -62,11 +65,15 @@ export function settle(c: LineChoices | undefined, k: ChoiceKey): [LineChoices |
 }
 
 /** The cards under a product; its strip (ProductLine.tsx) opens and closes them. Fabric and finish are chosen here only (25 Nov 2026). */
-export function ChoicesPanel({ choices, editable, url, onChange, onUpload, onCopy }: {
+export function ChoicesPanel({ choices, editable, url, onChange, onUpload, onCopy, onPickFabric, forWhat = 'this product' }: {
   choices: LineChoices | undefined; editable: boolean; url: (path: string) => string
   onChange: (c: LineChoices) => void; onUpload: (f: File) => Promise<string>
   /** Opens "Copy to…" for one choice; the builder holds the dialog, since it needs every product. */
   onCopy?: (key: ChoiceKey) => void
+  /** A BOE Standard fabric was picked (20271019000000): the choices with it, and its rate per metre, in one change of the line. */
+  onPickFabric?: (c: LineChoices, rate: number) => void
+  /** The product's name, for the picker's heading. */
+  forWhat?: string
 }) {
   const [editing, setEditing] = useState<ChoiceKey | null>(null)
   const listId = useId()
@@ -86,6 +93,15 @@ export function ChoicesPanel({ choices, editable, url, onChange, onUpload, onCop
     return key
   }
   const edit = (k: ChoiceKey) => { if (editing && editing !== k) finish(editing); setEditing(k) }
+  // A picked BOE Standard fabric fills the choice and, once it sits under the Fabric key, the rate too.
+  const pickFabric = (k: ChoiceKey, pick: FabricPick) => {
+    const v = choices?.[k]
+    if (!v) return
+    const [next, key] = settle({ ...choices, [k]: { ...v, source: 'catalog', name: pick.name, code: pick.code, photo: pick.photo } }, k)
+    setEditing(null)
+    if (key === 'fabric' && onPickFabric) onPickFabric(next ?? {}, pick.rate)
+    else onChange(next ?? {})
+  }
   const add = () => {
     const base = editing ? settle(choices, editing)[0] : choices
     const k = newChoiceKey()
@@ -98,7 +114,8 @@ export function ChoicesPanel({ choices, editable, url, onChange, onUpload, onCop
     <div className={s.ccCards}>
       {keys.map(k => (editable && editing === k
         ? <ChoiceEdit key={k} k={k} v={choices![k]!} listId={listId} url={url} onUpload={onUpload} onChange={v => set(k, v)}
-            onDone={() => finish(k)} onRemove={() => { setEditing(null); set(k, undefined) }} onCopy={onCopy ? () => onCopy(finish(k)) : undefined} />
+            onDone={() => finish(k)} onRemove={() => { setEditing(null); set(k, undefined) }} onCopy={onCopy ? () => onCopy(finish(k)) : undefined}
+            forWhat={forWhat} onPickFabric={pick => pickFabric(k, pick)} />
         : <ChoiceCard key={k} k={k} v={choices![k]!} url={url} editable={editable} onEdit={() => edit(k)} />))}
       {editable && (keys.length < MAX_CHOICES
         ? <button type="button" className={s.ccAdd} onClick={add}><Plus size={18} aria-hidden /><span>Add a choice</span><small>fabric, finish, stone or anything else</small></button>
@@ -128,14 +145,17 @@ function ChoiceCard({ k, v, url, editable, onEdit }: { k: ChoiceKey; v: LineChoi
   )
 }
 
-function ChoiceEdit({ k, v, listId, url, onUpload, onChange, onDone, onRemove, onCopy }: {
+function ChoiceEdit({ k, v, listId, url, onUpload, onChange, onDone, onRemove, onCopy, forWhat, onPickFabric }: {
   k: ChoiceKey; v: LineChoice; listId: string; url: (path: string) => string; onUpload: (f: File) => Promise<string>
   onChange: (v: LineChoice) => void; onDone: () => void; onRemove: () => void; onCopy?: () => void
+  forWhat: string; onPickFabric: (pick: FabricPick) => void
 }) {
+  const [picking, setPicking] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
   const fixed = isFixedKind(k)
   const label = choiceLabel(k, v), ok = v.status === 'confirmed'
+  const isFabric = label.toLowerCase() === CHOICE_LABEL.fabric.toLowerCase()
   const pick = async (f: File | undefined) => {
     if (!f) return
     setMsg('Uploading…')
@@ -167,6 +187,10 @@ function ChoiceEdit({ k, v, listId, url, onUpload, onChange, onDone, onRemove, o
             {(Object.keys(SOURCE_TEXT) as LineChoice['source'][]).map(x => <option key={x} value={x}>{SOURCE_TEXT[x]}</option>)}
           </select>
         </label>
+        {isFabric && v.source === 'catalog' && (
+          <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnPrimary}`} onClick={() => setPicking(true)}>Pick from BOE Standard</button>
+        )}
+        {picking && <FabricPicker forWhat={forWhat} upload={onUpload} onClose={() => setPicking(false)} onPick={p => { setPicking(false); onPickFabric(p) }} />}
         <div className={s.ccTwo}>
           {text('name', 'Name', v.source === 'client' ? 'What the client chose' : 'e.g. Berlin velvet')}
           {text('code', v.source === 'code' ? 'Client’s code' : 'Code / shade', 'e.g. F18')}

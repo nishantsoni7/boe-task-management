@@ -221,7 +221,9 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
               <input aria-label="Internal note" className={s.input} maxLength={1000} value={l.internal_note} onChange={e => onChange({ internal_note: e.target.value })} disabled={!editable} autoFocus /></label>
           )}
           {choicesOpen && (
-            <ChoicesPanel choices={l.choices} editable={editable} url={url} onChange={choices => onChange({ choices })} onUpload={onUploadSwatch ?? (() => Promise.reject(new Error("Pictures cannot be added here")))} onCopy={onCopyChoice} />
+            <ChoicesPanel choices={l.choices} editable={editable} url={url} onChange={choices => onChange({ choices })} onUpload={onUploadSwatch ?? (() => Promise.reject(new Error("Pictures cannot be added here")))} onCopy={onCopyChoice}
+              forWhat={[l.name.trim() || 'this product', area?.name?.trim()].filter(Boolean).join(' · ')}
+              onPickFabric={(choices, rate) => onChange({ choices, costing: { ...l.costing, fabric: { ...l.costing?.fabric, rate } } })} />
           )}
         </div>
       )}

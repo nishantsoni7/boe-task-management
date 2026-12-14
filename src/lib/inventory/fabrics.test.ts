@@ -1,0 +1,94 @@
+/**
+ * Fabric Library logic that needs no database: reading a code from a photo's file name, and the rate plan the
+ * "Change rate" panel shows (it must match fabric_set_rates in 20271019000000), plus the migration's contract.
+ *
+ * Run: npx tsx --test src/lib/inventory/fabrics.test.ts
+ */
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { codeFromFileName, planRates, rateSummary, shadeRate } from './fabrics'
+import { classifyInventoryError } from './errors'
+
+const cat = { rate: 650 }
+const shades = [
+  { id: 'a', own_rate: null },
+  { id: 'b', own_rate: 720 },
+  { id: 'c', own_rate: 600 },
+  { id: 'd', own_rate: null },
+]
+
+describe('codeFromFileName', () => {
+  it('reads a code, and a colour after it', () => {
+    assert.deepEqual(codeFromFileName('F18.jpg'), { code: 'F18', colour: '' })
+    assert.deepEqual(codeFromFileName('F04 navy.jpeg'), { code: 'F04', colour: 'Navy' })
+    assert.deepEqual(codeFromFileName('Oslo-12a.PNG'), { code: 'Oslo-12a', colour: '' })
+    assert.deepEqual(codeFromFileName('L07 dusty_rose.webp'), { code: 'L07', colour: 'Dusty rose' })
+  })
+  it('gives nothing for a camera name or a long number', () => {
+    assert.equal(codeFromFileName('IMG_20261214_1043.jpg'), null)
+    assert.equal(codeFromFileName('WhatsApp Image 2026-12-14.jpeg'), null)
+    assert.equal(codeFromFileName('20261214104355.jpg'), null)
+    assert.equal(codeFromFileName('.jpg'), null)
+  })
+})
+
+describe('planRates matches fabric_set_rates', () => {
+  it('whole catalog, set: own rates stay unless included', () => {
+    const p = planRates(cat, shades, { shadeIds: null, mode: 'set', value: 700, includeOwn: false })
+    assert.equal(p.catalogRate, 700)
+    assert.equal(p.own.get('b'), 720)
+    const q = planRates(cat, shades, { shadeIds: null, mode: 'set', value: 700, includeOwn: true })
+    assert.equal(q.own.get('b'), null)
+    assert.equal(q.own.get('c'), null)
+  })
+  it('whole catalog, percent: own rates move by the same percent only when included', () => {
+    const p = planRates(cat, shades, { shadeIds: null, mode: 'percent', value: 10, includeOwn: true })
+    assert.equal(p.catalogRate, 715)
+    assert.equal(p.own.get('b'), 792)
+    assert.equal(p.own.get('c'), 660)
+    assert.equal(planRates(cat, shades, { shadeIds: null, mode: 'percent', value: 10, includeOwn: false }).own.get('b'), 720)
+  })
+  it('chosen shades: an own rate equal to the catalog rate is cleared; percent starts from the rate in force', () => {
+    const p = planRates(cat, shades, { shadeIds: ['a', 'b'], mode: 'set', value: 650, includeOwn: false })
+    assert.equal(p.catalogRate, 650)
+    assert.equal(p.own.get('a'), null)
+    assert.equal(p.own.get('b'), null)
+    const q = planRates(cat, shades, { shadeIds: ['a', 'b'], mode: 'percent', value: -10, includeOwn: false })
+    assert.equal(q.own.get('a'), 585)
+    assert.equal(q.own.get('b'), 648)
+    assert.equal(q.own.get('d'), null, 'an unpicked shade is untouched')
+    assert.equal(planRates(cat, shades, { shadeIds: ['b'], mode: 'clear', value: 0, includeOwn: false }).own.get('b'), null)
+  })
+  it('summarises the moves', () => {
+    const s = rateSummary(cat, shades, { shadeIds: null, mode: 'set', value: 700, includeOwn: false })
+    assert.deepEqual(s.moves, [{ from: 650, to: 700, count: 2 }])
+    assert.equal(s.kept, 2)
+    assert.equal(shadeRate({ own_rate: null }, cat), 650)
+  })
+})
+
+describe('errors', () => {
+  it('reads FABRIC_ messages like INVENTORY_ ones', () => {
+    assert.deepEqual(classifyInventoryError({ message: 'FABRIC_INVALID: Code F03 already exists in this catalog' }),
+      { kind: 'invalid', message: 'Code F03 already exists in this catalog' })
+    assert.equal(classifyInventoryError({ message: 'FABRIC_FORBIDDEN: no', code: '42501' }).kind, 'forbidden')
+  })
+})
+
+describe('migration 20271019000000 contract', () => {
+  const sql = readFileSync('supabase/migrations/20271019000000_fabric_library.sql', 'utf8')
+  it('registers manage_fabrics deny-by-default and keeps writes behind definer functions', () => {
+    assert.match(sql, /values \('manage_fabrics', 'Manage Fabrics', false\)/)
+    assert.match(sql, /revoke all on public\.fabric_catalogs, public\.fabric_shades, public\.fabric_events from anon, authenticated, public;/)
+    assert.match(sql, /grant select on public\.fabric_catalogs, public\.fabric_shades, public\.fabric_events to authenticated;/)
+    for (const fn of ['fabric_save_catalog', 'fabric_remove_catalog', 'fabric_add_shades', 'fabric_update_shade', 'fabric_change_shades', 'fabric_set_rates']) {
+      assert.match(sql, new RegExp(`create or replace function public\\.${fn}\\(`), fn)
+      assert.match(sql, new RegExp(`revoke all on function public\\.${fn}\\([^)]*\\) from public, anon;`), `${fn} revoked from anon`)
+    }
+    assert.match(sql, /revoke all on function public\.fabric_manager\(\) from public, anon, authenticated;/)
+  })
+  it('keeps every key inventory_my_access had', () => {
+    assert.match(sql, /'create', a\.p_create, 'edit', a\.p_edit, 'delete', a\.p_delete, 'approve', a\.p_approve,/)
+  })
+})

@@ -1,0 +1,174 @@
+'use client'
+
+import { useCallback, useMemo, useState } from 'react'
+import { useParams, useRouter } from 'next/navigation'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Check, ImagePlus, Pencil, Search, Upload, X } from 'lucide-react'
+import { AppLink as Link } from '@/components/ui/AppLink'
+import { InventoryLayout } from '@/components/layout/InventoryLayout'
+import { LoadingScreen } from '@/components/ui/atoms'
+import { useInventory } from '@/hooks/useInventory'
+import { errorMessage } from '@/lib/inventory/errors'
+import { imageUrl } from '@/lib/inventory/images'
+import {
+  FABRIC_BUCKET, FABRIC_KEY, catalogsKey, changeShades, fetchCatalogs, fetchShades, rupees, setRates, shadeRate, shadesKey,
+} from '@/lib/inventory/fabrics'
+import { Notice } from './parts'
+import { AddShadesSheet, CatalogSheet, RateSheet, ShadeSheet } from './FabricSheets'
+import s from './inventory.module.css'
+import f from './fabrics.module.css'
+
+type Open = null | 'details' | 'rate' | 'add' | { shade: string }
+
+/** One BOE Standard catalog: its shades with photos and rates; managers select shades to re-price, hide or edit them. */
+export default function FabricCatalogScreen() {
+  const { id } = useParams<{ id: string }>()
+  const router = useRouter()
+  const qc = useQueryClient()
+  const { supabase, profile, loading, signOut, access, pending } = useInventory()
+  const manage = !!access.manage_fabrics
+  const [q, setQ] = useState('')
+  const [ownOnly, setOwnOnly] = useState(false)
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set())
+  const [open, setOpen] = useState<Open>(null)
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const catsQ = useQuery({ queryKey: catalogsKey, queryFn: () => fetchCatalogs(supabase), enabled: !loading, staleTime: 30_000 })
+  const shadesQ = useQuery({ queryKey: shadesKey(id), queryFn: () => fetchShades(supabase, id), enabled: !loading, staleTime: 30_000 })
+  const toUrl = useCallback((p: string) => imageUrl(supabase, p, FABRIC_BUCKET), [supabase])
+  const cat = catsQ.data?.find(c => c.id === id)
+  const shades = useMemo(() => shadesQ.data ?? [], [shadesQ.data])
+  const needle = q.trim().toLowerCase()
+  const shown = shades.filter(x => (!ownOnly || x.own_rate !== null)
+    && (!needle || x.code.toLowerCase().includes(needle) || (x.colour ?? '').toLowerCase().includes(needle)))
+  const pickedList = shades.filter(x => picked.has(x.id))
+
+  if (loading) return <LoadingScreen />
+  const toggle = (sid: string) => setPicked(p => { const n = new Set(p); if (n.has(sid)) n.delete(sid); else n.add(sid); return n })
+  const done = (m: string) => { setOpen(null); setPicked(new Set()); setErr(''); setMsg(m) }
+  const bulk = async (job: () => Promise<unknown>, m: string) => {
+    setBusy(true); setErr('')
+    try { await job(); await qc.invalidateQueries({ queryKey: FABRIC_KEY }); done(m) } catch (e) { setErr(errorMessage(e)) } finally { setBusy(false) }
+  }
+  const ids = [...picked]
+  const allHidden = pickedList.length > 0 && pickedList.every(x => !x.shown_to_sales)
+  const own = shades.filter(x => x.own_rate !== null).length
+
+  return (
+    <InventoryLayout profile={profile} access={access} pending={pending} onSignOut={signOut}
+      title={cat?.name ?? 'Fabric catalog'} subtitle="Fabric Library">
+      <div className={s.wrap}>
+        <nav aria-label="Breadcrumb" className={s.hint}><Link href="/inventory/fabrics">Fabric Library</Link> › {cat?.name ?? '…'}</nav>
+        {(catsQ.isError || shadesQ.isError) && <Notice kind="err">{errorMessage(catsQ.error ?? shadesQ.error)}</Notice>}
+        {catsQ.isSuccess && !cat && <Notice kind="warn">This catalog is not available. It may have been removed or hidden from sales. <Link href="/inventory/fabrics">Back to the library</Link></Notice>}
+        {msg && <Notice>{msg}</Notice>}
+        {err && <Notice kind="err">{err}</Notice>}
+
+        {cat && (
+          <section className={f.head}>
+            <div className={f.headMain}>
+              <div className={f.headTitle}>
+                <h2>{cat.name}</h2>
+                <span className={`${f.pill} ${cat.shown_to_sales ? f.pillLive : f.pillHidden}`}>{cat.shown_to_sales ? 'Shown to sales' : 'Hidden from sales'}</span>
+              </div>
+              <span className={f.catMeta}>{[cat.fabric_type, cat.supplier, `${shades.length} shades`].filter(Boolean).join(' · ')}</span>
+              {cat.details && <span className={f.catMeta}>{cat.details}</span>}
+            </div>
+            <div className={f.headRate}>
+              <span className={s.hint}>Catalog rate</span>
+              <span><span className={f.rate} style={{ fontSize: 22 }}>{rupees(cat.rate)}</span> <span className={f.perM}>/ metre</span></span>
+              {own > 0 && <span className={f.ownNote}>{own} shade{own === 1 ? ' has its' : 's have their'} own rate</span>}
+            </div>
+            {manage && (
+              <div className={f.headActions}>
+                <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => setOpen('details')}><Pencil size={15} /> Details</button>
+                <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => { setPicked(new Set()); setOpen('rate') }}>Change rate</button>
+                <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnPrimary}`} onClick={() => setOpen('add')}><Upload size={15} /> Add shades</button>
+              </div>
+            )}
+          </section>
+        )}
+
+        {cat && shades.length > 0 && (
+          <div className={s.searchRow} style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className={s.search} style={{ maxWidth: 360 }}>
+              <Search size={18} className={s.searchIcon} aria-hidden="true" />
+              <input className={s.searchInput} type="search" placeholder="Code or colour" aria-label="Search shades" value={q} onChange={e => setQ(e.target.value)} />
+            </div>
+            {own > 0 && <button type="button" className={`${s.chip}${ownOnly ? ` ${s.chipOn}` : ''}`} aria-pressed={ownOnly} onClick={() => setOwnOnly(v => !v)}>Own rate only</button>}
+            {manage && <span className={s.hint} style={{ marginLeft: 'auto' }}>Tap shades to select them</span>}
+          </div>
+        )}
+
+        {cat && shadesQ.isSuccess && shades.length === 0 && (
+          <div className={s.empty}>
+            <div className={s.emptyIcon}><ImagePlus size={26} /></div>
+            <div className={s.emptyTitle}>No shades yet</div>
+            <div className={s.emptyText}>{manage ? 'Drop in all the shade photos at once. A photo named F18.jpg becomes code F18.' : 'Shades appear here once they are added.'}</div>
+            {manage && <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => setOpen('add')}><Upload size={18} /> Add shades</button>}
+          </div>
+        )}
+
+        {cat && (
+          <div className={f.shades}>
+            {shown.map(x => {
+              const on = picked.has(x.id)
+              const body = (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <div className={f.swatch}><img src={toUrl(x.photo_path)} alt="" loading="lazy" decoding="async" /></div>
+                  {on && <span className={f.tick} aria-hidden="true"><Check size={15} /></span>}
+                  <span className={f.shadeBody}>
+                    <span className={f.code}>{x.code}</span>
+                    {x.colour && <span className={f.colour}>{x.colour}</span>}
+                    {x.own_rate !== null ? <span className={f.shadeRateOwn}>{rupees(x.own_rate)} own rate</span> : <span className={f.shadeRate}>{rupees(cat.rate)}</span>}
+                    {!x.shown_to_sales && <span className={`${f.pill} ${f.pillHidden}`} style={{ alignSelf: 'flex-start', marginTop: 4 }}>Hidden</span>}
+                  </span>
+                </>
+              )
+              const cls = `${f.shade}${on ? ` ${f.shadeOn}` : ''}${x.shown_to_sales ? '' : ` ${f.shadeHidden}`}`
+              return manage
+                ? <button key={x.id} type="button" className={cls} aria-pressed={on} aria-label={`${x.code} ${x.colour ?? ''}, ${rupees(shadeRate(x, cat))} per metre`} onClick={() => toggle(x.id)}>{body}</button>
+                : <a key={x.id} className={cls} href={toUrl(x.photo_path)} target="_blank" rel="noreferrer" aria-label={`${x.code} ${x.colour ?? ''} photo`}>{body}</a>
+            })}
+          </div>
+        )}
+
+        {manage && cat && picked.size > 0 && (
+          <div className={f.bar} role="region" aria-label="Selected shades">
+            <b>{picked.size} selected</b>
+            <span className={f.barCodes}>{pickedList.map(x => x.code).join(', ')}</span>
+            <span style={{ flex: 1 }} />
+            {picked.size === 1 && <button type="button" className={f.barBtn} onClick={() => setOpen({ shade: ids[0] })} disabled={busy}>Edit</button>}
+            <button type="button" className={f.barBtn} onClick={() => setOpen('rate')} disabled={busy}>Change their rate</button>
+            {pickedList.some(x => x.own_rate !== null) && (
+              <button type="button" className={f.barBtn} disabled={busy}
+                onClick={() => bulk(() => setRates(supabase, cat.id, { shadeIds: ids, mode: 'clear', value: 0, includeOwn: false }), 'Back to the catalog rate.')}>Catalog rate</button>
+            )}
+            <button type="button" className={f.barBtn} disabled={busy}
+              onClick={() => bulk(() => changeShades(supabase, cat.id, ids, allHidden ? 'show' : 'hide'), allHidden ? 'Shown to sales.' : 'Hidden from sales.')}>{allHidden ? 'Show to sales' : 'Hide from sales'}</button>
+            <button type="button" className={f.barBtn} disabled={busy}
+              onClick={() => window.confirm(`Remove ${picked.size} shade${picked.size === 1 ? '' : 's'}? Sales will no longer see them.`) && bulk(() => changeShades(supabase, cat.id, ids, 'remove'), 'Removed.')}>Remove</button>
+            <button type="button" className={f.barBtn} aria-label="Clear the selection" onClick={() => setPicked(new Set())}><X size={16} /></button>
+          </div>
+        )}
+      </div>
+
+      {cat && open === 'details' && (
+        <CatalogSheet supabase={supabase} catalog={cat} onClose={() => setOpen(null)} onSaved={() => done('Saved.')} onRemoved={() => router.push('/inventory/fabrics')} />
+      )}
+      {cat && open === 'rate' && (
+        <RateSheet supabase={supabase} catalog={cat} shades={shades} selected={ids} onClose={() => setOpen(null)} onDone={() => done('Rates changed.')} />
+      )}
+      {cat && profile && open === 'add' && (
+        <AddShadesSheet supabase={supabase} userId={profile.id} catalog={cat} shades={shades} onClose={() => setOpen(null)} onDone={done} />
+      )}
+      {cat && profile && open && typeof open === 'object' && (() => {
+        const sh = shades.find(x => x.id === open.shade)
+        return sh ? <ShadeSheet supabase={supabase} userId={profile.id} catalog={cat} shade={sh} onClose={() => setOpen(null)} onDone={done} /> : null
+      })()}
+    </InventoryLayout>
+  )
+}
