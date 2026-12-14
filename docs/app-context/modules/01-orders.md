@@ -822,7 +822,7 @@ Read first, in this order:
 - **What.** The POST signs in, reads the body, then returns `processDraftFor(user.id, body)`: steps 2 to 20 unchanged (account, orders.create, ownership, path, lease, download, parse, pictures, save, release).
 - **Caller.** `/api/quotations/make-pi` (dossier 28 "Make PI draft runs on the server") calls it directly after storing the workbook it built, with the caller's session, instead of the browser uploading the file and calling this route.
 
-## ERP status stays Aligned, one PI V2 box, Withdraw, and the client PDF in the quotation's format (2026-12-14, owner, Order 551; branch `feat/order-status-pi-withdraw`; migration `20271017000000_order_submission_pi_withdraw.sql` NOT YET APPLIED)
+## ERP status stays Aligned, one PI V2 box, Withdraw, and the client PDF in the quotation's format (2026-12-14, owner, Order 551; branch `feat/order-status-pi-withdraw`; migration `20271017000000_order_submission_pi_withdraw.sql` APPLIED to production 14 Dec 2026 14:21 IST (after a backup; the three advance tables saved separately because Docker did not start))
 
 **Owner's rules.** ERP status (`orders.production_alignment`) is Aligned or Not Aligned and turns Aligned when Operations accepts. Production status (`orders.status`) turns Running on that acceptance, then changes only by hand (Running, On hold, Cancelled; Ready for dispatch stays). A revised PI sent to Operations changes neither. Before the first acceptance the strip shows Production "Not started" (`productionNotStarted`, `orderWorkspace.ts`).
 
