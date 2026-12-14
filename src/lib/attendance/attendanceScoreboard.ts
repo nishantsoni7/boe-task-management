@@ -166,6 +166,8 @@ export type ScoredDay = {
   /** The punches payroll used: corrected when a correction applies. */
   checkInAt: string | null
   checkOutAt: string | null
+  /** After lunch. Zero on a day with no complete pair. */
+  hours: number
 }
 
 /** One working day of one person, as payroll reads it. */
@@ -190,6 +192,7 @@ export function scoreDay(index: ScoreIndex, userId: string, date: string): Score
     }),
     checkInAt: day.check_in_at,
     checkOutAt: day.check_out_at,
+    hours: day.effective_hours_worked,
   }
 }
 
@@ -252,11 +255,11 @@ function scoreEmployeeMonth(
     if (!coverageThrough || date > coverageThrough) return { date, kind: 'pending' }
     if (unmeasured) return { date, kind: 'unknown' }
 
-    const { kind, checkInAt } = scoreDay(index, employee.id, date)
+    const { kind, checkInAt, checkOutAt, hours } = scoreDay(index, employee.id, date)
     tally[kind]++
     if (kind === 'absent') absentDates.push(date)
     if (checkInAt && (kind === 'ok' || kind === 'late' || kind === 'early')) arrivals.push(istMinutesOfDay(checkInAt))
-    return { date, kind }
+    return { date, kind, checkInAt, checkOutAt, hours }
   })
 
   const { counted, points } = countedDays(tally)
@@ -348,6 +351,7 @@ export function buildOverview(input: {
       id: employee.id,
       name: employee.full_name,
       code: employee.employee_code,
+      machineId: employee.minop_user_id,
       strip: result.strip,
       tally: result.tally,
       counted: result.counted,

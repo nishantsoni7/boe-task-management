@@ -32,7 +32,7 @@ Verified against `origin/main` 14a3fc5a plus read-only production queries on 202
 
 ## 3. Pages and API routes
 
-- Pages: `/attendance/today` (Today, first tab of the Attendance section and where its sidebar link lands), `/attendance/minop` (Attendance Sync, `src/app/attendance/minop/page.tsx`), `/attendance/minop/incoming` (second tab of the "Issues" sidebar section). All behind `AttendanceGuard` (admin).
+- Pages: `/attendance/today` (Today, second tab of the Attendance section; since 2026-12-14 the sidebar link lands on the first tab, Month, module 03 section 13, whose today column reads this same machine day), `/attendance/minop` (Attendance Sync, `src/app/attendance/minop/page.tsx`), `/attendance/minop/incoming` (second tab of the "Issues" sidebar section). All behind `AttendanceGuard` (admin).
 - Inbound (public, no session):
   - `POST /api/integrations/minop/webhook` - `authenticateMinopWebhook`: `Authorization: Bearer <secret>`, or `x-minop-webhook-secret`, or JSON `AuthToken` / `RealTime.AuthToken`, constant-time compared with `MINOP_WEBHOOK_SECRET`. Unset secret -> 503 (stores nothing); wrong -> 401. Invalid JSON is stored `quarantined_invalid_json` and answered 400; failed insert -> 500 (so Minop retries). Reads `?stgid` into `service_tag_id`.
   - `POST /api/integrations/minop/webhook/[token]` - `handleMinopPathTokenWebhook` (`src/lib/minop/pathTokenWebhook.ts`). `MINOP_WEBHOOK_PATH_TOKEN` must be >= 32 chars (`MINOP_MIN_PATH_TOKEN_LENGTH`); unset/short/wrong -> 404 with EMPTY body and nothing stored (indistinguishable). After the token is proven failures answer `{"status":0}` with 413/400/500. Never logs the URL.

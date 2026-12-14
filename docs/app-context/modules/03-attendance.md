@@ -27,15 +27,16 @@ Verified against checkout `852e0493` (origin/main, 2026-10-18). "Shipped" means 
 | Monthly "Salary decisions" review (day reviews -> payroll correction) | Shipped in code, same migration |
 | Manual check-in / check-out | REMOVED: both routes return HTTP 410 ("use the attendance CSV import") |
 | Minop device feed | The attendance source from 2026-12-01 (see 04). Writes `attendance_records` with `source = 'minop'`; the engine reads them like any other row |
+| Month register `/attendance/month` (everyone's month, one row each, a code per day, today live, counts and score beside them, Excel download) | Shipped 2026-12-14 (branch `feat/attendance-month-register`), no SQL; see section 13 |
 | Punch-in strip on the Modules page (every employee with a Machine ID) | Shipped 2026-11-07 (#635 as 5aa5448f), no SQL: green or amber for 30 minutes after the punch, red from 10:15 until they punch or hide it for the day (04 section 6) |
 | Leave types, balances, per-employee shifts, mid-day punch collection, admin editing of a request | NOT BUILT (stated in ATTENDANCE_REQUESTS.md section 10). `ATTENDANCE_MODULE_PLAN.md` is a "Planning only" document: its leave_requests / salary-concern tables do not exist |
 
 ## 3. Pages and API routes
 
 ### Pages (admin, behind `AttendanceGuard` in `src/app/attendance/layout.tsx`)
-`/attendance` (Overview: the month's attendance score, Doing great, Needs attention, everyone's month as day blocks, a line about today, and links to every page; month in `?year=&month=`), `/attendance/employees` + `/attendance/employees/[id]` (Employee Master), `/attendance/today` (04), `/attendance/upload`, `/attendance/records`, `/attendance/monthly-review` + `/[userId]` (supports `?view=decisions` = Salary decisions), `/attendance/requests` (request queue only), `/attendance/holidays`, `/attendance/correction-log`, `/attendance/notifications`, `/attendance/minop`, `/attendance/minop/incoming` (04).
+`/attendance` (Overview: the month's attendance score, Doing great, Needs attention, everyone's month as day blocks, a line about today, and links to every page; month in `?year=&month=`), `/attendance/employees` + `/attendance/employees/[id]` (Employee Master), `/attendance/month` (Month register, section 13; month in `?year=&month=`, the current IST month without them), `/attendance/today` (04), `/attendance/upload`, `/attendance/records`, `/attendance/monthly-review` + `/[userId]` (supports `?view=decisions` = Salary decisions), `/attendance/requests` (request queue only), `/attendance/holidays`, `/attendance/correction-log`, `/attendance/notifications`, `/attendance/minop`, `/attendance/minop/incoming` (04).
 - `next.config.ts` 307-redirects `/attendance/requests?tab=review` to `/attendance/monthly-review?view=decisions`.
-- Admin sidebar = six sections (`src/components/layout/attendancePayrollNav.tsx`): Overview, Employees, Attendance (tabs Today/Records/Upload/Monthly Review/Holidays/Requests; the sidebar lands on Today), Payroll (tabs Monthly Preview/Payroll Runs/BOE Credits + help How Payroll Works), Issues (Attendance Sync/Incoming Minop data), Settings (Payroll Rules, one page, no tab row). Holidays moved from Settings to the Attendance tabs on 2026-12-07 (owner: he checks the list before salary is worked out and could not find it under Settings); the address `/attendance/holidays` did not change.
+- Admin sidebar = six sections (`src/components/layout/attendancePayrollNav.tsx`): Overview, Employees, Attendance (tabs Month/Today/Records/Upload/Monthly Review/Holidays/Requests; the sidebar lands on Month since 2026-12-14, it was Today), Payroll (tabs Monthly Preview/Payroll Runs/BOE Credits + help How Payroll Works), Issues (Attendance Sync/Incoming Minop data), Settings (Payroll Rules, one page, no tab row). Holidays moved from Settings to the Attendance tabs on 2026-12-07 (owner: he checks the list before salary is worked out and could not find it under Settings); the address `/attendance/holidays` did not change.
 ### Pages (employee)
 `/my-attendance` (own month view; auto-refresh every 45 s ONLY when the current IST month is open; Refresh button; Raise Issue per day; own requests panel), `/my-issues`, `/my-issues/notifications`. There is NO `/my-attendance/request` route on this checkout (ATTENDANCE_PAYROLL_MODULE.md still mentions it; the request form is the modal `AttendanceRequestFlow`, opened from Modules quick action, desktop sidebar quick action, and My Attendance).
 
@@ -149,6 +150,7 @@ Shared helper: `src/lib/security/attendancePayrollApiAuth.ts` (`resolveCaller`, 
 ## 7. Key components & lib files
 - `src/lib/attendance/`: `classification.ts`, `scheduleRules.ts`, `punchParser.ts`, `punchDirection.ts`, `employeeMapping.ts`, `monthAvailability.ts`, `monthCalendar.ts`, `corrections.ts`, `workedDuration.ts`, `requests.ts`, `requestForm.ts`, `requestHandlers.ts`, `requestsServer.ts`, `requestReconciliation.ts`, `lockWarning.ts`, `attendanceScore.ts` (rules, client-safe), `attendanceScoreboard.ts` (server, runs the engine), `overviewToday.ts`, `testing/memorySupabase.ts`.
 - Overview: `src/app/attendance/page.tsx` (month, reads), `OverviewBoard.tsx` (presentation), `overview.module.css`.
+- Month register: `src/app/attendance/month/page.tsx` (month, reads), `MonthRegister.tsx` (presentation, `dayCell` = what one day shows), `month.module.css`.
 - `src/components/attendanceRequests/`: `AttendanceRequestFlow`, `AttendanceRequestModal` (phone-first sheet, 4 tiles -> 5 types), `MyAttendanceRequests`, `MonthRequests`, `RequestQueue`, `RequestReviewDrawer`, `RequestHistoryModal`, `PayrollAttendanceReview`.
 - `src/components/layout/attendancePayrollNav.tsx`, `AttendancePayrollLayout.tsx`, `QuickActions.tsx`; `src/components/attendancePayroll/ui.tsx`.
 - `src/lib/payroll/participation.ts`, `holidays.ts`, `halfDayHoliday.ts`, `attendanceCorrectionService.ts`, `correctionRules.ts`.
@@ -190,6 +192,7 @@ Shared helper: `src/lib/security/attendancePayrollApiAuth.ts` (`resolveCaller`, 
 ## 10. Tests that guard it
 Run: `npx tsx --test "src/**/*.test.ts" "src/**/*.test.tsx"` (the `.ts`-only glob silently skips `.test.tsx`). Single file: `npx tsx --test <file>`. Live-DB suites SKIP (exit 0) without a configured test DB since #327 (`skipLiveDbSuite`); `REQUIRE_LIVE_DB_TESTS=1` makes that a failure. Never run two suites at once (shared fixtures; sandbox years are exclusive per file).
 - `src/lib/attendance/*.test.ts`: `punchParser`, `punchProvenance`, `partialLunchOverlap`, `employeeMapping`, `corrections`, `monthAvailability`, `monthCalendar`, `requests`, `requestForm`, `requestHandlers` (route-level, real engine, in-memory DB), `requestReconciliation`, `requestWorkflow`, `lockWarning`, `attendanceScoreboard` (the score, through the real engine).
+- `src/app/attendance/month/monthRegister.render.test.tsx` (every day kind and every machine status has a code or a reason, the words on each cell, today from the machine, a past month has no today).
 - `src/app/attendance/overviewBoard.render.test.tsx` (the Overview rendered, its stylesheet stubbed because the runner cannot load a CSS module; the today line; the links).
 - `src/app/api/attendance/attendanceReadBounds.test.ts` (paged reads), `src/components/attendanceRequests/{adminRequests.test.ts,attendanceRequests.render.test.tsx}`, `src/components/layout/attendancePayrollNav.test.tsx`, `src/lib/attendancePayrollNotifications.test.ts`.
 - Security (live DB): `src/lib/security/{attendancePayrollIsolation,attendancePayrollApiIsolation,attendancePayrollSelfService}.test.ts` (sandbox years 2021/2997).
@@ -225,3 +228,16 @@ Below 768px only; desktop and tablet unchanged. Shared pieces in `src/components
 
 - **The shell no longer reads it again (2026-11-12, branch `perf/context-reuses-profile`, no SQL).** These pages are not behind a ModuleGuard, so the page reads the profile first; the shell's permission context now reuses that row on its first resolve instead of reading it again (see dossier 08).
 - **One read of your own row (2026-11-12, #711 merged as `72c57977`, no SQL).** `/my-attendance` reads the profile through `profileQueryOptions`. The cached copy is the one the module shell already loaded through `usePermissionContext`. Before this, each screen read the signed-in person's `users` row again, mostly with `USER_PROFILE_COLUMNS`. No screen used a field outside the 8 shared columns.
+
+## 13. Month register (2026-12-14, owner; no SQL)
+
+Owner, on the Today page: "This is really not the correct way to view attendance ... see the complete month attendance of each staff in a row format". Two mockups were shown (A: a code per day, modelled on greytHR Attendance Muster and Zoho People muster roll; B: arrival time and hours per day); the owner chose A.
+
+- `/attendance/month` is the first Attendance tab and where the sidebar lands. Today stays as the second tab, unchanged.
+- One row per person, by name. One column per day: P on time, LT late, LE left early, MP one punch missing, HD half day, A absent, LV approved leave, H holiday; Sundays are a striped column. Every cell has a code and a spoken label, never colour alone.
+- Today's column comes from the machine day (`/api/attendance/machine-day`), as on Today: IN in office, ? no punch yet, P or LT after leaving, MP a punch missing. Only in the current IST month.
+- Right of the days: On time, Late or early, Miss punch, Half day, Absent, Leave, Score (the Overview's score and band). Tiles above: company score, here today, late or left early, missing punch, absent (and half days), leave days, summed over everyone in the rows.
+- A day opens a small box with In, Out and Worked (the punches payroll used, corrected when a correction applies) and a link to the person in Monthly Review. A name opens the same.
+- Filters: All / Needs attention (band), a name search, Download Excel (the shown rows; codes and counts; LT and LE in separate columns).
+- Data: the Overview route keeps its shape with two additions: each scored strip day carries `checkInAt`, `checkOutAt` and `hours` (after lunch, from the engine), and each person carries `machineId` (`users.minop_user_id`). No new route, no SQL.
+- Widths: the whole month and the counts fit at about 1,400 px of content; narrower, it scrolls sideways with the names held in place.
