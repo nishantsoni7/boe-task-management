@@ -291,6 +291,9 @@ Modules launcher (`src/app/modules/page.tsx`):
   that column itself (`['payroll-participation', userId]`, `select('payroll_active, is_deleted')` on the own row):
   the shared `usePermissionContext` profile does NOT select `payroll_active`, so testing it there always read
   "included" (the #467 defect). Until the read lands the button is held back; if it fails the button is offered.
+  "Follow-ups" (owner, 14 Dec 2026, no SQL) is the last action, a link to `/tasks/follow-ups`, gated by
+  `useCanUseFollowUps` (the explicit `task_management.use_follow_ups` grant, off while previewing); the gates passed
+  to `buildQuickActions` are now four (`expenseSurfaces.test.ts` names them).
 - "For you" panel (`src/app/modules/AttentionPanel.tsx`; #481, #483, focused 2026-10-29): a 280 px column docked to
   the window's RIGHT EDGE holding ONLY what the owner asked for, each as ONE brief card (`.card`: label · age, bold
   brief, optional muted line) with ONE button (Read / Accept / Review), in this order. No notification previews, no
