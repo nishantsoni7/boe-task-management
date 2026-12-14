@@ -1539,7 +1539,7 @@ describe('the applied migrations are frozen', () => {
       // one helper, acknowledge_announcement restated. APPLIED to production 14 Dec 2026 15:47 IST.
       '20271018000000_announcement_views.sql',
       // Inventory: the Fabric Library (BOE Standard catalogs, shades, rates for the client). Three tables, a public photo bucket,
-      // the protected action inventory.manage_fabrics, inventory_my_access restated with one more key. NOT YET APPLIED.
+      // the protected action inventory.manage_fabrics, inventory_my_access restated with one more key. APPLIED 14 Dec 2026 16:56 IST after a verified backup.
       '20271019000000_fabric_library.sql',
     ])
   })
@@ -2244,7 +2244,7 @@ describe('the applied migrations are frozen', () => {
       // one helper, acknowledge_announcement restated. APPLIED to production 14 Dec 2026 15:47 IST.
       '20271018000000_announcement_views.sql',
       // Inventory: the Fabric Library (BOE Standard catalogs, shades, rates for the client). Three tables, a public photo bucket,
-      // the protected action inventory.manage_fabrics, inventory_my_access restated with one more key. NOT YET APPLIED.
+      // the protected action inventory.manage_fabrics, inventory_my_access restated with one more key. APPLIED 14 Dec 2026 16:56 IST after a verified backup.
       '20271019000000_fabric_library.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
