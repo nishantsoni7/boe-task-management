@@ -141,6 +141,12 @@ export function WeekCells({ days, name }: { days: readonly StripDay[]; name: str
   )
 }
 
+/** Hours worked across the days, as payroll read them. Null until any of them has loaded. */
+export function weekHours(days: readonly StripDay[]): number | null {
+  if (days.every(d => d.kind === 'pending')) return null
+  return days.reduce((sum, d) => sum + (d.hours ?? 0), 0)
+}
+
 /** Day labels lined up over a row of WeekCells. */
 export function WeekHead({ dates }: { dates: readonly string[] }) {
   return (

@@ -5,7 +5,7 @@ import { before, test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import Module from 'node:module'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { MonthRegister as Register, dayCell as DayCellFn, timeCell as TimeCellFn, WeekCells as WeekCellsFn, WeekHead as WeekHeadFn } from './MonthRegister'
+import type { MonthRegister as Register, dayCell as DayCellFn, timeCell as TimeCellFn, WeekCells as WeekCellsFn, WeekHead as WeekHeadFn, weekHours as WeekHoursFn } from './MonthRegister'
 import { emptyTally, type OverviewData, type OverviewPerson, type StripDay, type StripDayKind } from '@/lib/attendance/attendanceScore'
 import type { MachineDayEntry, MachineDayStatus, MachineDayView } from '@/lib/minop/machineDayView'
 
@@ -14,6 +14,7 @@ let dayCell: typeof DayCellFn
 let timeCell: typeof TimeCellFn
 let WeekCells: typeof WeekCellsFn
 let WeekHead: typeof WeekHeadFn
+let weekHours: typeof WeekHoursFn
 
 // The runner cannot load a CSS module, so for this file each class is its own name.
 before(async () => {
@@ -21,7 +22,7 @@ before(async () => {
   loaders['.css'] = mod => {
     mod.exports = { __esModule: true, default: new Proxy({}, { get: (_, name) => String(name) }) }
   }
-  ;({ MonthRegister, dayCell, timeCell, WeekCells, WeekHead } = await import('./MonthRegister'))
+  ;({ MonthRegister, dayCell, timeCell, WeekCells, WeekHead, weekHours } = await import('./MonthRegister'))
 })
 
 // December 2026: the 6th is a Sunday, the 7th a Monday, the 8th today.
@@ -143,6 +144,17 @@ describe('the last working days on Today', () => {
     assert.ok(html.includes('aria-label="Zoya Sample, Monday 7 December: On time, in 9:58, 7h36"'))
     assert.equal(html.includes('<button'), false, 'nothing to click')
     assert.equal((html.match(/class="weekSlot"/g) ?? []).length, 4, 'one slot a day, so they line up')
+  })
+
+  test('the hours total adds the worked days, counts absences as nothing, and waits for the data', () => {
+    const days = [
+      { date: '2026-12-07', kind: 'ok' as const, hours: 7.5 },
+      { date: '2026-12-08', kind: 'absent' as const },
+      { date: '2026-12-09', kind: 'half' as const, hours: 3.25 },
+    ]
+    assert.equal(weekHours(days), 10.75)
+    assert.equal(weekHours([{ date: '2026-12-08', kind: 'absent' }]), 0)
+    assert.equal(weekHours([{ date: '2026-12-08', kind: 'pending' }, { date: '2026-12-09', kind: 'pending' }]), null)
   })
 
   test('the labels name the weekday and date of each slot', () => {
