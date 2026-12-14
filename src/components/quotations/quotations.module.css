@@ -446,6 +446,9 @@ textarea.t3 { min-height: 86px; }
 
 /* pricing desk */
 .linkBtn { background: none; border: 0; padding: 0; color: var(--boe-brand-ink); font: 600 12px var(--boe-font-body); cursor: pointer; text-decoration: underline; }
+/* "Add name" beside a quotation number that has no name yet (header title). */
+.titleAdd { margin-left: 8px; padding: 3px 10px; border: 1px dashed var(--boe-brand-ink); border-radius: 999px; background: none; color: var(--boe-brand-ink); font: 600 13px var(--boe-font-body); vertical-align: middle; cursor: pointer; }
+.titleAdd:hover { background: var(--boe-brand-tint); }
 
 /* reports */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
