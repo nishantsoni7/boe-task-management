@@ -1,0 +1,104 @@
+// ── WITHDRAWING A REVISED PI (owner, 14 Dec 2026; 20271017000000) ───────────
+//
+// An approver who sent a revised PI to Operations by mistake takes it back
+// before Operations accepts it: the version it replaced is in force again,
+// exactly as it was, and Operations' copy of the request goes. Either the
+// revised PI waits for a decision again ("Withdraw request"), or it goes back
+// to Sales with a comment ("Withdraw and send to sales").
+// withdraw_order_pi_revision() re-derives every rule; this only says them.
+
+import type { PiDiff } from './piEdit'
+import { formatInr } from '@/lib/pi/previewView'
+
+export type WithdrawMode = 'withdraw' | 'to_sales'
+
+export const WITHDRAW_REQUEST_LABEL = 'Withdraw request'
+export const WITHDRAW_TO_SALES_LABEL = 'Withdraw and send to sales'
+export const WITHDRAW_COMMENT_LABEL = 'What should Sales change?'
+export const WITHDRAW_COMMENT_MAX_LENGTH = 1000
+
+export const withdrawDialogTitle = (mode: WithdrawMode, version: number) =>
+  mode === 'withdraw' ? `Withdraw PI V${version}?` : `Withdraw PI V${version} and send it to Sales?`
+
+export function withdrawNote(mode: WithdrawMode, version: number, previous: number): string {
+  const back = `PI V${previous} becomes the PI in force again, exactly as it was. Operations' request for PI V${version} and its notifications are removed; the Order's activity keeps a record. The ERP and production status do not change.`
+  return mode === 'withdraw'
+    ? `${back} PI V${version} waits for your decision again.`
+    : `${back} PI V${version} goes back to the salesperson with your comment.`
+}
+
+/**
+ * WHO IS OFFERED THE TWO BUTTONS: a reader who may approve a revised PI, not
+ * under View As, while the version in force is a revision (V2 or later) that
+ * Operations has not accepted, on an Order that is still open.
+ */
+export function canWithdrawRevision(input: {
+  mayApproveRevision: boolean
+  viewingAs: boolean
+  orderStatus: string
+  liveVersionNumber: number | null
+  liveHandoffStatus: string | null
+}): boolean {
+  return input.mayApproveRevision && !input.viewingAs
+    && input.orderStatus !== 'cancelled' && input.orderStatus !== 'dispatched'
+    && (input.liveVersionNumber ?? 0) > 1
+    && input.liveHandoffStatus !== null && input.liveHandoffStatus !== 'accepted'
+}
+
+/** The database's refusal, in the words a person reads. */
+export function describeWithdrawFailure(message: string | null | undefined): string {
+  const m = message ?? ''
+  const said = (code: string) => {
+    const at = m.indexOf(`${code}: `)
+    return at >= 0 ? m.slice(at + code.length + 2) : null
+  }
+  for (const code of ['ORDER_PI_WITHDRAW_ALREADY_ACCEPTED', 'ORDER_PI_WITHDRAW_OTHER_OPEN', 'ORDER_PI_WITHDRAW_DISPATCH_PLANNED',
+    'ORDER_PI_WITHDRAW_ORDER_CLOSED', 'ORDER_PI_WITHDRAW_NOT_IN_FORCE', 'ORDER_PI_WITHDRAW_NO_PREVIOUS', 'ORDER_PI_WITHDRAW_NO_RECORD',
+    'ORDER_PI_WITHDRAW_COMMENT_REQUIRED', 'ORDER_PI_WITHDRAW_COMMENT_TOO_LONG', 'ORDER_SUBMISSION_PROCESSING_BUSY']) {
+    const text = said(code)
+    if (text) return text.charAt(0).toUpperCase() + text.slice(1)
+  }
+  if (m.includes('permission to withdraw')) return 'Only someone who may approve a revised PI can withdraw it.'
+  if (m.includes('withdraw_order_pi_revision')) return 'This needs a database update that is not live yet. Try again after it is applied.'
+  return 'The revised PI could not be withdrawn just now. Nothing was changed; try again.'
+}
+
+// ── THE CHANGE LIST UNDER "PI Vn awaiting operations review" ─────────────────
+
+export type RevisionChangeRow = { id: string; product: string; what: string; was: string; now: string }
+
+/** Totals that follow from the lines; the footer states the Order value once instead. */
+const FOLLOWS_FROM_LINES = new Set(['gross_product_amount', 'total_before_gst', 'gst_amount', 'grand_total'])
+const money = (n: number | null) => (n === null ? '—' : formatInr(n))
+const piece = (q: number | null, rate: number | null) => `${q ?? '—'} × ${money(rate)}`
+
+/** One row per change asked of Operations: product, what changed, what it was, what it is now. */
+export function revisionChangeRows(diff: PiDiff, previous: number): RevisionChangeRow[] {
+  const rows: RevisionChangeRow[] = []
+  for (const c of diff.changed) {
+    for (const x of c.changes) {
+      if (x.label === 'Line total') continue // follows from quantity and price
+      const shown = (v: string) => (v === '' ? '—' : x.label === 'Price' ? money(Number(v)) : v)
+      rows.push({ id: `l:${c.id}:${x.label}`, product: c.name, what: x.label, was: shown(x.before), now: shown(x.after) })
+    }
+  }
+  for (const l of diff.added) {
+    rows.push({ id: `a:${l.id}`, product: l.name, what: 'New product', was: `Not in PI V${previous}`, now: piece(l.quantity, l.rate) })
+  }
+  for (const l of diff.removed) {
+    rows.push({ id: `r:${l.id}`, product: l.name, what: 'Removed', was: piece(l.quantity, l.rate), now: 'Removed' })
+  }
+  for (const f of diff.fields) {
+    if (FOLLOWS_FROM_LINES.has(f.key)) continue
+    rows.push({ id: `f:${f.key}`, product: 'Whole PI', what: f.label, was: f.before || '—', now: f.after || '—' })
+  }
+  return rows
+}
+
+/** "4 changes · Order value ₹12,40,000 → ₹13,18,000 (+₹78,000)" */
+export function revisionChangeFooter(count: number, before: number | null, after: number | null): string {
+  const changes = `${count} change${count === 1 ? '' : 's'}`
+  if (before === null || after === null || before === after) return changes
+  const delta = after - before
+  return `${changes} · Order value ${money(before)} → ${money(after)} (${delta > 0 ? '+' : '−'}${money(Math.abs(delta))})`
+}

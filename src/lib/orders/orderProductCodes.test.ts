@@ -114,9 +114,10 @@ describe('Orders screens show 526 (stored 0526); product codes keep 526-BE0001',
   test('the PI version PDF prints the number stored on each version: issued PDFs keep 526, versions created after the switch print 0526 (20270201000000, 20270202000000)', () => {
     // It re-renders on every open, so it never re-derives the number from the
     // Order: that would alter PDFs already issued.
-    const pdf = read('src/app/api/orders/[id]/pi-versions/[versionId]/pdf/route.ts')
+    // Since 14 Dec 2026 that is the client's copy in the quotation's format, the print page.
+    const pdf = read('src/app/orders/[id]/client-pdf/[versionId]/page.tsx')
     assert.ok(pdf.includes('const orderNumber = piVersionPdfOrderNumber(version.pdf_order_number)'))
-    assert.equal(/formatOrderOperationalNumber/.test(pdf), false, 'the route does not format the Order number itself')
+    assert.equal(/formatOrderOperationalNumber/.test(pdf), false, 'the page does not format the Order number itself')
   })
   test('product codes are unchanged', () => {
     assert.equal(formatOrderOperationalNumber('0526'), '526')

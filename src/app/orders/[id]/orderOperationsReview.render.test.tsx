@@ -348,7 +348,8 @@ describe('the page draws ONE production decision', () => {
     // The owner's "Respond and resubmit" rides on the same strip item (20270422000000).
     // So does the approver's "Send back to salesperson" (20270619000000).
     // And, while the PI is with Sales, the reviewer's note in place of the decision (owner, 2026-11-12).
-    assert.match(body, /actions=\{operationsDecisionOffered \|\| respondOffered \|\| sendBackOffered \|\| forwardOffered \|\| operationsLockedForSales \?/)
+    // And the approver's Withdraw request / Withdraw and send to sales (owner, 14 Dec 2026).
+    assert.match(body, /actions=\{operationsDecisionOffered \|\| respondOffered \|\| sendBackOffered \|\| forwardOffered \|\| withdrawOffered \|\| operationsLockedForSales \?/)
   })
 
   test('the strip opens the SAME dialog the card did, clearing the last failure first', () => {
