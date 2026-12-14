@@ -12,7 +12,7 @@ import type { MyAnnouncement } from '@/lib/announcements'
 // It is a separate list from task/finance/order notifications on purpose. It is
 // derived from the same query as the banner — nothing is written when a page
 // loads, and marking or deleting an ordinary notification cannot touch it. An
-// announcement leaves this count only through "I have read this".
+// announcement leaves this count once it is opened (the page marks it read).
 //
 // The panel is a read-only pop-over (no form), so a click outside or Escape
 // closes it.

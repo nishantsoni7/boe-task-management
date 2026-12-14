@@ -1535,6 +1535,9 @@ describe('the applied migrations are frozen', () => {
       '20271016000000_quotation_list_lead.sql',
       // Orders: no advance hold on an aligned Order (stuck holds retired), a flag never un-aligns, and withdraw_order_pi_revision (three guards and one decision restated). APPLIED to production 14 Dec 2026 14:21 IST.
       '20271017000000_order_submission_pi_withdraw.sql',
+      // Announcements: opening one marks it read and records a view; reads and views deleted 15 days after it is over. One table,
+      // one helper, acknowledge_announcement restated. APPLIED to production 14 Dec 2026 15:47 IST.
+      '20271018000000_announcement_views.sql',
     ])
   })
 
@@ -2234,6 +2237,9 @@ describe('the applied migrations are frozen', () => {
       '20271016000000_quotation_list_lead.sql',
       // Orders: no advance hold on an aligned Order (stuck holds retired), a flag never un-aligns, and withdraw_order_pi_revision (three guards and one decision restated). APPLIED to production 14 Dec 2026 14:21 IST.
       '20271017000000_order_submission_pi_withdraw.sql',
+      // Announcements: opening one marks it read and records a view; reads and views deleted 15 days after it is over. One table,
+      // one helper, acknowledge_announcement restated. APPLIED to production 14 Dec 2026 15:47 IST.
+      '20271018000000_announcement_views.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { useParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Download, FileText, ExternalLink } from 'lucide-react'
@@ -78,7 +79,16 @@ function AnnouncementDetail({ id, userId, isAdmin }: { id: string; userId: strin
   })
   const pending = (what: string) => (links.isPending ? 'Preparing…' : `The ${what} could not be opened.`)
 
+  // Opening the page marks it read and records one view (owner, 2026-12-14: the read button
+  // is gone). Once per opening: the ref survives the list refetch that follows and StrictMode's re-run.
   const ack = useAcknowledgeAnnouncement(userId)
+  const recorded = useRef<string | null>(null)
+  const { mutate } = ack
+  useEffect(() => {
+    if (!own || recorded.current === own.id) return
+    recorded.current = own.id
+    mutate(own.id)
+  }, [own, mutate])
 
   const loading = mine.isPending || (isAdmin && !own && preview.isPending && preview.fetchStatus !== 'idle')
   if (loading) return <p className="boe-announce-muted">Loading…</p>
@@ -149,26 +159,16 @@ function AnnouncementDetail({ id, userId, isAdmin }: { id: string; userId: strin
       <footer className="boe-announce-ack">
         {!shown.recipient ? (
           <p className="boe-announce-muted">Admin preview — you are not one of this announcement&apos;s recipients.</p>
+        ) : ack.isError ? (
+          <p className="boe-announce-error" role="alert">
+            This could not be marked as read. {announcementErrorMessage(ack.error)}
+          </p>
         ) : shown.read_at ? (
           <p className="boe-announce-ack-done">
             <CheckCircle2 size={16} aria-hidden="true" />
-            You confirmed you read this on {new Date(shown.read_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}.
+            Read on {new Date(shown.read_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}.
           </p>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="boe-announce-btn boe-announce-btn-primary"
-              disabled={ack.isPending}
-              onClick={() => ack.mutate(shown.id)}
-            >
-              {ack.isPending ? 'Saving…' : 'I have read this'}
-            </button>
-            {ack.isError && (
-              <p className="boe-announce-error" role="alert">{announcementErrorMessage(ack.error)}</p>
-            )}
-          </>
-        )}
+        ) : null}
       </footer>
     </article>
   )

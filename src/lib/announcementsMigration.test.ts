@@ -205,6 +205,43 @@ describe('several files per announcement (20271012000000)', () => {
   })
 })
 
+describe('opening marks it read and records a view (20271018000000)', () => {
+  const VIEWS = read('supabase/migrations/20271018000000_announcement_views.sql')
+    .split('\n').map(l => l.replace(/--.*$/, '')).join('\n')
+  const ack = (VIEWS.match(/function public\.acknowledge_announcement\([\s\S]*?\$\$;/) ?? [''])[0]
+
+  test('announcement_views: RLS forced, clients SELECT only, admins only see it', () => {
+    assert.match(VIEWS, /alter table public\.announcement_views enable row level security/)
+    assert.match(VIEWS, /alter table public\.announcement_views force  row level security/)
+    assert.deepEqual(VIEWS.match(/grant [^;]* on table public\.announcement_views[^;]*;/g), ['grant select on table public.announcement_views to authenticated;'])
+    assert.match(VIEWS, /for select to authenticated\s+using \(public\.announcement_caller_is_admin\(\)\);/)
+  })
+
+  test('acknowledge keeps its checks and signature, records one view, and clears old activity', () => {
+    assert.match(ack, /acknowledge_announcement\(p_id uuid\)\s+returns timestamptz/)
+    assert.match(ack, /security definer\s+set search_path = public, pg_temp/)
+    assert.match(ack, /if auth\.uid\(\) is null then/)
+    assert.match(ack, /if not public\.announcement_visible_to_caller\(p_id\) then/)
+    assert.match(ack, /on conflict \(announcement_id, user_id\) do nothing;/)
+    assert.match(ack, /insert into public\.announcement_views \(announcement_id, user_id\)\s+values \(p_id, auth\.uid\(\)\);/)
+    assert.equal(ack.match(/delete from public\.announcement_(views|reads)/g)?.length, 2)
+    assert.equal(ack.match(/announcement_activity_cleared\(a\.ends_on, a\.ended_at, v_today\)/g)?.length, 2)
+  })
+
+  test('the cleanup rule is 15 India days after the last day, and clients cannot call it', () => {
+    assert.match(VIEWS, /select p_on > least\(p_ends_on, public\.announcement_india_date\(p_ended_at\)\) \+ 15;/)
+    assert.match(VIEWS, /revoke execute on function public\.announcement_activity_cleared\(date, timestamptz, date\) from public, anon, authenticated;/)
+    assert.match(VIEWS, /^begin;$[\s\S]*^commit;$/m)
+  })
+
+  test('the page records the opening itself: no "I have read this" button', () => {
+    const page = read('src/app/announcements/[id]/page.tsx')
+    assert.doesNotMatch(page, /I have read this/)
+    assert.match(page, /if \(!own \|\| recorded\.current === own\.id\) return/)
+    assert.match(read('src/app/admin/control-center/announcements/page.tsx'), /announcement_views\(user_id, viewed_at\)/)
+  })
+})
+
 describe('the wiring', () => {
   test('the notification routes know nothing about announcements', () => {
     // So reading, marking or deleting an ordinary notification cannot mark an

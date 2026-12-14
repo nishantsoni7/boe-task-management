@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {
   indiaDate, addDays, defaultAnnouncementWindow, announcementStatus, bannerContent,
   validateAnnouncementFile, announcementFileType, buildAnnouncementFilePath, announcementFileKind, announcementFileCount,
-  announcementErrorMessage, validateAnnouncementDraft, announcementSummaryFromBody,
+  announcementErrorMessage, validateAnnouncementDraft, announcementSummaryFromBody, announcementActivityCleared, summariseViews,
   ANNOUNCEMENT_BANNER_MAX_ROWS, ANNOUNCEMENT_FILE_ACCEPT, ANNOUNCEMENT_FILE_TYPES, ANNOUNCEMENT_LIMITS, ANNOUNCEMENT_MAX_FILES,
   type AnnouncementFileType, type MyAnnouncement,
 } from './announcements'
@@ -43,6 +43,34 @@ describe('status — the same rule as announcement_is_live', () => {
     assert.equal(announcementStatus(a, '2026-09-30'), 'scheduled')
     assert.equal(announcementStatus(a, '2026-10-16'), 'expired')
     assert.equal(announcementStatus({ ...a, ended_at: '2026-10-05T10:00:00Z' }, '2026-10-05'), 'ended')
+  })
+})
+
+describe('views: kept until 15 days after the last day (same rule as announcement_activity_cleared)', () => {
+  test('counted from the end date; the 15th day after it is still kept', () => {
+    const a = { ends_on: '2026-12-01', ended_at: null }
+    assert.equal(announcementActivityCleared(a, '2026-12-16'), false)
+    assert.equal(announcementActivityCleared(a, '2026-12-17'), true)
+  })
+  test('ended early counts from the India day it was ended, not the UTC day', () => {
+    // 00:30 IST on 2 Dec is 1 Dec in UTC.
+    const a = { ends_on: '2026-12-31', ended_at: '2026-12-01T19:00:00Z' }
+    assert.equal(announcementActivityCleared(a, '2026-12-17'), false)
+    assert.equal(announcementActivityCleared(a, '2026-12-18'), true)
+  })
+  test('ended after its end date still counts from the end date', () => {
+    assert.equal(announcementActivityCleared({ ends_on: '2026-12-01', ended_at: '2026-12-10T05:00:00Z' }, '2026-12-17'), true)
+  })
+  test('one person: how many openings, first and last; null when never opened', () => {
+    const views = [
+      { user_id: 'a', viewed_at: '2026-12-14T10:00:00+00:00' },
+      { user_id: 'b', viewed_at: '2026-12-14T09:00:00+00:00' },
+      { user_id: 'a', viewed_at: '2026-12-13T08:00:00+00:00' },
+      { user_id: 'a', viewed_at: '2026-12-15T07:00:00+00:00' },
+    ]
+    assert.deepEqual(summariseViews(views, 'a'), { count: 3, first: '2026-12-13T08:00:00+00:00', last: '2026-12-15T07:00:00+00:00' })
+    assert.deepEqual(summariseViews(views, 'b'), { count: 1, first: '2026-12-14T09:00:00+00:00', last: '2026-12-14T09:00:00+00:00' })
+    assert.equal(summariseViews(views, 'c'), null)
   })
 })
 

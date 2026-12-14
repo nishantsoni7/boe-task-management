@@ -57,6 +57,8 @@ export type AdminAnnouncement = {
   created_at: string
   announcement_recipients: { user_id: string }[]
   announcement_reads: { user_id: string; read_at: string }[]
+  /** One row per opening (20271018000000); admins only. */
+  announcement_views: { user_id: string; viewed_at: string }[]
 }
 
 // ── India dates ──────────────────────────────────────────────────────────────
@@ -104,6 +106,38 @@ export function announcementStatus(
   if (today < a.starts_on) return 'scheduled'
   if (today > a.ends_on) return 'expired'
   return 'active'
+}
+
+/** Days after an announcement's last day that its reads and views are kept (20271018000000). */
+export const ANNOUNCEMENT_ACTIVITY_KEEP_DAYS = 15
+
+/**
+ * The same rule as public.announcement_activity_cleared: true once the keep days have
+ * passed since the last day (end date, or the India day it was ended early if sooner).
+ */
+export function announcementActivityCleared(
+  a: { ends_on: string; ended_at: string | null },
+  today: string = indiaDate(),
+): boolean {
+  const endedOn = a.ended_at ? indiaDate(new Date(a.ended_at)) : a.ends_on
+  const lastDay = endedOn < a.ends_on ? endedOn : a.ends_on
+  return today > addDays(lastDay, ANNOUNCEMENT_ACTIVITY_KEEP_DAYS)
+}
+
+/** One person's openings of one announcement: how many, first and last. Null when never opened. */
+export function summariseViews(
+  views: { user_id: string; viewed_at: string }[],
+  userId: string,
+): { count: number; first: string; last: string } | null {
+  const times = views.filter(v => v.user_id === userId).map(v => v.viewed_at).sort()
+  return times.length ? { count: times.length, first: times[0], last: times[times.length - 1] } : null
+}
+
+/** "14 Dec, 3:05 pm" in India time. */
+export function formatAnnouncementTime(at: string): string {
+  return new Date(at).toLocaleString('en-IN', {
+    day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata',
+  })
 }
 
 // ── The banner ───────────────────────────────────────────────────────────────

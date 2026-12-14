@@ -9253,6 +9253,7 @@ tr:hover .boe-payment-id-copy,
 .boe-announce-readers li { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: #303536; }
 .boe-announce-readers .read   { color: #276247; font-weight: 600; }
 .boe-announce-readers .unread { color: #686D6C; }
+.boe-announce-readers li span:last-child { text-align: right; }
 .boe-announce-form-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .boe-announce-form-file { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #303536; overflow-wrap: anywhere; }
 .boe-announce-form-file .boe-btn { padding: 4px 10px; font-size: 12px; }
@@ -15806,7 +15807,7 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
   .boe-p4-soon-btn { min-height: 44px; }
 
   /* Announcements (the 560px rules stay; these cover every phone): a 44px
-     Back, 44px Open PDF / I have read this, 40px tabs, a 44px Readers link. */
+     Back, 44px Open PDF, 40px tabs, a 44px Readers link. */
   .boe-announce-back { min-height: 44px; padding-right: 8px; }
   .boe-announce-btn { min-height: 44px; }
   .boe-announce-tabs button { min-height: 40px; padding: 0 14px; }

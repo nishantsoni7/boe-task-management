@@ -70,7 +70,7 @@ manager; attendance-only employee with placeholder `@attendance.local` email and
 - Announcements (`20270110000000`): `announcements` (title <=120, summary <=280, body <=20000, window `starts_on..ends_on` India dates inclusive, optional PDF
   path/name/size all-or-none, `ended_at/ended_by` for early end), `announcement_recipients`, `announcement_reads`; helpers `announcement_india_date`,
   `announcement_is_live`, `announcement_caller_is_admin`, `announcement_visible_to_caller`; RPCs `create_announcement`, `update_announcement`, `end_announcement`
-  (admin), `acknowledge_announcement` (self), `my_announcements()` (caller's live list with own `read_at`); private bucket `announcement-files`
+  (admin), `acknowledge_announcement` (self, on every opening since `20271018000000`, which adds `announcement_views`), `my_announcements()` (caller's live list with own `read_at`); private bucket `announcement-files`
   (PDF only, 10 MiB; write = admin, read = admin or current recipient). Audience = named people, never "everyone"; zero recipients is refused. Not stored in
   `public.notifications` (read state cannot be touched by notification mutations). No scheduler: "active" is computed on every read.
 - Test data / reset (Orders & Finance own the mechanics; module 10 owns the screens): `test_data_cleanup_settings` (`enabled` default false;
