@@ -20,7 +20,7 @@ const BASE = '/quotations'
 type Props = {
   profile: UserProfile | null
   access: QuotationAccess
-  title: string
+  title: React.ReactNode
   subtitle?: string
   actions?: React.ReactNode
   /** A centred column no wider than this many px (the header's title and actions line up with it), as BoeOsLayout's contentMaxWidth. The builder uses 1360. */

@@ -383,7 +383,7 @@ export default function BuilderScreen() {
   })
   const uploadSwatch = useCallback((f: File) => (profile ? uploadPicture(supabase, profile.id, f) : Promise.reject(new Error('Sign in again to add a picture'))), [supabase, profile])
 
-  const layout =(title: string, body: React.ReactNode, subtitle?: string, actions?: React.ReactNode) => (
+  const layout =(title: React.ReactNode, body: React.ReactNode, subtitle?: string, actions?: React.ReactNode) => (
     <QuotationsLayout profile={profile} access={access} onSignOut={signOut} title={title} subtitle={subtitle} actions={actions} contentMaxWidth={1360}>{body}</QuotationsLayout>
   )
   // While the quotation is on its way the Quotations frame stays and the body is a skeleton (the same one src/app/quotations/[id]/loading.tsx
@@ -519,7 +519,7 @@ export default function BuilderScreen() {
       {/* the top panel (owner, 25 Nov 2026, version 2): the request when there is one, then ONE card of slim rows (Status from the lead, Lead, Senior, Share) */}
       <div className={s.topStack}>
         {profile && <RequestCard id={REQUEST_CARD_ID} supabase={supabase} base={base} userId={profile.id} dirty={dirty} onDone={text => { setMsg({ tone: 'ok', text }); quoteQ.refetch() }} />}
-        <TopPanel supabase={supabase} id={id} base={base} dirty={dirty} busy={busy}
+        <TopPanel supabase={supabase} id={id} base={base} me={profile?.id} dirty={dirty} busy={busy}
           lineCount={lines.length} phone={h.contact_phone} waText={waText} copied={copied}
           markOn={markQ.data} onMark={on => act(async () => { await setPictureMark(supabase, id, on); qc.setQueryData(pictureMarkKey(id), on) }, on ? 'The Best of Exports logo is on the pictures.' : 'The pictures are clean, without the logo.')}
           onCopy={copy} onExcel={downloadExcel} onShare={on => act(async () => { await shareQuotation(supabase, id, on) }, on ? 'The client link is on.' : 'The client link is off.')}
@@ -706,7 +706,11 @@ export default function BuilderScreen() {
       {saving && <SavingCover />}
     </div>
   )
-  return layout(base.quote_name ? `${base.quote_no} · ${base.quote_name}` : base.quote_no, body, `${h.project_name || h.client_name}${base.owner_name ? ` · ${base.owner_name}` : ''}`, actions)
+  // No name yet (needed before Ask a senior, 20271015000000): "Add name" beside the number opens the same Rename box as the ⋯ menu.
+  const title = base.quote_name ? `${base.quote_no} · ${base.quote_name}` : base.may_edit
+    ? <>{base.quote_no} <button type="button" className={s.titleAdd} onClick={() => setRenaming(true)}>Add name</button></>
+    : base.quote_no
+  return layout(title, body, `${h.project_name || h.client_name}${base.owner_name ? ` · ${base.owner_name}` : ''}`, actions)
 }
 
 function describe(e: { kind: string; detail: Record<string, unknown> }): string {

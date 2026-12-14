@@ -56,6 +56,8 @@ export function OrderRowView({ row }: { row: TrailRow }) {
 
 type Props = {
   supabase: Supabase; id: string; base: Quotation; dirty: boolean; busy: boolean
+  /** The signed-in user: the one who asked a senior is never offered "Send back" on their own request. */
+  me?: string
   lineCount: number; phone: string; waText: string; copied: boolean
   /** The logo on the pictures (20270806000200): undefined until it has loaded; changing it is for people who may edit. */
   markOn?: boolean | null; onMark?: (on: boolean) => void
@@ -73,7 +75,7 @@ type Props = {
 }
 
 export function TopPanel({
-  supabase, id, base, dirty, busy, lineCount, phone, waText, copied, markOn, onMark, onCopy, onExcel, onShare, canDelete, onDelete, onDuplicate, onRename, onSalesPerson, onChanged, onSentBack,
+  supabase, id, base, me, dirty, busy, lineCount, phone, waText, copied, markOn, onMark, onCopy, onExcel, onShare, canDelete, onDelete, onDuplicate, onRename, onSalesPerson, onChanged, onSentBack,
 }: Props) {
   const status = base.status
   const may = base.may_edit
@@ -94,7 +96,7 @@ export function TopPanel({
   return (
     <section className={s.panel} aria-label="Status, lead and sharing">
       <LeadCard supabase={supabase} base={base} dirty={dirty} onChanged={onChanged} />
-      <AskNote supabase={supabase} base={base} />
+      <AskNote supabase={supabase} base={base} me={me} />
       {base.pi && <OrderRow key={`${base.pi.id}:${base.pi.status}`} supabase={supabase} id={id} />}
 
       <div className={`${s.prow} ${s.pbar}`} role="group" aria-label="Share">
@@ -127,7 +129,7 @@ export function TopPanel({
 
           <div className={s.pright}>
             {dirty && may && <span className={s.dirty}>Save first</span>}
-            <AskButton supabase={supabase} base={base} dirty={dirty} onChanged={onChanged} onSentBack={onSentBack} />
+            <AskButton supabase={supabase} base={base} me={me} dirty={dirty} onChanged={onChanged} onSentBack={onSentBack} onRename={base.may_edit ? onRename : undefined} />
             {base.pi && <span className={s.leadMeta}>PI draft <b>{base.pi.draft_reference ?? ''}</b> · {base.pi.status.replace(/_/g, ' ')}</span>}
             {base.pi && <Link className={`${s.btn} ${s.btnPrimary} ${s.pnext}`} href={draftDetailHref(base.pi.id)}><FileCheck2 size={15} aria-hidden /> Open the PI draft</Link>}
             <span className={s.pmore}><MoreActionsMenu items={items} onSelect={pick} ariaLabel="More actions" triggerClassName={s.iconBox} /></span>

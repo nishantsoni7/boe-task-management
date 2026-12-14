@@ -23,8 +23,12 @@ const write = (k: string, v: string) => { try { window.localStorage.setItem(k, v
 const useAskState = (supabase: Supabase, base: Quotation) =>
   useQuery({ queryKey: askKeys.state(base.id), queryFn: () => fetchAskState(supabase, base.id), retry: false, staleTime: 15_000 }).data
 
+// may_answer is also true for an administrator on anybody's request; the one who ASKED is never the one who answers (owner, 14 Dec 2026:
+// QT-D-01037 sent to Nitish showed its sender "sent this to you" and "Send back to Nishant Soni").
+export const answers = (st: { may_answer: boolean; open: { from_id: string } | null }, me?: string) => st.may_answer && st.open?.from_id !== me
+
 /** The Senior row: a request waiting on someone, or what the senior said when they sent it back. Nothing asked = no row. */
-export function AskNote({ supabase, base }: { supabase: Supabase; base: Quotation }) {
+export function AskNote({ supabase, base, me }: { supabase: Supabase; base: Quotation; me?: string }) {
   const st = useAskState(supabase, base)
   const [now] = useState(() => Date.now())
   if (!st || (!st.open && !st.last)) return null
@@ -36,7 +40,7 @@ export function AskNote({ supabase, base }: { supabase: Supabase; base: Quotatio
       <div className={s.prc}>
         <span className={s.pnoteText}>
           {o ? (
-            st.may_answer
+            answers(st, me)
               ? <><b>{o.from_name ?? 'A salesperson'}</b> sent this to you ({ASK_LABEL[o.kind].toLowerCase()}){o.note ? <>: “{o.note}”</> : null}</>
               : <>Sent to <b>{o.to_name ?? 'a senior'}</b> ({ASK_LABEL[o.kind].toLowerCase()}) · waiting {wait?.label ?? ''}{o.note ? <> · “{o.note}”</> : null}</>
           ) : st.last ? (
@@ -49,8 +53,10 @@ export function AskNote({ supabase, base }: { supabase: Supabase; base: Quotatio
 }
 
 /** The button of the Share row: Send back (the senior's), Withdraw (the asker's, while it waits) or Ask a senior, with its form as a pop-over. */
-export function AskButton({ supabase, base, dirty, onSentBack, onChanged }: {
-  supabase: Supabase; base: Quotation; dirty: boolean
+export function AskButton({ supabase, base, me, dirty, onSentBack, onChanged, onRename }: {
+  supabase: Supabase; base: Quotation; me?: string; dirty: boolean
+  /** Opens the Rename box: a quotation must have a name before it goes to a senior (20271015000000). */
+  onRename?: () => void
   /** The senior has just sent it back (the request id): the price brief may be asked here. */
   onSentBack?: (requestId: string) => void
   onChanged: () => void
@@ -81,8 +87,9 @@ export function AskButton({ supabase, base, dirty, onSentBack, onChanged }: {
 
   if (!st) return null
   const o = st.open
-  const withdraw = !!(st.may_withdraw && o && !st.may_answer)
-  if (!st.may_answer && !withdraw && !st.may_ask) return null
+  const answer = answers(st, me)
+  const withdraw = !!(st.may_withdraw && o && !answer)
+  if (!answer && !withdraw && !st.may_ask) return null
 
   const done = async (fn: () => Promise<unknown>, after?: () => void) => {
     setBusy(true); setErr('')
@@ -101,7 +108,7 @@ export function AskButton({ supabase, base, dirty, onSentBack, onChanged }: {
 
   return (
     <span ref={wrap} className={s.askw}>
-      {st.may_answer && <button type="button" className={s.btn} disabled={dirty} title={saveFirst} aria-haspopup="dialog" aria-expanded={mode === 'answer'} onClick={() => toggle('answer')}><Send size={15} aria-hidden /> Send back to {o?.from_name ?? 'sales'}</button>}
+      {answer && <button type="button" className={s.btn} disabled={dirty} title={saveFirst} aria-haspopup="dialog" aria-expanded={mode === 'answer'} onClick={() => toggle('answer')}><Send size={15} aria-hidden /> Send back to {o?.from_name ?? 'sales'}</button>}
       {withdraw && o && <button type="button" className={`${s.btn} ${s.btnQuiet}`} disabled={busy} onClick={() => done(() => withdrawRequest(supabase, o.id))}>Withdraw</button>}
       {st.may_ask && <button type="button" className={`${s.btn} ${s.btnQuiet}`} disabled={dirty} title={saveFirst} aria-haspopup="dialog" aria-expanded={mode === 'ask'} onClick={() => toggle('ask')}><UserCheck size={15} aria-hidden /> Ask a senior</button>}
 
@@ -130,7 +137,8 @@ export function AskButton({ supabase, base, dirty, onSentBack, onChanged }: {
               <div className={s.row}><button type="submit" className={`${s.btn} ${s.btnSm} ${s.btnPrimary}`} disabled={busy}>{busy ? 'Sending…' : 'Send back'}</button><button type="button" className={`${s.btn} ${s.btnSm}`} disabled={busy} onClick={close}>Cancel</button></div>
             </form>
           )}
-          {err && <div className={`${s.notice} ${s.noticeBad}`} role="alert">{err}</div>}
+          {err && <div className={`${s.notice} ${s.noticeBad}`} role="alert">{err}
+            {onRename && /name this quotation first/.test(err) && <> <button type="button" className={s.linkBtn} onClick={() => { close(); onRename() }}>Name it now</button></>}</div>}
         </div>
       )}
     </span>

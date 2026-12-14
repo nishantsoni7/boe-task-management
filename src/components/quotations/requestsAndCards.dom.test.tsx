@@ -35,9 +35,9 @@ const wrap = (child: ReturnType<typeof createElement>) => createElement(QueryCli
 const ready = async (u: { settle: () => Promise<void> }) => { await u.settle(); await u.settle(); await u.settle() }
 const BASE = { id: 'q1' } as Quotation
 // The Senior row and the button in the Share row are two components over one cached answer; mounted together they are the old card.
-const askUi = (sb: { client: unknown }, o: { dirty?: boolean; onChanged?: () => void; onSentBack?: (id: string) => void } = {}) => wrap(createElement('div', null,
-  createElement(AskNote, { supabase: sb.client as never, base: BASE }),
-  createElement(AskButton, { supabase: sb.client as never, base: BASE, dirty: o.dirty ?? false, onChanged: o.onChanged ?? (() => {}), onSentBack: o.onSentBack })))
+const askUi = (sb: { client: unknown }, o: { dirty?: boolean; me?: string; onChanged?: () => void; onSentBack?: (id: string) => void; onRename?: () => void } = {}) => wrap(createElement('div', null,
+  createElement(AskNote, { supabase: sb.client as never, base: BASE, me: o.me }),
+  createElement(AskButton, { supabase: sb.client as never, base: BASE, me: o.me, dirty: o.dirty ?? false, onChanged: o.onChanged ?? (() => {}), onSentBack: o.onSentBack, onRename: o.onRename })))
 
 describe('Ask a senior', () => {
   test('a salesperson sends their own quotation to a chosen senior for prices; the pick is remembered', async () => {
@@ -79,6 +79,27 @@ describe('Ask a senior', () => {
     m.click(m.button('Send back')); await ready(m)
     assert.deepEqual(sb.calls.find(c => c.fn === 'quotation_request_answer')!.args, { p_id: 'r1', p_note: 'Priced at the usual teak rate' })
     assert.deepEqual(sent, ['r1'])
+  })
+  test('an administrator who asked is the asker, not the senior: no "sent this to you", no Send back, Withdraw (QT-D-01037)', async () => {
+    const sb = fake(state({ open: REQ, may_ask: false, may_answer: true, may_withdraw: true }))
+    const m = mount(askUi(sb, { me: 'u-shravi' })); mounted.push(m)
+    await ready(m)
+    assert.match(m.text(), /Sent to Nitish Bansal/); assert.ok(!/sent this to you/.test(m.text()))
+    assert.ok(!/Send back/.test(m.text())); assert.ok(m.button('Withdraw'))
+  })
+  test('a quotation with no name: the error offers "Name it now", which opens Rename', async () => {
+    const client = { rpc: async (fn: string) => fn === 'quotation_ask_state' ? { data: state(), error: null }
+      : fn === 'quotation_desk_people' ? { data: [{ id: 'u-nitish', full_name: 'Nitish Bansal' }], error: null }
+      : { data: null, error: { message: 'QUOTATION_INVALID: name this quotation first (the ⋯ menu, Rename), then send it', code: '22023' } } }
+    let renamed = 0
+    const m = mount(askUi({ client }, { onRename: () => { renamed++ } })); mounted.push(m)
+    await ready(m)
+    m.click(m.button('Ask a senior')); await ready(m)
+    const sel = m.one<HTMLSelectElement>('select'); const w = sel.ownerDocument.defaultView!
+    Object.getOwnPropertyDescriptor(w.HTMLSelectElement.prototype, 'value')!.set!.call(sel, 'u-nitish'); sel.dispatchEvent(new w.Event('change', { bubbles: true })); await m.settle()
+    m.click(m.button('Send')); await ready(m)
+    m.click(m.button('Name it now')); await ready(m)
+    assert.equal(renamed, 1); assert.ok(!/name this quotation first/.test(m.text()), 'the pop-over closed')
   })
   test('the form is a pop-over under the button, and Escape closes it', async () => {
     const m = mount(askUi(fake(state()))); mounted.push(m)
