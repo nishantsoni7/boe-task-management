@@ -5,12 +5,13 @@ import { before, test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import Module from 'node:module'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { MonthRegister as Register, dayCell as DayCellFn } from './MonthRegister'
+import type { MonthRegister as Register, dayCell as DayCellFn, timeCell as TimeCellFn } from './MonthRegister'
 import { emptyTally, type OverviewData, type OverviewPerson, type StripDay, type StripDayKind } from '@/lib/attendance/attendanceScore'
 import type { MachineDayEntry, MachineDayStatus, MachineDayView } from '@/lib/minop/machineDayView'
 
 let MonthRegister: typeof Register
 let dayCell: typeof DayCellFn
+let timeCell: typeof TimeCellFn
 
 // The runner cannot load a CSS module, so for this file each class is its own name.
 before(async () => {
@@ -18,7 +19,7 @@ before(async () => {
   loaders['.css'] = mod => {
     mod.exports = { __esModule: true, default: new Proxy({}, { get: (_, name) => String(name) }) }
   }
-  ;({ MonthRegister, dayCell } = await import('./MonthRegister'))
+  ;({ MonthRegister, dayCell, timeCell } = await import('./MonthRegister'))
 })
 
 // December 2026: the 6th is a Sunday, the 7th a Monday, the 8th today.
@@ -87,6 +88,47 @@ describe('what one day shows', () => {
     assert.equal(dayCell({ date: '2026-12-08', kind: 'pending' }, entry({ status: 'in_office', lateMinutes: 30 })).label, 'In office now, late 30 min')
     assert.equal(dayCell({ date: '2026-12-08', kind: 'pending' }, entry({ status: 'left', lateMinutes: 12 })).code, 'LT')
     assert.equal(dayCell({ date: '2026-12-08', kind: 'pending' }, entry({ status: 'left' })).code, 'P')
+  })
+})
+
+describe('the Times view', () => {
+  test('a day with punches shows arrival in IST, 24-hour, over hours worked', () => {
+    assert.deepEqual(timeCell(strip[1]), { top: '10:51', bottom: '6h51' })
+    assert.deepEqual(timeCell(strip[3]), { top: '9:58', bottom: '7h36' })
+    assert.deepEqual(timeCell({ date: '2026-12-04', kind: 'half', checkInAt: '2026-12-04T08:35:00Z', checkOutAt: '2026-12-04T13:00:00Z', hours: 3.5 }), { top: '14:05', bottom: '3h30' })
+  })
+
+  test('a missing punch says which one, and a day with no punch keeps its code', () => {
+    assert.deepEqual(timeCell({ date: '2026-12-04', kind: 'miss', checkInAt: '2026-12-04T04:30:00Z', checkOutAt: null, hours: 0 }), { top: '10:00', bottom: 'no out' })
+    assert.deepEqual(timeCell({ date: '2026-12-04', kind: 'miss', checkInAt: null, checkOutAt: '2026-12-04T13:00:00Z', hours: 0 }), { top: '—', bottom: 'no in' })
+    assert.equal(timeCell(strip[0]), null)
+    assert.equal(timeCell({ date: '2026-12-09', kind: 'pending' }), null)
+  })
+
+  test('today comes from the machine: in office says so', () => {
+    const cell = timeCell({ date: '2026-12-08', kind: 'pending' }, entry({ status: 'in_office', checkInAt: '2026-12-08T05:00:00Z', lateMinutes: 30 }))
+    assert.deepEqual(cell, { top: '10:30', bottom: 'in now' })
+    assert.equal(timeCell({ date: '2026-12-08', kind: 'pending' }, entry({})), null)
+  })
+
+  test('the switch shows the view in use, and Times draws times', () => {
+    const html = renderToStaticMarkup(<MonthRegister data={data()} today={null} view="times" onViewChange={() => {}} />)
+    assert.match(html, /role="group" aria-label="Each day shows"/)
+    assert.match(html, /aria-pressed="true"[^>]*>Times</)
+    assert.ok(html.includes('timesMode'))
+    assert.ok(html.includes('>10:51</span><span class="tHr">6h51</span>'))
+    assert.ok(html.includes('aria-label="Zoya Sample, Saturday 5 December: Late"'), 'the words stay the same')
+    assert.ok(html.includes('>A</button>'), 'absent keeps its code')
+    assert.ok(html.includes('Times: arrival (24-hour) over hours worked'))
+    assert.ok(html.includes('▲</span>10:51'), 'a late arrival is marked')
+    assert.equal(html.includes('▲</span>9:58'), false, 'an on-time arrival is not')
+  })
+
+  test('Codes is the default, and with no switch handler there is no switch', () => {
+    const html = render()
+    assert.equal(html.includes('Each day shows'), false)
+    assert.equal(html.includes('timesMode'), false)
+    assert.ok(html.includes('>LT</button>'))
   })
 })
 
