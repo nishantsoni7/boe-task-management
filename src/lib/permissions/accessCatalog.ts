@@ -192,6 +192,7 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     },
     authorities: {
       delete: { label: 'Delete products', meaning: 'Remove a product from stock (kept in history).' },
+      manage_fabrics: { label: 'Manage the Fabric Library', meaning: 'Add BOE Standard fabric catalogs and shade photos, change their rates for the client, and show or hide them to sales.' },
     },
   },
   exhibition_leads: {
