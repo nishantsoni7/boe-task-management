@@ -2,7 +2,7 @@
 
 Owner, on Order 551: a revised PI sent to Operations must not change the ERP status or production; remove "Production on hold" and "Production was aligned before PI V2"; keep one "PI V2 awaiting operations review" with what was asked, when and by whom. Then: "Withdraw request" and "Withdraw and send to sales" buttons, and the client's PDF "exactly the quotation which we have shared to the client", the old PDF removed.
 
-This change has a migration: `20271017000000_order_submission_pi_withdraw.sql`. It changes rules (three guards and one decision restated, one new function) **and data** (open advance holds on Orders already aligned are retired), so take a backup before applying it. NOT YET APPLIED.
+This change has a migration: `20271017000000_order_submission_pi_withdraw.sql`. It changes rules (three guards and one decision restated, one new function) **and data** (open advance holds on Orders already aligned are retired), so take a backup before applying it. NOT YET APPLIED. A live dry run (14 Dec, undone) applied it cleanly, retired the one stuck hold (Order 0551) and withdrew PI V3 on Order 0546 correctly.
 
 - ERP status: Aligned once Operations accepts; a revised PI, a question from Operations or an advance below 40% no longer takes it away. Only withdrawing an acceptance does.
 - Production: "Not started" until the first acceptance, then Running, changed by hand only.
