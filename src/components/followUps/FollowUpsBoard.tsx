@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Clock3, Play, Trash2 } from 'lucide-react'
+import { Check, Clock3, Trash2 } from 'lucide-react'
 import { AppLink } from '@/components/ui/AppLink'
 import {
-  OLD_AFTER_DAYS, daysOpen, isHidden, keepOrder, matchPeople, rankFavourites, rankPeople, returnDate, shortDate,
+  OLD_AFTER_DAYS, daysOpen, isHidden, keepOrder, matchPeople, placeColumns, rankFavourites, rankPeople, returnDate, shortDate,
   type FollowUpItem, type FollowUpPerson, type PersonChoiceRow,
 } from '@/lib/followUps/followUps'
 import {
@@ -21,6 +21,9 @@ import styles from './followUps.module.css'
 
 const KEY = ['follow-ups']
 const FACES = 5
+/** A box is never narrower than this; GAP matches .board's gap in the CSS. */
+const BOX_MIN = 290
+const GAP = 18
 
 type Tab = 'open' | 'hidden' | 'done'
 type Open = { kind: 'detail' | 'hide' | 'move'; id: string } | { kind: 'person' } | null
@@ -40,7 +43,18 @@ export function FollowUpsBoard() {
   const [order, setOrder] = useState<string[]>([])
   const [focus, setFocus] = useState<string | null>(null)
   const [faceKeys, setFaceKeys] = useState<string[]>()
+  const [columns, setColumns] = useState(1)
+  const [placed, setPlaced] = useState<string[][]>([])
   const adding = useRef(0)
+  const watcher = useRef<ResizeObserver>(null)
+  // The board's width decides how many columns fit.
+  const boardRef = useCallback((el: HTMLDivElement | null) => {
+    watcher.current?.disconnect()
+    if (!el) return
+    watcher.current = new ResizeObserver(([entry]) =>
+      setColumns(Math.max(1, Math.floor((entry.contentRect.width + GAP) / (BOX_MIN + GAP)))))
+    watcher.current.observe(el)
+  }, [])
 
   useEffect(() => {
     if (!toast) return
@@ -86,8 +100,11 @@ export function FollowUpsBoard() {
   const open = ranked.flatMap(g => g.items)
   const hidden = items.filter(i => !i.done_at && isHidden(i, today)).sort((a, b) => a.hidden_until!.localeCompare(b.hidden_until!))
   const done = items.filter(i => i.done_at).sort((a, b) => b.done_at!.localeCompare(a.done_at!))
-  const top = ranked[0]?.items.length ? ranked[0] : null
   const boxes = nextOrder.map(id => ranked.find(g => g.person.id === id)).filter(g => !!g)
+  // A box's height in rows: the name and the add line, then one per point.
+  const nextPlaced = placeColumns(placed, nextOrder, id => 2 + (ranked.find(g => g.person.id === id)?.items.length ?? 0), columns)
+  if (JSON.stringify(nextPlaced) !== JSON.stringify(placed)) setPlaced(nextPlaced)
+  const boxOf = (id: string) => boxes.find(g => g.person.id === id)
   const everyone = matchPeople('', people, team)
   const faces = (faceKeys ?? []).map(key => everyone.find(r => r.key === key)).filter(r => !!r)
   const personTint = (p?: FollowUpPerson) => tintOf(p?.user_id ?? p?.id ?? '')
@@ -205,15 +222,6 @@ export function FollowUpsBoard() {
 
       {tab === 'open' && (
         <>
-          {top && (
-            <section className={styles.next}>
-              <p><b>Talk to {top.person.name} first</b> <small>{top.items.length} {top.items.length === 1 ? 'point' : 'points'} waiting</small></p>
-              <button type="button" className={styles.go} onClick={() => setTalk({ person: top.person, queue: top.items })}>
-                <Play size={16} /> Start
-              </button>
-            </section>
-          )}
-
           <div className={styles.start}>
             <span>{boxes.length ? 'Add a point for:' : 'Who do you need to follow up with?'}</span>
             {faces.map(r => (
@@ -225,28 +233,34 @@ export function FollowUpsBoard() {
             <button type="button" className={styles.pill} onClick={() => setSheet({ kind: 'person' })}>Search all names…</button>
           </div>
 
-          <div className={styles.board}>
-            {boxes.map(({ person, items: mine }) => (
-              <section key={person.id} className={styles.person} style={personTint(person)} aria-label={person.name} {...dropZone(person.id)}>
-                <header>
-                  <span className={styles.avatar}>{initials(person.name)}</span>
-                  <h2>{person.name}</h2>
-                  {mine.length > 0 && (
-                    <button type="button" className={styles.talk} onClick={() => setTalk({ person, queue: mine })}
-                      aria-label={`Talk to ${person.name}, ${mine.length} points`}>Talk <em>{mine.length}</em></button>
-                  )}
-                </header>
-                <Composer name={person.name} focus={focus === person.id} onFocused={() => setFocus(null)}
-                  onAdd={title => add(person.id, title)} />
-                {[...mine].reverse().map(item => (
-                  <Card key={item.id} item={item} note={noteOf(item.id)?.body} noteDate={noteOf(item.id)?.created_at}
-                    chip={taskChip(item)} age={daysOpen(item, today)}
-                    onOpen={() => setSheet({ kind: 'detail', id: item.id })}
-                    onDone={() => markDone(item)} onDelete={() => remove(item)}
-                    onHide={() => setSheet({ kind: 'hide', id: item.id })}
-                    onDrag={on => { setDrag(on ? item.id : null); if (!on) setOver(null) }} />
+          <div className={styles.board} ref={boardRef}>
+            {nextPlaced.map((ids, at) => (
+              <div key={at} className={styles.column}>
+                {ids.map(boxOf).filter(g => !!g).map(({ person, items: mine }) => (
+                  <section key={person.id} className={styles.person} style={personTint(person)} aria-label={person.name} {...dropZone(person.id)}>
+                    <header>
+                      <span className={styles.avatar}>{initials(person.name)}</span>
+                      <h2>{person.name}</h2>
+                      {mine.length > 0 && (
+                        <button type="button" className={styles.talk} onClick={() => setTalk({ person, queue: mine })}
+                          aria-label={`Talk to ${person.name}, ${mine.length} points`}>Talk <em>{mine.length}</em></button>
+                      )}
+                    </header>
+                    <div className={styles.list}>
+                      <Composer name={person.name} focus={focus === person.id} onFocused={() => setFocus(null)}
+                        onAdd={title => add(person.id, title)} />
+                      {[...mine].reverse().map(item => (
+                        <Card key={item.id} item={item} note={noteOf(item.id)?.body} noteDate={noteOf(item.id)?.created_at}
+                          chip={taskChip(item)} age={daysOpen(item, today)}
+                          onOpen={() => setSheet({ kind: 'detail', id: item.id })}
+                          onDone={() => markDone(item)} onDelete={() => remove(item)}
+                          onHide={() => setSheet({ kind: 'hide', id: item.id })}
+                          onDrag={on => { setDrag(on ? item.id : null); if (!on) setOver(null) }} />
+                      ))}
+                    </div>
+                  </section>
                 ))}
-              </section>
+              </div>
             ))}
           </div>
         </>
