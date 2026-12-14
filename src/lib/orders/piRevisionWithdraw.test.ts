@@ -68,7 +68,7 @@ describe('the change list asked of Operations', () => {
     quantity: 4, rate: 6450, total: 25800, photo: null, pictures: [], pictureNotes: [], ...over,
   } as NormalizedLine)
   const diff: PiDiff = {
-    changed: [{ id: 'a', name: 'Dining chair', quantityDelta: 6, rateDelta: null, totalDelta: 38700, changes: [
+    changed: [{ id: 'a', name: 'Dining chair', quantityDelta: 6, rateDelta: null, totalDelta: 38700, photoChanged: false, changes: [
       { label: 'Quantity', before: '24', after: '30' },
       { label: 'Price', before: '6450', after: '6200' },
       { label: 'Line total', before: '154800', after: '186000' },
