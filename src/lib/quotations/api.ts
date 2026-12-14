@@ -277,7 +277,9 @@ export function saveDoc(header: Header, areas: QuoteArea[], lines: QuoteLine[], 
     header,
     areas: areas.map(a => ({ key: a.key, name: a.name, style: a.style, multiplier: a.multiplier, unit_label: a.unit_label })),
     lines: lines.map(l => ({
-      area_key: l.area_key, name: l.name, size_text: l.size_text, spec: l.spec, material: l.material, finish: l.finish,
+      // A product whose room type is gone (e.g. a "Product removed" Undo after the room type was removed) is saved outside any room
+      // type, as the builder shows it; quotation_save refuses an unknown area_key (QT-D-01037, 14 Dec 2026). Quantity is unchanged: lineQty treats both alike.
+      area_key: l.area_key && areas.some(a => a.key === l.area_key) ? l.area_key : null, name: l.name, size_text: l.size_text, spec: l.spec, material: l.material, finish: l.finish,
       category: l.category, qty_per_unit: l.qty_mode === 'per_unit' ? l.qty : null, qty_fixed: l.qty_mode === 'fixed' ? l.qty : null,
       unit_price: l.unit_price, tax_rate: l.tax_rate, image_path: l.image_path, is_optional: l.is_optional,
       client_note: l.client_note, internal_note: l.internal_note, reference_images: l.references ?? [],
