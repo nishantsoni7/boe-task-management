@@ -154,4 +154,7 @@ thead .tot { font-size: 10.5px; line-height: 1.2; }
   .search { margin-left: 0; flex: 1 1 160px; }
   .legendNote { margin-left: 0; }
   .tileValue { font-size: 20px; }
+  /* Today's phone cards: seven days share the card width instead of 42px each. */
+  .weekSlot, .weekDay { flex: 1 1 0; width: auto; min-width: 0; }
+  .weekSlot > .tcell { width: 100%; max-width: 42px; }
 }
