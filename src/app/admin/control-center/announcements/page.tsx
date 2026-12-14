@@ -10,8 +10,8 @@ import { MeetingModal, MeetingModalActions, MeetingModalError } from '@/componen
 import { Toast, useToast } from '@/components/ui/toast'
 import { AnnouncementForm } from './AnnouncementForm'
 import {
-  announcementErrorMessage, announcementFileCount, announcementStatus, formatAnnouncementDate, indiaDate,
-  type AdminAnnouncement, type AnnouncementStatus,
+  announcementActivityCleared, announcementErrorMessage, announcementFileCount, announcementStatus, formatAnnouncementDate,
+  formatAnnouncementTime, indiaDate, summariseViews, type AdminAnnouncement, type AnnouncementStatus,
 } from '@/lib/announcements'
 
 // Control Center › Announcements. Small on purpose: a list, New, Edit and End.
@@ -37,7 +37,7 @@ export default function ControlCenterAnnouncementsPage() {
     queryFn: async () => {
       const { data, error } = await createClient()
         .from('announcements')
-        .select('id, title, summary, body, starts_on, ends_on, ended_at, created_at, announcement_attachments(path, name, size, position), announcement_recipients(user_id), announcement_reads(user_id, read_at)')
+        .select('id, title, summary, body, starts_on, ends_on, ended_at, created_at, announcement_attachments(path, name, size, position), announcement_recipients(user_id), announcement_reads(user_id, read_at), announcement_views(user_id, viewed_at)')
         .order('created_at', { ascending: false })
       if (error) throw error
       return (data ?? []) as AdminAnnouncement[]
@@ -111,19 +111,28 @@ export default function ControlCenterAnnouncementsPage() {
                   </div>
                   <div className="boe-announce-title">{a.title}</div>
                   <div className="boe-announce-summary">{a.summary}</div>
-                  <button type="button" className="boe-announce-linkbtn" aria-expanded={open}
-                    onClick={() => setExpanded(open ? null : a.id)}>
-                    {readCount} of {recipients.length} read
-                  </button>
-                  {open && (
+                  {announcementActivityCleared(a, today) ? (
+                    // Reads and views are deleted 15 days after the last day (20271018000000).
+                    <div className="boe-announce-card-meta">Viewing record deleted</div>
+                  ) : (
+                    <button type="button" className="boe-announce-linkbtn" aria-expanded={open}
+                      onClick={() => setExpanded(open ? null : a.id)}>
+                      {readCount} of {recipients.length} read
+                    </button>
+                  )}
+                  {open && !announcementActivityCleared(a, today) && (
                     <ul className="boe-announce-readers">
                       {recipients
-                        .map(id => ({ id, name: nameOf(id), read: readIds.has(id) }))
+                        .map(id => ({ id, name: nameOf(id), read: readIds.has(id), views: summariseViews(a.announcement_views, id) }))
                         .sort((x, y) => Number(x.read) - Number(y.read) || x.name.localeCompare(y.name))
                         .map(r => (
                           <li key={r.id}>
                             <span>{r.name}</span>
-                            <span className={r.read ? 'read' : 'unread'}>{r.read ? 'Read' : 'Not yet'}</span>
+                            <span className={r.read ? 'read' : 'unread'}>
+                              {!r.views ? (r.read ? 'Read' : 'Not opened yet')
+                                : r.views.count === 1 ? `Opened ${formatAnnouncementTime(r.views.first)}`
+                                : `Opened ${r.views.count} times · first ${formatAnnouncementTime(r.views.first)} · last ${formatAnnouncementTime(r.views.last)}`}
+                            </span>
                           </li>
                         ))}
                     </ul>

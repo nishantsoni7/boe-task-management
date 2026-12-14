@@ -8,8 +8,8 @@ import type { MyAnnouncement } from '@/lib/announcements'
 // decides them: named recipient, live today in India, with their own read time.
 //
 // ONE QUERY FEEDS THE BANNER, THE HEADER PANEL AND THE ANNOUNCEMENTS PAGE, so
-// acknowledging on one of them updates all three. It reads; it never writes —
-// a page load records nothing. Keyed by the signed-in user so one person's list
+// opening an announcement updates all three. This query only reads; the
+// announcement page records the opening (useAcknowledgeAnnouncement). Keyed by the signed-in user so one person's list
 // can never be shown to the next person on the same browser.
 export const announcementKeys = {
   mine: (userId: string | null) => ['announcements', 'mine', userId] as const,
@@ -28,7 +28,10 @@ export function useMyAnnouncements(userId: string | null, enabled = true) {
   })
 }
 
-/** Records "I have read this" for the signed-in person only (the RPC takes no user). */
+/**
+ * Called each time the signed-in person opens an announcement (the RPC takes no user): marks it
+ * read (first time kept) and records one view (20271018000000).
+ */
 export function useAcknowledgeAnnouncement(userId: string | null) {
   const qc = useQueryClient()
   return useMutation({
