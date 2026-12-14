@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { CalendarClock, ContactRound, Receipt as ReceiptIcon } from 'lucide-react'
+import { CalendarClock, ContactRound, MessagesSquare, Receipt as ReceiptIcon } from 'lucide-react'
 import { AttendanceRequestFlow } from '@/components/attendanceRequests/AttendanceRequestFlow'
 
 // ── QUICK ACTIONS — ONE DEFINITION LIST, TWO PLACEMENTS ──────────────────────
@@ -66,6 +66,12 @@ export type QuickActionGates = {
    * It grants nothing: the route's guard and the database decide.
    */
   canAddExhibitionLead?: boolean
+  /**
+   * Follow-ups (owner, 14 Dec 2026: open it from Home in one click): the explicit
+   * task_management.use_follow_ups grant, never while previewing (useCanUseFollowUps).
+   * It grants nothing: the page and the database decide.
+   */
+  canOpenFollowUps?: boolean
 }
 
 /**
@@ -101,6 +107,15 @@ export function buildQuickActions(gates: QuickActionGates): QuickAction[] {
       label: 'Quick Add Expense',
       href: '/finance/expenses/new',
       icon: <ReceiptIcon size={16} strokeWidth={1.9} aria-hidden="true" />,
+    })
+  }
+
+  if (gates.canOpenFollowUps) {
+    actions.push({
+      key: 'follow-ups',
+      label: 'Follow-ups',
+      href: '/tasks/follow-ups',
+      icon: <MessagesSquare size={16} strokeWidth={1.9} aria-hidden="true" />,
     })
   }
 

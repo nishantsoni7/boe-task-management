@@ -23,6 +23,7 @@ import { deriveCustomerReviewCapabilities } from '@/lib/permissions/customerRevi
 import { deriveFinanceCapabilities } from '@/lib/permissions/finance'
 import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
 import { buildQuickActions, QuickActionList } from '@/components/layout/QuickActions'
+import { useCanUseFollowUps } from '@/hooks/useCanUseFollowUps'
 import { exhibitionsQuery, readCachedExhibitions } from '@/lib/exhibitionLeads/queries'
 import { intakeState, showQuickLink } from '@/lib/exhibitionLeads/intake'
 import { Armchair, ArrowUpRight, ChartNoAxesCombined, ChevronRight, Coins, ContactRound, Factory, FileText, Image as ImageIcon, Megaphone, Search, Star, Tag } from 'lucide-react'
@@ -412,7 +413,9 @@ export default function BoeOsHomePage() {
   })
   const canAddExhibitionLead = canOpenExhibitionLeads
     && showQuickLink(intakeState(exhibitionsRead.data), exhibitionsRead.isError)
-  const quickActions = buildQuickActions({ canQuickAddExpense, canRequestAttendance, canAddExhibitionLead })
+  // Follow-ups (owner, 14 Dec 2026): one click from Home instead of Task Management's sidebar.
+  const canOpenFollowUps = useCanUseFollowUps()
+  const quickActions = buildQuickActions({ canQuickAddExpense, canRequestAttendance, canAddExhibitionLead, canOpenFollowUps })
 
   // Fallback used when app_modules DB data is unavailable. Now reached only by
   // the Attendance/Payroll self-service card — every other module resolves
