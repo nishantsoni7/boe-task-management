@@ -425,6 +425,14 @@ describe('the Edit PI route logs what it cannot explain', () => {
       'a throw after the write must not claim nothing changed')
   })
 
+  test('every save logs its step timings and sends them as Server-Timing (2026-12-15)', () => {
+    assert.ok(route.includes("console.info('[orders/pi-edits] timing'"))
+    assert.ok(route.includes("res.headers.set('Server-Timing'"))
+    for (const step of ['sign_in', 'read_pi', 'costs', 'lock', 'products', 'terms', 'unlock', 'propose']) {
+      assert.ok(route.includes(`mark('${step}')`), `the ${step} step is timed`)
+    }
+  })
+
   test('every database refusal passes the name of the function that raised it', () => {
     const calls = route.match(/describePiEditFailure\([^)]*\)/g) ?? []
     assert.equal(calls.length, 4)
