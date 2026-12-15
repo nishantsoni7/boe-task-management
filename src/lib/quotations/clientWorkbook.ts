@@ -578,7 +578,10 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
   const A = 'H' // the amount column
   const subRow = total('Subtotal', { formula: `SUMIFS(${rng('H')},${rng('I')},"Yes")`, result: t.subtotal }, { bold: true })
   let discRow = 0
-  if (money.discount_pct > 0) {
+  if (money.discount_amount != null) {
+    // a ₹ discount is a typed amount, as fabric and packing are
+    if (t.discount > 0) { r++; discRow = total('Less: Discount', t.discount) }
+  } else if (money.discount_pct > 0) {
     r++
     discRow = total('Less: Discount', { formula: `ROUND(${A}${subRow}*G${r}/100,0)`, result: t.discount }, { pct: Number(money.discount_pct) })
   }

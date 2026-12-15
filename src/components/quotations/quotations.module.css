@@ -269,6 +269,13 @@ textarea.t3 { min-height: 86px; }
 .sum td { padding: 5px 0; vertical-align: top; }
 .sum td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .sum tr.hr td { border-top: 1px solid var(--boe-border); padding-top: 8px; }
+/* Discount: a % | ₹ switch beside the box, the same 36 px tall */
+.discRow { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.discSeg { display: flex; flex: none; gap: 2px; padding: 2px; background: var(--boe-surface-sunken); border-radius: var(--boe-radius-control); }
+.discSeg button { height: 32px; min-width: 32px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--boe-text-strong); font: 600 14px var(--boe-font-body); cursor: pointer; }
+.discSeg button[aria-pressed="true"] { background: var(--boe-surface); color: var(--boe-brand-ink); box-shadow: 0 1px 2px rgba(48, 53, 54, 0.12); }
+.discSeg button:focus-visible { outline: 2px solid var(--boe-brand); outline-offset: 1px; }
+.discSeg button:disabled { cursor: default; }
 .sum tr.sub td { color: var(--boe-text-muted); font-size: 12.5px; }
 .sum tr.tot td { border-top: 2px solid var(--boe-text); padding-top: 10px; font: 700 17px var(--boe-font-heading); }
 .sum tr.gstRow td { padding-top: 4px; padding-bottom: 4px; vertical-align: middle; }

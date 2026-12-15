@@ -161,7 +161,8 @@ export function piFigures(input: Pick<PiWorkbookInput, 'money' | 'areas' | 'line
   })
   const gross = r2(lines.reduce((s, l) => s + l.total, 0))
   const pct = Math.min(100, Math.max(0, Number(input.money.discount_pct) || 0))
-  const discount = Math.round((gross * pct) / 100)
+  const fixed = input.money.discount_amount
+  const discount = fixed != null ? Math.min(gross, Math.max(0, Math.round(Number(fixed) || 0))) : Math.round((gross * pct) / 100)
   const subtotal = r2(gross - discount)
   const fabric = Math.max(0, Number(input.money.fabric_amount) || 0)
   const packing = Math.max(0, Number(input.money.packing_amount) || 0)

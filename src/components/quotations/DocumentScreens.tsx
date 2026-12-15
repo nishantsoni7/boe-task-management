@@ -91,7 +91,7 @@ export function PrintScreen() {
     company_name: x.header.company_name || null, client_gstin: x.header.client_gstin || null, dimension_unit: x.header.dimension_unit,
     project_type: x.header.project_type || null, seats: x.header.seats, lead_time_weeks: x.header.lead_time_weeks,
     salesperson_phone: x.owner_phone, salesperson_email: x.owner_email,
-    gst_mode: x.header.gst_mode, discount_pct: x.header.discount_pct, fabric_amount: x.header.fabric_amount,
+    gst_mode: x.header.gst_mode, discount_pct: x.header.discount_pct, discount_amount: x.header.discount_amount ?? null, fabric_amount: x.header.fabric_amount,
     packing_amount: x.header.packing_amount, transport_note: x.header.transport_note || null, notes: x.header.notes || null,
     areas: x.areas, lines: x.lines,
   }

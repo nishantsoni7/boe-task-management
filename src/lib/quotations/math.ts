@@ -1,6 +1,7 @@
 // Quotation arithmetic, shared by the builder, the printable quotation and the client link. Money is whole
 // rupees. The database sums the same way for the list (quotation_value_before_gst in 20270614000000):
-// line total = round(qty × price); optional lines are not counted; discount = round(subtotal × % / 100);
+// line total = round(qty × price); optional lines are not counted; discount = round(subtotal × % / 100), or a ₹ amount (never more
+// than the subtotal) when discount_amount is set (20271022000000);
 // value before GST = subtotal − discount + fabric + packing.
 
 export type QtyMode = 'per_unit' | 'fixed'
@@ -268,6 +269,8 @@ export type GstMode = 'igst' | 'cgst_sgst'
 export type QuoteMoney = {
   gst_mode: GstMode
   discount_pct: number
+  /** A ₹ discount (20271022000000): when set (not null) it replaces the %. */
+  discount_amount?: number | null
   fabric_amount: number
   packing_amount: number
 }
@@ -301,6 +304,10 @@ export function lineQty(line: Pick<QuoteLine, 'qty_mode' | 'qty' | 'area_key'>, 
   return Math.round(q * Math.max(1, Number(area?.multiplier) || 1) * 100) / 100
 }
 
+/** The discount as a share of the products, in % to `places` decimals (0 when there are no products). */
+export const discountShare = (t: Pick<Totals, 'subtotal' | 'discount'>, places = 1): number =>
+  t.subtotal > 0 ? Math.round((t.discount * 100 * 10 ** places) / t.subtotal) / 10 ** places : 0
+
 export function computeTotals(money: QuoteMoney, areas: readonly QuoteArea[], lines: readonly QuoteLine[]): Totals {
   const lineQtyMap: Record<string, number> = {}
   const lineTotal: Record<string, number> = {}
@@ -319,7 +326,9 @@ export function computeTotals(money: QuoteMoney, areas: readonly QuoteArea[], li
     areaTotal[ak] = (areaTotal[ak] ?? 0) + total
   }
   const pct = Math.min(100, Math.max(0, Number(money.discount_pct) || 0))
-  const discount = Math.round((subtotal * pct) / 100)
+  const discount = money.discount_amount != null
+    ? Math.min(subtotal, Math.max(0, Math.round(Number(money.discount_amount) || 0)))
+    : Math.round((subtotal * pct) / 100)
   const extras = Math.max(0, Number(money.fabric_amount) || 0) + Math.max(0, Number(money.packing_amount) || 0)
   const taxable = subtotal - discount + extras
   // One GST line: 18% of the value before GST (products less discount, plus fabric and packing). A line's own tax_rate is not used.

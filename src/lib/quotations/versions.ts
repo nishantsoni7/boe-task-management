@@ -13,6 +13,8 @@ type DocArea = { id: string; name: string; style: string | null; multiplier: num
 type DocLine = Parameters<typeof toLines>[0][number]
 export type VersionDoc = {
   client_name: string; project_name: string | null; gst_mode: GstMode; discount_pct: number; fabric_amount: number
+  /** Set only for a ₹ discount (20271022000000); a copy frozen before has none. */
+  discount_amount?: number | null
   packing_amount: number; transport_note: string | null; valid_days: number; notes: string | null
   /** Missing in a copy frozen before 20270714000000 (and for an inches quotation without them): none / inches. */
   company_name?: string | null; client_gstin?: string | null; dimension_unit?: string | null
@@ -52,7 +54,7 @@ const txt = (v: unknown) => String(v ?? '').trim() || '—'
 function prepare(doc: VersionDoc) {
   const areas = toAreas(doc.areas.map(a => ({ ...a, style: a.style ?? '' })))
   const lines = toLines(doc.lines)
-  const money = { gst_mode: doc.gst_mode, discount_pct: Number(doc.discount_pct) || 0, fabric_amount: Number(doc.fabric_amount) || 0, packing_amount: Number(doc.packing_amount) || 0 }
+  const money = { gst_mode: doc.gst_mode, discount_pct: Number(doc.discount_pct) || 0, discount_amount: doc.discount_amount ?? null, fabric_amount: Number(doc.fabric_amount) || 0, packing_amount: Number(doc.packing_amount) || 0 }
   const totals = computeTotals(money, areas, lines)
   const room = (key: string | null) => areas.find(a => a.key === key)?.name ?? ''
   const refs = lines.map(l => ({ l, room: room(l.area_key), name: l.name.trim(), qty: lineQty(l, areas), key: `${room(l.area_key).toLowerCase()}|${l.name.trim().toLowerCase()}` }))
@@ -64,7 +66,8 @@ export function compareDocs(a: VersionDoc, b: VersionDoc): Comparison {
   const A = prepare(a), B = prepare(b)
   const header: FieldChange[] = []
   const h = (label: string, x: unknown, y: unknown, show: (v: unknown) => string = txt) => { if (String(x ?? '') !== String(y ?? '')) header.push({ label, from: show(x), to: show(y) }) }
-  h('Discount', Number(a.discount_pct) || 0, Number(b.discount_pct) || 0, v => `${v}%`)
+  const disc = (d: VersionDoc) => (d.discount_amount != null ? inr(Number(d.discount_amount) || 0) : `${Number(d.discount_pct) || 0}%`)
+  h('Discount', disc(a), disc(b))
   h('Fabric', Number(a.fabric_amount) || 0, Number(b.fabric_amount) || 0, v => inr(Number(v)))
   h('Packing', Number(a.packing_amount) || 0, Number(b.packing_amount) || 0, v => inr(Number(v)))
   h('Transport', a.transport_note, b.transport_note)

@@ -1,7 +1,7 @@
 import type { createClient } from '@/lib/supabase/client'
 import { toJpeg } from '@/lib/inventory/images'
 import { ORIGINALS_BUCKET } from './pictureStore'
-import { cleanChoices, cleanCosting, costingViewOf, toDimensionUnit, type CostingView, type DimensionUnit, type GstMode, type LineChoices, type LineCosting, type LineRef, type QtyMode, type QuoteArea, type QuoteLine } from './math'
+import { cleanChoices, cleanCosting, computeTotals, costingViewOf, discountShare, toDimensionUnit, type CostingView, type DimensionUnit, type GstMode, type LineChoices, type LineCosting, type LineRef, type QtyMode, type QuoteArea, type QuoteLine } from './math'
 
 // Thin typed wrappers over the database functions of 20270614000000. No API route in between: every function
 // reads auth.uid() itself, so the browser's own session is the identity. The client link uses the same client
@@ -41,6 +41,8 @@ export type Header = {
   client_name: string; project_name: string; contact_name: string; contact_phone: string; contact_role: string
   client_type: string; supply_state: string; gst_mode: GstMode; discount_pct: number; fabric_amount: number
   packing_amount: number; transport_note: string; valid_days: number; notes: string; internal_notes: string
+  /** 20271022000000: a ₹ discount; null or absent = the discount is discount_pct. */
+  discount_amount?: number | null
   /** 20270714000000. The email stays internal (never printed or shown on the client link); company name and GSTIN print under "Prepared for". */
   client_email: string; company_name: string; client_gstin: string; dimension_unit: DimensionUnit
   /** 20270717000000. The kind of venue ('' = not set; see documentPlan.PROJECT_TYPES), its seats (restaurant, cafe, brewery) and the lead time in
@@ -104,6 +106,8 @@ export type PublicQuotation = {
   quote_no: string; status: QuotationStatus; client_name: string; project_name: string | null; contact_name: string | null
   gst_mode: GstMode; discount_pct: number; fabric_amount: number; packing_amount: number; transport_note: string | null
   valid_days: number; notes: string | null; issued_at: string; salesperson: string | null
+  /** Set only for a ₹ discount (a copy frozen before 20271022000000 has none: the % applies). */
+  discount_amount?: number | null
   /** Set only when filled in / not inches (a copy sent before 20270714000000 has none: inches). */
   company_name?: string | null; client_gstin?: string | null; dimension_unit?: DimensionUnit | null
   /** The version the client is seeing (20270623000000); null for a link shared before versions existed. */
@@ -224,6 +228,7 @@ export async function fetchQuotation(s: Supabase, id: string): Promise<Quotation
       client_name: str('client_name'), project_name: str('project_name'), contact_name: str('contact_name'),
       contact_phone: str('contact_phone'), contact_role: str('contact_role'), client_type: str('client_type'),
       supply_state: str('supply_state'), gst_mode: (q.gst_mode as GstMode) || 'igst', discount_pct: Number(q.discount_pct) || 0,
+      discount_amount: q.discount_amount === null || q.discount_amount === undefined ? null : Number(q.discount_amount) || 0,
       fabric_amount: Number(q.fabric_amount) || 0, packing_amount: Number(q.packing_amount) || 0, transport_note: str('transport_note'),
       valid_days: Number(q.valid_days) || 7, notes: str('notes'), internal_notes: str('internal_notes'),
       client_email: str('client_email'), company_name: str('company_name'), client_gstin: str('client_gstin'), dimension_unit: toDimensionUnit(q.dimension_unit),
@@ -239,7 +244,7 @@ export async function fetchPublic(s: Supabase, token: string): Promise<PublicQuo
   const r = await call<(Omit<PublicQuotation, 'areas' | 'lines'> & { areas: DbArea[]; lines: DbLine[] }) | null>(
     () => s.rpc('quotation_public', { p_token: token }))
   if (!r) return null
-  return { ...r, discount_pct: Number(r.discount_pct) || 0, fabric_amount: Number(r.fabric_amount) || 0, packing_amount: Number(r.packing_amount) || 0, areas: toAreas(r.areas), lines: toLines(r.lines) }
+  return { ...r, discount_pct: Number(r.discount_pct) || 0, discount_amount: r.discount_amount == null ? null : Number(r.discount_amount) || 0, fabric_amount: Number(r.fabric_amount) || 0, packing_amount: Number(r.packing_amount) || 0, areas: toAreas(r.areas), lines: toLines(r.lines) }
 }
 
 // ── writes ────────────────────────────────────────────────────────────────
@@ -272,9 +277,12 @@ export const renameQuotation = (s: Supabase, id: string, name: string, expectedU
 
 /** The whole quotation in one go; the database refuses it if somebody saved after `expectedUpdatedAt`. */
 export function saveDoc(header: Header, areas: QuoteArea[], lines: QuoteLine[], expectedUpdatedAt: string) {
+  // A ₹ discount also sends the share it comes to (2 places), which the reports bucket by; the database works out its own for the price check.
+  const amount = header.discount_amount ?? null
+  const pct = amount === null ? header.discount_pct : discountShare(computeTotals({ ...header, discount_amount: amount }, areas, lines), 2)
   return {
     expected_updated_at: expectedUpdatedAt,
-    header,
+    header: { ...header, discount_pct: pct, discount_amount: amount },
     areas: areas.map(a => ({ key: a.key, name: a.name, style: a.style, multiplier: a.multiplier, unit_label: a.unit_label })),
     lines: lines.map(l => ({
       // A product whose room type is gone (e.g. a "Product removed" Undo after the room type was removed) is saved outside any room
