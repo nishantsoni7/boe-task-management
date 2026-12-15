@@ -1531,7 +1531,7 @@ describe('the applied migrations are frozen', () => {
       '20271014000000_quotation_my_list_holder_only.sql',
       // Quotations: every quotation its own name, never twice on one lead (one unique index, four functions restated). APPLIED to production 12 Dec 2026.
       '20271015000000_quotation_name_unique_per_lead.sql',
-      // Quotations list grouped by lead: quotation_list restated to also return lead_id (one function). NOT YET APPLIED.
+      // Quotations list grouped by lead: quotation_list restated to also return lead_id (one function). APPLIED to production 12 Dec 2026 17:59 IST.
       '20271016000000_quotation_list_lead.sql',
       // Orders: no advance hold on an aligned Order (stuck holds retired), a flag never un-aligns, and withdraw_order_pi_revision (three guards and one decision restated). APPLIED to production 14 Dec 2026 14:21 IST.
       '20271017000000_order_submission_pi_withdraw.sql',
@@ -2236,7 +2236,7 @@ describe('the applied migrations are frozen', () => {
       '20271014000000_quotation_my_list_holder_only.sql',
       // Quotation names unique on a lead: one unique index, four functions restated. APPLIED to production 12 Dec 2026.
       '20271015000000_quotation_name_unique_per_lead.sql',
-      // Quotations list grouped by lead: quotation_list restated to also return lead_id (one function). NOT YET APPLIED.
+      // Quotations list grouped by lead: quotation_list restated to also return lead_id (one function). APPLIED to production 12 Dec 2026 17:59 IST.
       '20271016000000_quotation_list_lead.sql',
       // Orders: no advance hold on an aligned Order (stuck holds retired), a flag never un-aligns, and withdraw_order_pi_revision (three guards and one decision restated). APPLIED to production 14 Dec 2026 14:21 IST.
       '20271017000000_order_submission_pi_withdraw.sql',
