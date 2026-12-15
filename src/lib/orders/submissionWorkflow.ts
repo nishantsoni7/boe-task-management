@@ -96,13 +96,15 @@ export const REVIEW_ACTION_LABEL = 'Review PI'
 export const REVIEW_QUEUE_TITLE = 'Submitted for Review'
 
 /**
- * The entry point to the importer, from PI Drafts.
- *
- * "Upload PI" and not "New Order": what the control does is upload one document.
- * An order comes into existence at approval, with a number, and a button
- * promising one here would be describing a step this phase cannot reach.
+ * NO "UPLOAD PI" ANY MORE (owner, 2026-12-15). A new PI starts only from Lead Management: Convert on the lead makes
+ * the PI draft. The Orders and PI Drafts headers no longer offer an upload, and /orders/import opened without a
+ * Change PI target says where to go instead. Changing the workbook of an existing PI (changePiHref) is unchanged.
  */
-export const UPLOAD_PI_BUTTON_LABEL = 'Upload PI'
+export const LEAD_BOARD_PATH = '/sales/board'
+export const LEAD_BOARD_BUTTON_LABEL = 'Open the Lead Board'
+export const NEW_PI_FROM_LEADS_TITLE = 'New PIs start from Lead Management'
+export const NEW_PI_FROM_LEADS_TEXT =
+  'Open the lead on the Lead Board and use Convert. The PI draft is made from the lead, with its quotation, client and salesperson. A PI can no longer be uploaded here.'
 
 /**
  * Why there is no longer a reason to explain a disabled Approve.

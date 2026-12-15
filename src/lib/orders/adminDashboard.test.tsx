@@ -34,6 +34,7 @@ import {
   paymentChip,
   peopleOf,
   pipelineOf,
+  returnedRow,
   reviewRow,
   revisionRow,
   sinceLabel,
@@ -985,5 +986,51 @@ describe('the approver\'s cards read in two rounds, and the first starts with th
     test('the list falls back to reading for itself when the early read is not for this reader', () => {
       assert.ok(queue.includes('usableEarlyRead(early, viewer) ?? startDecisionRead(supabase, viewer).read'))
     })
+  })
+})
+
+describe('PIs returned to Sales wait in Watching with how long they have waited (owner, 2026-12-15)', () => {
+  // Answers each table from `answers`, whatever is chained on it.
+  const fake = (answers: Record<string, unknown[]>) => {
+    const chain = (table: string): unknown => new Proxy({}, {
+      get: (_t, prop) => prop === 'then'
+        ? (resolve: (v: unknown) => unknown) => resolve({ data: answers[table] ?? [], error: null })
+        : () => chain(table),
+    })
+    return { from: (table: string) => chain(table), rpc: async () => ({ data: [], error: null }) }
+  }
+
+  test('a returned PI is a Watching row on Sales, opening the PI, with the note and the day it was returned', () => {
+    const row = returnedRow({ id: 's-9', client_name: 'Senthil', bill_to_name: null, draft_reference: 'PID-00037',
+      review_note: 'Fix the  fabric\ncode', returned_at: '2026-12-10T06:00:00Z' }, 'Prerna Jain')
+    assert.equal(row.card, 'waiting')
+    assert.equal(row.who.name, 'Prerna Jain')
+    assert.equal(row.who.team, 'sales')
+    assert.equal(row.order, 'PID-00037')
+    assert.equal(row.chip?.sub, 'Returned to Sales: “Fix the fabric code”')
+    assert.ok(row.href.includes('s-9'))
+    const [sorted] = sortDecisionRows([row], Date.parse('2026-12-14T06:00:00Z'))
+    assert.equal(sorted.waitSeconds, 4 * 86400)
+    assert.equal(waitTone(sorted.waitSeconds), 'danger')
+  })
+
+  test('the same read splits returned PIs off the PIs to approve; the date is the newest send-back', async () => {
+    const client = fake({
+      order_submissions: [
+        { ...review(1), status: 'submitted' },
+        { ...review(2), status: 'needs_changes', review_note: 'Wrong GST', salesperson: { full_name: 'Prerna Jain' } },
+      ],
+      order_submission_activity: [
+        { submission_id: 'sub-2', created_at: '2026-12-12T06:00:00Z' },
+        { submission_id: 'sub-2', created_at: '2026-12-01T06:00:00Z' },
+      ],
+    })
+    const read = await loadDecisionRows(client as never, { viewerId: 'u-admin', isAdmin: true, canReviewChanges: false })
+    assert.ok(read)
+    const cards = splitCards(read.rows)
+    assert.deepEqual(cards.new_pis.map(r => r.key), ['pi-sub-1'])
+    assert.deepEqual(cards.waiting.map(r => r.key), ['ret-sub-2'])
+    assert.equal(cards.waiting[0].sinceIso, '2026-12-12T06:00:00Z')
+    assert.equal(cards.waiting[0].who.name, 'Prerna Jain')
   })
 })

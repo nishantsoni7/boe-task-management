@@ -93,9 +93,8 @@ describe('the markup the phone rules hang on', () => {
     assert.ok(html.includes(`<span class="orders-hdr-label">${PI_FORMAT_ACTION.label}</span>`))
   })
 
-  test('/orders: Upload PI and Select an order carry the icon hooks', () => {
-    assert.ok(dashboard.includes('className="boe-btn boe-btn-primary orders-hdr-iconbtn orders-hdr-primary"'))
-    assert.ok(dashboard.includes('<span className="orders-hdr-label">{NEW_ORDER_ACTION.label}</span>'))
+  test('/orders: Select an order carries the icon hooks (Upload PI is gone, 2026-12-15)', () => {
+    assert.equal(dashboard.includes('NEW_ORDER_ACTION'), false)
     assert.ok(dashboard.includes('<span className="orders-hdr-label">{FOCUS_ADD_LABEL}</span>'))
   })
 

@@ -200,27 +200,24 @@ describe('the route gate, not just the button', () => {
 
 // ── The entry point ───────────────────────────────────────────────────────────
 
-describe('the Upload PI entry point', () => {
-  test('is gated on the same capability the route enforces', () => {
+describe('no Upload PI: a new PI starts from Lead Management (owner, 2026-12-15)', () => {
+  test('the Orders dashboard offers no upload, and its capabilities still come from the resolved permissions', () => {
     const source = read(ORDERS_DASHBOARD)
-    assert.ok(source.includes('ordersCaps.canCreateOrder'), 'the button must ask the capability helper')
-    assert.ok(source.includes('NEW_ORDER_ACTION.href'), 'and lead to the import route')
-    assert.ok(read('src/lib/orders/orderDashboard.ts').includes("href: UPLOAD_PI_PATH"))
-    assert.ok(read('src/lib/orders/orderDashboard.ts').includes("export const UPLOAD_PI_PATH = '/orders/import'"))
-    // Capabilities are derived from the guard's permission context, and the guard shows
-    // this page only once that is ready (built hidden and inert before, 2026-11-18), so the
-    // button cannot flash before they resolve.
+    assert.equal(source.includes('NEW_ORDER_ACTION'), false)
+    assert.equal(source.includes("'/orders/import'"), false)
+    assert.equal(read('src/lib/orders/orderDashboard.ts').includes('UPLOAD_PI_PATH'), false)
     assert.ok(source.includes("deriveOrdersCapabilities(role, permissionsByModule.get('orders') ?? [])"),
       'capabilities must come from the resolved permissions')
     assert.ok(read(ORDERS_LAYOUT).includes("inert={pending} style={{ display: pending ? 'none' : 'contents' }}"))
   })
 
-  test('it is called Upload PI, not New Order', () => {
-    // What the control does is upload one document. An Order comes into
-    // existence at APPROVAL, with a number, and a button promising one here
-    // would describe a step this action cannot reach — which is exactly what the
-    // retired Order Request path used to promise.
-    assert.ok(read('src/lib/orders/orderDashboard.ts').includes("label: 'Upload PI'"))
+  test('the upload screen opened without a Change PI target points to the Lead Board', () => {
+    const page = read(IMPORT_PAGE)
+    assert.ok(page.includes("setAccess('from_leads')"))
+    assert.ok(page.includes("if (access === 'from_leads')"))
+    assert.ok(page.includes('router.push(LEAD_BOARD_PATH)'))
+    // Changing the workbook of an existing PI still opens the screen.
+    assert.ok(page.includes('readChangePiTarget(searchParams.get(CHANGE_PI_PARAM))'))
   })
 
   test('PI Drafts is reachable from the Orders sidebar', () => {

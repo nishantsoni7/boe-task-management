@@ -40,8 +40,8 @@ describe('the PI format entry points', () => {
   test('the PI Drafts heading shows it to everyone, not only holders of orders.create', () => {
     const actions = drafts.slice(drafts.indexOf('actions={('))
     assert.ok(actions.indexOf('<PiFormatButton />') > 0)
-    assert.ok(actions.indexOf('canCreate ?') < actions.indexOf('<PiFormatButton />'))
-    assert.match(actions.slice(0, actions.indexOf('<PiFormatButton />')), /\) : null\}/, 'the button is outside the canCreate condition')
+    // Upload PI left the heading (2026-12-15), so nothing before it is gated on canCreate.
+    assert.equal(actions.slice(0, actions.indexOf('<PiFormatButton />')).includes('canCreate'), false, 'the button is outside any canCreate condition')
   })
   test('the dashboard no longer carries it', () => {
     assert.doesNotMatch(dashboard, /PI_FORMAT|Download PI Format|pi-format/)

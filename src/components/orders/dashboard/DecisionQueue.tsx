@@ -3,6 +3,7 @@
 // WHAT IS WAITING ON THE APPROVER, AND WHAT THEY HAVE PASSED ON — read here, drawn as four cards by DecisionCards.
 //
 //   PI review      every PI Draft in status `submitted`                                       → New PIs to approve
+//   PI returned    every PI Draft in status `needs_changes` (sent back to Sales), same read  → Waiting on others
 //   PI revision    revised PIs on confirmed Orders waiting on this reader                      → Changes on running orders
 //   Change / cancellation request  a pending amendment on a Confirmed Order: an acting ADMINISTRATOR's only → same
 //   PI flagged     a PI Operations cannot accept (my_flagged_pis, 20270611000000), by who holds it:
@@ -48,12 +49,14 @@ import {
   needsFollowUp,
   operationsAnswerRow,
   paymentChip,
+  returnedRow,
   reviewRow,
   revisionRow,
   sortDecisionRows,
   type ChangeRequestSource,
   type DecisionRow,
   type DocumentSource,
+  type ReturnedSource,
   type ReviewSource,
   type RevisionSource,
 } from '@/lib/orders/adminDashboard'
@@ -78,7 +81,9 @@ type RevisionRaw = {
   revision_reason: string | null; order: OrderEmbed; uploader: PersonEmbed
 }
 type DocumentRaw = PersistedDocumentSubmission & { order: OrderEmbed; submitter: PersonEmbed }
-type ReviewRaw = ReviewSource & { submitter: PersonEmbed }
+type ReviewRaw = ReviewSource & { submitter: PersonEmbed; status?: string; review_note?: string | null; salesperson?: PersonEmbed }
+/** A returned PI, with its salesperson (or else its submitter) named and the moment it was returned. */
+type ReturnedRaw = ReturnedSource & { salesperson: string | null }
 type ChangeRaw = ChangeRequestSource & { requested_by_user: { full_name: string } | null }
 type SalespersonRaw = { id: string; salesperson: { full_name: string | null } | null }
 
@@ -107,6 +112,8 @@ export type PageHeldRows = {
 /** Everything the list needs from the database, before the page's own rows are laid over it. */
 export type DecisionRead = {
   reviews: ReviewRaw[]
+  /** PIs returned to Sales (needs_changes), read with the reviews; optional so an older read still composes. */
+  returned?: ReturnedRaw[]
   myRevisions: RevisionSource[]
   myDocuments: DocumentSource[]
   /** null = the flagged-PI read failed (the card says so); [] = none, or this database does not have the function. */
@@ -134,8 +141,9 @@ export async function readDecisionData(
   const [subs, revs, docs, flagged, changes] = await Promise.all([
     supabase
       .from('order_submissions')
-      .select('id, client_name, bill_to_name, draft_reference, subtotal_after_discount, submitted_by, submitted_at, submitter:users!submitted_by(full_name)')
-      .eq('status', 'submitted')
+      // Returned PIs come in the same read (owner, 2026-12-15): they wait on Sales, and are split off below.
+      .select('id, status, client_name, bill_to_name, draft_reference, review_note, subtotal_after_discount, submitted_by, submitted_at, submitter:users!submitted_by(full_name), salesperson:users!salesperson_id(full_name)')
+      .in('status', ['submitted', 'needs_changes'])
       .order('submitted_at', { ascending: true })
       .limit(200),
     // Shared with the documents list below, which loads at the same moment from the same two tables.
@@ -159,7 +167,9 @@ export async function readDecisionData(
   ])
   if (subs.error) return null
 
-  const reviews = (subs.data ?? []) as unknown as ReviewRaw[]
+  const subRows = (subs.data ?? []) as unknown as ReviewRaw[]
+  const reviews = subRows.filter(r => r.status !== 'needs_changes')
+  const returnedRaw = subRows.filter(r => r.status === 'needs_changes')
 
   const ctx = { viewerId: viewer.viewerId, isAdmin: viewer.isAdmin, viewingAs: false }
   const revisions: RevisionSource[] = revs.error ? [] : ((revs.data ?? []) as unknown as RevisionRaw[]).map(r => ({
@@ -192,7 +202,7 @@ export async function readDecisionData(
 
   // The payment helpers want a promise from rpc(); the client's builder is a thenable, so await it here.
   const rpcClient = { rpc: async (fn: string, args: Record<string, unknown>) => supabase.rpc(fn, args) }
-  const [summaries, sent, salespeople] = await Promise.all([
+  const [summaries, sent, salespeople, returnedAt] = await Promise.all([
     // ONE call for all the chips (20270818000000); per PI as before where the database does not have it yet.
     loadPiPaymentSummaries(rpcClient, reviews.slice(0, CHIP_READS).map(r => r.id)),
     // Which flagged PIs were returned to Sales (no read when none is flagged; a failed read changes nothing).
@@ -201,9 +211,27 @@ export async function readDecisionData(
       ? Promise.resolve(new Map<string, string>())
       : supabase.from('orders').select('id, salesperson:users!assigned_to(full_name)').in('id', flaggedOrderIds).then(({ data }) =>
           new Map(((data ?? []) as unknown as SalespersonRaw[]).flatMap(o => (o.salesperson?.full_name ? [[o.id, o.salesperson.full_name] as const] : [])))),
+    // When each returned PI was sent back: its newest needs_changes activity row (the same rule as
+    // order_submissions_returned_to, 20270507000000). Newest first, so the first one seen per PI wins. A failed read
+    // leaves the rows without a date, never without the rows.
+    returnedRaw.length === 0
+      ? Promise.resolve(new Map<string, string>())
+      : supabase.from('order_submission_activity').select('submission_id, created_at').eq('new_status', 'needs_changes')
+          .in('submission_id', returnedRaw.map(r => r.id)).order('created_at', { ascending: false }).limit(1000)
+          .then(({ data }) => {
+            const at = new Map<string, string>()
+            for (const a of (data ?? []) as { submission_id: string; created_at: string }[]) if (!at.has(a.submission_id)) at.set(a.submission_id, a.created_at)
+            return at
+          }),
   ])
 
-  return { reviews, myRevisions, myDocuments, flagged, changeRows, changesFailed: !!changes.error, names, summaries, sent, salespeople }
+  const returned: ReturnedRaw[] = returnedRaw.map(r => ({
+    id: r.id, client_name: r.client_name, bill_to_name: r.bill_to_name, draft_reference: r.draft_reference,
+    review_note: r.review_note ?? null, returned_at: returnedAt.get(r.id) ?? null,
+    salesperson: r.salesperson?.full_name ?? r.submitter?.full_name ?? null,
+  }))
+
+  return { reviews, returned, myRevisions, myDocuments, flagged, changeRows, changesFailed: !!changes.error, names, summaries, sent, salespeople }
 }
 
 /** The rows, with the page's own answers laid over what was read. Reads nothing. */
@@ -211,12 +239,13 @@ export function composeDecisionRows(
   read: DecisionRead,
   held: PageHeldRows,
 ): { rows: DecisionRow[]; flaggedFailed: boolean; changesFailed: boolean } {
-  const { reviews, myRevisions, myDocuments, flagged, changeRows, names, summaries, sent, salespeople } = read
+  const { reviews, returned = [], myRevisions, myDocuments, flagged, changeRows, names, summaries, sent, salespeople } = read
   const nameOf = (id: string | null) => (id ? names.get(id) ?? null : null)
 
   const nowMs = Date.now()
   const rows = sortDecisionRows([
     ...reviews.map((r, i) => reviewRow(r, nameOf(r.submitted_by), paymentChip(summaries[i] ?? null))),
+    ...returned.map(r => returnedRow(r, r.salesperson)),
     ...myRevisions.map(r => revisionRow(r, nameOf(r.uploadedBy))),
     ...myDocuments.map(r => documentRow(r, nameOf(r.submission.submitted_by))),
     ...(flagged ?? []).map(r => flaggedRow(r, sent[r.handoffId], salespeople.get(r.orderId) ?? null)),

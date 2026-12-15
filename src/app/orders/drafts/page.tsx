@@ -36,7 +36,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { useRouter } from 'next/navigation'
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ClipboardCheck, Eye, Trash2, Upload } from 'lucide-react'
+import { ClipboardCheck, Eye, Trash2 } from 'lucide-react'
 import { PiFormatButton } from '@/components/orders/PiFormatLink'
 import { createClient } from '@/lib/supabase/client'
 import { OrdersRouteFallback } from '@/components/layout/ModuleRouteFallback'
@@ -77,7 +77,8 @@ import {
 import {
   REVIEW_ACTION_LABEL,
   REVIEW_QUEUE_TITLE,
-  UPLOAD_PI_BUTTON_LABEL,
+  LEAD_BOARD_BUTTON_LABEL,
+  LEAD_BOARD_PATH,
   splitDraftsForReview,
 } from '@/lib/orders/submissionWorkflow'
 import {
@@ -503,9 +504,6 @@ export default function PiDraftsPage() {
       {deleteAction(entry) ?? <span className="boe-row-icon-slot" aria-hidden="true" />}
     </div>
   )
-  /** One destination, named once, so the header and the empty state cannot
-   *  drift apart or grow a second hand-built path. */
-  const goToImport = () => router.push('/orders/import')
 
   if (entries === null && !failed) return <OrdersRouteFallback />
 
@@ -517,17 +515,11 @@ export default function PiDraftsPage() {
         /* This used to end "Nothing is submitted for approval at this stage",
            which stopped being true the day submission shipped. */
         body={PI_DRAFTS_EMPTY_NOTE}
-        /* The action belongs HERE, in the empty state, because this is the one
-           moment the page has nothing else to offer — a person arriving with no
-           records should not have to find the header button to begin.
-
-           It is deliberately NOT rendered when the list has rows: the header
-           already carries it, and two identical primary buttons stacked on a
-           phone is the repetition this avoids. */
+        /* A new PI starts from Lead Management (owner, 2026-12-15), so the empty
+           list points there instead of offering an upload. */
         action={canCreate && (
-          <button className="boe-btn boe-btn-primary" onClick={goToImport}>
-            <Upload size={13} strokeWidth={2} />
-            {UPLOAD_PI_BUTTON_LABEL}
+          <button className="boe-btn boe-btn-primary" onClick={() => router.push(LEAD_BOARD_PATH)}>
+            {LEAD_BOARD_BUTTON_LABEL}
           </button>
         )}
       />
@@ -795,19 +787,9 @@ export default function PiDraftsPage() {
       phoneSubtitle={phoneSubtitle}
       onSignOut={handleSignOut}
       onRefresh={load}
-      // THE ENTRY POINT TO THE IMPORTER, and the only one on this page for a
-      // person who already has records. Shown only to a holder of orders.create
-      // — a courtesy, not the control: /orders/import re-resolves the permission
-      // for itself, and the storage policies and the server route decide again.
+      // No Upload PI here (owner, 2026-12-15): a new PI starts from Lead Management.
       actions={(
         <>
-          {/* On a phone (owner, 2026-11-05) the filled upload icon, so the header stays one row. */}
-          {canCreate ? (
-            <button className="boe-btn boe-btn-primary orders-hdr-iconbtn orders-hdr-primary" onClick={goToImport}>
-              <Upload size={13} strokeWidth={2} aria-hidden="true" />
-              <span className="orders-hdr-label">{UPLOAD_PI_BUTTON_LABEL}</span>
-            </button>
-          ) : null}
           {/* The approved PI format, for everyone who can enter Orders (the route's own rule) —
               the same action as the left navigation's entry. */}
           <PiFormatButton />

@@ -22,9 +22,6 @@
 
 import type { OrdersCapabilities } from '@/lib/permissions/orders'
 
-/** The importer. The one way a new Order begins. */
-export const UPLOAD_PI_PATH = '/orders/import'
-
 /** Every count the dashboard draws. `undefined` means "not readable by you". */
 export type OrderDashboardCounts = {
   /** PI Drafts this reader can see, in the working statuses. */
@@ -100,17 +97,4 @@ export function orderDashboardCards(input: {
 
   return cards
 }
-
-/**
- * The one control that starts a new Order, and its copy.
- *
- * "Upload PI", never "New Order": what the control does is upload one document.
- * An Order comes into existence at approval, with a number, and a button
- * promising one here would describe a step this action cannot reach.
- */
-export const NEW_ORDER_ACTION = {
-  label: 'Upload PI',
-  href: UPLOAD_PI_PATH,
-  title: 'Upload the PI to start a new order',
-} as const
 
