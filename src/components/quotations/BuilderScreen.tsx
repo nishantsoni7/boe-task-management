@@ -28,7 +28,7 @@ import {
   fetchSuggestionSettings, suggestionsKey, fetchPaymentDetails, deleteCheckKey, fetchDeleteCheck,
 } from '@/lib/quotations/api'
 import {
-  DIMENSION_UNITS, MAX_CHOICES, SUPPLY_STATES, choiceCounts, choiceLabel, computeTotals, copyChoiceTo, costingSums, formatDateIN, gstModeForState, moveLineToArea, validUntil,
+  DIMENSION_UNITS, MAX_CHOICES, SUPPLY_STATES, choiceCounts, choiceLabel, computeTotals, copyChoiceTo, costingSums, discountShare, formatDateIN, gstModeForState, moveLineToArea, validUntil,
   type ChoiceKey, type QuoteArea, type QuoteLine,
 } from '@/lib/quotations/math'
 import { CLOSING, DEFAULT_CLIENT_NOTE, EXPECTATIONS, EXPECTATIONS_TITLE, TERMS } from '@/lib/quotations/terms'
@@ -263,6 +263,13 @@ export default function BuilderScreen() {
   }, [poolQ.data, fits, leaders, factsQ.data, lines, totals, h?.client_type])
   const touch = () => { setDirty(true); setMsg(m => (m?.tone === 'ok' ? null : m)) }
   const updH = <K extends keyof Header>(k: K, v: Header[K]) => { setH(p => (p ? { ...p, [k]: v } : p)); touch() }
+  // % ↔ ₹ keeps the same rupees off: to ₹ takes the discount as it stands, back to % takes the share it comes to.
+  const discIsAmount = h?.discount_amount != null
+  const discountAs = (as: 'pct' | 'amount') => {
+    if (!totals || (as === 'amount') === discIsAmount) return
+    setH(p => (p ? (as === 'amount' ? { ...p, discount_amount: totals.discount } : { ...p, discount_amount: null, discount_pct: discountShare(totals, 2) }) : p))
+    touch()
+  }
   const updArea = (key: string, patch: Partial<QuoteArea>) => { setAreas(p => p.map(a => (a.key === key ? { ...a, ...patch } : a))); touch() }
   const updLine = (key: string, patch: Partial<QuoteLine>) => { setLines(p => p.map(l => (l.key === key ? { ...l, ...patch } : l))); touch() }
   // The case was taught from a line (28 Nov 2026): the line picks it and takes its price, the taught list, the rework and the price pool are read
@@ -627,7 +634,20 @@ export default function BuilderScreen() {
           <div className={s.totGrid}>
             <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
               <div className={s.grid4}>
-                <label className={s.field}><span>Discount %</span><input id="q-disc" className={`${s.input} ${s.money}`} type="number" min={0} max={100} step={0.5} value={h.discount_pct} onChange={e => updH('discount_pct', Math.max(0, Math.min(100, Number(e.target.value) || 0)))} disabled={!editable} /></label>
+                {/* the discount as a % or a ₹ amount (owner, 15 Dec 2026); a div, not a label: a label would pass its clicks to the first button */}
+                <div className={s.field}>
+                  <span id="q-disc-label">Discount</span>
+                  <div className={s.discRow}>
+                    <div className={s.discSeg} role="group" aria-label="Discount as">
+                      <button type="button" aria-pressed={!discIsAmount} onClick={() => discountAs('pct')} disabled={!editable}>%</button>
+                      <button type="button" aria-pressed={discIsAmount} onClick={() => discountAs('amount')} disabled={!editable}>₹</button>
+                    </div>
+                    {discIsAmount
+                      ? <input id="q-disc" aria-labelledby="q-disc-label" className={`${s.input} ${s.money}`} type="number" min={0} step={1} value={h.discount_amount ?? 0} onChange={e => updH('discount_amount', Math.max(0, Math.round(Number(e.target.value) || 0)))} disabled={!editable} />
+                      : <input id="q-disc" aria-labelledby="q-disc-label" className={`${s.input} ${s.money}`} type="number" min={0} max={100} step={0.5} value={h.discount_pct} onChange={e => updH('discount_pct', Math.max(0, Math.min(100, Number(e.target.value) || 0)))} disabled={!editable} />}
+                  </div>
+                  {totals.discount > 0 && <span className={`${s.small} ${s.muted}`}>{discIsAmount ? `= ${discountShare(totals)}% of the products` : `= ${formatINR(totals.discount)} off`}</span>}
+                </div>
                 <label className={s.field}><span>Fabric (₹)</span><input id="q-fabric" className={`${s.input} ${s.money}`} type="number" min={0} value={costSums.any ? costSums.fabric : (h.fabric_amount || '')} placeholder="0" onChange={e => updH('fabric_amount', Math.max(0, Math.round(Number(e.target.value) || 0)))} disabled={!editable || costSums.any} />{costSums.any && <span className={`${s.small} ${s.muted}`}>From the costing page</span>}</label>
                 <label className={s.field}><span>Packing (₹)</span><input id="q-packing" className={`${s.input} ${s.money}`} type="number" min={0} value={costSums.any ? costSums.packing : (h.packing_amount || '')} placeholder="0" onChange={e => updH('packing_amount', Math.max(0, Math.round(Number(e.target.value) || 0)))} disabled={!editable || costSums.any} />{costSums.any && <span className={`${s.small} ${s.muted}`}>From the costing page</span>}</label>
                 <label className={s.field}><span>Transport</span><input id="q-transport" className={s.input} value={h.transport_note} placeholder="As per actual" onChange={e => updH('transport_note', e.target.value)} disabled={!editable} /></label>
@@ -637,7 +657,7 @@ export default function BuilderScreen() {
             <div className={s.sumBox}>
               <table className={s.sum}><tbody>
                 <tr><td>Products</td><td>{formatINR(totals.subtotal)}</td></tr>
-                {totals.discount > 0 && <tr><td>Discount {h.discount_pct}%</td><td>− {formatINR(totals.discount)}</td></tr>}
+                {totals.discount > 0 && <tr><td>{discIsAmount ? `Discount (${discountShare(totals)}%)` : `Discount ${h.discount_pct}%`}</td><td>− {formatINR(totals.discount)}</td></tr>}
                 {/* the products after the discount, before fabric and packing (owner, 15 Dec 2026); with no discount it would repeat Products */}
                 {totals.discount > 0 && <tr className={`${s.hr} ${s.strong}`}><td>Sub total</td><td>{formatINR(totals.subtotal - totals.discount)}</td></tr>}
                 {(money ?? h).fabric_amount > 0 && <tr><td>Fabric</td><td>{formatINR((money ?? h).fabric_amount)}</td></tr>}

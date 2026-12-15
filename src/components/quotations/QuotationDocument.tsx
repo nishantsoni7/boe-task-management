@@ -49,6 +49,8 @@ export type DocData = {
   salesperson_title?: string | null
   gst_mode: GstMode
   discount_pct: number
+  /** A ₹ discount (20271022000000); set = it replaces the % and the line reads just "Discount". */
+  discount_amount?: number | null
   fabric_amount: number
   packing_amount: number
   transport_note: string | null
@@ -330,7 +332,7 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
               {prices ? <><table className={`${d.tbl} ${d.sum}`}><tbody>
                 {/* with a discount: Products total, Discount, then Sub total, the products after it (owner, 15 Dec 2026) */}
                 <tr className={d.subr}><td colSpan={3}>{t.discount > 0 ? 'Products total' : 'Subtotal'}</td><td className={d.r}>{formatINR(t.subtotal)}</td></tr>
-                {t.discount > 0 && <tr className={d.subr}><td colSpan={3}>{doc.discount_pct > 0 ? <>Discount {doc.discount_pct}%</> : 'Discount'}</td><td className={d.r}>− {formatINR(t.discount)}</td></tr>}
+                {t.discount > 0 && <tr className={d.subr}><td colSpan={3}>{doc.discount_amount == null && doc.discount_pct > 0 ? <>Discount {doc.discount_pct}%</> : 'Discount'}</td><td className={d.r}>− {formatINR(t.discount)}</td></tr>}
                 {t.discount > 0 && <tr className={`${d.subr} ${d.subTotal}`}><td colSpan={3}>Sub total</td><td className={d.r}>{formatINR(Math.round((t.subtotal - t.discount) * 100) / 100)}</td></tr>}
                 {doc.fabric_amount > 0 && <tr className={d.subr}><td colSpan={3}>Fabric{worked}</td><td className={d.r}>{formatINR(doc.fabric_amount)}</td></tr>}
                 {doc.packing_amount > 0 && <tr className={d.subr}><td colSpan={3}>Packing{worked}</td><td className={d.r}>{formatINR(doc.packing_amount)}</td></tr>}

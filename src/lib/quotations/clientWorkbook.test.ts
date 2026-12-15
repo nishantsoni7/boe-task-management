@@ -285,3 +285,26 @@ describe('the print page choices, in the Excel too (owner, 10 Dec 2026)', () => 
     assert.ok(noteRow > 0 && noteRow < subRow)
   })
 })
+
+describe('the client Excel: a ₹ discount (20271022000000)', () => {
+  const lines = [line(), line({ key: 'm', name: 'Mirror', qty_mode: 'fixed', qty: 2, unit_price: 5000 })]
+  test('the discount is a typed amount (no % cell), and the taxable value still subtracts it', async () => {
+    const m = money({ discount_pct: 5, discount_amount: 40000, fabric_amount: 120000 })
+    const t = computeTotals(m, [area()], lines)
+    const { ws } = await make({ money: m, areas: [area()], lines })
+    assert.equal(totalOf(ws, 'Less: Discount'), 40000)
+    assert.equal(num(totalOf(ws, 'Products total')), t.subtotal)
+    assert.equal(num(totalOf(ws, 'Sub total')), t.subtotal - 40000, 'Sub total after a ₹ discount too')
+    assert.equal(num(totalOf(ws, 'Taxable value')), t.taxable)
+    let row: ExcelJS.Row | undefined
+    ws.eachRow(r => { if (text(r.getCell(4).value) === 'Less: Discount') row = r })
+    assert.notEqual(row!.getCell(7).value, 5, 'no % cell for a ₹ discount')
+    assert.match((totalOf(ws, 'Taxable value') as { formula: string }).formula, new RegExp(`-H${row!.number}`))
+  })
+  test('a ₹ discount of 0 prints no discount line', async () => {
+    const { ws } = await make({ money: money({ discount_pct: 5, discount_amount: 0 }), areas: [area()], lines })
+    assert.equal(totalOf(ws, 'Less: Discount'), undefined)
+    assert.equal(totalOf(ws, 'Sub total'), undefined)
+    assert.ok(totalOf(ws, 'Subtotal') !== undefined, 'no discount: the first line stays Subtotal')
+  })
+})

@@ -19,7 +19,8 @@ const box = SCREEN.slice(SCREEN.indexOf('<table className={s.sum}>'), SCREEN.ind
 describe('the builder totals: Sub total after the discount', () => {
   test('comes after the discount and before fabric, packing and Before GST', () => {
     const at = (t: string) => { const i = box.indexOf(t); assert.ok(i >= 0, `${t} is in the totals box`); return i }
-    assert.ok(at('<td>Products</td>') < at('<td>Discount ') && at('<td>Discount ') < at('<td>Sub total</td>'))
+    // the Discount label reads "Discount 11.2%" or, for a ₹ discount, "Discount (11.6%)" (20271022000000)
+    assert.ok(at('<td>Products</td>') < at('<td>{discIsAmount ? `Discount') && at('<td>{discIsAmount ? `Discount') < at('<td>Sub total</td>'))
     assert.ok(at('<td>Sub total</td>') < at('<td>Fabric</td>') && at('<td>Fabric</td>') < at('<td>Packing</td>') && at('<td>Packing</td>') < at('<td>Before GST</td>'))
   })
 

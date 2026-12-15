@@ -2137,4 +2137,60 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   ok('each row of the list carries its lead')
 }
 
+// ── 20271022000000: the discount as a ₹ amount (owner, 15 Dec 2026: "Either percentage or number") ──
+{
+  const L1 = '00000000-0000-0000-0000-0000000001a1'
+  const file = '20271022000000_quotation_discount_amount.sql'
+  const lines = [{ name: 'D1 Bed', qty_fixed: 10, unit_price: 100000, tax_rate: 18 }] // ₹10,00,000 of products
+  const header = (over = {}) => ({ client_name: 'Discount Hotel', valid_days: 7, gst_mode: 'igst', packing_amount: 20000, ...over })
+  const id = await rpc(U.sales, 'quotation_start', L1, {})
+  await rpc(U.sales, 'quotation_save', id, { header: header({ discount_pct: 4 }), areas: [], lines })
+  const sq = async (sql, args = [id]) => (await db.query(sql, args)).rows[0].v
+  const print = await sq('select public.quotation_price_fingerprint($1) as v')
+  const docBefore = JSON.stringify(await sq('select public.quotation_client_doc($1) as v'))
+  await db.exec(mig(file))
+  await db.exec(mig(file))
+  assert.equal(await sq('select public.quotation_price_fingerprint($1) as v'), print, 'no amount: the fingerprint is unchanged')
+  assert.equal(JSON.stringify(await sq('select public.quotation_client_doc($1) as v')), docBefore, 'no amount: the client copy is unchanged')
+  assert.equal(await sq('select discount_amount as v from public.quotations where id = $1'), null)
+  assert.equal(Number(await sq('select public.quotation_value_before_gst($1) as v')), 1000000 - 40000 + 20000)
+  ok('the migration applies, and applies again; a quotation without an amount keeps its value, fingerprint and client copy')
+
+  const stamp = async () => (await rpc(U.sales, 'quotation_get', id)).quotation.updated_at
+  const r = await rpc(U.sales, 'quotation_save', id, { expected_updated_at: await stamp(), header: header({ discount_pct: 7.5, discount_amount: 75000 }), areas: [], lines })
+  assert.equal(Number(r.value_before_gst), 1000000 - 75000 + 20000)
+  assert.equal(Number((await rpc(U.sales, 'quotation_get', id)).quotation.discount_amount), 75000)
+  assert.equal(Number((await sq('select public.quotation_client_doc($1) as v')).discount_amount), 75000)
+  assert.notEqual(await sq('select public.quotation_price_fingerprint($1) as v'), print, 'an amount changes the fingerprint')
+  ok('a save stores the amount; the value, quotation_get and the client copy use it')
+
+  await rpc(U.sales, 'quotation_save', id, { expected_updated_at: await stamp(), header: header({ discount_pct: 1, discount_amount: 5000000 }), areas: [], lines })
+  assert.equal(Number(await sq('select public.quotation_value_before_gst($1) as v')), 20000, 'never more than the products')
+  await rpc(U.sales, 'quotation_save', id, { expected_updated_at: await stamp(), header: header({ discount_pct: 2, discount_amount: 75000 }), areas: [], lines })
+  await rpc(U.sales, 'quotation_save', id, { expected_updated_at: await stamp(), header: header({ discount_pct: 3 }), areas: [], lines })
+  assert.equal(await sq('select discount_amount as v from public.quotations where id = $1'), 75000, 'a document without the key (an older tab) keeps the amount')
+  await rpc(U.sales, 'quotation_save', id, { expected_updated_at: await stamp(), header: header({ discount_pct: 3, discount_amount: null }), areas: [], lines })
+  assert.equal(await sq('select discount_amount as v from public.quotations where id = $1'), null, 'null goes back to the %')
+  assert.equal(Number(await sq('select public.quotation_value_before_gst($1) as v')), 1000000 - 30000 + 20000)
+  await fails(U.sales, 'select public.quotation_save($1::uuid, $2::jsonb)', [id, { header: header({ discount_amount: -1 }), areas: [], lines }], /QUOTATION_INVALID/)
+  await fails(U.sales, 'select public.quotation_save($1::uuid, $2::jsonb)', [id, { header: header({ discount_amount: 'ten' }), areas: [], lines }], /QUOTATION_INVALID/)
+  ok('capped at the products; an older tab keeps it; null clears it; a negative or non-number amount is refused')
+
+  await rpc(U.admin, 'quotation_price_settings_set', 5, null)
+  const check = async () => sq('select public.quotation_price_check($1) as v')
+  await rpc(U.sales, 'quotation_save', id, { expected_updated_at: await stamp(), header: header({ discount_pct: 1, discount_amount: 80000 }), areas: [], lines })
+  const c = await check()
+  assert.equal(c.needed, true, 'a ₹80,000 discount on ₹10,00,000 is 8%, over the 5% limit, whatever % the browser sent')
+  assert.deepEqual([Number(c.reasons[0].pct), Number(c.reasons[0].limit)], [8, 5])
+  await rpc(U.sales, 'quotation_save', id, { expected_updated_at: await stamp(), header: header({ discount_pct: 1, discount_amount: 40000 }), areas: [], lines })
+  assert.equal((await check()).needed, false, '4% is within the limit')
+  ok('the price check measures a ₹ discount as its share of the products, worked out by the database')
+
+  for (const fn of ['quotation_value_before_gst(uuid)', 'quotation_price_fingerprint(uuid)', 'quotation_price_check(uuid)', 'quotation_client_doc(uuid)']) {
+    await fails(U.sales, `select public.${fn.replace('(uuid)', '')}($1::uuid)`, [id], /permission denied/)
+  }
+  await fails(null, 'select public.quotation_save($1::uuid, $2::jsonb)', [id, { header: header(), areas: [], lines }], /permission denied/, 'anon')
+  ok('the restated functions stay closed as before')
+}
+
 console.log(`all ${checks} checks passed`)
