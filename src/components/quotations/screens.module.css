@@ -6,8 +6,15 @@
 .btn:hover { background: var(--boe-surface-hover); }
 .msg { max-width: 560px; margin: 12vh auto 0; background: var(--boe-surface); border: 1px solid var(--boe-border); border-radius: var(--boe-radius-panel); padding: 24px; text-align: center; color: var(--boe-text); }
 .msg h1 { font: 700 20px var(--boe-font-heading); margin: 0 0 8px; }
-/* the print page's choices for this download (10 Dec 2026) */
-.bar.printOpts { gap: 10px 18px; padding: 12px 14px; background: var(--boe-surface); border: 1px solid var(--boe-border); border-radius: var(--boe-radius-panel); box-sizing: border-box; font: 500 13.5px var(--boe-font-body); color: var(--boe-text); }
+/* the print page's top (owner, 15 Dec 2026): one panel, the choices for this download (10 Dec 2026) on the left, every download on the right */
+.printPanel { max-width: 860px; margin: 0 auto 12px; display: grid; grid-template-columns: minmax(0, 1fr) 270px; background: var(--boe-surface); border: 1px solid var(--boe-border); border-radius: var(--boe-radius-panel); box-sizing: border-box; }
+.printOpts { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 10px 18px; padding: 14px 16px; min-width: 0; font: 500 13.5px var(--boe-font-body); color: var(--boe-text); }
+.panelHead { flex: 1 1 100%; margin: 0; font: 600 12px var(--boe-font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--boe-text-muted); }
+.printDownloads { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-left: 1px solid var(--boe-border); background: var(--boe-surface-quiet); border-radius: 0 var(--boe-radius-panel) var(--boe-radius-panel) 0; }
+.printDownloads .btn { min-height: 42px; }
+.btn.btnPrimary { background: var(--boe-brand); border-color: var(--boe-brand); color: var(--boe-text-on-brand); }
+.btn.btnPrimary:hover { background: var(--boe-brand-hover); }
+.btn:disabled { opacity: .55; cursor: default; }
 .printOpts label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
 .printOpts input[type='checkbox'] { width: 17px; height: 17px; }
 .printOpts .printNote { flex: 1 1 100%; flex-direction: column; align-items: stretch; gap: 4px; font-size: 12.5px; color: var(--boe-text-muted); cursor: default; }
@@ -16,5 +23,5 @@
 .privacy { max-width: 860px; margin: 12px auto 0; font-size: 12px; color: var(--boe-text-muted); text-align: center; }
 
 @media (max-width: 767px) { .page { padding: 10px 0 24px; } .bar { padding: 0 12px; } .barHint { display: none; } .btn { min-height: 44px; } }
-@media (max-width: 767px) { .bar.printOpts { margin: 0 12px 12px; padding: 12px; } .printOpts label { min-height: 44px; } }
-@media print { .page { padding: 0; background: #fff; } .bar, .privacy { display: none; } }
+@media (max-width: 767px) { .printPanel { margin: 0 12px 12px; grid-template-columns: minmax(0, 1fr); } .printOpts, .printDownloads { padding: 12px; } .printDownloads { border-left: 0; border-top: 1px solid var(--boe-border); border-radius: 0 0 var(--boe-radius-panel) var(--boe-radius-panel); } .printOpts label { min-height: 44px; } }
+@media print { .page { padding: 0; background: #fff; } .bar, .printPanel, .privacy { display: none; } }

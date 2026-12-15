@@ -45,16 +45,25 @@ export async function savePdf(fileName: string, sheet = false) {
   window.print()
 }
 
-/** `lines`: a quotation with fabric and packing prices, or with choices, has a second PDF and so a second button. */
-function Bar({ back, fileName, lines }: { back?: React.ReactNode; fileName: string; lines: readonly QuoteLine[] }) {
+const PRINT_HINT = 'In the print window: Save as PDF, Margins None, Headers and footers off'
+
+/** `lines`: a quotation with fabric and packing prices, or with choices, has a second PDF and so a second button.
+ *  `first`: the quotation PDF drawn as the main button (the print page's download column). */
+function PdfButtons({ fileName, lines, first }: { fileName: string; lines: readonly QuoteLine[]; first?: string }) {
   const second = hasSheet(lines) ? sheetName(lines) : ''
+  return <>
+    <button className={first ? `${p.btn} ${first}` : p.btn} onClick={() => void savePdf(fileName)}><Download size={15} aria-hidden /> {second ? 'Download quotation PDF' : 'Download PDF'}</button>
+    {second ? <button className={p.btn} onClick={() => void savePdf(`${fileName} ${second}`, true)}><Download size={15} aria-hidden /> Download {second} PDF</button> : null}
+  </>
+}
+
+/** The client link's bar: the downloads on one row. */
+function Bar({ fileName, lines }: { fileName: string; lines: readonly QuoteLine[] }) {
   return (
     <div className={p.bar}>
-      {back}
       <span style={{ flex: 1 }} />
-      <span className={p.barHint}>In the print window: Save as PDF, Margins None, Headers and footers off</span>
-      <button className={p.btn} onClick={() => void savePdf(fileName)}><Download size={15} aria-hidden /> {second ? 'Download quotation PDF' : 'Download PDF'}</button>
-      {second ? <button className={p.btn} onClick={() => void savePdf(`${fileName} ${second}`, true)}><Download size={15} aria-hidden /> Download {second} PDF</button> : null}
+      <span className={p.barHint}>{PRINT_HINT}</span>
+      <PdfButtons fileName={fileName} lines={lines} />
     </div>
   )
 }
@@ -64,7 +73,8 @@ export function PrintScreen() {
   const { supabase, profile, loading, accessLoaded } = useQuotations()
   const [details, setDetails] = useState(false)
   const [prices, setPrices] = useState(true)
-  const [withGst, setWithGst] = useState(true)
+  // GST starts off on every visit; the salesperson ticks it when the client wants it (owner, 15 Dec 2026)
+  const [withGst, setWithGst] = useState(false)
   // the note as typed here; null = the quotation's saved note (20271006000000)
   const [noteDraft, setNoteDraft] = useState<string | null>(null)
   const [noteBusy, setNoteBusy] = useState(false)
@@ -132,16 +142,18 @@ export function PrintScreen() {
   }
   return (
     <div className={p.page}>
-      {/* the second PDF carries prices per piece, so it goes with the prices */}
-      <Bar lines={prices ? x.lines : []} fileName={prices ? fileName : `${fileName} without prices`} back={<>
+      <div className={p.bar}>
         <Link className={p.btn} href={`/quotations/${id}`}><ArrowLeft size={15} aria-hidden /> Back to the quotation</Link>
         {mine && <button className={p.btn} onClick={() => setDetails(true)}><UserRound size={15} aria-hidden /> My details</button>}
-      </>} />
+      </div>
       {mine && !x.owner_card_saved && <div className={p.bar}><div style={{ flex: 1 }}><MyDetailsReminder supabase={supabase} /></div></div>}
       {details && <MyDetailsDialog supabase={supabase} onClose={() => setDetails(false)} />}
+      {/* owner, 15 Dec 2026: one panel, what the client sees on the left and every download on the right */}
+      <div className={p.printPanel}>
       {/* owner, 10 Dec 2026: a copy without prices for the client's architect and totals before GST (this download only), and the ex-factory note,
           which is saved with the quotation and reaches the client link with the next version sent (20271006000000) */}
-      <div className={`${p.bar} ${p.printOpts}`} role="group" aria-label="What this download shows">
+      <div className={p.printOpts} role="group" aria-label="What this download shows">
+        <h2 className={p.panelHead}>What the client sees</h2>
         <label><input type="checkbox" checked={prices} onChange={e => setPrices(e.target.checked)} /> Show prices</label>
         <label><input type="checkbox" checked={withGst} disabled={!prices} onChange={e => setWithGst(e.target.checked)} /> Add GST to the total</label>
         <label className={p.printNote}>Note above the totals (clear it to leave it off)
@@ -152,9 +164,15 @@ export function PrintScreen() {
           {priceNote !== PRICE_NOTE_DEFAULT ? <button className={p.btn} onClick={() => { setNoteDraft(PRICE_NOTE_DEFAULT); setNoteMsg('') }}>Standard note</button> : null}
         </> : null}
         {noteMsg ? <span className={p.barHint} role="status">{noteMsg}</span> : null}
+      </div>
+      <div className={p.printDownloads} role="group" aria-label="Download">
+        {/* the second PDF carries prices per piece, so it goes with the prices */}
+        <PdfButtons first={p.btnPrimary} lines={prices ? x.lines : []} fileName={prices ? fileName : `${fileName} without prices`} />
         {/* the Excel with the same choices (owner, 10 Dec 2026); the builder's own Download Excel stays the full quotation */}
         <button className={p.btn} disabled={excelBusy} onClick={() => void downloadExcel()}><Download size={15} aria-hidden /> {excelBusy ? 'Preparing Excel…' : 'Download Excel'}</button>
         {excelMsg ? <span className={p.barHint} role="status">{excelMsg}</span> : null}
+        <span className={p.barHint}>{PRINT_HINT}</span>
+      </div>
       </div>
       <QuotationDocument payment={pq.data} pictureUrl={pictureUrl} doc={doc} options={{ prices, withGst, priceNote }} />
       {prices ? <CostingDocument pictureUrl={pictureUrl} doc={doc} /> : null}
