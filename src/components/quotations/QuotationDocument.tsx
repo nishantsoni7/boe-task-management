@@ -156,7 +156,7 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
   const type = toProjectType(doc.project_type)
   const rooms = roomsOf(doc.areas)
   const groups = groupsOf(doc.areas, doc.lines)
-  const sumRows = 1 + (t.discount > 0 ? 1 : 0) + (doc.fabric_amount > 0 ? 1 : 0) + (doc.packing_amount > 0 ? 1 : 0) + (transport > 0 ? 1 : 0) + (t.discount > 0 || doc.fabric_amount > 0 || doc.packing_amount > 0 || transport > 0 ? 1 : 0) + t.gst.length * (doc.gst_mode === 'cgst_sgst' ? 2 : 1)
+  const sumRows = 1 + (t.discount > 0 ? 2 : 0) + (doc.fabric_amount > 0 ? 1 : 0) + (doc.packing_amount > 0 ? 1 : 0) + (transport > 0 ? 1 : 0) + (t.discount > 0 || doc.fabric_amount > 0 || doc.packing_amount > 0 || transport > 0 ? 1 : 0) + t.gst.length * (doc.gst_mode === 'cgst_sgst' ? 2 : 1)
   // the notes (what is included and what is not) print right under the total, where the client reads the price
   const hasNotes = !!(doc.notes || doc.transport_note)
   const priceNoteUnits = priceNote ? 3 + 2.9 * noteLinesOf(priceNote, null) : 0
@@ -330,8 +330,10 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
             <>
               {priceNote ? <p className={d.priceNote}>{priceNote}</p> : null}
               {prices ? <><table className={`${d.tbl} ${d.sum}`}><tbody>
-                <tr className={d.subr}><td colSpan={3}>Subtotal</td><td className={d.r}>{formatINR(t.subtotal)}</td></tr>
+                {/* with a discount: Products total, Discount, then Sub total, the products after it (owner, 15 Dec 2026) */}
+                <tr className={d.subr}><td colSpan={3}>{t.discount > 0 ? 'Products total' : 'Subtotal'}</td><td className={d.r}>{formatINR(t.subtotal)}</td></tr>
                 {t.discount > 0 && <tr className={d.subr}><td colSpan={3}>{doc.discount_amount == null && doc.discount_pct > 0 ? <>Discount {doc.discount_pct}%</> : 'Discount'}</td><td className={d.r}>− {formatINR(t.discount)}</td></tr>}
+                {t.discount > 0 && <tr className={`${d.subr} ${d.subTotal}`}><td colSpan={3}>Sub total</td><td className={d.r}>{formatINR(Math.round((t.subtotal - t.discount) * 100) / 100)}</td></tr>}
                 {doc.fabric_amount > 0 && <tr className={d.subr}><td colSpan={3}>Fabric{worked}</td><td className={d.r}>{formatINR(doc.fabric_amount)}</td></tr>}
                 {doc.packing_amount > 0 && <tr className={d.subr}><td colSpan={3}>Packing{worked}</td><td className={d.r}>{formatINR(doc.packing_amount)}</td></tr>}
                 {transport > 0 && <tr className={d.subr}><td colSpan={3}>Transport</td><td className={d.r}>{formatINR(transport)}</td></tr>}

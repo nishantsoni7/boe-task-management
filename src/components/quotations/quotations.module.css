@@ -269,6 +269,7 @@ textarea.t3 { min-height: 86px; }
 .sum td { padding: 5px 0; vertical-align: top; }
 .sum td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .sum tr.hr td { border-top: 1px solid var(--boe-border); padding-top: 8px; }
+.sum tr.strong td { font-weight: 700; }
 /* Discount: a % | ₹ switch beside the box, the same 36 px tall */
 .discRow { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .discSeg { display: flex; flex: none; gap: 2px; padding: 2px; background: var(--boe-surface-sunken); border-radius: var(--boe-radius-control); }

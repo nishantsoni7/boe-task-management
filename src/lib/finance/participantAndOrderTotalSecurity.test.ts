@@ -1543,6 +1543,9 @@ describe('the applied migrations are frozen', () => {
       '20271019000000_fabric_library.sql',
       // Fabric Library: Indoor / Outdoor / Both per catalog (one column, fabric_save_catalog restated). APPLIED 15 Dec 2026 10:42 IST after a verified backup.
       '20271020000000_fabric_indoor_outdoor.sql',
+      // Add payment: find the client's money already in the bank (find_bank_money, claim_bank_money; two payment guards
+      // let ONE change through, verified -> waiting inside the claim). APPLIED 15 Dec 2026 15:31 IST.
+      '20271021000000_add_payment_find_bank_money.sql',
       // Quotations: the discount as a ₹ amount (one column; quotation_save, quotation_value_before_gst, quotation_price_fingerprint,
       // quotation_price_check and quotation_client_doc restated). NOT YET APPLIED: take a backup, then apply before the merge.
       '20271022000000_quotation_discount_amount.sql',
@@ -2253,6 +2256,9 @@ describe('the applied migrations are frozen', () => {
       '20271019000000_fabric_library.sql',
       // Fabric Library: Indoor / Outdoor / Both per catalog (one column, fabric_save_catalog restated). APPLIED 15 Dec 2026 10:42 IST after a verified backup.
       '20271020000000_fabric_indoor_outdoor.sql',
+      // Add payment: find the client's money already in the bank (find_bank_money, claim_bank_money; two payment guards
+      // let ONE change through, verified -> waiting inside the claim). APPLIED 15 Dec 2026 15:31 IST.
+      '20271021000000_add_payment_find_bank_money.sql',
       // Quotations: the discount as a ₹ amount (one column; quotation_save, quotation_value_before_gst, quotation_price_fingerprint,
       // quotation_price_check and quotation_client_doc restated). NOT YET APPLIED: take a backup, then apply before the merge.
       '20271022000000_quotation_discount_amount.sql',

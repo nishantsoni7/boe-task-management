@@ -175,6 +175,7 @@
 .grp td { padding-top: calc(2 * var(--u)); font-family: var(--f-disp); font-size: calc(1.9 * var(--u)); color: var(--ink); border-bottom: calc(.12 * var(--u)) solid var(--rule); }
 .sum { margin-top: calc(1.6 * var(--u)); }
 .subr td { border-bottom: 0; padding: calc(.6 * var(--u)) 0; color: var(--muted); }
+.subTotal td { color: inherit; font-weight: 600; }
 .tot td { border-top: calc(.2 * var(--u)) solid var(--ink); border-bottom: 0; padding-top: calc(1.6 * var(--u)); font-family: var(--f-disp); font-size: var(--fs-total); color: var(--ink); }
 .words { font-size: calc(1.25 * var(--u)); letter-spacing: .06em; color: var(--muted); margin: calc(1.2 * var(--u)) 0 0; text-align: right; }
 .notesBox { margin-top: calc(3 * var(--u)); padding: calc(2 * var(--u)) calc(2.4 * var(--u)); background: var(--paper2); }
