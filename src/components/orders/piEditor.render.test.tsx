@@ -101,6 +101,16 @@ describe('what the editor promises', () => {
     assert.ok(!editor.includes("rpc('propose_order_pi_edit_revision'"))
     assert.ok(!editor.includes("rpc('replace_order_submission_parse'"))
   })
+  test('a PI under review asks for its reason before Save, and Review changes wakes the connection (2026-12-15)', () => {
+    const editor = readFileSync('src/components/orders/PiEditor.tsx', 'utf8').replace(/\r/g, '')
+    // The database's rule (20261003000000): past draft / needs_changes, replacing the PI needs a reason.
+    assert.ok(editor.includes("const underReview = mode === 'apply' && !!current && !['draft', 'needs_changes'].includes(String(current.submission.status))"))
+    assert.ok(editor.includes("const reasonRequired = mode === 'propose' || underReview"))
+    assert.ok(editor.includes('const canSubmit = canReview && !reasonMissing'))
+    assert.match(editor, /disabled=\{!canReview\}\s+onClick=\{\(\) => \{\s+setReviewing\(true\)\s+[\s\S]*?fetch\('\/manifest\.json', \{ method: 'HEAD', cache: 'no-store' \}\)\.catch/)
+    assert.match(editor, /disabled=\{!canSubmit\} onClick=\{\(\) => void submit\(\)\}/)
+    assert.ok(editor.includes("reviewing && reasonMissing ? 'Say why the PI is changing, in Reason, to save it'"))
+  })
   test('the draft page draws one Edit PI, and no per-field edit doors', () => {
     const page = readFileSync('src/app/orders/drafts/[submissionId]/page.tsx', 'utf8')
     assert.ok(page.includes('canEditDetails={false}'))

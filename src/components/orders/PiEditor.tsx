@@ -447,9 +447,14 @@ export function PiEditor({
     router.push(href)
   }
 
-  const reasonRequired = mode === 'propose'
+  // The database asks for a reason once the PI has left draft (20261003000000): ask before sending, not after.
+  const underReview = mode === 'apply' && !!current && !['draft', 'needs_changes'].includes(String(current.submission.status))
+  const reasonRequired = mode === 'propose' || underReview
   const changed = diff ? editChangesSomething(diff) : false
-  const canSubmit = !!state && problems.length === 0 && changed && (!reasonRequired || reason.trim() !== '') && busy === null
+  // The Reason box sits in the review, so the review opens without it; only the send waits for it.
+  const canReview = !!state && problems.length === 0 && changed && busy === null
+  const reasonMissing = reasonRequired && reason.trim() === ''
+  const canSubmit = canReview && !reasonMissing
 
   // ── One-line summaries, so each section says what it holds before it is read ──
   const live = state?.items.filter(i => !i.removed) ?? []
@@ -799,6 +804,7 @@ export function PiEditor({
               ? <span className="pi-edit-bar-failure">{failure}</span>
               : busy === 'photo' ? 'Uploading photo…'
               : problems.length > 0 ? `To review: ${problems[0].message}`
+              : reviewing && reasonMissing ? 'Say why the PI is changing, in Reason, to save it'
               : dirty ? 'Unsaved changes'
               : savedAt ? `Saved ${savedAt}`
               : changed ? 'Changes ready to review' : 'No changes'}
@@ -810,8 +816,14 @@ export function PiEditor({
             </button>
           )}
           {!reviewing ? (
-            <button type="button" className="boe-btn boe-btn-primary" disabled={!canSubmit}
-              onClick={() => { setReviewing(true); document.getElementById('pi-edit-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
+            <button type="button" className="boe-btn boe-btn-primary" disabled={!canReview}
+              onClick={() => {
+                setReviewing(true)
+                // Wakes the connection while the person reads the review: a connection that went dead while the
+                // form was filled costs Chrome ~10 s to give up on (measured 2026-12-15), better here than on Save.
+                void fetch('/manifest.json', { method: 'HEAD', cache: 'no-store' }).catch(() => {})
+                document.getElementById('pi-edit-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }}>
               Review changes
             </button>
           ) : (
