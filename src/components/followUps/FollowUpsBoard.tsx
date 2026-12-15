@@ -161,8 +161,20 @@ export function FollowUpsBoard() {
     setSheet(null)
     setTab('open')
     let personId = row.boxId
-    if (!personId && !await run(async () => { personId = await ensurePerson(choiceOf(row)) })) return
-    setFocus(personId!)
+    if (!personId) {
+      // No full reload here: it waits on /api/tasks/people and cost 7-8 s (15 Dec). The new box goes straight in.
+      try {
+        const id = personId = await ensurePerson(choiceOf(row))
+        queryClient.setQueryData<FollowUpBook>(KEY, book => book && (book.people.some(p => p.id === id) ? book : {
+          ...book, people: [...book.people, { id, user_id: row.userId ?? null, name: row.name.trim() }],
+        }))
+      } catch {
+        setToast({ text: 'That did not save. Check your connection and try again.' })
+        await reload()
+        return
+      }
+    }
+    setFocus(personId)
   }
 
   /** The point shows at once; the line stays ready for the next one. */
