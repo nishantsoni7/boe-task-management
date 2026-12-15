@@ -1,7 +1,7 @@
 'use client'
 
 // Quotations › Requests (owner, 20 Nov 2026): the quotations sent to a senior, inside the Quotations module. A salesperson sees the ones they
-// sent and how long each has waited; Nitish sees the ones sent to him; the owner sees all. "Waiting" and "Completed" are separate tabs. A row
+// sent and how long each has waited; a senior (Nitish, the owner) starts on "Sent to me" and can switch to "Everyone" (15 Dec 2026). "Waiting" and "Completed" are separate tabs. A row
 // opens the quotation itself: the senior prices it there and sends it back. Requests made before 20 Nov were Tasks: they stay readable under
 // "Earlier requests" (read-only history, opened in Tasks); nobody can make a new one there.
 
@@ -23,7 +23,7 @@ import { ASK_LABEL, askKeys, errorText, fetchRequests, type RequestRow } from '@
 import { formatINR } from '@/lib/currency'
 import { formatDateIN } from '@/lib/quotations/math'
 import { istDateOf } from '@/lib/istDate'
-import { requestTabs } from '@/lib/quotations/requestTabs'
+import { isRequestDesk, requestTabs, sentToMe } from '@/lib/quotations/requestTabs'
 import type { Task } from '@/lib/types'
 import s from './quotations.module.css'
 
@@ -41,9 +41,12 @@ export default function RequestsScreen() {
   const [tab, setTab] = useState<Tab>('waiting')
   const [q, setQ] = useState('')
   const [now] = useState(() => Date.now())
+  // A senior starts on "Sent to me"; "Everyone" adds the rest (isRequestDesk, sentToMe).
+  const desk = isRequestDesk(access)
+  const [everyone, setEveryone] = useState(false)
 
   const list = useQuery({ queryKey: askKeys.list, queryFn: () => fetchRequests(supabase), enabled: accessLoaded, staleTime: 20_000 })
-  const rows = useMemo(() => list.data ?? [], [list.data])
+  const rows = useMemo(() => !desk || everyone ? list.data ?? [] : sentToMe(list.data ?? [], userId), [list.data, desk, everyone, userId])
   const needle = q.trim().toLowerCase()
   const match = (r: RequestRow) => !needle || [r.quote_no, r.quote_name, r.client_name, r.project_name, r.from_name, r.to_name, r.note].some(v => (v ?? '').toLowerCase().includes(needle))
   const waiting = useMemo(() => rows.filter(r => r.status === 'pending').filter(match), [rows, needle]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -79,6 +82,12 @@ export default function RequestsScreen() {
               <Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--boe-text-muted)' }} aria-hidden />
               <input className={s.input} style={{ paddingLeft: 32 }} placeholder="Search lead, quotation, person, note" value={q} onChange={e => setQ(e.target.value)} aria-label="Search requests" />
             </label>
+            {desk && tab !== 'earlier' && (
+              <span className={s.seg} role="group" aria-label="Whose requests">
+                <button type="button" aria-pressed={!everyone} onClick={() => setEveryone(false)}>Sent to me</button>
+                <button type="button" aria-pressed={everyone} onClick={() => setEveryone(true)}>Everyone</button>
+              </span>
+            )}
           </div>
 
           {tab !== 'earlier' && (
@@ -88,8 +97,8 @@ export default function RequestsScreen() {
               {list.isSuccess && visible.length === 0 && (
                 <div className={s.empty}>
                   <Inbox size={28} aria-hidden />
-                  <h3>{needle ? 'Nothing matches' : tab === 'waiting' ? 'Nothing is waiting' : 'No completed requests yet'}</h3>
-                  <div>{needle ? 'Change the search.' : tab === 'waiting' ? 'Open a quotation and use “Ask a senior” to send it for prices.' : 'A request moves here once the senior sends the quotation back.'}</div>
+                  <h3>{needle ? 'Nothing matches' : tab === 'waiting' ? (desk && !everyone ? 'Nothing is waiting for you' : 'Nothing is waiting') : 'No completed requests yet'}</h3>
+                  <div>{needle ? 'Change the search.' : desk && !everyone ? 'Choose Everyone to see the requests sent to others.' : tab === 'waiting' ? 'Open a quotation and use “Ask a senior” to send it for prices.' : 'A request moves here once the senior sends the quotation back.'}</div>
                 </div>
               )}
               {visible.length > 0 && (
