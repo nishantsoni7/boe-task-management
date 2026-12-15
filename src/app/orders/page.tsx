@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { useRouter } from 'next/navigation'
-import { Pin, Upload } from 'lucide-react'
+import { Pin } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { OrdersRouteFallback } from '@/components/layout/ModuleRouteFallback'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
@@ -13,7 +13,6 @@ import {
   type OrdersCapabilities,
 } from '@/lib/permissions/orders'
 import {
-  NEW_ORDER_ACTION,
   NO_ORDER_DASHBOARD_COUNTS,
   orderDashboardCards,
   type OrderDashboardCounts,
@@ -93,7 +92,7 @@ export default function OrdersDashboardPage() {
   // (usePermissionContext) and read here from that cache rather than asked again.
   const { profile, role, permissionsByModule } = usePermissionContext()
   // Drives the Upload PI entry point. Empty until the permissions are known, so
-  // it cannot flash for somebody who is not allowed it; /orders/import and
+  // Drives what the dashboard offers (review, approve). Empty until the permissions are known, so
   // the review controls each enforce their own grant server-side, because hiding
   // a control is not access control.
   const ordersCaps = useMemo<OrdersCapabilities>(
@@ -291,26 +290,7 @@ export default function OrdersDashboardPage() {
       onRefresh={reload}
       actions={
         <>
-          {
-            // ── THE ONE WAY A NEW ORDER BEGINS ──
-            //
-            // "Upload PI", not "New Order": what this control does is upload one
-            // document. The Order comes into existence at approval, with a number.
-            //
-            // /orders/import enforces the same `create` grant in its own right,
-            // because hiding a button is not access control.
-            ordersCaps.canCreateOrder ? (
-              // On a phone (owner, 2026-11-05) the filled upload icon, so the header stays one row.
-              <button
-                className="boe-btn boe-btn-primary orders-hdr-iconbtn orders-hdr-primary"
-                onClick={() => router.push(NEW_ORDER_ACTION.href)}
-                title={NEW_ORDER_ACTION.title}
-              >
-                <Upload size={13} strokeWidth={2.2} aria-hidden="true" />
-                <span className="orders-hdr-label">{NEW_ORDER_ACTION.label}</span>
-              </button>
-            ) : null
-          }
+          {/* No Upload PI (owner, 2026-12-15): a new PI starts only from Lead Management (Convert on the lead). */}
           {/* ── FACTORY FOCUS, FOR THE OWNER ── opens the selection form. The database
               refuses anybody else, so this is only a courtesy. */}
           {!personalView && !operationsView && ready?.viewer.canManageFocus && !viewAsUserId ? (

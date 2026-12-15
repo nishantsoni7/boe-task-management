@@ -457,6 +457,25 @@ function withoutUnsavedDraftDiscard(src: string): string {
  * character. Any OTHER drift in them still fails.
  */
 function withoutUploadTimestamp(src: string): string {
+  return withoutNewPiFromLeads(withoutUploadTimestampOnly(src))
+}
+
+/**
+ * NO NEW PI UPLOAD (owner, 2026-12-15): opened without a Change PI target the screen now points to the Lead Board.
+ * Takes out exactly those two pieces; any other drift in the guarded regions still fails.
+ */
+function withoutNewPiFromLeads(src: string): string {
+  const elseBranch = " else {\n        setProfile(me as UserProfile)\n        setAccess('from_leads')\n        return\n      }"
+  assert.ok(src.includes(elseBranch), 'the from-leads branch is where it was left')
+  let out = src.replace(elseBranch, '')
+  const start = out.indexOf("  if (access === 'from_leads') {")
+  const end = out.indexOf('  const limitText', start)
+  assert.ok(start > 0 && end > start, 'the from-leads screen is where it was left')
+  out = out.slice(0, start) + '\n' + out.slice(end)
+  return out
+}
+
+function withoutUploadTimestampOnly(src: string): string {
   const undo: [string, string][] = [
     ['  buildOrderInformationRows,\n', '  buildHeaderRows,\n'],
     ["import { draftDetailHref, draftSavedHref, formatSavedAt } from '@/lib/orders/draftsView'",

@@ -96,7 +96,7 @@ export function paymentChip(
 
 export type DecisionKind =
   | 'pi_review' | 'pi_revision' | 'documents' | 'pi_flagged' | 'change_request'
-  | 'operations_answer' | 'awaiting_review'
+  | 'operations_answer' | 'awaiting_review' | 'pi_returned'
 
 /**
  * THE FOUR CARDS (owner, 2026-11-20). A row sits in exactly one card: the one for who holds the next move
@@ -151,6 +151,36 @@ export function reviewRow(r: ReviewSource, byName: string | null, chip: Chip | n
     value: toNumber(r.subtotal_after_discount),
     chip,
     card: 'new_pis', who: { name: byName, team: 'sales', caption: 'Sales' }, next: 'Review',
+    order: r.draft_reference ?? 'PI draft', round: null,
+  }
+}
+
+/**
+ * A PI Draft the approver sent back to Sales (status needs_changes, "Returned to Sales"), owner 2026-12-15: it used to
+ * leave the dashboard the moment it was returned, so a send-back was forgotten. It waits on Sales until they resubmit
+ * (then it is a New PI to approve again) or delete it. `returned_at` is the newest needs_changes activity row.
+ */
+export type ReturnedSource = {
+  id: string
+  client_name: string | null
+  bill_to_name: string | null
+  draft_reference: string | null
+  review_note: string | null
+  returned_at: string | null
+}
+
+export const RETURNED_PI_LABEL = 'Returned to Sales'
+
+export function returnedRow(r: ReturnedSource, salesperson: string | null): DecisionRow {
+  const note = (r.review_note ?? '').trim()
+  return {
+    key: `ret-${r.id}`, kind: 'pi_returned', kindLabel: RETURNED_PI_LABEL,
+    href: withReturnTo(draftDetailHref(r.id), '/orders'),
+    client: r.client_name || r.bill_to_name || 'Unnamed client',
+    ref: r.draft_reference ?? 'PI draft',
+    by: salesperson, sinceIso: r.returned_at, waitSeconds: 0, value: null,
+    chip: { tone: 'warn', label: RETURNED_PI_LABEL, sub: note ? `${RETURNED_PI_LABEL}: “${commentLine(note)}”` : RETURNED_PI_LABEL },
+    card: 'waiting', who: { name: salesperson, team: 'sales', caption: 'Sales' }, next: 'Open',
     order: r.draft_reference ?? 'PI draft', round: null,
   }
 }

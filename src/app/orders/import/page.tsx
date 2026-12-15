@@ -113,7 +113,7 @@ import {
   type SaveSuccess,
 } from '@/lib/orders/saveDraftFlow'
 import { draftDetailHref, draftSavedHref, formatSavedAt } from '@/lib/orders/draftsView'
-import { CHANGE_PI_PARAM, canReplaceSubmissionPi, readChangePiTarget } from '@/lib/orders/submissionWorkflow'
+import { CHANGE_PI_PARAM, LEAD_BOARD_BUTTON_LABEL, LEAD_BOARD_PATH, NEW_PI_FROM_LEADS_TEXT, NEW_PI_FROM_LEADS_TITLE, canReplaceSubmissionPi, readChangePiTarget } from '@/lib/orders/submissionWorkflow'
 
 // ── Screen state ──────────────────────────────────────────────────────────────
 
@@ -217,7 +217,9 @@ function NewOrderPiImportPageInner() {
   // 'checking' renders the loading screen, never the children — the same
   // discipline ModuleGuard uses, so a person without create authority never
   // sees this screen for a frame before the redirect lands.
-  const [access, setAccess] = useState<'checking' | 'allowed' | 'denied'>('checking')
+  // 'from_leads': a NEW PI asked for here (no Change PI target). Since 2026-12-15 (owner) a new PI starts only from
+  // Lead Management (Convert on the lead); this screen stays for changing the workbook of an existing PI.
+  const [access, setAccess] = useState<'checking' | 'allowed' | 'denied' | 'from_leads'>('checking')
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [stage, setStage] = useState<Stage>({ kind: 'empty' })
   const [dragging, setDragging] = useState(false)
@@ -460,6 +462,10 @@ function NewOrderPiImportPageInner() {
           draftRef.current = { submissionId: record.id, workbookPath: null }
           setReplaceTarget({ kind: 'ready', submissionId: record.id, client: record.client_name })
         }
+      } else {
+        setProfile(me as UserProfile)
+        setAccess('from_leads')
+        return
       }
 
       if (!active) return
@@ -779,6 +785,22 @@ function NewOrderPiImportPageInner() {
     )
   }
 
+  if (access === 'from_leads') {
+    return (
+      <OrdersLayout profile={profile} title="New PI" onSignOut={handleSignOut} showRefresh={false}>
+        <Card>
+          <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: colors.primary }}>{NEW_PI_FROM_LEADS_TITLE}</div>
+            <div style={{ fontSize: '12px', color: colors.secondary, lineHeight: 1.5, maxWidth: '520px' }}>{NEW_PI_FROM_LEADS_TEXT}</div>
+            <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
+              <button className="boe-btn boe-btn-primary" onClick={() => router.push(LEAD_BOARD_PATH)}>{LEAD_BOARD_BUTTON_LABEL}</button>
+              <button className="boe-btn boe-btn-ghost" onClick={() => router.push('/orders/drafts')}>Go to PI Drafts</button>
+            </div>
+          </div>
+        </Card>
+      </OrdersLayout>
+    )
+  }
 
   const limitText = formatByteLimit(PI_MAX_WORKBOOK_BYTES)
 

@@ -189,13 +189,9 @@ describe('Orders controls ask the capability helper', () => {
     assert.deepEqual(deriveOrdersCapabilities(null, []), NO_ORDERS_CAPABILITIES)
   })
 
-  test('the primary new-Order action is Upload PI, and it needs orders.create', () => {
-    const source = read(ORDERS_LIST)
-    assert.ok(source.includes('ordersCaps.canCreateOrder ? ('))
-    assert.ok(source.includes('NEW_ORDER_ACTION.href'))
-    const action = read('src/lib/orders/orderDashboard.ts')
-    assert.ok(action.includes("label: 'Upload PI'"))
-    assert.ok(action.includes("href: UPLOAD_PI_PATH"))
+  test('the Orders list offers no Upload PI: a new PI starts from Lead Management (2026-12-15)', () => {
+    assert.equal(read(ORDERS_LIST).includes('NEW_ORDER_ACTION'), false)
+    assert.equal(read('src/lib/orders/orderDashboard.ts').includes("label: 'Upload PI'"), false)
   })
 })
 

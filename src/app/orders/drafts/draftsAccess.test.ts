@@ -30,7 +30,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { deriveOrdersCapabilities } from '@/lib/permissions/orders'
-import { UPLOAD_PI_BUTTON_LABEL } from '@/lib/orders/submissionWorkflow'
+import { LEAD_BOARD_PATH } from '@/lib/orders/submissionWorkflow'
 import type { EffectivePermission } from '@/lib/permissions/types'
 import { buildCommercialRows, buildHeaderRows, buildImageViewerItems, formatInr } from '@/lib/pi/previewView'
 import {
@@ -209,10 +209,10 @@ describe('reading drafts is module entry, not create authority', () => {
       'module entry is the parent layout’s job, and it already does it')
   })
 
-  test('the New Order entry point is still gated on create', () => {
+  test('the Lead Board pointer is still gated on create (no Upload PI since 2026-12-15)', () => {
     const source = read(LIST_PAGE)
-    assert.ok(source.includes('canCreate ? ('))
-    assert.ok(source.includes("router.push('/orders/import')"))
+    assert.ok(source.includes('canCreate && ('))
+    assert.equal(source.includes("router.push('/orders/import')"), false)
   })
 
   test('authority is never taken from a role literal on either screen', () => {
@@ -1950,54 +1950,21 @@ describe('the draft route', () => {
 
 // ── The way in to the importer ────────────────────────────────────────────────
 
-describe('PI Drafts offers Upload PI', () => {
+describe('PI Drafts offers no Upload PI: a new PI starts from Lead Management (owner, 2026-12-15)', () => {
   const source = read(LIST_PAGE)
 
-  test('the header carries it for a holder of orders.create', () => {
-    assert.ok(source.includes('{canCreate ? ('), 'gated on the create capability (the PI format beside it is not)')
-    assert.ok(source.includes('{UPLOAD_PI_BUTTON_LABEL}'))
-    assert.ok(source.includes('className="boe-btn boe-btn-primary"'), 'the existing primary style')
-  })
-
-  test('the empty state carries it too, because that is where a person starts', () => {
+  test('the header carries no upload, and the empty list points to the Lead Board', () => {
+    assert.equal(source.includes("'/orders/import'"), false)
     const emptyBlock = source.slice(source.indexOf('const emptyState = ('))
       .slice(0, source.slice(source.indexOf('const emptyState = (')).indexOf('const failureState'))
-    assert.ok(emptyBlock.includes('canCreate && ('), 'and it is gated there as well')
-    assert.ok(emptyBlock.includes('{UPLOAD_PI_BUTTON_LABEL}'))
-  })
-
-  test('a view-only user is offered no upload action anywhere', () => {
-    // Both call sites are inside a canCreate gate; neither renders a disabled
-    // control, which would only invite a click that the database refuses.
-    const uses = [...source.matchAll(/\{UPLOAD_PI_BUTTON_LABEL\}/g)]
-    assert.equal(uses.length, 2, 'exactly two: the header and the empty state')
-    const gates = [...source.matchAll(/canCreate(\s*\?\s*\(|\s*&&\s*\()/g)]
-    assert.equal(gates.length, 2, 'each one behind its own gate')
-    assert.ok(!source.includes('disabled={!canCreate}'), 'hidden, not disabled')
-  })
-
-  test('the two never stack on a phone', () => {
-    // The empty state exists only when there are no rows, and the header button
-    // is the one a person with records uses. They are never on screen together,
-    // so a narrow viewport cannot show two identical primary buttons.
-    assert.ok(source.includes('entries && entries.length === 0 ? ('),
-      'the empty state is rendered only for an empty list')
-  })
-
-  test('both go to the importer through one named helper', () => {
-    assert.ok(source.includes("const goToImport = () => router.push('/orders/import')"))
-    const pushes = [...source.matchAll(/router\.push\('\/orders\/import'\)/g)]
-    assert.equal(pushes.length, 1, 'the destination is written once')
-    assert.equal([...source.matchAll(/onClick=\{goToImport\}/g)].length, 2)
-  })
-
-  test('the label says what the control does', () => {
-    // "Upload PI", not "New Order": an order comes into existence at approval,
-    // with a number, and this button cannot reach that.
-    assert.equal(UPLOAD_PI_BUTTON_LABEL, 'Upload PI')
+    assert.ok(emptyBlock.includes('canCreate && ('), 'gated on the create capability')
+    assert.ok(emptyBlock.includes('router.push(LEAD_BOARD_PATH)'))
+    assert.ok(emptyBlock.includes('{LEAD_BOARD_BUTTON_LABEL}'))
+    assert.equal(LEAD_BOARD_PATH, '/sales/board')
     assert.ok(!source.includes('New Order'), 'the old promise is gone')
   })
 })
+
 
 // ── The employee's reply on a resubmission ────────────────────────────────────
 

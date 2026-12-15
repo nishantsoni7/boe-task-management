@@ -529,9 +529,8 @@ describe('the code', () => {
     assert.match(page, /const personalView = personal\.kind === 'ready' \|\| personal\.kind === 'error'/)
   })
 
-  test('the Orders header actions survive in the personal view (Upload PI is not gated by it)', () => {
-    assert.match(page, /ordersCaps\.canCreateOrder \? \(/)
-    assert.match(page, /NEW_ORDER_ACTION\.href/)
+  test('the Orders header offers no Upload PI in any view: a new PI starts from Lead Management (2026-12-15)', () => {
+    assert.doesNotMatch(page, /NEW_ORDER_ACTION/)
   })
 
   test('wide screens: three columns side by side; laptops: two, with Advance below 40% full width underneath', () => {
