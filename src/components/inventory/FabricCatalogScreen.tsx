@@ -11,7 +11,7 @@ import { useInventory } from '@/hooks/useInventory'
 import { errorMessage } from '@/lib/inventory/errors'
 import { imageUrl } from '@/lib/inventory/images'
 import {
-  FABRIC_BUCKET, FABRIC_KEY, catalogsKey, changeShades, fetchCatalogs, fetchShades, rupees, setRates, shadeRate, shadesKey,
+  FABRIC_BUCKET, FABRIC_KEY, catalogsKey, changeShades, fetchCatalogs, fetchShades, rupees, setRates, shadeRate, shadesKey, fabricUseLabel,
 } from '@/lib/inventory/fabrics'
 import { Notice } from './parts'
 import { AddShadesSheet, CatalogSheet, RateSheet, ShadeSheet } from './FabricSheets'
@@ -73,7 +73,7 @@ export default function FabricCatalogScreen() {
                 <h2>{cat.name}</h2>
                 <span className={`${f.pill} ${cat.shown_to_sales ? f.pillLive : f.pillHidden}`}>{cat.shown_to_sales ? 'Shown to sales' : 'Hidden from sales'}</span>
               </div>
-              <span className={f.catMeta}>{[cat.fabric_type, cat.supplier, `${shades.length} shades`].filter(Boolean).join(' · ')}</span>
+              <span className={f.catMeta}>{[fabricUseLabel(cat.use_for), cat.fabric_type, cat.supplier, `${shades.length} shades`].filter(Boolean).join(' · ')}</span>
               {cat.details && <span className={f.catMeta}>{cat.details}</span>}
             </div>
             <div className={f.headRate}>

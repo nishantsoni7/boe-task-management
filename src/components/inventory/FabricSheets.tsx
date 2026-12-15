@@ -7,9 +7,9 @@ import type { createClient } from '@/lib/supabase/client'
 import { errorMessage } from '@/lib/inventory/errors'
 import { discardUploads, imageUrl, uploadImage } from '@/lib/inventory/images'
 import {
-  CODE_RE, FABRIC_BUCKET, FABRIC_KEY, MAX_SHADES_PER_ADD, addShades, changeShades, codeFromFileName, fabricEventsKey,
+  CODE_RE, FABRIC_BUCKET, FABRIC_KEY, FABRIC_USES, MAX_SHADES_PER_ADD, addShades, changeShades, codeFromFileName, fabricEventsKey,
   fetchFabricEvents, rateSummary, removeCatalog, rupees, saveCatalog, setRates, shadeRate, updateShade,
-  type FabricCatalog, type FabricEvent, type FabricShade, type RateMode, type ShadeRow,
+  type FabricCatalog, type FabricEvent, type FabricShade, type FabricUse, type RateMode, type ShadeRow,
 } from '@/lib/inventory/fabrics'
 import { Notice, Sheet } from './parts'
 import s from './inventory.module.css'
@@ -37,6 +37,8 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
   const refresh = useRefresh()
   const [name, setName] = useState(catalog?.name ?? '')
   const [type, setType] = useState(catalog?.fabric_type ?? '')
+  // A new catalog starts with no choice, so the person decides it (owner, 15 Dec 2026).
+  const [useFor, setUseFor] = useState<FabricUse | null>(catalog?.use_for ?? null)
   const [supplier, setSupplier] = useState(catalog?.supplier ?? '')
   const [details, setDetails] = useState(catalog?.details ?? '')
   const [rate, setRate] = useState(catalog ? String(catalog.rate) : '')
@@ -44,13 +46,13 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const r = wholeRupees(rate)
-  const ok = name.trim().length > 0 && r !== null
+  const ok = name.trim().length > 0 && r !== null && useFor !== null
 
   const save = async () => {
     if (!ok || busy) return
     setBusy(true); setErr('')
     try {
-      const id = await saveCatalog(supabase, catalog?.id ?? null, { name: name.trim(), fabric_type: type, supplier, details, rate: r!, shown_to_sales: shown })
+      const id = await saveCatalog(supabase, catalog?.id ?? null, { name: name.trim(), use_for: useFor!, fabric_type: type, supplier, details, rate: r!, shown_to_sales: shown })
       await refresh()
       onSaved(id)
     } catch (e) { setErr(errorMessage(e)); setBusy(false) }
@@ -71,6 +73,16 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
       {err && <Notice kind="err">{err}</Notice>}
       <label className={s.field}><span className={s.label}>Catalog name<span className={s.req}>*</span></span>
         <input className={s.input} value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder="e.g. Berlin Velvet" /></label>
+      <div className={s.field}>
+        <span className={s.label} id="fabric-use-label">Used for<span className={s.req}>*</span></span>
+        <div className={s.seg} role="group" aria-labelledby="fabric-use-label">
+          {FABRIC_USES.map(u => (
+            <button key={u.value} type="button" className={`${s.segBtn}${useFor === u.value ? ` ${s.segOn}` : ''}`}
+              aria-pressed={useFor === u.value} onClick={() => setUseFor(u.value)}>{u.label}</button>
+          ))}
+        </div>
+        <span className={s.hint}>Sales filter catalogs by this. Indoor &amp; outdoor shows under both.</span>
+      </div>
       <div className={s.grid2}>
         <label className={s.field}><span className={s.label}>Type</span>
           <input className={s.input} value={type} maxLength={60} onChange={e => setType(e.target.value)} placeholder="Velvet, linen, bouclé…" /></label>

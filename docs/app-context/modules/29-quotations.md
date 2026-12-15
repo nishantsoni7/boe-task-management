@@ -820,6 +820,7 @@ This replaces the columns and "Pending from" of section 28, and the list's part 
 - The rate is copied, not linked: a later change in the library never changes a quotation already made.
 - The client's documents still say "From our catalog" (`choicesDoc.ts` `sourceText`, pinned by `clientChoicesOutput.test.tsx`); only the builder's label says "BOE Standard".
 - Only catalogs and shades shown to sales are offered, even to a manager.
+- **15 Dec 2026 (migration `20271020000000`, APPLIED 15 Dec 2026 10:42 IST):** an All / Indoor / Outdoor filter above the catalog list narrows the catalogs and the code search; each catalog row says Indoor, Outdoor or Indoor & outdoor (Inventory dossier 17 §14).
 
 ## 59. Requests: "Sent to me | Everyone" (owner, 15 Dec 2026, screenshot of Requests: "by default i should see only quotation requests sent to me only. With an option to see requests sent to Nitish also"; plan approved with "Yes, build it"; branch `feat/requests-sent-to-me`; no SQL)
 

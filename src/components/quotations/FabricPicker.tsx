@@ -8,8 +8,10 @@ import { createClient } from '@/lib/supabase/client'
 import { imageUrl } from '@/lib/inventory/images'
 import { errorMessage } from '@/lib/inventory/errors'
 import {
-  FABRIC_BUCKET, catalogsKey, fetchCatalogs, fetchShades, rupees, shadeRate, shadesKey, type FabricCatalog, type FabricShade,
+  FABRIC_BUCKET, catalogsKey, fetchCatalogs, fetchShades, fitsUse, rupees, shadeRate, shadesKey, fabricUseLabel,
+  type FabricCatalog, type FabricShade, type UseFilterValue,
 } from '@/lib/inventory/fabrics'
+import { UseFilter } from '@/components/inventory/FabricUseFilter'
 import s from './quotations.module.css'
 import p from './fabricPicker.module.css'
 
@@ -36,6 +38,7 @@ export function FabricPicker({ forWhat, upload, onPick, onClose }: {
   const [catId, setCatId] = useState<string | null>(null)
   const [shadeId, setShadeId] = useState<string | null>(null)
   const [q, setQ] = useState('')
+  const [where, setWhere] = useState<UseFilterValue>('all')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const url = (path: string) => imageUrl(supabase, path, FABRIC_BUCKET)
@@ -48,8 +51,9 @@ export function FabricPicker({ forWhat, upload, onPick, onClose }: {
 
   const needle = q.trim().toLowerCase()
   const catOf = (id: string) => cats.find(c => c.id === id)
+  const listed = cats.filter(c => fitsUse(c.use_for, where))
   const list: { sh: FabricShade; cat: FabricCatalog }[] = needle
-    ? cats.flatMap(c => (byCat.get(c.id) ?? [])
+    ? listed.flatMap(c => (byCat.get(c.id) ?? [])
         .filter(sh => sh.code.toLowerCase().includes(needle) || (sh.colour ?? '').toLowerCase().includes(needle) || c.name.toLowerCase().includes(needle))
         .map(sh => ({ sh, cat: c })))
     : catId ? (byCat.get(catId) ?? []).map(sh => ({ sh, cat: catOf(catId)! })) : []
@@ -86,17 +90,19 @@ export function FabricPicker({ forWhat, upload, onPick, onClose }: {
               <Search size={15} aria-hidden color="#686D6C" />
               <input aria-label="Search every catalog" placeholder="Any code, e.g. F18" value={q} onChange={e => setQ(e.target.value)} autoFocus />
             </label>
+            <UseFilter value={where} onChange={v => { setWhere(v); setCatId(null); setShadeId(null) }} />
             <span className={p.step}>1 · Catalog</span>
             {loading && <span className={p.small}>Loading…</span>}
             {failed && <span className={p.small} role="alert">{errorMessage(failed)}</span>}
             {!loading && !failed && cats.length === 0 && <span className={p.small}>No BOE Standard fabrics yet. They are added in Inventory › Fabric Library.</span>}
-            {cats.map(c => {
+            {cats.length > 0 && listed.length === 0 && <span className={p.small}>No {where} catalog yet.</span>}
+            {listed.map(c => {
               const first = byCat.get(c.id)?.[0]
               return (
                 <button key={c.id} type="button" className={`${p.cat}${c.id === catId && !needle ? ` ${p.catOn}` : ''}`} onClick={() => { setQ(''); setCatId(c.id); setShadeId(null) }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {first ? <img className={p.catThumb} src={url(first.photo_path)} alt="" loading="lazy" /> : <span className={p.catThumb} />}
-                  <span className={p.catText}><b>{c.name}</b><span className={p.small}>{byCat.get(c.id)?.length ?? 0} shades · {rupees(c.rate)}/m</span></span>
+                  <span className={p.catText}><b>{c.name}</b><span className={p.small}>{fabricUseLabel(c.use_for)} · {byCat.get(c.id)?.length ?? 0} shades · {rupees(c.rate)}/m</span></span>
                 </button>
               )
             })}
@@ -108,7 +114,7 @@ export function FabricPicker({ forWhat, upload, onPick, onClose }: {
                 <button type="button" className={s.iconBtn} onClick={() => { setCatId(null); setQ(''); setShadeId(null) }} aria-label="Back to catalogs"><ChevronLeft size={16} aria-hidden /></button>
                 <span className={p.step}>2 · Shade</span>
                 <b>{needle ? `Codes matching “${q.trim()}”` : catOf(catId!)?.name}</b>
-                {!needle && catId && <span className={p.small}>{[catOf(catId)?.fabric_type, `${rupees(catOf(catId)?.rate ?? 0)} / metre`].filter(Boolean).join(' · ')}</span>}
+                {!needle && catId && <span className={p.small}>{[fabricUseLabel(catOf(catId)!.use_for), catOf(catId)?.fabric_type, `${rupees(catOf(catId)?.rate ?? 0)} / metre`].filter(Boolean).join(' · ')}</span>}
               </div>
             )}
             {!catId && !needle && <div className={p.empty}>Pick a catalog, or search a code across all of them.</div>}

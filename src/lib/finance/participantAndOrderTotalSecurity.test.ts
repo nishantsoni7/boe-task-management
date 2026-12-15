@@ -1531,7 +1531,7 @@ describe('the applied migrations are frozen', () => {
       '20271014000000_quotation_my_list_holder_only.sql',
       // Quotations: every quotation its own name, never twice on one lead (one unique index, four functions restated). APPLIED to production 12 Dec 2026.
       '20271015000000_quotation_name_unique_per_lead.sql',
-      // Quotations list grouped by lead: quotation_list restated to also return lead_id (one function). NOT YET APPLIED.
+      // Quotations list grouped by lead: quotation_list restated to also return lead_id (one function). APPLIED to production 12 Dec 2026 17:59 IST.
       '20271016000000_quotation_list_lead.sql',
       // Orders: no advance hold on an aligned Order (stuck holds retired), a flag never un-aligns, and withdraw_order_pi_revision (three guards and one decision restated). APPLIED to production 14 Dec 2026 14:21 IST.
       '20271017000000_order_submission_pi_withdraw.sql',
@@ -1541,6 +1541,8 @@ describe('the applied migrations are frozen', () => {
       // Inventory: the Fabric Library (BOE Standard catalogs, shades, rates for the client). Three tables, a public photo bucket,
       // the protected action inventory.manage_fabrics, inventory_my_access restated with one more key. APPLIED 14 Dec 2026 16:56 IST after a verified backup.
       '20271019000000_fabric_library.sql',
+      // Fabric Library: Indoor / Outdoor / Both per catalog (one column, fabric_save_catalog restated). APPLIED 15 Dec 2026 10:42 IST after a verified backup.
+      '20271020000000_fabric_indoor_outdoor.sql',
       // Add payment: find the client's money already in the bank (find_bank_money, claim_bank_money; two payment guards
       // let ONE change through, verified -> waiting inside the claim). NOT YET APPLIED.
       '20271021000000_add_payment_find_bank_money.sql',
@@ -2239,7 +2241,7 @@ describe('the applied migrations are frozen', () => {
       '20271014000000_quotation_my_list_holder_only.sql',
       // Quotation names unique on a lead: one unique index, four functions restated. APPLIED to production 12 Dec 2026.
       '20271015000000_quotation_name_unique_per_lead.sql',
-      // Quotations list grouped by lead: quotation_list restated to also return lead_id (one function). NOT YET APPLIED.
+      // Quotations list grouped by lead: quotation_list restated to also return lead_id (one function). APPLIED to production 12 Dec 2026 17:59 IST.
       '20271016000000_quotation_list_lead.sql',
       // Orders: no advance hold on an aligned Order (stuck holds retired), a flag never un-aligns, and withdraw_order_pi_revision (three guards and one decision restated). APPLIED to production 14 Dec 2026 14:21 IST.
       '20271017000000_order_submission_pi_withdraw.sql',
@@ -2249,6 +2251,8 @@ describe('the applied migrations are frozen', () => {
       // Inventory: the Fabric Library (BOE Standard catalogs, shades, rates for the client). Three tables, a public photo bucket,
       // the protected action inventory.manage_fabrics, inventory_my_access restated with one more key. APPLIED 14 Dec 2026 16:56 IST after a verified backup.
       '20271019000000_fabric_library.sql',
+      // Fabric Library: Indoor / Outdoor / Both per catalog (one column, fabric_save_catalog restated). APPLIED 15 Dec 2026 10:42 IST after a verified backup.
+      '20271020000000_fabric_indoor_outdoor.sql',
       // Add payment: find the client's money already in the bank (find_bank_money, claim_bank_money; two payment guards
       // let ONE change through, verified -> waiting inside the claim). NOT YET APPLIED.
       '20271021000000_add_payment_find_bank_money.sql',
