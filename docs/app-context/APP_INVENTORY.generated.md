@@ -5,7 +5,7 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 232   API routes (`route.ts`): 251
+- Pages (`page.tsx`): 232   API routes (`route.ts`): 252
 - Migrations: 564 (first `20260530_create_positions.sql`, latest `20271020000000_fabric_indoor_outdoor.sql`)
 - Tables ever created: 300 (dropped at some point: 8)   SQL functions: 1192   Enums: 0
 - Next.js 16.2.6, React 19.2.4
@@ -86,6 +86,7 @@
 - **impersonation** (3): `/end [POST]`, `/members [GET]`, `/start [POST]`
 - **incentives** (17): `/approvals [GET]`, `/approvals/approve-clean [POST]`, `/help [GET]`, `/me [GET]`, `/month [GET]`, `/orders/[orderId]/decision [POST]`, `/orders/[orderId]/help [POST]`, `/orders/[orderId]/note [POST]`, `/orders/[orderId]/preview [POST]`, `/pod [GET]`, `/pod/[userId] [GET]`, `/team [GET]`, `/team/pod [POST]`, `/team/pod/end [POST]`, `/team/profile [POST]`, `/team/target [POST]`, `/waiting [GET]`
 - **integrations** (7): `/meta/review [GET]`, `/meta/sync [GET]`, `/minop/partner/punches [GET]`, `/minop/webhook [POST]`, `/minop/webhook/[token] [POST]`, `/seo/decisions [GET]`, `/seo/ingest [POST]`
+- **inventory** (1): `/fabrics/colours [POST]`
 - **meetings** (5): `/delete [POST]`, `/import [POST]`, `/import-pi [POST]`, `/import-pi/confirm [POST]`, `/template [GET]`
 - **notifications** (5): ` [DELETE,GET]`, `/[id] [DELETE]`, `/counts [GET]`, `/delete-selected [POST]`, `/mark-read [POST]`
 - **notify-status-update** (1): ` [POST]`
@@ -134,7 +135,7 @@
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 15 source, 9 test
-- `src/lib/inventory` — 8 source, 4 test
+- `src/lib/inventory` — 10 source, 5 test
 - `src/lib/meetings` — 16 source, 18 test
 - `src/lib/meta` — 11 source, 8 test
 - `src/lib/minop` — 14 source, 11 test
@@ -167,7 +168,7 @@
 
 Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_BACKUP_AND_RECOVERY.md`.
 
-- `ANTHROPIC_API_KEY` (26 reads)
+- `ANTHROPIC_API_KEY` (27 reads)
 - `BACKUP_RETRY_WAIT_MS` (1 reads)
 - `BOE_BACKUP_COPY_TO` (1 reads)
 - `BOE_BACKUP_PASSPHRASE` (2 reads)
@@ -182,6 +183,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `CRON_SECRET` (15 reads)
 - `EXHIBITION_SCAN_MODEL` (2 reads)
 - `EXPENSE_BRANCH_SCOPE_GUARD` (1 reads)
+- `FABRIC_COLOUR_MODEL` (1 reads)
 - `FAL_BILLING_KEY` (1 reads)
 - `FAL_KEY` (9 reads)
 - `IMAGE_EDITOR_REFERENCE_BUCKET` (1 reads)
@@ -197,8 +199,8 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `NEXT_PUBLIC_BOE_PERF_DEBUG` (1 reads)
 - `NEXT_PUBLIC_META_APP_ID` (1 reads)
 - `NEXT_PUBLIC_SHOWROOM_IMAGE_HOSTS` (2 reads)
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (19 reads)
-- `NEXT_PUBLIC_SUPABASE_URL` (165 reads)
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (20 reads)
+- `NEXT_PUBLIC_SUPABASE_URL` (166 reads)
 - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (2 reads)
 - `NEXT_PUBLIC_WA_SIGNUP_CONFIG_ID` (1 reads)
 - `PI_FORMAT_WORKBOOK` (1 reads)
