@@ -55,7 +55,7 @@ Written 2026-11-12 from the build, branch `feat/quotations-module`. Migration `2
 |---|---|---|
 | `/quotations` | `ListScreen`: my / everyone's (view_all), status filter (Open = draft, sent, negotiating), search, New quotation dialog (`?new=1`) | view |
 | `/quotations/[id]` | `BuilderScreen` (one column since 13 Nov 2026, layout in section 11): status and client on top, room types × rooms with the products (`ProductLine.tsx`), adjustments and totals, terms and notes, then client link + WhatsApp, **PI draft card** (Confirm → make PI draft on a Sent or Negotiating quotation, what blocks it line by line, the linked PI with Open; Download in PI format .xlsx), status ("Confirmed, no PI" for a confirmation without a PI), history. Save is explicit (button or Ctrl+S) and refuses a stale copy | view (edit per section 5) |
-| `/quotations/requests` | `RequestsScreen` (18 Nov 2026, PR #920, merged 18 Nov 2026 11:40 IST as `829b7893`, live 11:43 IST): quotation requests, Pending and Completed, search; the owner sees all, Nitish his, a salesperson theirs; a row opens the request in Tasks | view (the list needs task_management view_quotations) |
+| `/quotations/requests` | `RequestsScreen` (18 Nov 2026, PR #920, merged 18 Nov 2026 11:40 IST as `829b7893`, live 11:43 IST): quotation requests, Pending and Completed, search; a salesperson sees theirs; a senior (the desk) starts on "Sent to me" with a switch to "Everyone" (15 Dec 2026, §59); a row opens the quotation | view (the list needs task_management view_quotations) |
 | `/quotations/[id]/print` | `PrintScreen`: the quotation as the client gets it (A4 sheets), **Download PDF** (the browser's Save as PDF over the same sheets, file named after the quotation) | view |
 | `/q/[token]` | `PublicScreen`: the client link. No login, `noindex` | anyone with the link |
 
@@ -798,7 +798,7 @@ Owner, 9 Dec 2026: "many times i start directly by going to Quotation tab and th
 - **Proof.** PGlite (4 checks, 208 in all), `leadStep.dom.test.tsx`, `salesPerson.dom.test.tsx`, `duplicate.test.ts`, `listColumns.dom.test.tsx`, `leadQuotes.dom.test.tsx`, `convertDialog.dom.test.tsx`. Layout looked at as a static render with the real styles at 1514, 1280 and phone width. Not tried signed in.
 - **Rollout and rollback.** Back up first (an index is added), then apply the migration BEFORE the code merges. Rollback: drop the index, run the four functions from `20270816000000`, `20271007000000` and `20270814000200` again, revert the code.
 
-## 58. The list, grouped by lead (owner, 12 Dec 2026, screenshot of Everyone's: "Can you redesign this list view as it is looking. messy. non important details can be removed"; chose design B of two mockups, then: "Pending from should be removed and Last Activity should be shown. Also the order of teh list should be editable as per Quote no or Last Activity"; branch `feat/quotation-list-grouped`; migration `20271016000000_quotation_list_lead.sql`, one function restated, no table or data change, **NOT YET APPLIED**)
+## 58. The list, grouped by lead (owner, 12 Dec 2026, screenshot of Everyone's: "Can you redesign this list view as it is looking. messy. non important details can be removed"; chose design B of two mockups, then: "Pending from should be removed and Last Activity should be shown. Also the order of teh list should be editable as per Quote no or Last Activity"; branch `feat/quotation-list-grouped`; migration `20271016000000_quotation_list_lead.sql`, one function restated, no table or data change, APPLIED 12 Dec 2026; PR #1252 live 18:00 IST)
 
 This replaces the columns and "Pending from" of section 28, and the list's part of section 57.
 
@@ -820,3 +820,11 @@ This replaces the columns and "Pending from" of section 28, and the list's part 
 - The rate is copied, not linked: a later change in the library never changes a quotation already made.
 - The client's documents still say "From our catalog" (`choicesDoc.ts` `sourceText`, pinned by `clientChoicesOutput.test.tsx`); only the builder's label says "BOE Standard".
 - Only catalogs and shades shown to sales are offered, even to a manager.
+
+## 59. Requests: "Sent to me | Everyone" (owner, 15 Dec 2026, screenshot of Requests: "by default i should see only quotation requests sent to me only. With an option to see requests sent to Nitish also"; plan approved with "Yes, build it"; branch `feat/requests-sent-to-me`; no SQL)
+
+- **The rule.** A senior (the desk: `isRequestDesk` in `src/lib/quotations/requestTabs.ts`, the same test as `quotation_is_desk`: Admin, or Quotations view_all + edit) opens `/quotations/requests` on **Sent to me**: only rows whose `to_id` is the signed-in person (`sentToMe`), in Waiting and Completed. **Everyone** shows every row `quotation_requests_list` returns (for the owner, also the ones sent to Nitish). The switch (`.seg`, beside the search) starts on Sent to me each time the page opens; nothing is remembered. The tab counts and the header line ("N waiting · N completed") count the chosen side. Earlier requests is not filtered and the switch is hidden there.
+- **Salespeople.** No switch and no change: nothing is sent to a salesperson, so Sent to me would be empty for them.
+- **Empty.** A senior with nothing on Sent to me reads "Nothing is waiting for you" and "Choose Everyone to see the requests sent to others."
+- **Not changed.** The database read (`quotation_requests_list`), who may see what, the menu badge (`quotation_requests_count`), the Home card.
+- **Tests.** `requestTabs.test.ts` (3 new: the desk test, Sent to me, the page starts on Sent to me and shows the switch to the desk only). **Not seen:** the page signed in.

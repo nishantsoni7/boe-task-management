@@ -17,3 +17,8 @@ export function requestTabs<T extends Row>(rows: readonly T[], search: string): 
     completed: found.filter(t => t.status === 'completed').sort((a, b) => time(b.last_update_at) - time(a.last_update_at)),
   }
 }
+
+// A senior (the desk, as quotation_is_desk: Admin, or view_all + edit) starts on the requests sent to them; "Everyone" shows the rest,
+// e.g. those sent to Nitish (owner, 15 Dec 2026). A salesperson keeps the ones they sent: nothing is sent to them, so they get no switch.
+export const isRequestDesk = (a: { admin: boolean; view_all: boolean; edit: boolean }) => a.admin || (a.view_all && a.edit)
+export const sentToMe = <T extends { to_id: string }>(rows: readonly T[], me: string | null | undefined) => rows.filter(r => r.to_id === me)
