@@ -69,6 +69,7 @@ export function describePiEditFailure(
     [/ORDER_PI_APPROVED_EDIT_REQUIRES_REVISION/, 409, 'REQUIRES_REVISION',
       'This PI is approved and in force. Propose a new version instead.'],
     [/ORDER_SUBMISSION_REASON_REQUIRED/, 400, 'REASON_REQUIRED', 'Editing a submitted PI needs a reason.'],
+    [/ORDER_SUBMISSION_WORKBOOK_REASON_REQUIRED/, 400, 'REASON_REQUIRED', 'This PI is under review: say why it is changing, in Reason.'],
     [/ORDER_SUBMISSION_PROCESSING_BUSY|55P03/, 409, 'PROCESSING_BUSY', 'This PI is already being processed. Please try again shortly.'],
     [/ORDER_SUBMISSION_DELETION_CLAIMED/, 409, 'DELETION_CLAIMED', 'This PI is reserved for deletion.'],
   ]

@@ -413,6 +413,10 @@ describe('the Edit PI route logs what it cannot explain', () => {
     const log = quiet()
     try {
       assert.equal(describePiEditFailure({ message: 'ORDER_PI_REVISION_PENDING' }, 'propose_order_pi_edit_revision').status, 409)
+      // 2026-12-15: an under-review PI saved without a reason was a bare 500 EDIT_FAILED.
+      assert.deepEqual(describePiEditFailure({ code: 'P0001',
+        message: 'ORDER_SUBMISSION_WORKBOOK_REASON_REQUIRED: replacing the PI of a submitted record needs a reason' }, 'replace_order_submission_parse'),
+      { status: 400, code: 'REASON_REQUIRED', message: 'This PI is under review: say why it is changing, in Reason.' })
       assert.equal(log.mock.callCount(), 0)
     } finally { log.mock.restore() }
   })
