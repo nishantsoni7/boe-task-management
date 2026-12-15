@@ -1543,6 +1543,9 @@ describe('the applied migrations are frozen', () => {
       '20271019000000_fabric_library.sql',
       // Fabric Library: Indoor / Outdoor / Both per catalog (one column, fabric_save_catalog restated). APPLIED 15 Dec 2026 10:42 IST after a verified backup.
       '20271020000000_fabric_indoor_outdoor.sql',
+      // Add payment: find the client's money already in the bank (find_bank_money, claim_bank_money; two payment guards
+      // let ONE change through, verified -> waiting inside the claim). APPLIED 15 Dec 2026 15:31 IST.
+      '20271021000000_add_payment_find_bank_money.sql',
     ])
   })
 
@@ -2250,6 +2253,9 @@ describe('the applied migrations are frozen', () => {
       '20271019000000_fabric_library.sql',
       // Fabric Library: Indoor / Outdoor / Both per catalog (one column, fabric_save_catalog restated). APPLIED 15 Dec 2026 10:42 IST after a verified backup.
       '20271020000000_fabric_indoor_outdoor.sql',
+      // Add payment: find the client's money already in the bank (find_bank_money, claim_bank_money; two payment guards
+      // let ONE change through, verified -> waiting inside the claim). APPLIED 15 Dec 2026 15:31 IST.
+      '20271021000000_add_payment_find_bank_money.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

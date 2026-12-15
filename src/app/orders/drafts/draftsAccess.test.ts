@@ -541,6 +541,11 @@ describe('the detail page renders only what it fetched', () => {
       'applyAvailableMoney',
       // The Finance FYI notice after a move (POST /api/finance/notify).
       'announcePaymentMoved',
+      // src/lib/finance/bankMoneyClaim.ts — claim_bank_money (20271021000000): puts a bank
+      // credit nobody recorded, or a Not identified payment, on this PI through the PI
+      // payment door; it always waits for Finance. Pinned in bankMoneyClaim.test.ts and
+      // rehearsed on the live database inside a rolled-back transaction.
+      'claimBankMoney',
     ] as const
 
     const READ_ONLY_HELPERS = [
@@ -552,6 +557,9 @@ describe('the detail page renders only what it fetched', () => {
       // client_available_payments: at most three of this client's payments with
       // money free to use, for the amount and date typed (20270506000000).
       'searchAvailableMoney',
+      // find_bank_money: at most 20 bank credits / Not identified payments matching a
+      // name, amount or UTR, behind the PI payment door (20271021000000).
+      'searchBankMoney',
     ] as const
 
     // Pure decisions. They touch no database at all — they only decide whether a
@@ -573,6 +581,10 @@ describe('the detail page renders only what it fetched', () => {
       // money on the PI in the Return / Close window.
       'availableMoneyUsedNotice',
       'piDecisionMoneyNote',
+      // Already in the bank: where the search starts (a word of the client name) and
+      // what the page says after the money is on the PI.
+      'bankMoneyStartQuery',
+      'bankMoneyClaimedNotice',
     ] as const
 
     // Anything imported from the Finance library must be on one of the

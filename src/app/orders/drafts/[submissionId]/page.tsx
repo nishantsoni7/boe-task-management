@@ -256,6 +256,7 @@ import {
 import { asPaymentPosition, readExceptionReason } from '@/lib/orders/paymentGate'
 import { notifyFinance, notifyPiSubmission } from '@/lib/notify'
 import { announcePaymentMoved, applyAvailableMoney, availableMoneyUsedNotice, piDecisionMoneyNote, searchAvailableMoney } from '@/lib/finance/availableMoney'
+import { bankMoneyClaimedNotice, bankMoneyStartQuery, claimBankMoney, searchBankMoney, type BankMoneyRow } from '@/lib/finance/bankMoneyClaim'
 import {
   describeApprovalReadiness,
   describeReviewDecision,
@@ -1280,6 +1281,30 @@ function PiDraftDetailPageInner() {
       return null
     },
   }), [supabase, submissionId, loadPayments, draftReference])
+
+  // ALREADY IN THE BANK (20271021000000, owner 15 Dec 2026): money in the bank tied
+  // to no client — a credit nobody recorded, or a Not identified payment — found by
+  // name, amount or UTR and put on this PI. It always waits for Finance.
+  const draftClientName = load.kind === 'ready' ? (load.draft.submission.client_name ?? null) : null
+  const bankMoney = useMemo(() => ({
+    initialQuery: bankMoneyStartQuery(draftClientName),
+    search: (query: string) => searchBankMoney(supabase, submissionId, query),
+    claim: async (row: BankMoneyRow) => {
+      const result = await claimBankMoney(supabase, submissionId, row)
+      if (!result.ok) return result.message
+      setPaymentDialog(null)
+      setPaymentNotice(bankMoneyClaimedNotice(result))
+      // A bank credit is a new payment, and verified money is waiting again: the
+      // verifiers have something to do. Money already waiting was only moved.
+      if (result.kind === 'credit' || result.wasVerified) {
+        void notifyFinance({ event: 'finance_submitted', requestNumber: result.requestNumber ?? '', entityId: result.paymentId })
+      } else {
+        announcePaymentMoved(result.paymentId, result.requestNumber, draftReference)
+      }
+      await loadPayments()
+      return null
+    },
+  }), [supabase, submissionId, loadPayments, draftReference, draftClientName])
 
   const openPaymentProof = useCallback(async (paymentId: string) => {
     const url = await paymentProofSignedUrl(supabase, paymentId)
@@ -3389,6 +3414,7 @@ function PiDraftDetailPageInner() {
             return err
           }}
           availableMoney={availableMoney}
+          bankMoney={bankMoney}
         />
       )}
 
