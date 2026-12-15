@@ -1541,7 +1541,7 @@ describe('the applied migrations are frozen', () => {
       // Inventory: the Fabric Library (BOE Standard catalogs, shades, rates for the client). Three tables, a public photo bucket,
       // the protected action inventory.manage_fabrics, inventory_my_access restated with one more key. APPLIED 14 Dec 2026 16:56 IST after a verified backup.
       '20271019000000_fabric_library.sql',
-      // Fabric Library: Indoor / Outdoor / Both per catalog (one column, fabric_save_catalog restated). NOT YET APPLIED.
+      // Fabric Library: Indoor / Outdoor / Both per catalog (one column, fabric_save_catalog restated). APPLIED 15 Dec 2026 10:42 IST after a verified backup.
       '20271020000000_fabric_indoor_outdoor.sql',
     ])
   })
@@ -2248,7 +2248,7 @@ describe('the applied migrations are frozen', () => {
       // Inventory: the Fabric Library (BOE Standard catalogs, shades, rates for the client). Three tables, a public photo bucket,
       // the protected action inventory.manage_fabrics, inventory_my_access restated with one more key. APPLIED 14 Dec 2026 16:56 IST after a verified backup.
       '20271019000000_fabric_library.sql',
-      // Fabric Library: Indoor / Outdoor / Both per catalog (one column, fabric_save_catalog restated). NOT YET APPLIED.
+      // Fabric Library: Indoor / Outdoor / Both per catalog (one column, fabric_save_catalog restated). APPLIED 15 Dec 2026 10:42 IST after a verified backup.
       '20271020000000_fabric_indoor_outdoor.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
