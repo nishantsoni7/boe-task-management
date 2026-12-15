@@ -161,8 +161,10 @@ describe('the client Excel: the totals are the builder\'s totals, and live', () 
     const m = money({ discount_pct: 5, fabric_amount: 120000, packing_amount: 30000 })
     const t = computeTotals(m, areas, lines)
     const { ws } = await make({ money: m, areas, lines })
-    assert.equal(num(totalOf(ws, 'Subtotal')), t.subtotal)
+    assert.equal(totalOf(ws, 'Subtotal'), undefined, 'with a discount the first line is Products total')
+    assert.equal(num(totalOf(ws, 'Products total')), t.subtotal)
     assert.equal(num(totalOf(ws, 'Less: Discount')), t.discount)
+    assert.equal(num(totalOf(ws, 'Sub total')), t.subtotal - t.discount, 'Sub total: the products after the discount (owner, 15 Dec 2026)')
     assert.equal(num(totalOf(ws, 'Fabric')), 120000)
     assert.equal(num(totalOf(ws, 'Packing')), 30000)
     assert.equal(num(totalOf(ws, 'Taxable value')), t.taxable)
@@ -173,11 +175,12 @@ describe('the client Excel: the totals are the builder\'s totals, and live', () 
   })
   test('the totals are formulas, so a client who edits a quantity, a rate or the discount sees them follow', async () => {
     const { ws } = await make({ money: money({ discount_pct: 5, fabric_amount: 120000 }), areas, lines })
-    for (const label of ['Subtotal', 'Less: Discount', 'Taxable value', 'GST @18%', 'Total including GST']) {
+    for (const label of ['Products total', 'Less: Discount', 'Sub total', 'Taxable value', 'GST @18%', 'Total including GST']) {
       const v = totalOf(ws, label) as { formula?: string } | undefined
       assert.ok(v && typeof v.formula === 'string', `${label} is a formula`)
     }
-    assert.match((totalOf(ws, 'Subtotal') as { formula: string }).formula, /^SUMIFS\(\$H\$\d+:\$H\$\d+,\$I\$\d+:\$I\$\d+,"Yes"\)$/)
+    assert.match((totalOf(ws, 'Sub total') as { formula: string }).formula, /^H\d+-H\d+$/)
+    assert.match((totalOf(ws, 'Products total') as { formula: string }).formula, /^SUMIFS\(\$H\$\d+:\$H\$\d+,\$I\$\d+:\$I\$\d+,"Yes"\)$/)
     assert.match((totalOf(ws, 'GST @18%') as { formula: string }).formula, /^ROUND\(H\d+\*18\/100,0\)$/)
     let pctRow: ExcelJS.Row | undefined
     ws.eachRow(row => { if (text(row.getCell(4).value) === 'Less: Discount') pctRow = row })
@@ -228,7 +231,8 @@ describe('the client Excel: the generated file against the app, across setups', 
     test(name, async () => {
       const t = computeTotals(m, [area()], ls)
       const { ws } = await make({ money: m, lines: ls })
-      assert.equal(num(totalOf(ws, 'Subtotal')), t.subtotal)
+      assert.equal(num(totalOf(ws, t.discount > 0 ? 'Products total' : 'Subtotal')), t.subtotal)
+      if (t.discount > 0) assert.equal(num(totalOf(ws, 'Sub total')), t.subtotal - t.discount)
       assert.equal(num(totalOf(ws, 'Taxable value')), t.taxable)
       assert.equal(num(totalOf(ws, 'Total including GST')), t.grand)
     })
@@ -277,7 +281,7 @@ describe('the print page choices, in the Excel too (owner, 10 Dec 2026)', () => 
   test('the note prints once, above the Subtotal', async () => {
     const { ws } = await opts({ priceNote: 'Ex-factory, Jodhpur.' })
     let noteRow = 0, subRow = 0
-    ws.eachRow((row, r) => { if (text(row.getCell(1).value) === 'Ex-factory, Jodhpur.') noteRow = r; if (text(row.getCell(4).value) === 'Subtotal') subRow = r })
+    ws.eachRow((row, r) => { if (text(row.getCell(1).value) === 'Ex-factory, Jodhpur.') noteRow = r; if (['Subtotal', 'Products total'].includes(text(row.getCell(4).value))) subRow = r })
     assert.ok(noteRow > 0 && noteRow < subRow)
   })
 })
