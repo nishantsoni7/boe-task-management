@@ -7,7 +7,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { codeFromFileName, planRates, rateSummary, shadeRate } from './fabrics'
+import { codeFromFileName, fitsUse, planRates, rateSummary, shadeRate } from './fabrics'
 import { classifyInventoryError } from './errors'
 
 const cat = { rate: 650 }
@@ -90,5 +90,22 @@ describe('migration 20271019000000 contract', () => {
   })
   it('keeps every key inventory_my_access had', () => {
     assert.match(sql, /'create', a\.p_create, 'edit', a\.p_edit, 'delete', a\.p_delete, 'approve', a\.p_approve,/)
+  })
+})
+
+describe('Indoor / Outdoor (20271020000000)', () => {
+  it('the filter lets a "both" catalog through either way', () => {
+    assert.equal(fitsUse('indoor', 'all'), true)
+    assert.equal(fitsUse('indoor', 'outdoor'), false)
+    assert.equal(fitsUse('outdoor', 'indoor'), false)
+    assert.equal(fitsUse('both', 'indoor'), true)
+    assert.equal(fitsUse('both', 'outdoor'), true)
+  })
+  it('the column is required and fabric_save_catalog refuses a missing choice', () => {
+    const sql = readFileSync('supabase/migrations/20271020000000_fabric_indoor_outdoor.sql', 'utf8')
+    assert.match(sql, /add column use_for text not null default 'indoor' check \(use_for in \('indoor', 'outdoor', 'both'\)\)/)
+    assert.match(sql, /if v_use is null or v_use not in \('indoor', 'outdoor', 'both'\) then/)
+    assert.match(sql, /revoke all on function public\.fabric_save_catalog\(uuid, jsonb\) from public, anon;/)
+    assert.match(sql, /use_for = v_use/)
   })
 })

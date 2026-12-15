@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 232   API routes (`route.ts`): 251
-- Migrations: 563 (first `20260530_create_positions.sql`, latest `20271019000000_fabric_library.sql`)
+- Migrations: 564 (first `20260530_create_positions.sql`, latest `20271020000000_fabric_indoor_outdoor.sql`)
 - Tables ever created: 300 (dropped at some point: 8)   SQL functions: 1192   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -526,7 +526,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270918000000_pricing_training_answers.sql`
 - `20270919000000_pricing_training_questions.sql`
 - `20270920000000_pricing_training_learned_questions.sql`
 - `20270921000000_payroll_holiday_lock_guard.sql`
@@ -556,6 +555,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271017000000_order_submission_pi_withdraw.sql`
 - `20271018000000_announcement_views.sql`
 - `20271019000000_fabric_library.sql`
+- `20271020000000_fabric_indoor_outdoor.sql`
 
 ## All SQL function names
 

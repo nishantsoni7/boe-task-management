@@ -11,10 +11,11 @@ import { useInventory } from '@/hooks/useInventory'
 import { errorMessage } from '@/lib/inventory/errors'
 import { imageUrl } from '@/lib/inventory/images'
 import {
-  FABRIC_BUCKET, catalogsKey, fetchCatalogs, fetchShades, rupees, shadesKey, type FabricCatalog, type FabricShade,
+  FABRIC_BUCKET, catalogsKey, fetchCatalogs, fetchShades, fitsUse, rupees, shadesKey, fabricUseLabel, type FabricCatalog, type FabricShade, type UseFilterValue,
 } from '@/lib/inventory/fabrics'
 import { Notice } from './parts'
 import { CatalogSheet } from './FabricSheets'
+import { UseFilter } from './FabricUseFilter'
 import s from './inventory.module.css'
 import f from './fabrics.module.css'
 
@@ -24,6 +25,7 @@ export default function FabricLibraryScreen() {
   const { supabase, profile, loading, signOut, access, pending } = useInventory()
   const manage = !!access.manage_fabrics
   const [q, setQ] = useState('')
+  const [use, setUse] = useState<UseFilterValue>('all')
   const [adding, setAdding] = useState(false)
 
   const catsQ = useQuery({ queryKey: catalogsKey, queryFn: () => fetchCatalogs(supabase), enabled: !loading, staleTime: 30_000 })
@@ -37,13 +39,13 @@ export default function FabricLibraryScreen() {
   }, [shadesQ.data])
 
   const needle = q.trim().toLowerCase()
-  const shown = useMemo(() => (catsQ.data ?? []).flatMap(c => {
+  const shown = useMemo(() => (catsQ.data ?? []).filter(c => fitsUse(c.use_for, use)).flatMap(c => {
     const sh = byCat.get(c.id) ?? []
     if (!needle) return [{ c, sh, hits: [] as FabricShade[] }]
     const own = [c.name, c.fabric_type, c.supplier].some(x => (x ?? '').toLowerCase().includes(needle))
     const hits = sh.filter(x => x.code.toLowerCase().includes(needle) || (x.colour ?? '').toLowerCase().includes(needle))
     return own || hits.length ? [{ c, sh, hits }] : []
-  }), [catsQ.data, byCat, needle])
+  }), [catsQ.data, byCat, needle, use])
 
   if (loading) return <LoadingScreen />
   const total = (catsQ.data ?? []).length
@@ -66,6 +68,7 @@ export default function FabricLibraryScreen() {
             aria-label="Search catalogs or a fabric code" value={q} onChange={e => setQ(e.target.value)} />
           {q && <button type="button" className={s.searchClear} onClick={() => setQ('')} aria-label="Clear search"><X size={18} /></button>}
         </div>
+        <UseFilter value={use} onChange={setUse} />
 
         {(catsQ.isError || shadesQ.isError) && (
           <Notice kind="err">{errorMessage(catsQ.error ?? shadesQ.error)} <button type="button" className={s.linkBtn} onClick={() => { void catsQ.refetch(); void shadesQ.refetch() }}>Try again</button></Notice>
@@ -86,7 +89,7 @@ export default function FabricLibraryScreen() {
           <div className={s.empty}>
             <div className={s.emptyIcon}><Search size={26} /></div>
             <div className={s.emptyTitle}>Nothing matches</div>
-            <button type="button" className={`${s.btn} ${s.btnDark}`} onClick={() => setQ('')}>Clear search</button>
+            <button type="button" className={`${s.btn} ${s.btnDark}`} onClick={() => { setQ(''); setUse('all') }}>Clear search</button>
           </div>
         ) : (
           <div className={f.cats}>
@@ -117,7 +120,7 @@ function CatalogCard({ c, shades, hits, toUrl }: { c: FabricCatalog; shades: Fab
         <div className={f.catHead}>
           <div style={{ minWidth: 0 }}>
             <div className={f.catName}>{c.name}</div>
-            <div className={f.catMeta}>{[c.fabric_type, c.supplier].filter(Boolean).join(' · ') || 'BOE Standard'}</div>
+            <div className={f.catMeta}>{[fabricUseLabel(c.use_for), c.fabric_type, c.supplier].filter(Boolean).join(' · ')}</div>
           </div>
           <span className={`${f.pill} ${c.shown_to_sales ? f.pillLive : f.pillHidden}`}>{c.shown_to_sales ? 'Shown to sales' : 'Hidden from sales'}</span>
         </div>
@@ -131,3 +134,4 @@ function CatalogCard({ c, shades, hits, toUrl }: { c: FabricCatalog; shades: Fab
     </Link>
   )
 }
+

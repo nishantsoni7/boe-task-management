@@ -12,9 +12,20 @@ export const FABRIC_BUCKET = 'fabric-swatches'
 export const MAX_SHADES_PER_ADD = 300
 export const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,39}$/
 
+/** Where a catalog's fabric may be used (migration 20271020000000). 'both' shows under Indoor and Outdoor. */
+export type FabricUse = 'indoor' | 'outdoor' | 'both'
+export const FABRIC_USES: readonly { value: FabricUse; label: string }[] = [
+  { value: 'indoor', label: 'Indoor' }, { value: 'outdoor', label: 'Outdoor' }, { value: 'both', label: 'Indoor & outdoor' },
+]
+export const fabricUseLabel = (u: FabricUse) => FABRIC_USES.find(x => x.value === u)?.label ?? 'Indoor'
+/** The All / Indoor / Outdoor filter: a 'both' catalog passes either. */
+export type UseFilterValue = 'all' | 'indoor' | 'outdoor'
+export const fitsUse = (u: FabricUse, filter: UseFilterValue) => filter === 'all' || u === filter || u === 'both'
+
 export type FabricCatalog = {
   id: string
   name: string
+  use_for: FabricUse
   fabric_type: string | null
   supplier: string | null
   details: string | null
@@ -53,7 +64,7 @@ async function call<T>(run: () => PromiseLike<RpcResult<T>>): Promise<T> {
   return res.data as T
 }
 
-const CATALOG_COLUMNS = 'id, name, fabric_type, supplier, details, rate, shown_to_sales, updated_at'
+const CATALOG_COLUMNS = 'id, name, use_for, fabric_type, supplier, details, rate, shown_to_sales, updated_at'
 const SHADE_COLUMNS = 'id, catalog_id, code, colour, photo_path, own_rate, shown_to_sales'
 
 export const fetchCatalogs = (s: Supabase) =>
@@ -85,7 +96,7 @@ export const fetchFabricEvents = (s: Supabase, catalogId: string) =>
     return { data: rows.map(r => ({ ...r, actor_name: names.get(r.actor) ?? null })), error: null }
   })
 
-export type CatalogInput = { name: string; fabric_type: string; supplier: string; details: string; rate: number; shown_to_sales: boolean }
+export type CatalogInput = { name: string; use_for: FabricUse; fabric_type: string; supplier: string; details: string; rate: number; shown_to_sales: boolean }
 export const saveCatalog = (s: Supabase, id: string | null, data: CatalogInput) =>
   call<string>(() => s.rpc('fabric_save_catalog', { p_id: id, p_data: data }))
 export const removeCatalog = (s: Supabase, id: string) => call<null>(() => s.rpc('fabric_remove_catalog', { p_id: id }))
