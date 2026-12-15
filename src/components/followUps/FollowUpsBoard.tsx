@@ -31,7 +31,14 @@ type Toast = { text: string; undo?: () => void } | null
 
 export function FollowUpsBoard() {
   const queryClient = useQueryClient()
-  const { data, isPending, isError, refetch } = useQuery({ queryKey: KEY, queryFn: loadFollowUps })
+  // Staff names are read once per visit; a reload after a save reuses them (that read cost seconds a save, 15 Dec).
+  const { data, isPending, isError, refetch } = useQuery({
+    queryKey: KEY,
+    queryFn: () => {
+      const team = queryClient.getQueryData<FollowUpBook>(KEY)?.team
+      return loadFollowUps(team?.length ? team : undefined)
+    },
+  })
   const [tab, setTab] = useState<Tab>('open')
   const [sheet, setSheet] = useState<Open>(null)
   const [talk, setTalk] = useState<{ person: FollowUpPerson; queue: FollowUpItem[] } | null>(null)
@@ -184,7 +191,12 @@ export function FollowUpsBoard() {
       hidden_until: null, done_at: null, created_at: new Date().toISOString(),
     }
     setPending(list => [...list, temp])
-    const ok = await run(() => addFollowUp({ personId }, title))
+    const ok = await run(async () => {
+      // The saved point replaces the grey one at once, before the reload.
+      const saved = await addFollowUp({ personId }, title)
+      queryClient.setQueryData<FollowUpBook>(KEY, book => book && { ...book, items: [saved, ...book.items] })
+      setPending(list => list.filter(i => i.id !== temp.id))
+    })
     setPending(list => list.filter(i => i.id !== temp.id))
     return ok
   }
