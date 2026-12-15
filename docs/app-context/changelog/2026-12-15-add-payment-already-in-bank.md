@@ -2,7 +2,7 @@
 
 Owner, from the Add payment form on PID-00036 (Isprout): "I should have an option to map with existing non linked bank payments … the payment had came long ago in Oct but it must be in suspense, so i should get an option to search and find the right payment and register it. … for all the sales candidate and Nitish also."
 
-Migration `20271021000000_add_payment_find_bank_money.sql` (NOT YET APPLIED; apply before the merge).
+Migration `20271021000000_add_payment_find_bank_money.sql` (APPLIED 15 Dec 2026 15:31 IST, before the merge).
 
 - **Already in the bank.** Add payment on a PI has a "New payment | Already in the bank" switch. The search starts on the client's name and finds, from the last 12 months, HDFC credits nobody recorded and Not identified payments nobody has used. Each row: date, amount, the bank's payer text, account, UTR, and what it is. Pick one, press "Put on this PI".
 - **Nothing counts until Finance confirms.** A credit becomes a payment on the PI, linked to the credit, Waiting for Finance. A Not identified payment goes on the PI; if Finance had verified it, it goes back to Waiting for Finance. Verifiers see it in For you › Payment requests to verify.
