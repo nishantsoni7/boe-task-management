@@ -638,6 +638,8 @@ export default function BuilderScreen() {
               <table className={s.sum}><tbody>
                 <tr><td>Products</td><td>{formatINR(totals.subtotal)}</td></tr>
                 {totals.discount > 0 && <tr><td>Discount {h.discount_pct}%</td><td>− {formatINR(totals.discount)}</td></tr>}
+                {/* the products after the discount, before fabric and packing (owner, 15 Dec 2026); with no discount it would repeat Products */}
+                {totals.discount > 0 && <tr className={`${s.hr} ${s.strong}`}><td>Sub total</td><td>{formatINR(totals.subtotal - totals.discount)}</td></tr>}
                 {(money ?? h).fabric_amount > 0 && <tr><td>Fabric</td><td>{formatINR((money ?? h).fabric_amount)}</td></tr>}
                 {(money ?? h).packing_amount > 0 && <tr><td>Packing</td><td>{formatINR((money ?? h).packing_amount)}</td></tr>}
                 <tr className={s.hr}><td>Before GST</td><td>{formatINR(totals.taxable)}</td></tr>

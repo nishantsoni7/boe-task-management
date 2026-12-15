@@ -76,7 +76,9 @@ describe('the figures are the PI\'s own', () => {
   test('the printed totals: the PI\'s rows, its GST rate, and its Grand Total', () => {
     const page = text(render(doc))
     const at = (s: string) => { const i = page.indexOf(s); assert.ok(i > 0, s); return i }
-    assert.ok(at(`Subtotal ${formatINR(430243.5)}`) < at(`Discount − ${formatINR(15000)}`), 'a discount AMOUNT, said without a made-up percentage')
+    assert.ok(at(`Products total ${formatINR(430243.5)}`) < at(`Discount − ${formatINR(15000)}`), 'a discount AMOUNT, said without a made-up percentage')
+    assert.ok(at(`Discount − ${formatINR(15000)}`) < at(`Sub total ${formatINR(415243.5)}`), 'then the products after the discount (owner, 15 Dec 2026)')
+    assert.ok(at(`Sub total ${formatINR(415243.5)}`) < at(`Fabric ${formatINR(24000)}`))
     assert.ok(at(`Fabric ${formatINR(24000)}`) < at(`Transport ${formatINR(6500)}`))
     assert.ok(at(`Transport ${formatINR(6500)}`) < at(`Taxable value ${formatINR(445743.5)}`))
     assert.ok(at(`GST @18% ${formatINR(80233.83)}`) < at(`Grand total ${formatINR(525977.33)}`))

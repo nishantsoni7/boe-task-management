@@ -576,11 +576,14 @@ export async function buildClientWorkbook(input: WorkbookInput): Promise<Uint8Ar
     return r
   }
   const A = 'H' // the amount column
-  const subRow = total('Subtotal', { formula: `SUMIFS(${rng('H')},${rng('I')},"Yes")`, result: t.subtotal }, { bold: true })
+  // with a discount: Products total, Less: Discount, then Sub total, the products after it (owner, 15 Dec 2026)
+  const subRow = total(money.discount_pct > 0 ? 'Products total' : 'Subtotal', { formula: `SUMIFS(${rng('H')},${rng('I')},"Yes")`, result: t.subtotal }, { bold: true })
   let discRow = 0
   if (money.discount_pct > 0) {
     r++
     discRow = total('Less: Discount', { formula: `ROUND(${A}${subRow}*G${r}/100,0)`, result: t.discount }, { pct: Number(money.discount_pct) })
+    r++
+    total('Sub total', { formula: `${A}${subRow}-${A}${discRow}`, result: t.subtotal - t.discount }, { bold: true })
   }
   const extraRows: number[] = []
   // the two lines read the totals row of the Fabric and packing sheet when they ARE its sums; a typed amount stays a typed amount
