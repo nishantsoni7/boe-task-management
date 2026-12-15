@@ -39,6 +39,8 @@ import { EMPTY_CANARA_ACCOUNT, canaraAccountProblems, composeCanaraNote, isCanar
 import type { PaymentDecision } from '@/lib/finance/paymentDecision'
 import { AvailableMoneyPanel } from '@/components/finance/AvailableMoneyPanel'
 import type { AvailablePayment } from '@/lib/finance/availableMoney'
+import { BankMoneyPanel } from '@/components/finance/BankMoneyPanel'
+import { describeBankMoneyRow, type BankMoneyRow } from '@/lib/finance/bankMoneyClaim'
 import {
   EMPTY_PI_PAYMENT_FORM,
   PI_PAYMENT_PROOF_FAILED,
@@ -214,7 +216,11 @@ const LABEL: React.CSSProperties = {
   textTransform: 'uppercase', letterSpacing: '0.05em',
 }
 
-export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorderId = null, availableMoney }: {
+export const NEW_PAYMENT_LABEL = 'New payment'
+export const ALREADY_IN_BANK_LABEL = 'Already in the bank'
+export const PUT_ON_THIS_PI_LABEL = 'Put on this PI'
+
+export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorderId = null, availableMoney, bankMoney }: {
   todayIso: string
   saving: boolean
   onClose: () => void
@@ -231,7 +237,22 @@ export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorde
     search: (amount: string, paymentDate: string) => Promise<AvailablePayment[]>
     use: (paymentId: string) => Promise<string | null>
   }
+  /**
+   * "Already in the bank" (20271021000000): money in the bank tied to no client.
+   * `claim` resolves to an error sentence, or null once the money is on the PI
+   * (the page then closes this form). Absent: no switch, the form as before.
+   */
+  bankMoney?: {
+    initialQuery: string
+    search: (query: string) => Promise<BankMoneyRow[] | null>
+    claim: (row: BankMoneyRow) => Promise<string | null>
+  }
 }) {
+  const [source, setSource] = useState<'new' | 'bank'>('new')
+  const [picked, setPicked] = useState<BankMoneyRow | null>(null)
+  const [claiming, setClaiming] = useState(false)
+  const [bankError, setBankError] = useState<string | null>(null)
+  const claimingRef = useRef(false)
   const [form, setForm] = useState<PiPaymentFormState>({ ...EMPTY_PI_PAYMENT_FORM, paymentDate: todayIso })
   const [proof, setProof] = useState<File | null>(null)
   const [proofError, setProofError] = useState<string | null>(null)
@@ -255,7 +276,7 @@ export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorde
 
   const errors = validatePiPaymentForm(form, todayIso)
   const allowed = canSubmitPiPayment({ form, todayIso, saving, submitted })
-  const busy = saving || submitted
+  const busy = saving || submitted || claiming
   // An amount that cannot be accepted says why AT ONCE (AmountInput prints it
   // under the field); a missing or out-of-range one is named after Record was
   // pressed, so the same sentence is never printed twice.
@@ -290,10 +311,32 @@ export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorde
     }
   }
 
-  const summary = [
-    isValidAmount(form.amount) ? `₹${groupIndianDigits(form.amount)}` : null,
-    form.paymentMode ? paymentModeLabel(form.paymentMode) : null,
-  ].filter(Boolean).join(' · ')
+  // PUT ON THIS PI is never greyed out either: with nothing picked it says so.
+  const putOnPi = async () => {
+    if (!bankMoney || claimingRef.current || busy) return
+    if (!picked) {
+      setBankError('Pick the client’s payment from the list first.')
+      return
+    }
+    claimingRef.current = true
+    setClaiming(true)
+    setBankError(null)
+    const err = await bankMoney.claim(picked)
+    if (err) {
+      claimingRef.current = false
+      setClaiming(false)
+      setBankError(err)
+    }
+  }
+
+  const bankMode = Boolean(bankMoney) && source === 'bank'
+
+  const summary = bankMode
+    ? (picked ? describeBankMoneyRow(picked).amount : '')
+    : [
+        isValidAmount(form.amount) ? `₹${groupIndianDigits(form.amount)}` : null,
+        form.paymentMode ? paymentModeLabel(form.paymentMode) : null,
+      ].filter(Boolean).join(' · ')
 
   const extrasAdded = !!(form.reference.trim() || form.remarks.trim() || proof)
 
@@ -311,14 +354,65 @@ export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorde
             className="boe-btn boe-btn-ghost" style={{ padding: '7px 16px', fontSize: '13px' }}>
             Cancel
           </button>
-          <button type="button" onClick={submit} disabled={busy}
-            className="boe-btn boe-btn-primary" style={{ padding: '7px 16px', fontSize: '13px' }}>
-            {busy ? 'Recording…' : 'Record payment'}
-          </button>
+          {bankMode ? (
+            <button type="button" onClick={() => { void putOnPi() }} disabled={busy}
+              className="boe-btn boe-btn-primary" style={{ padding: '7px 16px', fontSize: '13px' }}>
+              {claiming ? 'Putting it on…' : PUT_ON_THIS_PI_LABEL}
+            </button>
+          ) : (
+            <button type="button" onClick={submit} disabled={busy}
+              className="boe-btn boe-btn-primary" style={{ padding: '7px 16px', fontSize: '13px' }}>
+              {busy ? 'Recording…' : 'Record payment'}
+            </button>
+          )}
         </>
       }
     >
       <div ref={formRef} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        {bankMoney && (
+          <div role="group" aria-label="Where is the payment" style={{
+            display: 'flex', gap: '4px', padding: '4px', borderRadius: '10px',
+            background: colors.float, border: `1px solid ${colors.border}`,
+          }}>
+            {([['new', NEW_PAYMENT_LABEL], ['bank', ALREADY_IN_BANK_LABEL]] as const).map(([key, label]) => {
+              const on = source === key
+              return (
+                <button key={key} type="button" aria-pressed={on} disabled={busy}
+                  onClick={() => { setSource(key); setBankError(null) }}
+                  style={{
+                    all: 'unset', boxSizing: 'border-box', flex: 1, textAlign: 'center', cursor: busy ? 'default' : 'pointer',
+                    minHeight: '36px', padding: '8px 10px', borderRadius: '7px', fontSize: '13px', fontWeight: 600,
+                    background: on ? colors.base : 'transparent',
+                    color: on ? colors.primary : colors.tertiary,
+                    boxShadow: on ? '0 1px 2px rgba(48,53,54,0.12)' : 'none',
+                  }}>
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {bankMode && bankMoney ? (
+          <>
+            <BankMoneyPanel
+              initialQuery={bankMoney.initialQuery}
+              search={bankMoney.search}
+              picked={picked}
+              onPick={row => { setPicked(row); setBankError(null) }}
+              disabled={busy}
+            />
+            {bankError && (
+              <div role="alert" style={{
+                fontSize: '12px', color: colors.red, background: colors.redTint,
+                border: '1px solid rgba(180,35,50,0.2)', borderRadius: '6px', padding: '8px 10px',
+              }}>
+                {bankError}
+              </div>
+            )}
+          </>
+        ) : (
+        <>
         <FormStep number={1} title="Payment">
           <PaymentDetailsFields
             amount={form.amount}
@@ -415,6 +509,8 @@ export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorde
           This records that a payment was received. Finance verifies it separately —
           nothing counts as confirmed until they do.
         </div>
+        </>
+        )}
       </div>
     </FormDialog>
   )

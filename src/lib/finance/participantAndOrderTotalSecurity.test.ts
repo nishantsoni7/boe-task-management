@@ -1541,6 +1541,9 @@ describe('the applied migrations are frozen', () => {
       // Inventory: the Fabric Library (BOE Standard catalogs, shades, rates for the client). Three tables, a public photo bucket,
       // the protected action inventory.manage_fabrics, inventory_my_access restated with one more key. APPLIED 14 Dec 2026 16:56 IST after a verified backup.
       '20271019000000_fabric_library.sql',
+      // Add payment: find the client's money already in the bank (find_bank_money, claim_bank_money; two payment guards
+      // let ONE change through, verified -> waiting inside the claim). NOT YET APPLIED.
+      '20271021000000_add_payment_find_bank_money.sql',
     ])
   })
 
@@ -2246,6 +2249,9 @@ describe('the applied migrations are frozen', () => {
       // Inventory: the Fabric Library (BOE Standard catalogs, shades, rates for the client). Three tables, a public photo bucket,
       // the protected action inventory.manage_fabrics, inventory_my_access restated with one more key. APPLIED 14 Dec 2026 16:56 IST after a verified backup.
       '20271019000000_fabric_library.sql',
+      // Add payment: find the client's money already in the bank (find_bank_money, claim_bank_money; two payment guards
+      // let ONE change through, verified -> waiting inside the claim). NOT YET APPLIED.
+      '20271021000000_add_payment_find_bank_money.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
