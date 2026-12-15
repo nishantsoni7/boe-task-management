@@ -61,13 +61,39 @@ export async function POST(req: NextRequest) {
   }
 }
 
+// SAVE TIMING (owner, 2026-12-15: "Edit PI save takes very long"). The database
+// steps take well under a second in total, so each step is timed here and the
+// result logged and sent back as a Server-Timing header. cold = the first save
+// this server copy has handled since it started.
+let warm = false
+
 async function save(req: NextRequest) {
+  const cold = !warm
+  warm = true
+  const start = performance.now()
+  let last = start
+  const steps: Record<string, number> = {}
+  const mark = (step: string) => {
+    const now = performance.now()
+    steps[step] = Math.round(now - last)
+    last = now
+  }
+  const res = await saveSteps(req, mark)
+  steps.total = Math.round(performance.now() - start)
+  console.info('[orders/pi-edits] timing', JSON.stringify({ cold, status: res.status, ...steps }))
+  res.headers.set('Server-Timing', Object.entries(steps).map(([step, ms]) => `${step};dur=${ms}`).join(', '))
+  return res
+}
+
+async function saveSteps(req: NextRequest, mark: (step: string) => void) {
   const authClient = await createClient()
   const { data: { user } } = await authClient.auth.getUser()
+  mark('sign_in')
   if (!user) return fail(401, 'UNAUTHORIZED', 'Please sign in again.')
 
   let body: Body
   try { body = (await req.json()) as Body } catch { return fail(400, 'BAD_REQUEST', 'The edit could not be read.') }
+  mark('read_request')
   const mode = body.mode === 'propose' || body.mode === 'apply' ? body.mode : null
   const submissionId = typeof body.submissionId === 'string' ? body.submissionId : ''
   const reason = typeof body.reason === 'string' ? body.reason.trim() : ''
@@ -89,6 +115,7 @@ async function save(req: NextRequest) {
   const loaded = await loadPiContent(service, submissionId)
   if (!loaded.ok) return fail(loaded.status, loaded.code, loaded.message)
   const { content, row } = loaded
+  mark('read_pi')
 
   // Photos may only name this PI's own canonical image keys — the whole key,
   // not a prefix (src/lib/orders/piImageKey.ts), for the picture's own bytes.
@@ -120,6 +147,7 @@ async function save(req: NextRequest) {
   // the Fabric cost and Packing cost lines are ITS totals for the quantities
   // this edit proposes — the owner's rule that the two must match (2026-10-29).
   const priced = priceEdit(content, edit, await loadSheetCostsForEdit(service, submissionId, edit))
+  mark('costs')
   const orderId = typeof row.order_id === 'string' ? row.order_id : null
 
   if (mode === 'propose') {
@@ -168,6 +196,7 @@ async function save(req: NextRequest) {
       const { error } = await authClient.rpc('update_order_submission_schedule_terms', {
         p_submission_id: submissionId, p_fields: fields, p_expected_version: null, p_reason: reason || null,
       })
+      mark('dates')
       if (error) {
         const m = error.message ?? ''
         if (/ORDER_SUBMISSION_NOT_EDITABLE/.test(m)) {
@@ -192,6 +221,7 @@ async function save(req: NextRequest) {
     const { data, error } = await service.rpc('propose_order_pi_edit_revision', {
       p_order_id: orderId, p_actor_id: user.id, p_proposal: proposal, p_reason: reason,
     })
+    mark('propose')
     if (error) {
       const f = describePiEditFailure(error, 'propose_order_pi_edit_revision')
       return fail(f.status, f.code, f.message)
@@ -237,6 +267,7 @@ async function save(req: NextRequest) {
   const lease = await service.rpc('begin_order_submission_processing', {
     p_submission_id: submissionId, p_actor_id: user.id, p_token: token,
   })
+  mark('lock')
   if (lease.error) {
     const f = describePiEditFailure(lease.error, 'begin_order_submission_processing')
     return fail(f.status, f.code, f.message)
@@ -251,6 +282,7 @@ async function save(req: NextRequest) {
       p_actor_id: user.id,
       p_payload: { ...proposal.payload, processing_token: token, change_reason: reason || null },
     })
+    mark('products')
     if (error) {
       const f = describePiEditFailure(error, 'replace_order_submission_parse')
       return fail(f.status, f.code, f.message)
@@ -264,6 +296,7 @@ async function save(req: NextRequest) {
       p_processing_token: token,
       p_reason: reason || null,
     })
+    mark('terms')
     if (termsErr) {
       console.error('[orders/pi-edits] apply_order_submission_pi_edit_terms failed', { code: termsErr.code, message: termsErr.message })
       return fail(500, 'TERMS_NOT_SAVED',
@@ -271,6 +304,7 @@ async function save(req: NextRequest) {
     }
   } finally {
     await service.rpc('finish_order_submission_processing', { p_submission_id: submissionId, p_token: token })
+    mark('unlock')
   }
   return NextResponse.json({ ok: true, mode, change_summary: proposal.change_summary })
 }

@@ -11,6 +11,8 @@ import {
   fetchFabricEvents, rateSummary, removeCatalog, rupees, saveCatalog, setRates, shadeRate, updateShade,
   type FabricCatalog, type FabricEvent, type FabricShade, type FabricUse, type RateMode, type ShadeRow,
 } from '@/lib/inventory/fabrics'
+import { COLOURS_PER_CALL } from '@/lib/inventory/fabricColours'
+import { nameColours } from '@/lib/inventory/fabricColoursApi'
 import { Notice, Sheet } from './parts'
 import s from './inventory.module.css'
 import f from './fabrics.module.css'
@@ -224,8 +226,31 @@ export function AddShadesSheet({ supabase, userId, catalog, shades, onClose, onD
   const [paste, setPaste] = useState<string | null>(null)
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
+  // Rows whose colour the AI is naming now (owner, 15 Dec 2026). A colour typed or read from the file name is never replaced.
+  const [naming, setNaming] = useState<ReadonlySet<string>>(new Set())
   const urls = useRef<string[]>([])
   useEffect(() => () => { urls.current.forEach(u => URL.revokeObjectURL(u)) }, [])
+
+  const nameMissing = async (list: readonly Draft[]) => {
+    const todo = list.filter(x => !x.colour.trim())
+    if (!todo.length) return
+    const keys = todo.map(x => x.key)
+    setNaming(n => new Set([...n, ...keys]))
+    setErr('')
+    try {
+      for (let i = 0; i < todo.length; i += COLOURS_PER_CALL) {
+        const part = todo.slice(i, i + COLOURS_PER_CALL)
+        const names = await nameColours(supabase, part.map(x => x.file))
+        const byKey = new Map(part.map((x, k) => [x.key, names[k]]))
+        setRows(r => r.map(x => byKey.get(x.key) && !x.colour.trim() ? { ...x, colour: byKey.get(x.key)! } : x))
+        setNaming(n => new Set([...n].filter(k => !byKey.has(k))))
+      }
+    } catch (e) {
+      setErr(`Colours could not be named: ${errorMessage(e)} Type them, or press Name colours with AI again.`)
+    } finally {
+      setNaming(n => new Set([...n].filter(k => !keys.includes(k))))
+    }
+  }
 
   const existing = useMemo(() => new Map(shades.map(x => [x.code.toUpperCase(), x])), [shades])
   const add = (files: FileList | File[]) => {
@@ -235,7 +260,9 @@ export function AddShadesSheet({ supabase, userId, catalog, shades, onClose, onD
       urls.current.push(preview)
       return { key: crypto.randomUUID(), file, preview, code: read?.code ?? '', colour: read?.colour ?? '', rate: '', replace: true }
     })
+    const room = Math.max(0, MAX_SHADES_PER_ADD - rows.length)
     setRows(r => [...r, ...next].slice(0, MAX_SHADES_PER_ADD))
+    void nameMissing(next.slice(0, room))
   }
   const set = (key: string, patch: Partial<Draft>) => setRows(r => r.map(x => x.key === key ? { ...x, ...patch } : x))
 
@@ -264,7 +291,7 @@ export function AddShadesSheet({ supabase, userId, catalog, shades, onClose, onD
   }
 
   const save = async () => {
-    if (busy || badCount || !(adding + replacing)) return
+    if (busy || badCount || naming.size || !(adding + replacing)) return
     setErr('')
     const go = checked.filter(c => !c.bad && (!c.exists || c.x.replace)).map(c => c.x)
     const uploaded: string[] = []
@@ -293,7 +320,7 @@ export function AddShadesSheet({ supabase, userId, catalog, shades, onClose, onD
     <Sheet title={`Add shades to ${catalog.name}`} subtitle="Name each photo with its code (F18.jpg) and the code fills itself" onClose={onClose} busy={!!busy} wide
       footer={<>
         <button type="button" className={s.btn} onClick={onClose} disabled={!!busy}>Cancel</button>
-        <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={save} disabled={!!busy || badCount > 0 || adding + replacing === 0}>{busy || label}</button>
+        <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={save} disabled={!!busy || naming.size > 0 || badCount > 0 || adding + replacing === 0}>{busy || (naming.size ? `Naming ${naming.size} colour${naming.size === 1 ? '' : 's'}…` : label)}</button>
       </>}>
       {err && <Notice kind="err">{err}</Notice>}
       <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={e => { if (e.target.files) add(e.target.files); e.target.value = '' }} />
@@ -303,11 +330,16 @@ export function AddShadesSheet({ supabase, userId, catalog, shades, onClose, onD
         <ImagePlus size={26} aria-hidden="true" color="#B9472E" />
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'left' }}>
           <b>{rows.length ? `${rows.length} photo${rows.length === 1 ? '' : 's'} read · add more` : 'Choose or drop all the shade photos'}</b>
-          <span className={s.hint}>Up to {MAX_SHADES_PER_ADD} at once. Each is resized to a JPEG on this device before upload.</span>
+          <span className={s.hint}>Up to {MAX_SHADES_PER_ADD} at once. Each is resized to a JPEG on this device before upload. Colours are named by AI: check them.</span>
         </span>
       </button>
       {rows.length > 0 && (paste === null
-        ? <button type="button" className={s.linkBtn} style={{ alignSelf: 'flex-start' }} onClick={() => setPaste('')}>Paste colours and rates from Excel</button>
+        ? <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+            <button type="button" className={s.linkBtn} onClick={() => setPaste('')}>Paste colours and rates from Excel</button>
+            {naming.size === 0 && rows.some(x => !x.colour.trim()) && (
+              <button type="button" className={s.linkBtn} onClick={() => void nameMissing(rows)}>Name colours with AI</button>
+            )}
+          </div>
         : <div className={s.field}>
             <span className={s.label}>Paste three columns: Code, Colour, Rate</span>
             <textarea className={s.textarea} value={paste} onChange={e => setPaste(e.target.value)} placeholder={'F17\tCherry\t\nF18\tEmerald\t720'} autoFocus />
@@ -331,7 +363,7 @@ export function AddShadesSheet({ supabase, userId, catalog, shades, onClose, onD
             <img className={f.rowThumb} src={x.preview} alt="" />
             <div className={f.rowFields}>
               <input className={f.rowInput} aria-label={`Code for ${x.file.name}`} value={x.code} maxLength={40} placeholder="Code" onChange={e => set(x.key, { code: e.target.value })} />
-              <input className={f.rowInput} aria-label={`Colour for ${x.file.name}`} value={x.colour} maxLength={60} placeholder="Colour (optional)" onChange={e => set(x.key, { colour: e.target.value })} />
+              <input className={f.rowInput} aria-label={`Colour for ${x.file.name}`} value={x.colour} maxLength={60} placeholder={naming.has(x.key) ? 'Naming colour…' : 'Colour (optional)'} onChange={e => set(x.key, { colour: e.target.value })} />
               <input className={f.rowInput} aria-label={`Own rate for ${x.file.name}`} value={x.rate} inputMode="numeric" placeholder={`₹${catalog.rate}`} onChange={e => set(x.key, { rate: e.target.value })} />
               <button type="button" className={s.iconBtn} style={{ width: 40, height: 40 }} aria-label={`Leave out ${x.file.name}`} onClick={() => setRows(r => r.filter(y => y.key !== x.key))}><X size={16} /></button>
               <span className={`${f.rowMsg} ${bad ? f.msgBad : exists ? f.msgWarn : f.msgOk}`}>

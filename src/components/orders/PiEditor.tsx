@@ -417,11 +417,14 @@ export function PiEditor({
     if (!state) return
     setBusy('submit'); setFailure(null)
     try {
+      const startedAt = performance.now()
       const res = await fetch('/api/orders/pi-edits', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ mode, submissionId, edit: state, reason }),
       })
       const body = await res.json().catch(() => ({}))
+      // Save timing (2026-12-15): the whole wait, beside the server's own steps.
+      console.info('[Edit PI] save took', Math.round(performance.now() - startedAt), 'ms; server:', res.headers.get('Server-Timing'))
       if (!res.ok) { setFailure(piSaveFailureText(res.status, body)); setReviewing(false); return }
       dirtyRef.current = false
       // 20270122000000: a dates-only edit is not a new PI version.
