@@ -829,3 +829,10 @@ This replaces the columns and "Pending from" of section 28, and the list's part 
 - **Empty.** A senior with nothing on Sent to me reads "Nothing is waiting for you" and "Choose Everyone to see the requests sent to others."
 - **Not changed.** The database read (`quotation_requests_list`), who may see what, the menu badge (`quotation_requests_count`), the Home card.
 - **Tests.** `requestTabs.test.ts` (3 new: the desk test, Sent to me, the page starts on Sent to me and shows the switch to the desk only). **Not seen:** the page signed in.
+
+## 60. Sub total after the discount (owner, 15 Dec 2026, screenshot of QT-D-01037: "In the final calculation show the total after the discount and before the packaging and fabric as Sub total"; approved a mockup with "Yes, build both"; branch `feat/quote-sub-total`; no SQL)
+
+- **The rule.** The builder's totals box (`BuilderScreen`, Adjustments and totals) reads Products, Discount, **Sub total** (Products − Discount, bold, line above), Fabric, Packing, Before GST, GST, Grand total. Sub total shows only when there is a discount; with none it would repeat Products. Computed from `computeTotals` (`subtotal − discount`), nothing stored, no figure changes.
+- **Same word as the PI.** The PI workbook already prints "Sub Total" after the discount (`piWorkbook.ts`, row 116). The client PDF (`QuotationDocument`) and the Excel (`clientWorkbook`) still print "Subtotal" for the products BEFORE the discount and have no after-discount line: not changed here, the owner decides.
+- **Part 2** (discount typed as % or as a ₹ amount) needs a column and is a separate pull request.
+- **Tests.** `subTotal.test.tsx` (2: the order of the rows; the formula, the discount gate, the bold rule). **Not seen:** the page signed in.

@@ -269,6 +269,7 @@ textarea.t3 { min-height: 86px; }
 .sum td { padding: 5px 0; vertical-align: top; }
 .sum td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .sum tr.hr td { border-top: 1px solid var(--boe-border); padding-top: 8px; }
+.sum tr.strong td { font-weight: 700; }
 .sum tr.sub td { color: var(--boe-text-muted); font-size: 12.5px; }
 .sum tr.tot td { border-top: 2px solid var(--boe-text); padding-top: 10px; font: 700 17px var(--boe-font-heading); }
 .sum tr.gstRow td { padding-top: 4px; padding-bottom: 4px; vertical-align: middle; }
