@@ -2,7 +2,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { requestTabs } from './requestTabs'
+import { isRequestDesk, requestTabs, sentToMe } from './requestTabs'
 import type { Task } from '@/lib/types'
 
 const t = (id: string, status: string, created_at: string, last_update_at: string | null = null, extra: Partial<Task> = {}) =>
@@ -25,6 +25,25 @@ describe('requestTabs', () => {
     const more = [...rows, t('x', 'working', '2026-11-18T09:00:00Z', null, { company_name: 'Babylon Resort' })]
     assert.deepEqual(requestTabs(more, 'babylon').pending.map(x => x.id), ['x'])
     assert.deepEqual(requestTabs(more, 'sent-late').completed.map(x => x.id), ['sent-late'])
+  })
+})
+
+describe('Sent to me | Everyone (owner, 15 Dec 2026)', () => {
+  test('the desk is Admin, or see-all with edit; a salesperson (create only) and a see-all reader are not', () => {
+    assert.equal(isRequestDesk({ admin: true, view_all: false, edit: false }), true)
+    assert.equal(isRequestDesk({ admin: false, view_all: true, edit: true }), true)
+    assert.equal(isRequestDesk({ admin: false, view_all: false, edit: true }), false)
+    assert.equal(isRequestDesk({ admin: false, view_all: true, edit: false }), false)
+  })
+  test('Sent to me keeps only the requests sent to the signed-in person, waiting or answered', () => {
+    const rows = [{ id: 'a', to_id: 'u-owner' }, { id: 'b', to_id: 'u-nitish' }, { id: 'c', to_id: 'u-owner' }]
+    assert.deepEqual(sentToMe(rows, 'u-owner').map(r => r.id), ['a', 'c'])
+    assert.deepEqual(sentToMe(rows, null), [])
+  })
+  test('the page starts on Sent to me and shows the switch to the desk only', () => {
+    const screen = readFileSync('src/components/quotations/RequestsScreen.tsx', 'utf8')
+    assert.ok(screen.includes('const [everyone, setEveryone] = useState(false)'))
+    assert.ok(screen.includes("{desk && tab !== 'earlier' && ("))
   })
 })
 
