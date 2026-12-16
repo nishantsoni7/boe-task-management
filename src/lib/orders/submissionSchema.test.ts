@@ -224,7 +224,7 @@ describe('the migration itself', () => {
     for (const file of later) {
       // 20271030000000 re-emits submit_pi_for_review_internal (take back a
       // returned PI): the feature's own door, named without the word.
-      const partOfFeature = /order_submission/i.test(file) || file === '20271030000000_pi_take_back_from_sales.sql'
+      const partOfFeature = /order_submission/i.test(file) || file === '20271030000000_pi_take_back_from_sales.sql' || file === '20271032000000_pi_draft_without_payment.sql'
       if (partOfFeature) continue
 
       const text = withoutSanctionedActivityExtension(

@@ -525,7 +525,10 @@ describe('no Order screen waits more than it must', () => {
       // succeeds, one orders.select('id') under the approver's RLS decides
       // whether the page may open the new Order. A press, never at load; the
       // startup path is unchanged.
-      [DRAFTS]: 2, [PI_DETAIL]: 28, [RETIRED_NOTICE]: 2, [IMPORT]: 8,
+      // PI_DETAIL 28 -> 29 (owner, 2026-12-16, 20271032000000): after a new Order from the
+      // owner's own "Submit without payment", approve_order_advance_exception clears
+      // production below 40%. A press, never at load; the startup path is unchanged.
+      [DRAFTS]: 2, [PI_DETAIL]: 29, [RETIRED_NOTICE]: 2, [IMPORT]: 8,
     }
     for (const [path, count] of Object.entries(expected)) {
       assert.equal(queryCount(path), count, path)

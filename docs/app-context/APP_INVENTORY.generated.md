@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 234   API routes (`route.ts`): 256
-- Migrations: 574 (first `20260530_create_positions.sql`, latest `20271031000000_dispatch_plan_find_orders.sql`)
+- Migrations: 575 (first `20260530_create_positions.sql`, latest `20271032000000_pi_draft_without_payment.sql`)
 - Tables ever created: 307 (dropped at some point: 8)   SQL functions: 1209   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -535,7 +535,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270929000000_expense_category_cleanup.sql`
 - `20270930000000_customer_review_on_hold_and_notices.sql`
 - `20271001000000_customer_review_passbook.sql`
 - `20271002000000_quotation_trails.sql`
@@ -565,6 +564,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271029000000_dispatch_plan_fair_share.sql`
 - `20271030000000_pi_take_back_from_sales.sql`
 - `20271031000000_dispatch_plan_find_orders.sql`
+- `20271032000000_pi_draft_without_payment.sql`
 
 ## All SQL function names
 
