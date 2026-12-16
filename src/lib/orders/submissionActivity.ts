@@ -316,7 +316,9 @@ export function describeActivityEntries(
       const note = row.note && row.note.trim() !== '' ? row.note.trim() : null
       return {
         key: row.id,
-        label: PI_ACTIVITY_LABEL[row.action],
+        // A submit by the approver on a PI Sales had not answered (20271030000000).
+        label: row.action === 'submitted' && row.metadata?.taken_back === true
+          ? 'Taken back from Sales' : PI_ACTIVITY_LABEL[row.action],
         actor: name && name.trim() !== '' ? name.trim() : UNKNOWN_ACTOR,
         at: formatWhen(row.created_at),
         note,

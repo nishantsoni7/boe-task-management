@@ -1562,6 +1562,8 @@ describe('the applied migrations are frozen', () => {
       '20271028000000_dispatch_plan_reminders.sql',
       // Dispatch plan, piece 3: dispatch_plan_sales added (read-only, planners only); nothing else touched.
       '20271029000000_dispatch_plan_fair_share.sql',
+      // Take back a returned PI: submit_pi_for_review_internal replaced (approver may submit a returned PI below the advance); nothing else touched.
+      '20271030000000_pi_take_back_from_sales.sql',
     ])
   })
 
@@ -2288,6 +2290,8 @@ describe('the applied migrations are frozen', () => {
       '20271028000000_dispatch_plan_reminders.sql',
       // Dispatch plan, piece 3: dispatch_plan_sales added (read-only, planners only); nothing else touched.
       '20271029000000_dispatch_plan_fair_share.sql',
+      // Take back a returned PI: submit_pi_for_review_internal replaced (approver may submit a returned PI below the advance); nothing else touched.
+      '20271030000000_pi_take_back_from_sales.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
