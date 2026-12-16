@@ -310,6 +310,7 @@ export default function DispatchPlanPage() {
   const restOf = (id: string) => sumsOf(view, ms, orderOf(id)!, cm).rest
   const wait = all.filter(o => !o.gone && !decIds.has(o.no) && !view.later[o.no] && restOf(o.no) > 0).sort((a, b) => restOf(b.no) - restOf(a.no))
   const aside = all.filter(o => view.later[o.no] && restOf(o.no) > 0)
+  const waitShown = wait.filter(o => hit(o.no) && (!onlyUrgent || o.urgent))
   const totals = monthTotals(view, cat, ms, cm)
   const room = P.target - totals.planned
 
@@ -596,21 +597,21 @@ export default function DispatchPlanPage() {
           </div>
           <div className={s.figs}>
             <div className={s.fig}>
-              <div className={`${s.fv} ${s.n}`}>{money(totals.planned)}</div>
+              <div className={`${s.fv}`}>{money(totals.planned)}</div>
               <div className={s.fl}>planned of {canPlan
                 ? <button type="button" className={s.link} onClick={() => setDlg({ kind: 'target' })}>{money(P.target)}</button>
                 : money(P.target)} target</div>
             </div>
             <div className={s.fig}>
-              <div className={`${s.fv} ${s.n}`} style={{ color: isOver ? '#A12438' : '#276247' }}>{money(Math.abs(room))}</div>
+              <div className={`${s.fv}`} style={{ color: isOver ? '#A12438' : '#276247' }}>{money(Math.abs(room))}</div>
               <div className={s.fl}>{isOver ? 'over the target' : 'room left'}</div>
             </div>
             <div className={s.fig}>
-              <div className={`${s.fv} ${s.n}`} style={{ color: '#276247' }}>{money(ready.value)}</div>
+              <div className={`${s.fv}`} style={{ color: '#276247' }}>{money(ready.value)}</div>
               <div className={s.fl}>ready to pack now</div>
             </div>
             <div className={s.fig}>
-              <div className={`${s.fv} ${s.n}`} style={{ color: ready.na ? '#805B0D' : undefined }}>{many(ready.na, 'item')}</div>
+              <div className={`${s.fv}`} style={{ color: ready.na ? '#805B0D' : undefined }}>{many(ready.na, 'item')}</div>
               <div className={s.fl}>wood or metal not aligned</div>
             </div>
           </div>
@@ -656,8 +657,9 @@ export default function DispatchPlanPage() {
                 {dec.map(x => card(x.id, x.why, x.kind === 'promise' ? '#335A86' : '#805B0D', x.value, x.codes))}
               </>}
               {wait.length > 0 && <>
-                <div className={s.sec}>Waiting <span className={s.grow} /><span className={s.mut}>{wait.length} · {money(wait.reduce((t, o) => t + restOf(o.no), 0))}</span></div>
-                {wait.map(o => card(o.no, '', '', restOf(o.no)))}
+                <div className={s.sec}>{onlyUrgent ? 'Urgent, waiting' : 'Waiting'} <span className={s.grow} /><span className={s.mut}>{waitShown.length} · {money(waitShown.reduce((t, o) => t + restOf(o.no), 0))}</span></div>
+                {waitShown.map(o => card(o.no, '', '', restOf(o.no)))}
+                {!waitShown.length && <div className={s.empty}><span className={s.mut}>{ql ? 'No waiting order matches.' : 'No urgent order is waiting.'}</span></div>}
               </>}
               {aside.length > 0 && <>
                 <button type="button" className={s.sec} onClick={() => setShowAside(v => !v)}>
@@ -1040,8 +1042,8 @@ function UploadDialog({ current, onClose, onSaved, save, preview }: {
       <div className={s.cmp}>
         <div className={s.cmpHead}>
           <span>{pv.month} planned</span>
-          {Math.abs(pv.before - pv.after) >= 1000 && <><span className={`${s.fv} ${s.n} ${s.was}`}>{money(pv.before)}</span><span className={s.mut} aria-hidden="true">→</span></>}
-          <span className={`${s.fv} ${s.n}`}>{money(pv.after)}</span>
+          {Math.abs(pv.before - pv.after) >= 1000 && <><span className={`${s.fv} ${s.was}`}>{money(pv.before)}</span><span className={s.mut} aria-hidden="true">→</span></>}
+          <span className={`${s.fv}`}>{money(pv.after)}</span>
           <span style={{ color: pvRoom < 0 ? '#A12438' : '#276247', fontWeight: 600 }}>{money(Math.abs(pvRoom))} {pvRoom < 0 ? 'over the target' : 'room left'}</span>
         </div>
         {pv.changes.length ? <>

@@ -120,14 +120,14 @@
 .sheetChip b { display: block; font-size: 14px; line-height: 18px; }
 .sheetChip small { display: block; font-size: 13px; line-height: 16px; color: #686D6C; }
 .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-.band { background: #fff; border: 1px solid #E4DED7; border-radius: 12px; padding: 14px 20px 12px; }
+.band { background: #fff; border: 1px solid #E4DED7; border-radius: 12px; padding: 12px 18px 10px; }
 .bandHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .bandHead h2 { margin: 0; font-size: 22px; line-height: 30px; font-family: Manrope, system-ui, sans-serif; white-space: nowrap; }
 .pill { border-radius: 99px; padding: 0 10px; font-size: 13px; line-height: 22px; }
-.figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 12px 0 8px; }
+.figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 8px 0 4px; }
 .fig { padding: 0 16px; border-left: 1px solid #E4DED7; min-width: 0; }
 .fig:first-child { padding-left: 0; border-left: 0; }
-.fv { font: 800 26px/1.15 Manrope, system-ui, sans-serif; }
+.fv { font: 800 26px/1.15 Manrope, system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fl { font-size: 13px; color: #686D6C; margin-top: 2px; }
 .track { position: relative; height: 30px; }
 .trackRail { position: absolute; left: 0; right: 0; top: 14px; height: 12px; border-radius: 6px; background: #ECE7E0; overflow: hidden; }
@@ -156,6 +156,8 @@
 .pr.sel { background: #F4F7FB; }
 .bz .pr { background: none; border-color: #EFE4C8; }
 .pr .amt { font-size: 15px; }
+.main .pr .tx { display: block; }
+.main .pr .open { display: block; }
 .cs { display: flex; align-items: center; gap: 7px; margin-top: 3px; font-size: 13px; line-height: 20px; color: #686D6C; white-space: nowrap; overflow: hidden; }
 .av { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; flex-shrink: 0; }
 .rcell { min-width: 0; }
@@ -259,6 +261,14 @@
   .it > :first-child { display: none; }
   .it > .st { grid-column: 1 / -1; }
   .sheetChip { width: 100%; }
+  .bandHead .grow { flex-basis: 100%; }
+  .bandHead > * { order: 2; }
+  .bandHead h2 { order: 0; }
+  .bandHead .ic { order: 1; margin-left: auto; }
+  .bandHead .btn { flex: 1; min-width: 0; }
+  .band { padding: 12px 14px 10px; }
+  .legend { display: none; }
+  .fv { font-size: 20px; }
   .fairRow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name state' 'bar bar' 'sales plan' 'fair act'; gap: 6px 12px; }
   .fName { grid-area: name; }
   .fState { grid-area: state; align-items: flex-end; text-align: right; }
