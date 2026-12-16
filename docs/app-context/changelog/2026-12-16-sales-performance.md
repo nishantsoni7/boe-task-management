@@ -2,7 +2,7 @@
 
 Owner, as head of sales: total sales by period as a pie, and each salesperson month by month, so he knows what to discuss with each of them. Mockup v2 approved with the build plan.
 
-Migration `20271033000000_sales_performance.sql` adds one permission action and one read-only function. No table, column or existing row changed. Not applied yet.
+Migration `20271033000000_sales_performance.sql` adds one permission action and one read-only function. No table, column or existing row changed. APPLIED 16 Dec 2026 about 23:29 IST, after a verified backup at 23:27 IST, before the merge.
 
 - **New page** Orders › **Sales performance**, right under Dashboard. Admins see it; anyone else needs the new permission **View sales performance** (off by default, given per person).
 - **Periods.** This month, Last month, Month before, Last 3, 6 and 12 months, and the Financial year from 1 April, each with the change against the span before. The chosen period drives the bar chart's highlight and the pie.
