@@ -12,10 +12,13 @@ import {
   bankMoneyClaimedNotice,
   bankMoneyErrorMessage,
   bankMoneyStartQuery,
+  bankMoneyConfirmText,
   canSearchBankMoney,
   claimBankMoney,
+  claimOrderBankMoney,
   describeBankMoneyRow,
   searchBankMoney,
+  searchOrderBankMoney,
   type BankMoneyRow,
 } from './bankMoneyClaim'
 
@@ -138,5 +141,82 @@ describe('20271021000000 — the migration', () => {
     assert.equal(newD, oldD.replace('    elsif v_was_verified and not v_is_verified then\n',
       '    -- 20271021000000: claim_bank_money may send THIS payment back to waiting.\n' +
       "    elsif v_was_verified and not v_is_verified\n          and not (public.in_bank_money_claim(old.id) and new.status = 'pending_approval') then\n"))
+  })
+})
+
+describe('On a Confirmed Order (owner, 16 Dec 2026)', () => {
+  test('search and claim call the Order doors with the Order id', async () => {
+    const c = fakeClient({ data: [] })
+    await searchOrderBankMoney(c, 'ord-1', ' Isprout ')
+    assert.deepEqual(c.calls, [{ fn: 'find_order_bank_money', args: { p_order_id: 'ord-1', p_query: 'Isprout' } }])
+    const k = fakeClient({ data: { payment_request_id: 'p', payment_number: 'P-AA-0200', amount: '500', kind: 'credit' } })
+    const r = await claimOrderBankMoney(k, 'ord-1', { kind: 'credit', id: 'line-9' })
+    assert.deepEqual(k.calls, [{ fn: 'claim_order_bank_money', args: { p_order_id: 'ord-1', p_payment_id: null, p_line_id: 'line-9' } }])
+    assert.ok(r.ok)
+    assert.equal(bankMoneyClaimedNotice(r, 'Order'), 'P-AA-0200 (₹500.00) is now on this Order. It counts once Finance confirms it.')
+  })
+
+  test('the sentences name the Order, never the PI', async () => {
+    const refused = await claimOrderBankMoney(fakeClient({ error: { message: 'PI_PAYMENT_NOT_PERMITTED: x' } }), 'o', { kind: 'payment', id: 'p' })
+    assert.deepEqual(refused, { ok: false, message: 'You do not have permission to add a payment to this Order.' })
+    assert.equal(bankMoneyErrorMessage('ALLOCATION_TARGET_NOT_ACTIVE: Order 0553', 'Order'), 'This Order is cancelled, so it cannot receive a payment.')
+    assert.equal(bankMoneyErrorMessage('boom', 'Order'), 'Could not put this money on the Order. Please try again.')
+    assert.equal(bankMoneyErrorMessage('boom'), 'Could not put this money on the PI. Please try again.')
+    const row: BankMoneyRow = { kind: 'credit', id: 'l', payment_date: '2026-10-12', amount: '24000', account: 'hdfc', payer: 'X', utr: null, payment_number: null, status: null, verified: false }
+    assert.match(bankMoneyConfirmText(row, 'Order'), /goes on this Order as Waiting for Finance/)
+  })
+})
+
+describe('20271025000000 — the Order doors', () => {
+  const order = lf('supabase/migrations/20271025000000_order_find_bank_money.sql')
+  const body = (name: string) => {
+    const i = order.indexOf(`create or replace function public.${name}(`)
+    assert.ok(i >= 0, name)
+    return order.slice(i, order.indexOf('\n$fn$;', i))
+  }
+
+  test('the Order doors are open when signed in and closed signed out; the shared parts to nobody', () => {
+    for (const fn of ['find_order_bank_money(uuid, text)', 'claim_order_bank_money(uuid, uuid, uuid)']) {
+      assert.ok(order.includes(`revoke all on function public.${fn} from public, anon;`), fn)
+      assert.ok(order.includes(`grant execute on function public.${fn} to authenticated;`), fn)
+    }
+    for (const fn of ['bank_money_matches(text)', 'bank_money_take_line(uuid, text)', 'bank_money_take_payment(uuid)']) {
+      assert.ok(order.includes(`revoke execute on function public.${fn} from public, anon, authenticated;`), fn)
+    }
+  })
+
+  test('every door checks the payment door before anything else; the Order doors use its source PI', () => {
+    assert.ok(body('find_bank_money').includes("perform public.assert_finance_payment_door('record_pi_submission_payment', p_submission_id);"))
+    assert.ok(body('claim_bank_money').includes("perform public.assert_finance_payment_door('record_pi_submission_payment', p_submission_id);"))
+    assert.ok(body('find_order_bank_money').includes("perform public.assert_finance_payment_door('record_pi_submission_payment', v_ord.source_order_submission_id);"))
+    const claim = body('claim_order_bank_money')
+    const door = claim.indexOf("perform public.assert_finance_payment_door('record_pi_submission_payment', v_source);")
+    const lock = claim.indexOf('from public.orders where id = p_order_id for update')
+    assert.ok(door > 0 && lock > door, 'door, then the Order lock')
+    assert.ok(claim.indexOf('bank_money_take_line(') > lock && claim.indexOf('bank_money_take_payment(') > lock, 'the Order before the money')
+    assert.match(claim, /v_ord\.status = 'cancelled'/)
+  })
+
+  test('the shared parts are the 20271021000000 bodies, moved and not rewritten', () => {
+    const old = sql
+    const cut = (txt: string, from: string, to: string) => txt.slice(txt.indexOf(from), txt.indexOf(to, txt.indexOf(from)))
+    // The search: from the first CTE to the end of the select.
+    assert.equal(cut(body('bank_money_matches'), '  with credits as (', '  return v_result;'), cut(old, '  with credits as (', '  return v_result;'))
+    // The credit checks and the payment checks, as the PI claim had them.
+    for (const refusal of ['BANK_LINE_NOT_AVAILABLE', 'BANK_LINE_ALREADY_LINKED', 'BANK_PAYMENT_DUPLICATE', 'BANK_PAYMENT_POSSIBLE_DUPLICATE']) {
+      assert.ok(body('bank_money_take_line').includes(`'${refusal}:`), refusal)
+    }
+    assert.ok(body('bank_money_take_line').includes('p.payment_date between v_line.line_date - 21 and v_line.line_date + 21'))
+    for (const refusal of ['PAYMENT_NOT_FOUND', 'PAYMENT_REJECTED', 'BANK_MONEY_ALREADY_IDENTIFIED', 'BANK_MONEY_ALREADY_USED']) {
+      assert.ok(body('bank_money_take_payment').includes(`'${refusal}:`), refusal)
+    }
+    assert.match(body('bank_money_take_payment'), /perform set_config\('boe\.bank_money_claim', p_payment_id::text, true\);\n\s+update public\.finance_payment_requests\n\s+set status     = 'pending_approval',\n\s+updated_at = now\(\)\n\s+where id = p_payment_id;\n\s+perform set_config\('boe\.bank_money_claim', '', true\);/)
+  })
+
+  test('a credit on an Order is a waiting payment for the Order\'s client, linked to the credit', () => {
+    const claim = body('claim_order_bank_money')
+    assert.match(claim, /\(v_client, v_line\.deposit, v_line\.line_date, v_line\.account, 'pending_approval', v_actor,/)
+    assert.match(claim, /p_order_id            => p_order_id,/)
+    assert.match(claim, /insert into public\.bank_line_payment_links \(line_id, payment_id, amount, linked_by\)/)
   })
 })

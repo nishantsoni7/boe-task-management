@@ -1551,6 +1551,9 @@ describe('the applied migrations are frozen', () => {
       '20271022000000_quotation_discount_amount.sql',
       // Inventory: Fabric Stock, the stock fabrics copied from the Base44 ERP (two read-only tables: items and the sync log). APPLIED 16 Dec 2026 06:23 IST after a verified backup.
       '20271024000000_fabric_stock.sql',
+      // Order page: "Already in the bank" (find_order_bank_money, claim_order_bank_money; the PI doors restated
+      // on shared internal parts, same behaviour). APPLIED 16 Dec 2026 08:50 IST.
+      '20271025000000_order_find_bank_money.sql',
     ])
   })
 
@@ -2266,6 +2269,9 @@ describe('the applied migrations are frozen', () => {
       '20271022000000_quotation_discount_amount.sql',
       // Inventory: Fabric Stock, the stock fabrics copied from the Base44 ERP (two read-only tables: items and the sync log). APPLIED 16 Dec 2026 06:23 IST after a verified backup.
       '20271024000000_fabric_stock.sql',
+      // Order page: "Already in the bank" (find_order_bank_money, claim_order_bank_money; the PI doors restated
+      // on shared internal parts, same behaviour). APPLIED 16 Dec 2026 08:50 IST.
+      '20271025000000_order_find_bank_money.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

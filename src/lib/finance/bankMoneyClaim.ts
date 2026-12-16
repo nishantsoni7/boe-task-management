@@ -8,7 +8,9 @@
 // earlier as Not identified.
 //
 // Both calls are database doors (20271021000000): find_bank_money (at most 20
-// rows, needs a name, an amount or a UTR) and claim_bank_money. This file
+// rows, needs a name, an amount or a UTR) and claim_bank_money. On a Confirmed
+// Order (owner, 16 Dec 2026; 20271025000000): find_order_bank_money and
+// claim_order_bank_money, the same search and checks. This file
 // decides nothing; it formats, and it turns every refusal into a fixed sentence
 // so no database text reaches the screen.
 
@@ -36,6 +38,9 @@ type RpcClient = {
   rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message?: string } | null }>
 }
 
+/** Where the money goes: the PI page or the Order page. */
+export type BankMoneyPlace = 'PI' | 'Order'
+
 /** Words a bank cuts or never prints; a name made only of these finds nothing. */
 const COMPANY_WORDS = new Set(['pvt', 'private', 'ltd', 'limited', 'llp', 'the', 'and', 'co', 'company', 'india', 'ms', 'mr', 'mrs', 'pvtltd'])
 
@@ -56,15 +61,21 @@ export function canSearchBankMoney(query: string): boolean {
   return query.trim().replace(/[,₹\s]/g, '').length >= 2
 }
 
-/** The rows, or null when the search itself failed (the panel says so). */
-export async function searchBankMoney(client: RpcClient, submissionId: string, query: string): Promise<BankMoneyRow[] | null> {
+async function search(client: RpcClient, fn: string, target: Record<string, string>, query: string): Promise<BankMoneyRow[] | null> {
   if (!canSearchBankMoney(query)) return []
-  const { data, error } = await client.rpc('find_bank_money', {
-    p_submission_id: submissionId,
-    p_query:         query.trim(),
-  })
+  const { data, error } = await client.rpc(fn, { ...target, p_query: query.trim() })
   if (error || !Array.isArray(data)) return null
   return data as BankMoneyRow[]
+}
+
+/** The rows, or null when the search itself failed (the panel says so). */
+export function searchBankMoney(client: RpcClient, submissionId: string, query: string): Promise<BankMoneyRow[] | null> {
+  return search(client, 'find_bank_money', { p_submission_id: submissionId }, query)
+}
+
+/** The same search, on a Confirmed Order. */
+export function searchOrderBankMoney(client: RpcClient, orderId: string, query: string): Promise<BankMoneyRow[] | null> {
+  return search(client, 'find_order_bank_money', { p_order_id: orderId }, query)
 }
 
 export type ClaimBankMoneyResult =
@@ -87,25 +98,28 @@ const CLAIM_REFUSALS: [string, string][] = [
   ['ORDER_SUBMISSION_DELETION_CLAIMED', 'This PI is reserved for deletion and cannot receive a payment.'],
   ['ORDER_SUBMISSION_NO_CLIENT',      'This PI has no client name yet, so money cannot be put on it.'],
   ['PI_PAYMENT_NOT_PERMITTED',        'You do not have permission to add a payment to this PI.'],
+  ['ORDER_NOT_FOUND',                 'This Order no longer exists.'],
+  ['ALLOCATION_TARGET_NOT_ACTIVE',    'This Order is cancelled, so it cannot receive a payment.'],
   ['PAYMENT_LOCKED_BY_CASH_HANDOVER', 'This payment is in a cash handover and cannot be moved right now.'],
 ]
 
-export function bankMoneyErrorMessage(raw: string | null | undefined): string {
+export function bankMoneyErrorMessage(raw: string | null | undefined, place: BankMoneyPlace = 'PI'): string {
   const message = (raw ?? '').trim()
   for (const [code, friendly] of CLAIM_REFUSALS) {
-    if (message.includes(code)) return friendly
+    if (message.includes(code)) return place === 'Order' ? friendly.replace(/this PI\b/g, 'this Order') : friendly
   }
-  return 'Could not put this money on the PI. Please try again.'
+  return `Could not put this money on the ${place}. Please try again.`
 }
 
-/** Puts the picked money on the PI. */
-export async function claimBankMoney(client: RpcClient, submissionId: string, row: Pick<BankMoneyRow, 'kind' | 'id'>): Promise<ClaimBankMoneyResult> {
-  const { data, error } = await client.rpc('claim_bank_money', {
-    p_submission_id: submissionId,
+async function claim(
+  client: RpcClient, fn: string, target: Record<string, string>, place: BankMoneyPlace, row: Pick<BankMoneyRow, 'kind' | 'id'>,
+): Promise<ClaimBankMoneyResult> {
+  const { data, error } = await client.rpc(fn, {
+    ...target,
     p_payment_id:    row.kind === 'payment' ? row.id : null,
     p_line_id:       row.kind === 'credit' ? row.id : null,
   })
-  if (error) return { ok: false, message: bankMoneyErrorMessage(error.message ?? null) }
+  if (error) return { ok: false, message: bankMoneyErrorMessage(error.message ?? null, place) }
   const r = (data ?? {}) as { payment_request_id?: string; payment_number?: string; request_number?: string; amount?: string | number; kind?: string; was_verified?: boolean }
   return {
     ok: true,
@@ -116,6 +130,16 @@ export async function claimBankMoney(client: RpcClient, submissionId: string, ro
     kind: r.kind === 'credit' ? 'credit' : 'payment',
     wasVerified: r.was_verified === true,
   }
+}
+
+/** Puts the picked money on the PI. */
+export function claimBankMoney(client: RpcClient, submissionId: string, row: Pick<BankMoneyRow, 'kind' | 'id'>): Promise<ClaimBankMoneyResult> {
+  return claim(client, 'claim_bank_money', { p_submission_id: submissionId }, 'PI', row)
+}
+
+/** Puts the picked money on a Confirmed Order. */
+export function claimOrderBankMoney(client: RpcClient, orderId: string, row: Pick<BankMoneyRow, 'kind' | 'id'>): Promise<ClaimBankMoneyResult> {
+  return claim(client, 'claim_order_bank_money', { p_order_id: orderId }, 'Order', row)
 }
 
 const ACCOUNT_LABEL: Record<string, string> = { hdfc: 'HDFC PRI', hdfc_sec: 'HDFC SEC' }
@@ -143,15 +167,15 @@ export function describeBankMoneyRow(row: BankMoneyRow): {
 }
 
 /** What the confirm line under the picked row says. */
-export function bankMoneyConfirmText(row: BankMoneyRow): string {
+export function bankMoneyConfirmText(row: BankMoneyRow, place: BankMoneyPlace = 'PI'): string {
   const d = describeBankMoneyRow(row)
-  const base = `${d.amount} from ${d.date} (${d.account}) goes on this PI as Waiting for Finance. Finance confirms it is this client’s money before it counts.`
+  const base = `${d.amount} from ${d.date} (${d.account}) goes on this ${place} as Waiting for Finance. Finance confirms it is this client’s money before it counts.`
   return row.kind === 'payment' && row.verified
     ? `${base} Finance had verified it as Not identified, so it goes back to them.`
     : base
 }
 
 /** The page's notice once the money is on the PI. */
-export function bankMoneyClaimedNotice(result: Extract<ClaimBankMoneyResult, { ok: true }>): string {
-  return `${result.paymentNumber} (${result.amount}) is now on this PI. It counts once Finance confirms it.`
+export function bankMoneyClaimedNotice(result: Extract<ClaimBankMoneyResult, { ok: true }>, place: BankMoneyPlace = 'PI'): string {
+  return `${result.paymentNumber} (${result.amount}) is now on this ${place}. It counts once Finance confirms it.`
 }

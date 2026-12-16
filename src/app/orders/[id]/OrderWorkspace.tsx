@@ -392,6 +392,8 @@ export const PAYMENT_SECTION_TITLE = 'Payment'
 /** The one creating action in this section. Finance’s own form does the work;
  *  this page only opens it. Named here with the section it sits in. */
 export const ADD_PAYMENT_ACTION_LABEL = 'Add payment'
+/** Money already in the bank, put on this Order (20271025000000). */
+export const ALREADY_IN_BANK_ACTION_LABEL = 'Already in the bank'
 
 /**
  * THE ONLY PAYMENT FIGURES ON THE PAGE, and now the only payment surface too.
