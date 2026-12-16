@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { MoreHorizontal, Upload, X } from 'lucide-react'
+import { FileSpreadsheet, MoreHorizontal, Upload, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
@@ -565,7 +565,7 @@ export default function DispatchPlanPage() {
     {dlg && (
       <div className={`${s.veil} ${s.mid}`} onClick={() => setDlg(null)}>
         <div className={s.dlg} style={{ maxWidth: dlg.kind === 'paper' ? 880 : 520 }} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
-          {dlg.kind === 'upload' && <UploadDialog onClose={() => setDlg(null)} onSaved={async () => { setDlg(null); await load(); setToast({ t: 'Sheet saved. The plan now uses it.' }) }} save={(f, r) => addSheet(supabase, f, r.generatedAt, r.data)} />}
+          {dlg.kind === 'upload' && <UploadDialog current={plan.sheet ? { at: plan.sheet.generatedAt ?? plan.sheet.uploadedAt, orders: plan.sheet.data.orders.length } : null} onClose={() => setDlg(null)} onSaved={async () => { setDlg(null); await load(); setToast({ t: 'Sheet saved. The plan now uses it.' }) }} save={(f, r) => addSheet(supabase, f, r.generatedAt, r.data)} />}
 
           {dlg.kind === 'target' && <TargetDialog month={monthName(mk)} target={P.target} buffer={P.buffer} onClose={() => setDlg(null)}
             onSave={(t, b, later) => { setDlg(null); act(d => { d.months[mk].target = t; d.months[mk].buffer = b; if (later) d.defaults = { target: t, buffer: b }; return `${monthName(mk)}: target ${money(t)}, buffer ${money(b)}` }) }} />}
@@ -749,44 +749,108 @@ function TargetDialog({ month, target, buffer, onClose, onSave }: {
   </>)
 }
 
-function UploadDialog({ onClose, onSaved, save }: {
+// ── Upload: one Excel file, dropped, pasted or chosen; a later file replaces the earlier one ──
+function UploadDialog({ current, onClose, onSaved, save }: {
+  current: { at: string; orders: number } | null
   onClose: () => void; onSaved: () => Promise<void>; save: (fileName: string, r: SheetRead) => Promise<{ ok: true } | { ok: false; error: string }>
 }) {
   const [file, setFile] = useState<File | null>(null)
   const [read, setRead] = useState<SheetRead | null>(null)
   const [busy, setBusy] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const pick = async (f: File | null) => {
-    setFile(f); setRead(null); setErr(null)
-    if (!f) return
-    if (!/\.xlsx$/i.test(f.name)) { setErr('Choose the sheet as an .xlsx file.'); return }
-    setBusy(true)
-    try { setRead(await readSheetFile(f)) } catch (e) { setErr(e instanceof Error ? e.message : 'This file could not be read.') } finally { setBusy(false) }
-  }
+  const [hover, setHover] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  // A file read later wins over one still being read.
+  const turn = useRef(0)
+
+  const take = useCallback(async (files: FileList | File[] | null | undefined) => {
+    const list = [...(files ?? [])]
+    if (!list.length) return
+    if (list.length > 1) { setErr('One Excel file at a time. Drop or paste only the pending sheet.'); return }
+    const f = list[0]
+    if (!/\.xlsx$/i.test(f.name)) { setErr(`“${f.name}” is not an Excel (.xlsx) file.`); return }
+    const n = ++turn.current
+    setFile(f); setRead(null); setErr(null); setBusy(true)
+    try {
+      const r = await readSheetFile(f)
+      if (n === turn.current) setRead(r)
+    } catch (e) {
+      if (n === turn.current) { setFile(null); setErr(e instanceof Error ? e.message : 'This file could not be read.') }
+    } finally {
+      if (n === turn.current) setBusy(false)
+    }
+  }, [])
+
+  // While the box is open: a file dropped anywhere on the screen, or pasted with Ctrl+V, is taken.
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files')
+    const over = (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; setHover(true) }
+    const leave = (e: DragEvent) => { if (!e.relatedTarget) setHover(false) }
+    const drop = (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); setHover(false); void take(e.dataTransfer?.files) }
+    const paste = (e: ClipboardEvent) => {
+      const files = e.clipboardData?.files
+      if (files?.length) { e.preventDefault(); void take(files); return }
+      if (e.clipboardData?.types.length) setErr('That is text, not a file. Copy the Excel file itself (in File Explorer), then paste here.')
+    }
+    window.addEventListener('dragover', over)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('drop', drop)
+    document.addEventListener('paste', paste)
+    return () => {
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('drop', drop)
+      document.removeEventListener('paste', paste)
+    }
+  }, [take])
+
+  const clear = () => { turn.current++; setFile(null); setRead(null); setBusy(false); setErr(null) }
   const value = read ? read.data.lines.reduce((t, l) => t + l.toPack * l.rate, 0) : 0
   return (<>
     <h3>Upload the pending sheet</h3>
-    <span className={`${s.s13} ${s.mut}`}>Operations’ “Pending project” Excel. It is read on this computer; only the rows are saved, not the pictures.</span>
-    <input type="file" accept=".xlsx" onChange={e => void pick(e.target.files?.[0] ?? null)} aria-label="Sheet file" />
-    {busy && <span className={s.mut}>Reading the sheet…</span>}
-    {err && <div className={`${s.notice} ${s.bad}`}>{err}</div>}
-    {read && (
+    <span className={`${s.s13} ${s.mut}`}>Operations’ “Pending project” Excel, one file. It is read on this computer; only the rows are saved, not the pictures.</span>
+    <div className={`${s.dropZone} ${hover ? s.dropOn : ''}`} role="button" tabIndex={0} aria-label="Choose the Excel file"
+      onClick={() => inputRef.current?.click()}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inputRef.current?.click() } }}>
+      {file ? (<>
+        <div className={s.fileRow}>
+          <FileSpreadsheet size={28} color="#276247" aria-hidden="true" />
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className={s.el} style={{ fontWeight: 600 }}>{file.name}</div>
+            <div className={`${s.s13} ${s.mut}`}>
+              {busy ? 'Reading the sheet…' : read ? `${many(read.data.orders.length, 'order')}, ${many(read.data.lines.length, 'item')}, ${money(value)} still to pack` : ''}
+            </div>
+          </div>
+          <button type="button" className={s.ic} aria-label="Remove this file" onClick={e => { e.stopPropagation(); clear() }}><X size={16} /></button>
+        </div>
+        <span className={`${s.s13} ${s.mut}`}>{hover ? 'Drop to use this file instead' : 'Drop, paste or choose another file to use it instead.'}</span>
+      </>) : (<>
+        <Upload size={24} color="#686D6C" aria-hidden="true" />
+        <b>{hover ? 'Drop the Excel file' : 'Drag the Excel file here'}</b>
+        <span className={`${s.s13} ${s.mut}`}>or paste it with Ctrl+V, or <span className={s.link}>choose a file</span></span>
+      </>)}
+    </div>
+    <input ref={inputRef} type="file" hidden accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      onChange={e => { void take(e.target.files); e.target.value = '' }} />
+    {read && (read.generatedAt || read.notes.length > 0) && (
       <div className={s.notice}>
-        <b>{many(read.data.orders.length, 'order')}, {many(read.data.lines.length, 'item')}, {money(value)} still to pack</b>
         {read.generatedAt && <div className={s.s13}>Made {when(read.generatedAt)}</div>}
         {read.notes.map(n => <div key={n} className={s.s13}>{n}</div>)}
       </div>
     )}
+    {err && <div className={`${s.notice} ${s.bad}`} role="alert">{err}</div>}
+    {current && <span className={`${s.s13} ${s.mut}`}>Saving replaces the sheet of {when(current.at)} ({many(current.orders, 'order')}). The plan then works from the new one.</span>}
     <div className={s.dlgFoot}>
       <button type="button" className={s.btn} onClick={onClose}>Cancel</button>
-      <button type="button" className={`${s.btn} ${s.pri}`} disabled={!read || busy || !file} onClick={async () => {
+      <button type="button" className={`${s.btn} ${s.pri}`} disabled={!read || busy || saving || !file} onClick={async () => {
         if (!read || !file) return
-        setBusy(true); setErr(null)
+        setSaving(true); setErr(null)
         const r = await save(file.name, read)
-        setBusy(false)
+        setSaving(false)
         if (!r.ok) { setErr(r.error); return }
         await onSaved()
-      }}>Save sheet</button>
+      }}>{saving ? 'Saving…' : current ? 'Save and replace' : 'Save sheet'}</button>
     </div>
   </>)
 }
