@@ -175,7 +175,8 @@ describe('the checks behind the next steps: one per part of the PI (owner, 2026-
     assert.deepEqual(buttons(draw(steps([], PAID), { onChangePi: null, submit: take })), ['solid: Resubmit for Approval'],
       'with the advance met it is a plain submit, which an admin could always do')
     const page = read('src/app/orders/drafts/[submissionId]/page.tsx')
-    assert.ok(page.includes("reasonLabel: submission.status === 'needs_changes' && !actions.isOwner && canDecideAdvance ? 'Take back' : undefined"))
+    assert.ok(page.includes("reasonLabel: submission.status === 'needs_changes' && !actions.isOwner && canDecideAdvance ? 'Take back'"))
+    assert.ok(page.includes("submission.status === 'draft' && isPermanentOrderApprover(profile?.employee_code) ? 'Submit without payment'"), '20271032000000: the owner on a draft')
     assert.ok(/exception_taken_back === true\) \{\s*void notifyPiSubmission\(\{ event: 'pi_exception_approved', submissionId \}\)/.test(page),
       'the salesperson is told the PI was taken back and approved')
   })

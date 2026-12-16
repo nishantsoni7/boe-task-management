@@ -417,6 +417,8 @@ describe('the detail page renders only what it fetched', () => {
     }
     const rpcs = called.filter(name => !READ_ONLY_RPCS.includes(name))
     assert.deepEqual(rpcs, [
+      // The owner's own Submit without payment: production below 40% on the new Order (20271032000000).
+      'approve_order_advance_exception',
       'approve_order_submission',
       'approve_pi_advance_exception',
       // The PI decision on its own (20261119000000): management approves the

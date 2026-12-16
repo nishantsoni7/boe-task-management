@@ -3678,6 +3678,8 @@ describe('the redesign added no route, no query, no RPC and no permission', () =
     // is the one write the billing field needs, and it is the only addition.
     const rpcs = [...page.matchAll(/\.rpc\('([^']+)'/g)].map(m => m[1])
     assert.deepEqual([...new Set(rpcs)].sort(), [
+      // The owner's own Submit without payment: production below 40% on the new Order (20271032000000).
+      'approve_order_advance_exception',
       'approve_order_submission',
       'approve_pi_advance_exception',
       // The PI decision on its own (20261119000000): the same authority as

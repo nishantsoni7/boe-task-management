@@ -903,3 +903,23 @@ export function previewAdvancePercent(
   const percent = derivedAdvancePercent(totalBeforeGst, parsed.amount)
   return percent === null ? '—' : `${formatPercent(percent)}%`
 }
+
+/**
+ * THE OWNER'S OWN "SUBMIT WITHOUT PAYMENT" (20271032000000, owner 2026-12-16).
+ *
+ * The reason to give production below 40% on the Order Approve PI & Create Order
+ * just made, or null. Only when the owner account both asked for and approved
+ * the PI's exception: then he has already decided, and Operations should not be
+ * held for a second click. Any other exception still waits for the Order-level
+ * approval (20270205000000), and a reason under 10 characters is left to it.
+ */
+export function ownerProductionReason(
+  advance: Pick<PersistedAdvance, 'advance_exception_status' | 'advance_exception_requested_by' | 'advance_exception_decided_by' | 'advance_exception_reason'>,
+  viewerId: string | null,
+  viewerIsOwnerAccount: boolean,
+): string | null {
+  if (!viewerIsOwnerAccount || !viewerId || advance.advance_exception_status !== 'approved') return null
+  if (advance.advance_exception_requested_by !== viewerId || advance.advance_exception_decided_by !== viewerId) return null
+  const reason = (advance.advance_exception_reason ?? '').trim()
+  return reason.length >= 10 ? reason : null
+}

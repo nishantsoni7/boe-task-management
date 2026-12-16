@@ -200,6 +200,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { callerModulePermissions, callerProfile } from '@/hooks/queries/usePermissionContext'
 import { deriveOrdersCapabilities } from '@/lib/permissions/orders'
+import { isPermanentOrderApprover } from '@/lib/permissions/orderApproval'
 import { deriveFinanceCapabilities } from '@/lib/permissions/finance'
 import { AddPiPaymentModal, PiPaymentDetailsModal } from '@/components/orders/PiPaymentCard'
 import { PiPaymentEditDialog } from '@/components/orders/PiPaymentEditDialog'
@@ -252,6 +253,7 @@ import {
   ADVANCE_REJECTED_INSTRUCTION,
   describeAdvance,
   describeAdvanceActions,
+  ownerProductionReason,
 } from '@/lib/orders/advanceRequirement'
 import { asPaymentPosition, readExceptionReason } from '@/lib/orders/paymentGate'
 import { notifyFinance, notifyPiSubmission } from '@/lib/notify'
@@ -1817,6 +1819,14 @@ function PiDraftDetailPageInner() {
       } else {
         const outcome = readApprovalOutcome(data)
         setApproval(outcome)
+        // The owner's own "Submit without payment" (20271032000000): production below 40%
+        // is approved on the new Order in the same click, with the PI's reason. A refusal
+        // leaves the Order as made; its page still offers Approve production below 40%.
+        const productionReason = draftRow
+          ? ownerProductionReason(draftRow, viewerId, isPermanentOrderApprover(profile?.employee_code)) : null
+        if (outcome && !outcome.alreadyApproved && productionReason) {
+          await supabase.rpc('approve_order_advance_exception', { p_order_id: outcome.orderId, p_reason: productionReason })
+        }
         // STRAIGHT TO THE ORDER (owner, 2026-10-30), when this approver may
         // read it — asked under their own RLS, the same way loadDraft does.
         const visible = outcome
@@ -1830,7 +1840,7 @@ function PiDraftDetailPageInner() {
       }
       return { error }
     }, error => describeConfirmationFailure(error)?.message ?? orderCashFailureMessage(error))
-  }, [runAction, supabase, submissionId, confirmation, cashCheck.data, cashAck])
+  }, [runAction, supabase, submissionId, confirmation, cashCheck.data, cashAck, draftRow, viewerId, profile])
 
   /**
    * The PI decision ON ITS OWN (20261119000000).
@@ -2778,7 +2788,10 @@ function PiDraftDetailPageInner() {
               label: submitButtonLabel(submission.status),
               // A returned PI Sales has not answered: whoever decides exceptions
               // may take it back and send it on below the advance (owner, 2026-12-16).
-              reasonLabel: submission.status === 'needs_changes' && !actions.isOwner && canDecideAdvance ? 'Take back' : undefined,
+              reasonLabel: submission.status === 'needs_changes' && !actions.isOwner && canDecideAdvance ? 'Take back'
+                // A draft, whoever made it: the owner account alone sends it on below the advance (20271032000000).
+                : submission.status === 'draft' && isPermanentOrderApprover(profile?.employee_code) ? 'Submit without payment'
+                : undefined,
               disabled: acting || submitBlockedReason !== null,
               onSubmit: openSubmit,
             }}
