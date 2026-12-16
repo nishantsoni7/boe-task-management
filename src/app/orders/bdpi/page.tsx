@@ -207,8 +207,8 @@ export default function BdpiListPage() {
             <section className="opp bdpi-list" aria-label="Sample BDPI">
               <div className="opp-head">
                 <h2 className="opp-title">Sample BDPI{rows ? ` (${rows.length})` : ''}</h2>
-                <input className="boe-input boe-list-search" placeholder="Search BDPI, old order or client" value={q}
-                  onChange={e => setQ(e.target.value)} aria-label="Search old orders" />
+                <input className="boe-input boe-list-search" placeholder="Search Sample BDPI" value={q}
+                  onChange={e => setQ(e.target.value)} aria-label="Search Sample BDPI" />
               </div>
               {unreadable && <p className="opp-warn" role="alert">The list could not be read. Please reload.</p>}
               {rows === null && !unreadable && <p className="opp-note" role="status">Loading…</p>}
