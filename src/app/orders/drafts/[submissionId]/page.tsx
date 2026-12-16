@@ -1443,6 +1443,11 @@ function PiDraftDetailPageInner() {
     if (requested) {
       void notifyPiSubmission({ event: 'pi_exception_requested', submissionId })
     }
+    // TAKEN BACK (20271030000000): the approver submitted a returned PI and
+    // approved its exception in the same call, so the salesperson is told.
+    if ((data as { exception_taken_back?: boolean } | null)?.exception_taken_back === true) {
+      void notifyPiSubmission({ event: 'pi_exception_approved', submissionId })
+    }
     return { error: null }
   }, ownMessage), [runAction, submissionId, loadPayments, supporting, supabase, rowVersion, draftRow, loadDraft, salesDetails, viewerId])
 
@@ -2771,6 +2776,9 @@ function PiDraftDetailPageInner() {
             onChangePi={actions.canChangePi ? () => router.push(changePiHref(submissionId)) : null}
             submit={{
               label: submitButtonLabel(submission.status),
+              // A returned PI Sales has not answered: whoever decides exceptions
+              // may take it back and send it on below the advance (owner, 2026-12-16).
+              reasonLabel: submission.status === 'needs_changes' && !actions.isOwner && canDecideAdvance ? 'Take back' : undefined,
               disabled: acting || submitBlockedReason !== null,
               onSubmit: openSubmit,
             }}

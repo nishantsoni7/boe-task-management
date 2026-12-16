@@ -169,6 +169,17 @@ describe('the checks behind the next steps: one per part of the PI (owner, 2026-
     assert.deepEqual(buttons(draw(blocked, { onChangePi: null })), [], 'nothing to press for somebody who may not change the PI')
   })
 
+  test('take back (20271030000000): the approver on a returned PI sees Take back where Sales sees Submit with a reason', () => {
+    const take = { label: 'Resubmit for Approval', disabled: false, onSubmit: noop, reasonLabel: 'Take back' }
+    assert.deepEqual(buttons(draw(steps([], advance), { onChangePi: null, submit: take })), ['quiet: Take back', 'solid: Add payment'])
+    assert.deepEqual(buttons(draw(steps([], PAID), { onChangePi: null, submit: take })), ['solid: Resubmit for Approval'],
+      'with the advance met it is a plain submit, which an admin could always do')
+    const page = read('src/app/orders/drafts/[submissionId]/page.tsx')
+    assert.ok(page.includes("reasonLabel: submission.status === 'needs_changes' && !actions.isOwner && canDecideAdvance ? 'Take back' : undefined"))
+    assert.ok(/exception_taken_back === true\) \{\s*void notifyPiSubmission\(\{ event: 'pi_exception_approved', submissionId \}\)/.test(page),
+      'the salesperson is told the PI was taken back and approved')
+  })
+
   test('a viewer is offered only what they may do; everything is off while a write is in flight', () => {
     assert.deepEqual(buttons(draw(steps(missing, advance), { onFix: null, onAddPayment: null, onChangePi: null })), [])
     assert.deepEqual(buttons(draw(steps([], advance), { onAddPayment: null })), ['quiet: Change PI', 'quiet: Submit with a reason'])

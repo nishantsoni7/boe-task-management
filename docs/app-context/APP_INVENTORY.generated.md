@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 234   API routes (`route.ts`): 256
-- Migrations: 572 (first `20260530_create_positions.sql`, latest `20271029000000_dispatch_plan_fair_share.sql`)
+- Migrations: 573 (first `20260530_create_positions.sql`, latest `20271030000000_pi_take_back_from_sales.sql`)
 - Tables ever created: 307 (dropped at some point: 8)   SQL functions: 1208   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -142,7 +142,7 @@
 - `src/lib/modules` — 7 source, 8 test
 - `src/lib/navigation` — 7 source, 10 test
 - `src/lib/notifications` — 9 source, 26 test
-- `src/lib/orders` — 126 source, 184 test
+- `src/lib/orders` — 126 source, 185 test
 - `src/lib/payroll` — 38 source, 40 test
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 20 source, 33 test
@@ -535,7 +535,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270927000000_expense_payment_modes_hdfc.sql`
 - `20270928000000_minop_non_sales_staff.sql`
 - `20270929000000_expense_category_cleanup.sql`
 - `20270930000000_customer_review_on_hold_and_notices.sql`
@@ -565,6 +564,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271027000000_dispatch_plan.sql`
 - `20271028000000_dispatch_plan_reminders.sql`
 - `20271029000000_dispatch_plan_fair_share.sql`
+- `20271030000000_pi_take_back_from_sales.sql`
 
 ## All SQL function names
 
