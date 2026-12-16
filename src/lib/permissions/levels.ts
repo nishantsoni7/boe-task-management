@@ -198,6 +198,8 @@ export const PROTECTED_ACTIONS: ReadonlySet<string> = new Set([
   // The Dispatch plan: granted per person, never by a preset. 20271027000000.
   'plan_dispatch',
   'view_dispatch_plan',
+  // Sales performance: every salesperson's figures; granted per person. 20271033000000.
+  'view_sales_performance',
   // Saying that a customer really did publish a review, and closing the request
   // on the strength of it. Protected because it is the module's only claim
   // about the outside world that anybody else will rely on, and because the
@@ -307,6 +309,7 @@ export const ACTION_DEPENDENCIES: Readonly<Record<string, string>> = {
   // /orders/dispatch-plan sits behind the Orders module gate.
   plan_dispatch: 'view',
   view_dispatch_plan: 'view',
+  view_sales_performance: 'view',
   // /orders/customize-learning sits behind the Orders module gate.
   train_customize_image: 'view',
   // A sales candidate's standing is exercised on the Orders dashboards, which
