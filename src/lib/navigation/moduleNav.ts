@@ -115,7 +115,7 @@ export function pendingModuleTitle(pathname: string): string {
     if (section === 'notifications') return 'Notifications'
     if (section === 'requests') return 'Order Requests'
     // The same words the Draft Orders (ClickUp) pages say once they land.
-    if (section === 'clickup') return id === 'import' ? 'Import from ClickUp backup' : id ? 'Draft order' : 'Draft Orders (ClickUp)'
+    if (section === 'clickup') return id === 'import' ? 'Import from ClickUp backup' : id ? 'Draft order' : 'Old Orders ClickUp'
     return 'Confirmed Order'
   }
   return ''

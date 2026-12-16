@@ -84,7 +84,7 @@ export function PaymentSection({ order, onStarted }: { order: DraftOrder; onStar
       {((!saved && !waiting) || problem) && (
         <p className="opp-note">
           {saved ? 'If this order has another Excel, choose it above and try again. Or correct' : 'The products of this order could not be read. Correct'} the PI and upload it
-          under <AppLink href="/orders/bdpi" className="opp-link">Old orders (BDPI)</AppLink> with order number {order.order_no ?? '—'}: it then shows here.
+          under <AppLink href="/orders/bdpi" className="opp-link">Sample BDPI</AppLink> with order number {order.order_no ?? '—'}: it then shows here.
         </p>
       )}
       {saved && (

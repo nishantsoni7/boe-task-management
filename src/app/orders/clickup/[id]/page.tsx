@@ -39,7 +39,7 @@ export default function ClickupDraftOrderPage({ params }: { params: Promise<{ id
     <OrdersLayout profile={profile} title={order ? `${order.order_no ?? ''} ${order.client_name}`.trim() : 'Draft order'}
       onSignOut={handleSignOut} showRefresh={false}>
       <div className="opp-page">
-        <AppLink href="/orders/clickup" className="opp-back">← Draft Orders (ClickUp)</AppLink>
+        <AppLink href="/orders/clickup" className="opp-back">← Old Orders ClickUp</AppLink>
         {problem && <p className="opp-warn" role="alert">{problem}</p>}
         {!order && !problem && <p className="opp-note" role="status">Loading…</p>}
         {order && (
