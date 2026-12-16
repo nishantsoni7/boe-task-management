@@ -134,27 +134,29 @@ describe('Internal order details', () => {
     assert.ok(src.includes('aria-required="true"'))
   })
 
-  test('the form puts the same eight fields in the same order, every row filling twelve columns', () => {
-    const order = ['order_confirmation_date', 'due_date', 'fabric_responsibility', 'salesperson_id', 'middleman_commission', 'billing_percentage', 'payment_terms', 'lead_source']
+  test('the form is a compact grid of dropdowns: 3+3+3+3, 3+3+6, then the commission row', () => {
+    const order = ['order_confirmation_date', 'due_date', 'salesperson_id', 'lead_source', 'fabric_responsibility', 'billing_percentage', 'payment_terms', 'middleman_commission']
     const form = src.slice(src.indexOf('<form'))
     const at = [
-      form.indexOf("'order_confirmation_date', 'due_date'"), form.indexOf('od-fabric-group'), form.indexOf("orderDetailsInputId('salesperson_id')"),
-      form.indexOf('od-middleman-group'), form.indexOf('id={BILLING_ID}'), form.indexOf("orderDetailsInputId('payment_terms')"), form.indexOf("orderDetailsInputId('lead_source')"),
+      form.indexOf("'order_confirmation_date', 'due_date'"), form.indexOf("id={orderDetailsInputId('salesperson_id')} label="),
+      form.indexOf("id={orderDetailsInputId('lead_source')} label="), form.indexOf("id={orderDetailsInputId('fabric_responsibility')} label="),
+      form.indexOf('id={BILLING_ID} label='), form.indexOf("id={orderDetailsInputId('payment_terms')} label="),
+      form.indexOf("id={orderDetailsInputId('middleman_commission')} label="),
     ]
     assert.ok(at.every((n, i) => n > 0 && (i === 0 || n > at[i - 1])), `${order.join(' > ')}: ${at.join(',')}`)
-    // REVISED (Notion pass, 2026-10): rows of 3+3+6, 4+4+4 and 8+4, so the
-    // fabric options sit on one line and Payment terms is a real textarea.
+    // REVISED (owner, 2026-12-16): dropdowns, four to a row, no empty space.
     const span = (field: string) => {
       const at = form.indexOf(field)
       return /span=\{(\d+)\}/.exec(form.slice(at, at + 400))?.[1]
     }
     assert.equal(span("'order_confirmation_date', 'due_date'"), '3', 'each date')
-    assert.equal(span('legend={ORDER_DETAILS_FIELD.fabric_responsibility.label}'), '6')
-    assert.equal(span("id={orderDetailsInputId('salesperson_id')} label="), '4')
-    assert.equal(span("legend={labelOf('middleman_commission')}"), '4')
-    assert.equal(span('id={BILLING_ID} label='), '4')
-    assert.equal(span("id={orderDetailsInputId('payment_terms')} label="), '8')
-    assert.equal(span("id={orderDetailsInputId('lead_source')} label="), '4')
+    assert.equal(span("id={orderDetailsInputId('salesperson_id')} label="), '3')
+    assert.equal(span("id={orderDetailsInputId('lead_source')} label="), '3')
+    assert.equal(span("id={orderDetailsInputId('fabric_responsibility')} label="), '3')
+    assert.equal(span('id={BILLING_ID} label='), '3')
+    assert.equal(span("id={orderDetailsInputId('payment_terms')} label="), '6')
+    assert.equal(span("id={orderDetailsInputId('middleman_commission')} label="), '3')
+    assert.ok(!form.includes('<ChoiceGroup') && !form.includes('<Choice '), 'no option buttons left in this form')
   })
 
   test('stars only where Submit needs it: dates, lead source, fabric, commission — not salesperson', () => {
@@ -168,10 +170,19 @@ describe('Internal order details', () => {
     assert.ok(!src.includes('billing_terms') && !src.includes('NeedChip') && !src.includes('Needed to submit'))
   })
 
-  test('nothing is preselected, and the commission follow-up comes right after its row', () => {
-    assert.ok(src.includes('checked={form.fabric_responsibility === option.value}'))
-    assert.ok(src.includes('checked={form.middleman_commission === answer}'))
-    assert.ok(src.indexOf('name="od-middleman"') < src.indexOf('pi-form-followup'))
+  test('nothing is preselected, and the commission follow-up sits in the commission row, after its question', () => {
+    const form = src.slice(src.indexOf('<form'))
+    assert.ok(form.includes('value={form.fabric_responsibility}') && form.includes('value={form.middleman_commission}'))
+    assert.ok((form.match(/<option value="">Choose…<\/option>/g) ?? []).length >= 5, 'every dropdown starts on Choose…')
+    const row = form.slice(form.indexOf('pi-od-commission'))
+    assert.ok(row.indexOf("orderDetailsInputId('middleman_commission')") < row.indexOf("orderDetailsInputId('middleman_structure')"))
+    assert.ok(row.indexOf("orderDetailsInputId('middleman_structure')") < row.indexOf('id="od-commission-basis"'))
+  })
+
+  test('one Commission is choice offers the three bases and a fixed amount, and keeps a saved Gross base readable', () => {
+    assert.ok(src.includes('COMMISSION_PERCENT_OF_ORDER.map(k => <option key={k} value={`percent:${k}`}>% of {COMMISSION_PERCENT_OF_LABEL[k]}</option>)'))
+    assert.ok(src.includes('<option value="amount">A fixed amount (₹)</option>'))
+    assert.ok(src.includes('!COMMISSION_PERCENT_OF_ORDER.includes(form.middleman_commission_percent_of)'))
   })
 })
 

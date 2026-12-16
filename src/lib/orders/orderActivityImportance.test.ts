@@ -53,8 +53,8 @@ describe('the middleman answer split for the Order page', () => {
 
   test('an agreed percentage also reads in rupees of the figure it was agreed on, each base its own', () => {
     assert.equal(describeMiddlemanParts({ ...agreedPercent('total_before_gst'), ...figures }).commission, '₹33,764.75 · 2.5% of Total before GST')
-    assert.equal(describeMiddlemanParts({ ...agreedPercent('grand_total'), ...figures }).commission, '₹39,842.41 · 2.5% of Grand total (incl. GST)')
-    assert.equal(describeMiddlemanParts({ ...agreedPercent('subtotal_after_discount'), ...figures }).commission, '₹31,660.00 · 2.5% of Subtotal (after the deduction)')
+    assert.equal(describeMiddlemanParts({ ...agreedPercent('grand_total'), ...figures }).commission, '₹39,842.41 · 2.5% of Total with GST')
+    assert.equal(describeMiddlemanParts({ ...agreedPercent('subtotal_after_discount'), ...figures }).commission, '₹31,660.00 · 2.5% of Sub Total')
     assert.equal(describeMiddlemanParts({ ...agreedPercent('gross_product_amount'), ...figures }).commission, '₹34,160.00 · 2.5% of Gross product amount')
   })
 
@@ -63,7 +63,7 @@ describe('the middleman answer split for the Order page', () => {
     assert.equal(describeMiddlemanParts({ ...agreedAmount, total_before_gst: null }).commission, '₹1,66,400.00')
     assert.equal(describeMiddlemanParts({ ...agreedAmount, total_before_gst: '0' }).commission, '₹1,66,400.00')
     assert.equal(describeMiddlemanParts({ ...agreedAmount, total_before_gst: '' }).commission, '₹1,66,400.00')
-    assert.equal(describeMiddlemanParts(agreedPercent('grand_total')).commission, '2.5% of Grand total (incl. GST)')
+    assert.equal(describeMiddlemanParts(agreedPercent('grand_total')).commission, '2.5% of Total with GST')
     assert.equal(describeMiddlemanParts({ ...agreedPercent('nonsense'), ...figures }).commission, '2.5% of an unnamed figure')
   })
 

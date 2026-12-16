@@ -15,13 +15,14 @@ describe('the middleman commission is asked, and shown, once', () => {
     assert.ok(page().includes('dateNotes={workbookDateNotes(submission)}'))
   })
 
-  test('Internal order details is the one place: the question, and its follow-up, in one choice group', () => {
+  test('Internal order details is the one place: the question, and its follow-up, in one commission row', () => {
     const form = readFileSync(join(process.cwd(), 'src/components/orders/PiOrderDetailsSection.tsx'), 'utf8')
-    assert.equal((form.match(/name="od-middleman"/g) ?? []).length, 1)
-    // Asked with the other answers Submit needs, its follow-up directly beneath it.
+    assert.equal((form.match(/<select id=\{orderDetailsInputId\('middleman_commission'\)\}/g) ?? []).length, 1)
+    // Asked with the other answers Submit needs, its follow-up beside it in the same row.
     const body = form.slice(form.indexOf('<form'))
-    assert.ok(body.includes('name="od-middleman"') && body.includes('pi-form-followup'))
-    assert.ok(body.indexOf('name="od-middleman"') < body.indexOf('pi-form-followup'))
+    const row = body.slice(body.indexOf('pi-od-commission'))
+    assert.ok(row.indexOf("orderDetailsInputId('middleman_commission')") >= 0)
+    assert.ok(row.indexOf("orderDetailsInputId('middleman_commission')") < row.indexOf("orderDetailsInputId('middleman_structure')"))
   })
 })
 
