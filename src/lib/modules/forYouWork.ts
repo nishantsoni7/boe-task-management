@@ -39,6 +39,19 @@ export function ratesDueCard(due: readonly DueRate[]): WorkCard[] {
   }]
 }
 
+/** The Dispatch plan was shared or changed since this person last opened it: one card, gone once they open it. */
+export function dispatchPlanCard(due: { version: number; changedAt: string | null } | null): WorkCard[] {
+  if (!due) return []
+  return [{
+    key: itemKeys.work('dispatch-plan', String(due.version), String(due.version)),
+    label: 'Dispatch plan changed',
+    brief: due.changedAt ? `Shared ${timeAgo(due.changedAt)}` : 'Shared',
+    detail: 'Open the plan to see which orders to pack, in order. The factory sheet is in its menu.',
+    action: 'Open the plan',
+    href: '/orders/dispatch-plan',
+  }]
+}
+
 /** How many cards of one kind the column lists before "N more". */
 export const FOR_YOU_CARDS_SHOWN = 5
 
@@ -47,7 +60,7 @@ export const FOR_YOU_READ_LIMIT = 20
 
 export type WorkItemKey = Extract<ForYouItemKey,
   'payment_request' | 'payment_sent_back' | 'pi_waiting_approval' | 'order_change_request' | 'pi_waiting_operations' | 'pi_flagged_by_operations'
-  | 'pi_draft_unsent' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting'>
+  | 'pi_draft_unsent' | 'dispatch_plan_changed' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting'>
 
 export type WorkCard = {
   /** Clear all's key: the record and its version. */

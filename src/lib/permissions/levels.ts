@@ -195,6 +195,9 @@ export const PROTECTED_ACTIONS: ReadonlySet<string> = new Set([
   // Recording a dispatch writes to the same lots, and its papers show invoice
   // money. Protected: granted per person, never by a preset. 20270520000000.
   'record_dispatch',
+  // The Dispatch plan: granted per person, never by a preset. 20271027000000.
+  'plan_dispatch',
+  'view_dispatch_plan',
   // Saying that a customer really did publish a review, and closing the request
   // on the strength of it. Protected because it is the module's only claim
   // about the outside world that anybody else will rely on, and because the
@@ -301,6 +304,9 @@ export const ACTION_DEPENDENCIES: Readonly<Record<string, string>> = {
   edit_payment_plan: 'view_payment_plan',
   // The Dispatch tab lives on the Confirmed Order page behind module entry.
   record_dispatch: 'view',
+  // /orders/dispatch-plan sits behind the Orders module gate.
+  plan_dispatch: 'view',
+  view_dispatch_plan: 'view',
   // /orders/customize-learning sits behind the Orders module gate.
   train_customize_image: 'view',
   // A sales candidate's standing is exercised on the Orders dashboards, which

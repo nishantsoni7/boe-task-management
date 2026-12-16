@@ -27,6 +27,7 @@ import {
   piApprovalCard,
   piDraftCard,
   ratesDueCard,
+  dispatchPlanCard,
   sentBackCard,
   verifyCardApplies,
   type ChangeRequestRow,
@@ -179,6 +180,22 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
     refetchInterval: 10 * 60_000,
   })
 
+  // The Dispatch plan (20271027000000): the database says whether this person has a shared change they have not opened.
+  // A database without the function answers nothing.
+  const plan = useQuery<{ version: number; changedAt: string | null } | null>({
+    queryKey: ['for-you', 'work', 'dispatch_plan_changed', userId ?? null],
+    enabled: wanted('dispatch_plan_changed'),
+    queryFn: async () => {
+      const { data, error } = await createClient().rpc('dispatch_plan_for_you')
+      if (isDashboardFunctionMissing(error)) return null
+      if (error) throw new Error(error.message || 'Could not read the Dispatch plan.')
+      const d = data as { due?: boolean; version?: number; changedAt?: string | null } | null
+      return d?.due ? { version: Number(d.version) || 0, changedAt: d.changedAt ?? null } : null
+    },
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  })
+
   // Sales Incentives (piece 3c-A): ONE read for whichever of the three cards is on, through /api/incentives/waiting (the
   // engine runs on the server, so the rule table never reaches the browser). The key starts with 'incentive' on purpose:
   // the module's own saves invalidate ['incentive'], so a card clears as soon as the thing it names is dealt with.
@@ -272,6 +289,15 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
       moreLabel: n => `${n} more waiting →`,
       failed: operations.isError,
       failedLabel: 'PIs waiting for Operations',
+    },
+    {
+      item: 'dispatch_plan_changed',
+      cards: dispatchPlanCard(plan.data ?? null),
+      unread: 0,
+      moreHref: '/orders/dispatch-plan',
+      moreLabel: () => 'Open the plan →',
+      failed: plan.isError,
+      failedLabel: 'Dispatch plan changed',
     },
     {
       item: 'pricing_rates_due',

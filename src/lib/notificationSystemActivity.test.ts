@@ -418,6 +418,7 @@ describe('the read side excludes system types too', () => {
     // withdraw_order_pi_revision, an approver's own press, which tells the salesperson when the revised PI goes back to
     // them. The one Orders type only; no trigger on notifications; nothing scheduled.
     const PI_WITHDRAW = '20271017000000_order_submission_pi_withdraw.sql'
+    const DISPATCH_PLAN = '20271027000000_dispatch_plan.sql'
     assertNamedSuccessors(inserters, [
       '20260833000000_task_creator_approval.sql',
       '20261016000000_notifications_link_activity_log.sql',
@@ -640,7 +641,18 @@ describe('the read side excludes system types too', () => {
       assert.equal(/cron\.schedule|pg_net|http_post/i.test(sql), false, `${PI_WITHDRAW}: nothing is scheduled`)
       for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${PI_WITHDRAW} must not write ${t}`)
     }
-    for (const f of inserters.filter(name => name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD && name !== PI_WITHDRAW)) {
+    {
+      // 20271027000000, the Dispatch plan: the planner's own Share press tells the people who see the plan. One insert, the
+      // one new type; no trigger on notifications; nothing scheduled.
+      const sql = read(join(dir, DISPATCH_PLAN))
+      assert.equal((sql.match(/insert\s+into\s+public\.notifications/gi) ?? []).length, 1, `${DISPATCH_PLAN}: one insert`)
+      assert.deepEqual([...sql.matchAll(/'(\w+)'::notification_type/g)].map(m => m[1]), ['dispatch_plan_shared'])
+      assert.ok(sql.includes('v_actor   uuid := auth.uid();') && sql.includes("dispatch_plan_access()->>'canPlan'"), `${DISPATCH_PLAN}: it acts as a signed-in planner`)
+      assert.equal(/create\s+(or\s+replace\s+)?trigger/i.test(sql), false, `${DISPATCH_PLAN}: no trigger`)
+      assert.equal(/cron\.schedule|pg_net|http_post/i.test(sql), false, `${DISPATCH_PLAN}: nothing is scheduled`)
+      for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${DISPATCH_PLAN} must not write ${t}`)
+    }
+    for (const f of inserters.filter(name => name !== DISPATCH_PLAN && name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD && name !== PI_WITHDRAW)) {
       const rpc = read(join(dir, f))
       assert.ok(rpc.includes('v_uid        uuid := auth.uid()'), `${f}: it acts as a signed-in person`)
       assert.ok(rpc.includes('transition_task_review'), `${f}: and it is that one function`)

@@ -226,6 +226,17 @@ export const FOR_YOU_ITEMS = [
     applies: a => a.orders,
   },
   {
+    // The Dispatch plan (20271027000000): the database answers only for people granted view_dispatch_plan, and the
+    // card leaves when they open the plan (dispatch_plan_for_you / dispatch_plan_seen).
+    key: 'dispatch_plan_changed',
+    label: 'Dispatch plan changed',
+    meaning: 'The Dispatch plan was shared or changed since you last opened it.',
+    audience: 'People who see the Dispatch plan',
+    forWhom: 'for people who see the Dispatch plan',
+    defaultMode: 'optional',
+    applies: a => a.orders,
+  },
+  {
     // Price Brain v2 phase 4 (owner decision D7, 23 Nov 2026): steel every 30 days, wood every 90 (src/lib/pricing/rateReview.ts).
     key: 'pricing_rates_due',
     label: 'Rates to review',

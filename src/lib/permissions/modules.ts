@@ -405,6 +405,11 @@ registerModule({
     // Deliberately not edit_payment_plan: Sales record dispatches without
     // seeing what each client owes. Confers no Order visibility of its own.
     { actionKey: 'record_dispatch', displayName: 'Record dispatch' },
+    // The Dispatch plan (/orders/dispatch-plan), 20271027000000, deny-by-default.
+    // plan_dispatch makes and shares the monthly plan; view_dispatch_plan sees
+    // the shared plan, uploads Operations' pending sheet, prints the factory sheet.
+    { actionKey: 'plan_dispatch', displayName: 'Plan dispatch' },
+    { actionKey: 'view_dispatch_plan', displayName: 'View dispatch plan' },
     // RE-REGISTERED 2026-10-29 under its honest meaning, on the owner's
     // decision. The retirement comment above was right that no Order Request
     // reads this key any more — but the database still does:

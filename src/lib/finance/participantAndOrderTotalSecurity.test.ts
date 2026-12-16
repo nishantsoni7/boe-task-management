@@ -1556,6 +1556,8 @@ describe('the applied migrations are frozen', () => {
       '20271025000000_order_find_bank_money.sql',
       // Draft Orders (ClickUp): the products of each order saved once from its Excel (two closed tables, two server-only functions); nothing existing touched.
       '20271026000000_clickup_order_sheets.sql',
+      // Orders: the Dispatch plan (two actions, one enum value, three closed tables, five functions); nothing existing touched.
+      '20271027000000_dispatch_plan.sql',
     ])
   })
 
@@ -2276,6 +2278,8 @@ describe('the applied migrations are frozen', () => {
       '20271025000000_order_find_bank_money.sql',
       // Draft Orders (ClickUp): the products of each order saved once from its Excel (two closed tables, two server-only functions); nothing existing touched.
       '20271026000000_clickup_order_sheets.sql',
+      // Orders: the Dispatch plan (two actions, one enum value, three closed tables, five functions); nothing existing touched.
+      '20271027000000_dispatch_plan.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

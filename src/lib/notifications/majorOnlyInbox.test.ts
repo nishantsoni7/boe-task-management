@@ -53,7 +53,7 @@ describe('the approved split', () => {
     ]))
   })
 
-  test('Orders shows eighteen types', () => {
+  test('Orders shows nineteen types', () => {
     assert.deepEqual(sorted(ORDER_NOTIFICATION_TYPES), sorted([
       'order_converted', 'order_update_status',
       'order_operations_review_requested', 'order_operations_review_decided',
@@ -63,6 +63,7 @@ describe('the approved split', () => {
       'pi_correction_requested', 'pi_correction_resolved', 'pi_correction_rejected',
       'pi_review_decided',
       'order_change_requested', 'order_change_decided',
+      'dispatch_plan_shared',
     ]))
   })
 
