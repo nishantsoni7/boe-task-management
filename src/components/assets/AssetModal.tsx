@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { colors } from '@/lib/tokens'
 import { shouldCloseFormModal, resolveTrapTarget, FOCUSABLE_SELECTOR } from '@/lib/ui/modalDismissal'
+import { chosenFileViewOpen } from '@/components/ui/ChosenFilePreview'
 
 // The one form-modal shell for Assets & Access.
 //
@@ -58,6 +59,8 @@ export function AssetModal({
   // the trap runs before anything inside the dialog handles the key.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // A chosen file is open large: its own viewer handles Escape and Tab.
+      if (chosenFileViewOpen()) return
       if (e.key === 'Escape') {
         if (shouldCloseFormModal('escape')) onClose()
         return

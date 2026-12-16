@@ -484,6 +484,7 @@ name is "BOE One" (`metadata.title`); every module sidebar header reads "BOE One
 - Navigation helpers: `src/lib/navigation/{appHistory,backTarget,leaveGuard,moduleNav,recordReturn,urlMirror}.ts`, `src/lib/listState.ts`, `src/hooks/useListUrlState.ts`.
 - The one Back button: `src/components/layout/PageBackButton.tsx` (rendered by every `*Layout.tsx` header and by the four standalone pages named in section 8), `.boe-back-btn` in `globals.css`.
 - Slow-move loader and first-load bar (2026-11-28): `src/components/layout/{NavWaitRouter,FirstLoadBar}.tsx`, `FirstLoadBar.module.css`, `src/lib/navigation/navWait.ts`, mounted in `Providers.tsx`.
+- Chosen-file preview (2026-12-16): `src/components/ui/ChosenFilePreview.tsx` (`ChosenFileThumb`, `ViewLargeButton`, `chosenFileViewOpen`), see the section at the end.
 - Error boundaries: `src/app/error.tsx`, `src/app/global-error.tsx` (PR #234: Try again / Reload / Go to Modules).
 
 ## 8. Decisions made & why
@@ -607,3 +608,10 @@ Query (read-only, linked project): `select module_key, visibility_type, allowed_
 - **Phone markup unchanged.** Each caller passes the classes it had before: Tasks get `boe-p3-filter` (from `PhoneSearchFilter`); Sales/Vendors/Reviews get `boe-phone-only p3-filter` + `p3-sheet`; Attendance gets its module's `phoneOnly sheetTrigger` + `sheet` and `ariaLabel="Filter"`, and the employee page `icon={null}`. Desktop draws nothing new; no CSS rule changed (comments only).
 - **Traps.** The sheet's group headings are `p3-sheet-<id>` everywhere now (Orders' were `orders-sheet-<id>`; only `aria-labelledby` used them). The class order on some buttons moved (`orders-phone-filter` first). A new phone list should use this set; `phoneFilters.render.test.tsx` fails if another file draws `orders-sheet-head` itself.
 - **Tests.** `components/ui/phoneFilters.render.test.tsx` (new). Retargeted on purpose: `app/orders/all/phoneListControls.render.test.tsx`, `app/tasks/phoneTasksAdmin.render.test.tsx`, `components/phoneSalesShowroom.render.test.tsx`, `components/attendancePayroll/phoneAttendancePayroll.render.test.tsx` (each also checks its pages pass their classes).
+
+## Upload boxes: picture of the chosen image + View large (2026-12-16, owner; picked "only the 12" name-only boxes; no SQL; PR pending)
+
+- **What.** `src/components/ui/ChosenFilePreview.tsx`. `ChosenFileThumb` replaces a row's file icon with a small picture of a chosen JPG/PNG/WebP/GIF (a local `blob:` address made and freed in one effect); `ViewLargeButton` opens an image or PDF in the existing `AttachmentPreviewModal`, portalled to `<body>` inside `[data-chosen-file-view]`. Nothing is uploaded earlier than before.
+- **Callers (11).** `tasks/create`, `tasks/create-self`, `tasks/assigned-by-me`, `tasks/my` (new task rows); `tasks/[id]` and `components/tasks/QuotationDetailView` (comment queue rows, `a.file`); `AnnouncementForm`; `AssetActionModals` (Upload document); `finance/expenses/ExpenseBills` (`PendingBillPicker`); `orders/[id]/OrderApprovalModal`, `OrderPendencies`, `OrderDocumentSubmissions` (`ChosenFiles`). The owner counted 12: the 12th, `PiSupportingDocumentsPicker`, is rendered nowhere.
+- **Trap.** Form modals close on Escape from a window capture listener that runs before the viewer's own. `AssetModal`, `MeetingModal`, `OrderModal` and the order page `Modal` (`OrderStatusWorkspace`) return early while `chosenFileViewOpen()` is true. A new modal that hosts a chosen-file row needs the same line.
+- **Tests.** `components/ui/ChosenFilePreview.test.tsx` (new).

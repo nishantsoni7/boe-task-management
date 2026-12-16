@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import {
   MeetingModal, MeetingField, MeetingModalActions, MeetingModalError,
 } from '@/components/meetings/MeetingModal'
+import { ChosenFileThumb, ViewLargeButton } from '@/components/ui/ChosenFilePreview'
 import { ModuleMemberPicker, type PickableMember } from '../ModuleMemberPicker'
 import {
   ANNOUNCEMENT_BUCKET, ANNOUNCEMENT_FILE_ACCEPT, ANNOUNCEMENT_LIMITS, ANNOUNCEMENT_MAX_FILES, announcementErrorMessage,
@@ -150,7 +151,9 @@ export function AnnouncementForm({
             ))}
             {files.map((f, i) => (
               <li key={`new-${i}-${f.name}`} className="boe-announce-form-file">
+                <ChosenFileThumb file={f} fallback={null} />
                 <span>{f.name} · {formatFileSize(f.size)}</span>
+                <ViewLargeButton file={f} />
                 <button type="button" className="boe-btn boe-btn-ghost"
                   onClick={() => setFiles(fs => fs.filter((_, j) => j !== i))}>Remove</button>
               </li>

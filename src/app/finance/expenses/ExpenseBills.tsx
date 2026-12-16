@@ -30,6 +30,7 @@ import {
   type ExpenseBillRow,
 } from '@/lib/finance/expenseReimbursements'
 import { useDragAndPaste } from '@/hooks/useDragAndPaste'
+import { ChosenFileThumb, ViewLargeButton } from '@/components/ui/ChosenFilePreview'
 
 type Supabase = ReturnType<typeof createClient>
 
@@ -354,8 +355,9 @@ export function PendingBillPicker({
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
           {files.map((file, i) => (
             <li key={`${file.name}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: colors.secondary }}>
-              <FileText size={14} strokeWidth={1.8} aria-hidden="true" style={{ flexShrink: 0 }} />
+              <ChosenFileThumb file={file} fallback={<FileText size={14} strokeWidth={1.8} aria-hidden="true" style={{ flexShrink: 0 }} />} />
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</span>
+              <ViewLargeButton file={file} />
               <span style={{ color: colors.muted, flexShrink: 0 }}>{formatFileSize(file.size)}</span>
               <button type="button" className="boe-btn boe-btn-ghost" disabled={disabled}
                 style={{ minHeight: '32px', padding: '2px 8px' }}

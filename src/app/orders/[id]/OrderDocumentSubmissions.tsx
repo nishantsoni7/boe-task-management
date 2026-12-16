@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { FileText } from 'lucide-react'
 import { colors } from '@/lib/tokens'
+import { ChosenFileThumb, ViewLargeButton } from '@/components/ui/ChosenFilePreview'
 import {
   OrderModal, OrderField, OrderModalActions, OrderModalError, OrderModalNotice,
 } from '@/components/orders/OrderModal'
@@ -517,8 +518,9 @@ function ChosenFiles({ files }: { files: readonly File[] }) {
     <ul className="order-docsub-chosen" aria-label="Chosen files">
       {files.map(f => (
         <li key={`${f.name}:${f.size}`}>
-          <FileText size={12} strokeWidth={2} aria-hidden="true" />
+          <ChosenFileThumb file={f} fallback={<FileText size={12} strokeWidth={2} aria-hidden="true" />} />
           <span className="order-docsub-file-name">{f.name}</span>
+          <ViewLargeButton file={f} />
           <span className="order-docsub-file-size">{fmtBytes(f.size)}</span>
         </li>
       ))}

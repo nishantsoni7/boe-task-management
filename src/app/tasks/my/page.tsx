@@ -9,6 +9,7 @@ import { colors } from '@/lib/tokens'
 import { statusBadgeClass, taskStatusLabel } from '@/lib/ui'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
+import { ChosenFileThumb, ViewLargeButton } from '@/components/ui/ChosenFilePreview'
 import { TaskDetailPanel } from '@/components/ui/TaskDetailPanel'
 import { MyTaskViewTabs, MyTaskViewSelect, MY_TASK_VIEW_TABS, ALL_ACTIVE_TASKS_LABEL } from '@/components/tasks/MyTaskViewTabs'
 import { PhoneChips, PhoneSearchFilter } from '@/components/ui/PhoneFilters'
@@ -811,8 +812,9 @@ function CreateSelfTaskModal({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '6px' }}>
               {attachFiles.map((f, i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 10px', borderRadius: '6px', background: colors.raised, border: `1px solid ${colors.border}` }}>
-                  <Paperclip size={11} color={colors.secondary} strokeWidth={1.8} style={{ flexShrink: 0 }} />
+                  <ChosenFileThumb file={f} fallback={<Paperclip size={11} color={colors.secondary} strokeWidth={1.8} style={{ flexShrink: 0 }} />} />
                   <span style={{ fontSize: '12px', color: colors.primary, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                  <ViewLargeButton file={f} />
                   <span style={{ fontSize: '12px', color: colors.muted, flexShrink: 0 }}>{(f.size / 1024).toFixed(0)} KB</span>
                   <button
                     onClick={() => { setAttachFiles(prev => prev.filter((_, j) => j !== i)); setAttachError(null) }}
