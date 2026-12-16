@@ -16,14 +16,15 @@ import { createClient } from '@/lib/supabase/client'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
 import { istToday } from '@/lib/istDate'
-import { addSheet, readPlan, readSheetFile, savePlan, type PlanRead } from '@/lib/orders/dispatchPlan/api'
+import { addSheet, readPlan, readSales, readSheetFile, savePlan, type PlanRead } from '@/lib/orders/dispatchPlan/api'
 import type { SheetRead } from '@/lib/orders/dispatchPlan/sheet'
 import { workState } from '@/lib/orders/dispatchPlan/sheet'
 import {
   buildCatalogue, CLOSE_REASONS, closeMonth, decideList, describe, draftOf, leftOf, logChanges, money, monthEnded, monthName,
   monthShort, monthTotals, move, normalise, piecesOf, reorder, setPieces, sharedView, shareMonth, suggest, sumsOf, sync,
-  trackOf, windowOf, type Catalogue, type CloseReason, type Lane, type PlanState, type TrackRow,
+  trackOf, windowOf, type Catalogue, type CloseReason, type Lane, type PlanState, type Sales, type TrackRow,
 } from '@/lib/orders/dispatchPlan/model'
+import { FairView } from './FairView'
 import s from './dispatchPlan.module.css'
 
 type Menu = { x: number; y: number; items: { t: string; go: () => void }[] }
@@ -57,6 +58,8 @@ export default function DispatchPlanPage() {
   const [error, setError] = useState<string | null>(null)
   const [cm, setCm] = useState<0 | 1>(0)
   const [track, setTrack] = useState(false)
+  const [fair, setFair] = useState(false)
+  const [sales, setSales] = useState<Record<string, Sales | string>>({})
   const [closing, setClosing] = useState(false)
   const [mob, setMob] = useState<'m' | 'l'>('m')
   const [q, setQ] = useState('')
@@ -102,6 +105,15 @@ export default function DispatchPlanPage() {
   const canPlan = !!plan?.canPlan
   const ms = useMemo(() => (doc ? windowOf(doc) : []), [doc])
   const cat = useMemo(() => plan ? buildCatalogue(plan.sheet?.data ?? null, plan.gone, plan.startPacked) : new Map() as Catalogue, [plan])
+
+  // Fair share: sales of the two months before each planned month (planners only; read again when the months move on).
+  const [m0, m1] = ms
+  useEffect(() => {
+    if (!canPlan || !m0) return
+    let live = true
+    for (const m of [m0, m1]) void readSales(supabase, m).then(r => { if (live) setSales(x => ({ ...x, [m]: r.ok ? r.sales : r.error })) })
+    return () => { live = false }
+  }, [canPlan, m0, m1, supabase])
 
   // Every change is saved at once, one save after another; a refused save reloads the plan.
   const persist = (next: PlanState, shared: { changed: boolean; notice: string | null } = { changed: false, notice: null }) => {
@@ -388,9 +400,10 @@ export default function DispatchPlanPage() {
     setDlg({ kind: 'promise', id, codes: Object.fromEntries((pr?.codes ?? []).map(c => [c, true])), by: pr?.by ?? `${ms[1]}-20`, who: pr?.who ?? orderOf(id)?.agent ?? '', note: pr?.note ?? '' })
   }
 
+  const salesOf = (m: string) => { const x = sales[m]; return typeof x === 'object' ? x : null }
   const openSuggest = () => {
     setMenu(null)
-    setDlg({ kind: 'suggest', picks: Object.fromEntries(suggest(view, cat, ms, cm).map(id => [id, true])) })
+    setDlg({ kind: 'suggest', picks: Object.fromEntries(suggest(view, cat, ms, cm, salesOf(mk)).map(id => [id, true])) })
   }
 
   const monthMenu = (e: React.MouseEvent) => openMenu(e, [
@@ -419,11 +432,12 @@ export default function DispatchPlanPage() {
     <div className={s.bar0}>
       <div className={s.seg} role="tablist" aria-label="Month">
         {[0, 1].map(i => (
-          <button key={i} type="button" role="tab" aria-selected={!track && cm === i} data-lane={`${i}p`}
-            className={!track && cm === i ? s.on : over.startsWith(`${i}p:`) && drag ? s.drop : ''}
-            onClick={() => { setCm(i as 0 | 1); setTrack(false) }}>{monthName(ms[i])}</button>
+          <button key={i} type="button" role="tab" aria-selected={!track && !fair && cm === i} data-lane={`${i}p`}
+            className={!track && !fair && cm === i ? s.on : over.startsWith(`${i}p:`) && drag ? s.drop : ''}
+            onClick={() => { setCm(i as 0 | 1); setTrack(false); setFair(false) }}>{monthName(ms[i])}</button>
         ))}
-        <button type="button" role="tab" aria-selected={track} className={track ? s.on : ''} onClick={() => setTrack(true)}>Track</button>
+        {canPlan && <button type="button" role="tab" aria-selected={fair} className={fair ? s.on : ''} onClick={() => { setFair(true); setTrack(false) }}>Fair share</button>}
+        <button type="button" role="tab" aria-selected={track} className={track ? s.on : ''} onClick={() => { setTrack(true); setFair(false) }}>Track</button>
       </div>
       <span className={s.grow} />
       {plan.sheet && (
@@ -435,10 +449,10 @@ export default function DispatchPlanPage() {
     </div>
 
     {error && <div className={`${s.notice} ${s.bad}`}>{error}</div>}
-    {canPlan && ended && !track && !closing && (
+    {canPlan && ended && !track && !fair && !closing && (
       <div className={`${s.notice} ${s.mhRow}`}>
         <span className={s.grow}>{monthName(ms[0])} has ended. Close it to carry unfinished orders into {monthName(ms[1])}.</span>
-        <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setTrack(true)}>Go to Track</button>
+        <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => { setTrack(true); setFair(false) }}>Go to Track</button>
       </div>
     )}
 
@@ -453,6 +467,10 @@ export default function DispatchPlanPage() {
     ) : track ? (
       <TrackView view={view} cat={cat} ms={ms} canPlan={canPlan} ended={ended} sheetAt={plan.sheet?.generatedAt ?? plan.sheet?.uploadedAt ?? null}
         onOpen={id => { setCm(0); setDrawer(id) }} onClose={() => setDlg({ kind: 'close' })} />
+    ) : fair && canPlan ? (
+      <FairView view={view} cat={cat} ms={ms} cm={cm} sales={sales[mk]} onMonth={setCm}
+        onOnly={a => { setQ(a); setFair(false); setMob('m') }}
+        onAdd={id => act(d => { move(d, cat, ms, id, 'w', `${cm}p` as Lane); return `${id} added to ${monthName(mk)}` }, id)} />
     ) : (<>
       {canPlan && (
         <div className={s.phOnly}>
@@ -572,7 +590,7 @@ export default function DispatchPlanPage() {
 
           {dlg.kind === 'suggest' && (<>
             <h3>Suggested for {monthName(mk)}</h3>
-            <span className={`${s.s13} ${s.mut}`}>Whole orders that fit the {money(Math.max(0, room))} of room: promised first, then urgent, then the readiest.</span>
+            <span className={`${s.s13} ${s.mut}`}>Whole orders that fit the {money(Math.max(0, room))} of room: promised first, then {salesOf(mk)?.people.length ? 'whoever is furthest below their fair share' : 'urgent, then the readiest'}.</span>
             {Object.keys(dlg.picks).length ? (
               <div className={s.box}>
                 {Object.keys(dlg.picks).map(id => (

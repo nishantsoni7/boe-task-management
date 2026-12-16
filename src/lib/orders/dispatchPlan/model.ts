@@ -352,15 +352,16 @@ export function decideList(s: PlanState, cat: Catalogue, ms: string[]): Decide[]
 
 /**
  * A suggested list for month i, whole orders only, within its room: what needs
- * deciding first, then urgent orders, then the readiest. (Fair share, piece 3,
- * will pick among salespeople instead.)
+ * deciding first; then, with the sales of the two months before, whoever is
+ * furthest below their fair share; without them, urgent orders, then the readiest.
  */
-export function suggest(s: PlanState, cat: Catalogue, ms: string[], i: 0 | 1): string[] {
+export function suggest(s: PlanState, cat: Catalogue, ms: string[], i: 0 | 1, sales?: Sales | null): string[] {
   const P = s.months[ms[i]]
   let room = P.target - P.pr.reduce((t, id) => t + (cat.get(id) ? sumsOf(s, ms, cat.get(id)!, i).p : 0), 0)
-  const out: string[] = []
-  const take = (id: string, v: number) => { if (v > 0 && v <= room && !out.includes(id)) { out.push(id); room -= v } }
+  const out: string[] = [], taken = new Map<string, number>()
+  const take = (id: string, v: number) => { if (v > 0 && v <= room && !out.includes(id)) { out.push(id); taken.set(id, v); room -= v } }
   for (const d of decideList(s, cat, ms)) take(d.id, d.value)
+  if (sales?.people.length) return [...out, ...fairPicks(s, cat, ms, i, sales, taken, room)]
   const rest = [...cat.values()].filter(o => !s.later[o.no] && !o.gone).map(o => ({ o, x: sumsOf(s, ms, o, i) })).filter(({ x }) => x.rest > 0)
   rest.sort((a, b) => Number(b.o.urgent) - Number(a.o.urgent)
     || (b.x.restReady / b.x.restItems) - (a.x.restReady / a.x.restItems)
@@ -468,6 +469,114 @@ export function closeMonth(s: PlanState, cat: Catalogue, ms: string[], carry: Re
 
 /** The open month has ended (IST date `today`) and waits to be closed. */
 export const monthEnded = (s: PlanState, today: string) => monthKey(today) > s.open
+
+// ── Fair share (piece 3) ─────────────────────────────────────────────────────
+
+/** dispatch_plan_sales: each salesperson's Confirmed Orders (Product Value) in the two months before a plan month. */
+export type Sales = {
+  from: string
+  to: string
+  people: { name: string; value: number; orders: number }[]
+  unassigned: { value: number; orders: number }
+  noValue: number
+}
+
+export type FairStatus = 'fair' | 'short' | 'over' | 'none'
+export type Waiting = { id: string; value: number }
+export type FairRow = {
+  /** The sheet's word for them (a first name): how an order on the plan names its salesperson. */
+  agent: string
+  name: string
+  sales: number
+  fair: number
+  planned: number
+  /** Their orders in the month's list, and their whole orders waiting in Not planned. */
+  os: Waiting[]
+  wait: Waiting[]
+  status: FairStatus
+  /** The whole waiting order that brings them closest to their share. */
+  add: Waiting | null
+}
+export type Fair = { rate: number; total: number; planned: number; rows: FairRow[] }
+
+/** "Mohit Sharma" → "Mohit", the way the pending sheet writes a salesperson. */
+export const agentOf = (name: string) => {
+  const w = name.trim().split(/\s+/)[0] ?? ''
+  return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''
+}
+
+/** Below 90% of the share: the whole order that lands closest to it, unless every one overshoots by more than the gap. */
+function nearest(fair: number, planned: number, wait: Waiting[]): Waiting | null {
+  if (planned >= fair * 0.9) return null
+  let best: Waiting | null = null, bestGap = Infinity
+  for (const x of wait) {
+    const g = Math.abs(fair - planned - x.value)
+    if ((g < fair - planned || planned < 1) && g < bestGap) { best = x; bestGap = g }
+  }
+  return best
+}
+
+/**
+ * Fair share of month i (owner, 16 Dec 2026): each salesperson's share of the
+ * month's target is their share of all sales in the two months before; whole orders only.
+ * Fair = within 10% of the share, or no whole order would bring them closer.
+ * Each month stands alone: nothing is carried over (owner).
+ */
+export function fairShare(s: PlanState, cat: Catalogue, ms: string[], i: 0 | 1, sales: Sales): Fair {
+  const P = s.months[ms[i]]
+  const total = sales.people.reduce((t, p) => t + p.value, 0)
+  const rate = total > 0 ? P.target / total : 0
+  const by = new Map<string, FairRow>()
+  const get = (agent: string, name: string) => {
+    let r = by.get(agent)
+    if (!r) { r = { agent, name, sales: 0, fair: 0, planned: 0, os: [], wait: [], status: 'fair', add: null }; by.set(agent, r) }
+    return r
+  }
+  // shortcut: two salespeople with the same first name share one row, as the sheet cannot tell them apart.
+  for (const p of sales.people) { const r = get(agentOf(p.name), p.name); r.sales += p.value; r.fair = r.sales * rate }
+  let planned = 0
+  for (const id of P.pr) {
+    const o = cat.get(id)
+    if (!o) continue
+    const v = sumsOf(s, ms, o, i).p
+    planned += v
+    if (o.agent && v > 0) { const r = get(o.agent, o.agent); r.planned += v; r.os.push({ id, value: v }) }
+  }
+  for (const o of cat.values()) {
+    const r = by.get(o.agent)
+    if (!r || o.gone || s.later[o.no] || P.pr.includes(o.no)) continue
+    const v = sumsOf(s, ms, o, i).rest
+    if (v > 0) r.wait.push({ id: o.no, value: v })
+  }
+  const rows = [...by.values()]
+  for (const r of rows) {
+    const g = r.planned - r.fair
+    r.add = nearest(r.fair, r.planned, r.wait)
+    r.status = g > r.fair * 0.1 && r.os.some(x => Math.abs(g - x.value) < g - 1) ? 'over'
+      : r.add ? 'short'
+      : g < 0 && !r.wait.length && -g > r.fair * 0.15 ? 'none'
+      : 'fair'
+  }
+  rows.sort((a, b) => b.sales - a.sales || b.planned - a.planned || a.agent.localeCompare(b.agent))
+  return { rate, total, planned, rows }
+}
+
+/** After what must be decided: whoever is furthest below their share gets the whole order that brings them closest. */
+function fairPicks(s: PlanState, cat: Catalogue, ms: string[], i: 0 | 1, sales: Sales, taken: Map<string, number>, room: number): string[] {
+  const rows = fairShare(s, cat, ms, i, sales).rows.filter(r => r.fair > 0)
+  for (const [id, v] of taken) { const r = rows.find(x => x.agent === cat.get(id)?.agent); if (r) r.planned += v }
+  const out: string[] = []
+  for (;;) {
+    let best: { r: FairRow; c: Waiting; need: number } | null = null
+    for (const r of rows) {
+      const c = nearest(r.fair, r.planned, r.wait.filter(x => x.value <= room && !taken.has(x.id) && !out.includes(x.id)))
+      const need = (r.fair - r.planned) / r.fair
+      if (c && (!best || need > best.need)) best = { r, c, need }
+    }
+    if (!best) return out
+    out.push(best.c.id); best.r.planned += best.c.value; room -= best.c.value
+  }
+}
 
 // ── Checks the tests and the save path rely on ───────────────────────────────
 

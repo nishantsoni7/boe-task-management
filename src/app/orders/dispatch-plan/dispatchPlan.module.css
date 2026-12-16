@@ -124,6 +124,24 @@
 .dropOn { border-color: #335A86; background: #EDF3FA; }
 .fileRow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
 
+/* Fair share (piece 3) */
+.fairLane { padding: 14px 18px 18px; min-height: 420px; overflow-y: auto; }
+.fairSay { margin: 0 0 12px; line-height: 21px; }
+.fairHead, .fairRow { display: grid; grid-template-columns: minmax(130px, 1.3fr) 96px 92px 104px minmax(140px, 2fr) 150px minmax(0, 170px); gap: 10px; align-items: center; }
+.fairHead { font-size: 13px; font-weight: 600; color: #595D5B; padding-bottom: 6px; border-bottom: 1px solid #E4DED7; }
+.fairList { list-style: none; margin: 0; padding: 0; }
+.fairRow { padding: 8px 0; border-bottom: 1px solid #F1EEE9; min-height: 54px; }
+.fName, .fSales, .fPlan, .fState { display: flex; flex-direction: column; min-width: 0; }
+.fSales, .fPlan { align-items: flex-end; }
+.fWho { border: 0; background: none; padding: 0; text-align: left; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fWho:hover { text-decoration: underline; text-underline-offset: 3px; }
+.fState { font-weight: 600; }
+.fState > span { font-weight: 400; }
+.fBar { position: relative; height: 12px; border-radius: 4px; background: #ECE7E0; }
+.fBar > span { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 4px; }
+.fBar > i { position: absolute; top: -4px; bottom: -4px; border-left: 2px solid #303536; transform: translateX(-1px); }
+.fAct { display: flex; justify-content: flex-end; }
+
 @media (max-width: 1320px) {
   .lanes { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 10px; }
 }
@@ -149,6 +167,16 @@
   .p .pv { display: none; }
   .q { width: 62px; }
   .tbar { flex-basis: 56px; }
+  .fairHead { display: none; }
+  .fairRow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name state' 'bar bar' 'sales plan' 'fair act'; gap: 6px 12px; }
+  .fName { grid-area: name; }
+  .fState { grid-area: state; align-items: flex-end; text-align: right; }
+  .fBar { grid-area: bar; }
+  .fSales { grid-area: sales; align-items: flex-start; }
+  .fPlan { grid-area: plan; }
+  .fFair { grid-area: fair; text-align: left; }
+  .fFair::before { content: 'Fair share '; color: #686D6C; }
+  .fAct { grid-area: act; }
 }
 
 @media print {
