@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SheetData } from './sheet'
 import {
-  addMonths, agentOf, buildCatalogue, closeMonth, decideList, draftOf, leftOf, logChanges, money, monthEnded, monthTotals, move, newState, normalise,
+  absorb, addedLinesOf, addMonths, agentOf, buildCatalogue, removeAdded, closeMonth, decideList, draftOf, leftOf, logChanges, money, monthEnded, monthTotals, move, newState, normalise,
   fairShare, problems, reorder, setPieces, shareMonth, sharedView, suggest, sumsOf, sync, trackOf, windowOf,
-  type Catalogue, type PlanState, type Sales,
+  type Catalogue, type Found, type PlanState, type Sales,
 } from './model'
 
 const line = (no: string, n: number, toPack: number, rate: number, extra: Partial<SheetData['lines'][number]> = {}) => ({
@@ -251,5 +251,89 @@ describe('Dispatch plan rules', () => {
     assert.equal(by.Shravi.planned, 20000)
     // No sales in the window: nobody has a share, and the old suggestion rule is used.
     assert.equal(fairShare(s, cat, ms, 0, { ...sales, people: [] }).rate, 0)
+  })
+  it('found orders: pieces not yet dispatched, with codes a later sheet uses', () => {
+    const f: Found = {
+      source: 'clickup', no: '487', client: 'Old Client', agent: 'Prerna Purohit', status: 'running orders', state: 'saved',
+      lines: [
+        { code: '487-B001', row: 3, item: 'Bed', qty: 4, rate: 1000, sent: 1 },
+        { code: 'MS 487-B002', row: 4, item: 'Chair', qty: 2, rate: null, sent: 0 },
+        { code: '', row: 5, item: 'Lamp', qty: 1, rate: 500, sent: 0 },
+        { code: '487-B1', row: 6, item: 'Bed again', qty: 1, rate: 1000, sent: 0 },
+        { code: '487-B003', row: 7, item: 'Sent', qty: 2, rate: 800, sent: 2 },
+        { code: '487-B004', row: 8, item: 'Rate from total', qty: 2, rate: 1250.5, sent: 0 },
+      ],
+    }
+    assert.deepEqual(addedLinesOf(f), [
+      { code: '487-BE0001', item: 'Bed', ordered: 3, rate: 1000 },
+      { code: '487-BE0002', item: 'Chair', ordered: 2, rate: 0 },
+      { code: '487-R5', item: 'Lamp', ordered: 1, rate: 500 },
+      { code: '487-R6', item: 'Bed again', ordered: 1, rate: 1000 },
+      { code: '487-BE0004', item: 'Rate from total', ordered: 2, rate: 1250.5 },
+    ])
+    const c: Found = { ...f, source: 'confirmed', no: '546', lines: [{ code: '546-BE0012', row: 2, item: 'Sofa', qty: 3, rate: 21000, sent: 0 }] }
+    assert.deepEqual(addedLinesOf(c), [{ code: '546-BE0012', item: 'Sofa', ordered: 3, rate: 21000 }])
+  })
+
+  it('an order added by search is planned like any other until the sheet lists it', () => {
+    const { s, ms } = setup()
+    s.added['546'] = { source: 'confirmed', client: 'New Hotel', agent: 'mohit Sharma', at: '2026-12-16T10:00:00.000Z', by: 'Nishant',
+      lines: [{ code: '546-BE0001', item: 'Sofa', ordered: 3, rate: 20000 }, { code: '546-BE0002', item: 'Table', ordered: 2, rate: 5000 }] }
+    // An older sheet's lines for the same number do not join the added copy.
+    const gone: SheetData = { orders: [{ no: '546', client: 'Old', agent: 'X', urgent: false, packing: '' }], lines: [line('546', 9, 1, 99)] }
+    let cat = buildCatalogue(SHEET, gone, {}, s.added)
+    const o = cat.get('546')!
+    assert.equal(o.added, 'confirmed')
+    assert.equal(o.agent, 'Mohit')
+    assert.deepEqual(o.lines.map(l => [l.code, l.t, l.k]), [['546-BE0001', 3, 0], ['546-BE0002', 2, 0]])
+    move(s, cat, ms, '546', 'w', '0p')
+    assert.equal(sumsOf(s, ms, o, 0).p, 70000)
+    assert.equal(trackOf(s, cat, ms).list.find(r => r.id === '546')!.packed, 0)
+    shareMonth(s, ms, 0, '2026-12-16T11:00:00.000Z', 'Nishant')
+
+    // The sheet now lists 546 with the same codes: it takes over, nothing to decide, the plan keeps its pieces.
+    const sheet2 = { orders: [...SHEET.orders, { no: '546', client: 'New Hotel', agent: 'Mohit', urgent: false, packing: '' }],
+      lines: [...SHEET.lines, line('546', 1, 3, 20000), line('546', 2, 2, 5000)] }
+    const a = draftOf(s)
+    cat = buildCatalogue(sheet2, null, {}, a.added)
+    assert.equal(cat.get('546')!.added, undefined)
+    absorb(a, cat, ms, '2026-12-20T00:00:00.000Z')
+    sync(a, cat, ms)
+    assert.deepEqual(a.added, {})
+    assert.equal(a.took['546'], undefined)
+    assert.equal(sumsOf(a, ms, cat.get('546')!, 0).p, 70000)
+
+    // The sheet lists 546 with other codes: those pieces drop out, and 546 is asked about in Decide first.
+    const sheet3 = { orders: sheet2.orders, lines: [...SHEET.lines, line('546', 7, 5, 20000)] }
+    const b = draftOf(s)
+    cat = buildCatalogue(sheet3, null, {}, b.added)
+    absorb(b, cat, ms, '2026-12-20T00:00:00.000Z')
+    sync(b, cat, ms)
+    assert.deepEqual(b.added, {})
+    assert.ok(!b.months['2026-12'].pr.includes('546'))
+    const d = decideList(b, cat, ms).find(x => x.id === '546')!
+    assert.equal(d.why, 'Now on the sheet, items changed')
+    assert.equal(d.value, 100000)
+  })
+
+  it('Remove from plan takes an added order out of every list, logged in a shared month', () => {
+    const { s, ms } = setup()
+    s.added['546'] = { source: 'clickup', client: 'C', agent: '', at: '', by: '', lines: [{ code: '546-BE0001', item: 'Sofa', ordered: 4, rate: 1000 }] }
+    const cat = buildCatalogue(SHEET, null, {}, s.added)
+    move(s, cat, ms, '546', 'w', '0p', ['546-BE0001'])
+    move(s, cat, ms, '546', '0p', '0b')
+    s.promises['546'] = { codes: ['546-BE0001'], by: '2027-01-10', who: 'A', note: '', at: '', noted: '' }
+    shareMonth(s, ms, 1, '2026-12-16T11:00:00.000Z', 'Nishant')
+    const after = draftOf(s)
+    removeAdded(after, '546')
+    logChanges(s, after, ms, '546 removed from the plan', '2026-12-16T12:00:00.000Z', 'Nishant')
+    for (const k of ms) {
+      const P = after.months[k]
+      assert.ok(!P.pr.includes('546') && !P.bu.includes('546') && !P.alloc['546'])
+    }
+    assert.deepEqual([after.added, after.promises], [{}, {}])
+    assert.equal(after.months['2027-01'].log[0].t, '546 removed from the plan')
+    // The state read back keeps added orders.
+    assert.deepEqual(normalise(JSON.parse(JSON.stringify(s)), '2026-12-16').added, s.added)
   })
 })

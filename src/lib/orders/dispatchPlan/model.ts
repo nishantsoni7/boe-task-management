@@ -52,8 +52,13 @@ export type PlanState = {
   promises: Record<string, PlanPromise>
   later: Record<string, { reason: string; at: string }>
   /** Taken out of a shared month: asked about again in Decide first. */
-  took: Record<string, { from: string; at: string }>
+  took: Record<string, { from: string; at: string; why?: string }>
+  /** Orders not on the sheet, added from Confirmed Orders or Old Orders ClickUp; the sheet takes over once it lists them. */
+  added: Record<string, AddedOrder>
 }
+
+export type AddedLine = { code: string; item: string; ordered: number; rate: number }
+export type AddedOrder = { source: 'confirmed' | 'clickup'; client: string; agent: string; at: string; by: string; lines: AddedLine[] }
 
 export const DEFAULT_TARGET = 17_500_000
 export const DEFAULT_BUFFER = 2_000_000
@@ -79,7 +84,7 @@ export function emptyMonth(s: Pick<PlanState, 'defaults'>): MonthPlan {
 }
 
 export function newState(openMonth: string, openedAt: string | null): PlanState {
-  return { open: openMonth, openedAt, defaults: { target: DEFAULT_TARGET, buffer: DEFAULT_BUFFER }, months: {}, promises: {}, later: {}, took: {} }
+  return { open: openMonth, openedAt, defaults: { target: DEFAULT_TARGET, buffer: DEFAULT_BUFFER }, months: {}, promises: {}, later: {}, took: {}, added: {} }
 }
 
 /** A stored state made whole: missing months and fields filled, the window present. */
@@ -93,6 +98,7 @@ export function normalise(raw: unknown, today: string): PlanState {
     promises: { ...(r.promises ?? {}) },
     later: { ...(r.later ?? {}) },
     took: { ...(r.took ?? {}) },
+    added: { ...(r.added ?? {}) },
   }
   for (const k of windowOf(s)) s.months[k] = { ...emptyMonth(s), ...(s.months[k] ?? {}) }
   return s
@@ -106,6 +112,7 @@ export function draftOf(s: PlanState): PlanState {
     promises: { ...s.promises },
     later: { ...s.later },
     took: { ...s.took },
+    added: { ...s.added },
     months: Object.fromEntries(Object.entries(s.months).map(([k, m]) => [k, {
       ...m, pr: [...m.pr], bu: [...m.bu], from: { ...m.from }, log: [...m.log],
       alloc: Object.fromEntries(Object.entries(m.alloc).map(([id, a]) => [id, { p: { ...a.p }, b: { ...a.b } }])),
@@ -124,18 +131,22 @@ export type Line = SheetLine & {
   notAligned: boolean
   gone: boolean
 }
-export type Order = SheetOrder & { lines: Line[]; gone: boolean }
+export type Order = SheetOrder & { lines: Line[]; gone: boolean; /** Not on the sheet: added by search, packing not known. */ added?: AddedOrder['source'] }
 export type Catalogue = Map<string, Order>
 
 /**
- * Orders from the newest sheet, plus those it no longer lists (as last seen:
- * nothing left to pack). startPacked: pieces packed when the open month began.
+ * Orders from the newest sheet; then orders added by search that it does not
+ * list (nothing packed as far as the plan knows); then those the sheet no longer
+ * lists (as last seen: nothing left to pack). startPacked: pieces packed when the
+ * open month began.
  */
-export function buildCatalogue(sheet: SheetData | null, gone: SheetData | null, startPacked: Record<string, number>): Catalogue {
+export function buildCatalogue(sheet: SheetData | null, gone: SheetData | null, startPacked: Record<string, number>, added: Record<string, AddedOrder> = {}): Catalogue {
   const out: Catalogue = new Map()
+  const take = new Set<string>()
   const add = (orders: SheetOrder[], lines: SheetLine[], isGone: boolean) => {
     for (const o of orders) if (!out.has(o.no)) out.set(o.no, { ...o, lines: [], gone: isGone })
     for (const l of lines) {
+      if (take.has(l.no)) continue
       let o = out.get(l.no)
       if (!o) { o = { no: l.no, client: '', agent: '', urgent: false, packing: '', lines: [], gone: isGone }; out.set(l.no, o) }
       if (o.lines.some(x => x.code === l.code)) continue
@@ -147,8 +158,76 @@ export function buildCatalogue(sheet: SheetData | null, gone: SheetData | null, 
     }
   }
   if (sheet) add(sheet.orders, sheet.lines, false)
+  for (const [no, a] of Object.entries(added)) {
+    if (out.has(no)) continue
+    take.add(no)
+    out.set(no, {
+      no, client: a.client, agent: agentOf(a.agent), urgent: false, packing: '', gone: false, added: a.source,
+      lines: a.lines.map(l => ({ ...l, no, packed: 0, toPack: l.ordered, urgent: false, wood: '', metal: '', k: 0, t: l.ordered, ready: false, notAligned: false, gone: false })),
+    })
+  }
   if (gone) add(gone.orders, gone.lines, true)
   return out
+}
+
+/**
+ * Once the sheet lists an order that was added by search, the sheet takes over:
+ * the added copy goes, and if planned pieces had codes the sheet does not use
+ * (so they drop out of the plan), the order is asked about again in Decide first.
+ * Call before sync, with the catalogue built from this state.
+ */
+export function absorb(s: PlanState, cat: Catalogue, ms: string[], at: string) {
+  for (const id of Object.keys(s.added)) {
+    const o = cat.get(id)
+    if (!o || o.added) continue
+    const codes = new Set(o.lines.map(l => l.code))
+    const lost = ms.find(k => Object.keys(s.months[k]?.alloc[id]?.p ?? {}).some(c => !codes.has(c)))
+    if (lost) s.took[id] = { from: lost, at, why: 'Now on the sheet, items changed' }
+    delete s.added[id]
+  }
+}
+
+/** Takes an order added by search out of the plan altogether. */
+export function removeAdded(s: PlanState, id: string) {
+  for (const P of Object.values(s.months)) {
+    delete P.alloc[id]
+    delete P.from[id]
+    P.pr = P.pr.filter(x => x !== id)
+    P.bu = P.bu.filter(x => x !== id)
+  }
+  delete s.added[id]
+  delete s.later[id]
+  delete s.took[id]
+  delete s.promises[id]
+}
+
+// ── Orders found by search (dispatch_plan_find_orders, migration 20271031000000) ──
+
+export type FoundLine = { code: string; row: number; item: string; qty: number | null; rate: number | null; sent: number }
+export type Found = { source: AddedOrder['source']; no: string; client: string; agent: string; status: string; state: string | null; lines: FoundLine[] }
+
+/**
+ * What a found order adds to the plan: each product with pieces left (ordered
+ * less dispatched), its rate before GST and a code the sheet would use, so a
+ * later sheet matches ("487-B001" and "B1" become "487-BE0001"; a code that is not
+ * a B number, or used twice, becomes "487-R<row>"). Empty when nothing is left.
+ */
+export function addedLinesOf(f: Found): AddedLine[] {
+  const out: AddedLine[] = [], seen = new Set<string>()
+  for (const l of f.lines) {
+    const left = Math.round((Number(l.qty) || 0) - (Number(l.sent) || 0))
+    // No rate in the Excel: the pieces still need packing, counted at ₹0.
+    const rate = l.rate == null ? 0 : Number(l.rate)
+    if (left <= 0 || !Number.isFinite(rate) || rate < 0) continue
+    const b = /B(?:E)?\s*0*(\d{1,6})\s*$/i.exec(l.code)
+    let code = b ? `${f.no}-BE${b[1].padStart(4, '0')}` : `${f.no}-R${l.row}`
+    if (seen.has(code)) code = `${f.no}-R${l.row}`
+    if (seen.has(code)) continue
+    seen.add(code)
+    out.push({ code, item: (l.item || code).slice(0, 200), ordered: left, rate: Math.round(rate * 100) / 100 })
+  }
+  // shortcut: an order of more than 400 products is cut at 400; raise it if one ever needs more.
+  return out.slice(0, 400)
 }
 
 // ── Pieces ────────────────────────────────────────────────────────────────────
@@ -344,7 +423,7 @@ export function decideList(s: PlanState, cat: Catalogue, ms: string[]): Decide[]
     const took = s.took[o.no]
     if (took) {
       const rest = sumsOf(s, ms, o, 0).rest
-      if (rest > 0) out.push({ id: o.no, value: rest, why: `Taken out of ${monthName(took.from)}`, note: `from ${monthShort(took.from)}`, kind: 'took', r: '9999' })
+      if (rest > 0) out.push({ id: o.no, value: rest, why: took.why ?? `Taken out of ${monthName(took.from)}`, note: `from ${monthShort(took.from)}`, kind: 'took', r: '9999' })
     }
   }
   return out.sort((a, b) => a.r.localeCompare(b.r) || b.value - a.value).map(({ r: _r, ...x }) => x)
