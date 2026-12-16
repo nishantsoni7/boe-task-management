@@ -1,9 +1,9 @@
 // ── DRAFT ORDERS (CLICKUP): THE PI SHEET AS A LIST ─────────────────────────────
 //
 // Owner, 2026-11-17: an old order's PI Excel should read as a product list, like
-// a New Order, instead of being downloaded to be looked at. Only orders numbered
-// 300 and up (below that the Excel is kept as a file). Pure: the route reads the
-// stored workbook and the page draws what this returns; nothing is saved.
+// a New Order, instead of being downloaded to be looked at. Since 16 Dec 2026 the
+// list is read once and SAVED (clickupSheetStore.ts), for every order number. Pure:
+// what a parsed workbook becomes, and the words around it.
 //
 // The reader is the PI parser in its `oldOrder` mode (src/lib/pi/legacySheet.ts).
 // Nine old orders were never a PI: their Excel is the app's own quotation export
@@ -16,13 +16,6 @@ import { formatINR } from '@/lib/currency'
 import type { QuotationSheet } from '@/lib/pi/quotationSheet'
 import type { PiAmountOrText, PiParseResult } from '@/lib/pi/types'
 import { dayIst, type DraftFile } from './clickupDrafts'
-
-export const PI_SHEET_FROM_ORDER_NO = 300
-
-/** Orders from 300 up. Anything else (no number, a name with letters) keeps the Excel as a file. */
-export function piSheetApplies(orderNo: string | null | undefined): boolean {
-  return /^\d{1,6}$/.test(orderNo ?? '') && Number(orderNo) >= PI_SHEET_FROM_ORDER_NO
-}
 
 /** The Excel files an order holds, newest upload first (a file with no date goes last). */
 export function piSheetCandidates(files: readonly DraftFile[]): DraftFile[] {
@@ -46,7 +39,7 @@ export type PiSheetLine = {
   total: number | null
   /** The customization of a PI line; the notes of a quotation line. */
   customization: string | null
-  /** A small picture as a data URL, or null. */
+  /** A signed link to the stored picture, or null. */
   picture: string | null
 }
 
@@ -70,6 +63,17 @@ export type PiSheetView = {
   /** Plain words about what could not be read; empty when the sheet is sound. */
   problems: string[]
   missingPictures: number
+}
+
+/** What the pi-sheet route answers: how far the order got, its Excel files (newest first) and the saved list. */
+export type PiSheetReply = {
+  state: 'waiting' | 'saved' | 'not_read' | 'no_excel'
+  files: { id: string; name: string; uploaded_at: string | null }[]
+  /** The Excel the list was read from. */
+  current: string | null
+  sheet: PiSheetView | null
+  /** Why there is no list, in words. */
+  reason: string | null
 }
 
 const amountOf = (a: PiAmountOrText): string | null => {
@@ -166,6 +170,13 @@ export function piSheetViewOfQuotation(q: QuotationSheet, pictures: ReadonlyMap<
     problems: q.problems,
     missingPictures: lines.filter(l => l.picture === null).length,
   }
+}
+
+/** A quotation's own Subtotal less its Discount (the Value of an order is products minus discount), and its grand total. */
+export function quotationSubtotal(totals: QuotationSheet['totals']): { subtotal: number | null; grandTotal: number | null } {
+  const amount = (word: RegExp) => totals.find(t => word.test(t.label))?.amount ?? null
+  const subtotal = amount(/^sub\s*total/i)
+  return { subtotal: subtotal === null ? null : subtotal - Math.abs(amount(/^discount/i) ?? 0), grandTotal: amount(/^grand\s*total/i) }
 }
 
 /** Why a sheet is not shown as a list, in words for the owner. */

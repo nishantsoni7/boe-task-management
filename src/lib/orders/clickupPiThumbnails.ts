@@ -1,16 +1,16 @@
 // SERVER ONLY (imports sharp). A product picture from an old PI workbook, shrunk to a
-// small JPEG data URL so a whole sheet answers in one small response (about 6 KB a picture).
+// JPEG that is stored beside the order (clickupSheetStore.ts).
 
 import sharp from 'sharp'
 
-const SIDE = 160
+// Drawn at 72px on the page; 480 keeps it sharp on a phone and when opened.
+const SIDE = 480
 
-export async function thumbnailDataUrl(bytes: Uint8Array): Promise<string | null> {
+export async function thumbnailJpeg(bytes: Uint8Array): Promise<Buffer | null> {
   try {
-    const out = await sharp(bytes, { failOn: 'none' }).rotate()
+    return await sharp(bytes, { failOn: 'none' }).rotate()
       .resize({ width: SIDE, height: SIDE, fit: 'inside', withoutEnlargement: true })
-      .flatten({ background: '#ffffff' }).jpeg({ quality: 70 }).toBuffer()
-    return `data:image/jpeg;base64,${out.toString('base64')}`
+      .flatten({ background: '#ffffff' }).jpeg({ quality: 75 }).toBuffer()
   } catch {
     return null
   }

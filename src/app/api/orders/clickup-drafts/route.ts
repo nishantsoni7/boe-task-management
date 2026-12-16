@@ -12,9 +12,9 @@ import { fail, NOT_SET_UP, requireDraftsAdmin } from './guard'
 
 export const runtime = 'nodejs'
 
-// The list shows these four ClickUp fields; the rest is read on the order's own page.
-const LIST_FIELDS = ['Confirm Date', 'Total Product Value', 'FABRIC STATUS', 'FINISH STATUS']
-const LIST_COLUMNS = 'id, order_no, name, client_name, status, assignees, due_date, fields, file_count, comment_count'
+// The list shows these ClickUp fields; the rest is read on the order's own page.
+const LIST_FIELDS = ['Confirm Date', 'Total Product Value', 'Lead Source', 'FABRIC STATUS', 'FINISH STATUS']
+const LIST_COLUMNS = 'id, order_no, name, client_name, status, assignees, due_date, fields, file_count, comment_count, sheet:clickup_order_sheets(state, subtotal, line_count)'
 
 export async function GET(req: NextRequest) {
   const gate = await requireDraftsAdmin()

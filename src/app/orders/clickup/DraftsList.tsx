@@ -1,6 +1,7 @@
 'use client'
 
-// THE DRAFT ORDERS LIST (ClickUp): redesigned 2026-11-17 (owner, UI/UX Pro Max pass) on the Finance list
+// THE DRAFT ORDERS LIST (ClickUp): the columns, names and sorting of Confirmed Orders since 16 Dec 2026 (the value and the
+// products come from the saved PI); first redesigned 2026-11-17 (owner, UI/UX Pro Max pass) on the Finance list
 // design the PI Drafts and Confirmed Orders lists already use: status cards that ARE the filter, one view bar with
 // the search, one fixed-layout table (`fin-table`) with every column given its own width, soft status pills,
 // and cards instead of a table on a phone (`PhoneTableCards`). Drawing only: the page reads the data and keeps
@@ -9,9 +10,12 @@
 import { AppLink } from '@/components/ui/AppLink'
 import { PhoneTableCards } from '@/components/ui/PhoneTableCards'
 import { FinanceEmpty, FinanceStatusCards } from '@/app/finance/components/FinanceListParts'
+import { SortHeader } from '@/app/orders/all/SortHeader'
 import {
-  DRAFT_ALL, DRAFT_STATUS_TABS, approvalChip, dayIst, filterDrafts, inr, statusLabel, statusTone, type DraftListRow,
+  DRAFT_ALL, DRAFT_STATUS_TABS, approvalChip, dayIst, draftValue, filterDrafts, productsLabel, statusLabel, statusTone,
+  type DraftListRow, type DraftSort,
 } from '@/lib/orders/clickupDrafts'
+import { formatINR } from '@/lib/currency'
 import styles from './clickupDrafts.module.css'
 
 type Column = { key: string; label: string; width: number; num?: boolean }
@@ -19,24 +23,27 @@ type Column = { key: string; label: string; width: number; num?: boolean }
 // Percent of the table, 100 in all. The Status column is drawn only under "All orders" (under a status card it
 // would repeat the card), and its share goes to the client.
 const COLUMNS: Column[] = [
-  { key: 'order', label: 'Order', width: 7 },
-  { key: 'client', label: 'Client', width: 15 },
-  { key: 'status', label: 'Status', width: 13 },
-  { key: 'assigned', label: 'Assigned', width: 12 },
-  { key: 'confirm', label: 'Confirm date', width: 10 },
-  { key: 'due', label: 'Due', width: 10 },
-  { key: 'value', label: 'Value', width: 10, num: true },
-  { key: 'fabric', label: 'Fabric', width: 9 },
-  { key: 'finish', label: 'Finish', width: 9 },
+  { key: 'order', label: 'Project Code', width: 10 },
+  { key: 'client', label: 'Client', width: 12 },
+  { key: 'status', label: 'Status', width: 12 },
+  { key: 'value', label: 'Product Value', width: 10, num: true },
+  { key: 'products', label: 'Products', width: 7, num: true },
+  { key: 'fabric', label: 'Fabric', width: 8 },
+  { key: 'finish', label: 'Finish', width: 8 },
+  { key: 'assigned', label: 'Sales Person', width: 10 },
+  { key: 'confirm', label: 'Confirmed', width: 9 },
+  { key: 'due', label: 'Due', width: 9 },
   { key: 'files', label: 'Files', width: 5, num: true },
 ]
 
 const Dash = () => <span className="fin-muted">—</span>
 
-export function DraftsList({ rows, tab, query, onTab, onQuery, onQueryBlur, onClear, onOpen, onDownload, downloading }: {
+export function DraftsList({ rows, tab, query, sort = 'number_desc', onSort, onTab, onQuery, onQueryBlur, onClear, onOpen, onDownload, downloading }: {
   rows: readonly DraftListRow[]
   tab: string
   query: string
+  sort?: DraftSort
+  onSort?: (sort: DraftSort) => void
   onTab: (tab: string) => void
   onQuery: (query: string) => void
   /** Opening an order blurs the box first: the page writes a pending search into the address then, so Back keeps it. */
@@ -46,7 +53,7 @@ export function DraftsList({ rows, tab, query, onTab, onQuery, onQueryBlur, onCl
   onDownload: () => void
   downloading: boolean
 }) {
-  const { shown, counts, searched } = filterDrafts(rows, tab, query)
+  const { shown, counts, searched } = filterDrafts(rows, tab, query, sort)
   const narrowed = tab !== 'running orders' || query.trim() !== ''
   const showStatus = tab === DRAFT_ALL
   const columns = COLUMNS.filter(c => showStatus || c.key !== 'status')
@@ -96,29 +103,46 @@ export function DraftsList({ rows, tab, query, onTab, onQuery, onQueryBlur, onCl
         {shown.length > 0 && (
           <div className="fin-table-wrap">
             <PhoneTableCards>
-              <table className="fin-table">
+              <table className="fin-table fin-table--orders">
                 <colgroup>
                   {columns.map(c => <col key={c.key} style={{ width: `${c.width + (c.key === 'client' ? extra : 0)}%` }} />)}
                 </colgroup>
                 <thead>
-                  <tr>{columns.map(c => <th key={c.key} className={c.num ? 'fin-num' : undefined}>{c.label}</th>)}</tr>
+                  <tr>{columns.map(c => c.key === 'order' || c.key === 'value'
+                    ? <SortHeader<DraftSort> key={c.key} label={c.label} current={sort} onSort={next => onSort?.(next)} className={c.num ? 'fin-num' : undefined}
+                        high={c.key === 'order' ? 'number_desc' : 'value_desc'} low={c.key === 'order' ? 'number_asc' : 'value_asc'} />
+                    : <th key={c.key} className={c.num ? 'fin-num' : undefined}>{c.label}</th>)}</tr>
                 </thead>
                 <tbody>
                   {shown.map(r => {
                     const fabric = approvalChip(r.fields['FABRIC STATUS'], 'fabric')
                     const finish = approvalChip(r.fields['FINISH STATUS'], 'finish')
+                    const value = draftValue(r)
+                    const saved = r.sheet?.state === 'saved'
                     const chip = (c: typeof fabric) => c ? <span className={`fin-pill fin-pill--${c.tone}`}>{c.label}</span> : <Dash />
                     return (
                       <tr key={r.id} onClick={() => onOpen(r.id)}>
-                        <td><AppLink href={`/orders/clickup/${r.id}`} onClick={e => e.stopPropagation()}><strong>{r.order_no ?? '—'}</strong></AppLink></td>
-                        <td className={styles.wrap}><span className="fin-primary-text">{r.client_name}</span></td>
+                        <td className="fin-ordno orders-code-cell"><AppLink href={`/orders/clickup/${r.id}`} className="orders-row-link" onClick={e => e.stopPropagation()}>{r.order_no ?? '—'}</AppLink></td>
+                        <td className={styles.wrap}>
+                          {/* One block: on a phone the cell is a flex row, and two spans would drift apart. */}
+                          <div>
+                            <span className="fin-primary-text">{r.client_name}</span>
+                            {r.fields['Lead Source'] && <span className="fin-sub">{r.fields['Lead Source']}</span>}
+                          </div>
+                        </td>
                         {showStatus && <td><span className={`fin-pill fin-pill--${statusTone(r.status)}`}>{statusLabel(r.status)}</span></td>}
-                        <td className={styles.wrap}>{r.assignees.join(', ') || <Dash />}</td>
-                        <td>{dayIst(r.fields['Confirm Date'] ?? null)}</td>
-                        <td>{dayIst(r.due_date)}</td>
-                        <td className="fin-num">{inr(r.fields['Total Product Value'])}</td>
+                        <td className="fin-num">
+                          <div>
+                            {value.value === null ? <Dash /> : <span className="fin-amount">{formatINR(value.value)}</span>}
+                            {value.check && <span className="fin-sub fin-sub--alert" title={`ClickUp says ${formatINR(value.clickup!)}`}>Check value</span>}
+                          </div>
+                        </td>
+                        <td className={saved ? 'fin-num' : 'fin-num fin-muted'}>{productsLabel(r.sheet)}</td>
                         <td>{chip(fabric)}</td>
                         <td>{chip(finish)}</td>
+                        <td className={styles.wrap}>{r.assignees.join(', ') || <Dash />}</td>
+                        <td className="fin-muted">{dayIst(r.fields['Confirm Date'] ?? null)}</td>
+                        <td>{dayIst(r.due_date)}</td>
                         <td className="fin-num fin-muted">{r.file_count}</td>
                       </tr>
                     )

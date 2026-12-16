@@ -1,4 +1,4 @@
-// The PI sheet of an old order (Draft Orders, orders 300 and up): which orders get it, which Excel
+// The PI sheet of an old order (Draft Orders): which Excel
 // comes first, what the page is given from a parsed workbook, and the words when there is no list.
 // Everything here is invented; real orders are customer data and never enter the repository.
 
@@ -6,7 +6,7 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { piSheetApplies, piSheetCandidates, piSheetReason, piSheetViewOf, piSheetViewOfQuotation } from './clickupPiSheet'
+import { piSheetCandidates, piSheetReason, piSheetViewOf, piSheetViewOfQuotation, quotationSubtotal } from './clickupPiSheet'
 import type { DraftFile } from './clickupDrafts'
 import type { PiParseResult } from '@/lib/pi/types'
 import type { QuotationSheet } from '@/lib/pi/quotationSheet'
@@ -42,13 +42,6 @@ function parsed(over: { products?: unknown[]; blocking?: { code: string; row: nu
     },
   } as unknown as Extract<PiParseResult, { ok: true }>
 }
-
-describe('which orders get the list', () => {
-  test('from order 300 up; below it, or with no number, the Excel stays a file', () => {
-    for (const no of ['300', '528', '0300', '1200']) assert.equal(piSheetApplies(no), true, no)
-    for (const no of ['299', '91', '', null, undefined, 'abc', '5x8', '12.5']) assert.equal(piSheetApplies(no as string | null), false, String(no))
-  })
-})
 
 describe('which Excel comes first', () => {
   test('only .xlsx files, the newest upload first, a file with no date last', () => {
@@ -157,6 +150,15 @@ describe("a quotation's Excel in the same card", () => {
   })
 })
 
+describe("a quotation's value", () => {
+  test('the Subtotal less the Discount, however the sheet signs it; a sheet with neither gives nothing', () => {
+    const t = (...rows: [string, number][]) => quotationSubtotal(rows.map(([label, amount]) => ({ label, amount })))
+    assert.deepEqual(t(['Subtotal', 523200], ['Discount', -23200], ['Tax (18%)', 94500], ['Grand Total', 619500]), { subtotal: 500000, grandTotal: 619500 })
+    assert.deepEqual(t(['Sub Total', 1000], ['Discount', 100]), { subtotal: 900, grandTotal: null })
+    assert.deepEqual(t(['Tax (18%)', 10]), { subtotal: null, grandTotal: null })
+  })
+})
+
 describe('the words when there is no list', () => {
   test('a quotation or dispatch sheet, an export or odd layout, and anything else', () => {
     assert.match(piSheetReason([{ code: 'MASTER_SHEET_MISSING' }]), /no PI or Quotation sheet/)
@@ -168,25 +170,21 @@ describe('the words when there is no list', () => {
 
 describe('the pi-sheet route', () => {
   const route = read('src/app/api/orders/clickup-drafts/[id]/pi-sheet/route.ts')
+  const store = read('src/lib/orders/clickupSheetStore.ts')
 
-  test('it asks the Administrator first and only reads: nothing is written to the database or to storage', () => {
-    assert.ok(route.indexOf('requireDraftsAdmin()') > 0)
+  test('opening an order reads what was saved and never the Excel; only choosing another Excel reads one', () => {
+    const get = route.slice(route.indexOf('export async function GET'), route.indexOf('export async function POST'))
+    assert.equal(get.includes('convertDraft'), false)
     assert.ok(route.indexOf('requireDraftsAdmin()') < route.indexOf('.from('), 'the guard comes before the table')
-    assert.ok(route.indexOf('requireDraftsAdmin()') < route.indexOf('.storage'), 'the guard comes before storage')
-    for (const write of ['.insert(', '.update(', '.upsert(', '.delete(', '.upload(', '.remove(']) assert.equal(route.includes(write), false, write)
+    const post = route.slice(route.indexOf('export async function POST'))
+    assert.ok(post.indexOf('findDraft(context)') < post.indexOf('req.json()'), 'the guard comes before the body')
+    assert.ok(post.indexOf('draft.files.some(f => f.id === body.file)') < post.indexOf('convertDraft('), 'only a file of this order')
   })
 
-  test('a workbook with no Master tab goes to the quotation reader, and only then', () => {
-    const at = route.indexOf('readQuotationWorkbook(bytes)')
-    assert.ok(at > route.indexOf('MASTER_SHEET_MISSING'), 'the quotation reader is tried only when the Master tab is missing')
-    assert.ok(route.includes('piSheetViewOfQuotation('))
-  })
-
-  test('it reads in old-order mode, only for orders the rule names, and builds the path from ids', () => {
-    assert.ok(route.includes('{ oldOrder: true }'))
-    assert.ok(route.includes('piSheetApplies('))
-    assert.ok(route.includes('draftFilePath('))
-    assert.ok(route.includes('isFileId(wanted)'), 'a file asked for is checked before use')
+  test('a workbook with no Master tab goes to the quotation reader, and only then; paths are built from ids', () => {
+    const at = store.indexOf('readQuotationWorkbook(bytes)')
+    assert.ok(at > store.indexOf('MASTER_SHEET_MISSING'), 'the quotation reader is tried only when the Master tab is missing')
+    assert.ok(store.includes('{ oldOrder: true }') && store.includes('draftFilePath('))
   })
 
   test('the upload path of a new PI stays strict: nothing else passes the option', () => {

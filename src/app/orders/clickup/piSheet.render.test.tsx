@@ -5,8 +5,8 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import '@/lib/testing/cssModuleStub'
-import { PiSheetCard, type PiSheetReply } from './PiSheetSection'
-import type { PiSheetView } from '@/lib/orders/clickupPiSheet'
+import { PiSheetCard } from './PiSheetSection'
+import type { PiSheetReply, PiSheetView } from '@/lib/orders/clickupPiSheet'
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 
@@ -25,7 +25,7 @@ const sheet = (patch: Partial<PiSheetView> = {}): PiSheetView => ({
 })
 
 const reply = (patch: Partial<PiSheetReply> = {}): PiSheetReply => ({
-  applies: true, files: [{ id: 'a.xlsx', name: '407 Sample ji.xlsx', uploaded_at: '2026-10-01T12:09:56.000Z' }], current: 'a.xlsx', sheet: sheet(), reason: null, ...patch,
+  state: 'saved', files: [{ id: 'a.xlsx', name: '407 Sample ji.xlsx', uploaded_at: '2026-10-01T12:09:56.000Z' }], current: 'a.xlsx', sheet: sheet(), reason: null, ...patch,
 })
 
 describe('the PI sheet card', () => {
@@ -84,25 +84,41 @@ describe('the PI sheet card', () => {
 
   test('a PI keeps its own words', () => {
     const t = text(renderToStaticMarkup(<PiSheetCard reply={reply()} />))
-    for (const word of ['PI sheet', 'Bill to', 'Size', 'Material', 'Rate']) assert.ok(t.includes(word), word)
+    for (const word of ['PI sheet', 'Bill to', 'Dimensions', 'Material', 'Cost / piece']) assert.ok(t.includes(word), word)
     assert.equal(t.includes('not a PI'), false)
   })
 
   test('with no list it says why and points to the Excel under Files', () => {
-    const t = text(renderToStaticMarkup(<PiSheetCard reply={reply({ sheet: null, reason: 'This Excel has no PI sheet (it may be a quotation).' })} />))
+    const t = text(renderToStaticMarkup(<PiSheetCard reply={reply({ state: 'not_read', sheet: null, reason: 'This Excel has no PI sheet (it may be a quotation).' })} />))
+    assert.ok(t.includes('Products not read.'))
     assert.ok(t.includes('This Excel has no PI sheet'))
     assert.ok(t.includes('The Excel is under Files below.'))
   })
 
-  test('one fixed table: every column has its own width, numbers sit on the right, picture and name share one cell', () => {
+  test('an order still waiting, and one with no Excel, say so and never point to a file', () => {
+    const waiting = text(renderToStaticMarkup(<PiSheetCard reply={reply({ state: 'waiting', sheet: null })} />))
+    assert.ok(waiting.includes('still being saved'))
+    const none = text(renderToStaticMarkup(<PiSheetCard reply={reply({ state: 'no_excel', sheet: null, files: [], current: null })} />))
+    assert.ok(none.includes('No Excel file was attached'))
+    for (const t of [waiting, none]) assert.equal(t.includes('under Files below'), false)
+  })
+
+  test('while another Excel is being saved the switch is locked and the products stay on screen', () => {
+    const files = [{ id: 'a.xlsx', name: 'A', uploaded_at: null }, { id: 'b.xlsx', name: 'B', uploaded_at: null }]
+    const html = renderToStaticMarkup(<PiSheetCard reply={reply({ files })} saving />)
+    assert.ok(/<select[^>]*disabled/.test(html))
+    assert.ok(text(html).includes('saving its products') && text(html).includes('Sidetable'))
+  })
+
+  test('one fixed table: every column has its own width, numbers sit on the right, in the order of the Confirmed Order list', () => {
     const html = renderToStaticMarkup(<PiSheetCard reply={reply()} />)
     assert.ok(html.includes('class="fin-table sheetTable"'))
     const heads = [...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(m => m[1])
-    assert.deepEqual(heads, ['Product', 'Qty', 'Size', 'Material', 'Rate', 'Total'])
+    assert.deepEqual(heads, ['Product Code', 'Image', 'Product', 'Qty', 'Dimensions', 'Material', 'Cost / piece', 'Line total'])
     const widths = [...html.matchAll(/<col style="width:([0-9.]+)%"/g)].map(m => Number(m[1]))
     assert.equal(widths.length, heads.length)
     assert.equal(widths.reduce((a, b) => a + b, 0), 100)
-    assert.equal((html.match(/<th class="fin-num"/g) ?? []).length, 3, 'Qty, Rate and Total are right-aligned')
+    assert.equal((html.match(/<th class="fin-num"/g) ?? []).length, 3, 'Qty, Cost / piece and Line total are right-aligned')
   })
 
   test('the widths add up to 100 with and without the Customization / Notes column, for a PI and for a quotation', () => {
@@ -114,15 +130,14 @@ describe('the PI sheet card', () => {
       assert.equal(widths.reduce((a, b) => a + b, 0), 100, `${s.kind} ${s.lines.some(l => l.customization) ? 'with' : 'without'} notes`)
     }
     const heads = (s: PiSheetView) => [...renderToStaticMarkup(<PiSheetCard reply={reply({ sheet: s })} />).matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(m => m[1])
-    assert.deepEqual(heads(withNotes), ['Product', 'Qty', 'Size', 'Material', 'Customization', 'Rate', 'Total'])
-    assert.deepEqual(heads(quotation), ['Product', 'Qty', 'Description', 'Unit price', 'Total'])
+    assert.deepEqual(heads(withNotes), ['Product Code', 'Image', 'Product', 'Qty', 'Dimensions', 'Material', 'Customization', 'Cost / piece', 'Line total'])
+    assert.deepEqual(heads(quotation), ['Product Code', 'Image', 'Product', 'Qty', 'Description', 'Unit price', 'Line total'])
   })
 
-  test('the product cell holds the picture, the name and the code under it; a line with no picture says so', () => {
+  test('the code, the picture and the name each have their own cell; a line with no picture says so', () => {
     const html = renderToStaticMarkup(<PiSheetCard reply={reply()} />)
-    assert.ok(html.includes('class="prodCell"'))
     assert.ok(/<img class="thumb" src="data:image\/jpeg;base64,AAAA"/.test(html))
-    assert.ok(html.indexOf('class="prodName">Bed') < html.indexOf('class="prodCode">407-B001'), 'the code sits under the name')
+    assert.ok(html.indexOf('class="prodCode">407-B001') < html.indexOf('class="prodName">Bed'), 'the code comes first')
     assert.ok(html.includes('class="noPic"'), 'the second line has no picture')
   })
 

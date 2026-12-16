@@ -69,18 +69,16 @@
 .fileMeta { font-size: 12px; color: var(--boe-text-muted); }
 .dl { flex-shrink: 0; padding: 6px 12px; font-size: 12.5px; text-decoration: none; }
 
-/* THE PRODUCT TABLE (PiSheetCard): a width for every column, the picture and name in one cell. */
-.sheetTable { min-width: 760px; }
+/* THE PRODUCT TABLE (PiSheetCard): a width for every column, in the order of a Confirmed Order. */
+.sheetTable { min-width: 980px; }
 .sheetTable td { height: 88px; vertical-align: middle; }
-.prodCell { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .thumb { flex-shrink: 0; display: block; width: 72px; height: 72px; object-fit: contain; background: #fff; border: 1px solid var(--boe-border); border-radius: 8px; }
 .noPic {
   flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 72px; height: 72px; text-align: center;
   border: 1px dashed var(--boe-border); border-radius: 8px; font-size: 11px; color: var(--boe-text-placeholder);
 }
-.prodText { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .prodName { font-weight: 600; color: var(--boe-text-strong); overflow-wrap: anywhere; }
-.prodCode { font-size: 12px; color: var(--boe-text-muted); font-variant-numeric: tabular-nums; }
+.prodCode { font-weight: 600; color: var(--boe-text-strong); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .parties { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; }
 .partyBlock dt { font-size: 12px; color: var(--boe-text-muted); margin-bottom: 2px; }
 .partyBlock dd { margin: 0; font-size: 13.5px; color: var(--boe-text); white-space: pre-wrap; overflow-wrap: anywhere; }

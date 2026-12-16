@@ -14,7 +14,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const gate = await requireDraftsAdmin()
   if (!gate.ok) return gate.response
 
-  const { data, error } = await gate.service.from('clickup_draft_orders').select('*').eq('id', id).maybeSingle()
+  const { data, error } = await gate.service.from('clickup_draft_orders').select('*, sheet:clickup_order_sheets(state, subtotal, line_count)').eq('id', id).maybeSingle()
   if (error) {
     if (isMissing(error)) return NOT_SET_UP()
     console.error('[clickup-drafts] read failed', { code: error.code })
