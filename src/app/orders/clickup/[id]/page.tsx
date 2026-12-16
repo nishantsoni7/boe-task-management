@@ -7,14 +7,16 @@
 // (../OrderActions).
 // Administrators only.
 
-import { use, useCallback, useEffect, useMemo, useState } from 'react'
+import { use, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
 import { AppLink } from '@/components/ui/AppLink'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import type { DraftOrder } from '@/lib/orders/clickupDrafts'
-import { callDrafts } from '../callDrafts'
+import type { PiSheetReply } from '@/lib/orders/clickupPiSheet'
+import { DRAFT_KEEP_MS, DRAFT_LIST_KEY, DRAFT_ORDERS_KEY, isRefusal, readDrafts } from '../callDrafts'
 import { PaymentSection, StatusControl } from '../OrderActions'
 import { OrderView } from '../OrderView'
 import { PiSheetSection } from '../PiSheetSection'
@@ -24,14 +26,15 @@ export default function ClickupDraftOrderPage({ params }: { params: Promise<{ id
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const { profile } = usePermissionContext()
-  const [order, setOrder] = useState<DraftOrder | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-
-  const load = useCallback(() => callDrafts<{ order: DraftOrder }>(`/api/orders/clickup-drafts/${id}`).then(r => {
-    if (r.ok) setOrder(r.body.order)
-    else setProblem(r.message)
-  }), [id])
-  useEffect(() => { void load() }, [load])
+  const qc = useQueryClient()
+  type Reply = { order: DraftOrder; piSheet: PiSheetReply | null }
+  const key = [...DRAFT_ORDERS_KEY, id]
+  const query = useQuery({ queryKey: key, queryFn: () => readDrafts<Reply>(`/api/orders/clickup-drafts/${id}`), gcTime: DRAFT_KEEP_MS })
+  const data = isRefusal(query.error) ? undefined : query.data
+  const order = data?.order ?? null
+  const problem = query.error?.message ?? null
+  // After a change made here: this order is read again now, the list when it is next opened.
+  const changed = () => { void qc.invalidateQueries({ queryKey: DRAFT_LIST_KEY }); void query.refetch() }
 
   const handleSignOut = async () => { await supabase.auth.signOut(); router.replace('/login') }
 
@@ -44,9 +47,10 @@ export default function ClickupDraftOrderPage({ params }: { params: Promise<{ id
         {!order && !problem && <p className="opp-note" role="status">Loading…</p>}
         {order && (
           <OrderView order={order}
-            piSheet={<PiSheetSection order={order} onSaved={() => void load()} />}
-            status={<StatusControl key={order.status} order={order} onChanged={() => void load()} />}
-            payments={<PaymentSection order={order} onStarted={() => void load()} />} />
+            piSheet={<PiSheetSection orderId={order.id} reply={data?.piSheet ?? null}
+              onSaved={piSheet => { qc.setQueryData<Reply>(key, old => old && { ...old, piSheet }); changed() }} />}
+            status={<StatusControl key={order.status} order={order} onChanged={changed} />}
+            payments={<PaymentSection order={order} onStarted={changed} />} />
         )}
       </div>
     </OrdersLayout>

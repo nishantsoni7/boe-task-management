@@ -6,7 +6,8 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { convertDraft, convertWaiting, readDraftWorkbook, readSavedSheet, type DraftToRead } from './clickupSheetStore'
+import { readSavedSheet } from './clickupSheetRead'
+import { convertDraft, convertWaiting, readDraftWorkbook, type DraftToRead } from './clickupSheetStore'
 
 const read = (p: string) => readFileSync(p, 'utf8').replace(/\r/g, '')
 
@@ -158,5 +159,21 @@ describe('migration 20271026000000', () => {
     assert.equal(/create\s+policy|security definer|drop |truncate |alter table public\.clickup_draft_orders/i.test(sql), false)
     assert.ok(sql.includes('revoke all on function public.claim_clickup_order_sheet(integer) from public, anon, authenticated'))
     assert.ok(sql.includes('revoke all on function public.save_clickup_order_sheet(uuid, text, jsonb, jsonb, uuid) from public, anon, authenticated'))
+  })
+})
+
+describe('opening an order (owner, 16 Dec 2026: no second wait)', () => {
+  test('the order and its saved products come in one answer, with no Excel reader loaded', () => {
+    const route = read('src/app/api/orders/clickup-drafts/[id]/route.ts')
+    assert.ok(route.includes('readSavedSheet(') && route.includes('piSheet }'))
+    assert.ok(route.indexOf('requireDraftsAdmin()') < route.indexOf('readSavedSheet(gate.service'), 'the Administrator check comes first')
+    assert.equal(/from '[^']*clickupSheetStore'|from 'sharp'/.test(route + read('src/lib/orders/clickupSheetRead.ts')), false)
+    assert.equal(read('src/app/orders/clickup/PiSheetSection.tsx').includes('useEffect'), false, 'the card does not fetch on its own')
+  })
+
+  test('what was read is kept, and a change made here throws the kept copy out of date', () => {
+    for (const page of ['page.tsx', '[id]/page.tsx']) assert.ok(read(`src/app/orders/clickup/${page}`).includes('useQuery('), page)
+    assert.ok(read('src/app/orders/clickup/[id]/page.tsx').includes('invalidateQueries({ queryKey: DRAFT_LIST_KEY })'))
+    assert.ok(read('src/app/orders/clickup/import/page.tsx').includes('removeQueries({ queryKey: DRAFT_ORDERS_KEY })'))
   })
 })
