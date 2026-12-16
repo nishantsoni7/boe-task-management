@@ -34,7 +34,7 @@ export function OrderView({ order, piSheet, status, payments }: { order: DraftOr
       <header className={styles.orderHead}>
         <div className={styles.orderPills}>
           <span className={`fin-pill fin-pill--${statusTone(order.status)}`}>{statusLabel(order.status)}</span>
-          <span className="fin-pill fin-pill--neutral">Draft, copied from ClickUp</span>
+          <span className="fin-pill fin-pill--neutral">Old order, copied from ClickUp</span>
         </div>
         {status}
       </header>

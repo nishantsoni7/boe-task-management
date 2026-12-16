@@ -204,9 +204,9 @@ export default function BdpiListPage() {
               </>
             )}
 
-            <section className="opp bdpi-list" aria-label="Old orders">
+            <section className="opp bdpi-list" aria-label="Sample BDPI">
               <div className="opp-head">
-                <h2 className="opp-title">Old orders{rows ? ` (${rows.length})` : ''}</h2>
+                <h2 className="opp-title">Sample BDPI{rows ? ` (${rows.length})` : ''}</h2>
                 <input className="boe-input boe-list-search" placeholder="Search BDPI, old order or client" value={q}
                   onChange={e => setQ(e.target.value)} aria-label="Search old orders" />
               </div>
