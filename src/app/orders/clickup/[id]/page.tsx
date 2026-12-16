@@ -3,7 +3,8 @@
 // ONE DRAFT ORDER (CLICKUP): everything the copy holds — the client and order
 // fields, description, checklists, the files with the date each was uploaded,
 // the comments and the status history (drawn by ../OrderView), and the saved products of its PI.
-// Read-only, except that another Excel of the order can be chosen for the products.
+// What can be done here: choose another Excel for the products, change the status, and run payments and dispatch
+// (../OrderActions).
 // Administrators only.
 
 import { use, useCallback, useEffect, useMemo, useState } from 'react'
@@ -14,6 +15,7 @@ import { AppLink } from '@/components/ui/AppLink'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import type { DraftOrder } from '@/lib/orders/clickupDrafts'
 import { callDrafts } from '../callDrafts'
+import { PaymentSection, StatusControl } from '../OrderActions'
 import { OrderView } from '../OrderView'
 import { PiSheetSection } from '../PiSheetSection'
 
@@ -40,7 +42,12 @@ export default function ClickupDraftOrderPage({ params }: { params: Promise<{ id
         <AppLink href="/orders/clickup" className="opp-back">← Draft Orders (ClickUp)</AppLink>
         {problem && <p className="opp-warn" role="alert">{problem}</p>}
         {!order && !problem && <p className="opp-note" role="status">Loading…</p>}
-        {order && <OrderView order={order} piSheet={<PiSheetSection order={order} onSaved={() => void load()} />} />}
+        {order && (
+          <OrderView order={order}
+            piSheet={<PiSheetSection order={order} onSaved={() => void load()} />}
+            status={<StatusControl key={order.status} order={order} onChanged={() => void load()} />}
+            payments={<PaymentSection order={order} onStarted={() => void load()} />} />
+        )}
       </div>
     </OrdersLayout>
   )

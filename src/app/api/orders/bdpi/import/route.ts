@@ -6,14 +6,8 @@ import { adminClient } from '@/lib/supabase/admin'
 import { parseBoePiWorkbook } from '@/lib/pi/masterSheetParser'
 import { PI_MAX_WORKBOOK_BYTES } from '@/lib/pi/workbookReader'
 import { ORDER_FILES_BUCKET } from '@/lib/orders/draftsView'
-import {
-  bdpiFromWorkbook,
-  bdpiPicturePath,
-  bdpiUploadFolder,
-  bdpiWorkbookPath,
-  describeBdpiError,
-  isBdpiUploadPath,
-} from '@/lib/orders/bdpiImport'
+import { bdpiFromWorkbook, bdpiUploadFolder, describeBdpiError, isBdpiUploadPath } from '@/lib/orders/bdpiImport'
+import { createBdpi } from '@/lib/orders/bdpiStore'
 
 // ── UPLOAD AN OLD ORDER'S PI AS A BDPI (20270503000000) ──────────────────────
 //
@@ -95,36 +89,9 @@ export async function POST(req: NextRequest) {
     })
     if (!built.ok) return fail(400, 'PI_NOT_ACCEPTED', built.reason)
 
-    const created = await authClient.rpc('create_bdpi', { p_payload: built.payload })
-    if (created.error || !created.data) {
-      const forbidden = created.error?.code === '42501'
-      return fail(forbidden ? 403 : 400, 'BDPI_REFUSED', describeBdpiError(created.error?.message ?? ''))
-    }
-    const { id, bdpi_no: bdpiNo } = created.data as { id: string; bdpi_no: string }
-
-    const notes = [...built.notes]
-    let workbookPath: string | null = bdpiWorkbookPath(id)
-    const wb = await storage.upload(workbookPath, bytes, {
-      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', upsert: true,
-    })
-    if (wb.error) { workbookPath = null; notes.push('The workbook itself could not be stored.') }
-
-    const images: { item_sequence: string; path: string }[] = []
-    let failedPictures = 0
-    for (const pic of built.pictures) {
-      const path = bdpiPicturePath(id, pic.itemSequence, pic.image)
-      const up = await storage.upload(path, pic.image.bytes, { contentType: pic.image.mimeType ?? undefined, upsert: true })
-      if (up.error) failedPictures += 1
-      else images.push({ item_sequence: pic.itemSequence, path })
-    }
-    if (failedPictures > 0) notes.push(`${failedPictures} picture(s) could not be stored.`)
-
-    const attached = await authClient.rpc('bdpi_attach_files', {
-      p_bdpi_id: id, p_workbook_path: workbookPath, p_workbook_name: fileName, p_images: images,
-    })
-    if (attached.error) notes.push('The pictures were stored but could not be linked to the lines.')
-
-    return NextResponse.json({ id, bdpiNo, notes })
+    const saved = await createBdpi(authClient, storage, built, { bytes, name: fileName })
+    if (!saved.ok) return fail(saved.status, 'BDPI_REFUSED', saved.message)
+    return NextResponse.json({ id: saved.id, bdpiNo: saved.bdpiNo, notes: saved.notes })
   } finally {
     await storage.remove([uploadedPath]).catch(() => undefined)
   }

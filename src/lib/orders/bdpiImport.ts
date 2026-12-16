@@ -18,6 +18,7 @@
 
 import type { PiParseResult, PiProductImage } from '@/lib/pi/types'
 import { matchFabricFinishSheets } from '@/lib/pi/fabricFinishSheets'
+import type { QuotationSheet } from '@/lib/pi/quotationSheet'
 
 /** Blocking codes an old order may carry and still be recorded. */
 export const BDPI_TOLERATED_BLOCKING = new Set([
@@ -173,6 +174,80 @@ export function bdpiFromWorkbook(
     },
     pictures,
     notes,
+  }
+}
+
+/**
+ * A ClickUp order's sheet often keeps rows nobody ordered: an empty row, or a product with quantity 0. With no money
+ * on them they are left out, so the rest of the PI can be used. A row with an amount, or a quantity and no price, stays
+ * and refuses the PI: what is missing there decides what the client owes.
+ */
+export function withoutUnorderedLines(parsed: PiParseResult): PiParseResult {
+  if (!parsed.ok) return parsed
+  const unordered = new Set(parsed.data.products
+    .filter(p => !p.lineTotal && (p.quantity === 0 || (p.quantity === null && p.costPerPiece === null)))
+    .map(p => p.row))
+  if (unordered.size === 0) return parsed
+  return {
+    ...parsed,
+    data: { ...parsed.data, products: parsed.data.products.filter(p => !unordered.has(p.row)) },
+    blockingIssues: parsed.blockingIssues.filter(i => !unordered.has(i.row)),
+  }
+}
+
+/**
+ * An old order whose Excel is a quotation export (one "Quotation" tab), as a BDPI. The money is what the sheet prints:
+ * before GST = Grand Total less Tax, so an extra that is only in the grand total stays in what the client owes (the
+ * Payment plan shares it over the goods). With no Grand Total: Subtotal less Discount.
+ */
+export function bdpiFromQuotation(
+  sheet: QuotationSheet,
+  typed: { oldOrderNo: string | null; clientName: string | null; workbookName?: string | null },
+): BdpiFromWorkbook {
+  const oldOrderNo = clean(typed.oldOrderNo)
+  if (!oldOrderNo) return { ok: false, reason: 'This order has no order number.' }
+  const clientName = clean(typed.clientName) ?? clean(sheet.client)
+  if (!clientName) return { ok: false, reason: 'This order has no client name.' }
+
+  const printed = (word: RegExp) => sheet.totals.find(t => word.test(t.label))?.amount ?? null
+  const gross = printed(/^sub\s*total/i)
+  const discount = Math.abs(printed(/^discount/i) ?? 0)
+  const gst = printed(/^(tax|gst)/i)
+  const grandTotal = printed(/^grand\s*total/i)
+  const net = gross === null ? null : gross - discount
+  const beforeGst = grandTotal !== null ? grandTotal - (gst ?? 0) : net
+  if (!(beforeGst && beforeGst > 0)) return { ok: false, reason: 'The quotation has no total.' }
+
+  const used = new Set<string>()
+  const items: BdpiItemPayload[] = []
+  const pictures: BdpiPicture[] = []
+  for (const l of sheet.lines) {
+    let seq = clean(l.code)?.slice(0, 50) ?? `R${l.row}`
+    if (used.has(seq)) seq = `${seq}-R${l.row}`
+    used.add(seq)
+    items.push({
+      item_sequence: seq, product_name: clean(l.name), quantity: l.quantity, rate: l.unitPrice, line_total: l.total,
+      dimensions: clean(l.description), material: null, customization: clean(l.notes),
+      fabric_metres_per_piece: null, fabric_price_per_metre: null, packing_cost_per_piece: null, packing_type: null, finish_specs: [],
+    })
+    if (l.image && STORABLE.has(l.image.format)) pictures.push({ itemSequence: seq, image: l.image })
+  }
+  const missing = items.length - pictures.length
+  return {
+    ok: true,
+    payload: {
+      old_order_no: oldOrderNo, client_name: clientName, workbook_name: clean(typed.workbookName),
+      fabric_responsibility: null, commercial_terms_note: clean(sheet.footnotes.join(' · ')),
+      commercial: {
+        gross_product_amount: gross, discount_amount: discount, subtotal_after_discount: net,
+        fabric_cost: null, fabric_cost_text: null, packing_cost: null, packing_cost_text: null,
+        transportation_amount: null, transportation_text: null,
+        total_before_gst: beforeGst, gst_amount: gst, grand_total: grandTotal,
+      },
+      items,
+    },
+    pictures,
+    notes: missing > 0 ? [`${missing} line(s) have no picture in the quotation.`] : [],
   }
 }
 

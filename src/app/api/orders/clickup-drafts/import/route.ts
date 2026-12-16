@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-import { CLICKUP_DRAFT_BUCKET, draftFilePath, isClickupId, isFileId, parseSaveOrder } from '@/lib/orders/clickupDrafts'
+import { CLICKUP_DRAFT_BUCKET, draftFilePath, isClickupId, isFileId, parseSaveOrder, statusSetHere } from '@/lib/orders/clickupDrafts'
 import { fail, isMissing, NOT_SET_UP, requireDraftsAdmin } from '../guard'
 
 // POST /api/orders/clickup-drafts/import — Administrator only (guard.ts).
@@ -17,7 +17,7 @@ import { fail, isMissing, NOT_SET_UP, requireDraftsAdmin } from '../guard'
 // The row is written LAST, so an order never points at a missing file, and
 // running the same folder again fills only what is missing and replaces the
 // row of the same ClickUp task id. Paths are built here from ids; nothing the
-// browser sends names a place in storage.
+// browser sends names a place in storage. A status changed in BOE One is kept.
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -64,8 +64,15 @@ export async function POST(req: NextRequest) {
     if (missing.length > 0) {
       return fail(409, 'FILES_NOT_STORED', `${missing.length} file(s) of this order are not stored yet (${missing.map(f => f.name).slice(0, 3).join(', ')}). Try again.`)
     }
+    const before = await gate.service.from('clickup_draft_orders').select('status, status_history').eq('clickup_id', row.clickup_id).maybeSingle()
+    if (before.error) {
+      if (isMissing(before.error)) return NOT_SET_UP()
+      console.error('[clickup-drafts] save lookup failed', { code: before.error.code })
+      return fail(500, 'DB_ERROR', 'The order could not be saved. Please try again.')
+    }
+    const kept = statusSetHere(before.data?.status_history ?? null) ? before.data : null
     const { data, error } = await gate.service.from('clickup_draft_orders')
-      .upsert({ ...row, imported_by: gate.userId, imported_at: new Date().toISOString() }, { onConflict: 'clickup_id' })
+      .upsert({ ...row, ...kept, imported_by: gate.userId, imported_at: new Date().toISOString() }, { onConflict: 'clickup_id' })
       .select('id').single()
     if (error || !data) {
       if (isMissing(error)) return NOT_SET_UP()
