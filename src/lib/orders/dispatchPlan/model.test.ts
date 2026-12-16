@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import type { SheetData } from './sheet'
 import {
   absorb, addedLinesOf, addMonths, agentOf, buildCatalogue, removeAdded, closeMonth, decideList, draftOf, leftOf, logChanges, money, monthEnded, monthTotals, move, newState, normalise,
-  fairShare, problems, reorder, setPieces, shareMonth, sharedView, suggest, sumsOf, sync, trackOf, windowOf,
+  fairShare, problems, readinessOf, reorder, sheetPreview, setPieces, shareMonth, sharedView, suggest, sumsOf, sync, trackOf, windowOf,
   type Catalogue, type Found, type PlanState, type Sales,
 } from './model'
 
@@ -335,5 +335,28 @@ describe('Dispatch plan rules', () => {
     assert.equal(after.months['2027-01'].log[0].t, '546 removed from the plan')
     // The state read back keeps added orders.
     assert.deepEqual(normalise(JSON.parse(JSON.stringify(s)), '2026-12-16').added, s.added)
+  })
+
+  it('readiness of an order in a month: items ready, not aligned, value ready to pack', () => {
+    const { cat, s, ms } = setup()
+    move(s, cat, ms, '457', 'w', '1p')
+    assert.deepEqual(readinessOf(s, ms, cat.get('457')!, 1, 'p'), { items: 2, ready: 1, notAligned: 1, readyValue: 10 * 1000 })
+    assert.deepEqual(readinessOf(s, ms, cat.get('457')!, 1, 'b'), { items: 0, ready: 0, notAligned: 0, readyValue: 0 })
+  })
+
+  it('a new sheet is previewed on a copy: the month before and after, the orders that change', () => {
+    const { cat, s, ms } = setup()
+    move(s, cat, ms, '457', 'w', '1p')
+    move(s, cat, ms, '509', 'w', '1p')
+    // The new sheet: 6 of 457's first item packed, 509 no longer listed.
+    const next = buildCatalogue({
+      orders: SHEET.orders.filter(o => o.no !== '509'),
+      lines: SHEET.lines.filter(l => l.no !== '509').map(l => l.code === '457-BE0001' ? { ...l, packed: 6, toPack: 4 } : l),
+    }, null, {})
+    const before = JSON.stringify(s)
+    const p = sheetPreview(s, cat, next, ms, 1, '2026-12-16T12:00:00.000Z')
+    assert.deepEqual([p.before, p.after], [51000, 24000])
+    assert.deepEqual(p.changes, [{ id: '509', before: 21000, after: 0 }, { id: '457', before: 30000, after: 24000 }])
+    assert.equal(JSON.stringify(s), before, 'the plan itself is not changed')
   })
 })
