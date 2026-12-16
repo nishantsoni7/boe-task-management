@@ -281,7 +281,7 @@ describe('Manager never receives a protected action', () => {
       'approve_order', 'assign', 'can_be_order_assignee', 'close', 'delete',
       'dispatch', 'edit_payment_plan', 'founder_payouts', 'hide_cash_journeys', 'manage', 'manage_access_records', 'manage_asset_catalogue', 'manage_fabrics', 'manage_quotations',
       'mark_lost', 'plan_dispatch', 'receive', 'receive_quotations', 'reconcile', 'record_dispatch', 'reimburse', 'train_customize_image', 'use_follow_ups', 'verify', 'verify_own_payment',
-      'view_all', 'view_all_expenses', 'view_dispatch_plan', 'view_payment_plan', 'view_pi_commission', 'view_quotations', 'view_team',
+      'view_all', 'view_all_expenses', 'view_dispatch_plan', 'view_payment_plan', 'view_pi_commission', 'view_quotations', 'view_sales_performance', 'view_team',
     ])
   })
 

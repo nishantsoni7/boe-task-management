@@ -1568,6 +1568,8 @@ describe('the applied migrations are frozen', () => {
       '20271031000000_dispatch_plan_find_orders.sql',
       // Owner sends a draft PI on without payment: submit_pi_for_review_internal replaced (owner may submit a draft below the advance); nothing else touched.
       '20271032000000_pi_draft_without_payment.sql',
+      // Sales performance: one deny-by-default action and sales_performance_read added (read-only, admins and holders only); nothing else touched.
+      '20271033000000_sales_performance.sql',
     ])
   })
 
@@ -2300,6 +2302,8 @@ describe('the applied migrations are frozen', () => {
       '20271031000000_dispatch_plan_find_orders.sql',
       // Owner sends a draft PI on without payment: submit_pi_for_review_internal replaced (owner may submit a draft below the advance); nothing else touched.
       '20271032000000_pi_draft_without_payment.sql',
+      // Sales performance: one deny-by-default action and sales_performance_read added (read-only, admins and holders only); nothing else touched.
+      '20271033000000_sales_performance.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

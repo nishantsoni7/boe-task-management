@@ -117,6 +117,7 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
       edit_payment_plan: { label: 'Change the Payment plan', meaning: 'Set and change the dispatch lots and their amounts. Changing a lot already marked dispatched stays Admin only.' },
       record_dispatch: { label: 'Record dispatches', meaning: 'Record what left on an Order they can open, and add its invoice, e-way bill and other papers. Changing goods or the date afterwards stays Admin only.' },
       plan_dispatch: { label: 'Plan dispatch', meaning: 'Make the monthly Dispatch plan: which orders the factory packs, in what order, and share it.' },
+      view_sales_performance: { label: 'See sales performance', meaning: 'See every salesperson\'s sales by month against their target, their share, advance due and PIs, with talking points.' },
       view_dispatch_plan: { label: 'See the Dispatch plan', meaning: 'See the shared Dispatch plan, upload the pending sheet and print the factory sheet. Told when the plan is shared or changed.' },
       manage: { label: 'Amend or cancel any Confirmed Order', meaning: 'Change or cancel orders they do not own.' },
       train_customize_image: { label: 'Train Customize image', meaning: 'Review AI attempts, write house rules and approve examples for Edit PI.' },

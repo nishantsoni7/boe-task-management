@@ -1920,7 +1920,7 @@ describe('the drafts list carries the review queue', () => {
     // only for holders of view_payment_plan. Draft Orders (ClickUp, 20270713000000)
     // is the other, drawn only for an Administrator. Dispatch plan (20271027000000) is
     // a page of its own, not the review queue.
-    assert.deepEqual(items, ['Dashboard', 'Confirmed Orders', 'PI Drafts', 'Dispatch plan', 'Sample BDPI', 'Old Orders ClickUp'],
+    assert.deepEqual(items, ['Dashboard', 'Sales performance', 'Confirmed Orders', 'PI Drafts', 'Dispatch plan', 'Sample BDPI', 'Old Orders ClickUp'],
       'the review queue is not an entry of its own')
   })
 })

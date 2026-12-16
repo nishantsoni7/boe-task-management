@@ -104,7 +104,7 @@ describe('no Order Request navigation remains', () => {
       // drawn only for holders of view_payment_plan; Draft Orders (ClickUp) since
       // 2026-11-13, drawn only for an Administrator; Dispatch plan since 2026-12-16,
       // drawn for admins and plan_dispatch / view_dispatch_plan holders.
-      ['Dashboard', 'Confirmed Orders', 'PI Drafts', 'Dispatch plan', 'Sample BDPI', 'Old Orders ClickUp'],
+      ['Dashboard', 'Sales performance', 'Confirmed Orders', 'PI Drafts', 'Dispatch plan', 'Sample BDPI', 'Old Orders ClickUp'],
     )
   })
 
