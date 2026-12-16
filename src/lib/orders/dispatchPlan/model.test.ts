@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SheetData } from './sheet'
 import {
-  addMonths, buildCatalogue, closeMonth, decideList, draftOf, leftOf, logChanges, money, monthEnded, monthTotals, move, newState, normalise,
-  problems, reorder, setPieces, shareMonth, sharedView, suggest, sumsOf, sync, trackOf, windowOf,
-  type Catalogue, type PlanState,
+  addMonths, agentOf, buildCatalogue, closeMonth, decideList, draftOf, leftOf, logChanges, money, monthEnded, monthTotals, move, newState, normalise,
+  fairShare, problems, reorder, setPieces, shareMonth, sharedView, suggest, sumsOf, sync, trackOf, windowOf,
+  type Catalogue, type PlanState, type Sales,
 } from './model'
 
 const line = (no: string, n: number, toPack: number, rate: number, extra: Partial<SheetData['lines'][number]> = {}) => ({
@@ -225,5 +225,31 @@ describe('Dispatch plan rules', () => {
     assert.equal(money(8_370_584), '₹83.7 L')
     assert.equal(money(-2_610_000), '−₹26.1 L')
     assert.equal(money(4500), '₹4,500')
+  })
+  it('fair share: the target as the same percent of everyone\'s sales, whole orders only', () => {
+    const { cat, s, ms } = setup()
+    s.months['2026-12'].target = 50000
+    const sales: Sales = {
+      from: '2026-10-01', to: '2026-11-30', unassigned: { value: 0, orders: 0 }, noValue: 0,
+      people: [{ name: 'ashok KUMAR', value: 600000, orders: 3 }, { name: 'Saksham Bhardwaj', value: 300000, orders: 2 }, { name: 'Shravi Sharma', value: 100000, orders: 1 }],
+    }
+    assert.equal(agentOf('ashok KUMAR'), 'Ashok')
+    // Nothing planned: whoever is furthest below goes first; 509 (21000) no longer fits after 457, 528 (20000) does.
+    assert.deepEqual(suggest(s, cat, ms, 0, sales), ['457', '528'])
+    move(s, cat, ms, '457', 'w', '0p')
+    move(s, cat, ms, '528', 'w', '0p')
+    const F = fairShare(s, cat, ms, 0, sales)
+    assert.equal(F.rate, 0.05)
+    assert.equal(F.planned, 50000)
+    const by = Object.fromEntries(F.rows.map(r => [r.agent, r]))
+    assert.deepEqual(F.rows.map(r => r.agent), ['Ashok', 'Saksham', 'Shravi'])
+    assert.equal(by.Ashok.fair, 30000)
+    assert.equal(by.Ashok.status, 'fair')
+    assert.equal(by.Saksham.status, 'short')
+    assert.deepEqual(by.Saksham.add, { id: '509', value: 21000 })
+    assert.equal(by.Shravi.status, 'over')
+    assert.equal(by.Shravi.planned, 20000)
+    // No sales in the window: nobody has a share, and the old suggestion rule is used.
+    assert.equal(fairShare(s, cat, ms, 0, { ...sales, people: [] }).rate, 0)
   })
 })

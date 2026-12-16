@@ -1,11 +1,11 @@
-// The Dispatch plan's four database doors (migration 20271027000000). Each
+// The Dispatch plan's database doors (migrations 20271027000000, 20271029000000). Each
 // function asks for the Orders entry gate and its own action, so the page
 // calls them directly as the signed-in person; nothing here decides access.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { SheetData } from './sheet'
 import { checkSheetData } from './sheet'
-import type { PlanState } from './model'
+import type { PlanState, Sales } from './model'
 
 export type SheetInfo = {
   id: string
@@ -80,6 +80,14 @@ export async function addSheet(
   const { data: id, error } = await db.rpc('dispatch_plan_sheet_add', { p_file_name: fileName, p_generated_at: generatedAt, p_data: clean })
   if (error || typeof id !== 'string') return { ok: false, error: planErrorText(error) }
   return { ok: true, id }
+}
+
+/** Fair share: each salesperson's Confirmed Orders in the two months before `month` ("2026-12"). Planners only. */
+export async function readSales(db: SupabaseClient, month: string): Promise<{ ok: true; sales: Sales } | { ok: false; error: string }> {
+  const { data, error } = await db.rpc('dispatch_plan_sales', { p_month: month })
+  if (error?.code === 'PGRST202' || error?.code === '42883') return { ok: false, error: 'Sales could not be read: migration 20271029000000 is not applied yet.' }
+  if (error || !data) return { ok: false, error: planErrorText(error) }
+  return { ok: true, sales: data as Sales }
 }
 
 /** Reads the chosen Excel file in the browser (about 20 MB, mostly pictures). */

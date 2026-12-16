@@ -1,9 +1,10 @@
-// Database regression suite for 20271027000000 (Orders: Dispatch plan) and 20271028000000 (its reminders, piece 2).
+// Database regression suite for 20271027000000 (Orders: Dispatch plan) 20271028000000 (its reminders, piece 2) and 20271029000000 (sales for Fair share, piece 3).
 //
 // Applies the REAL migration on an in-memory Postgres (PGlite) over a small
 // stand-in for what it depends on: auth.uid() (a session setting), the
 // permission tables, actor_has_module_permission / user_holds_permission (a
-// grants table + the admin role), module_entry_open, notifications.
+// grants table + the admin role), module_entry_open, notifications, and the three Orders tables the sales
+// read needs (orders, order_submissions, order_pi_versions), only their columns it reads.
 //
 // NOT part of npm test (PGlite is not a dependency of the app). Run it with a
 // directory that has @electric-sql/pglite installed:
@@ -58,6 +59,11 @@ create function public.actor_has_module_permission(p_module text, p_action text)
 create type notification_type as enum ('task_acknowledged');
 create table public.notifications (id uuid primary key default gen_random_uuid(), user_id uuid, task_id uuid, entity_id uuid,
   type notification_type, title text, body text, is_push_sent boolean, created_at timestamptz default now());
+
+create table public.order_submissions (id uuid primary key, gross_product_amount numeric, discount_amount numeric, subtotal_after_discount numeric);
+create table public.orders (id uuid primary key, assigned_to uuid, total_product_value numeric, confirm_date date, status text not null,
+  is_test_data boolean, source_order_submission_id uuid);
+create table public.order_pi_versions (order_id uuid, submission_id uuid, status text, version_number int);
 `)
 await db.query(`insert into public.users (id, role, full_name, is_active) values
   ($1, 'admin', 'Owner', true), ($2, 'employee', 'Nitish Ops', true), ($3, 'employee', 'Second Ops', true),
@@ -69,6 +75,7 @@ await db.query(`insert into public.test_grants values ($1, 'orders', 'plan_dispa
 
 await db.exec(sql('20271027000000_dispatch_plan.sql'))
 await db.exec(sql('20271028000000_dispatch_plan_reminders.sql'))
+await db.exec(sql('20271029000000_dispatch_plan_fair_share.sql'))
 
 let n = 0
 const check = (name, ok) => { n += 1; assert.ok(ok, name); console.log(`  ok ${n} - ${name}`) }
@@ -210,5 +217,40 @@ for (const role of ['authenticated', 'anon']) {
 }
 await db.exec(`reset role; set role anon`)
 await fails(`select public.dispatch_plan_read()`, [], '42501', 'anon cannot call the read')
+
+// 7. Piece 3: sales per salesperson for Fair share (planners only)
+await db.exec(`reset role`)
+await db.query(`insert into public.order_submissions (id, gross_product_amount, discount_amount, subtotal_after_discount) values
+  ('00000000-0000-4000-8000-00000000f001', 1000000, 100000, 900000)`)
+await db.query(`insert into public.orders (id, assigned_to, total_product_value, confirm_date, status, is_test_data, source_order_submission_id) values
+  ('00000000-0000-4000-8000-00000000e001', $1, 1000000, '2026-10-05', 'confirmed', false, '00000000-0000-4000-8000-00000000f001'),
+  ('00000000-0000-4000-8000-00000000e002', $1, 500000, '2026-11-30', 'confirmed', false, null),
+  ('00000000-0000-4000-8000-00000000e003', $2, 300000, '2026-11-02', 'confirmed', false, null),
+  ('00000000-0000-4000-8000-00000000e004', $2, 999999, '2026-11-03', 'cancelled', false, null),
+  ('00000000-0000-4000-8000-00000000e005', $2, 999999, '2026-11-04', 'confirmed', true, null),
+  ('00000000-0000-4000-8000-00000000e006', $2, 999999, '2026-09-30', 'confirmed', false, null),
+  ('00000000-0000-4000-8000-00000000e007', $2, 999999, '2026-12-01', 'confirmed', false, null),
+  ('00000000-0000-4000-8000-00000000e008', null, 200000, '2026-10-10', 'confirmed', false, null),
+  ('00000000-0000-4000-8000-00000000e009', $1, null, '2026-10-11', 'confirmed', false, null)`, [U.sales, U.ops])
+const sales = async m => (await one(`select public.dispatch_plan_sales($1) as r`, [m])).r
+await as(U.admin)
+const decS = await sales('2026-12')
+check('December reads October and November', decS.from === '2026-10-01' && decS.to === '2026-11-30')
+check('each salesperson once, largest first, after the PI discount; cancelled, test and outside the window left out',
+  JSON.stringify(decS.people) === JSON.stringify([{ name: 'A Salesperson', value: 1400000, orders: 2 }, { name: 'Nitish Ops', value: 300000, orders: 1 }]))
+check('an Order with no salesperson is counted apart', decS.unassigned.value === 200000 && decS.unassigned.orders === 1)
+check('an Order with no Product Value is counted, not summed', decS.noValue === 1)
+const jan = await sales('2027-01')
+check('January reads November and December', jan.from === '2026-11-01' && jan.to === '2026-12-31'
+  && jan.people.find(p => p.name === 'Nitish Ops').value === 1299999)
+await as(U.planner)
+check('a plan_dispatch holder sees sales', (await sales('2026-12')).people.length === 2)
+await fails(`select public.dispatch_plan_sales('2026-13')`, [], '22023', 'a month that is not a month is refused')
+await as(U.ops)
+await fails(`select public.dispatch_plan_sales('2026-12')`, [], '42501', 'Operations (view only) does not see sales')
+await as(U.sales)
+await fails(`select public.dispatch_plan_sales('2026-12')`, [], '42501', 'a salesperson without a grant does not see sales')
+await db.exec(`reset role; set role anon`)
+await fails(`select public.dispatch_plan_sales('2026-12')`, [], '42501', 'anon cannot call sales')
 
 console.log(`all ${n} checks passed`)
