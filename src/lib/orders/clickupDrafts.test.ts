@@ -291,7 +291,7 @@ describe('only an Administrator reaches the data', () => {
 
   test('the sidebar entry is drawn for an Administrator only, and the pages ask the server', () => {
     const layout = read('src/components/layout/OrdersLayout.tsx')
-    assert.ok(/role === 'admin'\s*\n\s*\? \[\{ label: 'Draft Orders \(ClickUp\)'/.test(layout))
+    assert.ok(/role === 'admin'\s*\n\s*\? \[\{ label: 'Old Orders ClickUp'/.test(layout))
     for (const page of ['page.tsx', '[id]/page.tsx', 'import/page.tsx']) {
       assert.ok(read(`src/app/orders/clickup/${page}`).includes('callDrafts'), `${page} reads through the routes`)
     }

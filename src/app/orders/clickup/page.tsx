@@ -50,13 +50,13 @@ function ClickupDraftsList() {
   const downloadExcel = async () => {
     setDownloading(true)
     const all = await callDrafts<{ rows: DraftOrder[] }>('/api/orders/clickup-drafts?full=1')
-    if (all.ok) await downloadWorkbook('Draft Orders (ClickUp).xlsx', draftWorkbook(all.body.rows.sort((a, b) => Number(b.order_no ?? 0) - Number(a.order_no ?? 0))))
+    if (all.ok) await downloadWorkbook('Old Orders ClickUp.xlsx', draftWorkbook(all.body.rows.sort((a, b) => Number(b.order_no ?? 0) - Number(a.order_no ?? 0))))
     else setProblem(all.message)
     setDownloading(false)
   }
 
   return (
-    <OrdersLayout profile={profile} title="Draft Orders (ClickUp)" onSignOut={handleSignOut} showRefresh={false}
+    <OrdersLayout profile={profile} title="Old Orders ClickUp" onSignOut={handleSignOut} showRefresh={false}
       phoneSubtitle={rows ? `${rows.length} orders copied from ClickUp` : undefined}>
       <div className="opp-page">
         <p className="opp-sub">
