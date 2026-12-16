@@ -891,7 +891,7 @@ Owner: plan each month's dispatch priority after the talks with Sales, a ₹ tar
 - **Rollback.** Revert the PR; `drop function public.dispatch_plan_sales(text);` (the page then says sales could not be read; nothing else depends on it).
 - **Tests.** `model.test.ts` 15 (the Fair share rule and the fair-share Suggest), `fairView.render.test.tsx` 4 (rows, Add only within the room, bar words, loading / failure / empty), `dispatch_plan_pglite.mjs` 65 checks (sales: window, discount rule, cancelled/test/outside left out, unassigned, no value, planners only, Operations and anon refused); pin `participantAndOrderTotalSecurity.test.ts`. Seen drawn with the real 4 Dec sheet and the real Oct–Nov figures at 1514 px and phone width (local file, not signed in).
 
-## Take back a returned PI (2026-12-16, owner; branch `feat/pi-take-back`; migration `20271030000000_pi_take_back_from_sales.sql`, NOT applied when written)
+## Take back a returned PI (2026-12-16, owner; branch `feat/pi-take-back`; migration `20271030000000_pi_take_back_from_sales.sql` APPLIED to production 16 Dec 2026 18:14 IST after a rolled-back rehearsal on live)
 
 Owner, on a PI he had returned to Sales ("Advance is too less. Get more and resend.") that Sales did not answer: "there should be an option for me also to align this order if i find that sales team is not responding … a button which gets back the requests and allows me to send it to operations team".
 
