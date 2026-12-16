@@ -3,7 +3,7 @@
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState, useCallback } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
-import { ArrowLeftRight, LayoutDashboard, List, FileText, Bell, GraduationCap, Archive, ClipboardList, Truck } from 'lucide-react'
+import { ArrowLeftRight, LayoutDashboard, List, FileText, Bell, GraduationCap, Archive, ClipboardList, Truck, ChartPie } from 'lucide-react'
 import { LEARNING_PATH, canTrainCustomizeImage } from '@/lib/orders/customizationLearning'
 import { deriveOrdersCapabilities } from '@/lib/permissions/orders'
 import type { UserProfile } from '@/lib/types'
@@ -83,6 +83,9 @@ export function OrdersLayout({
   // Dispatch plan (20271027000000): the same reading; the page's database functions ask again.
   const canSeeDispatchPlan = role === 'admin' || (permissionsByModule.get('orders') ?? [])
     .some(p => p.allowed && (p.actionKey === 'plan_dispatch' || p.actionKey === 'view_dispatch_plan'))
+  // Sales performance (20271033000000): the same reading; sales_performance_read asks again.
+  const canSeeSalesPerformance = role === 'admin' || (permissionsByModule.get('orders') ?? [])
+    .some(p => p.allowed && p.actionKey === 'view_sales_performance')
   const { triggerRefresh } = useRefresh()
 
   // Orders-only unread count — drives both the sidebar "Notifications" badge
@@ -158,6 +161,9 @@ export function OrdersLayout({
   // sidebar (see below).
   const navItems: { label: string; path: string; icon: React.ReactNode; key: OrdersNavKey }[] = [
     { label: 'Dashboard',        path: '/orders',        icon: <LayoutDashboard size={15} strokeWidth={1.8} />, key: 'dashboard' },
+    ...(canSeeSalesPerformance
+      ? [{ label: 'Sales performance', path: '/orders/sales-performance', icon: <ChartPie size={15} strokeWidth={1.8} />, key: 'sales_performance' as const }]
+      : []),
     { label: 'Confirmed Orders', path: '/orders/all',    icon: <List            size={15} strokeWidth={1.8} />, key: 'confirmed' },
     { label: 'PI Drafts',        path: '/orders/drafts', icon: <FileText        size={15} strokeWidth={1.8} />, key: 'drafts' },
     ...(canSeeDispatchPlan
