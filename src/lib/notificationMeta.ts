@@ -159,6 +159,7 @@ const TYPE_BADGES: Record<string, { label: string; color: string; bg: string }> 
   pi_correction_rejected:  { label: 'Not corrected',   color: colors.red,   bg: colors.redTint   },
   order_change_requested:  { label: 'Change requested', color: colors.amber, bg: colors.amberTint },
   order_change_decided:    { label: 'Change decided',  color: colors.blue,  bg: colors.blueTint  },
+  dispatch_plan_shared:    { label: 'Dispatch plan',   color: colors.blue,  bg: colors.blueTint  },
   order_update_approval:   { label: 'Fabric & Finish', color: colors.blue,  bg: colors.blueTint  },
   // Assets & Access
   asset_request_submitted:      { label: 'Needs review',   color: colors.amber, bg: colors.amberTint },
@@ -535,6 +536,11 @@ export function getNotificationMeta(n: Notification): NotificationMeta {
       href: n.entity_id ? `/orders/drafts/${n.entity_id}` : '/orders/drafts',
       actionLabel: 'View PI',
     }
+  }
+
+  // The Dispatch plan was shared or changed (20271027000000): one page, no record id.
+  if (type === 'dispatch_plan_shared') {
+    return { category: 'order', heading: 'Orders', headingIsActor: false, badge: TYPE_BADGES[type], href: '/orders/dispatch-plan', actionLabel: 'Open the plan' }
   }
 
   if (type.startsWith('order')) {

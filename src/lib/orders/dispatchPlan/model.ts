@@ -1,0 +1,406 @@
+// The Dispatch plan's rules (owner, 16 Dec 2026; mockup version 4 approved).
+// Pure: the page edits a copy of PlanState with these functions and saves the
+// whole of it (dispatch_plan_save, migration 20271027000000).
+//
+// Rules
+//   * Pieces, not orders, are planned: a month can hold all of an order or part.
+//   * A piece is planned once. Pieces packed since the open month began count
+//     as done in it, and cannot be moved out of it.
+//   * A month's buffer is part of the NEXT month's plan: shown in both, counted
+//     once, in the next month, so an unfinished buffer needs no moving.
+//   * The lists follow the pieces: an order with pieces in a month is in its
+//     list, an order without is not.
+//   * Changes to a shared month are logged; viewers see the copy taken when it
+//     was last shared.
+
+import type { SheetData, SheetLine, SheetOrder } from './sheet'
+import { workState } from './sheet'
+
+export type Alloc = { p: Record<string, number>; b: Record<string, number> }
+export type LogEntry = { t: string; at: string; by: string }
+export type SharedCopy = { pr: string[]; bu: string[]; alloc: Record<string, Alloc>; from: Record<string, string> }
+
+export type MonthPlan = {
+  target: number
+  buffer: number
+  sharedAt: string | null
+  sharedBy: string | null
+  /** What viewers see: the month as it was when last shared. */
+  shared: SharedCopy | null
+  pr: string[]
+  bu: string[]
+  alloc: Record<string, Alloc>
+  /** Order → "Dec": moved here from a shared earlier month. */
+  from: Record<string, string>
+  /** Changes since it was last shared, newest first. */
+  log: LogEntry[]
+}
+
+export type PlanPromise = { codes: string[]; by: string; who: string; note: string; at: string; noted: string }
+
+export type PlanState = {
+  /** The open month, "2026-12". */
+  open: string
+  /** When the open month began, ISO; packed pieces count from here. */
+  openedAt: string | null
+  defaults: { target: number; buffer: number }
+  months: Record<string, MonthPlan>
+  promises: Record<string, PlanPromise>
+  later: Record<string, { reason: string; at: string }>
+  /** Taken out of a shared month: asked about again in Decide first. */
+  took: Record<string, { from: string; at: string }>
+}
+
+export const DEFAULT_TARGET = 17_500_000
+export const DEFAULT_BUFFER = 2_000_000
+
+// ── Months ────────────────────────────────────────────────────────────────────
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+export const monthKey = (isoDate: string) => isoDate.slice(0, 7)
+export function addMonths(key: string, n: number): string {
+  const [y, m] = key.split('-').map(Number)
+  const t = y * 12 + (m - 1) + n
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`
+}
+export const monthName = (key: string) => MONTHS[Number(key.slice(5, 7)) - 1] ?? key
+export const monthShort = (key: string) => monthName(key).slice(0, 3)
+
+/** The open month, the next, and the one after (which holds the next month's buffer). */
+export const windowOf = (s: PlanState) => [s.open, addMonths(s.open, 1), addMonths(s.open, 2)]
+
+export function emptyMonth(s: Pick<PlanState, 'defaults'>): MonthPlan {
+  return { target: s.defaults.target, buffer: s.defaults.buffer, sharedAt: null, sharedBy: null, shared: null, pr: [], bu: [], alloc: {}, from: {}, log: [] }
+}
+
+export function newState(openMonth: string, openedAt: string | null): PlanState {
+  return { open: openMonth, openedAt, defaults: { target: DEFAULT_TARGET, buffer: DEFAULT_BUFFER }, months: {}, promises: {}, later: {}, took: {} }
+}
+
+/** A stored state made whole: missing months and fields filled, the window present. */
+export function normalise(raw: unknown, today: string): PlanState {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<PlanState>
+  const s: PlanState = {
+    open: typeof r.open === 'string' && /^\d{4}-\d{2}$/.test(r.open) ? r.open : monthKey(today),
+    openedAt: typeof r.openedAt === 'string' ? r.openedAt : null,
+    defaults: { target: r.defaults?.target ?? DEFAULT_TARGET, buffer: r.defaults?.buffer ?? DEFAULT_BUFFER },
+    months: { ...(r.months ?? {}) },
+    promises: { ...(r.promises ?? {}) },
+    later: { ...(r.later ?? {}) },
+    took: { ...(r.took ?? {}) },
+  }
+  for (const k of windowOf(s)) s.months[k] = { ...emptyMonth(s), ...(s.months[k] ?? {}) }
+  return s
+}
+
+/** A deep enough copy to edit: months, their lists and allocations. */
+export function draftOf(s: PlanState): PlanState {
+  return {
+    ...s,
+    defaults: { ...s.defaults },
+    promises: { ...s.promises },
+    later: { ...s.later },
+    took: { ...s.took },
+    months: Object.fromEntries(Object.entries(s.months).map(([k, m]) => [k, {
+      ...m, pr: [...m.pr], bu: [...m.bu], from: { ...m.from }, log: [...m.log],
+      alloc: Object.fromEntries(Object.entries(m.alloc).map(([id, a]) => [id, { p: { ...a.p }, b: { ...a.b } }])),
+    }])),
+  }
+}
+
+// ── The catalogue: orders and products from the sheets ───────────────────────
+
+export type Line = SheetLine & {
+  /** Pieces packed since the open month began. */
+  k: number
+  /** Pieces in play: still to pack, plus those packed this month. */
+  t: number
+  ready: boolean
+  notAligned: boolean
+  gone: boolean
+}
+export type Order = SheetOrder & { lines: Line[]; gone: boolean }
+export type Catalogue = Map<string, Order>
+
+/**
+ * Orders from the newest sheet, plus those it no longer lists (as last seen:
+ * nothing left to pack). startPacked: pieces packed when the open month began.
+ */
+export function buildCatalogue(sheet: SheetData | null, gone: SheetData | null, startPacked: Record<string, number>): Catalogue {
+  const out: Catalogue = new Map()
+  const add = (orders: SheetOrder[], lines: SheetLine[], isGone: boolean) => {
+    for (const o of orders) if (!out.has(o.no)) out.set(o.no, { ...o, lines: [], gone: isGone })
+    for (const l of lines) {
+      let o = out.get(l.no)
+      if (!o) { o = { no: l.no, client: '', agent: '', urgent: false, packing: '', lines: [], gone: isGone }; out.set(l.no, o) }
+      if (o.lines.some(x => x.code === l.code)) continue
+      const packedNow = isGone ? Math.max(l.packed, l.ordered) : l.packed
+      const toPack = isGone ? 0 : l.toPack
+      const k = Math.max(0, packedNow - (startPacked[l.code] ?? packedNow))
+      const w = workState(l.wood).state, m = workState(l.metal).state
+      o.lines.push({ ...l, toPack, k, t: toPack + k, ready: w !== 'making' && w !== 'not_aligned' && m !== 'making' && m !== 'not_aligned', notAligned: w === 'not_aligned' || m === 'not_aligned', gone: isGone })
+    }
+  }
+  if (sheet) add(sheet.orders, sheet.lines, false)
+  if (gone) add(gone.orders, gone.lines, true)
+  return out
+}
+
+// ── Pieces ────────────────────────────────────────────────────────────────────
+
+/** Lane: 'w' = not planned; `${i}p` = month i's list; `${i}b` = month i's buffer (i is 0 or 1 in the window). */
+export type Lane = 'w' | `${0 | 1}p` | `${0 | 1}b`
+
+export type Pieces = { k: number; p: number[]; b: number[]; free: number }
+
+export function piecesOf(s: PlanState, ms: string[], id: string, l: Line): Pieces {
+  const at = (i: number, w: 'p' | 'b') => s.months[ms[i]]?.alloc[id]?.[w][l.code] ?? 0
+  const p = ms.map((_, i) => at(i, 'p')), b = ms.map((_, i) => at(i, 'b'))
+  return { k: l.k, p, b, free: Math.max(0, l.t - Math.max(l.k, p[0]) - p.slice(1).reduce((a, x) => a + x, 0)) }
+}
+
+export type Sums = {
+  /** Value planned in the month (buffer of the month before included). */
+  p: number
+  /** Value in the month's buffer (counted in the next month). */
+  b: number
+  /** Value not planned anywhere. */
+  rest: number
+  /** Value packed this month (open month only). */
+  done: number
+  /** Items with pieces planned in the month. */
+  items: number
+  /** Items with pieces not planned, and of those, ready to pack. */
+  restItems: number
+  restReady: number
+  restNotAligned: number
+}
+
+export function sumsOf(s: PlanState, ms: string[], o: Order, i: number): Sums {
+  const r: Sums = { p: 0, b: 0, rest: 0, done: 0, items: 0, restItems: 0, restReady: 0, restNotAligned: 0 }
+  for (const l of o.lines) {
+    const x = piecesOf(s, ms, o.no, l)
+    r.p += x.p[i] * l.rate
+    r.b += x.b[i] * l.rate
+    r.rest += x.free * l.rate
+    if (i === 0) r.done += Math.min(x.p[0], x.k) * l.rate
+    if (x.p[i]) r.items++
+    if (x.free) { r.restItems++; if (l.ready) r.restReady++; if (l.notAligned) r.restNotAligned++ }
+  }
+  return r
+}
+
+const promiseRank = (s: PlanState, id: string) => s.promises[id]?.by ?? '9999'
+
+/** Put an order into a list: a promised order before those promised later and all others. */
+function place(s: PlanState, list: string[], id: string, promiseAware: boolean) {
+  let i = list.length
+  if (promiseAware && s.promises[id]) {
+    i = 0
+    list.forEach((x, j) => { if (promiseRank(s, x) <= promiseRank(s, id)) i = j + 1 })
+  }
+  list.splice(i, 0, id)
+}
+
+/**
+ * Makes the rules true again after any edit: no piece planned twice, a buffer
+ * never larger than the next month's plan of it, lists following pieces.
+ */
+export function sync(s: PlanState, cat: Catalogue, ms: string[]) {
+  const ids = new Set<string>(cat.keys())
+  for (const k of ms) for (const id of Object.keys(s.months[k].alloc)) ids.add(id)
+  for (const id of ids) {
+    const o = cat.get(id)
+    const n = ms.map((): Alloc => ({ p: {}, b: {} }))
+    const v = ms.map(() => 0), w = ms.map(() => 0)
+    for (const l of o?.lines ?? []) {
+      const x = piecesOf(s, ms, id, l)
+      let left = l.t
+      x.p.forEach((q, i) => { const y = Math.max(0, Math.min(Math.round(q), left)); x.p[i] = y; left -= i ? y : Math.max(l.k, y) })
+      x.b = x.b.map((q, i) => Math.max(0, Math.min(Math.round(q), x.p[i + 1] ?? 0)))
+      x.p.forEach((q, i) => { if (q) n[i].p[l.code] = q; if (x.b[i]) n[i].b[l.code] = x.b[i]; v[i] += q; w[i] += x.b[i] })
+    }
+    ms.forEach((k, i) => {
+      const P = s.months[k]
+      if (v[i] || w[i]) P.alloc[id] = n[i]; else delete P.alloc[id]
+      for (const [key, t] of [['pr', v[i]], ['bu', w[i]]] as const) {
+        const at = P[key].indexOf(id)
+        if (t > 0 && at < 0) place(s, P[key], id, key === 'pr')
+        if (t <= 0 && at >= 0) P[key].splice(at, 1)
+      }
+      if (!v[i]) delete P.from[id]
+    })
+  }
+}
+
+/**
+ * Moves an order's pieces (or only `codes`) from one lane to another.
+ * Packed pieces stay in the open month.
+ */
+export function move(s: PlanState, cat: Catalogue, ms: string[], id: string, src: Lane, dst: Lane, codes?: string[]) {
+  const o = cat.get(id)
+  if (!o || src === dst) return
+  const A = ms.map(k => { const a = s.months[k].alloc[id] ?? { p: {}, b: {} }; return { p: { ...a.p }, b: { ...a.b } } })
+  const sm = Number(src[0]), tm = Number(dst[0])
+  for (const l of o.lines) {
+    const c = l.code
+    if (codes && !codes.includes(c)) continue
+    const x = piecesOf(s, ms, id, l)
+    let n = 0
+    if (src === 'w') n = x.free
+    else if (src[1] === 'p') { n = x.p[sm] - (sm ? 0 : Math.min(x.p[0], x.k)); A[sm].p[c] = x.p[sm] - n }
+    else { n = x.b[sm]; A[sm].b[c] = 0; A[sm + 1].p[c] = x.p[sm + 1] - n }
+    if (n <= 0 || dst === 'w') continue
+    // Pieces already packed this month are December's whether planned or not, so new ones go on top of them.
+    if (dst[1] === 'p') A[tm].p[c] = (tm ? A[tm].p[c] ?? 0 : Math.max(A[0].p[c] ?? 0, l.k)) + n
+    else { A[tm + 1].p[c] = (A[tm + 1].p[c] ?? 0) + n; A[tm].b[c] = (A[tm].b[c] ?? 0) + n }
+  }
+  ms.forEach((k, i) => { s.months[k].alloc[id] = A[i] })
+  if (dst !== 'w') { delete s.later[id]; delete s.took[id] }
+  // Moved out of a shared month into a later one: it is marked where it came from.
+  if (src !== 'w' && src[1] === 'p' && dst[1] === 'p' && tm > sm && s.months[ms[sm]].sharedAt) {
+    s.months[ms[tm]].from[id] = s.months[ms[tm]].from[id] ?? monthShort(ms[sm])
+  }
+  // Taken out of a shared month altogether: asked about again.
+  if (src !== 'w' && dst === 'w' && s.months[ms[sm]].sharedAt) s.took[id] = { from: ms[sm], at: new Date().toISOString() }
+  sync(s, cat, ms)
+}
+
+/** Sets the pieces of each item planned in month i (the order panel). */
+export function setPieces(s: PlanState, cat: Catalogue, ms: string[], id: string, i: 0 | 1, pieces: Record<string, number>) {
+  const a = s.months[ms[i]].alloc[id] ?? { p: {}, b: {} }
+  s.months[ms[i]].alloc[id] = { p: { ...a.p, ...pieces }, b: { ...a.b } }
+  sync(s, cat, ms)
+}
+
+/** Reorders one list: `id` goes before `beforeId` (or to the end). */
+export function reorder(s: PlanState, ms: string[], lane: Exclude<Lane, 'w'>, id: string, beforeId: string | null) {
+  const P = s.months[ms[Number(lane[0])]], key = lane[1] === 'p' ? 'pr' : 'bu'
+  if (!P[key].includes(id)) return
+  const list = P[key].filter(x => x !== id)
+  const at = beforeId ? list.indexOf(beforeId) : -1
+  list.splice(at < 0 ? list.length : at, 0, id)
+  P[key] = list
+}
+
+export function describe(s: PlanState, ms: string[], id: string, lane: Lane): string {
+  if (lane === 'w') return `${id} taken out of the plan`
+  const i = Number(lane[0])
+  if (lane[1] === 'p') return `${id} is number ${s.months[ms[i]].pr.indexOf(id) + 1} in ${monthName(ms[i])}`
+  return `${id} is in ${monthName(ms[i])}'s buffer, and in ${monthName(ms[i + 1])}'s plan`
+}
+
+const signature = (m: MonthPlan) => JSON.stringify([m.pr, m.bu, m.alloc])
+
+/** After an edit: log it in every shared month it changed. */
+export function logChanges(before: PlanState, after: PlanState, ms: string[], text: string, at: string, by: string) {
+  for (const k of ms.slice(0, 2)) {
+    const a = after.months[k], b = before.months[k]
+    if (a?.sharedAt && b && signature(a) !== signature(b)) a.log = [{ t: text, at, by }, ...a.log].slice(0, 200)
+  }
+}
+
+/** Shares month i: viewers now see this copy, and the change log starts again. */
+export function shareMonth(s: PlanState, ms: string[], i: 0 | 1, at: string, by: string) {
+  const P = s.months[ms[i]]
+  P.sharedAt = at
+  P.sharedBy = by
+  P.shared = JSON.parse(JSON.stringify({ pr: P.pr, bu: P.bu, alloc: P.alloc, from: P.from })) as SharedCopy
+  P.log = []
+}
+
+/** A viewer's copy of a month: what was last shared. */
+export function sharedView(P: MonthPlan): MonthPlan {
+  return P.shared ? { ...P, ...P.shared, log: [] } : { ...P, pr: [], bu: [], alloc: {}, from: {}, log: [] }
+}
+
+// ── What needs deciding, and a suggested list ────────────────────────────────
+
+export type Decide = { id: string; value: number; why: string; note: string; kind: 'promise' | 'took'; codes?: string[] }
+
+const dayLabel = (iso: string) => {
+  const [, m, d] = iso.split('-').map(Number)
+  return `${d} ${MONTHS[m - 1]?.slice(0, 3) ?? ''}`
+}
+
+/** Promised items not planned yet, and orders taken out of a shared month. Earliest promise first. */
+export function decideList(s: PlanState, cat: Catalogue, ms: string[]): Decide[] {
+  const out: (Decide & { r: string })[] = []
+  for (const o of cat.values()) {
+    if (s.later[o.no]) continue
+    const pr = s.promises[o.no]
+    if (pr) {
+      const short = o.lines.filter(l => pr.codes.includes(l.code)).map(l => [l, piecesOf(s, ms, o.no, l).free] as const).filter(x => x[1] > 0)
+      if (short.length) {
+        out.push({ id: o.no, value: short.reduce((t, [l, n]) => t + n * l.rate, 0), why: `Promised ${dayLabel(pr.by)}, ${short.length} ${short.length === 1 ? 'item' : 'items'}, ${pr.who}`, note: `due ${dayLabel(pr.by)}`, kind: 'promise', codes: pr.codes, r: pr.by })
+        continue
+      }
+    }
+    const took = s.took[o.no]
+    if (took) {
+      const rest = sumsOf(s, ms, o, 0).rest
+      if (rest > 0) out.push({ id: o.no, value: rest, why: `Taken out of ${monthName(took.from)}`, note: `from ${monthShort(took.from)}`, kind: 'took', r: '9999' })
+    }
+  }
+  return out.sort((a, b) => a.r.localeCompare(b.r) || b.value - a.value).map(({ r: _r, ...x }) => x)
+}
+
+/**
+ * A suggested list for month i, whole orders only, within its room: what needs
+ * deciding first, then urgent orders, then the readiest. (Fair share, piece 3,
+ * will pick among salespeople instead.)
+ */
+export function suggest(s: PlanState, cat: Catalogue, ms: string[], i: 0 | 1): string[] {
+  const P = s.months[ms[i]]
+  let room = P.target - P.pr.reduce((t, id) => t + (cat.get(id) ? sumsOf(s, ms, cat.get(id)!, i).p : 0), 0)
+  const out: string[] = []
+  const take = (id: string, v: number) => { if (v > 0 && v <= room && !out.includes(id)) { out.push(id); room -= v } }
+  for (const d of decideList(s, cat, ms)) take(d.id, d.value)
+  const rest = [...cat.values()].filter(o => !s.later[o.no] && !o.gone).map(o => ({ o, x: sumsOf(s, ms, o, i) })).filter(({ x }) => x.rest > 0)
+  rest.sort((a, b) => Number(b.o.urgent) - Number(a.o.urgent)
+    || (b.x.restReady / b.x.restItems) - (a.x.restReady / a.x.restItems)
+    || b.x.rest - a.x.rest)
+  for (const { o, x } of rest) take(o.no, x.rest)
+  return out
+}
+
+/** The month's buffer total and planned total, in rupees. */
+export function monthTotals(s: PlanState, cat: Catalogue, ms: string[], i: number) {
+  const P = s.months[ms[i]]
+  const val = (ids: string[], f: 'p' | 'b') => ids.reduce((t, id) => { const o = cat.get(id); return t + (o ? sumsOf(s, ms, o, i)[f] : 0) }, 0)
+  return { planned: val(P.pr, 'p'), buffer: val(P.bu, 'b') }
+}
+
+// ── Checks the tests and the save path rely on ───────────────────────────────
+
+/** Empty when every rule holds; otherwise what is wrong. */
+export function problems(s: PlanState, cat: Catalogue, ms: string[]): string[] {
+  const bad: string[] = []
+  for (const o of cat.values()) {
+    for (const l of o.lines) {
+      const x = piecesOf(s, ms, o.no, l)
+      const used = Math.max(x.k, x.p[0]) + x.p.slice(1).reduce((a, q) => a + q, 0) + x.free
+      if (used !== l.t) bad.push(`${l.code}: ${used} of ${l.t} pieces accounted for`)
+      x.p.forEach(q => { if (q < 0) bad.push(`${l.code}: negative`) })
+      x.b.forEach((q, i) => { if (q > (x.p[i + 1] ?? 0)) bad.push(`${l.code}: buffer of ${ms[i]} larger than ${ms[i + 1]}`) })
+    }
+    ms.forEach((k, i) => {
+      const P = s.months[k], has = (w: 'p' | 'b') => o.lines.some(l => (P.alloc[o.no]?.[w][l.code] ?? 0) > 0)
+      if (P.pr.includes(o.no) !== has('p')) bad.push(`${o.no}: list of ${k}`)
+      if (P.bu.includes(o.no) !== has('b')) bad.push(`${o.no}: buffer of ${k}`)
+      if (new Set(P.pr).size !== P.pr.length) bad.push(`${k}: an order twice`)
+      void i
+    })
+  }
+  return bad
+}
+
+/** Indian money words the page uses: ₹83.7 L, ₹1.75 Cr. */
+export function money(v: number): string {
+  const a = Math.abs(v), sign = v < 0 ? '−' : ''
+  if (a >= 1e7) return `${sign}₹${(a / 1e7).toFixed(2)} Cr`
+  if (a >= 1e5) return `${sign}₹${(a / 1e5).toFixed(1)} L`
+  if (a < 1) return '₹0'
+  return `${sign}₹${Math.round(a).toLocaleString('en-IN')}`
+}

@@ -158,6 +158,9 @@ export const ORDER_NOTIFICATION_TYPES = [
   //   * an Order change request raised / decided (database)
   'order_change_requested',
   'order_change_decided',
+  //   * the Dispatch plan was shared or changed (database, 20271027000000):
+  //     Operations packs from it
+  'dispatch_plan_shared',
 ] as const
 
 /**

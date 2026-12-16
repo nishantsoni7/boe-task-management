@@ -345,6 +345,9 @@ Modules launcher (`src/app/modules/page.tsx`):
      - Four more, OFF by default, added from Control Center: Payment sent back to you (own `needs_clarification`),
        PI waiting for approval (`orders.approve_order`), Order change request (admins, because the Order page offers
        the review to an acting admin alone), PI waiting for Operations (own `awaiting` handoff, cancelled Orders dropped).
+     - Dispatch plan changed (2026-12-16, `dispatch_plan_changed`, OPTIONAL and on by default, migration 20271027000000): for holders of
+       `orders.view_dispatch_plan` (not admins through the role), ONE card while the plan was shared or a shared month changed
+       since they last opened /orders/dispatch-plan (`dispatch_plan_for_you`; opening the page is `dispatch_plan_read`, which clears it).
      - Rates to review (Price Brain v2 phase 4, 2026-11-24, `pricing_rates_due`, OPTIONAL by default): for people who teach
        prices (admin, or Pricing view + create), ONE card while a steel rate is 30+ days old, a wood rate 90+, or a rate is
        missing (`src/lib/pricing/rateReview.ts`); Review rates opens `/pricing/woods`, where Still right marks one reviewed.

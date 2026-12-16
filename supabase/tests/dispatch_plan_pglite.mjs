@@ -1,0 +1,185 @@
+// Database regression suite for 20271027000000 (Orders: Dispatch plan).
+//
+// Applies the REAL migration on an in-memory Postgres (PGlite) over a small
+// stand-in for what it depends on: auth.uid() (a session setting), the
+// permission tables, actor_has_module_permission / user_holds_permission (a
+// grants table + the admin role), module_entry_open, notifications.
+//
+// NOT part of npm test (PGlite is not a dependency of the app). Run it with a
+// directory that has @electric-sql/pglite installed:
+//   node supabase/tests/dispatch_plan_pglite.mjs <dir with node_modules/@electric-sql/pglite>
+// Expected last line: "all N checks passed".
+import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { dirname, resolve } from 'node:path'
+
+const PGLITE_DIR = process.argv[2]
+if (!PGLITE_DIR) { console.error('usage: node dispatch_plan_pglite.mjs <dir with @electric-sql/pglite installed>'); process.exit(2) }
+const require = createRequire(resolve(PGLITE_DIR) + '/')
+const { PGlite } = require('@electric-sql/pglite')
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const sql = name => readFileSync(`${REPO}/supabase/migrations/${name}`, 'utf8').replace(/\r/g, '')
+
+const U = {
+  admin:    '00000000-0000-4000-8000-0000000000a1', // plans through the admin role
+  ops:      '00000000-0000-4000-8000-0000000000b1', // holds view_dispatch_plan
+  ops2:     '00000000-0000-4000-8000-0000000000b2', // holds view_dispatch_plan
+  planner:  '00000000-0000-4000-8000-0000000000b3', // holds plan_dispatch (not admin)
+  sales:    '00000000-0000-4000-8000-0000000000c1', // opens Orders, no grant
+  noentry:  '00000000-0000-4000-8000-0000000000c2', // holds view_dispatch_plan, cannot open Orders
+  gone:     '00000000-0000-4000-8000-0000000000c3', // holds view_dispatch_plan, inactive
+}
+
+const db = new PGlite()
+await db.exec(`
+create schema if not exists auth;
+create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+grant usage on schema public, auth to anon, authenticated, service_role;
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+
+create table public.users (id uuid primary key, role text not null default 'employee', full_name text, is_active boolean not null default true, is_deleted boolean not null default false);
+create table public.permission_modules (id serial primary key, module_key text unique not null);
+create table public.permission_actions (id serial primary key, action_key text unique not null, display_name text, is_system boolean);
+create table public.module_permission_actions (module_id int, action_id int, default_allowed boolean, unique (module_id, action_id));
+insert into public.permission_modules (module_key) values ('orders');
+
+create table public.test_grants (user_id uuid, module text, action text);
+create table public.test_entry (user_id uuid);
+create function public.module_entry_open(p text) returns boolean language sql stable as $$
+  select exists (select 1 from public.test_entry where user_id = auth.uid()) $$;
+create function public.user_holds_permission(p_user uuid, p_module text, p_action text) returns boolean language sql stable as $$
+  select exists (select 1 from public.test_grants where user_id = p_user and module = p_module and action = p_action) $$;
+create function public.actor_has_module_permission(p_module text, p_action text) returns boolean language sql stable as $$
+  select exists (select 1 from public.users where id = auth.uid() and role = 'admin' and is_active)
+      or public.user_holds_permission(auth.uid(), p_module, p_action) $$;
+
+create type notification_type as enum ('task_acknowledged');
+create table public.notifications (id uuid primary key default gen_random_uuid(), user_id uuid, task_id uuid, entity_id uuid,
+  type notification_type, title text, body text, is_push_sent boolean, created_at timestamptz default now());
+`)
+await db.query(`insert into public.users (id, role, full_name, is_active) values
+  ($1, 'admin', 'Owner', true), ($2, 'employee', 'Nitish Ops', true), ($3, 'employee', 'Second Ops', true),
+  ($4, 'employee', 'A Planner', true), ($5, 'employee', 'A Salesperson', true), ($6, 'employee', 'No Entry', true),
+  ($7, 'employee', 'Left', false)`, [U.admin, U.ops, U.ops2, U.planner, U.sales, U.noentry, U.gone])
+for (const id of [U.admin, U.ops, U.ops2, U.planner, U.sales, U.gone]) await db.query(`insert into public.test_entry values ($1)`, [id])
+for (const id of [U.ops, U.ops2, U.noentry, U.gone]) await db.query(`insert into public.test_grants values ($1, 'orders', 'view_dispatch_plan')`, [id])
+await db.query(`insert into public.test_grants values ($1, 'orders', 'plan_dispatch')`, [U.planner])
+
+await db.exec(sql('20271027000000_dispatch_plan.sql'))
+
+let n = 0
+const check = (name, ok) => { n += 1; assert.ok(ok, name); console.log(`  ok ${n} - ${name}`) }
+const as = async who => db.exec(`reset role; set test.uid = '${who ?? ''}'; set role authenticated`)
+const one = async (q, args) => (await db.query(q, args)).rows[0]
+const fails = async (q, args, code, name) => {
+  try { await db.query(q, args) } catch (e) { check(`${name} (${e.code})`, e.code === code); return e }
+  check(`${name}: should have failed`, false)
+}
+const read = async () => (await one(`select public.dispatch_plan_read() as r`)).r
+const save = async (version, state, shared = false, notice = null) =>
+  (await one(`select public.dispatch_plan_save($1, $2, $3, $4) as v`, [version, JSON.stringify(state), shared, notice])).v
+const addSheet = async (data, at = null) => {
+  const id = (await one(`select public.dispatch_plan_sheet_add('Pending project.xlsx', null, $1) as id`, [JSON.stringify(data)])).id
+  if (at) { await db.exec(`reset role`); await db.query(`update public.dispatch_plan_sheets set uploaded_at = $1 where id = $2`, [at, id]); await db.exec(`set role authenticated`) }
+  return id
+}
+const L = (code, packed, toPack, rate) => ({ code, no: code.split('-')[0], item: 'Bed', ordered: packed + toPack, packed, toPack, rate, urgent: false, wood: '', metal: '' })
+const O = no => ({ no, client: `Client ${no}`, agent: 'Ashok', urgent: false, packing: '' })
+
+// 1. The migration
+check('the migration applied, its self-checks included', (await one(`select count(*)::int c from public.dispatch_plan_book`)).c === 1)
+check('the two actions are registered, denied by default',
+  (await one(`select count(*)::int c from public.module_permission_actions m join public.permission_actions a on a.id = m.action_id
+    where a.action_key in ('plan_dispatch', 'view_dispatch_plan') and not m.default_allowed`)).c === 2)
+check('the notification type exists', (await one(`select 'dispatch_plan_shared'::notification_type::text t`)).t === 'dispatch_plan_shared')
+
+// 2. Who may do what
+await as(U.admin)
+check('an admin may plan', (await read()).canPlan === true)
+await as(U.planner)
+check('a plan_dispatch holder may plan', (await read()).canPlan === true)
+await as(U.ops)
+check('Operations may see, not plan', (await read()).canPlan === false)
+await as(U.sales)
+await fails(`select public.dispatch_plan_read()`, [], '42501', 'someone without a grant cannot read')
+await as(U.noentry)
+await fails(`select public.dispatch_plan_read()`, [], '42501', 'a grant without the Orders entry opens nothing')
+await as(null)
+await fails(`select public.dispatch_plan_read()`, [], '42501', 'no session reads nothing')
+await as(U.ops)
+await fails(`select public.dispatch_plan_save(0, '{"months":{}}', false, null)`, [], '42501', 'Operations cannot save the plan')
+await as(U.sales)
+await fails(`select public.dispatch_plan_sheet_add('x.xlsx', null, $1)`, [JSON.stringify({ orders: [O('1')], lines: [L('1-BE0001', 0, 1, 1)] })], '42501', 'someone without a grant cannot upload a sheet')
+
+// 3. Sheets
+await as(U.ops)
+await fails(`select public.dispatch_plan_sheet_add('x.xlsx', null, '{"orders":[],"lines":[]}')`, [], '22023', 'an empty sheet is refused')
+await fails(`select public.dispatch_plan_sheet_add('x.xlsx', null, $1)`, [JSON.stringify({ orders: [O('1')], lines: [L('1-BE0001', -1, 1, 1)] })], '22023', 'negative packed is refused')
+await fails(`select public.dispatch_plan_sheet_add('x.xlsx', null, $1)`, [JSON.stringify({ orders: [O('1')], lines: [{ ...L('1-BE0001', 0, 1, 1), rate: '5' }] })], '22023', 'a rate as text is refused')
+// Nov sheet: 457 and 509. Dec sheet: 457 (4 more packed), 509 gone, 528 new.
+await addSheet({ orders: [O('457'), O('509')], lines: [L('457-BE0001', 10, 20, 1000), L('509-BE0001', 0, 5, 2000)] }, '2026-11-28T10:00:00Z')
+await addSheet({ orders: [O('457'), O('528')], lines: [L('457-BE0001', 14, 16, 1000), L('528-BE0001', 0, 3, 4000)] }, '2026-12-08T10:00:00Z')
+await as(U.ops)
+let r = await read()
+check('the newest sheet is the one served', r.sheet.data.lines.length === 2 && r.sheet.data.orders.some(o => o.no === '528'))
+check('the value is worked out in the database', r.sheets[0].value_rupees === 16 * 1000 + 3 * 4000 && r.sheets[0].uploaded_by === 'Nitish Ops')
+check('an order the newest sheet no longer lists is kept as last seen', r.gone.orders.some(o => o.no === '509') && r.gone.lines.some(l => l.code === '509-BE0001'))
+check('with no month opened, packed counts from the first sheet', r.startPacked['457-BE0001'] === 10 && r.startPacked['528-BE0001'] === 0)
+
+// 4. Saving
+await as(U.admin)
+const state = (extra = {}) => ({ open: '2026-12', openedAt: '2026-12-01T00:00:00+05:30', defaults: { target: 1, buffer: 1 }, promises: {}, later: {}, took: {}, months: {}, ...extra })
+const dec = (pr, sharedAt = null, shared = null) => ({ target: 100, buffer: 10, sharedAt, sharedBy: null, shared, pr, bu: [], alloc: Object.fromEntries(pr.map(id => [id, { p: { [`${id}-BE0001`]: 1 }, b: {} }])), from: {}, log: [] })
+check('a first save makes version 1', (await save(0, state({ months: { '2026-12': dec(['457']) } }))) === 1)
+await fails(`select public.dispatch_plan_save(0, $1, false, null)`, [JSON.stringify(state())], '40001', 'a save on an older copy is refused')
+await fails(`select public.dispatch_plan_save(1, '{"months":[]}', false, null)`, [], '22023', 'a plan with no months object is refused')
+r = await read()
+check('packed now counts from the start of the open month', r.startPacked['457-BE0001'] === 10 && r.startPacked['528-BE0001'] === 0)
+check('a planner sees the draft', r.state.months['2026-12'].pr[0] === '457')
+await as(U.ops)
+r = await read()
+check('Operations does not see a month that was never shared', Object.keys(r.state.months).length === 0)
+await as(U.ops)
+check('nothing shared: no For you item', (await one(`select public.dispatch_plan_for_you() f`)).f.due === false)
+
+// 5. Sharing
+await as(U.admin)
+const snap = { pr: ['457'], bu: [], alloc: { 457: { p: { '457-BE0001': 1 }, b: {} } }, from: {} }
+check('sharing saves version 2', (await save(1, state({ months: { '2026-12': dec(['457'], '2026-12-16T10:00:00Z', snap) } }), true, 'December dispatch plan shared by Owner')) === 2)
+await db.exec(`reset role`)
+const told = (await db.query(`select user_id, title from public.notifications where type = 'dispatch_plan_shared'`)).rows
+check('active grant holders who can be told are told, once', told.length === 3 && [U.ops, U.ops2, U.noentry].every(id => told.some(t => t.user_id === id)))
+check('the planner and people without a grant are not told', !told.some(t => [U.admin, U.planner, U.sales, U.gone].includes(t.user_id)))
+// The planner changes the shared month without sharing: Operations still sees the shared copy.
+await as(U.admin)
+check('an unshared change saves version 3', (await save(2, state({ months: { '2026-12': { ...dec(['528', '457'], '2026-12-16T10:00:00Z', snap), log: [{ t: '528 added', at: '', by: 'Owner' }] } } }))) === 3)
+await db.exec(`reset role`)
+check('an unshared change tells nobody', (await one(`select count(*)::int c from public.notifications`)).c === 3)
+await as(U.ops)
+check('Operations has a For you item', (await one(`select public.dispatch_plan_for_you() f`)).f.due === true)
+await as(U.ops2)
+check('and so has the second Operations person', (await one(`select public.dispatch_plan_for_you() f`)).f.due === true)
+await as(U.ops)
+r = await read()
+const m = r.state.months['2026-12']
+check('Operations sees the copy that was shared, not the change since', m.pr.length === 1 && m.pr[0] === '457')
+check('and not the change log', m.log.length === 0 && m.shared === null)
+check('opening the plan clears their For you item', (await one(`select public.dispatch_plan_for_you() f`)).f.due === false)
+await as(U.ops2)
+check('but not the other person’s', (await one(`select public.dispatch_plan_for_you() f`)).f.due === true)
+await as(U.admin)
+check('the planner gets no For you item', (await one(`select public.dispatch_plan_for_you() f`)).f.due === false)
+
+// 6. Client roles reach nothing directly
+for (const role of ['authenticated', 'anon']) {
+  await db.exec(`reset role; set role ${role}`)
+  for (const t of ['dispatch_plan_book', 'dispatch_plan_sheets', 'dispatch_plan_seen']) {
+    await fails(`select * from public.${t}`, [], '42501', `${role} cannot read ${t}`)
+  }
+}
+await db.exec(`reset role; set role anon`)
+await fails(`select public.dispatch_plan_read()`, [], '42501', 'anon cannot call the read')
+
+console.log(`all ${n} checks passed`)

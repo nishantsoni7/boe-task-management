@@ -187,6 +187,8 @@ export const PROTECTED_ACTION_WORDS: Record<string, string> = {
   view_payment_plan:         'See the Payment plan on Confirmed Orders',
   edit_payment_plan:         'Change the Payment plan and its dispatch lots',
   record_dispatch:           'Record dispatches and their papers on Confirmed Orders',
+  plan_dispatch:             'Make and share the monthly Dispatch plan',
+  view_dispatch_plan:        'See the shared Dispatch plan and upload the pending sheet',
   allocate:                  'Allocate payments',
   allocate_correct:          'Correct payment allocations',
   verify_own_payment:        'Record and verify own payments in one step',

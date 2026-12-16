@@ -102,8 +102,9 @@ describe('no Order Request navigation remains', () => {
       [...nav.matchAll(/label: '([^']+)'/g)].map(m => m[1]),
       // The owner's order since 2026-10-19; Old orders (BDPI) since 2026-10-29,
       // drawn only for holders of view_payment_plan; Draft Orders (ClickUp) since
-      // 2026-11-13, drawn only for an Administrator.
-      ['Dashboard', 'Confirmed Orders', 'PI Drafts', 'Old orders (BDPI)', 'Draft Orders (ClickUp)'],
+      // 2026-11-13, drawn only for an Administrator; Dispatch plan since 2026-12-16,
+      // drawn for admins and plan_dispatch / view_dispatch_plan holders.
+      ['Dashboard', 'Confirmed Orders', 'PI Drafts', 'Dispatch plan', 'Old orders (BDPI)', 'Draft Orders (ClickUp)'],
     )
   })
 
