@@ -5,9 +5,9 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 232   API routes (`route.ts`): 252
-- Migrations: 566 (first `20260530_create_positions.sql`, latest `20271022000000_quotation_discount_amount.sql`)
-- Tables ever created: 300 (dropped at some point: 8)   SQL functions: 1195   Enums: 0
+- Pages (`page.tsx`): 233   API routes (`route.ts`): 253
+- Migrations: 567 (first `20260530_create_positions.sql`, latest `20271024000000_fabric_stock.sql`)
+- Tables ever created: 302 (dropped at some point: 8)   SQL functions: 1195   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
 ## Pages by top-level area
@@ -26,7 +26,7 @@
 - **forgot-password** (1): `/forgot-password`
 - **handover** (1): `/handover/[id]`
 - **image-editor** (5): `/image-editor`, `/image-editor/catalog`, `/image-editor/catalog/[id]`, `/image-editor/catalog/sizes`, `/image-editor/usage`
-- **inventory** (8): `/inventory`, `/inventory/[id]`, `/inventory/[id]/edit`, `/inventory/fabrics`, `/inventory/fabrics/[id]`, `/inventory/new`, `/inventory/notifications`, `/inventory/requests`
+- **inventory** (9): `/inventory`, `/inventory/[id]`, `/inventory/[id]/edit`, `/inventory/fabric-stock`, `/inventory/fabrics`, `/inventory/fabrics/[id]`, `/inventory/new`, `/inventory/notifications`, `/inventory/requests`
 - **login** (1): `/login`
 - **manager** (1): `/manager`
 - **marketing** (3): `/marketing`, `/marketing/campaigns`, `/marketing/settings`
@@ -86,7 +86,7 @@
 - **impersonation** (3): `/end [POST]`, `/members [GET]`, `/start [POST]`
 - **incentives** (17): `/approvals [GET]`, `/approvals/approve-clean [POST]`, `/help [GET]`, `/me [GET]`, `/month [GET]`, `/orders/[orderId]/decision [POST]`, `/orders/[orderId]/help [POST]`, `/orders/[orderId]/note [POST]`, `/orders/[orderId]/preview [POST]`, `/pod [GET]`, `/pod/[userId] [GET]`, `/team [GET]`, `/team/pod [POST]`, `/team/pod/end [POST]`, `/team/profile [POST]`, `/team/target [POST]`, `/waiting [GET]`
 - **integrations** (7): `/meta/review [GET]`, `/meta/sync [GET]`, `/minop/partner/punches [GET]`, `/minop/webhook [POST]`, `/minop/webhook/[token] [POST]`, `/seo/decisions [GET]`, `/seo/ingest [POST]`
-- **inventory** (1): `/fabrics/colours [POST]`
+- **inventory** (2): `/fabric-stock/sync [GET,POST]`, `/fabrics/colours [POST]`
 - **meetings** (5): `/delete [POST]`, `/import [POST]`, `/import-pi [POST]`, `/import-pi/confirm [POST]`, `/template [GET]`
 - **notifications** (5): ` [DELETE,GET]`, `/[id] [DELETE]`, `/counts [GET]`, `/delete-selected [POST]`, `/mark-read [POST]`
 - **notify-status-update** (1): ` [POST]`
@@ -135,7 +135,7 @@
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 15 source, 9 test
-- `src/lib/inventory` — 10 source, 5 test
+- `src/lib/inventory` — 12 source, 6 test
 - `src/lib/meetings` — 16 source, 18 test
 - `src/lib/meta` — 11 source, 8 test
 - `src/lib/minop` — 14 source, 11 test
@@ -180,7 +180,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `BOE_PERF_DEBUG` (1 reads)
 - `BOE_REHEARSAL_IMAGE` (1 reads)
 - `CLICKUP_TOKEN` (1 reads)
-- `CRON_SECRET` (15 reads)
+- `CRON_SECRET` (16 reads)
 - `EXHIBITION_SCAN_MODEL` (2 reads)
 - `EXPENSE_BRANCH_SCOPE_GUARD` (1 reads)
 - `FABRIC_COLOUR_MODEL` (1 reads)
@@ -199,8 +199,8 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `NEXT_PUBLIC_BOE_PERF_DEBUG` (1 reads)
 - `NEXT_PUBLIC_META_APP_ID` (1 reads)
 - `NEXT_PUBLIC_SHOWROOM_IMAGE_HOSTS` (2 reads)
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (20 reads)
-- `NEXT_PUBLIC_SUPABASE_URL` (166 reads)
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (21 reads)
+- `NEXT_PUBLIC_SUPABASE_URL` (168 reads)
 - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (2 reads)
 - `NEXT_PUBLIC_WA_SIGNUP_CONFIG_ID` (1 reads)
 - `PI_FORMAT_WORKBOOK` (1 reads)
@@ -213,7 +213,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `SHOWROOM_PRODUCT_IMAGE_BUCKET` (1 reads)
 - `STUB_BACKUP_RC` (1 reads)
 - `STUB_VERIFY_RC` (1 reads)
-- `SUPABASE_SERVICE_ROLE_KEY` (157 reads)
+- `SUPABASE_SERVICE_ROLE_KEY` (158 reads)
 - `VAPID_PRIVATE_KEY` (1 reads)
 - `VAPID_SUBJECT` (1 reads)
 - `WA_CLASSIFY_MODEL` (1 reads)
@@ -307,6 +307,8 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `fabric_catalogs` — 20271019000000
 - `fabric_events` — 20271019000000
 - `fabric_shades` — 20271019000000
+- `fabric_stock_items` — 20271024000000
+- `fabric_stock_syncs` — 20271024000000
 - `finance_cash_balance_entries` — 20270412000000
 - `finance_cash_custodians` — 20270413000000
 - `finance_cash_handover_events` — 20270410000100
@@ -528,7 +530,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270921000000_payroll_holiday_lock_guard.sql`
 - `20270922000000_pricing_training_merge.sql`
 - `20270923000000_sales_add_lead_files.sql`
 - `20270924000000_sales_repeat_enquiry_files.sql`
@@ -558,6 +559,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271020000000_fabric_indoor_outdoor.sql`
 - `20271021000000_add_payment_find_bank_money.sql`
 - `20271022000000_quotation_discount_amount.sql`
+- `20271024000000_fabric_stock.sql`
 
 ## All SQL function names
 

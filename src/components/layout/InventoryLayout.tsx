@@ -4,7 +4,7 @@ import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { usePathname, useRouter } from 'next/navigation'
-import { ClipboardList, Home, LayoutGrid, Palette, Plus } from 'lucide-react'
+import { ClipboardList, Home, LayoutGrid, PackageSearch, Palette, Plus } from 'lucide-react'
 import type { UserProfile } from '@/lib/types'
 import type { InventoryAccess } from '@/lib/inventory/constants'
 import { BoeBrandIcon } from './BoeBrandIcon'
@@ -48,6 +48,8 @@ export function InventoryLayout({ profile, access, pending, title, subtitle, act
     { href: `${BASE}/requests`, label: access.approve ? 'Booking Requests' : 'My Requests', icon: ClipboardList, exact: false, badge: pending },
     // The Fabric Library (20271019000000): BOE Standard catalogs that Quotations picks from. Everyone in Inventory reads it.
     { href: `${BASE}/fabrics`, label: 'Fabric Library', icon: Palette, exact: false, badge: 0 },
+    // Fabric Stock (20271024000000): the stock fabrics copied from the ERP once a night.
+    { href: `${BASE}/fabric-stock`, label: 'Fabric Stock', icon: PackageSearch, exact: false, badge: 0 },
   ]
 
   return (
