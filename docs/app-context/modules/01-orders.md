@@ -916,7 +916,7 @@ Owner, on a PI he had returned to Sales ("Advance is too less. Get more and rese
 - **Rollback.** Revert the PR and re-run the `submit_pi_for_review_internal` definition from 20270227000000.
 - **Tests.** `piTakeBack.test.ts` (rule text, two-step approval, trail label), `piCompletionPanel.render.test.tsx` (Take back label, page wiring, notice); migration register in `participantAndOrderTotalSecurity.test.ts`.
 
-## Submit a Draft PI without payment (2026-12-16, owner; branch `feat/pi-draft-without-payment`; migration `20271032000000_pi_draft_without_payment.sql`, NOT applied when the PR opened; rehearsed on live inside a rolled-back transaction)
+## Submit a Draft PI without payment (2026-12-16, owner; branch `feat/pi-draft-without-payment`; migration `20271032000000_pi_draft_without_payment.sql` APPLIED to production 16 Dec 2026 22:00 IST after a rolled-back rehearsal on live)
 
 Owner, on PID-00038 (Hilton Jaipur, a Draft he made from QT-D-01037): "Need to add an option to send the order to Operations from my end (being an admin) without the payment also … I should be able to convert it into order and send it to Operations without adding payment (but only me with exceptions)."
 
