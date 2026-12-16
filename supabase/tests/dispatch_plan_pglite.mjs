@@ -1,4 +1,4 @@
-// Database regression suite for 20271027000000 (Orders: Dispatch plan) 20271028000000 (its reminders, piece 2) and 20271029000000 (sales for Fair share, piece 3).
+// Database regression suite for 20271027000000 (Orders: Dispatch plan) 20271028000000 (its reminders, piece 2), 20271029000000 (sales for Fair share, piece 3) and 20271031000000 (find an order not on the sheet).
 //
 // Applies the REAL migration on an in-memory Postgres (PGlite) over a small
 // stand-in for what it depends on: auth.uid() (a session setting), the
@@ -62,8 +62,20 @@ create table public.notifications (id uuid primary key default gen_random_uuid()
 
 create table public.order_submissions (id uuid primary key, gross_product_amount numeric, discount_amount numeric, subtotal_after_discount numeric);
 create table public.orders (id uuid primary key, assigned_to uuid, total_product_value numeric, confirm_date date, status text not null,
-  is_test_data boolean, source_order_submission_id uuid);
+  is_test_data boolean, source_order_submission_id uuid, display_number text, client_name text);
 create table public.order_pi_versions (order_id uuid, submission_id uuid, status text, version_number int);
+
+-- What dispatch_plan_find_orders reads (20271031000000), only its columns.
+create function public.order_operational_number(p_number text) returns text language sql immutable as $$ select nullif(ltrim(p_number, '0'), '') $$;
+create table public.order_submission_items (id uuid primary key default gen_random_uuid(), submission_id uuid, source_row int not null,
+  item_sequence text, product_name text, quantity numeric not null, cost_per_piece numeric not null, sort_order int not null);
+create table public.order_product_codes (order_id uuid, submission_item_id uuid, boe_sequence int not null);
+create table public.order_dispatch_lots (id uuid primary key, order_id uuid, status text not null);
+create table public.order_dispatch_lot_lines (lot_id uuid, item_sequence text, quantity numeric not null);
+create table public.clickup_draft_orders (id uuid primary key, order_no text, name text not null default '', client_name text not null default '',
+  status text not null default '', assignees text[] not null default '{}');
+create table public.clickup_order_sheets (draft_id uuid primary key, state text not null);
+create table public.clickup_order_items (draft_id uuid, sheet_row int not null, code text, name text, quantity numeric, rate numeric, total numeric);
 `)
 await db.query(`insert into public.users (id, role, full_name, is_active) values
   ($1, 'admin', 'Owner', true), ($2, 'employee', 'Nitish Ops', true), ($3, 'employee', 'Second Ops', true),
@@ -76,6 +88,7 @@ await db.query(`insert into public.test_grants values ($1, 'orders', 'plan_dispa
 await db.exec(sql('20271027000000_dispatch_plan.sql'))
 await db.exec(sql('20271028000000_dispatch_plan_reminders.sql'))
 await db.exec(sql('20271029000000_dispatch_plan_fair_share.sql'))
+await db.exec(sql('20271031000000_dispatch_plan_find_orders.sql'))
 
 let n = 0
 const check = (name, ok) => { n += 1; assert.ok(ok, name); console.log(`  ok ${n} - ${name}`) }
@@ -252,5 +265,64 @@ await as(U.sales)
 await fails(`select public.dispatch_plan_sales('2026-12')`, [], '42501', 'a salesperson without a grant does not see sales')
 await db.exec(`reset role; set role anon`)
 await fails(`select public.dispatch_plan_sales('2026-12')`, [], '42501', 'anon cannot call sales')
+
+// 8. Find an order not on the sheet (20271031000000; planners only)
+await db.exec(`reset role`)
+const ID = n => `00000000-0000-4000-8000-0000000d${String(n).padStart(4, '0')}`
+await db.query(`insert into public.orders (id, assigned_to, status, is_test_data, source_order_submission_id, display_number, client_name) values
+  ($1, $6, 'running', false, $5, '0546', 'Hotel Sunrise'),
+  ($2, null, 'cancelled', false, null, '0547', 'Cancelled Client'),
+  ($3, null, 'running', true, null, '0548', 'Test Client'),
+  ($4, null, 'running', false, null, '0524', '100% Cotton Co')`, [ID(1), ID(2), ID(3), ID(4), ID(11), U.sales])
+await db.query(`insert into public.order_pi_versions values ($1, $2, 'approved', 2), ($1, $3, 'superseded', 1)`, [ID(1), ID(12), ID(11)])
+await db.query(`insert into public.order_submission_items (id, submission_id, source_row, item_sequence, product_name, quantity, cost_per_piece, sort_order) values
+  ($1, $4, 3, 'B001', 'Old sofa', 9, 1, 0),
+  ($2, $5, 4, 'B001', 'Sofa', 4, 20000, 0),
+  ($3, $5, 5, 'B002', 'Table', 2, 5000, 1)`, [ID(21), ID(22), ID(23), ID(11), ID(12)])
+await db.query(`insert into public.order_product_codes values ($1, $2, 1), ($1, $3, 12)`, [ID(1), ID(22), ID(23)])
+await db.query(`insert into public.order_dispatch_lots values ($1, $3, 'dispatched'), ($2, $3, 'planned')`, [ID(31), ID(32), ID(1)])
+await db.query(`insert into public.order_dispatch_lot_lines values ($1, 'B001', 1), ($2, 'B001', 2)`, [ID(31), ID(32)])
+await db.query(`insert into public.clickup_draft_orders (id, order_no, name, client_name, status, assignees) values
+  ($1, '487', 'Sunrise lobby', 'Hotel Sunrise', 'running orders', '{Prerna Purohit}'),
+  ($2, '488', '', 'Not Read Co', 'running orders', '{}'),
+  ($3, '489', '', 'Gone Client', 'cancelled', '{}'),
+  ($4, '524', '', 'Also Confirmed', 'dispatched', '{}'),
+  ($5, '312', 'Lobby 546 chairs', 'Digits In Name', 'running orders', '{}')`, [ID(41), ID(42), ID(43), ID(44), ID(45)])
+await db.query(`insert into public.clickup_order_sheets values ($1, 'saved'), ($2, 'not_read'), ($3, 'saved')`, [ID(41), ID(42), ID(44)])
+await db.query(`insert into public.clickup_order_items values ($1, 3, '487-B001', 'Bed', 2, null, 3000), ($1, 4, null, 'Lamp', 1, 500, 500)`, [ID(41)])
+const find = async q => (await one(`select public.dispatch_plan_find_orders($1) as r`, [q])).r.results
+await as(U.admin)
+const by54 = await find('54')
+check('a number finds Confirmed Orders from its start; cancelled and test ones are left out', JSON.stringify(by54.map(r => r.no)) === '["546"]')
+const o546 = by54[0]
+check('a Confirmed Order answers its client and salesperson', o546.source === 'confirmed' && o546.client === 'Hotel Sunrise' && o546.agent === 'A Salesperson')
+check('its products come from the PI in force, with Order Product Codes and rates before GST',
+  JSON.stringify(o546.lines.map(l => [l.code, l.item, Number(l.qty), Number(l.rate)])) === JSON.stringify([['546-BE0001', 'Sofa', 4, 20000], ['546-BE0012', 'Table', 2, 5000]]))
+check('only pieces in dispatched lots count as sent', JSON.stringify(o546.lines.map(l => Number(l.sent))) === '[1,0]')
+const byName = await find('sunrise')
+check('a client name finds both sources, Confirmed first', JSON.stringify(byName.map(r => [r.source, r.no])) === '[["confirmed","546"],["clickup","487"]]')
+const o487 = byName[1]
+check('an Old Order answers its salesperson and the products saved from its Excel',
+  o487.agent === 'Prerna Purohit' && o487.state === 'saved'
+  && JSON.stringify(o487.lines.map(l => [l.code, l.row, l.item, Number(l.qty), Number(l.rate)])) === JSON.stringify([['487-B001', 3, 'Bed', 2, 1500], ['', 4, 'Lamp', 1, 500]]))
+const by48 = await find('48')
+check('an Old Order without saved products answers no lines; a cancelled one is left out',
+  JSON.stringify(by48.map(r => [r.no, r.state, r.lines.length])) === '[["488","not_read",0],["487","saved",2]]')
+check('an Old Order number that is also a Confirmed Order is left out', JSON.stringify((await find('524')).map(r => r.source)) === '["confirmed"]')
+check('% in a search is a character, not a wildcard', JSON.stringify((await find('100%')).map(r => r.no)) === '["524"]'
+  && (await find('%')).length === 1)
+check('a number searches order numbers only, not names with those digits', JSON.stringify((await find('546')).map(r => r.no)) === '["546"]'
+  && JSON.stringify((await find('lobby 546')).map(r => r.no)) === '["312"]')
+check('nothing matching answers an empty list', (await find('zzz')).length === 0)
+await fails(`select public.dispatch_plan_find_orders('   ')`, [], '22023', 'an empty search is refused')
+await fails(`select public.dispatch_plan_find_orders($1)`, ['x'.repeat(61)], '22023', 'a search over 60 characters is refused')
+await as(U.planner)
+check('a plan_dispatch holder may search', (await find('546')).length === 1)
+await as(U.ops)
+await fails(`select public.dispatch_plan_find_orders('546')`, [], '42501', 'Operations (view only) cannot search')
+await as(U.sales)
+await fails(`select public.dispatch_plan_find_orders('546')`, [], '42501', 'a salesperson without a grant cannot search')
+await db.exec(`reset role; set role anon`)
+await fails(`select public.dispatch_plan_find_orders('546')`, [], '42501', 'anon cannot search')
 
 console.log(`all ${n} checks passed`)

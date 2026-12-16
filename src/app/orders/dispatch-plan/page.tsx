@@ -16,15 +16,16 @@ import { createClient } from '@/lib/supabase/client'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
 import { istToday } from '@/lib/istDate'
-import { addSheet, readPlan, readSales, readSheetFile, savePlan, type PlanRead } from '@/lib/orders/dispatchPlan/api'
+import { addSheet, findOrders, readPlan, readSales, readSheetFile, savePlan, type PlanRead } from '@/lib/orders/dispatchPlan/api'
 import type { SheetRead } from '@/lib/orders/dispatchPlan/sheet'
 import { workState } from '@/lib/orders/dispatchPlan/sheet'
 import {
-  buildCatalogue, CLOSE_REASONS, closeMonth, decideList, describe, draftOf, leftOf, logChanges, money, monthEnded, monthName,
-  monthShort, monthTotals, move, normalise, piecesOf, reorder, setPieces, sharedView, shareMonth, suggest, sumsOf, sync,
+  absorb, addedLinesOf, buildCatalogue, CLOSE_REASONS, closeMonth, decideList, describe, draftOf, leftOf, logChanges, money, monthEnded, monthName,
+  monthShort, monthTotals, move, normalise, piecesOf, removeAdded, reorder, setPieces, sharedView, shareMonth, suggest, sumsOf, sync,
   trackOf, windowOf, type Catalogue, type CloseReason, type Lane, type PlanState, type Sales, type TrackRow,
 } from '@/lib/orders/dispatchPlan/model'
 import { FairView } from './FairView'
+import { FindDialog } from './FindDialog'
 import s from './dispatchPlan.module.css'
 
 type Menu = { x: number; y: number; items: { t: string; go: () => void }[] }
@@ -38,7 +39,10 @@ type Dialog =
   | { kind: 'changes' }
   | { kind: 'paper' }
   | { kind: 'close' }
+  | { kind: 'find' }
   | null
+
+const SOURCE = { confirmed: 'Confirmed Orders', clickup: 'Old Orders ClickUp' } as const
 
 const when = (iso: string | null | undefined) => iso
   ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
@@ -86,8 +90,13 @@ export default function DispatchPlanPage() {
     const st = normalise(r.plan.state, istToday())
     // The month starts when first planned; pieces packed from then on count as done in it.
     if (!st.openedAt) st.openedAt = `${st.open}-01T00:00:00+05:30`
-    // A newer sheet may have fewer pieces left than were planned: fit the plan to it (saved with the next change).
-    if (r.plan.canPlan) sync(st, buildCatalogue(r.plan.sheet?.data ?? null, r.plan.gone, r.plan.startPacked), windowOf(st))
+    // A newer sheet may have fewer pieces left than were planned, or now list an order added by search:
+    // fit the plan to it (saved with the next change).
+    if (r.plan.canPlan) {
+      const c = buildCatalogue(r.plan.sheet?.data ?? null, r.plan.gone, r.plan.startPacked, st.added)
+      absorb(st, c, windowOf(st), new Date().toISOString())
+      sync(st, c, windowOf(st))
+    }
     version.current = r.plan.version
     gen.current++
     setPlan(r.plan)
@@ -104,7 +113,9 @@ export default function DispatchPlanPage() {
 
   const canPlan = !!plan?.canPlan
   const ms = useMemo(() => (doc ? windowOf(doc) : []), [doc])
-  const cat = useMemo(() => plan ? buildCatalogue(plan.sheet?.data ?? null, plan.gone, plan.startPacked) : new Map() as Catalogue, [plan])
+  const added = doc?.added
+  const cat = useMemo(() => plan ? buildCatalogue(plan.sheet?.data ?? null, plan.gone, plan.startPacked, added) : new Map() as Catalogue, [plan, added])
+  const search = useCallback((q: string) => findOrders(supabase, q), [supabase])
 
   // Fair share: sales of the two months before each planned month (planners only; read again when the months move on).
   const [m0, m1] = ms
@@ -154,6 +165,7 @@ export default function DispatchPlanPage() {
 
   const go = (id: string, src: Lane, dst: Lane, codes?: string[]) =>
     act(d => { move(d, cat, ms, id, src, dst, codes); return describe(d, ms, id, dst) }, id)
+  const removeItem = (id: string) => ({ t: 'Remove from plan', go: () => act(d => { removeAdded(d, id); return `${id} removed from the plan` }) })
 
   const share = (i: 0 | 1) => {
     const cur = docRef.current
@@ -306,6 +318,7 @@ export default function DispatchPlanPage() {
     if (w === 'p' && cm === 1 && sumsOf(view, ms, o, 0).b > 0) notes.push({ t: `also in ${monthShort(ms[0])} buffer`, c: '#335A86' })
     if (!whole && !from) notes.push({ t: L.length < M ? `${L.length} of ${many(M, 'item')}` : 'some pieces', c: '#303536' })
     if (na) notes.push({ t: `${na} not aligned`, c: '#805B0D' })
+    if (o.added) notes.push({ t: 'not on the sheet', c: '#805B0D' })
     const left = v - (w === 'p' ? c.done : 0)
     const nx = (cm === 0 ? 1 : 0) as 0 | 1
     const key = w === 'p' ? 'pr' : 'bu'
@@ -334,6 +347,7 @@ export default function DispatchPlanPage() {
           { t: 'Move down', go: shift(i => i + 1) },
           items, prom,
           { t: 'Take out of plan', go: () => go(id, lane, 'w') },
+          ...(o.added ? [removeItem(id)] : []),
         ]
     const cls = [s.c, drag === lane + id ? s.gone : flash === id ? s.fresh : '', over === `${lane}:${id}` && drag !== lane + id ? s.into : ''].join(' ')
     return (
@@ -379,6 +393,7 @@ export default function DispatchPlanPage() {
           isAside
             ? { t: 'Bring back to Waiting', go: () => act(d => { delete d.later[id]; return `${id} is back in Waiting` }, id) }
             : { t: 'Set aside', go: () => { setMenu(null); setDlg({ kind: 'aside', id, reason: '' }) } },
+          ...(o.added ? [removeItem(id)] : []),
         ])}>
           <MoreHorizontal size={16} />
         </button>
@@ -389,6 +404,7 @@ export default function DispatchPlanPage() {
     const x = sumsOf(view, ms, orderOf(id)!, cm)
     const some = orderOf(id)!.lines.some(l => l.t > 0 && piecesOf(view, ms, id, l).free < l.t)
     if (view.later[id]) return { t: view.later[id].reason || 'set aside', c: '#686D6C' }
+    if (orderOf(id)!.added) return { t: some ? 'the rest, not on the sheet' : 'not on the sheet', c: '#805B0D' }
     if (some) return { t: 'the rest', c: '#686D6C' }
     if (x.restReady === x.restItems) return { t: 'all ready', c: '#276247' }
     return { t: `${x.restReady}/${x.restItems} ready`, c: '#686D6C' }
@@ -481,7 +497,11 @@ export default function DispatchPlanPage() {
       <div className={`${s.lanes} ${canPlan ? '' : s.viewer}`}>
         {canPlan && (
           <section className={`${s.lane} ${s.side} ${mob === 'l' ? '' : s.hidePh} ${over.startsWith('w:') && !drag.startsWith('w') ? s.over : ''}`} data-lane="w" aria-label="Not planned">
-            <div className={s.sideHead}><h2>Not planned</h2></div>
+            <div className={s.sideHead}>
+              <h2>Not planned</h2>
+              <span className={s.grow} />
+              <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setDlg({ kind: 'find' })}>Find an order</button>
+            </div>
             <div style={{ padding: '4px 8px 8px' }}><input className={s.find} placeholder="Find an order, client or item" value={q} onChange={e => setQ(e.target.value)} aria-label="Find" /></div>
             <div className={s.list} data-scroll>
               {dec.length > 0 && <>
@@ -671,6 +691,13 @@ export default function DispatchPlanPage() {
 
           {dlg.kind === 'paper' && <FactorySheet view={view} cat={cat} ms={ms} cm={cm} onClose={() => setDlg(null)} />}
 
+          {dlg.kind === 'find' && <FindDialog search={search} onClose={() => setDlg(null)}
+            has={no => { const o = orderOf(no); return !o || o.gone ? null : o.added ? 'added' : 'sheet' }}
+            onAdd={f => act(d => {
+              d.added[f.no] = { source: f.source, client: f.client, agent: f.agent, at: new Date().toISOString(), by: me, lines: addedLinesOf(f) }
+              return `${f.no} added to Waiting, from ${SOURCE[f.source]}`
+            }, f.no)} />}
+
           {dlg.kind === 'close' && <CloseDialog doc={doc} cat={cat} ms={ms} ended={ended} onCancel={() => setDlg(null)} onClose={carry => void close(carry)} />}
         </div>
       </div>
@@ -699,6 +726,7 @@ function OrderPanel({ id, view, cat, ms, cm, canPlan, onClose, onSave, onPromise
           </div>
           <span className={`${s.s13} ${s.mut}`}>
             {o.agent}{o.urgent ? ' · urgent' : ''}{o.packing ? ` · ${o.packing}` : ''}{o.gone ? ' · no longer on the sheet' : ''}
+            {o.added ? ` · not on the sheet, added from ${SOURCE[o.added]}; packing not known` : ''}
             {pr ? ` · promised ${pr.by} by ${pr.who}` : ''}
           </span>
           {o.lines.length > 8 && <input className={s.find} placeholder="Find an item" value={dq} onChange={e => setDq(e.target.value)} aria-label="Find an item" />}
@@ -882,8 +910,8 @@ function FactorySheet({ view, cat, ms, cm, onClose }: { view: PlanState; cat: Ca
     if (!o) return null
     const L = o.lines.map(l => { const x = piecesOf(view, ms, id, l); return [w === 'p' ? x.p[cm] - (cm ? 0 : Math.min(x.p[0], x.k)) : x.b[cm], l] as const }).filter(x => x[0] > 0)
     if (!L.length) return null
-    return { rank: w === 'p' ? String(i + 1) : '–', id, client: o.client, agent: o.agent, pcs: L.reduce((t, x) => t + x[0], 0), items: L.map(([n, l]) => `${n} × ${l.item}`).join('; ') }
-  }).filter(Boolean) as { rank: string; id: string; client: string; agent: string; pcs: number; items: string }[]
+    return { rank: w === 'p' ? String(i + 1) : '–', id, client: o.client, agent: o.agent, added: !!o.added, pcs: L.reduce((t, x) => t + x[0], 0), items: L.map(([n, l]) => `${n} × ${l.item}`).join('; ') }
+  }).filter(Boolean) as { rank: string; id: string; client: string; agent: string; added: boolean; pcs: number; items: string }[]
   const pr = rows('p'), bu = rows('b')
   const print = () => {
     const w = window.open('', '_blank')
@@ -895,7 +923,7 @@ function FactorySheet({ view, cat, ms, cm, onClose }: { view: PlanState; cat: Ca
   }
   const table = (list: typeof pr) => (
     <table><thead><tr><th>#</th><th>Order</th><th>Client</th><th>Pieces</th><th>Items</th></tr></thead>
-      <tbody>{list.map(r => <tr key={r.id}><td>{r.rank}</td><td><b>{r.id}</b></td><td>{r.client}<br /><span style={{ color: '#686D6C' }}>{r.agent}</span></td><td>{r.pcs}</td><td>{r.items}</td></tr>)}</tbody>
+      <tbody>{list.map(r => <tr key={r.id}><td>{r.rank}</td><td><b>{r.id}</b></td><td>{r.client}<br /><span style={{ color: '#686D6C' }}>{r.agent}</span>{r.added && <><br /><i>Not on your sheet</i></>}</td><td>{r.pcs}</td><td>{r.items}</td></tr>)}</tbody>
     </table>
   )
   return (<>
@@ -932,7 +960,8 @@ function TrackView({ view, cat, ms, canPlan, ended, sheetAt, onOpen, onClose }: 
           <button type="button" className={s.open} onClick={() => onOpen(r.id)}>{o.client || r.id}</button>
           <div className={`${s.sub} ${s.mut}`}>
             <span>{o.agent}</span>
-            {done ? <span style={{ color: '#276247' }}>Done</span> : <span>{r.itemsDone} of {many(r.items, 'item')} packed</span>}
+            {o.added ? <span style={{ color: '#805B0D' }}>not on the sheet, packing not known</span>
+              : done ? <span style={{ color: '#276247' }}>Done</span> : <span>{r.itemsDone} of {many(r.items, 'item')} packed</span>}
             {r.notAligned > 0 && <span style={{ color: '#805B0D' }}>{r.notAligned} not aligned</span>}
           </div>
         </div>

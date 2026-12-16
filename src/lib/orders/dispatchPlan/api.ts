@@ -1,11 +1,11 @@
-// The Dispatch plan's database doors (migrations 20271027000000, 20271029000000). Each
+// The Dispatch plan's database doors (migrations 20271027000000, 20271029000000, 20271031000000). Each
 // function asks for the Orders entry gate and its own action, so the page
 // calls them directly as the signed-in person; nothing here decides access.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { SheetData } from './sheet'
 import { checkSheetData } from './sheet'
-import type { PlanState, Sales } from './model'
+import type { Found, PlanState, Sales } from './model'
 
 export type SheetInfo = {
   id: string
@@ -88,6 +88,14 @@ export async function readSales(db: SupabaseClient, month: string): Promise<{ ok
   if (error?.code === 'PGRST202' || error?.code === '42883') return { ok: false, error: 'Sales could not be read: migration 20271029000000 is not applied yet.' }
   if (error || !data) return { ok: false, error: planErrorText(error) }
   return { ok: true, sales: data as Sales }
+}
+
+/** Confirmed Orders and Old Orders ClickUp matching a number or client, with their products (migration 20271031000000). Planners only. */
+export async function findOrders(db: SupabaseClient, q: string): Promise<{ ok: true; found: Found[] } | { ok: false; error: string }> {
+  const { data, error } = await db.rpc('dispatch_plan_find_orders', { p_q: q })
+  if (error?.code === 'PGRST202' || error?.code === '42883') return { ok: false, error: 'Search is not available yet: migration 20271031000000 is not applied.' }
+  if (error || !data) return { ok: false, error: planErrorText(error) }
+  return { ok: true, found: ((data as { results?: Found[] }).results ?? []) }
 }
 
 /** Reads the chosen Excel file in the browser (about 20 MB, mostly pictures). */
