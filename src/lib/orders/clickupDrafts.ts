@@ -83,10 +83,14 @@ export type DraftOrder = {
   file_count: number
   comment_count: number
   imported_at: string
+  /** What was saved from the order's Excel (20271026000000); null until the job has been to it. */
+  sheet?: DraftSheetSummary | null
 }
 
+export type DraftSheetSummary = { state: 'waiting' | 'saved' | 'not_read' | 'no_excel'; subtotal: number | null; line_count: number }
+
 /** The row a save writes (everything but id, the generated counts and the import stamp). */
-export type DraftInsert = Omit<DraftOrder, 'id' | 'file_count' | 'comment_count' | 'imported_at'>
+export type DraftInsert = Omit<DraftOrder, 'id' | 'file_count' | 'comment_count' | 'imported_at' | 'sheet'>
 
 // ── Ids, paths, times ──
 
@@ -307,7 +311,7 @@ export const dayIst = (value: string | null): string =>
 // ── The list: what a row holds, the cards, the search, the soft status colours ──
 
 /** What the list needs of an order (the list route sends these and no more). */
-export type DraftListRow = Pick<DraftOrder, 'id' | 'order_no' | 'name' | 'client_name' | 'status' | 'assignees' | 'due_date' | 'fields' | 'file_count' | 'comment_count'>
+export type DraftListRow = Pick<DraftOrder, 'id' | 'order_no' | 'name' | 'client_name' | 'status' | 'assignees' | 'due_date' | 'fields' | 'file_count' | 'comment_count' | 'sheet'>
 
 /** The soft colours of the Finance lists (`fin-pill--…`, `fin-dot--…`): amber, blue, green, red, grey. */
 export type DraftTone = 'zero' | 'partial' | 'full' | 'over' | 'neutral'
@@ -337,10 +341,40 @@ export function approvalChip(value: string | undefined, word: 'fabric' | 'finish
 }
 
 /**
- * What the list shows: the search narrows first, so a card's number never contradicts the list once its card is
- * pressed (as on the PI Drafts list); then the pressed card; newest order number first.
+ * An order's value, as on Confirmed Orders: the Subtotal of its PI (products less discount); ClickUp's own figure until
+ * there is one. `check` when both exist and are more than 1% apart: one of the two is wrong, and only a person can say which.
  */
-export function filterDrafts(rows: readonly DraftListRow[], tab: string, query: string):
+export function draftValue(row: Pick<DraftOrder, 'fields' | 'sheet'>): { value: number | null; clickup: number | null; check: boolean } {
+  const typed = Number(row.fields['Total Product Value'])
+  const clickup = Number.isFinite(typed) && typed > 0 ? typed : null
+  const saved = row.sheet?.state === 'saved' && row.sheet.subtotal !== null && row.sheet.subtotal > 0 ? row.sheet.subtotal : null
+  return { value: saved ?? clickup, clickup, check: saved !== null && clickup !== null && Math.abs(saved - clickup) > Math.max(1, saved * 0.01) }
+}
+
+/** The Products column: how many lines were saved, or in words why there are none. */
+export function productsLabel(sheet: DraftSheetSummary | null | undefined): string {
+  if (sheet?.state === 'saved') return String(sheet.line_count)
+  return sheet?.state === 'not_read' ? 'Not read' : sheet?.state === 'no_excel' ? 'No Excel' : 'Waiting'
+}
+
+export type DraftSort = 'number_desc' | 'number_asc' | 'value_desc' | 'value_asc'
+
+/** Newest order number first unless asked otherwise; an order with no number, or no value, goes last either way. */
+function compareDrafts(sort: DraftSort): (a: DraftListRow, b: DraftListRow) => number {
+  const key = (r: DraftListRow) => (sort.startsWith('value') ? draftValue(r).value : r.order_no === null ? null : Number(r.order_no))
+  const dir = sort.endsWith('asc') ? 1 : -1
+  return (a, b) => {
+    const x = key(a), y = key(b)
+    if (x === null || y === null) return x === y ? a.name.localeCompare(b.name) : x === null ? 1 : -1
+    return (x - y) * dir || a.name.localeCompare(b.name)
+  }
+}
+
+/**
+ * What the list shows: the search narrows first, so a card's number never contradicts the list once its card is
+ * pressed (as on the PI Drafts list); then the pressed card; then the order asked for.
+ */
+export function filterDrafts(rows: readonly DraftListRow[], tab: string, query: string, sort: DraftSort = 'number_desc'):
   { shown: DraftListRow[]; counts: Map<string, number>; searched: number } {
   const needle = query.trim().toLowerCase()
   const searched = rows.filter(r => !needle || [r.order_no ?? '', r.name, r.client_name, ...r.assignees].some(v => v.toLowerCase().includes(needle)))
@@ -348,7 +382,7 @@ export function filterDrafts(rows: readonly DraftListRow[], tab: string, query: 
   for (const r of searched) counts.set(r.status, (counts.get(r.status) ?? 0) + 1)
   const shown = searched
     .filter(r => tab === DRAFT_ALL || r.status === tab)
-    .sort((a, b) => Number(b.order_no ?? 0) - Number(a.order_no ?? 0) || a.name.localeCompare(b.name))
+    .sort(compareDrafts(sort))
   return { shown, counts, searched: searched.length }
 }
 

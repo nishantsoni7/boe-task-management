@@ -52,6 +52,10 @@
     {
       "path": "/api/inventory/fabric-stock/sync",
       "schedule": "30 20 * * *"
+    },
+    {
+      "path": "/api/orders/clickup-drafts/convert",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

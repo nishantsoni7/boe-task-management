@@ -3,11 +3,11 @@
 
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { DRAFT_ALL, approvalChip, fieldLabel, filterDrafts, groupedFields, statusTone, type DraftListRow } from './clickupDrafts'
+import { DRAFT_ALL, approvalChip, draftValue, fieldLabel, filterDrafts, groupedFields, statusTone, type DraftListRow } from './clickupDrafts'
 
 const row = (order_no: string | null, client: string, status: string, assignees: string[] = ['Salesperson One']): DraftListRow => ({
   id: `id-${order_no}-${client}`, order_no, name: `${order_no ?? ''} ${client}`.trim(), client_name: client, status, assignees,
-  due_date: null, fields: {}, file_count: 0, comment_count: 0,
+  due_date: null, fields: {}, file_count: 0, comment_count: 0, sheet: null,
 })
 
 const ROWS = [
@@ -48,10 +48,36 @@ describe('which orders the list shows', () => {
     assert.equal(cafe.shown.length, cafe.counts.get('running orders'), 'the list under the pressed card holds exactly its count')
   })
 
+  test('it can be sorted by number or value either way; an order with no number or no value stays last', () => {
+    const priced = ROWS.slice(0, 4).map((r, i) => ({ ...r, fields: (i === 3 ? {} : { 'Total Product Value': String([500, 900, 700][i]) }) as Record<string, string> }))
+    const by = (rows: typeof ROWS, sort: 'number_asc' | 'value_desc' | 'value_asc') => filterDrafts(rows, DRAFT_ALL, '', sort).shown.map(r => r.order_no)
+    assert.deepEqual(by(ROWS, 'number_asc'), ['9', '518', '519', '520', '534', '535', null])
+    assert.deepEqual(by(priced, 'value_desc'), ['535', '534', '9', '520'])
+    assert.deepEqual(by(priced, 'value_asc'), ['9', '534', '535', '520'])
+  })
+
   test('the rows given are never reordered or changed', () => {
     const before = ROWS.map(r => r.order_no)
     filterDrafts(ROWS, DRAFT_ALL, '')
     assert.deepEqual(ROWS.map(r => r.order_no), before)
+  })
+})
+
+describe("an order's value", () => {
+  const value = (clickup: string | undefined, subtotal: number | null) =>
+    draftValue({ fields: clickup === undefined ? {} : { 'Total Product Value': clickup }, sheet: subtotal === null ? null : { state: 'saved', subtotal, line_count: 1 } })
+
+  test("the PI's subtotal, else ClickUp's figure, else nothing", () => {
+    assert.deepEqual(value('1000', 990.5), { value: 990.5, clickup: 1000, check: false })
+    assert.deepEqual(value('1000', null), { value: 1000, clickup: 1000, check: false })
+    assert.deepEqual(value('1000', 0), { value: 1000, clickup: 1000, check: false }, 'an empty total is not a value of zero')
+    assert.deepEqual(value('not typed', null), { value: null, clickup: null, check: false })
+  })
+
+  test('more than 1% apart asks for a check', () => {
+    assert.equal(value('1010', 1000).check, false)
+    assert.equal(value('1011', 1000).check, true)
+    assert.equal(value(undefined, 1000).check, false)
   })
 })
 

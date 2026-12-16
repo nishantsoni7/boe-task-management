@@ -15,7 +15,7 @@ const noop = () => undefined
 const row = (n: number, client: string, status: string, fields: Record<string, string> = {}, assignees = ['Salesperson One']): DraftListRow => ({
   id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, order_no: String(n), name: `${n} ${client}`, client_name: client, status, assignees,
   due_date: '2026-11-20', fields: { 'Total Product Value': '361900', 'Confirm Date': '2026-09-30', 'FABRIC STATUS': 'FABRIC PENDING', 'FINISH STATUS': 'FINISH APPROVED', ...fields },
-  file_count: 2, comment_count: 0,
+  file_count: 2, comment_count: 0, sheet: { state: 'saved', subtotal: null, line_count: 4 },
 })
 
 const ROWS = [
@@ -51,13 +51,13 @@ describe('the Draft Orders list', () => {
 
   test('one table: each column has its own width, numbers sit right, and under a status card there is no Status column', () => {
     const html = draw()
-    assert.ok(html.includes('class="fin-table"'))
-    const heads = [...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(m => m[1])
-    assert.deepEqual(heads, ['Order', 'Client', 'Assigned', 'Confirm date', 'Due', 'Value', 'Fabric', 'Finish', 'Files'])
+    assert.ok(html.includes('class="fin-table fin-table--orders"'))
+    const heads = [...html.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map(m => text(m[1]))
+    assert.deepEqual(heads, ['Project Code', 'Client', 'Product Value', 'Products', 'Fabric', 'Finish', 'Sales Person', 'Confirmed', 'Due', 'Files'])
     const widths = [...html.matchAll(/<col style="width:([\d.]+)%"/g)].map(m => Number(m[1]))
     assert.equal(widths.length, heads.length)
     assert.equal(Math.round(widths.reduce((a, b) => a + b, 0)), 100, 'the columns add up to the whole table')
-    assert.equal((html.match(/<th class="fin-num"/g) ?? []).length, 2, 'Value and Files are right-aligned')
+    assert.equal((html.match(/<th class="fin-num"/g) ?? []).length, 3, 'Value, Products and Files are right-aligned')
   })
 
   test('under All orders each row also says its status, in its own soft colour', () => {
@@ -66,7 +66,7 @@ describe('the Draft Orders list', () => {
     assert.ok(html.includes('fin-pill fin-pill--partial'), 'running is blue')
     assert.ok(html.includes('fin-pill fin-pill--zero'), 'on hold is amber')
     assert.ok(html.includes('fin-pill fin-pill--neutral'), 'dispatched is grey')
-    assert.equal([...html.matchAll(/<col /g)].length, 10)
+    assert.equal([...html.matchAll(/<col /g)].length, 11)
   })
 
   test('a row: the order number is a link to the order, the value is in rupees, fabric and finish are pills, a missing value is a dash', () => {
@@ -77,6 +77,25 @@ describe('the Draft Orders list', () => {
     assert.ok(html.includes('fin-pill fin-pill--zero">Pending'))
     assert.ok(html.includes('fin-pill fin-pill--full">Approved'))
     assert.ok(html.includes('<span class="fin-muted">—</span>'), 'no assignee and no fabric status are dashes, not blanks')
+  })
+
+  test('Project Code and Product Value sort from their headings', () => {
+    assert.ok(/aria-sort="descending"><button[^>]*class="orders-sort is-active"[^>]*>Project Code/.test(draw()))
+    assert.ok(/aria-sort="ascending"><button[^>]*>Product Value/.test(draw({ sort: 'value_asc' })))
+  })
+
+  test("the value is the PI's subtotal; far from ClickUp's it says Check value; no products says why", () => {
+    const base = ROWS[0]
+    const one = (sheet: DraftListRow['sheet']) => draw({ rows: [{ ...base, sheet }] })
+    const differs = text(one({ state: 'saved', subtotal: 259600, line_count: 8 }))
+    assert.ok(differs.includes('₹2,59,600') && differs.includes('Check value') && !differs.includes('₹3,61,900'))
+    const agrees = text(one({ state: 'saved', subtotal: 361900, line_count: 8 }))
+    assert.ok(agrees.includes('₹3,61,900') && !agrees.includes('Check value'))
+    for (const [state, words] of [['not_read', 'Not read'], ['no_excel', 'No Excel'], ['waiting', 'Waiting']] as const) {
+      const t = text(one({ state, subtotal: null, line_count: 0 }))
+      assert.ok(t.includes(words) && t.includes('₹3,61,900') && !t.includes('Check value'), state)
+    }
+    assert.ok(text(one(null)).includes('Waiting'), 'an order the job has not reached yet')
   })
 
   test('a phone gets cards, not a sideways table: the table sits inside the shared phone card wrapper', () => {

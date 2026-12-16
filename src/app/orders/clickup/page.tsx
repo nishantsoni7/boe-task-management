@@ -18,13 +18,13 @@ import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { useListUrlState, useUrlSearchInput } from '@/hooks/useListUrlState'
 import { enumParam, textParam } from '@/lib/listState'
 import { downloadWorkbook } from '@/lib/finance/expenseReimbursementExport'
-import { DRAFT_ALL, DRAFT_STATUS_TABS, draftWorkbook, type DraftListRow, type DraftOrder } from '@/lib/orders/clickupDrafts'
+import { DRAFT_ALL, DRAFT_STATUS_TABS, draftWorkbook, type DraftListRow, type DraftOrder, type DraftSort } from '@/lib/orders/clickupDrafts'
 import { callDrafts } from './callDrafts'
 import { DraftsList } from './DraftsList'
 
 const DEFAULT_TAB = 'running orders'
 const TABS = [...DRAFT_STATUS_TABS.map(t => t.key as string), DRAFT_ALL]
-const LIST_PARAMS = { status: enumParam<string>(TABS, DEFAULT_TAB), q: textParam() }
+const LIST_PARAMS = { status: enumParam<string>(TABS, DEFAULT_TAB), q: textParam(), sort: enumParam<DraftSort>(['number_desc', 'number_asc', 'value_desc', 'value_asc'], 'number_desc') }
 
 function ClickupDraftsList() {
   const router = useRouter()
@@ -60,7 +60,7 @@ function ClickupDraftsList() {
       phoneSubtitle={rows ? `${rows.length} orders copied from ClickUp` : undefined}>
       <div className="opp-page">
         <p className="opp-sub">
-          Orders copied from ClickUp, with their client details, comments and files. They are drafts: nothing here is a
+          Orders copied from ClickUp, with the products of their PI, client details, comments and files. They are drafts: nothing here is a
           Confirmed Order, a payment or a dispatch.
         </p>
 
@@ -69,7 +69,7 @@ function ClickupDraftsList() {
 
         {rows && (
           <DraftsList
-            rows={rows} tab={state.status} query={searchInput}
+            rows={rows} tab={state.status} query={searchInput} sort={state.sort} onSort={sort => setState({ sort })}
             onTab={status => setState({ status })} onQuery={setSearchInput} onQueryBlur={flushSearch}
             onClear={() => { setSearchInput(''); resetState() }}
             onOpen={id => router.push(`/orders/clickup/${id}`)}

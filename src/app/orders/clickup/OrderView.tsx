@@ -6,8 +6,9 @@
 
 import type { ReactNode } from 'react'
 import {
-  approvalChip, dayIst, fieldLabel, formatBytes, groupedFields, inr, statusLabel, statusTone, whenIst, type DraftOrder,
+  approvalChip, dayIst, draftValue, fieldLabel, formatBytes, groupedFields, inr, statusLabel, statusTone, whenIst, type DraftOrder,
 } from '@/lib/orders/clickupDrafts'
+import { formatINR } from '@/lib/currency'
 import styles from './clickupDrafts.module.css'
 
 const Stat = ({ label, value }: { label: string; value: string }) => (
@@ -25,6 +26,7 @@ function FieldValue({ name, value }: { name: string; value: string }) {
 /** `piSheet` is the PI sheet list, drawn right under the figures (the page passes it; a test leaves it out). */
 export function OrderView({ order, piSheet }: { order: DraftOrder; piSheet?: ReactNode }) {
   const groups = groupedFields(order.fields)
+  const value = draftValue(order)
   return (
     <>
       {/* The page title above already says the order number and the client; this row says where the order stands. */}
@@ -40,13 +42,19 @@ export function OrderView({ order, piSheet }: { order: DraftOrder; piSheet?: Rea
       </p>
 
       <dl className={styles.strip} aria-label="Order at a glance">
-        <Stat label="Value" value={inr(order.fields['Total Product Value'])} />
+        <Stat label="Value" value={value.value === null ? '—' : formatINR(value.value)} />
         <Stat label="Confirm date" value={dayIst(order.fields['Confirm Date'] ?? null)} />
         <Stat label="Due" value={dayIst(order.due_date)} />
         <Stat label="Assigned" value={order.assignees.join(', ') || 'Nobody'} />
         <Stat label="Files" value={String(order.files.length)} />
         <Stat label="Comments" value={String(order.comments.length)} />
       </dl>
+
+      {value.check && (
+        <p className="opp-warn">
+          Check value: the PI&apos;s subtotal is {formatINR(value.value!)}, ClickUp says {formatINR(value.clickup!)}.
+        </p>
+      )}
 
       {piSheet}
 

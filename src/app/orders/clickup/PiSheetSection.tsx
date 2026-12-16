@@ -1,68 +1,57 @@
 'use client'
 
-// The PI sheet of an old order, as a list (orders 300 and up): the product (picture, name, code), quantity,
-// size, material, rate, total, then the totals. A quotation's Excel (the nine orders that were never a PI) uses
-// the same card with a Description column and "Unit price". Redesigned 2026-11-17: ONE fixed-layout table whose
-// columns each have a width (the product cell is the card's title on a phone, where the table becomes cards),
-// 72px pictures, numbers on the right. The route reads the stored Excel; nothing is saved. PiSheetCard is the
-// drawing alone, so a test can render it without a fetch.
+// The products of an old order: the columns of a Confirmed Order's product list (Product Code, Image, Product, Qty,
+// Dimensions, Material, Customization, Cost / piece, Line total), then the totals. A quotation's Excel (the orders that
+// were never a PI) uses the same card with a Description column and "Unit price". ONE fixed-layout table whose columns
+// each have a width; on a phone it becomes cards. The list was read from the Excel once and saved (16 Dec 2026), so this
+// only loads it; choosing another Excel saves that one. PiSheetCard is the drawing alone, so a test needs no fetch.
 
 import { useEffect, useState } from 'react'
 import { formatINR } from '@/lib/currency'
 import { PhoneTableCards } from '@/components/ui/PhoneTableCards'
-import { piSheetApplies, type PiSheetLine, type PiSheetView } from '@/lib/orders/clickupPiSheet'
+import type { PiSheetLine, PiSheetReply, PiSheetView } from '@/lib/orders/clickupPiSheet'
 import { whenIst, type DraftOrder } from '@/lib/orders/clickupDrafts'
 import { callDrafts } from './callDrafts'
 import styles from './clickupDrafts.module.css'
 
-export type PiSheetReply = {
-  applies: boolean
-  files: { id: string; name: string; uploaded_at: string | null }[]
-  current: string | null
-  sheet: PiSheetView | null
-  reason: string | null
-}
-
 const money = (n: number | null) => (n === null ? '—' : formatINR(n))
 
-type Column = { key: 'product' | 'qty' | 'size' | 'material' | 'notes' | 'rate' | 'total'; label: string; width: number; num?: boolean }
+type Column = { key: 'code' | 'image' | 'product' | 'qty' | 'size' | 'material' | 'notes' | 'rate' | 'total'; label: string; width: number; num?: boolean }
 
 /** Percent of the table, 100 in all; a column with nothing in it (Notes, Customization) is left out and its share goes to the text columns. */
 function columnsFor(isQuotation: boolean, withNotes: boolean): Column[] {
   if (isQuotation) {
     return [
-      { key: 'product', label: 'Product', width: withNotes ? 30 : 34 },
-      { key: 'qty', label: 'Qty', width: withNotes ? 6 : 7, num: true },
-      { key: 'size', label: 'Description', width: withNotes ? 30 : 37 },
+      { key: 'code', label: 'Product Code', width: 9 },
+      { key: 'image', label: 'Image', width: withNotes ? 9 : 10 },
+      { key: 'product', label: 'Product', width: withNotes ? 17 : 20 },
+      { key: 'qty', label: 'Qty', width: 6, num: true },
+      { key: 'size', label: 'Description', width: withNotes ? 25 : 32 },
       ...(withNotes ? [{ key: 'notes' as const, label: 'Notes', width: 12 }] : []),
-      { key: 'rate', label: 'Unit price', width: 10, num: true },
-      { key: 'total', label: 'Total', width: 12, num: true },
+      { key: 'rate', label: 'Unit price', width: withNotes ? 10 : 11, num: true },
+      { key: 'total', label: 'Line total', width: 12, num: true },
     ]
   }
   return [
-    { key: 'product', label: 'Product', width: withNotes ? 27 : 32 },
-    { key: 'qty', label: 'Qty', width: withNotes ? 6 : 7, num: true },
-    { key: 'size', label: 'Size', width: withNotes ? 17 : 22 },
-    { key: 'material', label: 'Material', width: withNotes ? 14 : 17 },
-    ...(withNotes ? [{ key: 'notes' as const, label: 'Customization', width: 14 }] : []),
-    { key: 'rate', label: 'Rate', width: 10, num: true },
-    { key: 'total', label: 'Total', width: 12, num: true },
+    { key: 'code', label: 'Product Code', width: 9 },
+    { key: 'image', label: 'Image', width: withNotes ? 9 : 10 },
+    { key: 'product', label: 'Product', width: withNotes ? 14 : 19 },
+    { key: 'qty', label: 'Qty', width: withNotes ? 5 : 6, num: true },
+    { key: 'size', label: 'Dimensions', width: withNotes ? 13 : 16 },
+    { key: 'material', label: 'Material', width: withNotes ? 14 : 18 },
+    ...(withNotes ? [{ key: 'notes' as const, label: 'Customization', width: 16 }] : []),
+    { key: 'rate', label: 'Cost / piece', width: withNotes ? 9 : 10, num: true },
+    { key: 'total', label: 'Line total', width: withNotes ? 11 : 12, num: true },
   ]
 }
 
 function Cell({ col, line }: { col: Column['key']; line: PiSheetLine }) {
   switch (col) {
-    case 'product':
-      return (
-        <div className={styles.prodCell}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a small data URL from the route; next/image would only add a loader hop */}
-          {line.picture ? <img className={styles.thumb} src={line.picture} alt={line.name ?? 'Product'} /> : <span className={styles.noPic} aria-hidden="true">No picture</span>}
-          <span className={styles.prodText}>
-            <span className={styles.prodName}>{line.name ?? '—'}</span>
-            {line.code && <span className={styles.prodCode}>{line.code}</span>}
-          </span>
-        </div>
-      )
+    case 'code': return <span className={styles.prodCode}>{line.code ?? '—'}</span>
+    case 'image':
+      // eslint-disable-next-line @next/next/no-img-element -- a signed link to a small stored picture; next/image would only add a loader hop
+      return line.picture ? <img className={styles.thumb} src={line.picture} alt={line.name ?? 'Product'} loading="lazy" /> : <span className={styles.noPic}>No picture</span>
+    case 'product': return <span className={styles.prodName}>{line.name ?? '—'}</span>
     case 'qty': return <>{line.quantity ?? '—'}</>
     case 'size': return <>{line.size ?? '—'}</>
     case 'material': return <>{line.material ?? '—'}</>
@@ -72,7 +61,7 @@ function Cell({ col, line }: { col: Column['key']; line: PiSheetLine }) {
   }
 }
 
-export function PiSheetCard({ reply, onPick }: { reply: PiSheetReply; onPick?: (fileId: string) => void }) {
+export function PiSheetCard({ reply, onPick, saving = false }: { reply: PiSheetReply; onPick?: (fileId: string) => void; saving?: boolean }) {
   const { sheet, files, current } = reply
   const isQuotation = sheet?.kind === 'quotation'
   const heading = isQuotation ? 'Quotation' : 'PI sheet'
@@ -91,12 +80,16 @@ export function PiSheetCard({ reply, onPick }: { reply: PiSheetReply; onPick?: (
       {files.length > 1 && (
         <label className={styles.meta}>
           Excel{' '}
-          <select className={styles.pick} value={current ?? ''} onChange={e => onPick?.(e.target.value)}>
+          <select className={styles.pick} value={current ?? ''} disabled={saving} onChange={e => onPick?.(e.target.value)}>
+            {current === null && <option value="">Choose an Excel</option>}
             {files.map(f => <option key={f.id} value={f.id}>{f.name} · {whenIst(f.uploaded_at)}</option>)}
           </select>
         </label>
       )}
-      {!sheet && <p className="opp-note">{reply.reason ?? 'This Excel could not be read as a PI.'} The Excel is under Files below.</p>}
+      {saving && <p className="opp-note" role="status">Reading that Excel and saving its products…</p>}
+      {reply.state === 'waiting' && <p className="opp-note">The products of this order are still being saved. Please look again in a few minutes.</p>}
+      {reply.state === 'not_read' && <p className="opp-note">Products not read. {reply.reason ?? 'This Excel could not be read as a PI.'} The Excel is under Files below.</p>}
+      {reply.state === 'no_excel' && <p className="opp-note">{reply.reason ?? 'No Excel file was attached to this order in ClickUp.'}</p>}
       {sheet && (
         <>
           <p className={styles.meta}>
@@ -153,25 +146,38 @@ export function PiSheetCard({ reply, onPick }: { reply: PiSheetReply; onPick?: (
   )
 }
 
-export function PiSheetSection({ order }: { order: DraftOrder }) {
+export function PiSheetSection({ order, onSaved }: { order: DraftOrder; onSaved?: () => void }) {
+  const url = `/api/orders/clickup-drafts/${order.id}/pi-sheet`
   const [reply, setReply] = useState<PiSheetReply | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  const [file, setFile] = useState<string | null>(null)
-  const applies = piSheetApplies(order.order_no)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (!applies) return
     let live = true
-    void callDrafts<PiSheetReply>(`/api/orders/clickup-drafts/${order.id}/pi-sheet${file ? `?file=${encodeURIComponent(file)}` : ''}`).then(r => {
+    void callDrafts<PiSheetReply>(url).then(r => {
       if (!live) return
-      if (r.ok) { setReply(r.body); setProblem(null) } else setProblem(r.message)
+      if (r.ok) setReply(r.body)
+      else setProblem(r.message)
     })
     return () => { live = false }
-  }, [applies, order.id, file])
+  }, [url])
 
-  if (!applies) return null
-  if (problem) return <section className={styles.card} aria-label="PI sheet"><h3 className={styles.cardTitle}>PI sheet</h3><p className="opp-warn" role="alert">{problem}</p></section>
-  if (!reply) return <section className={styles.card} aria-label="PI sheet"><h3 className={styles.cardTitle}>PI sheet</h3><p className="opp-note" role="status">Reading the Excel…</p></section>
-  if (!reply.applies) return null
-  return <PiSheetCard reply={reply} onPick={setFile} />
+  const pick = async (file: string) => {
+    setSaving(true)
+    setProblem(null)
+    const r = await callDrafts<PiSheetReply>(url, { file })
+    setSaving(false)
+    if (!r.ok) { setProblem(r.message); return }
+    setReply(r.body)
+    onSaved?.()
+  }
+
+  return (
+    <>
+      {problem && <p className="opp-warn" role="alert">{problem}</p>}
+      {reply
+        ? <PiSheetCard reply={reply} saving={saving} onPick={file => void pick(file)} />
+        : !problem && <section className={styles.card} aria-label="PI sheet"><h3 className={styles.cardTitle}>PI sheet</h3><p className="opp-note" role="status">Loading the products…</p></section>}
+    </>
+  )
 }
