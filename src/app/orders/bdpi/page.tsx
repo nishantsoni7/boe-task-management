@@ -143,7 +143,7 @@ export default function BdpiListPage() {
     || [r.bdpi_no, r.old_order_no, r.client_name].some(v => v.toLowerCase().includes(needle)))
 
   return (
-    <OrdersLayout profile={profile} title="Old orders (BDPI)" onSignOut={handleSignOut} showRefresh={false}
+    <OrdersLayout profile={profile} title="Sample BDPI" onSignOut={handleSignOut} showRefresh={false}
       phoneSubtitle={rows ? `${rows.length} old order${rows.length === 1 ? '' : 's'}` : undefined}
       actions={caps?.canEditPaymentPlan ? (
         <button type="button" className="boe-phone-only boe-header-icon boe-header-icon--add" aria-label="New BDPI" title="New BDPI"

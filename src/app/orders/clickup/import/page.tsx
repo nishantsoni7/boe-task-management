@@ -127,10 +127,10 @@ export default function ClickupImportPage() {
   return (
     <OrdersLayout profile={profile} title="Import from ClickUp backup" onSignOut={handleSignOut} showRefresh={false}>
       <div className="opp-page">
-        <AppLink href="/orders/clickup" className="opp-back">← Draft Orders (ClickUp)</AppLink>
+        <AppLink href="/orders/clickup" className="opp-back">← Old Orders ClickUp</AppLink>
 
         <section className={styles.card} aria-label="How it works">
-          <h3 className={styles.cardTitle}>Copy the ClickUp backup into Draft Orders</h3>
+          <h3 className={styles.cardTitle}>Copy the ClickUp backup into Old Orders ClickUp</h3>
           <ol className={styles.steps}>
             <li>Choose the backup folder (the one that holds <strong>orders.json</strong> and a <strong>files</strong> folder, or the folder around it).</li>
             <li>Press Start. Each order&apos;s files go to private storage, then the order itself is saved.</li>
@@ -175,7 +175,7 @@ export default function ClickupImportPage() {
             )}
             {finished && problems.length === 0 && progress.done === progress.total && (
               <p className="opp-note" role="status">
-                Finished: all {progress.done} orders are in Draft Orders. <AppLink href="/orders/clickup" className="opp-link">Open Draft Orders</AppLink>
+                Finished: all {progress.done} orders are in Old Orders ClickUp. <AppLink href="/orders/clickup" className="opp-link">Open Old Orders ClickUp</AppLink>
               </p>
             )}
             {finished && (problems.length > 0 || progress.done < progress.total) && (

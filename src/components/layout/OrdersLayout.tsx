@@ -164,12 +164,12 @@ export function OrdersLayout({
       ? [{ label: 'Dispatch plan', path: '/orders/dispatch-plan', icon: <Truck size={15} strokeWidth={1.8} />, key: 'dispatch_plan' as const }]
       : []),
     ...(canSeeOldOrders
-      ? [{ label: 'Old orders (BDPI)', path: '/orders/bdpi', icon: <Archive size={15} strokeWidth={1.8} />, key: 'bdpi' as const }]
+      ? [{ label: 'Sample BDPI', path: '/orders/bdpi', icon: <Archive size={15} strokeWidth={1.8} />, key: 'bdpi' as const }]
       : []),
     // Draft Orders (ClickUp), 20270713000000: Administrators only. Drawn from
     // the role this layout already reads; every route asks the database again.
     ...(role === 'admin'
-      ? [{ label: 'Draft Orders (ClickUp)', path: '/orders/clickup', icon: <ClipboardList size={15} strokeWidth={1.8} />, key: 'clickup' as const }]
+      ? [{ label: 'Old Orders ClickUp', path: '/orders/clickup', icon: <ClipboardList size={15} strokeWidth={1.8} />, key: 'clickup' as const }]
       : []),
   ]
 
