@@ -61,7 +61,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import {
-  ArrowDown, Banknote, CheckCheck, ClipboardCheck, Clock, Coins, FileCheck, FileClock, FilePen, Fingerprint, HandCoins, HandHelping, Megaphone, Scale, Truck,
+  ArrowDown, Banknote, CalendarCheck, CheckCheck, ClipboardCheck, Clock, Coins, FileCheck, FileClock, FilePen, FileUp, Fingerprint, HandCoins, HandHelping, Megaphone, Scale, Truck,
   MessageCircleQuestion, SlidersHorizontal, TriangleAlert, Undo2, Wallet,
 } from 'lucide-react'
 import type { MyAnnouncement } from '@/lib/announcements'
@@ -524,6 +524,8 @@ const WORK_ICON: Record<WorkItemKey, typeof Banknote> = {
   pi_flagged_by_operations: TriangleAlert,
   pi_draft_unsent: FileClock,
   dispatch_plan_changed: Truck,
+  dispatch_plan_close_month: CalendarCheck,
+  dispatch_plan_sheet_old: FileUp,
   pricing_rates_due: Scale,
   incentive_details_needed: Coins,
   incentive_help_asked: HandHelping,

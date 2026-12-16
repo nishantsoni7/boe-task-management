@@ -1,4 +1,4 @@
-// Database regression suite for 20271027000000 (Orders: Dispatch plan).
+// Database regression suite for 20271027000000 (Orders: Dispatch plan) and 20271028000000 (its reminders, piece 2).
 //
 // Applies the REAL migration on an in-memory Postgres (PGlite) over a small
 // stand-in for what it depends on: auth.uid() (a session setting), the
@@ -68,6 +68,7 @@ for (const id of [U.ops, U.ops2, U.noentry, U.gone]) await db.query(`insert into
 await db.query(`insert into public.test_grants values ($1, 'orders', 'plan_dispatch')`, [U.planner])
 
 await db.exec(sql('20271027000000_dispatch_plan.sql'))
+await db.exec(sql('20271028000000_dispatch_plan_reminders.sql'))
 
 let n = 0
 const check = (name, ok) => { n += 1; assert.ok(ok, name); console.log(`  ok ${n} - ${name}`) }
@@ -171,6 +172,34 @@ await as(U.ops2)
 check('but not the other person’s', (await one(`select public.dispatch_plan_for_you() f`)).f.due === true)
 await as(U.admin)
 check('the planner gets no For you item', (await one(`select public.dispatch_plan_for_you() f`)).f.due === false)
+
+// 5. Piece 2 reminders: close an ended month (planners), a sheet over 7 days old (Operations)
+const fy = async () => (await one(`select public.dispatch_plan_for_you() f`)).f
+const nowMonth = (await one(`select to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM') m`)).m
+await as(U.admin)
+check('this month has not ended: no close reminder', (await save(3, state({ open: nowMonth, months: {} }))) === 4 && (await fy()).closeMonth === undefined)
+check('an ended month: the admin is reminded to close it', (await save(4, state({ open: '2000-01', months: {} }))) === 5 && (await fy()).closeMonth === '2000-01')
+await as(U.planner)
+check('and so is a plan_dispatch holder', (await fy()).closeMonth === '2000-01')
+await as(U.ops)
+check('Operations is not reminded to close', (await fy()).closeMonth === undefined)
+await as(U.sales)
+check('nor is someone without a grant', JSON.stringify(await fy()) === '{"due":false}')
+await as(U.ops)
+await addSheet({ orders: [O('457')], lines: [L('457-BE0001', 12, 4, 1000)] })
+check('a fresh sheet: no sheet reminder', (await fy()).sheetAt === undefined)
+await db.exec(`reset role`)
+await db.query(`update public.dispatch_plan_sheets set uploaded_at = now() - interval '8 days' where uploaded_at = (select max(uploaded_at) from public.dispatch_plan_sheets)`)
+await db.query(`update public.dispatch_plan_sheets set uploaded_at = least(uploaded_at, now() - interval '9 days')`)
+await as(U.ops)
+check('the newest sheet is over 7 days old: Operations is reminded', typeof (await fy()).sheetAt === 'string')
+check('the plan-changed answer still comes with it', typeof (await fy()).due === 'boolean')
+await as(U.admin)
+check('the planner is not reminded about the sheet', (await fy()).sheetAt === undefined)
+await as(U.sales)
+check('nor is someone without a grant, about anything', JSON.stringify(await fy()) === '{"due":false}')
+await db.exec(`reset role; set test.uid = ''; set role authenticated`)
+check('no signed-in person: nothing due', JSON.stringify(await fy()) === '{"due":false}')
 
 // 6. Client roles reach nothing directly
 for (const role of ['authenticated', 'anon']) {

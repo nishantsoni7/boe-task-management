@@ -52,6 +52,33 @@ export function dispatchPlanCard(due: { version: number; changedAt: string | nul
   }]
 }
 
+/** The open month has ended and is not closed (piece 2): one card until it is. */
+export function closeMonthCard(month: string | null): WorkCard[] {
+  if (!month) return []
+  const name = new Date(`${month}-01T00:00:00Z`).toLocaleString('en-IN', { month: 'long', timeZone: 'UTC' })
+  return [{
+    key: itemKeys.work('dispatch-close', month, month),
+    label: `Close ${name}`,
+    brief: `${name} has ended`,
+    detail: 'On Track, carry unfinished orders into the next month with a reason, or send them back to Not planned.',
+    action: 'Open Track',
+    href: '/orders/dispatch-plan',
+  }]
+}
+
+/** The newest pending sheet is more than 7 days old (piece 2): one card until a newer one is uploaded. */
+export function sheetOldCard(uploadedAt: string | null): WorkCard[] {
+  if (!uploadedAt) return []
+  return [{
+    key: itemKeys.work('dispatch-sheet', uploadedAt, uploadedAt),
+    label: 'Upload the pending sheet',
+    brief: `Last one ${timeAgo(uploadedAt)}`,
+    detail: 'Upload this week’s “Pending project” Excel so the plan and Track show what is packed.',
+    action: 'Upload sheet',
+    href: '/orders/dispatch-plan',
+  }]
+}
+
 /** How many cards of one kind the column lists before "N more". */
 export const FOR_YOU_CARDS_SHOWN = 5
 
@@ -60,7 +87,7 @@ export const FOR_YOU_READ_LIMIT = 20
 
 export type WorkItemKey = Extract<ForYouItemKey,
   'payment_request' | 'payment_sent_back' | 'pi_waiting_approval' | 'order_change_request' | 'pi_waiting_operations' | 'pi_flagged_by_operations'
-  | 'pi_draft_unsent' | 'dispatch_plan_changed' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting'>
+  | 'pi_draft_unsent' | 'dispatch_plan_changed' | 'dispatch_plan_close_month' | 'dispatch_plan_sheet_old' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting'>
 
 export type WorkCard = {
   /** Clear all's key: the record and its version. */

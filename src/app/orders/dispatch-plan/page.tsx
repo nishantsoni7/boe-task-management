@@ -20,9 +20,9 @@ import { addSheet, readPlan, readSheetFile, savePlan, type PlanRead } from '@/li
 import type { SheetRead } from '@/lib/orders/dispatchPlan/sheet'
 import { workState } from '@/lib/orders/dispatchPlan/sheet'
 import {
-  buildCatalogue, decideList, describe, draftOf, logChanges, money, monthName, monthShort, monthTotals, move,
-  normalise, piecesOf, reorder, setPieces, sharedView, shareMonth, suggest, sumsOf, sync, windowOf,
-  type Catalogue, type Lane, type PlanState,
+  buildCatalogue, CLOSE_REASONS, closeMonth, decideList, describe, draftOf, leftOf, logChanges, money, monthEnded, monthName,
+  monthShort, monthTotals, move, normalise, piecesOf, reorder, setPieces, sharedView, shareMonth, suggest, sumsOf, sync,
+  trackOf, windowOf, type Catalogue, type CloseReason, type Lane, type PlanState, type TrackRow,
 } from '@/lib/orders/dispatchPlan/model'
 import s from './dispatchPlan.module.css'
 
@@ -36,6 +36,7 @@ type Dialog =
   | { kind: 'share' }
   | { kind: 'changes' }
   | { kind: 'paper' }
+  | { kind: 'close' }
   | null
 
 const when = (iso: string | null | undefined) => iso
@@ -55,6 +56,8 @@ export default function DispatchPlanPage() {
   const [doc, setDoc] = useState<PlanState | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cm, setCm] = useState<0 | 1>(0)
+  const [track, setTrack] = useState(false)
+  const [closing, setClosing] = useState(false)
   const [mob, setMob] = useState<'m' | 'l'>('m')
   const [q, setQ] = useState('')
   const [showAside, setShowAside] = useState(false)
@@ -80,6 +83,8 @@ export default function DispatchPlanPage() {
     const st = normalise(r.plan.state, istToday())
     // The month starts when first planned; pieces packed from then on count as done in it.
     if (!st.openedAt) st.openedAt = `${st.open}-01T00:00:00+05:30`
+    // A newer sheet may have fewer pieces left than were planned: fit the plan to it (saved with the next change).
+    if (r.plan.canPlan) sync(st, buildCatalogue(r.plan.sheet?.data ?? null, r.plan.gone, r.plan.startPacked), windowOf(st))
     version.current = r.plan.version
     gen.current++
     setPlan(r.plan)
@@ -148,6 +153,24 @@ export default function DispatchPlanPage() {
     setDlg(null)
     setToast({ t: `${monthName(ms[i])} ${was ? 'changes' : 'plan'} shared with Operations` })
     persist(d, { changed: true, notice: `${monthName(ms[i])} dispatch plan ${was ? 'changed' : 'shared'} by ${me}` })
+  }
+
+  // Closing a month opens the next one now; the plan is read again so packing counts from here.
+  const close = async (carry: Record<string, CloseReason>) => {
+    const cur = docRef.current
+    if (!cur || !canPlan) return
+    const d = draftOf(cur), m0 = ms[0]
+    closeMonth(d, cat, ms, carry, new Date().toISOString(), me)
+    setDlg(null)
+    setClosing(true)
+    docRef.current = d
+    persist(d)
+    await queue.current
+    await load()
+    setClosing(false)
+    setCm(0)
+    setTrack(false)
+    setToast({ t: `${monthName(m0)} closed. ${monthName(ms[1])} is open.` })
   }
 
   // ── Drag: a copy of the row follows the pointer; drop on a list, a row, a month tab or Not planned ──
@@ -390,15 +413,17 @@ export default function DispatchPlanPage() {
 
   const noSheet = !plan.sheet
   const notShared = !canPlan && !P.sharedAt
+  const ended = monthEnded(doc, istToday())
 
   return frame(<>
     <div className={s.bar0}>
       <div className={s.seg} role="tablist" aria-label="Month">
         {[0, 1].map(i => (
-          <button key={i} type="button" role="tab" aria-selected={cm === i} data-lane={`${i}p`}
-            className={cm === i ? s.on : over.startsWith(`${i}p:`) && drag ? s.drop : ''}
-            onClick={() => setCm(i as 0 | 1)}>{monthName(ms[i])}</button>
+          <button key={i} type="button" role="tab" aria-selected={!track && cm === i} data-lane={`${i}p`}
+            className={!track && cm === i ? s.on : over.startsWith(`${i}p:`) && drag ? s.drop : ''}
+            onClick={() => { setCm(i as 0 | 1); setTrack(false) }}>{monthName(ms[i])}</button>
         ))}
+        <button type="button" role="tab" aria-selected={track} className={track ? s.on : ''} onClick={() => setTrack(true)}>Track</button>
       </div>
       <span className={s.grow} />
       {plan.sheet && (
@@ -410,13 +435,24 @@ export default function DispatchPlanPage() {
     </div>
 
     {error && <div className={`${s.notice} ${s.bad}`}>{error}</div>}
+    {canPlan && ended && !track && !closing && (
+      <div className={`${s.notice} ${s.mhRow}`}>
+        <span className={s.grow}>{monthName(ms[0])} has ended. Close it to carry unfinished orders into {monthName(ms[1])}.</span>
+        <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setTrack(true)}>Go to Track</button>
+      </div>
+    )}
 
-    {noSheet ? (
+    {closing ? (
+      <div className={s.mut}>Closing {monthName(ms[0])}…</div>
+    ) : noSheet ? (
       <div className={`${s.lane} ${s.empty}`}>
         <b>No pending sheet yet</b>
         <span className={s.mut}>Upload Operations’ “Pending project” Excel to see the orders that are still to pack.</span>
         <button type="button" className={`${s.btn} ${s.pri}`} onClick={() => setDlg({ kind: 'upload' })}><Upload size={15} /> Upload sheet</button>
       </div>
+    ) : track ? (
+      <TrackView view={view} cat={cat} ms={ms} canPlan={canPlan} ended={ended} sheetAt={plan.sheet?.generatedAt ?? plan.sheet?.uploadedAt ?? null}
+        onOpen={id => { setCm(0); setDrawer(id) }} onClose={() => setDlg({ kind: 'close' })} />
     ) : (<>
       {canPlan && (
         <div className={s.phOnly}>
@@ -616,6 +652,8 @@ export default function DispatchPlanPage() {
           </>)}
 
           {dlg.kind === 'paper' && <FactorySheet view={view} cat={cat} ms={ms} cm={cm} onClose={() => setDlg(null)} />}
+
+          {dlg.kind === 'close' && <CloseDialog doc={doc} cat={cat} ms={ms} ended={ended} onCancel={() => setDlg(null)} onClose={carry => void close(carry)} />}
         </div>
       </div>
     )}
@@ -789,6 +827,118 @@ function FactorySheet({ view, cat, ms, cm, onClose }: { view: PlanState; cat: Ca
     <div className={s.dlgFoot}>
       <button type="button" className={s.btn} onClick={onClose}>Close</button>
       <button type="button" className={`${s.btn} ${s.pri}`} onClick={print}>Print</button>
+    </div>
+  </>)
+}
+
+// ── Track (piece 2): the open month so far, from the newest sheet ──
+function TrackView({ view, cat, ms, canPlan, ended, sheetAt, onOpen, onClose }: {
+  view: PlanState; cat: Catalogue; ms: string[]; canPlan: boolean; ended: boolean; sheetAt: string | null
+  onOpen: (id: string) => void; onClose: () => void
+}) {
+  const P = view.months[ms[0]], t = trackOf(view, cat, ms), name = monthName(ms[0])
+  const pct = (a: number, b: number) => (b > 0 ? Math.floor((a / b) * 100) : 0)
+  const today = istToday(), [y, m] = ms[0].split('-').map(Number)
+  const daysLeft = new Date(Date.UTC(y, m, 0)).getUTCDate() - Number(today.slice(8, 10)) + 1
+  const row = (r: TrackRow, i: number | null) => {
+    const o = cat.get(r.id)!, done = r.packed >= r.planned
+    return (
+      <div key={(i === null ? 'b' : 'p') + r.id} className={s.c}>
+        <span className={s.rk}>{i === null ? '–' : i + 1}</span>
+        <span className={s.id}>{r.id}</span>
+        <div className={s.tx}>
+          <button type="button" className={s.open} onClick={() => onOpen(r.id)}>{o.client || r.id}</button>
+          <div className={`${s.sub} ${s.mut}`}>
+            <span>{o.agent}</span>
+            {done ? <span style={{ color: '#276247' }}>Done</span> : <span>{r.itemsDone} of {many(r.items, 'item')} packed</span>}
+            {r.notAligned > 0 && <span style={{ color: '#805B0D' }}>{r.notAligned} not aligned</span>}
+          </div>
+        </div>
+        <span className={s.tbar} aria-hidden="true"><span style={{ width: `${pct(r.packed, r.planned)}%` }} /></span>
+        <span className={`${s.n} ${s.pct}`}>{pct(r.packed, r.planned)}%</span>
+        <span className={s.n} title={`${money(r.packed)} packed of ${money(r.planned)}`}>{money(r.planned)}</span>
+      </div>
+    )
+  }
+  if (!canPlan && !P.sharedAt) return <div className={`${s.lane} ${s.empty}`}><span className={s.mut}>{name}’s plan has not been shared yet.</span></div>
+  return (
+    <section className={`${s.lane} ${s.main} ${s.trackLane}`} aria-label={`${name} so far`}>
+      <div className={s.mh}>
+        <div className={s.mhRow}>
+          <h2>{name} so far</h2>
+          <span className={`${s.s13} ${s.mut} ${s.el}`}>{ended ? `${name} has ended` : `${many(daysLeft, 'day')} left`}{sheetAt ? `, sheet of ${when(sheetAt)}` : ''}</span>
+          <span className={s.grow} />
+          {canPlan && <button type="button" className={`${s.btn} ${s.sm} ${ended ? s.pri : ''}`} onClick={onClose}>Close {name}</button>}
+        </div>
+        <div className={`${s.mhRow} ${s.s13}`} style={{ marginTop: 4, flexWrap: 'wrap' }}>
+          <span><b>{money(t.packed)}</b> <span className={s.mut}>packed of</span> {money(t.planned)} <span className={s.mut}>planned ({pct(t.packed, t.planned)}%)</span></span>
+          <span className={s.mut}>target {money(P.target)}</span>
+          {t.bufferPacked > 0 && <span>{money(t.bufferPacked)} <span className={s.mut}>of the buffer packed early</span></span>}
+          {t.outside > 0 && <span>{money(t.outside)} <span className={s.mut}>packed outside the plan</span></span>}
+        </div>
+        <div className={s.mbar} role="img" aria-label={`${pct(t.packed, t.planned)}% of the plan packed`}>
+          <span style={{ flexGrow: t.packed, background: '#276247' }} />
+          <span style={{ flexGrow: Math.max(0, t.planned - t.packed), background: 'transparent' }} />
+        </div>
+      </div>
+      <div className={s.list}>
+        {t.list.map((r, i) => row(r, P.pr.indexOf(r.id) >= 0 ? P.pr.indexOf(r.id) : i))}
+        {!t.list.length && <div className={s.empty}><span className={s.mut}>Nothing is planned in {name}.</span></div>}
+        {t.buffer.length > 0 && <>
+          <div className={s.bh} style={{ background: '#FBF7EC', borderTop: '2px solid #E6D2A0' }}><b>Buffer</b><span className={s.mut}>done early counts here; the rest is in {monthName(ms[1])}</span></div>
+          {t.buffer.map(r => row(r, null))}
+        </>}
+      </div>
+      <div className={`${s.s13} ${s.mut}`} style={{ padding: '8px 14px', borderTop: '1px solid #E4DED7' }}>
+        Packed counts come from the newest sheet. Upload a newer one to update them.
+      </div>
+    </section>
+  )
+}
+
+// ── Close the month: each order not fully packed, carried on with a reason or sent back ──
+function CloseDialog({ doc, cat, ms, ended, onCancel, onClose }: {
+  doc: PlanState; cat: Catalogue; ms: string[]; ended: boolean
+  onCancel: () => void; onClose: (carry: Record<string, CloseReason>) => void
+}) {
+  const left = leftOf(doc, cat, ms), t = trackOf(doc, cat, ms)
+  const [picks, setPicks] = useState<Record<string, { on: boolean; why: CloseReason }>>(
+    () => Object.fromEntries(left.map(x => [x.id, { on: true, why: 'No reason noted' as CloseReason }])))
+  const on = left.filter(x => picks[x.id]?.on)
+  const name = monthName(ms[0]), next = monthName(ms[1])
+  return (<>
+    <h3>Close {name}</h3>
+    <span className={`${s.s13} ${s.mut}`}>
+      {money(t.packed)} packed of {money(t.planned)} planned. Ticked orders go to the top of {next}, marked “from {monthShort(ms[0])}” with the reason.
+      Unticked ones go back to Not planned, in Decide first.
+    </span>
+    {!ended && <div className={s.notice}>{name} has not ended yet. Packing after you close counts in {next}.</div>}
+    {left.length ? (
+      <div className={s.box} style={{ maxHeight: 360 }}>
+        {left.map(x => {
+          const o = cat.get(x.id), p = picks[x.id]
+          return (
+            <div key={x.id} className={s.pick} style={{ gridTemplateColumns: '18px 44px minmax(0,1fr) 72px 168px' }}>
+              <input type="checkbox" className={s.ck} checked={p.on} aria-label={`Carry ${x.id} into ${next}`}
+                onChange={e => setPicks({ ...picks, [x.id]: { ...p, on: e.target.checked } })} />
+              <b>{x.id}</b>
+              <span className={s.el}>{o?.client} <span className={s.mut}>{o?.agent}</span></span>
+              <span className={`${s.n} ${s.s13}`}>{money(x.value)}</span>
+              <select className={s.f} style={{ height: 32 }} value={p.why} disabled={!p.on} aria-label={`Why ${x.id} was not packed`}
+                onChange={e => setPicks({ ...picks, [x.id]: { ...p, why: e.target.value as CloseReason } })}>
+                {CLOSE_REASONS.map(r => <option key={r}>{r}</option>)}
+              </select>
+            </div>
+          )
+        })}
+      </div>
+    ) : <span>Every order in {name}’s list is packed.</span>}
+    <span className={`${s.s13} ${s.mut}`}>This cannot be undone. {name}’s buffer is already in {next}’s plan and stays there.</span>
+    <div className={s.dlgFoot}>
+      <button type="button" className={s.btn} onClick={onCancel}>Cancel</button>
+      <button type="button" className={`${s.btn} ${s.pri}`} onClick={() => onClose(Object.fromEntries(on.map(x => [x.id, picks[x.id].why])))}>
+        Close {name}{left.length ? `, carry ${many(on.length, 'order')}` : ''}
+      </button>
     </div>
   </>)
 }

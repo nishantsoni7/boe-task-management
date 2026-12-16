@@ -237,6 +237,26 @@ export const FOR_YOU_ITEMS = [
     applies: a => a.orders,
   },
   {
+    // Dispatch plan piece 2 (20271028000000): the database answers only for people who may plan (plan_dispatch or admin).
+    key: 'dispatch_plan_close_month',
+    label: 'Close the month',
+    meaning: 'The month in the Dispatch plan has ended and is not closed yet.',
+    audience: 'People who plan dispatch',
+    forWhom: 'for people who plan dispatch',
+    defaultMode: 'optional',
+    applies: a => a.orders,
+  },
+  {
+    // Dispatch plan piece 2 (20271028000000): the database answers only for people granted view_dispatch_plan.
+    key: 'dispatch_plan_sheet_old',
+    label: 'Upload the pending sheet',
+    meaning: 'The newest pending sheet in the Dispatch plan is more than 7 days old.',
+    audience: 'People who see the Dispatch plan',
+    forWhom: 'for people who see the Dispatch plan',
+    defaultMode: 'optional',
+    applies: a => a.orders,
+  },
+  {
     // Price Brain v2 phase 4 (owner decision D7, 23 Nov 2026): steel every 30 days, wood every 90 (src/lib/pricing/rateReview.ts).
     key: 'pricing_rates_due',
     label: 'Rates to review',

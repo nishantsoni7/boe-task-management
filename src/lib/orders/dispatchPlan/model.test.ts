@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SheetData } from './sheet'
 import {
-  addMonths, buildCatalogue, decideList, draftOf, logChanges, money, monthTotals, move, newState, normalise,
-  problems, reorder, setPieces, shareMonth, sharedView, suggest, sumsOf, sync, windowOf,
+  addMonths, buildCatalogue, closeMonth, decideList, draftOf, leftOf, logChanges, money, monthEnded, monthTotals, move, newState, normalise,
+  problems, reorder, setPieces, shareMonth, sharedView, suggest, sumsOf, sync, trackOf, windowOf,
   type Catalogue, type PlanState,
 } from './model'
 
@@ -26,10 +26,14 @@ const SHEET: SheetData = {
   ],
 }
 
-const setup = (packed: Record<string, number> = {}) => {
+/** The catalogue from a sheet with `packed` pieces packed so far, counted from `since` (packed at the month's start). */
+const catWith = (packed: Record<string, number> = {}, since: Record<string, number> = {}): Catalogue => {
   const sheet = { ...SHEET, lines: SHEET.lines.map(l => ({ ...l, packed: l.packed + (packed[l.code] ?? 0), toPack: l.toPack - (packed[l.code] ?? 0) })) }
-  const start = Object.fromEntries(SHEET.lines.map(l => [l.code, l.packed]))
-  const cat: Catalogue = buildCatalogue(sheet, null, start)
+  return buildCatalogue(sheet, null, Object.fromEntries(SHEET.lines.map(l => [l.code, l.packed + (since[l.code] ?? 0)])))
+}
+
+const setup = (packed: Record<string, number> = {}) => {
+  const cat = catWith(packed)
   const s: PlanState = normalise(newState('2026-12', '2026-12-01T00:00:00.000Z'), '2026-12-16')
   const ms = windowOf(s)
   return { cat, s, ms }
@@ -164,6 +168,56 @@ describe('Dispatch plan rules', () => {
     }
     sync(s, cat, ms)
     assert.deepEqual(problems(s, cat, ms), [])
+  })
+
+  it('Track: packed pieces fill the list first, then the buffer; the rest are outside the plan', () => {
+    const { cat, s, ms } = setup()
+    move(s, cat, ms, '457', 'w', '0p')
+    move(s, cat, ms, '509', 'w', '0p')
+    move(s, cat, ms, '528', 'w', '0b')
+    // A newer sheet: the plan is not re-synced, as on the page.
+    const t = trackOf(s, catWith({ '457-BE0001': 4, '509-BE0001': 6, '528-BE0001': 2, 'R004-BE0001': 1 }), ms)
+    assert.deepEqual(t.list, [
+      { id: '457', planned: 30000, packed: 4000, items: 2, itemsDone: 0, notAligned: 1 },
+      { id: '509', planned: 21000, packed: 12000, items: 2, itemsDone: 1, notAligned: 0 },
+    ])
+    assert.deepEqual(t.buffer, [{ id: '528', planned: 20000, packed: 8000, items: 1, itemsDone: 0, notAligned: 0 }])
+    assert.equal(t.planned, 51000)
+    assert.equal(t.packed, 16000)
+    assert.equal(t.bufferPacked, 8000)
+    assert.equal(t.outside, 4500)
+  })
+
+  it('Close month: carried orders lead January with the reason; the rest are asked about again', () => {
+    const { cat, s, ms } = setup()
+    move(s, cat, ms, '457', 'w', '0p')
+    move(s, cat, ms, '509', 'w', '0p')
+    move(s, cat, ms, '528', 'w', '0b')
+    move(s, cat, ms, 'R004', 'w', '1p')
+    shareMonth(s, ms, 1, '2026-12-20T10:00:00Z', 'Nishant')
+    const packed = { '457-BE0001': 4, '509-BE0001': 6 }
+    const cat2 = catWith(packed)
+    assert.deepEqual(leftOf(s, cat2, ms).map(x => [x.id, x.value]), [['457', 26000], ['509', 9000]])
+    assert.equal(monthEnded(s, '2026-12-31'), false)
+    assert.equal(monthEnded(s, '2027-01-02'), true)
+
+    closeMonth(s, cat2, ms, { '457': 'Material not ready' }, '2027-01-02T05:00:00.000Z', 'Nishant')
+    assert.equal(s.open, '2027-01')
+    assert.equal(s.openedAt, '2027-01-02T05:00:00.000Z')
+    assert.deepEqual(s.months['2027-01'].pr, ['457', '528', 'R004'])
+    assert.equal(s.months['2027-01'].from['457'], 'Dec, material not ready')
+    assert.equal(s.months['2027-01'].log.length, 1)
+    assert.deepEqual(s.took['509'], { from: '2026-12', at: '2027-01-02T05:00:00.000Z' })
+    assert.deepEqual(s.months['2026-12'].closed, { at: '2027-01-02T05:00:00.000Z', by: 'Nishant', planned: 51000, packed: 16000, carried: 1, back: 1 })
+    assert.ok(s.months['2027-03'])
+
+    // Read again: packing now counts from the close, so December's packed pieces are gone from the count.
+    const cat3 = catWith(packed, packed), ms2 = windowOf(s)
+    sync(s, cat3, ms2)
+    assert.deepEqual(problems(s, cat3, ms2), [])
+    assert.equal(sumsOf(s, ms2, cat3.get('457')!, 0).p, 26000)
+    assert.equal(monthTotals(s, cat3, ms2, 0).planned, 26000 + 20000 + 9000)
+    assert.deepEqual(decideList(s, cat3, ms2).map(d => [d.id, d.kind, d.value]), [['509', 'took', 9000]])
   })
 
   it('money in lakh and crore', () => {
