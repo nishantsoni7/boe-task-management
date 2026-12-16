@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 234   API routes (`route.ts`): 256
-- Migrations: 570 (first `20260530_create_positions.sql`, latest `20271027000000_dispatch_plan.sql`)
+- Migrations: 571 (first `20260530_create_positions.sql`, latest `20271028000000_dispatch_plan_reminders.sql`)
 - Tables ever created: 307 (dropped at some point: 8)   SQL functions: 1207   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -535,7 +535,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20270925000000_pricing_training_library_set_and_level.sql`
 - `20270926000000_pricing_training_followers_percents.sql`
 - `20270927000000_expense_payment_modes_hdfc.sql`
 - `20270928000000_minop_non_sales_staff.sql`
@@ -565,6 +564,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271025000000_order_find_bank_money.sql`
 - `20271026000000_clickup_order_sheets.sql`
 - `20271027000000_dispatch_plan.sql`
+- `20271028000000_dispatch_plan_reminders.sql`
 
 ## All SQL function names
 

@@ -34,7 +34,11 @@ export type MonthPlan = {
   from: Record<string, string>
   /** Changes since it was last shared, newest first. */
   log: LogEntry[]
+  /** Set when the month was closed (piece 2): what was planned and packed, and what went on. */
+  closed?: MonthClosed | null
 }
+
+export type MonthClosed = { at: string; by: string; planned: number; packed: number; carried: number; back: number }
 
 export type PlanPromise = { codes: string[]; by: string; who: string; note: string; at: string; noted: string }
 
@@ -371,6 +375,99 @@ export function monthTotals(s: PlanState, cat: Catalogue, ms: string[], i: numbe
   const val = (ids: string[], f: 'p' | 'b') => ids.reduce((t, id) => { const o = cat.get(id); return t + (o ? sumsOf(s, ms, o, i)[f] : 0) }, 0)
   return { planned: val(P.pr, 'p'), buffer: val(P.bu, 'b') }
 }
+
+// ── Track and Close month (piece 2) ──────────────────────────────────────────
+
+export type TrackRow = { id: string; planned: number; packed: number; items: number; itemsDone: number; notAligned: number }
+export type Track = { list: TrackRow[]; buffer: TrackRow[]; planned: number; packed: number; bufferPacked: number; outside: number }
+
+/**
+ * The open month so far, from the sheets: each order of its list and its buffer,
+ * what is planned and what is packed. Packed pieces fill the list first, then the
+ * buffer; the rest were packed outside the plan.
+ */
+export function trackOf(s: PlanState, cat: Catalogue, ms: string[]): Track {
+  const P = s.months[ms[0]]
+  const rows = (ids: string[], w: 'p' | 'b') => ids.flatMap(id => {
+    const o = cat.get(id)
+    if (!o) return []
+    const r: TrackRow = { id, planned: 0, packed: 0, items: 0, itemsDone: 0, notAligned: 0 }
+    for (const l of o.lines) {
+      const x = piecesOf(s, ms, id, l), want = w === 'p' ? x.p[0] : x.b[0]
+      if (!want) continue
+      const got = w === 'p' ? Math.min(want, x.k) : Math.min(want, Math.max(0, x.k - x.p[0]))
+      r.planned += want * l.rate
+      r.packed += got * l.rate
+      r.items++
+      if (got >= want) r.itemsDone++
+      else if (l.notAligned) r.notAligned++
+    }
+    return r.items ? [r] : []
+  })
+  const list = rows(P.pr, 'p'), buffer = rows(P.bu, 'b')
+  let outside = 0
+  for (const o of cat.values()) for (const l of o.lines) {
+    const x = piecesOf(s, ms, o.no, l)
+    outside += Math.max(0, x.k - x.p[0] - x.b[0]) * l.rate
+  }
+  const sum = (r: TrackRow[], f: 'planned' | 'packed') => r.reduce((t, x) => t + x[f], 0)
+  return { list, buffer, planned: sum(list, 'planned'), packed: sum(list, 'packed'), bufferPacked: sum(buffer, 'packed'), outside }
+}
+
+export const CLOSE_REASONS = ['Material not ready', 'Factory was behind', 'Client not ready', 'Payment pending', 'No reason noted'] as const
+export type CloseReason = (typeof CLOSE_REASONS)[number]
+
+/** What is left of the open month's list: the pieces not packed, per order, in list order. */
+export function leftOf(s: PlanState, cat: Catalogue, ms: string[]): { id: string; value: number; pieces: Record<string, number> }[] {
+  return s.months[ms[0]].pr.flatMap(id => {
+    const o = cat.get(id)
+    if (!o) return []
+    const pieces: Record<string, number> = {}
+    let value = 0
+    for (const l of o.lines) {
+      const x = piecesOf(s, ms, id, l), n = x.p[0] - Math.min(x.p[0], x.k)
+      if (n > 0) { pieces[l.code] = n; value += n * l.rate }
+    }
+    return value > 0 ? [{ id, value, pieces }] : []
+  })
+}
+
+/**
+ * Closes the open month. What is left of a carried order (one with a reason)
+ * goes to the top of the next month, marked where it came from and why; the
+ * rest goes back to Not planned and is asked about again in Decide first. The
+ * next month opens now, so pieces packed from now on count in it.
+ *
+ * Does not sync: the catalogue's packed counts belong to the month just closed.
+ * The caller saves and reads the plan again, which counts packing from `at`.
+ */
+export function closeMonth(s: PlanState, cat: Catalogue, ms: string[], carry: Record<string, CloseReason>, at: string, by: string) {
+  const [m0, m1] = ms, P0 = s.months[m0], P1 = s.months[m1]
+  const left = leftOf(s, cat, ms), t = trackOf(s, cat, ms)
+  const carried: string[] = []
+  for (const x of left) {
+    if (!carry[x.id]) { s.took[x.id] = { from: m0, at }; continue }
+    const a = P1.alloc[x.id] ?? { p: {}, b: {} }, p = { ...a.p }
+    for (const [c, n] of Object.entries(x.pieces)) p[c] = (p[c] ?? 0) + n
+    P1.alloc[x.id] = { p, b: { ...a.b } }
+    delete s.took[x.id]
+    P1.from[x.id] = carry[x.id] === 'No reason noted' ? monthShort(m0) : `${monthShort(m0)}, ${carry[x.id].toLowerCase()}`
+    carried.push(x.id)
+  }
+  P1.pr = [...carried, ...P1.pr.filter(id => !carried.includes(id))]
+  if (P1.sharedAt && carried.length) {
+    P1.log = [{ t: `${carried.length} ${carried.length === 1 ? 'order' : 'orders'} carried from ${monthName(m0)}: ${carried.join(', ')}`, at, by }, ...P1.log].slice(0, 200)
+  }
+  P0.closed = { at, by, planned: t.planned, packed: t.packed, carried: carried.length, back: left.length - carried.length }
+  P0.log = []
+  P0.shared = null
+  s.open = m1
+  s.openedAt = at
+  for (const k of windowOf(s)) s.months[k] = s.months[k] ?? emptyMonth(s)
+}
+
+/** The open month has ended (IST date `today`) and waits to be closed. */
+export const monthEnded = (s: PlanState, today: string) => monthKey(today) > s.open
 
 // ── Checks the tests and the save path rely on ───────────────────────────────
 

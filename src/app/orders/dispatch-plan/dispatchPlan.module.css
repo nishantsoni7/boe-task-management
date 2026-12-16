@@ -112,6 +112,12 @@
 .paper td, .paper th { padding: 6px 8px; border-bottom: 1px solid #E4DED7; vertical-align: top; text-align: left; }
 .phOnly { display: none; }
 
+/* Track (piece 2) */
+.trackLane { min-height: 420px; }
+.tbar { flex: 0 0 110px; height: 6px; border-radius: 3px; background: #ECE7E0; overflow: hidden; }
+.tbar > span { display: block; height: 100%; background: #276247; border-radius: 3px; }
+.main .c > .pct { flex: 0 0 40px; font-size: 13px; color: #686D6C; }
+
 @media (max-width: 1320px) {
   .lanes { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 10px; }
 }
@@ -136,6 +142,7 @@
   .p { grid-template-columns: minmax(0, 1fr) 62px 62px; padding: 8px 14px; }
   .p .pv { display: none; }
   .q { width: 62px; }
+  .tbar { flex-basis: 56px; }
 }
 
 @media print {

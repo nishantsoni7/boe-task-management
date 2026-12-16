@@ -348,6 +348,10 @@ Modules launcher (`src/app/modules/page.tsx`):
      - Dispatch plan changed (2026-12-16, `dispatch_plan_changed`, OPTIONAL and on by default, migration 20271027000000): for holders of
        `orders.view_dispatch_plan` (not admins through the role), ONE card while the plan was shared or a shared month changed
        since they last opened /orders/dispatch-plan (`dispatch_plan_for_you`; opening the page is `dispatch_plan_read`, which clears it).
+     - Close the month and Upload the pending sheet (2026-12-16, Dispatch plan piece 2, `dispatch_plan_close_month` /
+       `dispatch_plan_sheet_old`, OPTIONAL and on by default, migration 20271028000000): the same `dispatch_plan_for_you` read. Planners
+       (plan_dispatch or admin) get one card once the open month has ended (IST) until it is closed on Track; view_dispatch_plan grant
+       holders get one while the newest sheet is more than 7 days old.
      - Rates to review (Price Brain v2 phase 4, 2026-11-24, `pricing_rates_due`, OPTIONAL by default): for people who teach
        prices (admin, or Pricing view + create), ONE card while a steel rate is 30+ days old, a wood rate 90+, or a rate is
        missing (`src/lib/pricing/rateReview.ts`); Review rates opens `/pricing/woods`, where Still right marks one reviewed.
