@@ -857,7 +857,7 @@ Read first, in this order:
 - **No Upload PI.** The Orders dashboard header (`NEW_ORDER_ACTION` and `UPLOAD_PI_PATH` removed from `orderDashboard.ts`) and the PI Drafts header no longer offer an upload; the empty PI Drafts list offers "Open the Lead Board" (`LEAD_BOARD_PATH = /sales/board`, `submissionWorkflow.ts`). `/orders/import` opened without a Change PI target now shows "New PIs start from Lead Management" with "Open the Lead Board" and "Go to PI Drafts" (`access = from_leads`). **Change PI on an existing PI (`changePiHref`) is unchanged**, and so is the server path that Convert and Make PI use (`processDraftFor`).
 - Tests: 2 new in `adminDashboard.test.tsx`; the tests that pinned the Upload PI buttons now pin their absence (`importAccess`, `draftsAccess`, `phoneOrders.render`, `salespersonDashboard`, `uiEnforcement`, `piFormatEntryPoints`); `finalApprovalScope` strips the two from-leads pieces before comparing the import screen with its pinned base.
 
-## Dispatch plan, piece 1 (2026-12-16, owner; mockup version 4 approved; branch `feat/dispatch-plan`; migration `20271027000000_dispatch_plan.sql`, NOT applied)
+## Dispatch plan, piece 1 (2026-12-16, owner; mockup version 4 approved; branch `feat/dispatch-plan`; migration `20271027000000_dispatch_plan.sql` APPLIED to production 16 Dec 2026 11:49 IST after a verified backup and a rolled-back rehearsal on live, 9 of 9 checks)
 
 Owner: plan each month's dispatch priority after the talks with Sales, a ₹ target per month, whole or part orders, from Operations' weekly "Pending project" sheet, a buffer that belongs to the next month, and nothing promised forgotten.
 
