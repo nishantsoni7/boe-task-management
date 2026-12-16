@@ -7,14 +7,15 @@
 // only loads it; choosing another Excel saves that one. PiSheetCard is the drawing alone, so a test needs no fetch.
 
 import { useEffect, useState } from 'react'
-import { formatINR } from '@/lib/currency'
 import { PhoneTableCards } from '@/components/ui/PhoneTableCards'
-import type { PiSheetLine, PiSheetReply, PiSheetView } from '@/lib/orders/clickupPiSheet'
+import { sheetMoney, type PiSheetLine, type PiSheetReply, type PiSheetView } from '@/lib/orders/clickupPiSheet'
 import { whenIst, type DraftOrder } from '@/lib/orders/clickupDrafts'
 import { callDrafts } from './callDrafts'
 import styles from './clickupDrafts.module.css'
 
-const money = (n: number | null) => (n === null ? '—' : formatINR(n))
+const CURRENCY_WORDS = { USD: 'US dollars', EUR: 'euros', AED: 'UAE dirhams' } as const
+
+const money = (n: number | null, currency?: PiSheetView['currency']) => (n === null ? '—' : sheetMoney(n, currency))
 
 type Column = { key: 'code' | 'image' | 'product' | 'qty' | 'size' | 'material' | 'notes' | 'rate' | 'total'; label: string; width: number; num?: boolean }
 
@@ -45,7 +46,7 @@ function columnsFor(isQuotation: boolean, withNotes: boolean): Column[] {
   ]
 }
 
-function Cell({ col, line }: { col: Column['key']; line: PiSheetLine }) {
+function Cell({ col, line, currency }: { col: Column['key']; line: PiSheetLine; currency?: PiSheetView['currency'] }) {
   switch (col) {
     case 'code': return <span className={styles.prodCode}>{line.code ?? '—'}</span>
     case 'image':
@@ -56,8 +57,8 @@ function Cell({ col, line }: { col: Column['key']; line: PiSheetLine }) {
     case 'size': return <>{line.size ?? '—'}</>
     case 'material': return <>{line.material ?? '—'}</>
     case 'notes': return <>{line.customization ?? '—'}</>
-    case 'rate': return <>{money(line.rate)}</>
-    case 'total': return <>{money(line.total)}</>
+    case 'rate': return <>{money(line.rate, currency)}</>
+    case 'total': return <>{money(line.total, currency)}</>
   }
 }
 
@@ -99,6 +100,9 @@ export function PiSheetCard({ reply, onPick, saving = false }: { reply: PiSheetR
           {isQuotation && (
             <p className="opp-note">This is the quotation sheet, not a PI. The totals are as printed on the sheet.</p>
           )}
+          {sheet.currency && (
+            <p className="opp-note">Prices on this sheet are in {CURRENCY_WORDS[sheet.currency]}, not rupees.</p>
+          )}
           {sheet.problems.length > 0 && (
             <div className="opp-warn" role="alert">
               Check the Excel: it could not be read fully.
@@ -120,7 +124,7 @@ export function PiSheetCard({ reply, onPick, saving = false }: { reply: PiSheetR
                     <tr key={l.row}>
                       {columns.map(c => (
                         <td key={c.key} className={[c.num ? 'fin-num' : '', c.num ? '' : styles.wrap].filter(Boolean).join(' ') || undefined}>
-                          <Cell col={c.key} line={l} />
+                          <Cell col={c.key} line={l} currency={sheet.currency} />
                         </td>
                       ))}
                     </tr>

@@ -13,6 +13,7 @@
 // why and the download stays.
 
 import { formatINR } from '@/lib/currency'
+import { lineSum, type PriceTable } from '@/lib/pi/priceTableSheet'
 import type { QuotationSheet } from '@/lib/pi/quotationSheet'
 import type { PiAmountOrText, PiParseResult } from '@/lib/pi/types'
 import { dayIst, type DraftFile } from './clickupDrafts'
@@ -63,6 +64,14 @@ export type PiSheetView = {
   /** Plain words about what could not be read; empty when the sheet is sound. */
   problems: string[]
   missingPictures: number
+  /** Set when the sheet's prices are not rupees. */
+  currency?: 'USD' | 'EUR' | 'AED'
+}
+
+/** A price in the sheet's own currency. */
+export function sheetMoney(n: number, currency?: PiSheetView['currency']): string {
+  if (!currency) return n < 0 ? `-${formatINR(-n)}` : formatINR(n)
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 2 }).format(n)
 }
 
 /** What the pi-sheet route answers: how far the order got, its Excel files (newest first) and the saved list. */
@@ -148,8 +157,6 @@ export function piSheetViewOf(parsed: Extract<PiParseResult, { ok: true }>, pict
   }
 }
 
-const rupees = (n: number) => (n < 0 ? `-${formatINR(-n)}` : formatINR(n))
-
 /** The same card for a quotation's Excel. The totals are the sheet's own, as printed; nothing is recomputed. */
 export function piSheetViewOfQuotation(q: QuotationSheet, pictures: ReadonlyMap<number, string>): PiSheetView {
   const lines: PiSheetLine[] = q.lines.map(l => ({
@@ -165,11 +172,48 @@ export function piSheetViewOfQuotation(q: QuotationSheet, pictures: ReadonlyMap<
     billTo: { name: q.client, phone: null, address: null },
     shipTo: { name: null, phone: null, address: null },
     lines,
-    totals: q.totals.map(t => ({ label: t.label, value: rupees(t.amount) })),
+    totals: q.totals.map(t => ({ label: t.label, value: sheetMoney(t.amount) })),
     footnotes: q.footnotes,
     problems: q.problems,
     missingPictures: lines.filter(l => l.picture === null).length,
   }
+}
+
+/** The same card for any other price table; its totals are as printed, in its own currency. */
+export function piSheetViewOfTable(t: PriceTable, pictures: ReadonlyMap<number, string>): PiSheetView {
+  const currency = t.currency === 'INR' ? undefined : t.currency
+  const nobody = { name: null, phone: null, address: null }
+  const lines: PiSheetLine[] = t.lines.map(l => ({
+    row: l.row, code: l.code, name: l.name, quantity: l.quantity, size: l.size, material: l.material,
+    rate: l.rate, total: l.total, customization: l.notes, picture: pictures.get(l.row) ?? null,
+  }))
+  return {
+    kind: 'pi',
+    title: null,
+    piNo: null,
+    date: null,
+    salesperson: null,
+    billTo: nobody,
+    shipTo: nobody,
+    lines,
+    totals: t.totals.map(x => ({ label: x.label, value: sheetMoney(x.amount, currency) })),
+    footnotes: [],
+    problems: t.problems.length > 6 ? [...t.problems.slice(0, 6), `…and ${t.problems.length - 6} more.`] : t.problems,
+    missingPictures: lines.filter(l => l.picture === null).length,
+    ...(currency ? { currency } : {}),
+  }
+}
+
+/**
+ * A rupee table gives the order its value only when a total it prints agrees with its lines (less discount). Otherwise,
+ * and for a sheet not in rupees, there is none and the list keeps ClickUp's figure.
+ */
+export function tableSubtotal(t: PriceTable): { subtotal: number | null; grandTotal: number | null } {
+  const amount = (kind: PriceTable['totals'][number]['kind']) => t.totals.find(x => x.kind === kind)?.amount
+  const lines = lineSum(t.lines)
+  const value = lines - Math.abs(amount('discount') ?? 0)
+  const agrees = [amount('subtotal'), amount('total')].some(p => p !== undefined && [lines, value].some(n => Math.abs(p - n) <= 1))
+  return t.currency === 'INR' && agrees ? { subtotal: value, grandTotal: amount('grand') ?? null } : { subtotal: null, grandTotal: null }
 }
 
 /** A quotation's own Subtotal less its Discount (the Value of an order is products minus discount), and its grand total. */
