@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isUuid } from '@/lib/orders/submissionPayload'
 import { fail, isMissing, NOT_SET_UP, requireDraftsAdmin } from '../guard'
 
-// GET /api/orders/clickup-drafts/{id} → { order }  one draft order, everything
+// GET /api/orders/clickup-drafts/{id} → { order }  one draft order, everything, with its BDPI (payments and dispatch)
 // Administrator only (guard.ts).
 
 export const runtime = 'nodejs'
@@ -21,5 +21,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     return fail(500, 'DB_ERROR', 'The order could not be read. Please try again.')
   }
   if (!data) return fail(404, 'NOT_FOUND', 'This draft order does not exist.')
-  return NextResponse.json({ order: data }, { headers: { 'Cache-Control': 'private, no-store' } })
+  // BDPI and Finance keep an old order number trimmed and in capitals; a draft's is digits only (parseSaveOrder).
+  const bdpi = data.order_no
+    ? await gate.service.from('bdpi_records').select('id, bdpi_no').eq('old_order_no', data.order_no).maybeSingle()
+    : null
+  // Not fatal: the order still opens, and a second BDPI for the same number is refused by the database.
+  if (bdpi?.error) console.error('[clickup-drafts] BDPI lookup failed', { code: bdpi.error.code })
+  return NextResponse.json({ order: { ...data, bdpi: bdpi?.data ?? null } }, { headers: { 'Cache-Control': 'private, no-store' } })
 }

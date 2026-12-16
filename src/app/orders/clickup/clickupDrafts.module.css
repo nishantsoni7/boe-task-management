@@ -49,6 +49,8 @@
   background: var(--boe-surface-quiet); border: 1px solid var(--boe-border); border-radius: 6px; padding: 2px 8px;
 }
 .orderPills { display: flex; flex-wrap: wrap; gap: 6px; }
+.statusControl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.planHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
 .strip { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .stat { background: var(--boe-surface); border: 1px solid var(--boe-border); border-radius: 12px; padding: 12px 14px; min-width: 0; }
 .stat dt { font-size: 12px; color: var(--boe-text-muted); }

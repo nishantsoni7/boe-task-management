@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  clientNameOf, draftFilePath, draftWorkbook, findBackupFolder, formatBytes, inr, isClickupId, isFileId, istToIso, orderedFields, parseSaveOrder, statusLabel,
+  clientNameOf, draftFilePath, draftWorkbook, findBackupFolder, formatBytes, inr, isClickupId, isFileId, istToIso, orderedFields, parseSaveOrder, statusLabel, statusSetHere,
   type BackupDir, type DraftOrder,
 } from './clickupDrafts'
 
@@ -225,7 +225,27 @@ describe('only an Administrator reaches the data', () => {
     'src/app/api/orders/clickup-drafts/[id]/files/[fileId]/route.ts',
     'src/app/api/orders/clickup-drafts/import/route.ts',
     'src/app/api/orders/clickup-drafts/[id]/pi-sheet/route.ts',
+    'src/app/api/orders/clickup-drafts/[id]/status/route.ts',
+    'src/app/api/orders/clickup-drafts/[id]/payment-plan/route.ts',
   ]
+
+  test('a status changed here is written only over the status the person saw, and a later import keeps it', () => {
+    const status = read('src/app/api/orders/clickup-drafts/[id]/status/route.ts')
+    assert.ok(status.includes(".eq('id', id).eq('status', body.from)"))
+    const src = read('src/app/api/orders/clickup-drafts/import/route.ts')
+    assert.ok(src.includes('.upsert({ ...row, ...kept,'), 'what was set here wins over the ClickUp row')
+    assert.equal(statusSetHere([{ status: 'running orders', since: null }]), false)
+    assert.equal(statusSetHere(null), false)
+    assert.equal(statusSetHere([{ status: 'running orders', since: null }, { status: 'hold', since: null, by: 'Admin One' }]), true)
+    const faked = parseSaveOrder({ clickup_id: 'abc', name: '600 X', status_history: [{ status: 'hold', since: '2026-10-01 10:00:00', by: 'Nobody' }] })
+    assert.ok(faked.ok && !statusSetHere(faked.row.status_history), 'an import can never mark a status as set here')
+  })
+
+  test('payments are created as the person, from a saved sheet only', () => {
+    const src = read('src/app/api/orders/clickup-drafts/[id]/payment-plan/route.ts')
+    assert.ok(src.includes('createBdpi(await createClient(),'))
+    assert.ok(src.indexOf("state !== 'saved'") < src.indexOf('.download('))
+  })
 
   test('every route asks for the Administrator before it reads or writes anything', () => {
     for (const path of ROUTES) {

@@ -2,7 +2,8 @@
 // a row saying where the order stands (the page title above names the order and the client); one strip of the figures people ask for (value,
 // dates, who, how many files and comments); the PI sheet / quotation as the main block when there is one; then
 // two columns: the order's and the client's ClickUp fields, the description, checklists and comments beside the
-// files and the status history. Read-only. Its own file so a test can draw it without the layout, the router or a fetch.
+// files and the status history. It only draws: what a person can do comes in as `status` and `payments`
+// (OrderActions.tsx). Its own file so a test can draw it without the layout, the router or a fetch.
 
 import type { ReactNode } from 'react'
 import {
@@ -23,8 +24,8 @@ function FieldValue({ name, value }: { name: string; value: string }) {
   return chip ? <span className={`fin-pill fin-pill--${chip.tone}`}>{chip.label}</span> : <>{value}</>
 }
 
-/** `piSheet` is the PI sheet list, drawn right under the figures (the page passes it; a test leaves it out). */
-export function OrderView({ order, piSheet }: { order: DraftOrder; piSheet?: ReactNode }) {
+/** The page passes the parts that fetch or save: the PI sheet list, the status box, payments and dispatch. */
+export function OrderView({ order, piSheet, status, payments }: { order: DraftOrder; piSheet?: ReactNode; status?: ReactNode; payments?: ReactNode }) {
   const groups = groupedFields(order.fields)
   const value = draftValue(order)
   return (
@@ -35,6 +36,7 @@ export function OrderView({ order, piSheet }: { order: DraftOrder; piSheet?: Rea
           <span className={`fin-pill fin-pill--${statusTone(order.status)}`}>{statusLabel(order.status)}</span>
           <span className="fin-pill fin-pill--neutral">Draft, copied from ClickUp</span>
         </div>
+        {status}
       </header>
       <p className={styles.meta}>
         Started in ClickUp {whenIst(order.created_in_clickup)}{order.created_by_name ? ` by ${order.created_by_name}` : ''}
@@ -57,6 +59,8 @@ export function OrderView({ order, piSheet }: { order: DraftOrder; piSheet?: Rea
       )}
 
       {piSheet}
+
+      {payments}
 
       <div className={styles.cols}>
         <div className={styles.col}>
@@ -135,7 +139,7 @@ export function OrderView({ order, piSheet }: { order: DraftOrder; piSheet?: Rea
             <section className={styles.card} aria-label="Status history">
               <h3 className={styles.cardTitle}>Status history</h3>
               <ul className={styles.checklist}>
-                {order.status_history.map((h, i) => <li key={i}>{statusLabel(h.status)} since {whenIst(h.since)}</li>)}
+                {order.status_history.map((h, i) => <li key={i}>{statusLabel(h.status)} since {whenIst(h.since)}{h.by ? `, changed by ${h.by}` : ''}</li>)}
               </ul>
             </section>
           )}

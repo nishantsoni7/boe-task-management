@@ -2,7 +2,7 @@
 
 // DRAFT ORDERS (CLICKUP) — owner, 2026-11-13. ClickUp's "Running Orders" list is
 // being copied into BOE One before the subscription ends: kept here as DRAFTS,
-// apart from Confirmed Orders, payments and dispatch, so they can be tested and
+// apart from Confirmed Orders, so they can be tested and
 // read. Administrators only; the routes ask for the role again.
 //
 // The list itself is drawn by ./DraftsList (the Finance list design, redesigned
@@ -60,8 +60,8 @@ function ClickupDraftsList() {
       phoneSubtitle={rows ? `${rows.length} orders copied from ClickUp` : undefined}>
       <div className="opp-page">
         <p className="opp-sub">
-          Orders copied from ClickUp, with the products of their PI, client details, comments and files. They are drafts: nothing here is a
-          Confirmed Order, a payment or a dispatch.
+          Orders copied from ClickUp, with the products of their PI, client details, comments and files. They are not
+          Confirmed Orders. Open an order to change its status or run its payments and dispatch.
         </p>
 
         {problem && <p className="opp-warn" role="alert">{problem}</p>}

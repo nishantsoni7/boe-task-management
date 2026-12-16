@@ -172,8 +172,10 @@ test('the routes ask the database as the person before the service role touches 
   assert.ok(upload.indexOf("rpc('module_entry_open'") < upload.indexOf('adminClient()'))
   assert.match(upload, /p_action_key: 'edit_payment_plan'/)
   // ...and nothing is stored under bdpi/<id>/ until the database has created the BDPI.
-  assert.ok(upload.indexOf("rpc('create_bdpi'") < upload.indexOf('bdpiWorkbookPath(id)'))
-  assert.ok(upload.indexOf("rpc('create_bdpi'") < upload.indexOf('bdpiPicturePath('))
+  const store = read('src/lib/orders/bdpiStore.ts')
+  assert.ok(upload.includes('createBdpi(authClient, storage'), 'created as the person')
+  assert.ok(store.indexOf("rpc('create_bdpi'") < store.indexOf('bdpiWorkbookPath(id)'))
+  assert.ok(store.indexOf("rpc('create_bdpi'") < store.indexOf('bdpiPicturePath(id'))
   const pics = read('src/app/api/orders/bdpi/[id]/pictures/route.ts')
   assert.ok(pics.indexOf("rpc('bdpi_payment_plan_read'") < pics.indexOf('adminClient()'))
   const del = read('src/app/api/orders/bdpi/[id]/delete/route.ts')

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import '@/lib/testing/cssModuleStub'
 import { OrderView } from './OrderView'
+import { PaymentSection, StatusControl } from './OrderActions'
 import type { DraftOrder } from '@/lib/orders/clickupDrafts'
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
@@ -45,6 +46,40 @@ const order = (patch: Partial<DraftOrder> = {}): DraftOrder => ({
   comment_count: 2,
   imported_at: '2026-11-14T05:00:00.000Z',
   ...patch,
+})
+
+describe('what can be done on a draft order', () => {
+  const none = () => undefined
+  const pay = (patch: Partial<DraftOrder>) => renderToStaticMarkup(<PaymentSection order={order(patch)} onStarted={none} />)
+  const saved = { state: 'saved', subtotal: 1, line_count: 1 } as const
+
+  test('the five statuses are offered, the present one chosen, and nothing can be saved until another is picked', () => {
+    const html = renderToStaticMarkup(<StatusControl order={order()} onChanged={none} />)
+    assert.equal((html.match(/<option/g) ?? []).length, 5)
+    assert.ok(html.includes('value="running orders" selected'))
+    assert.equal(html.includes('Save status'), false)
+  })
+
+  test('an open order with saved products can start payments and dispatch; one still being read waits', () => {
+    assert.ok(text(pay({ sheet: saved, bdpi: null })).includes('Start payments and dispatch'))
+    const waiting = text(pay({ sheet: null, bdpi: null }))
+    assert.ok(waiting.includes('once the products are saved') && !waiting.includes('Start payments and dispatch'))
+  })
+
+  test('an order whose Excel cannot be read says what to do, with its number', () => {
+    const t = text(pay({ sheet: { state: 'not_read', subtotal: null, line_count: 0 }, bdpi: null }))
+    assert.ok(t.includes('Correct the PI and upload it') && t.includes('order number 535'))
+    assert.equal(t.includes('Start payments and dispatch'), false)
+  })
+
+  test('a dispatched or cancelled order that never had a plan shows nothing', () => {
+    for (const status of ['dispatched', 'cancelled']) assert.equal(pay({ status, sheet: saved, bdpi: null }), '')
+  })
+
+  test('the history says who changed a status here', () => {
+    const t = text(renderToStaticMarkup(<OrderView order={order({ status_history: [{ status: 'hold', since: '2026-12-16T05:00:00.000Z', by: 'Admin One' }] })} />))
+    assert.ok(t.includes('On hold since') && t.includes('changed by Admin One'))
+  })
 })
 
 describe('a draft order page', () => {

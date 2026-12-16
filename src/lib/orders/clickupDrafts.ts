@@ -77,7 +77,8 @@ export type DraftOrder = {
   fields: Record<string, string>
   checklists: { name: string; items: { name: string; resolved: boolean }[] }[]
   subtasks: { id: string; name: string; status: string }[]
-  status_history: { status: string; since: string | null }[] | null
+  /** `by` = changed in BOE One by that person; ClickUp's own entries have none. */
+  status_history: { status: string; since: string | null; by?: string }[] | null
   comments: DraftComment[]
   files: DraftFile[]
   file_count: number
@@ -85,12 +86,14 @@ export type DraftOrder = {
   imported_at: string
   /** What was saved from the order's Excel (20271026000000); null until the job has been to it. */
   sheet?: DraftSheetSummary | null
+  /** Its payments and dispatch: the BDPI under the same order number (the order page only). */
+  bdpi?: { id: string; bdpi_no: string } | null
 }
 
 export type DraftSheetSummary = { state: 'waiting' | 'saved' | 'not_read' | 'no_excel'; subtotal: number | null; line_count: number }
 
 /** The row a save writes (everything but id, the generated counts and the import stamp). */
-export type DraftInsert = Omit<DraftOrder, 'id' | 'file_count' | 'comment_count' | 'imported_at' | 'sheet'>
+export type DraftInsert = Omit<DraftOrder, 'id' | 'file_count' | 'comment_count' | 'imported_at' | 'sheet' | 'bdpi'>
 
 // ── Ids, paths, times ──
 
@@ -239,6 +242,12 @@ export const DRAFT_STATUS_TABS = [
   { key: 'cancelled', label: 'Cancelled' },
   { key: 'dispatched', label: 'Dispatched' },
 ] as const
+
+/** Still to be made or sent. */
+export const isOpenDraft = (status: string) => status !== 'dispatched' && status !== 'cancelled'
+
+/** The status was changed in BOE One, so a later ClickUp import must leave it alone. */
+export const statusSetHere = (history: DraftOrder['status_history']) => (history ?? []).some(h => Boolean(h.by))
 
 export function statusLabel(status: string): string {
   const known = DRAFT_STATUS_TABS.find(t => t.key === status)
