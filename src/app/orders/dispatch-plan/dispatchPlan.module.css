@@ -117,6 +117,12 @@
 .tbar { flex: 0 0 110px; height: 6px; border-radius: 3px; background: #ECE7E0; overflow: hidden; }
 .tbar > span { display: block; height: 100%; background: #276247; border-radius: 3px; }
 .main .c > .pct { flex: 0 0 40px; font-size: 13px; color: #686D6C; }
+/* Upload: one file, dropped, pasted or chosen */
+.dropZone { border: 2px dashed #CFC8BF; border-radius: 12px; padding: 22px 16px; min-height: 128px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; background: #FBFAF8; cursor: pointer; }
+.dropZone:hover { border-color: #686D6C; }
+.dropZone:focus-visible { outline: 2px solid #B9472E; outline-offset: 2px; }
+.dropOn { border-color: #335A86; background: #EDF3FA; }
+.fileRow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
 
 @media (max-width: 1320px) {
   .lanes { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 10px; }
