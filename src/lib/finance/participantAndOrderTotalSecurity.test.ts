@@ -1549,7 +1549,7 @@ describe('the applied migrations are frozen', () => {
       // Quotations: the discount as a ₹ amount (one column; quotation_save, quotation_value_before_gst, quotation_price_fingerprint,
       // quotation_price_check and quotation_client_doc restated). APPLIED 15 Dec 2026 16:04 IST after a verified backup.
       '20271022000000_quotation_discount_amount.sql',
-      // Inventory: Fabric Stock, the stock fabrics copied from the Base44 ERP (two read-only tables: items and the sync log).
+      // Inventory: Fabric Stock, the stock fabrics copied from the Base44 ERP (two read-only tables: items and the sync log). APPLIED 16 Dec 2026 06:23 IST after a verified backup.
       '20271024000000_fabric_stock.sql',
     ])
   })
@@ -2264,7 +2264,7 @@ describe('the applied migrations are frozen', () => {
       // Quotations: the discount as a ₹ amount (one column; quotation_save, quotation_value_before_gst, quotation_price_fingerprint,
       // quotation_price_check and quotation_client_doc restated). APPLIED 15 Dec 2026 16:04 IST after a verified backup.
       '20271022000000_quotation_discount_amount.sql',
-      // Inventory: Fabric Stock, the stock fabrics copied from the Base44 ERP (two read-only tables: items and the sync log).
+      // Inventory: Fabric Stock, the stock fabrics copied from the Base44 ERP (two read-only tables: items and the sync log). APPLIED 16 Dec 2026 06:23 IST after a verified backup.
       '20271024000000_fabric_stock.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
