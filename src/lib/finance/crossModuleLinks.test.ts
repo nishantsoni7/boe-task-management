@@ -317,7 +317,7 @@ describe('the trail runs both ways between an Order and its PI', () => {
   })
 })
 
-// ══ "Already in the bank" on an Order (20271023000000) ═════════════════════════
+// ══ "Already in the bank" on an Order (20271025000000) ═════════════════════════
 
 describe('who is offered Already in the bank on a Confirmed Order', () => {
   const gate = (over: Partial<Parameters<typeof canFindBankMoneyForOrder>[0]> = {}) =>

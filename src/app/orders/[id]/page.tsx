@@ -1064,7 +1064,7 @@ export default function OrderDetailPage() {
   const [docReview, setDocReview] = useState<PersistedDocumentSubmission | null>(null)
   const [docError, setDocError] = useState<string | null>(null)
 
-  // ── Already in the bank (20271023000000, owner 16 Dec 2026) ──
+  // ── Already in the bank (20271025000000, owner 16 Dec 2026) ──
   // Who is on the source PI decides who is offered the button; the RPC re-checks.
   const [findingBankMoney, setFindingBankMoney] = useState(false)
   // Kept with the PI it was read for, so another Order's people never count here.

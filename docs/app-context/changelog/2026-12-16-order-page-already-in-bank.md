@@ -2,7 +2,7 @@
 
 Owner, after trying "Already in the bank" on a PI (PR #1271): "add it to the Order page payment form too". The Order page's Add payment is Finance's own split form (Finance allocators only), so the search gets its own button there, for the same people as on the PI.
 
-Migration `20271023000000_order_find_bank_money.sql` (NOT YET APPLIED; apply before the merge).
+Migration `20271025000000_order_find_bank_money.sql` (NOT YET APPLIED; apply before the merge).
 
 - **Already in the bank on an Order.** A new button beside Add payment in the Order's Payment section opens the same search (both kinds, last 12 months, up to 20 rows, payer text and UTR). "Put on this Order".
 - **Who.** The creator, submitter or assignee of the Order's source PI, and Finance allocators. An Order with no source PI: Finance allocators only. Not under View As, not on a cancelled Order.

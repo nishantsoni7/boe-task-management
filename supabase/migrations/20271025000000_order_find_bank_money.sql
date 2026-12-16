@@ -1,5 +1,5 @@
 -- ═════════════════════════════════════════════════════════════════════════════
--- 20271023000000 — Order page: find the client's money already in the bank
+-- 20271025000000 — Order page: find the client's money already in the bank
 -- ═════════════════════════════════════════════════════════════════════════════
 --
 -- WHY (owner, 16 Dec 2026). "Already in the bank" (20271021000000) works on a
@@ -471,7 +471,7 @@ end;
 $fn$;
 
 comment on function public.find_order_bank_money(uuid, text) is
-  'Order page, "Already in the bank": the search of find_bank_money on a Confirmed Order. The PI payment door with the Order''s source PI. 20271023000000.';
+  'Order page, "Already in the bank": the search of find_bank_money on a Confirmed Order. The PI payment door with the Order''s source PI. 20271025000000.';
 
 revoke all on function public.find_order_bank_money(uuid, text) from public, anon;
 grant execute on function public.find_order_bank_money(uuid, text) to authenticated;
@@ -579,7 +579,7 @@ end;
 $fn$;
 
 comment on function public.claim_order_bank_money(uuid, uuid, uuid) is
-  'Order page, "Already in the bank": puts one HDFC credit (recorded as a payment on the Order and linked) or one wholly unused Not identified payment (allocated; a verified one goes back to pending_approval) on the Order. Always waits for Finance. 20271023000000.';
+  'Order page, "Already in the bank": puts one HDFC credit (recorded as a payment on the Order and linked) or one wholly unused Not identified payment (allocated; a verified one goes back to pending_approval) on the Order. Always waits for Finance. 20271025000000.';
 
 revoke all on function public.claim_order_bank_money(uuid, uuid, uuid) from public, anon;
 grant execute on function public.claim_order_bank_money(uuid, uuid, uuid) to authenticated;

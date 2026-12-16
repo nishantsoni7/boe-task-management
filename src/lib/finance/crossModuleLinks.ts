@@ -121,7 +121,7 @@ export function canRecordPaymentAgainstOrder(input: {
 }
 
 /**
- * "Already in the bank" on an Order (20271023000000): Finance allocators, and
+ * "Already in the bank" on an Order (20271025000000): Finance allocators, and
  * the people on the Order's source PI (its creator, submitter or assignee). Drawn,
  * not enforced: claim_order_bank_money re-checks under a lock.
  */

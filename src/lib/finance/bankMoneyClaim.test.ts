@@ -167,8 +167,8 @@ describe('On a Confirmed Order (owner, 16 Dec 2026)', () => {
   })
 })
 
-describe('20271023000000 — the Order doors', () => {
-  const order = lf('supabase/migrations/20271023000000_order_find_bank_money.sql')
+describe('20271025000000 — the Order doors', () => {
+  const order = lf('supabase/migrations/20271025000000_order_find_bank_money.sql')
   const body = (name: string) => {
     const i = order.indexOf(`create or replace function public.${name}(`)
     assert.ok(i >= 0, name)

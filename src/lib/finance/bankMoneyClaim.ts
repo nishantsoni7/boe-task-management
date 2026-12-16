@@ -9,7 +9,7 @@
 //
 // Both calls are database doors (20271021000000): find_bank_money (at most 20
 // rows, needs a name, an amount or a UTR) and claim_bank_money. On a Confirmed
-// Order (owner, 16 Dec 2026; 20271023000000): find_order_bank_money and
+// Order (owner, 16 Dec 2026; 20271025000000): find_order_bank_money and
 // claim_order_bank_money, the same search and checks. This file
 // decides nothing; it formats, and it turns every refusal into a fixed sentence
 // so no database text reaches the screen.

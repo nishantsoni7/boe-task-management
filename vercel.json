@@ -48,6 +48,10 @@
     {
       "path": "/api/customer-reviews/reminders",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/inventory/fabric-stock/sync",
+      "schedule": "30 20 * * *"
     }
   ]
 }
