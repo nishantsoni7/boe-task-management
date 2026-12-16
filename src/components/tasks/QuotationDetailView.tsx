@@ -7,6 +7,7 @@ import { colors, font } from '@/lib/tokens'
 import { ACCEPTED_ATTACHMENT_TYPES } from '@/lib/attachment-utils'
 import { formatDateTime } from '@/lib/ui'
 import { MultilineText } from '@/components/ui/MultilineText'
+import { ChosenFileThumb, ViewLargeButton } from '@/components/ui/ChosenFilePreview'
 import { TaskAttachmentGallery } from '@/components/tasks/TaskAttachmentGallery'
 import { RequestQuotation } from '@/components/quotations/QuotationLinks'
 import type { GalleryEntry } from '@/lib/tasks/taskGallery'
@@ -362,9 +363,11 @@ export function QuotationDetailView(p: Props) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   {c.attachments.map(a => (
                     <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <ChosenFileThumb file={a.file} size={28} fallback={<span style={{ fontSize: '12px', flexShrink: 0 }}>📎</span>} />
                       <span style={{ fontSize: '12px', color: colors.brand, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        📎 {a.fileName} <span style={{ color: colors.tertiary }}>({(a.size / 1024).toFixed(0)} KB)</span>
+                        {a.fileName} <span style={{ color: colors.tertiary }}>({(a.size / 1024).toFixed(0)} KB)</span>
                       </span>
+                      <ViewLargeButton file={a.file} />
                       <span role="status" title={a.error ?? undefined} style={{
                         fontSize: '12px', fontWeight: 600, flexShrink: 0,
                         color: a.status === 'failed' ? colors.red : a.status === 'uploaded' ? colors.green : colors.secondary,

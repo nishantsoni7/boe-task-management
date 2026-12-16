@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { colors } from '@/lib/tokens'
 import { AssetModal, AssetField, AssetModalActions, AssetModalError } from '@/components/assets/AssetModal'
+import { ChosenFileThumb, ViewLargeButton } from '@/components/ui/ChosenFilePreview'
 import { assetErrorMessage, logAssetFailure, type AssetAction } from '@/lib/assets/errors'
 import {
   ASSET_CONDITION_OPTIONS,
@@ -937,8 +938,10 @@ export function UploadDocumentModal({
         />
       </AssetField>
       {file && (
-        <div style={{ fontSize: '12px', color: colors.muted }}>
-          Selected: {file.name}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: colors.muted }}>
+          <ChosenFileThumb file={file} fallback={null} size={48} />
+          <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>Selected: {file.name}</span>
+          <ViewLargeButton file={file} />
         </div>
       )}
       {error && <AssetModalError message={error} />}

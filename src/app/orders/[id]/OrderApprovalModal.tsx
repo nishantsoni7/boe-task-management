@@ -36,6 +36,7 @@ import {
   type ApprovalStatus,
 } from '@/lib/orders/orderApprovals'
 import { OrderModalShell } from './OrderStatusWorkspace'
+import { ChosenFileThumb, ViewLargeButton } from '@/components/ui/ChosenFilePreview'
 
 export const APPROVAL_MODAL_TITLE = `Update ${FABRIC_FINISH_TITLE}`
 export const APPROVAL_SAVE_LABEL = 'Save'
@@ -171,6 +172,12 @@ export function OrderApprovalModal({ standing, saving, failure, onClose, onConfi
                       setTouched(true)
                     }}
                   />
+                  {files[kind] && (
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
+                      <ChosenFileThumb file={files[kind]} fallback={null} size={48} />
+                      <ViewLargeButton file={files[kind]} />
+                    </span>
+                  )}
                   {/* WHAT THE SYSTEM DOES NOT DO, said where the file is
                       chosen. Nothing here reads the image or establishes that
                       it came from the ERP; it stores what somebody picked and

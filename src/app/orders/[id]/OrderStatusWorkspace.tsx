@@ -20,6 +20,7 @@ import { Check, Download, Eye, FileSpreadsheet, FileText, Image as ImageIcon, La
 import { productPicturesLine, PRODUCT_PICTURES_TITLE, type ProductPicturesState } from '@/lib/orders/productPictures'
 import { colors } from '@/lib/tokens'
 import { MultilineText } from '@/components/ui/MultilineText'
+import { chosenFileViewOpen } from '@/components/ui/ChosenFilePreview'
 import type { PiViewerItem } from '@/lib/pi/previewView'
 import {
   MAIN_PI_APPROVED_LABEL,
@@ -1018,6 +1019,8 @@ function Modal({ title, subtitle, footer, onClose, children, wide = false }: {
   }, [])
 
   const onKeyDown = useCallback((event: React.KeyboardEvent) => {
+    // A chosen file is open large: its own viewer handles Escape and Tab.
+    if (chosenFileViewOpen()) return
     if (event.key === 'Escape') { event.stopPropagation(); onClose(); return }
     if (event.key !== 'Tab') return
     const node = panel.current

@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { ChosenFileThumb, ViewLargeButton } from '@/components/ui/ChosenFilePreview'
 import {
   ORDER_PENDENCY_SELECT, PENDENCIES_EMPTY, PENDENCIES_TITLE, PENDENCY_MAX_LENGTH, PENDENCY_NO_PROOF_NOTE,
   addPendencyDraft, checkPendencyScreenshot, describePendencyError, pendencyEvidencePath, splitPendencies,
@@ -145,6 +146,12 @@ export default function OrderPendencies({ orderId, canManage }: { orderId: strin
                   <label className="order-approval-label" htmlFor={`pend-proof-${p.id}`}>{EVIDENCE_FIELD_LABEL}</label>
                   <input id={`pend-proof-${p.id}`} type="file" accept={EVIDENCE_ACCEPT} disabled={busy}
                     onChange={e => { setProblem(null); setFile(e.target.files?.[0] ?? null) }} />
+                  {file && (
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
+                      <ChosenFileThumb file={file} fallback={null} size={48} />
+                      <ViewLargeButton file={file} />
+                    </span>
+                  )}
                   <p className="order-ff-pend-empty">{EVIDENCE_NOT_VERIFIED_NOTE}</p>
                   <span className="order-ff-pend-actions">
                     <button type="button" className="boe-btn boe-btn-primary order-status-action" disabled={busy || !file}

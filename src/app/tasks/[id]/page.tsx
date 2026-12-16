@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useMemo, useRef } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { AssignmentNotificationNotice } from '@/components/tasks/AssignmentNotificationNotice'
+import { ChosenFileThumb, ViewLargeButton } from '@/components/ui/ChosenFilePreview'
 import { createClient } from '@/lib/supabase/client'
 import type { Task, LogEntry, TaskStatus, TaskAttachment } from '@/lib/types'
 import {
@@ -2870,9 +2871,11 @@ export default function TaskDetailPage() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     {commentAttachments.map(a => (
                       <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <ChosenFileThumb file={a.file} size={28} fallback={<span style={{ fontSize: '12px', flexShrink: 0 }}>📎</span>} />
                         <span style={{ fontSize: '12px', color: colors.brand, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          📎 {a.fileName} <span style={{ color: colors.tertiary }}>({(a.size / 1024).toFixed(0)} KB)</span>
+                          {a.fileName} <span style={{ color: colors.tertiary }}>({(a.size / 1024).toFixed(0)} KB)</span>
                         </span>
+                        <ViewLargeButton file={a.file} />
                         <span
                           role="status"
                           title={a.error ?? undefined}
