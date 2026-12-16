@@ -5,17 +5,18 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { parseBoePiWorkbook } from '@/lib/pi/masterSheetParser'
+import { readPriceTable } from '@/lib/pi/priceTableSheet'
 import { readQuotationWorkbook } from '@/lib/pi/quotationSheet'
 import { OLD_ORDER_MAX_WORKBOOK_BYTES } from '@/lib/pi/workbookReader'
 import { CLICKUP_DRAFT_BUCKET, draftFilePath, type DraftFile } from './clickupDrafts'
 import {
-  piSheetCandidates, piSheetReason, piSheetViewOf, piSheetViewOfQuotation, quotationSubtotal,
+  piSheetCandidates, piSheetReason, piSheetViewOf, piSheetViewOfQuotation, piSheetViewOfTable, quotationSubtotal, tableSubtotal,
   type PiSheetLine, type PiSheetReply, type PiSheetView,
 } from './clickupPiSheet'
 import { thumbnailJpeg } from './clickupPiThumbnails'
 
 /** Raise this when the readers learn a new layout: the job then reads every order again (a picked Excel stays picked). */
-export const CLICKUP_READER_VERSION = 1
+export const CLICKUP_READER_VERSION = 2
 
 const UPLOADS_AT_ONCE = 6
 const URL_TTL_SECONDS = 3600
@@ -46,11 +47,20 @@ export async function readDraftWorkbook(bytes: Uint8Array): Promise<{ ok: true; 
   }
 }
 
+/** Any other price table (older, export or status sheet), or null. */
+export async function readDraftTable(bytes: Uint8Array): Promise<(ReadSheet & { printsTotals: boolean }) | null> {
+  const table = await readPriceTable(bytes).catch(() => null)
+  if (!table) return null
+  const images = new Map(table.lines.flatMap(l => (l.image ? [[l.row, l.image.bytes] as const] : [])))
+  return { view: piSheetViewOfTable(table, new Map()), ...tableSubtotal(table), images, printsTotals: table.totals.length > 0 }
+}
+
 export type DraftToRead = { draft_id: string; clickup_id: string; files: DraftFile[]; picked_file_id: string | null; read_key: string | null }
 
 /**
  * Read one order's Excel and save it. `pick` is an Administrator's own choice: that file or nothing, and what is saved
- * stays when it cannot be read. Otherwise the picked Excel if there is one, else the newest that reads.
+ * stays when it cannot be read. Otherwise the picked Excel if there is one, else the newest that reads. A PI or a
+ * quotation in any of them wins over a newer price table in another layout.
  * Throws when storage or the database fails, so the job tries the order again.
  */
 export async function convertDraft(
@@ -64,13 +74,23 @@ export async function convertDraft(
 
   let found: { file: DraftFile; sheet: ReadSheet } | null = null
   let reason = candidates.length === 0 ? 'No Excel file was attached to this order in ClickUp.' : 'This Excel could not be read as a PI.'
+  const opened: { file: DraftFile; bytes: Uint8Array }[] = []
   for (const file of tryOrder) {
     if (file.size > OLD_ORDER_MAX_WORKBOOK_BYTES) { reason = 'This Excel is too large to read here. Download it instead.'; continue }
     const download = await storage.download(draftFilePath(draft.clickup_id, file.id))
     if (download.error || !download.data) throw new Error(`The file ${file.id} could not be downloaded`)
-    const read = await readDraftWorkbook(new Uint8Array(await download.data.arrayBuffer()))
+    const bytes = new Uint8Array(await download.data.arrayBuffer())
+    const read = await readDraftWorkbook(bytes)
     if (read.ok) { found = { file, sheet: read.sheet }; break }
     reason = read.reason
+    opened.push({ file, bytes })
+  }
+  // Among price tables the newest that prints totals wins: a list without them is not the PI (order 103).
+  for (const { file, bytes } of found ? [] : opened) {
+    const sheet = await readDraftTable(bytes)
+    if (!sheet) continue
+    if (sheet.printsTotals) { found = { file, sheet }; break }
+    found ??= { file, sheet }
   }
 
   const state = found ? 'saved' : candidates.length === 0 ? 'no_excel' : 'not_read'

@@ -146,7 +146,7 @@
 - `src/lib/payroll` — 38 source, 40 test
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 20 source, 33 test
-- `src/lib/pi` — 10 source, 7 test
+- `src/lib/pi` — 11 source, 8 test
 - `src/lib/pricing` — 37 source, 32 test
 - `src/lib/push` — 3 source, 1 test
 - `src/lib/queryPersist` — 1 source, 1 test

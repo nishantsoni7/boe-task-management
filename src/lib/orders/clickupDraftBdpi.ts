@@ -10,7 +10,7 @@ import { BDPI_TOLERATED_BLOCKING, bdpiFromQuotation, bdpiFromWorkbook, withoutUn
 type Typed = { oldOrderNo: string | null; clientName: string | null; workbookName: string }
 
 const refuse = (reason: string): BdpiFromWorkbook => ({ ok: false, reason })
-const NOT_A_PI = 'This Excel could not be read as a PI.'
+const NOT_A_PI = 'This Excel is not laid out as a BOE PI, so payments cannot be started from it.'
 
 const MISSING: Record<string, string> = {
   PRODUCT_NAME_MISSING: 'has no product name',
