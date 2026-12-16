@@ -141,13 +141,18 @@ export const INTERNAL_DETAILS_NOTE = 'For BOE only. Never printed on the client 
 /** Every base a percentage may be OF, with the words the form and the reviewer read. */
 export const COMMISSION_PERCENT_OF_LABEL: Record<CommissionPercentOf, string> = {
   total_before_gst: 'Total before GST',
-  grand_total: 'Grand total (incl. GST)',
-  subtotal_after_discount: 'Subtotal (after the deduction)',
+  grand_total: 'Total with GST',
+  // The PI footer's own "Sub Total": products less the discount, before fabric, packing and transport.
+  subtotal_after_discount: 'Sub Total',
   gross_product_amount: 'Gross product amount',
 }
-/** The order the base is offered in: the commonest agreement first. */
+/**
+ * The bases offered, the commonest first (owner, 2026-12-16: Sub Total, Total
+ * before GST, Total with GST). Gross product amount is no longer offered; a PI
+ * that saved it keeps it and still reads it.
+ */
 export const COMMISSION_PERCENT_OF_ORDER: readonly CommissionPercentOf[] = [
-  'total_before_gst', 'grand_total', 'subtotal_after_discount', 'gross_product_amount',
+  'total_before_gst', 'subtotal_after_discount', 'grand_total',
 ]
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/

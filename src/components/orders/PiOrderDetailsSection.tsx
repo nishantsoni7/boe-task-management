@@ -27,7 +27,7 @@ import {
   type OrderDetailsReviewRow,
   type OrderDetailsRow,
 } from '@/lib/orders/salesOrderDetails'
-import { Choice, ChoiceGroup, FormField, FormGrid, RequiredMark, SectionChip, describedBy } from './PiFormParts'
+import { FormField, FormGrid, RequiredMark, SectionChip, describedBy } from './PiFormParts'
 
 /** The id of a field's input, for the readiness checklist to focus. */
 export const orderDetailsInputId = (key: OrderDetailsFieldKey): string =>
@@ -352,12 +352,11 @@ export function PiOrderDetailsSection({
           className="pi-form-body"
           aria-label={`Edit ${ORDER_DETAILS_TITLE.toLowerCase()}`}
         >
-          {/* NOTION PASS (2026-10): EVERY ROW FILLS THE TWELVE COLUMNS.
-              Row 1 — the two dates (3 + 3) and Fabric responsibility (6), so its
-              three options sit on one line. Row 2 — Salesperson, Middleman
-              commission and Billing % (4 each). Row 3 — Payment terms (8, a
-              real textarea width) and Lead source (4). The commission follow-up
-              uses the same 6 / 6 and 4 / 8 tracks, so it lines up under them. */}
+          {/* COMPACT GRID (owner, 2026-12-16): dropdowns, four to a row, no empty
+              space. Row 1 — the two dates, Salesperson and Lead source (3 each).
+              Row 2 — Fabric responsibility and Billing % (3 each), Payment terms (6).
+              Row 3, under a hairline — the commission: the question, and on Yes who
+              receives it, what it is a share of (or a fixed amount), and the figure. */}
           <FormGrid>
             {(['order_confirmation_date', 'due_date'] as const).map(key => {
               const id = orderDetailsInputId(key)
@@ -374,23 +373,7 @@ export function PiOrderDetailsSection({
               )
             })}
 
-            <ChoiceGroup
-              legend={ORDER_DETAILS_FIELD.fabric_responsibility.label}
-              required
-              span={6}
-              describedById="od-fabric-group"
-              help={<>Fabric cost on this PI: {fabricCost === null ? 'not stated' : formatInr(fabricCost)}.</>}
-              error={field('fabric_responsibility')}
-            >
-              {FABRIC_RESPONSIBILITY_OPTIONS.map((option, i) => (
-                <Choice key={option.value} id={i === 0 ? orderDetailsInputId('fabric_responsibility') : undefined}
-                  name="od-fabric" label={option.label} disabled={saving}
-                  checked={form.fabric_responsibility === option.value}
-                  onChange={() => set('fabric_responsibility', option.value)} />
-              ))}
-            </ChoiceGroup>
-
-            <FormField id={orderDetailsInputId('salesperson_id')} label={labelOf('salesperson_id')} span={4}
+            <FormField id={orderDetailsInputId('salesperson_id')} label={labelOf('salesperson_id')} span={3}
               help={salesDetailsAvailable ? undefined : 'Available once the database update for this section is applied.'}>
               <select id={orderDetailsInputId('salesperson_id')} className="pi-form-input" value={form.salesperson_id}
                 disabled={saving || !salesDetailsAvailable}
@@ -404,21 +387,29 @@ export function PiOrderDetailsSection({
               </select>
             </FormField>
 
-            {/* The commission question; its follow-up sits under the row. */}
-            {restricted ? (
-              <span className="pi-form-help pi-span-4">You may not read the middleman commission on this PI, so it is not edited here.</span>
-            ) : (
-              <ChoiceGroup legend={labelOf('middleman_commission')} required span={4} describedById="od-middleman-group">
-                {(['no', 'yes'] as const).map((answer, i) => (
-                  <Choice key={answer} id={i === 0 ? orderDetailsInputId('middleman_commission') : undefined}
-                    name="od-middleman" label={answer === 'yes' ? 'Yes' : 'No'} disabled={saving}
-                    checked={form.middleman_commission === answer}
-                    onChange={() => set('middleman_commission', answer)} />
-                ))}
-              </ChoiceGroup>
-            )}
+            <FormField id={orderDetailsInputId('lead_source')} label={ORDER_DETAILS_FIELD.lead_source.label} required span={3} error={field('lead_source')}>
+              <select id={orderDetailsInputId('lead_source')} className="pi-form-input" value={form.lead_source}
+                disabled={saving || !salesDetailsAvailable}
+                aria-required="true" aria-invalid={field('lead_source') ? true : undefined}
+                aria-describedby={describedBy(orderDetailsInputId('lead_source'), false, Boolean(field('lead_source')))}
+                onChange={e => set('lead_source', e.target.value)}>
+                <option value="">Choose…</option>
+                {LEAD_SOURCE_OPTIONS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </FormField>
 
-            <FormField id={BILLING_ID} label={ORDER_DETAILS_FIELD.billing_percentage.label} span={4} error={billingError}>
+            <FormField id={orderDetailsInputId('fabric_responsibility')} label={ORDER_DETAILS_FIELD.fabric_responsibility.label} required span={3}
+              help={<>Fabric cost on this PI: {fabricCost === null ? 'not stated' : formatInr(fabricCost)}.</>} error={field('fabric_responsibility')}>
+              <select id={orderDetailsInputId('fabric_responsibility')} className="pi-form-input" value={form.fabric_responsibility} disabled={saving}
+                aria-required="true" aria-invalid={field('fabric_responsibility') ? true : undefined}
+                aria-describedby={describedBy(orderDetailsInputId('fabric_responsibility'), true, Boolean(field('fabric_responsibility')))}
+                onChange={e => set('fabric_responsibility', e.target.value as OrderDetailsForm['fabric_responsibility'])}>
+                <option value="">Choose…</option>
+                {FABRIC_RESPONSIBILITY_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </FormField>
+
+            <FormField id={BILLING_ID} label={ORDER_DETAILS_FIELD.billing_percentage.label} span={3} error={billingError}>
               <div className="pi-input-suffix">
                 <input id={BILLING_ID} type="text" inputMode="decimal" className="pi-form-input" placeholder="e.g. 65"
                   value={form.billing_percentage} disabled={saving}
@@ -429,8 +420,8 @@ export function PiOrderDetailsSection({
               </div>
             </FormField>
 
-            <FormField id={orderDetailsInputId('payment_terms')} label={ORDER_DETAILS_FIELD.payment_terms.label} span={8} error={field('payment_terms')}>
-              <textarea id={orderDetailsInputId('payment_terms')} rows={2} className="pi-form-input"
+            <FormField id={orderDetailsInputId('payment_terms')} label={ORDER_DETAILS_FIELD.payment_terms.label} span={6} error={field('payment_terms')}>
+              <textarea id={orderDetailsInputId('payment_terms')} rows={1} className="pi-form-input"
                 maxLength={PAYMENT_TERMS_FIELD_MAX} value={form.payment_terms} disabled={saving}
                 placeholder="e.g. 30% advance, 70% before dispatch"
                 aria-invalid={field('payment_terms') ? true : undefined}
@@ -438,65 +429,74 @@ export function PiOrderDetailsSection({
                 onChange={e => set('payment_terms', e.target.value)} />
             </FormField>
 
-            <FormField id={orderDetailsInputId('lead_source')} label={ORDER_DETAILS_FIELD.lead_source.label} required span={4} error={field('lead_source')}>
-              <select id={orderDetailsInputId('lead_source')} className="pi-form-input" value={form.lead_source}
-                disabled={saving || !salesDetailsAvailable}
-                aria-invalid={field('lead_source') ? true : undefined}
-                aria-describedby={describedBy(orderDetailsInputId('lead_source'), false, Boolean(field('lead_source')))}
-                onChange={e => set('lead_source', e.target.value)}>
-                <option value="">Choose…</option>
-                {LEAD_SOURCE_OPTIONS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
-            </FormField>
-
             {fabricNote && <span className="pi-form-help pi-span-12">{FABRIC_RESPONSIBILITY_KEEPS_FIGURES}</span>}
 
-            {!restricted && form.middleman_commission === 'yes' && (
-              <div className="pi-form-followup pi-span-12">
-                <FormGrid>
-                  <FormField id={orderDetailsInputId('middleman_structure')} label="Who receives it" required span={6} error={field('middleman_recipient')}>
-                    <input id={orderDetailsInputId('middleman_structure')} type="text" maxLength={200} className="pi-form-input"
-                      value={form.middleman_recipient} disabled={saving}
-                      aria-required="true" aria-invalid={field('middleman_recipient') ? true : undefined}
-                      aria-describedby={describedBy(orderDetailsInputId('middleman_structure'), false, Boolean(field('middleman_recipient')))}
-                      onChange={e => set('middleman_recipient', e.target.value)} />
-                  </FormField>
-                  <ChoiceGroup legend="How it is agreed" required span={6} describedById="od-basis-group">
-                    {(['amount', 'percent'] as const).map(basis => (
-                      <Choice key={basis} name="od-basis" label={basis === 'amount' ? 'Agreed amount (₹)' : 'Agreed percentage'}
-                        disabled={saving} checked={form.middleman_commission_basis === basis}
-                        onChange={() => set('middleman_commission_basis', basis)} />
-                    ))}
-                  </ChoiceGroup>
-                  {form.middleman_commission_basis === 'amount' && (
-                    <FormField id="od-commission-amount" label="Amount (₹)" required span={4} error={field('middleman_commission_amount')}>
-                      <input id="od-commission-amount" type="number" inputMode="decimal" min="0.01" step="0.01" className="pi-form-input" data-amount-input
-                        value={form.middleman_commission_amount} disabled={saving}
-                        aria-required="true" aria-invalid={field('middleman_commission_amount') ? true : undefined}
-                        aria-describedby={describedBy('od-commission-amount', false, Boolean(field('middleman_commission_amount')))}
-                        onChange={e => set('middleman_commission_amount', e.target.value)} />
+            {restricted ? (
+              <span className="pi-form-help pi-od-commission">You may not read the middleman commission on this PI, so it is not edited here.</span>
+            ) : (
+              <div className="pi-form-grid pi-od-commission">
+                <FormField id={orderDetailsInputId('middleman_commission')} label={labelOf('middleman_commission')} required span={3}>
+                  <select id={orderDetailsInputId('middleman_commission')} className="pi-form-input" value={form.middleman_commission} disabled={saving}
+                    aria-required="true" onChange={e => set('middleman_commission', e.target.value as OrderDetailsForm['middleman_commission'])}>
+                    <option value="">Choose…</option>
+                    <option value="no">No</option>
+                    <option value="yes">Yes</option>
+                  </select>
+                </FormField>
+                {form.middleman_commission === 'yes' && (
+                  <>
+                    <FormField id={orderDetailsInputId('middleman_structure')} label="Who receives it" required span={3} error={field('middleman_recipient')}>
+                      <input id={orderDetailsInputId('middleman_structure')} type="text" maxLength={200} className="pi-form-input"
+                        placeholder="Name of the person or firm" value={form.middleman_recipient} disabled={saving}
+                        aria-required="true" aria-invalid={field('middleman_recipient') ? true : undefined}
+                        aria-describedby={describedBy(orderDetailsInputId('middleman_structure'), false, Boolean(field('middleman_recipient')))}
+                        onChange={e => set('middleman_recipient', e.target.value)} />
                     </FormField>
-                  )}
-                  {form.middleman_commission_basis === 'percent' && (
-                    <>
-                      <FormField id="od-commission-percent" label="Percentage (%)" required span={4} error={field('middleman_commission_percent')}>
-                        <input id="od-commission-percent" type="number" inputMode="decimal" min="0.001" max="100" step="0.001" className="pi-form-input"
-                          value={form.middleman_commission_percent} disabled={saving}
-                          aria-required="true" aria-invalid={field('middleman_commission_percent') ? true : undefined}
-                          aria-describedby={describedBy('od-commission-percent', false, Boolean(field('middleman_commission_percent')))}
-                          onChange={e => set('middleman_commission_percent', e.target.value)} />
+                    {/* One choice holds the basis and, for a percentage, its base. */}
+                    <FormField id="od-commission-basis" label="Commission is" required span={3}>
+                      <select id="od-commission-basis" className="pi-form-input" aria-required="true" disabled={saving}
+                        value={form.middleman_commission_basis === 'percent'
+                          ? (form.middleman_commission_percent_of ? `percent:${form.middleman_commission_percent_of}` : '')
+                          : form.middleman_commission_basis}
+                        onChange={e => {
+                          const v = e.target.value
+                          setFailure(null)
+                          setForm(current => v.startsWith('percent:')
+                            ? { ...current, middleman_commission_basis: 'percent', middleman_commission_percent_of: v.slice(8) as OrderDetailsForm['middleman_commission_percent_of'] }
+                            : { ...current, middleman_commission_basis: v as OrderDetailsForm['middleman_commission_basis'] })
+                        }}>
+                        <option value="">Choose…</option>
+                        {COMMISSION_PERCENT_OF_ORDER.map(k => <option key={k} value={`percent:${k}`}>% of {COMMISSION_PERCENT_OF_LABEL[k]}</option>)}
+                        {/* A base no longer offered stays readable on a PI that saved it. */}
+                        {form.middleman_commission_percent_of && !COMMISSION_PERCENT_OF_ORDER.includes(form.middleman_commission_percent_of) && (
+                          <option value={`percent:${form.middleman_commission_percent_of}`}>% of {COMMISSION_PERCENT_OF_LABEL[form.middleman_commission_percent_of]}</option>
+                        )}
+                        <option value="amount">A fixed amount (₹)</option>
+                      </select>
+                    </FormField>
+                    {form.middleman_commission_basis === 'amount' && (
+                      <FormField id="od-commission-amount" label="Amount (₹)" required span={3} error={field('middleman_commission_amount')}>
+                        <input id="od-commission-amount" type="number" inputMode="decimal" min="0.01" step="0.01" className="pi-form-input" data-amount-input
+                          value={form.middleman_commission_amount} disabled={saving}
+                          aria-required="true" aria-invalid={field('middleman_commission_amount') ? true : undefined}
+                          aria-describedby={describedBy('od-commission-amount', false, Boolean(field('middleman_commission_amount')))}
+                          onChange={e => set('middleman_commission_amount', e.target.value)} />
                       </FormField>
-                      <FormField id="od-commission-percent-of" label="Percentage of" required span={8}>
-                        <select id="od-commission-percent-of" className="pi-form-input" aria-required="true"
-                          value={form.middleman_commission_percent_of} disabled={saving}
-                          onChange={e => set('middleman_commission_percent_of', e.target.value as OrderDetailsForm['middleman_commission_percent_of'])}>
-                          <option value="">Choose the figure…</option>
-                          {COMMISSION_PERCENT_OF_ORDER.map(k => <option key={k} value={k}>{COMMISSION_PERCENT_OF_LABEL[k]}</option>)}
-                        </select>
+                    )}
+                    {form.middleman_commission_basis === 'percent' && (
+                      <FormField id="od-commission-percent" label="Percentage" required span={3} error={field('middleman_commission_percent')}>
+                        <div className="pi-input-suffix">
+                          <input id="od-commission-percent" type="number" inputMode="decimal" min="0.001" max="100" step="0.001" className="pi-form-input"
+                            value={form.middleman_commission_percent} disabled={saving}
+                            aria-required="true" aria-invalid={field('middleman_commission_percent') ? true : undefined}
+                            aria-describedby={describedBy('od-commission-percent', false, Boolean(field('middleman_commission_percent')))}
+                            onChange={e => set('middleman_commission_percent', e.target.value)} />
+                          <span aria-hidden="true">%</span>
+                        </div>
                       </FormField>
-                    </>
-                  )}
-                </FormGrid>
+                    )}
+                  </>
+                )}
               </div>
             )}
           </FormGrid>

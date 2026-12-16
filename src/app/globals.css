@@ -11498,6 +11498,17 @@ textarea.pi-form-input { height: auto; }
 .pi-form-followup { padding: 4px 0 4px 18px; border-left: 2px solid #E4DED7; }
 .pi-form-footer { border-top-color: #ECE7E0; }
 .pi-section-action--locked { opacity: 0.55; cursor: not-allowed; }
+/* COMPACT INTERNAL ORDER DETAILS (owner, 2026-12-16). In a field's column the
+   suffix box's 120px flex-basis became a 120px HEIGHT and left an empty band
+   under its row; there it is sized by its input. Payment terms is one line
+   tall (drag to grow), and the commission row sits under one hairline. */
+.pi-form-field > .pi-input-suffix { flex: none; }
+.pi-input-suffix > span { height: 38px; }
+.pi-form-body textarea.pi-form-input { min-height: 38px; padding-top: 8px; resize: vertical; }
+.pi-od-commission { padding-top: 16px; border-top: 1px solid #ECE7E0; }
+@container (max-width: 720px) {
+  .pi-form-grid > .pi-form-field:has(> #od-payment_terms) { grid-column: span 12; }
+}
 
 /* The read view of Internal order details: softer rules and one label style. */
 .pi-od-cell { border-left-color: #ECE7E0; }
