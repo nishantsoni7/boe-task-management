@@ -120,6 +120,23 @@ export function canRecordPaymentAgainstOrder(input: {
   return input.orderStatus !== CANCELLED_ORDER_STATUS
 }
 
+/**
+ * "Already in the bank" on an Order (20271023000000): Finance allocators, and
+ * the people on the Order's source PI (its creator, submitter or assignee). Drawn,
+ * not enforced: claim_order_bank_money re-checks under a lock.
+ */
+export function canFindBankMoneyForOrder(input: {
+  canAllocatePayment: boolean | null | undefined
+  orderStatus: string | null | undefined
+  viewerId: string | null | undefined
+  /** created_by, submitted_by, assigned_to of the source PI; [] without one. */
+  sourcePiPeople: (string | null | undefined)[]
+}): boolean {
+  if (input.orderStatus === CANCELLED_ORDER_STATUS) return false
+  if (input.canAllocatePayment) return true
+  return !!input.viewerId && input.sourcePiPeople.includes(input.viewerId)
+}
+
 /** The one status the allocation RPC refuses a target for. */
 const CANCELLED_ORDER_STATUS = 'cancelled'
 

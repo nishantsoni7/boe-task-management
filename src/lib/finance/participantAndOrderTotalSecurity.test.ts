@@ -1549,6 +1549,9 @@ describe('the applied migrations are frozen', () => {
       // Quotations: the discount as a ₹ amount (one column; quotation_save, quotation_value_before_gst, quotation_price_fingerprint,
       // quotation_price_check and quotation_client_doc restated). APPLIED 15 Dec 2026 16:04 IST after a verified backup.
       '20271022000000_quotation_discount_amount.sql',
+      // Order page: "Already in the bank" (find_order_bank_money, claim_order_bank_money; the PI doors restated
+      // on shared internal parts, same behaviour). NOT YET APPLIED.
+      '20271023000000_order_find_bank_money.sql',
     ])
   })
 
@@ -2262,6 +2265,9 @@ describe('the applied migrations are frozen', () => {
       // Quotations: the discount as a ₹ amount (one column; quotation_save, quotation_value_before_gst, quotation_price_fingerprint,
       // quotation_price_check and quotation_client_doc restated). APPLIED 15 Dec 2026 16:04 IST after a verified backup.
       '20271022000000_quotation_discount_amount.sql',
+      // Order page: "Already in the bank" (find_order_bank_money, claim_order_bank_money; the PI doors restated
+      // on shared internal parts, same behaviour). NOT YET APPLIED.
+      '20271023000000_order_find_bank_money.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

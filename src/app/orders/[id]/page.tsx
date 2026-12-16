@@ -1,7 +1,7 @@
 'use client'
 
 import { displayOrderNumber } from '@/lib/orderNumbering'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { OrderHighlightRemark } from '@/components/orders/PiHighlightRemark'
 import { useRouter, useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -22,6 +22,7 @@ import {
   OrderPaymentListDialog,
   OrderSummaryPanel,
   ADD_PAYMENT_ACTION_LABEL,
+  ALREADY_IN_BANK_ACTION_LABEL,
   PaymentSummaryFigures,
   SECTION_HEADER_STYLE,
   SectionSkeleton,
@@ -86,7 +87,10 @@ import {
 // piSubmissionHref is deliberately NOT imported: after conversion this page is
 // the source of truth and offers no route back to the superseded draft. The PI
 // relation, its files and its version history are all still here.
-import { canRecordPaymentAgainstOrder } from '@/lib/finance/crossModuleLinks'
+import { canFindBankMoneyForOrder, canRecordPaymentAgainstOrder } from '@/lib/finance/crossModuleLinks'
+import { bankMoneyClaimedNotice, bankMoneyStartQuery, claimOrderBankMoney, searchOrderBankMoney, type BankMoneyRow } from '@/lib/finance/bankMoneyClaim'
+import { BankMoneyDialog } from '@/components/finance/BankMoneyPanel'
+import { announcePaymentMoved } from '@/lib/finance/availableMoney'
 import { useViewAs } from '@/hooks/useViewAs'
 import { useOrdersShown } from '@/lib/orders/ordersShown'
 import type { UserProfile } from '@/lib/types'
@@ -276,7 +280,7 @@ import {
   orderProductCodesByItemId,
   type OrderProductCodeRecord,
 } from '@/lib/orders/orderProductCodes'
-import { notifyOrderUpdate, notifyPiSubmission } from '@/lib/notify'
+import { notifyFinance, notifyOrderUpdate, notifyPiSubmission } from '@/lib/notify'
 import type { OrderUpdateEvent } from '@/lib/orders/orderUpdateNotifications'
 import {
   ORDER_UNREAD_TYPES,
@@ -1059,6 +1063,28 @@ export default function OrderDetailPage() {
   const [docUpload, setDocUpload] = useState<{ category: DocumentCategory; resubmission: PersistedDocumentSubmission | null } | null>(null)
   const [docReview, setDocReview] = useState<PersistedDocumentSubmission | null>(null)
   const [docError, setDocError] = useState<string | null>(null)
+
+  // ── Already in the bank (20271023000000, owner 16 Dec 2026) ──
+  // Who is on the source PI decides who is offered the button; the RPC re-checks.
+  const [findingBankMoney, setFindingBankMoney] = useState(false)
+  // Kept with the PI it was read for, so another Order's people never count here.
+  const [sourcePi, setSourcePi] = useState<{ id: string; people: (string | null)[] } | null>(null)
+  const sourcePiId = viewAsUserId ? null : order?.source_order_submission_id ?? null
+  const sourcePiPeople = sourcePiId && sourcePi?.id === sourcePiId ? sourcePi.people : []
+  useEffect(() => {
+    if (!sourcePiId) return
+    let live = true
+    void supabase.from('order_submissions').select('created_by, submitted_by, assigned_to').eq('id', sourcePiId).maybeSingle()
+      .then(({ data }: { data: { created_by: string | null; submitted_by: string | null; assigned_to: string | null } | null }) => {
+        if (live) setSourcePi({ id: sourcePiId, people: data ? [data.created_by, data.submitted_by, data.assigned_to] : [] })
+      })
+    return () => { live = false }
+  }, [supabase, sourcePiId])
+  // Held still between renders: the panel searches again whenever `search` changes.
+  const orderIdForBank = order?.id ?? null
+  const searchBankForOrder = useCallback(
+    (query: string) => (orderIdForBank ? searchOrderBankMoney(supabase, orderIdForBank, query) : Promise.resolve(null)),
+    [supabase, orderIdForBank])
 
   /**
    * THE APPROVED PI BEHIND A CONFIRMED ORDER.
@@ -3086,6 +3112,12 @@ export default function OrderDetailPage() {
     canAllocatePayment: financeCaps.canAllocatePayment,
     orderStatus: order.status,
   })
+  const mayFindBankMoney = !viewAsUserId && canFindBankMoneyForOrder({
+    canAllocatePayment: financeCaps.canAllocatePayment,
+    orderStatus: order.status,
+    viewerId: profile?.id ?? null,
+    sourcePiPeople,
+  })
 
   // THE PRODUCTION ROW SAYS WHICH VERSION. On an Order with a handoff the
   // alignment follows the acceptance of the version in force, so the badge
@@ -3416,6 +3448,11 @@ export default function OrderDetailPage() {
       {recordsReady && mayRecordPayment && (
         <button type="button" onClick={() => setRecordingPayment(true)} className="boe-btn boe-btn-ghost order-section-btn">
           {ADD_PAYMENT_ACTION_LABEL}
+        </button>
+      )}
+      {recordsReady && mayFindBankMoney && (
+        <button type="button" onClick={() => setFindingBankMoney(true)} className="boe-btn boe-btn-ghost order-section-btn">
+          {ALREADY_IN_BANK_ACTION_LABEL}
         </button>
       )}
     </>
@@ -4458,6 +4495,28 @@ export default function OrderDetailPage() {
             // loadOrder is what settles all of them in one commit.
             void loadOrder()
           }}
+        />
+      )}
+
+      {findingBankMoney && mayFindBankMoney && (
+        <BankMoneyDialog
+          initialQuery={bankMoneyStartQuery(order.client_name)}
+          search={searchBankForOrder}
+          claim={async (row: BankMoneyRow) => {
+            const result = await claimOrderBankMoney(supabase, order.id, row)
+            if (!result.ok) return result.message
+            setFindingBankMoney(false)
+            setPaymentNotice(bankMoneyClaimedNotice(result, 'Order'))
+            // A credit is a new payment and verified money is waiting again: verifiers have work.
+            if (result.kind === 'credit' || result.wasVerified) {
+              void notifyFinance({ event: 'finance_submitted', requestNumber: result.requestNumber ?? '', entityId: result.paymentId })
+            } else {
+              announcePaymentMoved(result.paymentId, result.requestNumber, order.display_number ? `Order ${order.display_number}` : null)
+            }
+            void loadOrder()
+            return null
+          }}
+          onClose={() => setFindingBankMoney(false)}
         />
       )}
 

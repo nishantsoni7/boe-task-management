@@ -30,6 +30,7 @@ import {
   FINANCE_PAYMENT_PARAM,
   canOpenFinanceRecord,
   canOpenOrderRecord,
+  canFindBankMoneyForOrder,
   canRecordPaymentAgainstOrder,
   financePaymentHref,
   orderDetailHref,
@@ -313,6 +314,29 @@ describe('the trail runs both ways between an Order and its PI', () => {
   test('the PI already offered its Order, and that is unchanged', () => {
     const piPage = readFileSync('src/app/orders/drafts/[submissionId]/page.tsx', 'utf8')
     assert.ok(piPage.includes('onOpenOrder={'))
+  })
+})
+
+// ══ "Already in the bank" on an Order (20271023000000) ═════════════════════════
+
+describe('who is offered Already in the bank on a Confirmed Order', () => {
+  const gate = (over: Partial<Parameters<typeof canFindBankMoneyForOrder>[0]> = {}) =>
+    canFindBankMoneyForOrder({ canAllocatePayment: false, orderStatus: 'running', viewerId: 'me', sourcePiPeople: [], ...over })
+
+  test('the creator, submitter or assignee of the source PI', () => {
+    assert.equal(gate({ sourcePiPeople: ['me', null, null] }), true)
+    assert.equal(gate({ sourcePiPeople: [null, null, 'me'] }), true)
+  })
+
+  test('Finance allocators, on any Order, even with no source PI', () => {
+    assert.equal(gate({ canAllocatePayment: true }), true)
+  })
+
+  test('nobody else, nobody signed out, and nobody on a cancelled Order', () => {
+    assert.equal(gate({ sourcePiPeople: ['someone', null, null] }), false)
+    assert.equal(gate({ viewerId: null, sourcePiPeople: [null, null, null] }), false)
+    assert.equal(gate({ canAllocatePayment: true, orderStatus: 'cancelled' }), false)
+    assert.equal(gate({ sourcePiPeople: ['me'], orderStatus: 'cancelled' }), false)
   })
 })
 

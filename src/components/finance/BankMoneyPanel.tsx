@@ -13,10 +13,12 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { colors } from '@/lib/tokens'
+import { FormDialog } from '@/app/finance/components/PaymentFormParts'
 import {
   bankMoneyConfirmText,
   canSearchBankMoney,
   describeBankMoneyRow,
+  type BankMoneyPlace,
   type BankMoneyRow,
 } from '@/lib/finance/bankMoneyClaim'
 
@@ -32,8 +34,10 @@ type Found =
   | { state: 'failed' }
   | { state: 'done'; query: string; rows: BankMoneyRow[] }
 
-export function BankMoneyPanel({ initialQuery, search, picked, onPick, disabled = false }: {
+export function BankMoneyPanel({ initialQuery, search, picked, onPick, disabled = false, place = 'PI' }: {
   initialQuery: string
+  /** Which page the money goes on; only the confirm sentence changes. */
+  place?: BankMoneyPlace
   /** Resolves to the rows, or null when the search failed. */
   search: (query: string) => Promise<BankMoneyRow[] | null>
   picked: BankMoneyRow | null
@@ -151,7 +155,7 @@ export function BankMoneyPanel({ initialQuery, search, picked, onPick, disabled 
                         border: `1px solid ${colors.border}`, borderTop: 'none', borderRadius: '0 0 8px 8px',
                         padding: '8px 12px', marginTop: '-4px',
                       }}>
-                        {bankMoneyConfirmText(row)}
+                        {bankMoneyConfirmText(row, place)}
                       </div>
                     )}
                   </li>
@@ -162,5 +166,85 @@ export function BankMoneyPanel({ initialQuery, search, picked, onPick, disabled 
         )}
       </div>
     </div>
+  )
+}
+
+export const PUT_ON_THIS_ORDER_LABEL = 'Put on this Order'
+
+/**
+ * The Order page's "Already in the bank" (owner, 16 Dec 2026): the same search
+ * in a dialog of its own, because the Order page's Add payment is Finance's form.
+ * `claim` resolves to an error sentence, or null once the money is on the Order
+ * (the page then closes this dialog).
+ */
+export function BankMoneyDialog({ initialQuery, search, claim, onClose }: {
+  initialQuery: string
+  search: (query: string) => Promise<BankMoneyRow[] | null>
+  claim: (row: BankMoneyRow) => Promise<string | null>
+  onClose: () => void
+}) {
+  const [picked, setPicked] = useState<BankMoneyRow | null>(null)
+  const [claiming, setClaiming] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const claimingRef = useRef(false)
+
+  // Never greyed out by an empty pick: it says what is missing instead.
+  const putOn = async () => {
+    if (claimingRef.current) return
+    if (!picked) {
+      setError('Pick the client’s payment from the list first.')
+      return
+    }
+    claimingRef.current = true
+    setClaiming(true)
+    setError(null)
+    const err = await claim(picked)
+    if (err) {
+      claimingRef.current = false
+      setClaiming(false)
+      setError(err)
+    }
+  }
+
+  return (
+    <FormDialog
+      title="Already in the bank"
+      onClose={onClose}
+      closeDisabled={claiming}
+      closeOnEscape
+      width="520px"
+      summary={picked ? describeBankMoneyRow(picked).amount : ''}
+      actions={
+        <>
+          <button type="button" onClick={onClose} disabled={claiming}
+            className="boe-btn boe-btn-ghost" style={{ padding: '7px 16px', fontSize: '13px' }}>
+            Cancel
+          </button>
+          <button type="button" onClick={() => { void putOn() }} disabled={claiming}
+            className="boe-btn boe-btn-primary" style={{ padding: '7px 16px', fontSize: '13px' }}>
+            {claiming ? 'Putting it on…' : PUT_ON_THIS_ORDER_LABEL}
+          </button>
+        </>
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <BankMoneyPanel
+          place="Order"
+          initialQuery={initialQuery}
+          search={search}
+          picked={picked}
+          onPick={row => { setPicked(row); setError(null) }}
+          disabled={claiming}
+        />
+        {error && (
+          <div role="alert" style={{
+            fontSize: '12px', color: colors.red, background: colors.redTint,
+            border: '1px solid rgba(180,35,50,0.2)', borderRadius: '6px', padding: '8px 10px',
+          }}>
+            {error}
+          </div>
+        )}
+      </div>
+    </FormDialog>
   )
 }
