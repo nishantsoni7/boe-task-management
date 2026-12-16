@@ -1,7 +1,7 @@
 // SERVER ONLY (imports sharp through the thumbnails). Draft Orders (ClickUp): an order's Excel is read ONCE and saved
 // (owner, 16 Dec 2026; migration 20271026000000), and the pages read what was saved. The scheduled job
 // (/api/orders/clickup-drafts/convert) works through every order by itself; picking another Excel on the order page
-// saves that one. Reading rules: the PI parser in its old-order mode, then the Quotation tab reader.
+// saves that one. Reading what was saved is in clickupSheetRead.ts. Reading rules: the PI parser in its old-order mode, then the Quotation tab reader.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { parseBoePiWorkbook } from '@/lib/pi/masterSheetParser'
@@ -11,7 +11,7 @@ import { OLD_ORDER_MAX_WORKBOOK_BYTES } from '@/lib/pi/workbookReader'
 import { CLICKUP_DRAFT_BUCKET, draftFilePath, type DraftFile } from './clickupDrafts'
 import {
   piSheetCandidates, piSheetReason, piSheetViewOf, piSheetViewOfQuotation, piSheetViewOfTable, quotationSubtotal, tableSubtotal,
-  type PiSheetLine, type PiSheetReply, type PiSheetView,
+  type PiSheetLine, type PiSheetView,
 } from './clickupPiSheet'
 import { thumbnailJpeg } from './clickupPiThumbnails'
 
@@ -19,7 +19,6 @@ import { thumbnailJpeg } from './clickupPiThumbnails'
 export const CLICKUP_READER_VERSION = 2
 
 const UPLOADS_AT_ONCE = 6
-const URL_TTL_SECONDS = 3600
 
 type ReadSheet = { view: PiSheetView; subtotal: number | null; grandTotal: number | null; images: Map<number, Uint8Array> }
 
@@ -148,41 +147,4 @@ export async function convertWaiting(service: SupabaseClient, stopAt: number): P
     }
   }
   return run
-}
-
-const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v))
-
-/** What the order page shows: the saved sheet with its pictures signed for an hour. */
-export async function readSavedSheet(service: SupabaseClient, draftId: string, files: readonly DraftFile[]): Promise<PiSheetReply> {
-  const [sheetR, itemsR] = await Promise.all([
-    service.from('clickup_order_sheets').select('state, reason, file_id, header, attempts, last_error').eq('draft_id', draftId).maybeSingle(),
-    service.from('clickup_order_items').select('sheet_row, code, name, quantity, size, material, customization, rate, total, image_path').eq('draft_id', draftId).order('sheet_row'),
-  ])
-  const error = sheetR.error ?? itemsR.error
-  if (error) throw new Error(`The saved sheet could not be read (${error.code})`)
-  const row = sheetR.data
-  const reply: PiSheetReply = {
-    state: (row?.state ?? 'waiting') as PiSheetReply['state'],
-    files: piSheetCandidates(files).map(f => ({ id: f.id, name: f.name, uploaded_at: f.uploaded_at })),
-    current: row?.file_id ?? null,
-    sheet: null,
-    reason: row?.reason ?? null,
-  }
-  if (reply.state === 'waiting' && (row?.attempts ?? 0) >= 5 && row?.last_error) {
-    return { ...reply, state: 'not_read', reason: 'The products could not be saved after five tries.' }
-  }
-  if (reply.state !== 'saved') return reply
-
-  const items = itemsR.data ?? []
-  const paths = items.flatMap(i => (i.image_path ? [i.image_path as string] : []))
-  const signed = paths.length > 0 ? await service.storage.from(CLICKUP_DRAFT_BUCKET).createSignedUrls(paths, URL_TTL_SECONDS) : null
-  const urls = new Map((signed?.data ?? []).flatMap(s => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as const] : [])))
-  const lines: PiSheetLine[] = items.map(i => ({
-    row: i.sheet_row, code: i.code, name: i.name, quantity: num(i.quantity), size: i.size, material: i.material,
-    customization: i.customization, rate: num(i.rate), total: num(i.total), picture: urls.get(i.image_path) ?? null,
-  }))
-  return {
-    ...reply,
-    sheet: { ...(row!.header as Omit<PiSheetView, 'lines' | 'missingPictures'>), lines, missingPictures: items.filter(i => !i.image_path).length },
-  }
 }

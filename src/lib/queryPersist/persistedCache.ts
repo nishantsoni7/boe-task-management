@@ -63,8 +63,9 @@ const isOwnOpenTaskList = (key: readonly unknown[]) => key[0] !== 'tasks' || (ke
 const SALES_PARTS: ReadonlySet<string> = new Set(['list', 'people', 'board', 'my-day'])
 function isSalesOrQuotationKey(key: readonly unknown[]): boolean {
   if (key[0] === 'sales-leads') return typeof key[1] === 'string' && SALES_PARTS.has(key[1]) && (key[1] !== 'list' || key[key.length - 1] === '')
-  // Phase C: the PI Drafts list (src/app/orders/drafts/page.tsx, PI_DRAFTS_KEY).
-  if (key[0] === 'orders') return key[1] === 'pi-drafts-list' && key.length === 2
+  // Phase C: the PI Drafts list (src/app/orders/drafts/page.tsx, PI_DRAFTS_KEY), and the Draft Orders (ClickUp) list
+  // (2026-12-16, DRAFT_LIST_KEY in src/app/orders/clickup/callDrafts.ts). The list only, never one order.
+  if (key[0] === 'orders') return (key[1] === 'pi-drafts-list' || key[1] === 'clickup-list') && key.length === 2
   return key[0] === 'quotations' && key[1] === 'list'
 }
 

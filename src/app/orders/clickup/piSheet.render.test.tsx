@@ -37,7 +37,7 @@ describe('the PI sheet card', () => {
       assert.ok(t.includes(word), `${word} is drawn`)
     }
     assert.ok(t.includes('1 of 2 lines have no picture in the sheet'))
-    assert.ok(t.includes('read from 407 Sample ji.xlsx'))
+    assert.ok(t.includes('from 407 Sample ji.xlsx') && !t.includes('read from'))
   })
 
   test('the Customization column appears only when a line has one', () => {

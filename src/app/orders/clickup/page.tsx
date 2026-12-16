@@ -9,8 +9,9 @@
 // 2026-11-17). This page reads the data and keeps the status card and the search in
 // the address, so Back from an order returns to the same view.
 
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
 import { OrdersRouteFallback } from '@/components/layout/ModuleRouteFallback'
@@ -19,7 +20,7 @@ import { useListUrlState, useUrlSearchInput } from '@/hooks/useListUrlState'
 import { enumParam, textParam } from '@/lib/listState'
 import { downloadWorkbook } from '@/lib/finance/expenseReimbursementExport'
 import { DRAFT_ALL, DRAFT_STATUS_TABS, draftWorkbook, type DraftListRow, type DraftOrder, type DraftSort } from '@/lib/orders/clickupDrafts'
-import { callDrafts } from './callDrafts'
+import { callDrafts, DRAFT_KEEP_MS, DRAFT_LIST_KEY, isRefusal, readDrafts } from './callDrafts'
 import { DraftsList } from './DraftsList'
 
 const DEFAULT_TAB = 'running orders'
@@ -30,20 +31,15 @@ function ClickupDraftsList() {
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const { profile } = usePermissionContext()
-  const [rows, setRows] = useState<DraftListRow[] | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+  const [downloadProblem, setProblem] = useState<string | null>(null)
+  const list = useQuery({ queryKey: DRAFT_LIST_KEY, queryFn: () => readDrafts<{ rows: DraftListRow[] }>('/api/orders/clickup-drafts'), gcTime: DRAFT_KEEP_MS })
+  const rows = isRefusal(list.error) ? null : list.data?.rows ?? null
+  const problem = downloadProblem ?? list.error?.message ?? null
   const [downloading, setDownloading] = useState(false)
 
   // The data is read here in the browser, so a card or a search changes the address without asking the server again.
   const { state, setState, resetState } = useListUrlState(LIST_PARAMS, { shallow: true })
   const [searchInput, setSearchInput, flushSearch] = useUrlSearchInput(state.q, next => setState({ q: next }))
-
-  useEffect(() => {
-    void callDrafts<{ rows: DraftListRow[] }>('/api/orders/clickup-drafts').then(r => {
-      if (r.ok) setRows(r.body.rows)
-      else setProblem(r.message)
-    })
-  }, [])
 
   const handleSignOut = async () => { await supabase.auth.signOut(); router.replace('/login') }
 

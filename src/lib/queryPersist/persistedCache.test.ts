@@ -95,6 +95,8 @@ describe('phase B: Sales leads and quotations', () => {
 describe('phase C: the PI Drafts list, and keeping what is saved', () => {
   test('the PI Drafts list is saved; nothing else under orders is', () => {
     assert.equal(isPersistableKey(['orders', 'pi-drafts-list'], ME), true)
+    assert.equal(isPersistableKey(['orders', 'clickup-list'], ME), true)
+    assert.equal(isPersistableKey(['orders', 'clickup-order', 'x'], ME), false, 'one order, with its comments and client details, stays in memory')
     for (const key of [['orders'], ['orders', 'all'], ['orders', 'pi-drafts-list', 'x'], ['orders', 'dashboard']]) {
       assert.equal(isPersistableKey(key, ME), false, JSON.stringify(key))
     }

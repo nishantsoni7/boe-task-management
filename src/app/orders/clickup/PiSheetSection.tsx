@@ -3,13 +3,13 @@
 // The products of an old order: the columns of a Confirmed Order's product list (Product Code, Image, Product, Qty,
 // Dimensions, Material, Customization, Cost / piece, Line total), then the totals. A quotation's Excel (the orders that
 // were never a PI) uses the same card with a Description column and "Unit price". ONE fixed-layout table whose columns
-// each have a width; on a phone it becomes cards. The list was read from the Excel once and saved (16 Dec 2026), so this
-// only loads it; choosing another Excel saves that one. PiSheetCard is the drawing alone, so a test needs no fetch.
+// each have a width; on a phone it becomes cards. The list was read from the Excel once and saved (16 Dec 2026) and comes
+// with the order; choosing another Excel saves that one. PiSheetCard is the drawing alone.
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { PhoneTableCards } from '@/components/ui/PhoneTableCards'
 import { sheetMoney, type PiSheetLine, type PiSheetReply, type PiSheetView } from '@/lib/orders/clickupPiSheet'
-import { whenIst, type DraftOrder } from '@/lib/orders/clickupDrafts'
+import { whenIst } from '@/lib/orders/clickupDrafts'
 import { callDrafts } from './callDrafts'
 import styles from './clickupDrafts.module.css'
 
@@ -95,7 +95,7 @@ export function PiSheetCard({ reply, onPick, saving = false }: { reply: PiSheetR
         <>
           <p className={styles.meta}>
             {[sheet.title, sheet.piNo && `${isQuotation ? 'Ref' : 'PI'} ${sheet.piNo}`, sheet.date, sheet.salesperson && `by ${sheet.salesperson}`].filter(Boolean).join(' · ')}
-            {files.length === 1 ? ` · read from ${files[0].name}` : ''}
+            {files.length === 1 ? ` · from ${files[0].name}` : ''}
           </p>
           {isQuotation && (
             <p className="opp-note">This is the quotation sheet, not a PI. The totals are as printed on the sheet.</p>
@@ -150,30 +150,18 @@ export function PiSheetCard({ reply, onPick, saving = false }: { reply: PiSheetR
   )
 }
 
-export function PiSheetSection({ order, onSaved }: { order: DraftOrder; onSaved?: () => void }) {
-  const url = `/api/orders/clickup-drafts/${order.id}/pi-sheet`
-  const [reply, setReply] = useState<PiSheetReply | null>(null)
+/** The list comes with the order (one read); choosing another Excel saves that one and hands the new list back. */
+export function PiSheetSection({ orderId, reply, onSaved }: { orderId: string; reply: PiSheetReply | null; onSaved: (reply: PiSheetReply) => void }) {
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    let live = true
-    void callDrafts<PiSheetReply>(url).then(r => {
-      if (!live) return
-      if (r.ok) setReply(r.body)
-      else setProblem(r.message)
-    })
-    return () => { live = false }
-  }, [url])
 
   const pick = async (file: string) => {
     setSaving(true)
     setProblem(null)
-    const r = await callDrafts<PiSheetReply>(url, { file })
+    const r = await callDrafts<PiSheetReply>(`/api/orders/clickup-drafts/${orderId}/pi-sheet`, { file })
     setSaving(false)
     if (!r.ok) { setProblem(r.message); return }
-    setReply(r.body)
-    onSaved?.()
+    onSaved(r.body)
   }
 
   return (
@@ -181,7 +169,7 @@ export function PiSheetSection({ order, onSaved }: { order: DraftOrder; onSaved?
       {problem && <p className="opp-warn" role="alert">{problem}</p>}
       {reply
         ? <PiSheetCard reply={reply} saving={saving} onPick={file => void pick(file)} />
-        : !problem && <section className={styles.card} aria-label="PI sheet"><h3 className={styles.cardTitle}>PI sheet</h3><p className="opp-note" role="status">Loading the products…</p></section>}
+        : <p className="opp-warn" role="alert">The products could not be read. Please open the order again.</p>}
     </>
   )
 }

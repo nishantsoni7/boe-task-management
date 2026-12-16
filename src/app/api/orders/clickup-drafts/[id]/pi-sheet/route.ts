@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { isUuid } from '@/lib/orders/submissionPayload'
 import { isFileId, type DraftFile } from '@/lib/orders/clickupDrafts'
-import { convertDraft, readSavedSheet } from '@/lib/orders/clickupSheetStore'
+import { readSavedSheet } from '@/lib/orders/clickupSheetRead'
+import { convertDraft } from '@/lib/orders/clickupSheetStore'
 import { fail, isMissing, NOT_SET_UP, requireDraftsAdmin } from '../../guard'
 
-// GET  /api/orders/clickup-drafts/{id}/pi-sheet          → the order's SAVED product list (picture, code, name, size,
-//      material, quantity, rate, total, the totals). The Excel is not opened: /convert read it once (20271026000000).
 // POST /api/orders/clickup-drafts/{id}/pi-sheet { file } → read that Excel of the order instead, save it, and answer
-//      the same. An Excel that cannot be read changes nothing.
+//      with the saved product list. An Excel that cannot be read changes nothing. (Opening an order gets the list
+//      with the order itself, from ../route.ts.)
 // Administrator only (guard.ts).
 
 export const runtime = 'nodejs'
@@ -38,11 +38,6 @@ async function answer(service: Parameters<typeof readSavedSheet>[0], draft: { id
     console.error('[clickup-drafts] saved sheet read failed', e instanceof Error ? e.message : 'unknown error')
     return fail(500, 'DB_ERROR', 'The products could not be read. Please try again.')
   }
-}
-
-export async function GET(_req: NextRequest, context: Context) {
-  const found = await findDraft(context)
-  return found.ok ? answer(found.service, found.draft) : found.response
 }
 
 export async function POST(req: NextRequest, context: Context) {

@@ -10,12 +10,13 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
 import { AppLink } from '@/components/ui/AppLink'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { CLICKUP_DRAFT_BUCKET, findBackupFolder, formatBytes, type BackupDir, type BackupOrder } from '@/lib/orders/clickupDrafts'
-import { callDrafts } from '../callDrafts'
+import { callDrafts, DRAFT_LIST_KEY, DRAFT_ORDERS_KEY } from '../callDrafts'
 import styles from '../clickupDrafts.module.css'
 
 type Upload = { id: string; path: string; token: string }
@@ -42,6 +43,7 @@ export default function ClickupImportPage() {
   const [problems, setProblems] = useState<string[]>([])
   const [message, setMessage] = useState<string | null>(null)
   const stop = useRef(false)
+  const qc = useQueryClient()
 
   // A run that is closed half way is safe to repeat, but say so before it happens.
   useEffect(() => {
@@ -119,6 +121,9 @@ export default function ClickupImportPage() {
       setProgress({ done, total: picked.length, uploaded, already })
       setProblems([...found])
     }
+    // What was kept from before the import is old now.
+    void qc.invalidateQueries({ queryKey: DRAFT_LIST_KEY })
+    qc.removeQueries({ queryKey: DRAFT_ORDERS_KEY })
     setRunning(false); setFinished(true)
   }
 
