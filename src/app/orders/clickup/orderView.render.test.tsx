@@ -103,7 +103,7 @@ describe('a draft order page', () => {
   test('who, when and what for the order, the comments and the history', () => {
     const t = text(renderToStaticMarkup(<OrderView order={order()} />))
     assert.ok(t.includes('Running orders'))
-    assert.ok(t.includes('Draft, copied from ClickUp'))
+    assert.ok(t.includes('Old order, copied from ClickUp'))
     assert.ok(t.includes('Assigned Salesperson One'))
     assert.ok(t.includes('Deliver in two lots.'))
     assert.ok(t.includes('Comments (2)'))
@@ -180,7 +180,7 @@ describe('a draft order page', () => {
   test('the status row names where the order stands in its own colour; the title above already names the order', () => {
     const html = renderToStaticMarkup(<OrderView order={order({ status: 'dispatched' })} />)
     assert.ok(html.includes('fin-pill fin-pill--neutral">Dispatched'))
-    assert.ok(html.includes('fin-pill fin-pill--neutral">Draft, copied from ClickUp'))
+    assert.ok(html.includes('fin-pill fin-pill--neutral">Old order, copied from ClickUp'))
     assert.equal(html.includes('<h2'), false, 'one heading per page: the layout title')
   })
 })

@@ -39,7 +39,7 @@ export default function ClickupDraftOrderPage({ params }: { params: Promise<{ id
   const handleSignOut = async () => { await supabase.auth.signOut(); router.replace('/login') }
 
   return (
-    <OrdersLayout profile={profile} title={order ? `${order.order_no ?? ''} ${order.client_name}`.trim() : 'Draft order'}
+    <OrdersLayout profile={profile} title={order ? `${order.order_no ?? ''} ${order.client_name}`.trim() : 'Old order'}
       onSignOut={handleSignOut} showRefresh={false}>
       <div className="opp-page">
         <AppLink href="/orders/clickup" className="opp-back">← Old Orders ClickUp</AppLink>
