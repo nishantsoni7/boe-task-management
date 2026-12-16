@@ -181,13 +181,14 @@ export function PiNextSteps({ steps, onFix, onAddPayment, onChangePi, submit, di
   onAddPayment: (() => void) | null
   /** A corrected workbook: step 1's control once it is done, and while only a corrected workbook can finish it. Null when this viewer may not change the PI. */
   onChangePi: (() => void) | null
-  submit: { label: string; disabled: boolean; onSubmit: () => void }
+  /** reasonLabel: the below-advance door's words when they are not "Submit with a reason" ("Take back", 20271030000000). */
+  submit: { label: string; disabled: boolean; onSubmit: () => void; reasonLabel?: string }
   disabled: boolean
   /** The page's Edit PI button, drawn again in the phone bar, where it shows its words. */
   phoneEdit?: React.ReactNode
 }) {
   const action = (step: NextStep): { label: string; run: () => void; off: boolean } | null => {
-    if (step.key === 'submit') return step.canSubmit ? { label: step.state === 'now' ? submit.label : 'Submit with a reason', run: submit.onSubmit, off: submit.disabled } : null
+    if (step.key === 'submit') return step.canSubmit ? { label: step.state === 'now' ? submit.label : submit.reasonLabel ?? 'Submit with a reason', run: submit.onSubmit, off: submit.disabled } : null
     if (step.key === 'pi' && (step.state === 'done' || !step.fix)) return onChangePi ? { label: 'Change PI', run: onChangePi, off: disabled } : null
     if (step.state === 'done') return null
     if (step.key === 'payment') return onAddPayment ? { label: 'Add payment', run: onAddPayment, off: disabled } : null
