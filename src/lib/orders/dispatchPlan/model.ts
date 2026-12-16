@@ -456,6 +456,41 @@ export function monthTotals(s: PlanState, cat: Catalogue, ms: string[], i: numbe
   return { planned: val(P.pr, 'p'), buffer: val(P.bu, 'b') }
 }
 
+/**
+ * An order's items in month i's list (w 'p') or buffer ('b'), from the sheet: how many,
+ * how many are ready to pack (wood and metal done or not needed), how many not aligned,
+ * and the value ready to pack now (pieces packed this month left out).
+ */
+export function readinessOf(s: PlanState, ms: string[], o: Order, i: number, w: 'p' | 'b') {
+  const r = { items: 0, ready: 0, notAligned: 0, readyValue: 0 }
+  for (const l of o.lines) {
+    const x = piecesOf(s, ms, o.no, l), n = w === 'p' ? x.p[i] : x.b[i]
+    if (!n) continue
+    r.items++
+    if (l.notAligned) r.notAligned++
+    else if (l.ready) { r.ready++; r.readyValue += (n - (w === 'p' && i === 0 ? Math.min(n, x.k) : 0)) * l.rate }
+  }
+  return r
+}
+
+/**
+ * What a newly read sheet would do to month i before it is saved: the month's planned
+ * value now and with the new sheet, and each order whose value changes by ₹1,000 or more
+ * (largest drop first). `next` is the catalogue built from the new sheet; the same
+ * fitting as on load (absorb, then sync) is done on a copy.
+ */
+export function sheetPreview(s: PlanState, cat: Catalogue, next: Catalogue, ms: string[], i: number, at: string) {
+  const d = draftOf(s)
+  absorb(d, next, ms, at)
+  sync(d, next, ms)
+  const val = (st: PlanState, c: Catalogue, id: string) => { const o = c.get(id); return o ? sumsOf(st, ms, o, i).p : 0 }
+  const ids = [...new Set([...s.months[ms[i]].pr, ...d.months[ms[i]].pr])]
+  const changes = ids.map(id => ({ id, before: val(s, cat, id), after: val(d, next, id) }))
+    .filter(x => Math.abs(x.before - x.after) >= 1000)
+    .sort((a, b) => (b.before - b.after) - (a.before - a.after))
+  return { before: monthTotals(s, cat, ms, i).planned, after: monthTotals(d, next, ms, i).planned, changes }
+}
+
 // ── Track and Close month (piece 2) ──────────────────────────────────────────
 
 export type TrackRow = { id: string; planned: number; packed: number; items: number; itemsDone: number; notAligned: number }

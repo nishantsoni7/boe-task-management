@@ -43,6 +43,11 @@ describe('Pending projects sheet', () => {
     assert.deepEqual(r.data.orders.map(o => o.no), ['457'])
   })
 
+  it('refuses an edited copy whose Summary leaves out three or more order tabs', () => {
+    const tabs = { Summary: SUMMARY, '457 x': T457, '901 A': TR004, '902 B': TR004, '903 C': TR004 }
+    assert.throws(() => readPendingSheet(tabs, Object.keys(tabs)), /edited copy: 3 order tabs \(901, 902, 903\)/)
+  })
+
   it('reads the printed time as India time, pm included', () => {
     assert.equal(sheetGeneratedAt('generated 16/12/2026, 2:05:00 pm'), '2026-12-16T08:35:00.000Z')
     assert.equal(sheetGeneratedAt('no time here'), null)

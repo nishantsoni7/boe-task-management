@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { FileSpreadsheet, MoreHorizontal, Upload, X } from 'lucide-react'
+import { FileSpreadsheet, MoreHorizontal, Plus, Upload, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
@@ -21,7 +21,7 @@ import type { SheetRead } from '@/lib/orders/dispatchPlan/sheet'
 import { workState } from '@/lib/orders/dispatchPlan/sheet'
 import {
   absorb, addedLinesOf, buildCatalogue, CLOSE_REASONS, closeMonth, decideList, describe, draftOf, leftOf, logChanges, money, monthEnded, monthName,
-  monthShort, monthTotals, move, normalise, piecesOf, removeAdded, reorder, setPieces, sharedView, shareMonth, suggest, sumsOf, sync,
+  monthShort, monthTotals, move, normalise, piecesOf, readinessOf, removeAdded, reorder, setPieces, sharedView, shareMonth, sheetPreview, suggest, sumsOf, sync,
   trackOf, windowOf, type Catalogue, type CloseReason, type Lane, type PlanState, type Sales, type TrackRow,
 } from '@/lib/orders/dispatchPlan/model'
 import { FairView } from './FairView'
@@ -50,6 +50,13 @@ const when = (iso: string | null | undefined) => iso
 const many = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 const dayOf = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return `${d} ${monthShort(`2000-${String(m).padStart(2, '0')}`)}` }
 const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
+const rupees = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`
+// One steady colour per salesperson, for the small initials beside the name.
+const TONES = ['#335A86', '#7A4E8C', '#276247', '#B9472E', '#8A6A12', '#2F7C86', '#5B6470', '#9E3B25']
+const toneOf = (name: string) => TONES[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TONES.length]
+const WORK_COLOUR = { ready: '#276247', making: '#686D6C', not_aligned: '#805B0D', none: '#686D6C' } as const
+type Tag = { t: string; c: 'r' | 'a' | 'b' | 'g' }
+const TAG_CLASS = { r: s.tagR, a: s.tagA, b: s.tagB, g: s.tagG }
 
 export default function DispatchPlanPage() {
   const router = useRouter()
@@ -68,6 +75,9 @@ export default function DispatchPlanPage() {
   const [mob, setMob] = useState<'m' | 'l'>('m')
   const [q, setQ] = useState('')
   const [showAside, setShowAside] = useState(false)
+  const [onlyUrgent, setOnlyUrgent] = useState(false)
+  // The row whose pending items are open under it: lane + order.
+  const [openRow, setOpenRow] = useState<string | null>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
   const [dlg, setDlg] = useState<Dialog>(null)
   const [drawer, setDrawer] = useState<string | null>(null)
@@ -116,6 +126,7 @@ export default function DispatchPlanPage() {
   const added = doc?.added
   const cat = useMemo(() => plan ? buildCatalogue(plan.sheet?.data ?? null, plan.gone, plan.startPacked, added) : new Map() as Catalogue, [plan, added])
   const search = useCallback((q: string) => findOrders(supabase, q), [supabase])
+  const sheetValue = useMemo(() => plan?.sheet ? plan.sheet.data.lines.reduce((t, l) => t + l.toPack * l.rate, 0) : 0, [plan])
 
   // Fair share: sales of the two months before each planned month (planners only; read again when the months move on).
   const [m0, m1] = ms
@@ -299,10 +310,11 @@ export default function DispatchPlanPage() {
   const restOf = (id: string) => sumsOf(view, ms, orderOf(id)!, cm).rest
   const wait = all.filter(o => !o.gone && !decIds.has(o.no) && !view.later[o.no] && restOf(o.no) > 0).sort((a, b) => restOf(b.no) - restOf(a.no))
   const aside = all.filter(o => view.later[o.no] && restOf(o.no) > 0)
+  const waitShown = wait.filter(o => hit(o.no) && (!onlyUrgent || o.urgent))
   const totals = monthTotals(view, cat, ms, cm)
   const room = P.target - totals.planned
 
-  // ── A row of a month's list or buffer ──
+  // ── A row of a month's list or buffer: order, client and salesperson, readiness from the sheet, value ──
   const row = (id: string, w: 'p' | 'b') => {
     const o = orderOf(id)
     if (!o) return null
@@ -310,15 +322,20 @@ export default function DispatchPlanPage() {
     const L = o.lines.filter(l => piecesOf(view, ms, id, l)[w][cm] > 0)
     const M = o.lines.filter(l => l.t > 0).length
     const whole = o.lines.every(l => l.t === 0 || piecesOf(view, ms, id, l)[w][cm] >= l.t)
-    const na = L.filter(l => l.notAligned).length
     const pr = view.promises[id], from = w === 'p' ? P.from[id] : undefined
-    const notes: { t: string; c: string }[] = []
-    if (from) notes.push({ t: `from ${from}`, c: '#805B0D' })
-    if (pr && L.some(l => pr.codes.includes(l.code))) notes.push({ t: `due ${dayOf(pr.by)}`, c: '#335A86' })
-    if (w === 'p' && cm === 1 && sumsOf(view, ms, o, 0).b > 0) notes.push({ t: `also in ${monthShort(ms[0])} buffer`, c: '#335A86' })
-    if (!whole && !from) notes.push({ t: L.length < M ? `${L.length} of ${many(M, 'item')}` : 'some pieces', c: '#303536' })
-    if (na) notes.push({ t: `${na} not aligned`, c: '#805B0D' })
-    if (o.added) notes.push({ t: 'not on the sheet', c: '#805B0D' })
+    const tags: Tag[] = []
+    if (o.urgent) tags.push({ t: 'Urgent', c: 'r' })
+    if (from) tags.push({ t: `from ${from}`, c: 'a' })
+    if (pr && L.some(l => pr.codes.includes(l.code))) tags.push({ t: `due ${dayOf(pr.by)}`, c: 'b' })
+    if (w === 'p' && cm === 1 && sumsOf(view, ms, o, 0).b > 0) tags.push({ t: `also in ${monthShort(ms[0])} buffer`, c: 'b' })
+    if (!whole && !from) tags.push({ t: L.length < M ? `${L.length} of ${many(M, 'item')}` : 'some pieces', c: 'g' })
+    if (o.added) tags.push({ t: 'not on the sheet', c: 'a' })
+    const rd = readinessOf(view, ms, o, cm, w), making = rd.items - rd.ready - rd.notAligned
+    const say = o.added ? { t: 'packing not known', c: '#686D6C' }
+      : !rd.items ? { t: '', c: '' }
+      : rd.ready === rd.items ? { t: `all ${rd.items} ready`, c: '#276247' }
+      : rd.notAligned ? { t: `${rd.notAligned} not aligned`, c: '#805B0D' }
+      : { t: `${rd.ready} of ${rd.items} ready`, c: '#686D6C' }
     const left = v - (w === 'p' ? c.done : 0)
     const nx = (cm === 0 ? 1 : 0) as 0 | 1
     const key = w === 'p' ? 'pr' : 'bu'
@@ -349,44 +366,100 @@ export default function DispatchPlanPage() {
           { t: 'Take out of plan', go: () => go(id, lane, 'w') },
           ...(o.added ? [removeItem(id)] : []),
         ]
-    const cls = [s.c, drag === lane + id ? s.gone : flash === id ? s.fresh : '', over === `${lane}:${id}` && drag !== lane + id ? s.into : ''].join(' ')
+    const isOpen = openRow === lane + id
+    const cls = [s.pr, isOpen ? s.sel : '', drag === lane + id ? s.gone : flash === id ? s.fresh : '', over === `${lane}:${id}` && drag !== lane + id ? s.into : ''].join(' ')
     return (
-      <div key={lane + id} className={cls} data-card data-drop={id} onPointerDown={e => startDrag(id, lane, undefined, e)}>
-        <span className={s.rk} title={canPlan ? 'Drag to move' : undefined} onPointerDown={e => { e.stopPropagation(); startDrag(id, lane, undefined, e, true) }}>
-          {w === 'p' ? view.months[mk].pr.indexOf(id) + 1 : '–'}
-        </span>
-        <span className={s.id}>{id}</span>
-        <div className={s.tx}>
-          <button type="button" className={s.open} onClick={() => { if (!moved.current) setDrawer(id) }}>{o.client || id}</button>
-          <div className={`${s.sub} ${s.mut}`}>
-            <span>{o.agent}</span>
-            {notes.map(n => <span key={n.t} style={{ color: n.c }}>{n.t}</span>)}
+      <div key={lane + id}>
+        <div className={cls} data-card data-drop={id} onPointerDown={e => startDrag(id, lane, undefined, e)}>
+          <span className={s.rk} title={canPlan ? 'Drag to move' : undefined} onPointerDown={e => { e.stopPropagation(); startDrag(id, lane, undefined, e, true) }}>
+            {w === 'p' ? view.months[mk].pr.indexOf(id) + 1 : '–'}
+          </span>
+          <span className={s.id}>{id}</span>
+          <div className={s.tx}>
+            <button type="button" className={s.open} aria-expanded={isOpen} onClick={() => { if (!moved.current) setOpenRow(isOpen ? null : lane + id) }}>{o.client || id}</button>
+            <div className={s.cs}>
+              {o.agent && <><span className={s.av} style={{ background: toneOf(o.agent) }} aria-hidden="true">{o.agent.slice(0, 2)}</span><span>{o.agent}</span></>}
+              {tags.map(g => <span key={g.t} className={`${s.tag} ${TAG_CLASS[g.c]}`}>{g.t}</span>)}
+            </div>
           </div>
+          <div className={s.rcell}>
+            {rd.items > 0 && !o.added && (
+              <span className={s.rbar} aria-hidden="true">
+                <span style={{ flexGrow: rd.ready, background: '#276247' }} />
+                <span style={{ flexGrow: making, background: '#9A9E9C' }} />
+                <span style={{ flexGrow: rd.notAligned, background: '#D9A934' }} />
+              </span>
+            )}
+            <span className={s.rtx} style={{ color: say.c }}>{say.t}</span>
+          </div>
+          <span className={`${s.n} ${s.amt}`}>{w === 'p' && c.done > 0 && left < 1 ? <span style={{ color: '#276247' }}>Done</span> : money(v)}</span>
+          {canPlan ? (
+            <button type="button" className={`${s.ic} ${s.up}`} data-up aria-label={`Actions for ${id}`} onClick={e => openMenu(e, menuItems())}>
+              <MoreHorizontal size={16} />
+            </button>
+          ) : <span />}
         </div>
-        <span className={`${s.n} ${s.up}`}>{w === 'p' && c.done > 0 && left < 1 ? <span style={{ color: '#276247' }}>Done</span> : money(v)}</span>
-        {canPlan && (
-          <button type="button" className={`${s.ic} ${s.up}`} data-up aria-label={`Actions for ${id}`} onClick={e => openMenu(e, menuItems())}>
-            <MoreHorizontal size={16} />
-          </button>
-        )}
+        {isOpen && pendingItems(id, w)}
       </div>
     )
   }
 
-  // ── A card in Not planned ──
+  // ── Under an opened row: the order's pending items in this list, as the newest sheet gives them ──
+  const pendingItems = (id: string, w: 'p' | 'b') => {
+    const o = orderOf(id)!
+    const L = o.lines.map(l => [l, piecesOf(view, ms, id, l)] as const).filter(([, x]) => x[w][cm] > 0)
+    const pcs = L.reduce((t, [, x]) => t + x[w][cm], 0)
+    return (
+      <div className={s.items}>
+        <div className={s.ih}>
+          <b>Pending items of {id}</b>
+          <span className={s.mut}>
+            {o.added ? `added from ${SOURCE[o.added]}; packing not known` : `from the packing sheet of ${when(plan.sheet?.generatedAt ?? plan.sheet?.uploadedAt)}`} · {many(L.length, 'item')} · {many(pcs, 'piece')}
+          </span>
+          <span className={s.grow} />
+          {canPlan && <button type="button" className={s.link} onClick={() => setDrawer(id)}>Change pieces</button>}
+        </div>
+        <div className={s.itBox}>
+          <div className={`${s.it} ${s.itHead}`}><span>Code</span><span>Item</span><span className={s.n}>Pieces</span><span className={s.n}>Value</span><span>Wood / metal</span></div>
+          {L.map(([l, x]) => {
+            const n = x[w][cm], packed = w === 'p' && cm === 0 ? Math.min(n, x.k) : 0
+            const wd = workState(l.wood), mt = workState(l.metal)
+            return (
+              <div key={l.code} className={s.it}>
+                <span className={`${s.mut} ${s.el}`}>{l.code}</span>
+                <span className={s.el} title={l.item}>{l.item}</span>
+                <span className={s.n}>{n} of {l.t}</span>
+                <span className={s.n}>{rupees(n * l.rate)}</span>
+                <span className={s.st}>
+                  {packed > 0 && <span style={{ color: '#276247' }}>{packed} packed</span>}
+                  {wd.state !== 'none' && <span style={{ color: WORK_COLOUR[wd.state] }}>Wood {wd.say}</span>}
+                  {mt.state !== 'none' && <span style={{ color: WORK_COLOUR[mt.state] }}>Metal {mt.say}</span>}
+                  {wd.state === 'none' && mt.state === 'none' && !packed && <span className={s.mut}>{o.added ? 'not known' : 'nothing to make'}</span>}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
+  // ── A card in Not planned: the order, client, salesperson and value only ──
   const card = (id: string, note: string, noteC: string, value: number, codes?: string[]) => {
     const o = orderOf(id)
-    if (!o || !hit(id)) return null
+    if (!o || !hit(id) || (onlyUrgent && !o.urgent)) return null
     const isAside = !!view.later[id]
     return (
       <div key={`w${id}`} className={`${s.c} ${drag === 'w' + id ? s.gone : ''}`} data-card onPointerDown={e => startDrag(id, 'w', codes, e)}>
         <span className={s.id}>{id}</span>
         <div className={s.tx}>
-          <button type="button" className={s.open} onClick={() => { if (!moved.current) setDrawer(id) }}>{o.client || id}</button>
-          <div className={`${s.sub} ${s.mut}`}><span>{o.agent}</span><span style={{ color: noteC }}>{note}</span></div>
+          <button type="button" className={s.open} onClick={() => { if (!moved.current) setDrawer(id) }}>
+            {o.urgent && <span className={`${s.tag} ${s.tagR}`} style={{ marginRight: 6 }}>Urgent</span>}{o.client || id}
+          </button>
+          <div className={`${s.sub} ${s.mut}`}><span>{o.agent}</span>{note && <span style={{ color: noteC }}>{note}</span>}</div>
         </div>
-        <span className={`${s.n} ${s.s13}`}>{money(value)}</span>
-        <button type="button" className={`${s.add} ${s.up}`} data-up onClick={() => go(id, 'w', `${cm}p` as Lane, codes)} aria-label={`Add ${id} to ${monthName(mk)}`}>Add</button>
+        <span className={`${s.n} ${s.amt} ${s.s14}`}>{money(value)}</span>
+        <button type="button" className={`${s.plus} ${s.up}`} data-up onClick={() => go(id, 'w', `${cm}p` as Lane, codes)} aria-label={`Add ${id} to ${monthName(mk)}`}><Plus size={16} /></button>
         <button type="button" className={`${s.ic} ${s.up}`} data-up aria-label={`More for ${id}`} onClick={e => openMenu(e, [
           { t: `Add to ${monthName(mk)} buffer`, go: () => go(id, 'w', `${cm}b` as Lane, codes) },
           { t: 'Note a promise', go: () => newPromise(id) },
@@ -399,15 +472,6 @@ export default function DispatchPlanPage() {
         </button>
       </div>
     )
-  }
-  const readyNote = (id: string) => {
-    const x = sumsOf(view, ms, orderOf(id)!, cm)
-    const some = orderOf(id)!.lines.some(l => l.t > 0 && piecesOf(view, ms, id, l).free < l.t)
-    if (view.later[id]) return { t: view.later[id].reason || 'set aside', c: '#686D6C' }
-    if (orderOf(id)!.added) return { t: some ? 'the rest, not on the sheet' : 'not on the sheet', c: '#805B0D' }
-    if (some) return { t: 'the rest', c: '#686D6C' }
-    if (x.restReady === x.restItems) return { t: 'all ready', c: '#276247' }
-    return { t: `${x.restReady}/${x.restItems} ready`, c: '#686D6C' }
   }
 
   const newPromise = (id: string) => {
@@ -434,11 +498,37 @@ export default function DispatchPlanPage() {
   const shareLabel = P.sharedAt ? 'Share changes' : 'Share plan'
   const canShare = P.sharedAt ? P.log.length > 0 : P.pr.length > 0
   const onShare = () => P.sharedAt ? setDlg({ kind: 'changes' }) : dec.length ? setDlg({ kind: 'share' }) : share(cm)
-  const status = P.sharedAt ? (P.log.length ? `${many(P.log.length, 'change')} not shared` : `shared ${when(P.sharedAt)}`) : canPlan ? 'draft' : ''
-  const full = Math.max(P.target, totals.planned, 1)
+  const status: Tag | null = P.sharedAt
+    ? (P.log.length ? { t: `${many(P.log.length, 'change')} not shared`, c: 'a' } : { t: `Shared ${when(P.sharedAt)}`, c: 'g' })
+    : canPlan ? { t: 'Draft, not shared', c: 'a' } : null
   const zoneOver = (w: 'p' | 'b') => over.startsWith(`${cm}${w}:`) && !drag.startsWith(`${cm}${w}`) ? s.over : ''
   const prRows = P.pr.filter(hit)
   const buRows = P.bu.filter(hit)
+
+  // The month band: what is ready to pack now, what is not aligned, and where the list passes the target.
+  const ready = P.pr.reduce((a, id) => {
+    const o = orderOf(id)
+    if (!o) return a
+    const r = readinessOf(view, ms, o, cm, 'p')
+    return { value: a.value + r.readyValue, na: a.na + r.notAligned, done: a.done + sumsOf(view, ms, o, cm).done }
+  }, { value: 0, na: 0, done: 0 })
+  const scale = Math.max(totals.planned, P.target + P.buffer, 1) * 1.04
+  const pc = (v: number) => `${Math.max(0, Math.min(100, (v / scale) * 100))}%`
+  const isOver = totals.planned > P.target
+  // Where the target is reached, in list order (not while searching): the order that crosses it, and the rupees before it.
+  let cutAt = -1, beforeCut = 0
+  if (isOver && !ql) {
+    for (const [i, id] of P.pr.entries()) {
+      const o = orderOf(id), v = o ? sumsOf(view, ms, o, cm).p : 0
+      if (beforeCut + v > P.target) { cutAt = i; break }
+      beforeCut += v
+    }
+  }
+  const below = cutAt >= 0 ? P.pr.slice(cutAt + 1) : []
+  const moveBelow = () => act(d => {
+    below.forEach(id => move(d, cat, ms, id, `${cm}p` as Lane, cm === 0 ? '1p' : '1b'))
+    return `${many(below.length, 'order')} moved to ${cm === 0 ? monthName(ms[1]) : `${monthName(mk)} buffer`}`
+  })
 
   const noSheet = !plan.sheet
   const notShared = !canPlan && !P.sharedAt
@@ -456,12 +546,18 @@ export default function DispatchPlanPage() {
         <button type="button" role="tab" aria-selected={track} className={track ? s.on : ''} onClick={() => { setTrack(true); setFair(false) }}>Track</button>
       </div>
       <span className={s.grow} />
-      {plan.sheet && (
-        <span className={`${s.s13} ${sheetOld ? '' : s.mut}`} style={sheetOld ? { color: '#A12438' } : undefined}>
-          Sheet of {when(plan.sheet.generatedAt ?? plan.sheet.uploadedAt)}{sheetOld ? ', more than a week old' : ''}
-        </span>
-      )}
-      <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setDlg({ kind: 'upload' })}><Upload size={14} /> Upload sheet</button>
+      {plan.sheet ? (
+        <div className={s.sheetChip}>
+          <span className={s.dot} style={{ background: sheetOld ? '#A12438' : '#276247' }} aria-hidden="true" />
+          <div className={s.tx}>
+            <b className={s.el}>Packing sheet of {when(plan.sheet.generatedAt ?? plan.sheet.uploadedAt)}</b>
+            <small style={sheetOld ? { color: '#A12438' } : undefined}>
+              {sheetOld ? 'More than a week old · ' : ''}{many(plan.sheet.data.orders.length, 'order')}, {money(sheetValue)} still to pack
+            </small>
+          </div>
+          <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setDlg({ kind: 'upload' })}><Upload size={14} /> Upload new sheet</button>
+        </div>
+      ) : <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setDlg({ kind: 'upload' })}><Upload size={14} /> Upload sheet</button>}
     </div>
 
     {error && <div className={`${s.notice} ${s.bad}`}>{error}</div>}
@@ -488,6 +584,54 @@ export default function DispatchPlanPage() {
         onOnly={a => { setQ(a); setFair(false); setMob('m') }}
         onAdd={id => act(d => { move(d, cat, ms, id, 'w', `${cm}p` as Lane); return `${id} added to ${monthName(mk)}` }, id)} />
     ) : (<>
+      {!notShared && (
+        <section className={s.band} aria-label={`${monthName(mk)} at a glance`}>
+          <div className={s.bandHead}>
+            <h2>{monthName(mk)} {mk.slice(0, 4)}</h2>
+            {status && <span className={`${s.tag} ${TAG_CLASS[status.c]} ${s.pill}`}>{status.t}</span>}
+            <span className={`${s.mut} ${s.s13}`}>{many(P.pr.length, 'order')}</span>
+            <span className={s.grow} />
+            {canPlan && <button type="button" className={`${s.btn} ${s.sm}`} onClick={openSuggest}>Suggest orders</button>}
+            {canPlan && <button type="button" className={`${s.btn} ${s.sm} ${s.pri}`} disabled={!canShare} onClick={onShare}>{shareLabel}</button>}
+            <button type="button" className={s.ic} aria-label={`More for ${monthName(mk)}`} onClick={monthMenu}><MoreHorizontal size={16} /></button>
+          </div>
+          <div className={s.figs}>
+            <div className={s.fig}>
+              <div className={`${s.fv}`}>{money(totals.planned)}</div>
+              <div className={s.fl}>planned of {canPlan
+                ? <button type="button" className={s.link} onClick={() => setDlg({ kind: 'target' })}>{money(P.target)}</button>
+                : money(P.target)} target</div>
+            </div>
+            <div className={s.fig}>
+              <div className={`${s.fv}`} style={{ color: isOver ? '#A12438' : '#276247' }}>{money(Math.abs(room))}</div>
+              <div className={s.fl}>{isOver ? 'over the target' : 'room left'}</div>
+            </div>
+            <div className={s.fig}>
+              <div className={`${s.fv}`} style={{ color: '#276247' }}>{money(ready.value)}</div>
+              <div className={s.fl}>ready to pack now</div>
+            </div>
+            <div className={s.fig}>
+              <div className={`${s.fv}`} style={{ color: ready.na ? '#805B0D' : undefined }}>{many(ready.na, 'item')}</div>
+              <div className={s.fl}>wood or metal not aligned</div>
+            </div>
+          </div>
+          <div className={s.track} role="img" aria-label={`${money(totals.planned)} planned of ${money(P.target)}; ${money(ready.done + ready.value)} packed or ready to pack${isOver ? `; ${money(-room)} over the target` : ''}`}>
+            <div className={s.trackRail}>
+              <span style={{ left: 0, width: pc(Math.min(totals.planned, P.target)), background: '#303536' }} />
+              <span style={{ left: 0, width: pc(Math.min(totals.planned, ready.done + ready.value)), background: '#276247' }} />
+              {isOver && <span style={{ left: pc(P.target), width: pc(totals.planned - P.target), background: '#A12438' }} />}
+              <span className={s.hatch} style={{ left: pc(Math.max(totals.planned, P.target)), width: pc(isOver ? Math.max(0, P.target + P.buffer - totals.planned) : P.buffer) }} />
+            </div>
+            <span className={s.tick} style={{ left: pc(P.target) }}><span>Target {money(P.target)}</span></span>
+          </div>
+          <div className={s.legend}>
+            <span><i style={{ background: '#276247' }} />{cm === 0 ? 'Packed or ready to pack' : 'Ready to pack'}</span>
+            <span><i style={{ background: '#303536' }} />Planned, not ready yet</span>
+            {isOver && <span><i style={{ background: '#A12438' }} />Over the target</span>}
+            <span><i className={s.hatch} />Buffer {money(P.buffer)}, for {monthName(ms[cm + 1])}</span>
+          </div>
+        </section>
+      )}
       {canPlan && (
         <div className={s.phOnly}>
           <button type="button" className={`${s.btn} ${mob === 'm' ? s.pri : ''}`} onClick={() => setMob('m')}>{monthName(mk)}</button>
@@ -502,21 +646,26 @@ export default function DispatchPlanPage() {
               <span className={s.grow} />
               <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setDlg({ kind: 'find' })}>Find an order</button>
             </div>
-            <div style={{ padding: '4px 8px 8px' }}><input className={s.find} placeholder="Find an order, client or item" value={q} onChange={e => setQ(e.target.value)} aria-label="Find" /></div>
+            <div style={{ padding: '4px 8px 6px' }}><input className={s.find} placeholder="Find an order, client or item" value={q} onChange={e => setQ(e.target.value)} aria-label="Find" /></div>
+            <div className={s.chips} role="group" aria-label="Show">
+              <button type="button" className={`${s.chip} ${onlyUrgent ? '' : s.on}`} aria-pressed={!onlyUrgent} onClick={() => setOnlyUrgent(false)}>All</button>
+              <button type="button" className={`${s.chip} ${onlyUrgent ? s.on : ''}`} aria-pressed={onlyUrgent} onClick={() => setOnlyUrgent(true)}>Urgent</button>
+            </div>
             <div className={s.list} data-scroll>
               {dec.length > 0 && <>
                 <div className={s.sec} style={{ color: '#A12438' }}>Decide first <span className={s.mut}>{dec.length}</span></div>
                 {dec.map(x => card(x.id, x.why, x.kind === 'promise' ? '#335A86' : '#805B0D', x.value, x.codes))}
               </>}
               {wait.length > 0 && <>
-                <div className={s.sec}>Waiting <span className={s.mut}>{wait.length} · {money(wait.reduce((t, o) => t + restOf(o.no), 0))}</span></div>
-                {wait.map(o => { const n = readyNote(o.no); return card(o.no, n.t, n.c, restOf(o.no)) })}
+                <div className={s.sec}>{onlyUrgent ? 'Urgent, waiting' : 'Waiting'} <span className={s.grow} /><span className={s.mut}>{waitShown.length} · {money(waitShown.reduce((t, o) => t + restOf(o.no), 0))}</span></div>
+                {waitShown.map(o => card(o.no, '', '', restOf(o.no)))}
+                {!waitShown.length && <div className={s.empty}><span className={s.mut}>{ql ? 'No waiting order matches.' : 'No urgent order is waiting.'}</span></div>}
               </>}
               {aside.length > 0 && <>
                 <button type="button" className={s.sec} onClick={() => setShowAside(v => !v)}>
                   Set aside <span className={s.mut}>{aside.length}</span><span className={s.grow} /><span className={s.link}>{showAside || ql ? 'Hide' : 'Show'}</span>
                 </button>
-                {(showAside || ql) && aside.map(o => { const n = readyNote(o.no); return card(o.no, n.t, n.c, restOf(o.no)) })}
+                {(showAside || ql) && aside.map(o => card(o.no, view.later[o.no]?.reason || 'set aside', '#686D6C', restOf(o.no)))}
               </>}
               {!dec.length && !wait.length && !aside.length && <div className={s.empty}><span className={s.mut}>Every order still to pack is planned.</span></div>}
             </div>
@@ -524,38 +673,31 @@ export default function DispatchPlanPage() {
         )}
 
         <section className={`${s.lane} ${s.main} ${mob === 'm' || !canPlan ? '' : s.hidePh}`} aria-label={monthName(mk)}>
-          <div className={s.mh}>
-            <div className={s.mhRow}>
-              <h2>{monthName(mk)} {mk.slice(0, 4)}</h2>
-              <span className={`${s.s13} ${s.mut} ${s.el}`}>{many(P.pr.length, 'order')}{status ? `, ${status}` : ''}</span>
-              <span className={s.grow} />
-              {canPlan && <button type="button" className={`${s.btn} ${s.sm} ${P.sharedAt ? s.pri : ''}`} disabled={!canShare} onClick={onShare}>{shareLabel}</button>}
-              <button type="button" className={s.ic} aria-label={`More for ${monthName(mk)}`} onClick={monthMenu}><MoreHorizontal size={16} /></button>
-            </div>
-            <div className={`${s.mhRow} ${s.s13}`} style={{ marginTop: 4 }}>
-              <span><b>{money(totals.planned)}</b> <span className={s.mut}>planned of</span> {canPlan
-                ? <button type="button" className={s.link} onClick={() => setDlg({ kind: 'target' })}>{money(P.target)}</button>
-                : money(P.target)}</span>
-              <span style={{ color: room < 0 ? '#A12438' : '#276247' }}>{money(Math.abs(room))} {room < 0 ? 'over target' : 'of room'}</span>
-              {canPlan && room > 100000 && P.pr.length > 0 && <button type="button" className={s.link} onClick={openSuggest}>Suggest orders</button>}
-            </div>
-            <div className={s.mbar} role="img" aria-label={`${money(totals.planned)} planned of ${money(P.target)}`}>
-              {P.pr.map(id => { const o = orderOf(id); const v = o ? sumsOf(view, ms, o, cm).p : 0; return <span key={id} style={{ flexGrow: v / full }} title={`${id} ${o?.client ?? ''}, ${money(v)}`} /> })}
-              <span style={{ flexGrow: Math.max(0, room) / full, background: 'transparent' }} />
-              <i style={{ left: `${(P.target / full) * 100}%` }} />
-            </div>
-          </div>
-
           {notShared ? (
             <div className={s.empty}><span className={s.mut}>{monthName(mk)}’s plan has not been shared yet.</span></div>
           ) : (<>
+            <div className={s.th} aria-hidden="true"><span>#</span><span>Order</span><span>Client and salesperson</span><span>Readiness</span><span className={s.n} style={{ textAlign: 'right' }}>To pack</span><span /></div>
             <div className={`${s.zone} ${s.pz} ${zoneOver('p')}`} data-lane={`${cm}p`}>
               <div className={s.list} data-scroll>
-                {prRows.map(id => row(id, 'p'))}
+                {cutAt < 0 ? prRows.map(id => row(id, 'p')) : (<>
+                  {P.pr.slice(0, cutAt).map(id => row(id, 'p'))}
+                  <div className={s.cut} role="note">
+                    <span>Target {money(P.target)} is reached {money(P.target - beforeCut)} into {P.pr[cutAt]}. Below this line is {money(-room)} over the target.</span>
+                    {canPlan && below.length > 0 && <button type="button" className={`${s.btn} ${s.sm}`} onClick={moveBelow}>Move the {many(below.length, 'order')} below to {cm === 0 ? monthName(ms[1]) : 'the buffer'}</button>}
+                  </div>
+                  <div className={s.overz}>{P.pr.slice(cutAt).map(id => row(id, 'p'))}</div>
+                </>)}
                 {!prRows.length && (
                   <div className={s.empty}>
                     <span className={s.mut}>{P.pr.length ? `No matching order in ${monthName(mk)}.` : canPlan ? 'Nothing is planned yet. Drag orders here, or look at a suggested list.' : 'Nothing is planned.'}</span>
                     {canPlan && !P.pr.length && <button type="button" className={`${s.btn} ${s.pri}`} onClick={openSuggest}>Suggest orders</button>}
+                  </div>
+                )}
+                {canPlan && room > 100000 && P.pr.length > 0 && !ql && (
+                  <div className={s.room}>
+                    <b className={s.n}>{money(room)}</b><span>of room left in {monthName(mk)}</span>
+                    <span className={s.grow} />
+                    <button type="button" className={`${s.btn} ${s.sm}`} onClick={openSuggest}>Suggest orders to fill it</button>
                   </div>
                 )}
               </div>
@@ -569,7 +711,7 @@ export default function DispatchPlanPage() {
               </div>
               <div className={s.list} data-scroll>
                 {buRows.map(id => row(id, 'b'))}
-                {!buRows.length && <div className={`${s.s13} ${s.mut}`} style={{ padding: '4px 14px 10px' }}>{canPlan ? 'Drag orders here to do them if there is time.' : 'No buffer orders.'}</div>}
+                {!buRows.length && <div className={s.dropHint}>{canPlan ? 'Drag orders here to do them if there is time.' : 'No buffer orders.'}</div>}
               </div>
             </div>
           </>)}
@@ -603,7 +745,12 @@ export default function DispatchPlanPage() {
     {dlg && (
       <div className={`${s.veil} ${s.mid}`} onClick={() => setDlg(null)}>
         <div className={s.dlg} style={{ maxWidth: dlg.kind === 'paper' ? 880 : 520 }} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
-          {dlg.kind === 'upload' && <UploadDialog current={plan.sheet ? { at: plan.sheet.generatedAt ?? plan.sheet.uploadedAt, orders: plan.sheet.data.orders.length } : null} onClose={() => setDlg(null)} onSaved={async () => { setDlg(null); await load(); setToast({ t: 'Sheet saved. The plan now uses it.' }) }} save={(f, r) => addSheet(supabase, f, r.generatedAt, r.data)} />}
+          {dlg.kind === 'upload' && <UploadDialog current={plan.sheet ? { at: plan.sheet.generatedAt ?? plan.sheet.uploadedAt, orders: plan.sheet.data.orders.length } : null} onClose={() => setDlg(null)} onSaved={async () => { setDlg(null); await load(); setToast({ t: 'Sheet saved. The plan now uses it.' }) }} save={(f, r) => addSheet(supabase, f, r.generatedAt, r.data)}
+            preview={canPlan ? r => {
+              const next = buildCatalogue(r.data, plan.gone, plan.startPacked, doc.added)
+              const p = sheetPreview(doc, cat, next, ms, cm, new Date().toISOString())
+              return { ...p, month: monthName(mk), target: P.target, changes: p.changes.map(x => ({ ...x, client: (next.get(x.id) ?? cat.get(x.id))?.client ?? '' })) }
+            } : undefined} />}
 
           {dlg.kind === 'target' && <TargetDialog month={monthName(mk)} target={P.target} buffer={P.buffer} onClose={() => setDlg(null)}
             onSave={(t, b, later) => { setDlg(null); act(d => { d.months[mk].target = t; d.months[mk].buffer = b; if (later) d.defaults = { target: t, buffer: b }; return `${monthName(mk)}: target ${money(t)}, buffer ${money(b)}` }) }} />}
@@ -796,9 +943,13 @@ function TargetDialog({ month, target, buffer, onClose, onSave }: {
 }
 
 // ── Upload: one Excel file, dropped, pasted or chosen; a later file replaces the earlier one ──
-function UploadDialog({ current, onClose, onSaved, save }: {
+type Preview = { month: string; target: number; before: number; after: number; changes: { id: string; client: string; before: number; after: number }[] }
+
+function UploadDialog({ current, onClose, onSaved, save, preview }: {
   current: { at: string; orders: number } | null
   onClose: () => void; onSaved: () => Promise<void>; save: (fileName: string, r: SheetRead) => Promise<{ ok: true } | { ok: false; error: string }>
+  /** Planners: what the file would do to the month on screen, worked out before saving. */
+  preview?: (r: SheetRead) => Preview
 }) {
   const [file, setFile] = useState<File | null>(null)
   const [read, setRead] = useState<SheetRead | null>(null)
@@ -853,6 +1004,8 @@ function UploadDialog({ current, onClose, onSaved, save }: {
 
   const clear = () => { turn.current++; setFile(null); setRead(null); setBusy(false); setErr(null) }
   const value = read ? read.data.lines.reduce((t, l) => t + l.toPack * l.rate, 0) : 0
+  const pv = read && preview ? preview(read) : null
+  const pvRoom = pv ? pv.target - pv.after : 0
   return (<>
     <h3>Upload the pending sheet</h3>
     <span className={`${s.s13} ${s.mut}`}>Operations’ “Pending project” Excel, one file. It is read on this computer; only the rows are saved, not the pictures.</span>
@@ -883,6 +1036,26 @@ function UploadDialog({ current, onClose, onSaved, save }: {
       <div className={s.notice}>
         {read.generatedAt && <div className={s.s13}>Made {when(read.generatedAt)}</div>}
         {read.notes.map(n => <div key={n} className={s.s13}>{n}</div>)}
+      </div>
+    )}
+    {pv && (
+      <div className={s.cmp}>
+        <div className={s.cmpHead}>
+          <span>{pv.month} planned</span>
+          {Math.abs(pv.before - pv.after) >= 1000 && <><span className={`${s.fv} ${s.was}`}>{money(pv.before)}</span><span className={s.mut} aria-hidden="true">→</span></>}
+          <span className={`${s.fv}`}>{money(pv.after)}</span>
+          <span style={{ color: pvRoom < 0 ? '#A12438' : '#276247', fontWeight: 600 }}>{money(Math.abs(pvRoom))} {pvRoom < 0 ? 'over the target' : 'room left'}</span>
+        </div>
+        {pv.changes.length ? <>
+          {pv.changes.slice(0, 8).map(x => (
+            <div key={x.id} className={s.cmpRow}>
+              <b className={s.n}>{x.id}</b><span className={s.el}>{x.client}</span>
+              <span className={`${s.n} ${s.was}`}>{money(x.before)}</span><span className={s.mut} aria-hidden="true">→</span>
+              <span className={s.n} style={{ fontWeight: 700, color: x.after < x.before ? '#276247' : '#A12438' }}>{x.after ? money(x.after) : 'off the sheet'}</span>
+            </div>
+          ))}
+          {pv.changes.length > 8 && <div className={`${s.cmpRow} ${s.mut}`} style={{ display: 'block' }}>and {many(pv.changes.length - 8, 'more order')}</div>}
+        </> : <div className={`${s.cmpRow} ${s.mut}`} style={{ display: 'block' }}>No order in {pv.month} changes.</div>}
       </div>
     )}
     {err && <div className={`${s.notice} ${s.bad}`} role="alert">{err}</div>}

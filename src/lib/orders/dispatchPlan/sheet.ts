@@ -104,6 +104,14 @@ export function readPendingSheet(tabs: Record<string, Rows>, tabOrder: string[])
   }
   if (!orders.length) throw new Error('The Summary tab lists no projects.')
 
+  // An edited copy whose Summary was cut down (owner, 16 Dec: 35 tabs left out, the plan then counted
+  // those orders at their full value). One or two stray tabs are only noted below.
+  const leftOut = tabOrder.filter(n => n !== 'Summary' && !byNo.has(text(n).split(' ')[0]))
+  if (leftOut.length >= 3) {
+    const nos = leftOut.map(n => text(n).split(' ')[0])
+    throw new Error(`This looks like an edited copy: ${leftOut.length} order tabs (${nos.slice(0, 5).join(', ')}${nos.length > 5 ? ` and ${nos.length - 5} more` : ''}) are not in its Summary, so they would be left out. Upload the sheet as it was downloaded.`)
+  }
+
   const notes: string[] = []
   const lines: SheetLine[] = []
   const seen = new Set<string>()
