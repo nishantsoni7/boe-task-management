@@ -15,7 +15,7 @@ const root = process.cwd()
 const config = readFileSync(join(root, 'next.config.ts'), 'utf8')
 
 // Modules that load sharp, directly or through the PDF renderers.
-const SHARP_REACHING = [/from 'sharp'/, /confirmedPdfRender/, /customerReviews\/imageProcessing/, /imageEditor\/(imageFormats|generatedProduct)/]
+const SHARP_REACHING = [/from 'sharp'/, /confirmedPdfRender/, /clickupSheetStore/, /customerReviews\/imageProcessing/, /imageEditor\/(imageFormats|generatedProduct)/]
 
 function routes(dir: string): string[] {
   return readdirSync(dir).flatMap(name => {

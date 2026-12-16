@@ -70,6 +70,9 @@ const nextConfig: NextConfig = {
     '/api/quotations/picture': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     // Make PI draft on the server shrinks a quotation's extra pictures with sharp (9 Dec 2026).
     '/api/quotations/make-pi': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
+    // Draft Orders (ClickUp): the pictures of an order's Excel are shrunk with sharp when its products are saved.
+    '/api/orders/clickup-drafts/convert': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
+    '/api/orders/clickup-drafts/\\[id\\]/pi-sheet': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     // Hotel Catalog draws the bed's size guide (an SVG) into a PNG with sharp.
     '/api/image-editor/catalog/collections/\\[id\\]/generate': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     // Locking a catalog picture makes its 4K picture with sharp; the catalog PDF shrinks pictures and draws the logo.
