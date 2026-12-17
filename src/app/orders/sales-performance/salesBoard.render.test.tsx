@@ -43,6 +43,7 @@ describe('Sales performance board', () => {
     assert.match(t, /Financial year ₹42\.0 L 1 Apr – 16 Dec/)
     // 28 L in 16 of 31 days → 54.3 L at this pace, 88% of the 62 L target.
     assert.match(t, /Dec on pace for ₹54\.3 L · 88% of the ₹62\.0 L target/)
+    assert.match(t, /Shade shows % of that month/)
     assert.match(t, /₹3\.2 L advance to collect on 1 order/)
     assert.match(t, /1 order with no product value not counted/)
   })
@@ -90,6 +91,7 @@ describe('Sales performance board', () => {
     assert.match(t, /No sales targets for Dec yet\. Set them in Team Today/)
     assert.doesNotMatch(t, /No target set/)
     assert.doesNotMatch(t, /— Target/)
+    assert.doesNotMatch(t, /Shade shows/, 'no shading key while nothing can be shaded')
     const sc = t.slice(t.indexOf('Team scorecard'), t.indexOf('Month by month'))
     assert.match(sc, /Salesperson Sales vs 1–16 Nov Orders/)
     // Aarav: ₹10.0 L this month against ₹5.0 L on 1–16 Nov.
