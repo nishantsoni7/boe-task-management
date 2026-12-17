@@ -63,7 +63,8 @@ const today = (entries: MachineDayEntry[], date = '2026-12-08'): MachineDayView 
   entries, counts: {} as MachineDayView['counts'], strays: [], nonSales: [],
 })
 
-const render = (d = data(), t: MachineDayView | null = null) => renderToStaticMarkup(<MonthRegister data={d} today={t} />)
+// The register tests read the codes; In and out has its own block.
+const render = (d = data(), t: MachineDayView | null = null) => renderToStaticMarkup(<MonthRegister data={d} today={t} view="codes" />)
 
 describe('what one day shows', () => {
   test('every kind of day has a code or says why it is blank', () => {
@@ -94,44 +95,49 @@ describe('what one day shows', () => {
   })
 })
 
-describe('the Times view', () => {
-  test('a day with punches shows arrival in IST, 24-hour, over hours worked', () => {
-    assert.deepEqual(timeCell(strip[1]), { top: '10:51', bottom: '6h51' })
-    assert.deepEqual(timeCell(strip[3]), { top: '9:58', bottom: '7h36' })
-    assert.deepEqual(timeCell({ date: '2026-12-04', kind: 'half', checkInAt: '2026-12-04T08:35:00Z', checkOutAt: '2026-12-04T13:00:00Z', hours: 3.5 }), { top: '14:05', bottom: '3h30' })
+describe('the In and out view', () => {
+  const t = (inAt: string, outAt: string, hours: string | null, inWarn = false, outWarn = false, now = false) => ({ inAt, outAt, hours, inWarn, outWarn, now })
+
+  test('a day with punches shows in over out, IST, 24-hour with two-digit hours, and the hours worked', () => {
+    assert.deepEqual(timeCell(strip[1]), t('10:51', '18:42', '6h51', true), 'late: the in time needs a look')
+    assert.deepEqual(timeCell(strip[3]), t('09:58', '18:35', '7h36'), 'on time: nothing needs a look')
+    assert.deepEqual(timeCell({ date: '2026-12-04', kind: 'half', checkInAt: '2026-12-04T08:35:00Z', checkOutAt: '2026-12-04T13:00:00Z', hours: 3.5 }), t('14:05', '18:30', '3h30', false, true))
+    assert.deepEqual(timeCell({ date: '2026-12-04', kind: 'early', checkInAt: '2026-12-04T04:30:00Z', checkOutAt: '2026-12-04T10:30:00Z', hours: 5.25 }), t('10:00', '16:00', '5h15', false, true))
   })
 
-  test('a missing punch says which one, and a day with no punch keeps its code', () => {
-    assert.deepEqual(timeCell({ date: '2026-12-04', kind: 'miss', checkInAt: '2026-12-04T04:30:00Z', checkOutAt: null, hours: 0 }), { top: '10:00', bottom: 'no out' })
-    assert.deepEqual(timeCell({ date: '2026-12-04', kind: 'miss', checkInAt: null, checkOutAt: '2026-12-04T13:00:00Z', hours: 0 }), { top: '—', bottom: 'no in' })
+  test('a missing punch is a dash on its side, and a day with no punch keeps its code', () => {
+    assert.deepEqual(timeCell({ date: '2026-12-04', kind: 'miss', checkInAt: '2026-12-04T04:30:00Z', checkOutAt: null, hours: 0 }), t('10:00', '—', null, false, true))
+    assert.deepEqual(timeCell({ date: '2026-12-04', kind: 'miss', checkInAt: null, checkOutAt: '2026-12-04T13:00:00Z', hours: 0 }), t('—', '18:30', null, true, false))
     assert.equal(timeCell(strip[0]), null)
     assert.equal(timeCell({ date: '2026-12-09', kind: 'pending' }), null)
   })
 
-  test('today comes from the machine: in office says so', () => {
+  test('today comes from the machine: in office shows now', () => {
     const cell = timeCell({ date: '2026-12-08', kind: 'pending' }, entry({ status: 'in_office', checkInAt: '2026-12-08T05:00:00Z', lateMinutes: 30 }))
-    assert.deepEqual(cell, { top: '10:30', bottom: 'in now' })
+    assert.deepEqual(cell, t('10:30', 'now', null, true, false, true))
     assert.equal(timeCell({ date: '2026-12-08', kind: 'pending' }, entry({})), null)
   })
 
-  test('the switch shows the view in use, and Times draws times', () => {
+  test('the switch shows the view in use, and In and out draws both times as plain text', () => {
     const html = renderToStaticMarkup(<MonthRegister data={data()} today={null} view="times" onViewChange={() => {}} />)
     assert.match(html, /role="group" aria-label="Each day shows"/)
-    assert.match(html, /aria-pressed="true"[^>]*>Times</)
+    assert.match(html, /aria-pressed="true"[^>]*>In and out</)
     assert.ok(html.includes('timesMode'))
-    assert.ok(html.includes('>10:51</span><span class="tHr">6h51</span>'))
-    assert.ok(html.includes('aria-label="Zoya Sample, Saturday 5 December: Late"'), 'the words stay the same')
+    assert.ok(html.includes('<span class="tIn tWarn">10:51</span><span class="tOut ">18:42</span>'), 'late: in time marked')
+    assert.ok(html.includes('<span class="tIn ">09:58</span><span class="tOut ">18:35</span>'), 'on time: plain')
+    assert.ok(html.includes('aria-label="Zoya Sample, Saturday 5 December: Late, in 10:51, out 18:42, 6h51"'), 'the words say it, not only the colour')
     assert.ok(html.includes('>A</button>'), 'absent keeps its code')
-    assert.ok(html.includes('Times: arrival (24-hour) over hours worked'))
-    assert.ok(html.includes('▲</span>10:51'), 'a late arrival is marked')
-    assert.equal(html.includes('▲</span>9:58'), false, 'an on-time arrival is not')
+    assert.ok(html.includes('in and out, 24-hour'))
+    assert.equal(html.includes('▲'), false, 'no marks that spill out of the cell')
   })
 
-  test('Codes is the default, and with no switch handler there is no switch', () => {
-    const html = render()
+  test('In and out is the default, and with no switch handler there is no switch', () => {
+    const html = renderToStaticMarkup(<MonthRegister data={data()} today={null} />)
     assert.equal(html.includes('Each day shows'), false)
-    assert.equal(html.includes('timesMode'), false)
-    assert.ok(html.includes('>LT</button>'))
+    assert.ok(html.includes('timesMode'))
+    const codes = render()
+    assert.equal(codes.includes('timesMode'), false)
+    assert.ok(codes.includes('>LT</button>'))
   })
 })
 
@@ -139,9 +145,9 @@ describe('the last working days on Today', () => {
   test('each past day is a read-only time cell that says what it is', () => {
     const html = renderToStaticMarkup(<WeekCells days={strip.slice(0, 4)} name="Zoya Sample" />)
     assert.ok(html.includes('aria-label="Zoya Sample, Friday 4 December: Absent"'))
-    assert.ok(html.includes('aria-label="Zoya Sample, Saturday 5 December: Late, in 10:51, 6h51"'))
-    assert.ok(html.includes('▲</span>10:51'), 'a late arrival is marked')
-    assert.ok(html.includes('aria-label="Zoya Sample, Monday 7 December: On time, in 9:58, 7h36"'))
+    assert.ok(html.includes('aria-label="Zoya Sample, Saturday 5 December: Late, in 10:51, out 18:42, 6h51"'))
+    assert.ok(html.includes('<span class="tIn tWarn">10:51</span>'), 'a late arrival is marked')
+    assert.ok(html.includes('aria-label="Zoya Sample, Monday 7 December: On time, in 09:58, out 18:35, 7h36"'))
     assert.equal(html.includes('<button'), false, 'nothing to click')
     assert.equal((html.match(/class="weekSlot"/g) ?? []).length, 4, 'one slot a day, so they line up')
   })

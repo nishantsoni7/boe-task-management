@@ -1,7 +1,7 @@
 'use client'
 
 // Month: everyone's month in one table, one row per person and one column per
-// day, a short code in each cell and the month's counts on the right (owner,
+// day, in over out times in each cell (17 Dec 2026; a code with &view=codes) and the month's counts on the right (owner,
 // 14 Dec 2026, Option A of the two mockups). Presentation only: the days come
 // from /api/attendance/overview, read through the payroll engine like Monthly
 // Review, and today's column from the machine day the Today tab reads.
@@ -78,7 +78,9 @@ const LEGEND: ReadonlyArray<{ code: string; tone: CellTone; label: string }> = [
   { code: '?',  tone: 'wait',    label: 'No punch yet today' },
 ]
 
-const longDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
+const TIMES_CODES = new Set(['A', 'LV', 'H', '?'])
+
+const longDate =(date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
   weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
 })
 const clock = (iso: string | null | undefined) => iso
@@ -93,29 +95,42 @@ const duration = (hours: number | null | undefined) => {
 const reviewPath = (p: OverviewPerson, data: OverviewData) =>
   `/attendance/monthly-review/${p.id}?year=${data.year}&month=${data.month}`
 
-/** Codes: one letter code a day. Times: arrival over hours, Option B of the mockups (owner, 14 Dec 2026). */
+/** Times: in over out (owner, 17 Dec 2026, the default). Codes: one letter code a day. */
 export type MonthView = 'codes' | 'times'
 
-/** The Times view of one day: arrival (24-hour, IST) over hours worked. Null on a day with no punch, which keeps its code. */
-export function timeCell(day: StripDay, entry?: MachineDayEntry): { top: string; bottom: string } | null {
+/** In over out, 24-hour IST. `—` is a missing punch, `now` still in the office. Warn = the side that needs a look. */
+export type TimeCell = { inAt: string; outAt: string; hours: string | null; inWarn: boolean; outWarn: boolean; now: boolean }
+
+const hhmm = (iso: string) => clockLabel(istMinutesOfDay(iso)).padStart(5, '0')
+
+/** The Times view of one day. Null on a day with no punch, which keeps its code. */
+export function timeCell(day: StripDay, entry?: MachineDayEntry): TimeCell | null {
   const checkIn = entry ? entry.checkInAt : day.checkInAt
   const checkOut = entry ? entry.checkOutAt : day.checkOutAt
   if (!checkIn && !checkOut) return null
   const minutes = Math.round(((entry ? entry.hoursWorked : day.hours) ?? 0) * 60)
-  const bottom = entry?.status === 'in_office' ? 'in now'
-    : !checkOut ? 'no out'
-    : !checkIn ? 'no in'
-    : minutes > 0 ? `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}` : '—'
-  return { top: checkIn ? clockLabel(istMinutesOfDay(checkIn)) : '—', bottom }
+  const now = entry?.status === 'in_office'
+  return {
+    inAt: checkIn ? hhmm(checkIn) : '—',
+    outAt: now ? 'now' : checkOut ? hhmm(checkOut) : '—',
+    hours: minutes > 0 ? `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}` : null,
+    inWarn: !checkIn || day.kind === 'late' || entry?.lateMinutes != null,
+    outWarn: !now && (!checkOut || day.kind === 'early' || day.kind === 'half'),
+    now,
+  }
 }
 
-/** What a day cell holds: the code, or in Times the arrival over the hours. */
-function DayInside({ cell, time, late }: { cell: DayCell; time: { top: string; bottom: string } | null; late: boolean }) {
+/** The words a screen reader hears for a day's times. */
+const timeWords = (t: TimeCell) =>
+  `in ${t.inAt === '—' ? 'missing' : t.inAt}, out ${t.now ? 'still in office' : t.outAt === '—' ? 'missing' : t.outAt}${t.hours ? `, ${t.hours}` : ''}`
+
+/** What a day cell holds: the code, or in Times the in time over the out time. */
+function DayInside({ cell, time }: { cell: DayCell; time: TimeCell | null }) {
   if (!time) return <>{cell.code}</>
   return (
     <>
-      <span className={styles.tIn}>{late && <span className={styles.tMark}>▲</span>}{time.top}</span>
-      <span className={styles.tHr}>{time.bottom}</span>
+      <span className={`${styles.tIn} ${time.inWarn ? styles.tWarn : ''}`}>{time.inAt}</span>
+      <span className={`${styles.tOut} ${time.now ? styles.tNow : time.outWarn ? styles.tWarn : ''}`}>{time.outAt}</span>
     </>
   )
 }
@@ -124,10 +139,10 @@ function DayInside({ cell, time, late }: { cell: DayCell; time: { top: string; b
 export function DayTimeChip({ day, name }: { day: StripDay; name: string }) {
   const cell = dayCell(day)
   const time = timeCell(day)
-  const label = `${name}, ${longDate(day.date)}: ${cell.label}${time ? `, in ${time.top}, ${time.bottom}` : ''}`
+  const label = `${name}, ${longDate(day.date)}: ${cell.label}${time ? `, ${timeWords(time)}` : ''}`
   return (
-    <span role="img" aria-label={label} title={label} className={`${time ? styles.tcell : styles.chip} ${TONE_CLASS[cell.tone]} ${styles.still}`}>
-      <DayInside cell={cell} time={time} late={cell.code === 'LT'} />
+    <span role="img" aria-label={label} title={label} className={`${time ? styles.tcell : `${styles.chip} ${TONE_CLASS[cell.tone]}`} ${styles.still}`}>
+      <DayInside cell={cell} time={time} />
     </span>
   )
 }
@@ -219,10 +234,10 @@ function Tile({ label, value, sub }: { label: string; value: React.ReactNode; su
 
 type Filter = 'all' | 'attention'
 
-export function MonthRegister({ data, today, view = 'codes', onViewChange }: {
+export function MonthRegister({ data, today, view = 'times', onViewChange }: {
   data: OverviewData
   today: MachineDayView | null
-  /** The page keeps it in the address (?view=times), so a refresh or a link keeps it. */
+  /** The page keeps it in the address (?view=codes), so a refresh or a link keeps it. */
   view?: MonthView
   onViewChange?: (view: MonthView) => void
 }) {
@@ -277,7 +292,7 @@ export function MonthRegister({ data, today, view = 'codes', onViewChange }: {
         const t = p.tally
         return [p.name, p.machineId ?? '', ...p.strip.map(d => {
           const time = times ? timeCell(d, entryFor(p, d)) : null
-          return time ? `${time.top} ${time.bottom}` : cellFor(p, d).code
+          return time ? `${time.inAt}-${time.outAt}${time.hours ? ` ${time.hours}` : ''}` : cellFor(p, d).code
         }),
           t.ok, t.late, t.early, t.miss, t.half, t.absent, t.leave, p.score ?? '']
       })
@@ -327,7 +342,7 @@ export function MonthRegister({ data, today, view = 'codes', onViewChange }: {
             <StatusFilter
               label="Each day shows"
               value={view}
-              options={[{ key: 'codes', label: 'Codes' }, { key: 'times', label: 'Times' }]}
+              options={[{ key: 'times', label: 'In and out' }, { key: 'codes', label: 'Codes' }]}
               onChange={onViewChange}
             />
           )}
@@ -356,11 +371,15 @@ export function MonthRegister({ data, today, view = 'codes', onViewChange }: {
                 {dates.map(date => {
                   const sun = weekday(date) === SUNDAY
                   return (
-                    <th key={date} scope="col" className={`${styles.day} ${sun ? styles.sun : ''}`} data-today={date === todayDate || undefined}>
-                      <span className={`${styles.dh} ${date === todayDate ? styles.dhToday : ''}`}>
-                        <b>{Number(date.slice(8))}</b>
-                        {'SMTWTFS'[weekday(date)]}
-                      </span>
+                    <th key={date} scope="col" className={`${styles.day} ${sun ? styles.sun : ''}`} data-today={date === todayDate || undefined}
+                      title={sun && times ? `Sunday ${Number(date.slice(8))}` : undefined}>
+                      {/* In and out keeps Sundays a thin empty column. */}
+                      {!(sun && times) && (
+                        <span className={`${styles.dh} ${date === todayDate ? styles.dhToday : ''}`}>
+                          <b>{Number(date.slice(8))}</b>
+                          {'SMTWTFS'[weekday(date)]}
+                        </span>
+                      )}
                     </th>
                   )
                 })}
@@ -395,12 +414,12 @@ export function MonthRegister({ data, today, view = 'codes', onViewChange }: {
                         <td key={day.date} className={cls}>
                           <button
                             type="button"
-                            className={`${time ? styles.tcell : styles.chip} ${TONE_CLASS[cell.tone]} ${open?.person.id === p.id && open.day.date === day.date ? styles.sel : ''}`}
-                            aria-label={`${p.name}, ${longDate(day.date)}: ${cell.label}`}
+                            className={`${time ? styles.tcell : `${styles.chip} ${TONE_CLASS[cell.tone]}`} ${open?.person.id === p.id && open.day.date === day.date ? styles.sel : ''}`}
+                            aria-label={`${p.name}, ${longDate(day.date)}: ${cell.label}${time ? `, ${timeWords(time)}` : ''}`}
                             aria-haspopup="dialog"
                             onClick={e => openDay(e, p, day, cell)}
                           >
-                            <DayInside cell={cell} time={time} late={cell.code === 'LT' || entryFor(p, day)?.lateMinutes != null} />
+                            <DayInside cell={cell} time={time} />
                           </button>
                         </td>
                       )
@@ -427,14 +446,22 @@ export function MonthRegister({ data, today, view = 'codes', onViewChange }: {
         </div>
 
         <div className={styles.legend}>
-          {LEGEND.map(l => (
+          {times && (
+            <>
+              <span className={styles.legendItem}><b>10:13</b>over<b>18:20</b>in and out, 24-hour</span>
+              <span className={styles.legendItem}><b className={styles.tWarn}>10:36</b>late in, left early or half day</span>
+              <span className={styles.legendItem}><b className={styles.tWarn}>—</b>punch missing</span>
+              <span className={styles.legendItem}><b className={styles.tNow}>now</b>still in office</span>
+            </>
+          )}
+          {/* In and out draws a code only on a day with no punch, so it lists only those codes. */}
+          {LEGEND.filter(l => !times || TIMES_CODES.has(l.code)).map(l => (
             <span key={l.code + l.label} className={styles.legendItem}>
-              <span className={`${styles.chip} ${TONE_CLASS[l.tone]}`} aria-hidden="true">{l.code}</span>{l.label}
+              <span className={`${styles.chip} ${styles.legendChip} ${TONE_CLASS[l.tone]}`} aria-hidden="true">{l.code}</span>{l.label}
             </span>
           ))}
           <span className={styles.legendNote}>
-            {times ? 'Times: arrival (24-hour) over hours worked, ▲ came late (amber with no ▲ left early), coloured as the codes. ' : ''}
-            Click a day to see its punches. Click a name for the month in Monthly Review.
+            Click a day for its punches and hours. Click a name for the month in Monthly Review.
           </span>
         </div>
       </section>

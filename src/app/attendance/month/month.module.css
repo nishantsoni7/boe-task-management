@@ -39,66 +39,65 @@
 
 .scroll { overflow-x: auto; }
 .grid { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
-.grid th, .grid td { padding: 0; border-bottom: 1px solid #EFEAE4; }
-.grid thead th { height: 46px; background: #FBFAF8; font-size: 11px; font-weight: 600; color: #686D6C; }
-.grid tbody tr:hover > * { background-color: #FBF8F4; }
+.grid th, .grid td { padding: 0; border-bottom: 1px solid #F0ECE7; }
+.grid thead th { height: 44px; background: #FCFBF9; font-size: 11px; font-weight: 500; color: #737876; }
+.grid tbody tr:hover > * { background-color: #FCFAF7; }
 
 .emp {
   position: sticky; left: 0; z-index: 1;
-  min-width: 180px; width: 180px; padding: 0 12px !important;
-  text-align: left; background: #fff; border-right: 1px solid #E4DED7;
+  min-width: 176px; width: 176px; padding: 0 14px !important;
+  text-align: left; background: #fff; border-right: 1px solid #EDE8E2;
 }
-thead .emp { z-index: 2; font-size: 12px; }
-.name { display: block; font-size: 13px; font-weight: 600; color: #303536; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+thead .emp { z-index: 2; font-size: 12px; font-weight: 600; color: #686D6C; }
+.name { display: block; font-size: 12.5px; font-weight: 600; color: #303536; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .name:hover { color: #963B27; text-decoration: underline; }
 .name:focus-visible { outline: 2px solid #B9472E; outline-offset: 1px; border-radius: 4px; }
-.mid { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 400; color: #686D6C; white-space: nowrap; }
+.mid { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: #737876; white-space: nowrap; }
 
-.day { width: 28px; min-width: 28px; height: 44px; text-align: center; }
-.sun { background: repeating-linear-gradient(135deg, #F6F3EE 0 4px, #F1EEE9 4px 8px); }
-.grid thead .sun { background: repeating-linear-gradient(135deg, #F6F3EE 0 4px, #F1EEE9 4px 8px); }
-.todayCol { background: #FDF6F3; }
-.dh { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; padding: 3px 0; width: 24px; border-radius: 7px; }
-.dh b { font-size: 12px; font-weight: 700; color: #303536; }
+/* Inter here runs 400-600: asking for 700 makes the browser fake the bold, which blurs small text. */
+.day { width: 30px; min-width: 30px; height: 44px; text-align: center; }
+.sun, .grid thead .sun { background: #F8F6F3; }
+.todayCol { background: #FBF9F6; }
+.dh { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.2; padding: 3px 0; width: 28px; border-radius: 7px; }
+.dh b { font-size: 11.5px; font-weight: 600; color: #4C5352; }
 .sun .dh, .sun .dh b { color: #8C8F8D; }
-.dhToday { background: #B9472E; color: #fff; }
-.dhToday b { color: #fff; }
+.dhToday, .dhToday b { background: #303536; color: #fff; }
 
+/* A code is a coloured letter, no box: colour only on what needs a look. */
 .chip {
   display: inline-grid; place-items: center;
-  width: 25px; height: 24px; padding: 0; border: 0; border-radius: 6px;
-  font: inherit; font-size: 10.5px; font-weight: 700; letter-spacing: 0.01em;
+  min-width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none;
+  font: inherit; font-size: 11px; font-weight: 600;
   vertical-align: middle;
 }
 button.chip { cursor: pointer; }
-button.chip:hover { filter: brightness(0.96); }
-button.chip:focus-visible, .sel { outline: 2px solid #B9472E; outline-offset: 2px; }
-.kOk { background: #E8F2EC; color: #276247; }
-.kLate { background: #FAF0DA; color: #805B0D; }
-.kMiss { background: #fff; color: #805B0D; box-shadow: inset 0 0 0 1.5px #C9A13E; }
-.kHalf { background: linear-gradient(135deg, #E8F2EC 50%, #fff 50%); color: #3F4A46; box-shadow: inset 0 0 0 1px #BCD8C8; }
-.kAbsent { background: #FBE9EC; color: #A12438; }
-.kLeave { background: #EAF0F8; color: #335A86; }
+button.chip:hover { background: #F3F0EC; }
+button.chip:focus-visible, .sel { outline: 2px solid #B9472E; outline-offset: 1px; }
+.kOk { color: #737876; }
+.kLate, .kMiss, .kHalf { color: #946000; }
+.kAbsent { color: #B42C3F; }
+.kLeave, .kHoliday, .kWait, .kBlank { color: #737876; font-weight: 500; }
+.kIn { color: #276247; }
 .kOff { background: none; }
-.kHoliday { background: #F3E8F7; color: #6D3F86; }
-.kIn { background: #fff; color: #276247; box-shadow: inset 0 0 0 1.5px #6FB08C; }
-.kWait { background: #fff; color: #805B0D; border: 1.5px dashed #C9A13E; }
-.kBlank { background: none; color: #8C8F8D; font-weight: 500; }
 
-.tot { width: 44px; min-width: 44px; text-align: center; font-size: 12.5px; font-weight: 600; color: #303536; }
-thead .tot { font-size: 10.5px; line-height: 1.2; }
-.totFirst { border-left: 1px solid #E4DED7; }
-.zero { color: #8C8F8D; font-weight: 500; }
-.score { display: inline-block; min-width: 32px; padding: 2px 6px; border-radius: 6px; font-size: 12px; font-weight: 700; }
-.sGood { background: #E8F2EC; color: #276247; }
-.sOkay { background: #FAF0DA; color: #805B0D; }
-.sBad { background: #FBE9EC; color: #A12438; }
+.tot { width: 46px; min-width: 46px; text-align: center; font-size: 12px; font-weight: 500; color: #303536; }
+thead .tot { font-size: 10.5px; line-height: 1.25; }
+.totFirst { border-left: 1px solid #EDE8E2; }
+.zero { color: #B4B8B6; font-weight: 400; }
+.score { font-size: 12px; font-weight: 600; }
+.sGood { color: #276247; }
+.sOkay { color: #946000; }
+.sBad { color: #B42C3F; }
 .none { padding: 18px !important; text-align: left; color: #686D6C; }
 
 /* ── Legend ────────────────────────────────────────────────────────────── */
 
-.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; background: #FBFAF8; border-top: 1px solid #E4DED7; border-radius: 0 0 12px 12px; }
-.legendItem { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #4C5352; white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 12px 16px; border-top: 1px solid #EDE8E2; border-radius: 0 0 12px 12px; }
+.legendItem { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #686D6C; white-space: nowrap; }
+.legendItem > b { font-weight: 600; color: #303536; font-variant-numeric: tabular-nums; }
+.legendItem > b.tWarn { color: #946000; }
+.legendItem > b.tNow { color: #276247; }
+.legendChip { min-width: 0; height: auto; }
 .legendNote { margin-left: auto; font-size: 12px; color: #686D6C; }
 
 /* ── The day's popover ─────────────────────────────────────────────────── */
@@ -126,28 +125,26 @@ thead .tot { font-size: 10.5px; line-height: 1.2; }
 /* ── Today's last working days: the same cells, read-only, in a row ────────── */
 
 .weekRow { display: flex; gap: 3px; }
-.weekDay { width: 42px; text-align: center; font-size: 10.5px; font-weight: 600; color: #686D6C; white-space: nowrap; }
+.weekDay { width: 42px; text-align: center; font-size: 10.5px; font-weight: 500; color: #737876; white-space: nowrap; }
 .weekSlot { width: 42px; display: flex; justify-content: center; }
-.still, .still:hover { cursor: default; filter: none; }
+.still, .still:hover { cursor: default; background: none; }
 
-/* ── Times view: arrival over hours, wider days, Sundays narrow ───────────── */
+/* ── In and out: in over out, plain text, wider days, Sundays a thin column ── */
 
-.timesMode .day { width: 46px; min-width: 46px; height: 48px; }
-.timesMode .sun { width: 16px; min-width: 16px; }
-.timesMode .sun .dh { width: 16px; }
-.timesMode .sun .dh b { font-size: 10px; }
+.timesMode .day { width: 46px; min-width: 46px; height: 50px; }
+.timesMode .sun { width: 14px; min-width: 14px; }
 .tcell {
-  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
-  width: 42px; height: 40px; padding: 0; border: 0; border-radius: 6px;
-  font: inherit; line-height: 1.15; cursor: pointer; vertical-align: middle;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  width: 42px; height: 40px; padding: 0; border: 0; border-radius: 6px; background: none;
+  font: inherit; font-size: 11px; line-height: 14px; color: #303536; cursor: pointer; vertical-align: middle;
+  font-variant-numeric: tabular-nums;
 }
-.tcell:hover { filter: brightness(0.96); }
+button.tcell:hover { background: #F3F0EC; }
 .tcell:focus-visible { outline: 2px solid #B9472E; outline-offset: 1px; }
-/* A normal day stays plain so the days that need a look stand out. */
-.tcell.kOk { background: none; color: #303536; }
-.tIn { font-size: 12px; font-weight: 700; }
-.tMark { font-size: 8px; vertical-align: 2px; margin-right: 1px; }
-.tHr { font-size: 10.5px; font-weight: 500; opacity: 0.85; }
+.tIn { font-weight: 600; }
+.tOut { font-weight: 400; color: #686D6C; }
+.tWarn { color: #946000; font-weight: 600; }
+.tNow { color: #276247; font-weight: 600; }
 
 @media (max-width: 767px) {
   .emp { min-width: 118px; width: 118px; padding: 0 8px !important; }
