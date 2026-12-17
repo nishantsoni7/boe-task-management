@@ -111,9 +111,10 @@ export function Board({ read, sel, setSel, who, span, setSpan, open, setOpen }: 
           </div>
         </div>
         <Months read={read} people={people} who={who} span={span} dot={dot} />
-        <div className={s.key}>Shade shows % of that month&apos;s target:
+        {/* Nothing is shaded until a target exists in some month, so the key would explain nothing. */}
+        {people.some(p => Object.keys(p.targets).length) ? <div className={s.key}>Shade shows % of that month&apos;s target:
           <span><i className={s.sh1} />under 75%</span><span><i className={s.sh2} />75–99%</span><span><i className={s.sh3} />100–119%</span><span><i className={s.sh4} />120% and above</span>
-        </div>
+        </div> : null}
       </section>
     </>
   )
