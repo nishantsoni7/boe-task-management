@@ -142,6 +142,14 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
     detail: 'View, Create, Edit and Approve (later stages, archive/restore, back-dating, Visit Activity) are enforced in the database functions; View Visit Activity is enforced in the report function. Export only shows the download button. A visit is append-only (trigger).',
   },
 
+  // Every read is the table RLS (RESTRICTIVE module_entry_open('hiring') plus hiring_can_read()) or a SECURITY
+  // DEFINER function that calls hiring_require(); every write is one of those functions, and the tables refuse direct
+  // writes. The hiring-files bucket's policies read the same access. Entry: src/app/hiring/layout.tsx via ModuleGuard.
+  hiring: {
+    state: 'enforced',
+    detail: 'View, Create, Edit and Approve (departments and roles) are enforced in the database functions and in the resume storage policies. The history is append-only (trigger).',
+  },
+
   // Every read is the table RLS (RESTRICTIVE module_entry_open('inventory') plus per-table policies) or a
   // SECURITY DEFINER function that calls inventory_actor(); every write is one of those functions, and the
   // tables refuse direct writes. Entry: src/app/inventory/layout.tsx via ModuleGuard.

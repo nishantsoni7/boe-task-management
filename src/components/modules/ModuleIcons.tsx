@@ -1,4 +1,4 @@
-import { Armchair, ChartNoAxesCombined, ContactRound, Factory, FileText, Image as ImageIcon, IndianRupee, Megaphone, Search, Tag } from 'lucide-react'
+import { Armchair, Briefcase, ChartNoAxesCombined, ContactRound, Factory, FileText, Image as ImageIcon, IndianRupee, Megaphone, Search, Tag } from 'lucide-react'
 
 // ── The module icons, drawn once ─────────────────────────────────────────────
 //
@@ -146,6 +146,7 @@ export function ModuleIcon({ moduleKey, size = 18 }: { moduleKey: string; size?:
     case 'image_editor': return <ImageIcon size={size} strokeWidth={1.8} aria-hidden />
     case 'exhibition_leads': return <ContactRound size={size} strokeWidth={1.8} aria-hidden />
     case 'vendors': return <Factory size={size} strokeWidth={1.8} aria-hidden />
+    case 'hiring': return <Briefcase size={size} strokeWidth={1.8} aria-hidden />
     case 'inventory': return <Armchair size={size} strokeWidth={1.8} aria-hidden />
     // Its own icon: Performance already draws the rising line.
     case 'sales': return <ChartNoAxesCombined size={size} strokeWidth={1.8} aria-hidden />

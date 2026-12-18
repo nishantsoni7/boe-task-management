@@ -1,0 +1,8 @@
+# Hiring, piece 1: the resume bank (18 Dec 2026)
+
+- **What.** A new module, Hiring (`/hiring`), so every job applicant is kept for years and can be found again. Add a candidate on a phone (only the name is required); upload many resumes at once, each becoming a candidate named from its file name and marked "Needs details"; import a job portal's Excel or CSV, where the heading row is found by its words and a phone number already in the bank is never added twice. A tab per department with counts plus "Not sorted", one search box, filters for role, experience, expected salary, rating and source. A candidate page with call / WhatsApp / email, the resume opened in the app, every detail and the history of who added and changed what. Departments & Roles settings: 10 departments and 40 roles to start, switched off rather than deleted.
+- **Access.** Control Center: Viewer (read), Contributor (add, upload, import, correct), Manager (departments and roles). Nobody has it by default; the Admin role holds all.
+- **Database.** Migration `20271034000000_hiring_resume_bank.sql`: six new tables, a private `hiring-files` bucket, 13 functions. New tables only; nothing existing is altered. Rehearsed on the live database in a rolled-back transaction (zero residue).
+- **Not in this piece.** Stages, vacancies, interviews and scorecards, AI reading of resumes, the apply page and ad feeds (pieces 2-6 of the plan).
+- **Tests.** `supabase/tests/hiring_resume_bank_pglite.mjs` (28 checks), `src/lib/hiring/hiring.test.ts` (10); the module-count pins in `imageEditor.test.ts` and `moduleParentGate.test.ts` (19 → 20), the launcher card list and `launcherBigBlocks.test.ts`.
+- **Dossier.** `modules/33-hiring.md`.
