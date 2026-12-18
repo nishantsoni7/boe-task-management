@@ -1,6 +1,6 @@
 # 33. Hiring (resume bank: every applicant, by department and role)
 
-Written 2026-12-18 from the build of piece 1, branch `feat/hiring-resume-bank`. Migration `20271034000000_hiring_resume_bank.sql` is **NOT applied** yet (rehearsed on the live database inside a rolled-back transaction on 18 Dec 2026, zero residue). The module is invisible to everyone, Admin included in the launcher sense of "nobody else", until a person is granted `view` in Control Center.
+Written 2026-12-18 from the build of piece 1, branch `feat/hiring-resume-bank`. Migration `20271034000000_hiring_resume_bank.sql` was **APPLIED to production by the owner on 18 Dec 2026** (`supabase db push --linked`; checked at 12:50 IST: recorded in the migration ledger, 10 departments, 40 roles, private bucket, module `live`, the new sources in the CHECK). Before that it was rehearsed on the live database inside a rolled-back transaction, zero residue. The module is invisible to everyone, Admin included in the launcher sense of "nobody else", until a person is granted `view` in Control Center.
 
 The plan for all six pieces is the owner's private doc "BOE One Hiring: resume bank and interview plan" (claude.ai artifact, 18 Dec 2026). Pieces 2-6 (stages, vacancies, interviews and scorecards, AI reading of resumes, apply page and ad feeds) are **not built**.
 
