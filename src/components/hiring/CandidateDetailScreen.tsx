@@ -13,13 +13,14 @@ import { useHiring } from '@/hooks/useHiring'
 import { formatPhone, telHref, whatsappHref } from '@/lib/exhibitionLeads/phone'
 import { formatBytes } from '@/lib/orderRequestAttachments'
 import { fetchCandidate, removeFile } from '@/lib/hiring/api'
-import { FIELD_LABELS, FILE_KINDS, HIRING_KEY, SOURCES, labelOf, type CandidateEvent, type CandidateFile } from '@/lib/hiring/constants'
+import { FIELD_LABELS, FILE_KINDS, HIRING_KEY, NOT_SUITABLE_REASONS, SOURCES, STAGES, labelOf, type CandidateEvent, type CandidateFile } from '@/lib/hiring/constants'
 import { HIRING_FILE_ACCEPT, deleteStoredFile, refuseFile, signedFileUrl, uploadCandidateFiles } from '@/lib/hiring/files'
 import v from '@/components/vendors/vendors.module.css'
 import h from './hiring.module.css'
 import { Stars, rupeesMonth, years } from './HiringBits'
+import { MoveStage, StageTag } from './StageControls'
 
-// One candidate: how to reach them, what they are applying for, the resume one tap away, every detail, and the
+// One candidate: where they stand (and moving them on), how to reach them, what they are applying for, the resume one tap away, every detail, and the
 // history of who added and changed what.
 
 export default function CandidateDetailScreen() {
@@ -114,6 +115,16 @@ export default function CandidateDetailScreen() {
             </section>
 
             <section className={v.section}>
+              <h2 className={v.sectionTitle}>Stage</h2>
+              <div>
+                <StageTag stage={c.stage} reason={c.stage_reason} />
+                {c.stage_changed_at && <span className={v.muted}> since {formatDay(c.stage_changed_at)}</span>}
+              </div>
+              {c.stage_note && <div className={v.muted}>{c.stage_note}</div>}
+              {canEdit && <MoveStage supabase={supabase} candidateId={c.id} current={c.stage} />}
+            </section>
+
+            <section className={v.section}>
               <h2 className={v.sectionTitle}>Resume and files</h2>
               {files.length === 0 && <div className={v.muted}>No files yet.</div>}
               {files.map(f => (
@@ -191,6 +202,12 @@ function eventText(e: CandidateEvent): string {
     case 'imported': return `Imported from ${[labelOf(SOURCES, e.detail.source ?? ''), e.detail.source_detail].filter(Boolean).join(', ')}`
     case 'files_added': return `Added ${(e.detail.files ?? []).join(', ')}`
     case 'file_removed': return `Removed ${e.detail.file ?? 'a file'}`
+    case 'stage': {
+      const to = e.detail.to === 'not_suitable' && e.detail.reason
+        ? `Not suitable (${labelOf(NOT_SUITABLE_REASONS, e.detail.reason).replace(' (write why)', '')})`
+        : labelOf(STAGES, e.detail.to ?? '')
+      return `Moved from ${labelOf(STAGES, e.detail.from ?? '')} to ${to}${e.detail.note ? `: ${e.detail.note}` : ''}`
+    }
     case 'edited': {
       const names = [...new Set((e.detail.fields ?? []).map(f => FIELD_LABELS[f] ?? f))]
       return `Changed ${names.join(', ')}`

@@ -1,4 +1,4 @@
-// Hiring piece 1: the pure parts — reading a job portal's sheet, a name from a resume's file name, the file rule,
+// Hiring pieces 1 and 2: the pure parts — reading a job portal's sheet, a name from a resume's file name, the file rule,
 // and the form checks — plus the pins that keep the browser's lists in step with the migration.
 // Run: npm run test:file -- src/lib/hiring/hiring.test.ts
 // The database itself is proven by supabase/tests/hiring_resume_bank_pglite.mjs.
@@ -9,8 +9,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { mapHeader, readMonthlySalary, readSheet, readYears } from './importSheet'
 import { HIRING_FILE_MAX_BYTES, hiringFileType, nameFromFileName, refuseFile } from './files'
-import { EMPTY_CANDIDATE, validateCandidate } from './form'
-import { SOURCES } from './constants'
+import { EMPTY_CANDIDATE, stageProblem, validateCandidate } from './form'
+import { NOT_SUITABLE_REASONS, SOURCES, STAGES } from './constants'
 
 const MIGRATION = readFileSync(join(process.cwd(), 'supabase/migrations/20271034000000_hiring_resume_bank.sql'), 'utf8')
 
@@ -100,5 +100,24 @@ describe('the candidate form', () => {
     const check = /r\.source not in \(([^)]+)\)/.exec(MIGRATION)?.[1] ?? ''
     const sql = [...check.matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort()
     assert.deepEqual(SOURCES.map(s => s.value).sort(), sql)
+  })
+})
+
+describe('stages (piece 2)', () => {
+  const STAGES_SQL = readFileSync(join(process.cwd(), 'supabase/migrations/20271035000000_hiring_stages.sql'), 'utf8')
+  const keys = (re: RegExp) => [...(re.exec(STAGES_SQL)?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort()
+
+  test('the stage and reason lists are the table CHECK lists', () => {
+    assert.deepEqual(STAGES.map(s => s.value).sort(), keys(/add column stage text not null default 'new' check \(stage in \(([^)]+)\)/))
+    assert.deepEqual(NOT_SUITABLE_REASONS.map(r => r.value).sort(), keys(/stage_reason in \(([^)]+)\)/))
+  })
+
+  test('Not suitable needs a reason, "other" needs words, and a note is at most 300 characters', () => {
+    assert.equal(stageProblem('shortlisted', '', ''), null)
+    assert.match(stageProblem('not_suitable', '', '') ?? '', /Choose why/)
+    assert.equal(stageProblem('not_suitable', 'salary_too_high', ''), null)
+    assert.match(stageProblem('not_suitable', 'other', '  ') ?? '', /few words/)
+    assert.equal(stageProblem('not_suitable', 'other', 'Rude on the call'), null)
+    assert.match(stageProblem('talent_pool', '', 'x'.repeat(301)) ?? '', /300/)
   })
 })

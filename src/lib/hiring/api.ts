@@ -1,5 +1,5 @@
 import type { createClient } from '@/lib/supabase/client'
-import type { CandidateDetail, CandidatePage, Department, FileKind, Role, Sort, Source } from './constants'
+import type { CandidateDetail, CandidatePage, Department, FileKind, NotSuitableReason, Role, Sort, Source, Stage } from './constants'
 
 // Thin typed wrappers over the database functions (20271034000000). No API route in between, as in Vendors: every
 // function reads auth.uid() itself and checks the caller's access level, so the browser's own session IS the identity.
@@ -64,6 +64,8 @@ export type CandidateFilter = {
   department_id?: string
   role_id?: string
   source?: Source | ''
+  /** A stage, or 'idle': not joined and nothing has happened for 24 months. */
+  stage?: Stage | 'idle'
   rating_min?: number
   exp_min?: number
   exp_max?: number
@@ -142,3 +144,7 @@ export const saveDepartment = (s: Supabase, id: string | null, name: string, isA
 
 export const saveRole = (s: Supabase, id: string | null, departmentId: string | null, name: string, isActive: boolean) =>
   call<Role>(() => s.rpc('save_hiring_role', { p_id: id, p_department_id: departmentId, p_name: name, p_is_active: isActive }))
+
+export type SetStageResult = { status: 'moved' | 'unchanged'; stage: Stage; stage_reason: NotSuitableReason | null }
+export const setStage = (s: Supabase, candidateId: string, stage: Stage, reason: NotSuitableReason | null = null, note = '') =>
+  call<SetStageResult>(() => s.rpc('set_hiring_stage', { p_candidate_id: candidateId, p_stage: stage, p_reason: reason, p_note: note || null }))

@@ -11,12 +11,14 @@ import { useHiring, useHiringCatalog } from '@/hooks/useHiring'
 import { useListUrlState, useUrlSearchInput } from '@/hooks/useListUrlState'
 import { enumParam, idParam, optionParam, pageParam, textParam, type ParamCodec } from '@/lib/listState'
 import { fetchCandidatePage, type CandidateFilter } from '@/lib/hiring/api'
-import { HIRING_KEY, SORTS, SOURCES, labelOf, type CandidateSummary, type Sort, type Source } from '@/lib/hiring/constants'
+import { HIRING_KEY, SORTS, SOURCES, STAGES, labelOf, type CandidateSummary, type Sort, type Source, type Stage } from '@/lib/hiring/constants'
 import v from '@/components/vendors/vendors.module.css'
 import h from './hiring.module.css'
 import { Stars, rupeesMonth, years } from './HiringBits'
+import { QuickSort, StageTag } from './StageControls'
 
-// The resume bank. One search box reads names, phone, skills, roles, city, company and notes; a tab per department
+// The resume bank. A row of stages (New first, with a Shortlist / Pool / Not suitable bar on each New card for sorting
+// on a phone), then one search box reads names, phone, skills, roles, city, company and notes; a tab per department
 // (with how many people each holds) and "Not sorted" for resumes nobody has read yet; a few filters that matter when
 // choosing (role, experience, expected salary, rating, source). Everything lives in the address bar, so Back, reload
 // and a shared link restore the exact view.
@@ -38,6 +40,7 @@ const PARAMS = {
   dept: deptParam(),
   role: idParam(),
   source: optionParam(SOURCES.map(o => o.value)),
+  stage: optionParam([...STAGES.map(o => o.value), 'idle'] as const),
   exp: optionParam(EXP.map(o => o.value)),
   sal: optionParam(SALARY.map(o => o.value)),
   rating: optionParam(RATING.map(o => o.value)),
@@ -47,7 +50,7 @@ const PARAMS = {
 }
 
 export default function CandidateListScreen() {
-  const { supabase, profile, canCreate, loading, signOut } = useHiring()
+  const { supabase, profile, canCreate, canEdit, loading, signOut } = useHiring()
   const catalog = useHiringCatalog(supabase, !!profile)
   const { state, setState, resetState } = useListUrlState(PARAMS, { pageKey: 'page' })
   const [input, setInput, flush] = useUrlSearchInput(state.q, q => setState({ q }))
@@ -58,6 +61,7 @@ export default function CandidateListScreen() {
     department_id: state.dept || undefined,
     role_id: state.role || undefined,
     source: (state.source || undefined) as Source | undefined,
+    stage: (state.stage || undefined) as Stage | 'idle' | undefined,
     exp_min: state.exp ? Number(state.exp) : undefined,
     salary_max: state.sal ? Number(state.sal) : undefined,
     rating_min: state.rating ? Number(state.rating) : undefined,
@@ -82,13 +86,19 @@ export default function CandidateListScreen() {
   const total = data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE))
   const deptRoles = roles.filter(r => (state.dept && state.dept !== 'unsorted' ? r.department_id === state.dept : true))
-  const anyFilter = !!(state.q || state.dept || state.role || state.source || state.exp || state.sal || state.rating || state.needs === '1')
+  const anyFilter = !!(state.q || state.dept || state.role || state.source || state.stage || state.exp || state.sal || state.rating || state.needs === '1')
   const tabs = [
     { key: '', label: 'All', n: counts?.all ?? 0 },
     ...departments.filter(d => d.is_active || (counts?.by_department[d.id] ?? 0) > 0)
       .map(d => ({ key: d.id, label: d.name, n: counts?.by_department[d.id] ?? 0 })),
     { key: 'unsorted', label: 'Not sorted', n: counts?.unsorted ?? 0 },
   ]
+  const stageChips = [
+    { key: '', label: 'Every stage', n: counts?.stages_all ?? 0 },
+    ...STAGES.map(o => ({ key: o.value, label: o.label, n: counts?.by_stage[o.value] ?? 0 })),
+    ...((counts?.idle ?? 0) > 0 || state.stage === 'idle' ? [{ key: 'idle', label: 'No activity for 24 months', n: counts?.idle ?? 0 }] : []),
+  ]
+  const sorting = state.stage === 'new' && canEdit
   const clear = () => { setInput(''); resetState() }
 
   return (
@@ -109,6 +119,21 @@ export default function CandidateListScreen() {
             </button>
           ))}
         </div>
+
+        <div className={h.stageRow} role="group" aria-label="Stage">
+          {stageChips.map(t => (
+            <button key={t.key || 'every'} type="button" aria-pressed={state.stage === t.key}
+                    className={`${v.fbtn}${state.stage === t.key ? ` ${v.fbtnOn}` : ''}`}
+                    style={{ whiteSpace: 'nowrap' }} onClick={() => setState({ stage: t.key as typeof state.stage })}>
+              {t.label}<span className={h.count}>{t.n}</span>
+            </button>
+          ))}
+        </div>
+        {state.stage === 'idle' && (
+          <div className={`${v.banner} ${v.bannerWarn}`}>
+            People not hired with nothing on their record for 24 months. You agreed to keep applicants for 24 months; review them here.
+          </div>
+        )}
 
         <div className={v.searchWrap}>
           <Search size={16} className={v.searchIcon} aria-hidden="true" />
@@ -180,7 +205,12 @@ export default function CandidateListScreen() {
 
         {rows.length > 0 && (
           <div className={`${h.list}${isPlaceholderData ? ` ${v.rowsStale}` : ''}`}>
-            {rows.map(r => <CandidateRow key={r.id} c={r} q={state.q} />)}
+            {rows.map(r => (
+              <div key={r.id} className={h.candWrap}>
+                <CandidateRow c={r} q={state.q} />
+                {sorting && r.stage === 'new' && <QuickSort supabase={supabase} candidateId={r.id} name={r.full_name} />}
+              </div>
+            ))}
           </div>
         )}
 
@@ -207,6 +237,7 @@ function CandidateRow({ c, q }: { c: CandidateSummary; q: string }) {
         {c.skills.length > 0 && <div className={h.candLine}><Highlight text={c.skills.slice(0, 6).join(', ')} q={q} /></div>}
       </span>
       <span className={h.candTags}>
+        <StageTag stage={c.stage} reason={c.stage_reason} />
         {c.roles.map(r => <span key={r.id} className={`${v.tag} ${v.tagPlain}`}>{r.name}</span>)}
         {!c.phone && <span className={`${v.tag} ${h.needs}`}>Needs details</span>}
       </span>
