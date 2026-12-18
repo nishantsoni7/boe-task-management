@@ -6,5 +6,5 @@
 - **Screening call** on the candidate page: expected salary, notice period, furniture experience, will they relocate (yes / no / maybe), why they are leaving. The history names the answers changed, never the salary.
 - **Candidate page** also lists the openings the person is on, and puts them forward for another.
 - **Access.** Opening and closing: Manager. Putting people forward and the screening call: Contributor. Viewers see all of it.
-- **Database.** Migration `20271036000000_hiring_openings.sql`: two new tables, two new columns on `hiring_candidates`, three event kinds, three functions, `hiring_candidate_list` replaced (opening filters). Only Hiring is touched. Rehearsed on the live database in a rolled-back transaction (zero residue).
+- **Database.** Migration `20271036000000_hiring_openings.sql`: two new tables, two new columns on `hiring_candidates`, three event kinds, three functions, `hiring_candidate_list` replaced (opening filters). Only Hiring is touched. Rehearsed on the live database in a rolled-back transaction (zero residue), then applied by the owner on 18 Dec 2026 (checked 19:26 IST).
 - **Not in this piece.** Interviews, scorecards and "who interviews" (piece 4); changing the screening questions in Settings.

@@ -4,7 +4,7 @@ Written 2026-12-18 from the build of piece 1, branch `feat/hiring-resume-bank`. 
 
 **Piece 2, stages and sorting** (branch `feat/hiring-stages`, migration `20271035000000_hiring_stages.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 19:01 IST: recorded in the ledger, 5 stage columns, `set_hiring_stage` callable by signed-in users only, the `stage` event kind, the new list function): see §3a. The owner chose it on 18 Dec 2026 ("start piece 2", answer "Stages and sorting"). Numbering note: the plan doc calls stages piece 3 and intake piece 2; the owner chose stages to come next, so the doc's piece 2 (apply page and intake) is still open.
 
-**Piece 3, openings** (branch `feat/hiring-openings`, migration `20271036000000_hiring_openings.sql`, **NOT APPLIED yet**): see §3b. The owner said "start piece 3" on 18 Dec 2026; this is the rest of the plan doc's piece 3 (vacancies), whose stages shipped as piece 2.
+**Piece 3, openings** (branch `feat/hiring-openings`, migration `20271036000000_hiring_openings.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 19:26 IST: in the ledger, both tables, the two new columns, the functions for signed-in users only, no direct writes, the new list): see §3b. The owner said "start piece 3" on 18 Dec 2026; this is the rest of the plan doc's piece 3 (vacancies), whose stages shipped as piece 2.
 
 The plan for all six pieces is the owner's private doc "BOE One Hiring: resume bank and interview plan" (claude.ai artifact, 18 Dec 2026). Not built: Hiring Today's interview and scorecard parts (piece 4), configurable screening questions, interviews and scorecards, AI reading of resumes, the apply page and ad feeds.
 
