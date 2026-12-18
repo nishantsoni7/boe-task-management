@@ -14,7 +14,7 @@ import {
 } from './catalog'
 import { briefInstruction, briefText, businessBriefInstruction, BUSINESS_THREAD, cleanBrief, DEFAULT_BUSINESS_RANGE } from './theme'
 import {
-  BRIEF_LABELS, BUDGET, briefSummary, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
+  BRIEF_LABELS, BUDGET, briefFabric, briefSummary, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
 import { cameraOf, pieceOf, piecePrompt, PIECES, piecesFor, ROOM_PIECES, sizeText } from './pieces'
@@ -508,6 +508,7 @@ test('the theme is written from the photographs only, costs no picture credits, 
 const familyLine = (key: SeatingKey, code: string) => `${{ study_chair: 'Study chair', lounge_chair: 'Lounge chair', sofa: 'Sofa', bench: 'Bench' }[key]} [${code}]: a ${key} line.`
 const BRIEF = [
   'LOOK: Walnut with vertical flutes from the headboard channels; travertine tops; radiused edges; bronze bar pulls.',
+  'FABRIC: a flat-woven linen blend in warm oatmeal.',
   'Bedside table [N5]: fluted walnut drawer, travertine top, open niche, set-back plinth.',
   'Study table [D3]: walnut top with a low gallery on squared tapered walnut legs, one fluted drawer.',
   familyLine('study_chair', 'C'),
@@ -881,6 +882,7 @@ test('the built-in sizes: the desk top under the back panel, a hung bedside clea
 // Owner, 5 Dec 2026 (plan step 3): each edition has its own brief, compared only with its own edition.
 const BUSINESS_BRIEF = [
   'LOOK: Teal-stained oak veneer, the bed\'s button line as a row of shallow round grooves, slim bronze pulls, soft light strips.',
+  'FABRIC: a flat-woven linen blend in warm oatmeal.',
   'Wall-hung bedside [BW2]: a thin floating top over a slimmer drawer box with a row of round grooves on the drawer.',
   'Desk and TV wall [DW3]: a framed TV bay in a lighter veneer, a soft light along the top.',
   'Entrance wall [EW6]: a light strip under the top box over the bay and the bench.',
@@ -1041,4 +1043,27 @@ test('no bed or piece without a brief; the writer reads whole briefs and researc
   assert.match(page, /if \(runningRef\.current\) return\r?\n    if \(!\(await briefReady\(\)\)\) return/, 'Make the room pieces writes it first')
   assert.match(page, /if \(!room && !\(await briefReady\(\)\)\) return/, 'so does one bed or piece; a room picture needs none')
   assert.ok(!page.includes('the pieces get the plain standard design'))
+})
+
+// Owner, 18 Dec 2026: Fern's bed is all wood; its new bench came back taupe and its study chair cream.
+test('one fabric for the whole range: the brief names it and every seat is pictured in it', () => {
+  assert.equal(briefFabric(BRIEF), 'a flat-woven linen blend in warm oatmeal.')
+  const old = BRIEF.replace(/^FABRIC.*\n/m, '')
+  assert.equal(briefFabric(old), null)
+  assert.ok(briefProblems(old, ALL_CODES).includes('the FABRIC line is missing'), 'a new brief must name it')
+  for (const key of SEATING) {
+    const piece = pieceOf(key)!
+    const prompt = piecePrompt(piece, 'wide', false, D, BRIEF)
+    assert.ok(prompt.includes('Every upholstered part is in the COLLECTION FABRIC below'), key)
+    assert.ok(prompt.includes('COLLECTION FABRIC: a flat-woven linen blend in warm oatmeal.'), key)
+    assert.ok(!prompt.includes('colour of the headboard for every upholstered part'), key)
+    assert.ok(piecePrompt(piece, 'wide', false, D, old).includes('the upholstery material and colour of the headboard for every upholstered part'), 'a brief of before is pictured as before')
+  }
+  assert.ok(!piecePrompt(pieceOf('wardrobe')!, 'wide', false, D, BRIEF).includes('COLLECTION FABRIC'), 'tables and cabinets are never upholstered')
+  for (const text of [briefInstruction([], ALL_CODES), businessBriefInstruction([], ALL_CODES, null)]) {
+    assert.ok(text.includes('FABRIC: 10 to 20 words: the ONE upholstery fabric of the whole range'))
+    assert.ok(text.indexOf('\nLOOK:') < text.indexOf('\nFABRIC:') && text.indexOf('\nFABRIC:') < text.indexOf('\nSHARED:'))
+    assert.ok(text.includes('A fabric or its colour is named in the FABRIC line only'))
+  }
+  assert.ok(businessBriefInstruction([], ALL_CODES, BRIEF).includes('If ITS RESORT EDITION below has a FABRIC line, copy that line word for word.'))
 })

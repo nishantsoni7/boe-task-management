@@ -520,3 +520,15 @@ The room, the camera, the light and the styling are the Resort words with only t
 - **Not verified live.** The writer with web search was not run before the merge: the AI key in this PC's `.env.local` is refused (401); the live site has its own key. The first press on the live site is the real test. If the live key is refused too, the page now says so instead of quietly making the plain range.
 - **Open (owner's decision).** The seven collections above still hold their plain pictures. Each needs its brief written (no picture credits) and its unlocked pieces made again (2 credits each); locked pieces need unlocking first, and a locked bed keeps its plain bedside tables until it is remade.
 - **Tests.** `hotelCatalog.test.ts`: "no bed or piece without a brief; the writer reads whole briefs and researches first".
+
+## 24. Hotel Catalog: one fabric for the whole range (branch `feat/hotel-catalog-seat-fabric`, 2026-12-18, no database change)
+
+**Why.** Section 23 was proven live on Fern the same evening (brief written in about 3.5 minutes with its RESEARCH line; the live AI key works). Its new bench then came back in taupe and its new study chair in cream. Fern's bed is all wood: a seat was told to copy "the upholstery material and colour of the headboard", there is none, and the writer was told not to mention fabric colours, so each seat picked its own. Any collection with a wooden bed would do the same.
+
+- **The brief names the fabric.** `FABRIC_LINE` in `theme.ts`, straight after LOOK in both editions: the ONE upholstery fabric of the range (material, weave, exact colour). An upholstered bed gives it; for an all-wood bed the writer chooses. The Business edition copies its Resort edition's line word for word. A fabric or its colour is named in that line only, never in a piece line.
+- **A new brief must have it.** `briefProblems` reports "the FABRIC line is missing", so the writer's answer is refused without it. `isBrief` is unchanged: a brief of before (no FABRIC line) stays valid and nothing is rewritten by itself.
+- **Every seat is pictured in it.** `briefFabric` in `library.ts`; `SEATED_DESIGN` in `pieces.ts` (study chair, lounge chair, sofa, bench) says every upholstered part is in the COLLECTION FABRIC and carries the line. With no FABRIC line the words are exactly those of before. Tables and cabinets never get it.
+- **By hand.** The owner can type or change the `FABRIC:` line in the brief box and save; the typed brief is not checked for it.
+- **Not changed.** Pictures already made, locks, rooms, "Change this", the PDF, the brief size limit (`MAX_THEME` 5,000).
+- **Open.** Fern's brief (written before this) has no FABRIC line: its bench is taupe and its study chair cream until a line is added and they are made again. Arabica, Loom, Veranda, Breeze, Atelier and Cabana still have no brief.
+- **Tests.** `hotelCatalog.test.ts`: "one fabric for the whole range: the brief names it and every seat is pictured in it".
