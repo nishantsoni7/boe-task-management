@@ -24,12 +24,13 @@ import { spendCredits } from '@/lib/imageCredits/spend'
 import {
   BED_PIECE, bedPrompt, CATALOG_BUCKET, changePrompt, HUNG_BED_INSTRUCTION, hungBedPrompt, instructionProblem, picturePath, UUID,
 } from '@/lib/hotelCatalog/catalog'
+import { isBrief } from '@/lib/hotelCatalog/library'
 import { cameraOf, pieceOf, piecePrompt, piecesFor, ROOM_PIECES } from '@/lib/hotelCatalog/pieces'
 import { roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, roomsFor, type RoomBed } from '@/lib/hotelCatalog/rooms'
 import { bedCamera, bedKingBoxes, guideSvg, HEADBOARDS, type Headboard } from '@/lib/hotelCatalog/sizeGuide'
 import { completeSizes, type Sizes } from '@/lib/hotelCatalog/sizes'
 import {
-  authorizeCatalogCaller, BED_NOT_LOCKED, fail, LOCKED, PICTURE_COLUMNS, PIECE_LOCKED, pieceIsLocked, readCollection,
+  authorizeCatalogCaller, BED_NOT_LOCKED, fail, LOCKED, NO_BRIEF, PICTURE_COLUMNS, PIECE_LOCKED, pieceIsLocked, readCollection,
   readPicture, readSizes, ROOM_LOCKED, signPaths, toPicture, type PictureRow,
 } from '@/lib/hotelCatalog/server'
 
@@ -88,6 +89,8 @@ export async function POST(req: Request, ctx: Context) {
   // locked bed, and refused once that piece has a locked version of its own.
   if (mode === 'bed' && collection.locked_picture_id) return fail(409, LOCKED, { noRetry: true })
   if (piece && !collection.locked_picture_id) return fail(409, BED_NOT_LOCKED, { noRetry: true })
+  // No plain standard range any more: a bed (its bedside tables) and every piece are designed from the range brief.
+  if ((mode === 'bed' || piece) && !isBrief(collection.design_theme)) return fail(409, NO_BRIEF, { noRetry: true })
   if (piece && !piecesFor(collection.edition).includes(piece)) return fail(400, 'This piece is not part of this edition.', { noRetry: true })
   if (room && !roomsFor(collection.edition).includes(room)) return fail(400, 'This room picture is not part of this edition.', { noRetry: true })
   if (piece && await pieceIsLocked(svc, id, piece.key)) return fail(409, PIECE_LOCKED, { noRetry: true })

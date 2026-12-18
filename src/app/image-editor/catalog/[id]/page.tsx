@@ -29,7 +29,7 @@ import {
   BED_PIECE, CHANGE_CHIPS, EDITION_HINTS, EDITION_LABELS, instructionProblem, MAX_FINISH, MAX_INSTRUCTION, MAX_NAME, MAX_REFERENCES, MAX_THEME, PIECE_CHANGE_CHIPS,
   type CatalogCollection, type CatalogPicture, type Edition,
 } from '@/lib/hotelCatalog/catalog'
-import { briefLine, briefSummary } from '@/lib/hotelCatalog/library'
+import { briefLine, briefSummary, isBrief } from '@/lib/hotelCatalog/library'
 import { pieceOf, piecesFor, sizeText } from '@/lib/hotelCatalog/pieces'
 import type { Sizes } from '@/lib/hotelCatalog/sizes'
 import {
@@ -44,7 +44,7 @@ type Busy = 'photo' | 'theme' | 'make' | 'all' | 'change' | 'lock' | 'unlock' | 
 // with the page open behind a half-minute wait, people thought it had hung and kept pressing).
 const WAIT: Record<Exclude<Busy, null>, string> = {
   photo: 'Updating the photographs...',
-  theme: 'Writing the design brief from the photographs and the other collections. This takes a minute or two.',
+  theme: 'Studying the bed, checking the internet and the other collections, and writing the design brief. This takes two to four minutes.',
   make: 'Making the picture. This takes about half a minute.',
   all: 'Making the room pieces one after another. About half a minute each.',
   change: 'Making the change. This takes about half a minute.',
@@ -205,10 +205,14 @@ export default function HotelCatalogCollectionPage() {
     const answer = await run('theme', `${base}/theme`, theme === undefined ? { method: 'POST' } : {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme }),
     }, 'The theme could not be saved. Please try again.')
-    if (!answer) return
+    if (!answer) return false
     setCollection(c => c && { ...c, designTheme: answer.theme ?? null })
     setThemeDraft(null)
+    return true
   }
+  // Owner, 18 Dec 2026: no bed or piece is pictured without a brief (the server refuses it), so a collection that has
+  // none gets it written first, by itself. A failure stops there with its message.
+  const briefReady = async () => isBrief(collection?.designTheme ?? null) || await saveTheme()
 
   const generate = async (kind: 'make' | 'change', body: Record<string, unknown>) => {
     const answer = await run(kind, `${base}/generate`, {
@@ -226,6 +230,7 @@ export default function HotelCatalogCollectionPage() {
    */
   const makeAll = async () => {
     if (runningRef.current) return
+    if (!(await briefReady())) return
     runningRef.current = true
     setBusy('all'); setError(null)
     const list = toMake
@@ -251,9 +256,12 @@ export default function HotelCatalogCollectionPage() {
     }
   }
 
-  const make = () => void generate('make',
-    room ? { mode: 'room', room: room.key, bed: bedInRoom }
-      : isBed ? { mode: 'bed', headboard } : { mode: 'piece', piece: piece.key, headboard })
+  const make = async () => {
+    if (!room && !(await briefReady())) return
+    await generate('make',
+      room ? { mode: 'room', room: room.key, bed: bedInRoom }
+        : isBed ? { mode: 'bed', headboard } : { mode: 'piece', piece: piece.key, headboard })
+  }
 
   const change = () => {
     const problem = instructionProblem(instruction)
@@ -610,7 +618,7 @@ export default function HotelCatalogCollectionPage() {
                     <summary style={{ ...heading, cursor: 'pointer' }}>{isBed ? '2. Design brief of this collection' : 'Design brief of the whole collection'}</summary>
                     <p style={help}>
                       One look for the range and one line per piece, so this collection gets its own range and does not repeat another. Each piece names its design family in [ ], or NEW.
-                      {isBed ? ' Write it from the photographs, read it, change any word, then make the bed picture.' : ' A change applies to pictures made after it.'}
+                      {isBed ? ' It is written from the photographs, the other collections and a check of the internet. Read it, change any word, then make the bed picture.' : ' A change applies to pictures made after it.'}
                     </p>
                     {canGenerate ? (
                       <>
@@ -634,7 +642,7 @@ export default function HotelCatalogCollectionPage() {
                           )}
                         </div>
                         {references.length === 0 && <p style={{ ...help, margin: '8px 0 0' }}>Add a photograph of the real bed first.</p>}
-                        {!collection.designTheme && <p style={{ ...help, margin: '8px 0 0' }}>No brief yet: the pieces get the plain standard design.</p>}
+                        {!isBrief(collection.designTheme) && <p style={{ ...help, margin: '8px 0 0' }}>No brief yet. Nothing is pictured without one: it is written first, by itself, when you make a picture (two to four minutes).</p>}
                       </>
                     ) : (
                       <p style={{ ...help, margin: 0, color: colors.primary, whiteSpace: 'pre-line' }}>{collection.designTheme}</p>
@@ -695,7 +703,7 @@ export default function HotelCatalogCollectionPage() {
                       className="boe-btn boe-btn-primary" style={{ width: '100%' }}
                       disabled={busy !== null || !canMake}
                       aria-busy={busy === 'make'}
-                      onClick={make}
+                      onClick={() => void make()}
                     >
                       {busy === 'make' ? 'Making the picture...'
                         : isBed ? (versions.length ? 'Make a fresh bed picture' : 'Make the bed picture')
