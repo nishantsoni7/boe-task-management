@@ -6,5 +6,5 @@
 - **My private remarks** on each candidate: only the writer can read them.
 - **Overdue scorecards** (24 hours after a round) show on the Openings page with who still owes one.
 - Booking moves a person in New, Screening or Shortlisted to Interview.
-- **Database.** Migration `20271037000000_hiring_interviews.sql`: four new Hiring tables closed to the browser, one history kind, Hiring functions, and the resume read rule widened to a round's interviewers. Only Hiring is touched. Rehearsed on the live database in a rolled-back transaction (zero residue).
+- **Database.** Migration `20271037000000_hiring_interviews.sql`: four new Hiring tables closed to the browser, one history kind, Hiring functions, and the resume read rule widened to a round's interviewers. Only Hiring is touched. Rehearsed on the live database in a rolled-back transaction (zero residue), then applied by the owner on 18 Dec 2026 (checked 20:25 IST).
 - **Not in this piece (4b).** Offer and joining, Make staff, a For you item and the alert one hour before.
