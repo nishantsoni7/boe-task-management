@@ -203,10 +203,11 @@ export type CandidateFile = {
 }
 
 export type CandidateEvent = {
-  kind: 'added' | 'edited' | 'files_added' | 'file_removed' | 'imported' | 'stage' | 'opening_added' | 'opening_removed' | 'screened'
+  kind: 'added' | 'edited' | 'files_added' | 'file_removed' | 'imported' | 'stage' | 'opening_added' | 'opening_removed' | 'screened' | 'interview'
   detail: {
     fields?: string[]; files?: string[]; file?: string; source?: string; source_detail?: string | null
     from?: Stage; to?: Stage; reason?: NotSuitableReason | null; note?: string | null; opening_no?: number
+    action?: 'booked' | 'moved' | 'changed' | 'scorecard' | InterviewStatus; interview_no?: number; round?: Round
   }
   at: string
   actor_name: string | null
@@ -228,3 +229,99 @@ export const FIELD_LABELS: Record<string, string> = {
   source: 'source', source_detail: 'source detail', consent_at: 'consent', consent_how: 'consent', roles: 'roles',
   will_relocate: 'will relocate', leaving_reason: 'why leaving',
 }
+
+// ── Piece 4a: interviews (20271037000000; every list matches a CHECK there) ──
+export const ROUNDS = [
+  { value: 'phone_round', label: 'Phone round' },
+  { value: 'first_meeting', label: 'First meeting' },
+  { value: 'trade_test', label: 'Trade test' },
+  { value: 'design_task', label: 'Design task' },
+  { value: 'owner_round', label: 'Owner round' },
+] as const
+export type Round = (typeof ROUNDS)[number]['value']
+
+export const PLACES = [
+  { value: 'office', label: 'Office' },
+  { value: 'factory', label: 'Factory' },
+  { value: 'video', label: 'Video call' },
+  { value: 'phone', label: 'Phone' },
+] as const
+export type Place = (typeof PLACES)[number]['value']
+
+export const INTERVIEW_STATUSES = [
+  { value: 'booked', label: 'Booked' },
+  { value: 'done', label: 'Came' },
+  { value: 'no_show', label: 'Did not come' },
+  { value: 'cancelled', label: 'Cancelled' },
+] as const
+export type InterviewStatus = (typeof INTERVIEW_STATUSES)[number]['value']
+
+export const SCORE_POINTS = [
+  { value: 'skill', label: 'Skill for the role' },
+  { value: 'experience', label: 'Experience fit' },
+  { value: 'communication', label: 'Communication' },
+  { value: 'attitude', label: 'Attitude and team fit' },
+  { value: 'stability', label: 'Will they stay?' },
+] as const
+export type ScorePoint = (typeof SCORE_POINTS)[number]['value']
+
+export const SALARY_FITS = [
+  { value: 'within', label: 'Within range' },
+  { value: 'a_little_above', label: 'A little above' },
+  { value: 'too_high', label: 'Too high' },
+] as const
+export type SalaryFit = (typeof SALARY_FITS)[number]['value']
+
+export const DECISIONS = [
+  { value: 'strong_yes', label: 'Strong yes' },
+  { value: 'yes', label: 'Yes' },
+  { value: 'maybe', label: 'Maybe' },
+  { value: 'no', label: 'No' },
+] as const
+export type Decision = (typeof DECISIONS)[number]['value']
+
+export type Scorecard = Record<ScorePoint, number> & {
+  interviewer_id: string; interviewer_name?: string | null; salary_fit: SalaryFit; decision: Decision; remarks: string | null
+  submitted_at: string; updated_at: string
+}
+
+export type Interview = {
+  id: string
+  interview_no: number
+  candidate_id: string
+  round: Round
+  scheduled_at: string
+  place: Place
+  place_detail: string | null
+  notes: string | null
+  status: InterviewStatus
+  created_at: string
+  opening: { id: string; opening_no: number; title: string | null; role_name: string; must_haves: string[]; salary_min: number | null; salary_max: number | null } | null
+  panel: { id: string; full_name: string | null; submitted: boolean }[]
+  my_card: Omit<Scorecard, 'interviewer_name'> | null
+  on_panel: boolean
+  /** The cards this reader may see: none for a panel member who has not submitted yet. */
+  cards: Scorecard[]
+}
+
+/** One round opened from /my-interviews: what an interviewer with no Hiring access may see. */
+export type InterviewDetail = Interview & {
+  can_manage: boolean
+  candidate: {
+    id: string; candidate_no: number; full_name: string; phone: string | null; city: string | null
+    current_company: string | null; current_job_title: string | null; total_experience_years: number | null
+    furniture_experience_years: number | null; expected_salary: number | null; notice_period: string | null
+    skills: string[]; summary: string | null; will_relocate: Relocate | null; leaving_reason: string | null; stage: Stage
+  }
+  files: CandidateFile[]
+}
+
+export type MyInterview = Pick<Interview, 'id' | 'interview_no' | 'round' | 'scheduled_at' | 'place' | 'place_detail' | 'status'> & {
+  candidate_name: string; submitted: boolean
+}
+
+export type OverdueCard = { id: string; interview_no: number; round: Round; scheduled_at: string; candidate_id: string; candidate_name: string; missing: string[] }
+
+/** An `<input type="datetime-local">` value, read and written in India time whatever the device's zone. */
+export const toIstInput = (iso: string) => new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 16)
+export const fromIstInput = (local: string) => (local ? `${local}:00+05:30` : '')

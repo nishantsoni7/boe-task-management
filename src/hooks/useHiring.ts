@@ -19,11 +19,15 @@ export function useHiringAccess(profile: UserProfile | null) {
     queryFn: () => fetchMyAccess(supabase),
     enabled: !!profile,
     staleTime: 60_000,
+    // An interviewer with no Hiring access is refused here on purpose (/my-interviews): no retries, just "no access".
+    retry: false,
   })
   const admin = profile?.role === 'admin'
   const a = access.data
   return {
     accessReady: admin || access.isFetched,
+    /** Hiring Viewer or more: the bank, openings and candidate pages. */
+    canView: admin || access.isSuccess,
     canCreate: admin || a?.can_create === true,
     canEdit: admin || a?.can_edit === true,
     /** Departments and roles (Settings). */

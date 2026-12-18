@@ -6,10 +6,10 @@ import { Plus } from 'lucide-react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { HiringLayout } from '@/components/layout/HiringLayout'
-import { formatDay } from '@/components/vendors/VendorBits'
+import { formatDay, formatWhen } from '@/components/vendors/VendorBits'
 import { useHiring } from '@/hooks/useHiring'
-import { fetchCandidatePage, fetchOpenings } from '@/lib/hiring/api'
-import { HIRING_KEY, OPENING_STATUSES, SOURCES, labelOf, openingName, type Opening, type OpeningStatus } from '@/lib/hiring/constants'
+import { fetchCandidatePage, fetchOpenings, fetchOverdueScorecards } from '@/lib/hiring/api'
+import { HIRING_KEY, OPENING_STATUSES, ROUNDS, SOURCES, labelOf, openingName, type Opening, type OpeningStatus } from '@/lib/hiring/constants'
 import v from '@/components/vendors/vendors.module.css'
 import h from './hiring.module.css'
 import { rupeesMonth } from './HiringBits'
@@ -36,6 +36,8 @@ export default function OpeningsScreen() {
     queryFn: () => fetchCandidatePage(supabase, { limit: 1 }),
     enabled,
   })
+
+  const overdue = useQuery({ queryKey: [HIRING_KEY, 'overdue-cards'], queryFn: () => fetchOverdueScorecards(supabase), enabled })
 
   if (loading || !profile) return <LoadingScreen />
 
@@ -67,6 +69,20 @@ export default function OpeningsScreen() {
             <span className={v.muted}>Shortlisted</span>
           </Link>
         </section>
+
+        {(overdue.data ?? []).length > 0 && (
+          <section className={v.section}>
+            <h2 className={v.sectionTitle}>Scorecards overdue ({overdue.data?.length})</h2>
+            <div className={h.list}>
+              {overdue.data?.map(o => (
+                <Link key={o.id} className={h.cand} href={`/hiring/${o.candidate_id}`}>
+                  <span><strong>{o.candidate_name}</strong> · {labelOf(ROUNDS, o.round)} #{o.interview_no} · {formatWhen(o.scheduled_at)}</span>
+                  <span className={v.muted}>Waiting for {o.missing.join(', ')}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className={h.stageRow} role="group" aria-label="Opening status">
           {OPENING_STATUSES.map(s => (
