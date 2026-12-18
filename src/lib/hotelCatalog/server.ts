@@ -40,6 +40,8 @@ export const LOCKED = 'This bed is locked. Unlock it before changing anything.'
 export const PIECE_LOCKED = 'This piece is locked. Unlock it before changing anything.'
 export const ROOM_LOCKED = 'This room picture is locked. Unlock it before changing anything.'
 export const BUSINESS_BED = 'The Business hotel edition keeps the bed of its Resort edition. Change the bed there.'
+// Owner, 18 Dec 2026: seven collections were pictured with no brief, so all of them got the one plain range.
+export const NO_BRIEF = 'This collection has no design brief yet. Press "Write it from the photos" first: the bed and every piece are designed from it, so the collection gets a range of its own.'
 export const BED_NOT_LOCKED ='Lock the king bed first. The room pieces are made from the locked bed.'
 
 /** True when a room piece of this collection has a locked version. (The king bed's lock is on the collection.) */

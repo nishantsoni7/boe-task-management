@@ -8,23 +8,29 @@
 // only a library family no other collection took (library.ts); an answer that repeats one is refused, not saved.
 // It changes only pictures made after it; locked pictures stay as they are.
 //
-// COST: one request to the Anthropic API (ANTHROPIC_API_KEY, server-side only), billed as API credit, no picture
-// credits. The photographs are read from the bucket, sent, and dropped; nothing is logged but the provider's status.
+// Owner, 18 Dec 2026: the writer first searches the web for what hotels put with a bed of this style (Anthropic's
+// web search tool, at most 4 searches, run on their side). If the API account refuses the tool, it writes without it.
+//
+// COST: one request to the Anthropic API (ANTHROPIC_API_KEY, server-side only) plus its web searches, billed as API
+// credit, no picture credits. The photographs are read from the bucket, sent, and dropped; nothing is logged but the provider's status.
 
 import { NextResponse } from 'next/server'
 import { themeProblem, UUID } from '@/lib/hotelCatalog/catalog'
 import { briefProblems, FAMILY_PIECES, familiesFree, type Family, type FamilyKey } from '@/lib/hotelCatalog/library'
-import { briefInstruction, businessBriefInstruction, cleanBrief, THEME_SYSTEM } from '@/lib/hotelCatalog/theme'
+import { briefInstruction, businessBriefInstruction, briefText, cleanBrief, THEME_SYSTEM } from '@/lib/hotelCatalog/theme'
 import { authorizeCatalogCaller, fail, readCollection, readPicture } from '@/lib/hotelCatalog/server'
 
 export const runtime = 'nodejs'
-export const maxDuration = 180
+export const maxDuration = 300
 export const dynamic = 'force-dynamic'
 
 // Tried in order: a model name this account does not have (404) falls through to the next, as in exhibition-leads/scan.
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5']
-// A whole range brief is about 1,200 words of answer: give it time, inside maxDuration.
-const PROVIDER_TIMEOUT_MS = 170_000
+// A whole range brief is about 1,200 words of answer after up to 4 web searches: give it time, inside maxDuration.
+const ROUTE_BUDGET_MS = 285_000
+const SEARCH_TOOL = { type: 'web_search_20260318', name: 'web_search', max_uses: 4 }
+// The search runs on the provider's side; a long turn comes back paused and is sent again as it is to go on.
+const MAX_RESUMES = 3
 const MISSING = 'That collection no longer exists.'
 
 const recent = new Map<string, number[]>()
@@ -88,37 +94,50 @@ export async function POST(req: Request, ctx: Context) {
   const partner = edition === 'business' && collection.pair_of ? (await readCollection(svc, collection.pair_of))?.design_theme ?? null : null
   const free = Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, others.map(o => o.brief))])) as Record<FamilyKey, readonly Family[]>
 
-  type Answer = { stop_reason?: string; content?: { type: string; text?: string }[] }
+  type Answer = { stop_reason?: string; content?: { type: string; text?: string }[]; container?: { id?: string } | null }
+  const deadline = Date.now() + ROUTE_BUDGET_MS
+  /** One brief from one model, with or without web search. The answer, or the status the provider refused with. */
+  const ask = async (model: string, research: boolean): Promise<{ answer: Answer | null; status: number }> => {
+    const messages: unknown[] = [{
+      role: 'user',
+      content: [
+        ...photos.map(p => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p!.toString('base64') } })),
+        { type: 'text', text: edition === 'business' ? businessBriefInstruction(others, free, partner, research) : briefInstruction(others, free, research) },
+      ],
+    }]
+    let container: string | undefined
+    for (let turn = 0; ; turn++) {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        signal: AbortSignal.timeout(Math.max(1_000, deadline - Date.now())),
+        headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model, max_tokens: 16000, system: THEME_SYSTEM, messages, ...(research ? { tools: [SEARCH_TOOL] } : {}), ...(container ? { container } : {}) }),
+      })
+      if (!res.ok) {
+        const detail = await res.json().catch(() => null) as { error?: { type?: string } } | null
+        console.error('[hotel-catalog] theme: provider refused', { model, research, status: res.status, type: detail?.error?.type })
+        return { answer: null, status: res.status }
+      }
+      const answer = await res.json().catch(() => null) as Answer | null
+      if (answer?.stop_reason !== 'pause_turn' || turn >= MAX_RESUMES) return { answer, status: res.status }
+      container = answer.container?.id ?? container
+      messages.push({ role: 'assistant', content: answer.content })
+    }
+  }
+
   let answer: Answer | null = null
   let lastStatus = 0
-  for (const model of MODELS) {
-    let res: Response
-    try {
-      res = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-        headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({
-          model,
-          max_tokens: 16000,
-          system: THEME_SYSTEM,
-          messages: [{
-            role: 'user',
-            content: [
-              ...photos.map(p => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p!.toString('base64') } })),
-              { type: 'text', text: edition === 'business' ? businessBriefInstruction(others, free, partner) : briefInstruction(others, free) },
-            ],
-          }],
-        }),
-      })
-    } catch {
-      return fail(504, 'Writing the theme took too long. Try again, or type it.')
+  try {
+    for (const model of MODELS) {
+      let got = await ask(model, true)
+      // 400 with the tool: web search may be switched off for this API account. The brief is still written, without it.
+      if (got.status === 400) got = await ask(model, false)
+      lastStatus = got.status
+      answer = got.answer
+      if (answer || got.status !== 404) break
     }
-    lastStatus = res.status
-    if (res.ok) { answer = await res.json().catch(() => null) as Answer | null; break }
-    const detail = await res.json().catch(() => null) as { error?: { type?: string } } | null
-    console.error('[hotel-catalog] theme: provider refused', { model, status: res.status, type: detail?.error?.type })
-    if (res.status !== 404) break
+  } catch {
+    return fail(504, 'Writing the theme took too long. Try again, or type it.')
   }
 
   if (!answer) {
@@ -127,9 +146,7 @@ export async function POST(req: Request, ctx: Context) {
     if (lastStatus === 429 || lastStatus === 529) return fail(503, 'The AI service is busy. Wait a few seconds and try again.')
     return fail(502, 'The theme could not be written right now. Try again, or type it.')
   }
-  const text = answer.stop_reason === 'refusal' ? ''
-    : (answer.content ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join(' ')
-  const theme = cleanBrief(text)
+  const theme = cleanBrief(answer.stop_reason === 'refusal' ? '' : briefText(answer.content ?? []))
   const problems = briefProblems(theme, free, edition)
   if (problems.length) {
     console.error('[hotel-catalog] theme: unusable brief', { problems })
