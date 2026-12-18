@@ -1,4 +1,4 @@
-// Database regression suite for 20271034000000 (Hiring, piece 1: the resume bank). Runs the REAL migration in an
+// Database regression suite for 20271034000000 (Hiring, piece 1: the resume bank) and 20271035000000 (piece 2: stages). Runs the REAL migration in an
 // in-memory Postgres (PGlite) against small stubs of the platform objects it depends on (users, auth.uid(),
 // module_entry_open, resolve_permission, storage). Run:
 //   node supabase/tests/hiring_resume_bank_pglite.mjs <dir with @electric-sql/pglite installed>
@@ -288,12 +288,83 @@ ok('import: new rows added, known numbers named, bad rows refused with the row n
   ok('a switched-off role stays on the person who has it, but cannot be newly chosen')
 }
 
+// ── Piece 2: stages (20271035000000) ─────────────────────────────────────
+await db.exec(mig('20271035000000_hiring_stages.sql'))
+ok('the stages migration applies and its self-check passes')
+await assert.rejects(() => db.exec(mig('20271035000000_hiring_stages.sql')), /ALREADY APPLIED/)
+ok('a second apply of the stages migration stops at the guard')
+{
+  const ramesh = (await db.query(`select id from public.hiring_candidates where full_name = 'Ramesh Kumar'`)).rows[0].id
+  const priya = (await db.query(`select id from public.hiring_candidates where full_name = 'Priya Resume'`)).rows[0].id
+  const start = await rpc(U.viewer, 'hiring_candidate_list', {})
+  assert.deepEqual(start.counts.by_stage, { new: start.total })
+  assert.equal(start.rows[0].stage, 'new')
+  ok('everybody already in the bank starts at New')
+
+  const move = (uid, id, stage, reason = null, note = null) =>
+    rpc(uid, 'set_hiring_stage', id, stage, reason, note)
+  await fails(U.viewer, `select public.set_hiring_stage($1, 'shortlisted')`, [ramesh], /HIRING_FORBIDDEN/)
+  await fails(U.jasvi, `update public.hiring_candidates set stage = 'joined' where id = $1`, [ramesh], /permission denied/)
+  ok('a Viewer cannot move anybody, and nobody can set a stage directly')
+
+  assert.deepEqual(await move(U.jasvi, ramesh, 'shortlisted'), { status: 'moved', stage: 'shortlisted', stage_reason: null })
+  assert.equal((await move(U.jasvi, ramesh, 'shortlisted')).status, 'unchanged')
+  const ev = (await rpc(U.viewer, 'get_hiring_candidate', ramesh)).events.filter(e => e.kind === 'stage')
+  assert.equal(ev.length, 1, 'a repeat writes no second history line')
+  assert.deepEqual(ev[0].detail, { from: 'new', to: 'shortlisted', reason: null, note: null })
+  assert.equal(ev[0].actor_name, 'Jasvi')
+  ok('a Contributor shortlists: one history line with from and to; a repeat changes nothing')
+
+  await fails(U.jasvi, `select public.set_hiring_stage($1, 'not_suitable')`, [priya], /choose why/)
+  await fails(U.jasvi, `select public.set_hiring_stage($1, 'not_suitable', 'too_cheap')`, [priya], /not a reason/)
+  await fails(U.jasvi, `select public.set_hiring_stage($1, 'not_suitable', 'other', '  ')`, [priya], /few words/)
+  await fails(U.jasvi, `select public.set_hiring_stage($1, 'hired')`, [priya], /not a stage/)
+  await fails(U.jasvi, `select public.set_hiring_stage($1, 'talent_pool', null, $2)`, [priya, 'x'.repeat(301)], /300/)
+  await fails(U.jasvi, `select public.set_hiring_stage($1, 'new')`, [crypto.randomUUID()], /HIRING_NOT_FOUND/)
+  ok('Not suitable needs a reason from the list ("other" needs words); unknown stages, long notes, unknown people refused')
+
+  await move(U.jasvi, priya, 'not_suitable', 'salary_too_high', 'Asks Rs 60,000')
+  let c = (await rpc(U.viewer, 'get_hiring_candidate', priya)).candidate
+  assert.equal(c.stage_reason, 'salary_too_high')
+  assert.equal(c.stage_note, 'Asks Rs 60,000')
+  assert.equal((await rpc(U.viewer, 'hiring_candidate_list', { q: '60,000' })).total, 1, 'the search reads the stage note')
+  await move(U.jasvi, priya, 'talent_pool', 'salary_too_high')
+  c = (await rpc(U.viewer, 'get_hiring_candidate', priya)).candidate
+  assert.equal(c.stage, 'talent_pool')
+  assert.equal(c.stage_reason, null, 'a reason only stays with Not suitable')
+  assert.equal(c.stage_changed_by, U.jasvi)
+  assert.equal(c.stage_note, null, 'a move writes its own note (the history keeps the old one)')
+  ok('Not suitable keeps its reason and note; the note is searchable; moving on to the pool clears both')
+
+  const shortlisted = await rpc(U.viewer, 'hiring_candidate_list', { stage: 'shortlisted' })
+  assert.deepEqual(shortlisted.rows.map(r => r.full_name), ['Ramesh Kumar'])
+  assert.deepEqual(shortlisted.counts.by_stage, { new: start.total - 2, shortlisted: 1, talent_pool: 1 }, 'stage counts ignore the stage filter')
+  assert.equal(shortlisted.counts.stages_all, start.total)
+  assert.equal(shortlisted.counts.all, 1, 'department counts follow the stage filter')
+  const prod = await deptId('Production (factory)')
+  const inProd = await rpc(U.viewer, 'hiring_candidate_list', { department_id: prod })
+  assert.deepEqual(inProd.counts.by_stage, { shortlisted: 1 }, 'stage counts follow the department')
+  await fails(U.viewer, `select public.hiring_candidate_list($1)`, [{ stage: 'hired' }], /a filter is not valid/)
+  ok('the stage filter, and counts per stage and per department that each ignore only their own filter')
+
+  // Two people whose last activity is 25 months old (written as the database owner): one still in the line, one joined.
+  await db.query(`insert into public.hiring_candidates (full_name, created_by, created_at) values ('Old Applicant', $1, now() - interval '25 months')`, [U.jasvi])
+  await db.query(`insert into public.hiring_candidates (full_name, created_by, created_at, stage) values ('Old Joiner', $1, now() - interval '25 months', 'joined')`, [U.jasvi])
+  const idle = await rpc(U.viewer, 'hiring_candidate_list', { stage: 'idle' })
+  assert.deepEqual(idle.rows.map(r => r.full_name), ['Old Applicant'])
+  assert.equal(idle.counts.idle, 1)
+  const old = idle.rows[0]
+  await move(U.jasvi, old.id, 'talent_pool')
+  assert.equal((await rpc(U.viewer, 'hiring_candidate_list', { stage: 'idle' })).total, 0, 'any new history line makes a person active again')
+  ok('No activity for 24 months: lists people not joined with no history line for 24 months; a move makes them active')
+}
+
 // ── Grants ───────────────────────────────────────────────────────────────
 {
   const r = await db.query(`select p.oid::regprocedure::text fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                              where n.nspname = 'public' and (p.proname like 'hiring%' or p.proname in
                                ('save_hiring_candidate','add_hiring_files','remove_hiring_file','import_hiring_candidates',
-                                'save_hiring_department','save_hiring_role','get_hiring_candidate'))`)
+                                'save_hiring_department','save_hiring_role','get_hiring_candidate','set_hiring_stage'))`)
   for (const { fn } of r.rows) assert.equal((await db.query(`select has_function_privilege('anon', $1::regprocedure, 'EXECUTE') x`, [fn])).rows[0].x, false, fn)
   ok(`anon can execute none of the ${r.rows.length} hiring functions`)
 }

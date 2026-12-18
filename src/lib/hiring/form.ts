@@ -1,6 +1,6 @@
 import { normalizeLeadPhone } from '@/lib/exhibitionLeads/phone'
 import type { CandidateInput } from './api'
-import type { CandidateDetail } from './constants'
+import type { CandidateDetail, NotSuitableReason, Stage } from './constants'
 
 // The candidate form's state, checks and conversion. The database checks everything again (hiring_parse); these
 // checks only say it sooner, next to the box. An edit sends EVERY field: save_hiring_candidate replaces the row.
@@ -47,4 +47,12 @@ export function validateCandidate(f: CandidateForm): FormErrors {
   }
   if (f.consent && !f.consent_how.trim()) e.consent_how = 'Say how they agreed, for example "Applied through our ad"'
   return e
+}
+
+/** Check a move the way the database will, so the person hears it before saving. */
+export function stageProblem(stage: Stage, reason: NotSuitableReason | '', note: string): string | null {
+  if (stage === 'not_suitable' && !reason) return 'Choose why this person is not suitable.'
+  if (stage === 'not_suitable' && reason === 'other' && !note.trim()) return 'Write the reason in a few words.'
+  if (note.trim().length > 300) return 'The note can be at most 300 characters.'
+  return null
 }

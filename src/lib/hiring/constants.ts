@@ -46,6 +46,37 @@ export const SORTS = [
 ] as const
 export type Sort = (typeof SORTS)[number]['value']
 
+// Where a candidate stands (20271035000000). The line runs New → Joined; the three exits leave it from any stage, and
+// any stage can move to any other (a person in the pool comes back for the next vacancy).
+export const LINE_STAGES = [
+  { value: 'new', label: 'New' },
+  { value: 'screening', label: 'Screening' },
+  { value: 'shortlisted', label: 'Shortlisted' },
+  { value: 'interview', label: 'Interview' },
+  { value: 'offer', label: 'Offer' },
+  { value: 'joined', label: 'Joined' },
+] as const
+export const EXIT_STAGES = [
+  { value: 'talent_pool', label: 'Talent pool' },
+  { value: 'not_suitable', label: 'Not suitable' },
+  { value: 'withdrew', label: 'Withdrew / no reply' },
+] as const
+export const STAGES = [...LINE_STAGES, ...EXIT_STAGES]
+export type Stage = (typeof STAGES)[number]['value']
+
+export const NOT_SUITABLE_REASONS = [
+  { value: 'salary_too_high', label: 'Salary too high' },
+  { value: 'too_little_experience', label: 'Too little experience' },
+  { value: 'wrong_location', label: 'Wrong location' },
+  { value: 'no_furniture_experience', label: 'No furniture experience' },
+  { value: 'poor_communication', label: 'Poor communication' },
+  { value: 'did_not_come', label: 'Did not come' },
+  { value: 'changes_jobs_often', label: 'Changes jobs too often' },
+  { value: 'failed_trade_test', label: 'Failed the trade test' },
+  { value: 'other', label: 'Other (write why)' },
+] as const
+export type NotSuitableReason = (typeof NOT_SUITABLE_REASONS)[number]['value']
+
 export const labelOf = (list: readonly { value: string; label: string }[], value: string | null | undefined) =>
   list.find(o => o.value === value)?.label ?? value ?? ''
 
@@ -68,11 +99,22 @@ export type CandidateSummary = {
   created_at: string
   file_count: number
   roles: { id: string; name: string; department_id: string }[]
+  stage: Stage
+  stage_reason: NotSuitableReason | null
+  last_activity_at: string
 }
 
 export type CandidatePage = {
   total: number
-  counts: { all: number; unsorted: number; by_department: Record<string, number> }
+  counts: {
+    all: number
+    unsorted: number
+    by_department: Record<string, number>
+    stages_all: number
+    by_stage: Partial<Record<Stage, number>>
+    /** Not joined, and nothing has happened for 24 months. */
+    idle: number
+  }
   rows: CandidateSummary[]
 }
 
@@ -99,6 +141,10 @@ export type Candidate = {
   source_detail: string | null
   consent_at: string | null
   consent_how: string | null
+  stage: Stage
+  stage_reason: NotSuitableReason | null
+  stage_note: string | null
+  stage_changed_at: string | null
   created_at: string
   created_by_name: string | null
   updated_at: string
@@ -117,8 +163,11 @@ export type CandidateFile = {
 }
 
 export type CandidateEvent = {
-  kind: 'added' | 'edited' | 'files_added' | 'file_removed' | 'imported'
-  detail: { fields?: string[]; files?: string[]; file?: string; source?: string; source_detail?: string | null }
+  kind: 'added' | 'edited' | 'files_added' | 'file_removed' | 'imported' | 'stage'
+  detail: {
+    fields?: string[]; files?: string[]; file?: string; source?: string; source_detail?: string | null
+    from?: Stage; to?: Stage; reason?: NotSuitableReason | null; note?: string | null
+  }
   at: string
   actor_name: string | null
 }

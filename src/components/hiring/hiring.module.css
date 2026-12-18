@@ -42,6 +42,17 @@
 .event { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #F1EFEB; font-size: 13px; }
 .eventWhen { color: #8A8782; font-size: 12px; white-space: nowrap; }
 
+.tagNo { background: #F8E6E1; color: #9A3B26; }
+.stageRow { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.stageRow .count { color: #8A8782; margin-left: 4px; }
+.candWrap { border-bottom: 1px solid #F1EFEB; }
+.candWrap .cand { border-bottom: 0; }
+.quick { display: flex; flex-direction: column; gap: 8px; padding: 0 4px 12px; }
+.quickBtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.quickBtns button { min-height: 40px; }
+.quickAsk { display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
+.mover { display: flex; flex-direction: column; gap: 10px; max-width: 420px; }
+
 .setRow { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
 .setRow .input { flex: 1; }
 .off { opacity: 0.55; }

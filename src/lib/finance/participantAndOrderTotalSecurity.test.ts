@@ -1572,6 +1572,8 @@ describe('the applied migrations are frozen', () => {
       '20271033000000_sales_performance.sql',
       // Hiring resume bank: a new module with its own six tables, bucket and functions; nothing existing touched.
       '20271034000000_hiring_resume_bank.sql',
+      // Hiring stages: adds stage columns, one event kind and set_hiring_stage, replaces hiring_candidate_list; nothing outside Hiring touched.
+      '20271035000000_hiring_stages.sql',
     ])
   })
 
@@ -2308,6 +2310,8 @@ describe('the applied migrations are frozen', () => {
       '20271033000000_sales_performance.sql',
       // Hiring resume bank: a new module with its own six tables, bucket and functions; nothing existing touched.
       '20271034000000_hiring_resume_bank.sql',
+      // Hiring stages: adds stage columns, one event kind and set_hiring_stage, replaces hiring_candidate_list; nothing outside Hiring touched.
+      '20271035000000_hiring_stages.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
