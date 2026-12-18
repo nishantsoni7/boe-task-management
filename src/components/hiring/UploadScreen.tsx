@@ -198,7 +198,7 @@ export default function UploadScreen() {
           <h2 className={v.sectionTitle}>2. A job portal&apos;s Excel or CSV</h2>
           <label className={h.drop}>
             <FileSpreadsheet size={18} aria-hidden="true" />
-            <span>Choose the file downloaded from Naukri, Apna, Indeed, a Google Form or a Meta lead form</span>
+            <span>Choose the file downloaded from Indeed, WorkIndia, a Google Form or a Meta lead form</span>
             <span className={v.hint}>It needs a column for the name and one for the phone. Numbers already in the bank are not added twice.</span>
             <input className="boe-sr-only" type="file" accept=".xlsx,.xls,.csv" disabled={running}
                    onChange={e => { void pickSheet(e.target.files?.[0]); e.target.value = '' }} />

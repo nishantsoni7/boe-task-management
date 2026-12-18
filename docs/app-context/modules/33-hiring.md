@@ -11,7 +11,14 @@ The plan for all six pieces is the owner's private doc "BOE One Hiring: resume b
   - `view` = Viewer: open Hiring, read every candidate, resume, salary and note.
   - `create` + `edit` = Contributor (Jasvi): add candidates, upload resumes in bulk, import a portal's Excel/CSV, correct a candidate, add or remove files.
   - `approve` = Manager: add, rename and switch off departments and roles.
-- Decided on the owner's behalf in piece 1 (stated in the PR): every Viewer sees salaries; no stages, no privacy delete, no retention limit, no notifications or For you cards (nothing waits on a person yet).
+- **Owner's answers to the plan's questions (18 Dec 2026):**
+  - Applications come from WhatsApp, Instagram, Meta ads, Google Forms and job sites; the portals in use are **Indeed and WorkIndia**. `meta_ad` and `google_form` were added to the source list for this.
+  - There is no hiring email address yet; the owner can create one (needed only for piece 6's inbox feed).
+  - Access: Jasvi for now, changed per person in Control Center (as built).
+  - Salaries are visible to everyone with access: **yes**.
+  - People not hired are kept for **24 months**. This is not built in piece 1: it needs the "not hired" stages of piece 2.
+  - Not answered yet: changes to the department and role list (the seed stays), the AI resume reader (piece 5), and whether the "Job" and "Worker" tabs of the old Leads Master sheet are job seekers to import.
+- Still decided on the owner's behalf in piece 1: no stages, no privacy delete, no notifications or For you cards (nothing waits on a person yet).
 
 ## 2. Status
 
@@ -20,7 +27,7 @@ The plan for all six pieces is the owner's private doc "BOE One Hiring: resume b
 ## 3. The model (`20271034000000`)
 
 - `hiring_departments` (name unique in any case, sort, `is_active`) and `hiring_roles` (per department, name unique in any case within it). Seeded: 10 departments and 40 roles for a furniture maker (Production (factory) 9, Quality 2, Operations and dispatch 5, Sales 5, Design 4, Marketing and social media 5, Purchase 2, Accounts and finance 3, HR and admin 3, Management 2). Nothing is ever deleted: switched off = hidden from new choices, kept on people who have it.
-- `hiring_candidates`: `candidate_no` (shown as #12), name, `phone_e164` (normalised by `normalize_lead_phone`, **unique when present**), email, city, current company, `current_job_title` (not `current_role`: reserved word), total and furniture experience (years, one decimal, 0–60), current and expected salary (whole rupees **a month**), notice period, languages, `skills text[]` (≤30, de-duplicated in any case), rating 1–5, summary (≤300), notes (≤4000), `source` (CHECK list of 17 keys, mirrored in `src/lib/hiring/constants.ts` SOURCES, pinned by a test), `source_detail`, `consent_at` / `consent_how`, `submission_id` (idempotent create).
+- `hiring_candidates`: `candidate_no` (shown as #12), name, `phone_e164` (normalised by `normalize_lead_phone`, **unique when present**), email, city, current company, `current_job_title` (not `current_role`: reserved word), total and furniture experience (years, one decimal, 0–60), current and expected salary (whole rupees **a month**), notice period, languages, `skills text[]` (≤30, de-duplicated in any case), rating 1–5, summary (≤300), notes (≤4000), `source` (CHECK list of 19 keys, mirrored in `src/lib/hiring/constants.ts` SOURCES, pinned by a test), `source_detail`, `consent_at` / `consent_how`, `submission_id` (idempotent create).
 - A candidate may have **no phone**: a bulk-uploaded resume is named from its file name and shows "Needs details" until someone reads it. The list filter `needs_details` finds them.
 - `hiring_candidate_roles` (many roles per person, ≤10), `hiring_candidate_files` (path `<candidate id>/<token>-<name>`, ≤30 per person, 10 MB, PDF / Word / JPEG / PNG / WebP / HEIC; kind resume / portfolio / work_photo / other), `hiring_candidate_events` (append-only by trigger: added, edited (field NAMES only, never values, so salaries stay out of the history), files_added, file_removed, imported).
 - Private bucket `hiring-files`. Read: anyone who can read Hiring. Upload: `create` or `edit`, only into an existing candidate's folder, one level deep. Delete a stored object: only after `remove_hiring_file` has removed its row.
@@ -61,4 +68,4 @@ Errors start `HIRING_FORBIDDEN`, `HIRING_NOT_FOUND`, `HIRING_DUPLICATE_PHONE`, `
 
 ## 7. Next pieces (plan, not built)
 
-2 stages and the talent pool (New → Screening → Shortlisted → Interview → Offer → Joined; Not suitable with a reason), 3 vacancies and matching from the pool, 4 interviews, scorecards and the owner's private remarks, Make staff, 5 AI reading of resumes (Claude API credits, roughly Rs 1–2 a resume), 6 an apply page and ad feeds (Meta lead forms, a Gmail label).
+2 stages and the talent pool (New → Screening → Shortlisted → Interview → Offer → Joined; Not suitable with a reason; people not hired removed after 24 months, owner's answer), 3 vacancies and matching from the pool, 4 interviews, scorecards and the owner's private remarks, Make staff, 5 AI reading of resumes (Claude API credits, roughly Rs 1–2 a resume), 6 an apply page and ad feeds (Meta lead forms, a Gmail label).

@@ -135,9 +135,9 @@ create table public.hiring_candidates (
   summary                     text check (summary is null or length(summary) <= 300),
   notes                       text check (notes is null or length(notes) <= 4000),
   source                      text not null default 'other' check (source in (
-                                'apply_page','website','instagram','facebook','linkedin','naukri','indeed','apna',
-                                'workindia','job_portal','whatsapp','email','walk_in','referral','consultant',
-                                'old_resume','other')),
+                                'apply_page','website','instagram','facebook','meta_ad','google_form','linkedin',
+                                'naukri','indeed','apna','workindia','job_portal','whatsapp','email','walk_in',
+                                'referral','consultant','old_resume','other')),
   source_detail               text check (source_detail is null or length(btrim(source_detail)) between 1 and 120),
   -- When the person agreed that BOE may keep their details, and how. Null = no consent recorded yet
   -- (a bulk-uploaded resume, for example), shown as such on the candidate page.
@@ -396,8 +396,9 @@ begin
   r.summary := public.hiring_txt(p, 'summary', 300, 'Why this person');
   r.notes := public.hiring_txt(p, 'notes', 4000, 'Notes');
   r.source := coalesce(nullif(btrim(coalesce(p ->> 'source', '')), ''), 'other');
-  if r.source not in ('apply_page','website','instagram','facebook','linkedin','naukri','indeed','apna','workindia',
-                      'job_portal','whatsapp','email','walk_in','referral','consultant','old_resume','other') then
+  if r.source not in ('apply_page','website','instagram','facebook','meta_ad','google_form','linkedin','naukri','indeed',
+                      'apna','workindia','job_portal','whatsapp','email','walk_in','referral','consultant','old_resume',
+                      'other') then
     raise exception 'HIRING_INVALID: Source is not on the list' using errcode = '22023';
   end if;
   r.source_detail := public.hiring_txt(p, 'source_detail', 120, 'Source detail');

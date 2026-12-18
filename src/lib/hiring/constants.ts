@@ -4,16 +4,20 @@
 export const HIRING_MODULE_KEY = 'hiring'
 export const HIRING_KEY = 'hiring' // react-query key prefix
 
+// The channels BOE uses today come first (owner, 18 Dec 2026): WhatsApp, Instagram, Meta ads, Google Form, Indeed,
+// WorkIndia.
 export const SOURCES = [
+  { value: 'whatsapp', label: 'WhatsApp' },
   { value: 'instagram', label: 'Instagram' },
+  { value: 'meta_ad', label: 'Meta ad (lead form)' },
+  { value: 'google_form', label: 'Google Form' },
+  { value: 'indeed', label: 'Indeed' },
+  { value: 'workindia', label: 'WorkIndia' },
   { value: 'facebook', label: 'Facebook' },
   { value: 'linkedin', label: 'LinkedIn' },
   { value: 'naukri', label: 'Naukri' },
-  { value: 'indeed', label: 'Indeed' },
   { value: 'apna', label: 'Apna' },
-  { value: 'workindia', label: 'WorkIndia' },
   { value: 'job_portal', label: 'Other job portal' },
-  { value: 'whatsapp', label: 'WhatsApp' },
   { value: 'email', label: 'Email' },
   { value: 'website', label: 'Website' },
   { value: 'apply_page', label: 'Apply page' },
