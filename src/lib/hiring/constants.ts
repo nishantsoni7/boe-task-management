@@ -77,6 +77,44 @@ export const NOT_SUITABLE_REASONS = [
 ] as const
 export type NotSuitableReason = (typeof NOT_SUITABLE_REASONS)[number]['value']
 
+// Openings (20271036000000).
+export const OPENING_STATUSES = [
+  { value: 'open', label: 'Open' },
+  { value: 'on_hold', label: 'On hold' },
+  { value: 'closed', label: 'Closed' },
+] as const
+export type OpeningStatus = (typeof OPENING_STATUSES)[number]['value']
+
+export const RELOCATE = [
+  { value: 'yes', label: 'Yes' },
+  { value: 'maybe', label: 'Maybe' },
+  { value: 'no', label: 'No' },
+] as const
+export type Relocate = (typeof RELOCATE)[number]['value']
+
+export type Opening = {
+  id: string
+  opening_no: number
+  role_id: string
+  title: string | null
+  seats: number
+  urgent: boolean
+  salary_min: number | null
+  salary_max: number | null
+  must_haves: string[]
+  target_date: string | null
+  notes: string | null
+  status: OpeningStatus
+  closed_at: string | null
+  created_at: string
+  role: { name: string; department_id: string } | null
+  /** The stage of each person put forward. */
+  stages: Stage[]
+}
+
+/** "Carpenter" or the opening's own title. */
+export const openingName = (o: Pick<Opening, 'title' | 'role'>) => o.title || o.role?.name || 'Opening'
+
 export const labelOf = (list: readonly { value: string; label: string }[], value: string | null | undefined) =>
   list.find(o => o.value === value)?.label ?? value ?? ''
 
@@ -145,6 +183,8 @@ export type Candidate = {
   stage_reason: NotSuitableReason | null
   stage_note: string | null
   stage_changed_at: string | null
+  will_relocate: Relocate | null
+  leaving_reason: string | null
   created_at: string
   created_by_name: string | null
   updated_at: string
@@ -163,10 +203,10 @@ export type CandidateFile = {
 }
 
 export type CandidateEvent = {
-  kind: 'added' | 'edited' | 'files_added' | 'file_removed' | 'imported' | 'stage'
+  kind: 'added' | 'edited' | 'files_added' | 'file_removed' | 'imported' | 'stage' | 'opening_added' | 'opening_removed' | 'screened'
   detail: {
     fields?: string[]; files?: string[]; file?: string; source?: string; source_detail?: string | null
-    from?: Stage; to?: Stage; reason?: NotSuitableReason | null; note?: string | null
+    from?: Stage; to?: Stage; reason?: NotSuitableReason | null; note?: string | null; opening_no?: number
   }
   at: string
   actor_name: string | null
@@ -186,4 +226,5 @@ export const FIELD_LABELS: Record<string, string> = {
   current_salary: 'current salary', expected_salary: 'expected salary', notice_period: 'notice period',
   languages: 'languages', skills: 'skills', rating: 'rating', summary: 'why this person', notes: 'notes',
   source: 'source', source_detail: 'source detail', consent_at: 'consent', consent_how: 'consent', roles: 'roles',
+  will_relocate: 'will relocate', leaving_reason: 'why leaving',
 }

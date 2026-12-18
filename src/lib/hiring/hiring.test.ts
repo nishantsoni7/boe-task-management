@@ -1,4 +1,4 @@
-// Hiring pieces 1 and 2: the pure parts — reading a job portal's sheet, a name from a resume's file name, the file rule,
+// Hiring pieces 1 to 3: the pure parts — reading a job portal's sheet, a name from a resume's file name, the file rule,
 // and the form checks — plus the pins that keep the browser's lists in step with the migration.
 // Run: npm run test:file -- src/lib/hiring/hiring.test.ts
 // The database itself is proven by supabase/tests/hiring_resume_bank_pglite.mjs.
@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { mapHeader, readMonthlySalary, readSheet, readYears } from './importSheet'
 import { HIRING_FILE_MAX_BYTES, hiringFileType, nameFromFileName, refuseFile } from './files'
 import { EMPTY_CANDIDATE, stageProblem, validateCandidate } from './form'
-import { NOT_SUITABLE_REASONS, SOURCES, STAGES } from './constants'
+import { NOT_SUITABLE_REASONS, OPENING_STATUSES, RELOCATE, SOURCES, STAGES, openingName } from './constants'
 
 const MIGRATION = readFileSync(join(process.cwd(), 'supabase/migrations/20271034000000_hiring_resume_bank.sql'), 'utf8')
 
@@ -119,5 +119,21 @@ describe('stages (piece 2)', () => {
     assert.match(stageProblem('not_suitable', 'other', '  ') ?? '', /few words/)
     assert.equal(stageProblem('not_suitable', 'other', 'Rude on the call'), null)
     assert.match(stageProblem('talent_pool', '', 'x'.repeat(301)) ?? '', /300/)
+  })
+})
+
+describe('openings (piece 3)', () => {
+  const SQL = readFileSync(join(process.cwd(), 'supabase/migrations/20271036000000_hiring_openings.sql'), 'utf8')
+  const keys = (re: RegExp) => [...(re.exec(SQL)?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort()
+
+  test('the status and relocate lists are the table CHECK lists', () => {
+    assert.deepEqual(OPENING_STATUSES.map(o => o.value).sort(), keys(/status in \(([^)]+)\)\),/))
+    assert.deepEqual(RELOCATE.map(o => o.value).sort(), keys(/will_relocate in \(([^)]+)\)/))
+  })
+
+  test('an opening is named by its own title, else its role', () => {
+    assert.equal(openingName({ title: 'Carpenter – kitchens', role: { name: 'Carpenter', department_id: 'd' } }), 'Carpenter – kitchens')
+    assert.equal(openingName({ title: null, role: { name: 'Carpenter', department_id: 'd' } }), 'Carpenter')
+    assert.equal(openingName({ title: null, role: null }), 'Opening')
   })
 })
