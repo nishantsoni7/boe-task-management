@@ -1,4 +1,4 @@
-// Database regression suite for 20271034000000 (Hiring, piece 1: the resume bank) and 20271035000000 (piece 2: stages). Runs the REAL migration in an
+// Database regression suite for 20271034000000 (Hiring, piece 1: the resume bank) 20271035000000 (piece 2: stages) and 20271036000000 (piece 3: openings). Runs the REAL migration in an
 // in-memory Postgres (PGlite) against small stubs of the platform objects it depends on (users, auth.uid(),
 // module_entry_open, resolve_permission, storage). Run:
 //   node supabase/tests/hiring_resume_bank_pglite.mjs <dir with @electric-sql/pglite installed>
@@ -359,12 +359,87 @@ ok('a second apply of the stages migration stops at the guard')
   ok('No activity for 24 months: lists people not joined with no history line for 24 months; a move makes them active')
 }
 
+// ── Piece 3: openings (20271036000000) ──────────────────────────────────
+await db.exec(mig('20271036000000_hiring_openings.sql'))
+ok('the openings migration applies and its self-check passes')
+await assert.rejects(() => db.exec(mig('20271036000000_hiring_openings.sql')), /ALREADY APPLIED/)
+ok('a second apply of the openings migration stops at the guard')
+{
+  const carp = await roleId('Carpenter')
+  const ramesh = (await db.query(`select id from public.hiring_candidates where full_name = 'Ramesh Kumar'`)).rows[0].id
+  const priya = (await db.query(`select id from public.hiring_candidates where full_name = 'Priya Resume'`)).rows[0].id
+  const draft = { role_id: carp, seats: '2', urgent: true, salary_min: '18,000', salary_max: 25000,
+    must_haves: ['Modular kitchens', ' 2 years ', 'Modular kitchens', ''], target_date: '2027-01-31', notes: 'For the new line' }
+
+  await fails(U.jasvi, `select public.save_hiring_opening(null, $1)`, [draft], /HIRING_FORBIDDEN/)
+  const op = await rpc(U.manager, 'save_hiring_opening', null, draft)
+  assert.equal(op.status, 'open')
+  let row = (await db.query(`select * from public.hiring_openings where id = $1`, [op.id])).rows[0]
+  assert.deepEqual(row.must_haves, ['Modular kitchens', '2 years'])
+  assert.equal(row.salary_min, 18000)
+  assert.equal(row.seats, 2)
+  assert.equal(row.urgent, true)
+  ok('a Manager opens a vacancy (salary read, must-haves trimmed and de-duplicated); a Contributor cannot')
+
+  await fails(U.manager, `select public.save_hiring_opening(null, $1)`, [{ seats: 1 }], /choose the role/)
+  await fails(U.manager, `select public.save_hiring_opening(null, $1)`, [{ ...draft, salary_min: 30000 }], /lowest salary is above/)
+  await fails(U.manager, `select public.save_hiring_opening(null, $1)`, [{ ...draft, must_haves: ['a', 'b', 'c', 'd', 'e', 'f'] }], /five must-haves/)
+  await fails(U.manager, `select public.save_hiring_opening(null, $1)`, [{ ...draft, seats: 0 }], /Seats must be between/)
+  await fails(U.manager, `select public.save_hiring_opening(null, $1)`, [{ ...draft, status: 'filled' }], /not an opening status/)
+  await fails(U.manager, `select public.save_hiring_opening(null, $1)`, [{ ...draft, target_date: 'soon' }], /not valid/)
+  await fails(U.jasvi, `insert into public.hiring_openings (role_id, created_by) values ($1, $2)`, [carp, U.jasvi], /permission denied/)
+  ok('an opening needs a role; bad salary range, six must-haves, zero seats, unknown status and dates are refused; no direct writes')
+
+  await fails(U.viewer, `select public.set_hiring_candidate_opening($1, $2, true)`, [ramesh, op.id], /HIRING_FORBIDDEN/)
+  assert.equal((await rpc(U.jasvi, 'set_hiring_candidate_opening', ramesh, op.id, true)).status, 'added')
+  assert.equal((await rpc(U.jasvi, 'set_hiring_candidate_opening', ramesh, op.id, true)).status, 'unchanged')
+  const onOpening = await rpc(U.viewer, 'hiring_candidate_list', { opening_id: op.id })
+  assert.deepEqual(onOpening.rows.map(r => r.full_name), ['Ramesh Kumar'])
+  assert.deepEqual(onOpening.counts.by_stage, { shortlisted: 1 })
+  const pool = await rpc(U.viewer, 'hiring_candidate_list', { role_id: carp, not_opening_id: op.id, stage: 'not_joined' })
+  assert.equal(pool.rows.some(r => r.full_name === 'Ramesh Kumar'), false, 'the pool leaves out who is already on it')
+  const ev = (await rpc(U.viewer, 'get_hiring_candidate', ramesh)).events.filter(e => e.kind === 'opening_added')
+  assert.equal(ev.length, 1)
+  ok('a Contributor puts a candidate forward (once); the opening lists them by stage; the pool leaves them out')
+
+  await rpc(U.manager, 'save_hiring_opening', op.id, { ...draft, status: 'closed' })
+  row = (await db.query(`select status, closed_at from public.hiring_openings where id = $1`, [op.id])).rows[0]
+  assert.equal(row.status, 'closed')
+  assert.ok(row.closed_at)
+  await fails(U.jasvi, `select public.set_hiring_candidate_opening($1, $2, true)`, [priya, op.id], /this opening is closed/)
+  assert.equal((await rpc(U.jasvi, 'set_hiring_candidate_opening', ramesh, op.id, false)).status, 'removed')
+  assert.equal((await rpc(U.jasvi, 'set_hiring_candidate_opening', ramesh, op.id, false)).status, 'unchanged')
+  await rpc(U.manager, 'save_hiring_opening', op.id, { ...draft, status: 'open' })
+  assert.equal((await db.query(`select closed_at from public.hiring_openings where id = $1`, [op.id])).rows[0].closed_at, null)
+  ok('a closed opening takes nobody new but people can come off it; reopening clears the closed time')
+
+  await fails(U.viewer, `select public.save_hiring_screening($1, $2)`, [priya, {}], /HIRING_FORBIDDEN/)
+  await fails(U.jasvi, `select public.save_hiring_screening($1, $2)`, [priya, { will_relocate: 'perhaps' }], /yes, no or maybe/)
+  const answers = { expected_salary: '22,000', notice_period: '15 days', furniture_experience_years: '3', will_relocate: 'yes', leaving_reason: 'Factory closing' }
+  assert.equal((await rpc(U.jasvi, 'save_hiring_screening', priya, answers)).status, 'saved')
+  assert.equal((await rpc(U.jasvi, 'save_hiring_screening', priya, answers)).status, 'unchanged')
+  const c = (await rpc(U.viewer, 'get_hiring_candidate', priya))
+  assert.equal(c.candidate.expected_salary, 22000)
+  assert.equal(c.candidate.will_relocate, 'yes')
+  assert.equal(c.candidate.leaving_reason, 'Factory closing')
+  const sc = c.events.filter(e => e.kind === 'screened')
+  assert.equal(sc.length, 1)
+  assert.ok(!JSON.stringify(sc[0].detail).includes('22000'), 'the history names fields, never the salary')
+  ok('the screening call saves its five answers once, logs field names only, and a Viewer cannot')
+
+  await rpc(U.jasvi, 'save_hiring_candidate', null, priya, { full_name: 'Priya Resume', source: 'old_resume' })
+  const after = (await rpc(U.viewer, 'get_hiring_candidate', priya)).candidate
+  assert.equal(after.will_relocate, 'yes', 'the edit form does not clear the screening answers it does not show')
+  assert.equal(after.leaving_reason, 'Factory closing')
+  ok('saving the edit form keeps the relocation and leaving answers')
+}
+
 // ── Grants ───────────────────────────────────────────────────────────────
 {
   const r = await db.query(`select p.oid::regprocedure::text fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                              where n.nspname = 'public' and (p.proname like 'hiring%' or p.proname in
                                ('save_hiring_candidate','add_hiring_files','remove_hiring_file','import_hiring_candidates',
-                                'save_hiring_department','save_hiring_role','get_hiring_candidate','set_hiring_stage'))`)
+                                'save_hiring_department','save_hiring_role','get_hiring_candidate','set_hiring_stage','save_hiring_opening','set_hiring_candidate_opening','save_hiring_screening'))`)
   for (const { fn } of r.rows) assert.equal((await db.query(`select has_function_privilege('anon', $1::regprocedure, 'EXECUTE') x`, [fn])).rows[0].x, false, fn)
   ok(`anon can execute none of the ${r.rows.length} hiring functions`)
 }

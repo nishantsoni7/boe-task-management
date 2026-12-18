@@ -4,7 +4,9 @@ Written 2026-12-18 from the build of piece 1, branch `feat/hiring-resume-bank`. 
 
 **Piece 2, stages and sorting** (branch `feat/hiring-stages`, migration `20271035000000_hiring_stages.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 19:01 IST: recorded in the ledger, 5 stage columns, `set_hiring_stage` callable by signed-in users only, the `stage` event kind, the new list function): see §3a. The owner chose it on 18 Dec 2026 ("start piece 2", answer "Stages and sorting"). Numbering note: the plan doc calls stages piece 3 and intake piece 2; the owner chose stages to come next, so the doc's piece 2 (apply page and intake) is still open.
 
-The plan for all six pieces is the owner's private doc "BOE One Hiring: resume bank and interview plan" (claude.ai artifact, 18 Dec 2026). Not built: vacancies, interviews and scorecards, AI reading of resumes, the apply page and ad feeds.
+**Piece 3, openings** (branch `feat/hiring-openings`, migration `20271036000000_hiring_openings.sql`, **NOT APPLIED yet**): see §3b. The owner said "start piece 3" on 18 Dec 2026; this is the rest of the plan doc's piece 3 (vacancies), whose stages shipped as piece 2.
+
+The plan for all six pieces is the owner's private doc "BOE One Hiring: resume bank and interview plan" (claude.ai artifact, 18 Dec 2026). Not built: Hiring Today's interview and scorecard parts (piece 4), configurable screening questions, interviews and scorecards, AI reading of resumes, the apply page and ad feeds.
 
 ## 1. Purpose & users
 
@@ -42,6 +44,16 @@ The plan for all six pieces is the owner's private doc "BOE One Hiring: resume b
 - Screens: a stage row on `/hiring` (`?stage=`), a stage tag on every card, Shortlist / Pool / Not suitable buttons on each card while the New stage is chosen (Contributor only; Not suitable opens the reason list), and on the candidate page a Stage section with "Move to" (`StageControls.tsx`). "No activity for 24 months" shows only when someone qualifies.
 - Verified: PGlite 37 checks (the piece 1 suite extended), the migration rehearsed on the live database in BEGIN…ROLLBACK (zero residue, 18 Dec), `tsc`, `eslint`, `hiring.test.ts` 12, 103 tests that read the changed files. Not seen on screen.
 
+## 3b. Openings (`20271036000000`, piece 3)
+
+- `hiring_openings`: `opening_no` (#3), `role_id` (required), optional `title`, `seats` 1–99, `urgent`, `salary_min` / `salary_max` (rupees a month, min ≤ max), `must_haves text[]` (≤5, each ≤80, trimmed and de-duplicated), `target_date`, `notes` (≤2000), `status` open / on_hold / closed with `closed_at` set exactly when closed. Opened, changed and closed only with `approve` (Manager), as the plan says.
+- `hiring_candidate_openings` (candidate, opening, added_by, added_at): who is put forward for which opening; a Contributor (`edit`) adds or removes; a closed opening takes nobody new. A person's stage stays one per person, so an opening's counts are its people grouped by their stage ("Applied 5 · Shortlisted 2 · Interview 1 · Offer 0 · Joined 0").
+- The screening call: `hiring_candidates` gains `will_relocate` (yes / no / maybe) and `leaving_reason` (≤300). `save_hiring_screening` writes those plus expected salary, notice period and furniture experience, nothing else; the history line `screened` names the fields, never the values. `save_hiring_candidate` (the edit form) never touches the two new columns. The five questions are fixed, not configurable (plan's Settings item not built).
+- `hiring_candidate_list` gains `opening_id`, `not_opening_id` and the stage `not_joined`. "From your pool" on an opening = role, not on it, not joined.
+- Event kinds `opening_added`, `opening_removed` (detail `opening_no`), `screened` (detail `fields`).
+- Screens: `/hiring/openings` (`OpeningsScreen`: a today strip — new today by source, waiting in New, in screening, shortlisted — then Open / On hold / Closed with counts), `/hiring/openings/new` and `/[id]/edit` (`OpeningFormScreen`, Manager), `/hiring/openings/[id]` (`OpeningDetailScreen`: the people on it by stage with "Take off this opening", and From your pool with "Put forward"). The candidate page gains "Screening call" and "Openings" (`CandidateOpeningsAndScreening.tsx`). Nav item "Openings". Openings are read directly from the tables (policies check access), with the stage of each person embedded.
+- Verified: PGlite 45 checks, the migration rehearsed live in BEGIN…ROLLBACK (zero residue, 18 Dec), `tsc`, `eslint`, `hiring.test.ts` 14, 1424 tests that read the changed files or scan routes. Not seen on screen.
+
 ## 4. Doors (all SECURITY DEFINER, `auth.uid()`, anon refused)
 
 | Function | Needs | What |
@@ -55,6 +67,9 @@ The plan for all six pieces is the owner's private doc "BOE One Hiring: resume b
 | `import_hiring_candidates(source, detail, rows)` | create | ≤1000 rows; each needs a name and a phone; `{created, duplicates[{row,id,full_name}], refused[{row,why}]}`; importing the same file twice adds nothing |
 | `save_hiring_department` / `save_hiring_role` | approve | add, rename, switch on/off |
 | `set_hiring_stage(id, stage, reason, note)` | edit | piece 2: one move; `{status: moved|unchanged, stage, stage_reason}` |
+| `save_hiring_opening(id, p)` | approve | piece 3: open (id null) or replace an opening; `{id, opening_no, status}` |
+| `set_hiring_candidate_opening(candidate, opening, on)` | edit | piece 3: put forward / take off; `{status: added|removed|unchanged}` |
+| `save_hiring_screening(candidate, p)` | edit | piece 3: the five call answers; `{status: saved|unchanged}` |
 
 Errors start `HIRING_FORBIDDEN`, `HIRING_NOT_FOUND`, `HIRING_DUPLICATE_PHONE`, `HIRING_INVALID: <words>`; `src/lib/hiring/api.ts` turns them into sentences.
 
@@ -81,4 +96,4 @@ Errors start `HIRING_FORBIDDEN`, `HIRING_NOT_FOUND`, `HIRING_DUPLICATE_PHONE`, `
 
 ## 7. Next pieces (plan, not built)
 
-Stages are built (piece 2, §3a; the delete after 24 months is not). Still to come: 3 vacancies and matching from the pool, 4 interviews, scorecards and the owner's private remarks, Make staff, 5 AI reading of resumes (Claude API credits, roughly Rs 1–2 a resume), 6 an apply page and ad feeds (Meta lead forms, a Gmail label).
+Stages (piece 2, §3a; the delete after 24 months is not) and openings (piece 3, §3b) are built. Still to come: vacancies' "who interviews" (piece 4), and matching from the pool, 4 interviews, scorecards and the owner's private remarks, Make staff, 5 AI reading of resumes (Claude API credits, roughly Rs 1–2 a resume), 6 an apply page and ad feeds (Meta lead forms, a Gmail label).

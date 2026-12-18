@@ -3,7 +3,7 @@
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { FileUp, Home, Settings, UserPlus, Users } from 'lucide-react'
+import { Briefcase, FileUp, Home, Settings, UserPlus, Users } from 'lucide-react'
 import type { UserProfile } from '@/lib/types'
 import { useHiringAccess } from '@/hooks/useHiring'
 import { BoeBrandIcon } from './BoeBrandIcon'
@@ -18,6 +18,7 @@ const BASE = '/hiring'
 const NAV_ITEMS = [
   { href: `${BASE}/new`, label: 'Add Candidate', icon: UserPlus, needs: 'create' },
   { href: BASE, label: 'Resume Bank', icon: Users, needs: null },
+  { href: `${BASE}/openings`, label: 'Openings', icon: Briefcase, needs: null },
   { href: `${BASE}/upload`, label: 'Upload Resumes', icon: FileUp, needs: 'create' },
   { href: `${BASE}/settings`, label: 'Departments & Roles', icon: Settings, needs: 'manage' },
 ] as const

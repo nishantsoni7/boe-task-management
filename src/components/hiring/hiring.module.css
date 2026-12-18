@@ -53,6 +53,14 @@
 .quickAsk { display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
 .mover { display: flex; flex-direction: column; gap: 10px; max-width: 420px; }
 
+.today { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.todayCell { display: flex; flex-direction: column; gap: 2px; padding: 12px; border: 1px solid #E6E3DE; border-radius: 8px; background: #fff; text-decoration: none; color: inherit; min-width: 0; }
+a.todayCell:hover { background: #F7F6F3; }
+.todayN { font-size: 22px; font-weight: 500; color: #37352F; }
+.stageGroup { display: flex; flex-direction: column; gap: 4px; }
+.stageGroupTitle { margin: 6px 0 0; font-size: 13px; font-weight: 500; color: #37352F; }
+@media (min-width: 768px) { .today { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
 .setRow { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
 .setRow .input { flex: 1; }
 .off { opacity: 0.55; }

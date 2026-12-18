@@ -1,5 +1,5 @@
 import type { createClient } from '@/lib/supabase/client'
-import type { CandidateDetail, CandidatePage, Department, FileKind, NotSuitableReason, Role, Sort, Source, Stage } from './constants'
+import type { CandidateDetail, CandidatePage, Department, FileKind, NotSuitableReason, Opening, OpeningStatus, Relocate, Role, Sort, Source, Stage } from './constants'
 
 // Thin typed wrappers over the database functions (20271034000000). No API route in between, as in Vendors: every
 // function reads auth.uid() itself and checks the caller's access level, so the browser's own session IS the identity.
@@ -64,8 +64,12 @@ export type CandidateFilter = {
   department_id?: string
   role_id?: string
   source?: Source | ''
-  /** A stage, or 'idle': not joined and nothing has happened for 24 months. */
-  stage?: Stage | 'idle'
+  /** A stage; 'idle' = not joined and nothing has happened for 24 months; 'not_joined' = anyone but Joined. */
+  stage?: Stage | 'idle' | 'not_joined'
+  /** People put forward for this opening. */
+  opening_id?: string
+  /** People NOT on this opening ("from your pool"). */
+  not_opening_id?: string
   rating_min?: number
   exp_min?: number
   exp_max?: number
@@ -148,3 +152,57 @@ export const saveRole = (s: Supabase, id: string | null, departmentId: string | 
 export type SetStageResult = { status: 'moved' | 'unchanged'; stage: Stage; stage_reason: NotSuitableReason | null }
 export const setStage = (s: Supabase, candidateId: string, stage: Stage, reason: NotSuitableReason | null = null, note = '') =>
   call<SetStageResult>(() => s.rpc('set_hiring_stage', { p_candidate_id: candidateId, p_stage: stage, p_reason: reason, p_note: note || null }))
+
+// ── Openings (20271036000000) ───────────────────────────────────────────────
+
+type OpeningRow = Omit<Opening, 'stages'> & { hiring_candidate_openings: { hiring_candidates: { stage: Stage } | null }[] }
+const OPENING_SELECT = 'id, opening_no, role_id, title, seats, urgent, salary_min, salary_max, must_haves, target_date, notes, status, closed_at, created_at, role:hiring_roles(name, department_id), hiring_candidate_openings(hiring_candidates(stage))'
+const toOpening = ({ hiring_candidate_openings: links, ...o }: OpeningRow): Opening =>
+  ({ ...o, stages: links.map(l => l.hiring_candidates?.stage).filter((x): x is Stage => !!x) })
+
+/** Every opening with the stage of each person on it (a direct read: the table's policy checks access). */
+export async function fetchOpenings(s: Supabase): Promise<Opening[]> {
+  const rows = await call<OpeningRow[]>(() => s.from('hiring_openings').select(OPENING_SELECT).order('created_at', { ascending: false }))
+  return (rows ?? []).map(toOpening)
+}
+
+export async function fetchOpening(s: Supabase, id: string): Promise<Opening> {
+  const row = await call<OpeningRow | null>(() => s.from('hiring_openings').select(OPENING_SELECT).eq('id', id).maybeSingle())
+  if (!row) throw new HiringRequestError('not_found', 'This opening is not there any more.')
+  return toOpening(row)
+}
+
+/** The openings one candidate is on. */
+export async function fetchCandidateOpenings(s: Supabase, candidateId: string): Promise<string[]> {
+  const rows = await call<{ opening_id: string }[]>(() => s.from('hiring_candidate_openings').select('opening_id').eq('candidate_id', candidateId))
+  return (rows ?? []).map(r => r.opening_id)
+}
+
+export type OpeningInput = {
+  role_id: string
+  title: string
+  seats: string
+  urgent: boolean
+  salary_min: string
+  salary_max: string
+  must_haves: string[]
+  target_date: string
+  notes: string
+  status: OpeningStatus
+}
+export const saveOpening = (s: Supabase, id: string | null, input: OpeningInput) =>
+  call<{ id: string; opening_no: number; status: OpeningStatus }>(() => s.rpc('save_hiring_opening', { p_id: id, p: input }))
+
+export const setCandidateOpening = (s: Supabase, candidateId: string, openingId: string, on: boolean) =>
+  call<{ status: 'added' | 'removed' | 'unchanged' }>(() =>
+    s.rpc('set_hiring_candidate_opening', { p_candidate_id: candidateId, p_opening_id: openingId, p_on: on }))
+
+export type ScreeningInput = {
+  expected_salary: string
+  notice_period: string
+  furniture_experience_years: string
+  will_relocate: Relocate | ''
+  leaving_reason: string
+}
+export const saveScreening = (s: Supabase, candidateId: string, input: ScreeningInput) =>
+  call<{ status: 'saved' | 'unchanged' }>(() => s.rpc('save_hiring_screening', { p_candidate_id: candidateId, p: input }))

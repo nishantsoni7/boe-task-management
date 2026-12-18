@@ -226,7 +226,7 @@ export default function CandidateListScreen() {
   )
 }
 
-function CandidateRow({ c, q }: { c: CandidateSummary; q: string }) {
+export function CandidateRow({ c, q }: { c: CandidateSummary; q: string }) {
   const work = [c.current_job_title, c.current_company].filter(Boolean).join(' at ')
   const line = [work, c.city].filter(Boolean).join(' · ')
   return (

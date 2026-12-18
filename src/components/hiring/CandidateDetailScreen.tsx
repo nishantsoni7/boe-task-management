@@ -19,6 +19,7 @@ import v from '@/components/vendors/vendors.module.css'
 import h from './hiring.module.css'
 import { Stars, rupeesMonth, years } from './HiringBits'
 import { MoveStage, StageTag } from './StageControls'
+import { CandidateOpenings, ScreeningCall } from './CandidateOpeningsAndScreening'
 
 // One candidate: where they stand (and moving them on), how to reach them, what they are applying for, the resume one tap away, every detail, and the
 // history of who added and changed what.
@@ -124,6 +125,9 @@ export default function CandidateDetailScreen() {
               {canEdit && <MoveStage supabase={supabase} candidateId={c.id} current={c.stage} />}
             </section>
 
+            <ScreeningCall supabase={supabase} candidate={c} canEdit={canEdit} />
+            <CandidateOpenings supabase={supabase} candidateId={c.id} canEdit={canEdit} />
+
             <section className={v.section}>
               <h2 className={v.sectionTitle}>Resume and files</h2>
               {files.length === 0 && <div className={v.muted}>No files yet.</div>}
@@ -207,6 +211,12 @@ function eventText(e: CandidateEvent): string {
         ? `Not suitable (${labelOf(NOT_SUITABLE_REASONS, e.detail.reason).replace(' (write why)', '')})`
         : labelOf(STAGES, e.detail.to ?? '')
       return `Moved from ${labelOf(STAGES, e.detail.from ?? '')} to ${to}${e.detail.note ? `: ${e.detail.note}` : ''}`
+    }
+    case 'opening_added': return `Put forward for opening #${e.detail.opening_no ?? ''}`
+    case 'opening_removed': return `Taken off opening #${e.detail.opening_no ?? ''}`
+    case 'screened': {
+      const names = [...new Set((e.detail.fields ?? []).map(f => FIELD_LABELS[f] ?? f))]
+      return `Screening call: ${names.join(', ')}`
     }
     case 'edited': {
       const names = [...new Set((e.detail.fields ?? []).map(f => FIELD_LABELS[f] ?? f))]
