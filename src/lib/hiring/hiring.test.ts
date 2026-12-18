@@ -1,0 +1,104 @@
+// Hiring piece 1: the pure parts — reading a job portal's sheet, a name from a resume's file name, the file rule,
+// and the form checks — plus the pins that keep the browser's lists in step with the migration.
+// Run: npm run test:file -- src/lib/hiring/hiring.test.ts
+// The database itself is proven by supabase/tests/hiring_resume_bank_pglite.mjs.
+
+import { describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { mapHeader, readMonthlySalary, readSheet, readYears } from './importSheet'
+import { HIRING_FILE_MAX_BYTES, hiringFileType, nameFromFileName, refuseFile } from './files'
+import { EMPTY_CANDIDATE, validateCandidate } from './form'
+import { SOURCES } from './constants'
+
+const MIGRATION = readFileSync(join(process.cwd(), 'supabase/migrations/20271034000000_hiring_resume_bank.sql'), 'utf8')
+
+describe('a job portal sheet', () => {
+  test('columns are found by their words, whatever the portal calls them', () => {
+    const map = mapHeader(['S.No', 'Candidate Name', 'Mobile No.', 'Email ID', 'Current Location', 'Current Designation',
+      'Current Company', 'Total Experience', 'Current CTC', 'Expected CTC', 'Notice Period', 'Key Skills'])
+    assert.deepEqual(map, {
+      full_name: 1, phone: 2, email: 3, city: 4, current_job_title: 5, current_company: 6,
+      total_experience_years: 7, current_salary: 8, expected_salary: 9, notice_period: 10, skills: 11,
+    })
+  })
+
+  test('the heading row may sit under a title, and blank rows are skipped', () => {
+    const read = readSheet([
+      ['Applicants export, 18 Dec 2026'],
+      [],
+      ['Name', 'Phone', 'Experience', 'Expected Salary'],
+      ['Ramesh Kumar', '98765 43210 / 91234 56789', '3 Years 6 Months', '3.5 Lacs'],
+      ['', '', '', ''],
+      ['Sita', '9000000001', 'Fresher', '18000'],
+    ])
+    assert.ok(read.ok)
+    assert.equal(read.headerRow, 3)
+    assert.equal(read.blank, 1)
+    assert.deepEqual(read.rows.map(r => [r.row, r.full_name, r.phone, r.total_experience_years, r.expected_salary]), [
+      [4, 'Ramesh Kumar', '98765 43210', '3.5', '29167'],
+      [6, 'Sita', '9000000001', '0', '18000'],
+    ])
+  })
+
+  test('a sheet without a name and a phone column is refused in words', () => {
+    const read = readSheet([['Product', 'Price'], ['Chair', '100']])
+    assert.equal(read.ok, false)
+  })
+
+  test('years and salaries read the way Indian portals write them', () => {
+    assert.equal(readYears('4'), '4')
+    assert.equal(readYears('2 yrs'), '2')
+    assert.equal(readYears('1y 3m'), '1.3')
+    assert.equal(readYears('lots'), '')
+    assert.equal(readMonthlySalary('INR 3,60,000'), '30000')
+    assert.equal(readMonthlySalary('25000'), '25000')
+    assert.equal(readMonthlySalary('25k'), '25000')
+    assert.equal(readMonthlySalary(''), '')
+  })
+})
+
+describe('resume files', () => {
+  test('a first name guess from the file name', () => {
+    assert.equal(nameFromFileName('Rahul_Sharma_Resume_2026.pdf'), 'Rahul Sharma')
+    assert.equal(nameFromFileName('CV - PRIYA JOSHI (1).docx'), 'Priya Joshi')
+    assert.equal(nameFromFileName('AmitKumarCV.pdf'), 'Amit Kumar')
+    assert.equal(nameFromFileName('resume.pdf'), 'Resume')
+  })
+
+  test('the kinds and size the bucket accepts, said before uploading', () => {
+    assert.equal(hiringFileType({ name: 'a.DOCX', type: '' }), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    assert.equal(refuseFile({ name: 'a.pdf', type: 'application/pdf', size: 1000 }), null)
+    assert.match(refuseFile({ name: 'a.exe', type: '', size: 1000 }) ?? '', /not a kind we keep/)
+    assert.match(refuseFile({ name: 'a.pdf', type: '', size: HIRING_FILE_MAX_BYTES + 1 }) ?? '', /over/)
+  })
+
+  test('the browser list of file types is the bucket list', () => {
+    const bucket = /'hiring-files', 'hiring-files', false, \d+,\s*array\[([^\]]+)\]/.exec(MIGRATION)?.[1] ?? ''
+    for (const ext of ['pdf', 'doc', 'docx', 'jpg', 'png', 'webp', 'heic', 'heif']) {
+      const mime = hiringFileType({ name: `x.${ext}`, type: '' })
+      assert.ok(mime && bucket.includes(`'${mime}'`), `${ext} (${mime}) is allowed by the bucket`)
+    }
+    assert.match(MIGRATION, new RegExp(`'hiring-files', 'hiring-files', false, ${HIRING_FILE_MAX_BYTES}`))
+  })
+})
+
+describe('the candidate form', () => {
+  test('only the name is required', () => {
+    assert.deepEqual(validateCandidate({ ...EMPTY_CANDIDATE, full_name: 'Ramesh' }), {})
+    assert.ok(validateCandidate(EMPTY_CANDIDATE).full_name)
+  })
+
+  test('a bad phone, email, years or salary is named next to its box', () => {
+    const e = validateCandidate({ ...EMPTY_CANDIDATE, full_name: 'R', phone: '12345', email: 'x', total_experience_years: '70',
+      expected_salary: '25k', consent: true })
+    assert.deepEqual(Object.keys(e).sort(), ['consent_how', 'email', 'expected_salary', 'phone', 'total_experience_years'])
+  })
+
+  test('the source list is the table CHECK list', () => {
+    const check = /r\.source not in \(([^)]+)\)/.exec(MIGRATION)?.[1] ?? ''
+    const sql = [...check.matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort()
+    assert.deepEqual(SOURCES.map(s => s.value).sort(), sql)
+  })
+})

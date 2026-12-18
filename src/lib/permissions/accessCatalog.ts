@@ -257,6 +257,16 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     },
     authorities: {},
   },
+  hiring: {
+    group: 'People & assets',
+    blurb: 'Resume bank: every job applicant, sorted by department and role.',
+    levels: {
+      viewer: 'Open Hiring and read every candidate, resume, salary and note.',
+      contributor: 'Viewer, plus add candidates, upload resumes, import a job portal file and correct a candidate.',
+      manager: 'Contributor, plus add, rename and switch off departments and roles.',
+    },
+    authorities: {},
+  },
   assets_access: {
     group: 'People & assets',
     blurb: 'Assigned devices and the access register.',

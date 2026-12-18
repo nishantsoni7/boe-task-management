@@ -1,0 +1,144 @@
+import type { createClient } from '@/lib/supabase/client'
+import type { CandidateDetail, CandidatePage, Department, FileKind, Role, Sort, Source } from './constants'
+
+// Thin typed wrappers over the database functions (20271034000000). No API route in between, as in Vendors: every
+// function reads auth.uid() itself and checks the caller's access level, so the browser's own session IS the identity.
+
+type Supabase = ReturnType<typeof createClient>
+
+export type HiringErrorKind = 'auth' | 'forbidden' | 'not_found' | 'duplicate_phone' | 'invalid' | 'uncertain' | 'unknown'
+
+export class HiringRequestError extends Error {
+  readonly kind: HiringErrorKind
+  constructor(kind: HiringErrorKind, message: string) {
+    super(message)
+    this.name = 'HiringRequestError'
+    this.kind = kind
+  }
+}
+
+type Raw = { message?: string; code?: string; status?: number } | null | undefined
+
+/** Turn what the database or the network says into a sentence a person can act on. */
+export function classifyHiringError(err: Raw): HiringRequestError {
+  const message = (err?.message ?? '').trim()
+  const code = err?.code ?? ''
+  if (/JWT|not authenticated|Auth session missing/i.test(message) || code === 'PGRST301' || err?.status === 401) {
+    return new HiringRequestError('auth', 'Your session has expired. Sign in again — what you typed is kept on this page.')
+  }
+  if (message.startsWith('HIRING_FORBIDDEN') || code === '42501') {
+    return new HiringRequestError('forbidden', 'Your access level does not allow this.')
+  }
+  if (message.startsWith('HIRING_NOT_FOUND')) return new HiringRequestError('not_found', 'This is not there any more.')
+  if (message.startsWith('HIRING_DUPLICATE_PHONE')) {
+    return new HiringRequestError('duplicate_phone', 'Another candidate already has this phone number.')
+  }
+  if (message.startsWith('HIRING_INVALID')) {
+    return new HiringRequestError('invalid', message.replace(/^HIRING_INVALID:\s*/, '') || 'Check the details and try again.')
+  }
+  if (/failed to fetch|networkerror|load failed|network request failed|timeout|aborted/i.test(message) || err?.status === 0) {
+    return new HiringRequestError('uncertain', 'Could not confirm the save. Nothing is lost — try again.')
+  }
+  return new HiringRequestError('unknown', 'Something went wrong. Nothing was confirmed saved — try again.')
+}
+
+type Result<T> = { data: T | null; error: Raw }
+
+async function call<T>(run: () => PromiseLike<Result<T>>): Promise<T> {
+  let res: Result<T>
+  try {
+    res = await run()
+  } catch (e) {
+    throw classifyHiringError({ message: e instanceof Error ? e.message : 'Failed to fetch', status: 0 })
+  }
+  if (res.error) throw classifyHiringError(res.error)
+  return res.data as T
+}
+
+export type HiringAccess = { can_create: boolean; can_edit: boolean; can_manage: boolean }
+export const fetchMyAccess = (s: Supabase) => call<HiringAccess>(() => s.rpc('hiring_my_access'))
+
+export type CandidateFilter = {
+  q?: string
+  /** A department id, or 'unsorted' for people with no role yet. */
+  department_id?: string
+  role_id?: string
+  source?: Source | ''
+  rating_min?: number
+  exp_min?: number
+  exp_max?: number
+  salary_max?: number
+  needs_details?: boolean
+  from?: string
+  to?: string
+  sort?: Sort
+  limit?: number
+  offset?: number
+}
+export const fetchCandidatePage = (s: Supabase, filter: CandidateFilter) =>
+  call<CandidatePage>(() => s.rpc('hiring_candidate_list', { p_filter: filter }))
+
+export const fetchCandidate = (s: Supabase, id: string) =>
+  call<CandidateDetail>(() => s.rpc('get_hiring_candidate', { p_candidate_id: id }))
+
+/** Every department and role, switched-off ones included (the screens decide what to offer). */
+export async function fetchCatalog(s: Supabase): Promise<{ departments: Department[]; roles: Role[] }> {
+  const [d, r] = await Promise.all([
+    call<Department[]>(() => s.from('hiring_departments').select('id, name, sort_order, is_active').order('sort_order').order('name')),
+    call<Role[]>(() => s.from('hiring_roles').select('id, department_id, name, sort_order, is_active').order('sort_order').order('name')),
+  ])
+  return { departments: d ?? [], roles: r ?? [] }
+}
+
+/** What the candidate form sends. Text stays text; the database parses and checks it again. */
+export type CandidateInput = {
+  full_name: string
+  phone: string
+  email: string
+  city: string
+  current_company: string
+  current_job_title: string
+  total_experience_years: string
+  furniture_experience_years: string
+  current_salary: string
+  expected_salary: string
+  notice_period: string
+  languages: string
+  /** A list, or one comma-separated line: the database splits and de-duplicates either. */
+  skills: string[] | string
+  rating: number | null
+  summary: string
+  notes: string
+  source: Source
+  source_detail: string
+  role_ids: string[]
+  consent: boolean
+  consent_how: string
+}
+
+export type SaveCandidateResult = { status: 'created' | 'saved' | 'duplicate'; id: string; full_name: string; candidate_no: number }
+
+export const saveCandidate = (s: Supabase, submissionId: string | null, candidateId: string | null, input: Partial<CandidateInput>) =>
+  call<SaveCandidateResult>(() => s.rpc('save_hiring_candidate', { p_submission_id: submissionId, p_candidate_id: candidateId, p: input }))
+
+export type FileRecord = { path: string; file_name: string; mime_type: string; size_bytes: number; kind: FileKind }
+export const addFiles = (s: Supabase, candidateId: string, files: FileRecord[]) =>
+  call<{ added: number }>(() => s.rpc('add_hiring_files', { p_candidate_id: candidateId, p_files: files }))
+
+export const removeFile = (s: Supabase, fileId: string) =>
+  call<{ path: string; candidate_id: string }>(() => s.rpc('remove_hiring_file', { p_file_id: fileId }))
+
+export type ImportRow = Partial<Omit<CandidateInput, 'skills' | 'role_ids' | 'consent' | 'rating'>> & { row: number; skills?: string }
+export type ImportResult = {
+  created: number
+  duplicates: { row: number; id: string; full_name: string }[]
+  refused: { row: number; why: string }[]
+}
+export const importCandidates = (s: Supabase, source: Source, sourceDetail: string, rows: ImportRow[]) =>
+  call<ImportResult>(() => s.rpc('import_hiring_candidates', { p_source: source, p_source_detail: sourceDetail || null, p_rows: rows }))
+
+export const saveDepartment = (s: Supabase, id: string | null, name: string, isActive: boolean) =>
+  call<Department>(() => s.rpc('save_hiring_department', { p_id: id, p_name: name, p_is_active: isActive }))
+
+export const saveRole = (s: Supabase, id: string | null, departmentId: string | null, name: string, isActive: boolean) =>
+  call<Role>(() => s.rpc('save_hiring_role', { p_id: id, p_department_id: departmentId, p_name: name, p_is_active: isActive }))

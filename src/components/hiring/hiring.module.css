@@ -1,0 +1,54 @@
+/* Hiring screens. The form controls, buttons, banners, tabs and cards come from the Vendors stylesheet
+   (src/components/vendors/vendors.module.css); only what is Hiring's own is here. */
+
+.list { display: flex; flex-direction: column; border-top: 1px solid #E6E3DE; }
+.cand {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 4px;
+  border-bottom: 1px solid #F1EFEB; text-decoration: none; color: inherit; transition: background 100ms;
+}
+.cand:hover { background: #F7F6F3; }
+.cand:focus-visible { outline: 2px solid #37352F; outline-offset: -2px; }
+.candName { font-size: 14px; font-weight: 500; color: #37352F; overflow-wrap: anywhere; }
+.candNo { font-size: 12px; color: #8A8782; font-weight: 400; margin-left: 6px; }
+.candLine { font-size: 12.5px; color: #6B6B67; overflow-wrap: anywhere; }
+.candSide { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; color: #8A8782; white-space: nowrap; }
+.candTags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.needs { background: #FBF0D5; color: #8A5A00; }
+.stars { color: #C48A1A; letter-spacing: 1px; }
+.starsOff { color: #D9D5CE; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.filters select, .filters input { width: auto; min-width: 0; max-width: 220px; }
+.small { width: 110px !important; }
+
+.rolePicker { display: flex; flex-direction: column; gap: 10px; }
+.roleDept { display: flex; flex-direction: column; gap: 6px; }
+.roleDeptName { font-size: 12px; color: #8A8782; }
+
+.rate { display: inline-flex; gap: 2px; }
+.rateBtn { border: 0; background: none; padding: 2px; font-size: 22px; line-height: 1; cursor: pointer; color: #D9D5CE; }
+.rateOn { color: #C48A1A; }
+
+.fileRow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #F1EFEB; }
+.fileName { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
+.fileMeta { font-size: 12px; color: #8A8782; }
+.fileBtns { display: flex; gap: 12px; flex-shrink: 0; }
+
+.drop { border: 1.5px dashed #CFCBC4; border-radius: 8px; padding: 22px 16px; text-align: center; color: #6B6B67; display: flex; flex-direction: column; gap: 8px; align-items: center; cursor: pointer; }
+.drop:hover, .dropOn { background: #F7F6F3; border-color: #37352F; }
+.progress { height: 6px; background: #F1EFEB; border-radius: 3px; overflow: hidden; }
+.progressBar { height: 100%; background: #B9472E; transition: width 200ms; }
+
+.event { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #F1EFEB; font-size: 13px; }
+.eventWhen { color: #8A8782; font-size: 12px; white-space: nowrap; }
+
+.setRow { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
+.setRow .input { flex: 1; }
+.off { opacity: 0.55; }
+
+@media (min-width: 768px) {
+  .cand { grid-template-columns: minmax(0, 2fr) minmax(0, 1.6fr) 130px; align-items: start; padding: 12px 8px; }
+  .candTags { grid-column: 2; grid-row: 1 / span 2; }
+  .candSide { grid-column: 3; grid-row: 1 / span 2; }
+}
+@media (prefers-reduced-motion: reduce) { .cand, .progressBar { transition: none; } }

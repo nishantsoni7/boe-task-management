@@ -496,6 +496,23 @@ registerModule({
 })
 
 registerModule({
+  moduleKey: 'hiring',
+  displayName: 'Hiring',
+  description: 'Resume bank: every job applicant, sorted by department and role, searchable for years.',
+  actions: [
+    // view: open the resume bank and read every candidate, resume and note (Viewer). Registered by 20271034000000;
+    // off for everybody until an administrator grants it to a person.
+    { actionKey: 'view', displayName: 'View' },
+    // create: add candidates, upload resumes and import a portal's spreadsheet. edit: correct a candidate and add or
+    // remove their files (Contributor).
+    { actionKey: 'create', displayName: 'Create' },
+    { actionKey: 'edit', displayName: 'Edit' },
+    // approve: add, rename and switch off departments and roles (Manager).
+    { actionKey: 'approve', displayName: 'Approve' },
+  ],
+})
+
+registerModule({
   moduleKey: 'inventory',
   displayName: 'Inventory',
   description: 'Furniture stock for sale: stage, condition, availability and booking requests.',

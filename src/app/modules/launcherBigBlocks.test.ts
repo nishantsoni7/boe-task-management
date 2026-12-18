@@ -241,7 +241,7 @@ describe('the page: a count on every tile that has one', () => {
       assert.equal(/notificationCount: null/.test(entry.text.slice(0, entry.text.indexOf("\n    }]"))), false,
         `${withFeed} has a count and must not say "No alerts"`)
     }
-    for (const noFeed of ['showroom', 'members', 'meetings', 'image_editor', 'exhibition_leads', 'vendors', 'marketing', 'pricing', 'seo', 'control_center']) {
+    for (const noFeed of ['showroom', 'members', 'meetings', 'image_editor', 'exhibition_leads', 'vendors', 'hiring', 'marketing', 'pricing', 'seo', 'control_center']) {
       assert.ok(names.includes(noFeed), `${noFeed} has a card`)
     }
   })
