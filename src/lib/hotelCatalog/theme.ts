@@ -60,13 +60,14 @@ export function briefInstruction(others: readonly { name: string; brief: string 
     research ? RESEARCH_FIRST : '',
     'Reply with plain lines only, in exactly this form and order, no heading, no list marks, no quotation marks:',
     'LOOK: 50 to 90 words: the one or two signature details of the bed for the tables and cabinets to echo, and how (for example its channels, wings, curves, plinth, frame profile or leg shape); the main wood and its finish (the bed\'s visible wood); one or two second materials for tops and accents (for example stone, cane, a contrasting veneer, leather or slim metal); the edge profile; the pull style; which case pieces stand on a plinth and which on legs.',
+    FABRIC_LINE,
     ...briefKeys('resort').map(key => [key, BRIEF_LABELS[key]]).map(([key, label]) => `${label}${coded.has(key) ? ' [family code or NEW]' : ''}: 20 to 45 words on its form, its frame, base or legs, ${seating.has(key) ? 'how much of it is upholstered, its stitching or tufting, its arms and back, its proportions (slim or full), and the ONE small element it takes from the bed.' : 'its top, edges and pull, and the detail that ties it to the bed.'}`),
     `SHARED: one sentence: which of these ten elements the range shares with the other collections below, and what is new: ${ELEMENTS}.`,
     'IN SHORT: one sentence of 15 to 30 everyday words that a sales person can say to a hotel owner: the feel of the range, its wood and second material, and the one detail of the bed it repeats. No design terms, no family codes, no brackets.',
     research ? RESEARCH_LINE : '',
     'SEATING (study chair, lounge chair, sofa, bench) varies the most. Design each one with your full knowledge of furniture design and of what is selling now for hotels. The families below are only references to think beyond the factory\'s standard designs, not a list you must pick from. For each seat, either use a reference as it is or adapt it to this bed (put its code in the brackets and say what changes), or design a new one (put NEW in the brackets). A new design is also the way to start from a reference that another collection already used: change it enough that it reads as a different chair. Never copy a known designer product.',
     ...SEATING.map(menuOf),
-    'Seating does NOT follow the bed\'s design. Each seat is first a well-proportioned, real piece of its own type: a slim, light study chair; a balanced lounge chair; a sofa and a bench of true proportions, never bulky. It takes the bed\'s wood and upholstery fabric, and at most ONE small element of the bed (for example the wood profile of its legs, a single piping or stitch line, or the plinth line under the seat). Never copy the headboard into a seat: no headboard channels, wings or wrapped shell taken from it. Make the seats differ from each other inside this range, so the room is not all tub chairs. The study chair slides under a desk: no arms, or arms whose tops are no higher than about 25 inches (64 cm).',
+    'Seating does NOT follow the bed\'s design. Each seat is first a well-proportioned, real piece of its own type: a slim, light study chair; a balanced lounge chair; a sofa and a bench of true proportions, never bulky. It takes the bed\'s wood and the FABRIC of the range, and at most ONE small element of the bed (for example the wood profile of its legs, a single piping or stitch line, or the plinth line under the seat). Never copy the headboard into a seat: no headboard channels, wings or wrapped shell taken from it. Make the seats differ from each other inside this range, so the room is not all tub chairs. The study chair slides under a desk: no arms, or arms whose tops are no higher than about 25 inches (64 cm).',
     'TABLES AND CABINETS vary less than the seats: their base or legs, ends, fronts, edges, pulls and one signature detail. Each one also takes a reference family by the same rule as the seats (its code, or NEW). They are never upholstered, and they keep the parts the factory gives them: the BEDSIDE TABLE one drawer over an open niche or shelf, or two drawers, and a stone top is allowed; the STUDY TABLE one drawer, a cable grommet and open knee space; the WARDROBE two full-height doors that meet at the centre; the COFFEE TABLES low, with a thin top in wood or stone and no drawer; the LUGGAGE RACK a top for the suitcase, a low back rail and a shoe shelf near the floor; the PANTRY UNIT a drawer over the fridge door, a stone top with a 3-inch wood upstand at the back and sides, and vent slots in its sides; the TV UNIT a door at each end and one open bay between them with a cable hole, and no stone. The bedside table, the study table and the TV unit stand on the floor, or hang on the wall with open floor under them only when their line says "hangs on the wall". Light and slim, never heavy: any panel, block or drum base is set well in under the top.',
     menuOf('bedside'),
     ...TABLE_FAMILY_PIECES.map(menuOf),
@@ -76,13 +77,17 @@ export function briefInstruction(others: readonly { name: string; brief: string 
     BUDGET,
     `20% RULE: compared with every collection below, at most two of the ten elements may be the same (${ELEMENTS}). Check every piece against the same piece of every collection below: no piece of this range may read as a piece of another with a new wood or fabric.`,
     `OTHER COLLECTIONS, do not repeat them: ${othersShown(others, DEFAULT_RANGE)}`,
-    'Everything must be buildable by the factory and sturdy enough for a hotel. Do not mention sizes, linen, rooms, colours of fabric or prices.',
+    'Everything must be buildable by the factory and sturdy enough for a hotel. Do not mention sizes, linen, rooms or prices. A fabric or its colour is named in the FABRIC line only, never in a piece line.',
   ].filter(Boolean).join('\n')
 }
 
 // Owner, 5 Dec 2026: every bed has a Business hotel edition (built-in panel furniture fixed to the walls on site) with
 // a catalog of its own, so it gets its own brief: its own pieces, compared only with other Business collections, and
 // sharing the wood, finish, edges and pulls of its Resort edition so the two catalogs read as one bed.
+
+/** Owner, 18 Dec 2026: one fabric for the whole range, written once; without it each seat picked its own (library.ts briefFabric). */
+export const FABRIC_LINE =
+  'FABRIC: 10 to 20 words: the ONE upholstery fabric of the whole range, its material, its weave and its exact colour (for example: a flat-woven linen blend in warm oatmeal). If the bed in the photographs is upholstered anywhere, name that fabric and colour exactly as it is; if the bed is all wood, choose the one that suits its wood and the hotels this range is for. Every seat is upholstered in it and in nothing else.'
 
 /** The plain built-in range, for the 20% comparison when no other Business collection has a brief yet. */
 export const DEFAULT_BUSINESS_RANGE =
@@ -107,13 +112,14 @@ export function businessBriefInstruction(others: readonly { name: string; brief:
     research ? RESEARCH_FIRST : '',
     'Reply with plain lines only, in exactly this form and order, no heading, no list marks, no quotation marks:',
     'LOOK: 50 to 90 words: the one signature detail of the bed the built-in pieces echo, and how, kept flat or shallow in the panels (for example a groove, a reveal, a fluted or framed front, a profile on an edge); the main wood and its finish (the bed\'s visible wood) as veneered panels; at most one second material for accents (a contrasting veneer or paint, slim dark metal, or stone); the edge and shadow-gap style; the pull style; where hidden light strips go.',
+    partner?.trim() ? `${FABRIC_LINE} If ITS RESORT EDITION below has a FABRIC line, copy that line word for word.` : FABRIC_LINE,
     ...keys.map(key => `${BRIEF_LABELS[key]} [family code or NEW]: 20 to 45 words on ${builtIn.has(key) ? 'its fronts, panels, edges, pulls, any metal or light, and the detail that ties it to the bed.' : seating.has(key) ? 'its form, its frame and legs, how much of it is upholstered, its arms and back, its proportions, and the ONE small element it takes from the bed.' : 'its top, edges and legs, and the detail that ties it to the bed.'}`),
     'SHARED: one sentence: which of these ten elements the range shares with the other Business collections below, and what is new: ' + ELEMENTS + '.',
     'IN SHORT: one sentence of 15 to 30 everyday words that a sales person can say to a hotel owner: built into the walls and made to size for the room, its wood and accent, and the one detail of the bed it repeats. No design terms, no family codes, no brackets.',
     research ? RESEARCH_LINE : '',
     'BUILT-IN PIECES are panel furniture fixed to the wall, made to size and installed on site. Each takes a reference family below (its code, or NEW for your own design) for its fronts, panels, edges, pulls, metal and lights, and keeps the parts the factory gives it: the WALL-HUNG BEDSIDE a box hung on the wall with one drawer over an open niche and open floor under it; the DESK AND TV WALL one long counter at desk height with a drawer and a cable grommet at the desk end, one end panel under the desk end, a hung two-drawer cabinet under the TV end and one back panel along the wall with a cable opening; the ENTRANCE WALL an open hanging bay with a rail and a luggage bench, a tall door for the safe, and a pantry (a drawer over the fridge door, a stone top and an open niche above), under one closed top box. Flat flush fronts with narrow shadow gaps; no curved or bent panels, no legs, no carving. Stone only on the pantry top and, where its line names it, the bedside top. Hidden light strips sell business rooms: use them where the line names them, on at most these three pieces.',
     ...BUILT_IN_FAMILY_PIECES.map(menuOf),
-    'SEATS AND THE TABLE suit a compact city room. The families below are only references: use one as it is, adapt it to this bed (its code in the brackets), or design a new one (NEW). Each seat is first a well-proportioned, real piece of its own type: a slim, light study chair that slides under the desk (no arms, or arm tops no higher than about 25 inches); a compact, balanced lounge chair, never bulky. It takes the bed\'s wood and upholstery fabric and at most ONE small element of the bed; never copy the headboard into a seat. The round coffee table is low and light, with a thin top in wood or stone and no drawer. Never copy a known designer product.',
+    'SEATS AND THE TABLE suit a compact city room. The families below are only references: use one as it is, adapt it to this bed (its code in the brackets), or design a new one (NEW). Each seat is first a well-proportioned, real piece of its own type: a slim, light study chair that slides under the desk (no arms, or arm tops no higher than about 25 inches); a compact, balanced lounge chair, never bulky. It takes the bed\'s wood and the FABRIC of the range and at most ONE small element of the bed; never copy the headboard into a seat. The round coffee table is low and light, with a thin top in wood or stone and no drawer. Never copy a known designer product.',
     menuOf('study_chair'),
     menuOf('lounge_chair'),
     menuOf('coffee_table_round'),
@@ -124,7 +130,7 @@ export function businessBriefInstruction(others: readonly { name: string; brief:
     BUDGET,
     `20% RULE: compared with every Business collection below, at most two of the ten elements may be the same (${ELEMENTS}).`,
     `OTHER BUSINESS COLLECTIONS, do not repeat them: ${othersShown(others, DEFAULT_BUSINESS_RANGE)}`,
-    'Everything must be buildable by the factory and sturdy enough for a hotel. Do not mention sizes, linen, rooms, colours of fabric or prices.',
+    'Everything must be buildable by the factory and sturdy enough for a hotel. Do not mention sizes, linen, rooms or prices. A fabric or its colour is named in the FABRIC line only, never in a piece line.',
   ].filter(Boolean).join('\n')
 }
 

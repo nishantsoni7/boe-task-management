@@ -317,6 +317,12 @@ export function briefLook(brief: string | null): string | null {
  */
 export const briefSummary = (brief: string | null): string | null => lineOf(brief, 'IN SHORT')?.[2].trim() ?? null
 
+/**
+ * Owner, 18 Dec 2026 (Fern, an all-wood bed: the bench came back taupe and the study chair cream): the brief names the
+ * ONE upholstery fabric of the range and every seat is pictured in it. A brief of before has no such line.
+ */
+export const briefFabric = (brief: string | null): string | null => lineOf(brief, 'FABRIC')?.[2].trim() ?? null
+
 /** One piece's own design line, or null. */
 export const briefLine = (brief: string | null, key: string): string | null =>
   BRIEF_LABELS[key] ? lineOf(brief, BRIEF_LABELS[key])?.[2].trim() ?? null : null
@@ -335,6 +341,7 @@ export const isBrief = (brief: string | null) => !!brief && /^\s*LOOK\s*:/im.tes
 export function briefProblems(brief: string, allowed: Record<FamilyKey, readonly Family[]>, edition: 'resort' | 'business' = 'resort'): string[] {
   const problems: string[] = []
   if (!briefLook(brief)) problems.push('the LOOK line is missing')
+  if (!briefFabric(brief)) problems.push('the FABRIC line is missing')
   for (const key of briefKeys(edition)) if (!briefLine(brief, key)) problems.push(`the ${BRIEF_LABELS[key]} line is missing`)
   for (const key of briefKeys(edition)) {
     const code = briefCode(brief, key)

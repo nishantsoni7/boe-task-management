@@ -9,7 +9,7 @@
 // models and the words are exactly the ones tested on paid pictures (3 Dec 2026); a test holds them to that.
 
 import { BED_PIECE, SHOT, type Edition } from './catalog'
-import { briefLine, briefLook, CRAFT, motifRule, lookFor, NOT_THE_MOTIF, OWN_DETAILS_ONLY, SEATING, STONE_TOPS, WALL_HUNG } from './library'
+import { briefFabric, briefLine, briefLook, CRAFT, motifRule, lookFor, NOT_THE_MOTIF, OWN_DETAILS_ONLY, SEATING, STONE_TOPS, WALL_HUNG } from './library'
 import { BED_CAMERA, bedKingBoxes, pieceCamera, type Box, type Camera, type Headboard } from './sizeGuide'
 import type { Sizes } from './sizes'
 
@@ -301,8 +301,8 @@ const THEMED_DESIGN = (theme: string) =>
 // When the range brief gives a seat its own design, THE PIECE says only what it must have and the brief draws the rest.
 // Owner, 4 Dec, on the winged channel chair that followed: "Out of proportions. Too bulky ... lets not follow the complete
 // design of headboard exactly in chair". So proportion comes first, and a seat takes at most one small bed element.
-const SEATED_DESIGN = (look: string | null, own: string) =>
-  `This belongs to the same hotel room collection as the bed set in IMAGE 1 and must look as if the same factory made it in the same batch. Copy from IMAGE 1 exactly the wood colour, its grain and its finish, and the upholstery material and colour of the headboard for every upholstered part. THE PIECE above gives only its size and what it must have; build its whole design from THIS PIECE'S DESIGN below: its form, its frame, base and legs, how much of it is upholstered, its stitching, its arms and its back. PROPORTION FIRST: it must look like a well-proportioned, real piece of its own type, light and balanced, never bulky, with its lines aligned (the back in line with the back legs, the seat level, the legs evenly spaced and matching). Do not copy the bed's headboard into it: no headboard channels, wings or wrapped shell unless THIS PIECE'S DESIGN names that one element.${look ? ' Its wood colour and finish follow the COLLECTION LOOK; the rest of the look is for the tables and cabinets.' : ''} Never add a drawer or a pull. No logo and no decoration the design does not ask for. It must be furniture a factory can build and sturdy enough for a hotel. ${CRAFT} THIS PIECE'S DESIGN: ${own}${look ? ` COLLECTION LOOK: ${look}` : ''}`
+const SEATED_DESIGN = (look: string | null, own: string, fabric: string | null) =>
+  `This belongs to the same hotel room collection as the bed set in IMAGE 1 and must look as if the same factory made it in the same batch. Copy from IMAGE 1 exactly the wood colour, its grain and its finish${fabric ? '. Every upholstered part is in the COLLECTION FABRIC below: that one material and colour and no other, the same on every seat of this collection; where the bed in IMAGE 1 is upholstered, it is that same fabric' : ', and the upholstery material and colour of the headboard for every upholstered part'}. THE PIECE above gives only its size and what it must have; build its whole design from THIS PIECE'S DESIGN below: its form, its frame, base and legs, how much of it is upholstered, its stitching, its arms and its back. PROPORTION FIRST: it must look like a well-proportioned, real piece of its own type, light and balanced, never bulky, with its lines aligned (the back in line with the back legs, the seat level, the legs evenly spaced and matching). Do not copy the bed's headboard into it: no headboard channels, wings or wrapped shell unless THIS PIECE'S DESIGN names that one element.${look ? ' Its wood colour and finish follow the COLLECTION LOOK; the rest of the look is for the tables and cabinets.' : ''} Never add a drawer or a pull. No logo and no decoration the design does not ask for. It must be furniture a factory can build and sturdy enough for a hotel. ${CRAFT} THIS PIECE'S DESIGN: ${own}${look ? ` COLLECTION LOOK: ${look}` : ''}${fabric ? ` COLLECTION FABRIC: ${fabric}` : ''}`
 
 // Owner, 5 Dec 2026: the coffee tables and the TV unit take a family too, and then every other table and cabinet. Like a seat, THE PIECE then gives only what
 // it must have (size, storage, no drawer) and the brief line draws the rest; unlike a seat, nothing is upholstered.
@@ -324,7 +324,7 @@ export function piecePrompt(piece: Piece, headboard: Headboard, hasPhoto: boolea
   return [
     piece.bedSet ? `Create a professional studio catalogue photograph of ONE twin hotel bed set. ${SHOT}` : piece.builtIn ? BUILT_IN_SHOT : PIECE_SHOT,
     `THE PIECE: ${designed ? piece.must!(sizes, own!) : piece.words(headboard, sizes, !!theme)}`,
-    `DESIGN: ${piece.builtIn ? BUILT_IN_DESIGN(look && lookFor(look, own ?? '', STONE_TOPS.includes(piece.key)), own) : designed ? seat ? SEATED_DESIGN(look, own!) : CASE_DESIGN(look && lookFor(look, own!, STONE_TOPS.includes(piece.key)), own!) : theme ? THEMED_DESIGN(theme) : DESIGN}`,
+    `DESIGN: ${piece.builtIn ? BUILT_IN_DESIGN(look && lookFor(look, own ?? '', STONE_TOPS.includes(piece.key)), own) : designed ? seat ? SEATED_DESIGN(look, own!, briefFabric(brief)) : CASE_DESIGN(look && lookFor(look, own!, STONE_TOPS.includes(piece.key)), own!) : theme ? THEMED_DESIGN(theme) : DESIGN}`,
     hasPhoto ? 'IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; ignore its surroundings and its camera angle.' : '',
     `SIZE: IMAGE ${guide} is a grey block model with the true proportions${piece.bedSet ? ', the layout and the camera angle' : ''}: match its overall width to depth to height relationship. It shows the outer size only, not the design.${piece.guide ? ` ${piece.guide}` : ''} Do not show any grey blocks.`,
   ].filter(Boolean).join(' ')
