@@ -41,7 +41,6 @@ export type PlanRow = {
 }
 
 const indian = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`
-const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
 /** The rows of sheet 1, in priority order; `over` marks the order that crosses the target and those below it. */
 export function planRows({ s, cat, ms, i }: Pick<PlanExcelInput, 's' | 'cat' | 'ms' | 'i'>): { list: PlanRow[]; buffer: PlanRow[] } {
@@ -53,10 +52,8 @@ export function planRows({ s, cat, ms, i }: Pick<PlanExcelInput, 's' | 'cat' | '
     const sc = scopeOf(s, ms, o, i, w)
     const value = w === 'p' ? sumsOf(s, ms, o, i).p : sumsOf(s, ms, o, i).b
     if (w === 'p') sum += value
-    const pr = s.promises[id]
     const notes = [
       w === 'p' && P.from[id] ? `From ${P.from[id]}` : '',
-      pr ? `Promised by ${dayOf(pr.by)}${pr.who ? `, ${pr.who}` : ''}` : '',
       o.added ? 'Not on the packing sheet' : '',
     ].filter(Boolean).join('; ')
     return {

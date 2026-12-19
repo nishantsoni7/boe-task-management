@@ -33,8 +33,6 @@ type Dialog =
   | { kind: 'upload' }
   | { kind: 'target' }
   | { kind: 'suggest'; picks: Record<string, boolean> }
-  | { kind: 'promise'; id: string; codes: Record<string, boolean>; by: string; who: string; note: string }
-  | { kind: 'aside'; id: string; reason: string }
   | { kind: 'share' }
   | { kind: 'changes' }
   | { kind: 'paper' }
@@ -76,7 +74,6 @@ export default function DispatchPlanPage() {
   const [closing, setClosing] = useState(false)
   const [mob, setMob] = useState<'m' | 'l'>('m')
   const [q, setQ] = useState('')
-  const [showAside, setShowAside] = useState(false)
   const [onlyUrgent, setOnlyUrgent] = useState(false)
   // The row whose pending items are open under it: lane + order.
   const [openRow, setOpenRow] = useState<string | null>(null)
@@ -318,8 +315,7 @@ export default function DispatchPlanPage() {
   const decIds = new Set(dec.map(x => x.id))
   const all = [...cat.values()]
   const restOf = (id: string) => sumsOf(view, ms, orderOf(id)!, cm).rest
-  const wait = all.filter(o => !o.gone && !decIds.has(o.no) && !view.later[o.no] && restOf(o.no) > 0).sort((a, b) => restOf(b.no) - restOf(a.no))
-  const aside = all.filter(o => view.later[o.no] && restOf(o.no) > 0)
+  const wait = all.filter(o => !o.gone && !decIds.has(o.no) && restOf(o.no) > 0).sort((a, b) => restOf(b.no) - restOf(a.no))
   const waitShown = wait.filter(o => hit(o.no) && (!onlyUrgent || o.urgent))
   const totals = monthTotals(view, cat, ms, cm)
   const room = P.target - totals.planned
@@ -329,13 +325,11 @@ export default function DispatchPlanPage() {
     const o = orderOf(id)
     if (!o) return null
     const lane = `${cm}${w}` as Lane, c = sumsOf(view, ms, o, cm), v = w === 'p' ? c.p : c.b
-    const L = o.lines.filter(l => piecesOf(view, ms, id, l)[w][cm] > 0)
     const sc = scopeOf(view, ms, o, cm, w)
-    const pr = view.promises[id], from = w === 'p' ? P.from[id] : undefined
+    const from = w === 'p' ? P.from[id] : undefined
     // Small coloured words after the salesperson; urgency is the red box on the number.
     const notes: { t: string; c: string }[] = []
     if (from) notes.push({ t: `from ${from}`, c: '#805B0D' })
-    if (pr && L.some(l => pr.codes.includes(l.code))) notes.push({ t: `promised by ${dayOf(pr.by)}`, c: '#335A86' })
     if (w === 'p' && cm === 1 && sumsOf(view, ms, o, 0).b > 0) notes.push({ t: `also in ${monthShort(ms[0])} buffer`, c: '#335A86' })
     if (o.added) notes.push({ t: 'not on the sheet', c: '#805B0D' })
     const rd = readinessOf(view, ms, o, cm, w), making = rd.items - rd.ready - rd.notAligned
@@ -345,8 +339,6 @@ export default function DispatchPlanPage() {
     const left = v - (w === 'p' ? c.done : 0)
     const nx = (cm === 0 ? 1 : 0) as 0 | 1
     const key = w === 'p' ? 'pr' : 'bu'
-    const items = { t: 'Choose items', go: () => { setMenu(null); setDrawer(id) } }
-    const prom = { t: 'Note a promise', go: () => newPromise(id) }
     const shift = (to: (i: number, n: number) => number) => () => act(d => {
       const a = d.months[mk][key], i = a.indexOf(id)
       a.splice(i, 1); a.splice(to(i, a.length), 0, id)
@@ -360,7 +352,7 @@ export default function DispatchPlanPage() {
             sync(d, cat, ms)
             return `${id} is only in ${monthName(ms[cm + 1])} now`
           }, id) },
-          items, prom,
+          { t: `Remove from ${monthName(mk)} buffer`, go: () => go(id, lane, 'w') },
         ]
       : [
           { t: `${c.done > 0 ? 'Move what is left to ' : 'Move to '}${monthName(ms[nx])}`, go: () => go(id, lane, `${nx}p` as Lane) },
@@ -368,9 +360,7 @@ export default function DispatchPlanPage() {
           { t: 'Move to top', go: shift(() => 0) },
           { t: 'Move up', go: shift(i => Math.max(0, i - 1)) },
           { t: 'Move down', go: shift(i => i + 1) },
-          items, prom,
-          { t: 'Take out of plan', go: () => go(id, lane, 'w') },
-          ...(o.added ? [removeItem(id)] : []),
+          { t: `Remove from ${monthName(mk)}`, go: () => go(id, lane, 'w') },
         ]
     const isOpen = openRow === lane + id
     const cls = [s.pr, isOpen ? s.sel : '', drag === lane + id ? s.gone : flash === id ? s.fresh : '', over === `${lane}:${id}` && drag !== lane + id ? s.into : ''].join(' ')
@@ -468,7 +458,6 @@ export default function DispatchPlanPage() {
   const card = (id: string, note: string, noteC: string, value: number, codes?: string[]) => {
     const o = orderOf(id)
     if (!o || !hit(id) || (onlyUrgent && !o.urgent)) return null
-    const isAside = !!view.later[id]
     return (
       <div key={`w${id}`} className={`${s.c} ${drag === 'w' + id ? s.gone : ''}`} data-card onPointerDown={e => startDrag(id, 'w', codes, e)}>
         <OrderNo id={id} urgent={o.urgent} />
@@ -479,10 +468,6 @@ export default function DispatchPlanPage() {
         <span className={`${s.n} ${s.amt} ${s.cv}`}>{money(value)}</span>
         <button type="button" className={`${s.ic} ${s.up} ${s.cmore}`} data-up aria-label={`More for ${id}`} onClick={e => openMenu(e, [
           { t: `Add to ${monthName(mk)} buffer`, go: () => go(id, 'w', `${cm}b` as Lane, codes) },
-          { t: 'Note a promise', go: () => newPromise(id) },
-          isAside
-            ? { t: 'Bring back to Waiting', go: () => act(d => { delete d.later[id]; return `${id} is back in Waiting` }, id) }
-            : { t: 'Set aside', go: () => { setMenu(null); setDlg({ kind: 'aside', id, reason: '' }) } },
           ...(o.added ? [removeItem(id)] : []),
         ])}>
           <MoreHorizontal size={16} />
@@ -490,12 +475,6 @@ export default function DispatchPlanPage() {
         <button type="button" className={`${s.plus} ${s.up}`} data-up onClick={() => go(id, 'w', `${cm}p` as Lane, codes)} aria-label={`Add ${id} to ${monthName(mk)}`}><Plus size={16} /></button>
       </div>
     )
-  }
-
-  const newPromise = (id: string) => {
-    setMenu(null)
-    const pr = view.promises[id]
-    setDlg({ kind: 'promise', id, codes: Object.fromEntries((pr?.codes ?? []).map(c => [c, true])), by: pr?.by ?? `${ms[1]}-20`, who: pr?.who ?? orderOf(id)?.agent ?? '', note: pr?.note ?? '' })
   }
 
   const salesOf = (m: string) => { const x = sales[m]; return typeof x === 'object' ? x : null }
@@ -674,20 +653,14 @@ export default function DispatchPlanPage() {
             <div className={s.list} data-scroll>
               {dec.length > 0 && <>
                 <div className={s.sec} style={{ color: '#A12438' }}>Decide first <span className={s.mut}>{dec.length}</span></div>
-                {dec.map(x => card(x.id, x.why, x.kind === 'promise' ? '#335A86' : '#805B0D', x.value, x.codes))}
+                {dec.map(x => card(x.id, x.why, '#805B0D', x.value, x.codes))}
               </>}
               {wait.length > 0 && <>
                 <div className={s.sec}>{onlyUrgent ? 'Urgent, waiting' : 'Waiting'} <span className={s.grow} /><span className={s.mut}>{waitShown.length} · {money(waitShown.reduce((t, o) => t + restOf(o.no), 0))}</span></div>
                 {waitShown.map(o => card(o.no, '', '', restOf(o.no)))}
                 {!waitShown.length && <div className={s.empty}><span className={s.mut}>{ql ? 'No waiting order matches.' : 'No urgent order is waiting.'}</span></div>}
               </>}
-              {aside.length > 0 && <>
-                <button type="button" className={s.sec} onClick={() => setShowAside(v => !v)}>
-                  Set aside <span className={s.mut}>{aside.length}</span><span className={s.grow} /><span className={s.link}>{showAside || ql ? 'Hide' : 'Show'}</span>
-                </button>
-                {(showAside || ql) && aside.map(o => card(o.no, view.later[o.no]?.reason || 'set aside', '#686D6C', restOf(o.no)))}
-              </>}
-              {!dec.length && !wait.length && !aside.length && <div className={s.empty}><span className={s.mut}>Every order still to pack is planned.</span></div>}
+              {!dec.length && !wait.length && <div className={s.empty}><span className={s.mut}>Every order still to pack is planned.</span></div>}
             </div>
           </section>
         )}
@@ -758,7 +731,6 @@ export default function DispatchPlanPage() {
         key={drawer} id={drawer} view={view} cat={cat} ms={ms} cm={cm} canPlan={canPlan}
         onClose={() => setDrawer(null)}
         onSave={pieces => { act(d => { setPieces(d, cat, ms, drawer, cm, pieces); return `${drawer}: pieces in ${monthName(mk)} saved` }, drawer); setDrawer(null) }}
-        onPromise={() => { setDrawer(null); newPromise(drawer) }}
       />
     )}
 
@@ -777,7 +749,7 @@ export default function DispatchPlanPage() {
 
           {dlg.kind === 'suggest' && (<>
             <h3>Suggested for {monthName(mk)}</h3>
-            <span className={`${s.s13} ${s.mut}`}>Whole orders that fit the {money(Math.max(0, room))} of room: promised first, then {salesOf(mk)?.people.length ? 'whoever is furthest below their fair share' : 'urgent, then the readiest'}.</span>
+            <span className={`${s.s13} ${s.mut}`}>Whole orders that fit the {money(Math.max(0, room))} of room: taken out of a shared month first, then {salesOf(mk)?.people.length ? 'whoever is furthest below their fair share' : 'urgent, then the readiest'}.</span>
             {Object.keys(dlg.picks).length ? (
               <div className={s.box}>
                 {Object.keys(dlg.picks).map(id => (
@@ -795,42 +767,6 @@ export default function DispatchPlanPage() {
                 const ids = Object.keys(dlg.picks).filter(id => dlg.picks[id]); setDlg(null)
                 act(d => { ids.forEach(id => move(d, cat, ms, id, 'w', `${cm}p` as Lane)); return `${many(ids.length, 'order')} added to ${monthName(mk)}` })
               }}>Add {many(Object.values(dlg.picks).filter(Boolean).length, 'order')}</button>
-            </div>
-          </>)}
-
-          {dlg.kind === 'promise' && (() => { const o = orderOf(dlg.id)!; return (<>
-            <h3>Promise for {dlg.id} {o.client}</h3>
-            <span className={`${s.s13} ${s.mut}`}>Promised items stay in Decide first until they are planned.</span>
-            <div className={s.box} style={{ maxHeight: 280 }}>
-              {o.lines.filter(l => l.t > 0).map(l => (
-                <label key={l.code} className={s.pick} style={{ gridTemplateColumns: '18px minmax(0,1fr) 60px' }}>
-                  <input type="checkbox" className={s.ck} checked={!!dlg.codes[l.code]} onChange={e => setDlg({ ...dlg, codes: { ...dlg.codes, [l.code]: e.target.checked } })} />
-                  <span className={s.el}>{l.item}</span><span className={`${s.n} ${s.mut}`}>{l.toPack} pcs</span>
-                </label>
-              ))}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <label className={s.lab}>Promised by<input type="date" className={s.f} value={dlg.by} onChange={e => setDlg({ ...dlg, by: e.target.value })} /></label>
-              <label className={s.lab}>Promised by whom<input className={s.f} value={dlg.who} onChange={e => setDlg({ ...dlg, who: e.target.value })} /></label>
-            </div>
-            <label className={s.lab}>Note<input className={s.f} value={dlg.note} onChange={e => setDlg({ ...dlg, note: e.target.value })} placeholder="Optional" /></label>
-            <div className={s.dlgFoot}>
-              {view.promises[dlg.id] && <button type="button" className={`${s.btn} ${s.warn}`} style={{ marginRight: 'auto' }} onClick={() => { const id = dlg.id; setDlg(null); act(d => { delete d.promises[id]; return `Promise for ${id} removed` }, id) }}>Remove promise</button>}
-              <button type="button" className={s.btn} onClick={() => setDlg(null)}>Cancel</button>
-              <button type="button" className={`${s.btn} ${s.pri}`} disabled={!Object.values(dlg.codes).some(Boolean) || !/^\d{4}-\d{2}-\d{2}$/.test(dlg.by)} onClick={() => {
-                const x = dlg; setDlg(null)
-                act(d => { d.promises[x.id] = { codes: Object.keys(x.codes).filter(c => x.codes[c]), by: x.by, who: x.who.trim(), note: x.note.trim(), at: new Date().toISOString(), noted: me }; return `Promise for ${x.id} noted, due ${dayOf(x.by)}` }, x.id)
-              }}>Save promise</button>
-            </div>
-          </>) })()}
-
-          {dlg.kind === 'aside' && (<>
-            <h3>Set aside {dlg.id}</h3>
-            <span className={`${s.s13} ${s.mut}`}>It leaves Waiting until you bring it back.</span>
-            <label className={s.lab}>Why<input className={s.f} value={dlg.reason} onChange={e => setDlg({ ...dlg, reason: e.target.value })} placeholder="Client not ready, payment pending…" autoFocus /></label>
-            <div className={s.dlgFoot}>
-              <button type="button" className={s.btn} onClick={() => setDlg(null)}>Cancel</button>
-              <button type="button" className={`${s.btn} ${s.pri}`} onClick={() => { const x = dlg; setDlg(null); act(d => { d.later[x.id] = { reason: x.reason.trim(), at: new Date().toISOString() }; return `${x.id} set aside` }, x.id) }}>Set aside</button>
             </div>
           </>)}
 
@@ -878,15 +814,14 @@ function OrderNo({ id, urgent }: { id: string; urgent: boolean }) {
   return <span className={`${s.no} ${urgent ? s.urgent : ''}`}>{id}{urgent && <span className={s.srOnly}>, urgent</span>}</span>
 }
 
-function OrderPanel({ id, view, cat, ms, cm, canPlan, onClose, onSave, onPromise }: {
+function OrderPanel({ id, view, cat, ms, cm, canPlan, onClose, onSave }: {
   id: string; view: PlanState; cat: Catalogue; ms: string[]; cm: 0 | 1; canPlan: boolean
-  onClose: () => void; onSave: (pieces: Record<string, number>) => void; onPromise: () => void
+  onClose: () => void; onSave: (pieces: Record<string, number>) => void
 }) {
   const o = cat.get(id)!
   const [n, setN] = useState<Record<string, string>>(() => Object.fromEntries(o.lines.map(l => [l.code, String(piecesOf(view, ms, id, l).p[cm])])))
   const [dq, setDq] = useState('')
   const lines = o.lines.filter(l => l.t > 0 && (!dq || `${l.code} ${l.item}`.toLowerCase().includes(dq.toLowerCase())))
-  const pr = view.promises[id]
   return (
     <div className={s.veil} onClick={onClose}>
       <aside className={s.draw} role="dialog" aria-modal="true" aria-label={`${id} ${o.client}`} onClick={e => e.stopPropagation()}>
@@ -899,7 +834,6 @@ function OrderPanel({ id, view, cat, ms, cm, canPlan, onClose, onSave, onPromise
           <span className={`${s.s13} ${s.mut}`}>
             {o.agent}{o.urgent ? ' · urgent' : ''}{o.packing ? ` · ${o.packing}` : ''}{o.gone ? ' · no longer on the sheet' : ''}
             {o.added ? ` · not on the sheet, added from ${SOURCE[o.added]}; packing not known` : ''}
-            {pr ? ` · promised ${pr.by} by ${pr.who}` : ''}
           </span>
           {o.lines.length > 8 && <input className={s.find} placeholder="Find an item" value={dq} onChange={e => setDq(e.target.value)} aria-label="Find an item" />}
         </div>
@@ -934,7 +868,6 @@ function OrderPanel({ id, view, cat, ms, cm, canPlan, onClose, onSave, onPromise
           <div className={s.drawFoot}>
             <button type="button" className={s.link} onClick={() => setN(Object.fromEntries(o.lines.map(l => { const x = piecesOf(view, ms, id, l); return [l.code, String(x.p[cm] + x.free)] })))}>All that is left</button>
             <button type="button" className={s.link} onClick={() => setN(Object.fromEntries(o.lines.map(l => [l.code, cm === 0 ? String(l.k) : '0'])))}>None</button>
-            <button type="button" className={s.link} onClick={onPromise}>Note a promise</button>
             <span className={s.grow} />
             <button type="button" className={s.btn} onClick={onClose}>Cancel</button>
             <button type="button" className={`${s.btn} ${s.pri}`} onClick={() => onSave(Object.fromEntries(o.lines.map(l => [l.code, Math.round(Number(n[l.code]) || 0)])))}>Save</button>

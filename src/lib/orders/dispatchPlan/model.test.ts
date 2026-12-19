@@ -117,17 +117,16 @@ describe('Dispatch plan rules', () => {
     assert.equal(r.lines[0].toPack, 0)
   })
 
-  it('reorder and the promise goes first', () => {
+  it('reorder; an old promise no longer jumps the queue', () => {
     const { cat, s, ms } = setup()
     move(s, cat, ms, '457', 'w', '0p')
     move(s, cat, ms, '509', 'w', '0p')
     reorder(s, ms, '0p', '509', '457')
     assert.deepEqual(s.months['2026-12'].pr, ['509', '457'])
     s.promises['528'] = { codes: ['528-BE0001'], by: '2026-12-20', who: 'Shravi', note: '', at: '', noted: '' }
-    assert.equal(decideList(s, cat, ms)[0].id, '528')
-    move(s, cat, ms, '528', 'w', '0p')
-    assert.equal(s.months['2026-12'].pr[0], '528')
     assert.deepEqual(decideList(s, cat, ms), [])
+    move(s, cat, ms, '528', 'w', '0p')
+    assert.deepEqual(s.months['2026-12'].pr, ['509', '457', '528'])
   })
 
   it('a shared month logs changes, and viewers see the shared copy', () => {
@@ -147,7 +146,7 @@ describe('Dispatch plan rules', () => {
   it('a suggested list fits the room, whole orders, decide-first then urgent', () => {
     const { cat, s, ms } = setup()
     s.months['2026-12'].target = 40000
-    s.promises['R004'] = { codes: ['R004-BE0001'], by: '2026-12-20', who: 'Prerna', note: '', at: '', noted: '' }
+    s.took['R004'] = { from: '2026-11', at: '' }
     const picks = suggest(s, cat, ms, 0)
     assert.equal(picks[0], 'R004')
     assert.equal(picks[1], '457')
