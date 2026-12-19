@@ -557,3 +557,14 @@ Owner, 19 Dec 2026: "It is very important to have it generate in the correct way
 - **Old collections, from the page.** Write the brief; Unlock the bed, press "New bedside tables from the brief", look, Lock; then make the pieces. A locked piece keeps its design unless it is unlocked first.
 - **Open.** Changed picture words (1, 3, 5) are not yet proven on paid pictures: the picture key on the development PC is refused, so the first proof is Cabana on the live site. Cabana's brief (written 19 Dec before this) has the old contradictions and is to be written again.
 - **Tests.** `hotelCatalog.test.ts`: four new tests (70 pass).
+
+## 27. Hotel Catalog: Cabana proved the five fixes, and showed two wording gaps (branch `feat/hotel-catalog-brief-wording`, 2026-12-19, no database change)
+
+Cabana was the first old collection done from the page after section 26 (19 Dec 2026, 11:30 to 11:56 am IST, 34 picture credits): brief written again, bed unlocked, "New bedside tables from the brief", bed locked, eleven pieces made one at a time.
+
+- **Proven on pictures.** Fix 1: the pantry drawer and fridge door each took the brief's notch pull, three horizontal vent slots a side; the TV unit stayed one box with a door at each end; the wardrobe took the bed's dark slots. Fix 2: the brief described the locked lounge chair and sofa as pictured and took its FABRIC from them; the study chair and bench came in that fabric. Fix 3: only the two bedside tables changed, and the bedside shown alone copied them. Fix 5 was not exercised (Cabana's study chair is armless by its line).
+- **Gap 1: props on the new bedside tables.** The first press stood a vase and a plant on them; "No props" at the end of the words was not enough. `bedsidesPrompt` now says, right after the bedside line, that nothing stands on or in either table.
+- **Gap 2: a material named without its colour.** The brief said "Kadappa stone" and the coffee table came with a pale grey top: the picture maker reads words only and does not know trade or place names. `NAME_THE_COLOUR` in `theme.ts` (both editions) tells the writer to put the colour and finish in front of every stone, metal, weave, veneer, paint or leather, every time. Cabana's own brief was corrected by hand to "charcoal-black Kadappa stone"; the pantry unit then came right first time.
+- **Seen, not changed.** The bedside shown alone left out the woven panel at the back of its niche (one "Change this"). The twin beds' plinth came black once (one "Change this"). The page once went back to the King bed tab after a picture finished; the picture was saved. The pantry card's size note still says "marble top" whatever stone the brief names.
+- **Open.** Both new wordings are unproven on a paid picture until the next old collection is done.
+- **Tests.** `hotelCatalog.test.ts`: one new test (71 pass).

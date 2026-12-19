@@ -53,6 +53,11 @@ export function briefText(blocks: readonly { type: string; text?: string }[]): s
  */
 // Owner, 19 Dec 2026: a locked piece is approved as it is. The writer sees its picture and writes around it; before,
 // a brief written after locks described other designs for those pieces (Cabana: its locked lounge chair and sofa).
+// Cabana, 19 Dec 2026: the brief said "Kadappa stone" and the coffee table came with a pale grey top. The picture maker
+// reads the words only, so a trade or place name carries no colour.
+export const NAME_THE_COLOUR =
+  'NAME EVERY MATERIAL WITH ITS COLOUR: the pictures are made from your words by a tool that does not know trade or place names. Every time the LOOK or a line names a stone, a metal, cane or a cord weave, a contrasting veneer, a paint or leather, put its colour and finish in plain words in front of the name (for example "honed charcoal-black Kadappa stone", "creamy white Makrana marble with soft grey veins", "pale straw paper-cord weave", "dull antique brass"). Never a trade or place name alone. This is not about the upholstery fabric, which stays in the FABRIC line.'
+
 export const approvedNote = (approved: readonly string[]): string => approved.length
   ? `ALREADY APPROVED: after the bed photographs come pictures of pieces of THIS collection that are locked, each under its name: ${approved.join(', ')}. They stay exactly as they are. Write the line of each one to describe the piece in its picture as it is (its form, frame, base or legs, top, fronts, pulls, upholstery), with NEW in its brackets; do not improve or redesign it. If an approved piece is upholstered, the FABRIC line names its fabric and colour exactly as pictured. Design every other piece to stand beside the approved ones as one range.`
   : ''
@@ -65,6 +70,7 @@ export function briefInstruction(others: readonly { name: string; brief: string 
     'These are photographs of the real bed of a new hotel room collection. Write its RANGE BRIEF: the design of every other piece of the room, so the whole range plainly belongs to THIS bed and to no other collection.',
     research ? RESEARCH_FIRST : '',
     approvedNote(approved),
+    NAME_THE_COLOUR,
     'Reply with plain lines only, in exactly this form and order, no heading, no list marks, no quotation marks:',
     'LOOK: 50 to 90 words: the one or two signature details of the bed for the tables and cabinets to echo, and how (for example its channels, wings, curves, plinth, frame profile or leg shape); the main wood and its finish (the bed\'s visible wood); one or two second materials for tops and accents (for example stone, cane, a contrasting veneer, leather or slim metal); the edge profile; the pull style; which case pieces stand on a plinth and which on legs.',
     FABRIC_LINE,
@@ -118,6 +124,7 @@ export function businessBriefInstruction(others: readonly { name: string; brief:
     'These are photographs of the real bed of a hotel room collection. Write the RANGE BRIEF of its BUSINESS HOTEL EDITION, for city, airport and convention hotels: built-in panel furniture made to size and fixed to the walls on site (a wall-hung bedside, one desk and TV wall, an entrance wall), with a study chair, a lounge chair and a round coffee table. The whole range must plainly belong to THIS bed and to no other Business collection.',
     research ? RESEARCH_FIRST : '',
     approvedNote(approved),
+    NAME_THE_COLOUR,
     'Reply with plain lines only, in exactly this form and order, no heading, no list marks, no quotation marks:',
     'LOOK: 50 to 90 words: the one signature detail of the bed the built-in pieces echo, and how, kept flat or shallow in the panels (for example a groove, a reveal, a fluted or framed front, a profile on an edge); the main wood and its finish (the bed\'s visible wood) as veneered panels; at most one second material for accents (a contrasting veneer or paint, slim dark metal, or stone); the edge and shadow-gap style; the pull style; where hidden light strips go.',
     partner?.trim() ? `${FABRIC_LINE} If ITS RESORT EDITION below has a FABRIC line, copy that line word for word.` : FABRIC_LINE,

@@ -207,6 +207,8 @@ export function bedsidesPrompt(sizes: Sizes, own: string, hasReference: boolean)
     'Keep IMAGE 1 exactly as it is: the same bed, headboard, base, linen, pillows and cushions, the same wood colour and grain, the upholstery, the framing, the lighting and the off-white studio background. Change nothing else.',
     `Change ONLY the two bedside tables: replace both with the design below, the same on each side, in the same places, ${hung ? `hung on the wall beside the bed with open floor under them (no legs, not standing on the floor), each ${w} inches wide and ${d} inches deep, its top ${h} inches above the floor` : `standing on the floor (not floating, not attached), each ${w} inches wide, ${d} inches deep and ${h} inches high`}, in the wood colour, grain and finish of the bed. The top of each bedside table is level with or slightly below the top of the mattress. A bedside table is never upholstered.${motifRule(own) ? ` ${motifRule(own)}` : ''}`,
     `THE BEDSIDE TABLE: ${own}`,
+    // Cabana, 19 Dec 2026: the first press stood a vase and a plant on the new tables ("No props" alone was not enough).
+    'Nothing stands on or in either bedside table: no vase, plant, flowers, lamp, book or any other object. Their tops and niches are empty.',
     hasReference ? 'IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; do not copy its surroundings or its camera angle.' : '',
     'The result is IMAGE 1, from the same three-quarter camera, with only the bedside tables changed.',
     'It must be furniture a factory can build in solid wood and veneered plywood. No props, no people, no text, no logo, no watermark. Photorealistic, natural colours.',
