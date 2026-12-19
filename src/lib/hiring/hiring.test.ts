@@ -1,4 +1,4 @@
-// Hiring pieces 1 to 3: the pure parts — reading a job portal's sheet, a name from a resume's file name, the file rule,
+// Hiring pieces 1 to 4a: the pure parts — reading a job portal's sheet, a name from a resume's file name, the file rule,
 // and the form checks — plus the pins that keep the browser's lists in step with the migration.
 // Run: npm run test:file -- src/lib/hiring/hiring.test.ts
 // The database itself is proven by supabase/tests/hiring_resume_bank_pglite.mjs.
@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { mapHeader, readMonthlySalary, readSheet, readYears } from './importSheet'
 import { HIRING_FILE_MAX_BYTES, hiringFileType, nameFromFileName, refuseFile } from './files'
 import { EMPTY_CANDIDATE, stageProblem, validateCandidate } from './form'
-import { NOT_SUITABLE_REASONS, OPENING_STATUSES, RELOCATE, SOURCES, STAGES, openingName } from './constants'
+import { DECISIONS, INTERVIEW_STATUSES, NOT_SUITABLE_REASONS, OPENING_STATUSES, PLACES, RELOCATE, ROUNDS, SALARY_FITS, SOURCES, STAGES, fromIstInput, openingName, toIstInput } from './constants'
 
 const MIGRATION = readFileSync(join(process.cwd(), 'supabase/migrations/20271034000000_hiring_resume_bank.sql'), 'utf8')
 
@@ -137,3 +137,23 @@ describe('openings (piece 3)', () => {
     assert.equal(openingName({ title: null, role: null }), 'Opening')
   })
 })
+
+describe('interviews (piece 4a)', () => {
+  const SQL = readFileSync(join(process.cwd(), 'supabase/migrations/20271037000000_hiring_interviews.sql'), 'utf8')
+  const keys = (col: string) => [...(new RegExp(`${col}\\s+[^\\n]*check \\(${col} in \\(([^)]+)\\)\\)`).exec(SQL)?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort()
+
+  test('every pick list is the table CHECK list', () => {
+    assert.deepEqual(ROUNDS.map(o => o.value).sort(), keys('round'))
+    assert.deepEqual(PLACES.map(o => o.value).sort(), keys('place'))
+    assert.deepEqual(INTERVIEW_STATUSES.map(o => o.value).sort(), keys('status'))
+    assert.deepEqual(SALARY_FITS.map(o => o.value).sort(), keys('salary_fit'))
+    assert.deepEqual(DECISIONS.map(o => o.value).sort(), keys('decision'))
+  })
+
+  test('the booking time is read and written in India time, whatever the device zone', () => {
+    assert.equal(fromIstInput('2027-01-05T11:00'), '2027-01-05T11:00:00+05:30')
+    assert.equal(toIstInput('2027-01-05T05:30:00Z'), '2027-01-05T11:00')
+    assert.equal(fromIstInput(''), '')
+  })
+})
+

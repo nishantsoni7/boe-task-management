@@ -1,4 +1,4 @@
-// Database regression suite for 20271034000000 (Hiring, piece 1: the resume bank) 20271035000000 (piece 2: stages) and 20271036000000 (piece 3: openings). Runs the REAL migration in an
+// Database regression suite for 20271034000000 (Hiring, piece 1: the resume bank) 20271035000000 (piece 2: stages), 20271036000000 (piece 3: openings) and 20271037000000 (piece 4a: interviews). Runs the REAL migration in an
 // in-memory Postgres (PGlite) against small stubs of the platform objects it depends on (users, auth.uid(),
 // module_entry_open, resolve_permission, storage). Run:
 //   node supabase/tests/hiring_resume_bank_pglite.mjs <dir with @electric-sql/pglite installed>
@@ -42,6 +42,7 @@ const U = {
   viewer:  '00000000-0000-0000-0000-0000000000c3', // view only
   manager: '00000000-0000-0000-0000-0000000000d4', // view + approve
   nobody:  '00000000-0000-0000-0000-0000000000e5',
+  head:    '00000000-0000-0000-0000-0000000000f6', // a department head: no Hiring access, interviews
 }
 
 const db = new PGlite()
@@ -75,7 +76,7 @@ await db.exec(`
 
   insert into public.users (id, full_name, role) values
     ('${U.admin}', 'Owner', 'admin'), ('${U.jasvi}', 'Jasvi', 'employee'), ('${U.viewer}', 'Viewer', 'employee'),
-    ('${U.manager}', 'Manager', 'employee'), ('${U.nobody}', 'No Access', 'employee');
+    ('${U.manager}', 'Manager', 'employee'), ('${U.nobody}', 'No Access', 'employee'), ('${U.head}', 'Head', 'employee');
   insert into public.grants values
     ('${U.jasvi}', 'hiring', 'view'), ('${U.jasvi}', 'hiring', 'create'), ('${U.jasvi}', 'hiring', 'edit'),
     ('${U.viewer}', 'hiring', 'view'),
@@ -434,12 +435,114 @@ ok('a second apply of the openings migration stops at the guard')
   ok('saving the edit form keeps the relocation and leaving answers')
 }
 
+// ── Piece 4a: interviews, scorecards, private remarks (20271037000000) ────────────────────
+await db.exec(mig('20271037000000_hiring_interviews.sql'))
+ok('the interviews migration applies and its self-check passes')
+await assert.rejects(() => db.exec(mig('20271037000000_hiring_interviews.sql')), /ALREADY APPLIED/)
+ok('a second apply of the interviews migration stops at the guard')
+{
+  const ramesh = (await db.query(`select id from public.hiring_candidates where full_name = 'Ramesh Kumar'`)).rows[0].id
+  const priya = (await db.query(`select id from public.hiring_candidates where full_name = 'Priya Resume'`)).rows[0].id
+  const when = '2027-01-05T11:00:00+05:30'
+  const booking = { candidate_id: ramesh, round: 'trade_test', scheduled_at: when, place: 'factory', place_detail: 'Gate 2', panel: [U.head, U.manager] }
+
+  const people = await rpc(U.jasvi, 'hiring_people')
+  assert.ok(people.some(x => x.full_name === 'Head'))
+  await fails(U.viewer, `select public.hiring_people()`, [], /HIRING_FORBIDDEN/)
+  await fails(U.viewer, `select public.save_hiring_interview(null, $1)`, [booking], /HIRING_FORBIDDEN/)
+  await fails(U.jasvi, `select public.save_hiring_interview(null, $1)`, [{ ...booking, panel: [] }], /one to five interviewers/)
+  await fails(U.jasvi, `select public.save_hiring_interview(null, $1)`, [{ ...booking, round: 'chat' }], /choose the round/)
+  await fails(U.jasvi, `select public.save_hiring_interview(null, $1)`, [{ ...booking, scheduled_at: 'next week maybe' }], /not valid/)
+  await db.query(`update public.users set is_active = false where id = $1`, [U.nobody])
+  await fails(U.jasvi, `select public.save_hiring_interview(null, $1)`, [{ ...booking, panel: [U.nobody] }], /not active staff/)
+  await db.query(`update public.users set is_active = true where id = $1`, [U.nobody])
+  ok('booking needs Contributor, a round, a valid time and one to five active interviewers; staff list for Contributors only')
+
+  const iv = await rpc(U.jasvi, 'save_hiring_interview', null, booking)
+  let cand = (await rpc(U.viewer, 'get_hiring_candidate', ramesh))
+  assert.equal(cand.candidate.stage, 'interview', 'booking moves a shortlisted person to Interview')
+  assert.ok(cand.events.some(e => e.kind === 'interview' && e.detail.action === 'booked'))
+  ok('a Contributor books a round; the person moves to Interview and the history says so')
+
+  const mine = await rpc(U.head, 'my_hiring_interviews')
+  assert.deepEqual(mine.map(x => [x.candidate_name, x.submitted]), [['Ramesh Kumar', false]])
+  let seen = await rpc(U.head, 'get_hiring_interview', iv.id)
+  assert.equal(seen.candidate.full_name, 'Ramesh Kumar')
+  assert.equal(seen.can_manage, false)
+  assert.equal(seen.on_panel, true)
+  await fails(U.head, `select public.hiring_candidate_list('{}'::jsonb)`, [], /HIRING_FORBIDDEN/)
+  await fails(U.head, `select public.get_hiring_candidate($1)`, [ramesh], /HIRING_FORBIDDEN/)
+  await fails(U.nobody, `select public.get_hiring_interview($1)`, [iv.id], /not yours to open/)
+  assert.deepEqual(await rpc(U.nobody, 'my_hiring_interviews'), [])
+  const file = `${ramesh}/round-resume.pdf`
+  await db.query(`insert into public.hiring_candidate_files (candidate_id, path, file_name, mime_type, size_bytes, uploaded_by) values ($1, $2, 'r.pdf', 'application/pdf', 10, $3)`, [ramesh, file, U.jasvi])
+  assert.equal(await rpc(U.head, 'hiring_file_can_read', file), true)
+  assert.equal(await rpc(U.nobody, 'hiring_file_can_read', file), false)
+  assert.equal(await rpc(U.head, 'hiring_file_can_read', `${priya}/x.pdf`), false, 'only the candidate of their own round')
+  ok('an interviewer with no Hiring access sees their round, its candidate and resume, and nothing else in the bank')
+
+  const card = { skill: 4, experience: '3', communication: 4, attitude: 5, stability: 3, salary_fit: 'within', decision: 'yes', remarks: 'Clean joints' }
+  await fails(U.nobody, `select public.save_hiring_scorecard($1, $2)`, [iv.id, card], /only an interviewer on this round/)
+  await fails(U.jasvi, `select public.save_hiring_scorecard($1, $2)`, [iv.id, card], /only an interviewer on this round/)
+  await fails(U.head, `select public.save_hiring_scorecard($1, $2)`, [iv.id, { ...card, skill: 6 }], /from 1 to 5/)
+  await fails(U.head, `select public.save_hiring_scorecard($1, $2)`, [iv.id, { ...card, decision: 'hire' }], /choose a decision/)
+  assert.equal((await rpc(U.head, 'save_hiring_scorecard', iv.id, card)).status, 'submitted')
+  assert.equal((await rpc(U.head, 'save_hiring_scorecard', iv.id, { ...card, skill: 5 })).status, 'updated')
+  ok('only a panel member fills a card; every point 1-5, a salary fit and a decision; a second save corrects it')
+
+  seen = await rpc(U.manager, 'get_hiring_interview', iv.id)
+  assert.deepEqual(seen.cards, [], 'a panel member who has not submitted sees no other card')
+  assert.deepEqual(seen.panel.map(p => [p.full_name, p.submitted]), [['Head', true], ['Manager', false]])
+  assert.equal((await rpc(U.head, 'get_hiring_interview', iv.id)).cards.length, 1)
+  const all = await rpc(U.viewer, 'hiring_candidate_interviews', ramesh)
+  assert.equal(all.interviews[0].cards[0].skill, 5, 'a Viewer not on the panel sees the cards')
+  await rpc(U.manager, 'save_hiring_scorecard', iv.id, { ...card, decision: 'maybe' })
+  assert.equal((await rpc(U.manager, 'get_hiring_interview', iv.id)).cards.length, 2, 'after submitting, the others show')
+  cand = await rpc(U.viewer, 'get_hiring_candidate', ramesh)
+  const cardEvents = cand.events.filter(e => e.kind === 'interview' && e.detail.action === 'scorecard')
+  assert.equal(cardEvents.length, 2, 'one history line per card, not per correction')
+  assert.ok(!JSON.stringify(cardEvents).includes('Clean joints'), 'the history never carries the scores or remarks')
+  await fails(U.viewer, `select count(*) from public.hiring_scorecards`, [], /permission denied/)
+  await fails(U.viewer, `select count(*) from public.hiring_interviews`, [], /permission denied/)
+  ok('blind cards: hidden from a panel member until they submit; the history says a card came in, never what it says; tables closed')
+
+  await rpc(U.jasvi, 'save_hiring_interview', iv.id, { ...booking, scheduled_at: '2027-01-06T11:00:00+05:30', panel: [U.head] })
+  assert.deepEqual((await rpc(U.manager, 'my_hiring_interviews')), [], 'taken off the panel, the round leaves their list')
+  cand = await rpc(U.viewer, 'get_hiring_candidate', ramesh)
+  assert.ok(cand.events.some(e => e.kind === 'interview' && e.detail.action === 'moved'))
+  assert.equal((await rpc(U.jasvi, 'set_hiring_interview_status', iv.id, 'done')).status, 'saved')
+  assert.equal((await rpc(U.jasvi, 'set_hiring_interview_status', iv.id, 'done')).status, 'unchanged')
+  await fails(U.jasvi, `select public.set_hiring_interview_status($1, 'gone')`, [iv.id], /not an interview result/)
+  await rpc(U.jasvi, 'set_hiring_interview_status', iv.id, 'cancelled')
+  await fails(U.head, `select public.get_hiring_interview($1)`, [iv.id], /not yours to open/)
+  assert.equal(await rpc(U.head, 'hiring_file_can_read', file), false)
+  await fails(U.head, `select public.save_hiring_scorecard($1, $2)`, [iv.id, card], /was cancelled/)
+  ok('moving a round logs "moved" and replaces the panel; came / cancelled; a cancelled round closes to its interviewer')
+
+  await fails(U.head, `select public.save_hiring_private_note($1, 'x')`, [ramesh], /HIRING_FORBIDDEN/)
+  assert.equal((await rpc(U.jasvi, 'save_hiring_private_note', ramesh, ' Strong hands, slow talker ')).status, 'saved')
+  assert.equal((await rpc(U.jasvi, 'hiring_candidate_interviews', ramesh)).my_note.body, 'Strong hands, slow talker')
+  assert.equal((await rpc(U.viewer, 'hiring_candidate_interviews', ramesh)).my_note, null, 'nobody else reads it')
+  assert.ok(!JSON.stringify((await rpc(U.admin, 'get_hiring_candidate', ramesh)).events).includes('slow talker'))
+  assert.equal((await rpc(U.jasvi, 'save_hiring_private_note', ramesh, '  ')).status, 'removed')
+  ok('a private remark is read by its author alone, never in the history; empty removes it')
+
+  await db.query(`insert into public.hiring_interviews (candidate_id, round, scheduled_at, place, created_by) values ($1, 'first_meeting', now() - interval '2 days', 'office', $2)`, [priya, U.jasvi])
+  await db.query(`insert into public.hiring_interview_panel select id, $1 from public.hiring_interviews where candidate_id = $2`, [U.head, priya])
+  const overdue = await rpc(U.viewer, 'hiring_overdue_scorecards')
+  assert.deepEqual(overdue.map(o => [o.candidate_name, o.missing]), [['Priya Resume', ['Head']]])
+  await fails(U.head, `select public.hiring_overdue_scorecards()`, [], /HIRING_FORBIDDEN/)
+  ok('a card missing 24 hours after a round shows as overdue with who owes it (cancelled rounds left out)')
+}
+
 // ── Grants ───────────────────────────────────────────────────────────────
 {
   const r = await db.query(`select p.oid::regprocedure::text fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                              where n.nspname = 'public' and (p.proname like 'hiring%' or p.proname in
                                ('save_hiring_candidate','add_hiring_files','remove_hiring_file','import_hiring_candidates',
-                                'save_hiring_department','save_hiring_role','get_hiring_candidate','set_hiring_stage','save_hiring_opening','set_hiring_candidate_opening','save_hiring_screening'))`)
+                                'save_hiring_department','save_hiring_role','get_hiring_candidate','set_hiring_stage','save_hiring_opening','set_hiring_candidate_opening','save_hiring_screening',
+                                'save_hiring_interview','set_hiring_interview_status','save_hiring_scorecard','save_hiring_private_note',
+                                'my_hiring_interviews','get_hiring_interview'))`)
   for (const { fn } of r.rows) assert.equal((await db.query(`select has_function_privilege('anon', $1::regprocedure, 'EXECUTE') x`, [fn])).rows[0].x, false, fn)
   ok(`anon can execute none of the ${r.rows.length} hiring functions`)
 }

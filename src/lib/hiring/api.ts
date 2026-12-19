@@ -1,5 +1,5 @@
 import type { createClient } from '@/lib/supabase/client'
-import type { CandidateDetail, CandidatePage, Department, FileKind, NotSuitableReason, Opening, OpeningStatus, Relocate, Role, Sort, Source, Stage } from './constants'
+import type { CandidateDetail, CandidatePage, Decision, Department, FileKind, Interview, InterviewDetail, InterviewStatus, MyInterview, NotSuitableReason, Opening, OpeningStatus, OverdueCard, Place, Relocate, Role, Round, SalaryFit, ScorePoint, Sort, Source, Stage } from './constants'
 
 // Thin typed wrappers over the database functions (20271034000000). No API route in between, as in Vendors: every
 // function reads auth.uid() itself and checks the caller's access level, so the browser's own session IS the identity.
@@ -206,3 +206,29 @@ export type ScreeningInput = {
 }
 export const saveScreening = (s: Supabase, candidateId: string, input: ScreeningInput) =>
   call<{ status: 'saved' | 'unchanged' }>(() => s.rpc('save_hiring_screening', { p_candidate_id: candidateId, p: input }))
+
+// ── Piece 4a: interviews (20271037000000) ──
+export const fetchPeople = (s: Supabase) => call<{ id: string; full_name: string | null }[]>(() => s.rpc('hiring_people'))
+
+export type InterviewInput = {
+  candidate_id: string; opening_id: string | null; round: Round; scheduled_at: string; place: Place
+  place_detail: string; notes: string; panel: string[]
+}
+export const saveInterview = (s: Supabase, id: string | null, input: InterviewInput) =>
+  call<{ id: string; interview_no: number }>(() => s.rpc('save_hiring_interview', { p_id: id, p: input }))
+export const setInterviewStatus = (s: Supabase, id: string, status: InterviewStatus) =>
+  call<{ status: 'saved' | 'unchanged' }>(() => s.rpc('set_hiring_interview_status', { p_id: id, p_status: status }))
+
+export type ScorecardInput = Record<ScorePoint, number | null> & { salary_fit: SalaryFit | ''; decision: Decision | ''; remarks: string }
+export const saveScorecard = (s: Supabase, interviewId: string, input: ScorecardInput) =>
+  call<{ status: 'submitted' | 'updated' }>(() => s.rpc('save_hiring_scorecard', { p_interview_id: interviewId, p: input }))
+export const savePrivateNote = (s: Supabase, candidateId: string, body: string) =>
+  call<{ status: 'saved' | 'removed' }>(() => s.rpc('save_hiring_private_note', { p_candidate_id: candidateId, p_body: body }))
+
+export const fetchMyInterviews = (s: Supabase) => call<MyInterview[]>(() => s.rpc('my_hiring_interviews'))
+export const fetchInterview = (s: Supabase, id: string) => call<InterviewDetail>(() => s.rpc('get_hiring_interview', { p_id: id }))
+export const fetchCandidateInterviews = (s: Supabase, candidateId: string) =>
+  call<{ interviews: Interview[]; my_note: { body: string; updated_at: string } | null }>(() =>
+    s.rpc('hiring_candidate_interviews', { p_candidate_id: candidateId }))
+export const fetchOverdueScorecards = (s: Supabase) => call<OverdueCard[]>(() => s.rpc('hiring_overdue_scorecards'))
+

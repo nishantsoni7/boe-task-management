@@ -145,6 +145,8 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
   // Every read is the table RLS (RESTRICTIVE module_entry_open('hiring') plus hiring_can_read()) or a SECURITY
   // DEFINER function that calls hiring_require(); every write is one of those functions, and the tables refuse direct
   // writes. The hiring-files bucket's policies read the same access. Entry: src/app/hiring/layout.tsx via ModuleGuard.
+  // Interviewers (piece 4a) need no Hiring access: /my-interviews is sign-in only and its functions return only the
+  // rounds the caller sits on (interview tables are closed to the browser).
   hiring: {
     state: 'enforced',
     detail: 'View, Create, Edit and Approve (departments and roles) are enforced in the database functions and in the resume storage policies. The history is append-only (trigger).',

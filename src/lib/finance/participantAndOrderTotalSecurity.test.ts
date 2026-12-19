@@ -1576,6 +1576,8 @@ describe('the applied migrations are frozen', () => {
       '20271035000000_hiring_stages.sql',
       // Hiring openings: two new tables, two columns and three event kinds on Hiring tables, three functions, hiring_candidate_list replaced; nothing outside Hiring touched.
       '20271036000000_hiring_openings.sql',
+      // Hiring interviews: four new Hiring tables, one event kind, Hiring functions and the hiring-files read rule; nothing outside Hiring touched.
+      '20271037000000_hiring_interviews.sql',
     ])
   })
 
@@ -2316,6 +2318,8 @@ describe('the applied migrations are frozen', () => {
       '20271035000000_hiring_stages.sql',
       // Hiring openings: two new tables, two columns and three event kinds on Hiring tables, three functions, hiring_candidate_list replaced; nothing outside Hiring touched.
       '20271036000000_hiring_openings.sql',
+      // Hiring interviews: four new Hiring tables, one event kind, Hiring functions and the hiring-files read rule; nothing outside Hiring touched.
+      '20271037000000_hiring_interviews.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

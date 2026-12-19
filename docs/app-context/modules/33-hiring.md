@@ -4,7 +4,9 @@ Written 2026-12-18 from the build of piece 1, branch `feat/hiring-resume-bank`. 
 
 **Piece 2, stages and sorting** (branch `feat/hiring-stages`, migration `20271035000000_hiring_stages.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 19:01 IST: recorded in the ledger, 5 stage columns, `set_hiring_stage` callable by signed-in users only, the `stage` event kind, the new list function): see §3a. The owner chose it on 18 Dec 2026 ("start piece 2", answer "Stages and sorting"). Numbering note: the plan doc calls stages piece 3 and intake piece 2; the owner chose stages to come next, so the doc's piece 2 (apply page and intake) is still open.
 
-**Piece 3, openings** (branch `feat/hiring-openings`, migration `20271036000000_hiring_openings.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 19:26 IST: in the ledger, both tables, the two new columns, the functions for signed-in users only, no direct writes, the new list): see §3b. The owner said "start piece 3" on 18 Dec 2026; this is the rest of the plan doc's piece 3 (vacancies), whose stages shipped as piece 2.
+**Piece 4a, interviews** (branch `feat/hiring-interviews`, migration `20271037000000_hiring_interviews.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 20:25 IST: in the ledger, four tables with RLS and no browser read, functions for signed-in users only, the widened resume read rule): see §3c. The owner said "start piece 4" on 18 Dec 2026 and chose two parts (4a interviews, scorecards and private remarks; 4b offer, joining, Make staff and alerts) and that interviewers see only their own candidates.
+
+**Piece 3, openings** (LIVE, #1305; branch `feat/hiring-openings`, migration `20271036000000_hiring_openings.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 19:26 IST: in the ledger, both tables, the two new columns, the functions for signed-in users only, no direct writes, the new list): see §3b. The owner said "start piece 3" on 18 Dec 2026; this is the rest of the plan doc's piece 3 (vacancies), whose stages shipped as piece 2.
 
 The plan for all six pieces is the owner's private doc "BOE One Hiring: resume bank and interview plan" (claude.ai artifact, 18 Dec 2026). Not built: Hiring Today's interview and scorecard parts (piece 4), configurable screening questions, interviews and scorecards, AI reading of resumes, the apply page and ad feeds.
 
@@ -54,6 +56,19 @@ The plan for all six pieces is the owner's private doc "BOE One Hiring: resume b
 - Screens: `/hiring/openings` (`OpeningsScreen`: a today strip — new today by source, waiting in New, in screening, shortlisted — then Open / On hold / Closed with counts), `/hiring/openings/new` and `/[id]/edit` (`OpeningFormScreen`, Manager), `/hiring/openings/[id]` (`OpeningDetailScreen`: the people on it by stage with "Take off this opening", and From your pool with "Put forward"). The candidate page gains "Screening call" and "Openings" (`CandidateOpeningsAndScreening.tsx`). Nav item "Openings". Openings are read directly from the tables (policies check access), with the stage of each person embedded.
 - Verified: PGlite 45 checks, the migration rehearsed live in BEGIN…ROLLBACK (zero residue, 18 Dec), `tsc`, `eslint`, `hiring.test.ts` 14, 1424 tests that read the changed files or scan routes. Not seen on screen.
 
+## 3c. Interviews, scorecards, private remarks (`20271037000000`, piece 4a)
+
+- `hiring_interviews` (round `phone_round|first_meeting|trade_test|design_task|owner_round`, `scheduled_at`, place `office|factory|video|phone` + `place_detail`, notes, optional `opening_id`, status `booked|done|no_show|cancelled`), `hiring_interview_panel` (1–5 active staff), `hiring_scorecards` (one per interviewer per round: five points 1–5, `salary_fit` `within|a_little_above|too_high`, `decision` `strong_yes|yes|maybe|no`, remarks), `hiring_private_notes` (one per person per candidate).
+- **All four tables are closed to the browser** (RLS on, no policy, no grant): every read is a function, because the blind rule and private notes cannot be a policy a Viewer could read around.
+- **Interviewers need no Hiring access.** A panel member of a round that is not cancelled sees that round, that candidate's details and files (`hiring_file_can_read` now also admits them) and the round's cards; nothing else. Their pages are `/my-interviews` and `/my-interviews/[id]`, OUTSIDE `/hiring` and its ModuleGuard (sign-in gate only, `src/app/my-interviews/layout.tsx`). Hiring Viewers open the same round page.
+- **Blind cards:** `hiring_cards(round, viewer)` returns nothing to a panel member who has not submitted; anyone else (Viewers, admin) sees all. A card can be corrected; the history logs one `interview`/`scorecard` line per card and never its scores or remarks.
+- Booking a person in New, Screening or Shortlisted moves them to Interview (logged as a stage move, note "Interview booked"). Changing the time logs `moved`; the panel is replaced on a change.
+- Private remarks: read by the author only, never in the history; empty text deletes.
+- Overdue: `hiring_overdue_scorecards()` lists rounds booked or done more than 24 hours ago with a panel member's card missing; shown on the Openings page.
+- Screens: candidate page "Interviews" (`CandidateInterviews.tsx`: rounds, Book/Change, Came / Did not come / Cancel / Undo, Send invite opens WhatsApp with the message ready, Copy link for interviewers) and "My private remarks"; `MyInterviewsScreen`, `InterviewScreen` (scorecard form). The shell shows Resume Bank and Openings only to Hiring Viewers (`canView`), and My Interviews to everyone; `useHiringAccess` no longer retries a refused access check.
+- Not in 4a: a For you item and the one-hour alert (interviewers get the copied link for now), offer and joining, Make staff.
+- Verified: PGlite 55 checks, live rehearsal in BEGIN…ROLLBACK (zero residue), `tsc`, `eslint`, 16 Hiring unit tests, 1438 related tests. Not seen on screen.
+
 ## 4. Doors (all SECURITY DEFINER, `auth.uid()`, anon refused)
 
 | Function | Needs | What |
@@ -70,6 +85,15 @@ The plan for all six pieces is the owner's private doc "BOE One Hiring: resume b
 | `save_hiring_opening(id, p)` | approve | piece 3: open (id null) or replace an opening; `{id, opening_no, status}` |
 | `set_hiring_candidate_opening(candidate, opening, on)` | edit | piece 3: put forward / take off; `{status: added|removed|unchanged}` |
 | `save_hiring_screening(candidate, p)` | edit | piece 3: the five call answers; `{status: saved|unchanged}` |
+| `hiring_people()` | edit | piece 4a: active staff to pick interviewers from |
+| `save_hiring_interview(id, p)` | edit | piece 4a: book (id null) or change a round; `{id, interview_no}` |
+| `set_hiring_interview_status(id, status)` | edit | piece 4a: came / did not come / cancelled / back to booked |
+| `save_hiring_scorecard(round, p)` | panel member | piece 4a: own card, no Hiring access needed; `{status: submitted|updated}` |
+| `save_hiring_private_note(candidate, body)` | view | piece 4a: own remark; empty removes |
+| `my_hiring_interviews()` | signed in | piece 4a: the rounds the caller sits on |
+| `get_hiring_interview(id)` | view, or panel member | piece 4a: one round, candidate, files, visible cards |
+| `hiring_candidate_interviews(candidate)` | view | piece 4a: every round plus the caller's own remark |
+| `hiring_overdue_scorecards()` | view | piece 4a: cards missing 24 h after a round |
 
 Errors start `HIRING_FORBIDDEN`, `HIRING_NOT_FOUND`, `HIRING_DUPLICATE_PHONE`, `HIRING_INVALID: <words>`; `src/lib/hiring/api.ts` turns them into sentences.
 
@@ -93,7 +117,9 @@ Errors start `HIRING_FORBIDDEN`, `HIRING_NOT_FOUND`, `HIRING_DUPLICATE_PHONE`, `
 5. `permissions:check` reads the live database, so it fails until the migration is applied.
 6. Every new migration must be added to the two lists in `src/lib/finance/participantAndOrderTotalSecurity.test.ts`, or CI `verify` fails (hit on #1302).
 7. The stage and reason lists live in the table CHECKs and in `constants.ts` (`STAGES`, `NOT_SUITABLE_REASONS`); `hiring.test.ts` pins them equal.
+8. `/my-interviews` must stay outside `/hiring`: under `/hiring` the ModuleGuard would turn away the interviewers it exists for. Its safety is entirely in the database functions.
+9. Postgres reads words like `tomorrow` as a real time, so a booking-time test needs truly invalid text.
 
 ## 7. Next pieces (plan, not built)
 
-Stages (piece 2, §3a; the delete after 24 months is not) and openings (piece 3, §3b) are built. Still to come: vacancies' "who interviews" (piece 4), and matching from the pool, 4 interviews, scorecards and the owner's private remarks, Make staff, 5 AI reading of resumes (Claude API credits, roughly Rs 1–2 a resume), 6 an apply page and ad feeds (Meta lead forms, a Gmail label).
+Stages (piece 2, §3a; the delete after 24 months is not), openings (piece 3, §3b) and interviews with scorecards and private remarks (piece 4a, §3c) are built. Still to come: 4b offer and joining, Make staff, a For you item and the one-hour alert, 5 AI reading of resumes (Claude API credits, roughly Rs 1–2 a resume), 6 an apply page and ad feeds (Meta lead forms, a Gmail label).

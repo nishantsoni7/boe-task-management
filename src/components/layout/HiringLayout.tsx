@@ -3,7 +3,7 @@
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Briefcase, FileUp, Home, Settings, UserPlus, Users } from 'lucide-react'
+import { Briefcase, CalendarCheck, FileUp, Home, Settings, UserPlus, Users } from 'lucide-react'
 import type { UserProfile } from '@/lib/types'
 import { useHiringAccess } from '@/hooks/useHiring'
 import { BoeBrandIcon } from './BoeBrandIcon'
@@ -17,8 +17,10 @@ const BASE = '/hiring'
 
 const NAV_ITEMS = [
   { href: `${BASE}/new`, label: 'Add Candidate', icon: UserPlus, needs: 'create' },
-  { href: BASE, label: 'Resume Bank', icon: Users, needs: null },
-  { href: `${BASE}/openings`, label: 'Openings', icon: Briefcase, needs: null },
+  { href: BASE, label: 'Resume Bank', icon: Users, needs: 'view' },
+  { href: `${BASE}/openings`, label: 'Openings', icon: Briefcase, needs: 'view' },
+  // Open to anyone signed in: an interviewer needs no Hiring access (piece 4a).
+  { href: '/my-interviews', label: 'My Interviews', icon: CalendarCheck, needs: null },
   { href: `${BASE}/upload`, label: 'Upload Resumes', icon: FileUp, needs: 'create' },
   { href: `${BASE}/settings`, label: 'Departments & Roles', icon: Settings, needs: 'manage' },
 ] as const
@@ -37,7 +39,7 @@ type Props = {
 export function HiringLayout({ profile, title, subtitle, actions, onSignOut, children }: Props) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [railPinned, toggleRailPinned] = useSidebarPinned()
-  const { canCreate, canManage } = useHiringAccess(profile)
+  const { canView, canCreate, canManage } = useHiringAccess(profile)
   const router = useRouter()
   const pathname = usePathname()
 
@@ -71,7 +73,7 @@ export function HiringLayout({ profile, title, subtitle, actions, onSignOut, chi
         </div>
 
         <div className="boe-sidebar-section">
-          {NAV_ITEMS.filter(item => item.needs === null || (item.needs === 'create' ? canCreate : canManage)).map(item => {
+          {NAV_ITEMS.filter(item => item.needs === null || (item.needs === 'view' ? canView : item.needs === 'create' ? canCreate : canManage)).map(item => {
             const active = item.href === BASE ? pathname === BASE : pathname === item.href || pathname.startsWith(`${item.href}/`)
             const Icon = item.icon
             const primary = item.href === `${BASE}/new`
