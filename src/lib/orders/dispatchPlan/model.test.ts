@@ -96,6 +96,21 @@ describe('Dispatch plan rules', () => {
     assert.deepEqual(problems(s, cat, ms), [])
   })
 
+  it('Remove takes the packed pieces out of December too', () => {
+    const { cat, s, ms } = setup({ '457-BE0001': 4 })
+    move(s, cat, ms, '457', 'w', '0p')
+    shareMonth(s, ms, 0, '2026-12-16T10:00:00Z', 'Nishant')
+    move(s, cat, ms, '457', '0p', 'w')
+    assert.deepEqual(s.months['2026-12'].pr, [])
+    assert.ok(!('457' in s.months['2026-12'].alloc))
+    assert.equal(sumsOf(s, ms, cat.get('457')!, 0).rest, 6 * 1000 + 4 * 5000)
+    assert.equal(trackOf(s, cat, ms).outside, 4000)
+    assert.deepEqual(decideList(s, cat, ms), [])
+    assert.deepEqual(problems(s, cat, ms), [])
+    move(s, cat, ms, '457', 'w', '0p')
+    assert.equal(s.months['2026-12'].alloc['457'].p['457-BE0001'], 10)
+  })
+
   it('pieces packed this month stay in December', () => {
     const { cat, s, ms } = setup({ '457-BE0001': 4 })
     move(s, cat, ms, '457', 'w', '0p')
@@ -138,9 +153,14 @@ describe('Dispatch plan rules', () => {
     logChanges(before, s, ms, '509 is number 2 in December', '2026-12-16T11:00:00Z', 'Nishant')
     assert.equal(s.months['2026-12'].log.length, 1)
     assert.deepEqual(sharedView(s.months['2026-12']).pr, ['457'])
-    // Taking a shared order out puts it in Decide first.
+    // Taking a shared order out puts it back in Not planned, not Decide first.
     move(s, cat, ms, '457', '0p', 'w')
-    assert.equal(decideList(s, cat, ms).find(d => d.id === '457')?.kind, 'took')
+    assert.deepEqual(decideList(s, cat, ms), [])
+    // One removed that way before 19 Dec still shows nowhere special; a closed month's does.
+    s.took['457'] = { from: '2026-12', at: '' }
+    assert.deepEqual(decideList(s, cat, ms), [])
+    s.took['457'] = { from: '2026-11', at: '' }
+    assert.equal(decideList(s, cat, ms)[0]?.id, '457')
   })
 
   it('a suggested list fits the room, whole orders, decide-first then urgent', () => {

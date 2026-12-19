@@ -352,7 +352,7 @@ export default function DispatchPlanPage() {
             sync(d, cat, ms)
             return `${id} is only in ${monthName(ms[cm + 1])} now`
           }, id) },
-          { t: `Remove from ${monthName(mk)} buffer`, go: () => go(id, lane, 'w') },
+          { t: `Remove from ${monthName(mk)} buffer`, go: () => act(d => { move(d, cat, ms, id, lane, 'w'); return sumsOf(d, ms, o, cm).rest > 0 ? `${id} is back in Not planned` : `${id} removed; nothing is left to pack` }, id) },
         ]
       : [
           { t: `${c.done > 0 ? 'Move what is left to ' : 'Move to '}${monthName(ms[nx])}`, go: () => go(id, lane, `${nx}p` as Lane) },
@@ -360,7 +360,7 @@ export default function DispatchPlanPage() {
           { t: 'Move to top', go: shift(() => 0) },
           { t: 'Move up', go: shift(i => Math.max(0, i - 1)) },
           { t: 'Move down', go: shift(i => i + 1) },
-          { t: `Remove from ${monthName(mk)}`, go: () => go(id, lane, 'w') },
+          { t: `Remove from ${monthName(mk)}`, go: () => act(d => { move(d, cat, ms, id, lane, 'w'); return sumsOf(d, ms, o, cm).rest > 0 ? `${id} is back in Not planned` : `${id} removed; nothing is left to pack` }, id) },
         ]
     const isOpen = openRow === lane + id
     const cls = [s.pr, isOpen ? s.sel : '', drag === lane + id ? s.gone : flash === id ? s.fresh : '', over === `${lane}:${id}` && drag !== lane + id ? s.into : ''].join(' ')

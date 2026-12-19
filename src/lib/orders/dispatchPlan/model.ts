@@ -310,7 +310,8 @@ export function sync(s: PlanState, cat: Catalogue, ms: string[]) {
 
 /**
  * Moves an order's pieces (or only `codes`) from one lane to another.
- * Packed pieces stay in the open month.
+ * Packed pieces stay in the open month when an order moves on to a later month;
+ * taken out to Not planned, the whole order leaves (its packed pieces then count as packed outside the plan).
  */
 export function move(s: PlanState, cat: Catalogue, ms: string[], id: string, src: Lane, dst: Lane, codes?: string[]) {
   const o = cat.get(id)
@@ -323,7 +324,7 @@ export function move(s: PlanState, cat: Catalogue, ms: string[], id: string, src
     const x = piecesOf(s, ms, id, l)
     let n = 0
     if (src === 'w') n = x.free
-    else if (src[1] === 'p') { n = x.p[sm] - (sm ? 0 : Math.min(x.p[0], x.k)); A[sm].p[c] = x.p[sm] - n }
+    else if (src[1] === 'p') { n = x.p[sm] - (sm || dst === 'w' ? 0 : Math.min(x.p[0], x.k)); A[sm].p[c] = x.p[sm] - n }
     else { n = x.b[sm]; A[sm].b[c] = 0; A[sm + 1].p[c] = x.p[sm + 1] - n }
     if (n <= 0 || dst === 'w') continue
     // Pieces already packed this month are December's whether planned or not, so new ones go on top of them.
@@ -336,8 +337,6 @@ export function move(s: PlanState, cat: Catalogue, ms: string[], id: string, src
   if (src !== 'w' && src[1] === 'p' && dst[1] === 'p' && tm > sm && s.months[ms[sm]].sharedAt) {
     s.months[ms[tm]].from[id] = s.months[ms[tm]].from[id] ?? monthShort(ms[sm])
   }
-  // Taken out of a shared month altogether: asked about again.
-  if (src !== 'w' && dst === 'w' && s.months[ms[sm]].sharedAt) s.took[id] = { from: ms[sm], at: new Date().toISOString() }
   sync(s, cat, ms)
 }
 
@@ -393,11 +392,12 @@ export function sharedView(P: MonthPlan): MonthPlan {
 
 export type Decide = { id: string; value: number; why: string; note: string; kind: 'took'; codes?: string[] }
 
-/** Orders taken out of a shared month and not planned again, largest first. Promises and Set aside were retired on 19 Dec 2026; old ones in the document are ignored. */
+/** Orders the sheet changed or a closed month sent back, not planned again, largest first. Promises and Set aside were retired on 19 Dec 2026; old ones in the document are ignored. */
 export function decideList(s: PlanState, cat: Catalogue, ms: string[]): Decide[] {
   const out: Decide[] = []
   for (const o of cat.values()) {
-    const took = s.took[o.no], rest = took ? sumsOf(s, ms, o, 0).rest : 0
+    // Removed by hand before 19 Dec 2026 (no reason, a month still open) is not asked about again: Remove means Not planned.
+    const t = s.took[o.no], took = t && (t.why || t.from < s.open) ? t : undefined, rest = took ? sumsOf(s, ms, o, 0).rest : 0
     if (took && rest > 0) out.push({ id: o.no, value: rest, why: took.why ?? `Taken out of ${monthName(took.from)}`, note: `from ${monthShort(took.from)}`, kind: 'took' })
   }
   return out.sort((a, b) => b.value - a.value)

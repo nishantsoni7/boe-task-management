@@ -966,3 +966,10 @@ Replaces the 16 Dec month band and row tags above. Changelog `changelog/2026-12-
 - **Simpler (owner, same day: "keep it very simple").** A planned order's ⋯ says **Remove from January** (it goes back to Not planned; a buffer row says Remove from January buffer). **Set aside**, **Choose items** and **promises** are gone: no Note a promise, no Set aside section, no promise words on a row, in the order panel or in Excel; Decide first lists only orders taken out of a shared month; Suggest and a moved order no longer put promised orders first. Promises and set-aside reasons already saved stay in the plan document, ignored (a set-aside order shows in Waiting again). Pieces of one order can still be changed with Change pieces under an opened row, or by clicking a client in Not planned.
 - **Type.** Inter only inside the page (15 / 14 / 12.5 px; 400 / 500 / 600); dialogs and the shared header unchanged.
 - **Tests.** `model.test.ts` 25, `excel.test.ts` 2. Seen in a local harness (real page, stand-in data from the owner's screenshot) at 1514 px (125%), 1280, 1024 and a 390 px frame; not opened signed in.
+
+## Dispatch plan: Remove takes the whole order out (2026-12-19, owner's report after #1320; branch `fix/dispatch-plan-remove-whole`; no SQL)
+
+- `move(…, src '0p', 'w')` now takes packed pieces out of the open month too (`n = p[0]` when the destination is Not planned); they count in Track's `outside`. Moving on to a later month still keeps them in the open month.
+- Removing no longer sets `took`, so the order goes to Waiting. `decideList` ignores an old `took` with no reason from a month still on screen (`from >= open`), which only a by-hand removal wrote; the sheet's "items changed" and Close month's send-backs (`from` a closed month) still show.
+- The Remove item reads "<id> removed; nothing is left to pack" when the order has no unpacked pieces (it then shows in neither list).
+- Changelog `changelog/2026-12-19-dispatch-plan-remove-whole.md`.
