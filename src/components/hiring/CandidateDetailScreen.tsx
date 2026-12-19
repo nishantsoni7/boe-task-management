@@ -13,7 +13,7 @@ import { useHiring } from '@/hooks/useHiring'
 import { formatPhone, telHref, whatsappHref } from '@/lib/exhibitionLeads/phone'
 import { formatBytes } from '@/lib/orderRequestAttachments'
 import { fetchCandidate, removeFile } from '@/lib/hiring/api'
-import { FIELD_LABELS, FILE_KINDS, HIRING_KEY, NOT_SUITABLE_REASONS, ROUNDS, SOURCES, STAGES, labelOf, type CandidateEvent, type CandidateFile } from '@/lib/hiring/constants'
+import { FIELD_LABELS, FILE_KINDS, HIRING_KEY, NOT_SUITABLE_REASONS, OFFER_STATUSES, ROUNDS, SOURCES, STAGES, labelOf, type CandidateEvent, type CandidateFile } from '@/lib/hiring/constants'
 import { HIRING_FILE_ACCEPT, deleteStoredFile, refuseFile, signedFileUrl, uploadCandidateFiles } from '@/lib/hiring/files'
 import v from '@/components/vendors/vendors.module.css'
 import h from './hiring.module.css'
@@ -21,6 +21,7 @@ import { Stars, rupeesMonth, years } from './HiringBits'
 import { MoveStage, StageTag } from './StageControls'
 import { CandidateOpenings, ScreeningCall } from './CandidateOpeningsAndScreening'
 import { CandidateInterviews } from './CandidateInterviews'
+import { CandidateOffer } from './CandidateOffer'
 
 // One candidate: where they stand (and moving them on), how to reach them, what they are applying for, the resume one tap away, every detail, and the
 // history of who added and changed what.
@@ -129,6 +130,7 @@ export default function CandidateDetailScreen() {
             <ScreeningCall supabase={supabase} candidate={c} canEdit={canEdit} />
             <CandidateOpenings supabase={supabase} candidateId={c.id} canEdit={canEdit} />
             <CandidateInterviews supabase={supabase} candidateId={c.id} name={c.full_name} phone={c.phone} canEdit={canEdit} />
+            <CandidateOffer supabase={supabase} candidate={c} canEdit={canEdit} isAdmin={profile.role === 'admin'} />
 
             <section className={v.section}>
               <h2 className={v.sectionTitle}>Resume and files</h2>
@@ -223,6 +225,10 @@ function eventText(e: CandidateEvent): string {
     case 'interview': {
       const what: Record<string, string> = { booked: 'Booked', moved: 'Moved', changed: 'Changed', scorecard: 'Scorecard in for', done: 'Came to', no_show: 'Did not come to', cancelled: 'Cancelled' }
       return `${what[e.detail.action ?? ''] ?? 'Interview'} ${labelOf(ROUNDS, e.detail.round ?? '').toLowerCase()} #${e.detail.interview_no ?? ''}`
+    }
+    case 'offer': {
+      const names = [...new Set((e.detail.fields ?? []).map(f => FIELD_LABELS[f] ?? f))]
+      return `Offer ${labelOf(OFFER_STATUSES, e.detail.status ?? '').toLowerCase()}${names.length ? ` (${names.join(', ')})` : ''}`
     }
     case 'edited': {
       const names = [...new Set((e.detail.fields ?? []).map(f => FIELD_LABELS[f] ?? f))]

@@ -177,3 +177,7 @@ Read: `src/app/admin/control-center/layout.tsx`, `src/lib/controlCenter/navModel
 `20260706000000`, `20260916000000`, `20261010000000`, `20270317000000`. Run `npx tsx --test src/lib/users/*.test.ts src/lib/controlCenter/*.test.ts
 src/components/layout/controlCenterNav.test.ts src/lib/announcements*.test.ts`. Read-only queries: `select role,is_active,is_deleted,count(*) from users group by 1,2,3;`
 (confirm >=1 active admin), `select * from test_data_cleanup_settings;`, `select count(*) from announcements where ended_at is null;`.
+
+## Hiring's Make staff (19 Dec 2026)
+
+The Add member dialog (`MembersWorkspace.tsx`, `AddMemberDialog`) starts with the name, phone and email Hiring's **Make staff** left in this tab's sessionStorage (`src/lib/hiring/makeStaff.ts`, taken once). Nothing else changes: the team, the temporary password and `/api/create-user` are as before, and with nothing handed over the dialog opens empty.

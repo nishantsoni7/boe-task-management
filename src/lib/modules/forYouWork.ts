@@ -39,6 +39,44 @@ export function ratesDueCard(due: readonly DueRate[]): WorkCard[] {
   }]
 }
 
+/** One round the reader sits on (my_hiring_interviews). */
+export type MyRoundRow = { id: string; round: string; scheduled_at: string; status: string; candidate_name: string; submitted: boolean }
+
+const ROUND_LABEL: Record<string, string> = {
+  phone_round: 'Phone round', first_meeting: 'First meeting', trade_test: 'Trade test', design_task: 'Design task', owner_round: 'Owner round',
+}
+const IST_WHEN = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
+
+/** Hiring interviews (piece 4b): booked rounds in the next two days (urgent within the hour), then scorecards owed. */
+export function hiringInterviewCards(rows: MyRoundRow[], nowMs: number): WorkCard[] {
+  const at = (r: MyRoundRow) => new Date(r.scheduled_at).getTime()
+  const coming = rows
+    .filter(r => r.status === 'booked' && at(r) >= nowMs && at(r) - nowMs <= 48 * 3_600_000)
+    .sort((a, b) => at(a) - at(b))
+    .map(r => ({
+      key: itemKeys.work('hiring-interview', r.id, r.scheduled_at),
+      label: `Interview: ${r.candidate_name}`,
+      brief: `${ROUND_LABEL[r.round] ?? 'Interview'}, ${IST_WHEN(r.scheduled_at)}`,
+      detail: 'Open it for their details, resume and what the opening needs.',
+      action: 'Open',
+      href: `/my-interviews/${r.id}`,
+      urgent: at(r) - nowMs <= 3_600_000,
+    }))
+  const owed = rows
+    .filter(r => !r.submitted && (r.status === 'done' || r.status === 'booked') && at(r) < nowMs)
+    .sort((a, b) => at(a) - at(b))
+    .map(r => ({
+      key: itemKeys.work('hiring-scorecard', r.id, r.id),
+      label: `Scorecard: ${r.candidate_name}`,
+      brief: `${ROUND_LABEL[r.round] ?? 'Interview'}, ${IST_WHEN(r.scheduled_at)}`,
+      detail: 'Fill your card the same day. You see the others once yours is in.',
+      action: 'Fill card',
+      href: `/my-interviews/${r.id}`,
+      urgent: nowMs - at(r) > 24 * 3_600_000,
+    }))
+  return [...coming, ...owed]
+}
+
 /** The Dispatch plan was shared or changed since this person last opened it: one card, gone once they open it. */
 export function dispatchPlanCard(due: { version: number; changedAt: string | null } | null): WorkCard[] {
   if (!due) return []
@@ -87,7 +125,7 @@ export const FOR_YOU_READ_LIMIT = 20
 
 export type WorkItemKey = Extract<ForYouItemKey,
   'payment_request' | 'payment_sent_back' | 'pi_waiting_approval' | 'order_change_request' | 'pi_waiting_operations' | 'pi_flagged_by_operations'
-  | 'pi_draft_unsent' | 'dispatch_plan_changed' | 'dispatch_plan_close_month' | 'dispatch_plan_sheet_old' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting'>
+  | 'pi_draft_unsent' | 'dispatch_plan_changed' | 'dispatch_plan_close_month' | 'dispatch_plan_sheet_old' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting' | 'hiring_interviews'>
 
 export type WorkCard = {
   /** Clear all's key: the record and its version. */

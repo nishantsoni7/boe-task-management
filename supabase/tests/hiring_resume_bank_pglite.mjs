@@ -1,4 +1,4 @@
-// Database regression suite for 20271034000000 (Hiring, piece 1: the resume bank) 20271035000000 (piece 2: stages), 20271036000000 (piece 3: openings) and 20271037000000 (piece 4a: interviews). Runs the REAL migration in an
+// Database regression suite for 20271034000000 (Hiring, piece 1: the resume bank) 20271035000000 (piece 2: stages), 20271036000000 (piece 3: openings), 20271037000000 (piece 4a: interviews) and 20271038000000 (piece 4b: offers). Runs the REAL migration in an
 // in-memory Postgres (PGlite) against small stubs of the platform objects it depends on (users, auth.uid(),
 // module_entry_open, resolve_permission, storage). Run:
 //   node supabase/tests/hiring_resume_bank_pglite.mjs <dir with @electric-sql/pglite installed>
@@ -535,6 +535,48 @@ ok('a second apply of the interviews migration stops at the guard')
   ok('a card missing 24 hours after a round shows as overdue with who owes it (cancelled rounds left out)')
 }
 
+// ── Piece 4b: the offer (20271038000000) ──────────────────────────────────────
+await db.exec(mig('20271038000000_hiring_offers.sql'))
+ok('the offers migration applies and its self-check passes')
+await assert.rejects(() => db.exec(mig('20271038000000_hiring_offers.sql')), /ALREADY APPLIED/)
+ok('a second apply of the offers migration stops at the guard')
+{
+  const priya = (await db.query(`select id from public.hiring_candidates where full_name = 'Priya Resume'`)).rows[0].id
+  await db.query(`update public.hiring_candidates set stage = 'interview' where id = $1`, [priya])
+  const offer = { salary: '24,000', joining_date: '2027-02-01', status: 'offered' }
+
+  await fails(U.viewer, `select public.save_hiring_offer($1, $2)`, [priya, offer], /HIRING_FORBIDDEN/)
+  await fails(U.jasvi, `select public.save_hiring_offer($1, $2)`, [priya, { ...offer, status: 'maybe' }], /offered, accepted or declined/)
+  await fails(U.jasvi, `select public.save_hiring_offer($1, $2)`, [priya, { ...offer, joining_date: 'next month' }], /joining date is not valid/)
+  await fails(U.jasvi, `select public.save_hiring_offer($1, $2)`, [priya, { ...offer, status: 'declined' }], /Why they declined/)
+  ok('an offer needs Contributor, a known status, a real date, and a reason to decline')
+
+  assert.equal((await rpc(U.jasvi, 'save_hiring_offer', priya, offer)).status, 'saved')
+  assert.equal((await rpc(U.jasvi, 'save_hiring_offer', priya, offer)).status, 'unchanged')
+  let d = await rpc(U.viewer, 'get_hiring_candidate', priya)
+  assert.equal(d.candidate.offer_salary, 24000)
+  assert.equal(d.candidate.offer_joining_date, '2027-02-01')
+  assert.equal(d.candidate.stage, 'offer', 'making an offer moves an interviewed person to Offer')
+  assert.ok(d.candidate.offer_changed_at)
+  const offerEvents = d.events.filter(e => e.kind === 'offer')
+  assert.equal(offerEvents.length, 1)
+  assert.ok(!JSON.stringify(offerEvents).includes('24000'), 'the history never carries the salary')
+  ok('an offer saves once, moves the person to Offer, and logs what changed without the salary')
+
+  await rpc(U.jasvi, 'save_hiring_offer', priya, { ...offer, status: 'declined', reason: ' Took another job ' })
+  d = await rpc(U.viewer, 'get_hiring_candidate', priya)
+  assert.equal(d.candidate.offer_status, 'declined')
+  assert.equal(d.candidate.offer_reason, 'Took another job')
+  assert.equal(d.candidate.stage, 'offer', 'a decline moves nobody')
+  await rpc(U.jasvi, 'save_hiring_offer', priya, { ...offer, status: 'accepted', reason: 'ignored' })
+  d = await rpc(U.viewer, 'get_hiring_candidate', priya)
+  assert.equal(d.candidate.offer_reason, null, 'a reason only stays with a decline')
+  await rpc(U.jasvi, 'save_hiring_candidate', null, priya, { full_name: 'Priya Resume', source: 'old_resume' })
+  assert.equal((await rpc(U.viewer, 'get_hiring_candidate', priya)).candidate.offer_status, 'accepted', 'the edit form keeps the offer')
+  await fails(U.jasvi, `update public.hiring_candidates set offer_status = 'accepted' where id = $1`, [priya], /permission denied/)
+  ok('declined keeps its reason, accepted clears it, nobody moves; the edit form keeps the offer; no direct writes')
+}
+
 // ── Grants ───────────────────────────────────────────────────────────────
 {
   const r = await db.query(`select p.oid::regprocedure::text fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -542,7 +584,7 @@ ok('a second apply of the interviews migration stops at the guard')
                                ('save_hiring_candidate','add_hiring_files','remove_hiring_file','import_hiring_candidates',
                                 'save_hiring_department','save_hiring_role','get_hiring_candidate','set_hiring_stage','save_hiring_opening','set_hiring_candidate_opening','save_hiring_screening',
                                 'save_hiring_interview','set_hiring_interview_status','save_hiring_scorecard','save_hiring_private_note',
-                                'my_hiring_interviews','get_hiring_interview'))`)
+                                'my_hiring_interviews','get_hiring_interview','save_hiring_offer'))`)
   for (const { fn } of r.rows) assert.equal((await db.query(`select has_function_privilege('anon', $1::regprocedure, 'EXECUTE') x`, [fn])).rows[0].x, false, fn)
   ok(`anon can execute none of the ${r.rows.length} hiring functions`)
 }

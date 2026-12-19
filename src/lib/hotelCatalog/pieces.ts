@@ -314,6 +314,12 @@ const CASE_DESIGN = (look: string | null, own: string) =>
  * of the real bed when there is one, then the piece's size guide LAST. Without a theme the words are the tested ones;
  * with a plain theme of before (no brief lines) they are exactly the words of 4 Dec 2026.
  */
+// Owner, 19 Dec 2026: "bedside generated is different then what is shown in the image of bed with bedside ... first we
+// have to lock bed and bedside". The locked bed picture holds the bedside; this picture only copies it. With the brief's
+// words here too, the words won over the picture (Fern: a plain cube beside the bed, turned legs when shown alone).
+export const BEDSIDE_COPY =
+  'This is the bedside table of the bed set in IMAGE 1, shown alone: the very same table and no other design. Copy from IMAGE 1 exactly its form, its top, its drawer front, its pull, its legs or base, its shelf or niche, its edges, every material, and the wood colour, its grain and its finish. Do not redesign or improve it, and add no part, moulding, handle, metal, stone or decoration that the bedside table in IMAGE 1 does not have. It is never upholstered. No logo. It must be furniture a factory can build.'
+
 export function piecePrompt(piece: Piece, headboard: Headboard, hasPhoto: boolean, sizes: Sizes, brief: string | null = null): string {
   const guide = hasPhoto ? 3 : 2
   const look = briefLook(brief)
@@ -324,7 +330,7 @@ export function piecePrompt(piece: Piece, headboard: Headboard, hasPhoto: boolea
   return [
     piece.bedSet ? `Create a professional studio catalogue photograph of ONE twin hotel bed set. ${SHOT}` : piece.builtIn ? BUILT_IN_SHOT : PIECE_SHOT,
     `THE PIECE: ${designed ? piece.must!(sizes, own!) : piece.words(headboard, sizes, !!theme)}`,
-    `DESIGN: ${piece.builtIn ? BUILT_IN_DESIGN(look && lookFor(look, own ?? '', STONE_TOPS.includes(piece.key)), own) : designed ? seat ? SEATED_DESIGN(look, own!, briefFabric(brief)) : CASE_DESIGN(look && lookFor(look, own!, STONE_TOPS.includes(piece.key)), own!) : theme ? THEMED_DESIGN(theme) : DESIGN}`,
+    `DESIGN: ${piece.builtIn ? BUILT_IN_DESIGN(look && lookFor(look, own ?? '', STONE_TOPS.includes(piece.key)), own) : designed ? seat ? SEATED_DESIGN(look, own!, briefFabric(brief)) : CASE_DESIGN(look && lookFor(look, own!, STONE_TOPS.includes(piece.key)), own!) : theme ? piece.key === 'bedside' ? BEDSIDE_COPY : THEMED_DESIGN(theme) : DESIGN}`,
     hasPhoto ? 'IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; ignore its surroundings and its camera angle.' : '',
     `SIZE: IMAGE ${guide} is a grey block model with the true proportions${piece.bedSet ? ', the layout and the camera angle' : ''}: match its overall width to depth to height relationship. It shows the outer size only, not the design.${piece.guide ? ` ${piece.guide}` : ''} Do not show any grey blocks.`,
   ].filter(Boolean).join(' ')

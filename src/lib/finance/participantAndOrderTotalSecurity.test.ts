@@ -1578,6 +1578,8 @@ describe('the applied migrations are frozen', () => {
       '20271036000000_hiring_openings.sql',
       // Hiring interviews: four new Hiring tables, one event kind, Hiring functions and the hiring-files read rule; nothing outside Hiring touched.
       '20271037000000_hiring_interviews.sql',
+      // Hiring offers: five columns and one event kind on Hiring tables, one Hiring function; nothing outside Hiring touched.
+      '20271038000000_hiring_offers.sql',
       // Sales, no WhatsApp lead is missed: two closed tables (kept deliveries, hidden numbers), seven new functions; the capture is not replaced.
       '20271039000000_sales_whatsapp_safety.sql',
     ])
@@ -2322,6 +2324,8 @@ describe('the applied migrations are frozen', () => {
       '20271036000000_hiring_openings.sql',
       // Hiring interviews: four new Hiring tables, one event kind, Hiring functions and the hiring-files read rule; nothing outside Hiring touched.
       '20271037000000_hiring_interviews.sql',
+      // Hiring offers: five columns and one event kind on Hiring tables, one Hiring function; nothing outside Hiring touched.
+      '20271038000000_hiring_offers.sql',
       // Sales, no WhatsApp lead is missed: two closed tables (kept deliveries, hidden numbers), seven new functions; the capture is not replaced.
       '20271039000000_sales_whatsapp_safety.sql',
     ])
