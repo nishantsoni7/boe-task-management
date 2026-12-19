@@ -51,13 +51,20 @@ export function briefText(blocks: readonly { type: string; text?: string }[]): s
  * The instruction. `others`: the other collections' briefs, newest first (a null brief = the plain range).
  * `free`: per family piece (every room piece), the buildable families this brief may use.
  */
-export function briefInstruction(others: readonly { name: string; brief: string | null }[], free: Record<FamilyKey, readonly Family[]>, research = false): string {
+// Owner, 19 Dec 2026: a locked piece is approved as it is. The writer sees its picture and writes around it; before,
+// a brief written after locks described other designs for those pieces (Cabana: its locked lounge chair and sofa).
+export const approvedNote = (approved: readonly string[]): string => approved.length
+  ? `ALREADY APPROVED: after the bed photographs come pictures of pieces of THIS collection that are locked, each under its name: ${approved.join(', ')}. They stay exactly as they are. Write the line of each one to describe the piece in its picture as it is (its form, frame, base or legs, top, fronts, pulls, upholstery), with NEW in its brackets; do not improve or redesign it. If an approved piece is upholstered, the FABRIC line names its fabric and colour exactly as pictured. Design every other piece to stand beside the approved ones as one range.`
+  : ''
+
+export function briefInstruction(others: readonly { name: string; brief: string | null }[], free: Record<FamilyKey, readonly Family[]>, research = false, approved: readonly string[] = []): string {
   const seating = new Set<string>(SEATING)
   const coded = new Set<string>(FAMILY_PIECES)
   const menuOf = (key: FamilyKey) => `${BRIEF_LABELS[key]}, references not yet used: ${free[key].map(f => `[${f.code}] ${f.name}: ${f.words}${f.metal ? ' (needs metal work)' : ''}`).join('; ')}.`
   return [
     'These are photographs of the real bed of a new hotel room collection. Write its RANGE BRIEF: the design of every other piece of the room, so the whole range plainly belongs to THIS bed and to no other collection.',
     research ? RESEARCH_FIRST : '',
+    approvedNote(approved),
     'Reply with plain lines only, in exactly this form and order, no heading, no list marks, no quotation marks:',
     'LOOK: 50 to 90 words: the one or two signature details of the bed for the tables and cabinets to echo, and how (for example its channels, wings, curves, plinth, frame profile or leg shape); the main wood and its finish (the bed\'s visible wood); one or two second materials for tops and accents (for example stone, cane, a contrasting veneer, leather or slim metal); the edge profile; the pull style; which case pieces stand on a plinth and which on legs.',
     FABRIC_LINE,
@@ -68,7 +75,7 @@ export function briefInstruction(others: readonly { name: string; brief: string 
     'SEATING (study chair, lounge chair, sofa, bench) varies the most. Design each one with your full knowledge of furniture design and of what is selling now for hotels. The families below are only references to think beyond the factory\'s standard designs, not a list you must pick from. For each seat, either use a reference as it is or adapt it to this bed (put its code in the brackets and say what changes), or design a new one (put NEW in the brackets). A new design is also the way to start from a reference that another collection already used: change it enough that it reads as a different chair. Never copy a known designer product.',
     ...SEATING.map(menuOf),
     'Seating does NOT follow the bed\'s design. Each seat is first a well-proportioned, real piece of its own type: a slim, light study chair; a balanced lounge chair; a sofa and a bench of true proportions, never bulky. It takes the bed\'s wood and the FABRIC of the range, and at most ONE small element of the bed (for example the wood profile of its legs, a single piping or stitch line, or the plinth line under the seat). Never copy the headboard into a seat: no headboard channels, wings or wrapped shell taken from it. Make the seats differ from each other inside this range, so the room is not all tub chairs. The study chair slides under a desk: no arms, or arms whose tops are no higher than about 25 inches (64 cm).',
-    'TABLES AND CABINETS vary less than the seats: their base or legs, ends, fronts, edges, pulls and one signature detail. Each one also takes a reference family by the same rule as the seats (its code, or NEW). They are never upholstered, and they keep the parts the factory gives them: the BEDSIDE TABLE one drawer over an open niche or shelf, or two drawers, and a stone top is allowed; the STUDY TABLE one drawer, a cable grommet and open knee space; the WARDROBE two full-height doors that meet at the centre; the COFFEE TABLES low, with a thin top in wood or stone and no drawer; the LUGGAGE RACK a top for the suitcase, a low back rail and a shoe shelf near the floor; the PANTRY UNIT a drawer over the fridge door, a stone top with a 3-inch wood upstand at the back and sides, and vent slots in its sides; the TV UNIT a door at each end and one open bay between them with a cable hole, and no stone. The bedside table, the study table and the TV unit stand on the floor, or hang on the wall with open floor under them only when their line says "hangs on the wall". Light and slim, never heavy: any panel, block or drum base is set well in under the top.',
+    'TABLES AND CABINETS vary less than the seats: their base or legs, ends, fronts, edges, pulls and one signature detail. Each one also takes a reference family by the same rule as the seats (its code, or NEW). They are never upholstered, and they keep the parts the factory gives them: the BEDSIDE TABLE one drawer over an open niche or shelf, or two drawers, and a stone top is allowed; the STUDY TABLE one drawer, a cable grommet and open knee space; the WARDROBE two full-height doors that meet at the centre; the COFFEE TABLES low, with a thin top in wood or stone and no drawer; the LUGGAGE RACK a top for the suitcase, a low back rail and a shoe shelf near the floor; the PANTRY UNIT a drawer over the fridge door, a stone top with a 3-inch wood upstand at the back and sides, and three slim horizontal vent slots low on each side; the TV UNIT one long low box with a door at each end and one open bay between them with a cable hole, and no stone. THESE PARTS ARE FIXED: never change their number, place, shape or direction, and never add a shelf, drawer, door, box, opening or extension that is not listed here. You design the form around them: the base or legs, ends, fronts, edges and pulls. Name the pull of every drawer and door in the line of its piece, in the pull style of the range; the coffee tables and the luggage rack have no pull. The bedside table, the study table and the TV unit stand on the floor, or hang on the wall with open floor under them only when their line says "hangs on the wall". Light and slim, never heavy: any panel, block or drum base is set well in under the top.',
     menuOf('bedside'),
     ...TABLE_FAMILY_PIECES.map(menuOf),
     COMMON_THREAD,
@@ -102,7 +109,7 @@ const MAX_PARTNER_CHARS = 1500
  * The Business hotel edition's instruction. `others`: the other Business collections' briefs, newest first. `free`: as
  * for the Resort instruction. `partner`: the brief of its own Resort edition (the same bed), or null.
  */
-export function businessBriefInstruction(others: readonly { name: string; brief: string | null }[], free: Record<FamilyKey, readonly Family[]>, partner: string | null, research = false): string {
+export function businessBriefInstruction(others: readonly { name: string; brief: string | null }[], free: Record<FamilyKey, readonly Family[]>, partner: string | null, research = false, approved: readonly string[] = []): string {
   const builtIn = new Set<string>(BUILT_IN_FAMILY_PIECES)
   const seating = new Set<string>(SEATING)
   const menuOf = (key: FamilyKey) => `${BRIEF_LABELS[key]}, references not yet used: ${free[key].map(f => `[${f.code}] ${f.name}: ${f.words}${f.metal ? ' (needs metal work)' : ''}`).join('; ')}.`
@@ -110,6 +117,7 @@ export function businessBriefInstruction(others: readonly { name: string; brief:
   return [
     'These are photographs of the real bed of a hotel room collection. Write the RANGE BRIEF of its BUSINESS HOTEL EDITION, for city, airport and convention hotels: built-in panel furniture made to size and fixed to the walls on site (a wall-hung bedside, one desk and TV wall, an entrance wall), with a study chair, a lounge chair and a round coffee table. The whole range must plainly belong to THIS bed and to no other Business collection.',
     research ? RESEARCH_FIRST : '',
+    approvedNote(approved),
     'Reply with plain lines only, in exactly this form and order, no heading, no list marks, no quotation marks:',
     'LOOK: 50 to 90 words: the one signature detail of the bed the built-in pieces echo, and how, kept flat or shallow in the panels (for example a groove, a reveal, a fluted or framed front, a profile on an edge); the main wood and its finish (the bed\'s visible wood) as veneered panels; at most one second material for accents (a contrasting veneer or paint, slim dark metal, or stone); the edge and shadow-gap style; the pull style; where hidden light strips go.',
     partner?.trim() ? `${FABRIC_LINE} If ITS RESORT EDITION below has a FABRIC line, copy that line word for word.` : FABRIC_LINE,
@@ -135,12 +143,12 @@ export function businessBriefInstruction(others: readonly { name: string; brief:
 }
 
 /** The model's or a person's brief: one line per entry, tidy spaces, within the limit. Empty when nothing usable came. */
-export function cleanBrief(text: string): string {
+export function cleanBrief(text: string, limit = MAX_THEME): string {
   const lines = text.split(/\r?\n/).map(l => l.replace(/^[\s>*#-]+/, '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean)
   let out = ''
   for (const line of lines) {
     const next = out ? `${out}\n${line}` : line
-    if (next.length > MAX_THEME) break // whole lines only
+    if (next.length > limit) break // whole lines only
     out = next
   }
   return out

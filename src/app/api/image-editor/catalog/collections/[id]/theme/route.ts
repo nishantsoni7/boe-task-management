@@ -15,8 +15,8 @@
 // credit, no picture credits. The photographs are read from the bucket, sent, and dropped; nothing is logged but the provider's status.
 
 import { NextResponse } from 'next/server'
-import { themeProblem, UUID } from '@/lib/hotelCatalog/catalog'
-import { briefProblems, FAMILY_PIECES, familiesFree, type Family, type FamilyKey } from '@/lib/hotelCatalog/library'
+import { MAX_THEME, themeProblem, UUID } from '@/lib/hotelCatalog/catalog'
+import { BRIEF_LABELS, briefKeys, briefProblems, FAMILY_PIECES, familiesFree, type Family, type FamilyKey } from '@/lib/hotelCatalog/library'
 import { briefInstruction, businessBriefInstruction, briefText, cleanBrief, THEME_SYSTEM } from '@/lib/hotelCatalog/theme'
 import { authorizeCatalogCaller, fail, readCollection, readPicture } from '@/lib/hotelCatalog/server'
 
@@ -84,6 +84,17 @@ export async function POST(req: Request, ctx: Context) {
   if (!refs?.length) return fail(400, 'Add a photograph of the real bed first.', { noRetry: true })
   const photos = await Promise.all(refs.map(r => readPicture(svc, r.storage_path as string)))
   if (photos.some(p => !p)) return fail(500, 'A photograph of the bed could not be read. Remove it and add it again.')
+  // Owner, 19 Dec 2026: a locked piece is approved as it is, so the writer sees it and writes its line (and the fabric)
+  // to match. The bed is not sent: its bedside tables follow the brief (generate route, mode 'bedsides').
+  const { data: lockedRows, error: lockedError } = await svc.from('hotel_catalog_pictures').select('piece, storage_path')
+    .eq('collection_id', id).eq('kind', 'generated').not('locked_at', 'is', null)
+  if (lockedError) return fail(500, 'The locked pictures could not be read. Please try again.')
+  const lined = new Set<string>(briefKeys(edition))
+  const lockedPieces = (lockedRows ?? []).filter(r => lined.has(r.piece as string))
+  const lockedBytes = await Promise.all(lockedPieces.map(r => readPicture(svc, r.storage_path as string)))
+  if (lockedBytes.some(b => !b)) return fail(500, 'A locked picture could not be read. Please try again.')
+  const approved = lockedPieces.map((r, i) => ({ label: BRIEF_LABELS[r.piece as string], bytes: lockedBytes[i]! }))
+  const approvedNames = approved.map(a => a.label)
 
   // Every other collection of the same edition, newest first: the writer must not repeat them (owner, 5 Dec 2026: each
   // edition has its own catalog and pieces). A Business edition also reads its Resort edition's brief, for the shared thread.
@@ -102,7 +113,11 @@ export async function POST(req: Request, ctx: Context) {
       role: 'user',
       content: [
         ...photos.map(p => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p!.toString('base64') } })),
-        { type: 'text', text: edition === 'business' ? businessBriefInstruction(others, free, partner, research) : briefInstruction(others, free, research) },
+        ...approved.flatMap(a => [
+          { type: 'text', text: `APPROVED AND LOCKED, stays as it is: ${a.label}` },
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: a.bytes.toString('base64') } },
+        ]),
+        { type: 'text', text: edition === 'business' ? businessBriefInstruction(others, free, partner, research, approvedNames) : briefInstruction(others, free, research, approvedNames) },
       ],
     }]
     let container: string | undefined
@@ -146,8 +161,11 @@ export async function POST(req: Request, ctx: Context) {
     if (lastStatus === 429 || lastStatus === 529) return fail(503, 'The AI service is busy. Wait a few seconds and try again.')
     return fail(502, 'The theme could not be written right now. Try again, or type it.')
   }
-  const theme = cleanBrief(answer.stop_reason === 'refusal' ? '' : briefText(answer.content ?? []))
+  const written = answer.stop_reason === 'refusal' ? '' : briefText(answer.content ?? [])
+  const theme = cleanBrief(written)
   const problems = briefProblems(theme, free, edition)
+  // Lines past the limit used to be dropped without a word (IN SHORT and RESEARCH come last).
+  if (!problems.length && cleanBrief(written, Infinity).length > theme.length) problems.push(`it is longer than ${MAX_THEME} characters`)
   if (problems.length) {
     console.error('[hotel-catalog] theme: unusable brief', { problems })
     return fail(502, `The brief that came back was not usable (${problems[0]}). Press it again.`)

@@ -22,9 +22,9 @@ import { PI_IMAGE_EDIT_MODEL } from '@/lib/orders/customizationImage'
 import { sniffImageFormat } from '@/lib/xlsxMediaOptimizer'
 import { spendCredits } from '@/lib/imageCredits/spend'
 import {
-  BED_PIECE, bedPrompt, CATALOG_BUCKET, changePrompt, HUNG_BED_INSTRUCTION, hungBedPrompt, instructionProblem, picturePath, UUID,
+  BED_PIECE, bedPrompt, BEDSIDES_INSTRUCTION, bedsidesPrompt, CATALOG_BUCKET, changePrompt, HUNG_BED_INSTRUCTION, hungBedPrompt, instructionProblem, picturePath, UUID,
 } from '@/lib/hotelCatalog/catalog'
-import { isBrief } from '@/lib/hotelCatalog/library'
+import { briefLine, isBrief } from '@/lib/hotelCatalog/library'
 import { cameraOf, pieceOf, piecePrompt, piecesFor, ROOM_PIECES } from '@/lib/hotelCatalog/pieces'
 import { roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, roomsFor, type RoomBed } from '@/lib/hotelCatalog/rooms'
 import { bedCamera, bedKingBoxes, guideSvg, HEADBOARDS, type Headboard } from '@/lib/hotelCatalog/sizeGuide'
@@ -63,7 +63,7 @@ export async function POST(req: Request, ctx: Context) {
   let body: Record<string, unknown>
   try { body = (await req.json()) as Record<string, unknown> } catch { return fail(400, 'The request could not be read.') }
   const mode = body.mode
-  if (mode !== 'bed' && mode !== 'piece' && mode !== 'room' && mode !== 'change' && mode !== 'hung_bed') return fail(400, 'The request could not be read.')
+  if (mode !== 'bed' && mode !== 'piece' && mode !== 'room' && mode !== 'change' && mode !== 'hung_bed' && mode !== 'bedsides') return fail(400, 'The request could not be read.')
   // The room key comes from the browser too: only a key from the list is ever used.
   const room = mode === 'room' ? roomOf(body.room) : undefined
   if (mode === 'room' && !room) return fail(400, 'Choose the room to make.')
@@ -72,8 +72,8 @@ export async function POST(req: Request, ctx: Context) {
   const piece = mode === 'piece' ? ROOM_PIECES.find(p => p.key === body.piece) : undefined
   if (mode === 'piece' && !piece) return fail(400, 'Choose the piece to make.')
   if ((mode === 'bed' || piece?.bedSet) && !HEADBOARDS.includes(body.headboard as Headboard)) return fail(400, 'Choose how wide the headboard is.')
-  if (mode === 'change') {
-    const problem = instructionProblem(body.instruction)
+  if (mode === 'change' || mode === 'bedsides') {
+    const problem = mode === 'change' ? instructionProblem(body.instruction) : null
     if (problem) return fail(400, problem)
     if (typeof body.pictureId !== 'string' || !UUID.test(body.pictureId)) return fail(400, 'Choose the picture to change.')
   }
@@ -96,6 +96,10 @@ export async function POST(req: Request, ctx: Context) {
   if (piece && await pieceIsLocked(svc, id, piece.key)) return fail(409, PIECE_LOCKED, { noRetry: true })
   if (room && await pieceIsLocked(svc, id, room.key)) return fail(409, ROOM_LOCKED, { noRetry: true })
   if (mode === 'hung_bed' && collection.edition !== 'business') return fail(400, 'This is for the Business hotel edition.', { noRetry: true })
+  // Owner, 19 Dec 2026: the bed picture gets the bedside tables of the brief (the Business bed takes the wall-hung one above).
+  const bedsideLine = mode === 'bedsides' ? briefLine(collection.design_theme, 'bedside') : null
+  if (mode === 'bedsides' && collection.edition === 'business') return fail(400, 'This is for the Resort edition.', { noRetry: true })
+  if (mode === 'bedsides' && !bedsideLine) return fail(409, NO_BRIEF, { noRetry: true })
 
   // Owner, 5 Dec 2026: a Business bed locked with the wall-hung bedsides is for its catalog page only. Its pieces and rooms
   // are still made from the bed as copied from the Resort edition (the one bed picture there with no parent), so the
@@ -196,6 +200,7 @@ export async function POST(req: Request, ctx: Context) {
     pieceKey = parent.piece as string
     const isBed = pieceKey === BED_PIECE
     const isRoom = !!roomOf(pieceKey)
+    if (bedsideLine && !isBed) return fail(400, 'Choose the bed picture.', { noRetry: true })
     if (isBed ? collection.locked_picture_id : await pieceIsLocked(svc, id, pieceKey)) {
       return fail(409, isBed ? LOCKED : isRoom ? ROOM_LOCKED : PIECE_LOCKED, { noRetry: true })
     }
@@ -209,9 +214,10 @@ export async function POST(req: Request, ctx: Context) {
     parentId = parent.id as string
     // A changed picture is the same piece at the same sizes as the one it was changed from.
     sizes = isRoom ? null : completeSizes(parent.sizes)
-    instruction = (body.instruction as string).trim()
+    instruction = bedsideLine ? BEDSIDES_INSTRUCTION : (body.instruction as string).trim()
     prompt = isRoom
       ? roomChangePrompt(instruction)
+      : bedsideLine ? bedsidesPrompt(sizes ?? standard.sizes, bedsideLine, !!colour)
       : changePrompt(instruction, !!colour, isBed ? undefined : (pieceOf(pieceKey)?.label.toLowerCase() ?? 'furniture piece'))
     images = [toDataUrl(current, 'image/jpeg'), ...(colour ? [toDataUrl(colour, 'image/jpeg')] : [])]
     if (isRoom) aspect = '3:2'

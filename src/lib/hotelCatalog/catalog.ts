@@ -31,7 +31,7 @@ export const MAX_INSTRUCTION = 600
 /** The finish line typed for the catalog PDF. */
 export const MAX_FINISH = 160
 /** A collection's range brief, or a plain design theme of before (the database allows 6000). */
-export const MAX_THEME = 5000
+export const MAX_THEME = 6000
 /** A reference photograph as the browser sends it (already shrunk). Under the host's 4.5 MB request ceiling. */
 export const MAX_REFERENCE_BYTES = 4 * 1024 * 1024
 
@@ -187,6 +187,30 @@ export function hungBedPrompt(sizes: Sizes): string {
     'The result is IMAGE 1, from the same three-quarter camera, with only the bedside tables changed.',
     'No props, no people, no text, no logo, no watermark. Photorealistic, natural colours.',
   ].join(' ')
+}
+
+/** Shown as the "change asked for" of a bed picture whose bedside tables were made again from the brief. */
+export const BEDSIDES_INSTRUCTION = 'New bedside tables from the design brief'
+
+/**
+ * Owner, 19 Dec 2026: "first we have to lock bed and bedside". A bed made before its brief keeps plain bedside tables,
+ * and the bedside shown alone copies the bed picture (pieces.ts BEDSIDE_COPY). This gives IMAGE 1 the bedside tables of
+ * the brief and changes nothing else. Built like hungBedPrompt (the camera named first and last); its "Change ONLY"
+ * line is the sentence typed into "Change this" on Fern, 19 Dec, which kept the bed and replaced both tables.
+ */
+export function bedsidesPrompt(sizes: Sizes, own: string, hasReference: boolean): string {
+  const { w, d, h } = sizes.bedside
+  const hung = WALL_HUNG.test(own)
+  return [
+    'IMAGE 1 is a finished studio catalogue photograph of a king-size hotel bed set, seen in a three-quarter view.',
+    'THE CAMERA DOES NOT MOVE: the same three-quarter view from the same side and the same height as IMAGE 1, the bed turned at exactly the same angle, the same size and place in the frame. Never turn it to a straight front view.',
+    'Keep IMAGE 1 exactly as it is: the same bed, headboard, base, linen, pillows and cushions, the same wood colour and grain, the upholstery, the framing, the lighting and the off-white studio background. Change nothing else.',
+    `Change ONLY the two bedside tables: replace both with the design below, the same on each side, in the same places, ${hung ? `hung on the wall beside the bed with open floor under them (no legs, not standing on the floor), each ${w} inches wide and ${d} inches deep, its top ${h} inches above the floor` : `standing on the floor (not floating, not attached), each ${w} inches wide, ${d} inches deep and ${h} inches high`}, in the wood colour, grain and finish of the bed. The top of each bedside table is level with or slightly below the top of the mattress. A bedside table is never upholstered.${motifRule(own) ? ` ${motifRule(own)}` : ''}`,
+    `THE BEDSIDE TABLE: ${own}`,
+    hasReference ? 'IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; do not copy its surroundings or its camera angle.' : '',
+    'The result is IMAGE 1, from the same three-quarter camera, with only the bedside tables changed.',
+    'It must be furniture a factory can build in solid wood and veneered plywood. No props, no people, no text, no logo, no watermark. Photorealistic, natural colours.',
+  ].filter(Boolean).join(' ')
 }
 
 export function changePrompt(instruction: string, hasReference: boolean, roomPiece?: string): string {
