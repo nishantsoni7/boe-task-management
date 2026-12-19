@@ -22,6 +22,13 @@ fi
 base="$VERCEL_GIT_PREVIOUS_SHA"
 [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null || exit 1
 
+# 3. A Redeploy rebuilds the commit already live, so step 2 would always skip it and a new or changed
+#    Vercel environment variable could never take effect (19 Dec 2026, ERP_STOCK_FEED_KEY). Always build it.
+if [ "$base" = "$VERCEL_GIT_COMMIT_SHA" ]; then
+  echo "Redeploy of the live commit: building so new environment variables apply."
+  exit 1
+fi
+
 if git diff --quiet "$base" HEAD -- . ':(exclude)docs' ':(exclude)*.md'; then
   echo "Only docs/ and *.md changed since $base: build skipped."
   exit 0
