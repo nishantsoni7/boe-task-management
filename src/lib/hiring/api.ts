@@ -1,5 +1,5 @@
 import type { createClient } from '@/lib/supabase/client'
-import type { CandidateDetail, CandidatePage, Decision, Department, FileKind, Interview, InterviewDetail, InterviewStatus, MyInterview, NotSuitableReason, Opening, OpeningStatus, OverdueCard, Place, Relocate, Role, Round, SalaryFit, ScorePoint, Sort, Source, Stage } from './constants'
+import type { CandidateDetail, CandidatePage, Decision, Department, FileKind, Interview, InterviewDetail, InterviewStatus, MyInterview, NotSuitableReason, OfferStatus, Opening, OpeningStatus, OverdueCard, Place, Relocate, Role, Round, SalaryFit, ScorePoint, Sort, Source, Stage } from './constants'
 
 // Thin typed wrappers over the database functions (20271034000000). No API route in between, as in Vendors: every
 // function reads auth.uid() itself and checks the caller's access level, so the browser's own session IS the identity.
@@ -231,4 +231,9 @@ export const fetchCandidateInterviews = (s: Supabase, candidateId: string) =>
   call<{ interviews: Interview[]; my_note: { body: string; updated_at: string } | null }>(() =>
     s.rpc('hiring_candidate_interviews', { p_candidate_id: candidateId }))
 export const fetchOverdueScorecards = (s: Supabase) => call<OverdueCard[]>(() => s.rpc('hiring_overdue_scorecards'))
+
+// ── Piece 4b: the offer (20271038000000) ──
+export type OfferInput = { salary: string; joining_date: string; status: OfferStatus; reason: string }
+export const saveOffer = (s: Supabase, candidateId: string, input: OfferInput) =>
+  call<{ status: 'saved' | 'unchanged' }>(() => s.rpc('save_hiring_offer', { p_candidate_id: candidateId, p: input }))
 

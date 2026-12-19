@@ -185,6 +185,11 @@ export type Candidate = {
   stage_changed_at: string | null
   will_relocate: Relocate | null
   leaving_reason: string | null
+  offer_salary: number | null
+  offer_joining_date: string | null
+  offer_status: OfferStatus | null
+  offer_reason: string | null
+  offer_changed_at: string | null
   created_at: string
   created_by_name: string | null
   updated_at: string
@@ -203,11 +208,12 @@ export type CandidateFile = {
 }
 
 export type CandidateEvent = {
-  kind: 'added' | 'edited' | 'files_added' | 'file_removed' | 'imported' | 'stage' | 'opening_added' | 'opening_removed' | 'screened' | 'interview'
+  kind: 'added' | 'edited' | 'files_added' | 'file_removed' | 'imported' | 'stage' | 'opening_added' | 'opening_removed' | 'screened' | 'interview' | 'offer'
   detail: {
     fields?: string[]; files?: string[]; file?: string; source?: string; source_detail?: string | null
     from?: Stage; to?: Stage; reason?: NotSuitableReason | null; note?: string | null; opening_no?: number
     action?: 'booked' | 'moved' | 'changed' | 'scorecard' | InterviewStatus; interview_no?: number; round?: Round
+    status?: OfferStatus
   }
   at: string
   actor_name: string | null
@@ -228,6 +234,7 @@ export const FIELD_LABELS: Record<string, string> = {
   languages: 'languages', skills: 'skills', rating: 'rating', summary: 'why this person', notes: 'notes',
   source: 'source', source_detail: 'source detail', consent_at: 'consent', consent_how: 'consent', roles: 'roles',
   will_relocate: 'will relocate', leaving_reason: 'why leaving',
+  offer_salary: 'salary offered', offer_joining_date: 'joining date', offer_status: 'offer status', offer_reason: 'why declined',
 }
 
 // ── Piece 4a: interviews (20271037000000; every list matches a CHECK there) ──
@@ -325,3 +332,12 @@ export type OverdueCard = { id: string; interview_no: number; round: Round; sche
 /** An `<input type="datetime-local">` value, read and written in India time whatever the device's zone. */
 export const toIstInput = (iso: string) => new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 16)
 export const fromIstInput = (local: string) => (local ? `${local}:00+05:30` : '')
+
+// ── Piece 4b: the offer (20271038000000; matches its CHECK) ──
+export const OFFER_STATUSES = [
+  { value: 'offered', label: 'Offered' },
+  { value: 'accepted', label: 'Accepted' },
+  { value: 'declined', label: 'Declined' },
+] as const
+export type OfferStatus = (typeof OFFER_STATUSES)[number]['value']
+
