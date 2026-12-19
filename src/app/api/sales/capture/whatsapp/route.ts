@@ -17,7 +17,7 @@
 //         verdict goes with the row: a lead, not a lead (held in Filtered chats), or unclear (a lead tagged Check). Without
 //         the key, or when judging fails, every new chat is unclear: nothing is lost.
 //
-//         NOTHING IS FORGOTTEN (20271039000000). Every signed delivery is kept as it arrived for 30 days before it is
+//         NOTHING IS FORGOTTEN (20271040000000). Every signed delivery is kept as it arrived for 30 days before it is
 //         read (sales_whatsapp_deliveries), and marked done, or a problem when something in it could not be saved. A
 //         message WhatsApp could not pass on is held and becomes a Check lead if no readable one follows; a client whose
 //         number is hidden cannot be a lead, so the allotters are told. sales_whatsapp_watch raises the alarms.

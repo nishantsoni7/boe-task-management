@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 247   API routes (`route.ts`): 256
-- Migrations: 582 (first `20260530_create_positions.sql`, latest `20271039000000_sales_whatsapp_safety.sql`)
+- Migrations: 582 (first `20260530_create_positions.sql`, latest `20271040000000_sales_whatsapp_safety.sql`)
 - Tables ever created: 321 (dropped at some point: 8)   SQL functions: 1256   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -513,9 +513,9 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `sales_lead_import_refs` — 20270527000000
 - `sales_lead_imports` — 20270526000100
 - `sales_leads` — 20270524000000
-- `sales_whatsapp_deliveries` — 20271039000000
+- `sales_whatsapp_deliveries` — 20271040000000
 - `sales_whatsapp_held` — 20270613000000
-- `sales_whatsapp_hidden` — 20271039000000
+- `sales_whatsapp_hidden` — 20271040000000
 - `sample_dispatches` — 20260622_creat
 - `scoreboard_awards` — 20270627000000
 - `scoreboard_daily` — 20270625000000
@@ -581,7 +581,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271036000000_hiring_openings.sql`
 - `20271037000000_hiring_interviews.sql`
 - `20271038000000_hiring_offers.sql`
-- `20271039000000_sales_whatsapp_safety.sql`
+- `20271040000000_sales_whatsapp_safety.sql`
 
 ## All SQL function names
 

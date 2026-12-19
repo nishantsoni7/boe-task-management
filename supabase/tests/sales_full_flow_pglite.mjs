@@ -1176,8 +1176,8 @@ await step('Browser users cannot fire the alert job', () =>
     must(!(await held(OLD)), 'kept after 30 days')
   })
 
-  // ── No WhatsApp lead is missed (20271039000000), applied here so every check above reads as before ──
-  await db.exec(mig('20271039000000_sales_whatsapp_safety.sql'))
+  // ── No WhatsApp lead is missed (20271040000000), applied here so every check above reads as before ──
+  await db.exec(mig('20271040000000_sales_whatsapp_safety.sql'))
   const svc = async (sql, params = []) => {
     await db.exec('reset role; set role service_role;')
     try { return Object.values((await db.query(sql, params)).rows[0])[0] } finally { await db.exec('reset role;') }

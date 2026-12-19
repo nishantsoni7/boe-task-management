@@ -54,7 +54,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slot: st
     return NextResponse.json({ error: 'Alerts could not be sent.' }, { status: 500 })
   }
 
-  // The WhatsApp alarms (20271039000000): chats stopped arriving, one could not be saved, the judge is failing.
+  // The WhatsApp alarms (20271040000000): chats stopped arriving, one could not be saved, the judge is failing.
   const watch = await svc.rpc('sales_whatsapp_watch', { p_slot: slot })
   if (watch.error) console.error('[sales/alerts] WhatsApp watch failed:', watch.error.message)
 

@@ -1,4 +1,4 @@
--- 20271039000000_sales_whatsapp_safety.sql
+-- 20271040000000_sales_whatsapp_safety.sql
 --
 -- Sales: no WhatsApp lead may be missed (owner, 2026-12-19, before the company number is connected: "none of the leads
 -- should be missed in any case"). Four gaps were found by reading the capture (20270609000000, 20270613000000) against

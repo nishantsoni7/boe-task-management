@@ -114,7 +114,7 @@ describe('the chats in a delivery', () => {
   })
 })
 
-describe('nothing in a delivery is forgotten (20271039000000)', () => {
+describe('nothing in a delivery is forgotten (20271040000000)', () => {
   test('a message WhatsApp could not pass on is kept, under a key of its own, with words that say so', () => {
     const { rows, hidden, unread } = readDelivery(delivery([
       { from: '919811100050', id: 'wamid.N1', type: 'unsupported', errors: [{ code: 131060 }] },
@@ -225,7 +225,7 @@ describe('the route', () => {
   })
 })
 
-describe('the route keeps every delivery (20271039000000)', () => {
+describe('the route keeps every delivery (20271040000000)', () => {
   const route = readFileSync(join(process.cwd(), 'src/app/api/sales/capture/whatsapp/route.ts'), 'utf8').replace(/\r\n/g, '\n')
   const post = route.slice(route.indexOf('export async function POST'))
 
@@ -249,8 +249,8 @@ describe('the route keeps every delivery (20271039000000)', () => {
   })
 })
 
-describe('the safety migration (20271039000000)', () => {
-  const sql = readFileSync(join(process.cwd(), 'supabase/migrations/20271039000000_sales_whatsapp_safety.sql'), 'utf8').replace(/\r\n/g, '\n')
+describe('the safety migration (20271040000000)', () => {
+  const sql = readFileSync(join(process.cwd(), 'supabase/migrations/20271040000000_sales_whatsapp_safety.sql'), 'utf8').replace(/\r\n/g, '\n')
 
   test('the kept deliveries are closed to browsers, and each door is for the service role only', () => {
     for (const table of ['sales_whatsapp_deliveries', 'sales_whatsapp_hidden']) {

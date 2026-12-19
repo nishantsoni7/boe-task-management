@@ -13,7 +13,7 @@
 // the new account" step is done by hand (dossier 28). Admin-only through
 // control-center/layout.tsx; nothing on it is secret (app ID and config ID are public).
 //
-// The line at the top says whether chats are arriving (sales_whatsapp_status, 20271039000000: times and counts only,
+// The line at the top says whether chats are arriving (sales_whatsapp_status, 20271040000000: times and counts only,
 // Admin only in the database). sales_whatsapp_watch sends the alarm; this is where it points.
 
 import Script from 'next/script'

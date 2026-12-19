@@ -36,7 +36,7 @@ export type ChatToJudge = {
 
 export const FALLBACK: Verdict = { kind: 'unclear', category: null, reason: 'Could not be checked automatically', via: 'fallback' }
 // Nothing to judge: the chat is held under this reason until a readable message comes, and becomes a Check lead if none
-// does within 10 minutes (sales_whatsapp_promote_unread, 20271039000000, matches this reason word for word).
+// does within 10 minutes (sales_whatsapp_promote_unread, 20271040000000, matches this reason word for word).
 export const UNREADABLE: Verdict = { kind: 'other', category: 'other', reason: 'WhatsApp could not pass the message on', via: 'fallback' }
 export const FROM_AD: Verdict = { kind: 'lead', category: null, reason: 'Opened the chat from an ad', via: 'ad' }
 
