@@ -532,3 +532,13 @@ The room, the camera, the light and the styling are the Resort words with only t
 - **Not changed.** Pictures already made, locks, rooms, "Change this", the PDF, the brief size limit (`MAX_THEME` 5,000).
 - **Open.** Fern's brief (written before this) has no FABRIC line: its bench is taupe and its study chair cream until a line is added and they are made again. Arabica, Loom, Veranda, Breeze, Atelier and Cabana still have no brief.
 - **Tests.** `hotelCatalog.test.ts`: "one fabric for the whole range: the brief names it and every seat is pictured in it".
+
+## 25. Hotel Catalog: the bedside shown alone copies the locked bed picture (branch `feat/hotel-catalog-bedside-copies-bed`, 2026-12-19, no database change)
+
+- **Why.** Owner, 19 Dec 2026: on Fern the bedside pictured alone differed from the one beside the bed, and "first we have to lock bed and bedside". Fern's bed was locked on 15 Dec with plain cube bedsides, before it had a brief. Its brief (18 Dec) describes a table on turned legs. The separate bedside was told both "copy IMAGE 1 part for part" and, through `THEMED_DESIGN`, "design from the COLLECTION THEME"; the theme won.
+- **The rule.** The locked bed picture is where the bedside tables are designed (from the brief's bedside line, `bedPrompt` in `catalog.ts`, unchanged). The bedside shown alone only copies them: with a brief, `piecePrompt` in `pieces.ts` gives the `bedside` piece `BEDSIDE_COPY` as its DESIGN, with no look, no brief line and no theme. Its tuned THE PIECE words are unchanged.
+- **Not changed.** Every other piece, the twin beds (they already copy the bedside of IMAGE 1), the wall-hung bedside of the Business edition, the bed picture, rooms, "Change this", locks.
+- **The page.** On the bedside tab the note under "Make the bedside table" says it is copied from the locked king bed picture.
+- **To give a locked bed new bedsides.** Unlock the bed, use "Change this" on the bed picture to replace only the two bedside tables, look, lock, then make the bedside and the twin beds again. Done by hand on Fern on 19 Dec 2026 (bed version 4 locked; bedside and twin beds made again and matching).
+- **Open.** Arabica, Loom, Veranda, Breeze, Atelier and Cabana have beds locked with plain bedsides and no brief. Their order is: brief, change the bed's bedsides and lock, then the pieces.
+- **Tests.** `hotelCatalog.test.ts`: "the bedside table shown alone copies the locked bed picture and takes no design words from the brief".
