@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronLeft, ChevronRight, ImagePlus, Pencil, Search, Upload, X } from 'lucide-react'
@@ -49,6 +49,7 @@ export default function FabricCatalogScreen() {
   const at = viewId ? shown.findIndex(x => x.id === viewId) : -1
   const prevId = at > 0 ? shown[at - 1].id : null
   const nextId = at >= 0 && at < shown.length - 1 ? shown[at + 1].id : null
+  const touch = useRef<{ x: number; y: number } | null>(null)
   useEffect(() => {
     if (!viewId) return
     const onKey = (e: KeyboardEvent) => {
@@ -189,7 +190,16 @@ export default function FabricCatalogScreen() {
         return (
           <Sheet wide title={`${cat.name} · ${sh.code}`} subtitle={[sh.colour, shown.length > 1 && at >= 0 ? `${at + 1} of ${shown.length}` : ''].filter(Boolean).join(' · ') || undefined} onClose={() => setOpen(null)}
             footer={manage ? <button type="button" className={s.btn} onClick={() => setOpen({ shade: sh.id })}><Pencil size={16} /> Edit</button> : undefined}>
-            <div className={f.viewWrap}>
+            <div className={f.viewWrap}
+              onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
+              onTouchEnd={e => {
+                const t = touch.current; touch.current = null
+                if (!t) return
+                const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y
+                // same rule as the Inventory Lightbox: a clear sideways move, not a scroll
+                const to = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 ? (dx < 0 ? nextId : prevId) : null
+                if (to) setOpen({ view: to })
+              }}>
               <a className={f.viewPhoto} href={url} target="_blank" rel="noreferrer" aria-label={`Open the ${sh.code} photo full size`}>
                 {/* key: never show the last shade's photo beside this shade's details */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
