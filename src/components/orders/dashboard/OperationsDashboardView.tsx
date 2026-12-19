@@ -19,6 +19,7 @@ import { formatInstantIst, type DashboardSummary } from '@/lib/orders/orderDashb
 import {
   BULK_NOTE_PLACEHOLDER,
   CHANGES_UNAVAILABLE_NOTE,
+  unansweredVersionsNote,
   DECISION_LABEL,
   DECISION_SYMBOL,
   NOTE_PLACEHOLDER,
@@ -117,6 +118,9 @@ export function PendingChangeCard({ item, isNew, supabase, onAnswered, readOnlyR
         </span>
       </header>
       {item.revisionReason ? <p className="ops-change-reason">“{item.revisionReason}”</p> : null}
+      {unansweredVersionsNote(item.unansweredVersions) ? (
+        <p className="ops-change-unavailable" role="note">{unansweredVersionsNote(item.unansweredVersions)}</p>
+      ) : null}
 
       {!item.available || item.lines.length === 0 ? (
         <p className="ops-change-unavailable">

@@ -3892,6 +3892,7 @@ export default function OrderDetailPage() {
             onNotice={setPiNotice}
             onChanged={() => { void loadOrder() }}
             refreshKey={piVersions.map(v => `${v.id}:${v.status}`).join(',')}
+            handoffs={handoffs}
           />
         )}
 
@@ -4281,6 +4282,7 @@ export default function OrderDetailPage() {
           orderId={order.id}
           submissionId={order.source_order_submission_id}
           isAdmin={mayDecideRevision}
+          liveHandoff={liveHandoff}
           onClose={() => setRevisionDialog(null)}
           onDecided={message => { setRevisionDialog(null); setPiNotice(message); void loadOrder() }}
         />
