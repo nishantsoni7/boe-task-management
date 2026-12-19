@@ -530,6 +530,7 @@ const WORK_ICON: Record<WorkItemKey, typeof Banknote> = {
   incentive_details_needed: Coins,
   incentive_help_asked: HandHelping,
   incentive_approvals_waiting: CheckCheck,
+  hiring_interviews: CalendarCheck,
 }
 
 function WorkCards({ item, cards, unread, moreHref, moreLabel, failed, failedLabel }: {

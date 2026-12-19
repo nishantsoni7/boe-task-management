@@ -19,6 +19,7 @@ import {
   DESIGNATION_LEVELS, DESIGNATION_LEVEL_LABELS,
   designationLevelLabel, employeeSubtitle,
 } from '@/lib/users/designationLevels'
+import { takeStaffPrefill } from '@/lib/hiring/makeStaff'
 
 // ── Control Center › People › Employees ──────────────────────────────────────
 //
@@ -408,9 +409,11 @@ function AddMemberDialog({
   onClose: () => void
   onCreated: () => void
 }) {
-  const [fullName, setFullName] = useState('')
-  const [email,    setEmail]    = useState('')
-  const [phone,    setPhone]    = useState('')
+  // Hiring's "Make staff" (piece 4b) hands over a new joiner's name, phone and email; taken once, then gone.
+  const [prefill]  = useState(takeStaffPrefill)
+  const [fullName, setFullName] = useState(prefill?.full_name ?? '')
+  const [email,    setEmail]    = useState(prefill?.email ?? '')
+  const [phone,    setPhone]    = useState(prefill?.phone ?? '')
   const [password, setPassword] = useState('')
   const [team,     setTeam]     = useState(departments[0]?.key ?? '')
   const [position, setPosition] = useState('')

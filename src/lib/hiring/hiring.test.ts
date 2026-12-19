@@ -1,4 +1,4 @@
-// Hiring pieces 1 to 4a: the pure parts — reading a job portal's sheet, a name from a resume's file name, the file rule,
+// Hiring pieces 1 to 4b: the pure parts — reading a job portal's sheet, a name from a resume's file name, the file rule,
 // and the form checks — plus the pins that keep the browser's lists in step with the migration.
 // Run: npm run test:file -- src/lib/hiring/hiring.test.ts
 // The database itself is proven by supabase/tests/hiring_resume_bank_pglite.mjs.
@@ -10,7 +10,8 @@ import { join } from 'node:path'
 import { mapHeader, readMonthlySalary, readSheet, readYears } from './importSheet'
 import { HIRING_FILE_MAX_BYTES, hiringFileType, nameFromFileName, refuseFile } from './files'
 import { EMPTY_CANDIDATE, stageProblem, validateCandidate } from './form'
-import { DECISIONS, INTERVIEW_STATUSES, NOT_SUITABLE_REASONS, OPENING_STATUSES, PLACES, RELOCATE, ROUNDS, SALARY_FITS, SOURCES, STAGES, fromIstInput, openingName, toIstInput } from './constants'
+import { hiringInterviewCards, type MyRoundRow } from '../modules/forYouWork'
+import { DECISIONS, INTERVIEW_STATUSES, NOT_SUITABLE_REASONS, OFFER_STATUSES, OPENING_STATUSES, PLACES, RELOCATE, ROUNDS, SALARY_FITS, SOURCES, STAGES, fromIstInput, openingName, toIstInput } from './constants'
 
 const MIGRATION = readFileSync(join(process.cwd(), 'supabase/migrations/20271034000000_hiring_resume_bank.sql'), 'utf8')
 
@@ -154,6 +155,29 @@ describe('interviews (piece 4a)', () => {
     assert.equal(fromIstInput('2027-01-05T11:00'), '2027-01-05T11:00:00+05:30')
     assert.equal(toIstInput('2027-01-05T05:30:00Z'), '2027-01-05T11:00')
     assert.equal(fromIstInput(''), '')
+  })
+})
+
+describe('offers and the For you card (piece 4b)', () => {
+  test('the offer statuses are the table CHECK list', () => {
+    const SQL = readFileSync(join(process.cwd(), 'supabase/migrations/20271038000000_hiring_offers.sql'), 'utf8')
+    const listed = [...(/offer_status in \(([^)]+)\)\)/.exec(SQL)?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort()
+    assert.deepEqual(OFFER_STATUSES.map(o => o.value).sort(), listed)
+  })
+
+  test('interview cards: rounds in the next two days (urgent within the hour), then cards owed; cancelled and no-shows never', () => {
+    const now = Date.parse('2027-01-05T05:00:00Z')
+    const at = (h: number) => new Date(now + h * 3_600_000).toISOString()
+    const row = (id: string, h: number, status: string, submitted = false): MyRoundRow =>
+      ({ id, round: 'trade_test', scheduled_at: at(h), status, candidate_name: id, submitted })
+    const cards = hiringInterviewCards([
+      row('far', 72, 'booked'), row('soon', 0.5, 'booked'), row('tomorrow', 20, 'booked'), row('owed', -30, 'done'),
+      row('filled', -3, 'done', true), row('gone', 2, 'cancelled'), row('absent', -5, 'no_show'), row('late', -2, 'booked'),
+    ], now)
+    assert.deepEqual(cards.map(c => [c.label, c.urgent]), [
+      ['Interview: soon', true], ['Interview: tomorrow', false], ['Scorecard: owed', true], ['Scorecard: late', false],
+    ])
+    assert.equal(cards[0].href, '/my-interviews/soon')
   })
 })
 

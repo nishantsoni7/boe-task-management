@@ -4,7 +4,9 @@ Written 2026-12-18 from the build of piece 1, branch `feat/hiring-resume-bank`. 
 
 **Piece 2, stages and sorting** (branch `feat/hiring-stages`, migration `20271035000000_hiring_stages.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 19:01 IST: recorded in the ledger, 5 stage columns, `set_hiring_stage` callable by signed-in users only, the `stage` event kind, the new list function): see §3a. The owner chose it on 18 Dec 2026 ("start piece 2", answer "Stages and sorting"). Numbering note: the plan doc calls stages piece 3 and intake piece 2; the owner chose stages to come next, so the doc's piece 2 (apply page and intake) is still open.
 
-**Piece 4a, interviews** (branch `feat/hiring-interviews`, migration `20271037000000_hiring_interviews.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 20:25 IST: in the ledger, four tables with RLS and no browser read, functions for signed-in users only, the widened resume read rule): see §3c. The owner said "start piece 4" on 18 Dec 2026 and chose two parts (4a interviews, scorecards and private remarks; 4b offer, joining, Make staff and alerts) and that interviewers see only their own candidates.
+**Piece 4b, offer, Make staff, For you** (branch `feat/hiring-offers`, migration `20271038000000_hiring_offers.sql`, **NOT APPLIED yet**): see §3d. The owner said "start piece 4b" on 19 Dec 2026 and chose the For you card ONLY for reminders: phone alerts were never switched on (no push secrets in Vault, 0 of 14 staff subscribed), so no Hiring alert category was built.
+
+**Piece 4a, interviews** (LIVE #1307; branch `feat/hiring-interviews`, migration `20271037000000_hiring_interviews.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 20:25 IST: in the ledger, four tables with RLS and no browser read, functions for signed-in users only, the widened resume read rule): see §3c. The owner said "start piece 4" on 18 Dec 2026 and chose two parts (4a interviews, scorecards and private remarks; 4b offer, joining, Make staff and alerts) and that interviewers see only their own candidates.
 
 **Piece 3, openings** (LIVE, #1305; branch `feat/hiring-openings`, migration `20271036000000_hiring_openings.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 19:26 IST: in the ledger, both tables, the two new columns, the functions for signed-in users only, no direct writes, the new list): see §3b. The owner said "start piece 3" on 18 Dec 2026; this is the rest of the plan doc's piece 3 (vacancies), whose stages shipped as piece 2.
 
@@ -69,6 +71,14 @@ The plan for all six pieces is the owner's private doc "BOE One Hiring: resume b
 - Not in 4a: a For you item and the one-hour alert (interviewers get the copied link for now), offer and joining, Make staff.
 - Verified: PGlite 55 checks, live rehearsal in BEGIN…ROLLBACK (zero residue), `tsc`, `eslint`, 16 Hiring unit tests, 1438 related tests. Not seen on screen.
 
+## 3d. Offer, Make staff, For you (`20271038000000`, piece 4b)
+
+- `hiring_candidates` gains `offer_salary` (rupees a month), `offer_joining_date`, `offer_status` (`offered|accepted|declined`), `offer_reason` (declined only, CHECK pair), `offer_changed_at`. `save_hiring_offer(candidate, p)` needs `edit`; making an offer moves New/Screening/Shortlisted/Interview to Offer; accepting or declining moves nobody. History `offer` names fields and status, never the salary. The edit form (`save_hiring_candidate`) keeps the offer.
+- Candidate page **Offer** section (`CandidateOffer.tsx`). **Make staff** (admin only, once accepted or Joined) hands name, phone and email to Control Center's Add member dialog through sessionStorage (`src/lib/hiring/makeStaff.ts`, never the URL) and opens `/admin/control-center/people?new=1`; `MembersWorkspace`'s `AddMemberDialog` takes it once. The team, password and joining date are not filled (the dialog has no joining-date field).
+- **For you** item `hiring_interviews` (everyone, Optional): `hiringInterviewCards` in `forYouWork.ts` from `my_hiring_interviews` — booked rounds in the next 48 h (urgent within the hour), then cards owed after a round (urgent after 24 h). Read in `useForYouWork` with the clock taken when the answer arrives (minute poll).
+- Not built: interview alerts or phone pushes (see above), a link from the candidate to the new staff record.
+- Verified: PGlite 60 checks, live rehearsal in BEGIN…ROLLBACK (zero residue), `tsc`, `eslint`, 18 Hiring unit tests, 1814 tests that read the changed files. Not seen on screen.
+
 ## 4. Doors (all SECURITY DEFINER, `auth.uid()`, anon refused)
 
 | Function | Needs | What |
@@ -94,6 +104,7 @@ The plan for all six pieces is the owner's private doc "BOE One Hiring: resume b
 | `get_hiring_interview(id)` | view, or panel member | piece 4a: one round, candidate, files, visible cards |
 | `hiring_candidate_interviews(candidate)` | view | piece 4a: every round plus the caller's own remark |
 | `hiring_overdue_scorecards()` | view | piece 4a: cards missing 24 h after a round |
+| `save_hiring_offer(candidate, p)` | edit | piece 4b: salary, joining date, offered / accepted / declined; `{status: saved|unchanged}` |
 
 Errors start `HIRING_FORBIDDEN`, `HIRING_NOT_FOUND`, `HIRING_DUPLICATE_PHONE`, `HIRING_INVALID: <words>`; `src/lib/hiring/api.ts` turns them into sentences.
 
@@ -119,7 +130,8 @@ Errors start `HIRING_FORBIDDEN`, `HIRING_NOT_FOUND`, `HIRING_DUPLICATE_PHONE`, `
 7. The stage and reason lists live in the table CHECKs and in `constants.ts` (`STAGES`, `NOT_SUITABLE_REASONS`); `hiring.test.ts` pins them equal.
 8. `/my-interviews` must stay outside `/hiring`: under `/hiring` the ModuleGuard would turn away the interviewers it exists for. Its safety is entirely in the database functions.
 9. Postgres reads words like `tomorrow` as a real time, so a booking-time test needs truly invalid text.
+10. Phone alerts are not configured on the live database (no `push_dispatch_url` / `push_dispatch_secret` in Vault on 19 Dec 2026). Any Hiring alert would reach inboxes only; a new alert type also needs its own inbox category (see the Incentives one, #1083).
 
 ## 7. Next pieces (plan, not built)
 
-Stages (piece 2, §3a; the delete after 24 months is not), openings (piece 3, §3b) and interviews with scorecards and private remarks (piece 4a, §3c) are built. Still to come: 4b offer and joining, Make staff, a For you item and the one-hour alert, 5 AI reading of resumes (Claude API credits, roughly Rs 1–2 a resume), 6 an apply page and ad feeds (Meta lead forms, a Gmail label).
+Stages (piece 2, §3a; the delete after 24 months is not), openings (piece 3, §3b) interviews with scorecards and private remarks (piece 4a, §3c) and the offer, Make staff and the interviewers' For you card (piece 4b, §3d) are built. Still to come: interview alerts once phone alerts are switched on, 5 AI reading of resumes (Claude API credits, roughly Rs 1–2 a resume), 6 an apply page and ad feeds (Meta lead forms, a Gmail label).
