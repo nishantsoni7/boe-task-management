@@ -100,7 +100,7 @@ Tables touched by the platform: `users` (never created by a migration - see belo
   runs `scripts/vercel-ignore-build.sh`, which (a) builds **no preview unless asked** (owner, 3 Dec 2026: he rarely
   opens one; two of three builds were previews and most pull requests merged about 7 minutes after their last one)
   and (b) on `main` skips the build when nothing outside `docs/` and `*.md` changed since the last successful
-  deployment (any doubt builds). To get a preview, push a commit whose message contains `[preview]`
+  deployment (any doubt builds), and (c) always builds a **Redeploy** of the live commit (`VERCEL_GIT_PREVIOUS_SHA` = `VERCEL_GIT_COMMIT_SHA`), because (b) used to skip it and a new Vercel environment variable then never took effect (19 Dec 2026, `ERP_STOCK_FEED_KEY`). To get a preview, push a commit whose message contains `[preview]`
   (`git commit --allow-empty -m "[preview] try it"`); so never write that word in square brackets in an ordinary
   commit message (the commit that added this rule did, and was built). A skipped build still reports the required `Vercel` status as
   success ("Canceled by Ignored Build Step"). Two things follow: a docs-only merge makes **no new production
