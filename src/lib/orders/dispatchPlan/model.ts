@@ -34,6 +34,8 @@ export type MonthPlan = {
   from: Record<string, string>
   /** Changes since it was last shared, newest first. */
   log: LogEntry[]
+  /** Order → expected dispatch date ("2027-01-08"), set by the planner. Viewers see it at once; it is not a change to share. */
+  dates?: Record<string, string>
   /** Set when the month was closed (piece 2): what was planned and packed, and what went on. */
   closed?: MonthClosed | null
 }
@@ -80,7 +82,7 @@ export const monthShort = (key: string) => monthName(key).slice(0, 3)
 export const windowOf = (s: PlanState) => [s.open, addMonths(s.open, 1), addMonths(s.open, 2)]
 
 export function emptyMonth(s: Pick<PlanState, 'defaults'>): MonthPlan {
-  return { target: s.defaults.target, buffer: s.defaults.buffer, sharedAt: null, sharedBy: null, shared: null, pr: [], bu: [], alloc: {}, from: {}, log: [] }
+  return { target: s.defaults.target, buffer: s.defaults.buffer, sharedAt: null, sharedBy: null, shared: null, pr: [], bu: [], alloc: {}, from: {}, log: [], dates: {} }
 }
 
 export function newState(openMonth: string, openedAt: string | null): PlanState {
@@ -114,7 +116,7 @@ export function draftOf(s: PlanState): PlanState {
     took: { ...s.took },
     added: { ...s.added },
     months: Object.fromEntries(Object.entries(s.months).map(([k, m]) => [k, {
-      ...m, pr: [...m.pr], bu: [...m.bu], from: { ...m.from }, log: [...m.log],
+      ...m, pr: [...m.pr], bu: [...m.bu], from: { ...m.from }, log: [...m.log], dates: { ...m.dates },
       alloc: Object.fromEntries(Object.entries(m.alloc).map(([id, a]) => [id, { p: { ...a.p }, b: { ...a.b } }])),
     }])),
   }
@@ -313,6 +315,7 @@ export function sync(s: PlanState, cat: Catalogue, ms: string[]) {
         if (t <= 0 && at >= 0) P[key].splice(at, 1)
       }
       if (!v[i]) delete P.from[id]
+      if (!v[i] && !w[i] && P.dates) delete P.dates[id]
     })
   }
 }
@@ -469,6 +472,34 @@ export function readinessOf(s: PlanState, ms: string[], o: Order, i: number, w: 
     r.items++
     if (l.notAligned) r.notAligned++
     else if (l.ready) { r.ready++; r.readyValue += (n - (w === 'p' && i === 0 ? Math.min(n, x.k) : 0)) * l.rate }
+  }
+  return r
+}
+
+/** readinessOf in words, for the page and the Excel file. */
+export function readinessWords(r: ReturnType<typeof readinessOf>, added: boolean): { t: string; tone: 'ready' | 'notAligned' | 'plain' } {
+  if (added) return { t: 'packing not known', tone: 'plain' }
+  if (!r.items) return { t: '', tone: 'plain' }
+  if (r.ready === r.items) return { t: `all ${r.items} ready`, tone: 'ready' }
+  if (r.notAligned) return { t: `${r.notAligned} not aligned`, tone: 'notAligned' }
+  return { t: `${r.ready} of ${r.items} ready`, tone: 'plain' }
+}
+
+/**
+ * Whole or part of an order in month i's list (w 'p') or buffer ('b'): items and value
+ * planned there against what is left of the order. Pieces packed this month belong to
+ * the open month, so only month 0's list counts them in what is left.
+ */
+export function scopeOf(s: PlanState, ms: string[], o: Order, i: number, w: 'p' | 'b') {
+  const r = { whole: true, items: 0, of: 0, value: 0, total: 0 }
+  for (const l of o.lines) {
+    const left = w === 'p' && i === 0 ? l.t : l.t - l.k
+    if (left <= 0) continue
+    const x = piecesOf(s, ms, o.no, l), n = w === 'p' ? x.p[i] : x.b[i]
+    r.of++
+    r.total += left * l.rate
+    if (n) { r.items++; r.value += n * l.rate }
+    if (n < left) r.whole = false
   }
   return r
 }

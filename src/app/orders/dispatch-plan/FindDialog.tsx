@@ -67,7 +67,7 @@ export function FindDialog({ search, has, onAdd, onClose }: { search: Search; ha
 
   const now = res && res.q === t ? res : null
   return (<>
-    <h3>Find an order not on the sheet</h3>
+    <h3>Add an order from Orders</h3>
     <span className={`${s.s13} ${s.mut}`}>
       Search Confirmed Orders and Old Orders ClickUp by order number or client. An order you add goes to Waiting, marked “not on the sheet”, with the pieces not yet dispatched.
     </span>

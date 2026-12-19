@@ -11,17 +11,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { FileSpreadsheet, MoreHorizontal, Plus, Upload, X } from 'lucide-react'
+import { Download, FileSpreadsheet, MoreHorizontal, Plus, Upload, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
-import { istToday } from '@/lib/istDate'
+import { istDateOf, istToday } from '@/lib/istDate'
 import { addSheet, findOrders, readPlan, readSales, readSheetFile, savePlan, type PlanRead } from '@/lib/orders/dispatchPlan/api'
 import type { SheetRead } from '@/lib/orders/dispatchPlan/sheet'
 import { workState } from '@/lib/orders/dispatchPlan/sheet'
 import {
   absorb, addedLinesOf, buildCatalogue, CLOSE_REASONS, closeMonth, decideList, describe, draftOf, leftOf, logChanges, money, monthEnded, monthName,
-  monthShort, monthTotals, move, normalise, piecesOf, readinessOf, removeAdded, reorder, setPieces, sharedView, shareMonth, sheetPreview, suggest, sumsOf, sync,
+  monthShort, monthTotals, move, normalise, piecesOf, readinessOf, readinessWords, removeAdded, reorder, scopeOf, setPieces, sharedView, shareMonth, sheetPreview, suggest, sumsOf, sync,
   trackOf, windowOf, type Catalogue, type CloseReason, type Lane, type PlanState, type Sales, type TrackRow,
 } from '@/lib/orders/dispatchPlan/model'
 import { FairView } from './FairView'
@@ -49,11 +49,13 @@ const when = (iso: string | null | undefined) => iso
   : ''
 const many = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 const dayOf = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return `${d} ${monthShort(`2000-${String(m).padStart(2, '0')}`)}` }
+const weekdayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'UTC' })
 const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
 const rupees = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`
 // One steady colour per salesperson, for the small initials beside the name.
 const TONES = ['#335A86', '#7A4E8C', '#276247', '#B9472E', '#8A6A12', '#2F7C86', '#5B6470', '#9E3B25']
 const toneOf = (name: string) => TONES[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TONES.length]
+const READY_COLOUR = { ready: '#276247', notAligned: '#805B0D', plain: '#686D6C' } as const
 const WORK_COLOUR = { ready: '#276247', making: '#686D6C', not_aligned: '#805B0D', none: '#686D6C' } as const
 type Tag = { t: string; c: 'r' | 'a' | 'b' | 'g' }
 const TAG_CLASS = { r: s.tagR, a: s.tagA, b: s.tagB, g: s.tagG }
@@ -86,6 +88,7 @@ export default function DispatchPlanPage() {
   const [drag, setDrag] = useState('')
   const [over, setOver] = useState('')
   const [sheetOld, setSheetOld] = useState(false)
+  const [excelBusy, setExcelBusy] = useState(false)
 
   const version = useRef(0)
   const gen = useRef(0)
@@ -176,6 +179,13 @@ export default function DispatchPlanPage() {
 
   const go = (id: string, src: Lane, dst: Lane, codes?: string[]) =>
     act(d => { move(d, cat, ms, id, src, dst, codes); return describe(d, ms, id, dst) }, id)
+  // The expected dispatch date of an order in the month shown; not a change to share (Operations sees it at once).
+  const setDate = (id: string, v: string) => act(d => {
+    const m = d.months[ms[cm]], dates = { ...m.dates }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) dates[id] = v; else delete dates[id]
+    m.dates = dates
+    return dates[id] ? `${id}: dispatch by ${dayOf(v)}` : `${id}: dispatch date cleared`
+  }, id)
   const removeItem = (id: string) => ({ t: 'Remove from plan', go: () => act(d => { removeAdded(d, id); return `${id} removed from the plan` }) })
 
   const share = (i: 0 | 1) => {
@@ -320,22 +330,18 @@ export default function DispatchPlanPage() {
     if (!o) return null
     const lane = `${cm}${w}` as Lane, c = sumsOf(view, ms, o, cm), v = w === 'p' ? c.p : c.b
     const L = o.lines.filter(l => piecesOf(view, ms, id, l)[w][cm] > 0)
-    const M = o.lines.filter(l => l.t > 0).length
-    const whole = o.lines.every(l => l.t === 0 || piecesOf(view, ms, id, l)[w][cm] >= l.t)
+    const sc = scopeOf(view, ms, o, cm, w)
     const pr = view.promises[id], from = w === 'p' ? P.from[id] : undefined
-    const tags: Tag[] = []
-    if (o.urgent) tags.push({ t: 'Urgent', c: 'r' })
-    if (from) tags.push({ t: `from ${from}`, c: 'a' })
-    if (pr && L.some(l => pr.codes.includes(l.code))) tags.push({ t: `due ${dayOf(pr.by)}`, c: 'b' })
-    if (w === 'p' && cm === 1 && sumsOf(view, ms, o, 0).b > 0) tags.push({ t: `also in ${monthShort(ms[0])} buffer`, c: 'b' })
-    if (!whole && !from) tags.push({ t: L.length < M ? `${L.length} of ${many(M, 'item')}` : 'some pieces', c: 'g' })
-    if (o.added) tags.push({ t: 'not on the sheet', c: 'a' })
+    // Small coloured words after the salesperson; urgency is the red box on the number.
+    const notes: { t: string; c: string }[] = []
+    if (from) notes.push({ t: `from ${from}`, c: '#805B0D' })
+    if (pr && L.some(l => pr.codes.includes(l.code))) notes.push({ t: `promised by ${dayOf(pr.by)}`, c: '#335A86' })
+    if (w === 'p' && cm === 1 && sumsOf(view, ms, o, 0).b > 0) notes.push({ t: `also in ${monthShort(ms[0])} buffer`, c: '#335A86' })
+    if (o.added) notes.push({ t: 'not on the sheet', c: '#805B0D' })
     const rd = readinessOf(view, ms, o, cm, w), making = rd.items - rd.ready - rd.notAligned
-    const say = o.added ? { t: 'packing not known', c: '#686D6C' }
-      : !rd.items ? { t: '', c: '' }
-      : rd.ready === rd.items ? { t: `all ${rd.items} ready`, c: '#276247' }
-      : rd.notAligned ? { t: `${rd.notAligned} not aligned`, c: '#805B0D' }
-      : { t: `${rd.ready} of ${rd.items} ready`, c: '#686D6C' }
+    const words = readinessWords(rd, !!o.added)
+    const say = { t: words.t, c: READY_COLOUR[words.tone] }
+    const date = P.dates?.[id] ?? ''
     const left = v - (w === 'p' ? c.done : 0)
     const nx = (cm === 0 ? 1 : 0) as 0 | 1
     const key = w === 'p' ? 'pr' : 'bu'
@@ -374,13 +380,27 @@ export default function DispatchPlanPage() {
           <span className={s.rk} title={canPlan ? 'Drag to move' : undefined} onPointerDown={e => { e.stopPropagation(); startDrag(id, lane, undefined, e, true) }}>
             {w === 'p' ? view.months[mk].pr.indexOf(id) + 1 : '–'}
           </span>
-          <span className={s.id}>{id}</span>
+          <OrderNo id={id} urgent={o.urgent} />
           <div className={s.tx}>
             <button type="button" className={s.open} aria-expanded={isOpen} onClick={() => { if (!moved.current) setOpenRow(isOpen ? null : lane + id) }}>{o.client || id}</button>
             <div className={s.cs}>
-              {o.agent && <><span className={s.av} style={{ background: toneOf(o.agent) }} aria-hidden="true">{o.agent.slice(0, 2)}</span><span>{o.agent}</span></>}
-              {tags.map(g => <span key={g.t} className={`${s.tag} ${TAG_CLASS[g.c]}`}>{g.t}</span>)}
+              {o.agent && <><span className={s.av} style={{ background: toneOf(o.agent) }} aria-hidden="true" /><span>{o.agent}</span></>}
+              {notes.map(g => <span key={g.t} className={s.note} style={{ color: g.c }}>· {g.t}</span>)}
             </div>
+          </div>
+          <div className={s.dcell}>
+            {canPlan ? (
+              <label className={`${s.dpick} ${s.up} ${date ? '' : s.dnone}`} data-up title={date ? 'Change the expected dispatch date' : 'Set the expected dispatch date'}>
+                {date ? <><b>{dayOf(date)}</b><small>{weekdayOf(date)}</small></> : '+ Set date'}
+                <input type="date" value={date} aria-label={`Expected dispatch of ${id}`}
+                  onClick={e => { try { e.currentTarget.showPicker() } catch { /* the browser opens its own */ } }}
+                  onChange={e => setDate(id, e.target.value)} />
+              </label>
+            ) : date ? <span className={s.dpick}><b>{dayOf(date)}</b><small>{weekdayOf(date)}</small></span> : <span className={s.mut}>–</span>}
+          </div>
+          <div className={s.scope}>
+            <b style={{ color: sc.whole ? '#276247' : '#805B0D' }}>{sc.whole ? 'Full' : 'Partial'}</b>
+            <small>{sc.whole ? many(sc.of, 'item') : `${money(sc.value)} of ${money(sc.total)}`}</small>
           </div>
           <div className={s.rcell}>
             {rd.items > 0 && !o.added && (
@@ -451,16 +471,13 @@ export default function DispatchPlanPage() {
     const isAside = !!view.later[id]
     return (
       <div key={`w${id}`} className={`${s.c} ${drag === 'w' + id ? s.gone : ''}`} data-card onPointerDown={e => startDrag(id, 'w', codes, e)}>
-        <span className={s.id}>{id}</span>
+        <OrderNo id={id} urgent={o.urgent} />
         <div className={s.tx}>
-          <button type="button" className={s.open} onClick={() => { if (!moved.current) setDrawer(id) }}>
-            {o.urgent && <span className={`${s.tag} ${s.tagR}`} style={{ marginRight: 6 }}>Urgent</span>}{o.client || id}
-          </button>
+          <button type="button" className={s.open} onClick={() => { if (!moved.current) setDrawer(id) }}>{o.client || id}</button>
           <div className={`${s.sub} ${s.mut}`}><span>{o.agent}</span>{note && <span style={{ color: noteC }}>{note}</span>}</div>
         </div>
-        <span className={`${s.n} ${s.amt} ${s.s14}`}>{money(value)}</span>
-        <button type="button" className={`${s.plus} ${s.up}`} data-up onClick={() => go(id, 'w', `${cm}p` as Lane, codes)} aria-label={`Add ${id} to ${monthName(mk)}`}><Plus size={16} /></button>
-        <button type="button" className={`${s.ic} ${s.up}`} data-up aria-label={`More for ${id}`} onClick={e => openMenu(e, [
+        <span className={`${s.n} ${s.amt} ${s.cv}`}>{money(value)}</span>
+        <button type="button" className={`${s.ic} ${s.up} ${s.cmore}`} data-up aria-label={`More for ${id}`} onClick={e => openMenu(e, [
           { t: `Add to ${monthName(mk)} buffer`, go: () => go(id, 'w', `${cm}b` as Lane, codes) },
           { t: 'Note a promise', go: () => newPromise(id) },
           isAside
@@ -470,6 +487,7 @@ export default function DispatchPlanPage() {
         ])}>
           <MoreHorizontal size={16} />
         </button>
+        <button type="button" className={`${s.plus} ${s.up}`} data-up onClick={() => go(id, 'w', `${cm}p` as Lane, codes)} aria-label={`Add ${id} to ${monthName(mk)}`}><Plus size={16} /></button>
       </div>
     )
   }
@@ -533,6 +551,19 @@ export default function DispatchPlanPage() {
   const noSheet = !plan.sheet
   const notShared = !canPlan && !P.sharedAt
   const ended = monthEnded(doc, istToday())
+  const onMonth = !track && !fair && !noSheet && !notShared && !closing
+  const sheetAt = when(plan.sheet?.generatedAt ?? plan.sheet?.uploadedAt)
+  const downloadExcel = async () => {
+    setExcelBusy(true)
+    try {
+      const { downloadPlanExcel } = await import('@/lib/orders/dispatchPlan/excel')
+      await downloadPlanExcel({ s: view, cat, ms, i: cm, status: status?.t ?? 'Shared', sheet: plan.sheet ? `Packing sheet of ${sheetAt}` : 'No packing sheet', at: new Date() })
+    } catch {
+      setToast({ t: 'The Excel file could not be made. Try again.' })
+    } finally {
+      setExcelBusy(false)
+    }
+  }
 
   return frame(<>
     <div className={s.bar0}>
@@ -545,19 +576,27 @@ export default function DispatchPlanPage() {
         {canPlan && <button type="button" role="tab" aria-selected={fair} className={fair ? s.on : ''} onClick={() => { setFair(true); setTrack(false) }}>Fair share</button>}
         <button type="button" role="tab" aria-selected={track} className={track ? s.on : ''} onClick={() => { setTrack(true); setFair(false) }}>Track</button>
       </div>
+      {onMonth && status && <span className={`${s.tag} ${TAG_CLASS[status.c]} ${s.pill}`}>{status.t}</span>}
       <span className={s.grow} />
       {plan.sheet ? (
-        <div className={s.sheetChip}>
+        <button type="button" className={s.sheetBtn} onClick={() => setDlg({ kind: 'upload' })}
+          title={`Packing sheet of ${sheetAt}: ${many(plan.sheet.data.orders.length, 'order')}, ${money(sheetValue)} still to pack. Click to upload a newer one.`}
+          aria-label={`Packing sheet of ${sheetAt}${sheetOld ? ', more than a week old' : ''}. Upload a newer one`}>
           <span className={s.dot} style={{ background: sheetOld ? '#A12438' : '#276247' }} aria-hidden="true" />
-          <div className={s.tx}>
-            <b className={s.el}>Packing sheet of {when(plan.sheet.generatedAt ?? plan.sheet.uploadedAt)}</b>
-            <small style={sheetOld ? { color: '#A12438' } : undefined}>
-              {sheetOld ? 'More than a week old · ' : ''}{many(plan.sheet.data.orders.length, 'order')}, {money(sheetValue)} still to pack
-            </small>
-          </div>
-          <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setDlg({ kind: 'upload' })}><Upload size={14} /> Upload new sheet</button>
-        </div>
+          <b style={sheetOld ? { color: '#A12438' } : undefined}>Sheet {dayOf(istDateOf(plan.sheet.generatedAt ?? plan.sheet.uploadedAt))}</b>
+          <span className={s.wideOnly}>{sheetOld ? '· over a week old' : `· ${many(plan.sheet.data.orders.length, 'order')}`}</span>
+          <Upload size={14} aria-hidden="true" />
+        </button>
       ) : <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setDlg({ kind: 'upload' })}><Upload size={14} /> Upload sheet</button>}
+      {onMonth && <>
+        <span className={s.vr} aria-hidden="true" />
+        {canPlan && <button type="button" className={`${s.btn} ${s.sm}`} onClick={openSuggest}>Suggest orders</button>}
+        <button type="button" className={`${s.btn} ${s.sm}`} disabled={excelBusy} onClick={downloadExcel} aria-label={`Download ${monthName(mk)} as Excel`}>
+          <Download size={14} aria-hidden="true" />{excelBusy ? 'Preparing…' : 'Excel'}
+        </button>
+        {canPlan && <button type="button" className={`${s.btn} ${s.sm} ${s.pri}`} disabled={!canShare} onClick={onShare}>{shareLabel}</button>}
+        <button type="button" className={s.ic} aria-label={`More for ${monthName(mk)}`} onClick={monthMenu}><MoreHorizontal size={16} /></button>
+      </>}
     </div>
 
     {error && <div className={`${s.notice} ${s.bad}`}>{error}</div>}
@@ -585,50 +624,26 @@ export default function DispatchPlanPage() {
         onAdd={id => act(d => { move(d, cat, ms, id, 'w', `${cm}p` as Lane); return `${id} added to ${monthName(mk)}` }, id)} />
     ) : (<>
       {!notShared && (
-        <section className={s.band} aria-label={`${monthName(mk)} at a glance`}>
-          <div className={s.bandHead}>
-            <h2>{monthName(mk)} {mk.slice(0, 4)}</h2>
-            {status && <span className={`${s.tag} ${TAG_CLASS[status.c]} ${s.pill}`}>{status.t}</span>}
-            <span className={`${s.mut} ${s.s13}`}>{many(P.pr.length, 'order')}</span>
-            <span className={s.grow} />
-            {canPlan && <button type="button" className={`${s.btn} ${s.sm}`} onClick={openSuggest}>Suggest orders</button>}
-            {canPlan && <button type="button" className={`${s.btn} ${s.sm} ${s.pri}`} disabled={!canShare} onClick={onShare}>{shareLabel}</button>}
-            <button type="button" className={s.ic} aria-label={`More for ${monthName(mk)}`} onClick={monthMenu}><MoreHorizontal size={16} /></button>
-          </div>
-          <div className={s.figs}>
-            <div className={s.fig}>
-              <div className={`${s.fv}`}>{money(totals.planned)}</div>
-              <div className={s.fl}>planned of {canPlan
-                ? <button type="button" className={s.link} onClick={() => setDlg({ kind: 'target' })}>{money(P.target)}</button>
-                : money(P.target)} target</div>
-            </div>
-            <div className={s.fig}>
-              <div className={`${s.fv}`} style={{ color: isOver ? '#A12438' : '#276247' }}>{money(Math.abs(room))}</div>
-              <div className={s.fl}>{isOver ? 'over the target' : 'room left'}</div>
-            </div>
-            <div className={s.fig}>
-              <div className={`${s.fv}`} style={{ color: '#276247' }}>{money(ready.value)}</div>
-              <div className={s.fl}>ready to pack now</div>
-            </div>
-            <div className={s.fig}>
-              <div className={`${s.fv}`} style={{ color: ready.na ? '#805B0D' : undefined }}>{many(ready.na, 'item')}</div>
-              <div className={s.fl}>wood or metal not aligned</div>
-            </div>
-          </div>
-          <div className={s.track} role="img" aria-label={`${money(totals.planned)} planned of ${money(P.target)}; ${money(ready.done + ready.value)} packed or ready to pack${isOver ? `; ${money(-room)} over the target` : ''}`}>
-            <div className={s.trackRail}>
+        <section className={s.sum} aria-label={`${monthName(mk)} at a glance`}>
+          <span className={s.sv}><b>{money(totals.planned)}</b>planned of {canPlan
+            ? <button type="button" className={s.tgt} onClick={() => setDlg({ kind: 'target' })} aria-label={`Target ${money(P.target)}, change it`}>{money(P.target)}</button>
+            : money(P.target)}</span>
+          <span className={s.sep} aria-hidden="true" />
+          <span className={s.sv}><b style={{ color: isOver ? '#A12438' : '#276247' }}>{money(Math.abs(room))}</b>{isOver ? 'over' : 'room left'}</span>
+          <span className={s.sep} aria-hidden="true" />
+          <span className={s.sv}><b style={{ color: '#276247' }}>{money(ready.value)}</b>ready to pack</span>
+          <span className={s.sep} aria-hidden="true" />
+          <span className={s.sv}><b style={{ color: ready.na ? '#805B0D' : undefined }}>{ready.na}</b>{ready.na === 1 ? 'item' : 'items'} not aligned</span>
+          <div className={s.meter} role="img"
+            title={`Green: ${cm === 0 ? 'packed or ready to pack' : 'ready to pack'}. Dark: planned, not ready yet.${isOver ? ' Red: over the target.' : ''} Hatched: buffer ${money(P.buffer)} for ${monthName(ms[cm + 1])}. The line is the target, ${money(P.target)}.`}
+            aria-label={`${money(totals.planned)} planned of ${money(P.target)}; ${money(ready.done + ready.value)} packed or ready to pack${isOver ? `; ${money(-room)} over the target` : ''}; buffer ${money(P.buffer)} for ${monthName(ms[cm + 1])}`}>
+            <div className={s.meterRail}>
               <span style={{ left: 0, width: pc(Math.min(totals.planned, P.target)), background: '#303536' }} />
               <span style={{ left: 0, width: pc(Math.min(totals.planned, ready.done + ready.value)), background: '#276247' }} />
               {isOver && <span style={{ left: pc(P.target), width: pc(totals.planned - P.target), background: '#A12438' }} />}
               <span className={s.hatch} style={{ left: pc(Math.max(totals.planned, P.target)), width: pc(isOver ? Math.max(0, P.target + P.buffer - totals.planned) : P.buffer) }} />
             </div>
-            <span className={s.tick} style={{ left: pc(P.target) }}><span>Target {money(P.target)}</span></span>
-          </div>
-          <div className={s.legend}>
-            <span><i style={{ background: '#276247' }} />{cm === 0 ? 'Packed or ready to pack' : 'Ready to pack'}</span>
-            <span><i style={{ background: '#303536' }} />Planned, not ready yet</span>
-            {isOver && <span><i style={{ background: '#A12438' }} />Over the target</span>}
-            <span><i className={s.hatch} />Buffer {money(P.buffer)}, for {monthName(ms[cm + 1])}</span>
+            <span className={s.tick} style={{ left: pc(P.target) }} />
           </div>
         </section>
       )}
@@ -643,13 +658,18 @@ export default function DispatchPlanPage() {
           <section className={`${s.lane} ${s.side} ${mob === 'l' ? '' : s.hidePh} ${over.startsWith('w:') && !drag.startsWith('w') ? s.over : ''}`} data-lane="w" aria-label="Not planned">
             <div className={s.sideHead}>
               <h2>Not planned</h2>
+              <span className={`${s.mut} ${s.wideOnly}`}>{dec.length + wait.length} · {money(dec.reduce((t, x) => t + x.value, 0) + wait.reduce((t, o) => t + restOf(o.no), 0))}</span>
               <span className={s.grow} />
-              <button type="button" className={`${s.btn} ${s.sm}`} onClick={() => setDlg({ kind: 'find' })}>Find an order</button>
+              <button type="button" className={s.link} onClick={() => setDlg({ kind: 'find' })}>+ Add from Orders</button>
             </div>
-            <div style={{ padding: '4px 8px 6px' }}><input className={s.find} placeholder="Find an order, client or item" value={q} onChange={e => setQ(e.target.value)} aria-label="Find" /></div>
-            <div className={s.chips} role="group" aria-label="Show">
-              <button type="button" className={`${s.chip} ${onlyUrgent ? '' : s.on}`} aria-pressed={!onlyUrgent} onClick={() => setOnlyUrgent(false)}>All</button>
-              <button type="button" className={`${s.chip} ${onlyUrgent ? s.on : ''}`} aria-pressed={onlyUrgent} onClick={() => setOnlyUrgent(true)}>Urgent</button>
+            <div className={s.frow}>
+              <input className={s.find} placeholder="Filter order, client, item" value={q} onChange={e => setQ(e.target.value)} aria-label="Filter the lists" />
+              <div className={s.mini} role="group" aria-label="Show">
+                <button type="button" className={onlyUrgent ? '' : s.on} aria-pressed={!onlyUrgent} onClick={() => setOnlyUrgent(false)}>All</button>
+                <button type="button" className={onlyUrgent ? s.on : ''} aria-pressed={onlyUrgent} onClick={() => setOnlyUrgent(true)}>
+                  <span className={s.sw} aria-hidden="true" />Urgent {wait.filter(o => o.urgent).length}
+                </button>
+              </div>
             </div>
             <div className={s.list} data-scroll>
               {dec.length > 0 && <>
@@ -676,7 +696,7 @@ export default function DispatchPlanPage() {
           {notShared ? (
             <div className={s.empty}><span className={s.mut}>{monthName(mk)}’s plan has not been shared yet.</span></div>
           ) : (<>
-            <div className={s.th} aria-hidden="true"><span>#</span><span>Order</span><span>Client and salesperson</span><span>Readiness</span><span className={s.n} style={{ textAlign: 'right' }}>To pack</span><span /></div>
+            <div className={s.th} aria-hidden="true"><span>#</span><span>Order</span><span>Client</span><span>Dispatch by</span><span>Full / partial</span><span>Readiness</span><span className={s.n} style={{ textAlign: 'right' }}>To pack</span><span /></div>
             <div className={`${s.zone} ${s.pz} ${zoneOver('p')}`} data-lane={`${cm}p`}>
               <div className={s.list} data-scroll>
                 {cutAt < 0 ? prRows.map(id => row(id, 'p')) : (<>
@@ -853,6 +873,11 @@ export default function DispatchPlanPage() {
 }
 
 // ── The order panel: each item's pieces in this month ──
+/** The order number; an urgent order (from the sheet) has a red box, so its client name keeps the room. */
+function OrderNo({ id, urgent }: { id: string; urgent: boolean }) {
+  return <span className={`${s.no} ${urgent ? s.urgent : ''}`}>{id}{urgent && <span className={s.srOnly}>, urgent</span>}</span>
+}
+
 function OrderPanel({ id, view, cat, ms, cm, canPlan, onClose, onSave, onPromise }: {
   id: string; view: PlanState; cat: Catalogue; ms: string[]; cm: 0 | 1; canPlan: boolean
   onClose: () => void; onSave: (pieces: Record<string, number>) => void; onPromise: () => void
