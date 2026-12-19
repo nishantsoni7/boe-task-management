@@ -973,3 +973,9 @@ Replaces the 16 Dec month band and row tags above. Changelog `changelog/2026-12-
 - Removing no longer sets `took`, so the order goes to Waiting. `decideList` ignores an old `took` with no reason from a month still on screen (`from >= open`), which only a by-hand removal wrote; the sheet's "items changed" and Close month's send-backs (`from` a closed month) still show.
 - The Remove item reads "<id> removed; nothing is left to pack" when the order has no unpacked pieces (it then shows in neither list).
 - Changelog `changelog/2026-12-19-dispatch-plan-remove-whole.md`.
+
+## Dispatch plan: the list runs by dispatch date (2026-12-19, owner; branch `feat/dispatch-plan-date-order`; no SQL)
+
+- `dateOrder(P)`: `P.pr` = dated orders by `P.dates` ascending (stable, so the same date keeps its order), then undated ones in their order. Run at the end of `sync` for every month in the window, at the end of `reorder` for a list, and by the page after setting a date and after Move to top / up / down.
+- Dated rows have no Move to top / up / down; a drag out of date order snaps back. The reorder counts as a list change ("changes not shared").
+- Changelog `changelog/2026-12-19-dispatch-plan-date-order.md`.

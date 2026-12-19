@@ -306,6 +306,13 @@ export function sync(s: PlanState, cat: Catalogue, ms: string[]) {
       if (!v[i] && !w[i] && P.dates) delete P.dates[id]
     })
   }
+  for (const k of ms) dateOrder(s.months[k])
+}
+
+/** A month's list runs by dispatch date, earliest on top; orders with the same date, and those with none (below), keep their order. */
+export function dateOrder(P: MonthPlan) {
+  const d = P.dates ?? {}
+  P.pr = [...P.pr.filter(id => d[id]).sort((a, b) => d[a].localeCompare(d[b])), ...P.pr.filter(id => !d[id])]
 }
 
 /**
@@ -355,6 +362,7 @@ export function reorder(s: PlanState, ms: string[], lane: Exclude<Lane, 'w'>, id
   const at = beforeId ? list.indexOf(beforeId) : -1
   list.splice(at < 0 ? list.length : at, 0, id)
   P[key] = list
+  if (key === 'pr') dateOrder(P)
 }
 
 export function describe(s: PlanState, ms: string[], id: string, lane: Lane): string {

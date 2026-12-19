@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SheetData } from './sheet'
 import {
-  absorb, addedLinesOf, addMonths, agentOf, buildCatalogue, removeAdded, closeMonth, decideList, draftOf, leftOf, logChanges, money, monthEnded, monthTotals, move, newState, normalise,
+  absorb, addedLinesOf, addMonths, agentOf, buildCatalogue, removeAdded, closeMonth, dateOrder, decideList, draftOf, leftOf, logChanges, money, monthEnded, monthTotals, move, newState, normalise,
   fairShare, problems, readinessOf, readinessWords, reorder, scopeOf, sheetPreview, setPieces, shareMonth, sharedView, suggest, sumsOf, sync, trackOf, windowOf,
   type Catalogue, type Found, type PlanState, type Sales,
 } from './model'
@@ -93,6 +93,25 @@ describe('Dispatch plan rules', () => {
     setPieces(s, cat, ms, '509', 0, { '509-BE0001': 99 })
     // Never more than is left: January keeps its pieces, December gets nothing extra.
     assert.equal(s.months['2026-12'].alloc['509'].p['509-BE0001'], 6)
+    assert.deepEqual(problems(s, cat, ms), [])
+  })
+
+  it('the list runs by dispatch date, earliest first; undated orders keep their order below', () => {
+    const { cat, s, ms } = setup()
+    for (const id of ['457', '509', '528', 'R004']) move(s, cat, ms, id, 'w', '0p')
+    const P = s.months['2026-12']
+    P.dates = { '528': '2026-12-20', 'R004': '2026-12-08' }
+    dateOrder(P)
+    assert.deepEqual(P.pr, ['R004', '528', '457', '509'])
+    // Dragging a dated order out of place puts it back; undated ones still move among themselves.
+    reorder(s, ms, '0p', '528', 'R004')
+    assert.deepEqual(P.pr, ['R004', '528', '457', '509'])
+    reorder(s, ms, '0p', '509', '457')
+    assert.deepEqual(P.pr, ['R004', '528', '509', '457'])
+    // Same date: the order between them is kept. A new order goes below the dated ones until it has a date.
+    P.dates['509'] = '2026-12-20'
+    sync(s, cat, ms)
+    assert.deepEqual(P.pr, ['R004', '528', '509', '457'])
     assert.deepEqual(problems(s, cat, ms), [])
   })
 

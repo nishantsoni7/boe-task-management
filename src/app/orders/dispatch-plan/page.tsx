@@ -20,7 +20,7 @@ import { addSheet, findOrders, readPlan, readSales, readSheetFile, savePlan, typ
 import type { SheetRead } from '@/lib/orders/dispatchPlan/sheet'
 import { workState } from '@/lib/orders/dispatchPlan/sheet'
 import {
-  absorb, addedLinesOf, buildCatalogue, CLOSE_REASONS, closeMonth, decideList, describe, draftOf, leftOf, logChanges, money, monthEnded, monthName,
+  absorb, addedLinesOf, buildCatalogue, CLOSE_REASONS, closeMonth, dateOrder, decideList, describe, draftOf, leftOf, logChanges, money, monthEnded, monthName,
   monthShort, monthTotals, move, normalise, piecesOf, readinessOf, readinessWords, removeAdded, reorder, scopeOf, setPieces, sharedView, shareMonth, sheetPreview, suggest, sumsOf, sync,
   trackOf, windowOf, type Catalogue, type CloseReason, type Lane, type PlanState, type Sales, type TrackRow,
 } from '@/lib/orders/dispatchPlan/model'
@@ -181,7 +181,9 @@ export default function DispatchPlanPage() {
     const m = d.months[ms[cm]], dates = { ...m.dates }
     if (/^\d{4}-\d{2}-\d{2}$/.test(v)) dates[id] = v; else delete dates[id]
     m.dates = dates
-    return dates[id] ? `${id}: dispatch by ${dayOf(v)}` : `${id}: dispatch date cleared`
+    dateOrder(m)
+    const at = m.pr.indexOf(id) + 1
+    return dates[id] ? `${id}: dispatch by ${dayOf(v)}${at ? `, now number ${at}` : ''}` : `${id}: dispatch date cleared`
   }, id)
   const removeItem = (id: string) => ({ t: 'Remove from plan', go: () => act(d => { removeAdded(d, id); return `${id} removed from the plan` }) })
 
@@ -342,6 +344,7 @@ export default function DispatchPlanPage() {
     const shift = (to: (i: number, n: number) => number) => () => act(d => {
       const a = d.months[mk][key], i = a.indexOf(id)
       a.splice(i, 1); a.splice(to(i, a.length), 0, id)
+      dateOrder(d.months[mk])
       return describe(d, ms, id, lane)
     }, id)
     const menuItems = () => w === 'b'
@@ -357,9 +360,12 @@ export default function DispatchPlanPage() {
       : [
           { t: `${c.done > 0 ? 'Move what is left to ' : 'Move to '}${monthName(ms[nx])}`, go: () => go(id, lane, `${nx}p` as Lane) },
           { t: `Move to ${monthName(mk)} buffer`, go: () => go(id, lane, `${cm}b` as Lane) },
-          { t: 'Move to top', go: shift(() => 0) },
-          { t: 'Move up', go: shift(i => Math.max(0, i - 1)) },
-          { t: 'Move down', go: shift(i => i + 1) },
+          // A dated order's place comes from its date; these move only orders with no date.
+          ...(date ? [] : [
+            { t: 'Move to top', go: shift(() => 0) },
+            { t: 'Move up', go: shift(i => Math.max(0, i - 1)) },
+            { t: 'Move down', go: shift(i => i + 1) },
+          ]),
           { t: `Remove from ${monthName(mk)}`, go: () => act(d => { move(d, cat, ms, id, lane, 'w'); return sumsOf(d, ms, o, cm).rest > 0 ? `${id} is back in Not planned` : `${id} removed; nothing is left to pack` }, id) },
         ]
     const isOpen = openRow === lane + id
