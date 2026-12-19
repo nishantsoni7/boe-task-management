@@ -11,7 +11,8 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { chatRows, mergeByPhone, safeEqual, signatureMatches } from './whatsapp'
+import { FALLBACK, UNREADABLE } from './classify'
+import { chatRows, deliveryHash, mergeByPhone, readDelivery, safeEqual, signatureMatches, UNREADABLE_WORDS } from './whatsapp'
 
 const SECRET = 'not-a-real-app-secret'
 const sign = (body: Buffer, secret = SECRET) => `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`
@@ -113,6 +114,51 @@ describe('the chats in a delivery', () => {
   })
 })
 
+describe('nothing in a delivery is forgotten (20271040000000)', () => {
+  test('a message WhatsApp could not pass on is kept, under a key of its own, with words that say so', () => {
+    const { rows, hidden, unread } = readDelivery(delivery([
+      { from: '919811100050', id: 'wamid.N1', type: 'unsupported', errors: [{ code: 131060 }] },
+      { from: '919811100050', id: 'wamid.N2', type: 'unknown' },
+    ]))
+    assert.deepEqual(rows.map(r => [r.key, r.kind, r.message, r.phone]), [
+      ['wamid.N1:unreadable', 'unsupported', UNREADABLE_WORDS, '+919811100050'],
+      ['wamid.N2:unreadable', 'unsupported', UNREADABLE_WORDS, '+919811100050'],
+    ])
+    assert.deepEqual([hidden, unread], [[], 0])
+  })
+
+  test('a reaction or an edit inside "unsupported" is still not a client writing in', () => {
+    for (const kind of ['reaction', 'edit', 'poll_update', 'pin', 'keep_in_chat']) {
+      assert.deepEqual(readDelivery(delivery([{ from: '919811100050', id: 'wamid.N3', type: 'unsupported', unsupported: { type: kind } }])), { rows: [], hidden: [], unread: 0 }, kind)
+    }
+    assert.equal(chatRows(delivery([{ from: '919811100050', id: 'wamid.N4', type: 'unsupported', unsupported: { type: 'image' } }])).length, 1)
+  })
+
+  test('a client whose number is hidden is not a row, and is not dropped: WhatsApp\'s own id and their name are kept', () => {
+    const contacts = [{ profile: { name: 'Hidden Hotel', username: 'hiddenhotel' }, user_id: 'IN.13491208655302741918' }]
+    const { rows, hidden, unread } = readDelivery(delivery([{ id: 'wamid.H1', from_user_id: 'IN.13491208655302741918', type: 'text', text: { body: 'Need 50 beds' } }], contacts))
+    assert.deepEqual(rows, [])
+    assert.deepEqual(hidden, [{ key: 'wamid.H1', user: 'IN.13491208655302741918', name: 'Hidden Hotel', message: 'Need 50 beds' }])
+    assert.equal(unread, 0)
+    // With the number as well, they are an ordinary client.
+    assert.equal(readDelivery(delivery([{ id: 'wamid.H2', from: '919811100050', from_user_id: 'IN.1', type: 'text', text: { body: 'Hi' } }])).rows.length, 1)
+  })
+
+  test('a message nothing can be made of is counted, so the delivery is marked a problem; receipts and reactions are not', () => {
+    assert.equal(readDelivery(delivery([{ from: '919811100050', type: 'text', text: { body: 'no id' } }])).unread, 1)
+    assert.equal(readDelivery(delivery([{ id: 'wamid.Q1', type: 'text', text: { body: 'no sender at all' } }])).unread, 1)
+    assert.equal(readDelivery(delivery([text('wamid.Q2', '12345', 'too short')])).unread, 1)
+    assert.equal(readDelivery(delivery([{ from: '919811100050', id: 'wamid.Q3', type: 'reaction', reaction: { emoji: 'x' } }])).unread, 0)
+    assert.equal(readDelivery({ entry: [{ changes: [{ field: 'messages', value: { statuses: [{ id: 'wamid.S', status: 'delivered' }] } }] }] }).unread, 0)
+  })
+
+  test('the same bytes are kept under the same name', () => {
+    assert.match(deliveryHash(Buffer.from('{"a":1}')), /^[0-9a-f]{64}$/)
+    assert.equal(deliveryHash(Buffer.from('{"a":1}')), deliveryHash(Buffer.from('{"a":1}')))
+    assert.notEqual(deliveryHash(Buffer.from('{"a":1}')), deliveryHash(Buffer.from('{"a":2}')))
+  })
+})
+
 describe('one chat per client', () => {
   test('messages from the same number are merged in order: first id and ad, every word, the other ids in keys', () => {
     const rows = chatRows(delivery([
@@ -176,6 +222,69 @@ describe('the route', () => {
     assert.ok(known < ad && ad < cap && cap < judge, 'the checks come before any judging')
     // The context is read before anything is judged, and a failure to read it asks Meta to try again.
     assert.ok(post.indexOf("rpc('sales_chat_context'") < judge)
+  })
+})
+
+describe('the route keeps every delivery (20271040000000)', () => {
+  const route = readFileSync(join(process.cwd(), 'src/app/api/sales/capture/whatsapp/route.ts'), 'utf8').replace(/\r\n/g, '\n')
+  const post = route.slice(route.indexOf('export async function POST'))
+
+  test('it is kept after the signature is proven and before anything is read, and a store that fails does not stop the chat', () => {
+    const keep = post.indexOf("rpc('sales_whatsapp_delivery_in'")
+    assert.ok(post.indexOf('signatureMatches(') < keep && keep < post.indexOf('readDelivery(body)'))
+    assert.ok(post.includes("if (kept.error) console.error('[sales/capture/whatsapp] keeping the delivery failed:', kept.error.message)"))
+    assert.ok(post.includes("if (kept.data === 'done') return NextResponse.json({ received: 0, already: true })"))
+  })
+
+  test('every way out with 200 says what became of it; a chat left unsaved makes it a problem', () => {
+    assert.ok(post.includes('await finish({ received: 0, unread }, unread > 0)'))
+    assert.ok(post.includes('await finish({ ...total, hidden: told, unread }, total.failed > 0 || unread > 0)'))
+    assert.equal((post.match(/NextResponse\.json\(\{ received: 0 \}\)/g) ?? []).length, 1)
+  })
+
+  test('a message that could not be passed on is never sent to the judge, and a hidden number is told to the allotters', () => {
+    const unreadable = post.indexOf("else if (c.rows.every(r => r.kind === 'unsupported')) verdict = known?.check ? FALLBACK : UNREADABLE")
+    assert.ok(unreadable !== -1 && unreadable < post.indexOf('judgeChat('))
+    assert.ok(post.includes("rpc('sales_whatsapp_hidden_chats'"))
+  })
+})
+
+describe('the safety migration (20271040000000)', () => {
+  const sql = readFileSync(join(process.cwd(), 'supabase/migrations/20271040000000_sales_whatsapp_safety.sql'), 'utf8').replace(/\r\n/g, '\n')
+
+  test('the kept deliveries are closed to browsers, and each door is for the service role only', () => {
+    for (const table of ['sales_whatsapp_deliveries', 'sales_whatsapp_hidden']) {
+      assert.ok(sql.includes(`alter table public.${table} enable row level security;`), table)
+      assert.ok(sql.includes(`revoke all on table public.${table} from public, anon, authenticated;`), table)
+    }
+    for (const fn of ['sales_whatsapp_delivery_in(text, jsonb)', 'sales_whatsapp_delivery_out(text, jsonb, boolean)', 'sales_whatsapp_hidden_chats(jsonb)', 'sales_whatsapp_watch(text)']) {
+      assert.ok(sql.includes(`revoke all on function public.${fn} from public, anon, authenticated;`), fn)
+      assert.ok(sql.includes(`grant execute on function public.${fn} to service_role;`), fn)
+    }
+    for (const fn of ['sales_whatsapp_promote_unread()', 'sales_whatsapp_tell_admins(text, text)']) {
+      assert.ok(sql.includes(`revoke all on function public.${fn} from public, anon, authenticated;`), fn)
+      assert.equal(sql.includes(`grant execute on function public.${fn}`), false, fn)
+    }
+  })
+
+  test('the status asks for an Admin, and the capture is not replaced', () => {
+    const body = sql.slice(sql.indexOf('create function public.sales_whatsapp_status()'))
+    assert.ok(body.slice(0, body.indexOf('$$;')).includes("u.role = 'admin' and u.is_active"))
+    assert.equal(/function public\.capture_sales_chats/.test(sql), false)
+  })
+
+  test('the database and the code use the same words for "could not pass on" and "could not be checked"', () => {
+    assert.ok(sql.includes(`x.reason = '${UNREADABLE.reason}'`))
+    assert.ok(sql.includes(`l.wa_reason = '${FALLBACK.reason}'`))
+    assert.deepEqual([UNREADABLE.kind, UNREADABLE.category], ['other', 'other'])
+  })
+
+  test('an alarm opens the WhatsApp connection page; every other waiting notice still opens the Lead Master', () => {
+    const meta = readFileSync(join(process.cwd(), 'src/lib/notificationMeta.ts'), 'utf8')
+    assert.ok(meta.includes("if (type === 'sales_lead_waiting' && n.title.startsWith('WhatsApp alarm'))"))
+    for (const title of [...sql.matchAll(/sales_whatsapp_tell_admins\('([^']+)'/g)].map(m => m[1])) assert.ok(title.startsWith('WhatsApp alarm'), title)
+    assert.equal([...sql.matchAll(/sales_whatsapp_tell_admins\('/g)].length, 3)
+    assert.ok(readFileSync(join(process.cwd(), 'src/app/api/sales/alerts/[slot]/route.ts'), 'utf8').includes("rpc('sales_whatsapp_watch', { p_slot: slot })"))
   })
 })
 

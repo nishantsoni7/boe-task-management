@@ -363,6 +363,11 @@ export function getNotificationMeta(n: Notification): NotificationMeta {
   if (type.startsWith('sales_')) {
     const toManager = type === 'sales_first_call_missed' && /first call/.test(n.title)
     // A lead nobody holds yet is allotted in the Lead Master, on its Not allotted list.
+    // An alarm about the WhatsApp connection itself (sales_whatsapp_tell_admins, 20271040000000) goes to Admins only.
+    if (type === 'sales_lead_waiting' && n.title.startsWith('WhatsApp alarm')) {
+      return { category: 'other', heading: 'Sales', headingIsActor: false, badge: { label: 'Alarm', color: colors.red, bg: colors.redTint },
+        href: '/admin/control-center/whatsapp-connection', actionLabel: 'Open' }
+    }
     if (type === 'sales_lead_waiting') {
       return { category: 'other', heading: 'Sales', headingIsActor: false, badge: TYPE_BADGES[type] ?? NEUTRAL_BADGE,
         href: '/sales/lead-master?period=all&holder=none', actionLabel: 'Allot it' }

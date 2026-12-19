@@ -12,12 +12,19 @@
 // so the code Meta hands back is left to expire, and the one-time "subscribe BOE One to
 // the new account" step is done by hand (dossier 28). Admin-only through
 // control-center/layout.tsx; nothing on it is secret (app ID and config ID are public).
+//
+// The line at the top says whether chats are arriving (sales_whatsapp_status, 20271040000000: times and counts only,
+// Admin only in the database). sales_whatsapp_watch sends the alarm; this is where it points.
 
 import Script from 'next/script'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { CcSection, cc } from '@/components/controlCenter/CcPrimitives'
 import { META_GRAPH_VERSION } from '@/lib/meta/graph'
+import { SALES_KEY } from '@/lib/salesLeads/api'
 import { readSignupEvent, type SignupEvent } from '@/lib/salesLeads/connectSignup'
+import { createClient } from '@/lib/supabase/client'
+import { formatDateTime } from '@/lib/ui'
 
 const APP_ID = process.env.NEXT_PUBLIC_META_APP_ID ?? ''
 const CONFIG_ID = process.env.NEXT_PUBLIC_WA_SIGNUP_CONFIG_ID ?? ''
@@ -40,6 +47,17 @@ export default function WhatsAppConnectionPage() {
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<SignupEvent | null>(null)
+  const supabase = useMemo(() => createClient(), [])
+  const status = useQuery({
+    queryKey: [SALES_KEY, 'whatsapp-status'],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('sales_whatsapp_status')
+      if (error || !data) throw new Error('The status could not be loaded.')
+      return data as { last_at: string | null; today: number; not_saved: number }
+    },
+    staleTime: 30_000,
+  })
+  const seen = status.data
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -76,6 +94,25 @@ export default function WhatsAppConnectionPage() {
             setReady(true)
           }}
         />
+      )}
+
+      {seen && (
+        <div
+          className={`${cc.note} ${seen.not_saved > 0 ? cc.noteRed : seen.last_at ? cc.noteGreen : cc.noteAmber}`}
+          style={{ marginBottom: 16 }}
+          role="status"
+        >
+          <span className={cc.noteTitle}>
+            {seen.last_at ? `Last chat received ${formatDateTime(seen.last_at)}` : 'No chat has been received yet.'}
+          </span>
+          {seen.last_at ? `${seen.today} today.` : 'The company number is not connected, or nobody has written since it was.'}
+          {seen.not_saved > 0 && ` ${seen.not_saved} could not be saved. Nothing is lost (each is kept for 30 days): tell Claude.`}
+        </div>
+      )}
+      {status.isError && (
+        <div className={`${cc.note} ${cc.noteAmber}`} style={{ marginBottom: 16 }} role="alert">
+          The status of the chats could not be loaded.
+        </div>
       )}
 
       <div className={`${cc.note} ${cc.noteAmber}`} style={{ marginBottom: 16 }}>

@@ -35,6 +35,9 @@ export type ChatToJudge = {
 }
 
 export const FALLBACK: Verdict = { kind: 'unclear', category: null, reason: 'Could not be checked automatically', via: 'fallback' }
+// Nothing to judge: the chat is held under this reason until a readable message comes, and becomes a Check lead if none
+// does within 10 minutes (sales_whatsapp_promote_unread, 20271040000000, matches this reason word for word).
+export const UNREADABLE: Verdict = { kind: 'other', category: 'other', reason: 'WhatsApp could not pass the message on', via: 'fallback' }
 export const FROM_AD: Verdict = { kind: 'lead', category: null, reason: 'Opened the chat from an ad', via: 'ad' }
 
 export const JUDGE_SYSTEM_PROMPT = `You sort incoming WhatsApp chats for Best of Exports (BOE), an Indian furniture maker and exporter: chairs, tables, sofas, beds, outdoor furniture, and furniture for hotels, restaurants, cafes, offices and homes, sold in bulk, to homes, to resellers and abroad.

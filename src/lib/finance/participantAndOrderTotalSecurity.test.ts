@@ -1582,6 +1582,8 @@ describe('the applied migrations are frozen', () => {
       '20271038000000_hiring_offers.sql',
       // PI change chain: two Orders functions replaced (the handoff trigger function and the change list); no table, grant or trigger touched.
       '20271039000000_order_pi_change_chain.sql',
+      // Sales, no WhatsApp lead is missed: two closed tables (kept deliveries, hidden numbers), seven new functions; the capture is not replaced.
+      '20271040000000_sales_whatsapp_safety.sql',
     ])
   })
 
@@ -2328,6 +2330,8 @@ describe('the applied migrations are frozen', () => {
       '20271038000000_hiring_offers.sql',
       // PI change chain: two Orders functions replaced (the handoff trigger function and the change list); no table, grant or trigger touched.
       '20271039000000_order_pi_change_chain.sql',
+      // Sales, no WhatsApp lead is missed: two closed tables (kept deliveries, hidden numbers), seven new functions; the capture is not replaced.
+      '20271040000000_sales_whatsapp_safety.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

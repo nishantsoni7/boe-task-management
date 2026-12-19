@@ -17,12 +17,17 @@
 //         verdict goes with the row: a lead, not a lead (held in Filtered chats), or unclear (a lead tagged Check). Without
 //         the key, or when judging fails, every new chat is unclear: nothing is lost.
 //
+//         NOTHING IS FORGOTTEN (20271040000000). Every signed delivery is kept as it arrived for 30 days before it is
+//         read (sales_whatsapp_deliveries), and marked done, or a problem when something in it could not be saved. A
+//         message WhatsApp could not pass on is held and becomes a Check lead if no readable one follows; a client whose
+//         number is hidden cannot be a lead, so the allotters are told. sales_whatsapp_watch raises the alarms.
+//
 // With either Meta setting missing the route answers 503 and does nothing. It never logs a number, a name or a message.
 
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { FALLBACK, FROM_AD, judgeChat, type Verdict } from '@/lib/salesLeads/classify'
-import { chatRows, MAX_ROWS, mergeByPhone, safeEqual, signatureMatches, type CaptureRow } from '@/lib/salesLeads/whatsapp'
+import { FALLBACK, FROM_AD, UNREADABLE, judgeChat, type Verdict } from '@/lib/salesLeads/classify'
+import { deliveryHash, MAX_ROWS, mergeByPhone, readDelivery, safeEqual, signatureMatches, type CaptureRow } from '@/lib/salesLeads/whatsapp'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -67,14 +72,39 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Send JSON.' }, { status: 400 })
   }
 
-  // Delivery receipts, reactions and the like arrive here too: they are answered 200 and dropped.
-  const rows = chatRows(body)
-  if (rows.length === 0) return NextResponse.json({ received: 0 })
-
   const svc = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
   )
+
+  // Kept before it is read. A failure to keep it does not stop the chat from being saved: the store is the safety net.
+  const hash = deliveryHash(raw)
+  const kept = await svc.rpc('sales_whatsapp_delivery_in', { p_hash: hash, p_body: body })
+  if (kept.error) console.error('[sales/capture/whatsapp] keeping the delivery failed:', kept.error.message)
+  // These exact bytes were saved before: Meta did not hear our answer.
+  if (kept.data === 'done') return NextResponse.json({ received: 0, already: true })
+  const finish = async (result: Record<string, number>, problem: boolean) => {
+    const { error } = await svc.rpc('sales_whatsapp_delivery_out', { p_hash: hash, p_result: result, p_problem: problem })
+    if (error) console.error('[sales/capture/whatsapp] marking the delivery failed:', error.message)
+  }
+
+  // Delivery receipts, reactions and the like arrive here too: they are answered 200 and need nothing more.
+  const { rows, hidden, unread } = readDelivery(body)
+  if (rows.length === 0 && hidden.length === 0) {
+    await finish({ received: 0, unread }, unread > 0)
+    return NextResponse.json({ received: 0 })
+  }
+
+  // A client whose number is hidden cannot be a lead: the people who allot are told to read the chat on the phone.
+  let told = 0
+  for (let i = 0; i < hidden.length; i += MAX_ROWS) {
+    const { data, error } = await svc.rpc('sales_whatsapp_hidden_chats', { p_rows: hidden.slice(i, i + MAX_ROWS) })
+    if (error) {
+      console.error('[sales/capture/whatsapp] hidden chats failed:', error.message)
+      return NextResponse.json({ error: 'The chats could not be saved.' }, { status: 500 })
+    }
+    told += typeof data === 'number' ? data : 0
+  }
 
   // One chat per client: several messages from the same number in one delivery are judged and saved together.
   const chats = mergeByPhone(rows)
@@ -97,6 +127,8 @@ export async function POST(req: Request) {
     if (known?.known && !known.check) return c.row
     let verdict: Verdict
     if (c.row.ad_id) verdict = FROM_AD
+    // WhatsApp could not pass the words on, so there is nothing to judge.
+    else if (c.rows.every(r => r.kind === 'unsupported')) verdict = known?.check ? FALLBACK : UNREADABLE
     // A spend guard per delivery; past it a chat is a Check lead, never dropped.
     else if (i >= MAX_JUDGED) verdict = FALLBACK
     else {
@@ -126,5 +158,6 @@ export async function POST(req: Request) {
     total.promoted += r.promoted ?? 0
     total.failed += r.failed.length
   }
-  return NextResponse.json(total)
+  await finish({ ...total, hidden: told, unread }, total.failed > 0 || unread > 0)
+  return NextResponse.json({ ...total, hidden: told })
 }
