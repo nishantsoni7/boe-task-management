@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import type { SheetData } from './sheet'
 import {
   absorb, addedLinesOf, addMonths, agentOf, buildCatalogue, removeAdded, closeMonth, decideList, draftOf, leftOf, logChanges, money, monthEnded, monthTotals, move, newState, normalise,
-  fairShare, problems, readinessOf, reorder, sheetPreview, setPieces, shareMonth, sharedView, suggest, sumsOf, sync, trackOf, windowOf,
+  fairShare, problems, readinessOf, readinessWords, reorder, scopeOf, sheetPreview, setPieces, shareMonth, sharedView, suggest, sumsOf, sync, trackOf, windowOf,
   type Catalogue, type Found, type PlanState, type Sales,
 } from './model'
 
@@ -117,17 +117,16 @@ describe('Dispatch plan rules', () => {
     assert.equal(r.lines[0].toPack, 0)
   })
 
-  it('reorder and the promise goes first', () => {
+  it('reorder; an old promise no longer jumps the queue', () => {
     const { cat, s, ms } = setup()
     move(s, cat, ms, '457', 'w', '0p')
     move(s, cat, ms, '509', 'w', '0p')
     reorder(s, ms, '0p', '509', '457')
     assert.deepEqual(s.months['2026-12'].pr, ['509', '457'])
     s.promises['528'] = { codes: ['528-BE0001'], by: '2026-12-20', who: 'Shravi', note: '', at: '', noted: '' }
-    assert.equal(decideList(s, cat, ms)[0].id, '528')
-    move(s, cat, ms, '528', 'w', '0p')
-    assert.equal(s.months['2026-12'].pr[0], '528')
     assert.deepEqual(decideList(s, cat, ms), [])
+    move(s, cat, ms, '528', 'w', '0p')
+    assert.deepEqual(s.months['2026-12'].pr, ['509', '457', '528'])
   })
 
   it('a shared month logs changes, and viewers see the shared copy', () => {
@@ -147,7 +146,7 @@ describe('Dispatch plan rules', () => {
   it('a suggested list fits the room, whole orders, decide-first then urgent', () => {
     const { cat, s, ms } = setup()
     s.months['2026-12'].target = 40000
-    s.promises['R004'] = { codes: ['R004-BE0001'], by: '2026-12-20', who: 'Prerna', note: '', at: '', noted: '' }
+    s.took['R004'] = { from: '2026-11', at: '' }
     const picks = suggest(s, cat, ms, 0)
     assert.equal(picks[0], 'R004')
     assert.equal(picks[1], '457')
@@ -358,5 +357,39 @@ describe('Dispatch plan rules', () => {
     assert.deepEqual([p.before, p.after], [51000, 24000])
     assert.deepEqual(p.changes, [{ id: '509', before: 21000, after: 0 }, { id: '457', before: 30000, after: 24000 }])
     assert.equal(JSON.stringify(s), before, 'the plan itself is not changed')
+  })
+
+  it('full or partial: a whole order, then part of it, then a January part after packing (19 Dec)', () => {
+    const { cat, s, ms } = setup({ '457-BE0001': 2 })
+    const o = cat.get('457')!
+    move(s, cat, ms, '457', 'w', '0p')
+    assert.deepEqual(scopeOf(s, ms, o, 0, 'p'), { whole: true, items: 2, of: 2, value: 10 * 1000 + 4 * 5000, total: 30000 })
+    setPieces(s, cat, ms, '457', 0, { '457-BE0002': 1 })
+    assert.deepEqual(scopeOf(s, ms, o, 0, 'p'), { whole: false, items: 2, of: 2, value: 10 * 1000 + 5000, total: 30000 })
+    move(s, cat, ms, '457', 'w', '1p')
+    const jan = scopeOf(s, ms, o, 1, 'p')
+    assert.equal(jan.whole, false)
+    assert.deepEqual([jan.items, jan.value], [1, 15000])
+  })
+
+  it('a dispatch date stays with the order while it is in the month, and goes when it leaves (19 Dec)', () => {
+    const { cat, s, ms } = setup()
+    move(s, cat, ms, '509', 'w', '0p')
+    s.months['2026-12'].dates = { '509': '2026-12-24' }
+    const d = draftOf(s)
+    d.months['2026-12'].dates!['509'] = '2026-12-26'
+    assert.equal(s.months['2026-12'].dates!['509'], '2026-12-24', 'a draft edits its own copy')
+    move(s, cat, ms, '509', '0p', '0b')
+    assert.equal(s.months['2026-12'].dates!['509'], '2026-12-24', 'still in the month, as its buffer')
+    move(s, cat, ms, '509', '0b', 'w')
+    assert.equal(s.months['2026-12'].dates!['509'], undefined)
+    assert.deepEqual(normalise({ open: '2026-12', months: { '2026-12': { pr: [] } } }, '2026-12-19').months['2026-12'].dates, {}, 'an old plan gets an empty list')
+  })
+
+  it('readiness in words', () => {
+    assert.equal(readinessWords({ items: 3, ready: 3, notAligned: 0, readyValue: 1 }, false).t, 'all 3 ready')
+    assert.equal(readinessWords({ items: 3, ready: 1, notAligned: 1, readyValue: 1 }, false).t, '1 not aligned')
+    assert.equal(readinessWords({ items: 3, ready: 1, notAligned: 0, readyValue: 1 }, false).t, '1 of 3 ready')
+    assert.equal(readinessWords({ items: 3, ready: 3, notAligned: 0, readyValue: 1 }, true).t, 'packing not known')
   })
 })

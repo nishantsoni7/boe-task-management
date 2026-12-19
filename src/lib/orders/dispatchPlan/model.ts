@@ -34,6 +34,8 @@ export type MonthPlan = {
   from: Record<string, string>
   /** Changes since it was last shared, newest first. */
   log: LogEntry[]
+  /** Order → expected dispatch date ("2027-01-08"), set by the planner. Viewers see it at once; it is not a change to share. */
+  dates?: Record<string, string>
   /** Set when the month was closed (piece 2): what was planned and packed, and what went on. */
   closed?: MonthClosed | null
 }
@@ -80,7 +82,7 @@ export const monthShort = (key: string) => monthName(key).slice(0, 3)
 export const windowOf = (s: PlanState) => [s.open, addMonths(s.open, 1), addMonths(s.open, 2)]
 
 export function emptyMonth(s: Pick<PlanState, 'defaults'>): MonthPlan {
-  return { target: s.defaults.target, buffer: s.defaults.buffer, sharedAt: null, sharedBy: null, shared: null, pr: [], bu: [], alloc: {}, from: {}, log: [] }
+  return { target: s.defaults.target, buffer: s.defaults.buffer, sharedAt: null, sharedBy: null, shared: null, pr: [], bu: [], alloc: {}, from: {}, log: [], dates: {} }
 }
 
 export function newState(openMonth: string, openedAt: string | null): PlanState {
@@ -114,7 +116,7 @@ export function draftOf(s: PlanState): PlanState {
     took: { ...s.took },
     added: { ...s.added },
     months: Object.fromEntries(Object.entries(s.months).map(([k, m]) => [k, {
-      ...m, pr: [...m.pr], bu: [...m.bu], from: { ...m.from }, log: [...m.log],
+      ...m, pr: [...m.pr], bu: [...m.bu], from: { ...m.from }, log: [...m.log], dates: { ...m.dates },
       alloc: Object.fromEntries(Object.entries(m.alloc).map(([id, a]) => [id, { p: { ...a.p }, b: { ...a.b } }])),
     }])),
   }
@@ -274,18 +276,6 @@ export function sumsOf(s: PlanState, ms: string[], o: Order, i: number): Sums {
   return r
 }
 
-const promiseRank = (s: PlanState, id: string) => s.promises[id]?.by ?? '9999'
-
-/** Put an order into a list: a promised order before those promised later and all others. */
-function place(s: PlanState, list: string[], id: string, promiseAware: boolean) {
-  let i = list.length
-  if (promiseAware && s.promises[id]) {
-    i = 0
-    list.forEach((x, j) => { if (promiseRank(s, x) <= promiseRank(s, id)) i = j + 1 })
-  }
-  list.splice(i, 0, id)
-}
-
 /**
  * Makes the rules true again after any edit: no piece planned twice, a buffer
  * never larger than the next month's plan of it, lists following pieces.
@@ -309,10 +299,11 @@ export function sync(s: PlanState, cat: Catalogue, ms: string[]) {
       if (v[i] || w[i]) P.alloc[id] = n[i]; else delete P.alloc[id]
       for (const [key, t] of [['pr', v[i]], ['bu', w[i]]] as const) {
         const at = P[key].indexOf(id)
-        if (t > 0 && at < 0) place(s, P[key], id, key === 'pr')
+        if (t > 0 && at < 0) P[key].push(id)
         if (t <= 0 && at >= 0) P[key].splice(at, 1)
       }
       if (!v[i]) delete P.from[id]
+      if (!v[i] && !w[i] && P.dates) delete P.dates[id]
     })
   }
 }
@@ -368,7 +359,7 @@ export function reorder(s: PlanState, ms: string[], lane: Exclude<Lane, 'w'>, id
 }
 
 export function describe(s: PlanState, ms: string[], id: string, lane: Lane): string {
-  if (lane === 'w') return `${id} taken out of the plan`
+  if (lane === 'w') return `${id} is back in Not planned`
   const i = Number(lane[0])
   if (lane[1] === 'p') return `${id} is number ${s.months[ms[i]].pr.indexOf(id) + 1} in ${monthName(ms[i])}`
   return `${id} is in ${monthName(ms[i])}'s buffer, and in ${monthName(ms[i + 1])}'s plan`
@@ -400,33 +391,16 @@ export function sharedView(P: MonthPlan): MonthPlan {
 
 // ── What needs deciding, and a suggested list ────────────────────────────────
 
-export type Decide = { id: string; value: number; why: string; note: string; kind: 'promise' | 'took'; codes?: string[] }
+export type Decide = { id: string; value: number; why: string; note: string; kind: 'took'; codes?: string[] }
 
-const dayLabel = (iso: string) => {
-  const [, m, d] = iso.split('-').map(Number)
-  return `${d} ${MONTHS[m - 1]?.slice(0, 3) ?? ''}`
-}
-
-/** Promised items not planned yet, and orders taken out of a shared month. Earliest promise first. */
+/** Orders taken out of a shared month and not planned again, largest first. Promises and Set aside were retired on 19 Dec 2026; old ones in the document are ignored. */
 export function decideList(s: PlanState, cat: Catalogue, ms: string[]): Decide[] {
-  const out: (Decide & { r: string })[] = []
+  const out: Decide[] = []
   for (const o of cat.values()) {
-    if (s.later[o.no]) continue
-    const pr = s.promises[o.no]
-    if (pr) {
-      const short = o.lines.filter(l => pr.codes.includes(l.code)).map(l => [l, piecesOf(s, ms, o.no, l).free] as const).filter(x => x[1] > 0)
-      if (short.length) {
-        out.push({ id: o.no, value: short.reduce((t, [l, n]) => t + n * l.rate, 0), why: `Promised ${dayLabel(pr.by)}, ${short.length} ${short.length === 1 ? 'item' : 'items'}, ${pr.who}`, note: `due ${dayLabel(pr.by)}`, kind: 'promise', codes: pr.codes, r: pr.by })
-        continue
-      }
-    }
-    const took = s.took[o.no]
-    if (took) {
-      const rest = sumsOf(s, ms, o, 0).rest
-      if (rest > 0) out.push({ id: o.no, value: rest, why: took.why ?? `Taken out of ${monthName(took.from)}`, note: `from ${monthShort(took.from)}`, kind: 'took', r: '9999' })
-    }
+    const took = s.took[o.no], rest = took ? sumsOf(s, ms, o, 0).rest : 0
+    if (took && rest > 0) out.push({ id: o.no, value: rest, why: took.why ?? `Taken out of ${monthName(took.from)}`, note: `from ${monthShort(took.from)}`, kind: 'took' })
   }
-  return out.sort((a, b) => a.r.localeCompare(b.r) || b.value - a.value).map(({ r: _r, ...x }) => x)
+  return out.sort((a, b) => b.value - a.value)
 }
 
 /**
@@ -441,7 +415,7 @@ export function suggest(s: PlanState, cat: Catalogue, ms: string[], i: 0 | 1, sa
   const take = (id: string, v: number) => { if (v > 0 && v <= room && !out.includes(id)) { out.push(id); taken.set(id, v); room -= v } }
   for (const d of decideList(s, cat, ms)) take(d.id, d.value)
   if (sales?.people.length) return [...out, ...fairPicks(s, cat, ms, i, sales, taken, room)]
-  const rest = [...cat.values()].filter(o => !s.later[o.no] && !o.gone).map(o => ({ o, x: sumsOf(s, ms, o, i) })).filter(({ x }) => x.rest > 0)
+  const rest = [...cat.values()].filter(o => !o.gone).map(o => ({ o, x: sumsOf(s, ms, o, i) })).filter(({ x }) => x.rest > 0)
   rest.sort((a, b) => Number(b.o.urgent) - Number(a.o.urgent)
     || (b.x.restReady / b.x.restItems) - (a.x.restReady / a.x.restItems)
     || b.x.rest - a.x.rest)
@@ -469,6 +443,34 @@ export function readinessOf(s: PlanState, ms: string[], o: Order, i: number, w: 
     r.items++
     if (l.notAligned) r.notAligned++
     else if (l.ready) { r.ready++; r.readyValue += (n - (w === 'p' && i === 0 ? Math.min(n, x.k) : 0)) * l.rate }
+  }
+  return r
+}
+
+/** readinessOf in words, for the page and the Excel file. */
+export function readinessWords(r: ReturnType<typeof readinessOf>, added: boolean): { t: string; tone: 'ready' | 'notAligned' | 'plain' } {
+  if (added) return { t: 'packing not known', tone: 'plain' }
+  if (!r.items) return { t: '', tone: 'plain' }
+  if (r.ready === r.items) return { t: `all ${r.items} ready`, tone: 'ready' }
+  if (r.notAligned) return { t: `${r.notAligned} not aligned`, tone: 'notAligned' }
+  return { t: `${r.ready} of ${r.items} ready`, tone: 'plain' }
+}
+
+/**
+ * Whole or part of an order in month i's list (w 'p') or buffer ('b'): items and value
+ * planned there against what is left of the order. Pieces packed this month belong to
+ * the open month, so only month 0's list counts them in what is left.
+ */
+export function scopeOf(s: PlanState, ms: string[], o: Order, i: number, w: 'p' | 'b') {
+  const r = { whole: true, items: 0, of: 0, value: 0, total: 0 }
+  for (const l of o.lines) {
+    const left = w === 'p' && i === 0 ? l.t : l.t - l.k
+    if (left <= 0) continue
+    const x = piecesOf(s, ms, o.no, l), n = w === 'p' ? x.p[i] : x.b[i]
+    r.of++
+    r.total += left * l.rate
+    if (n) { r.items++; r.value += n * l.rate }
+    if (n < left) r.whole = false
   }
   return r
 }
@@ -658,7 +660,7 @@ export function fairShare(s: PlanState, cat: Catalogue, ms: string[], i: 0 | 1, 
   }
   for (const o of cat.values()) {
     const r = by.get(o.agent)
-    if (!r || o.gone || s.later[o.no] || P.pr.includes(o.no)) continue
+    if (!r || o.gone || P.pr.includes(o.no)) continue
     const v = sumsOf(s, ms, o, i).rest
     if (v > 0) r.wait.push({ id: o.no, value: v })
   }
