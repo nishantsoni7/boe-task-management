@@ -1175,6 +1175,108 @@ await step('Browser users cannot fire the alert job', () =>
     await chat([lead_('wj.25', J1, 'thanks', 'lead')])
     must(!(await held(OLD)), 'kept after 30 days')
   })
+
+  // ── No WhatsApp lead is missed (20271039000000), applied here so every check above reads as before ──
+  await db.exec(mig('20271039000000_sales_whatsapp_safety.sql'))
+  const svc = async (sql, params = []) => {
+    await db.exec('reset role; set role service_role;')
+    try { return Object.values((await db.query(sql, params)).rows[0])[0] } finally { await db.exec('reset role;') }
+  }
+  const HASH = n => String(n).padStart(64, '0')
+  const keep = n => svc('select public.sales_whatsapp_delivery_in($1, $2::jsonb)', [HASH(n), JSON.stringify({ entry: [] })])
+  const UNREAD = 'WhatsApp could not pass the message on'
+  const unreadable = (id, phone) => lead_(id + ':unreadable', phone, '[WhatsApp could not pass this message on. Read it on the company phone.]', 'other', { category: 'other', reason: UNREAD })
+  const alarms = async title => Number(await scalar('select count(*) from public.notifications where user_id = $1 and entity_id is null and title = $2', [U.admin, title]))
+
+  await step('Safety: only the service role keeps a delivery, nobody reads the kept ones, and the status is for Admin', async () => {
+    await expectErr(U.admin, 'select public.sales_whatsapp_delivery_in($1, $2::jsonb)', /permission denied/, [HASH(1), '{}'])
+    await expectErr(U.admin, 'select public.sales_whatsapp_watch($1)', /permission denied/, ['evening'])
+    await expectErr(U.leadmgr, `select public.sales_whatsapp_hidden_chats('[]'::jsonb)`, /permission denied/)
+    await expectErr(U.admin, 'select count(*) from public.sales_whatsapp_deliveries', /permission denied/)
+    await expectErr(U.leadmgr, 'select public.sales_whatsapp_status()', /SALES_FORBIDDEN/)
+    const s = await one(U.admin, 'select public.sales_whatsapp_status()')
+    must(s.last_at === null && s.today === 0 && s.not_saved === 0, JSON.stringify(s))
+  })
+  await step('Safety: a delivery is kept once; the same bytes again say what became of it', async () => {
+    must(await keep(1) === 'received', 'first')
+    must(await keep(1) === 'received', 'a retry before it finished')
+    await svc('select public.sales_whatsapp_delivery_out($1, $2::jsonb, false)', [HASH(1), JSON.stringify({ created: 1 })])
+    must(await keep(1) === 'done', 'a retry after it finished')
+    const d = (await db.query('select tries, status, result, done_at from public.sales_whatsapp_deliveries where hash = $1', [HASH(1)])).rows[0]
+    must(d.tries === 3 && d.status === 'done' && d.result.created === 1 && d.done_at, JSON.stringify(d))
+    const s = await one(U.admin, 'select public.sales_whatsapp_status()')
+    must(s.last_at !== null && s.today === 1 && s.not_saved === 0, JSON.stringify(s))
+  })
+  const U1 = '+919811100101', U2 = '+919811100102'
+  await step('Safety: a first message WhatsApp could not pass on is held, and the readable one that follows is not "seen before"', async () => {
+    const notes = Number(await scalar('select count(*) from public.notifications'))
+    const r = await chat([unreadable('wu.1', U1)])
+    must(r.held === 1 && r.created === 0 && !(await lead(U1)), JSON.stringify(r))
+    must(Number(await scalar('select count(*) from public.notifications')) === notes, 'somebody was told too early')
+    must((await chat([unreadable('wu.1', U1)])).already === 1, 'Meta sending it again counted twice')
+    const r2 = await chat([lead_('wu.1', U1, 'Need 30 dining chairs', 'lead', { reason: 'Asks for 30 dining chairs' })])
+    const l = await lead(U1)
+    must(r2.created === 1 && l.wa_tag === 'detected' && l.requirement.endsWith('Need 30 dining chairs') && !(await held(U1)), JSON.stringify([r2, l && l.requirement]))
+  })
+  await step('Safety: one that stays alone for 10 minutes becomes a Check lead at the next delivery, and the allotters are told', async () => {
+    await chat([unreadable('wu.2', U2)])
+    await keep(2)
+    must(!(await lead(U2)) && (await held(U2)), 'promoted before 10 minutes')
+    await db.query(`update public.sales_whatsapp_held set last_at = now() - interval '11 minutes' where phone_e164 = $1`, [U2])
+    await keep(3)
+    const l = await lead(U2)
+    must(l && l.wa_tag === 'check' && l.wa_reason === UNREAD && !l.assigned_to && l.source === 'whatsapp' && !(await held(U2)), JSON.stringify(l))
+    const told = await waitingFor(U2)
+    must(told.length >= 2 && told.every(t => t.title === 'WhatsApp chat to check' && /company phone/.test(t.body)), JSON.stringify(told))
+    must((await events(l.id))[0].detail === 'WhatsApp chat', 'no history line')
+    must((await chat([unreadable('wu.2', U2)])).already === 1, 'Meta sending it again made something new')
+    // It is a Check lead nobody holds: a readable message is judged, and a lead verdict gives it by the rule.
+    const r = await chat([lead_('wu.2', U2, 'Price for 12 sofas?', 'lead', { reason: 'Asks a price for sofas' })])
+    must(r.promoted === 1 && (await lead(U2)).wa_tag === 'detected', JSON.stringify(r))
+  })
+  await step('Safety: a client with a hidden number cannot be a lead, so the people who allot are told, once in 3 days', async () => {
+    const before = Number(await scalar(`select count(*) from public.notifications where title = 'WhatsApp chat from a hidden number'`))
+    const rows = JSON.stringify([{ key: 'wh.1', user: 'IN.123', name: 'Hidden Hotel', message: 'Need 50 beds' }, { key: 'wh.2', user: 'IN.123', name: 'Hidden Hotel', message: 'Hello?' }])
+    must(await svc('select public.sales_whatsapp_hidden_chats($1::jsonb)', [rows]) === 1, 'told once per client')
+    must(await svc('select public.sales_whatsapp_hidden_chats($1::jsonb)', [rows]) === 0, 'told again the same day')
+    const told = (await db.query(`select user_id, entity_id, body from public.notifications where title = 'WhatsApp chat from a hidden number'`)).rows
+    must(told.length === before + 2 && told.every(t => t.entity_id === null && /Hidden Hotel.*add the lead by hand.*Need 50 beds/.test(t.body)), JSON.stringify(told))
+    must(told.some(t => t.user_id === U.admin) && told.some(t => t.user_id === U.leadmgr), 'Admin and the lead manager')
+    await db.exec(`update public.sales_whatsapp_hidden set told_at = now() - interval '4 days'`)
+    must(await svc('select public.sales_whatsapp_hidden_chats($1::jsonb)', [rows]) === 1, 'not told when they write again after 3 days')
+  })
+  await step('Safety: the alarm for a delivery that was not saved in full, or never finished, is raised once, to Admins only', async () => {
+    await keep(4)
+    await svc('select public.sales_whatsapp_delivery_out($1, $2::jsonb, true)', [HASH(4), JSON.stringify({ failed: 1 })])
+    await keep(5)
+    await db.query(`update public.sales_whatsapp_deliveries set received_at = now() - interval '2 hours' where hash = $1`, [HASH(5)])
+    must((await one(U.admin, 'select public.sales_whatsapp_status()')).not_saved === 2, 'the page does not count them')
+    must(await svc('select public.sales_whatsapp_watch($1)', ['morning']) === 1, 'no alarm')
+    must(await alarms('WhatsApp alarm: a chat could not be saved') === 1, 'Admin not told')
+    must(Number(await scalar(`select count(*) from public.notifications where title like 'WhatsApp alarm%' and user_id <> $1`, [U.admin])) === 0, 'somebody else was told')
+    must(await svc('select public.sales_whatsapp_watch($1)', ['morning']) === 0, 'told twice')
+  })
+  await step('Safety: silence for a working day raises the alarm in the evening run only, and not once the number has been quiet for 14 days', async () => {
+    const days = await scalar('select days from public.sales_auto_allot')
+    await db.exec(`update public.sales_auto_allot set days = '{1,2,3,4,5,6,7}'`)
+    try {
+      must(await svc('select public.sales_whatsapp_watch($1)', ['evening']) === 0, 'an alarm while chats are arriving')
+      await db.exec(`update public.sales_whatsapp_deliveries set received_at = now() - interval '25 hours', status = 'done'`)
+      must(await svc('select public.sales_whatsapp_watch($1)', ['morning']) === 0, 'the morning run raised it')
+      must(await svc('select public.sales_whatsapp_watch($1)', ['evening']) === 1 && await alarms('WhatsApp alarm: no chats are arriving') === 1, 'no alarm')
+      await db.exec(`update public.sales_auto_allot set days = '{}'`)
+      must(await svc('select public.sales_whatsapp_watch($1)', ['evening']) === 0, 'raised on a day off')
+      await db.exec(`update public.sales_auto_allot set days = '{1,2,3,4,5,6,7}'; update public.sales_whatsapp_deliveries set received_at = now() - interval '15 days'`)
+      must(await svc('select public.sales_whatsapp_watch($1)', ['evening']) === 0, 'still raised after 14 days')
+    } finally {
+      await db.query('update public.sales_auto_allot set days = $1', [days])
+    }
+  })
+  await step('Safety: three chats in a day that could not be checked raise the alarm about the judge', async () => {
+    for (const n of [1, 2, 3]) await chat([lead_('wf.' + n, '+91981110011' + n, 'Hi', 'unclear', { reason: 'Could not be checked automatically' })])
+    must(await svc('select public.sales_whatsapp_watch($1)', ['morning']) === 0, 'the morning run raised it')
+    must(await svc('select public.sales_whatsapp_watch($1)', ['evening']) === 1 && await alarms('WhatsApp alarm: the lead check is not working') === 1, 'no alarm')
+  })
 }
 
 // ── The Lead Master date range (20270606000000) ─────────────────────────────

@@ -4,7 +4,7 @@
 // RECEIVE ONLY. Nothing in this file or its route sends a message, and nothing reads the client's chat except the one text
 // Meta delivers with each message.
 
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 
 export type ChatRow = {
   key: string
@@ -31,8 +31,18 @@ export type CaptureRow = Omit<ChatRow, 'kind' | 'file'> & {
 /** capture_sales_chats takes this many rows at a time. */
 export const MAX_ROWS = 100
 
+/** A client whose number WhatsApp hides (a username): there is only WhatsApp's own id for them, so no lead can be made. */
+export type HiddenRow = { key: string; user: string; name: string | null; message: string | null }
+
 /** Message kinds that say nothing a salesperson needs: a reaction is not a client writing in. */
-const SKIPPED_KINDS = new Set(['reaction', 'system', 'unsupported', 'unknown'])
+const SKIPPED_KINDS = new Set(['reaction', 'system'])
+/**
+ * "unsupported" is how Meta delivers a message it cannot pass on. A client's FIRST message to a number that stays in the
+ * WhatsApp Business app can arrive this way (error 131060), so it is kept, with these words in place of the client's.
+ * These kinds inside it are still not a client writing in.
+ */
+const SKIPPED_UNSUPPORTED = new Set(['reaction', 'edit', 'poll_update', 'pin', 'keep_in_chat'])
+export const UNREADABLE_WORDS = '[WhatsApp could not pass this message on. Read it on the company phone.]'
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
@@ -61,8 +71,12 @@ export function signatureMatches(rawBody: Buffer, header: string | null, appSecr
   return timingSafeEqual(want, Buffer.from(m[1], 'hex'))
 }
 
+/** What a delivery is kept under (sales_whatsapp_deliveries): Meta sends the same bytes again when it retries. */
+export const deliveryHash = (rawBody: Buffer): string => createHash('sha256').update(rawBody).digest('hex')
+
 /** The words of a message: its text, or the caption of a picture or document, or the label of a button. */
 function wordsOf(message: Record<string, unknown>, kind: string): string | null {
+  if (kind === 'unsupported') return UNREADABLE_WORDS
   if (kind === 'text') return text(obj(message.text).body, 4000)
   if (kind === 'button') return text(obj(message.button).text, 4000)
   if (kind === 'interactive') {
@@ -74,12 +88,15 @@ function wordsOf(message: Record<string, unknown>, kind: string): string | null 
 }
 
 /**
- * The chats in a delivery, one row per message from a client. Delivery receipts (they arrive as `statuses`, not
- * `messages`), reactions and anything without a message id or a usable number are left out: the id is how a message Meta
- * sends twice is counted once, and a client who hides their number behind a WhatsApp username cannot become a lead.
+ * Everything in a delivery. `rows`: one per message from a client with a number. `hidden`: messages from a client whose
+ * number WhatsApp hides (the allotters are told; no lead can be made). `unread`: messages nothing could be made of (no
+ * id, no usable sender), so the route can mark the delivery as a problem instead of forgetting it. Delivery receipts
+ * (they arrive as `statuses`, not `messages`) and reactions are none of the three.
  */
-export function chatRows(body: unknown): ChatRow[] {
+export function readDelivery(body: unknown): { rows: ChatRow[]; hidden: HiddenRow[]; unread: number } {
   const out: ChatRow[] = []
+  const hidden: HiddenRow[] = []
+  let unread = 0
   for (const entry of list(obj(body).entry)) {
     for (const change of list(obj(entry).changes)) {
       const c = obj(change)
@@ -88,16 +105,26 @@ export function chatRows(body: unknown): ChatRow[] {
       const names = new Map<string, string>()
       for (const contact of list(value.contacts)) {
         const k = obj(contact)
-        const id = text(k.wa_id, 40)
-        const name = text(obj(k.profile).name, 120)
-        if (id && name) names.set(id, name)
+        const name = text(obj(k.profile).name, 120) ?? text(obj(k.profile).username, 120)
+        // A client is named by their number, or by WhatsApp's own id when the number is hidden.
+        for (const id of [text(k.wa_id, 40), text(k.user_id, 200)]) if (id && name) names.set(id, name)
       }
       for (const raw of list(value.messages)) {
         const m = obj(raw)
-        const key = text(m.id, 200)
-        const kind = text(m.type, 40) ?? ''
+        const id = text(m.id, 200)
+        const type = text(m.type, 40) ?? ''
+        const unreadable = type === 'unsupported' || type === 'unknown'
+        if (SKIPPED_KINDS.has(type) || (unreadable && SKIPPED_UNSUPPORTED.has(text(obj(m.unsupported).type, 40) ?? ''))) continue
+        const kind = unreadable ? 'unsupported' : type
+        // Meta says such a message arrives normally a few seconds later: under its own key, that one is not "seen before".
+        const key = id && unreadable ? `${id}:unreadable` : id
         const from = text(m.from, 40)
-        if (!key || !from || SKIPPED_KINDS.has(kind) || !/^[0-9]{8,15}$/.test(from)) continue
+        const user = text(m.from_user_id, 200)
+        if (!key || !from || !/^[0-9]{8,15}$/.test(from)) {
+          if (key && !from && user) hidden.push({ key, user, name: names.get(user) ?? null, message: wordsOf(m, kind) })
+          else unread += 1
+          continue
+        }
         // Only the first message of a chat opened from an ad carries the ad.
         const ref = obj(m.referral)
         out.push({
@@ -115,8 +142,11 @@ export function chatRows(body: unknown): ChatRow[] {
       }
     }
   }
-  return out
+  return { rows: out, hidden, unread }
 }
+
+/** The chats in a delivery that can become leads (see readDelivery). */
+export const chatRows = (body: unknown): ChatRow[] => readDelivery(body).rows
 
 /**
  * One delivery can hold several messages from the same client ("Hi", then "need 20 chairs"). They are judged, and saved,
