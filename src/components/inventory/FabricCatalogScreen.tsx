@@ -13,12 +13,12 @@ import { imageUrl } from '@/lib/inventory/images'
 import {
   FABRIC_BUCKET, FABRIC_KEY, catalogsKey, changeShades, fetchCatalogs, fetchShades, rupees, setRates, shadeRate, shadesKey, fabricUseLabel,
 } from '@/lib/inventory/fabrics'
-import { Notice } from './parts'
+import { Notice, Sheet } from './parts'
 import { AddShadesSheet, CatalogSheet, RateSheet, ShadeSheet } from './FabricSheets'
 import s from './inventory.module.css'
 import f from './fabrics.module.css'
 
-type Open = null | 'details' | 'rate' | 'add' | { shade: string }
+type Open = null | 'details' | 'rate' | 'add' | { shade: string } | { view: string }
 
 /** One BOE Standard catalog: its shades with photos and rates; managers select shades to re-price, hide or edit them. */
 export default function FabricCatalogScreen() {
@@ -98,7 +98,7 @@ export default function FabricCatalogScreen() {
               <input className={s.searchInput} type="search" placeholder="Code or colour" aria-label="Search shades" value={q} onChange={e => setQ(e.target.value)} />
             </div>
             {own > 0 && <button type="button" className={`${s.chip}${ownOnly ? ` ${s.chipOn}` : ''}`} aria-pressed={ownOnly} onClick={() => setOwnOnly(v => !v)}>Own rate only</button>}
-            {manage && <span className={s.hint} style={{ marginLeft: 'auto' }}>Tap shades to select them</span>}
+            {manage && <span className={s.hint} style={{ marginLeft: 'auto' }}>Tick shades to select them</span>}
           </div>
         )}
 
@@ -115,23 +115,26 @@ export default function FabricCatalogScreen() {
           <div className={f.shades}>
             {shown.map(x => {
               const on = picked.has(x.id)
-              const body = (
-                <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <div className={f.swatch}><img src={toUrl(x.photo_path)} alt="" loading="lazy" decoding="async" /></div>
-                  {on && <span className={f.tick} aria-hidden="true"><Check size={15} /></span>}
-                  <span className={f.shadeBody}>
-                    <span className={f.code}>{x.code}</span>
-                    {x.colour && <span className={f.colour}>{x.colour}</span>}
-                    {x.own_rate !== null ? <span className={f.shadeRateOwn}>{rupees(x.own_rate)} own rate</span> : <span className={f.shadeRate}>{rupees(cat.rate)}</span>}
-                    {!x.shown_to_sales && <span className={`${f.pill} ${f.pillHidden}`} style={{ alignSelf: 'flex-start', marginTop: 4 }}>Hidden</span>}
-                  </span>
-                </>
-              )
               const cls = `${f.shade}${on ? ` ${f.shadeOn}` : ''}${x.shown_to_sales ? '' : ` ${f.shadeHidden}`}`
-              return manage
-                ? <button key={x.id} type="button" className={cls} aria-pressed={on} aria-label={`${x.code} ${x.colour ?? ''}, ${rupees(shadeRate(x, cat))} per metre`} onClick={() => toggle(x.id)}>{body}</button>
-                : <a key={x.id} className={cls} href={toUrl(x.photo_path)} target="_blank" rel="noreferrer" aria-label={`${x.code} ${x.colour ?? ''} photo`}>{body}</a>
+              return (
+                <div key={x.id} className={cls}>
+                  <button type="button" className={f.shadeOpen} aria-label={`${x.code} ${x.colour ?? ''}, ${rupees(shadeRate(x, cat))} per metre. Open the details`} onClick={() => setOpen({ view: x.id })}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <div className={f.swatch}><img src={toUrl(x.photo_path)} alt="" loading="lazy" decoding="async" /></div>
+                    <span className={f.shadeBody}>
+                      <span className={f.code}>{x.code}</span>
+                      {x.colour && <span className={f.colour}>{x.colour}</span>}
+                      {x.own_rate !== null ? <span className={f.shadeRateOwn}>{rupees(x.own_rate)} own rate</span> : <span className={f.shadeRate}>{rupees(cat.rate)}</span>}
+                      {!x.shown_to_sales && <span className={`${f.pill} ${f.pillHidden}`} style={{ alignSelf: 'flex-start', marginTop: 4 }}>Hidden</span>}
+                    </span>
+                  </button>
+                  {manage && (
+                    <button type="button" className={`${f.tick}${on ? ` ${f.tickOn}` : ''}`} aria-pressed={on} aria-label={`Select ${x.code}`} onClick={() => toggle(x.id)}>
+                      <span>{on && <Check size={15} aria-hidden="true" />}</span>
+                    </button>
+                  )}
+                </div>
+              )
             })}
           </div>
         )}
@@ -165,7 +168,30 @@ export default function FabricCatalogScreen() {
       {cat && profile && open === 'add' && (
         <AddShadesSheet supabase={supabase} userId={profile.id} catalog={cat} shades={shades} onClose={() => setOpen(null)} onDone={done} />
       )}
-      {cat && profile && open && typeof open === 'object' && (() => {
+      {cat && open && typeof open === 'object' && 'view' in open && (() => {
+        const sh = shades.find(x => x.id === open.view)
+        if (!sh) return null
+        const url = toUrl(sh.photo_path)
+        return (
+          <Sheet wide title={`${cat.name} · ${sh.code}`} subtitle={sh.colour ?? undefined} onClose={() => setOpen(null)}
+            footer={manage ? <button type="button" className={s.btn} onClick={() => setOpen({ shade: sh.id })}><Pencil size={16} /> Edit</button> : undefined}>
+            <a className={f.viewPhoto} href={url} target="_blank" rel="noreferrer" aria-label={`Open the ${sh.code} photo full size`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt={`${sh.code} ${sh.colour ?? ''} fabric`} />
+            </a>
+            <dl className={s.specs}>
+              <div className={s.spec}><dt>Code</dt><dd>{sh.code}</dd></div>
+              {sh.colour && <div className={s.spec}><dt>Colour</dt><dd>{sh.colour}</dd></div>}
+              <div className={s.spec}><dt>Catalog</dt><dd>{cat.name}</dd></div>
+              <div className={s.spec}><dt>Used for</dt><dd>{fabricUseLabel(cat.use_for)}</dd></div>
+              {cat.fabric_type && <div className={s.spec}><dt>Fabric type</dt><dd>{cat.fabric_type}</dd></div>}
+              <div className={s.spec}><dt>Rate per metre</dt><dd>{rupees(shadeRate(sh, cat))}{sh.own_rate !== null ? ' (own rate)' : ''}</dd></div>
+              {!sh.shown_to_sales && <div className={s.spec}><dt>Sales</dt><dd>Hidden from sales</dd></div>}
+            </dl>
+          </Sheet>
+        )
+      })()}
+      {cat && profile && open && typeof open === 'object' && 'shade' in open && (() => {
         const sh = shades.find(x => x.id === open.shade)
         return sh ? <ShadeSheet supabase={supabase} userId={profile.id} catalog={cat} shade={sh} onClose={() => setOpen(null)} onDone={done} /> : null
       })()}
