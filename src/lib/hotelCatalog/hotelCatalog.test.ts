@@ -12,7 +12,7 @@ import {
   BED_PIECE, bedPrompt, changePrompt, CHANGE_CHIPS, instructionProblem, MAX_INSTRUCTION, MAX_NAME, nameProblem,
   BEDSIDES_INSTRUCTION, bedsidesPrompt, MAX_THEME, PIECE_CHANGE_CHIPS, picturePath, themeProblem, UUID,
 } from './catalog'
-import { approvedNote, briefInstruction, briefText, businessBriefInstruction, BUSINESS_THREAD, cleanBrief, DEFAULT_BUSINESS_RANGE } from './theme'
+import { approvedNote, NAME_THE_COLOUR, briefInstruction, briefText, businessBriefInstruction, BUSINESS_THREAD, cleanBrief, DEFAULT_BUSINESS_RANGE } from './theme'
 import {
   BRIEF_LABELS, BUDGET, briefFabric, briefSummary, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
@@ -1149,4 +1149,17 @@ test('a brief has room for every line and is never cut without a word; arms the 
   for (const own of ['An armless, slim chair with a shallow back.', 'A slim chair with no arms.', 'A slim chair on tapered legs.']) {
     assert.match(chair.must!(D, own), /No arms, or arms whose tops are no higher than about 25 inches/, own)
   }
+})
+
+// Cabana, 19 Dec 2026, the first collection made from the page after the five fixes: two wording gaps.
+test('nothing stands on the new bedside tables, and the writer names every material with its colour', () => {
+  const prompt = bedsidesPrompt(D, briefLine(BRIEF, 'bedside')!, true)
+  assert.ok(prompt.includes('Nothing stands on or in either bedside table: no vase, plant, flowers, lamp, book or any other object.'))
+  assert.ok(prompt.indexOf('THE BEDSIDE TABLE:') < prompt.indexOf('Nothing stands on or in either bedside table'))
+  for (const text of [briefInstruction([], ALL_CODES), businessBriefInstruction([], ALL_CODES, null)]) {
+    assert.ok(text.includes(NAME_THE_COLOUR))
+  }
+  assert.match(NAME_THE_COLOUR, /Never a trade or place name alone/)
+  assert.match(NAME_THE_COLOUR, /charcoal-black Kadappa stone/)
+  assert.match(NAME_THE_COLOUR, /upholstery fabric, which stays in the FABRIC line/)
 })
