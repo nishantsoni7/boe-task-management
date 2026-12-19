@@ -200,13 +200,26 @@ export default function HotelCatalogCollectionPage() {
     if (answer) setPictures(list => list.filter(p => p.id !== pictureId))
   }
 
+  /** The brief the server holds now, or null when it cannot be read. */
+  const savedBrief = async () => {
+    const res = await call(base).catch(() => null)
+    if (!res?.ok) return null
+    const json = (await res.json().catch(() => null)) as { collection?: CatalogCollection } | null
+    return json?.collection?.designTheme ?? null
+  }
+
   /** Write the theme with AI (no body), or save the typed one. */
   const saveTheme = async (theme?: string) => {
+    const before = collection?.designTheme ?? null
     const answer = await run('theme', `${base}/theme`, theme === undefined ? { method: 'POST' } : {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme }),
     }, 'The theme could not be saved. Please try again.')
-    if (!answer) return false
-    setCollection(c => c && { ...c, designTheme: answer.theme ?? null })
+    // Atelier, 19 Dec 2026: writing takes up to five minutes and the answer was lost on its way back AFTER the brief was
+    // saved, so the page said it failed. A new brief on the server is the success the answer would have carried.
+    const written = answer ? answer.theme ?? null : theme === undefined ? await savedBrief() : null
+    if (!answer && (!written || written === before)) return false
+    setError(null)
+    setCollection(c => c && { ...c, designTheme: written })
     setThemeDraft(null)
     return true
   }

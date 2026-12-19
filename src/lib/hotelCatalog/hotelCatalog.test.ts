@@ -1163,3 +1163,10 @@ test('nothing stands on the new bedside tables, and the writer names every mater
   assert.match(NAME_THE_COLOUR, /charcoal-black Kadappa stone/)
   assert.match(NAME_THE_COLOUR, /upholstery fabric, which stays in the FABRIC line/)
 })
+
+test('a brief saved after its answer was lost on the way back is shown, not reported as a failure', () => {
+  const page = read('src/app/image-editor/catalog/[id]/page.tsx')
+  assert.match(page, /const written = answer \? answer\.theme \?\? null : theme === undefined \? await savedBrief\(\) : null/)
+  assert.match(page, /if \(!answer && \(!written \|\| written === before\)\) return false/)
+  assert.match(page, /const savedBrief = async \(\) => \{\s+const res = await call\(base\)/)
+})
