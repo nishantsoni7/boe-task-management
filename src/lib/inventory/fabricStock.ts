@@ -1,8 +1,8 @@
 import type { createClient } from '@/lib/supabase/client'
 import { FABRIC_KEY } from './fabrics'
 
-// Inventory › Fabric Stock (owner, 16 Dec 2026; migration 20271024000000): the stock fabrics copied from Nitish's
-// Base44 ERP once a night. Read-only here; "Sync now" asks the server route to pull again.
+// Inventory › Fabric Stock (owner, 16 Dec 2026; migration 20271024000000): the stock fabric rolls copied from Nitish's
+// ERP feed once a night. Read-only here; "Sync now" asks the server route to pull again.
 
 type Supabase = ReturnType<typeof createClient>
 
@@ -36,11 +36,14 @@ export type StockSync = {
 export const stockKey = [...FABRIC_KEY, 'stock'] as const
 export const stockSyncKey = [...FABRIC_KEY, 'stock-sync'] as const
 
+/** Rolls in a stock rack now. A roll gone from the feed (issued, used up, on a project) is hidden; its row stays and
+ *  comes back when the roll returns (owner, 19 Dec 2026). */
 export async function fetchStock(s: Supabase): Promise<StockItem[]> {
   const out: StockItem[] = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await s.from('fabric_stock_items')
       .select('id, erp_id, code, name, colour, photo_url, rate, quantity, unit, in_erp, last_seen_at')
+      .eq('in_erp', true)
       .order('code', { ascending: true, nullsFirst: false }).range(from, from + 999)
     if (error) throw new Error('The stock could not be loaded.')
     out.push(...(data as StockItem[]))
@@ -79,8 +82,8 @@ export function syncLine(last: StockSync | null, now = Date.now()): string {
     return now - new Date(last.started_at).getTime() < 10 * 60_000 ? 'Syncing with the ERP…' : `The sync of ${when} did not finish`
   }
   if (last.status === 'failed') return `Last sync failed (${when}): ${last.error ?? 'unknown error'}`
-  const parts = [last.added && `${last.added} new`, last.changed && `${last.changed} changed`, last.gone && `${last.gone} no longer in the ERP`].filter(Boolean)
-  return `Synced ${when} · ${last.seen} fabric${last.seen === 1 ? '' : 's'}${parts.length ? ` · ${parts.join(', ')}` : ''}`
+  const parts = [last.added && `${last.added} new`, last.changed && `${last.changed} changed`, last.gone && `${last.gone} no longer in stock`].filter(Boolean)
+  return `Synced ${when} · ${last.seen} roll${last.seen === 1 ? '' : 's'}${parts.length ? ` · ${parts.join(', ')}` : ''}`
 }
 
 export const quantityText = (q: number | null, unit: string | null) =>
