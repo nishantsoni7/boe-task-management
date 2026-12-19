@@ -728,6 +728,21 @@ export default function HotelCatalogCollectionPage() {
                       and the picture you see now is kept as an older version.
                       {!isBed && !room && ' A very small change can come back looking the same: say it with a size, or make a fresh picture.'}
                     </p>
+                    {isBed && !business && briefLine(collection.designTheme ?? null, 'bedside') && (
+                      <div style={{ marginBottom: 12 }}>
+                        <button
+                          type="button" className="boe-btn boe-btn-ghost" style={{ width: '100%' }}
+                          disabled={busy !== null} aria-busy={busy === 'change'}
+                          onClick={() => void generate('change', { mode: 'bedsides', pictureId: selected.id })}
+                        >
+                          New bedside tables from the brief
+                        </button>
+                        <p style={{ ...help, margin: '6px 0 0' }}>
+                          Replaces only the two bedside tables in this picture with the bedside table of the design brief. Use it when
+                          the bed was made before the brief, or after the bedside line changed. Uses 2 credits. Then look and lock the bed.
+                        </p>
+                      </div>
+                    )}
                     <textarea
                       className="boe-input" rows={3} value={instruction} maxLength={MAX_INSTRUCTION}
                       placeholder={isBed ? 'For example: remove the brass lines' : room ? 'For example: remove the floor lamp' : 'For example: remove the metal lines'}

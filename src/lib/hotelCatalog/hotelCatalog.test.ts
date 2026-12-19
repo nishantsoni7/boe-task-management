@@ -10,9 +10,9 @@ import { join } from 'node:path'
 import { bedKingBoxes, guideSvg, outerSize } from './sizeGuide'
 import {
   BED_PIECE, bedPrompt, changePrompt, CHANGE_CHIPS, instructionProblem, MAX_INSTRUCTION, MAX_NAME, nameProblem,
-  MAX_THEME, PIECE_CHANGE_CHIPS, picturePath, themeProblem, UUID,
+  BEDSIDES_INSTRUCTION, bedsidesPrompt, MAX_THEME, PIECE_CHANGE_CHIPS, picturePath, themeProblem, UUID,
 } from './catalog'
-import { briefInstruction, briefText, businessBriefInstruction, BUSINESS_THREAD, cleanBrief, DEFAULT_BUSINESS_RANGE } from './theme'
+import { approvedNote, briefInstruction, briefText, businessBriefInstruction, BUSINESS_THREAD, cleanBrief, DEFAULT_BUSINESS_RANGE } from './theme'
 import {
   BRIEF_LABELS, BUDGET, briefFabric, briefSummary, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
@@ -495,7 +495,7 @@ test('with a design theme every piece keeps its parts but takes its style from t
 test('a typed brief is checked, and a written one is tidied line by line within the limit', () => {
   assert.equal(themeProblem(''), null)
   assert.equal(themeProblem(THEME_TEXT), null)
-  assert.match(themeProblem('x'.repeat(MAX_THEME + 1))!, /under 5000/)
+  assert.match(themeProblem('x'.repeat(MAX_THEME + 1))!, /under 6000/)
   assert.match(themeProblem(5)!, /could not be read/)
   assert.equal(cleanBrief('**LOOK:**  Walnut   flutes.\r\n\r\n- Study chair [C]:  a   tub. '), 'LOOK: Walnut flutes.\nStudy chair [C]: a tub.')
   const long = cleanBrief(`${'A line that is long enough to count. '.repeat(20)}\n`.repeat(20))
@@ -678,7 +678,7 @@ test('the coffee tables and the TV unit take families; stone only on coffee tabl
   const text = briefInstruction([], free)
   for (const label of ['Coffee table [family code or NEW]:', 'Round coffee table [family code or NEW]:', 'TV unit [family code or NEW]:']) assert.ok(text.includes(label), label)
   assert.match(text, /the COFFEE TABLES low, with a thin top in wood or stone and no drawer/)
-  assert.match(text, /the TV UNIT a door at each end and one open bay between them with a cable hole, and no stone/)
+  assert.match(text, /the TV UNIT one long low box with a door at each end and one open bay between them with a cable hole, and no stone/)
   assert.ok(text.includes('[T9] drum pedestal') && !text.includes('[V4] rounded fluted ends'), 'the taken TV family is not offered')
   const coffee = piecePrompt(pieceOf('coffee_table')!, 'wide', true, D, BRIEF)
   // Owner, 5 Dec: "Yes we can have stone tops on coffee tables"; still thin, and never on the TV unit.
@@ -726,7 +726,7 @@ test('every room piece takes a family; hard-to-build families are never offered;
   assert.ok(!bedPrompt(1, 'wide', D, THEME_TEXT).includes(CRAFT), 'a plain theme of before keeps its words')
   // Each piece keeps its parts.
   const desk = pieceOf('study_table')!.must!(D, 'a desk')
-  assert.match(desk, /One flush drawer under the top, in the centre\. A small round cable grommet .* Open knee space/)
+  assert.match(desk, /One flush drawer under the top, in the centre, with the pull THIS PIECE'S DESIGN names for it, or no pull when it names none\. A small round cable grommet .* Open knee space/)
   assert.ok(pieceOf('study_table')!.must!(D, 'hangs on the wall: a floating top').includes(`fixed to the wall with open floor under it (no legs, not standing on the floor), its top ${D.study_table.h} inches above the floor`))
   assert.match(pieceOf('wardrobe')!.must!(D), /TWO full-height hinged doors that meet at the centre/)
   const rack = pieceOf('luggage_rack')!.must!(D)
@@ -940,7 +940,7 @@ test('the Business writer gets its own pieces, the Business collections only and
   assert.ok(briefInstruction([], free).includes(`do not repeat them: ${DEFAULT_RANGE}`), 'the Resort writer is unchanged')
   assert.ok(!briefInstruction([], free).includes('Wall-hung bedside'), 'and never asks for a built-in line')
   assert.ok(THEME.includes(".neq('id', id).eq('edition', edition)"), 'only the same edition is compared')
-  assert.ok(THEME.includes("edition === 'business' ? businessBriefInstruction(others, free, partner, research) : briefInstruction(others, free, research)"))
+  assert.ok(THEME.includes("edition === 'business' ? businessBriefInstruction(others, free, partner, research, approvedNames) : briefInstruction(others, free, research, approvedNames)"))
 })
 
 test('a built-in piece with its own Business line takes its fronts from it and keeps every part', () => {
@@ -1082,4 +1082,71 @@ test('one fabric for the whole range: the brief names it and every seat is pictu
     assert.ok(text.includes('A fabric or its colour is named in the FABRIC line only'))
   }
   assert.ok(businessBriefInstruction([], ALL_CODES, BRIEF).includes('If ITS RESORT EDITION below has a FABRIC line, copy that line word for word.'))
+})
+
+// Owner, 19 Dec 2026: "It is very important to have it generate in the correct way from the front end ... the design
+// brief of individual product is created in a detailed and correct way". Five gaps found by reading Fern's and Cabana's
+// briefs against the fixed words of each piece.
+test('the writer is told the fixed parts, and the brief decides the pulls; no line and fixed word pull opposite ways', () => {
+  const text = briefInstruction([], ALL_CODES)
+  assert.match(text, /three slim horizontal vent slots low on each side/)
+  assert.match(text, /THESE PARTS ARE FIXED: never change their number, place, shape or direction, and never add a shelf, drawer, door, box, opening or extension/)
+  assert.match(text, /Name the pull of every drawer and door in the line of its piece/)
+  const must = (key: string, own?: string) => pieceOf(key)!.must!(D, own)
+  assert.match(must('pantry_unit'), /The drawer and the door each have ONE pull, as THIS PIECE'S DESIGN names it, .* where it names none, a finger cut-out centred in the drawer's top edge and one slim vertical finger recess/)
+  assert.doesNotMatch(must('pantry_unit'), /its only pull is/)
+  assert.match(must('pantry_unit'), /three slim horizontal vent slots/, 'the vents stay fixed')
+  assert.match(must('tv_unit'), /each door has ONE pull, as THIS PIECE'S DESIGN names it, .* where it names none, one short slim vertical finger recess/)
+  assert.doesNotMatch(must('tv_unit'), /only pull/)
+  const wardrobe = piecePrompt(pieceOf('wardrobe')!, 'wide', true, D, BRIEF)
+  assert.ok(wardrobe.includes("Never add a drawer, door or opening that THE PIECE does not name; a pull, groove, slot or cut-out only where THE PIECE or THIS PIECE'S DESIGN names it."))
+  assert.doesNotMatch(wardrobe, /Never add a drawer, door, pull, slot or cut-out that THE PIECE does not name/)
+})
+
+test('the writer sees the locked pieces of the collection and writes around them', () => {
+  assert.equal(approvedNote([]), '')
+  assert.ok(!briefInstruction([], ALL_CODES).includes('ALREADY APPROVED'))
+  for (const text of [briefInstruction([], ALL_CODES, false, ['Lounge chair', 'Sofa']), businessBriefInstruction([], ALL_CODES, null, false, ['Lounge chair', 'Sofa'])]) {
+    assert.match(text, /ALREADY APPROVED: .* each under its name: Lounge chair, Sofa\. They stay exactly as they are\./)
+    assert.match(text, /the FABRIC line names its fabric and colour exactly as pictured/)
+  }
+  // The route sends each locked piece that has a brief line, under its name, and never the bed.
+  assert.ok(THEME.includes(".eq('collection_id', id).eq('kind', 'generated').not('locked_at', 'is', null)"))
+  assert.ok(THEME.includes('lined.has(r.piece as string)'))
+  assert.ok(THEME.includes('APPROVED AND LOCKED, stays as it is: ${a.label}'))
+})
+
+test('new bedside tables from the brief: only the bedside tables of the bed picture change', () => {
+  const own = briefLine(BRIEF, 'bedside')!
+  const prompt = bedsidesPrompt(D, own, true)
+  assert.match(prompt, /^IMAGE 1 is a finished studio catalogue photograph of a king-size hotel bed set/)
+  assert.match(prompt, /THE CAMERA DOES NOT MOVE/)
+  assert.match(prompt, /Keep IMAGE 1 exactly as it is: the same bed, headboard, base, linen/)
+  assert.ok(prompt.includes(`Change ONLY the two bedside tables: replace both with the design below, the same on each side, in the same places, standing on the floor (not floating, not attached), each ${D.bedside.w} inches wide, ${D.bedside.d} inches deep and ${D.bedside.h} inches high`))
+  assert.ok(prompt.includes(`THE BEDSIDE TABLE: ${own}`))
+  assert.match(prompt, /IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only/)
+  assert.doesNotMatch(bedsidesPrompt(D, own, false), /IMAGE 2/)
+  assert.match(bedsidesPrompt(D, 'A slim box that hangs on the wall with one drawer.', false), /hung on the wall beside the bed with open floor under them/)
+  assert.equal(BEDSIDES_INSTRUCTION, 'New bedside tables from the design brief')
+  // The route: an unlocked Resort bed with a bedside line, refused before the paying call otherwise.
+  const route = read(`${API}/[id]/generate/route.ts`)
+  assert.ok(route.includes("mode !== 'hung_bed' && mode !== 'bedsides'"))
+  assert.ok(route.includes("if (mode === 'bedsides' && !bedsideLine) return fail(409, NO_BRIEF, { noRetry: true })"))
+  assert.ok(route.includes("if (bedsideLine && !isBed) return fail(400, 'Choose the bed picture.', { noRetry: true })"))
+  assert.ok(route.indexOf("mode === 'bedsides' && !bedsideLine") < route.indexOf('spendCredits(userId'), 'refused before credits are taken')
+  const page = read('src/app/image-editor/catalog/[id]/page.tsx')
+  assert.ok(page.includes("generate('change', { mode: 'bedsides', pictureId: selected.id })"))
+  assert.ok(page.includes('New bedside tables from the brief'))
+})
+
+test('a brief has room for every line and is never cut without a word; arms the line names are drawn', () => {
+  assert.equal(MAX_THEME, 6000) // the database allows 1 to 6000
+  const lines = `${'A line that is long enough to count. '.repeat(20)}\n`.repeat(20)
+  assert.ok(cleanBrief(lines, Infinity).length > cleanBrief(lines).length)
+  assert.ok(THEME.includes('cleanBrief(written, Infinity).length > theme.length'))
+  const chair = pieceOf('study_chair')!
+  assert.match(chair.must!(D, 'A slim chair whose top rail runs down into low arms that stay below desk height.'), /It has an arm at each side, as THIS PIECE'S DESIGN names them, their tops no higher than about 25 inches/)
+  for (const own of ['An armless, slim chair with a shallow back.', 'A slim chair with no arms.', 'A slim chair on tapered legs.']) {
+    assert.match(chair.must!(D, own), /No arms, or arms whose tops are no higher than about 25 inches/, own)
+  }
 })
