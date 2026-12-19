@@ -568,3 +568,10 @@ Cabana was the first old collection done from the page after section 26 (19 Dec 
 - **Seen, not changed.** The bedside shown alone left out the woven panel at the back of its niche (one "Change this"). The twin beds' plinth came black once (one "Change this"). The page once went back to the King bed tab after a picture finished; the picture was saved. The pantry card's size note still says "marble top" whatever stone the brief names.
 - **Open.** Both new wordings are unproven on a paid picture until the next old collection is done.
 - **Tests.** `hotelCatalog.test.ts`: one new test (71 pass).
+
+## 28. Hotel Catalog: Atelier, and a brief that was saved but reported as failed (branch `fix/hotel-catalog-brief-saved-note`, 2026-12-19, no database change)
+
+- **Atelier done from the page (19 Dec, 12:50 to 1:15 pm IST, 26 credits).** The owner kept the bedside Jasvi locked on 15 Dec (fluted front, open niche) as the range's bedside: "New bedside tables from the brief" put it beside the bed with nothing on top, the bed was locked again, and the bedside shown alone was made again as its copy. The study table was unlocked and redesigned; the twin beds stay locked. All 11 new pieces came right on the first press. The study chair has arms because its line names them (first proof of fix 5, section 26), and the blush-beige marble came in its colour first time (section 27).
+- **The defect.** "Write it from the photos" ran about four and a half minutes; the route saved the brief, but the answer never reached the page, which showed "The theme could not be saved. Please try again." A reload showed the brief. Which link dropped the answer is not known (the route stays inside `maxDuration`).
+- **The fix.** When the AI write fails, `saveTheme` in `catalog/[id]/page.tsx` reads the collection again (`savedBrief`). A brief there that differs from the one before the press is taken as the success: it is shown and the error is cleared. A typed brief (PUT) is not re-read, and a brief that did not change keeps the error.
+- **Tests.** `hotelCatalog.test.ts`: one new source test (72 pass).
