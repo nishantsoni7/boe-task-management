@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 247   API routes (`route.ts`): 256
-- Migrations: 581 (first `20260530_create_positions.sql`, latest `20271038000000_hiring_offers.sql`)
+- Migrations: 582 (first `20260530_create_positions.sql`, latest `20271039000000_order_pi_change_chain.sql`)
 - Tables ever created: 319 (dropped at some point: 8)   SQL functions: 1249   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -145,7 +145,7 @@
 - `src/lib/modules` — 7 source, 8 test
 - `src/lib/navigation` — 7 source, 10 test
 - `src/lib/notifications` — 9 source, 26 test
-- `src/lib/orders` — 128 source, 186 test
+- `src/lib/orders` — 128 source, 187 test
 - `src/lib/payroll` — 38 source, 40 test
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 20 source, 33 test
@@ -550,7 +550,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271006000000_quotation_price_note.sql`
 - `20271007000000_quotation_name.sql`
 - `20271009000000_quotation_for_lead_name.sql`
 - `20271011000000_quotation_price_queue_name.sql`
@@ -580,6 +579,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271036000000_hiring_openings.sql`
 - `20271037000000_hiring_interviews.sql`
 - `20271038000000_hiring_offers.sql`
+- `20271039000000_order_pi_change_chain.sql`
 
 ## All SQL function names
 
