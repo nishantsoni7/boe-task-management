@@ -4,7 +4,9 @@ Written 2026-12-18 from the build of piece 1, branch `feat/hiring-resume-bank`. 
 
 **Piece 2, stages and sorting** (branch `feat/hiring-stages`, migration `20271035000000_hiring_stages.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 19:01 IST: recorded in the ledger, 5 stage columns, `set_hiring_stage` callable by signed-in users only, the `stage` event kind, the new list function): see §3a. The owner chose it on 18 Dec 2026 ("start piece 2", answer "Stages and sorting"). Numbering note: the plan doc calls stages piece 3 and intake piece 2; the owner chose stages to come next, so the doc's piece 2 (apply page and intake) is still open.
 
-**Piece 4b, offer, Make staff, For you** (branch `feat/hiring-offers`, migration `20271038000000_hiring_offers.sql`, **APPLIED by the owner on 19 Dec 2026**, checked 10:43 IST: in the ledger, five offer columns, the function for signed-in users only): see §3d. The owner said "start piece 4b" on 19 Dec 2026 and chose the For you card ONLY for reminders: phone alerts were never switched on (no push secrets in Vault, 0 of 14 staff subscribed), so no Hiring alert category was built.
+**Piece 5, the AI resume reader** (branch `feat/hiring-ai-reader`, migration `20271041000000_hiring_ai_reader.sql`, **APPLIED by the owner on 19 Dec 2026**, checked 11:43 IST: in the ledger, four new columns, the function for signed-in users only): see §3e. The owner said "start piece 5" on 19 Dec 2026 and chose: read on upload and on a button, **Claude Haiku 5.5** (the cheapest), and the must-have check included.
+
+**Piece 4b, offer, Make staff, For you** (LIVE #1308; branch `feat/hiring-offers`, migration `20271038000000_hiring_offers.sql`, **APPLIED by the owner on 19 Dec 2026**, checked 10:43 IST: in the ledger, five offer columns, the function for signed-in users only): see §3d. The owner said "start piece 4b" on 19 Dec 2026 and chose the For you card ONLY for reminders: phone alerts were never switched on (no push secrets in Vault, 0 of 14 staff subscribed), so no Hiring alert category was built.
 
 **Piece 4a, interviews** (LIVE #1307; branch `feat/hiring-interviews`, migration `20271037000000_hiring_interviews.sql`, **APPLIED by the owner on 18 Dec 2026**, checked 20:25 IST: in the ledger, four tables with RLS and no browser read, functions for signed-in users only, the widened resume read rule): see §3c. The owner said "start piece 4" on 18 Dec 2026 and chose two parts (4a interviews, scorecards and private remarks; 4b offer, joining, Make staff and alerts) and that interviewers see only their own candidates.
 
@@ -79,6 +81,14 @@ The plan for all six pieces is the owner's private doc "BOE One Hiring: resume b
 - Not built: interview alerts or phone pushes (see above), a link from the candidate to the new staff record.
 - Verified: PGlite 60 checks, live rehearsal in BEGIN…ROLLBACK (zero residue), `tsc`, `eslint`, 18 Hiring unit tests, 1814 tests that read the changed files. Not seen on screen.
 
+## 3e. The AI resume reader (`20271041000000`, piece 5)
+
+- Route `POST /api/hiring/read-resume { candidateId }` (`src/app/api/hiring/read-resume/route.ts`): needs Hiring `edit` (`hiring_my_access().can_edit`); every read is made as the caller. It takes the newest file marked resume (else the newest file), downloads it from `hiring-files`, and sends it once to Claude (`HIRING_RESUME_MODEL`, default `claude-haiku-5-5`, effort low, structured output, no fallbacks: Haiku has none). PDF goes as a document, JPG/PNG/WebP as an image (Anthropic refuses images over 5 MB), `.docx` as its text (`docxText`, fflate). Old `.doc` and HEIC are not read: the answer says so. Rate guard 60 a minute per person (per instance). Pure parts in `src/lib/hiring/resumeReader.ts` (prompt, schema, `cleanReading`, `docxText`, `pickResume`).
+- `save_hiring_ai_reading(candidate, p)` (edit) FILLS ONLY EMPTY BOXES: name (only on the first reading of a person with no phone, i.e. a file-name guess), phone (never one already on another candidate: the answer names that candidate's number instead), email, city, company, job title, experience, furniture experience, languages, summary (the "why this person" box), skills (only when empty), one role (only when the person has none, active only). Sets `ai_read_at`. History `ai_read` names the boxes filled; nothing filled, nothing logged. Never changes a stage.
+- Must-haves: `hiring_candidate_openings` gains `fit_for` (the must-haves as checked), `fit_missing`, `fit_checked_at`. The route sends the must-haves of every non-closed opening the person is on; the function keeps a check only while the opening's list is unchanged. Screens show "Fits 4 of 5 · missing: …" or "Must-haves changed: check again" (`fitLine`, constants.ts), on the candidate's Openings section and the opening page.
+- When it runs: after each resume in Upload Resumes (one at a time; a failure never fails the upload), after files are added on the candidate page or the new-candidate form, after putting someone forward for an opening with must-haves, the **Read with AI** button (candidate page) and **Check N against the must-haves with AI** (opening page).
+- Verified: PGlite 66 checks, live rehearsal in BEGIN…ROLLBACK (zero residue), `tsc`, `eslint`, 23 Hiring unit tests, 1029 related tests. NOT verified: a real call to the AI service (the first upload after release is the test) and the screens signed in.
+
 ## 4. Doors (all SECURITY DEFINER, `auth.uid()`, anon refused)
 
 | Function | Needs | What |
@@ -104,6 +114,7 @@ The plan for all six pieces is the owner's private doc "BOE One Hiring: resume b
 | `get_hiring_interview(id)` | view, or panel member | piece 4a: one round, candidate, files, visible cards |
 | `hiring_candidate_interviews(candidate)` | view | piece 4a: every round plus the caller's own remark |
 | `hiring_overdue_scorecards()` | view | piece 4a: cards missing 24 h after a round |
+| `save_hiring_ai_reading(candidate, p)` | edit | piece 5: fills empty boxes and must-have checks from the AI route; `{filled, phone_taken_by, fits}` |
 | `save_hiring_offer(candidate, p)` | edit | piece 4b: salary, joining date, offered / accepted / declined; `{status: saved|unchanged}` |
 
 Errors start `HIRING_FORBIDDEN`, `HIRING_NOT_FOUND`, `HIRING_DUPLICATE_PHONE`, `HIRING_INVALID: <words>`; `src/lib/hiring/api.ts` turns them into sentences.
@@ -131,7 +142,8 @@ Errors start `HIRING_FORBIDDEN`, `HIRING_NOT_FOUND`, `HIRING_DUPLICATE_PHONE`, `
 8. `/my-interviews` must stay outside `/hiring`: under `/hiring` the ModuleGuard would turn away the interviewers it exists for. Its safety is entirely in the database functions.
 9. Postgres reads words like `tomorrow` as a real time, so a booking-time test needs truly invalid text.
 10. Phone alerts are not configured on the live database (no `push_dispatch_url` / `push_dispatch_secret` in Vault on 19 Dec 2026). Any Hiring alert would reach inboxes only; a new alert type also needs its own inbox category (see the Incentives one, #1083).
+11. The AI reader bills the shared `ANTHROPIC_API_KEY` credit (see the cost estimate in the changelog); when the credit runs out every AI route fails together with "credit balance is too low" and the upload still succeeds, with that sentence under each resume.
 
 ## 7. Next pieces (plan, not built)
 
-Stages (piece 2, §3a; the delete after 24 months is not), openings (piece 3, §3b) interviews with scorecards and private remarks (piece 4a, §3c) and the offer, Make staff and the interviewers' For you card (piece 4b, §3d) are built. Still to come: interview alerts once phone alerts are switched on, 5 AI reading of resumes (Claude API credits, roughly Rs 1–2 a resume), 6 an apply page and ad feeds (Meta lead forms, a Gmail label).
+Stages (piece 2, §3a; the delete after 24 months is not), openings (piece 3, §3b) interviews with scorecards and private remarks (piece 4a, §3c) and the offer, Make staff and the interviewers' For you card (piece 4b, §3d) are built; the AI resume reader (piece 5, §3e) is built. Still to come: interview alerts once phone alerts are switched on, 6 an apply page and ad feeds (Meta lead forms, a Gmail label).

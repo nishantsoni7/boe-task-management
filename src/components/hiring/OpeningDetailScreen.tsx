@@ -9,8 +9,8 @@ import { LoadingScreen } from '@/components/ui/atoms'
 import { HiringLayout } from '@/components/layout/HiringLayout'
 import { formatDay } from '@/components/vendors/VendorBits'
 import { useHiring } from '@/hooks/useHiring'
-import { fetchCandidatePage, fetchOpening, setCandidateOpening } from '@/lib/hiring/api'
-import { HIRING_KEY, OPENING_STATUSES, STAGES, labelOf, openingName, type CandidateSummary } from '@/lib/hiring/constants'
+import { fetchCandidatePage, fetchFits, fetchOpening, readResume, setCandidateOpening } from '@/lib/hiring/api'
+import { HIRING_KEY, OPENING_STATUSES, STAGES, fitLine, labelOf, openingName, type CandidateSummary } from '@/lib/hiring/constants'
 import v from '@/components/vendors/vendors.module.css'
 import h from './hiring.module.css'
 import { rupeesMonth } from './HiringBits'
@@ -33,6 +33,8 @@ export default function OpeningDetailScreen() {
     queryFn: () => fetchCandidatePage(supabase, { opening_id: id, limit: 200 }),
     enabled,
   })
+  const fits = useQuery({ queryKey: [HIRING_KEY, 'fits', { openingId: id }], queryFn: () => fetchFits(supabase, { openingId: id }), enabled })
+  const [checking, setChecking] = useState<string | null>(null)
   const roleId = opening.data?.role_id
   const pool = useQuery({
     queryKey: [HIRING_KEY, 'list', { role_id: roleId, not_opening_id: id, stage: 'not_joined', limit: 30 }],
@@ -49,6 +51,10 @@ export default function OpeningDetailScreen() {
     try {
       await setCandidateOpening(supabase, candidateId, id, onIt)
       await qc.invalidateQueries({ queryKey: [HIRING_KEY] })
+      // Piece 5: check the newcomer's resume against the must-haves (a failure just leaves no "fits" line).
+      if (onIt && opening.data?.must_haves.length) {
+        void readResume(supabase, candidateId).then(() => qc.invalidateQueries({ queryKey: [HIRING_KEY] }))
+      }
     } catch (e) {
       setProblem(e instanceof Error ? e.message : 'Could not change this. Try again.')
     } finally {
@@ -58,6 +64,22 @@ export default function OpeningDetailScreen() {
 
   const people = on.data?.rows ?? []
   const closed = o?.status === 'closed'
+  const fitOf = (c: CandidateSummary) => (o ? fitLine(fits.data?.find(f => f.candidate_id === c.id), o.must_haves) : null)
+  const unchecked = o && o.must_haves.length > 0 ? people.filter(c => !fitOf(c) || fitOf(c)!.startsWith('Must-haves changed')) : []
+
+  // One at a time, as the bulk upload: each reading is one AI call on that person's resume.
+  async function checkAll() {
+    setProblem(null)
+    const failed: string[] = []
+    for (const [i, c] of unchecked.entries()) {
+      setChecking(`Checking ${i + 1} of ${unchecked.length}…`)
+      const r = await readResume(supabase, c.id)
+      if (!r.ok) failed.push(`${c.full_name}: ${r.error}`)
+    }
+    setChecking(null)
+    if (failed.length) setProblem(failed.join(' '))
+    await qc.invalidateQueries({ queryKey: [HIRING_KEY] })
+  }
   const pay = o ? [rupeesMonth(o.salary_min), rupeesMonth(o.salary_max)].filter(Boolean).map(x => x?.replace(' a month', '')).join(' – ') : ''
   const action = (c: CandidateSummary, label: string, onIt: boolean) => canEdit && (
     <div className={h.quick}>
@@ -92,6 +114,11 @@ export default function OpeningDetailScreen() {
 
             <section className={v.section}>
               <h2 className={v.sectionTitle}>On this opening ({people.length})</h2>
+              {canEdit && !closed && unchecked.length > 0 && (
+                <button type="button" className={v.secondary} style={{ alignSelf: 'flex-start' }} disabled={!!checking} onClick={() => void checkAll()}>
+                  {checking ?? `Check ${unchecked.length} against the must-haves with AI`}
+                </button>
+              )}
               {on.isLoading && <div className={v.muted}>Loading…</div>}
               {!on.isLoading && people.length === 0 && (
                 <div className={v.muted}>Nobody yet. Put people forward from the pool below, or from a candidate’s page.</div>
@@ -105,6 +132,7 @@ export default function OpeningDetailScreen() {
                       {group.map(c => (
                         <div key={c.id} className={h.candWrap}>
                           <CandidateRow c={c} q="" />
+                          {fitOf(c) && <div className={h.fileMeta}>{fitOf(c)}</div>}
                           {action(c, 'Take off this opening', false)}
                         </div>
                       ))}

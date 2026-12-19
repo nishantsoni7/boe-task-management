@@ -1,5 +1,7 @@
 import type { createClient } from '@/lib/supabase/client'
-import type { CandidateDetail, CandidatePage, Decision, Department, FileKind, Interview, InterviewDetail, InterviewStatus, MyInterview, NotSuitableReason, OfferStatus, Opening, OpeningStatus, OverdueCard, Place, Relocate, Role, Round, SalaryFit, ScorePoint, Sort, Source, Stage } from './constants'
+import type { ReadResumeReply } from './resumeReader'
+import { FIELD_LABELS } from './constants'
+import type { CandidateDetail, CandidateFit, CandidatePage, Decision, Department, FileKind, Interview, InterviewDetail, InterviewStatus, MyInterview, NotSuitableReason, OfferStatus, Opening, OpeningStatus, OverdueCard, Place, Relocate, Role, Round, SalaryFit, ScorePoint, Sort, Source, Stage } from './constants'
 
 // Thin typed wrappers over the database functions (20271034000000). No API route in between, as in Vendors: every
 // function reads auth.uid() itself and checks the caller's access level, so the browser's own session IS the identity.
@@ -236,4 +238,35 @@ export const fetchOverdueScorecards = (s: Supabase) => call<OverdueCard[]>(() =>
 export type OfferInput = { salary: string; joining_date: string; status: OfferStatus; reason: string }
 export const saveOffer = (s: Supabase, candidateId: string, input: OfferInput) =>
   call<{ status: 'saved' | 'unchanged' }>(() => s.rpc('save_hiring_offer', { p_candidate_id: candidateId, p: input }))
+
+// ── Piece 5: the AI resume reader (/api/hiring/read-resume, 20271041000000) ──
+/** Read the candidate's newest resume with AI. Never throws: a failure comes back as { ok: false, error }. */
+export async function readResume(s: Supabase, candidateId: string): Promise<ReadResumeReply> {
+  const { data: { session } } = await s.auth.getSession()
+  if (!session) return { ok: false, code: 'auth', error: 'Sign in again.' }
+  try {
+    const res = await fetch('/api/hiring/read-resume', {
+      method: 'POST', body: JSON.stringify({ candidateId }),
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    })
+    const body = await res.json().catch(() => null) as ReadResumeReply | null
+    return body ?? { ok: false, code: 'failed', error: 'The resume could not be read. Try again.' }
+  } catch {
+    return { ok: false, code: 'failed', error: 'No connection. Check the network and try again.' }
+  }
+}
+
+/** What a reading did, in one sentence. */
+export function readResumeNote(r: ReadResumeReply): string {
+  if (!r.ok) return r.error
+  const names = [...new Set(r.filled.map(f => FIELD_LABELS[f] ?? f))]
+  const filled = names.length ? `AI filled ${names.join(', ')}.` : 'AI found nothing new to fill.'
+  return r.phone_taken_by ? `${filled} The phone number on it is already on candidate #${r.phone_taken_by}.` : filled
+}
+
+/** The must-have checks of one candidate, or of everyone on one opening (a direct read: the table's policy checks access). */
+export async function fetchFits(s: Supabase, by: { candidateId: string } | { openingId: string }): Promise<CandidateFit[]> {
+  const q = s.from('hiring_candidate_openings').select('candidate_id, opening_id, fit_for, fit_missing')
+  return (await call<CandidateFit[]>(() => ('candidateId' in by ? q.eq('candidate_id', by.candidateId) : q.eq('opening_id', by.openingId)))) ?? []
+}
 

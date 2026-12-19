@@ -1,0 +1,8 @@
+# Hiring, piece 5: the AI resume reader (19 Dec 2026)
+
+- **Reads each resume.** When a resume is uploaded (Upload Resumes, a candidate's page, or the new-candidate form), the AI reads it and fills the boxes still empty: name (in place of the guess from the file name), phone, email, city, company, job title, experience, furniture experience, languages, skills, a two-line summary, and a role when the person has none. It never changes what a person typed, never moves a stage and never rejects anyone. A phone number already on another candidate is not copied; the page says which candidate has it.
+- **Read with AI** on the candidate page reads again on demand. The history says which boxes the AI filled.
+- **Must-haves.** For every opening the person is on, the AI marks which must-haves the resume does not show: "Fits 4 of 5 · missing: furniture work", on the candidate page and the opening page. If an opening's must-haves change, it says "check again"; the opening page has a button to check everyone.
+- **Files.** PDF, Word (.docx) and JPG/PNG/WebP photos up to 5 MB are read. Old Word (.doc) files and iPhone HEIC photos are not; the page says so.
+- **Model and cost.** Claude Haiku 5.5, the owner's choice: under Rs 0.50 a resume (an estimate to check after the first 50). It uses the same AI credit as the other AI features; if that credit runs out, uploads still work and each says the reading failed.
+- **Database.** Migration `20271041000000_hiring_ai_reader.sql`: `ai_read_at` on candidates, three must-have columns on the candidate-opening link, one history kind, `save_hiring_ai_reading`. Only Hiring is touched. Rehearsed on the live database in a rolled-back transaction (zero residue), then applied by the owner on 19 Dec 2026 (checked 11:43 IST).

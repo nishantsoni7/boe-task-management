@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useParams } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Mail, MessageCircle, Paperclip, Pencil, Phone } from 'lucide-react'
+import { Mail, MessageCircle, Paperclip, Pencil, Phone, Sparkles } from 'lucide-react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { AttachmentPreviewModal } from '@/components/ui/AttachmentPreviewModal'
@@ -12,7 +12,7 @@ import { formatDay, formatWhen } from '@/components/vendors/VendorBits'
 import { useHiring } from '@/hooks/useHiring'
 import { formatPhone, telHref, whatsappHref } from '@/lib/exhibitionLeads/phone'
 import { formatBytes } from '@/lib/orderRequestAttachments'
-import { fetchCandidate, removeFile } from '@/lib/hiring/api'
+import { fetchCandidate, readResume, readResumeNote, removeFile } from '@/lib/hiring/api'
 import { FIELD_LABELS, FILE_KINDS, HIRING_KEY, NOT_SUITABLE_REASONS, OFFER_STATUSES, ROUNDS, SOURCES, STAGES, labelOf, type CandidateEvent, type CandidateFile } from '@/lib/hiring/constants'
 import { HIRING_FILE_ACCEPT, deleteStoredFile, refuseFile, signedFileUrl, uploadCandidateFiles } from '@/lib/hiring/files'
 import v from '@/components/vendors/vendors.module.css'
@@ -33,6 +33,7 @@ export default function CandidateDetailScreen() {
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<{ url: string; file: CandidateFile } | null>(null)
+  const [aiNote, setAiNote] = useState<string | null>(null)
 
   const { data, isLoading, error } = useQuery({
     queryKey: [HIRING_KEY, 'detail', id],
@@ -65,7 +66,10 @@ export default function CandidateDetailScreen() {
     const picked = Array.from(list ?? [])
     const refused = picked.map(refuseFile).filter(Boolean)
     if (refused.length > 0) { setProblem(`${refused.join('. ')}.`); return }
-    if (picked.length > 0) void run(() => uploadCandidateFiles(supabase, id, picked.map(file => ({ file, kind: 'resume' as const }))))
+    if (picked.length > 0) void run(async () => {
+      await uploadCandidateFiles(supabase, id, picked.map(file => ({ file, kind: 'resume' as const })))
+      if (canEdit) setAiNote(readResumeNote(await readResume(supabase, id)))
+    })
   }
 
   function remove(file: CandidateFile) {
@@ -152,6 +156,14 @@ export default function CandidateDetailScreen() {
                          onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
                 </label>
               )}
+              {canEdit && files.length > 0 && (
+                <button type="button" className={v.secondary} style={{ alignSelf: 'flex-start' }} disabled={busy}
+                        onClick={() => void run(async () => setAiNote(readResumeNote(await readResume(supabase, id))))}>
+                  <Sparkles size={15} aria-hidden="true" /> {busy ? 'Working…' : 'Read with AI'}
+                </button>
+              )}
+              {aiNote && <div className={v.hint} role="status">{aiNote}</div>}
+              {c.ai_read_at && <div className={h.fileMeta}>Read by AI on {formatWhen(c.ai_read_at)}. It fills only empty boxes; check what it filled.</div>}
             </section>
 
             <section className={v.section}>
@@ -225,6 +237,10 @@ function eventText(e: CandidateEvent): string {
     case 'interview': {
       const what: Record<string, string> = { booked: 'Booked', moved: 'Moved', changed: 'Changed', scorecard: 'Scorecard in for', done: 'Came to', no_show: 'Did not come to', cancelled: 'Cancelled' }
       return `${what[e.detail.action ?? ''] ?? 'Interview'} ${labelOf(ROUNDS, e.detail.round ?? '').toLowerCase()} #${e.detail.interview_no ?? ''}`
+    }
+    case 'ai_read': {
+      const names = [...new Set((e.detail.fields ?? []).map(f => FIELD_LABELS[f] ?? f))]
+      return `AI read the resume and filled ${names.join(', ') || 'nothing'}`
     }
     case 'offer': {
       const names = [...new Set((e.detail.fields ?? []).map(f => FIELD_LABELS[f] ?? f))]

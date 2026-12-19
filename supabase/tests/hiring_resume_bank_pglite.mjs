@@ -1,4 +1,4 @@
-// Database regression suite for 20271034000000 (Hiring, piece 1: the resume bank) 20271035000000 (piece 2: stages), 20271036000000 (piece 3: openings), 20271037000000 (piece 4a: interviews) and 20271038000000 (piece 4b: offers). Runs the REAL migration in an
+// Database regression suite for 20271034000000 (Hiring, piece 1: the resume bank) 20271035000000 (piece 2: stages), 20271036000000 (piece 3: openings), 20271037000000 (piece 4a: interviews) 20271038000000 (piece 4b: offers) and 20271041000000 (piece 5: the AI resume reader). Runs the REAL migration in an
 // in-memory Postgres (PGlite) against small stubs of the platform objects it depends on (users, auth.uid(),
 // module_entry_open, resolve_permission, storage). Run:
 //   node supabase/tests/hiring_resume_bank_pglite.mjs <dir with @electric-sql/pglite installed>
@@ -577,6 +577,62 @@ ok('a second apply of the offers migration stops at the guard')
   ok('declined keeps its reason, accepted clears it, nobody moves; the edit form keeps the offer; no direct writes')
 }
 
+// ── Piece 5: the AI resume reader (20271041000000) ─────────────────────────
+await db.exec(mig('20271041000000_hiring_ai_reader.sql'))
+ok('the AI reader migration applies and its self-check passes')
+await assert.rejects(() => db.exec(mig('20271041000000_hiring_ai_reader.sql')), /ALREADY APPLIED/)
+ok('a second apply of the AI reader migration stops at the guard')
+{
+  const priya = (await db.query(`select id from public.hiring_candidates where full_name = 'Priya Resume'`)).rows[0].id
+  await db.query(`update public.hiring_candidates set city = 'Jodhpur', skills = '{}', summary = null, email = null where id = $1`, [priya])
+  await db.query(`delete from public.hiring_candidate_roles where candidate_id = $1`, [priya])
+  const op = (await db.query(`select id, must_haves from public.hiring_openings where cardinality(must_haves) = 2 limit 1`)).rows[0]
+  await rpc(U.jasvi, 'set_hiring_candidate_opening', priya, op.id, true)
+  const read = {
+    full_name: 'Priya Sharma', phone: '+91 98765 43210', email: 'Priya@Example.com', city: 'Delhi',
+    current_company: 'Woodcraft Pvt Ltd', total_experience_years: '4.25', languages: 'Hindi, English',
+    skills: ['AutoCAD', 'autocad ', 'Modular kitchens', ''], summary: 'Designer of modular kitchens for four years.',
+    role_id: designer,
+    fits: [{ opening_id: op.id, must_haves: op.must_haves, missing: ['1', '7', 'x'] },
+           { opening_id: op.id, must_haves: ['Something else'], missing: [] }],
+  }
+
+  await fails(U.viewer, `select public.save_hiring_ai_reading($1, $2)`, [priya, read], /HIRING_FORBIDDEN/)
+  ok('saving an AI reading needs Contributor')
+
+  const r = await rpc(U.jasvi, 'save_hiring_ai_reading', priya, read)
+  const d = await rpc(U.viewer, 'get_hiring_candidate', priya)
+  const c = d.candidate
+  assert.equal(c.full_name, 'Priya Sharma', 'the file-name guess is replaced while there is no phone')
+  assert.equal(c.phone, null, "Ramesh's number is not copied onto a second person")
+  assert.equal(r.phone_taken_by, (await db.query(`select candidate_no from public.hiring_candidates where id = $1`, [ramesh])).rows[0].candidate_no)
+  assert.equal(c.email, 'priya@example.com')
+  assert.equal(c.city, 'Jodhpur', 'a box a person filled is never replaced')
+  assert.equal(Number(c.total_experience_years), 4.3)
+  assert.deepEqual(c.skills, ['AutoCAD', 'Modular kitchens'])
+  assert.ok(c.ai_read_at)
+  const roles = (await db.query(`select role_id from public.hiring_candidate_roles where candidate_id = $1`, [priya])).rows.map(x => x.role_id)
+  assert.deepEqual(roles, [designer], 'a role is added when the person has none')
+  assert.ok(!r.filled.includes('city') && r.filled.includes('full_name') && r.filled.includes('role'))
+  const ev = d.events.filter(e => e.kind === 'ai_read')
+  assert.equal(ev.length, 1)
+  ok('a reading fills only empty boxes, replaces a file-name guess, skips a number already in the bank, adds a missing role, and logs it')
+
+  const fit = (await db.query(`select fit_for, fit_missing from public.hiring_candidate_openings where candidate_id = $1 and opening_id = $2`, [priya, op.id])).rows[0]
+  assert.deepEqual(fit.fit_for, op.must_haves)
+  assert.deepEqual(fit.fit_missing, [op.must_haves[1]], 'only valid indexes count')
+  assert.equal(r.fits, 1, 'a check made against an older list of must-haves is not kept')
+  ok('the must-have check keeps what is missing, only against the current list')
+
+  const again = await rpc(U.jasvi, 'save_hiring_ai_reading', priya, { ...read, full_name: 'Someone Else', city: 'Pune', role_id: carpenter, fits: [] })
+  assert.equal(again.filled.length, 0)
+  assert.equal((await rpc(U.viewer, 'get_hiring_candidate', priya)).candidate.full_name, 'Priya Sharma')
+  assert.equal((await db.query(`select count(*)::int n from public.hiring_candidate_roles where candidate_id = $1`, [priya])).rows[0].n, 1)
+  assert.equal((await rpc(U.viewer, 'get_hiring_candidate', priya)).events.filter(e => e.kind === 'ai_read').length, 1, 'nothing filled, nothing logged')
+  await fails(U.jasvi, `update public.hiring_candidate_openings set fit_missing = '{}' where candidate_id = $1`, [priya], /permission denied/)
+  ok('a second reading changes nothing already filled, logs nothing, and the browser cannot write a fit')
+}
+
 // ── Grants ───────────────────────────────────────────────────────────────
 {
   const r = await db.query(`select p.oid::regprocedure::text fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -584,7 +640,7 @@ ok('a second apply of the offers migration stops at the guard')
                                ('save_hiring_candidate','add_hiring_files','remove_hiring_file','import_hiring_candidates',
                                 'save_hiring_department','save_hiring_role','get_hiring_candidate','set_hiring_stage','save_hiring_opening','set_hiring_candidate_opening','save_hiring_screening',
                                 'save_hiring_interview','set_hiring_interview_status','save_hiring_scorecard','save_hiring_private_note',
-                                'my_hiring_interviews','get_hiring_interview','save_hiring_offer'))`)
+                                'my_hiring_interviews','get_hiring_interview','save_hiring_offer','save_hiring_ai_reading'))`)
   for (const { fn } of r.rows) assert.equal((await db.query(`select has_function_privilege('anon', $1::regprocedure, 'EXECUTE') x`, [fn])).rows[0].x, false, fn)
   ok(`anon can execute none of the ${r.rows.length} hiring functions`)
 }

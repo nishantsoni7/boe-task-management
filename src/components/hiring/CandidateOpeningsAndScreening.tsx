@@ -5,8 +5,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { Field } from '@/components/vendors/VendorBits'
 import type { createClient } from '@/lib/supabase/client'
-import { fetchCandidateOpenings, fetchOpenings, saveScreening, setCandidateOpening, type ScreeningInput } from '@/lib/hiring/api'
-import { HIRING_KEY, RELOCATE, labelOf, openingName, type Candidate, type Relocate } from '@/lib/hiring/constants'
+import { fetchCandidateOpenings, fetchFits, fetchOpenings, readResume, saveScreening, setCandidateOpening, type ScreeningInput } from '@/lib/hiring/api'
+import { HIRING_KEY, RELOCATE, fitLine, labelOf, openingName, type Candidate, type Relocate } from '@/lib/hiring/constants'
 import v from '@/components/vendors/vendors.module.css'
 import h from './hiring.module.css'
 import { rupeesMonth, years } from './HiringBits'
@@ -20,6 +20,7 @@ export function CandidateOpenings({ supabase, candidateId, canEdit }: { supabase
   const qc = useQueryClient()
   const openings = useQuery({ queryKey: [HIRING_KEY, 'openings'], queryFn: () => fetchOpenings(supabase) })
   const mine = useQuery({ queryKey: [HIRING_KEY, 'candidate-openings', candidateId], queryFn: () => fetchCandidateOpenings(supabase, candidateId) })
+  const fits = useQuery({ queryKey: [HIRING_KEY, 'fits', { candidateId }], queryFn: () => fetchFits(supabase, { candidateId }) })
   const [pick, setPick] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -35,6 +36,10 @@ export function CandidateOpenings({ supabase, candidateId, canEdit }: { supabase
       await setCandidateOpening(supabase, candidateId, openingId, onIt)
       await qc.invalidateQueries({ queryKey: [HIRING_KEY] })
       setPick('')
+      // Piece 5: check the resume against this opening's must-haves (a failure just leaves no "fits" line).
+      if (onIt && all.find(o => o.id === openingId)?.must_haves.length) {
+        void readResume(supabase, candidateId).then(() => qc.invalidateQueries({ queryKey: [HIRING_KEY] }))
+      }
     } catch (e) {
       setProblem(e instanceof Error ? e.message : 'Could not change this. Try again.')
     } finally {
@@ -49,7 +54,8 @@ export function CandidateOpenings({ supabase, candidateId, canEdit }: { supabase
       {on.map(o => (
         <div key={o.id} className={h.fileRow}>
           <span className={h.fileName}><Link className={v.linkBtn} href={`/hiring/openings/${o.id}`}>{openingName(o)} #{o.opening_no}</Link>
-            {o.status !== 'open' && <span className={h.fileMeta}> {o.status === 'closed' ? 'closed' : 'on hold'}</span>}</span>
+            {o.status !== 'open' && <span className={h.fileMeta}> {o.status === 'closed' ? 'closed' : 'on hold'}</span>}
+            {(() => { const f = fitLine(fits.data?.find(x => x.opening_id === o.id), o.must_haves); return f && <div className={h.fileMeta}>{f}</div> })()}</span>
           {canEdit && <span className={h.fileBtns}><button type="button" className={v.linkBtn} disabled={busy} onClick={() => void put(o.id, false)}>Take off</button></span>}
         </div>
       ))}
