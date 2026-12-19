@@ -1,10 +1,10 @@
-// Fabric Stock (owner, 16 Dec 2026; migration 20271024000000): pull the stock fabrics from Nitish's Base44 ERP.
+// Fabric Stock (owner, 16 Dec 2026; migration 20271024000000): pull the stock fabric rolls from Nitish's ERP feed.
 //
 //   GET   the nightly run. Vercel Cron (see `crons` in vercel.json) calls with `Authorization: Bearer $CRON_SECRET`.
 //         With CRON_SECRET unset it answers 503 and does nothing.
 //   POST  "Sync now" from Inventory › Fabric Stock. Only someone allowed to manage fabrics (fabric_can_manage()).
 //
-// Until BASE44_APP_ID, BASE44_API_TOKEN and BASE44_FABRIC_ENTITY are set in Vercel, both answer not_set_up and write
+// Until ERP_STOCK_FEED_URL and ERP_STOCK_FEED_KEY are set in Vercel, both answer not_set_up and write
 // nothing. See src/lib/inventory/fabricStockSync.ts.
 
 import { NextResponse } from 'next/server'
@@ -14,7 +14,8 @@ import { syncFabricStock } from '@/lib/inventory/fabricStockSync'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+// 30 s per ERP call, plus one wait of up to 60 s when the ERP is busy (Nitish's guide, section 6).
+export const maxDuration = 150
 
 function secretMatches(provided: string, expected: string): boolean {
   const a = Buffer.from(provided)
