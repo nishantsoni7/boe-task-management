@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ImagePlus, Pencil, Search, Upload, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, ImagePlus, Pencil, Search, Upload, X } from 'lucide-react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { InventoryLayout } from '@/components/layout/InventoryLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
@@ -44,6 +44,20 @@ export default function FabricCatalogScreen() {
   const shown = shades.filter(x => (!ownOnly || x.own_rate !== null)
     && (!needle || x.code.toLowerCase().includes(needle) || (x.colour ?? '').toLowerCase().includes(needle)))
   const pickedList = shades.filter(x => picked.has(x.id))
+  // The pop-up steps through the shades as the grid shows them (search and filter applied).
+  const viewId = open && typeof open === 'object' && 'view' in open ? open.view : null
+  const at = viewId ? shown.findIndex(x => x.id === viewId) : -1
+  const prevId = at > 0 ? shown[at - 1].id : null
+  const nextId = at >= 0 && at < shown.length - 1 ? shown[at + 1].id : null
+  useEffect(() => {
+    if (!viewId) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' && prevId) setOpen({ view: prevId })
+      else if (e.key === 'ArrowRight' && nextId) setOpen({ view: nextId })
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [viewId, prevId, nextId])
 
   if (loading) return <LoadingScreen />
   const toggle = (sid: string) => setPicked(p => { const n = new Set(p); if (n.has(sid)) n.delete(sid); else n.add(sid); return n })
@@ -173,12 +187,21 @@ export default function FabricCatalogScreen() {
         if (!sh) return null
         const url = toUrl(sh.photo_path)
         return (
-          <Sheet wide title={`${cat.name} · ${sh.code}`} subtitle={sh.colour ?? undefined} onClose={() => setOpen(null)}
+          <Sheet wide title={`${cat.name} · ${sh.code}`} subtitle={[sh.colour, shown.length > 1 && at >= 0 ? `${at + 1} of ${shown.length}` : ''].filter(Boolean).join(' · ') || undefined} onClose={() => setOpen(null)}
             footer={manage ? <button type="button" className={s.btn} onClick={() => setOpen({ shade: sh.id })}><Pencil size={16} /> Edit</button> : undefined}>
-            <a className={f.viewPhoto} href={url} target="_blank" rel="noreferrer" aria-label={`Open the ${sh.code} photo full size`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt={`${sh.code} ${sh.colour ?? ''} fabric`} />
-            </a>
+            <div className={f.viewWrap}>
+              <a className={f.viewPhoto} href={url} target="_blank" rel="noreferrer" aria-label={`Open the ${sh.code} photo full size`}>
+                {/* key: never show the last shade's photo beside this shade's details */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img key={sh.id} src={url} alt={`${sh.code} ${sh.colour ?? ''} fabric`} />
+              </a>
+              {at >= 0 && shown.length > 1 && (
+                <>
+                  <button type="button" className={`${f.viewNav} ${f.viewPrev}`} aria-label="Previous shade" disabled={!prevId} onClick={() => prevId && setOpen({ view: prevId })}><ChevronLeft size={22} /></button>
+                  <button type="button" className={`${f.viewNav} ${f.viewNext}`} aria-label="Next shade" disabled={!nextId} onClick={() => nextId && setOpen({ view: nextId })}><ChevronRight size={22} /></button>
+                </>
+              )}
+            </div>
             <dl className={s.specs}>
               <div className={s.spec}><dt>Code</dt><dd>{sh.code}</dd></div>
               {sh.colour && <div className={s.spec}><dt>Colour</dt><dd>{sh.colour}</dd></div>}
