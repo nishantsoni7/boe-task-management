@@ -9,7 +9,7 @@ import { HiringLayout } from '@/components/layout/HiringLayout'
 import { Field } from '@/components/vendors/VendorBits'
 import { useHiring, useHiringCatalog } from '@/hooks/useHiring'
 import { newSubmissionId } from '@/lib/exhibitionLeads/draft'
-import { importCandidates, saveCandidate, type ImportResult } from '@/lib/hiring/api'
+import { importCandidates, readResume, readResumeNote, saveCandidate, type ImportResult } from '@/lib/hiring/api'
 import { HIRING_KEY, SOURCES, type Source } from '@/lib/hiring/constants'
 import { HIRING_FILE_ACCEPT, HIRING_FILE_TYPES_LABEL, nameFromFileName, refuseFile, uploadCandidateFiles } from '@/lib/hiring/files'
 import { FIELD_NAMES, readSheet, type SheetField } from '@/lib/hiring/importSheet'
@@ -18,10 +18,11 @@ import h from './hiring.module.css'
 
 // Two ways to bring in many people at once:
 //   1. A pile of resumes (the Gmail label, a Drive folder): each file becomes a candidate named from its file name,
-//      marked "Needs details" until someone reads it and adds the phone number.
+//      marked "Needs details" until someone reads it and adds the phone number. Since piece 5 the AI reads each one
+//      straight after it is added and fills the name, phone and the rest (only boxes still empty).
 //   2. A job portal's Excel or CSV export: one candidate a row. A number already in the bank is named, not added again.
 
-type Item = { file: File; key: string; state: 'waiting' | 'done' | 'failed'; id?: string; why?: string }
+type Item = { file: File; key: string; state: 'waiting' | 'done' | 'failed'; id?: string; why?: string; ai?: string }
 type Sheet = { fileName: string; sheetName: string; read: Extract<ReturnType<typeof readSheet>, { ok: true }> }
 
 export default function UploadScreen() {
@@ -71,7 +72,8 @@ export default function UploadScreen() {
           full_name: nameFromFileName(item.file.name), source, source_detail: detail, role_ids: roleId ? [roleId] : [],
         })
         await uploadCandidateFiles(supabase, res.id, [{ file: item.file, kind: 'resume' }])
-        next = { ...item, state: 'done', id: res.id }
+        // A failed reading never fails the upload: the person is in the bank either way.
+        next = { ...item, state: 'done', id: res.id, ai: readResumeNote(await readResume(supabase, res.id)) }
       } catch (e) {
         next = { ...item, state: 'failed', why: e instanceof Error ? e.message : 'Did not upload.' }
       }
@@ -179,6 +181,7 @@ export default function UploadScreen() {
                       {i.id ? <Link className={v.linkBtn} href={`/hiring/${i.id}`}>{nameFromFileName(i.file.name)}</Link> : nameFromFileName(i.file.name)}
                       <span className={h.fileMeta}> {i.file.name}</span>
                       {i.why && <div className={v.err}>{i.why}</div>}
+                      {i.ai && <div className={h.fileMeta}>{i.ai}</div>}
                     </span>
                     <span className={h.fileMeta}>{i.state === 'done' ? 'Added' : i.state === 'failed' ? 'Failed' : 'Waiting'}</span>
                   </div>
@@ -187,7 +190,7 @@ export default function UploadScreen() {
               <div className={`${v.submitBar} ${v.submitBarEnd}`}>
                 <button type="button" className={v.secondary} disabled={running} onClick={() => setItems([])}>Clear the list</button>
                 <button type="button" className={v.primary} disabled={running || done === items.length} onClick={() => void uploadAll()}>
-                  {running ? `Uploading ${done + failed + 1} of ${items.length}…` : failed > 0 ? `Try the ${failed} again` : `Add ${items.length - done} candidate${items.length - done === 1 ? '' : 's'}`}
+                  {running ? `Uploading and reading ${done + failed + 1} of ${items.length}…` : failed > 0 ? `Try the ${failed} again` : `Add ${items.length - done} candidate${items.length - done === 1 ? '' : 's'}`}
                 </button>
               </div>
             </>

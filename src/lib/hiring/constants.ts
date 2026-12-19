@@ -190,6 +190,7 @@ export type Candidate = {
   offer_status: OfferStatus | null
   offer_reason: string | null
   offer_changed_at: string | null
+  ai_read_at: string | null
   created_at: string
   created_by_name: string | null
   updated_at: string
@@ -208,8 +209,9 @@ export type CandidateFile = {
 }
 
 export type CandidateEvent = {
-  kind: 'added' | 'edited' | 'files_added' | 'file_removed' | 'imported' | 'stage' | 'opening_added' | 'opening_removed' | 'screened' | 'interview' | 'offer'
+  kind: 'added' | 'edited' | 'files_added' | 'file_removed' | 'imported' | 'stage' | 'opening_added' | 'opening_removed' | 'screened' | 'interview' | 'offer' | 'ai_read'
   detail: {
+    phone_taken_by?: number | null
     fields?: string[]; files?: string[]; file?: string; source?: string; source_detail?: string | null
     from?: Stage; to?: Stage; reason?: NotSuitableReason | null; note?: string | null; opening_no?: number
     action?: 'booked' | 'moved' | 'changed' | 'scorecard' | InterviewStatus; interview_no?: number; round?: Round
@@ -235,6 +237,7 @@ export const FIELD_LABELS: Record<string, string> = {
   source: 'source', source_detail: 'source detail', consent_at: 'consent', consent_how: 'consent', roles: 'roles',
   will_relocate: 'will relocate', leaving_reason: 'why leaving',
   offer_salary: 'salary offered', offer_joining_date: 'joining date', offer_status: 'offer status', offer_reason: 'why declined',
+  role: 'role',
 }
 
 // ── Piece 4a: interviews (20271037000000; every list matches a CHECK there) ──
@@ -340,4 +343,16 @@ export const OFFER_STATUSES = [
   { value: 'declined', label: 'Declined' },
 ] as const
 export type OfferStatus = (typeof OFFER_STATUSES)[number]['value']
+
+// ── Piece 5: the AI's must-have check (20271041000000) ──
+export type CandidateFit = { candidate_id: string; opening_id: string; fit_for: string[] | null; fit_missing: string[] | null }
+
+/** "Fits 4 of 5 · missing: 2 years", "Must-haves changed: check again", or null when never checked / nothing to check. */
+export function fitLine(fit: Pick<CandidateFit, 'fit_for' | 'fit_missing'> | undefined, mustHaves: string[]): string | null {
+  if (mustHaves.length === 0) return null
+  if (!fit?.fit_for || !fit.fit_missing) return null
+  if (fit.fit_for.join('\u0000') !== mustHaves.join('\u0000')) return 'Must-haves changed: check again'
+  const met = fit.fit_for.length - fit.fit_missing.length
+  return `Fits ${met} of ${fit.fit_for.length}${fit.fit_missing.length ? ` · missing: ${fit.fit_missing.join(', ')}` : ''}`
+}
 

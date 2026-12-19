@@ -1,4 +1,4 @@
-// Hiring pieces 1 to 4b: the pure parts — reading a job portal's sheet, a name from a resume's file name, the file rule,
+// Hiring pieces 1 to 5: the pure parts — reading a job portal's sheet, a name from a resume's file name, the file rule,
 // and the form checks — plus the pins that keep the browser's lists in step with the migration.
 // Run: npm run test:file -- src/lib/hiring/hiring.test.ts
 // The database itself is proven by supabase/tests/hiring_resume_bank_pglite.mjs.
@@ -11,7 +11,9 @@ import { mapHeader, readMonthlySalary, readSheet, readYears } from './importShee
 import { HIRING_FILE_MAX_BYTES, hiringFileType, nameFromFileName, refuseFile } from './files'
 import { EMPTY_CANDIDATE, stageProblem, validateCandidate } from './form'
 import { hiringInterviewCards, type MyRoundRow } from '../modules/forYouWork'
-import { DECISIONS, INTERVIEW_STATUSES, NOT_SUITABLE_REASONS, OFFER_STATUSES, OPENING_STATUSES, PLACES, RELOCATE, ROUNDS, SALARY_FITS, SOURCES, STAGES, fromIstInput, openingName, toIstInput } from './constants'
+import { zipSync, strToU8 } from 'fflate'
+import { cleanReading, docxText, pickResume, resumeSchema } from './resumeReader'
+import { fitLine, DECISIONS, INTERVIEW_STATUSES, NOT_SUITABLE_REASONS, OFFER_STATUSES, OPENING_STATUSES, PLACES, RELOCATE, ROUNDS, SALARY_FITS, SOURCES, STAGES, fromIstInput, openingName, toIstInput } from './constants'
 
 const MIGRATION = readFileSync(join(process.cwd(), 'supabase/migrations/20271034000000_hiring_resume_bank.sql'), 'utf8')
 
@@ -178,6 +180,57 @@ describe('offers and the For you card (piece 4b)', () => {
       ['Interview: soon', true], ['Interview: tomorrow', false], ['Scorecard: owed', true], ['Scorecard: late', false],
     ])
     assert.equal(cards[0].href, '/my-interviews/soon')
+  })
+})
+
+describe('the AI resume reader (piece 5)', () => {
+  const roles = [{ id: 'r1', label: 'Design: Furniture designer' }, { id: 'r2', label: 'Factory: Carpenter' }]
+  const openings = [{ opening_id: 'o1', name: 'Carpenter', must_haves: ['Modular kitchens', '2 years'] }]
+
+  test('the answer is cleaned to the table limits; role and openings come back as ids', () => {
+    const p = cleanReading({
+      full_name: '  Priya   Sharma ', phone: 'n/a', email: 'Priya@Example.com', city: 'Jodhpur',
+      total_experience_years: '4.25 years', furniture_experience_years: 'about seventy', skills: ['AutoCAD', '', 'x'.repeat(60)],
+      summary: 's'.repeat(400), role: 'Factory: Carpenter', fits: [{ opening: 1, missing: [1, 1, 5, -1] }, { opening: 2, missing: [0] }],
+    }, roles, openings)
+    assert.equal(p.full_name, 'Priya Sharma')
+    assert.equal(p.phone, '', 'something without eight digits is not a phone number')
+    assert.equal(p.email, 'priya@example.com')
+    assert.equal(p.total_experience_years, '4.3')
+    assert.equal(p.furniture_experience_years, '')
+    assert.deepEqual(p.skills, ['AutoCAD', 'x'.repeat(40)])
+    assert.equal(p.summary.length, 300)
+    assert.equal(p.role_id, 'r2')
+    assert.deepEqual(p.fits, [{ opening_id: 'o1', must_haves: ['Modular kitchens', '2 years'], missing: ['1'] }])
+    assert.equal(cleanReading({ role: 'Made up' }, roles, openings).role_id, '')
+    assert.deepEqual(cleanReading(null, roles, openings).fits, [])
+  })
+
+  test('the schema only allows the roles on the list (or none)', () => {
+    assert.deepEqual(resumeSchema(roles).properties.role.enum, ['', 'Design: Furniture designer', 'Factory: Carpenter'])
+  })
+
+  test('a Word .docx gives its words, a paragraph a line; anything else gives null', () => {
+    const xml = '<w:document><w:body><w:p><w:r><w:t>Priya Sharma</w:t></w:r></w:p><w:p><w:r><w:t>Designer &amp; maker</w:t><w:tab/><w:t>4 years</w:t></w:r></w:p></w:body></w:document>'
+    assert.equal(docxText(zipSync({ 'word/document.xml': strToU8(xml) })), 'Priya Sharma\nDesigner & maker\t4 years')
+    assert.equal(docxText(strToU8('not a zip')), null)
+    assert.equal(docxText(zipSync({ 'other.xml': strToU8('<a/>') })), null)
+  })
+
+  test('the newest resume is read, else the newest file', () => {
+    const f = (kind: string, created_at: string) => ({ kind, created_at })
+    assert.equal(pickResume([f('resume', '2027-01-01'), f('resume', '2027-02-01'), f('other', '2027-03-01')])?.created_at, '2027-02-01')
+    assert.equal(pickResume([f('other', '2027-01-01'), f('portfolio', '2027-03-01')])?.created_at, '2027-03-01')
+    assert.equal(pickResume([]), null)
+  })
+
+  test('the fit line: fits n of m, what is missing, and a changed list asks for a new check', () => {
+    const must = ['Modular kitchens', '2 years']
+    assert.equal(fitLine({ fit_for: must, fit_missing: ['2 years'] }, must), 'Fits 1 of 2 · missing: 2 years')
+    assert.equal(fitLine({ fit_for: must, fit_missing: [] }, must), 'Fits 2 of 2')
+    assert.equal(fitLine({ fit_for: must, fit_missing: [] }, ['Modular kitchens']), 'Must-haves changed: check again')
+    assert.equal(fitLine({ fit_for: null, fit_missing: null }, must), null)
+    assert.equal(fitLine(undefined, []), null)
   })
 })
 

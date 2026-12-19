@@ -11,7 +11,7 @@ import { HiringLayout } from '@/components/layout/HiringLayout'
 import { useHiring, useHiringCatalog } from '@/hooks/useHiring'
 import { newSubmissionId } from '@/lib/exhibitionLeads/draft'
 import { formatBytes } from '@/lib/orderRequestAttachments'
-import { fetchCandidate, saveCandidate } from '@/lib/hiring/api'
+import { fetchCandidate, readResume, saveCandidate } from '@/lib/hiring/api'
 import { HIRING_KEY } from '@/lib/hiring/constants'
 import { EMPTY_CANDIDATE, formFromDetail, validateCandidate, type CandidateForm, type FormErrors } from '@/lib/hiring/form'
 import { HIRING_FILE_ACCEPT, HIRING_FILE_TYPES_LABEL, refuseFile, uploadCandidateFiles } from '@/lib/hiring/files'
@@ -99,6 +99,8 @@ export default function CandidateFormScreen({ candidateId }: { candidateId?: str
           setBusy(false)
           return
         }
+        // Read on upload (piece 5): it fills only boxes left empty here, and refreshes the page it lands on when done.
+        if (canEdit) void readResume(supabase, res.id).then(() => qc.invalidateQueries({ queryKey: [HIRING_KEY] }))
       }
       await qc.invalidateQueries({ queryKey: [HIRING_KEY] })
       router.push(`/hiring/${res.id}`)
