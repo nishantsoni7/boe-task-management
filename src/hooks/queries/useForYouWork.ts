@@ -28,6 +28,8 @@ import {
   piDraftCard,
   ratesDueCard,
   dispatchPlanCard,
+  hiringInterviewCards,
+  type MyRoundRow,
   closeMonthCard,
   sheetOldCard,
   sentBackCard,
@@ -182,6 +184,21 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
     refetchInterval: 10 * 60_000,
   })
 
+  // Hiring piece 4b: the rounds this person sits on (any signed-in person; the database returns only their own). The
+  // clock is read when the answer arrives, so "within the hour" refreshes with the minute poll.
+  const rounds = useQuery<{ rows: MyRoundRow[]; at: number } | null>({
+    queryKey: ['for-you', 'work', 'hiring_interviews', userId ?? null],
+    enabled: wanted('hiring_interviews'),
+    queryFn: async () => {
+      const { data, error } = await createClient().rpc('my_hiring_interviews')
+      if (isDashboardFunctionMissing(error)) return null
+      if (error) throw new Error(error.message || 'Could not read your interviews.')
+      return { rows: (data ?? []) as MyRoundRow[], at: Date.now() }
+    },
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  })
+
   // The Dispatch plan (20271027000000, reminders 20271028000000): ONE read answers its three cards. The database says
   // whether this person has a shared change they have not opened, a month to close, or a sheet over 7 days old.
   // A database without the function answers nothing.
@@ -297,6 +314,15 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
       moreLabel: n => `${n} more waiting →`,
       failed: operations.isError,
       failedLabel: 'PIs waiting for Operations',
+    },
+    {
+      item: 'hiring_interviews',
+      cards: hiringInterviewCards(rounds.data?.rows ?? [], rounds.data?.at ?? 0),
+      unread: 0,
+      moreHref: '/my-interviews',
+      moreLabel: () => 'My Interviews →',
+      failed: rounds.isError,
+      failedLabel: 'Interviews you take',
     },
     {
       item: 'dispatch_plan_changed',

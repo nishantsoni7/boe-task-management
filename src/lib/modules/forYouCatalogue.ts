@@ -295,6 +295,17 @@ export const FOR_YOU_ITEMS = [
     defaultMode: 'optional',
     applies: a => a.approvesIncentives,
   },
+  {
+    // Hiring piece 4b (owner, 19 Dec 2026): an interviewer needs no Hiring access, so this is for everyone; the
+    // database answers only with the rounds the reader sits on (my_hiring_interviews, 20271037000000).
+    key: 'hiring_interviews',
+    label: 'Interviews you take',
+    meaning: 'An interview you sit on in the next two days, or a scorecard you still owe.',
+    audience: 'Interviewers',
+    forWhom: 'for interviewers',
+    defaultMode: 'optional',
+    applies: everyone,
+  },
 ] as const satisfies readonly ForYouItem[]
 
 export type ForYouItemKey = (typeof FOR_YOU_ITEMS)[number]['key']

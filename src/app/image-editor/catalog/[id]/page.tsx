@@ -656,7 +656,9 @@ export default function HotelCatalogCollectionPage() {
                     {!room && sizes && (
                       <p style={help}>
                         Size in inches: {sizeText(piece, sizes)}{piece.note ? `. ${piece.note}` : ''} (<Link href="/image-editor/catalog/sizes" style={{ color: colors.brandInk }}>standard sizes</Link>).
-                        {!isBed && ` It is made from the locked king bed, in the same wood, finish and upholstery${collection.designTheme ? ', in the design brief above' : ''}.`}
+                        {!isBed && (piece.key === 'bedside' && collection.designTheme
+                          ? ' It is copied from the bedside table in the locked king bed picture, so the two always match.'
+                          : ` It is made from the locked king bed, in the same wood, finish and upholstery${collection.designTheme ? ', in the design brief above' : ''}.`)}
                       </p>
                     )}
                     {room && inRoom && (

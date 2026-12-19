@@ -1,0 +1,7 @@
+# Hiring, piece 4b: offer, Make staff, interviews in For you (19 Dec 2026)
+
+- **Offer.** The candidate page gains an **Offer** section: salary offered a month, joining date, and Offered, Accepted or Declined (a decline needs a reason). Making an offer moves a person who is New, Screening, Shortlisted or Interview to Offer. Accepting or declining moves nobody: Joined, Withdrew or Talent pool stay your call. The history says what changed, never the salary.
+- **Make staff.** Once an offer is accepted (or the person is Joined), an administrator sees **Make staff**. It opens Control Center, People, Add member with the name, phone and email already filled in. Choose the team and a temporary password there. The details pass through the browser tab, never the web address.
+- **For you.** Everyone who interviews sees, in the For you column on the home page, their rounds in the next two days (red within the hour) and any scorecard they still owe after a round (red after a day). An administrator can switch the item in Control Center, For you, and each person can turn it off.
+- **No interview alerts.** Phone alerts were never switched on for BOE One, so an alert would only sit in an inbox. The owner chose the For you card instead (19 Dec 2026).
+- **Database.** Migration `20271038000000_hiring_offers.sql`: five offer columns on `hiring_candidates`, one history kind, `save_hiring_offer`. Only Hiring is touched. Rehearsed on the live database in a rolled-back transaction (zero residue), then applied by the owner on 19 Dec 2026 (checked 10:43 IST).

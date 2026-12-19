@@ -17,7 +17,7 @@ import {
   BRIEF_LABELS, BUDGET, briefFabric, briefSummary, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
-import { cameraOf, pieceOf, piecePrompt, PIECES, piecesFor, ROOM_PIECES, sizeText } from './pieces'
+import { BEDSIDE_COPY, cameraOf, pieceOf, piecePrompt, PIECES, piecesFor, ROOM_PIECES, sizeText } from './pieces'
 import { completeSizes, DEFAULT_SIZES as D, sizesProblem } from './sizes'
 import { PLACES, ROOM_CHANGE_CHIPS, roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, ROOMS, TWIN_PIECE } from './rooms'
 
@@ -461,12 +461,28 @@ test('with a design theme the bedside tables are designed from it; without one t
   assert.ok(themed.endsWith('fully inside the frame.'), 'the shot stays last')
 })
 
+// Owner, 19 Dec 2026: the bedside shown alone must be the bedside in the locked bed picture, whatever the brief says.
+test('the bedside table shown alone copies the locked bed picture and takes no design words from the brief', () => {
+  const bedside = pieceOf('bedside')!
+  const prompt = piecePrompt(bedside, 'wide', true, D, BRIEF)
+  assert.ok(prompt.includes(`THE PIECE: ${bedside.words('wide', D, true)}`))
+  assert.ok(prompt.includes(`DESIGN: ${BEDSIDE_COPY} IMAGE 2 is a factory photograph`))
+  assert.doesNotMatch(prompt, /COLLECTION THEME|COLLECTION LOOK|THIS PIECE'S DESIGN|THIS PIECE:/)
+  assert.ok(!prompt.includes(briefLine(BRIEF, 'bedside')!), 'the brief line is not sent')
+  assert.ok(!prompt.includes(briefLook(BRIEF)!), 'nor the look')
+  // The bed picture is where the brief designs the bedside tables.
+  assert.ok(bedPrompt(1, 'wide', D, BRIEF).includes(briefLine(BRIEF, 'bedside')!))
+  // Without a brief nothing changes.
+  assert.doesNotMatch(piecePrompt(bedside, 'wide', true, D), /the very same table and no other design/)
+})
+
 test('with a design theme every piece keeps its parts but takes its style from the theme', () => {
   for (const piece of RESORT_ROOM) {
     const plain = piecePrompt(piece, 'wide', true, D)
     const themed = piecePrompt(piece, 'wide', true, D, THEME_TEXT)
     assert.match(plain, /the plain straight frame with square corners/, piece.key)
     assert.doesNotMatch(themed, /the plain straight frame with square corners/, piece.key)
+    if (piece.key === 'bedside') continue // it copies the locked bed picture: the test above
     assert.ok(themed.endsWith(`COLLECTION THEME: ${THEME_TEXT} IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; ignore its surroundings and its camera angle. ${/SIZE: [^]*$/.exec(plain)![0]}`), piece.key)
     assert.match(themed, /every count, size, opening and part THE PIECE names stays/, piece.key)
     if (piece.key !== 'bedside') assert.ok(themed.includes(piece.words('wide', D)), `${piece.key}: its tuned words are unchanged`)
@@ -590,7 +606,7 @@ test('with a brief, a seat, coffee table or TV unit says only what it must have 
       assert.doesNotMatch(piece.must!(D), /solid-wood|hand-hold|piped|square legs|apron/, `${piece.key}: no design in the must-haves`)
     } else {
       assert.equal(piece.must, undefined, piece.key)
-      assert.ok(prompt.includes(`COLLECTION THEME: ${briefLook(BRIEF)}${own ? ` THIS PIECE: ${own}` : ''}`), piece.key)
+      if (piece.key !== 'bedside') assert.ok(prompt.includes(`COLLECTION THEME: ${briefLook(BRIEF)}${own ? ` THIS PIECE: ${own}` : ''}`), piece.key)
       if (piece.key !== 'bedside') assert.ok(prompt.includes(piece.words('wide', D)), `${piece.key}: its parts stay`)
     }
   }
