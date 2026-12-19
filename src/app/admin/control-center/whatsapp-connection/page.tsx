@@ -35,10 +35,17 @@ type FbSdk = {
 }
 const sdk = () => (window as Window & { FB?: FbSdk }).FB
 
+// What Meta's pop-up needs to treat the number as a WhatsApp Business APP number (coexistence).
+// Meta's own "Check a launch config" tool reads these exact extras as: version v4, WhatsApp Business app
+// onboarding On, session info 3 (checked 2026-12-19). Without them the pop-up offers only the plain
+// "new number" route, which would take the number off the phone app.
+const LAUNCH_EXTRAS = { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' }
+
 const STEPS = [
   'Before you start: Meta has approved the app\'s two WhatsApp permissions, the Claude balance is topped up, and the phone with the company number is in your hand with WhatsApp Business updated.',
-  'Press Connect WhatsApp, log in to Facebook, choose the business "Best of Exports New", then choose to connect your EXISTING WhatsApp Business app and enter the company number.',
-  'On the phone: open WhatsApp Business and tap Connect on Meta\'s message (or Settings > Account > Business Platform). When asked, do NOT share chat history.',
+  'In WhatsApp Business on the phone, open Tools > Meta Business Agent > Response settings and disconnect the AI assistant. Meta refuses a number that has it on (error 3441060); after you disconnect it, Meta can take from a few minutes to more than a day to release the number (error 3441093).',
+  'Press Connect WhatsApp. In Meta\'s pop-up, if it says "You\'ve previously linked BOE One Ads Reader", press Edit Settings, NOT Continue (Continue just closes it). Accept the terms, then choose India +91 and enter the company number. It must carry on with the WhatsApp Business app (a message on the phone). If it asks for a code that arrived by SMS or phone call, STOP: that would take the number off the phone app.',
+  'On the phone: open WhatsApp Business and tap Connect on Meta\'s message (or Settings > Account > Business Platform), then enter the code the pop-up shows. When asked, do NOT share chat history.',
   'Give Claude the account ID shown below for the one-time subscribe step. Chats reach the Lead Master after that.',
 ]
 
@@ -78,7 +85,7 @@ export default function WhatsAppConnectionPage() {
       config_id: CONFIG_ID,
       response_type: 'code',
       override_default_response_type: true,
-      extras: { setup: {} },
+      extras: LAUNCH_EXTRAS,
     })
   }
 

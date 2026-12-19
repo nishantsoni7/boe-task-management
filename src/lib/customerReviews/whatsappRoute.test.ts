@@ -53,6 +53,9 @@ describe('NOTHING IN THIS REPOSITORY SENDS A WHATSAPP MESSAGE', () => {
     // view-only token. It makes GET requests only and cannot send a message; that is pinned below and in
     // src/lib/meta/graph.test.ts. Only that marker is excused, and only there.
     const MARKETING_READ_CLIENT = join('src', 'lib', 'meta', 'graph.ts')
+    // The one page allowed to carry the value 'whatsapp_business_app_onboarding': the Control Center page that
+    // opens Meta's sign-up pop-up for the company's OWN number. It sends nothing; pinned just below.
+    const SIGNUP_LAUNCH_PAGE = join('src', 'app', 'admin', 'control-center', 'whatsapp-connection', 'page.tsx')
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const path = join(dir, entry.name)
@@ -74,6 +77,7 @@ describe('NOTHING IN THIS REPOSITORY SENDS A WHATSAPP MESSAGE', () => {
           'twilio',
         ]) {
           if (marker === 'graph.facebook.com' && path.endsWith(MARKETING_READ_CLIENT)) continue
+          if (marker === 'whatsapp_business' && path.endsWith(SIGNUP_LAUNCH_PAGE)) continue
           if (source.includes(marker)) hits.push(`${path}: ${marker}`)
         }
       }
@@ -85,6 +89,13 @@ describe('NOTHING IN THIS REPOSITORY SENDS A WHATSAPP MESSAGE', () => {
     const reader = readFileSync(join(ROOT, MARKETING_READ_CLIENT), 'utf8')
     assert.equal(/method:\s*'(POST|PUT|PATCH|DELETE)'/i.test(reader), false, 'the Meta client writes')
     assert.equal(/messages/i.test(reader), false, 'the Meta client names a messages edge')
+
+    // The excused page only opens Meta's pop-up: it fetches nothing, names no Meta address, and says it
+    // sends nothing. Only the launch value is excused; every other marker still applies to it.
+    const page = readFileSync(join(ROOT, SIGNUP_LAUNCH_PAGE), 'utf8')
+    assert.equal(/\bfetch\s*\(/.test(page), false, 'the sign-up page fetches something')
+    assert.equal(/graph\.facebook\.com|messages\/send|WHATSAPP_TOKEN/.test(page), false, 'the sign-up page names a sending address or token')
+    assert.ok(page.includes("featureType: 'whatsapp_business_app_onboarding'"), 'the sign-up page lost its launch value')
   })
 
   test('the route itself makes no outbound call', () => {
