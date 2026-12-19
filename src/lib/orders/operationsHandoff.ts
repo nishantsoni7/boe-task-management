@@ -556,6 +556,46 @@ export function describeOperationsHandoffHistory(input: {
   })
 }
 
+// ── The change chain (20271039000000) ────────────────────────────────────────
+
+type ChainHandoff = Pick<PersistedOperationsHandoff,
+  'pi_version_id' | 'version_number' | 'status' | 'approved_at' | 'accepted_at' | 'clarification_at' | 'superseded_at' | 'superseded_by_version_id'>
+
+/**
+ * What Operations said about each PI version, keyed by version id, for the PI
+ * history cards: one chain everybody reads the same way. A version replaced
+ * while it still waited says so, naming the version that replaced it.
+ */
+export function operationsOutcomeByVersion(input: {
+  handoffs: readonly ChainHandoff[]
+  versionNumberOf: (versionId: string) => number | null
+  formatWhen: (iso: string | null) => string
+}): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const h of input.handoffs) {
+    const next = h.superseded_by_version_id ? input.versionNumberOf(h.superseded_by_version_id) : null
+    const replacedBy = h.superseded_at === null ? null : next === null ? 'a later version' : `V${next}`
+    out[h.pi_version_id] = h.status === 'accepted' ? `Accepted · ${input.formatWhen(h.accepted_at)}`
+      : h.status === 'clarification_needed'
+        ? `Flagged · ${input.formatWhen(h.clarification_at)}${replacedBy ? ` · then replaced by ${replacedBy}` : ''}`
+        : replacedBy ? `Replaced by ${replacedBy} before Operations answered`
+          : `Waiting for an answer since ${input.formatWhen(h.approved_at)}`
+  }
+  return out
+}
+
+/**
+ * Said to the approver before a revised PI is passed on while Operations has
+ * not accepted the version in force. Null when there is nothing to warn about.
+ */
+export function unansweredVersionWarning(
+  live: Pick<PersistedOperationsHandoff, 'version_number' | 'status'> | null | undefined, nextVersion: number,
+): string | null {
+  if (!live || live.status === 'accepted' || live.version_number >= nextVersion) return null
+  const said = live.status === 'awaiting' ? `has not answered V${live.version_number} yet` : `flagged V${live.version_number}`
+  return `Operations ${said}. Passing V${nextVersion} closes V${live.version_number}: Operations then reviews V${nextVersion} only, with the changes of V${live.version_number} included.`
+}
+
 // ── The decision form ────────────────────────────────────────────────────────
 
 export type DecisionCheck =
