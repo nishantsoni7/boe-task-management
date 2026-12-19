@@ -202,7 +202,7 @@ describe('PI history — the versions popup that replaced the standalone strip',
 
     test('the popup uses the shell with a subtitle, a footnote and the wide size; the CSS carries the timeline', () => {
       const source = readFileSync('src/components/orders/PiVersionsPanel.tsx', 'utf8')
-      assert.ok(source.includes('<PiHistoryTimeline cards={piHistoryCards(versions, names)}'))
+      assert.ok(source.includes('<PiHistoryTimeline cards={piHistoryCards(versions, names, handoffs)}'))
       assert.ok(source.includes('subtitle={versions && versions.length > 0 ? piHistorySubtitle(versions) : null}'))
       assert.ok(source.includes('footer={PI_HISTORY_INTRO}'))
       const css = readFileSync('src/app/globals.css', 'utf8')

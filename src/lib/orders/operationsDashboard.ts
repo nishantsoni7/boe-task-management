@@ -33,6 +33,8 @@ export type PendingChange = {
   revisionReason: string | null
   /** False when the replaced version's content was not kept (older data). */
   available: boolean
+  /** Versions replaced before Operations accepted them; their changes are in this list (20271039000000). */
+  unansweredVersions: number[]
   lines: ChangeLine[]
 }
 
@@ -164,6 +166,8 @@ export function parseOperationsRead(raw: unknown): ParsedOperationsRead {
             approvedByName: optStr(o.approved_by_name),
             revisionReason: optStr(o.revision_reason),
             available: bool(changes.available, 'available'),
+            // Absent until 20271039000000 is applied, and when the previous version was not kept.
+            unansweredVersions: arr(changes.unanswered_versions ?? [], 'unanswered versions').map(v => num(v, 'unanswered version')).sort((a, b) => a - b),
             lines: arr(changes.lines, 'lines').map(lineOf),
           }
         }),
@@ -231,6 +235,12 @@ export const CHANGES_STAY_ALIGNED_NOTE =
   'These orders are already in production and stay aligned while you answer. Your answers are advice to the approver, who decides with the customer.'
 export const CHANGES_UNAVAILABLE_NOTE =
   'The previous version of this PI was not kept, so the changed lines cannot be listed. Open the order to compare the versions.'
+/** Said on a change card whose list reaches back past the version just replaced. */
+export function unansweredVersionsNote(versions: readonly number[]): string | null {
+  if (versions.length === 0) return null
+  const names = versions.map(v => `V${v}`).join(' and ')
+  return `${names} ${versions.length === 1 ? 'was' : 'were'} replaced before you answered. ${versions.length === 1 ? 'Its' : 'Their'} changes are in this list too.`
+}
 export const NOTE_PLACEHOLDER = 'Why? (required)'
 export const BULK_NOTE_PLACEHOLDER = 'One reason for every line without a note'
 

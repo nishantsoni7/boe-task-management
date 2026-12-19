@@ -47,6 +47,9 @@ import {
 import { ORDER_FILES_BUCKET } from '@/lib/orders/draftsView'
 import { PI_VERSIONS_HISTORY_LABEL } from '@/lib/orders/orderDocumentsPanel'
 import { ORDER_PI_WORKBOOK_URL_TTL_SECONDS } from '@/lib/orders/orderPiHandoff'
+import {
+  operationsOutcomeByVersion, splitOperationsHandoffs, unansweredVersionWarning, type PersistedOperationsHandoff,
+} from '@/lib/orders/operationsHandoff'
 import { approvalAdvanceNote, type WorkbookLineReview } from '@/lib/orders/workbookRevisionPreview'
 
 /** What an Admin reads above a revised workbook's comparison. */
@@ -122,6 +125,8 @@ export type PiHistoryCard = {
   decided: { by: string | null; when: string } | null
   /** What the version is waiting for, when it is undecided. */
   waiting: string | null
+  /** What Operations said about it, once it was passed on (20271039000000). */
+  operations: string | null
 }
 
 /**
@@ -129,8 +134,13 @@ export type PiHistoryCard = {
  * version in force leads, then what has been tried since and what it replaced.
  * Nothing is re-derived: every field is the row's own, worded here once.
  */
-export function piHistoryCards(versions: readonly PiVersionRow[], names: Record<string, string>): PiHistoryCard[] {
+export function piHistoryCards(versions: readonly PiVersionRow[], names: Record<string, string>,
+  handoffs: readonly PersistedOperationsHandoff[] = []): PiHistoryCard[] {
   const nameOf = (id: string | null) => (id && names[id] ? names[id] : null)
+  const operations = operationsOutcomeByVersion({
+    handoffs, formatWhen: whenTime,
+    versionNumberOf: id => versions.find(v => v.id === id)?.version_number ?? null,
+  })
   return [...versions]
     .sort((a, b) => b.version_number - a.version_number)
     .map(v => {
@@ -150,6 +160,7 @@ export function piHistoryCards(versions: readonly PiVersionRow[], names: Record<
         decided: decided ? { by: nameOf(v.decided_by), when: when(v.decided_at) } : null,
         waiting: v.status === 'pending' ? 'Waiting for an Admin to decide'
           : v.status === 'admin_approved' ? 'Waiting for Operations to accept' : null,
+        operations: operations[v.id] ?? null,
       }
     })
 }
@@ -214,6 +225,12 @@ export function PiHistoryTimeline({ cards, isAdmin, onView }: {
               <dt>{c.decided ? 'Decided by' : 'Decision'}</dt>
               <dd>{c.decided ? `${c.decided.by ? `${c.decided.by} · ` : ''}${c.decided.when}` : 'Not decided yet'}</dd>
             </div>
+            {c.operations && (
+              <div style={{ gridColumn: '1 / -1' }}>
+                <dt>Operations</dt>
+                <dd>{c.operations}</dd>
+              </div>
+            )}
           </dl>
           {c.editedNote && <p className="pih-note">{c.editedNote}</p>}
         </li>
@@ -242,6 +259,8 @@ export function normalizeVersionContent(detail: { source: string; content: Recor
 }
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '')
+// With the time: two versions of one PI can follow each other within hours.
+const whenTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }) : '')
 
 export const PI_HISTORY_INTRO = 'Every version of this Order’s PI, newest first. Open one to see its products, figures and PDF.'
 export const PI_HISTORY_EMPTY = 'No PI versions are recorded for this Order yet.'
@@ -265,7 +284,7 @@ export const isOpenRevision = (status: string) => status === 'pending' || status
  */
 export function PiVersionHistory({
   supabase, orderId, submissionId, isAdmin,
-  open, onClose, notice, onNotice, onChanged, refreshKey,
+  open, onClose, notice, onNotice, onChanged, refreshKey, handoffs = [],
 }: {
   supabase: SupabaseClient
   orderId: string
@@ -288,6 +307,8 @@ export function PiVersionHistory({
   /** Changes whenever the page re-reads the versions (e.g. after Operations
    *  accepts one in #205's dialog). */
   refreshKey?: string
+  /** The Order's operations handoffs, as the page already reads them: what Operations said per version. */
+  handoffs?: readonly PersistedOperationsHandoff[]
 }) {
   const [versions, setVersions] = useState<PiVersionRow[] | null>(null)
   const [names, setNames] = useState<Record<string, string>>({})
@@ -339,13 +360,14 @@ export function PiVersionHistory({
           ) : versions.length === 0 ? (
             <p className="order-status-empty">{PI_HISTORY_EMPTY}</p>
           ) : (
-            <PiHistoryTimeline cards={piHistoryCards(versions, names)} isAdmin={isAdmin} onView={setViewing} />
+            <PiHistoryTimeline cards={piHistoryCards(versions, names, handoffs)} isAdmin={isAdmin} onView={setViewing} />
           )}
         </OrderModalShell>
       )}
 
       {viewing && (
         <PiVersionDialog supabase={supabase} version={viewing} orderId={orderId} submissionId={submissionId} isAdmin={isAdmin}
+          liveHandoff={splitOperationsHandoffs(handoffs).live}
           onClose={() => setViewing(null)}
           onDecided={message => { setViewing(null); onNotice(message); refresh() }} />
       )}
@@ -355,12 +377,13 @@ export function PiVersionHistory({
 }
 
 /** The review door: opens one version's dialog from its id, without the history list. */
-export function PiRevisionReview({ supabase, versionId, orderId, submissionId, isAdmin, onClose, onDecided }: {
+export function PiRevisionReview({ supabase, versionId, orderId, submissionId, isAdmin, liveHandoff, onClose, onDecided }: {
   supabase: SupabaseClient
   versionId: string
   orderId: string
   submissionId: string
   isAdmin: boolean
+  liveHandoff?: PersistedOperationsHandoff | null
   onClose: () => void
   onDecided: (message: string) => void
 }) {
@@ -373,16 +396,18 @@ export function PiRevisionReview({ supabase, versionId, orderId, submissionId, i
     return () => { live = false }
   }, [supabase, versionId])
   if (!row) return null
-  return <PiVersionDialog supabase={supabase} version={row} orderId={orderId} submissionId={submissionId} isAdmin={isAdmin} onClose={onClose} onDecided={onDecided} />
+  return <PiVersionDialog supabase={supabase} version={row} orderId={orderId} submissionId={submissionId} isAdmin={isAdmin} liveHandoff={liveHandoff} onClose={onClose} onDecided={onDecided} />
 }
 
 /** One version: its products and figures, and — while proposed — how it differs from the one in force. */
-function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, onClose, onDecided }: {
+function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, liveHandoff, onClose, onDecided }: {
   supabase: SupabaseClient
   version: PiVersionRow
   orderId: string
   submissionId: string
   isAdmin: boolean
+  /** The handoff of the version in force: a warning when Operations has not accepted it. */
+  liveHandoff?: PersistedOperationsHandoff | null
   onClose: () => void
   onDecided: (message: string) => void
 }) {
@@ -553,6 +578,11 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, on
               <div role="note" style={{ fontSize: '12px', color: '#805B0D', background: colors.amberTint, borderRadius: '8px', padding: '8px 10px' }}>{note}</div>
             ) : null
           })()}
+          {version.status === 'pending' && unansweredVersionWarning(liveHandoff, version.version_number) && (
+            <div role="note" style={{ fontSize: '12px', color: '#805B0D', background: colors.amberTint, borderRadius: '8px', padding: '8px 10px' }}>
+              {unansweredVersionWarning(liveHandoff, version.version_number)}
+            </div>
+          )}
           {open && version.revision_reason && (
             <div style={{ fontSize: '12.5px' }}><strong>Sales says:</strong> “{version.revision_reason}”</div>
           )}
