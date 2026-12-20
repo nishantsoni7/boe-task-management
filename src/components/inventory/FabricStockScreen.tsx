@@ -7,22 +7,37 @@ import { InventoryLayout } from '@/components/layout/InventoryLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useInventory } from '@/hooks/useInventory'
 import {
-  fetchLastSync, fetchStock, quantityText, runSync, stockKey, stockSyncKey, syncLine, type StockItem,
+  COLOUR_FAMILIES, fetchLastSync, fetchStock, filterStock, groupStock, libraryRates, metresText, needMetres, rateFor, runSync,
+  stockCatalogues, stockKey, stockSyncKey, syncLine, type StockFabric, type StockFilter,
 } from '@/lib/inventory/fabricStock'
+import { catalogsKey, fetchCatalogs, fetchShades, rupees, shadesKey } from '@/lib/inventory/fabrics'
 import { Notice } from './parts'
 import s from './inventory.module.css'
 import f from './fabrics.module.css'
 
-/** Inventory › Fabric Stock: the stock fabric rolls from Nitish's ERP feed, copied once a night (owner, 16 Dec 2026). */
+/**
+ * Inventory › Fabric Stock: the stock fabric rolls from Nitish's ERP feed, copied once a night (owner, 16 Dec 2026).
+ * Since 20 Dec 2026 a sales view: one card per fabric with its rolls added up, filters for type, catalogue and colour,
+ * and "I need N pieces × m per piece" that shows only fabrics with enough metres.
+ */
 export default function FabricStockScreen() {
   const qc = useQueryClient()
   const { supabase, profile, loading, signOut, access, pending } = useInventory()
   const manage = !!access.manage_fabrics
   const [q, setQ] = useState('')
+  const [material, setMaterial] = useState<StockFilter['material']>('all')
+  const [stock, setStock] = useState<StockFilter['stock']>('all')
+  const [catalogue, setCatalogue] = useState<string | null>(null)
+  const [family, setFamily] = useState<string | null>(null)
+  const [pieces, setPieces] = useState('')
+  const [perPiece, setPerPiece] = useState('')
   const [said, setSaid] = useState<{ kind: 'info' | 'warn' | 'err'; text: string } | null>(null)
 
   const itemsQ = useQuery({ queryKey: stockKey, queryFn: () => fetchStock(supabase), enabled: !loading, staleTime: 60_000 })
   const syncQ = useQuery({ queryKey: stockSyncKey, queryFn: () => fetchLastSync(supabase), enabled: !loading, staleTime: 60_000 })
+  // The library rate of the same catalogue and code (only what this reader may see in the library).
+  const catsQ = useQuery({ queryKey: catalogsKey, queryFn: () => fetchCatalogs(supabase), enabled: !loading, staleTime: 60_000 })
+  const shadesQ = useQuery({ queryKey: shadesKey('all'), queryFn: () => fetchShades(supabase, 'all'), enabled: !loading, staleTime: 60_000 })
 
   const sync = useMutation({
     mutationFn: () => runSync(supabase),
@@ -37,9 +52,15 @@ export default function FabricStockScreen() {
     onError: e => setSaid({ kind: 'err', text: e instanceof Error ? e.message : 'The sync failed.' }),
   })
 
-  const needle = q.trim().toLowerCase()
-  const shown = useMemo(() => (itemsQ.data ?? []).filter(x =>
-    !needle || [x.code, x.name, x.colour].some(v => (v ?? '').toLowerCase().includes(needle))), [itemsQ.data, needle])
+  const fabrics = useMemo(() => groupStock(itemsQ.data ?? []), [itemsQ.data])
+  const rates = useMemo(() => libraryRates(catsQ.data ?? [], shadesQ.data ?? []), [catsQ.data, shadesQ.data])
+  const need = needMetres(pieces, perPiece)
+  const { shown, short, near } = useMemo(() => filterStock(fabrics, { q, material, stock, catalogue, family, need }), [fabrics, q, material, stock, catalogue, family, need])
+  const catalogues = useMemo(() => stockCatalogues(fabrics), [fabrics])
+  const metres = shown.reduce((a, g) => a + g.metres, 0)
+  const rolls = shown.reduce((a, g) => a + g.rolls.length, 0)
+  const filtered = !!(q || material !== 'all' || stock !== 'all' || family || need)
+  const clear = () => { setQ(''); setMaterial('all'); setStock('all'); setCatalogue(null); setFamily(null); setPieces(''); setPerPiece('') }
 
   if (loading) return <LoadingScreen />
   const connected = (itemsQ.data ?? []).length > 0 || syncQ.data?.status === 'ok'
@@ -55,9 +76,6 @@ export default function FabricStockScreen() {
       ) : undefined}
     >
       <div className={s.wrap}>
-        <p className={s.hint} style={{ margin: 0 }}>
-          Stock fabric rolls from our ERP, updated every night. The ERP is the source: change a fabric there, not here.
-        </p>
         {said && <Notice kind={said.kind}>{said.text}</Notice>}
         {(itemsQ.isError || syncQ.isError) && (
           <Notice kind="err">{(itemsQ.error ?? syncQ.error)?.message} <button type="button" className={s.linkBtn} onClick={() => { void itemsQ.refetch(); void syncQ.refetch() }}>Try again</button></Notice>
@@ -71,11 +89,56 @@ export default function FabricStockScreen() {
           </div>
         ) : (
           <>
-            <div className={s.search} style={{ maxWidth: 480 }}>
-              <Search size={18} className={s.searchIcon} aria-hidden="true" />
-              <input className={s.searchInput} type="search" autoComplete="off" placeholder="Search a roll ID, fabric or colour"
-                aria-label="Search stock rolls" value={q} onChange={e => setQ(e.target.value)} />
-              {q && <button type="button" className={s.searchClear} onClick={() => setQ('')} aria-label="Clear search"><X size={18} /></button>}
+            <div className={f.stockTools}>
+              <div className={f.stockFilters}>
+                <div className={s.search}>
+                  <Search size={18} className={s.searchIcon} aria-hidden="true" />
+                  <input className={s.searchInput} type="search" autoComplete="off" placeholder="Search: grey leatherette, SULA 114, a roll ID"
+                    aria-label="Search the stock" value={q} onChange={e => setQ(e.target.value)} />
+                  {q && <button type="button" className={s.searchClear} onClick={() => setQ('')} aria-label="Clear search"><X size={18} /></button>}
+                </div>
+                <div className={f.stockSegs}>
+                  <Seg label="Type" value={material} onChange={setMaterial} options={[['all', 'All'], ['Fabric', 'Fabric'], ['Leatherette', 'Leatherette']]} />
+                  <Seg label="Catalogue" value={stock} onChange={v => { setStock(v); setCatalogue(null) }} options={[['all', 'All'], ['regular', 'Regular'], ['other', 'Other']]} />
+                </div>
+                {stock === 'regular' && catalogues.length > 1 && (
+                  <div className={f.catRow} role="group" aria-label="Which catalogue">
+                    {[null, ...catalogues].map(c => (
+                      <button key={c ?? 'all'} type="button" className={`${f.catPill}${catalogue === c ? ` ${f.catPillOn}` : ''}`} aria-pressed={catalogue === c} onClick={() => setCatalogue(c)}>{c ?? 'All catalogues'}</button>
+                    ))}
+                  </div>
+                )}
+                <div className={f.dots} role="group" aria-label="Colour">
+                  {COLOUR_FAMILIES.map(c => (
+                    <button key={c.name} type="button" className={`${f.dot}${family === c.name ? ` ${f.dotOn}` : ''}`} style={{ background: c.dot }}
+                      aria-pressed={family === c.name} aria-label={c.name} title={c.name} onClick={() => setFamily(family === c.name ? null : c.name)} />
+                  ))}
+                  <span className={f.dotsText}>{family ? `${family}, then near colours` : 'Any colour'}</span>
+                </div>
+              </div>
+
+              <div className={f.stockSide}>
+              <div className={f.metresCard} aria-live="polite">
+                <span className={f.metresLabel}>Metres available</span>
+                <span className={f.metresBig}>{itemsQ.isLoading ? '…' : `${metresText(metres)} m`}</span>
+                <span className={s.hint}>{shown.length} fabric{shown.length === 1 ? '' : 's'} · {rolls} roll{rolls === 1 ? '' : 's'}</span>
+              </div>
+              <div className={f.need}>
+                <div className={f.needTitle}>I need fabric for</div>
+                <div className={f.needRow}>
+                  <label className={f.needField}>
+                    <span>Pieces</span>
+                    <input className={s.input} inputMode="numeric" placeholder="30" value={pieces} onChange={e => setPieces(e.target.value)} />
+                  </label>
+                  <span className={f.needTimes} aria-hidden="true">×</span>
+                  <label className={f.needField}>
+                    <span>Metres per piece</span>
+                    <input className={s.input} inputMode="decimal" placeholder="1.5" value={perPiece} onChange={e => setPerPiece(e.target.value)} />
+                  </label>
+                </div>
+                <div className={s.hint}>{need ? `= ${metresText(need)} m. Only fabrics with at least that much are shown, closest fit first.` : 'Fill both to see only fabrics with enough metres.'}</div>
+              </div>
+              </div>
             </div>
 
             {itemsQ.isLoading ? (
@@ -83,13 +146,20 @@ export default function FabricStockScreen() {
             ) : shown.length === 0 ? (
               <div className={s.empty}>
                 <div className={s.emptyIcon}><Search size={26} /></div>
-                <div className={s.emptyTitle}>Nothing matches</div>
-                <button type="button" className={`${s.btn} ${s.btnDark}`} onClick={() => setQ('')}>Clear search</button>
+                <div className={s.emptyTitle}>{need && short ? `No fabric has ${metresText(need)} m` : 'Nothing matches'}</div>
+                {need > 0 && short > 0 && <div className={s.emptyText}>{short} fabric{short === 1 ? '' : 's'} match but have less. Try fewer pieces, or pick a catalogue fabric in the Fabric Library.</div>}
+                <button type="button" className={`${s.btn} ${s.btnDark}`} onClick={clear}>Clear filters</button>
               </div>
             ) : (
-              <div className={f.shades}>
-                {shown.map(x => <StockCard key={x.id} x={x} />)}
-              </div>
+              <>
+                <div className={f.stockCount}>
+                  <span>{shown.length} fabric{shown.length === 1 ? '' : 's'}{need && short ? ` · ${short} more with less than ${metresText(need)} m` : ''}</span>
+                  {filtered && <button type="button" className={s.linkBtn} onClick={clear}>Clear filters</button>}
+                </div>
+                <div className={f.shades}>
+                  {shown.map(g => <StockCard key={g.key} g={g} need={need} pieces={pieces} rate={rateFor(g, rates)} near={near.has(g.key)} />)}
+                </div>
+              </>
             )}
           </>
         )}
@@ -98,18 +168,37 @@ export default function FabricStockScreen() {
   )
 }
 
-function StockCard({ x }: { x: StockItem }) {
+function Seg<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: [T, string][] }) {
+  return (
+    <div className={f.segWrap}>
+      <span className={f.segLabel}>{label}</span>
+      <div className={s.seg} role="group" aria-label={label}>
+        {options.map(([v, text]) => (
+          <button key={v} type="button" className={`${s.segBtn}${value === v ? ` ${s.segOn}` : ''}`} aria-pressed={value === v} onClick={() => onChange(v)}>{text}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function StockCard({ g, need, pieces, rate, near }: { g: StockFabric; need: number; pieces: string; rate: number | null; near: boolean }) {
+  const sub = g.regular ? [g.colour, g.material].filter(Boolean).join(' · ') : [g.material, `roll ${g.rolls[0]?.code?.split('-')[0] ?? ''}`].filter(Boolean).join(' · ')
+  const split = g.rolls.length > 1 ? `${g.rolls.length} rolls: ${g.rolls.map(r => `${metresText(r.metres)} m`).join(' + ')}` : `1 roll${g.rolls[0]?.code ? ` · ${g.rolls[0].code}` : ''}`
   return (
     <div className={f.shade} style={{ cursor: 'default' }}>
-      <div className={f.swatch}>
+      <div className={f.swatch} style={g.hex ? { background: g.hex } : undefined}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {x.photo_url && <img src={x.photo_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+        {g.photo_url && <img src={g.photo_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
       </div>
       <span className={f.shadeBody}>
-        <span className={f.code}>{x.code ?? 'No roll ID'}</span>
-        {(x.name || x.colour) && <span className={f.colour}>{[x.name, x.colour].filter(Boolean).join(' · ')}</span>}
-        {/* The ERP feed sends no rate (Nitish, 18 Dec 2026). */}
-        <span className={f.shadeRate}>{quantityText(x.quantity, x.unit)}</span>
+        <span className={`${f.pill} ${g.regular ? f.pillLive : f.pillHidden} ${f.stockKind}`}>{g.regular ? 'Regular catalogue' : 'Other catalogue'}</span>
+        <span className={f.code}>{g.title}</span>
+        {sub && <span className={f.colour}>{sub}</span>}
+        {near && <span className={f.nearTag}>Near match</span>}
+        <span className={f.stockMetres}>{metresText(g.metres)} {g.unit}</span>
+        <span className={f.colour}>{split}</span>
+        {rate !== null && <span className={f.shadeRate}>Library rate {rupees(rate)} / m</span>}
+        {need > 0 && <span className={f.stockFit}>Enough for {pieces.trim()} · {metresText(g.metres - need)} m spare</span>}
       </span>
     </div>
   )
