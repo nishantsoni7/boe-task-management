@@ -1586,6 +1586,8 @@ describe('the applied migrations are frozen', () => {
       '20271040000000_sales_whatsapp_safety.sql',
       // Hiring AI reader: one column on hiring_candidates, three on hiring_candidate_openings, one event kind, one Hiring function.
       '20271041000000_hiring_ai_reader.sql',
+      // Quotations: fabric per area from our stock or anywhere else (quotation_line_choices_ok re-created, same signature and grants: sources stock and other, a ref on stock only; no table or row changes).
+      '20271042000000_quotation_choices_stock_other.sql',
     ])
   })
 
@@ -2336,6 +2338,8 @@ describe('the applied migrations are frozen', () => {
       '20271040000000_sales_whatsapp_safety.sql',
       // Hiring AI reader: one column on hiring_candidates, three on hiring_candidate_openings, one event kind, one Hiring function.
       '20271041000000_hiring_ai_reader.sql',
+      // Quotations: fabric per area from our stock or anywhere else (quotation_line_choices_ok re-created, same signature and grants: sources stock and other, a ref on stock only; no table or row changes).
+      '20271042000000_quotation_choices_stock_other.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

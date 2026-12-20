@@ -181,7 +181,7 @@ describe('fabric, finish and packing on the PI (the costing page, PR 3)', () => 
     assert.equal(finishWords(a), 'Finish: W-04')
     assert.equal(finishWords(b), 'Finish: Walnut', 'the old finish text still counts when no code was chosen')
     assert.equal(fabricWords(L({ choices: { fabric: fab('Own linen', 'client') } })), 'Fabric: Own linen, client’s own')
-    assert.equal(fabricWords(L({ choices: { fabric: fab('', 'code', 'F-2210') } })), 'Fabric: (F-2210), client’s code, we source it')
+    assert.equal(fabricWords(L({ choices: { fabric: fab('', 'code', 'F-2210') } })), 'Fabric: (F-2210), custom catalogue, we order it')
     assert.equal(fabricWords(L({})), '')
   })
   test('the swatch photos of the fabric and the finish go on the PI as extra pictures of that row, once each', () => {

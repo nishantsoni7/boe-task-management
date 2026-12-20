@@ -51,10 +51,13 @@ export const isFixedKind = (k: string): k is ChoiceKind => (CHOICE_KINDS as read
 export const newChoiceKey = (now = Date.now()): ChoiceKey => `x_${now.toString(36)}`
 /** The database allows 12 choices on a product. */
 export const MAX_CHOICES = 12
-/** 'catalog' = picked from our catalog; 'client' = the client's own (name is then their description, supplier who supplies it);
- *  'code' = the client sends a code and BOE sources the fabric (20270819000000). */
+/** 'catalog' = BOE Standard (the Fabric Library); 'client' = the client's own (name is then their description, supplier who supplies it);
+ *  'code' = a custom catalogue: BOE orders it and the client pays (20270819000000; the catalogue's name goes in `supplier`);
+ *  'stock' = picked from the ERP fabric stock, `ref` naming the stock fabric; 'other' = anything else (both 20271042000000). */
 export type LineChoice = {
-  source: 'catalog' | 'client' | 'code'
+  source: 'stock' | 'catalog' | 'client' | 'code' | 'other'
+  /** Which stock fabric ('stock' only): stockRef() in inventory/fabricStock.ts. */
+  ref?: string
   /** The choice's own name, for an any-name key only (e.g. "Leather"). */
   label?: string
   name?: string; code?: string; supplier?: string; used_for?: string; note?: string
@@ -66,7 +69,7 @@ export type LineChoice = {
 }
 export type LineChoices = Partial<Record<ChoiceKey, LineChoice>>
 /** The longest each text may be (quotation_line_choices_ok). */
-export const CHOICE_MAX = { label: 40, name: 200, code: 80, supplier: 120, used_for: 160, note: 400 } as const
+export const CHOICE_MAX = { label: 40, name: 200, code: 80, supplier: 120, used_for: 160, note: 400, ref: 80 } as const
 
 /** The keys of a product's choices in the order they show: the four fixed kinds first, then the others in the order they were added. */
 export function choiceKeys(c: LineChoices | undefined): ChoiceKey[] {
@@ -92,6 +95,8 @@ export function cleanChoices(c: LineChoices | undefined): LineChoices {
       if (t) o[f] = t
     }
     if (v.photo) o.photo = v.photo
+    // The database takes a ref on a stock choice only: switching the source away drops it.
+    if (v.source === 'stock' && v.ref?.trim()) o.ref = v.ref.trim().slice(0, CHOICE_MAX.ref)
     if (v.status === 'confirmed' && v.confirmed_on) o.confirmed_on = v.confirmed_on
     out[k] = o
   }

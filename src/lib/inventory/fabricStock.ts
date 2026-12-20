@@ -233,3 +233,13 @@ export const rateFor = (g: StockFabric, rates: Map<string, number>) =>
   g.catalogue && g.swatch_code ? rates.get(`${g.catalogue.trim().toLowerCase()}|${g.swatch_code.trim().toLowerCase()}`) ?? null : null
 
 export const metresText = (m: number) => (Math.round(m * 10) / 10).toLocaleString('en-IN')
+
+/**
+ * What a quotation keeps to find a stock fabric again (20271042000000): "R:SULA / 114" for a regular catalogue fabric, "O:1061" for a
+ * one-off entry (its roll ids 1061-1, 1061-2…). At most 80 characters, the database's limit.
+ */
+export const stockRef = (g: StockFabric): string =>
+  (g.regular ? `R:${g.title}` : `O:${(g.rolls[0]?.code ?? g.title).split('-')[0]}`).slice(0, 80)
+
+/** The metres in stock now for each ref, for the quotation's cards. */
+export const metresByRef = (list: readonly StockFabric[]): Map<string, number> => new Map(list.map(g => [stockRef(g), g.metres]))

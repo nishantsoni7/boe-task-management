@@ -2193,4 +2193,33 @@ await db.exec(mig('20270828000000_quotation_choices_any_name.sql'))
   ok('the restated functions stay closed as before')
 }
 
+// ── 20271042000000: fabric per area from our stock or anywhere else (owner, 20 Dec 2026, fabric selection step 2) ──
+await db.exec(mig('20271042000000_quotation_choices_stock_other.sql'))
+{
+  const L1 = '00000000-0000-0000-0000-0000000001a1'
+  const id = await rpc(U.sales, 'quotation_start', L1, {})
+  const header = { client_name: 'Stock Area Hotel', valid_days: 7, gst_mode: 'igst', quote_name: 'Stock areas' }
+  const choices = {
+    fabric: { source: 'code', status: 'to_confirm', name: 'Vienna', code: 'VN-204', supplier: "D'Decor" },
+    x_mf0a1b2c: { source: 'stock', status: 'to_confirm', label: 'Seat', name: 'SULA / 114', code: '114', ref: 'R:SULA / 114' },
+    x_mf0a1b2d: { source: 'other', status: 'to_confirm', label: 'Piping', name: 'Brass cord' },
+  }
+  const sofa = { name: 'Booth sofa', qty_fixed: 19, unit_price: 40000, tax_rate: 18, client_choices: choices }
+  await rpc(U.sales, 'quotation_save', id, { header, areas: [], lines: [sofa] })
+  assert.deepEqual((await rpc(U.sales, 'quotation_get', id)).lines[0].client_choices, choices)
+  ok('a seat from our stock (with its ref), piping from elsewhere and a custom catalogue fabric are saved as sent')
+
+  const bad = [
+    { x_mf0a1b2c: { source: 'catalog', status: 'to_confirm', label: 'Seat', ref: 'R:SULA / 114' } },
+    { x_mf0a1b2c: { source: 'stock', status: 'to_confirm', label: 'Seat', ref: 'r'.repeat(81) } },
+    { x_mf0a1b2c: { source: 'stock', status: 'to_confirm', label: 'Seat', rack: 'A-3' } },
+    { x_mf0a1b2c: { source: 'warehouse', status: 'to_confirm', label: 'Seat' } },
+  ]
+  for (const b of bad) await fails(U.sales, `select public.quotation_save($1::uuid, $2::jsonb)`, [id, { header, areas: [], lines: [{ ...sofa, client_choices: b }] }], /QUOTATION_INVALID/)
+  ok('a ref on anything but stock, an over-long ref, any other field (a rack) and an unknown source are refused')
+
+  await assert.rejects(() => as(null, `select public.quotation_line_choices_ok('{}'::jsonb)`, [], 'anon'), /permission denied/)
+  ok('the checker stays closed to anyone signed out')
+}
+
 console.log(`all ${checks} checks passed`)

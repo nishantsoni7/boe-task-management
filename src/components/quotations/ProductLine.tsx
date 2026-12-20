@@ -223,7 +223,8 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
           {choicesOpen && (
             <ChoicesPanel choices={l.choices} editable={editable} url={url} onChange={choices => onChange({ choices })} onUpload={onUploadSwatch ?? (() => Promise.reject(new Error("Pictures cannot be added here")))} onCopy={onCopyChoice}
               forWhat={[l.name.trim() || 'this product', area?.name?.trim()].filter(Boolean).join(' · ')}
-              onPickFabric={(choices, rate) => onChange({ choices, costing: { ...l.costing, fabric: { ...l.costing?.fabric, rate } } })} />
+              onPickFabric={(choices, rate) => onChange({ choices, costing: { ...l.costing, fabric: { ...l.costing?.fabric, rate } } })}
+              pieces={qty} metres={l.costing?.fabric?.metres} />
           )}
         </div>
       )}

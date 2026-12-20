@@ -29,3 +29,12 @@
 .useBtn { min-height: 46px; padding: 0 18px; border-radius: 8px; border: 0; background: var(--boe-brand); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .useBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 .empty { padding: 24px; text-align: center; color: var(--boe-text-muted); }
+/* The stock picker (20271042000000): one column, search and metres on top, the fabrics with enough metres below. */
+.stockCol { flex: 1; }
+.stockTools { display: flex; gap: 8px; flex-wrap: wrap; }
+.stockTools .search { flex: 1 1 220px; }
+.perBox { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--boe-text-muted); }
+.perBox input { width: 76px; min-height: 44px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--boe-border-input); border-radius: 8px; font: inherit; font-size: 16px; }
+.stockTile { display: block; width: 100%; aspect-ratio: 1 / 1; background: var(--boe-surface-sunken); }
+.free { font-size: 12px; font-weight: 600; color: #276247; }
+.shade:disabled { cursor: wait; opacity: .7; }

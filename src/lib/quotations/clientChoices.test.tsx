@@ -33,6 +33,13 @@ describe('what is saved', () => {
     assert.deepEqual(c.stone, { source: 'client', status: 'to_confirm', name: 'Their slate' })
     assert.deepEqual(cleanChoices(undefined), {})
   })
+  test('fabric per area (20 Dec 2026): a stock choice keeps its ref; any other source drops it, as the database requires', () => {
+    const seat: LineChoice = { source: 'stock', status: 'to_confirm', label: 'Seat', name: 'SULA', code: '114', ref: ' R:SULA / 114 ' }
+    assert.equal(cleanChoices({ x_mf0a1b2c: seat }).x_mf0a1b2c?.ref, 'R:SULA / 114')
+    assert.equal(cleanChoices({ x_mf0a1b2c: { ...seat, source: 'catalog' } }).x_mf0a1b2c?.ref, undefined, 'switched to BOE Standard')
+    assert.equal(cleanChoices({ x_mf0a1b2c: { ...seat, ref: 'r'.repeat(90) } }).x_mf0a1b2c?.ref?.length, 80)
+    assert.equal(cleanChoices({ x_mf0a1b2d: { source: 'other', status: 'to_confirm', label: 'Piping', name: 'Brass cord' } }).x_mf0a1b2d?.source, 'other')
+  })
   test('over-long text is cut to what the database allows', () => {
     assert.equal(cleanChoices({ finish: { source: 'catalog', status: 'to_confirm', name: 'x'.repeat(500), note: 'y'.repeat(900) } }).finish?.name?.length, 200)
     assert.equal(cleanChoices({ finish: { source: 'catalog', status: 'to_confirm', note: 'y'.repeat(900) } }).finish?.note?.length, 400)
@@ -135,7 +142,7 @@ describe('the builder panel (version 2, 25 Nov 2026: the product strip opens it 
     })
     assert.ok(many.includes('>Fabric: Client’s own<') && many.includes('>Finish: Not named yet<'), 'a choice without a name says whose it is')
     assert.ok(!many.includes('Slate') && many.includes('>+2 more<') && many.includes('>2 to confirm<'))
-    assert.ok(summary({ fabric: { source: 'code', status: 'to_confirm', code: 'F-2210' } }).includes('>Fabric: Client’s code: F-2210<'))
+    assert.ok(summary({ fabric: { source: 'code', status: 'to_confirm', code: 'F-2210' } }).includes('>Fabric: Custom catalogue: F-2210<'))
     assert.ok(summary({ x_mf0a: { source: 'client', status: 'confirmed', label: 'Leather', name: 'Tan' } }).includes('>Leather: Tan<'), 'an any-name choice by its own name')
   })
   test('opened, each choice is a compact card: its photo (or "No photo"), a confirmed or to-confirm dot, the choice and the selection; no price box', () => {

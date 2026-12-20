@@ -20,11 +20,11 @@ import s from './quotations.module.css'
 type Group = { area: QuoteArea | null; lines: QuoteLine[] }
 const rupees = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
 
-/** The chosen fabric in a few words: "Berlin velvet F18", "Client's own: linen", "Client's code RW-22, we source it". */
+/** The chosen fabric in a few words: "Berlin velvet F18", "Client's own: linen", "Custom catalogue RW-22, we order it". */
 export function fabricLine(f: LineChoice | undefined): string {
   if (!f) return ''
   const name = (f.name ?? '').trim(), code = (f.code ?? '').trim()
-  if (f.source === 'code') return `Client’s code${code ? ` ${code}` : ''}, we source it`
+  if (f.source === 'code') return `Custom catalogue${code ? ` ${code}` : ''}, we order it`
   if (f.source === 'client') return `Client’s own${name ? `: ${name}` : ''}`
   return [name, code].filter(Boolean).join(' ') || 'Not named yet'
 }
