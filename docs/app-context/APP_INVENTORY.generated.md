@@ -139,7 +139,7 @@
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 15 source, 9 test
-- `src/lib/inventory` — 12 source, 6 test
+- `src/lib/inventory` — 12 source, 7 test
 - `src/lib/meetings` — 16 source, 18 test
 - `src/lib/meta` — 11 source, 8 test
 - `src/lib/minop` — 14 source, 11 test

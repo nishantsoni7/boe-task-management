@@ -96,3 +96,35 @@
 .msgWarn { color: #805B0D; }
 .msgOk { color: #276247; }
 .counts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Fabric Stock, sales view (owner, 20 Dec 2026): filters beside the "I need" box; stacked on a phone. */
+.stockTools { display: grid; grid-template-columns: 1fr; gap: 12px; align-items: start; }
+@media (min-width: 960px) { .stockTools { grid-template-columns: minmax(0, 1fr) 320px; } }
+.stockFilters { background: #fff; border: 1px solid #E4DED7; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stockSegs { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+.segWrap { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; max-width: 360px; }
+.segLabel { font-size: 12px; font-weight: 600; color: #686D6C; }
+.dots { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* 44px touch area around a 30px dot */
+.dot { width: 44px; height: 44px; padding: 0; border: 7px solid #fff; border-radius: 50%; box-shadow: inset 0 0 0 1px #CFC8BF; cursor: pointer; background-clip: padding-box; }
+.dotOn { border-color: #B9472E; }
+.dot:focus-visible { outline: 3px solid #303536; outline-offset: 1px; }
+.dotsText { font-size: 13px; color: #4C5352; margin-left: 4px; }
+.need { background: #fff; border: 2px solid #B9472E; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.needTitle { font-weight: 700; }
+.needRow { display: flex; gap: 8px; align-items: flex-end; }
+.needField { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #686D6C; min-width: 0; }
+.needTimes { padding-bottom: 10px; font-size: 18px; color: #4C5352; }
+.stockCount { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-weight: 600; font-size: 14px; }
+.stockKind { align-self: flex-start; margin-bottom: 4px; }
+.stockMetres { font-family: var(--boe-font-heading); font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.stockFit { align-self: flex-start; margin-top: 4px; font-size: 12px; font-weight: 600; color: #276247; background: #E8F2EC; border-radius: 6px; padding: 2px 6px; }
+.stockSide { display: flex; flex-direction: column; gap: 12px; }
+.metresCard { background: #fff; border: 1px solid #E4DED7; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.metresLabel { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #686D6C; }
+.metresBig { font-family: var(--boe-font-heading); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.catRow { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 10px; border-left: 2px solid #E4DED7; }
+.catPill { min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid #CFC8BF; background: #fff; font: inherit; font-size: 13px; font-weight: 600; color: #303536; cursor: pointer; }
+.catPillOn { background: #303536; border-color: #303536; color: #fff; }
+.catPill:focus-visible { outline: 3px solid #303536; outline-offset: 2px; }
+.nearTag { align-self: flex-start; font-size: 12px; font-weight: 600; color: #805B0D; background: #FAF0DA; border-radius: 6px; padding: 1px 6px; }
