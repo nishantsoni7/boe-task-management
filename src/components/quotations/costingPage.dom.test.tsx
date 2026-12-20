@@ -102,8 +102,8 @@ describe('the chosen fabric, read only under the product', () => {
     assert.equal(fabricLine({ source: 'catalog', status: 'to_confirm', name: '  ' }), 'Not named yet')
     assert.equal(fabricLine({ source: 'client', status: 'to_confirm' }), 'Client’s own')
     assert.equal(fabricLine({ source: 'client', status: 'confirmed', name: ' linen ' }), 'Client’s own: linen')
-    assert.equal(fabricLine({ source: 'code', status: 'to_confirm', code: 'RW-22' }), 'Client’s code RW-22, we source it')
-    assert.equal(fabricLine({ source: 'code', status: 'to_confirm' }), 'Client’s code, we source it')
+    assert.equal(fabricLine({ source: 'code', status: 'to_confirm', code: 'RW-22' }), 'Custom catalogue RW-22, we order it')
+    assert.equal(fabricLine({ source: 'code', status: 'to_confirm' }), 'Custom catalogue, we order it')
   })
   test('each row shows its fabric, or "No fabric chosen"', () => {
     const ui = mount(createElement(Parent, { start: [
@@ -115,7 +115,7 @@ describe('the chosen fabric, read only under the product', () => {
     ] })); cleanup = () => ui.unmount()
     assert.equal(fabricOf(ui, 'p1'), 'Berlin velvet F18')
     assert.equal(fabricOf(ui, 'p2'), 'Client’s own: linen')
-    assert.equal(fabricOf(ui, 'p3'), 'Client’s code RW-22, we source it')
+    assert.equal(fabricOf(ui, 'p3'), 'Custom catalogue RW-22, we order it')
     assert.equal(fabricOf(ui, 'p4'), 'Not named yet')
     assert.equal(fabricOf(ui, 'p5'), 'No fabric chosen')
   })

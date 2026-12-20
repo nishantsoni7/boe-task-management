@@ -16,7 +16,7 @@ import { CostingDocument } from '@/components/quotations/CostingDocument'
 import { CHOICE_FIRST_UNITS, CHOICE_NEXT_UNITS, CHOICE_SIGN_UNITS, choiceRowUnits, choiceRowsOf, choiceWords, hasChoices, planChoicePages, sourceText, statusText } from './choicesDoc'
 import { buildClientWorkbook, type SheetPicture } from './clientWorkbook'
 import { lineHoldsPicture } from './pictureStore'
-import type { LineChoices, QuoteArea, QuoteLine } from './math'
+import type { LineChoice, LineChoices, QuoteArea, QuoteLine } from './math'
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8').replace(/\r/g, '')
 const SQL = read('supabase/migrations/20270809000000_quotation_client_choices_output.sql')
@@ -62,6 +62,8 @@ describe('the helpers', () => {
     assert.deepEqual(choiceWords(CH.fabric!), ['Berlin velvet 30', 'F18 · V2 Homes', 'For: Seat'])
     assert.ok(!choiceWords(CH.fabric!).join(' ').includes('FACTORY-ONLY-NOTE'))
     assert.deepEqual([sourceText(CH.fabric!), sourceText(CH.stone!)], ['From our catalog', 'Client’s own'])
+    const src = (source: LineChoice['source']) => sourceText({ source, status: 'to_confirm' })
+    assert.deepEqual([src('stock'), src('code'), src('other')], ['From BOE stock', 'Custom catalogue, we order it', 'Other source'], 'never metres or the rack')
     assert.deepEqual([statusText(CH.fabric!), statusText(CH.stone!)], ['Confirmed 18 Nov 2026', 'To confirm'])
   })
   test('pages: one row fits one page, many rows make several, nothing is empty, and the signature lines never stand alone', () => {

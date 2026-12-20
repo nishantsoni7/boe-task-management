@@ -902,3 +902,6 @@ select.cpIn { text-overflow: ellipsis; }
 .sugTeach { border: 1px solid var(--boe-brand-tint-2, #F1D5CB); background: var(--boe-brand-tint); color: var(--boe-brand-ink); padding: 4px 8px; border-radius: 6px; font: 600 12px var(--boe-font-body); cursor: pointer; }
 .sugTeach:hover { background: #F3DDD3; }
 @media (max-width: 640px) { .sugWhy, .sugTeach { min-height: 44px; } }
+/* A choice from our stock: the metres in stock now (20271042000000; staff only). */
+.ccStock { font-size: 12px; font-weight: 600; color: #276247; }
+.ccStockGone { font-size: 12px; font-weight: 600; color: #A12438; }

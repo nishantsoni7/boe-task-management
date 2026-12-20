@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { colourDistance, filterStock, groupStock, libraryRates, needMetres, rateFor, stockCatalogues, type StockFilter, type StockItem } from './fabricStock'
+import { colourDistance, filterStock, groupStock, libraryRates, metresByRef, needMetres, rateFor, stockCatalogues, stockRef, type StockFilter, type StockItem } from './fabricStock'
 
 let n = 0
 const roll = (o: Partial<StockItem>): StockItem => ({
@@ -85,6 +85,17 @@ describe('filterStock', () => {
     assert.equal(colourDistance('#8C8C8C', '#8C8C8C'), 0)
     assert.ok(colourDistance('#8C8C8C', '#868B86')! < colourDistance('#8C8C8C', '#3E3E3E')!)
     assert.equal(colourDistance(null, '#8C8C8C'), null)
+  })
+})
+
+describe('stockRef (what a quotation keeps)', () => {
+  it('names a regular fabric by its title and a one-off by its entry, and maps each to its metres now', () => {
+    const list = groupStock(ROLLS)
+    const byTitle = (t: string) => list.find(g => g.title === t)!
+    assert.equal(stockRef(byTitle('SULA / 114')), 'R:SULA / 114')
+    assert.equal(stockRef(list.find(g => g.title === 'Olive green' && g.metres === 190)!), 'O:1061')
+    assert.equal(metresByRef(list).get('R:SULA / 114'), 46)
+    assert.equal(metresByRef(list).get('O:1061'), 190)
   })
 })
 

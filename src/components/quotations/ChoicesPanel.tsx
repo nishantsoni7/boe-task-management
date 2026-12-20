@@ -1,15 +1,19 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { createPortal } from 'react-dom'
 import { Check, Copy, ImageIcon, ImagePlus, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { istToday } from '@/lib/istDate'
+import { createClient } from '@/lib/supabase/client'
+import { fetchStock, groupStock, metresByRef, metresText, stockKey } from '@/lib/inventory/fabricStock'
 import {
   CHOICE_KINDS, CHOICE_LABEL, CHOICE_MAX, MAX_CHOICES, choiceCounts, choiceKeys, choiceLabel, choiceNamed, isFixedKind, newChoiceKey,
   type ChoiceKey, type LineChoice, type LineChoices, type QuoteLine,
 } from '@/lib/quotations/math'
 import { Pic } from './Pic'
 import { FabricPicker, type FabricPick } from './FabricPicker'
+import { StockPicker, type StockPick } from './StockPicker'
 import s from './quotations.module.css'
 
 /**
@@ -21,16 +25,18 @@ import s from './quotations.module.css'
  * them before still shows them, so they can be edited or cleared.
  */
 
-/** The names the Choice box suggests: the four fixed kinds, then the common others from the owner's mockup. */
-const MORE_NAMES = ['Leather', 'Cane', 'Glass', 'Metal', 'Marble', 'Wood']
-// 'catalog' reads BOE Standard here (owner, 14 Dec 2026): the Fabric Library in Inventory. The client's documents keep
-// "From our catalog" (choicesDoc.ts).
-const SOURCE_TEXT: Record<LineChoice['source'], string> = { catalog: 'BOE Standard', client: 'Client’s own', code: 'Client’s code, we source it' }
+/** The names the Choice box suggests: the four fixed kinds, the fabric areas (owner, 20 Dec 2026), then the others from the owner's mockup. */
+const MORE_NAMES = ['Seat', 'Back', 'Arms', 'Piping', 'Cushion', 'Leather', 'Cane', 'Glass', 'Metal', 'Marble', 'Wood']
+// In the owner's order (20 Dec 2026). 'catalog' reads BOE Standard here (14 Dec 2026): the Fabric Library in Inventory; 'code' is a custom
+// catalogue we order and the client pays for. The client's documents have their own words (choicesDoc.ts).
+const SOURCE_TEXT: Record<LineChoice['source'], string> = {
+  stock: 'Our stock', catalog: 'BOE Standard', client: 'Client supplies it', code: 'Custom catalogue, client pays', other: 'Other',
+}
 
 /** What was chosen, in a few words: the name and code, or whose it is when it has neither. */
 export function choiceText(c: LineChoice): string {
   const named = [c.name, c.code].map(x => (x ?? '').trim()).filter(Boolean).join(' ')
-  if (c.source === 'code') return named ? `Client’s code: ${named}` : 'Client’s code'
+  if (c.source === 'code') return named ? `Custom catalogue: ${named}` : 'Custom catalogue'
   return named || (c.source === 'client' ? 'Client’s own' : 'Not named yet')
 }
 
@@ -65,7 +71,7 @@ export function settle(c: LineChoices | undefined, k: ChoiceKey): [LineChoices |
 }
 
 /** The cards under a product; its strip (ProductLine.tsx) opens and closes them. Fabric and finish are chosen here only (25 Nov 2026). */
-export function ChoicesPanel({ choices, editable, url, onChange, onUpload, onCopy, onPickFabric, forWhat = 'this product' }: {
+export function ChoicesPanel({ choices, editable, url, onChange, onUpload, onCopy, onPickFabric, forWhat = 'this product', pieces = 0, metres }: {
   choices: LineChoices | undefined; editable: boolean; url: (path: string) => string
   onChange: (c: LineChoices) => void; onUpload: (f: File) => Promise<string>
   /** Opens "Copy to…" for one choice; the builder holds the dialog, since it needs every product. */
@@ -74,6 +80,8 @@ export function ChoicesPanel({ choices, editable, url, onChange, onUpload, onCop
   onPickFabric?: (c: LineChoices, rate: number) => void
   /** The product's name, for the picker's heading. */
   forWhat?: string
+  /** The product's pieces and its fabric metres per piece, so the stock picker offers only fabrics with enough. */
+  pieces?: number; metres?: number | null
 }) {
   const [editing, setEditing] = useState<ChoiceKey | null>(null)
   const listId = useId()
@@ -102,6 +110,14 @@ export function ChoicesPanel({ choices, editable, url, onChange, onUpload, onCop
     if (key === 'fabric' && onPickFabric) onPickFabric(next ?? {}, pick.rate)
     else onChange(next ?? {})
   }
+  // A stock fabric fills the choice: its name, code, photo (copied) and which stock fabric it is.
+  const pickStock = (k: ChoiceKey, pick: StockPick) => {
+    const v = choices?.[k]
+    if (!v) return
+    const [next] = settle({ ...choices, [k]: { ...v, source: 'stock', name: pick.name, code: pick.code, photo: pick.photo ?? v.photo, ref: pick.ref } }, k)
+    setEditing(null)
+    onChange(next ?? {})
+  }
   const add = () => {
     const base = editing ? settle(choices, editing)[0] : choices
     const k = newChoiceKey()
@@ -115,10 +131,10 @@ export function ChoicesPanel({ choices, editable, url, onChange, onUpload, onCop
       {keys.map(k => (editable && editing === k
         ? <ChoiceEdit key={k} k={k} v={choices![k]!} listId={listId} url={url} onUpload={onUpload} onChange={v => set(k, v)}
             onDone={() => finish(k)} onRemove={() => { setEditing(null); set(k, undefined) }} onCopy={onCopy ? () => onCopy(finish(k)) : undefined}
-            forWhat={forWhat} onPickFabric={pick => pickFabric(k, pick)} />
+            forWhat={forWhat} onPickFabric={pick => pickFabric(k, pick)} pieces={pieces} metres={metres} onPickStock={pick => pickStock(k, pick)} />
         : <ChoiceCard key={k} k={k} v={choices![k]!} url={url} editable={editable} onEdit={() => edit(k)} />))}
       {editable && (keys.length < MAX_CHOICES
-        ? <button type="button" className={s.ccAdd} onClick={add}><Plus size={18} aria-hidden /><span>Add a choice</span><small>fabric, finish, stone or anything else</small></button>
+        ? <button type="button" className={s.ccAdd} onClick={add}><Plus size={18} aria-hidden /><span>Add a choice</span><small>fabric per area (seat, back, piping), finish or anything else</small></button>
         : <p className={`${s.small} ${s.muted}`}>A product holds {MAX_CHOICES} choices at most.</p>)}
       {!editable && keys.length === 0 && <p className={`${s.small} ${s.muted}`}>No choices yet.</p>}
       <datalist id={listId}>{names.map(n => <option key={n} value={n} />)}</datalist>
@@ -140,22 +156,36 @@ function ChoiceCard({ k, v, url, editable, onEdit }: { k: ChoiceKey; v: LineChoi
       <div className={s.ccBody}>
         <span className={s.ccKind}>{label}{ok ? null : <> · <em>to confirm</em></>}</span>
         <b className={s.ccName}>{choiceText(v)}</b>
+        {v.source === 'stock' && v.ref && <StockMetres stockRef={v.ref} />}
       </div>
     </article>
   )
 }
 
-function ChoiceEdit({ k, v, listId, url, onUpload, onChange, onDone, onRemove, onCopy, forWhat, onPickFabric }: {
+/**
+ * The metres in stock now for a choice taken from our stock (staff only: the client's copy never has it). Its own component, so the stock is
+ * read only when a product has such a choice; the cache is the Fabric Stock page's.
+ */
+function StockMetres({ stockRef }: { stockRef: string }) {
+  const supabase = useMemo(() => createClient(), [])
+  const q = useQuery({ queryKey: stockKey, queryFn: () => fetchStock(supabase), staleTime: 60_000 })
+  const byRef = useMemo(() => metresByRef(groupStock(q.data ?? [])), [q.data])
+  if (!q.isSuccess) return null
+  const m = byRef.get(stockRef) ?? 0
+  return <span className={m > 0 ? s.ccStock : s.ccStockGone}>{m > 0 ? `${metresText(m)} m in stock` : 'Not in stock now'}</span>
+}
+
+function ChoiceEdit({ k, v, listId, url, onUpload, onChange, onDone, onRemove, onCopy, forWhat, onPickFabric, pieces, metres, onPickStock }: {
   k: ChoiceKey; v: LineChoice; listId: string; url: (path: string) => string; onUpload: (f: File) => Promise<string>
   onChange: (v: LineChoice) => void; onDone: () => void; onRemove: () => void; onCopy?: () => void
   forWhat: string; onPickFabric: (pick: FabricPick) => void
+  pieces: number; metres?: number | null; onPickStock: (pick: StockPick) => void
 }) {
-  const [picking, setPicking] = useState(false)
+  const [picking, setPicking] = useState<'catalog' | 'stock' | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
   const fixed = isFixedKind(k)
   const label = choiceLabel(k, v), ok = v.status === 'confirmed'
-  const isFabric = label.toLowerCase() === CHOICE_LABEL.fabric.toLowerCase()
   const pick = async (f: File | undefined) => {
     if (!f) return
     setMsg('Uploading…')
@@ -187,15 +217,19 @@ function ChoiceEdit({ k, v, listId, url, onUpload, onChange, onDone, onRemove, o
             {(Object.keys(SOURCE_TEXT) as LineChoice['source'][]).map(x => <option key={x} value={x}>{SOURCE_TEXT[x]}</option>)}
           </select>
         </label>
-        {isFabric && v.source === 'catalog' && (
-          <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnPrimary}`} onClick={() => setPicking(true)}>Pick from BOE Standard</button>
+        {(v.source === 'catalog' || v.source === 'stock') && (
+          <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnPrimary}`} onClick={() => setPicking(v.source === 'stock' ? 'stock' : 'catalog')}>
+            {v.source === 'stock' ? 'Pick from our stock' : 'Pick from BOE Standard'}
+          </button>
         )}
-        {picking && <FabricPicker forWhat={forWhat} upload={onUpload} onClose={() => setPicking(false)} onPick={p => { setPicking(false); onPickFabric(p) }} />}
+        {picking === 'catalog' && <FabricPicker forWhat={`${label} · ${forWhat}`} upload={onUpload} onClose={() => setPicking(null)} onPick={p => { setPicking(null); onPickFabric(p) }} />}
+        {picking === 'stock' && <StockPicker forWhat={`${label} · ${forWhat}`} pieces={pieces} metres={metres} upload={onUpload} onClose={() => setPicking(null)} onPick={p => { setPicking(null); onPickStock(p) }} />}
+        {v.source === 'code' && text('supplier', 'Catalogue', 'e.g. D’Decor Vienna')}
         <div className={s.ccTwo}>
           {text('name', 'Name', v.source === 'client' ? 'What the client chose' : 'e.g. Berlin velvet')}
-          {text('code', v.source === 'code' ? 'Client’s code' : 'Code / shade', 'e.g. F18')}
+          {text('code', 'Code / shade', 'e.g. F18')}
         </div>
-        {(v.supplier || v.used_for) && <div className={s.ccTwo}>{v.supplier ? text('supplier', 'Supplier', '') : null}{v.used_for ? text('used_for', 'Where used', '') : null}</div>}
+        {((v.supplier && v.source !== 'code') || v.used_for) && <div className={s.ccTwo}>{v.supplier && v.source !== 'code' ? text('supplier', 'Supplier', '') : null}{v.used_for ? text('used_for', 'Where used', '') : null}</div>}
         <label className={s.field}><span className={s.labRow}><span>Note</span><span className={`${s.small} ${s.muted}`}>Only your team sees it</span></span>
           <textarea aria-label={`${label} note`} className={`${s.input} ${s.ccNote}`} rows={2} maxLength={CHOICE_MAX.note} placeholder="Supplier, where used, anything for the factory" value={v.note ?? ''} onChange={e => onChange({ ...v, note: e.target.value })} />
         </label>

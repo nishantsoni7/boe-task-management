@@ -99,7 +99,7 @@ export function fabricWords(l: Pick<QuoteLine, 'choices'>): string {
   const f = l.choices?.fabric
   const what = [(f?.name ?? '').trim(), (f?.code ?? '').trim() && `(${(f?.code ?? '').trim()})`].filter(Boolean).join(' ')
   if (!f || !what) return ''
-  return `Fabric: ${what}${f.source === 'client' ? ', client’s own' : f.source === 'code' ? ', client’s code, we source it' : ''}`
+  return `Fabric: ${what}${f.source === 'client' ? ', client’s own' : f.source === 'code' ? ', custom catalogue, we order it' : f.source === 'stock' ? ', from BOE stock' : ''}`
 }
 /** The finish: the code chosen on the Fabric, finish and packing page, else the old free-text finish of the line. */
 export const finishWords = (l: Pick<QuoteLine, 'choices' | 'finish'>): string => {

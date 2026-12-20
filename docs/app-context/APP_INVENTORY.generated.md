@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 247   API routes (`route.ts`): 257
-- Migrations: 584 (first `20260530_create_positions.sql`, latest `20271041000000_hiring_ai_reader.sql`)
+- Migrations: 585 (first `20260530_create_positions.sql`, latest `20271042000000_quotation_choices_stock_other.sql`)
 - Tables ever created: 321 (dropped at some point: 8)   SQL functions: 1257   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -554,7 +554,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271011000000_quotation_price_queue_name.sql`
 - `20271012000000_announcement_attachments.sql`
 - `20271013000000_quotation_set_owner.sql`
 - `20271014000000_quotation_my_list_holder_only.sql`
@@ -584,6 +583,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271039000000_order_pi_change_chain.sql`
 - `20271040000000_sales_whatsapp_safety.sql`
 - `20271041000000_hiring_ai_reader.sql`
+- `20271042000000_quotation_choices_stock_other.sql`
 
 ## All SQL function names
 

@@ -26,7 +26,10 @@ export const choicesIntro = (lines: readonly QuoteLine[]): string =>
 /** The per-piece words of a product: the fabric's price (printed in its cell) and the packing line (printed under the product). Empty when none. */
 export const lineCostWords = (l: QuoteLine): { fabric: string; packing: string } => costingWords(l.costingView)
 
-export const sourceText = (c: LineChoice): string => (c.source === 'client' ? 'Client’s own' : c.source === 'code' ? 'Client’s code, we source it' : 'From our catalog')
+const SOURCE_WORDS: Record<LineChoice['source'], string> = {
+  stock: 'From BOE stock', catalog: 'From our catalog', client: 'Client’s own', code: 'Custom catalogue, we order it', other: 'Other source',
+}
+export const sourceText = (c: LineChoice): string => SOURCE_WORDS[c.source] ?? 'From our catalog'
 export const statusText = (c: LineChoice): string => (c.status === 'confirmed' ? (c.confirmed_on ? `Confirmed ${formatDateIN(c.confirmed_on)}` : 'Confirmed') : 'To confirm')
 
 /** The words of one choice, a line each: the name, "code · supplier", and where it is used. Empty parts are left out. */
