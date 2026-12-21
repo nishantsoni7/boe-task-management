@@ -41,7 +41,7 @@ export function SchemeView({ rules, settings, yearLabel, r, kind, typeLabel, inc
         </div>
         <div><span>Band</span><b>Band {rules.bands[sc.bandIndex].label}</b><br /><small>{bandText(rules, sc.bandIndex)}</small></div>
         <div><span>Monthly target</span><b>{inr(sc.target)}</b><br /><small>{sc.metAt === null ? `not reached, ${inr(sc.shortfall)} short` : sc.metAt === 0 ? 'no target' : `filled by order ${sc.metAt}`}</small></div>
-        <div><span>Most one order can pay</span><b>{inr(sc.cap)}</b><br /><small>{yearLabel}, band {rules.bands[sc.bandIndex].label}</small></div>
+        <div><span>Top amount on one order</span><b>{inr(sc.cap)}</b><br /><small>{yearLabel}, band {rules.bands[sc.bandIndex].label}</small></div>
         <div className={s.factWide}>
           <span>Rate</span>
           {isNew

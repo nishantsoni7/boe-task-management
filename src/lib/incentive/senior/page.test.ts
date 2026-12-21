@@ -237,14 +237,14 @@ describe('the worked example in "how it works"', () => {
   test('it is the first month that goes past the target: what is absorbed and what earns', () => {
     // month one is 8 L: the 6.5 L target is absorbed, 1.5 L earns 1,200 at 0.80%
     const steps = page().steps
-    assert.equal(steps[0].example, 'Orders of 4 + 4: the first ₹6.5 lakh is absorbed; ₹1.5 lakh earns.')
+    assert.equal(steps[0].example, 'Orders of 4 + 4: the first ₹6.5 lakh builds your target, and ₹1.5 lakh earns.')
     assert.equal(steps[1].example, '₹1.5 lakh × 0.8% = ₹1,200.')
   })
   test('a month that never reaches the target is skipped, never shown as "nothing earns"', () => {
     // a 9 L target: month one (8 L) never gets there, so the example comes from month two (13 L counted, 4 L earns);
     // its order converted by management counts for nothing and is not listed
     const steps = buildPage(RULES, DOC, { ...BASE, newTarget: 900000 }, 'x').steps
-    assert.equal(steps[0].example, 'Orders of 6 + 7: the first ₹9 lakh is absorbed; ₹4 lakh earns.')
+    assert.equal(steps[0].example, 'Orders of 6 + 7: the first ₹9 lakh builds your target, and ₹4 lakh earns.')
   })
 })
 
@@ -302,6 +302,14 @@ describe('the panel\'s boxes', () => {
     assert.equal(fields.filter(f => f.id.startsWith('band-')).length, 3)
     assert.equal(fields.filter(f => f.id.startsWith('cap-')).length, 4)
     assert.equal(fields.filter(f => f.id.startsWith('old-')).length, 3)
+  })
+  test('bands read one at a time: each start sits next to its cap, and the first band says where it starts', () => {
+    const ids = fields.filter(f => f.group === 'Caps and bands').map(f => f.id)
+    assert.deepEqual(ids, ['cap-0', 'band-1', 'cap-1', 'band-2', 'cap-2', 'band-3', 'cap-3'])
+    const first = fields.find(f => f.id === 'cap-0')!
+    assert.equal(first.label, 'Band W: top amount on one order')
+    assert.equal(first.hint, "The month's total net sales decide its band. Band W starts at 0 and runs up to where band X starts.")
+    assert.equal(fields.find(f => f.id === 'cap-1')!.hint, undefined)
   })
   test('each box shows its figure in its own unit and writes it back', () => {
     const by = (id: string) => fields.find(f => f.id === id)!

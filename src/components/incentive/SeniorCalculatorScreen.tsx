@@ -203,7 +203,7 @@ function Calculator({ rules }: { rules: SeniorRules }) {
                 <div className={s.calcField}><b>New fixed pay in hand</b><div className={s.readout}>{'ok' in out ? inr(out.ok.pay.newFixed) : '—'}</div><small>New fixed pay less the standard deduction.</small></div>
               </div>
               <div className={s.legendRow}>
-                <span>Most one order can pay, {year.label}:</span>
+                <span>Top amount on one order, {year.label}:</span>
                 {year.caps.map((c, i) => (
                   <span key={i} className={'ok' in out && out.ok.old.bandIndex === i ? s.legendOn : undefined}>{rules.bands[i].label} {inr(c)} <small>({bandText(rules, i)})</small></span>
                 ))}

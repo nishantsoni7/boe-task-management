@@ -85,7 +85,7 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
       {m.compare && (
         <section id="sp-changes" className={p.sec}>
           <div className={p.sh}><span className={p.no}>{no('changes')}</span><h2>What changes for you</h2></div>
-          <p className={p.lede}>The structure you work under today, side by side with the new one.</p>
+          <p className={p.lede}>Your current scheme and your new one, side by side.</p>
           <div className={p.panel}>
             <table className={p.cmp}>
               <thead><tr><th><span className="sr-only">Item</span></th><th>Today</th><th>New structure</th>{m.changes.some(c => c.meaning) && <th>What it means</th>}</tr></thead>
@@ -119,15 +119,15 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
         </div>
         <div className={p.two}>
           <div className={p.panel}>
-            <div className={p.ph}><h3>Most one order can pay</h3><p>The band comes from your total net sales for the month ({m.yearLabel}).</p></div>
+            <div className={p.ph}><h3>Top amount on one order</h3><p>Your band comes from your total net sales for the month: the bigger the month, the more one order earns ({m.yearLabel}).</p></div>
             <table className={p.g}>
-              <thead><tr><th>Band</th><th>Your month&apos;s net sales</th><th className={p.gr}>Cap on one order</th></tr></thead>
+              <thead><tr><th>Band</th><th>Your month&apos;s net sales</th><th className={p.gr}>Earns up to, per order</th></tr></thead>
               <tbody>{m.caps.map(c => <tr key={c.band}><td><b>{c.band}</b></td><td>{c.range}</td><td className={p.gr}>{inr(c.cap)}</td></tr>)}</tbody>
             </table>
           </div>
           {m.sizes && (
             <div className={p.panel}>
-              <div className={p.ph}><h3>What one order earns, by size</h3><p>Once your target is filled. * means the order is held to the cap.</p></div>
+              <div className={p.ph}><h3>What one order earns, by size</h3><p>Once your target is reached. * the top amount one order earns in that band.</p></div>
               <table className={p.g}>
                 <thead><tr><th>Order</th>{m.sizes.heads.map(h => <th key={h.top + h.sub} className={p.gr}>{h.top}<br /><small>{h.sub}</small></th>)}</tr></thead>
                 <tbody>{m.sizes.rows.map(r => <tr key={r.label}><td><b>{r.label}</b></td>{r.cells.map((c, i) => <td key={i} className={p.gr}>{c}</td>)}</tr>)}</tbody>
@@ -254,7 +254,7 @@ function Earn({ m, no, root }: { m: PageModel; no: number; root: React.RefObject
       </p>
       <div className={p.legend}>
         <span><span className={p.oc}>10</span> an order, in ₹ lakh</span>
-        {m.hasReduced && <span><span className={`${p.oc} ${p.ocRep}`}>10<i>R</i></span> an order that earns the lower rate today</span>}
+        {m.hasReduced && <span><span className={`${p.oc} ${p.ocRep}`}>10<i>R</i></span> an order that earns more in the new structure</span>}
         {conv && <span><span className={`${p.oc} ${p.ocMgmt}`}>10<i>M</i></span> converted by management</span>}
         <span><span className={`${p.oc} ${p.ocJr}`}>12</span> a junior&apos;s monthly sales</span>
       </div>
@@ -296,7 +296,7 @@ function MonthRow({ m, x }: { m: PageModel; x: PageMonth }) {
   const s = m.settings
   const rate = x.stepApplies
     ? <>The month is above {shortMoney(s.stepAbove)}, so every order earns <b>{pct(s.stepBp)}</b>.</>
-    : <>The month stays at or below {shortMoney(s.stepAbove)}, so every order earns <b>{pct(s.flatBp)}</b>.</>
+    : <>Every order earns <b>{pct(s.flatBp)}</b> this month; cross {shortMoney(s.stepAbove)} and every order earns <b>{pct(s.stepBp)}</b>.</>
   const fixedNew = m.showPay ? x.r.pay.newFixed : 0
   return (
     <details className={p.mrow} data-month="">
@@ -319,7 +319,7 @@ function MonthRow({ m, x }: { m: PageModel; x: PageMonth }) {
         <div className={p.facts}>
           <span><i>Month total</i><b>{shortMoney(x.total)}</b></span>
           <span><i>Band</i><b>{x.bandLabel}</b></span>
-          <span><i>Most one order can pay</i><b>{inr(x.cap)}</b></span>
+          <span><i>Top amount on one order</i><b>{inr(x.cap)}</b></span>
           <span className={p.factWide}><i>Rate</i><b>{rate}</b></span>
         </div>
         <div className={`${p.cols} ${one ? p.colsOne : ''}`}>
@@ -346,7 +346,7 @@ function MonthRow({ m, x }: { m: PageModel; x: PageMonth }) {
                   <td data-l="Junior">Junior {i + 1}</td>
                   <td data-l="Sales">{shortMoney(j.rupees)}</td>
                   <td data-l="Reaches the line?">{j.ok ? 'Yes' : 'Not yet'}</td>
-                  <td data-l="Reward" className={p.inc}><b>{inr(j.amount)}</b>{j.orders.some(o => o.capped && j.ok) && <small>held to the {inr(s.teamCapPerOrder)} limit on one order</small>}</td>
+                  <td data-l="Reward" className={p.inc}><b>{inr(j.amount)}</b>{j.orders.some(o => o.capped && j.ok) && <small>the full {inr(s.teamCapPerOrder)} on its largest order</small>}</td>
                 </tr>
               ))}
             </tbody>
@@ -374,7 +374,7 @@ function OrderTable({ lines, m, incentive, fixed, fixedLabel, grand }: {
   const high = Math.max(...m.rules.orderTypes.map(t => t.oldRateBp))
   return (
     <table className={p.ot}>
-      <thead><tr><th>Order</th><th>Inside the target</th><th>Earns on</th><th>Rate</th><th>Incentive</th></tr></thead>
+      <thead><tr><th>Order</th><th>Builds your target</th><th>Earns on</th><th>Rate</th><th>Incentive</th></tr></thead>
       <tbody>
         {lines.map(l => {
           const t = typeOf(l.typeId)
@@ -386,10 +386,10 @@ function OrderTable({ lines, m, incentive, fixed, fixedLabel, grand }: {
                 {l.converted && <span className={p.tag}>converted by management</span>}
                 <span className={p.ov}>{shortMoney(l.value)}</span>
               </td>
-              <td data-l="Inside the target">{l.absorbed > 0 ? shortMoney(l.absorbed) : '–'}</td>
-              <td data-l="Earns on">{l.eligible > 0 ? shortMoney(l.eligible) : 'nothing'}</td>
+              <td data-l="Builds your target">{l.absorbed > 0 ? shortMoney(l.absorbed) : '–'}</td>
+              <td data-l="Earns on">{l.eligible > 0 ? shortMoney(l.eligible) : '–'}</td>
               <td data-l="Rate">{l.eligible > 0 ? pct(l.rateBp) : '–'}</td>
-              <td data-l="Incentive" className={p.inc}><b>{inr(l.paid)}</b>{l.capped && <small>{inr(l.due)} held to the {inr(l.cap)} cap</small>}</td>
+              <td data-l="Incentive" className={p.inc}><b>{inr(l.paid)}</b>{l.capped && <small>the top amount for one order this month</small>}</td>
             </tr>
           )
         })}
