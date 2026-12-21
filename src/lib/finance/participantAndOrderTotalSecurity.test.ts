@@ -1592,6 +1592,8 @@ describe('the applied migrations are frozen', () => {
       '20271043000000_order_submission_fabric_finish_sources.sql',
       // Incentives owner tools: one closed table (incentive_owner_docs, created empty), one internal lock and two doors, one new protected action seeded for the owner's account only; no existing table or function changed.
       '20271044000000_incentive_owner_tools.sql',
+      // Incentives owner tools: the owner's figures on a structure page (two columns and a shape check on incentive_owner_docs, created empty; one internal helper; one write door behind the same lock; incentive_owner_doc_read re-created, same signature and grants, now returning the saved figures; no row changes).
+      '20271045000000_incentive_owner_figures.sql',
     ])
   })
 
@@ -2348,6 +2350,8 @@ describe('the applied migrations are frozen', () => {
       '20271043000000_order_submission_fabric_finish_sources.sql',
       // Incentives owner tools: one closed table (incentive_owner_docs, created empty), one internal lock and two doors, one new protected action seeded for the owner's account only; no existing table or function changed.
       '20271044000000_incentive_owner_tools.sql',
+      // Incentives owner tools: the owner's figures on a structure page (two columns and a shape check on incentive_owner_docs, created empty; one internal helper; one write door behind the same lock; incentive_owner_doc_read re-created, same signature and grants, now returning the saved figures; no row changes).
+      '20271045000000_incentive_owner_figures.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

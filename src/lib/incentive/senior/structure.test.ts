@@ -114,15 +114,19 @@ describe('worked months, by hand on the fictional figures (Year 1: old target 3 
     assert.equal(r.next.stepApplies, true)
   })
 
-  test('the pay figures exist in the result, but a structure page never draws them', () => {
-    const src = readFileSync(path.join(process.cwd(), 'src', 'components', 'incentive', 'OwnerStructureScreen.tsx'), 'utf8')
-    const scheme = readFileSync(path.join(process.cwd(), 'src', 'components', 'incentive', 'SeniorSchemeView.tsx'), 'utf8')
-    for (const word of ['oldFixed', 'newFixed', 'oldInHand', 'newInHand', 'fixedDiff', 'totalDiff', 'In hand', 'Fixed pay', 'newGross', 'deduction']) {
-      assert.equal(src.includes(word), false, `OwnerStructureScreen must not mention ${word}`)
+  test('a structure page draws fixed and in-hand pay only when the page model says both salaries are known', () => {
+    // behaviour: page.test.ts ("clearing a salary turns the page into incentive only"); here, that the screen asks the model
+    const body = readFileSync(path.join(process.cwd(), 'src', 'components', 'incentive', 'StructureBody.tsx'), 'utf8')
+    // the order tables draw the fixed and in-hand rows only when given a fixed salary, and are given one only behind showPay
+    assert.match(body, /\{fixed !== null && <tr className=\{`\$\{p\.grand\}/)
+    const given = [...body.matchAll(/ fixed=\{([^}]*)\}/g)].map(m => m[1])
+    assert.ok(given.length >= 2)
+    for (const g of given) assert.match(g, /^m\.showPay \? .+ : null$/, `fixed={${g}}`)
+    for (const at of [...body.matchAll(/>Fixed/g)].map(m => m.index ?? 0)) {
+      assert.match(body.slice(Math.max(0, at - 300), at), /showPay/, 'a "Fixed" label is drawn only behind showPay')
     }
-    // the shared card draws fixed and in-hand pay only when it is not asked for the incentive alone
-    assert.match(scheme, /\{!incentiveOnly && \(/)
-    assert.match(src, /incentiveOnly/g)
+    const screen = readFileSync(path.join(process.cwd(), 'src', 'components', 'incentive', 'OwnerStructureScreen.tsx'), 'utf8')
+    for (const word of ['oldInHand', 'newInHand', 'newGross']) assert.equal(screen.includes(word), false, `the screen never reads ${word} itself`)
   })
 })
 
