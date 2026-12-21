@@ -20,7 +20,7 @@ import { calculateSenior, defaultSettings, lakhToRupees, type SeniorInput, type 
 import { SeniorRulesError, type SeniorRules } from './rules'
 import { checkedText } from './tokens'
 
-export type StructureOverrides = Partial<Pick<SeniorSettings, 'newTarget' | 'flatBp' | 'stepBp' | 'stepAbove' | 'teamRateBp' | 'teamJuniorMin' | 'teamCapPerOrder'>>
+export type StructureOverrides = Partial<Pick<SeniorSettings, 'newTarget' | 'flatBp' | 'stepBp' | 'stepAbove' | 'teamRateBp' | 'teamJuniorMin' | 'teamCapPerOrder' | 'teamOrderMin'>>
 
 export type StructureMonth = {
   label: string
@@ -92,6 +92,7 @@ export function parseStructureDoc(payload: unknown, rules: SeniorRules): Structu
   if (o.teamRateBp != null) overrides.teamRateBp = whole(o.teamRateBp, 'the team reward rate', 10000)
   if (o.teamJuniorMin != null) overrides.teamJuniorMin = whole(o.teamJuniorMin, 'the team reward minimum')
   if (o.teamCapPerOrder != null) overrides.teamCapPerOrder = whole(o.teamCapPerOrder, 'the team reward cap')
+  if (o.teamOrderMin != null) overrides.teamOrderMin = whole(o.teamOrderMin, 'the team reward order size')
 
   const typeIds = new Set(rules.orderTypes.map(t => t.id))
   const months = list(p.months, 'months', 1, 24).map((m, i): StructureMonth => {

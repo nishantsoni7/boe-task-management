@@ -125,7 +125,7 @@ describe('changing a figure changes the page, consistently with the engine', () 
   // (not through applyFigures), so the panel can never drift from the calculator.
   const settingsFor = (f: Figures): SeniorSettings => ({
     newTarget: f.newTarget, flatBp: f.flatBp, stepBp: f.stepBp, stepAbove: f.stepAbove, teamOn: true,
-    teamRateBp: f.teamRateBp, teamJuniorMin: f.teamJuniorMin, teamCapPerOrder: f.teamCapPerOrder,
+    teamRateBp: f.teamRateBp, teamJuniorMin: f.teamJuniorMin, teamCapPerOrder: f.teamCapPerOrder, teamOrderMin: 0,
     oldFixed: f.oldFixed, newGross: f.newFixed, deduction: f.deduction,
   })
   const cases: [string, (f: Figures) => Figures, (r: typeof EXAMPLE_SENIOR_RULES) => void][] = [
@@ -237,14 +237,14 @@ describe('the worked example in "how it works"', () => {
   test('it is the first month that goes past the target: what is absorbed and what earns', () => {
     // month one is 8 L: the 6.5 L target is absorbed, 1.5 L earns 1,200 at 0.80%
     const steps = page().steps
-    assert.equal(steps[0].example, 'Orders of 4 + 4: the first ₹6.5 lakh is absorbed; ₹1.5 lakh earns.')
+    assert.equal(steps[0].example, 'Orders of 4 + 4: the first ₹6.5 lakh builds your target, and ₹1.5 lakh earns.')
     assert.equal(steps[1].example, '₹1.5 lakh × 0.8% = ₹1,200.')
   })
   test('a month that never reaches the target is skipped, never shown as "nothing earns"', () => {
     // a 9 L target: month one (8 L) never gets there, so the example comes from month two (13 L counted, 4 L earns);
     // its order converted by management counts for nothing and is not listed
     const steps = buildPage(RULES, DOC, { ...BASE, newTarget: 900000 }, 'x').steps
-    assert.equal(steps[0].example, 'Orders of 6 + 7: the first ₹9 lakh is absorbed; ₹4 lakh earns.')
+    assert.equal(steps[0].example, 'Orders of 6 + 7: the first ₹9 lakh builds your target, and ₹4 lakh earns.')
   })
 })
 
@@ -253,16 +253,23 @@ describe('the tables', () => {
   test('caps by band', () => {
     assert.deepEqual(m.caps.map(c => [c.band, c.cap]), [['W', 3000], ['X', 4100], ['Y', 5200], ['Z', 6300]])
   })
-  test('what one order earns: a 0.80% month and a 1.30% month (both band X, as the 11 L line is inside it), and the top band', () => {
+  test('what one order earns: a column for EVERY band; band X has both rates, as the 11 L line is inside it', () => {
     const s = m.sizes!
-    assert.equal(s.heads.length, 3)
-    // 2 L: 1,600 / 2,600 / 2,600. 5 L: 4,000 / 6,500 held to 4,100 / 6,500 held to 6,300. 9 L: 7,200 and 11,700, both held to 4,100 / 6,300.
-    assert.deepEqual(s.heads.map(h => h.sub), [bandText(RULES, 1), bandText(RULES, 1), bandText(RULES, 3)])
-    assert.deepEqual(s.rows.map(r => r.cells), [['₹1,600', '₹2,600', '₹2,600'], ['₹4,000', '₹4,100*', '₹6,300*'], ['₹4,100*', '₹4,100*', '₹6,300*']])
+    // W (0 to 6 L) 0.80%; X (6 to 13 L) 0.80% and 1.30%; Y (13 to 21 L) 1.30%; Z (21 L up) 1.30%
+    assert.deepEqual(s.heads.map(h => h.top), ['In a 0.8% month', 'In a 0.8% month', 'In a 1.3% month', 'In a 1.3% month', 'In a 1.3% month'])
+    assert.deepEqual(s.heads.map(h => h.sub), [bandText(RULES, 0), bandText(RULES, 1), bandText(RULES, 1), bandText(RULES, 2), bandText(RULES, 3)])
+    // 2 L: 1,600 / 1,600 / 2,600 / 2,600 / 2,600.
+    // 5 L: 4,000 to W's 3,000 / 4,000 / 6,500 to X's 4,100 / 6,500 to Y's 5,200 / 6,500 to Z's 6,300.
+    // 9 L: too big for a W month / 7,200 to 4,100 / 11,700 to 4,100 / 11,700 to 5,200 / 11,700 to 6,300.
+    assert.deepEqual(s.rows.map(r => r.cells), [
+      ['₹1,600', '₹1,600', '₹2,600', '₹2,600', '₹2,600'],
+      ['₹3,000*', '₹4,000', '₹4,100*', '₹5,200*', '₹6,300*'],
+      ['–', '₹4,100*', '₹4,100*', '₹5,200*', '₹6,300*'],
+    ])
   })
   test('an order too big for a band shows a dash', () => {
     const doc = parseStructureDoc({ ...EXAMPLE_PAGE, sizesLakh: [15] }, RULES)
-    assert.deepEqual(buildPage(RULES, doc, baseFigures(RULES, doc), 'x').sizes!.rows[0].cells, ['–', '–', '₹6,300*'])
+    assert.deepEqual(buildPage(RULES, doc, baseFigures(RULES, doc), 'x').sizes!.rows[0].cells, ['–', '–', '–', '₹5,200*', '₹6,300*'])
   })
 })
 
@@ -302,6 +309,14 @@ describe('the panel\'s boxes', () => {
     assert.equal(fields.filter(f => f.id.startsWith('band-')).length, 3)
     assert.equal(fields.filter(f => f.id.startsWith('cap-')).length, 4)
     assert.equal(fields.filter(f => f.id.startsWith('old-')).length, 3)
+  })
+  test('bands read one at a time: each start sits next to its cap, and the first band says where it starts', () => {
+    const ids = fields.filter(f => f.group === 'Caps and bands').map(f => f.id)
+    assert.deepEqual(ids, ['cap-0', 'band-1', 'cap-1', 'band-2', 'cap-2', 'band-3', 'cap-3'])
+    const first = fields.find(f => f.id === 'cap-0')!
+    assert.equal(first.label, 'Band W: top amount on one order')
+    assert.equal(first.hint, "The month's total net sales decide its band. Band W starts at 0 and runs up to where band X starts.")
+    assert.equal(fields.find(f => f.id === 'cap-1')!.hint, undefined)
   })
   test('each box shows its figure in its own unit and writes it back', () => {
     const by = (id: string) => fields.find(f => f.id === id)!

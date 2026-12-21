@@ -11,7 +11,7 @@ import { SeniorRulesError } from './rules'
 export const TOKEN_NAMES = [
   // the scheme as set
   'target', 'oldTarget', 'newFixed', 'oldFixed', 'deduction', 'newInHandFixed', 'fixedGain',
-  'flatRate', 'stepRate', 'stepAbove', 'teamRate', 'teamMin', 'teamCap', 'teamCapAbove', 'capLow', 'capTop',
+  'flatRate', 'stepRate', 'stepAbove', 'teamRate', 'teamMin', 'teamOrderMin', 'teamCap', 'teamCapAbove', 'capLow', 'capTop',
   // illustrations, worked by the engine from the figures in use
   'stepLowTotal', 'stepLow', 'stepHighTotal', 'stepHigh', 'teamAtLine', 'teamAtDouble', 'teamTwoAtLine',
   // the typical year (when the page gives its weights)

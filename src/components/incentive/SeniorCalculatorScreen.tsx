@@ -144,7 +144,8 @@ function Calculator({ rules }: { rules: SeniorRules }) {
                 <div className={s.calcFields}>
                   <Box label="Rate on each junior order" unit="%" value={form.teamRatePct} onChange={v => set('teamRatePct', v)} />
                   <Box label="A junior must reach at least" unit="lakh" value={form.teamMin} onChange={v => set('teamMin', v)} hint="All the junior's orders this month added up." />
-                  <Box label="Most one junior order can pay" unit="Rs" value={form.teamCap} onChange={v => set('teamCap', v)} hint="The cap applies to each order separately. 0 means no cap." />
+                  <Box label="Junior orders above" unit="lakh" value={form.teamOrderMin} onChange={v => set('teamOrderMin', v)} hint="Only a junior order bigger than this earns the team reward. 0 means every order." />
+                  <Box label="Top amount on one junior order" unit="Rs" value={form.teamCap} onChange={v => set('teamCap', v)} hint="The cap applies to each order separately. 0 means no cap." />
                 </div>
               )}
               {form.teamOn && (
@@ -203,7 +204,7 @@ function Calculator({ rules }: { rules: SeniorRules }) {
                 <div className={s.calcField}><b>New fixed pay in hand</b><div className={s.readout}>{'ok' in out ? inr(out.ok.pay.newFixed) : '—'}</div><small>New fixed pay less the standard deduction.</small></div>
               </div>
               <div className={s.legendRow}>
-                <span>Most one order can pay, {year.label}:</span>
+                <span>Top amount on one order, {year.label}:</span>
                 {year.caps.map((c, i) => (
                   <span key={i} className={'ok' in out && out.ok.old.bandIndex === i ? s.legendOn : undefined}>{rules.bands[i].label} {inr(c)} <small>({bandText(rules, i)})</small></span>
                 ))}

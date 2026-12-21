@@ -133,6 +133,8 @@ export function applyFigures(rules: SeniorRules, doc: StructureDoc, f: Figures):
     settings: {
       newTarget: f.newTarget, flatBp: f.flatBp, stepBp: f.stepBp, stepAbove: f.stepAbove,
       teamOn: true, teamRateBp: f.teamRateBp, teamJuniorMin: f.teamJuniorMin, teamCapPerOrder: f.teamCapPerOrder,
+      // shortcut: the order size is not a panel figure (the save door does not take it yet); it comes from the page or the rules
+      teamOrderMin: doc.overrides.teamOrderMin ?? rules.team.orderMin,
       oldFixed: pay ? f.oldFixed : 0, newGross: pay ? f.newFixed : 0, deduction: pay ? f.deduction : 0,
     },
   }
@@ -165,11 +167,16 @@ export function fieldList(rules: SeniorRules): Field[] {
     { id: 'stepBp', group: 'Incentive', label: 'Higher rate for a big month', unit: 'percent', get: f => toPct(f.stepBp), set: (f, v) => ({ ...f, stepBp: percentToBp(v) }) },
     { id: 'stepAbove', group: 'Incentive', label: 'Big month starts above', unit: 'lakh', get: f => toLakh(f.stepAbove), set: (f, v) => ({ ...f, stepAbove: lakhToRupees(v) }) },
   ]
+  // band by band, each start next to its cap; the first band always starts at 0, so it has no start box, only a note
   rules.bands.forEach((b, i) => {
     if (i > 0) out.push({ id: `band-${i}`, group: 'Caps and bands', label: `Band ${b.label} starts at`, unit: 'lakh', get: f => toLakh(f.bandFrom[i] ?? 0), set: (f, v) => ({ ...f, bandFrom: f.bandFrom.map((x, k) => (k === i ? lakhToRupees(v) : x)) }) })
-  })
-  rules.bands.forEach((b, i) => {
-    out.push({ id: `cap-${i}`, group: 'Caps and bands', label: `Most one order can pay, band ${b.label}`, unit: 'rupees', get: f => f.caps[i] ?? 0, set: (f, v) => ({ ...f, caps: f.caps.map((x, k) => (k === i ? Math.round(v) : x)) }) })
+    out.push({
+      id: `cap-${i}`, group: 'Caps and bands', label: `Band ${b.label}: top amount on one order`, unit: 'rupees',
+      hint: i === 0 && rules.bands.length > 1
+        ? `The month's total net sales decide its band. Band ${b.label} starts at 0 and runs up to where band ${rules.bands[1].label} starts.`
+        : undefined,
+      get: f => f.caps[i] ?? 0, set: (f, v) => ({ ...f, caps: f.caps.map((x, k) => (k === i ? Math.round(v) : x)) }),
+    })
   })
   out.push(
     { id: 'teamRateBp', group: 'Team reward', label: 'Team reward rate', unit: 'percent', get: f => toPct(f.teamRateBp), set: (f, v) => ({ ...f, teamRateBp: percentToBp(v) }) },

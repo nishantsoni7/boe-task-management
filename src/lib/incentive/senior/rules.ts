@@ -24,7 +24,7 @@ export type SeniorRules = {
   orderTypes: SeniorOrderType[]
   newScheme: { target: number; flatBp: number; stepBp: number; stepAbove: number }
   /** capPerOrder: the most one junior order can pay, in rupees; 0 means no cap. */
-  team: { rateBp: number; juniorMin: number; capPerOrder: number }
+  team: { rateBp: number; juniorMin: number; capPerOrder: number; orderMin: number }
   pay: { oldFixed: number; newGross: number; deduction: number }
   /** What the screen opens with (optional). */
   start: { yearId: number; orders: SeniorSampleOrder[]; juniors: { name: string; orders: number[] }[]; teamOn: boolean } | null
@@ -105,6 +105,7 @@ export function parseSeniorRules(payload: unknown): SeniorRules {
   const team = {
     rateBp: rate(t.rateBp, 'team reward rate'), juniorMin: whole(t.juniorMin, 'team reward minimum'),
     capPerOrder: t.capPerOrder == null ? 0 : whole(t.capPerOrder, 'team reward cap'),
+    orderMin: t.orderMin == null ? 0 : whole(t.orderMin, 'team reward order size'),
   }
   const f = obj(p.pay, 'pay')
   const pay = { oldFixed: whole(f.oldFixed, 'old fixed pay'), newGross: whole(f.newGross, 'new fixed pay'), deduction: whole(f.deduction, 'deduction') }

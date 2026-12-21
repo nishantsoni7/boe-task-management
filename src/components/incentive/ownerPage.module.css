@@ -140,6 +140,7 @@
 .factWide { background: #FAF0DA !important; border-color: #E6D2A0 !important; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .colsOne { grid-template-columns: 1fr; }
+.xs { overflow-x: auto; } /* a wide table scrolls sideways on a phone instead of being cut off */
 .scheme { background: #fff; border: 1px solid #E4DED7; border-radius: 12px; overflow: hidden; }
 .scheme h4 { padding: 12px 14px; font-size: 15px; border-bottom: 1px solid #E4DED7; }
 .scheme h4 small { display: block; font-size: 12px; margin-top: 2px; }

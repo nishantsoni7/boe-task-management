@@ -146,7 +146,7 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
     newFixed: inr(figures.newFixed), oldFixed: inr(figures.oldFixed), deduction: inr(figures.deduction),
     newInHandFixed: inr(Math.max(0, figures.newFixed - figures.deduction)), fixedGain: inr(Math.abs(figures.newFixed - figures.oldFixed)),
     flatRate: pct(settings.flatBp), stepRate: pct(settings.stepBp), stepAbove: shortMoney(settings.stepAbove),
-    teamRate: pct(settings.teamRateBp), teamMin: shortMoney(settings.teamJuniorMin), teamCap: settings.teamCapPerOrder > 0 ? inr(settings.teamCapPerOrder) : 'no limit',
+    teamRate: pct(settings.teamRateBp), teamMin: shortMoney(settings.teamJuniorMin), teamOrderMin: shortMoney(settings.teamOrderMin), teamCap: settings.teamCapPerOrder > 0 ? inr(settings.teamCapPerOrder) : 'no limit',
     teamCapAbove: bindsAbove > 0 ? shortMoney(bindsAbove) : '',
     capLow: inr(Math.min(...caps)), capTop: inr(Math.max(...caps)),
     stepLowTotal: low ? shortMoney(lowTotal) : '', stepLow: low ? inr(low.next.incentive) : '',
@@ -174,7 +174,7 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
   })
   stats.push({
     key: 'team', label: 'Team reward', value: pct(settings.teamRateBp),
-    sub: `of each junior's sales${settings.teamCapPerOrder > 0 ? `, up to ${inr(settings.teamCapPerOrder)} on one junior order` : ''}`,
+    sub: `of each junior order${settings.teamOrderMin > 0 ? ` above ${shortMoney(settings.teamOrderMin)}` : ''}${settings.teamCapPerOrder > 0 ? `, up to ${inr(settings.teamCapPerOrder)} each` : ''}`,
   })
   if (doc.role) stats.push({ key: 'role', label: 'Your role', value: say(doc.role.title), sub: say(doc.role.line) })
 
@@ -192,10 +192,10 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
   }
   addChange('rate', 'Incentive rate', oldRatesText(rules), `${pct(settings.flatBp)} on every order, whatever the client type`)
   addChange('target', 'Monthly target', shortMoney(year.oldTarget), `${shortMoney(settings.newTarget)} (also the minimum sales)`)
-  addChange('big', 'Big months', 'No higher rate', settings.stepBp > settings.flatBp ? `${pct(settings.stepBp)} on every order in a month above ${shortMoney(settings.stepAbove)}` : 'No higher rate')
-  addChange('caps', 'Most one order can pay', `${inr(minCap)} to ${inr(maxCap)}, by band`, 'Same caps')
-  addChange('team', 'When your juniors sell', 'Nothing',
-    `${pct(settings.teamRateBp)} of each junior's sales, for juniors who reach ${shortMoney(settings.teamJuniorMin)} in the month${settings.teamCapPerOrder > 0 ? `; up to ${inr(settings.teamCapPerOrder)} on any one junior order` : ''}`)
+  addChange('big', 'Big months', 'The same rate every month', settings.stepBp > settings.flatBp ? `${pct(settings.stepBp)} on every order in a month above ${shortMoney(settings.stepAbove)}` : 'No higher rate')
+  addChange('caps', 'Top amount on one order', `${inr(minCap)} to ${inr(maxCap)}, by band`, 'The same, rising with your band')
+  addChange('team', 'When your juniors sell', '–',
+    `${pct(settings.teamRateBp)} of each junior order${settings.teamOrderMin > 0 ? ` above ${shortMoney(settings.teamOrderMin)}` : ''}, for juniors who reach ${shortMoney(settings.teamJuniorMin)} in the month${settings.teamCapPerOrder > 0 ? `; up to ${inr(settings.teamCapPerOrder)} on each order` : ''}`)
 
   // ── how it works ──
   // the worked example: the first month that goes past the target, so it shows both what is absorbed and what earns
@@ -208,9 +208,9 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
     const eligible = sumOf(ls, l => l.eligible)
     const clean = first && !first.stepApplies && ls.every(l => !l.capped && !l.converted)
     steps.push({
-      title: 'Fill the target',
-      text: `Orders fill your ${shortMoney(settings.newTarget)} target first, in the order their first advance payment came. The target itself earns no incentive.`,
-      example: first && absorbed > 0 ? `Orders of ${first.orders.filter(o => !o.converted).map(o => lakhText(o.lakh)).join(' + ')}: the first ${shortMoney(absorbed)} is absorbed; ${shortMoney(eligible)} earns.` : '',
+      title: 'Reach your target',
+      text: `Your orders build your ${shortMoney(settings.newTarget)} target first, in the order their first advance payment came. Every rupee beyond it earns you incentive.`,
+      example: first && absorbed > 0 ? `Orders of ${first.orders.filter(o => !o.converted).map(o => lakhText(o.lakh)).join(' + ')}: the first ${shortMoney(absorbed)} builds your target, and ${shortMoney(eligible)} earns.` : '',
     })
     steps.push({
       title: `Earn ${pct(settings.flatBp)} on the rest`,
@@ -219,28 +219,30 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
     })
     if (lineAt && low && high) {
       steps.push({
-        title: 'Reach the big-month line',
-        text: `If your total net sales for the month are above ${shortMoney(settings.stepAbove)}, every order of that month earns ${pct(settings.stepBp)}.`,
+        title: 'Go for a big month',
+        text: `Cross ${shortMoney(settings.stepAbove)} of net sales in a month and every order of that month earns ${pct(settings.stepBp)}.`,
         example: `A ${shortMoney(lowTotal)} month: ${inr(low.next.incentive)}. A ${shortMoney(highTotal)} month: ${inr(high.next.incentive)}.`,
       })
     }
     steps.push({
-      title: 'Cap and payment',
-      text: "One order never pays more than the cap for your month's band. Incentive is paid once the order is dispatched.",
-      example: high ? `A ${shortMoney(highTotal)} month: no order pays more than ${inr(high.next.cap)}.` : '',
+      title: 'Bigger months, bigger orders',
+      text: "Each order earns up to the top amount for your month's band, and the top amount rises as your month grows. Incentive is paid once the order is dispatched.",
+      example: high ? `A ${shortMoney(highTotal)} month: one order earns up to ${inr(high.next.cap)}.` : '',
     })
   }
 
   // ── caps by band, and what one order earns by size ──
   const bands = rules.bands
   const capRows = bands.map((b, i) => ({ band: b.label, range: bandText(rules, i), cap: year.caps[i] }))
-  const bandOf = (rupees: number): number => bands.reduce((at, b, i) => (rupees >= b.from ? i : at), 0)
   let sizes: PageModel['sizes'] = null
   if (doc.sizesLakh.length > 0) {
-    const bA = bandOf(Math.max(0, settings.stepAbove - 1))
-    const bB = bandOf(settings.stepAbove + 1)
-    const bTop = bands.length - 1
-    const cols = [{ bp: settings.flatBp, band: bA }, { bp: settings.stepBp, band: bB }, ...(bTop !== bB ? [{ bp: settings.stepBp, band: bTop }] : [])]
+    // one column for every band, at the rate its months earn; a band that the big-month line cuts through gets both rates
+    const cols = bands.flatMap((b, i) => {
+      const next = bands[i + 1]?.from ?? Infinity
+      if (b.from >= settings.stepAbove) return [{ bp: settings.stepBp, band: i }]
+      if (next - 1 <= settings.stepAbove) return [{ bp: settings.flatBp, band: i }]
+      return [{ bp: settings.flatBp, band: i }, { bp: settings.stepBp, band: i }]
+    })
     sizes = {
       heads: cols.map(c => ({ top: `In a ${pct(c.bp)} month`, sub: bandText(rules, c.band) })),
       rows: doc.sizesLakh.map(v => {
@@ -261,16 +263,16 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
 
   // ── the team box and the rules that apply every month ──
   const teamRules = [
-    `${pct(settings.teamRateBp)} of the net sales of each junior who reaches ${shortMoney(settings.teamJuniorMin)} in the month.`,
+    `${pct(settings.teamRateBp)} of every junior order${settings.teamOrderMin > 0 ? ` above ${shortMoney(settings.teamOrderMin)}` : ''}, once that junior reaches ${shortMoney(settings.teamJuniorMin)} in the month.`,
     settings.teamCapPerOrder > 0
-      ? `Limited to ${inr(settings.teamCapPerOrder)} on any single junior order${bindsAbove > 0 ? `; this only matters for an order above ${shortMoney(bindsAbove)}` : ''}.`
-      : 'No limit on a single junior order.',
+      ? `Up to ${inr(settings.teamCapPerOrder)} from any one junior order${bindsAbove > 0 ? `, which every junior order up to ${shortMoney(bindsAbove)} earns in full` : ''}.`
+      : 'No upper limit on any junior order.',
     `Two juniors at ${shortMoney(settings.teamJuniorMin)} each add ${inr(teamAmount([[settings.teamJuniorMin], [settings.teamJuniorMin]]))} a month.`,
   ]
   const goodToKnow = [
     ...doc.goodToKnow.map(say),
-    "Your juniors' sales are not credited to you: they never count towards your own target, band or the big-month line.",
-    'An order that management converts earns you no incentive and does not count towards your target or your month total.',
+    "Your target, band and big-month line come from your own orders; your juniors' sales reward you separately, through the team reward.",
+    'Orders that management converts are kept outside your incentive and your month total.',
   ]
 
   // ── the rest of the stored words, filled ──
