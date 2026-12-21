@@ -22,10 +22,23 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Types, Lint and Tests run side by side (about 4-5 min instead of 8 one after another).
 jobs:
-  verify:
+  check:
+    name: ${{ matrix.name }}
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      # Let the other two finish, so one red run shows every problem.
+      fail-fast: false
+      matrix:
+        include:
+          - name: Types
+            run: npx tsc --noEmit
+          - name: Lint
+            run: npm run lint
+          - name: Tests
+            run: npm test
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,9 +49,15 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Types
-        run: npx tsc --noEmit
-      - name: Lint
-        run: npm run lint
-      - name: Tests
-        run: npm test
+      - run: ${{ matrix.run }}
+
+  # The required status check on main is named "verify": keep this name. It must
+  # FAIL (not be skipped) when a check fails, because GitHub counts a skipped
+  # required check as passed.
+  verify:
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - if: needs.check.result != 'success'
+        run: exit 1
