@@ -525,7 +525,7 @@ export default function BuilderScreen() {
       )}
       {/* the top panel (owner, 25 Nov 2026, version 2): the request when there is one, then ONE card of slim rows (Status from the lead, Lead, Senior, Share) */}
       <div className={s.topStack}>
-        {profile && <RequestCard id={REQUEST_CARD_ID} supabase={supabase} base={base} userId={profile.id} dirty={dirty} onDone={text => { setMsg({ tone: 'ok', text }); quoteQ.refetch() }} />}
+        {profile && <RequestCard id={REQUEST_CARD_ID} supabase={supabase} base={base} userId={profile.id} dirty={dirty} onDone={text => { setMsg({ tone: 'ok', text }); quoteQ.refetch(); router.push('/quotations/requests') }} />}
         <TopPanel supabase={supabase} id={id} base={base} me={profile?.id} dirty={dirty} busy={busy}
           lineCount={lines.length} phone={h.contact_phone} waText={waText} copied={copied}
           markOn={markQ.data} onMark={on => act(async () => { await setPictureMark(supabase, id, on); qc.setQueryData(pictureMarkKey(id), on) }, on ? 'The Best of Exports logo is on the pictures.' : 'The pictures are clean, without the logo.')}
