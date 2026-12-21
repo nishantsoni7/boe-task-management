@@ -329,8 +329,10 @@ function MonthRow({ m, x }: { m: PageModel; x: PageMonth }) {
         <div className={`${p.cols} ${one ? p.colsOne : ''}`}>
           {!one && (
             <section className={`${p.scheme} ${p.schemeOld}`}>
-              <h4>Today <small>your current scheme, target {shortMoney(x.r.old.target)}</small></h4>
-              <OrderTable lines={x.r.old.lines} m={m} incentive={x.r.old.incentive} fixed={m.showPay ? x.r.pay.oldFixed : null} fixedLabel="Fixed salary in hand" grand="old" />
+              <h4>Today <small>{x.todayTeam ? "your current scheme, on the whole sales team's sales" : <>your current scheme, target {shortMoney(x.r.old.target)}</>}</small></h4>
+              {x.todayTeam
+                ? <TeamTodayTable t={x.todayTeam} fixed={m.showPay ? x.r.pay.oldFixed : null} fixedLabel="Fixed salary in hand" />
+                : <OrderTable lines={x.r.old.lines} m={m} incentive={x.r.old.incentive} fixed={m.showPay ? x.r.pay.oldFixed : null} fixedLabel="Fixed salary in hand" grand="old" />}
             </section>
           )}
           <section className={`${p.scheme} ${p.schemeNew}`}>
@@ -402,6 +404,27 @@ function OrderTable({ lines, m, incentive, fixed, fixedLabel, grand }: {
         <tr className={p.sum}><td colSpan={4}>Incentive from your orders</td><td className={p.inc}><b>{inr(incentive)}</b></td></tr>
         {fixed !== null && <tr><td colSpan={4}>{fixedLabel}</td><td className={p.inc}>{inr(fixed)}</td></tr>}
         {fixed !== null && <tr className={`${p.grand} ${grand === 'new' ? p.grandNew : ''}`}><td colSpan={4}>In hand</td><td className={p.inc}><b>{inr(fixed + incentive)}</b></td></tr>}
+      </tfoot>
+    </table>
+  )
+}
+
+/** Today on a team scheme: the whole team's month, the part above the line, its rate, any shortfall taken off. */
+function TeamTodayTable({ t, fixed, fixedLabel }: { t: NonNullable<PageMonth['todayTeam']>; fixed: number | null; fixedLabel: string }) {
+  const signed = (n: number) => (n < 0 ? `−${inr(-n)}` : inr(n))
+  return (
+    <table className={`${p.ot} ${p.kv}`}>
+      <tbody>
+        <tr><td>Whole sales team this month</td><td className={p.inc}>{shortMoney(t.total)}</td></tr>
+        <tr><td>Earns on (above the line)</td><td className={p.inc}>{t.above > 0 ? shortMoney(t.above) : '–'}</td></tr>
+        <tr><td>Rate</td><td className={p.inc}>{t.rateBp > 0 ? pct(t.rateBp) : '–'}</td></tr>
+        <tr><td>Incentive</td><td className={p.inc}><b>{inr(t.incentive)}</b></td></tr>
+        {t.deduction > 0 && <tr><td>Taken off: {shortMoney(t.short)} short of the lower line</td><td className={p.inc}>−{inr(t.deduction)}</td></tr>}
+      </tbody>
+      <tfoot>
+        <tr className={p.sum}><td>Incentive today</td><td className={p.inc}><b>{signed(t.net)}</b></td></tr>
+        {fixed !== null && <tr><td>{fixedLabel}</td><td className={p.inc}>{inr(fixed)}</td></tr>}
+        {fixed !== null && <tr className={p.grand}><td>In hand</td><td className={p.inc}><b>{inr(fixed + t.net)}</b></td></tr>}
       </tfoot>
     </table>
   )

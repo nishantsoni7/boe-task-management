@@ -16,7 +16,7 @@
  * Each page is its own row: another person's page (or a different structure, for the juniors, later) is one more row
  * and the hub lists it by itself; no code change is needed.
  */
-import { calculateSenior, defaultSettings, lakhToRupees, type SeniorInput, type SeniorResult, type SeniorSettings } from './calculate'
+import { calculateSenior, defaultSettings, lakhToRupees, ofRate, type SeniorInput, type SeniorResult, type SeniorSettings } from './calculate'
 import { SeniorRulesError, type SeniorRules } from './rules'
 import { checkedText } from './tokens'
 
@@ -26,7 +26,16 @@ export type StructureMonth = {
   label: string
   orders: { typeId: string; lakh: number; converted: boolean }[]
   juniors: { name: string; orders: number[] }[] // each order in lakh
+  /** The whole sales team's net sales this month (lakh): only on a page whose today is a team scheme. */
+  teamTotalLakh: number | null
 }
+
+/**
+ * Today's scheme when it paid on the WHOLE SALES TEAM's monthly total instead of the person's own orders (rupees, basis
+ * points): nothing up to the line; above it, the rate of the highest step the total passed, on the part above the line;
+ * and, below `shortBelow`, a share of the shortfall taken off (it can take the month below the fixed pay).
+ */
+export type TodayTeam = { line: number; slabs: { from: number; bp: number }[]; shortBelow: number; shortBp: number }
 
 export type ChangeKey = 'fixed' | 'rate' | 'target' | 'big' | 'caps' | 'team'
 export const CHANGE_KEYS: readonly ChangeKey[] = ['fixed', 'rate', 'target', 'big', 'caps', 'team']
@@ -38,6 +47,8 @@ export type StructureDoc = {
   overrides: StructureOverrides
   /** Show today's scheme beside the new structure. */
   compareToday: boolean
+  /** Today's scheme, when it was a team-total scheme rather than the shared rule set's old scheme. */
+  todayTeam: TodayTeam | null
   months: StructureMonth[]
   // ── optional blocks: absent means nothing is drawn ──
   header: { eyebrow: string; title: string; lead: string } | null
@@ -109,8 +120,20 @@ export function parseStructureDoc(payload: unknown, rules: SeniorRules): Structu
         const q = obj(j, `month ${i + 1} junior ${k + 1}`)
         return { name: text(q.name, `month ${i + 1} junior ${k + 1} name`), orders: list(q.orders, `month ${i + 1} junior ${k + 1} orders`, 0, 40).map(v => lakhNumber(v, `month ${i + 1} junior ${k + 1} order`)) }
       }),
+      teamTotalLakh: r.teamTotalLakh == null ? null : lakhNumber(r.teamTotalLakh, `month ${i + 1} whole-team sales`),
     }
   })
+  const todayTeam = p.todayTeam == null ? null : (() => {
+    const t = obj(p.todayTeam, "today's team scheme")
+    const line = whole(t.line, "today's team line")
+    const slabs = list(t.slabs, "today's team rates", 1, 10).map((x, i) => {
+      const q = obj(x, `today's team rate ${i + 1}`)
+      return { from: whole(q.from, `today's team rate ${i + 1} start`), bp: whole(q.bp, `today's team rate ${i + 1}`, 10000) }
+    })
+    if (slabs.some((x, i) => x.from < line || (i > 0 && x.from <= slabs[i - 1].from))) fail("today's team rates must start at the line and rise")
+    return { line, slabs, shortBelow: whole(t.shortBelow ?? 0, "today's shortfall line"), shortBp: whole(t.shortBp ?? 0, "today's shortfall rate", 10000) }
+  })()
+  if (todayTeam && months.some(m => m.teamTotalLakh === null)) fail("every month needs the whole team's sales when today is a team scheme")
 
   const header = p.header == null ? null : (() => {
     const h = obj(p.header, 'the header')
@@ -185,7 +208,7 @@ export function parseStructureDoc(payload: unknown, rules: SeniorRules): Structu
   })()
 
   return {
-    yearId, overrides, compareToday: p.compareToday === true, months,
+    yearId, overrides, compareToday: p.compareToday === true, todayTeam, months,
     header, role, pay, meaning,
     goodToKnow: list(p.goodToKnow ?? [], 'the good-to-know list', 0, 10).map((g, i) => words(g, `good-to-know ${i + 1}`)),
     sizesLakh: list(p.sizesLakh ?? [], 'the order sizes', 0, 10).map((v, i) => lakhNumber(v, `order size ${i + 1}`)),
@@ -221,4 +244,14 @@ export function structureMonth(rules: SeniorRules, doc: StructureDoc, month: Str
 /** The smallest junior order (rupees) on which the team reward cap starts to bind: the order value at which the reward equals the cap. 0 when there is no cap or no rate. */
 export function teamCapBindsAbove(settings: Pick<SeniorSettings, 'teamCapPerOrder' | 'teamRateBp'>): number {
   return settings.teamCapPerOrder > 0 && settings.teamRateBp > 0 ? Math.round((settings.teamCapPerOrder * 10000) / settings.teamRateBp) : 0
+}
+
+/** Today's incentive under a team scheme for a month whose whole team sold `total` rupees. `net` can be below zero (a shortfall with nothing earned). */
+export function teamToday(t: TodayTeam, total: number): { total: number; above: number; rateBp: number; incentive: number; short: number; deduction: number; net: number } {
+  const step = [...t.slabs].reverse().find(x => total > x.from)
+  const above = step ? total - t.line : 0
+  const incentive = step ? ofRate(above, step.bp) : 0
+  const short = Math.max(0, t.shortBelow - total)
+  const deduction = ofRate(short, t.shortBp)
+  return { total, above, rateBp: step?.bp ?? 0, incentive, short, deduction, net: incentive - deduction }
 }

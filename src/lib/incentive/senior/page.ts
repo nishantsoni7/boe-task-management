@@ -10,11 +10,11 @@
  * only constants are unit sizes (a lakh) and one illustration rule: the "big-month" example compares a month a tenth
  * of the way under the line with one a tenth over it, split into three equal orders.
  */
-import { calculateSenior, ofRate, RUPEES_PER_LAKH, type LineResult, type SeniorResult, type SeniorSettings, type TeamJunior } from './calculate'
+import { calculateSenior, lakhToRupees, ofRate, RUPEES_PER_LAKH, type LineResult, type SeniorResult, type SeniorSettings, type TeamJunior } from './calculate'
 import { applyFigures, showsPay, type Figures } from './figures'
 import { bandText, inr, oldRatesText, pct, shortMoney } from './format'
 import type { SeniorRules } from './rules'
-import { monthInput, teamCapBindsAbove, type ChangeKey, type StructureDoc, type Tone } from './structure'
+import { monthInput, teamCapBindsAbove, teamToday, type ChangeKey, type StructureDoc, type Tone } from './structure'
 import { fillTokens, type Tokens } from './tokens'
 
 export type PageOrder = { lakh: number; reduced: boolean; converted: boolean }
@@ -33,6 +33,8 @@ export type PageMonth = {
   withTeam: number
   gain: number
   split: { fixed: number; incentive: number; team: number }
+  /** Today worked on the whole team's total, on a page whose today is a team scheme. */
+  todayTeam: ReturnType<typeof teamToday> | null
 }
 export type TypicalYear = { today: number; next: number; withTeam: number; gain: number; pct: number; split: { fixed: number; incentive: number; team: number }; caption: string }
 export type Stat = { key: 'fixed' | 'rate' | 'team' | 'role'; label: string; value: string; sub: string; pill?: string }
@@ -93,12 +95,14 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
   // ── months, worked by the engine ──
   const months: PageMonth[] = doc.months.map((m, i) => {
     const r = calculateSenior(rules, monthInput(doc, m, settings))
-    const today = showPay ? r.pay.oldInHand : r.pay.oldIncentive
+    const tt = doc.todayTeam && m.teamTotalLakh !== null ? teamToday(doc.todayTeam, lakhToRupees(m.teamTotalLakh)) : null
+    const todayIncentive = tt ? tt.net : r.pay.oldIncentive
+    const today = (showPay ? r.pay.oldFixed : 0) + todayIncentive
     const withTeam = showPay ? r.pay.newInHand : r.pay.newIncentive
     return {
       index: i + 1,
       label: m.label,
-      orders: m.orders.map(o => ({ lakh: o.lakh, reduced: compare && reducedType(o.typeId), converted: o.converted })),
+      orders: m.orders.map(o => ({ lakh: o.lakh, reduced: compare && !tt && reducedType(o.typeId), converted: o.converted })),
       juniors: m.juniors.map(j => j.orders.reduce((a, b) => a + b, 0)),
       r,
       total: r.next.total,
@@ -109,7 +113,8 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
       next: withTeam - r.team.amount,
       withTeam,
       gain: withTeam - today,
-      split: { fixed: showPay ? r.pay.fixedDiff : 0, incentive: r.next.incentive - r.old.incentive, team: r.team.amount },
+      split: { fixed: showPay ? r.pay.fixedDiff : 0, incentive: r.next.incentive - todayIncentive, team: r.team.amount },
+      todayTeam: tt,
     }
   })
 
@@ -190,10 +195,12 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
     addChange('fixed', 'Fixed salary', inr(figures.oldFixed),
       figures.deduction > 0 ? `${inr(figures.newFixed)} (${inr(figures.newFixed - figures.deduction)} after the standard ${inr(figures.deduction)} deduction)` : inr(figures.newFixed))
   }
-  addChange('rate', 'Incentive rate', oldRatesText(rules), `${pct(settings.flatBp)} on every order, whatever the client type`)
-  addChange('target', 'Monthly target', shortMoney(year.oldTarget), `${shortMoney(settings.newTarget)} (also the minimum sales)`)
-  addChange('big', 'Big months', 'The same rate every month', settings.stepBp > settings.flatBp ? `${pct(settings.stepBp)} on every order in a month above ${shortMoney(settings.stepAbove)}` : 'No higher rate')
-  addChange('caps', 'Top amount on one order', `${inr(minCap)} to ${inr(maxCap)}, by band`, 'The same, rising with your band')
+  const team = doc.todayTeam
+  const teamSteps = team ? team.slabs.map(x => `${pct(x.bp)} above ${shortMoney(x.from)}`).join('; ') : ''
+  addChange('rate', 'Incentive rate', team ? `On the whole sales team's sales above ${shortMoney(team.line)}` : oldRatesText(rules), `${pct(settings.flatBp)} on every order, whatever the client type`)
+  addChange('target', 'Monthly target', team ? `${shortMoney(team.line)} of the whole sales team's sales${team.shortBp > 0 && team.shortBelow > 0 ? `; below ${shortMoney(team.shortBelow)}, ${pct(team.shortBp)} of the shortfall comes off` : ''}` : shortMoney(year.oldTarget), `${shortMoney(settings.newTarget)} (also the minimum sales)`)
+  addChange('big', 'Big months', team ? teamSteps : 'The same rate every month', settings.stepBp > settings.flatBp ? `${pct(settings.stepBp)} on every order in a month above ${shortMoney(settings.stepAbove)}` : 'No higher rate')
+  addChange('caps', 'Top amount on one order', team ? '–' : `${inr(minCap)} to ${inr(maxCap)}, by band`, team ? `${inr(minCap)} to ${inr(maxCap)}, rising with your band` : 'The same, rising with your band')
   addChange('team', 'When your juniors sell', '–',
     `${pct(settings.teamRateBp)} of each junior order${settings.teamOrderMin > 0 ? ` above ${shortMoney(settings.teamOrderMin)}` : ''}, for juniors who reach ${shortMoney(settings.teamJuniorMin)} in the month${settings.teamCapPerOrder > 0 ? `; up to ${inr(settings.teamCapPerOrder)} on each order` : ''}`)
 
