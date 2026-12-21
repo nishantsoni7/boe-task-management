@@ -104,7 +104,7 @@ npm run permissions:check   # only when permissions changed: fails on drift betw
 node scripts/generate-app-inventory.mjs     # refresh APP_INVENTORY.generated.md (changes only when routes, tables, functions, migrations or env names change)
 ```
 
-**On GitHub (free, the required gate):** the CI job `verify` runs `npx tsc --noEmit`, `npm run lint` (baseline 0 errors / 0 warnings) and the whole `npm test` (baseline 0 failures) on every pull request and on every push to `main`. Do not repeat the three locally as a routine; run one locally only to chase a red CI run, one heavy check at a time.
+**On GitHub (free, the required gate):** the CI runs `npx tsc --noEmit` (Types), `npm run lint` (Lint, baseline 0 errors / 0 warnings) and the whole `npm test` (Tests, baseline 0 failures) as three jobs side by side, and the required check `verify` turns green only when all three pass, on every pull request and on every push to `main`. Do not repeat the three locally as a routine; run one locally only to chase a red CI run, one heavy check at a time.
 
 **On Vercel:** no preview build unless the owner asks for one (a commit message containing `[preview]`). The production build after the merge is the only `next build` (ES2017 regex-flag issues show only there). Do not run `npm run build` locally as a routine. A failed production build leaves the previous deployment live.
 
