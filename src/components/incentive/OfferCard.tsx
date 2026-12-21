@@ -20,7 +20,7 @@ export function OfferCard({ signedIn }: { signedIn: boolean }) {
     <section className={`${s.panel} ${s.offerCard}`} aria-label="Salary and Incentive">
       <div>
         <div className={s.heroLabel}>Salary and Incentive</div>
-        <h2 className={s.offerCardTitle}>{q.data.title}</h2>
+        <h2 className={s.offerCardTitle}>Your role, salary and incentive</h2>
         <p className={s.small}>Your role, fixed salary and incentive structure, with what you can earn each month.</p>
       </div>
       <Link href={MY_OFFER_PATH} className={`${s.btn} ${s.btnPrimary}`}>Open <ArrowRight size={16} aria-hidden /></Link>

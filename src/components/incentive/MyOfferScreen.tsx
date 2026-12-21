@@ -7,8 +7,7 @@
 
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
-import { AppLink as Link } from '@/components/ui/AppLink'
+import { IncentivesLayout } from '@/components/layout/IncentivesLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useIncentiveSession } from '@/hooks/useIncentiveSession'
 import { useOwnerTools } from '@/hooks/useOwnerTools'
@@ -38,21 +37,22 @@ function modelOf(o: MyOffer): PageModel | null {
 }
 
 export function MyOfferScreen() {
-  const { profile, loading } = useIncentiveSession()
+  const { profile, loading, signOut } = useIncentiveSession()
   const { previewing } = useOwnerTools()
   const q = useQuery({ queryKey: ownerKeys.myOffer, queryFn: fetchMyOffer, enabled: !!profile && !previewing, staleTime: 60_000, retry: false })
   const model = useMemo(() => (q.data ? modelOf(q.data) : null), [q.data])
 
   if (loading) return <LoadingScreen />
   return (
-    <main className={s.offerShell}>
-      <div className={s.offerTop}><Link href="/" className={s.btn}><ArrowLeft size={16} aria-hidden /> BOE One</Link></div>
+    <IncentivesLayout profile={profile} title="Salary and Incentive" subtitle={profile?.full_name ?? undefined} onSignOut={signOut}>
+      <div className={s.page}>
       {(previewing || q.error || (q.data && !model)) && <NotAvailable />}
       {!previewing && q.isLoading && <div className={s.panel} aria-busy="true"><div className={s.stateBox}><p>Opening…</p></div></div>}
       {!previewing && q.data === null && (
         <div className={s.panel}><div className={s.stateBox}><h2>Nothing has been shared with you yet.</h2><p>When your page is ready, it will open here.</p></div></div>
       )}
       {!previewing && model && <StructureBody model={model} />}
-    </main>
+      </div>
+    </IncentivesLayout>
   )
 }
