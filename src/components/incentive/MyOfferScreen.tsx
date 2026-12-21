@@ -36,6 +36,20 @@ function modelOf(o: MyOffer): PageModel | null {
   }
 }
 
+// A short guide above the person's own page, in the app, so nothing needs downloading. No figures: only where to look.
+function HowTo() {
+  return (
+    <details className={`${s.panel} ${s.howTo}`} open>
+      <summary>How to read this page</summary>
+      <ul>
+        <li>Read from the top, or use the row of tabs to jump to any part.</li>
+        <li>Start with <b>What you can earn</b>: four example months, slow to exceptional, showing your salary + incentive + team reward = what you take home, with today beside it.</li>
+        <li>Note anything that looks different from what you expected, any question about a figure, a rule or your role, and what would help you most to reach your goal. We will go through it together.</li>
+      </ul>
+    </details>
+  )
+}
+
 export function MyOfferScreen() {
   const { profile, loading, signOut } = useIncentiveSession()
   const { previewing } = useOwnerTools()
@@ -51,6 +65,7 @@ export function MyOfferScreen() {
       {!previewing && q.data === null && (
         <div className={s.panel}><div className={s.stateBox}><h2>Nothing has been shared with you yet.</h2><p>When your page is ready, it will open here.</p></div></div>
       )}
+      {!previewing && model && <HowTo />}
       {!previewing && model && <StructureBody model={model} />}
       </div>
     </IncentivesLayout>
