@@ -41,6 +41,10 @@ export type ChangeKey = 'fixed' | 'rate' | 'target' | 'big' | 'caps' | 'team'
 export const CHANGE_KEYS: readonly ChangeKey[] = ['fixed', 'rate', 'target', 'big', 'caps', 'team']
 export type Tone = 'up' | 'same' | 'note'
 
+/** The sections that can carry one short line in the owner's voice, shown under the section's heading. */
+export type HeartKey = 'changes' | 'works' | 'earn' | 'bonus' | 'owner' | 'expect' | 'pods' | 'growth' | 'note'
+export const HEART_KEYS: readonly HeartKey[] = ['changes', 'works', 'earn', 'bonus', 'owner', 'expect', 'pods', 'growth', 'note']
+
 export type StructureDoc = {
   yearId: number
   /** Only what differs from the shared rule set, in rupees and basis points. */
@@ -52,6 +56,10 @@ export type StructureDoc = {
   months: StructureMonth[]
   // ── optional blocks: absent means nothing is drawn ──
   header: { eyebrow: string; title: string; lead: string } | null
+  /** The person's own goal, as the first card at the top. */
+  goal: { label: string; value: string; sub: string } | null
+  /** One short encouraging line per section, in the owner's voice. */
+  hearts: Partial<Record<HeartKey, string>>
   role: { title: string; line: string } | null
   /** Fixed pay in rupees. Absent: the page is incentive only (no fixed-pay card, no fixed rows, no in-hand lines). */
   pay: { oldFixed: number; newFixed: number; deduction: number } | null
@@ -148,6 +156,18 @@ export function parseStructureDoc(payload: unknown, rules: SeniorRules): Structu
     const h = obj(p.header, 'the header')
     return { eyebrow: optWords(h.eyebrow, 'the eyebrow') ?? '', title: words(h.title, 'the title'), lead: optWords(h.lead, 'the lead') ?? '' }
   })()
+  const goal = p.goal == null ? null : (() => {
+    const g = obj(p.goal, 'the goal')
+    return { label: optWords(g.label, 'the goal label') ?? 'Your goal', value: words(g.value, 'the goal'), sub: optWords(g.sub, 'the goal note') ?? '' }
+  })()
+  const hearts: StructureDoc['hearts'] = {}
+  if (p.hearts != null) {
+    const h = obj(p.hearts, 'the section lines')
+    for (const key of HEART_KEYS) {
+      const t = optWords(h[key], `the line for ${key}`)
+      if (t) hearts[key] = t
+    }
+  }
   const role = p.role == null ? null : (() => {
     const r = obj(p.role, 'the role')
     return { title: words(r.title, 'the role title'), line: optWords(r.line, 'the role line') ?? '' }
@@ -224,7 +244,7 @@ export function parseStructureDoc(payload: unknown, rules: SeniorRules): Structu
 
   return {
     yearId, overrides, compareToday: p.compareToday === true, todayTeam, months,
-    header, role, pay, meaning,
+    header, goal, hearts, role, pay, meaning,
     goodToKnow: list(p.goodToKnow ?? [], 'the good-to-know list', 0, 10).map((g, i) => words(g, `good-to-know ${i + 1}`)),
     sizesLakh: list(p.sizesLakh ?? [], 'the order sizes', 0, 10).map((v, i) => lakhNumber(v, `order size ${i + 1}`)),
     typicalYear, levers, expect, pods, growth,

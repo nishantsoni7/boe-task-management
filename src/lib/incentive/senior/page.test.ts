@@ -398,3 +398,20 @@ describe('the panel\'s boxes', () => {
     assert.equal(typedNumber('abc'), null)
   })
 })
+
+describe('the warm parts: a goal card, a line per section, the sign-off at the top', () => {
+  const build = (extra: object) => { const doc = parseStructureDoc({ ...EXAMPLE_PAGE, ...extra }, RULES); return buildPage(RULES, doc, baseFigures(RULES, doc), 'x') }
+  test('the goal is the first card and each section line is filled from the figures', () => {
+    const m = build({ goal: { value: 'A bigger month', sub: 'past {target}' }, hearts: { works: 'Every order above {target} counts.', note: 'Thank you.', top: 'not a section line' } })
+    assert.deepEqual(m.stats[0], { key: 'goal', label: 'Your goal', value: 'A bigger month', sub: 'past ₹6.5 lakh' })
+    assert.deepEqual(m.hearts, { works: 'Every order above ₹6.5 lakh counts.', note: 'Thank you.' })
+  })
+  test('the top note is signed with the closing note, else the owner section, else not at all', () => {
+    assert.equal(page().sign, '')
+    assert.equal(build({ owner: { title: 'T', paras: ['P.'], sign: 'From the owner' } }).sign, 'From the owner')
+    assert.equal(build({ owner: { title: 'T', paras: ['P.'], sign: 'A' }, closing: { title: 'T', paras: ['P.'], sign: 'B' } }).sign, 'B')
+  })
+  test('a section line with an unknown figure is refused when the page is read', () => {
+    assert.throws(() => parseStructureDoc({ ...EXAMPLE_PAGE, hearts: { works: 'Past {nope}.' } }, RULES), SeniorRulesError)
+  })
+})
