@@ -242,6 +242,9 @@ export const PROTECTED_ACTIONS: ReadonlySet<string> = new Set([
   // Verifying and approving what a salesperson entered about an Order's incentive (20270831000100). Protected:
   // it decides what people are paid, so nobody acquires it by picking a level.
   'approve_incentives',
+  // The owner's private Incentives pages and calculator (20271044000000). Protected: granted to the owner's account
+  // only, and the database doors also check that account, so no preset or other grant can reach it.
+  'owner_tools',
   // Adding and re-pricing the Fabric Library: its rates go into every quotation that picks a fabric. Granted per
   // person, never by a preset. Registered by 20271019000000.
   'manage_fabrics',

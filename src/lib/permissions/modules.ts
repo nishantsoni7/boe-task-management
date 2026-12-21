@@ -630,5 +630,8 @@ registerModule({
     { actionKey: 'manage', displayName: 'Manage' },
     // approve_incentives: verify and approve what a salesperson entered. Protected; nobody approves their own sale.
     { actionKey: 'approve_incentives', displayName: 'Approve Incentive Details' },
+    // owner_tools: the owner's private workings pages and calculator. Protected, and the database also checks the
+    // owner's own account, so a grant to anybody else opens nothing (20271044000000).
+    { actionKey: 'owner_tools', displayName: 'Owner Tools' },
   ],
 })

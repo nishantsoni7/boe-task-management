@@ -208,7 +208,7 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
   // granted an action is refused it; only module entry is kept by role. No screen exists yet.
   incentives: {
     state: 'enforced',
-    detail: 'View, Edit, View all, Manage and Approve are enforced in the database functions, by explicit grant only (administrators are not let in by role); the tables cannot be read or written directly.',
+    detail: 'View, Edit, View all, Manage, Approve and Owner tools are enforced in the database functions, by explicit grant only (administrators are not let in by role; Owner tools also checks the owner\'s own account); the tables cannot be read or written directly.',
   },
 
   // sample_dispatches RLS resolves the four lifecycle actions

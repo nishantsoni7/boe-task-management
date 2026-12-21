@@ -3,12 +3,13 @@
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { BookOpen, CheckCheck, Coins, HandHelping, Home, UserCog, Users } from 'lucide-react'
+import { BookOpen, CheckCheck, Coins, HandHelping, Home, Lock, UserCog, Users } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchMe, incentiveMeKey } from '@/components/incentive/incentiveClient'
 import { useUnreadIncentiveNotifications } from '@/hooks/queries/useUnreadNotifications'
 import { NotificationsNavItem } from './NotificationsNavItem'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
+import { useOwnerTools } from '@/hooks/useOwnerTools'
 import type { UserProfile } from '@/lib/types'
 import { BoeBrandIcon } from './BoeBrandIcon'
 import { ViewModeBanner, ViewModeSidebarSection } from '@/components/layout/AdminViewModeControls'
@@ -43,6 +44,9 @@ export function IncentivesLayout({ profile, title, subtitle, actions, onSignOut,
   // Display only: the Team and pods doors check the manage grant themselves. The signed-in person's own grants, never a previewed person's.
   const holdsManage = (usePermissionContext().permissionsByModule.get('incentives') ?? []).some(p => p.actionKey === 'manage' && p.allowed)
 
+  // Display only: the owner's private pages are refused by the database for everybody else, and the item is hidden during View As.
+  const ownerTools = useOwnerTools().offered
+
   const unreadNotifications = useUnreadIncentiveNotifications(!!profile)
 
   const items: { href: string; label: string; icon: typeof Coins; active: boolean; badge?: number }[] = [
@@ -51,6 +55,7 @@ export function IncentivesLayout({ profile, title, subtitle, actions, onSignOut,
     ...(me.data?.isSenior ? [{ href: `${INCENTIVES_BASE}/help`, label: 'Help requests', icon: HandHelping, active: pathname.startsWith(`${INCENTIVES_BASE}/help`), badge: me.data.helpWaiting }] : []),
     ...(me.data?.isSenior ? [{ href: `${INCENTIVES_BASE}/pod`, label: 'My pod', icon: Users, active: pathname.startsWith(`${INCENTIVES_BASE}/pod`) }] : []),
     ...(holdsManage ? [{ href: `${INCENTIVES_BASE}/team`, label: 'Team and pods', icon: UserCog, active: pathname.startsWith(`${INCENTIVES_BASE}/team`) }] : []),
+    ...(ownerTools ? [{ href: `${INCENTIVES_BASE}/owner`, label: 'Owner only', icon: Lock, active: pathname.startsWith(`${INCENTIVES_BASE}/owner`) }] : []),
     { href: `${INCENTIVES_BASE}/how-it-works`, label: 'How it works', icon: BookOpen, active: pathname.startsWith(`${INCENTIVES_BASE}/how-it-works`) },
   ]
 

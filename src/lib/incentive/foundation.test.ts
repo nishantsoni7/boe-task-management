@@ -263,10 +263,11 @@ describe('the reader contract with TypeScript', () => {
 describe('the registry matches the migration', () => {
   const ACTIONS = ['view', 'edit', 'view_all', 'manage', 'approve_incentives']
 
-  test('five actions, the same in the registry and the migration', () => {
+  test('five actions in the migration, the same in the registry (plus owner_tools, pinned in ownerTools.test.ts)', () => {
     const mod = getRegisteredModule('incentives')
     assert.ok(mod, 'registered')
-    assert.deepEqual(mod.actions.map(a => a.actionKey), ACTIONS)
+    // the five of the foundation migration, then the owner's tools (20271044000000, its own test file)
+    assert.deepEqual(mod.actions.map(a => a.actionKey), [...ACTIONS, 'owner_tools'])
     const inSql = /pa\.action_key in \(([^)]*)\)/.exec(foundation)?.[1]
     assert.ok(inSql)
     assert.deepEqual([...inSql.matchAll(/'([a-z_]+)'/g)].map(m => m[1]), ACTIONS)
