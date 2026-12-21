@@ -37,7 +37,7 @@ export function OwnerHubScreen() {
   const docs = q.data ?? []
   return (
     <IncentivesLayout profile={profile} title="Owner only" subtitle="Private to you" onSignOut={signOut}>
-      <div className={s.page}>
+      <div className={`${s.page} ${s.pageWide}`}>
         {(previewing || q.error) && <NotAvailable />}
         {!previewing && q.isLoading && <div className={s.panel} aria-busy="true"><div className={s.stateBox}><p>Opening…</p></div></div>}
         {!previewing && q.data && (
