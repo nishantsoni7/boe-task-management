@@ -5,7 +5,7 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 248   API routes (`route.ts`): 257
+- Pages (`page.tsx`): 249   API routes (`route.ts`): 257
 - Migrations: 586 (first `20260530_create_positions.sql`, latest `20271043000000_order_submission_fabric_finish_sources.sql`)
 - Tables ever created: 321 (dropped at some point: 8)   SQL functions: 1257   Enums: 0
 - Next.js 16.2.6, React 19.2.4
@@ -46,7 +46,7 @@
 - **pricing** (8): `/pricing`, `/pricing/logic`, `/pricing/standards`, `/pricing/training`, `/pricing/training/[id]`, `/pricing/training/questions`, `/pricing/training/upload`, `/pricing/woods`
 - **q** (1): `/q/[token]`
 - **quick-start-guide** (1): `/quick-start-guide`
-- **quotations** (8): `/quotations`, `/quotations/[id]`, `/quotations/[id]/print`, `/quotations/learning`, `/quotations/learning/[id]`, `/quotations/learning/new`, `/quotations/reports`, `/quotations/requests`
+- **quotations** (9): `/quotations`, `/quotations/[id]`, `/quotations/[id]/print`, `/quotations/fabric-stock`, `/quotations/learning`, `/quotations/learning/[id]`, `/quotations/learning/new`, `/quotations/reports`, `/quotations/requests`
 - **reset-password** (1): `/reset-password`
 - **sales** (9): `/sales`, `/sales/board`, `/sales/import`, `/sales/lead-master`, `/sales/lead-master/filtered-chats`, `/sales/lead-master/new`, `/sales/my-day`, `/sales/notifications`, `/sales/team`
 - **samples** (3): `/samples`, `/samples/dispatch/[id]`, `/samples/notifications`
