@@ -14,7 +14,7 @@ import { calculateSenior, lakhToRupees, ofRate, RUPEES_PER_LAKH, type LineResult
 import { applyFigures, showsPay, type Figures } from './figures'
 import { bandText, inr, oldRatesText, pct, shortMoney } from './format'
 import type { SeniorRules } from './rules'
-import { monthInput, teamCapBindsAbove, teamToday, type ChangeKey, type Letter, type StructureDoc, type Tone } from './structure'
+import { monthInput, teamCapBindsAbove, teamToday, type Bonus, type ChangeKey, type Letter, type StructureDoc, type Tone } from './structure'
 import { fillTokens, type Tokens } from './tokens'
 
 export type PageOrder = { lakh: number; reduced: boolean; converted: boolean }
@@ -40,7 +40,7 @@ export type PageMonth = {
 }
 export type TypicalYear = { today: number; next: number; withTeam: number; gain: number; pct: number; split: { fixed: number; incentive: number; team: number }; caption: string }
 export type Stat = { key: 'fixed' | 'rate' | 'team' | 'role'; label: string; value: string; sub: string; pill?: string }
-export type SectionId = 'top' | 'changes' | 'works' | 'earn' | 'owner' | 'expect' | 'pods' | 'growth' | 'note'
+export type SectionId = 'top' | 'changes' | 'works' | 'earn' | 'bonus' | 'owner' | 'expect' | 'pods' | 'growth' | 'note'
 
 export type PageModel = {
   rules: SeniorRules // the shared rules with the figures over them
@@ -66,6 +66,7 @@ export type PageModel = {
   growth: { lede: string; steps: { when: string; amount: string; text: string; now: boolean }[]; commitments: string[]; commitment: string } | null
   owner: Letter | null
   closing: Letter | null
+  bonus: Bonus | null
   footer: string | null
   sections: { id: SectionId; label: string }[]
 }
@@ -292,6 +293,7 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
   if (compare) sections.push({ id: 'changes', label: 'What changes' })
   sections.push({ id: 'works', label: 'How it works' })
   if (months.length > 0) sections.push({ id: 'earn', label: 'What you can earn' })
+  if (doc.bonus) sections.push({ id: 'bonus', label: 'Pod bonus' })
   if (doc.owner) sections.push({ id: 'owner', label: 'Your role' })
   if (doc.expect) sections.push({ id: 'expect', label: 'What we expect' })
   if (doc.pods) sections.push({ id: 'pods', label: 'Working together' })
@@ -320,6 +322,11 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
     },
     owner: doc.owner && { title: say(doc.owner.title), paras: doc.owner.paras.map(say), sign: say(doc.owner.sign) },
     closing: doc.closing && { title: say(doc.closing.title), paras: doc.closing.paras.map(say), sign: say(doc.closing.sign) },
+    bonus: doc.bonus && {
+      title: say(doc.bonus.title), lede: say(doc.bonus.lede),
+      cards: doc.bonus.cards.map(c => ({ label: say(c.label), value: say(c.value), sub: say(c.sub) })),
+      rows: doc.bonus.rows.map(r => ({ k: say(r.k), text: say(r.text) })),
+    },
     footer: doc.footer ? say(doc.footer) : null,
     sections,
   }

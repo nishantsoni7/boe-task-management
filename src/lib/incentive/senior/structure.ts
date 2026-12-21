@@ -70,8 +70,12 @@ export type StructureDoc = {
   /** A section in the owner's own words: the role as one of the owners, and the closing note. */
   owner: Letter | null
   closing: Letter | null
+  /** A section of its own for an award on top of the month (its figures, then its rules). */
+  bonus: Bonus | null
   footer: string | null
 }
+
+export type Bonus = { title: string; lede: string; cards: { label: string; value: string; sub: string }[]; rows: { k: string; text: string }[] }
 
 export type Letter = { title: string; paras: string[]; sign: string }
 
@@ -225,6 +229,14 @@ export function parseStructureDoc(payload: unknown, rules: SeniorRules): Structu
     sizesLakh: list(p.sizesLakh ?? [], 'the order sizes', 0, 10).map((v, i) => lakhNumber(v, `order size ${i + 1}`)),
     typicalYear, levers, expect, pods, growth,
     owner: letter(p.owner, 'the owner section'), closing: letter(p.closing, 'the closing note'),
+    bonus: p.bonus == null ? null : (() => {
+      const b = obj(p.bonus, 'the bonus section')
+      return {
+        title: words(b.title, 'the bonus title'), lede: optWords(b.lede, 'the bonus lead') ?? '',
+        cards: list(b.cards, 'the bonus figures', 1, 4).map((c, i) => { const q = obj(c, `bonus figure ${i + 1}`); return { label: words(q.label, `bonus figure ${i + 1} label`), value: words(q.value, `bonus figure ${i + 1} value`), sub: optWords(q.sub, `bonus figure ${i + 1} note`) ?? '' } }),
+        rows: list(b.rows ?? [], 'the bonus rules', 0, 10).map((r, i) => { const q = obj(r, `bonus rule ${i + 1}`); return { k: words(q.k, `bonus rule ${i + 1} name`), text: words(q.text, `bonus rule ${i + 1} text`) } }),
+      }
+    })(),
     footer: optWords(p.footer, 'the footer'),
   }
 }
