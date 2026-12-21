@@ -1,6 +1,6 @@
 # 2026-12-21 — Incentives: the owner's structure page redesigned, with "Adjust figures"
 
-Owner request, 21 Dec 2026: the first structure pages were hard to read; he approved a mock-up of a new page, asked for a panel to change its figures and see the whole page recalculate, and chose to save the adjusted figures as the page's new standard. Branch `feat/incentive-owner-page`. One migration, `20271045000000_incentive_owner_figures.sql` (structure only, NOT applied until the owner says so). No figure, rate, target or person's name is in the repository; the new page content is loaded from the private file outside git, after the owner's yes.
+Owner request, 21 Dec 2026: the first structure pages were hard to read; he approved a mock-up of a new page, asked for a panel to change its figures and see the whole page recalculate, and chose to save the adjusted figures as the page's new standard. Branch `feat/incentive-owner-page`. One migration, `20271045000000_incentive_owner_figures.sql` (structure only; APPLIED 21 Dec 2026 16:15 IST on the owner's yes, after a full backup). No figure, rate, target or person's name is in the repository; the new page content is loaded from the private file outside git, after the owner's yes.
 
 ## What changed
 
@@ -16,9 +16,9 @@ Owner request, 21 Dec 2026: the first structure pages were hard to read; he appr
 - The private check outside git compared the new page model on the real content with the owner's own figures and calculator page: all match.
 - Checked in a browser on a local server (no production data) at 1514 px and 390 px, with the panel open and figures changed, and printed to PDF.
 
-## After the merge (each on the owner's yes)
+## Steps (each on the owner's yes)
 
-1. Apply `20271045000000`.
-2. Load the new page content from the private file.
+1. Apply `20271045000000`: done 21 Dec 16:15 IST, before the merge.
+2. After the merge, load the new page content from the private file.
 
 Until step 2 the live pages keep their old content, drawn by the new layout (incentive only, no optional blocks).
