@@ -82,6 +82,39 @@ describe('the worked months (hand-checked)', () => {
   })
 })
 
+describe('today on a team scheme (hand-checked, fictional figures)', () => {
+  // today paid on the whole team's month: nothing up to 20 L; above it, 0.40% (0.60% once past 30 L) on the part above 20 L;
+  // below 10 L, 0.20% of the shortfall comes off. The new structure is the same as in the tests above.
+  const TEAM = { line: 2000000, slabs: [{ from: 2000000, bp: 40 }, { from: 3000000, bp: 60 }], shortBelow: 1000000, shortBp: 20 }
+  const payload = { ...EXAMPLE_PAGE, todayTeam: TEAM, months: EXAMPLE_PAGE.months.map((mo, i) => ({ ...mo, teamTotalLakh: [8, 25, 34][i] })) }
+  const doc = parseStructureDoc(payload, RULES)
+  const m = buildPage(RULES, doc, baseFigures(RULES, doc), 'x')
+  test('8 L: nothing earned, 2 L short takes 400 off the fixed pay: today 19,600, gain 5,950', () => {
+    const x = m.months[0]
+    assert.deepEqual(x.todayTeam, { total: 800000, above: 0, rateBp: 0, incentive: 0, short: 200000, deduction: 400, net: -400 })
+    assert.deepEqual([x.today, x.next, x.withTeam, x.gain], [19600, 24200, 25550, 5950])
+    assert.deepEqual(x.split, { fixed: 3000, incentive: 1600, team: 1350 })
+    assert.equal(x.orders.some(o => o.reduced), false) // the old per-order rates do not apply
+  })
+  test('25 L: 5 L above the line at 0.40% = 2,000; 34 L: 14 L at 0.60% = 8,400', () => {
+    assert.deepEqual([m.months[1].todayTeam?.net, m.months[1].today, m.months[1].gain], [2000, 22000, 7700])
+    assert.deepEqual([m.months[2].todayTeam?.rateBp, m.months[2].todayTeam?.net, m.months[2].today, m.months[2].gain], [60, 8400, 28400, 6850])
+  })
+  test('the change table describes the team scheme on the today side', () => {
+    const today = Object.fromEntries(m.changes.map(c => [c.key, c.today]))
+    assert.match(today.rate, /whole sales team's sales above ₹20 lakh/)
+    assert.match(today.target, /^₹20 lakh of the whole sales team's sales; below ₹10 lakh, .+ of the shortfall comes off$/)
+    assert.match(today.big, /above ₹20 lakh; .+ above ₹30 lakh$/)
+    assert.equal(today.caps, '–')
+  })
+  test('a team scheme needs every month\'s team total, and rates that start at the line and rise', () => {
+    assert.throws(() => parseStructureDoc({ ...payload, months: EXAMPLE_PAGE.months }, RULES), SeniorRulesError)
+    assert.throws(() => parseStructureDoc({ ...payload, todayTeam: { ...TEAM, slabs: [{ from: 1000000, bp: 40 }] } }, RULES), SeniorRulesError)
+    assert.throws(() => parseStructureDoc({ ...payload, todayTeam: { ...TEAM, slabs: [{ from: 3000000, bp: 60 }, { from: 2000000, bp: 40 }] } }, RULES), SeniorRulesError)
+  })
+  test('without a team scheme, nothing changes', () => assert.equal(page().months.every(x => x.todayTeam === null), true))
+})
+
 describe('placeholders and illustrations', () => {
   const t = page().tokens
   test('the scheme as set', () => {

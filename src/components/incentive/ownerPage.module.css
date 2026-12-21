@@ -261,6 +261,10 @@
   .ot td:first-child { display: block; background: #FBFAF8; margin: 0 0 4px; padding: 8px 12px; }
   .ot td:first-child::before { display: none; }
   .ot td:first-child .ov { display: inline; margin-left: 8px; }
+  /* a two-column label and amount table (today on a team scheme): one line per row on a phone too */
+  .kv tr { display: flex !important; justify-content: space-between; gap: 10px; border-bottom: 1px solid #F0EDE8 !important; padding: 0 !important; }
+  .kv td, .kv td:first-child { display: block; background: none; margin: 0; padding: 7px 12px; }
+  .kv td::before { display: none; }
   .facts span:nth-child(3) { grid-column: 1 / -1; }
   .gainbar .gl { flex: 1 1 100%; }
   .drawer { top: auto; left: 0; right: 0; width: auto; max-height: 82vh; border-left: 0; border-top: 1px solid #E4DED7; border-radius: 14px 14px 0 0; }
