@@ -16,6 +16,7 @@ import { istToday } from '@/lib/istDate'
 import { formatLakh, formatPaise, monthLabel, orderMatches, shiftMonth, PROBLEM_LABEL, STATE_HINT, STATE_LABEL, type OrderFilter as Filter } from '@/lib/incentive/format'
 import type { MonthView, MonthViewOk, OrderState, OrderView } from '@/lib/incentive/monthView'
 import { fetchMonthView, incentiveKeys } from './incentiveClient'
+import { OfferCard } from './OfferCard'
 import s from './incentive.module.css'
 
 const STATE_CHIP: Record<OrderState, string> = {
@@ -52,6 +53,7 @@ export default function MyIncentiveScreen() {
             <span>You are previewing another person, but this page always shows <b>your own</b> incentive, never theirs.</span>
           </div>
         )}
+        <OfferCard signedIn={!!profile} />
         {q.isLoading && <div className={s.panel} aria-busy="true"><div className={s.stateBox}><p>Working out your month…</p></div></div>}
         {q.isError && (
           <div className={s.panel}>
