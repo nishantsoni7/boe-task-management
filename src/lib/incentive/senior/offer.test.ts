@@ -95,6 +95,13 @@ describe('the routes and screens', () => {
     assert.ok(!/FiguresPanel|saveFigures|fetchOwnerDoc\b/.test(screen))
     assert.match(read('src/app/my-offer/layout.tsx'), /router\.replace\(`\/login\?redirect=/)
   })
+  test('My Incentive links to the reader\'s own page only when one is shared, and asks nothing under View As', () => {
+    const card = code(read('src/components/incentive/OfferCard.tsx'))
+    assert.match(card, /queryKey: ownerKeys\.myOffer, queryFn: fetchMyOffer, enabled: signedIn && !previewing/)
+    assert.match(card, /if \(previewing \|\| !q\.data\) return null/)
+    assert.match(card, /href=\{MY_OFFER_PATH\}/)
+    assert.match(read('src/components/incentive/MyIncentiveScreen.tsx'), /<OfferCard signedIn=\{!!profile\} \/>/)
+  })
   test("the person's page is never kept in the device's copy of the cache", () => {
     assert.match(read('src/components/incentive/ownerClient.ts'), /myOffer: \['incentive', 'my-offer'\]/)
     assert.equal(isPersistableKey(['incentive', 'my-offer'], 'user-1'), false)
