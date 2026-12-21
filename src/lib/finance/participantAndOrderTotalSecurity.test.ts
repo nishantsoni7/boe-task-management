@@ -1590,6 +1590,8 @@ describe('the applied migrations are frozen', () => {
       '20271042000000_quotation_choices_stock_other.sql',
       // Orders: where each fabric / finish choice comes from (order_submission_fabric_finish_check_finish re-created, same signature, no grants; optional source, code, supplier, ref; no table or row changes).
       '20271043000000_order_submission_fabric_finish_sources.sql',
+      // Incentives owner tools: one closed table (incentive_owner_docs, created empty), one internal lock and two doors, one new protected action seeded for the owner's account only; no existing table or function changed.
+      '20271044000000_incentive_owner_tools.sql',
     ])
   })
 
@@ -2344,6 +2346,8 @@ describe('the applied migrations are frozen', () => {
       '20271042000000_quotation_choices_stock_other.sql',
       // Orders: where each fabric / finish choice comes from (order_submission_fabric_finish_check_finish re-created, same signature, no grants; optional source, code, supplier, ref; no table or row changes).
       '20271043000000_order_submission_fabric_finish_sources.sql',
+      // Incentives owner tools: one closed table (incentive_owner_docs, created empty), one internal lock and two doors, one new protected action seeded for the owner's account only; no existing table or function changed.
+      '20271044000000_incentive_owner_tools.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
