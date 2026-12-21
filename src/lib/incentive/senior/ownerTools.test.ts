@@ -207,7 +207,7 @@ describe('the screens and the menu', () => {
   const layout = read('src/components/layout/IncentivesLayout.tsx')
 
   test('while View As is on the screens do not even ask, and show the plain "not available"', () => {
-    assert.equal((screens.match(/enabled: !!profile && !previewing/g) ?? []).length, 3, 'the hub, its people list and the page screen all hold back')
+    assert.equal((screens.match(/enabled: !!profile && !previewing/g) ?? []).length, 5, 'the hub, its people list, the page screen and its share box (list + people) all hold back')
     const structure = read('src/components/incentive/OwnerStructureScreen.tsx')
     assert.match(screens, /!previewing && doc && doc\.kind === 'structure' && <StructureView/, 'a structure page is drawn only when View As is off')
     assert.match(structure, /saveFigures\(docKey, f, figuresUpdatedAt\)/, 'a save names the saved figures the page was opened with')

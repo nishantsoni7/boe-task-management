@@ -73,6 +73,11 @@ export function OwnerPageScreen({ docKey }: { docKey: string }) {
   const { profile, loading, signOut } = useIncentiveSession()
   const { previewing } = useOwnerTools()
   const q = useQuery({ queryKey: ownerKeys.doc(docKey), queryFn: () => fetchOwnerDoc(docKey), enabled: !!profile && !previewing, staleTime: 60_000, retry: false })
+  // Sharing is also offered at the top of a structure page, where the owner reads it (the same box as on the hub).
+  const isStructure = q.data?.kind === 'structure'
+  const list = useQuery({ queryKey: ownerKeys.docs, queryFn: fetchOwnerDocs, enabled: !!profile && !previewing && isStructure, staleTime: 60_000, retry: false })
+  const people = useQuery({ queryKey: ownerKeys.people, queryFn: fetchSharePeople, enabled: !!profile && !previewing && isStructure, staleTime: 5 * 60_000, retry: false })
+  const listed = list.data?.find(d => d.doc_key === docKey && d.kind === 'structure')
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(900)
 
@@ -94,6 +99,9 @@ export function OwnerPageScreen({ docKey }: { docKey: string }) {
       <div className={s.page}>
         {!previewing && q.isLoading && <div className={s.panel} aria-busy="true"><div className={s.stateBox}><p>Opening…</p></div></div>}
         {(previewing || q.error || (q.data && !doc)) && <NotAvailable />}
+        {!previewing && doc && doc.kind === 'structure' && listed && people.data && (
+          <section className={s.panel} aria-label="Share this page"><ShareControl doc={listed} people={people.data} /></section>
+        )}
         {!previewing && doc && doc.kind === 'structure' && <StructureView docKey={docKey} title={doc.title} payload={doc.payload} figures={doc.figures ?? null} figuresUpdatedAt={doc.figures_updated_at ?? null} />}
         {!previewing && doc && doc.kind === 'page' && (
           <div className={s.frameBox}>
