@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { LineResult } from '@/lib/incentive/senior/calculate'
 import { inr, pct, shortMoney } from '@/lib/incentive/senior/format'
 import type { PageModel, PageMonth, SectionId } from '@/lib/incentive/senior/page'
+import type { Letter } from '@/lib/incentive/senior/structure'
 import p from './ownerPage.module.css'
 
 const lakh = (n: number): string => String(+n.toFixed(3))
@@ -120,7 +121,7 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
         {/* with a column for every band the size table needs the full width, so the two tables stack */}
         <div className={`${p.two} ${m.sizes && m.sizes.heads.length > 3 ? p.colsOne : ''}`}>
           <div className={p.panel}>
-            <div className={p.ph}><h3>Top amount on one order</h3><p>Your band comes from your total net sales for the month: the bigger the month, the more one order earns ({m.yearLabel}).</p></div>
+            <div className={p.ph}><h3>Top amount on one order</h3><p>These top amounts are for <b>{m.yearLabel}</b> of your service with us. Your band comes from your total net sales for the month: the bigger the month, the more one order earns.</p></div>
             <table className={p.g}>
               <thead><tr><th>Band</th><th>Your month&apos;s net sales</th><th className={p.gr}>Earns up to, per order</th></tr></thead>
               <tbody>{m.caps.map(c => <tr key={c.band}><td><b>{c.band}</b></td><td>{c.range}</td><td className={p.gr}>{inr(c.cap)}</td></tr>)}</tbody>
@@ -149,6 +150,8 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
       </section>
 
       {m.months.length > 0 && <Earn m={m} no={no('earn')} root={root} />}
+
+      {m.owner && <LetterSection id="owner" no={no('owner')} l={m.owner} />}
 
       {m.expect && (
         <section id="sp-expect" className={p.sec}>
@@ -203,6 +206,8 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
         </section>
       )}
 
+      {m.closing && <LetterSection id="note" no={no('note')} l={m.closing} />}
+
       {m.footer && <p className={p.foot}>{m.footer}</p>}
     </div>
   )
@@ -256,6 +261,7 @@ function Earn({ m, no, root }: { m: PageModel; no: number; root: React.RefObject
           : <>Each month&apos;s incentive, {m.compare ? 'today against the new structure' : 'under this structure'}.</>}
         {' '}<b>Open any month to see exactly how it is worked out.</b>
       </p>
+      {m.showPay && <Glance m={m} />}
       <div className={p.legend}>
         <span><span className={p.oc}>10</span> an order, in ₹ lakh</span>
         {m.hasReduced && <span><span className={`${p.oc} ${p.ocRep}`}>10<i>R</i></span> an order that earns more in the new structure</span>}
@@ -291,6 +297,43 @@ function Earn({ m, no, root }: { m: PageModel; no: number; root: React.RefObject
           </div>
         </>
       )}
+    </section>
+  )
+}
+
+/** Each sample month in one line: salary, incentive and team reward make the month in hand, and a year at that pace. */
+function Glance({ m }: { m: PageModel }) {
+  return (
+    <div className={`${p.panel} ${p.glance}`}>
+      <div className={p.ph}><h3>Your month, in hand</h3><p>Salary in every month, plus what your sales and your team add.</p></div>
+      <div className={p.xs}><table className={p.g}>
+        <thead><tr><th>Month</th><th className={p.gr}>Your sales</th><th className={p.gr}>Salary</th><th className={p.gr}>Incentive</th><th className={p.gr}>Team reward</th><th className={p.gr}>In hand</th><th className={p.gr}>A year at this pace</th></tr></thead>
+        <tbody>
+          {m.months.map(x => (
+            <tr key={x.index}>
+              <td><b>{x.label}</b></td>
+              <td className={p.gr} data-l="Your sales">{shortMoney(x.total)}</td>
+              <td className={p.gr} data-l="Salary">{inr(x.salary)}</td>
+              <td className={p.gr} data-l="Incentive">{inr(x.next - x.salary)}</td>
+              <td className={p.gr} data-l="Team reward">{inr(x.withTeam - x.next)}</td>
+              <td className={`${p.gr} ${p.gIn}`} data-l="In hand"><b>{inr(x.withTeam)}</b></td>
+              <td className={p.gr} data-l="A year at this pace">{inr(x.withTeam * 12)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    </div>
+  )
+}
+
+function LetterSection({ id, no, l }: { id: 'owner' | 'note'; no: number; l: Letter }) {
+  return (
+    <section id={`sp-${id}`} className={p.sec}>
+      <div className={p.sh}><span className={p.no}>{no}</span><h2>{l.title}</h2></div>
+      <div className={`${p.panel} ${p.letter}`}>
+        {l.paras.map(t => <p key={t}>{t}</p>)}
+        {l.sign && <p className={p.sign}>{l.sign}</p>}
+      </div>
     </section>
   )
 }

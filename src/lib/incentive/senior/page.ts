@@ -14,7 +14,7 @@ import { calculateSenior, lakhToRupees, ofRate, RUPEES_PER_LAKH, type LineResult
 import { applyFigures, showsPay, type Figures } from './figures'
 import { bandText, inr, oldRatesText, pct, shortMoney } from './format'
 import type { SeniorRules } from './rules'
-import { monthInput, teamCapBindsAbove, teamToday, type ChangeKey, type StructureDoc, type Tone } from './structure'
+import { monthInput, teamCapBindsAbove, teamToday, type ChangeKey, type Letter, type StructureDoc, type Tone } from './structure'
 import { fillTokens, type Tokens } from './tokens'
 
 export type PageOrder = { lakh: number; reduced: boolean; converted: boolean }
@@ -33,12 +33,14 @@ export type PageMonth = {
   withTeam: number
   gain: number
   split: { fixed: number; incentive: number; team: number }
+  /** The new fixed pay in hand (0 on an incentive-only page); with incentive and team reward it makes withTeam. */
+  salary: number
   /** Today worked on the whole team's total, on a page whose today is a team scheme. */
   todayTeam: ReturnType<typeof teamToday> | null
 }
 export type TypicalYear = { today: number; next: number; withTeam: number; gain: number; pct: number; split: { fixed: number; incentive: number; team: number }; caption: string }
 export type Stat = { key: 'fixed' | 'rate' | 'team' | 'role'; label: string; value: string; sub: string; pill?: string }
-export type SectionId = 'top' | 'changes' | 'works' | 'earn' | 'expect' | 'pods' | 'growth'
+export type SectionId = 'top' | 'changes' | 'works' | 'earn' | 'owner' | 'expect' | 'pods' | 'growth' | 'note'
 
 export type PageModel = {
   rules: SeniorRules // the shared rules with the figures over them
@@ -62,6 +64,8 @@ export type PageModel = {
   expect: { lede: string; rows: { k: string; text: string }[] } | null
   pods: { lede: string; ladder: { who: string; when: string }[]; rows: { k: string; text: string }[] } | null
   growth: { lede: string; steps: { when: string; amount: string; text: string; now: boolean }[]; commitments: string[]; commitment: string } | null
+  owner: Letter | null
+  closing: Letter | null
   footer: string | null
   sections: { id: SectionId; label: string }[]
 }
@@ -114,6 +118,7 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
       withTeam,
       gain: withTeam - today,
       split: { fixed: showPay ? r.pay.fixedDiff : 0, incentive: r.next.incentive - todayIncentive, team: r.team.amount },
+      salary: showPay ? r.pay.newFixed : 0,
       todayTeam: tt,
     }
   })
@@ -200,7 +205,7 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
   addChange('rate', 'Incentive rate', team ? `On the whole sales team's sales above ${shortMoney(team.line)}` : oldRatesText(rules), `${pct(settings.flatBp)} on every order, whatever the client type`)
   addChange('target', 'Monthly target', team ? `${shortMoney(team.line)} of the whole sales team's sales${team.shortBp > 0 && team.shortBelow > 0 ? `; below ${shortMoney(team.shortBelow)}, ${pct(team.shortBp)} of the shortfall comes off` : ''}` : shortMoney(year.oldTarget), `${shortMoney(settings.newTarget)} (also the minimum sales)`)
   addChange('big', 'Big months', team ? teamSteps : 'The same rate every month', settings.stepBp > settings.flatBp ? `${pct(settings.stepBp)} on every order in a month above ${shortMoney(settings.stepAbove)}` : 'No higher rate')
-  addChange('caps', 'Top amount on one order', team ? '–' : `${inr(minCap)} to ${inr(maxCap)}, by band`, team ? `${inr(minCap)} to ${inr(maxCap)}, rising with your band` : 'The same, rising with your band')
+  addChange('caps', 'Top amount on one order', team ? '–' : `${inr(minCap)} to ${inr(maxCap)}, by band`, `${team ? `${inr(minCap)} to ${inr(maxCap)}, rising with your band` : 'The same, rising with your band'} (${year.label} of service)`)
   addChange('team', 'When your juniors sell', '–',
     `${pct(settings.teamRateBp)} of each junior order${settings.teamOrderMin > 0 ? ` above ${shortMoney(settings.teamOrderMin)}` : ''}, for juniors who reach ${shortMoney(settings.teamJuniorMin)} in the month${settings.teamCapPerOrder > 0 ? `; up to ${inr(settings.teamCapPerOrder)} on each order` : ''}`)
 
@@ -287,9 +292,11 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
   if (compare) sections.push({ id: 'changes', label: 'What changes' })
   sections.push({ id: 'works', label: 'How it works' })
   if (months.length > 0) sections.push({ id: 'earn', label: 'What you can earn' })
+  if (doc.owner) sections.push({ id: 'owner', label: 'Your role' })
   if (doc.expect) sections.push({ id: 'expect', label: 'What we expect' })
   if (doc.pods) sections.push({ id: 'pods', label: 'Working together' })
   if (doc.growth) sections.push({ id: 'growth', label: 'Your growth' })
+  if (doc.closing) sections.push({ id: 'note', label: 'A note from us' })
 
   return {
     rules, settings, yearLabel: year.label, showPay, compare, tokens,
@@ -311,6 +318,8 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
       commitments: doc.growth.commitments.map(say),
       commitment: say(doc.growth.commitment),
     },
+    owner: doc.owner && { title: say(doc.owner.title), paras: doc.owner.paras.map(say), sign: say(doc.owner.sign) },
+    closing: doc.closing && { title: say(doc.closing.title), paras: doc.closing.paras.map(say), sign: say(doc.closing.sign) },
     footer: doc.footer ? say(doc.footer) : null,
     sections,
   }
