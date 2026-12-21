@@ -39,7 +39,7 @@ export type PageMonth = {
   todayTeam: ReturnType<typeof teamToday> | null
 }
 export type TypicalYear = { today: number; next: number; withTeam: number; gain: number; pct: number; split: { fixed: number; incentive: number; team: number }; caption: string }
-export type Stat = { key: 'fixed' | 'rate' | 'team' | 'role'; label: string; value: string; sub: string; pill?: string }
+export type Stat = { key: 'goal' | 'fixed' | 'rate' | 'team' | 'role'; label: string; value: string; sub: string; pill?: string }
 export type SectionId = 'top' | 'changes' | 'works' | 'earn' | 'bonus' | 'owner' | 'expect' | 'pods' | 'growth' | 'note'
 
 export type PageModel = {
@@ -50,6 +50,10 @@ export type PageModel = {
   compare: boolean
   tokens: Tokens
   header: { eyebrow: string; title: string; lead: string }
+  /** One short line in the owner's voice under a section's heading, filled. */
+  hearts: Partial<Record<SectionId, string>>
+  /** The owner's sign-off, to sign the note at the top. */
+  sign: string
   stats: Stat[]
   typical: TypicalYear | null
   changes: { key: ChangeKey; label: string; today: string; next: string; meaning: { tone: Tone; text: string } | null }[]
@@ -173,6 +177,7 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
 
   // ── the cards at the top ──
   const stats: Stat[] = []
+  if (doc.goal) stats.push({ key: 'goal', label: say(doc.goal.label), value: say(doc.goal.value), sub: say(doc.goal.sub) })
   if (showPay) {
     stats.push({ key: 'fixed', label: 'Fixed salary', value: inr(figures.newFixed), sub: `every month, up from ${inr(figures.oldFixed)}`, pill: figures.newFixed > figures.oldFixed ? `+${inr(figures.newFixed - figures.oldFixed)} a month` : undefined })
   }
@@ -303,6 +308,8 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
   return {
     rules, settings, yearLabel: year.label, showPay, compare, tokens,
     header: { eyebrow: say(doc.header?.eyebrow ?? ''), title: say(doc.header?.title ?? fallbackTitle), lead: say(doc.header?.lead ?? '') },
+    hearts: Object.fromEntries(Object.entries(doc.hearts).map(([k, t]) => [k, say(t)])),
+    sign: say(doc.closing?.sign || doc.owner?.sign || ''),
     stats,
     typical: typical && { ...typical, caption: say(ty?.caption ?? '') },
     changes, steps, caps: capRows, sizes, teamRules, goodToKnow, months,

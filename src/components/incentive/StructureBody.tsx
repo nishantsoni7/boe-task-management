@@ -12,9 +12,16 @@ import { inr, pct, shortMoney } from '@/lib/incentive/senior/format'
 import type { PageModel, PageMonth, SectionId } from '@/lib/incentive/senior/page'
 import type { Letter } from '@/lib/incentive/senior/structure'
 import p from './ownerPage.module.css'
+import { HeroArt, SectionArt } from './StructureArt'
 
 const lakh = (n: number): string => String(+n.toFixed(3))
 const tone = { up: p.up, same: p.same, note: p.note } as const
+
+/** A section's line in the owner's voice, beside its drawing. Nothing when the page has no line for it. */
+function Heart({ m, id }: { m: PageModel; id: SectionId }) {
+  const t = m.hearts[id]
+  return t ? <div className={p.heart}><p>{t}</p><SectionArt id={id} /></div> : null
+}
 
 /** Open every month before printing and put them back after, so a printed page shows all the workings. */
 function usePrintOpensAll(root: React.RefObject<HTMLElement | null>) {
@@ -66,12 +73,22 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
       <header id="sp-top" className={`${p.hero} ${p.sec}`} style={{ marginTop: 18 }}>
         <div className={p.heroBar} />
         <div className={p.heroBody}>
-          <div className={p.eyebrow}>{m.header.eyebrow}<span className={p.lock}>Private to you</span></div>
-          <h1 className={p.title}>{m.header.title}</h1>
-          {m.header.lead && <p className={p.lead}>{m.header.lead}</p>}
+          <div className={p.heroTop}>
+            <div>
+              <div className={p.eyebrow}>{m.header.eyebrow}<span className={p.lock}>Private to you</span></div>
+              <h1 className={p.title}>{m.header.title}</h1>
+              {m.header.lead && (
+                <blockquote className={p.welcome}>
+                  <p>{m.header.lead}</p>
+                  {m.sign && <footer>{m.sign}</footer>}
+                </blockquote>
+              )}
+            </div>
+            <HeroArt className={p.heroArt} />
+          </div>
           <div className={p.stats}>
             {m.stats.map(st => (
-              <div key={st.key} className={`${p.stat} ${st.key === 'fixed' ? p.statHi : ''}`}>
+              <div key={st.key} className={`${p.stat} ${st.key === 'fixed' ? p.statHi : ''} ${st.key === 'goal' ? p.statGoal : ''}`}>
                 <div className={p.statK}>{st.label}</div>
                 <div className={p.statV}>{st.value}</div>
                 <p className={p.statSub}>{st.sub}</p>
@@ -86,6 +103,7 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
       {m.compare && (
         <section id="sp-changes" className={p.sec}>
           <div className={p.sh}><span className={p.no}>{no('changes')}</span><h2>What changes for you</h2></div>
+          <Heart m={m} id="changes" />
           <p className={p.lede}>Your current scheme and your new one, side by side.</p>
           <div className={p.panel}>
             <table className={p.cmp}>
@@ -107,6 +125,7 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
 
       <section id="sp-works" className={p.sec}>
         <div className={p.sh}><span className={p.no}>{no('works')}</span><h2>How your incentive works</h2></div>
+        <Heart m={m} id="works" />
         <p className={p.lede}>{m.steps.length === 4 ? 'Four simple steps' : 'A few simple steps'}, in this order, on every order of the month.</p>
         <div className={p.flow}>
           {m.steps.map((st, i) => (
@@ -154,6 +173,7 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
       {m.bonus && (
         <section id="sp-bonus" className={p.sec}>
           <div className={p.sh}><span className={p.no}>{no('bonus')}</span><h2>{m.bonus.title}</h2></div>
+          <Heart m={m} id="bonus" />
           {m.bonus.lede && <p className={p.lede}>{m.bonus.lede}</p>}
           <div className={`${p.stats} ${p.bonusCards}`}>
             {m.bonus.cards.map((c, i) => (
@@ -172,11 +192,12 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
         </section>
       )}
 
-      {m.owner && <LetterSection id="owner" no={no('owner')} l={m.owner} />}
+      {m.owner && <LetterSection id="owner" no={no('owner')} l={m.owner} m={m} />}
 
       {m.expect && (
         <section id="sp-expect" className={p.sec}>
           <div className={p.sh}><span className={p.no}>{no('expect')}</span><h2>What we expect from you</h2></div>
+          <Heart m={m} id="expect" />
           {m.expect.lede && <p className={p.lede}>{m.expect.lede}</p>}
           <div className={`${p.panel} ${p.exp}`}>
             {m.expect.rows.map(r => [<div key={`${r.k}-k`} className={p.expK}>{r.k}</div>, <div key={`${r.k}-t`}>{r.text}</div>])}
@@ -187,6 +208,7 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
       {m.pods && (
         <section id="sp-pods" className={p.sec}>
           <div className={p.sh}><span className={p.no}>{no('pods')}</span><h2>Working together</h2></div>
+          <Heart m={m} id="pods" />
           {m.pods.lede && <p className={p.lede}>{m.pods.lede}</p>}
           {m.pods.ladder.length > 0 && (
             <div className={p.flow}>
@@ -210,6 +232,7 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
       {m.growth && (
         <section id="sp-growth" className={p.sec}>
           <div className={p.sh}><span className={p.no}>{no('growth')}</span><h2>Your growth with us</h2></div>
+          <Heart m={m} id="growth" />
           {m.growth.lede && <p className={p.lede}>{m.growth.lede}</p>}
           {m.growth.steps.length > 0 && (
             <div className={p.ladder}>
@@ -227,7 +250,7 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
         </section>
       )}
 
-      {m.closing && <LetterSection id="note" no={no('note')} l={m.closing} />}
+      {m.closing && <LetterSection id="note" no={no('note')} l={m.closing} m={m} />}
 
       {m.footer && <p className={p.foot}>{m.footer}</p>}
     </div>
@@ -276,6 +299,7 @@ function Earn({ m, no, root }: { m: PageModel; no: number; root: React.RefObject
   return (
     <section id="sp-earn" className={p.sec}>
       <div className={p.sh}><span className={p.no}>{no}</span><h2>What you can earn: {m.months.length} sample months</h2></div>
+      <Heart m={m} id="earn" />
       <p className={p.lede}>
         {m.showPay
           ? <>Each sample month, in hand: fixed salary plus incentive{m.tokens.deduction !== inr(0) ? <>, with the standard {m.tokens.deduction} deduction already taken off the new column</> : null}.</>
@@ -347,10 +371,11 @@ function Glance({ m }: { m: PageModel }) {
   )
 }
 
-function LetterSection({ id, no, l }: { id: 'owner' | 'note'; no: number; l: Letter }) {
+function LetterSection({ id, no, l, m }: { id: 'owner' | 'note'; no: number; l: Letter; m: PageModel }) {
   return (
     <section id={`sp-${id}`} className={p.sec}>
       <div className={p.sh}><span className={p.no}>{no}</span><h2>{l.title}</h2></div>
+      <Heart m={m} id={id} />
       <div className={`${p.panel} ${p.letter}`}>
         {l.paras.map(t => <p key={t}>{t}</p>)}
         {l.sign && <p className={p.sign}>{l.sign}</p>}
