@@ -67,8 +67,13 @@ export type StructureDoc = {
   // how the pods work together: who steps in, in order, when the person a client needs cannot answer; then the rules
   pods: { lede: string; ladder: { who: string; when: string }[]; rows: { k: string; text: string }[] } | null
   growth: { lede: string; steps: { when: string; amount: string; text: string; now: boolean }[]; commitments: string[]; commitment: string } | null
+  /** A section in the owner's own words: the role as one of the owners, and the closing note. */
+  owner: Letter | null
+  closing: Letter | null
   footer: string | null
 }
+
+export type Letter = { title: string; paras: string[]; sign: string }
 
 const fail = (m: string): never => { throw new SeniorRulesError(m) }
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -207,12 +212,19 @@ export function parseStructureDoc(payload: unknown, rules: SeniorRules): Structu
     }
   })()
 
+  const letter = (v: unknown, where: string): Letter | null => {
+    if (v == null) return null
+    const q = obj(v, where)
+    return { title: words(q.title, `${where}: title`), paras: list(q.paras, `${where}: paragraphs`, 1, 8).map((t, i) => words(t, `${where}: paragraph ${i + 1}`)), sign: optWords(q.sign, `${where}: sign-off`) ?? '' }
+  }
+
   return {
     yearId, overrides, compareToday: p.compareToday === true, todayTeam, months,
     header, role, pay, meaning,
     goodToKnow: list(p.goodToKnow ?? [], 'the good-to-know list', 0, 10).map((g, i) => words(g, `good-to-know ${i + 1}`)),
     sizesLakh: list(p.sizesLakh ?? [], 'the order sizes', 0, 10).map((v, i) => lakhNumber(v, `order size ${i + 1}`)),
     typicalYear, levers, expect, pods, growth,
+    owner: letter(p.owner, 'the owner section'), closing: letter(p.closing, 'the closing note'),
     footer: optWords(p.footer, 'the footer'),
   }
 }
