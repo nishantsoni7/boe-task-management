@@ -1588,6 +1588,8 @@ describe('the applied migrations are frozen', () => {
       '20271041000000_hiring_ai_reader.sql',
       // Quotations: fabric per area from our stock or anywhere else (quotation_line_choices_ok re-created, same signature and grants: sources stock and other, a ref on stock only; no table or row changes).
       '20271042000000_quotation_choices_stock_other.sql',
+      // Orders: where each fabric / finish choice comes from (order_submission_fabric_finish_check_finish re-created, same signature, no grants; optional source, code, supplier, ref; no table or row changes).
+      '20271043000000_order_submission_fabric_finish_sources.sql',
     ])
   })
 
@@ -2340,6 +2342,8 @@ describe('the applied migrations are frozen', () => {
       '20271041000000_hiring_ai_reader.sql',
       // Quotations: fabric per area from our stock or anywhere else (quotation_line_choices_ok re-created, same signature and grants: sources stock and other, a ref on stock only; no table or row changes).
       '20271042000000_quotation_choices_stock_other.sql',
+      // Orders: where each fabric / finish choice comes from (order_submission_fabric_finish_check_finish re-created, same signature, no grants; optional source, code, supplier, ref; no table or row changes).
+      '20271043000000_order_submission_fabric_finish_sources.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

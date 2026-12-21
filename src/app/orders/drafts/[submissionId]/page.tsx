@@ -452,7 +452,7 @@ function PiDraftDetailPageInner() {
    */
   const justSaved = searchParams.get('saved') === '1'
   // The same kind of message from "Make PI draft" on a lead, and from Edit PI on its way back (owner, 9 Dec 2026).
-  const madeNotice = draftMadeNotice(searchParams.get('made'), searchParams.get('extras'))
+  const madeNotice = draftMadeNotice(searchParams.get('made'), searchParams.get('extras'), searchParams.get('choices'))
   const editOutcome = readEditPiOutcome(searchParams.get(EDIT_PI_OUTCOME_PARAM))
   // Edit PI says it heard the press at once; the app's loader only shows after 1.2 s.
   const [openingEditor, setOpeningEditor] = useState(false)
@@ -2745,6 +2745,7 @@ function PiDraftDetailPageInner() {
         {justSaved && <PiSavedStrip />}
         {madeNotice && <PiSavedStrip text={madeNotice.made} />}
         {madeNotice?.extrasNote && <PiSavedStrip text={madeNotice.extrasNote} tone="note" />}
+        {madeNotice?.choicesNote && <PiSavedStrip text={madeNotice.choicesNote} tone="note" />}
         {editOutcome && <PiSavedStrip text={EDIT_PI_OUTCOME_NOTICE[editOutcome]} />}
 
         {/* ── THE LOCK, said first. A PI with management is read-only for

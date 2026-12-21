@@ -40,7 +40,19 @@ export type FinishEntry = {
   imagePath: string | null
   /** The picture's bytes, named in its key; required by the save function with a picture. */
   imageSha256?: string | null
+  /** Where it comes from, as on a quotation's client choice (20271043000000); absent on the workbook's values. */
+  source?: FinishSource | null
+  code?: string | null
+  /** The custom catalogue's name, with source 'code'. */
+  supplier?: string | null
+  /** The stock fabric it was picked from (stockRef), with source 'stock': the page shows its metres in stock now. */
+  ref?: string | null
 }
+
+export type FinishSource = 'stock' | 'catalog' | 'client' | 'code' | 'other'
+export const FINISH_SOURCES: readonly FinishSource[] = ['stock', 'catalog', 'client', 'code', 'other']
+/** The fabric areas offered by "+ Fabric area" (owner, 20 Dec 2026), the same as a quotation's. */
+export const FABRIC_AREA_NAMES = ['Seat', 'Back', 'Arms', 'Piping', 'Cushion'] as const
 
 export type LineValues = {
   fabricMetresPerPiece: number | null
@@ -107,7 +119,8 @@ function parseFinish(raw: unknown): FinishEntry[] {
     const value = typeof o.value === 'string' ? o.value.trim() : ''
     const imagePath = str(o.image_path)
     if (!heading || (value === '' && !imagePath)) continue
-    out.push({ heading, value, imagePath, imageSha256: str(o.image_sha256) })
+    const source = FINISH_SOURCES.find(x => x === o.source) ?? null
+    out.push({ heading, value, imagePath, imageSha256: str(o.image_sha256), source, code: str(o.code), supplier: str(o.supplier), ref: source === 'stock' ? str(o.ref) : null })
   }
   return out
 }
@@ -252,6 +265,7 @@ export function finishFamily(heading: string): FinishFamily {
   if (/wood/i.test(heading)) return 'wood'
   if (/metal/i.test(heading)) return 'metal'
   if (/marble|rope|stone/i.test(heading)) return 'marble'
+  if (/\b(seat|back|arms?|piping|cushions?)\b/i.test(heading)) return 'fabric'  // a fabric area named alone ("Seat", "Piping")
   return 'other'
 }
 
@@ -433,10 +447,14 @@ export function typedPayload(input: {
   const type = input.packingType.trim()
   if (type.length > 200) return { ok: false, problem: 'Packing type may be at most 200 characters.' }
   const finish = input.finish
-    .map(f => ({ heading: f.heading.trim(), value: f.value.trim(), image_path: f.imagePath, image_sha256: f.imagePath ? (f.imageSha256 ?? null) : null }))
+    .map(f => ({
+      heading: f.heading.trim(), value: f.value.trim(), image_path: f.imagePath, image_sha256: f.imagePath ? (f.imageSha256 ?? null) : null,
+      source: f.source ?? null, code: f.code?.trim() || null, supplier: f.source === 'code' ? f.supplier?.trim() || null : null,
+      ref: f.source === 'stock' ? f.ref ?? null : null,
+    }))
     .filter(f => f.heading !== '' && (f.value !== '' || f.image_path))
-  if (finish.some(f => f.heading.length > 120 || f.value.length > 500)) {
-    return { ok: false, problem: 'A finish heading may be at most 120 characters and its value 500.' }
+  if (finish.some(f => f.heading.length > 120 || f.value.length > 500 || (f.code ?? '').length > 80 || (f.supplier ?? '').length > 120)) {
+    return { ok: false, problem: 'A finish heading may be at most 120 characters and its value 500; a code 80, a catalogue 120.' }
   }
   if (finish.length > 12) return { ok: false, problem: 'At most 12 finish choices per product.' }
   return {

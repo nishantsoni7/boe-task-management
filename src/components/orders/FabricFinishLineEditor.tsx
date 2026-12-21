@@ -7,12 +7,21 @@
 // old sheet hard to read. Grey values are the workbook's; a typed value wins
 // and the workbook's stays visible as the field's placeholder. Every write goes
 // through order_submission_fabric_finish_save_typed, which re-derives who may.
+// Since 21 Dec 2026 (fabric selection step 3) each approval heading also says
+// where it comes from, with the quotation's pickers (our stock, BOE Standard),
+// and "+ Fabric area" adds a heading such as Seat or Piping.
 
 import { useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { ORDER_FILES_BUCKET } from '@/lib/orders/draftsView'
+import { FabricPicker } from '@/components/quotations/FabricPicker'
+import { StockPicker } from '@/components/quotations/StockPicker'
+import { SOURCE_TEXT, StockMetres } from '@/components/quotations/ChoicesPanel'
 import {
+  effective,
   effectiveFinish,
+  FABRIC_AREA_NAMES,
+  FINISH_SOURCES,
   finishHeadingKey,
   parseTypedFigure,
   typedPayload,
@@ -62,6 +71,10 @@ export function FabricFinishLineEditor({ submissionId, line, part, headings, pic
   const [problem, setProblem] = useState<string | null>(null)
   const [addedUrls, setAddedUrls] = useState<Record<string, string>>({})
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({})
+  const shaByPath = useRef<Record<string, string>>({})
+  const [extra, setExtra] = useState<string[]>([])
+  const [area, setArea] = useState('')
+  const [picking, setPicking] = useState<{ heading: string; kind: 'stock' | 'catalog' } | null>(null)
 
   const name = line.productName ?? line.itemSequence
   const update = (patch: Partial<Draft>) => { setProblem(null); setDraft(d => ({ ...d, ...patch })) }
@@ -69,43 +82,57 @@ export function FabricFinishLineEditor({ submissionId, line, part, headings, pic
   const finishFor = (heading: string) => draft.finish.find(f => finishHeadingKey(f.heading) === finishHeadingKey(heading))
   const sheetFor = (heading: string) => line.sheet?.finish.find(f => finishHeadingKey(f.heading) === finishHeadingKey(heading))
 
-  const setFinishValue = (heading: string, value: string) => {
+  /** Changes one heading's typed entry; a heading not typed yet starts from the workbook's value. */
+  const patchFinish = (heading: string, patch: Partial<FinishEntry>) => {
     const existing = finishFor(heading)
     update({ finish: existing
-      ? draft.finish.map(f => (f === existing ? { ...f, value } : f))
-      : [...draft.finish, { heading, value, imagePath: null, imageSha256: null }] })
+      ? draft.finish.map(f => (f === existing ? { ...f, ...patch } : f))
+      : [...draft.finish, { heading, value: sheetFor(heading)?.value ?? '', imagePath: null, imageSha256: null, ...patch }] })
   }
 
-  const setFinishImage = (heading: string, imagePath: string, imageSha256: string) => {
-    const existing = finishFor(heading)
-    const sheet = sheetFor(heading)
-    update({ finish: existing
-      ? draft.finish.map(f => (f === existing ? { ...f, imagePath, imageSha256 } : f))
-      : [...draft.finish, { heading, value: sheet?.value ?? '', imagePath, imageSha256 }] })
+  /** Stores a picture under this PI's line and returns its key (the pickers' `upload`); the sha256 is kept for the save. */
+  const storeImage = async (file: File): Promise<string> => {
+    const form = new FormData()
+    form.set('submissionId', submissionId)
+    form.set('itemSequence', line.itemSequence)
+    form.set('file', file)
+    const res = await fetch('/api/orders/fabric-finish/image', { method: 'POST', body: form })
+    const body = (await res.json().catch(() => null)) as { storage_path?: string; sha256?: string; message?: string } | null
+    if (!res.ok || !body?.storage_path || !body.sha256) throw new Error(body?.message ?? 'The picture could not be stored. Please try again.')
+    const path = body.storage_path
+    shaByPath.current[path] = body.sha256
+    const signed = await supabase.storage.from(ORDER_FILES_BUCKET).createSignedUrls([path], PICTURE_URL_TTL_SECONDS)
+    const url = signed.data?.[0]?.signedUrl
+    if (url) setAddedUrls(u => ({ ...u, [path]: url }))
+    return path
   }
 
   const uploadImage = async (heading: string, file: File) => {
     setBusy(true); setProblem(null)
     try {
-      const form = new FormData()
-      form.set('submissionId', submissionId)
-      form.set('itemSequence', line.itemSequence)
-      form.set('file', file)
-      const res = await fetch('/api/orders/fabric-finish/image', { method: 'POST', body: form })
-      const body = (await res.json().catch(() => null)) as { storage_path?: string; sha256?: string; message?: string } | null
-      if (!res.ok || !body?.storage_path || !body.sha256) {
-        setProblem(body?.message ?? 'The picture could not be stored. Please try again.')
-        return
-      }
-      setFinishImage(heading, body.storage_path, body.sha256)
-      const signed = await supabase.storage.from(ORDER_FILES_BUCKET).createSignedUrls([body.storage_path], PICTURE_URL_TTL_SECONDS)
-      const url = signed.data?.[0]?.signedUrl
-      if (url) setAddedUrls(u => ({ ...u, [body.storage_path as string]: url }))
-    } catch {
-      setProblem('Could not reach the server. The picture was not added.')
+      const path = await storeImage(file)
+      patchFinish(heading, { imagePath: path, imageSha256: shaByPath.current[path] })
+    } catch (e) {
+      setProblem(e instanceof Error && e.message !== 'Failed to fetch' ? e.message : 'Could not reach the server. The picture was not added.')
     } finally {
       setBusy(false)
     }
+  }
+
+  /** A pick from our stock or BOE Standard fills the name, code and picture (the picture only when the pick has one). */
+  const picked = (heading: string, source: 'stock' | 'catalog', pick: { name: string; code: string; photo: string | null; ref?: string }) => {
+    setPicking(null)
+    patchFinish(heading, {
+      source, value: pick.name, code: pick.code || null, ref: source === 'stock' ? pick.ref ?? null : null,
+      ...(pick.photo ? { imagePath: pick.photo, imageSha256: shaByPath.current[pick.photo] ?? null } : {}),
+    })
+  }
+
+  const addArea = () => {
+    const h = area.replace(/\s+/g, ' ').trim().slice(0, 120)
+    if (!h) return
+    if (![...headings, ...extra].some(x => finishHeadingKey(x) === finishHeadingKey(h))) setExtra(e => [...e, h])
+    setArea('')
   }
 
   const save = async () => {
@@ -160,8 +187,35 @@ export function FabricFinishLineEditor({ submissionId, line, part, headings, pic
           value={typed?.value ?? ''}
           placeholder={sheetFor(heading)?.value || 'Type'}
           disabled={busy}
-          onChange={e => setFinishValue(heading, e.target.value)}
+          onChange={e => patchFinish(heading, { value: e.target.value })}
         />
+        <select
+          className="boe-input"
+          aria-label={`${heading} comes from, ${name}`}
+          value={typed?.source ?? ''}
+          disabled={busy}
+          onChange={e => {
+            const source = (e.target.value || null) as FinishEntry['source']
+            patchFinish(heading, { source, ...(source === 'stock' ? {} : { ref: null }) })
+          }}
+        >
+          <option value="">Comes from…</option>
+          {FINISH_SOURCES.map(x => <option key={x} value={x}>{SOURCE_TEXT[x]}</option>)}
+        </select>
+        {(typed?.source === 'stock' || typed?.source === 'catalog') && (
+          <button type="button" className="pv-link" disabled={busy} onClick={() => setPicking({ heading, kind: typed.source as 'stock' | 'catalog' })}>
+            {typed.source === 'stock' ? 'Pick from our stock' : 'Pick from BOE Standard'}
+          </button>
+        )}
+        {typed?.source === 'stock' && typed.ref && <StockMetres stockRef={typed.ref} />}
+        {typed?.source && (
+          <input className="boe-input" aria-label={`${heading} code, ${name}`} placeholder="Code" maxLength={80} disabled={busy}
+            value={typed.code ?? ''} onChange={e => patchFinish(heading, { code: e.target.value })} />
+        )}
+        {typed?.source === 'code' && (
+          <input className="boe-input" aria-label={`${heading} catalogue, ${name}`} placeholder="Catalogue, e.g. D’Decor" maxLength={120} disabled={busy}
+            value={typed.supplier ?? ''} onChange={e => patchFinish(heading, { supplier: e.target.value })} />
+        )}
         <div className="pv-field-picture">
           {url && (
             // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link
@@ -203,7 +257,24 @@ export function FabricFinishLineEditor({ submissionId, line, part, headings, pic
           </label>
         </div>
       ) : (
-        <div className="pv-editor-grid">{headings.map(approval)}</div>
+        <>
+          <div className="pv-editor-grid">{[...headings, ...extra.filter(h => !headings.some(x => finishHeadingKey(x) === finishHeadingKey(h)))].map(approval)}</div>
+          <div className="pv-area-add">
+            <input className="boe-input" list={`pv-areas-${line.itemSequence}`} aria-label={`New fabric area, ${name}`} placeholder="Seat, Back, Piping…"
+              maxLength={120} value={area} disabled={busy} onChange={e => setArea(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addArea() } }} />
+            <datalist id={`pv-areas-${line.itemSequence}`}>{FABRIC_AREA_NAMES.map(a => <option key={a} value={a} />)}</datalist>
+            <button type="button" className="boe-btn boe-btn-ghost" disabled={busy || !area.trim()} onClick={addArea}>+ Fabric area</button>
+          </div>
+          {picking?.kind === 'stock' && (
+            <StockPicker forWhat={`${picking.heading} · ${name}`} pieces={line.quantity} metres={effective(line, 'fabricMetresPerPiece').value}
+              upload={storeImage} onClose={() => setPicking(null)} onPick={p => picked(picking.heading, 'stock', p)} />
+          )}
+          {picking?.kind === 'catalog' && (
+            <FabricPicker forWhat={`${picking.heading} · ${name}`} upload={storeImage} onClose={() => setPicking(null)}
+              onPick={p => picked(picking.heading, 'catalog', p)} />
+          )}
+        </>
       )}
       {problem && <p className="pv-problem" role="alert">{problem}</p>}
       <div className="pv-editor-actions">

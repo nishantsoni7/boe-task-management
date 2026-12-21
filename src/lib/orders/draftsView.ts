@@ -699,18 +699,27 @@ export function draftSavedHref(submissionId: string): string {
  * Where "Make PI draft" on a lead goes (owner, 9 Dec 2026): the new draft, told which quotation made it and how many of the
  * client's extra pictures were left off. Like `saved`, both are MESSAGES only: the page shows a line, nothing else reads them.
  */
-export function draftMadeHref(submissionId: string, quoteNo: string, extrasLeftOut: number): string {
+export function draftMadeHref(submissionId: string, quoteNo: string, extrasLeftOut: number, choicesLeftOut = 0): string {
   const q = new URLSearchParams({ made: quoteNo })
   if (extrasLeftOut > 0) q.set('extras', String(extrasLeftOut))
+  // How many products' client choices did not reach the Approvals tab in full; -1 = the carrying stopped (fabric selection step 3).
+  if (choicesLeftOut !== 0) q.set('choices', String(choicesLeftOut))
   return `${draftDetailHref(submissionId)}?${q}`
 }
 
 /** The arrival lines draftMadeHref asks for, or null. A quotation number is at most 40 characters, else it is ignored. */
-export function draftMadeNotice(made: string | null, extras: string | null): { made: string; extrasNote: string | null } | null {
+export function draftMadeNotice(made: string | null, extras: string | null, choices: string | null = null): { made: string; extrasNote: string | null; choicesNote: string | null } | null {
   const quote = (made ?? '').trim()
   if (!quote || quote.length > 40) return null
   const n = Number(extras)
-  return { made: `PI draft made from ${quote}. Check it, then follow the next steps.`, extrasNote: Number.isInteger(n) && n > 0 ? extrasLeftOutText(n) : null }
+  const c = choices === null ? 0 : Number(choices)
+  return {
+    made: `PI draft made from ${quote}. Check it, then follow the next steps.`,
+    extrasNote: Number.isInteger(n) && n > 0 ? extrasLeftOutText(n) : null,
+    choicesNote: !Number.isInteger(c) || c === 0 ? null : c < 0
+      ? `The client choices of ${quote} could not be copied to Approvals. Add them there from the quotation.`
+      : `The client choices of ${c} product${c === 1 ? '' : 's'} did not all reach Approvals (a picture or a save failed). Check them against ${quote}.`,
+  }
 }
 
 /** What to tell the person when some of the client's extra pictures did not go on the PI. */

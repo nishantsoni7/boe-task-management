@@ -81,7 +81,10 @@ export function StockPicker({ forWhat, pieces, metres, upload, onPick, onClose }
           </span>
           {q.error && <span className={p.small} role="alert">{errorMessage(q.error)}</span>}
           {err && <span className={p.small} role="alert" style={{ color: '#A12438' }}>{err}</span>}
-          {!q.isLoading && !q.error && shown.length === 0 && <div className={p.empty}>{need ? `No fabric has ${metresText(need)} m.` : 'Nothing matches.'}</div>}
+          {!q.isLoading && !q.error && shown.length === 0 && <div className={p.empty}>
+            {fabrics.length === 0 ? 'No stock to show. Seeing the fabric stock needs Inventory or Quotations access: ask an admin.'
+              : need ? `No fabric has ${metresText(need)} m.` : 'Nothing matches.'}
+          </div>}
           <div className={p.grid}>
             {shown.slice(0, 120).map(g => (
               <button key={g.key} type="button" className={p.shade} onClick={() => void use(g)} disabled={!!busy}
