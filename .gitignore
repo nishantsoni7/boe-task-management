@@ -59,3 +59,6 @@ assets/image-editor/studio-reference.png
 # `npx supabase init` and to disable [db.migrations] before starting.
 supabase/config.toml
 supabase/.branches
+
+# ESLint result cache (used by CI)
+.eslintcache
