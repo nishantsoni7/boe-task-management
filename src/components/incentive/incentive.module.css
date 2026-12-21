@@ -223,6 +223,10 @@
 .frameBox { background: #fff; border: 1px solid #E4DED7; border-radius: 12px; overflow: hidden; }
 .frameBox iframe { display: block; width: 100%; border: 0; background: #fff; }
 .hubCards { list-style: none; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+/* Each hub item is one card: the page link on top, its sharing line (when it has one) inside the same border. */
+.hubCards > li { border: 1px solid #E4DED7; border-radius: 12px; background: #fff; overflow: hidden; }
+.hubCards .orderCard { border: 0; border-radius: 0; }
+.hubCards .shareRow { padding: 10px 14px; border-top: 1px solid #EFEAE4; background: #FBF9F7; }
 /* sharing a structure page with its person, under its card; and that person's own page */
 .shareRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 2px 2px; }
 .shareRow .input { flex: 1 1 220px; max-width: 360px; }
