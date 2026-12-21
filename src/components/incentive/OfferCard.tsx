@@ -17,11 +17,11 @@ export function OfferCard({ signedIn }: { signedIn: boolean }) {
   const q = useQuery({ queryKey: ownerKeys.myOffer, queryFn: fetchMyOffer, enabled: signedIn && !previewing, staleTime: 60_000, retry: false })
   if (previewing || !q.data) return null
   return (
-    <section className={`${s.panel} ${s.offerCard}`} aria-label="Your offer">
+    <section className={`${s.panel} ${s.offerCard}`} aria-label="Salary and Incentive">
       <div>
-        <div className={s.heroLabel}>Your offer</div>
+        <div className={s.heroLabel}>Salary and Incentive</div>
         <h2 className={s.offerCardTitle}>{q.data.title}</h2>
-        <p className={s.small}>Your new role and incentive structure, with what you can earn each month.</p>
+        <p className={s.small}>Your role, fixed salary and incentive structure, with what you can earn each month.</p>
       </div>
       <Link href={MY_OFFER_PATH} className={`${s.btn} ${s.btnPrimary}`}>Open <ArrowRight size={16} aria-hidden /></Link>
     </section>
