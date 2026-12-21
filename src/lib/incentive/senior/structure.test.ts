@@ -125,6 +125,9 @@ describe('worked months, by hand on the fictional figures (Year 1: old target 3 
     for (const at of [...body.matchAll(/>Fixed/g)].map(m => m.index ?? 0)) {
       assert.match(body.slice(Math.max(0, at - 300), at), /showPay/, 'a "Fixed" label is drawn only behind showPay')
     }
+    // a page with fixed pay but no today column calls its month figures "In hand", never "Your incentive"
+    assert.match(body, /const oneLabel = \(m: PageModel\) => m\.showPay \? \{ next: 'In hand', withTeam: 'In hand with team' \} : \{ next: 'Your incentive'/)
+    assert.equal(body.includes("one ? 'Your incentive'"), false)
     const screen = readFileSync(path.join(process.cwd(), 'src', 'components', 'incentive', 'OwnerStructureScreen.tsx'), 'utf8')
     for (const word of ['oldInHand', 'newInHand', 'newGross']) assert.equal(screen.includes(word), false, `the screen never reads ${word} itself`)
   })
