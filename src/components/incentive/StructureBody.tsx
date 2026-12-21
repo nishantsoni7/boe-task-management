@@ -151,6 +151,27 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
 
       {m.months.length > 0 && <Earn m={m} no={no('earn')} root={root} />}
 
+      {m.bonus && (
+        <section id="sp-bonus" className={p.sec}>
+          <div className={p.sh}><span className={p.no}>{no('bonus')}</span><h2>{m.bonus.title}</h2></div>
+          {m.bonus.lede && <p className={p.lede}>{m.bonus.lede}</p>}
+          <div className={`${p.stats} ${p.bonusCards}`}>
+            {m.bonus.cards.map((c, i) => (
+              <div key={c.label} className={`${p.stat} ${i === 0 ? p.statHi : ''}`}>
+                <div className={p.statK}>{c.label}</div>
+                <div className={p.statV}>{c.value}</div>
+                {c.sub && <p className={p.statSub}>{c.sub}</p>}
+              </div>
+            ))}
+          </div>
+          {m.bonus.rows.length > 0 && (
+            <div className={`${p.panel} ${p.exp}`}>
+              {m.bonus.rows.map(r => [<div key={`${r.k}-k`} className={p.expK}>{r.k}</div>, <div key={`${r.k}-t`}>{r.text}</div>])}
+            </div>
+          )}
+        </section>
+      )}
+
       {m.owner && <LetterSection id="owner" no={no('owner')} l={m.owner} />}
 
       {m.expect && (
