@@ -431,16 +431,16 @@ function MonthRow({ m, x }: { m: PageModel; x: PageMonth }) {
           </section>
         </div>
         <section className={`${p.scheme} ${p.schemeTeam}`}>
-          <h4>Your team <small>{pct(s.teamRateBp)} of every junior order{s.teamOrderMin > 0 ? ` above ${shortMoney(s.teamOrderMin)}` : ''} once the junior reaches {shortMoney(s.teamJuniorMin)}{s.teamCapPerOrder > 0 ? `, up to ${inr(s.teamCapPerOrder)} on each order` : ''}</small></h4>
+          <h4>Your team <small>{pct(s.teamRateBp)} of each junior&apos;s sales above {shortMoney(s.teamJuniorMin)} in the month{s.teamCapPerOrder > 0 ? `, up to ${inr(s.teamCapPerOrder)} on each order` : ''}</small></h4>
           <table className={p.ot}>
-            <thead><tr><th>Junior</th><th>Sales this month</th><th>Reaches the {shortMoney(s.teamJuniorMin)} line?</th><th>{pct(s.teamRateBp)} reward</th></tr></thead>
+            <thead><tr><th>Junior</th><th>Sales this month</th><th>Above the {shortMoney(s.teamJuniorMin)} line?</th><th>{pct(s.teamRateBp)} reward</th></tr></thead>
             <tbody>
               {x.r.team.juniors.length === 0 && <tr><td colSpan={4}>No junior sales in this month.</td></tr>}
               {x.r.team.juniors.map((j, i) => (
                 <tr key={i}>
                   <td data-l="Junior">Junior {i + 1}</td>
                   <td data-l="Sales">{shortMoney(j.rupees)}</td>
-                  <td data-l="Reaches the line?">{j.ok ? 'Yes' : 'Not yet'}</td>
+                  <td data-l="Above the line?">{j.ok ? 'Yes' : 'Not yet'}</td>
                   <td data-l="Reward" className={p.inc}><b>{inr(j.amount)}</b>{j.orders.some(o => o.capped && j.ok) && <small>the full {inr(s.teamCapPerOrder)} on its largest order</small>}</td>
                 </tr>
               ))}

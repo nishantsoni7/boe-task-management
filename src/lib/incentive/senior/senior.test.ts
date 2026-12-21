@@ -98,15 +98,15 @@ describe('one month, worked out by hand on the fictional rules', () => {
 
   test('team reward and the side-by-side pay', () => {
     const r = run(ORDERS, { teamOn: true }, [['J1', 450000], ['J2', 399999]])
-    // J1 reaches the 4 L minimum: 0.30% of 4.5 L = 1,350. J2 is a rupee short: nothing.
-    assert.deepEqual(r.team.juniors.map(j => [j.ok, j.amount]), [[true, 1350], [false, 0]])
-    assert.equal(r.team.amount, 1350)
-    assert.equal(r.pay.newIncentive, 9750 + 1350)
+    // J1 goes above the 4 L line: 0.30% of the half lakh above it = 150. J2 is a rupee short of the line: nothing.
+    assert.deepEqual(r.team.juniors.map(j => [j.ok, j.amount]), [[true, 150], [false, 0]])
+    assert.equal(r.team.amount, 150)
+    assert.equal(r.pay.newIncentive, 9750 + 150)
     assert.equal(r.pay.oldIncentive, 7350)
     assert.equal(r.pay.oldInHand, 21000 + 7350)
     assert.equal(r.pay.newFixed, 26000 - 1500)
-    assert.equal(r.pay.newInHand, 24500 + 11100)
-    assert.deepEqual([r.pay.fixedDiff, r.pay.incentiveDiff, r.pay.totalDiff], [3500, 3750, 7250])
+    assert.equal(r.pay.newInHand, 24500 + 9900)
+    assert.deepEqual([r.pay.fixedDiff, r.pay.incentiveDiff, r.pay.totalDiff], [3500, 2550, 6050])
   })
 
   test('the old column never changes with the new offer\'s extras', () => {
@@ -172,9 +172,9 @@ describe('edges', () => {
     assert.equal(run([], s, [['a', 10099]]).team.amount, 50)
   })
 
-  test('a junior exactly at the team minimum counts', () => {
-    assert.equal(run([], { teamOn: true }, [['a', 400000]]).team.juniors[0].ok, true)
-    assert.equal(run([], { teamOn: true }, [['a', 399999]]).team.juniors[0].ok, false)
+  test('a junior exactly at the team line earns nothing; a rupee above it does', () => {
+    assert.equal(run([], { teamOn: true }, [['a', 400000]]).team.juniors[0].ok, false)
+    assert.equal(run([], { teamOn: true }, [['a', 400001]]).team.juniors[0].ok, true)
   })
 })
 
@@ -213,61 +213,44 @@ describe('no scheme value in the code (the repository is public)', () => {
   })
 })
 
-describe('the team reward: on each junior order, a cap on any single order, the minimum on the month', () => {
-  // The fictional rule set: 0.30%, the junior's month must reach 4 L, and one order can pay at most 2,000.
+describe('the team reward: on the part of each junior month above the line, a cap on any single order', () => {
+  // The fictional rule set: 0.30%, the line is 4 L of the junior's month, and one order can pay at most 2,000.
   const team = (juniors: [string, number | number[]][], over: Partial<SeniorSettings> = {}) => run([], { teamOn: true, ...over }, juniors).team
 
-  test('an order that stays under the cap pays its share', () => {
-    const t = team([['a', 450000]])
-    assert.equal(t.amount, 1350)
-    assert.deepEqual(t.juniors[0].orders, [{ rupees: 450000, counts: true, raw: 1350, capped: false, paid: 1350 }])
+  test('only the part of the month above the line earns', () => {
+    const t = team([['a', 460000]])
+    assert.equal(t.amount, 180) // 0.30% of the 60,000 above the line
+    assert.deepEqual(t.juniors[0].orders, [{ rupees: 460000, above: 60000, counts: true, raw: 180, capped: false, paid: 180 }])
+    assert.equal(team([['a', 600000]]).amount, 600) // 2 L above
+  })
+  test('orders are stacked in order: a small order below the line earns nothing, the next earns on what crosses it', () => {
+    const t = team([['a', [150000, 310000]]]).juniors[0] // 1.5 L, then 3.1 L: the month reaches 4.6 L
+    assert.deepEqual(t.orders.map(o => [o.above, o.paid]), [[0, 0], [60000, 180]])
+    assert.deepEqual(t.orders.map(o => o.counts), [false, true])
+  })
+  test('the line itself earns nothing: the month must go ABOVE it', () => {
+    assert.equal(team([['a', [150000, 249999]]]).amount, 0) // 3,99,999 in the month
+    assert.equal(team([['a', [150000, 250000]]]).amount, 0) // exactly 4 L
+    assert.equal(team([['a', 400000]]).juniors[0].ok, false)
+    assert.equal(team([['a', 400001]]).juniors[0].ok, true)
   })
   test('the cap is on each order, and an order exactly at it is not "capped"', () => {
-    // 0.30% of 6,66,667 is 2,000.001 -> 2,000: exactly at the cap
-    const at = team([['a', 666667]]).juniors[0].orders[0]
+    // 6,66,667 above the line is 0.30% -> 2,000.001 -> 2,000: exactly at the cap
+    const at = team([['a', 1066667]]).juniors[0].orders[0]
     assert.deepEqual([at.raw, at.capped, at.paid], [2000, false, 2000])
-    // 0.30% of 10 L is 3,000: held to 2,000, the order is flagged
-    const over = team([['a', 1000000]]).juniors[0].orders[0]
+    // 10 L above the line is 3,000: held to 2,000, the order is flagged
+    const over = team([['a', 1400000]]).juniors[0].orders[0]
     assert.deepEqual([over.raw, over.capped, over.paid], [3000, true, 2000])
-    // two such orders are held one by one, not 2,000 for the pair
-    assert.equal(team([['a', [1000000, 1000000]]]).amount, 4000)
-    // a small order and a big one: 2 L is under the month minimum on its own, but the month adds up to 12 L
-    assert.equal(team([['a', [200000, 1000000]]]).amount, 600 + 2000)
-  })
-  test('the minimum is on the junior\'s month total, not on one order', () => {
-    assert.equal(team([['a', [150000, 249999]]]).amount, 0) // 3,99,999 in the month
-    assert.equal(team([['a', [150000, 250000]]]).amount, 450 + 750) // exactly 4 L in the month
-    const t = team([['a', [150000, 249999]]]).juniors[0]
-    assert.equal(t.ok, false)
-    assert.deepEqual(t.orders.map(o => o.paid), [0, 0])
-    assert.equal(t.orders[0].raw, 450) // what it would have paid is still shown
+    // two orders of 10 L (month 20 L): the first has 6 L above the line (1,800), the second all 10 L (3,000, held to 2,000)
+    assert.equal(team([['a', [1000000, 1000000]]]).amount, 1800 + 2000)
   })
   test('each order is rounded on its own to the rupee, half up', () => {
-    // 3,00,150 -> 900.45 -> 900 and 1,00,150 -> 300.45 -> 300; the month's 4,00,300 would round to 1,201 as one figure
-    assert.equal(team([['a', [300150, 100150]]]).amount, 900 + 300)
+    // 7,00,150 -> 3,00,150 above -> 900.45 -> 900 and 1,00,150 above -> 300.45 -> 300; the sum would round to 1,201 as one figure
+    assert.equal(team([['a', [700150, 100150]]]).amount, 900 + 300)
   })
   test('cap 0 means no cap; a cap typed on the screen replaces the rule set\'s', () => {
-    assert.equal(team([['a', 1000000]], { teamCapPerOrder: 0 }).amount, 3000)
-    assert.equal(team([['a', 1000000]], { teamCapPerOrder: 500 }).amount, 500)
-  })
-  test('only a junior order ABOVE the order size earns the reward; the month minimum still counts every order', () => {
-    // a 2 L line: 1.5 L earns nothing, exactly 2 L earns nothing ("above"), 3 L earns 900; the month (6.5 L) passes 4 L
-    const t = team([['a', [150000, 200000, 300000]]], { teamOrderMin: 200000 }).juniors[0]
-    assert.equal(t.ok, true)
-    assert.deepEqual(t.orders.map(o => o.counts), [false, false, true])
-    assert.deepEqual(t.orders.map(o => o.paid), [0, 0, 900])
-    assert.equal(t.amount, 900)
-    // small orders still build the month: 3.5 L + 1 L = 4.5 L passes the 4 L minimum, and only the 3.5 L order earns (1,050)
-    assert.equal(team([['a', [350000, 100000]]], { teamOrderMin: 200000 }).amount, 1050)
-    // the top amount per order still applies to a counted order: 10 L at 0.30% = 3,000, up to 2,000
-    assert.equal(team([['a', [1000000]]], { teamOrderMin: 200000 }).amount, 2000)
-  })
-  test('order size 0, or a rule set without one, means every order earns (as before)', () => {
-    assert.equal(defaultSettings(RULES).teamOrderMin, 0)
-    assert.equal(team([['a', [150000, 250000]]], { teamOrderMin: 0 }).amount, 450 + 750)
-    const p = clone(EXAMPLE_SENIOR_RULES) as { team: Record<string, unknown> }
-    p.team.orderMin = 500000
-    assert.equal(parseSeniorRules(p).team.orderMin, 500000)
+    assert.equal(team([['a', 1400000]], { teamCapPerOrder: 0 }).amount, 3000)
+    assert.equal(team([['a', 1400000]], { teamCapPerOrder: 500 }).amount, 500)
   })
   test('a cap from the rule set is the starting figure; a rule set without one has no cap', () => {
     assert.equal(defaultSettings(RULES).teamCapPerOrder, 2000)
@@ -380,8 +363,8 @@ describe('no credits in any form: the juniors\' sales never reach the senior\'s 
 })
 
 describe('the team reward cap binds exactly at the cap and not below it', () => {
-  // The fictional set: 0.30% of a junior order, one order can pay at most 2,000, the junior's month must reach 4 L.
-  const order = (rupees: number) => run([], { teamOn: true }, [['J', [rupees]]]).team.juniors[0].orders[0]
+  // The fictional set: 0.30% of the part above the 4 L line, one order can pay at most 2,000. The helper takes the part above the line.
+  const order = (above: number) => run([], { teamOn: true }, [['J', [400000 + above]]]).team.juniors[0].orders[0]
 
   test('a rupee below the cap pays its own figure', () => {
     assert.deepEqual(pick(order(666499)), { raw: 1999, capped: false, paid: 1999 })
@@ -394,7 +377,7 @@ describe('the team reward cap binds exactly at the cap and not below it', () => 
     assert.deepEqual(pick(order(5000000)), { raw: 15000, capped: true, paid: 2000 })
   })
   test('a cap of one rupee less pays one rupee less at that same order', () => {
-    const o = run([], { teamOn: true, teamCapPerOrder: 1999 }, [['J', [666833]]]).team.juniors[0].orders[0]
+    const o = run([], { teamOn: true, teamCapPerOrder: 1999 }, [['J', [400000 + 666833]]]).team.juniors[0].orders[0]
     assert.deepEqual(pick(o), { raw: 2000, capped: true, paid: 1999 })
   })
   function pick(o: { raw: number; capped: boolean; paid: number }) { return { raw: o.raw, capped: o.capped, paid: o.paid } }

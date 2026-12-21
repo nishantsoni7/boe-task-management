@@ -84,10 +84,10 @@ describe('worked months, by hand on the fictional figures (Year 1: old target 3 
     assert.deepEqual(r.next.lines.map(l => [l.absorbed, l.eligible, l.paid]), [[400000, 0, 0], [250000, 150000, 1200]])
     assert.equal(r.next.stepApplies, false)
     assert.equal(r.next.metAt, 2)
-    // team: Junior A 4.5 L reaches the 4 L minimum -> 1,350; Junior B 3 L does not -> 0
-    assert.deepEqual(r.team.juniors.map(j => [j.ok, j.amount]), [[true, 1350], [false, 0]])
-    assert.equal(r.pay.newIncentive, 1200 + 1350)
-    assert.equal(r.pay.incentiveDiff, 2550 - 2500)
+    // team: Junior A's 4.5 L month is half a lakh above the 4 L line -> 150; Junior B 3 L is below it -> 0
+    assert.deepEqual(r.team.juniors.map(j => [j.ok, j.amount]), [[true, 150], [false, 0]])
+    assert.equal(r.pay.newIncentive, 1200 + 150)
+    assert.equal(r.pay.incentiveDiff, 1350 - 2500)
   })
 
   test('month two: the converted order is left out, so 13 L is the month, band Y', () => {
@@ -101,14 +101,14 @@ describe('worked months, by hand on the fictional figures (Year 1: old target 3 
     // new: target 6.5 L; the 6 L order is inside; 0.5 L of the 7 L order is inside, 6.5 L earns 1.30% = 8,450 -> held to the cap 5,200
     assert.deepEqual(r.next.lines.map(l => l.paid), [0, 5200, 0])
     assert.equal(r.next.lines[1].capped, true)
-    assert.equal(r.team.amount, 1500) // Junior A, 5 L at 0.30%
+    assert.equal(r.team.amount, 300) // Junior A, 1 L above the line at 0.30%
   })
 
-  test('month three: a junior\'s big order is held to the team cap on its own; the month minimum is on the total', () => {
+  test('month three: a junior\'s big order is held to the team cap on its own; the line is on the month', () => {
     const r = structureMonth(RULES, DOC, DOC.months[2])
     // Junior A: 10 L -> 3,000 raw, held to 2,000 (capped); 22 L -> 6,600 raw, held to 2,000; the month is 32 L, above the minimum
-    assert.deepEqual(r.team.juniors[0].orders.map(o => [o.raw, o.capped, o.paid]), [[3000, true, 2000], [6600, true, 2000]])
-    assert.equal(r.team.amount, 4000)
+    assert.deepEqual(r.team.juniors[0].orders.map(o => [o.raw, o.capped, o.paid]), [[1800, false, 1800], [6600, true, 2000]])
+    assert.equal(r.team.amount, 3800)
     // the senior: 28 L is band Z (21 L and above), above the level, so 1.30% on what is above the 6.5 L target
     assert.equal(r.next.bandIndex, 3)
     assert.equal(r.next.stepApplies, true)

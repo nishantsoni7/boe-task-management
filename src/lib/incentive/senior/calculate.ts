@@ -14,9 +14,9 @@
  *    total is strictly above the step-up level; the old structure pays a rate that depends on the order type;
  *  - an order CONVERTED BY MANAGEMENT earns the senior nothing and is left out entirely (target, month total, band,
  *    step-up level), in the old and the new column alike;
- *  - the team reward is a rate on each junior ORDER, paid only when that junior's orders for the month add up to a
- *    minimum; only a junior order ABOVE a set size earns it (0 = every order), and one order earns up to a top
- *    amount (0 = no top);
+ *  - the team reward is a rate on the part of each junior's MONTH above a set line: that junior's orders are stacked in
+ *    order and each order earns on the slice of it that lies above the line; one order earns up to a top amount
+ *    (0 = no top);
  *  - NO CREDITS in any form: a junior's sales never count towards the senior's target, band or step-up level.
  * Not modelled: the old scheme's quarterly bonus. No pod bonus either (the owner took it out on 21 Dec 2026); the
  * stored rule payload may carry extra keys for a later rule, and this file reads none of them.
@@ -42,7 +42,6 @@ export type SeniorSettings = {
   teamRateBp: number
   teamJuniorMin: number
   teamCapPerOrder: number // rupees; 0 means no cap
-  teamOrderMin: number // rupees; only a junior order above this earns the team reward; 0 means every order
   oldFixed: number
   newGross: number
   deduction: number
@@ -86,12 +85,12 @@ export type SchemeResult = {
   incentive: number
 }
 
-/** One junior's month: the orders added up against the minimum, then the reward on each order (capped one by one). */
+/** One junior's month: the orders stacked in order, the reward on the slice of each above the line (capped one by one). */
 export type TeamJunior = {
   name: string
   rupees: number // all the junior's orders added up
-  ok: boolean // reaches the minimum
-  orders: { rupees: number; counts: boolean; raw: number; capped: boolean; paid: number }[]
+  ok: boolean // the month goes above the line
+  orders: { rupees: number; above: number; counts: boolean; raw: number; capped: boolean; paid: number }[]
   amount: number
 }
 
@@ -111,7 +110,7 @@ export type SeniorResult = {
 export function defaultSettings(rules: SeniorRules): SeniorSettings {
   return {
     newTarget: rules.newScheme.target, flatBp: rules.newScheme.flatBp, stepBp: rules.newScheme.stepBp, stepAbove: rules.newScheme.stepAbove,
-    teamOn: rules.start?.teamOn ?? false, teamRateBp: rules.team.rateBp, teamJuniorMin: rules.team.juniorMin, teamCapPerOrder: rules.team.capPerOrder, teamOrderMin: rules.team.orderMin,
+    teamOn: rules.start?.teamOn ?? false, teamRateBp: rules.team.rateBp, teamJuniorMin: rules.team.juniorMin, teamCapPerOrder: rules.team.capPerOrder,
     oldFixed: rules.pay.oldFixed, newGross: rules.pay.newGross, deduction: rules.pay.deduction,
   }
 }
@@ -203,17 +202,19 @@ export function calculateSenior(rules: SeniorRules, input: SeniorInput): SeniorR
     return { name: j.name, orders, rupees: orders.reduce((sum, v) => sum + v, 0) }
   })
 
-  // The minimum is on the junior's month (all orders added up); the reward is on each order, held to the cap one by one.
+  // The line is on the junior's month: orders are stacked in order, each earns on the slice of it above the line, held to the cap one by one.
   const cap = money(s.teamCapPerOrder, 'The team reward cap')
-  const orderMin = money(s.teamOrderMin ?? 0, 'The team reward order size')
   const teamJuniors: TeamJunior[] = s.teamOn
     ? juniors.map(j => {
-      const ok = j.rupees >= s.teamJuniorMin
+      const ok = j.rupees > s.teamJuniorMin
+      let before = 0
       const orders = j.orders.map(v => {
-        const counts = v > orderMin
-        const raw = counts ? ofRate(v, s.teamRateBp) : 0
+        const above = Math.max(0, before + v - Math.max(before, s.teamJuniorMin))
+        before += v
+        const counts = above > 0
+        const raw = counts ? ofRate(above, s.teamRateBp) : 0
         const capped = cap > 0 && raw > cap
-        return { rupees: v, counts, raw, capped, paid: !ok ? 0 : capped ? cap : raw }
+        return { rupees: v, above, counts, raw, capped, paid: capped ? cap : raw }
       })
       return { name: j.name, rupees: j.rupees, ok, orders, amount: orders.reduce((sum, o) => sum + o.paid, 0) }
     })
