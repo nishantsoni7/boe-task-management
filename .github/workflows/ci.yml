@@ -22,7 +22,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Types, Lint and Tests run side by side (about 4-5 min instead of 8 one after another).
+# Types, Lint and three Tests shards run side by side. Measured on 21 Dec 2026 before
+# sharding: Tests 225s (179s of it the tests), Lint 206s, Types 115s, so Tests was the
+# wait. Lint and Types keep a cache from the last run on main, so a small change only
+# re-checks what it touched.
 jobs:
   check:
     name: ${{ matrix.name }}
@@ -35,10 +38,19 @@ jobs:
         include:
           - name: Types
             run: npx tsc --noEmit
+            cache: tsconfig.tsbuildinfo
           - name: Lint
-            run: npm run lint
-          - name: Tests
-            run: npm test
+            # content strategy: a fresh checkout changes every file time, so judge by content.
+            run: npm run lint -- --cache --cache-strategy content --cache-location .eslintcache
+            cache: .eslintcache
+          # The three Tests shards together run exactly what `npm test` runs: keep the file
+          # patterns in step with the "test" script in package.json.
+          - name: Tests 1/3
+            run: npm run test:file -- --test-shard=1/3 "src/**/*.test.ts" "src/**/*.test.tsx" "scripts/**/*.test.mjs"
+          - name: Tests 2/3
+            run: npm run test:file -- --test-shard=2/3 "src/**/*.test.ts" "src/**/*.test.tsx" "scripts/**/*.test.mjs"
+          - name: Tests 3/3
+            run: npm run test:file -- --test-shard=3/3 "src/**/*.test.ts" "src/**/*.test.tsx" "scripts/**/*.test.mjs"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,6 +61,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # Start from the newest saved cache (main's, for a pull request) and save a new one.
+      - if: matrix.cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ matrix.cache }}
+          key: check-${{ matrix.name }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: check-${{ matrix.name }}-${{ hashFiles('package-lock.json') }}-
       - run: ${{ matrix.run }}
 
   # The required status check on main is named "verify": keep this name. It must
