@@ -6,6 +6,7 @@ import { errorText, fetchQuotation, setStatus } from '@/lib/quotations/api'
 import { conversionProblems } from '@/lib/quotations/piWorkbook'
 import { EXTRA_EDGE_PX, makePiDraft, type ShrinkPicture } from '@/lib/quotations/toPiDraft'
 import { processDraftFor } from '@/app/api/orders/import/process-draft/route'
+import { carryChoicesToPi } from '@/lib/quotations/choicesToPi'
 
 // "Make PI draft" from a lead's quotation, ON THE SERVER (2026-12-09, owner: the bigger speed change).
 //
@@ -56,7 +57,9 @@ export async function POST(req: NextRequest) {
       ready, shrink,
       process: (submissionId, sourceWorkbookPath) => processDraftFor(user.id, { submissionId, sourceWorkbookPath }),
     })
-    return NextResponse.json({ ...made, existed: false })
+    // The client choices go onto the PI's Approvals tab (fabric selection step 3); a product that does not carry in full is only reported.
+    const choicesLeftOut = await carryChoicesToPi(s as never, q.lines, made.submissionId).catch(() => -1)
+    return NextResponse.json({ ...made, choicesLeftOut, existed: false })
   } catch (e) {
     // Fixed wording from makePiDraft and the quotation functions only; nothing about the PI's content is logged or returned.
     return say(500, errorText(e))

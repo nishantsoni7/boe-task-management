@@ -7,6 +7,7 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
+import '@/lib/testing/cssModuleStub' // the editor opens the quotation pickers (fabric selection step 3)
 
 import type { FabricFinishData, FabricFinishLine, LineValues } from '@/lib/orders/fabricFinishCost'
 import { PRODUCT_VIEWS, ProductViewBody, ProductViewTabs, type ProductViewRow } from './ProductViews'

@@ -231,6 +231,7 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
     let id = piId
     let madeHere = false
     let extrasLeftOut = 0
+    let choicesLeftOut = 0
     let linkError: string | null = null
     try {
       if (!id) {
@@ -243,7 +244,7 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
         } catch {
           throw new Error('No answer from the server. Look in Orders → PI Drafts before trying again, so you do not make it twice.')
         }
-        const r = await res.json().catch(() => ({})) as { error?: string; message?: string; submissionId?: string; linkError?: string | null; extrasLeftOut?: number; existed?: boolean }
+        const r = await res.json().catch(() => ({})) as { error?: string; message?: string; submissionId?: string; linkError?: string | null; extrasLeftOut?: number; choicesLeftOut?: number; existed?: boolean }
         // It changed under the pop-up: show what it says now instead of making anything.
         if (res.status === 409 && r.error === 'CHANGED') { await read.refetch(); return }
         // No usable answer (a timeout) may still have saved it, so the person is sent to look first.
@@ -252,6 +253,7 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
         madeHere = !r.existed
         linkError = r.linkError ?? null
         extrasLeftOut = r.extrasLeftOut ?? 0
+        choicesLeftOut = r.choicesLeftOut ?? 0
         setMade(id)
       }
       if (!moved) {
@@ -263,7 +265,7 @@ export function ConvertLead({ lead, pick, supabase, mayMakePi, mayMakeQuotation,
       }
       // A failed link must be read here: the quotation stays open and could make a second PI. Left-off pictures are said on the PI.
       if (linkError) setError(`The PI draft is made (Orders → PI Drafts). ${x.quote_no} could not be linked to it: ${linkError}`)
-      else leave(madeHere ? draftMadeHref(id, x.quote_no, extrasLeftOut) : draftDetailHref(id))
+      else leave(madeHere ? draftMadeHref(id, x.quote_no, extrasLeftOut, choicesLeftOut) : draftDetailHref(id))
     } catch (e) {
       const text = e instanceof SalesRequestError ? e.message : errorText(e)
       setError(id ? `The PI draft is made (Orders → PI Drafts), but the lead was not moved to Converted: ${text}` : text)

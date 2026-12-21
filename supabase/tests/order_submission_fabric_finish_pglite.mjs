@@ -23,6 +23,7 @@ const require = createRequire(resolve(PGLITE_DIR) + '/')
 const { PGlite } = require('@electric-sql/pglite')
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const migration = readFileSync(`${REPO}/supabase/migrations/20270431000000_order_submission_fabric_finish_lines.sql`, 'utf8')
+const sourcesMigration = readFileSync(`${REPO}/supabase/migrations/20271043000000_order_submission_fabric_finish_sources.sql`, 'utf8')
 
 const U = {
   admin:    '00000000-0000-0000-0000-0000000000a1',
@@ -100,6 +101,8 @@ insert into public.test_grants values ('${U.ops}', 'view_all');
 
 await db.exec(migration)
 ok('the migration applies, self-checks included')
+await db.exec(sourcesMigration)
+ok('20271043000000 (where each choice comes from) applies, self-checks included')
 
 const as = async (uid) => { await db.query(`select set_config('test.uid', $1, false)`, [uid ?? '']) }
 const rpc = async (sql, params = []) => (await db.query(sql, params)).rows[0]
@@ -214,6 +217,29 @@ const expectError = async (fn, pattern, name) => {
   assert.equal(b1.typed.finish[0].image_path, `submissions/${PI_ORDER}/fabric-finish/B001/${SHA}.jpg`)
   assert.equal(Number(b1.sheet.fabric_price_per_metre), 650, 'the sheet’s value is still there underneath')
   ok('typed values are kept beside the sheet’s, with who typed them and a picture under its own key')
+
+  // Where a choice comes from (20271043000000): kept beside the value; a ref only with the source stock.
+  r = (await rpc(`select public.order_submission_fabric_finish_save_typed($1, $2, $3::jsonb) as r`, [PI_ORDER, 'B001', JSON.stringify({
+    fabric_price_per_metre: 700, packing_type: 'Carton',
+    finish: [
+      { heading: 'Fabric Approval', value: 'Tony 115', image_path: `submissions/${PI_ORDER}/fabric-finish/B001/${SHA}.jpg`, image_sha256: SHA },
+      { heading: 'Seat Fabric', value: 'SULA / 114', source: 'stock', code: '114', ref: 'R:SULA / 114' },
+      { heading: 'Back', value: 'Vienna', source: 'code', code: 'VN-204', supplier: "D'Decor" },
+    ],
+  })])).r
+  assert.equal(r.ok, true)
+  r = (await rpc(`select public.order_submission_fabric_finish_read($1) as r`, [PI_ORDER])).r
+  const kept = r.lines.find(l => l.item_sequence === 'B001').typed.finish
+  assert.deepEqual(kept[1], { heading: 'Seat Fabric', value: 'SULA / 114', source: 'stock', code: '114', ref: 'R:SULA / 114' })
+  assert.deepEqual(kept[2], { heading: 'Back', value: 'Vienna', source: 'code', code: 'VN-204', supplier: "D'Decor" })
+  assert.equal(kept[0].source, undefined, 'a choice without a source reads as before')
+  ok('a choice keeps its source, code, catalogue and stock reference')
+  await expectError(() => rpc(`select public.order_submission_fabric_finish_save_typed($1, $2, $3::jsonb)`, [PI_ORDER, 'B001', JSON.stringify({
+    finish: [{ heading: 'Back', value: 'x', source: 'catalog', ref: 'R:SULA / 114' }] })]),
+    /FABRIC_FINISH_FINISH_INVALID/, 'a stock reference without the source stock is refused')
+  await expectError(() => rpc(`select public.order_submission_fabric_finish_save_typed($1, $2, $3::jsonb)`, [PI_ORDER, 'B001', JSON.stringify({
+    finish: [{ heading: 'Back', value: 'x', source: 'warehouse' }] })]),
+    /FABRIC_FINISH_FINISH_INVALID/, 'an unknown source is refused')
 
   await expectError(() => rpc(`select public.order_submission_fabric_finish_save_typed($1, $2, $3::jsonb)`, [PI_ORDER, 'B001', JSON.stringify({
     finish: [{ heading: 'Fabric Approval', value: 'x', image_path: `submissions/${DRAFT}/fabric-finish/B001/${SHA}.jpg`, image_sha256: SHA }] })]),

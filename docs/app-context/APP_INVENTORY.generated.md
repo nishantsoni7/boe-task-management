@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 247   API routes (`route.ts`): 257
-- Migrations: 585 (first `20260530_create_positions.sql`, latest `20271042000000_quotation_choices_stock_other.sql`)
+- Migrations: 586 (first `20260530_create_positions.sql`, latest `20271043000000_order_submission_fabric_finish_sources.sql`)
 - Tables ever created: 321 (dropped at some point: 8)   SQL functions: 1257   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -146,7 +146,7 @@
 - `src/lib/modules` — 7 source, 8 test
 - `src/lib/navigation` — 7 source, 10 test
 - `src/lib/notifications` — 9 source, 26 test
-- `src/lib/orders` — 129 source, 188 test
+- `src/lib/orders` — 130 source, 188 test
 - `src/lib/payroll` — 38 source, 40 test
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 20 source, 33 test
@@ -154,7 +154,7 @@
 - `src/lib/pricing` — 37 source, 32 test
 - `src/lib/push` — 3 source, 1 test
 - `src/lib/queryPersist` — 1 source, 1 test
-- `src/lib/quotations` — 36 source, 36 test
+- `src/lib/quotations` — 37 source, 37 test
 - `src/lib/salesLeads` — 17 source, 17 test
 - `src/lib/samples` — 1 source, 1 test
 - `src/lib/scoreboard` — 6 source, 4 test
@@ -204,8 +204,8 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `NEXT_PUBLIC_BOE_PERF_DEBUG` (1 reads)
 - `NEXT_PUBLIC_META_APP_ID` (1 reads)
 - `NEXT_PUBLIC_SHOWROOM_IMAGE_HOSTS` (2 reads)
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (22 reads)
-- `NEXT_PUBLIC_SUPABASE_URL` (169 reads)
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (23 reads)
+- `NEXT_PUBLIC_SUPABASE_URL` (170 reads)
 - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (2 reads)
 - `NEXT_PUBLIC_WA_SIGNUP_CONFIG_ID` (1 reads)
 - `PI_FORMAT_WORKBOOK` (1 reads)
@@ -554,7 +554,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271012000000_announcement_attachments.sql`
 - `20271013000000_quotation_set_owner.sql`
 - `20271014000000_quotation_my_list_holder_only.sql`
 - `20271015000000_quotation_name_unique_per_lead.sql`
@@ -584,6 +583,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271040000000_sales_whatsapp_safety.sql`
 - `20271041000000_hiring_ai_reader.sql`
 - `20271042000000_quotation_choices_stock_other.sql`
+- `20271043000000_order_submission_fabric_finish_sources.sql`
 
 ## All SQL function names
 

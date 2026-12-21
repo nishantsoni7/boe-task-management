@@ -12,19 +12,13 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { adminClient } from '@/lib/supabase/admin'
-import { isUuid, sha256Hex, MAX_IMAGE_OBJECT_BYTES } from '@/lib/orders/submissionPayload'
-import { sniffImageFormat } from '@/lib/xlsxMediaOptimizer'
+import { isUuid, MAX_IMAGE_OBJECT_BYTES } from '@/lib/orders/submissionPayload'
+import { LINE_KEY, storeFabricFinishPicture } from '@/lib/orders/fabricFinishPicture'
 
 export const runtime = 'nodejs'
 
 const fail = (status: number, code: string, message: string) =>
   NextResponse.json({ error: code, message }, { status })
-
-const EXT = { png: 'png', jpeg: 'jpg', webp: 'webp' } as const
-const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' } as const
-/** The line's identity as the key allows it: an item number or a row id. */
-const LINE_KEY = /^[A-Za-z0-9._-]{1,60}$/
 
 export async function POST(req: NextRequest) {
   const authClient = await createClient()
@@ -43,27 +37,7 @@ export async function POST(req: NextRequest) {
     return fail(400, 'PHOTO_SIZE', 'A picture must be between 1 byte and 10 MB.')
   }
 
-  // Who may: the person who may type on this PI's sheet now, as the database decides.
-  const may = await authClient.rpc('can_edit_order_submission_fabric_finish', { p_submission_id: submissionId })
-  if (may.error || may.data !== true) {
-    return fail(403, 'FORBIDDEN', 'You cannot change the fabric and finish details of this PI.')
-  }
-
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  const format = sniffImageFormat(bytes)
-  if (format !== 'png' && format !== 'jpeg' && format !== 'webp') {
-    return fail(400, 'PHOTO_TYPE', 'A picture must be a PNG, JPEG or WebP image.')
-  }
-  const sha256 = sha256Hex(bytes)
-  const storagePath = `submissions/${submissionId}/fabric-finish/${itemSequence}/${sha256}.${EXT[format]}`
-
-  const admin = adminClient()
-  if (!admin.ok) return fail(500, 'SERVER_NOT_CONFIGURED', 'Picture upload is not configured on this deployment.')
-  // Content-addressed: the same bytes for the same line are the same key, so a
-  // retried upload is not a second picture.
-  const { error } = await admin.client.storage.from('order-files')
-    .upload(storagePath, bytes, { contentType: MIME[format], upsert: true })
-  if (error) return fail(500, 'PHOTO_NOT_STORED', 'The picture could not be stored. Please try again.')
-
-  return NextResponse.json({ ok: true, storage_path: storagePath, sha256, mime_type: MIME[format] })
+  const stored = await storeFabricFinishPicture(authClient as never, submissionId, itemSequence, new Uint8Array(await file.arrayBuffer()))
+  if (!stored.ok) return fail(stored.status, stored.code, stored.message)
+  return NextResponse.json({ ok: true, storage_path: stored.storagePath, sha256: stored.sha256, mime_type: stored.mimeType })
 }

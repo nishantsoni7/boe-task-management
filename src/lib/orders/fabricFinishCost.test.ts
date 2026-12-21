@@ -16,6 +16,7 @@ import {
   effective,
   effectiveFinish,
   finishFamilies,
+  finishFamily,
   finishHeadings,
   lineApproval,
   lineFigures,
@@ -252,13 +253,47 @@ describe('typed input', () => {
     if (p.ok) {
       assert.deepEqual(p.values, {
         fabric_metres_per_piece: 0.5, fabric_price_per_metre: null, packing_cost_per_piece: 450, packing_type: 'BCF',
-        finish: [{ heading: 'Fabric Approval', value: 'Tony 115', image_path: null, image_sha256: null }],
+        finish: [{ heading: 'Fabric Approval', value: 'Tony 115', image_path: null, image_sha256: null, source: null, code: null, supplier: null, ref: null }],
       })
     }
     const bad = typedPayload({ fabricMetresPerPiece: 'x', fabricPricePerMetre: '', packingCostPerPiece: '', packingType: '', finish: [] })
     assert.equal(bad.ok, false)
     const paise = typedPayload({ fabricMetresPerPiece: '', fabricPricePerMetre: '1.005', packingCostPerPiece: '', packingType: '', finish: [] })
     assert.equal(paise.ok, false)
+  })
+
+  test('where a choice comes from travels both ways; a catalogue only with custom catalogue, a stock reference only with our stock', () => {
+    const p = typedPayload({
+      fabricMetresPerPiece: '', fabricPricePerMetre: '', packingCostPerPiece: '', packingType: '',
+      finish: [
+        { heading: 'Seat', value: 'SULA / 114', imagePath: null, source: 'stock', code: ' 114 ', ref: 'R:SULA / 114', supplier: 'kept off' },
+        { heading: 'Back', value: 'Vienna', imagePath: null, source: 'code', code: 'VN-204', supplier: ' D’Decor ', ref: 'R:dropped' },
+      ],
+    })
+    assert.ok(p.ok)
+    if (p.ok) {
+      assert.deepEqual(p.values.finish, [
+        { heading: 'Seat', value: 'SULA / 114', image_path: null, image_sha256: null, source: 'stock', code: '114', supplier: null, ref: 'R:SULA / 114' },
+        { heading: 'Back', value: 'Vienna', image_path: null, image_sha256: null, source: 'code', code: 'VN-204', supplier: 'D’Decor', ref: null },
+      ])
+    }
+    const read = parseFabricFinishData({
+      found: true, can_edit: true, submission: { id: 'pi-1' }, items: [{ item_sequence: 'B001', quantity: '1', sort_order: 0 }],
+      lines: [{ item_sequence: 'B001', sheet: null, typed: { finish: [
+        { heading: 'Seat', value: 'SULA / 114', source: 'stock', code: '114', ref: 'R:SULA / 114' },
+        { heading: 'Back', value: 'x', source: 'warehouse', ref: 'R:not stock' },
+      ] } }],
+    })
+    const [seat, back] = read?.lines[0].typed?.finish ?? []
+    assert.deepEqual([seat.source, seat.code, seat.ref], ['stock', '114', 'R:SULA / 114'])
+    assert.deepEqual([back.source, back.ref], [null, null], 'an unknown source reads as none, and a reference without our stock is dropped')
+  })
+
+  test('a fabric area named alone counts as fabric; finishes keep their own kind', () => {
+    for (const h of ['Seat', 'Back', 'Arms', 'Piping', 'Cushion', 'Seat Fabric']) assert.equal(finishFamily(h), 'fabric', h)
+    assert.equal(finishFamily('Back wood finish'), 'wood')
+    assert.equal(finishFamily('Rope weave'), 'marble')
+    assert.equal(finishFamily('Finish'), 'other')
   })
 })
 

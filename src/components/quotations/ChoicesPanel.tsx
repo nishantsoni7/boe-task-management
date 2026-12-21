@@ -29,7 +29,7 @@ import s from './quotations.module.css'
 const MORE_NAMES = ['Seat', 'Back', 'Arms', 'Piping', 'Cushion', 'Leather', 'Cane', 'Glass', 'Metal', 'Marble', 'Wood']
 // In the owner's order (20 Dec 2026). 'catalog' reads BOE Standard here (14 Dec 2026): the Fabric Library in Inventory; 'code' is a custom
 // catalogue we order and the client pays for. The client's documents have their own words (choicesDoc.ts).
-const SOURCE_TEXT: Record<LineChoice['source'], string> = {
+export const SOURCE_TEXT: Record<LineChoice['source'], string> = {
   stock: 'Our stock', catalog: 'BOE Standard', client: 'Client supplies it', code: 'Custom catalogue, client pays', other: 'Other',
 }
 
@@ -166,7 +166,7 @@ function ChoiceCard({ k, v, url, editable, onEdit }: { k: ChoiceKey; v: LineChoi
  * The metres in stock now for a choice taken from our stock (staff only: the client's copy never has it). Its own component, so the stock is
  * read only when a product has such a choice; the cache is the Fabric Stock page's.
  */
-function StockMetres({ stockRef }: { stockRef: string }) {
+export function StockMetres({ stockRef }: { stockRef: string }) {
   const supabase = useMemo(() => createClient(), [])
   const q = useQuery({ queryKey: stockKey, queryFn: () => fetchStock(supabase), staleTime: 60_000 })
   const byRef = useMemo(() => metresByRef(groupStock(q.data ?? [])), [q.data])
