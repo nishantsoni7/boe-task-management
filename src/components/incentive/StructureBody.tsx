@@ -240,6 +240,9 @@ function Typical({ m }: { m: PageModel }) {
   )
 }
 
+// A page with no today column: with fixed pay its month figures are in hand, otherwise incentive alone.
+const oneLabel = (m: PageModel) => m.showPay ? { next: 'In hand', withTeam: 'In hand with team' } : { next: 'Your incentive', withTeam: 'With team reward' }
+
 function Earn({ m, no, root }: { m: PageModel; no: number; root: React.RefObject<HTMLDivElement | null> }) {
   const setAll = (open: boolean) => root.current?.querySelectorAll<HTMLDetailsElement>('details[data-month]').forEach(d => { d.open = open })
   const conv = m.months.some(x => x.orders.some(o => o.converted))
@@ -266,11 +269,11 @@ function Earn({ m, no, root }: { m: PageModel; no: number; root: React.RefObject
       <div className={p.panel}>
         <div className={`${p.mhead} ${one ? p.mheadOne : ''}`} aria-hidden="true">
           <span>Month</span><span>Your orders</span><span>Your juniors</span>
-          {!one && <span>Today</span>}<span>{one ? 'Your incentive' : 'New'}</span><span>{one ? 'With team reward' : 'New with team'}</span>{!one && <span>You gain</span>}
+          {!one && <span>Today</span>}<span>{one ? oneLabel(m).next : 'New'}</span><span>{one ? oneLabel(m).withTeam : 'New with team'}</span>{!one && <span>You gain</span>}
         </div>
         {m.months.map(x => <MonthRow key={x.index} m={m} x={x} />)}
       </div>
-      {m.showPay && <p className={p.lede} style={{ marginTop: 14 }}><small>Today&apos;s figures assume no deduction, so the real gain is slightly higher. These are illustrations on net order value; actual incentive follows real orders, their dispatch and any deductions.</small></p>}
+      {m.showPay && m.compare && <p className={p.lede} style={{ marginTop: 14 }}><small>Today&apos;s figures assume no deduction, so the real gain is slightly higher. These are illustrations on net order value; actual incentive follows real orders, their dispatch and any deductions.</small></p>}
       {m.levers.length > 0 && (
         <>
           <div className={p.sh} style={{ marginTop: 34 }}><h2 style={{ fontSize: 20 }}>{m.levers.length === 3 ? 'Three ways' : 'Ways'} to earn more</h2></div>
@@ -312,8 +315,8 @@ function MonthRow({ m, x }: { m: PageModel; x: PageMonth }) {
           {x.juniors.length === 0 ? '–' : x.juniors.map((j, i) => <span key={i} className={`${p.oc} ${p.ocJr}`}>{lakh(j)}</span>)}
         </span>
         {!one && <span className={p.cNum} data-l="Today">{inr(x.today)}</span>}
-        <span className={p.cNum} data-l={one ? 'Your incentive' : 'New'}>{inr(x.next)}</span>
-        <span className={`${p.cNum} ${p.cStrong}`} data-l={one ? 'With team reward' : 'New with your team'}>{inr(x.withTeam)}</span>
+        <span className={p.cNum} data-l={one ? oneLabel(m).next : 'New'}>{inr(x.next)}</span>
+        <span className={`${p.cNum} ${p.cStrong}`} data-l={one ? oneLabel(m).withTeam : 'New with your team'}>{inr(x.withTeam)}</span>
         {!one && <span className={p.cGain} data-l="You gain"><em className={x.gain < 0 ? p.loss : undefined}>{x.gain >= 0 ? '+' : '−'}{inr(Math.abs(x.gain))}</em></span>}
       </summary>
       <div className={p.mdetail}>
@@ -331,7 +334,7 @@ function MonthRow({ m, x }: { m: PageModel; x: PageMonth }) {
             </section>
           )}
           <section className={`${p.scheme} ${p.schemeNew}`}>
-            <h4>{one ? 'Your incentive' : 'New structure'} <small>target {shortMoney(s.newTarget)}, {pct(s.flatBp)} on every order</small></h4>
+            <h4>{one ? (m.showPay ? 'Your pay' : 'Your incentive') : 'New structure'} <small>target {shortMoney(s.newTarget)}, {pct(s.flatBp)} on every order</small></h4>
             <OrderTable lines={x.r.next.lines} m={m} incentive={x.r.next.incentive} fixed={m.showPay ? fixedNew : null}
               fixedLabel={m.tokens.deduction !== inr(0) ? `Fixed salary in hand (${m.tokens.newFixed} less the standard ${m.tokens.deduction})` : 'Fixed salary in hand'} grand="new" />
           </section>
@@ -353,7 +356,7 @@ function MonthRow({ m, x }: { m: PageModel; x: PageMonth }) {
             </tbody>
             <tfoot><tr className={p.sum}><td colSpan={3}>Team reward</td><td className={p.inc}><b>{inr(x.r.team.amount)}</b></td></tr></tfoot>
           </table>
-          <p className={p.final}>New with your team: <b>{inr(x.next)}</b> + team reward <b>{inr(x.r.team.amount)}</b> = <b>{inr(x.withTeam)}</b>{m.showPay ? ' in hand' : ''}.</p>
+          <p className={p.final}>{one ? 'With your team' : 'New with your team'}: <b>{inr(x.next)}</b> + team reward <b>{inr(x.r.team.amount)}</b> = <b>{inr(x.withTeam)}</b>{m.showPay ? ' in hand' : ''}.</p>
         </section>
         {!one && (
           <div className={p.gainbar}>
