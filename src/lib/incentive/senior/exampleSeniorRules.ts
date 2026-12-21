@@ -21,17 +21,27 @@ export const EXAMPLE_SENIOR_RULES = {
   ],
   newScheme: { target: 550000, flatBp: 80, stepBp: 130, stepAbove: 1100000 },
   team: { rateBp: 30, juniorMin: 400000, capPerOrder: 2000 },
-  pod: { seniorMin: 900000, juniorMin: 350000, seniorBonus: 1700, juniorBonus: 900, maxJuniors: 2 },
   pay: { oldFixed: 21000, newGross: 26000, deduction: 1500 },
   start: {
     yearId: 1,
     orders: [{ typeId: 'alpha_new', lakh: 4 }, { typeId: 'alpha_repeat', lakh: 5 }, { typeId: 'beta', lakh: 6 }],
     juniors: [{ name: 'Junior 1', orders: [4.5] }, { name: 'Junior 2', orders: [3.99999] }],
     teamOn: true,
-    podOn: true,
   },
   samples: [
     { label: 'A small month', orders: [{ typeId: 'beta', lakh: 2 }] },
     { label: 'A mixed month', orders: [{ typeId: 'alpha_new', lakh: 4 }, { typeId: 'alpha_repeat', lakh: 5 }, { typeId: 'beta', lakh: 6 }] },
+  ],
+}
+
+/** A FICTIONAL structure page for the same fictional rule set: one person's year, the settings that differ, and worked months. */
+export const EXAMPLE_STRUCTURE = {
+  yearId: 1,
+  overrides: { newTarget: 650000 },
+  compareToday: true,
+  months: [
+    { label: 'Month one', orders: [{ typeId: 'beta', lakh: 4 }, { typeId: 'alpha_repeat', lakh: 4 }], juniors: [{ name: 'Junior A', orders: [4.5] }, { name: 'Junior B', orders: [3] }] },
+    { label: 'Month two', orders: [{ typeId: 'alpha_new', lakh: 6 }, { typeId: 'beta', lakh: 7 }, { typeId: 'alpha_repeat', lakh: 3, converted: true }], juniors: [{ name: 'Junior A', orders: [5] }] },
+    { label: 'Month three', orders: [{ typeId: 'alpha_new', lakh: 8 }, { typeId: 'alpha_new', lakh: 20 }], juniors: [{ name: 'Junior A', orders: [10, 22] }] },
   ],
 }

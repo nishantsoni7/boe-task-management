@@ -102,15 +102,20 @@ begin
      where pa.action_key in ('owner_tools', 'view');
   end if;
 
-  -- two made-up documents (placeholders, not the owner's content)
+  -- three made-up documents (placeholders, not the owner's content)
   insert into public.incentive_owner_docs (doc_key, title, kind, body, payload, sort_order)
   values ('rehearsal-page', 'Rehearsal page', 'page', '<p>placeholder</p>', null, 1),
-         ('rehearsal-rules', 'Rehearsal rules', 'rules', null, '{"placeholder": true}'::jsonb, 2);
+         ('rehearsal-rules', 'Rehearsal rules', 'rules', null, '{"placeholder": true}'::jsonb, 2),
+         ('rehearsal-structure', 'Rehearsal structure', 'structure', null, '{"placeholder": true}'::jsonb, 3);
 
   -- the shape check refuses a mixed row and the reserved key
   begin
     insert into public.incentive_owner_docs (doc_key, title, kind, body, payload) values ('mixed', 'x', 'page', 'a', '{}'::jsonb);
     raise exception 'REHEARSAL: a page with a payload was accepted';
+  exception when check_violation then null; end;
+  begin
+    insert into public.incentive_owner_docs (doc_key, title, kind, body) values ('mixed-two', 'x', 'structure', 'a');
+    raise exception 'REHEARSAL: a structure page with text was accepted';
   exception when check_violation then null; end;
   begin
     insert into public.incentive_owner_docs (doc_key, title, kind, body) values ('calculator', 'x', 'page', 'a');
@@ -135,8 +140,8 @@ begin
   if not public.module_entry_open('incentives') then raise exception 'REHEARSAL: the owner account cannot enter the Incentives module'; end if;
 
   v_list := public.incentive_owner_docs_list();
-  if jsonb_array_length(v_list) <> 2 then raise exception 'REHEARSAL: the owner should see both documents, got %', v_list; end if;
-  if v_list -> 0 ->> 'doc_key' <> 'rehearsal-page' or v_list -> 1 ->> 'doc_key' <> 'rehearsal-rules' then
+  if jsonb_array_length(v_list) <> 3 then raise exception 'REHEARSAL: the owner should see all three documents, got %', v_list; end if;
+  if v_list -> 0 ->> 'doc_key' <> 'rehearsal-page' or v_list -> 1 ->> 'doc_key' <> 'rehearsal-rules' or v_list -> 2 ->> 'doc_key' <> 'rehearsal-structure' then
     raise exception 'REHEARSAL: the list is not in sort order: %', v_list;
   end if;
   if v_list::text like '%placeholder%' then raise exception 'REHEARSAL: the list must not carry any content'; end if;
@@ -148,6 +153,10 @@ begin
   v_doc := public.incentive_owner_doc_read('rehearsal-rules');
   if (v_doc -> 'payload' ->> 'placeholder') <> 'true' or v_doc ->> 'kind' <> 'rules' or (v_doc -> 'body') <> 'null'::jsonb then
     raise exception 'REHEARSAL: the rule set did not come back as stored: %', v_doc;
+  end if;
+  v_doc := public.incentive_owner_doc_read('rehearsal-structure');
+  if (v_doc -> 'payload' ->> 'placeholder') <> 'true' or v_doc ->> 'kind' <> 'structure' or (v_doc -> 'body') <> 'null'::jsonb then
+    raise exception 'REHEARSAL: the structure page did not come back as stored: %', v_doc;
   end if;
   perform public.zz_expect('select public.incentive_owner_doc_read(''no-such-page'')', 'INCENTIVE_OWNER_DOC_NOT_FOUND');
 end $t$;

@@ -5,8 +5,9 @@
  * tool exists. Kept apart from the route files so a test can hand it a fake client.
  */
 import type { RpcClient, RpcError } from '../api'
+import { SENIOR_RULES_DOC_KEY } from './rules'
 
-export type OwnerDocKind = 'page' | 'rules'
+export type OwnerDocKind = 'page' | 'rules' | 'structure'
 export type OwnerDocListItem = { doc_key: string; title: string; kind: OwnerDocKind; updated_at: string }
 export type OwnerDoc = OwnerDocListItem & { body: string | null; payload: unknown }
 
@@ -43,4 +44,16 @@ export async function readOwnerDoc(client: RpcClient, key: string): Promise<DocA
   if (error) return { ok: false, failure: mapOwnerError(error) }
   if (!data || typeof data !== 'object') return { ok: false, failure: NOT_AVAILABLE }
   return { ok: true, doc: data as OwnerDoc }
+}
+
+/**
+ * What the hub draws: a card for EVERY page and every structure page the database lists, in the order it lists them
+ * (the door sorts them), and the calculator when its rule set is there. A new person's page is one more row in the
+ * table: nothing in the code names a person or a key, so it appears here by itself.
+ */
+export function hubCards(docs: OwnerDocListItem[]): { pages: OwnerDocListItem[]; calculator: boolean } {
+  return {
+    pages: docs.filter(d => d.kind === 'page' || d.kind === 'structure'),
+    calculator: docs.some(d => d.doc_key === SENIOR_RULES_DOC_KEY && d.kind === 'rules'),
+  }
 }

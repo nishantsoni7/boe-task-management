@@ -8,7 +8,7 @@ import type { SeniorRules } from './rules'
 
 export type SeniorForm = {
   yearId: number
-  orders: { typeId: string; lakh: string }[]
+  orders: { typeId: string; lakh: string; converted: boolean }[] // converted: converted by management
   juniors: { name: string; orders: string[] }[] // each order in lakh
   newTarget: string // lakh
   flatPct: string
@@ -18,11 +18,6 @@ export type SeniorForm = {
   teamRatePct: string
   teamMin: string // lakh
   teamCap: string // rupees; 0 means no cap
-  podOn: boolean
-  podSeniorMin: string // lakh
-  podJuniorMin: string // lakh
-  podSeniorBonus: string // rupees
-  podJuniorBonus: string // rupees
   oldFixed: string // rupees
   newGross: string // rupees
   deduction: string // rupees
@@ -42,12 +37,10 @@ export function initialForm(rules: SeniorRules): SeniorForm {
   const start = rules.start
   return {
     yearId: start?.yearId ?? rules.years[0].id,
-    orders: (start?.orders ?? []).map(o => ({ typeId: o.typeId, lakh: trim(o.lakh) })),
+    orders: (start?.orders ?? []).map(o => ({ typeId: o.typeId, lakh: trim(o.lakh), converted: false })),
     juniors: (start?.juniors ?? []).map(j => ({ name: j.name, orders: j.orders.map(trim) })),
     newTarget: lakhText(d.newTarget), flatPct: trim(d.flatBp / 100), stepPct: trim(d.stepBp / 100), stepAbove: lakhText(d.stepAbove),
     teamOn: d.teamOn, teamRatePct: trim(d.teamRateBp / 100), teamMin: lakhText(d.teamJuniorMin), teamCap: String(d.teamCapPerOrder),
-    podOn: d.podOn, podSeniorMin: lakhText(d.podSeniorMin), podJuniorMin: lakhText(d.podJuniorMin),
-    podSeniorBonus: String(d.podSeniorBonus), podJuniorBonus: String(d.podJuniorBonus),
     oldFixed: String(d.oldFixed), newGross: String(d.newGross), deduction: String(d.deduction),
   }
 }
@@ -56,14 +49,12 @@ export function formToInput(f: SeniorForm): SeniorInput {
   const rupees = (s: string) => Math.round(typed(s))
   return {
     yearId: f.yearId,
-    orders: f.orders.map(o => ({ typeId: o.typeId, rupees: lakhToRupees(typed(o.lakh)) })),
+    orders: f.orders.map(o => ({ typeId: o.typeId, rupees: lakhToRupees(typed(o.lakh)), converted: o.converted })),
     juniors: f.juniors.map(j => ({ name: j.name, orders: j.orders.map(v => lakhToRupees(typed(v))) })),
     settings: {
       newTarget: lakhToRupees(typed(f.newTarget)), flatBp: percentToBp(typed(f.flatPct)), stepBp: percentToBp(typed(f.stepPct)),
       stepAbove: lakhToRupees(typed(f.stepAbove)),
       teamOn: f.teamOn, teamRateBp: percentToBp(typed(f.teamRatePct)), teamJuniorMin: lakhToRupees(typed(f.teamMin)), teamCapPerOrder: rupees(f.teamCap),
-      podOn: f.podOn, podSeniorMin: lakhToRupees(typed(f.podSeniorMin)), podJuniorMin: lakhToRupees(typed(f.podJuniorMin)),
-      podSeniorBonus: rupees(f.podSeniorBonus), podJuniorBonus: rupees(f.podJuniorBonus),
       oldFixed: rupees(f.oldFixed), newGross: rupees(f.newGross), deduction: rupees(f.deduction),
     },
   }
@@ -72,5 +63,5 @@ export function formToInput(f: SeniorForm): SeniorInput {
 /** Replace the month's orders with one of the rule set's samples. */
 export function withSample(rules: SeniorRules, f: SeniorForm, index: number): SeniorForm {
   const s = rules.samples[index]
-  return s ? { ...f, orders: s.orders.map(o => ({ typeId: o.typeId, lakh: trim(o.lakh) })) } : f
+  return s ? { ...f, orders: s.orders.map(o => ({ typeId: o.typeId, lakh: trim(o.lakh), converted: false })) } : f
 }

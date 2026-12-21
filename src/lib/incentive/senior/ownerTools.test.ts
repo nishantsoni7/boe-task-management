@@ -14,7 +14,7 @@ import { defaultSettings } from './calculate'
 import { EXAMPLE_SENIOR_RULES } from './exampleSeniorRules'
 import { formToInput, initialForm, withSample } from './form'
 import { FRAME_SANDBOX, frameHeightFrom, frameHtml } from './frame'
-import { listOwnerDocs, mapOwnerError, NOT_AVAILABLE, OWNER_DOC_KEY_RE, readOwnerDoc } from './ownerApi'
+import { hubCards, listOwnerDocs, mapOwnerError, NOT_AVAILABLE, OWNER_DOC_KEY_RE, readOwnerDoc, type OwnerDocListItem } from './ownerApi'
 import { parseSeniorRules } from './rules'
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8').replace(/\r/g, '')
@@ -63,6 +63,11 @@ describe('the database: structure only, closed, two locks', () => {
     const inserts = body.match(/insert into public\.employee_permission_overrides/g) ?? []
     assert.equal(inserts.length, 1)
     assert.match(body, /where u\.employee_code = 'TEST-001'\s*\non conflict[\s\S]*?do update[\s\S]*?allowed\s+= true[\s\S]*?revoked_at = null/)
+  })
+  test('a page is text, a rule set or a structure page is json; a new person\'s page is a row, not a migration', () => {
+    assert.match(body, /kind\s+text\s+not null check \(kind in \('page', 'rules', 'structure'\)\)/)
+    assert.match(body, /\(kind = 'page' and body is not null and payload is null\)\s+or \(kind in \('rules', 'structure'\) and payload is not null and body is null\)/)
+    assert.ok(!/function public\.incentive_owner_docs?_\w*(structure|person)/i.test(body), 'one pair of doors serves every kind')
   })
   test('it carries a self-check and a rollback note', () => {
     assert.match(sql, /do \$check\$/)
@@ -136,6 +141,10 @@ describe('the screens and the menu', () => {
   const layout = read('src/components/layout/IncentivesLayout.tsx')
 
   test('while View As is on the screens do not even ask, and show the plain "not available"', () => {
+    assert.equal((screens.match(/enabled: !!profile && !previewing/g) ?? []).length, 2, 'the hub and the page screen both hold back')
+    const structure = read('src/components/incentive/OwnerStructureScreen.tsx')
+    assert.match(screens, /!previewing && doc && doc\.kind === 'structure' && <StructureView/, 'a structure page is drawn only when View As is off')
+    assert.ok(!/useQuery\(\{ queryKey: ownerKeys\.docs/.test(structure), 'the structure view never lists the other pages')
     for (const [name, src] of [['hub', screens], ['calculator', calc]] as const) {
       assert.match(src, /useOwnerTools\(\)/, `${name}: asks the hook`)
       assert.match(src, /enabled: !!profile && !previewing/, `${name}: no fetch while previewing`)
@@ -158,7 +167,7 @@ describe('the screens and the menu', () => {
   test('the private queries are never saved to the device\'s copy of the cache', () => {
     const client = read('src/components/incentive/ownerClient.ts')
     assert.match(client, /\['incentive', 'owner', 'docs'\]/)
-    for (const key of [['incentive', 'owner', 'docs'], ['incentive', 'owner', 'doc', 'senior-calculator']]) {
+    for (const key of [['incentive', 'owner', 'docs'], ['incentive', 'owner', 'doc', 'senior-calculator'], ['incentive', 'owner', 'doc', 'any-person-page']]) {
       assert.equal(isPersistableKey([...key, 'user-1'], 'user-1'), false, JSON.stringify(key))
       assert.equal(isPersistableKey(key, 'user-1'), false, JSON.stringify(key))
     }
@@ -168,6 +177,26 @@ describe('the screens and the menu', () => {
       assert.ok(read(`src/app/my-incentive/${f}`).length > 0, f)
     }
     assert.match(read('src/app/my-incentive/owner/[docKey]/layout.tsx'), /export function generateStaticParams\(\) \{\s*return \[\]\s*\}/)
+  })
+})
+
+describe('the hub lists every page the database holds', () => {
+  const row = (doc_key: string, kind: OwnerDocListItem['kind'], title = doc_key): OwnerDocListItem => ({ doc_key, title, kind, updated_at: '2026-12-21T00:00:00Z' })
+
+  test('a structure page per person, a stored page, and the calculator\'s rules: pages in the order given, the rules draw the calculator card', () => {
+    const h = hubCards([row('one-a', 'structure'), row('one-b', 'structure'), row('a-page', 'page'), row('senior-calculator', 'rules')])
+    assert.deepEqual(h.pages.map(p => p.doc_key), ['one-a', 'one-b', 'a-page'])
+    assert.equal(h.calculator, true)
+  })
+  test('one more row is one more card, with no change to the code', () => {
+    const before = hubCards([row('one-a', 'structure')])
+    const after = hubCards([row('one-a', 'structure'), row('another', 'structure')])
+    assert.equal(after.pages.length, before.pages.length + 1)
+  })
+  test('the rule set is never a page, a rule set under another key is not the calculator, and an empty store is an empty hub', () => {
+    assert.deepEqual(hubCards([row('senior-calculator', 'rules'), row('other-rules', 'rules')]).pages, [])
+    assert.equal(hubCards([row('other-rules', 'rules')]).calculator, false)
+    assert.deepEqual(hubCards([]), { pages: [], calculator: false })
   })
 })
 
@@ -211,6 +240,8 @@ describe('the calculator form', () => {
 describe('nothing private reaches the repository', () => {
   const files = [
     MIGRATION, 'src/components/incentive/OwnerScreens.tsx', 'src/components/incentive/SeniorCalculatorScreen.tsx',
+    'src/components/incentive/OwnerStructureScreen.tsx', 'src/components/incentive/SeniorSchemeView.tsx', 'src/components/incentive/NotAvailable.tsx',
+    'src/lib/incentive/senior/structure.ts',
     'src/components/incentive/ownerClient.ts', 'src/hooks/useOwnerTools.ts', 'src/lib/incentive/senior/exampleSeniorRules.ts',
     'src/lib/incentive/senior/ownerApi.ts', 'src/lib/incentive/senior/rules.ts', 'src/lib/incentive/senior/frame.ts',
   ]

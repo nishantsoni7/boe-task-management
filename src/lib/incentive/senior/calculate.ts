@@ -7,14 +7,18 @@
  * Units: whole rupees, rates in basis points. Rounding is half-up to the whole rupee, once per order, never on a sum.
  * A rate that needs more than two decimals of a percent is not a rate this tool takes.
  *
- * Rules as the owner decided them (21 Dec 2026, held in the rule data, not here): orders fill the target
- * oldest-first and only the part above it earns; each order is held to a cap that depends on the year and on the
- * month's band; the new structure pays one flat rate on every order and a higher rate on EVERY earning order when
- * the month's total is strictly above the step-up level; the team reward is a rate on each junior ORDER, paid only when
- * that junior's orders for the month add up to a minimum, and the most one order can pay is capped (cap 0 = no cap); the
- * pod bonus (only when the rule set has one) needs the senior AND every junior (one or two) each to reach their own
- * minimum. Not modelled, undecided: credit for an order the owner converted and the senior then manages. The old
- * scheme's quarterly pod bonus is not modelled either.
+ * Rules as the owner decided them (21 Dec 2026, held in the rule data, not here):
+ *  - orders fill the target oldest-first and only the part above it earns;
+ *  - each order is held to a cap that depends on the year and on the month's band;
+ *  - the new structure pays one flat rate on every order, and a higher rate on EVERY earning order when the month's
+ *    total is strictly above the step-up level; the old structure pays a rate that depends on the order type;
+ *  - an order CONVERTED BY MANAGEMENT earns the senior nothing and is left out entirely (target, month total, band,
+ *    step-up level), in the old and the new column alike;
+ *  - the team reward is a rate on each junior ORDER, paid only when that junior's orders for the month add up to a
+ *    minimum, and the most one junior order can pay is capped (cap 0 = no cap);
+ *  - NO CREDITS in any form: a junior's sales never count towards the senior's target, band or step-up level.
+ * Not modelled: the old scheme's quarterly bonus. No pod bonus either (the owner took it out on 21 Dec 2026); the
+ * stored rule payload may carry extra keys for a later rule, and this file reads none of them.
  */
 import type { SeniorRules } from './rules'
 
@@ -37,11 +41,6 @@ export type SeniorSettings = {
   teamRateBp: number
   teamJuniorMin: number
   teamCapPerOrder: number // rupees; 0 means no cap
-  podOn: boolean
-  podSeniorMin: number
-  podJuniorMin: number
-  podSeniorBonus: number
-  podJuniorBonus: number
   oldFixed: number
   newGross: number
   deduction: number
@@ -49,17 +48,18 @@ export type SeniorSettings = {
 
 export type SeniorInput = {
   yearId: number
-  /** In the order their first advance payment came. */
-  orders: { typeId: string; rupees: number }[]
+  /** In the order their first advance payment came. `converted`: converted by management, so it earns nothing and counts for nothing. */
+  orders: { typeId: string; rupees: number; converted?: boolean }[]
   /** Each junior's dispatched orders this month, in rupees. */
   juniors: { name: string; orders: number[] }[]
   settings: SeniorSettings
 }
 
 export type LineResult = {
-  index: number // 1-based, as the owner counts them
+  index: number // 1-based position in the month's list, as the owner counts them
   typeId: string
   value: number
+  converted: boolean // converted by management: left out, earns nothing
   absorbed: number // goes into filling the target, earns nothing
   eligible: number // earns
   rateBp: number
@@ -72,7 +72,8 @@ export type LineResult = {
 
 export type SchemeResult = {
   lines: LineResult[]
-  total: number
+  total: number // orders converted by management are not in it
+  convertedTotal: number // what was left out
   bandIndex: number
   cap: number
   target: number
@@ -81,20 +82,6 @@ export type SchemeResult = {
   shortfall: number
   stepApplies: boolean
   incentive: number
-}
-
-export type PodResult = {
-  on: boolean
-  juniorCount: number
-  valid: boolean // one or two juniors
-  ownSales: number
-  podSales: number
-  target: number // the senior's minimum plus each junior's minimum
-  seniorOk: boolean
-  people: { name: string; rupees: number; ok: boolean }[]
-  reached: boolean
-  seniorAmount: number // added to the senior's pay
-  juniorAmount: number // each junior's, paid to the junior: shown, never added to the senior's pay
 }
 
 /** One junior's month: the orders added up against the minimum, then the reward on each order (capped one by one). */
@@ -110,7 +97,6 @@ export type SeniorResult = {
   old: SchemeResult
   next: SchemeResult
   team: { on: boolean; juniors: TeamJunior[]; amount: number }
-  pod: PodResult
   pay: {
     oldFixed: number; newFixed: number
     oldIncentive: number; newIncentive: number
@@ -124,8 +110,6 @@ export function defaultSettings(rules: SeniorRules): SeniorSettings {
   return {
     newTarget: rules.newScheme.target, flatBp: rules.newScheme.flatBp, stepBp: rules.newScheme.stepBp, stepAbove: rules.newScheme.stepAbove,
     teamOn: rules.start?.teamOn ?? false, teamRateBp: rules.team.rateBp, teamJuniorMin: rules.team.juniorMin, teamCapPerOrder: rules.team.capPerOrder,
-    podOn: rules.pod !== null && (rules.start?.podOn ?? false), podSeniorMin: rules.pod?.seniorMin ?? 0, podJuniorMin: rules.pod?.juniorMin ?? 0,
-    podSeniorBonus: rules.pod?.seniorBonus ?? 0, podJuniorBonus: rules.pod?.juniorBonus ?? 0,
     oldFixed: rules.pay.oldFixed, newGross: rules.pay.newGross, deduction: rules.pay.deduction,
   }
 }
@@ -158,20 +142,24 @@ function bandIndexOf(rules: SeniorRules, total: number): number {
   return at
 }
 
-type Basis = { index: number; typeId: string; value: number; oldRateBp: number }
+type Basis = { index: number; typeId: string; value: number; oldRateBp: number; converted: boolean }
 
 function runScheme(caps: number[], bandIndex: number, lines: Basis[], opts: {
   target: number
   rateFor: (l: Basis, stepApplies: boolean) => number
   stepAbove: number | null // null: no step-up in this scheme
 }): SchemeResult {
-  const total = lines.reduce((s, l) => s + l.value, 0)
+  const total = lines.reduce((s, l) => s + (l.converted ? 0 : l.value), 0)
+  const convertedTotal = lines.reduce((s, l) => s + (l.converted ? l.value : 0), 0)
   const cap = caps[bandIndex]
   const stepApplies = opts.stepAbove !== null && total > opts.stepAbove // strictly above
   let pos = 0
   let metAt: number | null = opts.target <= 0 ? 0 : null
   let incentive = 0
   const out = lines.map((l): LineResult => {
+    if (l.converted) {
+      return { index: l.index, typeId: l.typeId, value: l.value, converted: true, absorbed: 0, eligible: 0, rateBp: 0, oldRateBp: l.oldRateBp, due: 0, cap, paid: 0, capped: false }
+    }
     const lo = pos
     const hi = pos + l.value
     pos = hi
@@ -182,9 +170,9 @@ function runScheme(caps: number[], bandIndex: number, lines: Basis[], opts: {
     const due = ofRate(eligible, rateBp)
     const paid = Math.min(due, cap)
     incentive += paid
-    return { index: l.index, typeId: l.typeId, value: l.value, absorbed, eligible, rateBp, oldRateBp: l.oldRateBp, due, cap, paid, capped: due > cap }
+    return { index: l.index, typeId: l.typeId, value: l.value, converted: false, absorbed, eligible, rateBp, oldRateBp: l.oldRateBp, due, cap, paid, capped: due > cap }
   })
-  return { lines: out, total, bandIndex, cap, target: opts.target, metAt, shortfall: Math.max(0, opts.target - total), stepApplies, incentive }
+  return { lines: out, total, convertedTotal, bandIndex, cap, target: opts.target, metAt, shortfall: Math.max(0, opts.target - total), stepApplies, incentive }
 }
 
 export function calculateSenior(rules: SeniorRules, input: SeniorInput): SeniorResult {
@@ -196,9 +184,9 @@ export function calculateSenior(rules: SeniorRules, input: SeniorInput): SeniorR
   const lines: Basis[] = input.orders.map((o, i) => {
     const t = types.get(o.typeId)
     if (!t) throw new SeniorInputError(`Order ${i + 1} has a type the rules do not have.`)
-    return { index: i + 1, typeId: o.typeId, value: money(o.rupees, `Order ${i + 1}`), oldRateBp: t.oldRateBp }
+    return { index: i + 1, typeId: o.typeId, value: money(o.rupees, `Order ${i + 1}`), oldRateBp: t.oldRateBp, converted: o.converted === true }
   })
-  const total = lines.reduce((sum, l) => sum + l.value, 0)
+  const total = lines.reduce((sum, l) => sum + (l.converted ? 0 : l.value), 0)
   const band = bandIndexOf(rules, total)
 
   const old = runScheme(year.caps, band, lines, { target: year.oldTarget, rateFor: l => l.oldRateBp, stepAbove: null })
@@ -228,30 +216,15 @@ export function calculateSenior(rules: SeniorRules, input: SeniorInput): SeniorR
     : []
   const teamAmount = teamJuniors.reduce((sum, j) => sum + j.amount, 0)
 
-  // A rule set without a pod bonus has none, whatever the settings say.
-  const podOn = s.podOn && rules.pod !== null
-  const pod: PodResult = {
-    on: podOn, juniorCount: juniors.length, valid: false, ownSales: total, podSales: total + juniors.reduce((sum, j) => sum + j.rupees, 0),
-    target: s.podSeniorMin + juniors.length * s.podJuniorMin, seniorOk: false, people: [], reached: false, seniorAmount: 0, juniorAmount: 0,
-  }
-  if (podOn && rules.pod) {
-    pod.valid = juniors.length >= 1 && juniors.length <= rules.pod.maxJuniors
-    pod.seniorOk = total >= s.podSeniorMin
-    pod.people = juniors.map(j => ({ ...j, ok: j.rupees >= s.podJuniorMin }))
-    pod.reached = pod.valid && pod.seniorOk && pod.people.every(p => p.ok)
-    if (pod.reached) { pod.seniorAmount = s.podSeniorBonus; pod.juniorAmount = s.podJuniorBonus }
-  }
-
   const oldFixed = money(s.oldFixed, 'Old fixed pay')
   const newFixed = money(s.newGross, 'New fixed pay') - money(s.deduction, 'The deduction')
   const oldIncentive = old.incentive
-  const newIncentive = next.incentive + teamAmount + pod.seniorAmount // a junior's pod bonus is the junior's, not the senior's
+  const newIncentive = next.incentive + teamAmount
   const oldInHand = oldFixed + oldIncentive
   const newInHand = newFixed + newIncentive
   return {
     old, next,
     team: { on: s.teamOn, juniors: teamJuniors, amount: teamAmount },
-    pod,
     pay: {
       oldFixed, newFixed, oldIncentive, newIncentive, oldInHand, newInHand,
       fixedDiff: newFixed - oldFixed, incentiveDiff: newIncentive - oldIncentive, totalDiff: newInHand - oldInHand,

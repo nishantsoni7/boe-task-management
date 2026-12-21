@@ -138,7 +138,7 @@
 - `src/lib/hotelCatalog` — 10 source, 3 test
 - `src/lib/imageCredits` — 6 source, 1 test
 - `src/lib/imageEditor` — 17 source, 15 test
-- `src/lib/incentive` — 22 source, 11 test
+- `src/lib/incentive` — 23 source, 12 test
 - `src/lib/inventory` — 12 source, 7 test
 - `src/lib/meetings` — 16 source, 18 test
 - `src/lib/meta` — 11 source, 8 test

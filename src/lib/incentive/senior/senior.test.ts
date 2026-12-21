@@ -21,7 +21,7 @@ function run(orders: [string, number][], over: Partial<SeniorSettings> = {}, jun
     yearId,
     orders: orders.map(([typeId, rupees]) => ({ typeId, rupees })),
     juniors: juniors.map(([name, o]) => ({ name, orders: Array.isArray(o) ? o : [o] })),
-    settings: { ...defaultSettings(RULES), teamOn: false, podOn: false, ...over },
+    settings: { ...defaultSettings(RULES), teamOn: false, ...over },
   }
   return calculateSenior(RULES, input)
 }
@@ -61,7 +61,6 @@ describe('the rule set', () => {
     refused(p => { p.orderTypes[0].oldRateBp = 90.5 }, /whole number/)
     refused(p => { p.newScheme.flatBp = 10001 }, /whole number/)
     refused(p => { p.newScheme.target = -1 }, /whole number/)
-    refused(p => { p.pod.maxJuniors = 0 }, /at least one junior/)
     refused(p => { p.start.yearId = 9 }, /not one of the years/)
     refused(p => { p.samples[0].orders[0].typeId = 'nope' }, /do not have/)
   })
@@ -97,28 +96,22 @@ describe('one month, worked out by hand on the fictional rules', () => {
     assert.equal(next.metAt, 2)
   })
 
-  test('team reward, pod bonus and the side-by-side pay', () => {
-    const r = run(ORDERS, { teamOn: true, podOn: true }, [['J1', 450000], ['J2', 399999]])
+  test('team reward and the side-by-side pay', () => {
+    const r = run(ORDERS, { teamOn: true }, [['J1', 450000], ['J2', 399999]])
     // J1 reaches the 4 L minimum: 0.30% of 4.5 L = 1,350. J2 is a rupee short: nothing.
     assert.deepEqual(r.team.juniors.map(j => [j.ok, j.amount]), [[true, 1350], [false, 0]])
     assert.equal(r.team.amount, 1350)
-    // Senior has 15 L (needs 9 L), both juniors have at least 3.5 L: the pod bonus is reached.
-    assert.equal(r.pod.reached, true)
-    assert.equal(r.pod.seniorAmount, 1700)
-    assert.equal(r.pod.juniorAmount, 900)
-    assert.equal(r.pod.target, 1600000) // 9 L plus 3.5 L for each of two juniors
-    assert.equal(r.pod.podSales, 2349999)
-    assert.equal(r.pay.newIncentive, 9750 + 1350 + 1700) // a junior's pod bonus is NOT in the senior's pay
+    assert.equal(r.pay.newIncentive, 9750 + 1350)
     assert.equal(r.pay.oldIncentive, 7350)
     assert.equal(r.pay.oldInHand, 21000 + 7350)
     assert.equal(r.pay.newFixed, 26000 - 1500)
-    assert.equal(r.pay.newInHand, 24500 + 12800)
-    assert.deepEqual([r.pay.fixedDiff, r.pay.incentiveDiff, r.pay.totalDiff], [3500, 5450, 8950])
+    assert.equal(r.pay.newInHand, 24500 + 11100)
+    assert.deepEqual([r.pay.fixedDiff, r.pay.incentiveDiff, r.pay.totalDiff], [3500, 3750, 7250])
   })
 
   test('the old column never changes with the new offer\'s extras', () => {
     const plain = run(ORDERS)
-    const extras = run(ORDERS, { teamOn: true, podOn: true }, [['J1', 450000], ['J2', 450000]])
+    const extras = run(ORDERS, { teamOn: true }, [['J1', 450000], ['J2', 450000]])
     assert.deepEqual(extras.old, plain.old)
     assert.equal(extras.pay.oldInHand, plain.pay.oldInHand)
   })
@@ -185,52 +178,6 @@ describe('edges', () => {
   })
 })
 
-describe('the pod bonus: the senior AND every junior must each reach their own figure', () => {
-  const pod = (own: number, juniors: number[], over: Partial<SeniorSettings> = {}) =>
-    run([['beta', own]], { podOn: true, ...over }, juniors.map((j, i) => [`J${i + 1}`, j] as [string, number])).pod
-
-  test('exactly the minimums reach it, with one junior the pod target is the two added', () => {
-    const p = pod(900000, [350000])
-    assert.equal(p.reached, true)
-    assert.equal(p.target, 1250000)
-  })
-
-  test('a rupee short for the senior, or for either junior, does not', () => {
-    assert.equal(pod(899999, [350000, 350000]).reached, false)
-    assert.equal(pod(900000, [350000, 349999]).reached, false)
-    assert.equal(pod(900000, [349999, 350000]).reached, false)
-  })
-
-  test('a big pod total on its own is not enough', () => {
-    const p = pod(1200000, [100000, 5000000])
-    assert.ok(p.podSales > p.target)
-    assert.equal(p.reached, false)
-  })
-
-  test('no juniors, or more than the limit: no pod bonus, and it says so', () => {
-    for (const j of [[], [400000, 400000, 400000]]) {
-      const p = pod(2000000, j)
-      assert.equal(p.valid, false)
-      assert.equal(p.reached, false)
-      assert.equal(p.seniorAmount, 0)
-    }
-  })
-
-  test('off means nothing extra; on, only the senior\'s amount joins the senior\'s pay', () => {
-    const off = run([['beta', 2000000]], { podOn: false }, [['a', 400000]])
-    const on = run([['beta', 2000000]], { podOn: true }, [['a', 400000]])
-    assert.equal(off.pod.reached, false)
-    assert.equal(on.pay.newInHand - off.pay.newInHand, 1700)
-    assert.equal(on.pod.juniorAmount, 900)
-  })
-
-  test('it works alongside no team reward, and the team reward alongside no pod', () => {
-    assert.equal(run([['beta', 2000000]], { podOn: true, teamOn: false }, [['a', 400000]]).pay.newIncentive,
-      run([['beta', 2000000]], {}, [['a', 400000]]).pay.newIncentive + 1700)
-    assert.equal(run([['beta', 2000000]], { teamOn: true, podOn: false }, [['a', 400000]]).team.amount, 1200)
-  })
-})
-
 describe('refusals and conversions', () => {
   test('a year, a type or an amount the rules cannot take is refused, never guessed', () => {
     assert.throws(() => run([['beta', 1]], {}, [], 9), SeniorInputError)
@@ -263,25 +210,6 @@ describe('no scheme value in the code (the repository is public)', () => {
       const numbers = [...code.matchAll(/(?<![\w.])\d{3,}(?![\w.])/g)].map(m => m[0])
       for (const n of numbers) assert.ok(allowed.has(n), `${f} holds the number ${n}: rule values belong in the database`)
     }
-  })
-})
-
-describe('a structure without a pod bonus', () => {
-  const noPod = parseSeniorRules((() => { const p = clone(EXAMPLE_SENIOR_RULES) as Record<string, unknown>; delete p.pod; return p })())
-
-  test('the rule set parses with pod null, and the starting settings have the pod off', () => {
-    assert.equal(noPod.pod, null)
-    assert.equal(defaultSettings(noPod).podOn, false)
-  })
-  test('asking for a pod bonus anyway adds nothing', () => {
-    const input = (podOn: boolean): SeniorInput => ({
-      yearId: 1, orders: [{ typeId: 'beta', rupees: 2000000 }], juniors: [{ name: 'J1', orders: [900000] }],
-      settings: { ...defaultSettings(noPod), podOn, podSeniorMin: 1, podJuniorMin: 1, podSeniorBonus: 5000, podJuniorBonus: 5000 },
-    })
-    const on = calculateSenior(noPod, input(true))
-    assert.equal(on.pod.on, false)
-    assert.equal(on.pod.reached, false)
-    assert.equal(on.pay.newIncentive, calculateSenior(noPod, input(false)).pay.newIncentive)
   })
 })
 
@@ -332,9 +260,123 @@ describe('the team reward: on each junior order, a cap on any single order, the 
     assert.equal(team([['a', []]]).amount, 0)
     assert.equal(run([], { teamOn: false }, [['a', 450000]]).team.amount, 0)
   })
-  test('the pod bonus counts the junior\'s month total', () => {
-    const r = run([['beta', 900000]], { podOn: true }, [['a', [200000, 150000]]])
-    assert.equal(r.pod.reached, true) // 3.5 L in the month meets the junior figure
-    assert.equal(r.pod.people[0].rupees, 350000)
+})
+
+describe('an order converted by management earns the senior nothing and counts for nothing', () => {
+  const conv = (orders: [string, number, boolean?][], over: Partial<SeniorSettings> = {}, yearId = 1) =>
+    calculateSenior(RULES, {
+      yearId,
+      orders: orders.map(([typeId, rupees, converted]) => ({ typeId, rupees, converted: converted === true })),
+      juniors: [],
+      settings: { ...defaultSettings(RULES), teamOn: false, ...over },
+    })
+  // 4 L, then a 5 L order converted by management, then 6 L: the total is 10 L (not 15 L), so band X (cap 4,100), not band Y.
+  const MIXED: [string, number, boolean?][] = [['beta', 400000], ['alpha_new', 500000, true], ['beta', 600000]]
+
+  test('the converted order pays nothing in either column and is out of the total, the band and the target', () => {
+    const r = conv(MIXED)
+    for (const sc of [r.old, r.next]) {
+      assert.equal(sc.total, 1000000)
+      assert.equal(sc.convertedTotal, 500000)
+      assert.equal(sc.bandIndex, 1)
+      assert.equal(sc.cap, 4100)
+      const m = sc.lines[1]
+      assert.deepEqual([m.converted, m.paid, m.absorbed, m.eligible, m.due], [true, 0, 0, 0, 0])
+    }
+    // old: the target (3 L) takes the first order's first 3 L; 1 L earns 0.70% = 700; the 6 L order earns 4,200, held to 4,100
+    assert.deepEqual(r.old.lines.map(l => l.paid), [700, 0, 4100])
+    assert.equal(r.old.incentive, 4800)
+    // new: the target (5.5 L) is filled by the first order and 1.5 L of the third; 4.5 L earns 0.80% = 3,600; 10 L is not above the step-up level
+    assert.equal(r.next.stepApplies, false)
+    assert.deepEqual(r.next.lines.map(l => l.paid), [0, 0, 3600])
+    assert.equal(r.next.incentive, 3600)
+    assert.equal(r.next.metAt, 3) // the position in the owner's list, the converted order included
   })
+
+  test('it is exactly as if the order were not in the list', () => {
+    const without = conv([['beta', 400000], ['beta', 600000]])
+    const withIt = conv(MIXED)
+    assert.equal(withIt.old.incentive, without.old.incentive)
+    assert.equal(withIt.next.incentive, without.next.incentive)
+    assert.equal(withIt.old.total, without.old.total)
+    assert.equal(withIt.next.bandIndex, without.next.bandIndex)
+  })
+
+  test('it cannot lift the month into a higher band or over the step-up level', () => {
+    const counted = conv([['beta', 600000], ['alpha_new', 600000]])
+    assert.equal(counted.next.stepApplies, true) // 12 L is above the level
+    const left = conv([['beta', 600000], ['alpha_new', 600000, true]])
+    assert.equal(left.next.stepApplies, false)
+    assert.equal(left.next.lines[0].rateBp, 80)
+    assert.equal(left.next.bandIndex, 1) // 6 L, not 12 L
+  })
+
+  test('it cannot fill the target either: the next order still has to fill it', () => {
+    const r = conv([['beta', 600000, true], ['beta', 300000]])
+    assert.equal(r.old.lines[1].absorbed, 300000) // the whole 3 L target is still unfilled when this order arrives
+    assert.equal(r.old.incentive, 0)
+    assert.equal(r.old.metAt, 2)
+  })
+
+  test('every order converted: nothing counts, nothing is paid, no shortfall surprise', () => {
+    const r = conv([['beta', 900000, true]])
+    assert.deepEqual([r.old.total, r.old.incentive, r.next.incentive, r.old.bandIndex], [0, 0, 0, 0])
+    assert.equal(r.old.convertedTotal, 900000)
+  })
+
+  test('not ticked means counted, as before', () => {
+    assert.deepEqual(run([['beta', 600000]]).old, conv([['beta', 600000, false]]).old)
+  })
+})
+
+describe('no credits in any form: the juniors\' sales never reach the senior\'s own figures', () => {
+  test('a huge junior month changes the team reward and nothing about the senior\'s target, band, step-up or incentive', () => {
+    const alone = run([['beta', 800000]], { teamOn: true })
+    const withJunior = run([['beta', 800000]], { teamOn: true }, [['J', [5000000, 6000000]]])
+    for (const k of ['old', 'next'] as const) {
+      assert.equal(withJunior[k].total, alone[k].total)
+      assert.equal(withJunior[k].bandIndex, alone[k].bandIndex)
+      assert.equal(withJunior[k].incentive, alone[k].incentive)
+    }
+    assert.equal(withJunior.next.stepApplies, false)
+    assert.equal(withJunior.team.amount, 2000 + 2000) // each junior order is held to the cap
+  })
+
+  test('the result carries no pod and no credit: the owner took the pod bonus out', () => {
+    const r = run([['beta', 800000]]) as unknown as Record<string, unknown>
+    assert.equal('pod' in r, false)
+    assert.deepEqual(Object.keys(r).sort(), ['next', 'old', 'pay', 'team'])
+    assert.equal('pod' in (RULES as unknown as Record<string, unknown>), false)
+    assert.equal('podOn' in defaultSettings(RULES), false)
+  })
+
+  test('a rule set that still carries a pod section is read, and the section is left alone', () => {
+    const p = clone(EXAMPLE_SENIOR_RULES) as Record<string, unknown>
+    p.pod = { anything: 1 }
+    p.laterRule = { x: 2 }
+    const r = parseSeniorRules(p)
+    assert.equal('pod' in (r as unknown as Record<string, unknown>), false)
+    assert.equal('laterRule' in (r as unknown as Record<string, unknown>), false)
+  })
+})
+
+describe('the team reward cap binds exactly at the cap and not below it', () => {
+  // The fictional set: 0.30% of a junior order, one order can pay at most 2,000, the junior's month must reach 4 L.
+  const order = (rupees: number) => run([], { teamOn: true }, [['J', [rupees]]]).team.juniors[0].orders[0]
+
+  test('a rupee below the cap pays its own figure', () => {
+    assert.deepEqual(pick(order(666499)), { raw: 1999, capped: false, paid: 1999 })
+  })
+  test('the order whose reward equals the cap is paid in full and is not flagged', () => {
+    assert.deepEqual(pick(order(666833)), { raw: 2000, capped: false, paid: 2000 })
+  })
+  test('the first rupee of reward above the cap is held to the cap and flagged', () => {
+    assert.deepEqual(pick(order(666834)), { raw: 2001, capped: true, paid: 2000 })
+    assert.deepEqual(pick(order(5000000)), { raw: 15000, capped: true, paid: 2000 })
+  })
+  test('a cap of one rupee less pays one rupee less at that same order', () => {
+    const o = run([], { teamOn: true, teamCapPerOrder: 1999 }, [['J', [666833]]]).team.juniors[0].orders[0]
+    assert.deepEqual(pick(o), { raw: 2000, capped: true, paid: 1999 })
+  })
+  function pick(o: { raw: number; capped: boolean; paid: number }) { return { raw: o.raw, capped: o.capped, paid: o.paid } }
 })

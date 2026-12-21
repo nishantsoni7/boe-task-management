@@ -1,33 +1,28 @@
 'use client'
 
-// The owner's private corner of Incentives: a hub of private pages and the calculator, and one stored page. NOTHING
-// here is a scheme value or a person's name: titles and content come from the database, and only the owner's account
-// can read them (the doors check the incentives.owner_tools grant and the account). Anybody else, and anybody using
-// View As, sees the same plain "not available" as for a page that does not exist.
+// The owner's private corner of Incentives: a hub that lists every private page (one structure page per person, or a
+// stored page) and the calculator, and the page itself. NOTHING here is a scheme value or a person's name: titles and
+// content come from the database, and only the owner's account can read them (the doors check the
+// incentives.owner_tools grant and the account). Anybody else, and anybody using View As, sees the same plain "not
+// available" as for a page that does not exist. The hub draws one card for every row the database lists, so another
+// person's page appears by loading one more row.
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { Calculator, FileText } from 'lucide-react'
+import { Calculator, FileText, ListChecks } from 'lucide-react'
 import { IncentivesLayout } from '@/components/layout/IncentivesLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useIncentiveSession } from '@/hooks/useIncentiveSession'
 import { useOwnerTools } from '@/hooks/useOwnerTools'
 import { FRAME_SANDBOX, frameHeightFrom, frameHtml } from '@/lib/incentive/senior/frame'
-import { SENIOR_RULES_DOC_KEY } from '@/lib/incentive/senior/rules'
+import { hubCards } from '@/lib/incentive/senior/ownerApi'
 import { fetchOwnerDoc, fetchOwnerDocs, ownerKeys } from './ownerClient'
+import { NotAvailable } from './NotAvailable'
+import { StructureView } from './OwnerStructureScreen'
 import s from './incentive.module.css'
 
-export function NotAvailable() {
-  return (
-    <div className={s.panel}>
-      <div className={s.stateBox}>
-        <h2>This page is not available.</h2>
-        <p>There is nothing here for you.</p>
-      </div>
-    </div>
-  )
-}
+export { NotAvailable }
 
 export function OwnerHubScreen() {
   const { profile, loading, signOut } = useIncentiveSession()
@@ -36,8 +31,7 @@ export function OwnerHubScreen() {
   const q = useQuery({ queryKey: ownerKeys.docs, queryFn: fetchOwnerDocs, enabled: !!profile && !previewing, staleTime: 60_000, retry: false })
   if (loading) return <LoadingScreen />
   const docs = q.data ?? []
-  const pages = docs.filter(d => d.kind === 'page')
-  const hasCalculator = docs.some(d => d.doc_key === SENIOR_RULES_DOC_KEY && d.kind === 'rules')
+  const { pages, calculator: hasCalculator } = hubCards(docs)
   return (
     <IncentivesLayout profile={profile} title="Owner only" subtitle="Private to you" onSignOut={signOut}>
       <div className={s.page}>
@@ -50,8 +44,8 @@ export function OwnerHubScreen() {
               {pages.map(d => (
                 <li key={d.doc_key}>
                   <button type="button" className={s.orderCard} onClick={() => router.push(`/my-incentive/owner/${d.doc_key}`)}>
-                    <FileText size={18} aria-hidden />
-                    <span className={s.orderBody}><span className={s.orderCode}>{d.title}</span><span className={s.orderMeta}>Workings, page by page</span></span>
+                    {d.kind === 'structure' ? <ListChecks size={18} aria-hidden /> : <FileText size={18} aria-hidden />}
+                    <span className={s.orderBody}><span className={s.orderCode}>{d.title}</span><span className={s.orderMeta}>{d.kind === 'structure' ? 'Incentive structure and worked months' : 'Workings, page by page'}</span></span>
                   </button>
                 </li>
               ))}
@@ -90,13 +84,14 @@ export function OwnerPageScreen({ docKey }: { docKey: string }) {
   }, [])
 
   if (loading) return <LoadingScreen />
-  const doc = q.data && q.data.kind === 'page' && q.data.body ? q.data : null
+  const doc = q.data && (q.data.kind === 'page' ? !!q.data.body : q.data.kind === 'structure' && q.data.payload != null) ? q.data : null
   return (
     <IncentivesLayout profile={profile} title={doc?.title ?? 'Owner only'} subtitle="Private to you" onSignOut={signOut}>
       <div className={s.page}>
         {!previewing && q.isLoading && <div className={s.panel} aria-busy="true"><div className={s.stateBox}><p>Opening…</p></div></div>}
         {(previewing || q.error || (q.data && !doc)) && <NotAvailable />}
-        {!previewing && doc && (
+        {!previewing && doc && doc.kind === 'structure' && <StructureView payload={doc.payload} />}
+        {!previewing && doc && doc.kind === 'page' && (
           <div className={s.frameBox}>
             <iframe ref={frame} title={doc.title} sandbox={FRAME_SANDBOX} srcDoc={frameHtml(doc.body ?? '')} style={{ height }} />
           </div>

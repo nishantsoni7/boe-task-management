@@ -1,11 +1,12 @@
--- Incentives: owner-only tools (private workings pages and the senior-structure calculator).
+-- Incentives: owner-only tools (private pages, one structure page per person, and the senior-structure calculator).
 --
 -- WHAT THIS IS (owner request 2026-12-21)
---   Two things inside the Incentives module that ONLY the owner may ever see: a workings page and a calculator
---   for a senior's incentive structure. The repository is public and the scheme is pay information, so this
---   migration holds STRUCTURE ONLY: no rate, target, cap, band, bonus, salary, offer figure, client-type name
---   or person's name. The content (a page's HTML, the calculator's rule values) lives in the table below and is
---   loaded by a private SQL file that is never committed, exactly as the Incentives rule table is.
+--   Things inside the Incentives module that ONLY the owner may ever see: one page per person explaining that
+--   person's incentive structure, and a calculator for a senior's structure. The repository is public and the
+--   scheme is pay information, so this migration holds STRUCTURE ONLY: no rate, target, cap, band, bonus, salary,
+--   offer figure, client-type name or person's name. The content (a page's data, the calculator's rule values)
+--   lives in the table below and is loaded by a private SQL file that is never committed, exactly as the
+--   Incentives rule table is. A new person's page is one more row; no migration is needed to add one.
 --
 -- WHO
 --   incentives.owner_tools, protected, deny by default, EXPLICIT GRANT ONLY (actor_has_permission has no admin
@@ -15,7 +16,8 @@
 --   administrator, opens nothing.
 --
 -- SHAPE
---   incentive_owner_docs   one row per private document: a page (HTML text) or a rule set (jsonb). Created EMPTY.
+--   incentive_owner_docs   one row per private document: a page (HTML text), a structure page (jsonb: one person's
+--                          structure) or a rule set (jsonb). Created EMPTY.
 --                          RLS on, NO policy, no privilege for anon or authenticated. There is NO write door:
 --                          the content is loaded by the private SQL file only.
 --   incentive_assert_owner()      internal: entry + owner_tools grant + the owner's account. No client grant.
@@ -82,15 +84,15 @@ on conflict (user_id, module_id, action_id) do update
 create table public.incentive_owner_docs (
   doc_key    text        primary key check (doc_key ~ '^[a-z0-9][a-z0-9-]{0,39}$' and doc_key <> 'calculator'),
   title      text        not null check (length(btrim(title)) between 1 and 120),
-  kind       text        not null check (kind in ('page', 'rules')),
+  kind       text        not null check (kind in ('page', 'rules', 'structure')),
   body       text,
   payload    jsonb,
   sort_order integer     not null default 0,
   updated_at timestamptz not null default now(),
-  -- a page is text and nothing else; a rule set is json and nothing else
+  -- a page is text and nothing else; a rule set or a structure page is json and nothing else
   constraint incentive_owner_docs_shape check (
-    (kind = 'page'  and body is not null and payload is null)
-    or (kind = 'rules' and payload is not null and body is null))
+    (kind = 'page' and body is not null and payload is null)
+    or (kind in ('rules', 'structure') and payload is not null and body is null))
 );
 
 alter table public.incentive_owner_docs enable row level security;

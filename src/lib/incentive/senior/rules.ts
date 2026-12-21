@@ -25,11 +25,9 @@ export type SeniorRules = {
   newScheme: { target: number; flatBp: number; stepBp: number; stepAbove: number }
   /** capPerOrder: the most one junior order can pay, in rupees; 0 means no cap. */
   team: { rateBp: number; juniorMin: number; capPerOrder: number }
-  /** The pod bonus, when the structure has one; null when it does not (the screen then shows no pod section). */
-  pod: { seniorMin: number; juniorMin: number; seniorBonus: number; juniorBonus: number; maxJuniors: number } | null
   pay: { oldFixed: number; newGross: number; deduction: number }
   /** What the screen opens with (optional). */
-  start: { yearId: number; orders: SeniorSampleOrder[]; juniors: { name: string; orders: number[] }[]; teamOn: boolean; podOn: boolean } | null
+  start: { yearId: number; orders: SeniorSampleOrder[]; juniors: { name: string; orders: number[] }[]; teamOn: boolean } | null
   /** Months the owner can load with one click (optional). */
   samples: { label: string; orders: SeniorSampleOrder[] }[]
 }
@@ -63,7 +61,11 @@ function sampleOrders(v: unknown, where: string, typeIds: Set<string>): SeniorSa
   })
 }
 
-/** Parse the stored rule payload. Throws SeniorRulesError, with a sentence the owner can act on. */
+/**
+ * Parse the stored rule payload. Throws SeniorRulesError, with a sentence the owner can act on. Keys this parser does
+ * not know are left alone (the payload is jsonb), so a rule the owner brings back later can be stored before the
+ * code reads it; nothing here reads or builds one now.
+ */
 export function parseSeniorRules(payload: unknown): SeniorRules {
   const p = obj(payload, 'The rule set')
 
@@ -104,16 +106,6 @@ export function parseSeniorRules(payload: unknown): SeniorRules {
     rateBp: rate(t.rateBp, 'team reward rate'), juniorMin: whole(t.juniorMin, 'team reward minimum'),
     capPerOrder: t.capPerOrder == null ? 0 : whole(t.capPerOrder, 'team reward cap'),
   }
-  let pod: SeniorRules['pod'] = null
-  if (p.pod != null) {
-    const d = obj(p.pod, 'pod')
-    pod = {
-      seniorMin: whole(d.seniorMin, 'pod senior minimum'), juniorMin: whole(d.juniorMin, 'pod junior minimum'),
-      seniorBonus: whole(d.seniorBonus, 'pod senior bonus'), juniorBonus: whole(d.juniorBonus, 'pod junior bonus'),
-      maxJuniors: whole(d.maxJuniors, 'pod junior limit', 5),
-    }
-    if (pod.maxJuniors < 1) fail('a pod must allow at least one junior')
-  }
   const f = obj(p.pay, 'pay')
   const pay = { oldFixed: whole(f.oldFixed, 'old fixed pay'), newGross: whole(f.newGross, 'new fixed pay'), deduction: whole(f.deduction, 'deduction') }
 
@@ -134,7 +126,6 @@ export function parseSeniorRules(payload: unknown): SeniorRules {
         return { name: text(r.name, `starting junior ${i + 1} name`), orders }
       }),
       teamOn: s.teamOn === true,
-      podOn: s.podOn === true,
     }
   }
   const samples = p.samples == null ? [] : list(p.samples, 'samples', 0, 30).map((m, i) => {
@@ -142,5 +133,5 @@ export function parseSeniorRules(payload: unknown): SeniorRules {
     return { label: text(r.label, `sample ${i + 1} label`), orders: sampleOrders(r.orders, `sample ${i + 1} order`, seenType) }
   })
 
-  return { bands, years, orderTypes, newScheme, team, pod, pay, start, samples }
+  return { bands, years, orderTypes, newScheme, team, pay, start, samples }
 }
