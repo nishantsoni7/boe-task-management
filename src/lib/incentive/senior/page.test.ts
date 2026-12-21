@@ -56,6 +56,9 @@ describe('the worked months (hand-checked)', () => {
     assert.deepEqual(x.split, { fixed: 3000, incentive: -1300, team: 1350 })
     assert.equal(x.bandLabel, 'X')
     assert.equal(x.stepApplies, false)
+    // in hand = salary (24,000 less 1,000) + incentive + team reward
+    assert.equal(x.salary, 23000)
+    assert.equal(x.salary + x.r.next.incentive + x.r.team.amount, x.withTeam)
   })
   test('month two: the converted order counts for nothing; 13 L is above the line, and the big order is capped', () => {
     const x = m.months[1]
@@ -241,6 +244,22 @@ describe('blocks the page does not have draw nothing', () => {
     assert.equal(m.hasReduced, false)
     assert.ok(m.months.every(x => x.orders.every(o => !o.reduced)))
     assert.equal(page().hasReduced, true) // alpha_repeat earns less today on the full page
+  })
+})
+
+describe('the owner section and the closing note', () => {
+  const L = { title: 'One of the owners', paras: ['First paragraph.', 'Second paragraph.'], sign: 'With thanks' }
+  const withLetters = (extra: object) => { const doc = parseStructureDoc({ ...EXAMPLE_PAGE, ...extra }, RULES); return buildPage(RULES, doc, baseFigures(RULES, doc), 'x') }
+  test('drawn word for word, the role after the months and the note last', () => {
+    const m = withLetters({ owner: L, closing: { ...L, title: 'A note from us', sign: undefined } })
+    assert.deepEqual(m.owner, L)
+    assert.deepEqual(m.closing, { title: 'A note from us', paras: L.paras, sign: '' })
+    assert.deepEqual(m.sections.map(s => s.id), ['top', 'changes', 'works', 'earn', 'owner', 'expect', 'pods', 'growth', 'note'])
+  })
+  test('optional, and refused without paragraphs', () => {
+    assert.equal(page().owner, null)
+    assert.equal(page().closing, null)
+    assert.throws(() => parseStructureDoc({ ...EXAMPLE_PAGE, owner: { title: 'x', paras: [] } }, RULES), /paragraphs/)
   })
 })
 

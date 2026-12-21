@@ -191,6 +191,12 @@
 .commit { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .commit div { background: #E8F2EC; border: 1px solid #BCD8C8; border-radius: 12px; padding: 16px; color: #1f4d38; font-size: 14.5px; }
 .commitP { margin-top: 16px; padding: 18px 20px; }
+/* the month in hand at a glance, and the sections in the owner's own words */
+.glance { margin-bottom: 18px; }
+.letter { padding: 22px 26px; border-left: 4px solid #B9472E; }
+.letter p { margin: 0 0 12px; font-size: 15.5px; line-height: 1.7; color: #303536; max-width: 860px; }
+.letter p:last-child { margin-bottom: 0; }
+.letter .sign { margin-top: 16px; font-weight: 700; color: #963B27; }
 .foot { margin-top: 36px; color: #686D6C; font-size: 12.5px; border-top: 1px solid #E4DED7; padding-top: 14px; }
 
 /* the owner's "Adjust figures" panel: a drawer on a wide screen, a sheet on a phone; never printed */
@@ -261,6 +267,16 @@
   .ot td:first-child { display: block; background: #FBFAF8; margin: 0 0 4px; padding: 8px 12px; }
   .ot td:first-child::before { display: none; }
   .ot td:first-child .ov { display: inline; margin-left: 8px; }
+  /* the month in hand: one card per month, every figure labelled, in hand stands out */
+  .glance thead { display: none; }
+  .glance table, .glance tbody, .glance tr { display: block; }
+  .glance tr { border-bottom: 1px solid #E4DED7; padding: 4px 0 8px; }
+  .glance td { display: flex; justify-content: space-between; gap: 10px; border: 0 !important; padding: 4px 14px !important; }
+  .glance td[data-l]::before { content: attr(data-l); color: #686D6C; font-weight: 600; }
+  .glance td:first-child { padding-top: 10px !important; font-size: 15px; }
+  .letter { padding: 16px 16px; }
+  .letter p { font-size: 15px; }
+  .glance .gIn { background: #FBF4EE; margin: 2px 10px; border-radius: 8px; padding: 7px 4px !important; }
   /* a two-column label and amount table (today on a team scheme): one line per row on a phone too */
   .kv tr { display: flex !important; justify-content: space-between; gap: 10px; border-bottom: 1px solid #F0EDE8 !important; padding: 0 !important; }
   .kv td, .kv td:first-child { display: block; background: none; margin: 0; padding: 7px 12px; }
