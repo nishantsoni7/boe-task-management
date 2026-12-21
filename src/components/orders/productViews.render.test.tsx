@@ -169,6 +169,13 @@ describe('who may type, and the states around it', () => {
     assert.ok(body('cost', { variant: 'order' }).includes('pv-table--order'))
   })
 
+  test('an Order’s Approvals offers the client’s fabric approval sheet in a new tab; a PI draft and F&P Cost do not (21 Dec 2026)', () => {
+    const order = body('approvals', { variant: 'order' })
+    assert.ok(order.includes('href="/orders/fabric-sheet/s1"') && order.includes('target="_blank"') && order.includes('>Fabric approval sheet</a>'))
+    assert.ok(!body('approvals').includes('Fabric approval sheet'))
+    assert.ok(!body('cost', { variant: 'order' }).includes('Fabric approval sheet'))
+  })
+
   test('the slide plays only once someone has switched', () => {
     assert.ok(!body('cost').includes('pv-animate'))
     assert.ok(body('cost', { animate: true }).includes('pv-animate'))

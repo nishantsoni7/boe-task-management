@@ -26,7 +26,7 @@ export const choicesIntro = (lines: readonly QuoteLine[]): string =>
 /** The per-piece words of a product: the fabric's price (printed in its cell) and the packing line (printed under the product). Empty when none. */
 export const lineCostWords = (l: QuoteLine): { fabric: string; packing: string } => costingWords(l.costingView)
 
-const SOURCE_WORDS: Record<LineChoice['source'], string> = {
+export const SOURCE_WORDS: Record<LineChoice['source'], string> = {
   stock: 'From BOE stock', catalog: 'From our catalog', client: 'Client’s own', code: 'Custom catalogue, we order it', other: 'Other source',
 }
 export const sourceText = (c: LineChoice): string => SOURCE_WORDS[c.source] ?? 'From our catalog'

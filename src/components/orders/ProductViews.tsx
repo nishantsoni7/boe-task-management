@@ -329,6 +329,10 @@ export function ProductViewBody({ view, rows, data, isMobile, variant, submissio
           <MatchChip label="Packing" comparison={summary.packing.comparison} />
         </>
       )}
+      {view === 'approvals' && variant === 'order' && (
+        // The client's sheet to tick and sign (fabric selection step 4, 21 Dec 2026); a new tab, like the PI's PDF.
+        <a className="boe-btn boe-btn-ghost" href={`/orders/fabric-sheet/${submissionId}`} target="_blank" rel="noreferrer">Fabric approval sheet</a>
+      )}
       <p className="pv-legend">
         {data.sheetReadAt ? `Read from the PI workbook ${new Date(data.sheetReadAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}. ` : 'Not read from a workbook yet. '}
         {view === 'cost' ? 'Totals are rounded to ₹10, like the workbook. ' : ''}

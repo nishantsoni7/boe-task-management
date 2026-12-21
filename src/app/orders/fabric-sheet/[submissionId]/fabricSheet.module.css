@@ -1,0 +1,38 @@
+/* The client's fabric approval sheet (fabric selection step 4, 21 Dec 2026). A4 in print: products never split across pages. */
+@page { size: A4; margin: 12mm; }
+.sheet { max-width: 794px; margin: 0 auto; background: #fff; color: #303536; font: 400 13px/1.45 var(--boe-font-body); padding: 28px 32px; box-sizing: border-box; border: 1px solid var(--boe-border); border-radius: var(--boe-radius-panel); }
+.head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; padding-bottom: 14px; border-bottom: 2px solid #303536; }
+.title { margin: 0; font: 700 22px var(--boe-font-heading); }
+.lead { margin: 4px 0 0; color: #4C5352; }
+.who { text-align: right; color: #4C5352; font-size: 12.5px; }
+.who b { display: block; color: #303536; font: 700 15px var(--boe-font-heading); }
+.product { margin-top: 18px; border: 1px solid #CFC8BF; border-radius: 10px; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+.productHead { display: flex; gap: 12px; align-items: center; padding: 10px 12px; background: #F7F5F1; border-bottom: 1px solid #CFC8BF; }
+.productPic { width: 56px; height: 56px; flex: none; border-radius: 6px; object-fit: cover; background: #E9E1D6; }
+.productName { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; }
+.productMeta { color: #4C5352; font-size: 12px; font-weight: 400; }
+.area { display: grid; grid-template-columns: 150px minmax(0, 1fr) 190px; gap: 14px; padding: 12px; border-top: 1px solid #E4DED7; break-inside: avoid; page-break-inside: avoid; }
+.productHead + .area { border-top: 0; }
+.swatch { width: 150px; height: 110px; border-radius: 8px; object-fit: cover; border: 1px solid #E4DED7; background: #F7F5F1; display: flex; align-items: center; justify-content: center; color: #8C8379; font-size: 11px; text-align: center; }
+.areaName { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: #686D6C; }
+.choice { font-weight: 600; font-size: 15px; margin: 2px 0; }
+.detail { color: #4C5352; }
+.open { color: #805B0D; font-weight: 600; }
+.ticks { display: flex; flex-direction: column; gap: 8px; }
+.tick { display: flex; align-items: center; gap: 8px; }
+.box { width: 16px; height: 16px; border: 1.5px solid #303536; border-radius: 3px; flex: none; }
+.writeLine { height: 34px; border-bottom: 1px solid #8C8379; }
+.sign { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; margin-top: 34px; break-inside: avoid; page-break-inside: avoid; }
+.signLine { border-top: 1px solid #303536; padding-top: 6px; color: #4C5352; font-size: 12px; margin-top: 40px; }
+.note { margin: 18px 0 0; color: #686D6C; font-size: 11.5px; }
+.empty { margin: 24px 0 0; color: #4C5352; }
+@media (max-width: 640px) {
+  .sheet { padding: 18px 14px; }
+  .head { flex-direction: column; }
+  .who { text-align: left; }
+  .area { grid-template-columns: 110px minmax(0, 1fr); }
+  .swatch { width: 110px; height: 90px; }
+  .ticks { grid-column: 1 / -1; }
+  .sign { grid-template-columns: 1fr; gap: 0; }
+}
+@media print { .sheet { border: 0; border-radius: 0; padding: 0; max-width: none; } }

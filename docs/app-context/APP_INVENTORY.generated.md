@@ -5,7 +5,7 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 247   API routes (`route.ts`): 257
+- Pages (`page.tsx`): 248   API routes (`route.ts`): 257
 - Migrations: 586 (first `20260530_create_positions.sql`, latest `20271043000000_order_submission_fabric_finish_sources.sql`)
 - Tables ever created: 321 (dropped at some point: 8)   SQL functions: 1257   Enums: 0
 - Next.js 16.2.6, React 19.2.4
@@ -40,7 +40,7 @@
 - **my-issues** (2): `/my-issues`, `/my-issues/notifications`
 - **my-payroll** (2): `/my-payroll`, `/my-payroll/[periodId]`
 - **notifications** (1): `/notifications`
-- **orders** (22): `/orders`, `/orders/[id]`, `/orders/[id]/client-pdf/[versionId]`, `/orders/[id]/dispatch/[lotId]`, `/orders/[id]/edit-pi`, `/orders/[id]/payment-plan`, `/orders/all`, `/orders/bdpi`, `/orders/bdpi/[id]`, `/orders/clickup`, `/orders/clickup/[id]`, `/orders/clickup/import`, `/orders/customize-learning`, `/orders/dispatch-plan`, `/orders/drafts`, `/orders/drafts/[submissionId]`, `/orders/drafts/[submissionId]/edit-pi`, `/orders/import`, `/orders/notifications`, `/orders/requests`, `/orders/requests/[id]`, `/orders/sales-performance`
+- **orders** (23): `/orders`, `/orders/[id]`, `/orders/[id]/client-pdf/[versionId]`, `/orders/[id]/dispatch/[lotId]`, `/orders/[id]/edit-pi`, `/orders/[id]/payment-plan`, `/orders/all`, `/orders/bdpi`, `/orders/bdpi/[id]`, `/orders/clickup`, `/orders/clickup/[id]`, `/orders/clickup/import`, `/orders/customize-learning`, `/orders/dispatch-plan`, `/orders/drafts`, `/orders/drafts/[submissionId]`, `/orders/drafts/[submissionId]/edit-pi`, `/orders/fabric-sheet/[submissionId]`, `/orders/import`, `/orders/notifications`, `/orders/requests`, `/orders/requests/[id]`, `/orders/sales-performance`
 - **payroll** (10): `/payroll`, `/payroll/credits`, `/payroll/how-it-works`, `/payroll/monthly-review`, `/payroll/monthly-review/[userId]`, `/payroll/notifications`, `/payroll/results/[periodId]`, `/payroll/results/[periodId]/[employeeId]`, `/payroll/results/[periodId]/salary-report`, `/payroll/settings`
 - **performance** (2): `/performance`, `/performance/team`
 - **pricing** (8): `/pricing`, `/pricing/logic`, `/pricing/standards`, `/pricing/training`, `/pricing/training/[id]`, `/pricing/training/questions`, `/pricing/training/upload`, `/pricing/woods`
@@ -146,7 +146,7 @@
 - `src/lib/modules` — 7 source, 8 test
 - `src/lib/navigation` — 7 source, 10 test
 - `src/lib/notifications` — 9 source, 26 test
-- `src/lib/orders` — 130 source, 188 test
+- `src/lib/orders` — 131 source, 189 test
 - `src/lib/payroll` — 38 source, 40 test
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 20 source, 33 test
