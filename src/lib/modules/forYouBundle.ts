@@ -16,8 +16,8 @@ import { createClient } from '@/lib/supabase/client'
 
 export type BundleAnswer = { data: unknown; error: { code?: string; message?: string } | null }
 
-export type BundlePart = 'modes' | 'choices' | 'handovers' | 'unclosed' | 'returned' | 'flagged'
-export const BUNDLE_PARTS: readonly BundlePart[] = ['modes', 'choices', 'handovers', 'unclosed', 'returned', 'flagged']
+export type BundlePart = 'modes' | 'choices' | 'handovers' | 'unclosed' | 'returned' | 'flagged' | 'hiring_interviews' | 'dispatch_plan'
+export const BUNDLE_PARTS: readonly BundlePart[] = ['modes', 'choices', 'handovers', 'unclosed', 'returned', 'flagged', 'hiring_interviews', 'dispatch_plan']
 
 /** What a part needs: `choices` the person whose choices, `handovers` the statuses (the launcher's open list). */
 export type BundleArgs = { choicesUser?: string; handoverStatuses?: readonly string[] }

@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs'
 import { BUNDLE_PARTS, bundledRead, type BundleAnswer, type Deps } from './forYouBundle'
 import { OPEN_HANDOVER_STATUSES } from '@/lib/finance/handover'
 
-const SQL = readFileSync('supabase/migrations/20270730000000_for_you_bundle.sql', 'utf8')
+const SQL = readFileSync('supabase/migrations/20271047000000_for_you_bundle_hiring_dispatch.sql', 'utf8')
+const FIRST_SQL = readFileSync('supabase/migrations/20270730000000_for_you_bundle.sql', 'utf8')
 
 /** Deps whose window is flushed by hand, recording every bundle call. */
 function harness(answer: (args: Parameters<Deps['rpc']>[0]) => BundleAnswer | Promise<BundleAnswer>) {
@@ -89,5 +90,33 @@ describe('for you bundle (page speed, 17 Nov 2026)', () => {
     const hook = readFileSync('src/hooks/queries/useHandovers.ts', 'utf8')
     assert.match(hook, /p_only_mine: false,\s+p_limit: 100,\s+p_offset: 0,\s+p_id: null,\s+\}\), \{ handoverStatuses: OPEN_HANDOVER_STATUSES \}\)/)
     assert.ok(OPEN_HANDOVER_STATUSES.length > 0)
+  })
+
+  test('hiring rounds and the Dispatch plan join the same call and get their own answers (20271047000000)', async () => {
+    const h = harness(() => ({ data: { hiring_interviews: { data: [{ id: 'r1' }] }, dispatch_plan: { data: { due: false } }, flagged: { data: [] } }, error: null }))
+    const a = bundledRead('hiring_interviews', direct('old'), {}, h.deps)
+    const b = bundledRead('dispatch_plan', direct('old'), {}, h.deps)
+    const c = bundledRead('flagged', direct('old'), {}, h.deps)
+    h.flush()
+    assert.deepEqual(await a, { data: [{ id: 'r1' }], error: null })
+    assert.deepEqual(await b, { data: { due: false }, error: null })
+    assert.deepEqual(await c, { data: [], error: null })
+    assert.equal(h.calls.length, 1)
+    assert.deepEqual(h.calls[0].p_parts, ['hiring_interviews', 'dispatch_plan', 'flagged'])
+  })
+
+  test('the two new parts run the existing read-only functions; the six old parts are unchanged', () => {
+    assert.match(SQL, /v_data := public\.my_hiring_interviews\(\);/)
+    assert.match(SQL, /v_data := public\.dispatch_plan_for_you\(\);/)
+    // The old body (migration 1) and the new one agree on every old part, line for line.
+    for (const line of FIRST_SQL.split('\n').filter(l => /v_data :=|from public\.(for_you_item_settings|user_for_you_preferences)/.test(l))) {
+      assert.ok(SQL.includes(line.trim()), line)
+    }
+  })
+
+  test('the two For you hooks ask through the bundle, falling back to their own function', () => {
+    const hook = readFileSync('src/hooks/queries/useForYouWork.ts', 'utf8')
+    assert.match(hook, /bundledRead\('hiring_interviews', \(\) => createClient\(\)\.rpc\('my_hiring_interviews'\)\)/)
+    assert.match(hook, /bundledRead\('dispatch_plan', \(\) => createClient\(\)\.rpc\('dispatch_plan_for_you'\)\)/)
   })
 })

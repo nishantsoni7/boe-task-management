@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 253   API routes (`route.ts`): 263
-- Migrations: 589 (first `20260530_create_positions.sql`, latest `20271046000000_incentive_owner_share.sql`)
+- Migrations: 590 (first `20260530_create_positions.sql`, latest `20271047000000_for_you_bundle_hiring_dispatch.sql`)
 - Tables ever created: 322 (dropped at some point: 8)   SQL functions: 1265   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -556,7 +556,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271016000000_quotation_list_lead.sql`
 - `20271017000000_order_submission_pi_withdraw.sql`
 - `20271018000000_announcement_views.sql`
 - `20271019000000_fabric_library.sql`
@@ -586,6 +585,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271044000000_incentive_owner_tools.sql`
 - `20271045000000_incentive_owner_figures.sql`
 - `20271046000000_incentive_owner_share.sql`
+- `20271047000000_for_you_bundle_hiring_dispatch.sql`
 
 ## All SQL function names
 
