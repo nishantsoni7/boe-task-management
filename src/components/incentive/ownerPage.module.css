@@ -193,6 +193,7 @@
 .commitP { margin-top: 16px; padding: 18px 20px; }
 /* the month in hand at a glance, and the sections in the owner's own words */
 .glance { margin-bottom: 18px; }
+.bonusCards { margin-bottom: 16px; }
 .letter { padding: 22px 26px; border-left: 4px solid #B9472E; }
 .letter p { margin: 0 0 12px; font-size: 15.5px; line-height: 1.7; color: #303536; max-width: 860px; }
 .letter p:last-child { margin-bottom: 0; }

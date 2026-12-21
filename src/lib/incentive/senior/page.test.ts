@@ -256,6 +256,14 @@ describe('the owner section and the closing note', () => {
     assert.deepEqual(m.closing, { title: 'A note from us', paras: L.paras, sign: '' })
     assert.deepEqual(m.sections.map(s => s.id), ['top', 'changes', 'works', 'earn', 'owner', 'expect', 'pods', 'growth', 'note'])
   })
+  test('a bonus section of its own, after the months, with its figures and rules filled', () => {
+    const m = withLetters({ bonus: { title: 'Pod bonus', lede: 'Each quarter.', cards: [{ label: 'Senior', value: 'X' }], rows: [{ k: 'Qualify', text: 'A target of {target}.' }] } })
+    assert.deepEqual(m.bonus!.cards, [{ label: 'Senior', value: 'X', sub: '' }])
+    assert.equal(m.bonus!.rows[0].text, 'A target of ₹6.5 lakh.')
+    assert.deepEqual(m.sections.map(s => s.id).slice(3, 5), ['earn', 'bonus'])
+    assert.equal(page().bonus, null)
+    assert.throws(() => parseStructureDoc({ ...EXAMPLE_PAGE, bonus: { title: 'x', cards: [] } }, RULES), /bonus figures/)
+  })
   test('optional, and refused without paragraphs', () => {
     assert.equal(page().owner, null)
     assert.equal(page().closing, null)
