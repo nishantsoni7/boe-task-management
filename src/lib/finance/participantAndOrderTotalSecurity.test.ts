@@ -1596,6 +1596,8 @@ describe('the applied migrations are frozen', () => {
       '20271045000000_incentive_owner_figures.sql',
       // Incentives owner tools: share a structure page with its one person (two columns, a check and a unique index on incentive_owner_docs, all empty; incentive_owner_docs_list re-created, same grants; three new doors; nothing shared; no row changes).
       '20271046000000_incentive_owner_share.sql',
+      // Page speed: for_you_bundle() re-issued with two more parts (hiring rounds, Dispatch plan), same signature, still security invoker. No table or data change.
+      '20271047000000_for_you_bundle_hiring_dispatch.sql',
     ])
   })
 
@@ -2356,6 +2358,8 @@ describe('the applied migrations are frozen', () => {
       '20271045000000_incentive_owner_figures.sql',
       // Incentives owner tools: share a structure page with its one person (two columns, a check and a unique index on incentive_owner_docs, all empty; incentive_owner_docs_list re-created, same grants; three new doors; nothing shared; no row changes).
       '20271046000000_incentive_owner_share.sql',
+      // Page speed: for_you_bundle() re-issued with two more parts (hiring rounds, Dispatch plan), same signature, still security invoker. No table or data change.
+      '20271047000000_for_you_bundle_hiring_dispatch.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

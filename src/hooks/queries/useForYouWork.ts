@@ -190,7 +190,8 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
     queryKey: ['for-you', 'work', 'hiring_interviews', userId ?? null],
     enabled: wanted('hiring_interviews'),
     queryFn: async () => {
-      const { data, error } = await createClient().rpc('my_hiring_interviews')
+      // With the rest of the For you column when they ask together (forYouBundle.ts); alone, its own read.
+      const { data, error } = await bundledRead('hiring_interviews', () => createClient().rpc('my_hiring_interviews'))
       if (isDashboardFunctionMissing(error)) return null
       if (error) throw new Error(error.message || 'Could not read your interviews.')
       return { rows: (data ?? []) as MyRoundRow[], at: Date.now() }
@@ -207,7 +208,7 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
     queryKey: ['for-you', 'work', 'dispatch_plan', userId ?? null],
     enabled: wanted('dispatch_plan_changed') || wanted('dispatch_plan_close_month') || wanted('dispatch_plan_sheet_old'),
     queryFn: async () => {
-      const { data, error } = await createClient().rpc('dispatch_plan_for_you')
+      const { data, error } = await bundledRead('dispatch_plan', () => createClient().rpc('dispatch_plan_for_you'))
       if (isDashboardFunctionMissing(error)) return null
       if (error) throw new Error(error.message || 'Could not read the Dispatch plan.')
       const d = data as { due?: boolean; version?: number; changedAt?: string | null; closeMonth?: string; sheetAt?: string } | null
