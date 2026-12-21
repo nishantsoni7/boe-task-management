@@ -18,6 +18,7 @@ export type SeniorForm = {
   teamRatePct: string
   teamMin: string // lakh
   teamCap: string // rupees; 0 means no cap
+  teamOrderMin: string // lakh; only junior orders above this count; 0 means every order
   oldFixed: string // rupees
   newGross: string // rupees
   deduction: string // rupees
@@ -40,7 +41,7 @@ export function initialForm(rules: SeniorRules): SeniorForm {
     orders: (start?.orders ?? []).map(o => ({ typeId: o.typeId, lakh: trim(o.lakh), converted: false })),
     juniors: (start?.juniors ?? []).map(j => ({ name: j.name, orders: j.orders.map(trim) })),
     newTarget: lakhText(d.newTarget), flatPct: trim(d.flatBp / 100), stepPct: trim(d.stepBp / 100), stepAbove: lakhText(d.stepAbove),
-    teamOn: d.teamOn, teamRatePct: trim(d.teamRateBp / 100), teamMin: lakhText(d.teamJuniorMin), teamCap: String(d.teamCapPerOrder),
+    teamOn: d.teamOn, teamRatePct: trim(d.teamRateBp / 100), teamMin: lakhText(d.teamJuniorMin), teamCap: String(d.teamCapPerOrder), teamOrderMin: lakhText(d.teamOrderMin),
     oldFixed: String(d.oldFixed), newGross: String(d.newGross), deduction: String(d.deduction),
   }
 }
@@ -54,7 +55,7 @@ export function formToInput(f: SeniorForm): SeniorInput {
     settings: {
       newTarget: lakhToRupees(typed(f.newTarget)), flatBp: percentToBp(typed(f.flatPct)), stepBp: percentToBp(typed(f.stepPct)),
       stepAbove: lakhToRupees(typed(f.stepAbove)),
-      teamOn: f.teamOn, teamRateBp: percentToBp(typed(f.teamRatePct)), teamJuniorMin: lakhToRupees(typed(f.teamMin)), teamCapPerOrder: rupees(f.teamCap),
+      teamOn: f.teamOn, teamRateBp: percentToBp(typed(f.teamRatePct)), teamJuniorMin: lakhToRupees(typed(f.teamMin)), teamCapPerOrder: rupees(f.teamCap), teamOrderMin: lakhToRupees(typed(f.teamOrderMin)),
       oldFixed: rupees(f.oldFixed), newGross: rupees(f.newGross), deduction: rupees(f.deduction),
     },
   }

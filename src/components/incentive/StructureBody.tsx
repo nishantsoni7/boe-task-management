@@ -117,7 +117,8 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
             </div>
           ))}
         </div>
-        <div className={p.two}>
+        {/* with a column for every band the size table needs the full width, so the two tables stack */}
+        <div className={`${p.two} ${m.sizes && m.sizes.heads.length > 3 ? p.colsOne : ''}`}>
           <div className={p.panel}>
             <div className={p.ph}><h3>Top amount on one order</h3><p>Your band comes from your total net sales for the month: the bigger the month, the more one order earns ({m.yearLabel}).</p></div>
             <table className={p.g}>
@@ -128,10 +129,10 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
           {m.sizes && (
             <div className={p.panel}>
               <div className={p.ph}><h3>What one order earns, by size</h3><p>Once your target is reached. * the top amount one order earns in that band.</p></div>
-              <table className={p.g}>
+              <div className={p.xs}><table className={p.g}>
                 <thead><tr><th>Order</th>{m.sizes.heads.map(h => <th key={h.top + h.sub} className={p.gr}>{h.top}<br /><small>{h.sub}</small></th>)}</tr></thead>
                 <tbody>{m.sizes.rows.map(r => <tr key={r.label}><td><b>{r.label}</b></td>{r.cells.map((c, i) => <td key={i} className={p.gr}>{c}</td>)}</tr>)}</tbody>
-              </table>
+              </table></div>
             </div>
           )}
         </div>
@@ -336,7 +337,7 @@ function MonthRow({ m, x }: { m: PageModel; x: PageMonth }) {
           </section>
         </div>
         <section className={`${p.scheme} ${p.schemeTeam}`}>
-          <h4>Your team <small>{pct(s.teamRateBp)} of each junior who reaches {shortMoney(s.teamJuniorMin)}{s.teamCapPerOrder > 0 ? `, up to ${inr(s.teamCapPerOrder)} on any one junior order` : ''}</small></h4>
+          <h4>Your team <small>{pct(s.teamRateBp)} of every junior order{s.teamOrderMin > 0 ? ` above ${shortMoney(s.teamOrderMin)}` : ''} once the junior reaches {shortMoney(s.teamJuniorMin)}{s.teamCapPerOrder > 0 ? `, up to ${inr(s.teamCapPerOrder)} on each order` : ''}</small></h4>
           <table className={p.ot}>
             <thead><tr><th>Junior</th><th>Sales this month</th><th>Reaches the {shortMoney(s.teamJuniorMin)} line?</th><th>{pct(s.teamRateBp)} reward</th></tr></thead>
             <tbody>

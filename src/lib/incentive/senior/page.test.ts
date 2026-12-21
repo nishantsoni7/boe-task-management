@@ -125,7 +125,7 @@ describe('changing a figure changes the page, consistently with the engine', () 
   // (not through applyFigures), so the panel can never drift from the calculator.
   const settingsFor = (f: Figures): SeniorSettings => ({
     newTarget: f.newTarget, flatBp: f.flatBp, stepBp: f.stepBp, stepAbove: f.stepAbove, teamOn: true,
-    teamRateBp: f.teamRateBp, teamJuniorMin: f.teamJuniorMin, teamCapPerOrder: f.teamCapPerOrder,
+    teamRateBp: f.teamRateBp, teamJuniorMin: f.teamJuniorMin, teamCapPerOrder: f.teamCapPerOrder, teamOrderMin: 0,
     oldFixed: f.oldFixed, newGross: f.newFixed, deduction: f.deduction,
   })
   const cases: [string, (f: Figures) => Figures, (r: typeof EXAMPLE_SENIOR_RULES) => void][] = [
@@ -253,16 +253,23 @@ describe('the tables', () => {
   test('caps by band', () => {
     assert.deepEqual(m.caps.map(c => [c.band, c.cap]), [['W', 3000], ['X', 4100], ['Y', 5200], ['Z', 6300]])
   })
-  test('what one order earns: a 0.80% month and a 1.30% month (both band X, as the 11 L line is inside it), and the top band', () => {
+  test('what one order earns: a column for EVERY band; band X has both rates, as the 11 L line is inside it', () => {
     const s = m.sizes!
-    assert.equal(s.heads.length, 3)
-    // 2 L: 1,600 / 2,600 / 2,600. 5 L: 4,000 / 6,500 held to 4,100 / 6,500 held to 6,300. 9 L: 7,200 and 11,700, both held to 4,100 / 6,300.
-    assert.deepEqual(s.heads.map(h => h.sub), [bandText(RULES, 1), bandText(RULES, 1), bandText(RULES, 3)])
-    assert.deepEqual(s.rows.map(r => r.cells), [['₹1,600', '₹2,600', '₹2,600'], ['₹4,000', '₹4,100*', '₹6,300*'], ['₹4,100*', '₹4,100*', '₹6,300*']])
+    // W (0 to 6 L) 0.80%; X (6 to 13 L) 0.80% and 1.30%; Y (13 to 21 L) 1.30%; Z (21 L up) 1.30%
+    assert.deepEqual(s.heads.map(h => h.top), ['In a 0.8% month', 'In a 0.8% month', 'In a 1.3% month', 'In a 1.3% month', 'In a 1.3% month'])
+    assert.deepEqual(s.heads.map(h => h.sub), [bandText(RULES, 0), bandText(RULES, 1), bandText(RULES, 1), bandText(RULES, 2), bandText(RULES, 3)])
+    // 2 L: 1,600 / 1,600 / 2,600 / 2,600 / 2,600.
+    // 5 L: 4,000 to W's 3,000 / 4,000 / 6,500 to X's 4,100 / 6,500 to Y's 5,200 / 6,500 to Z's 6,300.
+    // 9 L: too big for a W month / 7,200 to 4,100 / 11,700 to 4,100 / 11,700 to 5,200 / 11,700 to 6,300.
+    assert.deepEqual(s.rows.map(r => r.cells), [
+      ['₹1,600', '₹1,600', '₹2,600', '₹2,600', '₹2,600'],
+      ['₹3,000*', '₹4,000', '₹4,100*', '₹5,200*', '₹6,300*'],
+      ['–', '₹4,100*', '₹4,100*', '₹5,200*', '₹6,300*'],
+    ])
   })
   test('an order too big for a band shows a dash', () => {
     const doc = parseStructureDoc({ ...EXAMPLE_PAGE, sizesLakh: [15] }, RULES)
-    assert.deepEqual(buildPage(RULES, doc, baseFigures(RULES, doc), 'x').sizes!.rows[0].cells, ['–', '–', '₹6,300*'])
+    assert.deepEqual(buildPage(RULES, doc, baseFigures(RULES, doc), 'x').sizes!.rows[0].cells, ['–', '–', '–', '₹5,200*', '₹6,300*'])
   })
 })
 

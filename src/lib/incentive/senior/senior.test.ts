@@ -220,7 +220,7 @@ describe('the team reward: on each junior order, a cap on any single order, the 
   test('an order that stays under the cap pays its share', () => {
     const t = team([['a', 450000]])
     assert.equal(t.amount, 1350)
-    assert.deepEqual(t.juniors[0].orders, [{ rupees: 450000, raw: 1350, capped: false, paid: 1350 }])
+    assert.deepEqual(t.juniors[0].orders, [{ rupees: 450000, counts: true, raw: 1350, capped: false, paid: 1350 }])
   })
   test('the cap is on each order, and an order exactly at it is not "capped"', () => {
     // 0.30% of 6,66,667 is 2,000.001 -> 2,000: exactly at the cap
@@ -249,6 +249,25 @@ describe('the team reward: on each junior order, a cap on any single order, the 
   test('cap 0 means no cap; a cap typed on the screen replaces the rule set\'s', () => {
     assert.equal(team([['a', 1000000]], { teamCapPerOrder: 0 }).amount, 3000)
     assert.equal(team([['a', 1000000]], { teamCapPerOrder: 500 }).amount, 500)
+  })
+  test('only a junior order ABOVE the order size earns the reward; the month minimum still counts every order', () => {
+    // a 2 L line: 1.5 L earns nothing, exactly 2 L earns nothing ("above"), 3 L earns 900; the month (6.5 L) passes 4 L
+    const t = team([['a', [150000, 200000, 300000]]], { teamOrderMin: 200000 }).juniors[0]
+    assert.equal(t.ok, true)
+    assert.deepEqual(t.orders.map(o => o.counts), [false, false, true])
+    assert.deepEqual(t.orders.map(o => o.paid), [0, 0, 900])
+    assert.equal(t.amount, 900)
+    // small orders still build the month: 3.5 L + 1 L = 4.5 L passes the 4 L minimum, and only the 3.5 L order earns (1,050)
+    assert.equal(team([['a', [350000, 100000]]], { teamOrderMin: 200000 }).amount, 1050)
+    // the top amount per order still applies to a counted order: 10 L at 0.30% = 3,000, up to 2,000
+    assert.equal(team([['a', [1000000]]], { teamOrderMin: 200000 }).amount, 2000)
+  })
+  test('order size 0, or a rule set without one, means every order earns (as before)', () => {
+    assert.equal(defaultSettings(RULES).teamOrderMin, 0)
+    assert.equal(team([['a', [150000, 250000]]], { teamOrderMin: 0 }).amount, 450 + 750)
+    const p = clone(EXAMPLE_SENIOR_RULES) as { team: Record<string, unknown> }
+    p.team.orderMin = 500000
+    assert.equal(parseSeniorRules(p).team.orderMin, 500000)
   })
   test('a cap from the rule set is the starting figure; a rule set without one has no cap', () => {
     assert.equal(defaultSettings(RULES).teamCapPerOrder, 2000)
