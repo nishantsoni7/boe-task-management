@@ -1594,6 +1594,8 @@ describe('the applied migrations are frozen', () => {
       '20271044000000_incentive_owner_tools.sql',
       // Incentives owner tools: the owner's figures on a structure page (two columns and a shape check on incentive_owner_docs, created empty; one internal helper; one write door behind the same lock; incentive_owner_doc_read re-created, same signature and grants, now returning the saved figures; no row changes).
       '20271045000000_incentive_owner_figures.sql',
+      // Incentives owner tools: share a structure page with its one person (two columns, a check and a unique index on incentive_owner_docs, all empty; incentive_owner_docs_list re-created, same grants; three new doors; nothing shared; no row changes).
+      '20271046000000_incentive_owner_share.sql',
     ])
   })
 
@@ -2352,6 +2354,8 @@ describe('the applied migrations are frozen', () => {
       '20271044000000_incentive_owner_tools.sql',
       // Incentives owner tools: the owner's figures on a structure page (two columns and a shape check on incentive_owner_docs, created empty; one internal helper; one write door behind the same lock; incentive_owner_doc_read re-created, same signature and grants, now returning the saved figures; no row changes).
       '20271045000000_incentive_owner_figures.sql',
+      // Incentives owner tools: share a structure page with its one person (two columns, a check and a unique index on incentive_owner_docs, all empty; incentive_owner_docs_list re-created, same grants; three new doors; nothing shared; no row changes).
+      '20271046000000_incentive_owner_share.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
