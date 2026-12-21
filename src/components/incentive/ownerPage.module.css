@@ -177,6 +177,7 @@
 .exp { display: grid; grid-template-columns: 200px 1fr; }
 .exp > div { padding: 14px 16px; border-bottom: 1px solid #F0EDE8; }
 .exp > div:nth-last-child(-n+2) { border-bottom: 0; }
+.podRows { margin-top: 16px; }
 .expK { font: 800 12.5px var(--font-display, Manrope, sans-serif); letter-spacing: .06em; text-transform: uppercase; color: #963B27; background: #FBFAF8; }
 .ladder { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
 .rung { background: #fff; border: 1px solid #E4DED7; border-radius: 12px; padding: 16px; position: relative; }

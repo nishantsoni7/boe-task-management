@@ -36,7 +36,7 @@ export type PageMonth = {
 }
 export type TypicalYear = { today: number; next: number; withTeam: number; gain: number; pct: number; split: { fixed: number; incentive: number; team: number }; caption: string }
 export type Stat = { key: 'fixed' | 'rate' | 'team' | 'role'; label: string; value: string; sub: string; pill?: string }
-export type SectionId = 'top' | 'changes' | 'works' | 'earn' | 'expect' | 'growth'
+export type SectionId = 'top' | 'changes' | 'works' | 'earn' | 'expect' | 'pods' | 'growth'
 
 export type PageModel = {
   rules: SeniorRules // the shared rules with the figures over them
@@ -58,6 +58,7 @@ export type PageModel = {
   hasReduced: boolean
   levers: { tag: string; title: string; text: string; figure: string; note: string }[]
   expect: { lede: string; rows: { k: string; text: string }[] } | null
+  pods: { lede: string; ladder: { who: string; when: string }[]; rows: { k: string; text: string }[] } | null
   growth: { lede: string; steps: { when: string; amount: string; text: string; now: boolean }[]; commitments: string[]; commitment: string } | null
   footer: string | null
   sections: { id: SectionId; label: string }[]
@@ -278,6 +279,7 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
   sections.push({ id: 'works', label: 'How it works' })
   if (months.length > 0) sections.push({ id: 'earn', label: 'What you can earn' })
   if (doc.expect) sections.push({ id: 'expect', label: 'What we expect' })
+  if (doc.pods) sections.push({ id: 'pods', label: 'Working together' })
   if (doc.growth) sections.push({ id: 'growth', label: 'Your growth' })
 
   return {
@@ -289,6 +291,11 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
     hasReduced: months.some(m => m.orders.some(o => o.reduced)),
     levers: doc.levers.map(l => ({ tag: say(l.tag), title: say(l.title), text: say(l.text), figure: say(l.figure), note: say(l.note) })),
     expect: doc.expect && { lede: say(doc.expect.lede), rows: doc.expect.rows.map(r => ({ k: say(r.k), text: say(r.text) })) },
+    pods: doc.pods && {
+      lede: say(doc.pods.lede),
+      ladder: doc.pods.ladder.map(r => ({ who: say(r.who), when: say(r.when) })),
+      rows: doc.pods.rows.map(r => ({ k: say(r.k), text: say(r.text) })),
+    },
     growth: doc.growth && {
       lede: say(doc.growth.lede),
       steps: doc.growth.steps.map(s => ({ when: say(s.when), amount: say(s.amount), text: say(s.text), now: s.now })),

@@ -67,6 +67,11 @@ export const EXAMPLE_PAGE = {
     { tag: 'Biggest lever', title: 'Cross {stepAbove} in the month', text: 'Every order of that month moves from {flatRate} to {stepRate}.', figure: '{stepLow} → {stepHigh}', note: 'a {stepLowTotal} month against a {stepHighTotal} month' },
     { tag: 'Your team', title: 'Bring each junior to {teamMin}', text: 'You earn {teamRate} on each junior who gets there.', figure: '{teamAtLine} – {teamAtDouble}', note: 'for a junior at the line and at twice the line' },
   ],
+  pods: {
+    lede: 'When the person a client needs cannot answer, the next one in this order steps in.',
+    ladder: [{ who: 'The other junior', when: 'When a junior is away, the other junior answers the client.' }, { who: 'The senior', when: 'When the client asks for more, the senior takes over.' }],
+    rows: [{ k: 'Cover', text: 'A junior who covers for another still aims for {teamMin} of their own sales.' }],
+  },
   expect: { lede: 'We expect these standards every day.', rows: [{ k: 'Sales', text: 'Minimum {target} of net sales every month.' }, { k: 'Discipline', text: 'Be punctual and organised.' }] },
   growth: {
     lede: 'Your pay grows as your results grow.',

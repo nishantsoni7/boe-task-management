@@ -187,6 +187,7 @@ describe('blocks the page does not have draw nothing', () => {
     assert.equal(m.typical, null)
     assert.equal(m.sizes, null)
     assert.equal(m.expect, null)
+    assert.equal(m.pods, null)
     assert.equal(m.growth, null)
     assert.equal(m.footer, null)
     assert.deepEqual(m.levers, [])
@@ -194,7 +195,7 @@ describe('blocks the page does not have draw nothing', () => {
     assert.equal(m.stats.some(s => s.key === 'role'), false)
   })
   test('the full page lists every section in order', () => {
-    assert.deepEqual(page().sections.map(s => s.id), ['top', 'changes', 'works', 'earn', 'expect', 'growth'])
+    assert.deepEqual(page().sections.map(s => s.id), ['top', 'changes', 'works', 'earn', 'expect', 'pods', 'growth'])
   })
   test('without the comparison there is no change table section', () => {
     const doc = parseStructureDoc({ ...EXAMPLE_PAGE, compareToday: false }, RULES)
@@ -207,6 +208,28 @@ describe('blocks the page does not have draw nothing', () => {
     assert.equal(m.hasReduced, false)
     assert.ok(m.months.every(x => x.orders.every(o => !o.reduced)))
     assert.equal(page().hasReduced, true) // alpha_repeat earns less today on the full page
+  })
+})
+
+describe('working together (the pods block)', () => {
+  test('drawn in order, with placeholders filled from the current figures, and listed in the menu after the expectations', () => {
+    const m = page()
+    assert.deepEqual(m.pods!.ladder.map(s => s.who), ['The other junior', 'The senior'])
+    assert.equal(m.pods!.rows[0].text, 'A junior who covers for another still aims for ₹4 lakh of their own sales.')
+    assert.equal(page({ ...BASE, teamJuniorMin: 480000 }).pods!.rows[0].text, 'A junior who covers for another still aims for ₹4.8 lakh of their own sales.')
+    const ids = m.sections.map(s => s.id)
+    assert.equal(ids.indexOf('pods'), ids.indexOf('expect') + 1)
+  })
+  test('optional: a page without it draws nothing and has no menu entry', () => {
+    const { pods: _pods, ...rest } = EXAMPLE_PAGE
+    const doc = parseStructureDoc(rest, RULES)
+    const m = buildPage(RULES, doc, baseFigures(RULES, doc), 'x')
+    assert.equal(m.pods, null)
+    assert.equal(m.sections.some(s => s.id === 'pods'), false)
+  })
+  test('an unknown placeholder or an empty step is refused when the page is read', () => {
+    assert.throws(() => parseStructureDoc({ ...EXAMPLE_PAGE, pods: { ladder: [{ who: 'X', when: 'at {nope}' }] } }, RULES), /nope/)
+    assert.throws(() => parseStructureDoc({ ...EXAMPLE_PAGE, pods: { ladder: [{ who: '', when: 'x' }] } }, RULES))
   })
 })
 

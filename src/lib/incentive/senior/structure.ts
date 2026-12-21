@@ -53,6 +53,8 @@ export type StructureDoc = {
   typicalYear: { weights: number[]; caption: string } | null
   levers: { tag: string; title: string; text: string; figure: string; note: string }[]
   expect: { lede: string; rows: { k: string; text: string }[] } | null
+  // how the pods work together: who steps in, in order, when the person a client needs cannot answer; then the rules
+  pods: { lede: string; ladder: { who: string; when: string }[]; rows: { k: string; text: string }[] } | null
   growth: { lede: string; steps: { when: string; amount: string; text: string; now: boolean }[]; commitments: string[]; commitment: string } | null
   footer: string | null
 }
@@ -154,6 +156,20 @@ export function parseStructureDoc(payload: unknown, rules: SeniorRules): Structu
       }),
     }
   })()
+  const pods = p.pods == null ? null : (() => {
+    const e = obj(p.pods, 'working together')
+    return {
+      lede: optWords(e.lede, 'the working-together lead') ?? '',
+      ladder: list(e.ladder ?? [], 'the steps of who steps in', 0, 6).map((r, i) => {
+        const q = obj(r, `step ${i + 1} of who steps in`)
+        return { who: words(q.who, `step ${i + 1} of who steps in: who`), when: words(q.when, `step ${i + 1} of who steps in: when`) }
+      }),
+      rows: list(e.rows ?? [], 'the working-together rows', 0, 20).map((r, i) => {
+        const q = obj(r, `working-together row ${i + 1}`)
+        return { k: words(q.k, `working-together row ${i + 1} name`), text: words(q.text, `working-together row ${i + 1} text`) }
+      }),
+    }
+  })()
   const growth = p.growth == null ? null : (() => {
     const g = obj(p.growth, 'growth')
     return {
@@ -172,7 +188,7 @@ export function parseStructureDoc(payload: unknown, rules: SeniorRules): Structu
     header, role, pay, meaning,
     goodToKnow: list(p.goodToKnow ?? [], 'the good-to-know list', 0, 10).map((g, i) => words(g, `good-to-know ${i + 1}`)),
     sizesLakh: list(p.sizesLakh ?? [], 'the order sizes', 0, 10).map((v, i) => lakhNumber(v, `order size ${i + 1}`)),
-    typicalYear, levers, expect, growth,
+    typicalYear, levers, expect, pods, growth,
     footer: optWords(p.footer, 'the footer'),
   }
 }

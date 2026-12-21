@@ -159,6 +159,29 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
         </section>
       )}
 
+      {m.pods && (
+        <section id="sp-pods" className={p.sec}>
+          <div className={p.sh}><span className={p.no}>{no('pods')}</span><h2>Working together</h2></div>
+          {m.pods.lede && <p className={p.lede}>{m.pods.lede}</p>}
+          {m.pods.ladder.length > 0 && (
+            <div className={p.flow}>
+              {m.pods.ladder.map((st, i) => (
+                <div key={st.who} className={p.step}>
+                  <div className={p.stepN}>{i + 1}</div>
+                  <h3>{st.who}</h3>
+                  <p>{st.when}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {m.pods.rows.length > 0 && (
+            <div className={`${p.panel} ${p.exp} ${p.podRows}`}>
+              {m.pods.rows.map(r => [<div key={`${r.k}-k`} className={p.expK}>{r.k}</div>, <div key={`${r.k}-t`}>{r.text}</div>])}
+            </div>
+          )}
+        </section>
+      )}
+
       {m.growth && (
         <section id="sp-growth" className={p.sec}>
           <div className={p.sh}><span className={p.no}>{no('growth')}</span><h2>Your growth with us</h2></div>
