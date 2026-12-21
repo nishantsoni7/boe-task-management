@@ -17,7 +17,8 @@ import { useIncentiveSession } from '@/hooks/useIncentiveSession'
 import { useOwnerTools } from '@/hooks/useOwnerTools'
 import { FRAME_SANDBOX, frameHeightFrom, frameHtml } from '@/lib/incentive/senior/frame'
 import { hubCards } from '@/lib/incentive/senior/ownerApi'
-import { fetchOwnerDoc, fetchOwnerDocs, ownerKeys } from './ownerClient'
+import { fetchOwnerDoc, fetchOwnerDocs, fetchSharePeople, ownerKeys } from './ownerClient'
+import { ShareControl } from './ShareControl'
 import { NotAvailable } from './NotAvailable'
 import { StructureView } from './OwnerStructureScreen'
 import s from './incentive.module.css'
@@ -29,9 +30,11 @@ export function OwnerHubScreen() {
   const { previewing } = useOwnerTools()
   const router = useRouter()
   const q = useQuery({ queryKey: ownerKeys.docs, queryFn: fetchOwnerDocs, enabled: !!profile && !previewing, staleTime: 60_000, retry: false })
+  const { pages, calculator: hasCalculator } = hubCards(q.data ?? [])
+  const sharable = pages.some(d => d.kind === 'structure')
+  const people = useQuery({ queryKey: ownerKeys.people, queryFn: fetchSharePeople, enabled: !!profile && !previewing && sharable, staleTime: 5 * 60_000, retry: false })
   if (loading) return <LoadingScreen />
   const docs = q.data ?? []
-  const { pages, calculator: hasCalculator } = hubCards(docs)
   return (
     <IncentivesLayout profile={profile} title="Owner only" subtitle="Private to you" onSignOut={signOut}>
       <div className={s.page}>
@@ -47,6 +50,7 @@ export function OwnerHubScreen() {
                     {d.kind === 'structure' ? <ListChecks size={18} aria-hidden /> : <FileText size={18} aria-hidden />}
                     <span className={s.orderBody}><span className={s.orderCode}>{d.title}</span><span className={s.orderMeta}>{d.kind === 'structure' ? 'Incentive structure and worked months' : 'Workings, page by page'}</span></span>
                   </button>
+                  {d.kind === 'structure' && people.data && <ShareControl doc={d} people={people.data} />}
                 </li>
               ))}
               {hasCalculator && (

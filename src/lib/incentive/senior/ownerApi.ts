@@ -8,7 +8,11 @@ import type { RpcClient, RpcError } from '../api'
 import { SENIOR_RULES_DOC_KEY } from './rules'
 
 export type OwnerDocKind = 'page' | 'rules' | 'structure'
-export type OwnerDocListItem = { doc_key: string; title: string; kind: OwnerDocKind; updated_at: string }
+export type OwnerDocListItem = {
+  doc_key: string; title: string; kind: OwnerDocKind; updated_at: string
+  /** Who the page is shared with (20271046000000): that person alone can open it at /my-offer. */
+  shared_with?: string | null; shared_name?: string | null; shared_at?: string | null
+}
 export type OwnerDoc = OwnerDocListItem & {
   body: string | null
   payload: unknown
@@ -27,6 +31,8 @@ export const NOT_AVAILABLE: OwnerFailure = { status: 404, code: 'NOT_FOUND', mes
 /** Every refusal, and every missing page, is the same plain "not available". Only "sign in again" and a real failure differ. */
 export function mapOwnerError(error: RpcError): OwnerFailure {
   const m = error.message ?? ''
+  if (/INCENTIVE_SHARE_TAKEN/.test(m)) return { status: 409, code: 'TAKEN', message: 'Another page is already shared with that person. Stop sharing it first.' }
+  if (/INCENTIVE_SHARE_INVALID/.test(m)) return { status: 400, code: 'INVALID', message: 'That person cannot be given this page.' }
   if (/INCENTIVE_UNAUTHENTICATED/.test(m) || error.code === '28000') {
     return { status: 401, code: 'UNAUTHENTICATED', message: 'Please sign in again.' }
   }
