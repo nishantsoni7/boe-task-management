@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
-import { BarChart3, FileText, Home, Inbox, Plus, Sparkles } from 'lucide-react'
+import { BarChart3, FileText, Home, Inbox, PackageSearch, Plus, Sparkles } from 'lucide-react'
 import type { UserProfile } from '@/lib/types'
 import { askKeys, fetchRequestCount, type QuotationAccess } from '@/lib/quotations/api'
 import { BoeBrandIcon } from './BoeBrandIcon'
@@ -41,9 +41,11 @@ export function QuotationsLayout({ profile, access, title, subtitle, actions, co
 
   const items = [
     ...(access.create ? [{ href: `${BASE}?new=1`, label: 'New quotation', icon: Plus, active: false, primary: true }] : []),
-    { href: BASE, label: 'Quotations', icon: FileText, active: pathname === BASE || (pathname.startsWith(`${BASE}/`) && !pathname.startsWith(`${BASE}/reports`) && !pathname.startsWith(`${BASE}/learning`) && !pathname.startsWith(`${BASE}/requests`)), primary: false },
+    { href: BASE, label: 'Quotations', icon: FileText, active: pathname === BASE || (pathname.startsWith(`${BASE}/`) && !pathname.startsWith(`${BASE}/reports`) && !pathname.startsWith(`${BASE}/learning`) && !pathname.startsWith(`${BASE}/requests`) && !pathname.startsWith(`${BASE}/fabric-stock`)), primary: false },
     // The quotation requests, Pending and Completed (18 Nov 2026); the page says so when somebody has none.
     { href: `${BASE}/requests`, label: 'Requests', icon: Inbox, active: pathname.startsWith(`${BASE}/requests`), primary: false, badge: waiting },
+    // The stock fabric rolls, as Inventory › Fabric Stock shows them (owner, 21 Dec 2026).
+    { href: `${BASE}/fabric-stock`, label: 'Fabric Stock', icon: PackageSearch, active: pathname.startsWith(`${BASE}/fabric-stock`), primary: false },
     { href: `${BASE}/reports`, label: 'Reports', icon: BarChart3, active: pathname.startsWith(`${BASE}/reports`), primary: false },
     // Price learning is the pricing desk's (Admin, or edit + see-all), the same rule as price approval; the database decides.
     ...(access.admin || (access.edit && access.view_all) ? [{ href: `${BASE}/learning`, label: 'Price learning', icon: Sparkles, active: pathname.startsWith(`${BASE}/learning`), primary: false }] : []),

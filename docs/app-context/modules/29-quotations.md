@@ -873,3 +873,6 @@ This replaces the columns and "Pending from" of section 28, and the list's part 
 - **Later changes to the quotation do not follow**: from then on the PI's Approvals tab is the record (Orders dossier, "where each choice comes from").
 - **Tests.** `choicesToPi.test.ts` (numbering skips optional products, each area its own heading, the catalogue only on custom catalogue, the ref only on stock, an empty Other left out); `convertDialog.dom.test.tsx` (the `choices` flag and its wording); `draftsAccess.test.ts` (the four message flags).
 
+## 65. Fabric Stock in the Quotations menu (owner, 21 Dec 2026; branch `feat/quotations-fabric-stock`; NO SQL)
+
+- `/quotations/fabric-stock` shows Inventory's Fabric Stock view (one card per fabric, filters, "I need") in the Quotations shell; details in `17-inventory.md`, last section.

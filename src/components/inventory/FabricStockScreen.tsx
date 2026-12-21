@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PackageSearch, RefreshCw, Search, X } from 'lucide-react'
 import { InventoryLayout } from '@/components/layout/InventoryLayout'
@@ -21,9 +21,21 @@ import f from './fabrics.module.css'
  * and "I need N pieces × m per piece" that shows only fabrics with enough metres.
  */
 export default function FabricStockScreen() {
-  const qc = useQueryClient()
   const { supabase, profile, loading, signOut, access, pending } = useInventory()
-  const manage = !!access.manage_fabrics
+  if (loading) return <LoadingScreen />
+  return <FabricStock supabase={supabase} manage={!!access.manage_fabrics}
+    frame={p => <InventoryLayout profile={profile} access={access} pending={pending} onSignOut={signOut} {...p} />} />
+}
+
+type Frame = { title: string; subtitle?: string; actions?: ReactNode; children: ReactNode }
+
+/**
+ * The stock view itself, inside whichever module's frame opens it: Inventory, or Quotations (owner, 21 Dec 2026: salespeople open
+ * Fabric Stock from their own menu). The database decides what each reader sees: the rolls for Inventory or Quotations, the library
+ * rates only where the library shows them, the sync log for Inventory only.
+ */
+export function FabricStock({ supabase, manage, frame }: { supabase: ReturnType<typeof useInventory>['supabase']; manage: boolean; frame: (p: Frame) => ReactNode }) {
+  const qc = useQueryClient()
   const [q, setQ] = useState('')
   const [material, setMaterial] = useState<StockFilter['material']>('all')
   const [stock, setStock] = useState<StockFilter['stock']>('all')
@@ -33,11 +45,11 @@ export default function FabricStockScreen() {
   const [perPiece, setPerPiece] = useState('')
   const [said, setSaid] = useState<{ kind: 'info' | 'warn' | 'err'; text: string } | null>(null)
 
-  const itemsQ = useQuery({ queryKey: stockKey, queryFn: () => fetchStock(supabase), enabled: !loading, staleTime: 60_000 })
-  const syncQ = useQuery({ queryKey: stockSyncKey, queryFn: () => fetchLastSync(supabase), enabled: !loading, staleTime: 60_000 })
+  const itemsQ = useQuery({ queryKey: stockKey, queryFn: () => fetchStock(supabase), staleTime: 60_000 })
+  const syncQ = useQuery({ queryKey: stockSyncKey, queryFn: () => fetchLastSync(supabase), staleTime: 60_000 })
   // The library rate of the same catalogue and code (only what this reader may see in the library).
-  const catsQ = useQuery({ queryKey: catalogsKey, queryFn: () => fetchCatalogs(supabase), enabled: !loading, staleTime: 60_000 })
-  const shadesQ = useQuery({ queryKey: shadesKey('all'), queryFn: () => fetchShades(supabase, 'all'), enabled: !loading, staleTime: 60_000 })
+  const catsQ = useQuery({ queryKey: catalogsKey, queryFn: () => fetchCatalogs(supabase), staleTime: 60_000 })
+  const shadesQ = useQuery({ queryKey: shadesKey('all'), queryFn: () => fetchShades(supabase, 'all'), staleTime: 60_000 })
 
   const sync = useMutation({
     mutationFn: () => runSync(supabase),
@@ -62,19 +74,19 @@ export default function FabricStockScreen() {
   const filtered = !!(q || material !== 'all' || stock !== 'all' || family || need)
   const clear = () => { setQ(''); setMaterial('all'); setStock('all'); setCatalogue(null); setFamily(null); setPieces(''); setPerPiece('') }
 
-  if (loading) return <LoadingScreen />
   const connected = (itemsQ.data ?? []).length > 0 || syncQ.data?.status === 'ok'
 
   return (
-    <InventoryLayout
-      profile={profile} access={access} pending={pending} onSignOut={signOut}
-      title="Fabric Stock" subtitle={syncQ.isSuccess ? syncLine(syncQ.data) : undefined}
-      actions={manage ? (
+    frame({
+      title: 'Fabric Stock',
+      // A Quotations reader cannot read the sync log, so no log beside rolls says nothing rather than "Not synced yet".
+      subtitle: syncQ.isSuccess && (syncQ.data || !(itemsQ.data ?? []).length) ? syncLine(syncQ.data) : undefined,
+      actions: manage ? (
         <button type="button" className={`${s.btn} ${s.btnDark} ${s.btnSm}`} onClick={() => { setSaid(null); sync.mutate() }} disabled={sync.isPending}>
           <RefreshCw size={16} /> {sync.isPending ? 'Syncing…' : 'Sync now'}
         </button>
-      ) : undefined}
-    >
+      ) : undefined,
+      children: (
       <div className={s.wrap}>
         {said && <Notice kind={said.kind}>{said.text}</Notice>}
         {(itemsQ.isError || syncQ.isError) && (
@@ -164,7 +176,8 @@ export default function FabricStockScreen() {
           </>
         )}
       </div>
-    </InventoryLayout>
+      ),
+    })
   )
 }
 
