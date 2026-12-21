@@ -14,12 +14,13 @@ import { defaultSettings } from './calculate'
 import { EXAMPLE_SENIOR_RULES } from './exampleSeniorRules'
 import { formToInput, initialForm, withSample } from './form'
 import { FRAME_SANDBOX, frameHeightFrom, frameHtml } from './frame'
-import { hubCards, listOwnerDocs, mapOwnerError, NOT_AVAILABLE, OWNER_DOC_KEY_RE, readOwnerDoc, type OwnerDocListItem } from './ownerApi'
+import { hubCards, listOwnerDocs, mapOwnerError, NOT_AVAILABLE, OWNER_DOC_KEY_RE, readOwnerDoc, saveOwnerFigures, type OwnerDocListItem } from './ownerApi'
 import { parseSeniorRules } from './rules'
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8').replace(/\r/g, '')
 const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|--).*$/gm, '')
 const MIGRATION = 'supabase/migrations/20271044000000_incentive_owner_tools.sql'
+const FIGURES_MIGRATION = 'supabase/migrations/20271045000000_incentive_owner_figures.sql'
 
 type Reply = { data?: unknown; error?: { message: string; code?: string } }
 function fakeClient(replies: Record<string, Reply>, calls: { fn: string; args?: Record<string, unknown> }[] = []): RpcClient {
@@ -73,7 +74,7 @@ describe('the database: structure only, closed, two locks', () => {
     assert.match(sql, /do \$check\$/)
     assert.match(sql, /-- ROLLBACK/)
   })
-  test('there is no write door: nothing here can change the store through the app', () => {
+  test('the first migration has no write door (the figures door is the only one, below), and the app never touches the table', () => {
     assert.ok(!/function public\.incentive_owner_doc_(write|save|set|put|upsert|delete)/i.test(body))
     assert.ok(!/\.from\('incentive_owner_docs'\)/.test(read('src/lib/incentive/senior/ownerApi.ts')))
   })
@@ -119,8 +120,8 @@ describe('the routes: the same plain answer for a refusal and a missing page', (
     assert.ok(good.ok && good.doc.body === '<p>x</p>')
     assert.ok(OWNER_DOC_KEY_RE.test('senior-calculator'))
   })
-  test('both route files: cookie session, signed-out is 401, View As is refused first, never cached, never the service role', () => {
-    for (const f of ['src/app/api/incentives/owner/docs/route.ts', 'src/app/api/incentives/owner/docs/[key]/route.ts']) {
+  test('every route file: cookie session, signed-out is 401, View As is refused first, never cached, never the service role', () => {
+    for (const f of ['src/app/api/incentives/owner/docs/route.ts', 'src/app/api/incentives/owner/docs/[key]/route.ts', 'src/app/api/incentives/owner/docs/[key]/figures/route.ts']) {
       const src = read(f)
       const c = code(src)
       assert.match(c, /isPreviewRequest\(request\.headers\)/, `${f}: refuses a View As request`)
@@ -134,6 +135,71 @@ describe('the routes: the same plain answer for a refusal and a missing page', (
   })
 })
 
+describe('the saved figures: one owner-only write door', () => {
+  const sql = read(FIGURES_MIGRATION)
+  const body = code(sql)
+  const save = body.slice(body.indexOf('function public.incentive_owner_figures_save'), body.indexOf('function public.incentive_owner_doc_read'))
+
+  test('the store stays closed: no table, no policy, no client privilege, no content', () => {
+    assert.ok(!/create table/i.test(body))
+    assert.ok(!/create policy/i.test(body))
+    assert.ok(!/grant (select|insert|update|delete)[^;]*incentive_owner_docs/i.test(body))
+    assert.ok(!/insert into public\.incentive_owner_docs/i.test(body), 'figures are saved by the owner, never by a migration')
+    assert.ok(!/update public\.incentive_owner_docs[^;]*payload/i.test(body), 'the page itself is never changed by the save door')
+  })
+  test('figures sit only on a structure page, always with the time they were saved', () => {
+    assert.match(body, /add constraint incentive_owner_docs_figures_shape check \(/)
+    assert.match(body, /kind = 'structure'/)
+    assert.match(body, /figures_updated_at is not null/)
+  })
+  test('the save door asks the lock first, locks the row, and refuses a save from a page opened before the last save', () => {
+    assert.match(save, /security definer\s+set search_path = public, pg_temp/)
+    // the lock is the first declared value, so it runs before the body reads anything
+    assert.match(save, /declare\s+v_actor\s+uuid := public\.incentive_assert_owner\(\);/)
+    assert.match(save, /for update/)
+    assert.match(save, /figures_updated_at is distinct from p_expected_at/)
+    assert.match(save, /INCENTIVE_FIGURES_STALE[^;]*errcode = '40001'/)
+  })
+  test('only the known figure names, as whole numbers, in a short object', () => {
+    for (const k of ['newTarget', 'newFixed', 'oldFixed', 'deduction', 'flatBp', 'stepBp', 'stepAbove', 'caps', 'bandFrom', 'teamRateBp', 'teamCapPerOrder', 'teamJuniorMin', 'oldTarget', 'oldRatesBp']) {
+      assert.match(save, new RegExp(`'${k}'`), k)
+    }
+    assert.match(save, /INCENTIVE_FIGURES_INVALID[^;]*errcode = '22023'/)
+    assert.match(save, /length\(p_figures::text\)/)
+  })
+  test('grants: the helper is internal, anon executes nothing, the read door keeps its grants', () => {
+    assert.match(body, /revoke all on function public\.incentive_owner_figure_ok\(jsonb, numeric\)\s+from public, anon, authenticated/)
+    assert.match(body, /revoke all on function public\.incentive_owner_figures_save\(text, jsonb, timestamptz\)\s+from public, anon/)
+    assert.match(body, /grant execute on function public\.incentive_owner_figures_save\(text, jsonb, timestamptz\)\s+to authenticated/)
+    assert.ok(!/grant execute on function public\.incentive_owner_figure_ok/.test(body))
+    assert.match(body, /revoke all on function public\.incentive_owner_doc_read\(text\)\s+from public, anon/)
+  })
+  test('it carries a self-check and a rollback note', () => {
+    assert.match(sql, /do \$check\$/)
+    assert.match(sql, /-- Rollback/i)
+  })
+  test('the save: a key the database cannot hold is never sent; stale is 409, bad figures 400, refused is the plain 404', async () => {
+    const calls: { fn: string; args?: Record<string, unknown> }[] = []
+    assert.deepEqual(await saveOwnerFigures(fakeClient({}, calls), 'BAD KEY', {}, null), { ok: false, failure: NOT_AVAILABLE })
+    assert.equal(calls.length, 0)
+    const ok = await saveOwnerFigures(fakeClient({ incentive_owner_figures_save: { data: { figures_updated_at: '2027-01-01T00:00:00Z' } } }, calls), 'a-page', { newTarget: 1 }, null)
+    assert.deepEqual(ok, { ok: true, savedAt: '2027-01-01T00:00:00Z' })
+    assert.deepEqual(calls[0], { fn: 'incentive_owner_figures_save', args: { p_key: 'a-page', p_figures: { newTarget: 1 }, p_expected_at: null } })
+    const stale = await saveOwnerFigures(fakeClient({ incentive_owner_figures_save: { error: { message: 'INCENTIVE_FIGURES_STALE: x', code: '40001' } } }), 'a-page', {}, 'then')
+    assert.equal(!stale.ok && stale.failure.status, 409)
+    const bad = await saveOwnerFigures(fakeClient({ incentive_owner_figures_save: { error: { message: 'INCENTIVE_FIGURES_INVALID: x', code: '22023' } } }), 'a-page', {}, null)
+    assert.equal(!bad.ok && bad.failure.status, 400)
+    const refusedSave = await saveOwnerFigures(fakeClient({ incentive_owner_figures_save: { error: { message: 'INCENTIVE_FORBIDDEN: no', code: '42501' } } }), 'a-page', {}, null)
+    assert.deepEqual(refusedSave, { ok: false, failure: NOT_AVAILABLE })
+  })
+  test('the figures route accepts only an object, and the panel is never printed', () => {
+    const route = code(read('src/app/api/incentives/owner/docs/[key]/figures/route.ts'))
+    assert.match(route, /typeof f !== 'object' \|\| f === null \|\| Array\.isArray\(f\)/)
+    assert.match(read('src/components/incentive/FiguresPanel.tsx'), /className=\{`\$\{p\.drawer\} \$\{p\.noPrint\}`\}/)
+    assert.match(read('src/components/incentive/ownerPage.module.css'), /@media print[\s\S]*\.drawer/)
+  })
+})
+
 describe('the screens and the menu', () => {
   const screens = read('src/components/incentive/OwnerScreens.tsx')
   const calc = read('src/components/incentive/SeniorCalculatorScreen.tsx')
@@ -144,6 +210,7 @@ describe('the screens and the menu', () => {
     assert.equal((screens.match(/enabled: !!profile && !previewing/g) ?? []).length, 2, 'the hub and the page screen both hold back')
     const structure = read('src/components/incentive/OwnerStructureScreen.tsx')
     assert.match(screens, /!previewing && doc && doc\.kind === 'structure' && <StructureView/, 'a structure page is drawn only when View As is off')
+    assert.match(structure, /saveFigures\(docKey, f, figuresUpdatedAt\)/, 'a save names the saved figures the page was opened with')
     assert.ok(!/useQuery\(\{ queryKey: ownerKeys\.docs/.test(structure), 'the structure view never lists the other pages')
     for (const [name, src] of [['hub', screens], ['calculator', calc]] as const) {
       assert.match(src, /useOwnerTools\(\)/, `${name}: asks the hook`)
@@ -239,7 +306,9 @@ describe('the calculator form', () => {
 
 describe('nothing private reaches the repository', () => {
   const files = [
-    MIGRATION, 'src/components/incentive/OwnerScreens.tsx', 'src/components/incentive/SeniorCalculatorScreen.tsx',
+    MIGRATION, FIGURES_MIGRATION, 'src/components/incentive/OwnerScreens.tsx', 'src/components/incentive/SeniorCalculatorScreen.tsx',
+    'src/components/incentive/StructureBody.tsx', 'src/components/incentive/FiguresPanel.tsx', 'src/app/api/incentives/owner/docs/[key]/figures/route.ts',
+    'src/lib/incentive/senior/figures.ts', 'src/lib/incentive/senior/page.ts', 'src/lib/incentive/senior/tokens.ts',
     'src/components/incentive/OwnerStructureScreen.tsx', 'src/components/incentive/SeniorSchemeView.tsx', 'src/components/incentive/NotAvailable.tsx',
     'src/lib/incentive/senior/structure.ts',
     'src/components/incentive/ownerClient.ts', 'src/hooks/useOwnerTools.ts', 'src/lib/incentive/senior/exampleSeniorRules.ts',
@@ -249,7 +318,7 @@ describe('nothing private reaches the repository', () => {
     // The fictional example set is the only place with sample values, and it is checked by senior.test.ts.
     for (const f of files.filter(x => !x.endsWith('exampleSeniorRules.ts'))) {
       const c = code(read(f)).replace(/'[^'\n]*'|"[^"\n]*"|`[^`\n]*`/g, m => (/\d{3,}/.test(m) ? m : ''))
-      const big = [...c.matchAll(/\b(\d{4,})\b/g)].map(m => m[1]).filter(n => !['20271044000000', '42501', '28000', '40000', '10000'].includes(n) && !n.startsWith('2027'))
+      const big = [...c.matchAll(/\b(\d{4,})\b/g)].map(m => m[1]).filter(n => !['20271044000000', '42501', '22023', '40001', '28000', '40000', '10000', '4000'].includes(n) && !n.startsWith('2027')) // 22023, 40001: error codes; 4000: the size limit on saved figures, in characters
       assert.deepEqual(big, [], `${f}: no large figure`)
     }
   })

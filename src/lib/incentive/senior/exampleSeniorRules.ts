@@ -45,3 +45,34 @@ export const EXAMPLE_STRUCTURE = {
     { label: 'Month three', orders: [{ typeId: 'alpha_new', lakh: 8 }, { typeId: 'alpha_new', lakh: 20 }], juniors: [{ name: 'Junior A', orders: [10, 22] }] },
   ],
 }
+
+/**
+ * A FICTIONAL finished page (every optional block) for the same fictional rule set: tests and the screen check use it.
+ * Invented person, invented words, invented figures. Placeholders such as {target} are filled from the figures in use.
+ */
+export const EXAMPLE_PAGE = {
+  ...EXAMPLE_STRUCTURE,
+  header: { eyebrow: 'Example company / People', title: 'An example person, your role and incentive structure', lead: 'This page sets out what you receive, how your incentive works and what we expect.' },
+  role: { title: 'Example role', line: 'lead a small team' },
+  pay: { oldFixed: 20000, newFixed: 24000, deduction: 1000 },
+  meaning: {
+    fixed: { tone: 'up', text: '{fixedGain} more every month' },
+    target: { tone: 'note', text: 'The first {target} earns nothing' },
+    caps: { tone: 'same', text: 'Unchanged' },
+  },
+  goodToKnow: ['Net order value is the order less its discounts.'],
+  sizesLakh: [2, 5, 9],
+  typicalYear: { weights: [5, 4, 3], caption: 'Twelve example months, about {avgMonth} of your own sales a month.' },
+  levers: [
+    { tag: 'Biggest lever', title: 'Cross {stepAbove} in the month', text: 'Every order of that month moves from {flatRate} to {stepRate}.', figure: '{stepLow} → {stepHigh}', note: 'a {stepLowTotal} month against a {stepHighTotal} month' },
+    { tag: 'Your team', title: 'Bring each junior to {teamMin}', text: 'You earn {teamRate} on each junior who gets there.', figure: '{teamAtLine} – {teamAtDouble}', note: 'for a junior at the line and at twice the line' },
+  ],
+  expect: { lede: 'We expect these standards every day.', rows: [{ k: 'Sales', text: 'Minimum {target} of net sales every month.' }, { k: 'Discipline', text: 'Be punctual and organised.' }] },
+  growth: {
+    lede: 'Your pay grows as your results grow.',
+    steps: [{ when: 'Today', amount: '{newFixed}', text: 'Example role.', now: true }, { when: 'Next step', amount: 'To be agreed', text: 'A review date, agreed with you.' }],
+    commitments: ['A bigger team under you.'],
+    commitment: 'We keep our word to people who perform and stay with us.',
+  },
+  footer: 'EXAMPLE COMPANY | CONFIDENTIAL | DISCUSSION DRAFT.',
+}

@@ -132,7 +132,7 @@ function money(n: number, what: string): number {
 }
 
 /** amount x rate, half-up to the whole rupee. */
-function ofRate(amount: number, bp: number): number {
+export function ofRate(amount: number, bp: number): number {
   return Math.floor((2 * amount * bp + 10000) / 20000)
 }
 

@@ -1,18 +1,24 @@
 /**
- * A person's STRUCTURE PAGE: the incentive structure that applies to one senior, explained with worked months. It holds
- * nothing but the structure (target, rates, the higher rate above the big-month line, caps by band, the team reward)
- * and worked incentive amounts: never fixed pay, in-hand pay, an offer, a role or a story.
+ * A person's STRUCTURE PAGE: the page the owner shows one senior. The incentive structure, worked months, what we
+ * expect and where this can lead, as a finished page. This file is the SHAPE of the stored page and its strict parser;
+ * the drawing is in page.ts (the model) and the screen.
  *
  * THE VALUES ARE NOT IN THIS REPOSITORY. A page is one row of incentive_owner_docs (kind 'structure') loaded from a
- * private SQL file; the bands, caps and order types come from the shared rule set (rules.ts), and this row adds only
- * what is particular to the person (the year, the few settings that differ, and the sample months). The page is drawn
- * by the same engine as the calculator (calculateSenior), so the two can never disagree.
+ * private SQL file. The bands, caps and order types come from the shared rule set (rules.ts); this row adds what is
+ * particular to the person: the year, the few settings that differ, the fixed pay (when there is one), the sample
+ * months, and the words (title, lead, expectations, growth). Every block after the months is OPTIONAL: a block that is
+ * not there draws nothing. A page stored before these blocks existed still reads and draws.
  *
- * Each page is its own row, so another person's page (or a different structure, for the juniors, later) is one more
- * row and the hub lists it by itself; no code change is needed to add a page of this kind.
+ * A sentence that quotes a scheme figure is stored with placeholders ("Minimum {target} of net sales", see tokens.ts)
+ * and filled from the figures in use, so it follows the owner's adjustments. Months and totals are worked by the same
+ * engine as the calculator (calculateSenior), so the page can never disagree with it.
+ *
+ * Each page is its own row: another person's page (or a different structure, for the juniors, later) is one more row
+ * and the hub lists it by itself; no code change is needed.
  */
 import { calculateSenior, defaultSettings, lakhToRupees, type SeniorInput, type SeniorResult, type SeniorSettings } from './calculate'
 import { SeniorRulesError, type SeniorRules } from './rules'
+import { checkedText } from './tokens'
 
 export type StructureOverrides = Partial<Pick<SeniorSettings, 'newTarget' | 'flatBp' | 'stepBp' | 'stepAbove' | 'teamRateBp' | 'teamJuniorMin' | 'teamCapPerOrder'>>
 
@@ -22,13 +28,33 @@ export type StructureMonth = {
   juniors: { name: string; orders: number[] }[] // each order in lakh
 }
 
+export type ChangeKey = 'fixed' | 'rate' | 'target' | 'big' | 'caps' | 'team'
+export const CHANGE_KEYS: readonly ChangeKey[] = ['fixed', 'rate', 'target', 'big', 'caps', 'team']
+export type Tone = 'up' | 'same' | 'note'
+
 export type StructureDoc = {
   yearId: number
   /** Only what differs from the shared rule set, in rupees and basis points. */
   overrides: StructureOverrides
-  /** Show today's scheme beside the new structure (the incentive amounts only). */
+  /** Show today's scheme beside the new structure. */
   compareToday: boolean
   months: StructureMonth[]
+  // ── optional blocks: absent means nothing is drawn ──
+  header: { eyebrow: string; title: string; lead: string } | null
+  role: { title: string; line: string } | null
+  /** Fixed pay in rupees. Absent: the page is incentive only (no fixed-pay card, no fixed rows, no in-hand lines). */
+  pay: { oldFixed: number; newFixed: number; deduction: number } | null
+  /** The few words under "What it means", by row of the change table. */
+  meaning: Partial<Record<ChangeKey, { tone: Tone; text: string }>>
+  goodToKnow: string[]
+  /** Order sizes (lakh) for the "what one order earns" table. */
+  sizesLakh: number[]
+  /** Weights over the months (a typical year): same length as the months. */
+  typicalYear: { weights: number[]; caption: string } | null
+  levers: { tag: string; title: string; text: string; figure: string; note: string }[]
+  expect: { lede: string; rows: { k: string; text: string }[] } | null
+  growth: { lede: string; steps: { when: string; amount: string; text: string; now: boolean }[]; commitments: string[]; commitment: string } | null
+  footer: string | null
 }
 
 const fail = (m: string): never => { throw new SeniorRulesError(m) }
@@ -41,6 +67,13 @@ const whole = (v: unknown, where: string, max = 1e12): number =>
 const lakhNumber = (v: unknown, where: string): number =>
   (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1e7 ? v : fail(`${where} must be a number of lakh`))
 const text = (v: unknown, where: string): string => (typeof v === 'string' && v.trim() ? v.trim() : fail(`${where} must be a word or two`))
+/** A sentence of the page's words: placeholders are checked now, so a typo never reaches the screen. */
+const words = (v: unknown, where: string): string => {
+  const t = typeof v === 'string' && v.trim() ? v.trim() : fail(`${where} must be some words`)
+  if (t.length > 10000) fail(`${where} is too long`)
+  return checkedText(t, where)
+}
+const optWords = (v: unknown, where: string): string | null => (v == null || v === '' ? null : words(v, where))
 
 /** Parse a stored structure page against the rule set it will be drawn with. Throws SeniorRulesError. Unknown keys are left alone. */
 export function parseStructureDoc(payload: unknown, rules: SeniorRules): StructureDoc {
@@ -75,29 +108,100 @@ export function parseStructureDoc(payload: unknown, rules: SeniorRules): Structu
       }),
     }
   })
-  return { yearId, overrides, compareToday: p.compareToday === true, months }
+
+  const header = p.header == null ? null : (() => {
+    const h = obj(p.header, 'the header')
+    return { eyebrow: optWords(h.eyebrow, 'the eyebrow') ?? '', title: words(h.title, 'the title'), lead: optWords(h.lead, 'the lead') ?? '' }
+  })()
+  const role = p.role == null ? null : (() => {
+    const r = obj(p.role, 'the role')
+    return { title: words(r.title, 'the role title'), line: optWords(r.line, 'the role line') ?? '' }
+  })()
+  const pay = p.pay == null ? null : (() => {
+    const f = obj(p.pay, 'the pay')
+    return { oldFixed: whole(f.oldFixed, 'today\'s fixed pay'), newFixed: whole(f.newFixed, 'the new fixed pay'), deduction: whole(f.deduction ?? 0, 'the deduction') }
+  })()
+  const meaning: StructureDoc['meaning'] = {}
+  if (p.meaning != null) {
+    const m = obj(p.meaning, 'the change notes')
+    for (const key of CHANGE_KEYS) {
+      if (m[key] == null) continue
+      const e = obj(m[key], `the note on ${key}`)
+      const tone: Tone = e.tone === 'same' || e.tone === 'note' ? e.tone : 'up'
+      meaning[key] = { tone, text: words(e.text, `the note on ${key}`) }
+    }
+  }
+  const typicalYear = p.typicalYear == null ? null : (() => {
+    const t = obj(p.typicalYear, 'the typical year')
+    const weights = list(t.weights, 'the typical-year weights', months.length, months.length).map((w, i) => whole(w, `typical-year weight ${i + 1}`, 100))
+    if (weights.reduce((a, b) => a + b, 0) === 0) fail('the typical-year weights add up to nothing')
+    return { weights, caption: optWords(t.caption, 'the typical-year caption') ?? '' }
+  })()
+  const levers = list(p.levers ?? [], 'the earn-more cards', 0, 6).map((l, i) => {
+    const r = obj(l, `earn-more card ${i + 1}`)
+    return {
+      tag: optWords(r.tag, `earn-more card ${i + 1} tag`) ?? '', title: words(r.title, `earn-more card ${i + 1} title`), text: words(r.text, `earn-more card ${i + 1} text`),
+      figure: optWords(r.figure, `earn-more card ${i + 1} figure`) ?? '', note: optWords(r.note, `earn-more card ${i + 1} note`) ?? '',
+    }
+  })
+  const expect = p.expect == null ? null : (() => {
+    const e = obj(p.expect, 'what we expect')
+    return {
+      lede: optWords(e.lede, 'the expectations lead') ?? '',
+      rows: list(e.rows, 'the expectation rows', 1, 20).map((r, i) => {
+        const q = obj(r, `expectation ${i + 1}`)
+        return { k: words(q.k, `expectation ${i + 1} name`), text: words(q.text, `expectation ${i + 1} text`) }
+      }),
+    }
+  })()
+  const growth = p.growth == null ? null : (() => {
+    const g = obj(p.growth, 'growth')
+    return {
+      lede: optWords(g.lede, 'the growth lead') ?? '',
+      steps: list(g.steps ?? [], 'the growth steps', 0, 6).map((s, i) => {
+        const q = obj(s, `growth step ${i + 1}`)
+        return { when: words(q.when, `growth step ${i + 1} name`), amount: optWords(q.amount, `growth step ${i + 1} amount`) ?? '', text: optWords(q.text, `growth step ${i + 1} text`) ?? '', now: q.now === true }
+      }),
+      commitments: list(g.commitments ?? [], 'the commitments', 0, 6).map((c, i) => words(c, `commitment ${i + 1}`)),
+      commitment: optWords(g.commitment, 'the commitment paragraph') ?? '',
+    }
+  })()
+
+  return {
+    yearId, overrides, compareToday: p.compareToday === true, months,
+    header, role, pay, meaning,
+    goodToKnow: list(p.goodToKnow ?? [], 'the good-to-know list', 0, 10).map((g, i) => words(g, `good-to-know ${i + 1}`)),
+    sizesLakh: list(p.sizesLakh ?? [], 'the order sizes', 0, 10).map((v, i) => lakhNumber(v, `order size ${i + 1}`)),
+    typicalYear, levers, expect, growth,
+    footer: optWords(p.footer, 'the footer'),
+  }
 }
 
-/** The settings this page is drawn with: the shared rule set's, with the page's own figures over them. The team reward is part of every page. */
+/** The settings this page is drawn with before any adjusting: the shared rule set's, with the page's own figures over them. The team reward is part of every page. */
 export function structureSettings(rules: SeniorRules, doc: StructureDoc): SeniorSettings {
   return { ...defaultSettings(rules), ...doc.overrides, teamOn: true }
 }
 
-export function structureInput(rules: SeniorRules, doc: StructureDoc, month: StructureMonth): SeniorInput {
+/** One month as the engine's input, with the given settings. */
+export function monthInput(doc: StructureDoc, month: StructureMonth, settings: SeniorSettings): SeniorInput {
   return {
     yearId: doc.yearId,
     orders: month.orders.map(o => ({ typeId: o.typeId, rupees: lakhToRupees(o.lakh), converted: o.converted })),
     juniors: month.juniors.map(j => ({ name: j.name, orders: j.orders.map(lakhToRupees) })),
-    settings: structureSettings(rules, doc),
+    settings,
   }
 }
 
-/** One worked month. The pay part of the result is never drawn on a structure page. */
+export function structureInput(rules: SeniorRules, doc: StructureDoc, month: StructureMonth): SeniorInput {
+  return monthInput(doc, month, structureSettings(rules, doc))
+}
+
+/** One worked month, with the rule set's own figures and the page's overrides. */
 export function structureMonth(rules: SeniorRules, doc: StructureDoc, month: StructureMonth): SeniorResult {
   return calculateSenior(rules, structureInput(rules, doc, month))
 }
 
 /** The smallest junior order (rupees) on which the team reward cap starts to bind: the order value at which the reward equals the cap. 0 when there is no cap or no rate. */
-export function teamCapBindsAbove(settings: SeniorSettings): number {
+export function teamCapBindsAbove(settings: Pick<SeniorSettings, 'teamCapPerOrder' | 'teamRateBp'>): number {
   return settings.teamCapPerOrder > 0 && settings.teamRateBp > 0 ? Math.round((settings.teamCapPerOrder * 10000) / settings.teamRateBp) : 0
 }

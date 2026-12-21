@@ -28,3 +28,14 @@ export async function fetchOwnerDoc(key: string): Promise<OwnerDoc> {
   if (!res.ok) throw await readError(res)
   return (await res.json()) as OwnerDoc
 }
+
+/** Save the figures the owner set on a structure page. expectedAt is the time the page was opened with (null: nothing saved yet). */
+export async function saveFigures(key: string, figures: unknown, expectedAt: string | null): Promise<{ savedAt: string }> {
+  const res = await fetch(`/api/incentives/owner/docs/${encodeURIComponent(key)}/figures`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ figures, expectedAt }),
+  })
+  if (!res.ok) throw await readError(res)
+  return (await res.json()) as { savedAt: string }
+}
