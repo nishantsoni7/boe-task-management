@@ -1,6 +1,7 @@
 /* Incentives screens. BOE tokens: terracotta for actions only, charcoal text, status pairs, 12px panels, 8px controls.
    Phone first: the page body is one column, number cards are rows, tables become cards, targets are 44px. */
 .page { display: flex; flex-direction: column; gap: 16px; max-width: 1100px; }
+.pageWide { max-width: 1200px; }
 .panel { background: #fff; border: 1px solid #E4DED7; border-radius: 12px; box-shadow: 0 1px 2px rgba(48, 53, 54, .05); }
 .small { font-size: 12px; color: #686D6C; }
 .num { font-variant-numeric: tabular-nums; }

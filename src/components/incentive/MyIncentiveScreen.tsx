@@ -46,7 +46,7 @@ export default function MyIncentiveScreen() {
 
   return (
     <IncentivesLayout profile={profile} title="My Incentive" subtitle={profile?.full_name ?? undefined} actions={actions} onSignOut={signOut}>
-      <div className={s.page}>
+      <div className={`${s.page} ${s.pageWide}`}>
         {subject.viewMode && (
           <div className={s.banner} role="note">
             <Info size={16} aria-hidden="true" style={{ flex: '0 0 auto', marginTop: 1 }} />
