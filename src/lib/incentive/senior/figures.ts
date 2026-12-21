@@ -134,7 +134,6 @@ export function applyFigures(rules: SeniorRules, doc: StructureDoc, f: Figures):
       newTarget: f.newTarget, flatBp: f.flatBp, stepBp: f.stepBp, stepAbove: f.stepAbove,
       teamOn: true, teamRateBp: f.teamRateBp, teamJuniorMin: f.teamJuniorMin, teamCapPerOrder: f.teamCapPerOrder,
       // shortcut: the order size is not a panel figure (the save door does not take it yet); it comes from the page or the rules
-      teamOrderMin: doc.overrides.teamOrderMin ?? rules.team.orderMin,
       oldFixed: pay ? f.oldFixed : 0, newGross: pay ? f.newFixed : 0, deduction: pay ? f.deduction : 0,
     },
   }

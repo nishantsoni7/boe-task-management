@@ -65,7 +65,7 @@ export const EXAMPLE_PAGE = {
   typicalYear: { weights: [5, 4, 3], caption: 'Twelve example months, about {avgMonth} of your own sales a month.' },
   levers: [
     { tag: 'Biggest lever', title: 'Cross {stepAbove} in the month', text: 'Every order of that month moves from {flatRate} to {stepRate}.', figure: '{stepLow} → {stepHigh}', note: 'a {stepLowTotal} month against a {stepHighTotal} month' },
-    { tag: 'Your team', title: 'Bring each junior to {teamMin}', text: 'You earn {teamRate} on each junior who gets there.', figure: '{teamAtLine} – {teamAtDouble}', note: 'for a junior at the line and at twice the line' },
+    { tag: 'Your team', title: 'Take each junior past {teamMin}', text: 'You earn {teamRate} on the part of a junior\'s month above that line.', figure: '{teamAtLine} – {teamAtDouble}', note: 'for a junior month at twice and at three times the line' },
   ],
   pods: {
     lede: 'When the person a client needs cannot answer, the next one in this order steps in.',

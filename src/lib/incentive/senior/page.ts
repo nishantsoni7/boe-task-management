@@ -156,19 +156,21 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
   const bindsAbove = teamCapBindsAbove(settings)
   const avg = ty ? months.reduce((a, m, i) => a + ty.weights[i] * m.total, 0) / ty.weights.reduce((a, b) => a + b, 0) : 0
 
+  // teamOrderMin is a bridge: an older page may still name it; it now means the same line as teamMin
   const tokens: Tokens = {
     target: shortMoney(settings.newTarget), oldTarget: shortMoney(year.oldTarget),
     newFixed: inr(figures.newFixed), oldFixed: inr(figures.oldFixed), deduction: inr(figures.deduction),
     newInHandFixed: inr(Math.max(0, figures.newFixed - figures.deduction)), fixedGain: inr(Math.abs(figures.newFixed - figures.oldFixed)),
     flatRate: pct(settings.flatBp), stepRate: pct(settings.stepBp), stepAbove: shortMoney(settings.stepAbove),
-    teamRate: pct(settings.teamRateBp), teamMin: shortMoney(settings.teamJuniorMin), teamOrderMin: shortMoney(settings.teamOrderMin), teamCap: settings.teamCapPerOrder > 0 ? inr(settings.teamCapPerOrder) : 'no limit',
+    teamRate: pct(settings.teamRateBp), teamMin: shortMoney(settings.teamJuniorMin), teamOrderMin: shortMoney(settings.teamJuniorMin), teamCap: settings.teamCapPerOrder > 0 ? inr(settings.teamCapPerOrder) : 'no limit',
     teamCapAbove: bindsAbove > 0 ? shortMoney(bindsAbove) : '',
     capLow: inr(Math.min(...caps)), capTop: inr(Math.max(...caps)),
     stepLowTotal: low ? shortMoney(lowTotal) : '', stepLow: low ? inr(low.next.incentive) : '',
     stepHighTotal: high ? shortMoney(highTotal) : '', stepHigh: high ? inr(high.next.incentive) : '',
-    teamAtLine: inr(teamAmount([[settings.teamJuniorMin]])),
-    teamAtDouble: inr(teamAmount([[settings.teamJuniorMin * 2]])),
-    teamTwoAtLine: inr(teamAmount([[settings.teamJuniorMin], [settings.teamJuniorMin]])),
+    // the names are older than the rule: a junior month of 2x, 3x the line, and two juniors at 2x (the line itself earns nothing)
+    teamAtLine: inr(teamAmount([[settings.teamJuniorMin * 2]])),
+    teamAtDouble: inr(teamAmount([[settings.teamJuniorMin * 3]])),
+    teamTwoAtLine: inr(teamAmount([[settings.teamJuniorMin * 2], [settings.teamJuniorMin * 2]])),
     typicalOld: typical ? inr(typical.today) : '', typicalNew: typical ? inr(typical.next) : '', typicalTeam: typical ? inr(typical.withTeam) : '',
     typicalGain: typical ? inr(typical.gain) : '', typicalGainPct: typical ? `${typical.pct}%` : '',
     avgMonth: ty ? shortMoney(Math.round(avg / (5 * RUPEES_PER_LAKH)) * 5 * RUPEES_PER_LAKH) : '',
@@ -190,7 +192,7 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
   })
   stats.push({
     key: 'team', label: 'Team reward', value: pct(settings.teamRateBp),
-    sub: `of each junior order${settings.teamOrderMin > 0 ? ` above ${shortMoney(settings.teamOrderMin)}` : ''}${settings.teamCapPerOrder > 0 ? `, up to ${inr(settings.teamCapPerOrder)} each` : ''}`,
+    sub: `of each junior\'s sales above ${shortMoney(settings.teamJuniorMin)} in the month${settings.teamCapPerOrder > 0 ? `, up to ${inr(settings.teamCapPerOrder)} each` : ''}`,
   })
   if (doc.role) stats.push({ key: 'role', label: 'Your role', value: say(doc.role.title), sub: say(doc.role.line) })
 
@@ -213,7 +215,7 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
   addChange('big', 'Big months', team ? teamSteps : 'The same rate every month', settings.stepBp > settings.flatBp ? `${pct(settings.stepBp)} on every order in a month above ${shortMoney(settings.stepAbove)}` : 'No higher rate')
   addChange('caps', 'Top amount on one order', team ? '–' : `${inr(minCap)} to ${inr(maxCap)}, by band`, `${team ? `${inr(minCap)} to ${inr(maxCap)}, rising with your band` : 'The same, rising with your band'} (${year.label} of service)`)
   addChange('team', 'When your juniors sell', '–',
-    `${pct(settings.teamRateBp)} of each junior order${settings.teamOrderMin > 0 ? ` above ${shortMoney(settings.teamOrderMin)}` : ''}, for juniors who reach ${shortMoney(settings.teamJuniorMin)} in the month${settings.teamCapPerOrder > 0 ? `; up to ${inr(settings.teamCapPerOrder)} on each order` : ''}`)
+    `${pct(settings.teamRateBp)} of each junior\'s sales above ${shortMoney(settings.teamJuniorMin)} in the month${settings.teamCapPerOrder > 0 ? `; up to ${inr(settings.teamCapPerOrder)} on each order` : ''}`)
 
   // ── how it works ──
   // the worked example: the first month that goes past the target, so it shows both what is absorbed and what earns
@@ -281,11 +283,11 @@ export function buildPage(baseRules: SeniorRules, doc: StructureDoc, figures: Fi
 
   // ── the team box and the rules that apply every month ──
   const teamRules = [
-    `${pct(settings.teamRateBp)} of every junior order${settings.teamOrderMin > 0 ? ` above ${shortMoney(settings.teamOrderMin)}` : ''}, once that junior reaches ${shortMoney(settings.teamJuniorMin)} in the month.`,
+    `${pct(settings.teamRateBp)} of the part of each junior\'s month above ${shortMoney(settings.teamJuniorMin)}.`,
     settings.teamCapPerOrder > 0
-      ? `Up to ${inr(settings.teamCapPerOrder)} from any one junior order${bindsAbove > 0 ? `, which every junior order up to ${shortMoney(bindsAbove)} earns in full` : ''}.`
+      ? `Up to ${inr(settings.teamCapPerOrder)} from any one junior order${bindsAbove > 0 ? `, reached once ${shortMoney(bindsAbove)} of one order is above the line` : ''}.`
       : 'No upper limit on any junior order.',
-    `Two juniors at ${shortMoney(settings.teamJuniorMin)} each add ${inr(teamAmount([[settings.teamJuniorMin], [settings.teamJuniorMin]]))} a month.`,
+    `Two juniors at ${shortMoney(settings.teamJuniorMin * 2)} each add ${inr(teamAmount([[settings.teamJuniorMin * 2], [settings.teamJuniorMin * 2]]))} a month.`,
   ]
   const goodToKnow = [
     ...doc.goodToKnow.map(say),

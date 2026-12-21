@@ -48,12 +48,12 @@ describe('the figures a page opens with', () => {
 
 describe('the worked months (hand-checked)', () => {
   const m = page()
-  test('month one: in hand today 22,500; new 24,200; with the team 25,550; gain 3,050', () => {
+  test('month one: in hand today 22,500; new 24,200; with the team 24,350; gain 1,850', () => {
     const x = m.months[0]
     // today: 20,000 + (1 L at 0.70% = 700) + (4 L at 0.45% = 1,800); new: 1.5 L above the 6.5 L target at 0.80% = 1,200
-    assert.deepEqual([x.r.old.incentive, x.r.next.incentive, x.r.team.amount], [2500, 1200, 1350])
-    assert.deepEqual([x.today, x.next, x.withTeam, x.gain], [22500, 24200, 25550, 3050])
-    assert.deepEqual(x.split, { fixed: 3000, incentive: -1300, team: 1350 })
+    assert.deepEqual([x.r.old.incentive, x.r.next.incentive, x.r.team.amount], [2500, 1200, 150]) // team: 0.30% of the half lakh of the 4.5 L month above the 4 L line
+    assert.deepEqual([x.today, x.next, x.withTeam, x.gain], [22500, 24200, 24350, 1850])
+    assert.deepEqual(x.split, { fixed: 3000, incentive: -1300, team: 150 })
     assert.equal(x.bandLabel, 'X')
     assert.equal(x.stepApplies, false)
     // in hand = salary (24,000 less 1,000) + incentive + team reward
@@ -65,17 +65,17 @@ describe('the worked months (hand-checked)', () => {
     assert.equal(x.total, 1300000)
     assert.equal(x.orders[2].converted, true)
     assert.equal(x.r.next.lines[1].capped, true) // 6.5 L at 1.30% = 8,450, held to 5,200
-    assert.deepEqual([x.today, x.next, x.withTeam, x.gain], [27600, 28200, 29700, 2100])
+    assert.deepEqual([x.today, x.next, x.withTeam, x.gain], [27600, 28200, 28500, 900])
   })
-  test('month three: both caps and the per-order team limit', () => {
+  test('month three: both caps and the per-order team limit (1,800 on the first 10 L order, the 22 L order held to 2,000)', () => {
     const x = m.months[2]
-    assert.deepEqual([x.r.old.incentive, x.r.next.incentive, x.r.team.amount], [10800, 8250, 4000])
-    assert.deepEqual([x.today, x.next, x.withTeam, x.gain], [30800, 31250, 35250, 4450])
+    assert.deepEqual([x.r.old.incentive, x.r.next.incentive, x.r.team.amount], [10800, 8250, 3800])
+    assert.deepEqual([x.today, x.next, x.withTeam, x.gain], [30800, 31250, 35050, 4250])
   })
   test('the typical year (weights 5, 4, 3) adds the months up and splits the gain', () => {
     const t = m.typical!
-    assert.deepEqual([t.today, t.next, t.withTeam, t.gain, t.pct], [315300, 327550, 352300, 37000, 11.7])
-    assert.deepEqual(t.split, { fixed: 36000, incentive: -23750, team: 24750 })
+    assert.deepEqual([t.today, t.next, t.withTeam, t.gain, t.pct], [315300, 327550, 340900, 25600, 8.1])
+    assert.deepEqual(t.split, { fixed: 36000, incentive: -23750, team: 13350 })
     assert.equal(t.split.fixed + t.split.incentive + t.split.team, t.gain)
     assert.equal(t.caption, 'Twelve example months, about ₹15 lakh of your own sales a month.')
   })
@@ -95,13 +95,13 @@ describe('today on a team scheme (hand-checked, fictional figures)', () => {
   test('8 L: nothing earned, 2 L short takes 400 off the fixed pay: today 19,600, gain 5,950', () => {
     const x = m.months[0]
     assert.deepEqual(x.todayTeam, { total: 800000, above: 0, rateBp: 0, incentive: 0, short: 200000, deduction: 400, net: -400 })
-    assert.deepEqual([x.today, x.next, x.withTeam, x.gain], [19600, 24200, 25550, 5950])
-    assert.deepEqual(x.split, { fixed: 3000, incentive: 1600, team: 1350 })
+    assert.deepEqual([x.today, x.next, x.withTeam, x.gain], [19600, 24200, 24350, 4750])
+    assert.deepEqual(x.split, { fixed: 3000, incentive: 1600, team: 150 })
     assert.equal(x.orders.some(o => o.reduced), false) // the old per-order rates do not apply
   })
   test('25 L: 5 L above the line at 0.40% = 2,000; 34 L: 14 L at 0.60% = 8,400', () => {
-    assert.deepEqual([m.months[1].todayTeam?.net, m.months[1].today, m.months[1].gain], [2000, 22000, 7700])
-    assert.deepEqual([m.months[2].todayTeam?.rateBp, m.months[2].todayTeam?.net, m.months[2].today, m.months[2].gain], [60, 8400, 28400, 6850])
+    assert.deepEqual([m.months[1].todayTeam?.net, m.months[1].today, m.months[1].gain], [2000, 22000, 6500])
+    assert.deepEqual([m.months[2].todayTeam?.rateBp, m.months[2].todayTeam?.net, m.months[2].today, m.months[2].gain], [60, 8400, 28400, 6650])
   })
   test('the change table describes the team scheme on the today side', () => {
     const today = Object.fromEntries(m.changes.map(c => [c.key, c.today]))
@@ -161,7 +161,7 @@ describe('changing a figure changes the page, consistently with the engine', () 
   // (not through applyFigures), so the panel can never drift from the calculator.
   const settingsFor = (f: Figures): SeniorSettings => ({
     newTarget: f.newTarget, flatBp: f.flatBp, stepBp: f.stepBp, stepAbove: f.stepAbove, teamOn: true,
-    teamRateBp: f.teamRateBp, teamJuniorMin: f.teamJuniorMin, teamCapPerOrder: f.teamCapPerOrder, teamOrderMin: 0,
+    teamRateBp: f.teamRateBp, teamJuniorMin: f.teamJuniorMin, teamCapPerOrder: f.teamCapPerOrder,
     oldFixed: f.oldFixed, newGross: f.newFixed, deduction: f.deduction,
   })
   const cases: [string, (f: Figures) => Figures, (r: typeof EXAMPLE_SENIOR_RULES) => void][] = [
@@ -204,7 +204,7 @@ describe('changing a figure changes the page, consistently with the engine', () 
     assert.equal(m.showPay, false)
     assert.equal(m.stats.some(s => s.key === 'fixed'), false)
     assert.equal(m.changes.some(c => c.key === 'fixed'), false)
-    assert.deepEqual([m.months[0].today, m.months[0].withTeam, m.months[0].split.fixed], [2500, 2550, 0])
+    assert.deepEqual([m.months[0].today, m.months[0].withTeam, m.months[0].split.fixed], [2500, 1350, 0])
   })
   test('filling in both salaries on an incentive-only page brings the fixed parts in', () => {
     const doc = parseStructureDoc(EXAMPLE_STRUCTURE, RULES)
