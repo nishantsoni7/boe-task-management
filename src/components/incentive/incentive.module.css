@@ -222,6 +222,13 @@
 .frameBox { background: #fff; border: 1px solid #E4DED7; border-radius: 12px; overflow: hidden; }
 .frameBox iframe { display: block; width: 100%; border: 0; background: #fff; }
 .hubCards { list-style: none; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+/* sharing a structure page with its person, under its card; and that person's own page */
+.shareRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 2px 2px; }
+.shareRow .input { flex: 1 1 220px; max-width: 360px; }
+.shareRow p { flex: 1 1 100%; margin: 0; }
+.shareOn { flex: 1 1 auto; font-size: 14px; color: #2F6B4F; }
+.offerShell { min-height: 100vh; background: #F7F5F2; padding: 16px clamp(12px, 3vw, 32px) 40px; }
+.offerTop { max-width: 1240px; margin: 0 auto 4px; }
 .mgmtBox { grid-column: 2 / -1; display: flex; gap: 8px; align-items: center; min-height: 40px; font-size: 13px; color: #4C5352; cursor: pointer; }
 .mgmtBox input { width: 18px; height: 18px; accent-color: #B9472E; }
 .structFacts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #E4DED7; border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
