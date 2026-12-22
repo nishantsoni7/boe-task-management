@@ -210,6 +210,7 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
           <div className={p.sh}><span className={p.no}>{no('pods')}</span><h2>Working together</h2></div>
           <Heart m={m} id="pods" />
           {m.pods.lede && <p className={p.lede}>{m.pods.lede}</p>}
+          <PodMap />
           {m.pods.ladder.length > 0 && (
             <div className={p.flow}>
               {m.pods.ladder.map((st, i) => (
@@ -368,6 +369,19 @@ function Glance({ m }: { m: PageModel }) {
         </tbody>
       </table></div>
     </div>
+  )
+}
+
+/** The two pods, drawn: who sits where, and who covers whom. Words only, no figures. The numbers match the steps below, from Pod 1's side. */
+function PodMap() {
+  const node = (who: string, n: number) => <div className={p.podNode}><span className={p.podNo} aria-hidden>{n}</span>{who}</div>
+  return (
+    <figure className={p.podMap} aria-label="How the two pods work together: each pod is a senior and a junior; the juniors cover for each other and the seniors cover for each other">
+      <div className={p.podCol}><b>Pod 1</b>{node('Senior 1', 3)}<span className={p.podLink} aria-hidden>guides</span>{node('Junior 1', 1)}</div>
+      <div className={p.podMid} aria-hidden><span>Senior steps in</span><span>Junior covers</span></div>
+      <div className={p.podCol}><b>Pod 2</b>{node('Senior 2', 4)}<span className={p.podLink} aria-hidden>guides</span>{node('Junior 2', 2)}</div>
+      <figcaption>Numbers show the order of cover for a Pod 1 client; Pod 2 is the mirror. Juniors cover for each other, seniors cover for each other, and everything stays with its own pod.</figcaption>
+    </figure>
   )
 }
 

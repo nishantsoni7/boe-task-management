@@ -24,6 +24,18 @@
 .ownerBar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff; border: 1px solid #E4DED7; border-radius: 12px; padding: 10px 16px; margin-bottom: 12px; }
 .ownerBar > :first-child:not(.ownerTools) { flex: 1 1 320px; padding: 0 !important; }
 .ownerTools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.podMap { margin: 0 0 14px; padding: 16px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 0 12px; background: #fff; border: 1px solid #E4DED7; border-radius: 12px; }
+.podCol { display: grid; grid-template-rows: auto 56px 24px 56px; justify-items: stretch; text-align: center; background: #FBF9F7; border-radius: 10px; padding: 10px; }
+.podCol > b { font: 700 13px var(--font-body, Inter, sans-serif); color: #963B27; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 8px; }
+.podNode { position: relative; display: flex; align-items: center; justify-content: center; background: #fff; border: 1px solid #CFC8BF; border-radius: 10px; font-weight: 700; color: #303536; }
+.podNo { position: absolute; top: -8px; left: -8px; width: 22px; height: 22px; border-radius: 50%; background: #963B27; color: #fff; font: 700 12px/22px var(--font-body, Inter, sans-serif); text-align: center; }
+.podLink { align-self: center; font-size: 12px; color: #4C5352; }
+.podMid { display: grid; grid-template-rows: auto 56px 24px 56px; align-items: center; text-align: center; font-size: 12px; font-weight: 600; color: #963B27; padding: 10px 0; }
+.podMid span { grid-row: auto; border-top: 2px dashed #C9A49A; padding-top: 4px; }
+.podMid span:first-child { grid-row: 2; align-self: center; }
+.podMid span:last-child { grid-row: 4; align-self: center; }
+.podMap figcaption { grid-column: 1 / -1; margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: #4C5352; }
+@media (max-width: 560px) { .podMap { grid-template-columns: 1fr 1fr; } .podMid { display: none; } }
 .adjBtn { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #CFC8BF; background: #fff; color: #303536; font: 600 13px var(--font-body, Inter, sans-serif); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .adjBtn:hover { background: #F1EEE9; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #B9472E; display: inline-block; }
