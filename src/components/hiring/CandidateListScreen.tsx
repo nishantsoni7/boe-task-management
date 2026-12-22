@@ -11,7 +11,7 @@ import { Highlight, formatDay } from '@/components/vendors/VendorBits'
 import { useHiring, useHiringCatalog } from '@/hooks/useHiring'
 import { useListUrlState, useUrlSearchInput } from '@/hooks/useListUrlState'
 import { enumParam, idParam, optionParam, pageParam, textParam, type ParamCodec } from '@/lib/listState'
-import { fetchCandidatePage, type CandidateFilter } from '@/lib/hiring/api'
+import { fetchCandidatePage, listOrder, type CandidateFilter } from '@/lib/hiring/api'
 import { HIRING_KEY, SORTS, SOURCES, STAGES, EXIT_STAGES, LINE_STAGES, labelOf, type CandidateSummary, type Sort, type Source, type Stage } from '@/lib/hiring/constants'
 import v from '@/components/vendors/vendors.module.css'
 import h from './hiring.module.css'
@@ -229,7 +229,7 @@ export default function CandidateListScreen() {
         )}
 
         {rows.length > 0 && (
-          <div className={isPlaceholderData ? v.rowsStale : undefined}>
+          <div className={isPlaceholderData ? v.rowsStale : undefined} onClickCapture={() => { listOrder.ids = rows.map(r => r.id) }}>
             <div className={`${h.row} ${h.head}`} aria-hidden="true">
               <span>Candidate</span><span>Role</span><span>Experience</span><span>Expects/mo</span><span>Came from</span><span />
             </div>

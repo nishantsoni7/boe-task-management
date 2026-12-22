@@ -16,7 +16,7 @@ import h from './hiring.module.css'
 import { CardList, inviteHref, roundLine } from './InterviewBits'
 
 // The candidate page's Interviews section: every round with its panel and the cards this reader may see, booking and
-// changing a round (Contributor), its result, the WhatsApp invite, and the reader's own private remark.
+// changing a round (Contributor), its result and the WhatsApp invite. The reader's own private remark is its own card.
 
 type Supabase = ReturnType<typeof createClient>
 type Props = { supabase: Supabase; candidateId: string; name: string; phone: string | null; canEdit: boolean }
@@ -52,9 +52,7 @@ export function CandidateInterviews({ supabase, candidateId, name, phone, canEdi
 
   const rounds = data.data?.interviews ?? []
   return (
-    <>
       <section className={v.section}>
-        <h2 className={v.sectionTitle}>Interviews</h2>
         {data.error && <div className={`${v.banner} ${v.bannerErr}`} role="alert">{data.error instanceof Error ? data.error.message : 'Could not load the interviews.'}</div>}
         {!data.isLoading && rounds.length === 0 && <div className={v.muted}>No interview booked.</div>}
         {rounds.map(i => (
@@ -103,9 +101,15 @@ export function CandidateInterviews({ supabase, candidateId, name, phone, canEdi
                        existing={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />
         )}
       </section>
-      <PrivateNote key={data.data?.my_note?.updated_at ?? 'none'} supabase={supabase} candidateId={candidateId}
-                   saved={data.data?.my_note?.body ?? ''} ready={data.isSuccess} />
-    </>
+  )
+}
+
+export function MyRemarks({ supabase, candidateId }: { supabase: Supabase; candidateId: string }) {
+  // The same query as the Interviews section, so it is fetched once.
+  const data = useQuery({ queryKey: [HIRING_KEY, 'interviews', candidateId], queryFn: () => fetchCandidateInterviews(supabase, candidateId) })
+  return (
+    <PrivateNote key={data.data?.my_note?.updated_at ?? 'none'} supabase={supabase} candidateId={candidateId}
+                 saved={data.data?.my_note?.body ?? ''} ready={data.isSuccess} />
   )
 }
 

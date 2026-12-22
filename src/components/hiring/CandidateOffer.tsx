@@ -62,7 +62,6 @@ export function CandidateOffer({ supabase, candidate, canEdit, isAdmin }: { supa
     if (!c.offer_status && !canEdit) return null
     return (
       <section className={v.section}>
-        <h2 className={v.sectionTitle}>Offer</h2>
         {c.offer_status ? (
           <dl className={v.facts}>
             <div className={v.fact}><dt>Status</dt><dd>{labelOf(OFFER_STATUSES, c.offer_status)}{c.offer_reason ? `: ${c.offer_reason}` : ''}</dd></div>
