@@ -21,6 +21,9 @@
 .navOn { background: #F8EAE4; color: #963B27; border-color: #F1D5CB; }
 /* pinned to the right of the strip, so the owner reaches it on a phone without scrolling the menu */
 .navTools { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: 0 0 auto; position: sticky; right: 0; padding-left: 8px; background: linear-gradient(90deg, rgba(247, 245, 241, 0), #F7F5F1 8px); box-shadow: 6px 0 0 #F7F5F1; }
+.ownerBar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff; border: 1px solid #E4DED7; border-radius: 12px; padding: 10px 16px; margin-bottom: 12px; }
+.ownerBar > :first-child:not(.ownerTools) { flex: 1 1 320px; padding: 0 !important; }
+.ownerTools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 .adjBtn { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #CFC8BF; background: #fff; color: #303536; font: 600 13px var(--font-body, Inter, sans-serif); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .adjBtn:hover { background: #F1EEE9; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #B9472E; display: inline-block; }
