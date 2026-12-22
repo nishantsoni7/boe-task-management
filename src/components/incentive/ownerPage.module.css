@@ -341,7 +341,11 @@
   .nav, .btns, .drawer, .noPrint { display: none !important; }
   .wrap, .shift { max-width: none; }
   .panel, .hero, .step, .lever { box-shadow: none; }
-  .mrow, .scheme, .step, .lever, .rung { break-inside: avoid; }
+  /* a page per section: each section starts on a fresh page, and no card, row or table row is cut in two. A long section carries on to the next page between cards. */
+  .sec { break-before: page; margin-top: 0; padding-top: 4px; }
+  .sh, .msum { break-after: avoid; }
+  .scheme, .step, .lever, .rung, .heart, .letter, .podMap, .two > *, .cols > *, .exp > div, .g tr, .stats > *, .facts > * { break-inside: avoid; }
+  .mrow { break-inside: auto; }
   /* a portrait sheet is narrower than the tablet line: print at 80% with the desktop grid, so Today and New sit side by side */
   .wrap { zoom: .8; }
   .stats { grid-template-columns: repeat(4, 1fr); }
