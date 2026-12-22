@@ -704,7 +704,7 @@ export default function BoeOsHomePage() {
     // if the grant is missing, and every database door re-checks the caller anyway.
     ...(canOpenModule('incentives') ? [{
       key: 'incentives',
-      title: 'Incentives',
+      title: 'My Role & Pay',
       // The registered module description, verbatim.
       description: 'Monthly sales incentive: targets, bands, per-order caps and payouts.',
       href: '/my-incentive',

@@ -1604,6 +1604,8 @@ describe('the applied migrations are frozen', () => {
       '20271049000000_quotation_images_no_client_delete.sql',
       // Hiring: two text columns on hiring_candidates, save_hiring_assessment, hiring_candidate_list replaced so search reads them; nothing outside Hiring touched.
       '20271050000000_hiring_assessment.sql',
+      // The Incentives module renamed to My Role & Pay: two name values updated (app_modules, permission_modules).
+      '20271051000000_incentives_module_rename.sql',
     ])
   })
 
@@ -2372,6 +2374,8 @@ describe('the applied migrations are frozen', () => {
       '20271049000000_quotation_images_no_client_delete.sql',
       // Hiring: two text columns on hiring_candidates, save_hiring_assessment, hiring_candidate_list replaced so search reads them; nothing outside Hiring touched.
       '20271050000000_hiring_assessment.sql',
+      // The Incentives module renamed to My Role & Pay: two name values updated (app_modules, permission_modules).
+      '20271051000000_incentives_module_rename.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

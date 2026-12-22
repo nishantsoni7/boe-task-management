@@ -404,7 +404,7 @@ export function getNotificationMeta(n: Notification): NotificationMeta {
   if (type === 'incentive_help_requested' || type === 'incentive_help_answered' || type === 'incentive_note_returned' || type === 'incentive_note_approved') {
     return {
       category: 'other',
-      heading: 'Incentives',
+      heading: 'My Role & Pay',
       headingIsActor: false,
       badge: TYPE_BADGES[type] ?? NEUTRAL_BADGE,
       href: type === 'incentive_help_requested' ? '/my-incentive/help' : '/my-incentive',

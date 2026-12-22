@@ -69,7 +69,7 @@ export function IncentivesLayout({ profile, title, subtitle, actions, onSignOut,
             <BoeBrandIcon />
             <div className="boe-rail-label">
               <div className="boe-sidebar-brand-name">BOE One</div>
-              <div className="boe-sidebar-brand-sub">Incentives</div>
+              <div className="boe-sidebar-brand-sub">My Role & Pay</div>
             </div>
           </div>
           <button

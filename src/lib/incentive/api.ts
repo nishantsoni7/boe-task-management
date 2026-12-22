@@ -28,7 +28,7 @@ export function mapIncentiveError(error: RpcError): Failure {
   }
   if (/INCENTIVE_FORBIDDEN/.test(m)) {
     // "incentives.view is required" is for the log, not for a salesperson: say it in words.
-    return { status: 403, code: 'FORBIDDEN', message: 'You do not have access to Incentives yet. Please ask the administrator.' }
+    return { status: 403, code: 'FORBIDDEN', message: 'You do not have access to My Role & Pay yet. Please ask the administrator.' }
   }
   if (/INCENTIVE_(NOT_YOUR_ORDER|OWN_SALE|SHORT_PAYMENT_APPROVER_ONLY|ASSIST_OWN)/.test(m) || error.code === '42501') {
     return { status: 403, code: 'FORBIDDEN', message: sentence(m) || 'You do not have permission to do this.' }
