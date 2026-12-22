@@ -270,3 +270,5 @@ export async function fetchFits(s: Supabase, by: { candidateId: string } | { ope
   return (await call<CandidateFit[]>(() => ('candidateId' in by ? q.eq('candidate_id', by.candidateId) : q.eq('opening_id', by.openingId)))) ?? []
 }
 
+/** The ids of the list page a candidate was opened from, for Previous / Next. Lost on reload. */
+export const listOrder: { ids: string[] } = { ids: [] }

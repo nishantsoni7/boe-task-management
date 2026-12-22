@@ -13,7 +13,7 @@ import v from '@/components/vendors/vendors.module.css'
 import h from './hiring.module.css'
 
 // Where a candidate stands, and the two ways to move them: three quick buttons on a New card (Shortlist, Pool, Not
-// suitable) and the full "Move to" control on the candidate page. Not suitable always asks why.
+// suitable) and the stage bar on the candidate page. Not suitable always asks why.
 
 type Supabase = ReturnType<typeof createClient>
 
@@ -27,7 +27,9 @@ export function StageTag({ stage, reason }: { stage: Stage; reason?: NotSuitable
   return <span className={`${v.tag} ${TONE[stage]}`}>{text}</span>
 }
 
-function useMove(supabase: Supabase, candidateId: string) {
+const POOL_HINT = 'Talent pool: good, but not needed now. Kept for a later opening.'
+
+export function useMove(supabase: Supabase, candidateId: string) {
   const qc = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -88,7 +90,7 @@ export function QuickSort({ supabase, candidateId, name }: { supabase: Supabase;
       {!asking ? (
         <div className={h.quickBtns}>
           <button type="button" className={`${v.secondary} ${h.go}`} disabled={busy} onClick={() => void move('shortlisted')}>Shortlist</button>
-          <button type="button" className={v.secondary} disabled={busy} onClick={() => void move('talent_pool')}>Pool</button>
+          <button type="button" className={v.secondary} disabled={busy} title={POOL_HINT} onClick={() => void move('talent_pool')}>Pool</button>
           <button type="button" className={v.secondary} disabled={busy} title="Not suitable" onClick={() => setAsking(true)}>
             <X size={15} aria-hidden="true" /><span className={h.xLabel}>Not suitable</span>
           </button>
@@ -109,42 +111,50 @@ export function QuickSort({ supabase, candidateId, name }: { supabase: Supabase;
   )
 }
 
-/** "Move to" on the candidate page: any stage, with the reason when Not suitable. */
-export function MoveStage({ supabase, candidateId, current }: { supabase: Supabase; candidateId: string; current: Stage }) {
+/**
+ * The candidate page's stage bar: the line New → Joined, then the three ways out. A click asks before moving (with an
+ * optional note, or the reason for Not suitable), because it changes the record.
+ */
+export function StageBar({ supabase, candidateId, current, canEdit }: { supabase: Supabase; candidateId: string; current: Stage; canEdit: boolean }) {
   const { busy, problem, move } = useMove(supabase, candidateId)
-  const [stage, setStageValue] = useState<Stage | ''>('')
+  const [to, setTo] = useState<Stage | null>(null)
   const [reason, setReason] = useState<NotSuitableReason | ''>('')
   const [note, setNote] = useState('')
   const id = useId()
+  const at = LINE_STAGES.findIndex(o => o.value === current)
+  const reset = () => { setTo(null); setReason(''); setNote('') }
   async function save() {
-    if (!stage) return
-    if (await move(stage, reason, note)) { setStageValue(''); setReason(''); setNote('') }
+    if (to && await move(to, reason, note)) reset()
   }
+  const step = (o: { value: Stage; label: string }, className: string, done: boolean) => (
+    <button key={o.value} type="button" className={`${className}${o.value === current ? ` ${h.stepOn}` : o.value === to ? ` ${h.stepPick}` : done ? ` ${h.stepDone}` : ''}`}
+            aria-current={o.value === current ? 'step' : undefined} title={o.value === 'talent_pool' ? POOL_HINT : undefined}
+            disabled={!canEdit || busy || (o.value === current && o.value !== 'not_suitable')}
+            onClick={() => { reset(); setTo(o.value) }}>
+      {done ? '✓ ' : ''}{o.value === 'withdrew' ? 'Withdrew' : o.label}
+    </button>
+  )
   return (
-    <div className={h.mover}>
-      <label className={v.field} htmlFor={id}>
-        <span className={v.label}>Move to</span>
-        <select id={id} className={v.select} value={stage} disabled={busy} onChange={e => setStageValue(e.target.value as Stage | '')}>
-          <option value="">Choose a stage</option>
-          <optgroup label="In the line">
-            {LINE_STAGES.filter(o => o.value !== current).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </optgroup>
-          <optgroup label="Leave the line">
-            {EXIT_STAGES.filter(o => o.value !== current || o.value === 'not_suitable').map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </optgroup>
-        </select>
-      </label>
-      {stage === 'not_suitable' && <ReasonFields reason={reason} note={note} onReason={setReason} onNote={setNote} disabled={busy} />}
-      {stage && stage !== 'not_suitable' && (
-        <label className={v.field} htmlFor={`${id}-n`}>
-          <span className={v.label}>Note (optional)</span>
-          <input id={`${id}-n`} className={v.input} value={note} maxLength={300} disabled={busy} onChange={e => setNote(e.target.value)} />
-        </label>
-      )}
-      {stage && (
-        <button type="button" className={v.primary} style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void save()}>
-          {busy ? 'Saving…' : 'Save'}
-        </button>
+    <div className={h.card}>
+      <div className={h.steps} role="group" aria-label="Stage">
+        {LINE_STAGES.map((o, i) => step(o, h.step, i < at))}
+        <span className={h.stepSep} />
+        {EXIT_STAGES.map(o => step(o, h.stepOut, false))}
+      </div>
+      {to && (
+        <div className={h.ask}>
+          <strong>Move to {labelOf(STAGES, to)}?</strong>
+          {to === 'not_suitable' ? <ReasonFields reason={reason} note={note} onReason={setReason} onNote={setNote} disabled={busy} /> : (
+            <label className={v.field} htmlFor={id}>
+              <span className={v.label}>Note (optional)</span>
+              <input id={id} className={v.input} value={note} maxLength={300} disabled={busy} onChange={e => setNote(e.target.value)} />
+            </label>
+          )}
+          <div className={h.quickBtns}>
+            <button type="button" className={v.primary} disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Move'}</button>
+            <button type="button" className={v.secondary} disabled={busy} onClick={reset}>Cancel</button>
+          </div>
+        </div>
       )}
       {problem && <div className={`${v.banner} ${v.bannerErr}`} role="alert">{problem}</div>}
     </div>
