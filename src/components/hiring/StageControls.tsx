@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
+import { X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { createClient } from '@/lib/supabase/client'
 import { stageProblem } from '@/lib/hiring/form'
@@ -86,9 +87,11 @@ export function QuickSort({ supabase, candidateId, name }: { supabase: Supabase;
     <div className={h.quick} role="group" aria-label={`Sort ${name}`}>
       {!asking ? (
         <div className={h.quickBtns}>
-          <button type="button" className={v.secondary} disabled={busy} onClick={() => void move('shortlisted')}>Shortlist</button>
+          <button type="button" className={`${v.secondary} ${h.go}`} disabled={busy} onClick={() => void move('shortlisted')}>Shortlist</button>
           <button type="button" className={v.secondary} disabled={busy} onClick={() => void move('talent_pool')}>Pool</button>
-          <button type="button" className={v.secondary} disabled={busy} onClick={() => setAsking(true)}>Not suitable</button>
+          <button type="button" className={v.secondary} disabled={busy} title="Not suitable" onClick={() => setAsking(true)}>
+            <X size={15} aria-hidden="true" /><span className={h.xLabel}>Not suitable</span>
+          </button>
         </div>
       ) : (
         <div className={h.quickAsk}>
