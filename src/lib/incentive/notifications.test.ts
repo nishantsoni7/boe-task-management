@@ -49,7 +49,7 @@ describe('what a row says and where it opens', () => {
     for (const t of ['incentive_help_answered', 'incentive_note_returned', 'incentive_note_approved']) assert.equal(open(t).href, '/my-incentive', t)
     for (const t of INCENTIVE_NOTIFICATION_TYPES) {
       const meta = open(t)
-      assert.equal(meta.heading, 'Incentives')
+      assert.equal(meta.heading, 'My Role & Pay')
       assert.ok(meta.badge.label.length > 2, t)
       assert.ok(!(meta.href ?? '').includes(ORDER_ID), 'the id grants nothing and stays out of the link')
     }
@@ -60,7 +60,7 @@ describe('the phone alert', () => {
   test('the four types file under Incentives and may be muted like any other category', () => {
     for (const t of INCENTIVE_NOTIFICATION_TYPES) assert.equal(pushCategoryFor({ task_id: null, type: t as PushSourceRow['type'] }), 'incentive', t)
     assert.ok(PUSH_CATEGORIES.includes('incentive'))
-    assert.equal(PUSH_CATEGORY_LABELS.incentive, 'Incentives')
+    assert.equal(PUSH_CATEGORY_LABELS.incentive, 'My Role & Pay')
     assert.equal(shouldPushNotification(row('incentive_note_approved') as unknown as PushSourceRow), true)
     assert.equal(shouldPushNotification(row('incentive_note_approved') as unknown as PushSourceRow, ['incentive']), false)
   })

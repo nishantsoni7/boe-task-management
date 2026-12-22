@@ -54,7 +54,7 @@ export const PUSH_CATEGORY_LABELS: Record<NotificationCategory, string> = {
   review: 'Review Workflow',
   inventory: 'Inventory',
   sales: 'Sales',
-  incentive: 'Incentives',
+  incentive: 'My Role & Pay',
 }
 
 /** Where each category's inbox lives - the fallback when a row has no record to open. */

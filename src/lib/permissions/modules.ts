@@ -617,7 +617,7 @@ registerModule({
 // explicit grants only (the same rule as Founders' payouts). Every write and read is a checked database function.
 registerModule({
   moduleKey: 'incentives',
-  displayName: 'Incentives',
+  displayName: 'My Role & Pay',
   description: 'Monthly sales incentive: targets, bands, per-order caps and payouts.',
   actions: [
     // view: open the module; see your own numbers (a senior also sees the juniors of their pod).
