@@ -2222,4 +2222,27 @@ await db.exec(mig('20271042000000_quotation_choices_stock_other.sql'))
   ok('the checker stays closed to anyone signed out')
 }
 
+// ── 20271048000000: a deleted quotation's pictures that nothing else holds (owner, 22 Dec 2026) ──
+await db.exec(mig('20271048000000_quotation_pictures_unused.sql'))
+{
+  const L1 = '00000000-0000-0000-0000-0000000001a1'
+  const pic = n => `${U.sales}/00000000-0000-0000-0000-0000000009${String(n).padStart(2, '0')}.jpg`
+  const [MAIN, REF, SWATCH, LOOSE] = [1, 2, 3, 4].map(pic)
+  const id = await rpc(U.sales, 'quotation_start', L1, {})
+  const header = { client_name: 'Pictures Hotel', valid_days: 7, gst_mode: 'igst', quote_name: 'Pictures' }
+  const chair = { name: 'Chair', qty_fixed: 4, unit_price: 9000, tax_rate: 18, image_path: MAIN, reference_images: [{ path: REF, kind: 'drawing' }],
+    client_choices: { x_mf0a1b2c: { source: 'stock', status: 'to_confirm', label: 'Seat', name: 'SULA', code: '114', ref: 'R:SULA / 114', photo: SWATCH } } }
+  await rpc(U.sales, 'quotation_save', id, { header, areas: [], lines: [chair] })
+  const unused = async paths => (await as(null, 'select public.quotation_pictures_unused($1::text[]) u', [paths], 'service_role')).rows[0].u
+  assert.deepEqual(await unused([MAIN, REF, SWATCH, LOOSE]), [LOOSE])
+  ok('a product picture, a reference picture and a swatch on a saved line are all in use; a loose file is not')
+
+  await as(U.sales, 'select public.quotation_delete($1::uuid)', [id])
+  assert.deepEqual((await unused([MAIN, REF, SWATCH, LOOSE, 'not/a-path.jpg'])).sort(), [MAIN, REF, SWATCH, LOOSE].sort())
+  ok('once the quotation is deleted its three pictures are unused; something that is not a picture path is never named')
+
+  await assert.rejects(() => as(U.sales, 'select public.quotation_pictures_unused($1::text[])', [[LOOSE]]), /permission denied/)
+  ok('only the service role may ask')
+}
+
 console.log(`all ${checks} checks passed`)

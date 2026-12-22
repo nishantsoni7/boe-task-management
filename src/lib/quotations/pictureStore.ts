@@ -1,6 +1,8 @@
 // Where quotation pictures live (owner, 18 Nov 2026, logo marks): the clean original in the PRIVATE bucket, the marked
 // copy in the PUBLIC one, both at the same path. Shared by the upload, the mark route and the image studio.
 
+import type { QuoteLine } from './math'
+
 export const ORIGINALS_BUCKET = 'quotation-originals'
 
 const PATH = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/
@@ -24,6 +26,11 @@ export function lineHoldsPicture(line: unknown, path: string): boolean {
   const c = l.client_choices
   return !!c && typeof c === 'object' && Object.values(c).some(v => !!v && typeof v === 'object' && (v as { photo?: unknown }).photo === path)
 }
+
+/** Every picture a quotation's lines hold: the product picture, its reference pictures and each choice's swatch (what a delete may clean up). */
+export const picturePathsOf = (lines: readonly Pick<QuoteLine, 'image_path' | 'references' | 'choices'>[]): string[] =>
+  [...new Set(lines.flatMap(l => [l.image_path, ...(l.references ?? []).map(r => r.path), ...Object.values(l.choices ?? {}).map(c => c?.photo)])
+    .filter((p): p is string => typeof p === 'string' && PATH.test(p)))]
 
 const TOKEN = /^[0-9a-f]{32}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/

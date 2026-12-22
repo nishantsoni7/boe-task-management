@@ -314,7 +314,16 @@ export const shareQuotation = (s: Supabase, id: string, on: boolean) =>
 export type DeleteCheck = { may: boolean; reason: string | null }
 export const deleteCheckKey = (id: string) => ['quotations', 'delete-check', id] as const
 export const fetchDeleteCheck = (s: Supabase, id: string) => call<DeleteCheck>(() => s.rpc('quotation_delete_check', { p_id: id }))
-export const deleteQuotation = (s: Supabase, id: string) => call<null>(() => s.rpc('quotation_delete', { p_id: id }))
+/** Through /api/quotations/delete (22 Dec 2026): quotation_delete as the caller, then the picture files only it held are removed. */
+export async function deleteQuotation(id: string): Promise<void> {
+  const res = await fetch('/api/quotations/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
+    .catch(() => null)
+  if (!res) throw classifyError({ message: 'Failed to fetch', status: 0 })
+  if (!res.ok) {
+    const b = (await res.json().catch(() => null)) as { message?: string; code?: string } | null
+    throw classifyError({ message: b?.message ?? '', code: b?.code, status: res.status })
+  }
+}
 
 // ── pictures ──────────────────────────────────────────────────────────────
 

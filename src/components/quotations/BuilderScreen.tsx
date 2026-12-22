@@ -504,7 +504,7 @@ export default function BuilderScreen() {
           prefill={teachFor.caseId ? null : { name: l.name.trim() || 'A product', size: l.size_text || null, material: l.material || null, qty: totals?.lineQty[l.key] ?? l.qty, price: l.unit_price, note: teachFor.note.trim() || null,
             photoUrl: l.image_path ? picSrc(l.image_path) : null, feedbackId: null, quoteNo: base?.quote_no ?? null }} /> : null
       })()}
-      {deleting && <DeleteQuotationDialog supabase={supabase} onClose={() => setDeleting(false)}
+      {deleting && <DeleteQuotationDialog onClose={() => setDeleting(false)}
         target={{ id, quote_no: base.quote_no, client_name: h.client_name, project_name: h.project_name || null, status: base.status }}
         onDeleted={() => { dirtyRef.current = false; router.push('/quotations') }} />}
       {duplicating && profile && <DuplicateQuotationDialog supabase={supabase} id={id} userId={profile.id} canAssign={isDesk} canAddLead={canAddLead}

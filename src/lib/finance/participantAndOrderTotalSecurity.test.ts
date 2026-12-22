@@ -1598,6 +1598,8 @@ describe('the applied migrations are frozen', () => {
       '20271046000000_incentive_owner_share.sql',
       // Page speed: for_you_bundle() re-issued with two more parts (hiring rounds, Dispatch plan), same signature, still security invoker. No table or data change.
       '20271047000000_for_you_bundle_hiring_dispatch.sql',
+      // A deleted quotation's pictures: quotation_pictures_unused(paths), service role only, for /api/quotations/delete. No table or data change.
+      '20271048000000_quotation_pictures_unused.sql',
     ])
   })
 
@@ -2360,6 +2362,8 @@ describe('the applied migrations are frozen', () => {
       '20271046000000_incentive_owner_share.sql',
       // Page speed: for_you_bundle() re-issued with two more parts (hiring rounds, Dispatch plan), same signature, still security invoker. No table or data change.
       '20271047000000_for_you_bundle_hiring_dispatch.sql',
+      // A deleted quotation's pictures: quotation_pictures_unused(paths), service role only, for /api/quotations/delete. No table or data change.
+      '20271048000000_quotation_pictures_unused.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
