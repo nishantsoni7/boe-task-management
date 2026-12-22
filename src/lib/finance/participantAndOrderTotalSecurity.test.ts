@@ -1600,6 +1600,8 @@ describe('the applied migrations are frozen', () => {
       '20271047000000_for_you_bundle_hiring_dispatch.sql',
       // A deleted quotation's pictures: quotation_pictures_unused(paths), service role only, for /api/quotations/delete. No table or data change.
       '20271048000000_quotation_pictures_unused.sql',
+      // Storage: the quotation_images_delete policy dropped, so no browser deletes of quotation pictures. No table or data change.
+      '20271049000000_quotation_images_no_client_delete.sql',
     ])
   })
 
@@ -2364,6 +2366,8 @@ describe('the applied migrations are frozen', () => {
       '20271047000000_for_you_bundle_hiring_dispatch.sql',
       // A deleted quotation's pictures: quotation_pictures_unused(paths), service role only, for /api/quotations/delete. No table or data change.
       '20271048000000_quotation_pictures_unused.sql',
+      // Storage: the quotation_images_delete policy dropped, so no browser deletes of quotation pictures. No table or data change.
+      '20271049000000_quotation_images_no_client_delete.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

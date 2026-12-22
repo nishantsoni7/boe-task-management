@@ -2245,4 +2245,17 @@ await db.exec(mig('20271048000000_quotation_pictures_unused.sql'))
   ok('only the service role may ask')
 }
 
+// ── 20271049000000: signed-in people cannot delete quotation pictures themselves (owner, 22 Dec 2026) ──
+{
+  // Before: the old rule reads quotation_lines, which signed-in people have no grant on, so a browser delete failed with an error.
+  const del = path => as(U.sales, `delete from storage.objects where bucket_id = 'quotation-images' and name = $1`, [path])
+  await assert.rejects(() => del(mine), /permission denied for table quotation_lines/)
+  ok('the old rule blocked a browser delete only by failing (it compared a line\'s picture with the line\'s own name)')
+
+  await db.exec(mig('20271049000000_quotation_images_no_client_delete.sql'))
+  assert.equal((await del(mine)).affectedRows, 0)
+  assert.equal((await db.query(`select count(*)::int n from storage.objects where name = $1`, [mine])).rows[0].n, 1)
+  ok('now even an unused own upload cannot be deleted from the browser; the file stays')
+}
+
 console.log(`all ${checks} checks passed`)
