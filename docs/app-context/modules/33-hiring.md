@@ -123,7 +123,7 @@ Errors start `HIRING_FORBIDDEN`, `HIRING_NOT_FOUND`, `HIRING_DUPLICATE_PHONE`, `
 
 | Route | Screen |
 |---|---|
-| `/hiring` | `CandidateListScreen`: department tabs with counts plus Not sorted, one search box, filters (role, experience, expected salary, rating, source, Needs details), sort, paging; all in the URL (`?dept=&role=&q=&needs=1…`) |
+| `/hiring` | `CandidateListScreen`: departments with counts plus Not sorted (a side list from 1100px, a dropdown below), stages as one bar of counts, one toolbar (search, role, experience, salary, sort; rating, source and Needs details under More), one row per person with Call, WhatsApp and, while New, Shortlist / Pool / Not suitable (columns when the list is 960px wide, stacked below), paging; all in the URL (`?dept=&role=&q=&needs=1…`) |
 | `/hiring/new` | `CandidateFormScreen`: resume files first, then the person, roles (chips grouped by department), work, source and consent, our view (rating, one line, notes); only the name is required |
 | `/hiring/upload` | `UploadScreen`: (1) many resume files, one candidate each, named from the file name, with a shared source and optional role; one at a time, retry reuses the same submission id; (2) a portal's .xlsx/.xls/.csv: the heading row is found by its words (`importSheet.ts`), five rows previewed, imported 500 at a time |
 | `/hiring/[id]` | `CandidateDetailScreen`: call / WhatsApp / email, roles, resume preview (`AttachmentPreviewModal`, 5-minute signed links), details, history |

@@ -1,27 +1,28 @@
 'use client'
 
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { FileUp, Paperclip, Search, UserPlus, X } from 'lucide-react'
+import { FileUp, MessageCircle, Paperclip, Phone, Search, SlidersHorizontal, UserPlus, X } from 'lucide-react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { LoadingScreen } from '@/components/ui/atoms'
+import { telHref, whatsappHref } from '@/lib/exhibitionLeads/phone'
 import { HiringLayout } from '@/components/layout/HiringLayout'
 import { Highlight, formatDay } from '@/components/vendors/VendorBits'
 import { useHiring, useHiringCatalog } from '@/hooks/useHiring'
 import { useListUrlState, useUrlSearchInput } from '@/hooks/useListUrlState'
 import { enumParam, idParam, optionParam, pageParam, textParam, type ParamCodec } from '@/lib/listState'
 import { fetchCandidatePage, type CandidateFilter } from '@/lib/hiring/api'
-import { HIRING_KEY, SORTS, SOURCES, STAGES, labelOf, type CandidateSummary, type Sort, type Source, type Stage } from '@/lib/hiring/constants'
+import { HIRING_KEY, SORTS, SOURCES, STAGES, EXIT_STAGES, LINE_STAGES, labelOf, type CandidateSummary, type Sort, type Source, type Stage } from '@/lib/hiring/constants'
 import v from '@/components/vendors/vendors.module.css'
 import h from './hiring.module.css'
 import { Stars, rupeesMonth, years } from './HiringBits'
 import { QuickSort, StageTag } from './StageControls'
 
-// The resume bank. A row of stages (New first, with a Shortlist / Pool / Not suitable bar on each New card for sorting
-// on a phone), then one search box reads names, phone, skills, roles, city, company and notes; a tab per department
-// (with how many people each holds) and "Not sorted" for resumes nobody has read yet; a few filters that matter when
-// choosing (role, experience, expected salary, rating, source). Everything lives in the address bar, so Back, reload
-// and a shared link restore the exact view.
+// The resume bank. Departments (with how many people each holds, and "Not sorted") down the side, or a dropdown on a
+// narrow screen; the stages as one bar of counts; one toolbar (search reads names, phone, skills, roles, city, company
+// and notes; role, experience, salary and sort; the rest under More); then one row per person with Call, WhatsApp and,
+// while they are New, Shortlist / Pool / Not suitable. Everything lives in the address bar, so Back, reload and a
+// shared link restore the exact view.
 
 const PAGE = 30
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -55,6 +56,7 @@ export default function CandidateListScreen() {
   const { state, setState, resetState } = useListUrlState(PARAMS, { pageKey: 'page' })
   const [input, setInput, flush] = useUrlSearchInput(state.q, q => setState({ q }))
   const searchRef = useRef<HTMLInputElement>(null)
+  const [more, setMore] = useState(false)
 
   const filter: CandidateFilter = {
     q: state.q || undefined,
@@ -93,12 +95,17 @@ export default function CandidateListScreen() {
       .map(d => ({ key: d.id, label: d.name, n: counts?.by_department[d.id] ?? 0 })),
     { key: 'unsorted', label: 'Not sorted', n: counts?.unsorted ?? 0 },
   ]
-  const stageChips = [
-    { key: '', label: 'Every stage', n: counts?.stages_all ?? 0 },
-    ...STAGES.map(o => ({ key: o.value, label: o.label, n: counts?.by_stage[o.value] ?? 0 })),
-    ...((counts?.idle ?? 0) > 0 || state.stage === 'idle' ? [{ key: 'idle', label: 'No activity for 24 months', n: counts?.idle ?? 0 }] : []),
+  const stageCell = (o: { value: Stage; label: string }) => ({ key: o.value, label: o.value === 'withdrew' ? 'Withdrew' : o.label, n: counts?.by_stage[o.value] ?? 0 })
+  const stageGroups = [
+    LINE_STAGES.map(stageCell),
+    EXIT_STAGES.map(stageCell),
+    [
+      { key: '', label: 'Every stage', n: counts?.stages_all ?? 0 },
+      ...((counts?.idle ?? 0) > 0 || state.stage === 'idle' ? [{ key: 'idle', label: 'No activity for 24 months', n: counts?.idle ?? 0 }] : []),
+    ],
   ]
-  const sorting = state.stage === 'new' && canEdit
+  const moreOn = [state.rating, state.source, state.needs === '1'].filter(Boolean).length
+  const showMore = more || moreOn > 0
   const clear = () => { setInput(''); resetState() }
 
   return (
@@ -109,24 +116,35 @@ export default function CandidateListScreen() {
                       <Link className={v.primary} href="/hiring/new"><UserPlus size={15} aria-hidden="true" /> Add candidate</Link>
                     </>
                   ) : undefined}>
-      <div className={v.wrapWide}>
-        <div className={v.tabs} role="tablist" aria-label="Department" style={{ overflowX: 'auto' }}>
+      <div className={h.page}>
+        <nav className={h.rail} aria-label="Department">
+          <h2 className={h.railTitle}>Department</h2>
           {tabs.map(t => (
-            <button key={t.key || 'all'} type="button" role="tab" aria-selected={state.dept === t.key}
-                    className={`${v.tab}${state.dept === t.key ? ` ${v.tabOn}` : ''}`}
+            <button key={t.key || 'all'} type="button" aria-pressed={state.dept === t.key}
+                    className={`${h.dept}${state.dept === t.key ? ` ${h.deptOn}` : t.n === 0 ? ` ${h.deptZero}` : ''}`}
                     onClick={() => setState({ dept: t.key, role: '' })}>
-              {t.label} <span className={v.tabCount}>{t.n}</span>
+              <span>{t.key ? t.label : 'All departments'}</span><span>{t.n}</span>
             </button>
           ))}
-        </div>
+        </nav>
 
-        <div className={h.stageRow} role="group" aria-label="Stage">
-          {stageChips.map(t => (
-            <button key={t.key || 'every'} type="button" aria-pressed={state.stage === t.key}
-                    className={`${v.fbtn}${state.stage === t.key ? ` ${v.fbtnOn}` : ''}`}
-                    style={{ whiteSpace: 'nowrap' }} onClick={() => setState({ stage: t.key as typeof state.stage })}>
-              {t.label}<span className={h.count}>{t.n}</span>
-            </button>
+        <div className={h.main}>
+        <select className={`${v.select} ${h.deptSelect}`} value={state.dept} aria-label="Department"
+                onChange={e => setState({ dept: e.target.value, role: '' })}>
+          {tabs.map(t => <option key={t.key || 'all'} value={t.key}>{t.key ? t.label : 'All departments'} ({t.n})</option>)}
+        </select>
+
+        <div className={h.pipe} role="group" aria-label="Stage">
+          {stageGroups.map((group, i) => (
+            <div key={i} className={h.pipeGroup}>
+              {group.map(t => (
+                <button key={t.key || 'every'} type="button" aria-pressed={state.stage === t.key}
+                        className={`${h.stage}${state.stage === t.key ? ` ${h.stageOn}` : t.n === 0 ? ` ${h.stageZero}` : ''}`}
+                        onClick={() => setState({ stage: t.key as typeof state.stage })}>
+                  <span className={h.stageN}>{t.n}</span><span>{t.label}</span>
+                </button>
+              ))}
+            </div>
           ))}
         </div>
         {state.stage === 'idle' && (
@@ -135,20 +153,20 @@ export default function CandidateListScreen() {
           </div>
         )}
 
-        <div className={v.searchWrap}>
-          <Search size={16} className={v.searchIcon} aria-hidden="true" />
-          <input ref={searchRef} className={`${v.input} ${v.searchInput}`} value={input} type="search" enterKeyHint="search"
-                 onChange={e => setInput(e.target.value)} onBlur={flush}
-                 onKeyDown={e => { if (e.key === 'Escape') { setInput(''); e.currentTarget.blur() } }}
-                 placeholder="Search name, phone, skill, role, city or notes" aria-label="Search candidates" autoComplete="off" />
-          {input && (
-            <button type="button" className={v.searchClear} aria-label="Clear search" onClick={() => { setInput(''); searchRef.current?.focus() }}>
-              <X size={15} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-
-        <div className={h.filters} role="group" aria-label="Filters">
+        <div className={h.panel}>
+        <div className={h.tools} role="group" aria-label="Search and filters">
+          <div className={`${v.searchWrap} ${h.search}`}>
+            <Search size={16} className={v.searchIcon} aria-hidden="true" />
+            <input ref={searchRef} className={`${v.input} ${v.searchInput}`} value={input} type="search" enterKeyHint="search"
+                   onChange={e => setInput(e.target.value)} onBlur={flush}
+                   onKeyDown={e => { if (e.key === 'Escape') { setInput(''); e.currentTarget.blur() } }}
+                   placeholder="Search name, phone, skill, role, city or notes" aria-label="Search candidates" autoComplete="off" />
+            {input && (
+              <button type="button" className={v.searchClear} aria-label="Clear search" onClick={() => { setInput(''); searchRef.current?.focus() }}>
+                <X size={15} aria-hidden="true" />
+              </button>
+            )}
+          </div>
           <select className={v.select} value={state.role} aria-label="Role" onChange={e => setState({ role: e.target.value })}>
             <option value="">Any role</option>
             {deptRoles.filter(r => r.is_active || r.id === state.role).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -158,27 +176,34 @@ export default function CandidateListScreen() {
             {EXP.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           <select className={v.select} value={state.sal} aria-label="Expected salary" onChange={e => setState({ sal: e.target.value as typeof state.sal })}>
-            <option value="">Any expected salary</option>
+            <option value="">Any salary</option>
             {SALARY.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <select className={v.select} value={state.rating} aria-label="Rating" onChange={e => setState({ rating: e.target.value as typeof state.rating })}>
-            <option value="">Any rating</option>
-            {RATING.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          <select className={v.select} value={state.source} aria-label="Source" onChange={e => setState({ source: e.target.value as typeof state.source })}>
-            <option value="">Any source</option>
-            {SOURCES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          <button type="button" className={`${v.fbtn}${state.needs === '1' ? ` ${v.fbtnOn}` : ''}`} aria-pressed={state.needs === '1'}
-                  onClick={() => setState({ needs: state.needs === '1' ? '0' : '1' })}>
-            Needs details
+          <button type="button" className={v.secondary} aria-expanded={showMore} disabled={moreOn > 0} onClick={() => setMore(m => !m)}>
+            <SlidersHorizontal size={15} aria-hidden="true" /> More{moreOn > 0 ? ` (${moreOn})` : ''}
           </button>
           <select className={v.select} value={state.sort} aria-label="Sort order" onChange={e => setState({ sort: e.target.value as Sort })}>
             {SORTS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </div>
+        {showMore && (
+          <div className={h.tools} role="group" aria-label="More filters">
+            <select className={v.select} value={state.rating} aria-label="Rating" onChange={e => setState({ rating: e.target.value as typeof state.rating })}>
+              <option value="">Any rating</option>
+              {RATING.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <select className={v.select} value={state.source} aria-label="Source" onChange={e => setState({ source: e.target.value as typeof state.source })}>
+              <option value="">Any source</option>
+              {SOURCES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <button type="button" className={`${v.fbtn}${state.needs === '1' ? ` ${v.fbtnOn}` : ''}`} aria-pressed={state.needs === '1'}
+                    onClick={() => setState({ needs: state.needs === '1' ? '0' : '1' })}>
+              Needs details
+            </button>
+          </div>
+        )}
 
-        <div className={v.resultLine} aria-live="polite">
+        <div className={`${v.resultLine} ${h.pad}`} aria-live="polite">
           {isFetching && isPlaceholderData ? 'Updating…' : `${total} candidate${total === 1 ? '' : 's'}`}
           {anyFilter && <button type="button" className={v.linkBtn} style={{ marginLeft: 10 }} onClick={clear}>Clear all</button>}
         </div>
@@ -204,13 +229,18 @@ export default function CandidateListScreen() {
         )}
 
         {rows.length > 0 && (
-          <div className={`${h.list}${isPlaceholderData ? ` ${v.rowsStale}` : ''}`}>
-            {rows.map(r => (
-              <div key={r.id} className={h.candWrap}>
-                <CandidateRow c={r} q={state.q} />
-                {sorting && r.stage === 'new' && <QuickSort supabase={supabase} candidateId={r.id} name={r.full_name} />}
-              </div>
-            ))}
+          <div className={isPlaceholderData ? v.rowsStale : undefined}>
+            <div className={`${h.row} ${h.head}`} aria-hidden="true">
+              <span>Candidate</span><span>Role</span><span>Experience</span><span>Expects/mo</span><span>Came from</span><span />
+            </div>
+            {rows.map(r => <ListRow key={r.id} c={r} q={state.q} supabase={supabase} canSort={canEdit} />)}
+          </div>
+        )}
+
+        {canCreate && !state.q && rows.length > 0 && total <= 3 && (
+          <div className={h.hint}>
+            Got more resumes on email or WhatsApp?
+            <Link className={v.secondary} href="/hiring/upload"><FileUp size={15} aria-hidden="true" /> Upload resumes</Link>
           </div>
         )}
 
@@ -221,8 +251,58 @@ export default function CandidateListScreen() {
             <button type="button" className={v.secondary} disabled={state.page >= pages} onClick={() => setState({ page: state.page + 1 }, 'push')}>Next</button>
           </nav>
         )}
+        </div>
+        </div>
       </div>
     </HiringLayout>
+  )
+}
+
+function ListRow({ c, q, supabase, canSort }: {
+  c: CandidateSummary; q: string; supabase: ReturnType<typeof useHiring>['supabase']; canSort: boolean
+}) {
+  const work = [c.current_job_title, c.current_company].filter(Boolean).join(' at ')
+  const line = [work, c.city, c.skills.slice(0, 6).join(', ')].filter(Boolean).join(' · ')
+  const initials = c.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()
+  return (
+    <div className={h.row}>
+      <div className={h.who}>
+        <span className={h.avatar} aria-hidden="true">{initials}</span>
+        <div className={h.whoText}>
+          {/* The name's link is stretched over the whole row; the buttons sit above it. */}
+          <Link href={`/hiring/${c.id}`} className={h.open}>
+            <span className={h.candName}><Highlight text={c.full_name} q={q} /></span><span className={h.candNo}>#{c.candidate_no}</span>
+          </Link>{' '}
+          <Stars value={c.rating} />
+          {line && <div className={h.meta} title={line}><Highlight text={line} q={q} /></div>}
+          {!c.phone && <span className={`${v.tag} ${h.needs}`}>Needs details</span>}
+        </div>
+      </div>
+      <div className={h.roles}>
+        {c.roles[0] && <span className={`${v.tag} ${v.tagPlain}`} title={c.roles.map(r => r.name).join(', ')}>{c.roles[0].name}</span>}
+        {c.roles.length > 1 && <span className={h.meta}>+{c.roles.length - 1}</span>}
+      </div>
+      <span className={h.fact} data-label="Experience">{years(c.total_experience_years) ?? '—'}</span>
+      <span className={h.fact} data-label="Expects">{c.expected_salary === null ? '—' : `Rs ${c.expected_salary.toLocaleString('en-IN')}`}</span>
+      <div className={h.from}>
+        <div>{labelOf(SOURCES, c.source)}</div>
+        <div className={h.meta}>
+          {formatDay(c.created_at)}
+          {c.file_count > 0 && <> · <Paperclip size={11} aria-label="Files" /> {c.file_count}</>}
+        </div>
+      </div>
+      <div className={h.actions}>
+        {c.phone && (
+          <>
+            <a className={`${v.secondary} ${h.icon}`} href={telHref(c.phone)} aria-label={`Call ${c.full_name}`} title="Call"><Phone size={15} aria-hidden="true" /></a>
+            <a className={`${v.secondary} ${h.icon}`} href={whatsappHref(c.phone)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${c.full_name}`} title="WhatsApp"><MessageCircle size={15} aria-hidden="true" /></a>
+          </>
+        )}
+        {canSort && c.stage === 'new'
+          ? <QuickSort supabase={supabase} candidateId={c.id} name={c.full_name} />
+          : <StageTag stage={c.stage} reason={c.stage_reason} />}
+      </div>
+    </div>
   )
 }
 
