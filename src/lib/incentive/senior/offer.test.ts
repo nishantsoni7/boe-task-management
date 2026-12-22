@@ -111,6 +111,11 @@ describe('the routes and screens', () => {
     assert.match(body, /<PodMap \/>/)
     assert.doesNotMatch(body.slice(body.indexOf('function PodMap'), body.indexOf('function LetterSection')), /[\u20b9]|\d{3,}/)
   })
+  test('the owner can download each structure page as a PDF too, from the owner bar that does not print', () => {
+    const src = code(read('src/components/incentive/OwnerStructureScreen.tsx'))
+    assert.match(src, /window\.print\(\)[\s\S]*Download PDF/)
+    assert.match(src, /className=\{`\$\{p\.ownerBar\} \$\{p\.noPrint\}`\}/)
+  })
   test('the offer page opens with a how-to panel, only when the page is drawn, and holds no figures', () => {
     const src = code(read('src/components/incentive/MyOfferScreen.tsx'))
     assert.match(src, /\{!previewing && model && <HowTo \/>\}/)
