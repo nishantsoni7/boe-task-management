@@ -21,7 +21,7 @@ import v from '@/components/vendors/vendors.module.css'
 import h from './hiring.module.css'
 import { Stars, rupeesMonth, years } from './HiringBits'
 import { StageBar, StageTag, useMove } from './StageControls'
-import { CandidateOpenings, ScreeningCall } from './CandidateOpeningsAndScreening'
+import { Assessment, CandidateOpenings, ScreeningCall } from './CandidateOpeningsAndScreening'
 import { CandidateInterviews, MyRemarks } from './CandidateInterviews'
 import { CandidateOffer } from './CandidateOffer'
 
@@ -275,6 +275,7 @@ function Candidate({ id }: { id: string }) {
               </div>
 
               <aside className={h.side}>
+                <Assessment supabase={supabase} candidate={c} canEdit={canEdit} />
                 <ScreeningCall supabase={supabase} candidate={c} canEdit={canEdit} />
                 <CandidateOpenings supabase={supabase} candidateId={c.id} canEdit={canEdit} />
                 <MyRemarks supabase={supabase} candidateId={c.id} />

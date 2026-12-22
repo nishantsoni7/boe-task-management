@@ -5,13 +5,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { Field } from '@/components/vendors/VendorBits'
 import type { createClient } from '@/lib/supabase/client'
-import { fetchCandidateOpenings, fetchFits, fetchOpenings, readResume, saveScreening, setCandidateOpening, type ScreeningInput } from '@/lib/hiring/api'
+import { fetchCandidateOpenings, fetchFits, fetchOpenings, readResume, saveAssessment, saveScreening, setCandidateOpening, type ScreeningInput } from '@/lib/hiring/api'
 import { HIRING_KEY, RELOCATE, fitLine, labelOf, openingName, type Candidate, type Relocate } from '@/lib/hiring/constants'
 import v from '@/components/vendors/vendors.module.css'
 import h from './hiring.module.css'
 import { rupeesMonth, years } from './HiringBits'
 
-// Two parts of the candidate page: the openings this person is put forward for, and the five answers of the first
+// Three parts of the candidate page: strengths and weaknesses, the openings this person is put forward for, and the five answers of the first
 // screening call (expected salary, notice period, furniture experience, will they relocate, why they are leaving).
 
 type Supabase = ReturnType<typeof createClient>
@@ -155,6 +155,64 @@ export function ScreeningCall({ supabase, candidate, canEdit }: { supabase: Supa
         <button type="button" className={v.primary} disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save answers'}</button>
         <button type="button" className={v.secondary} disabled={busy} onClick={() => setForm(null)}>Cancel</button>
       </div>
+    </section>
+  )
+}
+
+/** Our view of the person, kept for the next time we need someone like them. Search reads both boxes. */
+export function Assessment({ supabase, candidate, canEdit }: { supabase: Supabase; candidate: Candidate; canEdit: boolean }) {
+  const qc = useQueryClient()
+  const [form, setForm] = useState<{ strengths: string; weaknesses: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const c = candidate
+
+  async function save() {
+    if (!form) return
+    setBusy(true)
+    setProblem(null)
+    try {
+      await saveAssessment(supabase, c.id, form)
+      await qc.invalidateQueries({ queryKey: [HIRING_KEY] })
+      setForm(null)
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : 'Could not save. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className={v.section}>
+      <h2 className={v.sectionTitle}>Strengths and weaknesses</h2>
+      {!form ? (
+        <>
+          <dl className={v.facts} style={{ whiteSpace: 'pre-wrap' }}>
+            <Answer label="Strengths">{c.strengths}</Answer>
+            <Answer label="Weaknesses">{c.weaknesses}</Answer>
+          </dl>
+          {canEdit && (
+            <button type="button" className={v.secondary} style={{ alignSelf: 'flex-start' }}
+                    onClick={() => { setForm({ strengths: c.strengths ?? '', weaknesses: c.weaknesses ?? '' }); setProblem(null) }}>
+              {c.strengths || c.weaknesses ? 'Change' : 'Write them'}
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <Field label="Strengths" htmlFor="a-plus">
+            <textarea id="a-plus" className={v.textarea} rows={3} maxLength={1000} value={form.strengths} onChange={e => setForm({ ...form, strengths: e.target.value })} />
+          </Field>
+          <Field label="Weaknesses" htmlFor="a-minus">
+            <textarea id="a-minus" className={v.textarea} rows={3} maxLength={1000} value={form.weaknesses} onChange={e => setForm({ ...form, weaknesses: e.target.value })} />
+          </Field>
+          {problem && <div className={`${v.banner} ${v.bannerErr}`} role="alert">{problem}</div>}
+          <div className={h.quickBtns}>
+            <button type="button" className={v.primary} disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
+            <button type="button" className={v.secondary} disabled={busy} onClick={() => setForm(null)}>Cancel</button>
+          </div>
+        </>
+      )}
     </section>
   )
 }

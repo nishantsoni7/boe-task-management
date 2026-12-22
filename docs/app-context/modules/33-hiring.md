@@ -147,3 +147,9 @@ Errors start `HIRING_FORBIDDEN`, `HIRING_NOT_FOUND`, `HIRING_DUPLICATE_PHONE`, `
 ## 7. Next pieces (plan, not built)
 
 Stages (piece 2, §3a; the delete after 24 months is not), openings (piece 3, §3b) interviews with scorecards and private remarks (piece 4a, §3c) and the offer, Make staff and the interviewers' For you card (piece 4b, §3d) are built; the AI resume reader (piece 5, §3e) is built. Still to come: interview alerts once phone alerts are switched on, 6 an apply page and ad feeds (Meta lead forms, a Gmail label).
+
+## Strengths and weaknesses (20271050000000, owner 22 Dec 2026)
+
+- `hiring_candidates.strengths` and `.weaknesses` (each up to 1000 characters). `save_hiring_assessment(candidate, p)` needs `edit`, replaces both, and logs `edited` with the box names only. The edit form never touches them.
+- Candidate page: "Strengths and weaknesses" heads the right-hand column (`Assessment` in `CandidateOpeningsAndScreening.tsx`).
+- The search box reads both (`hiring_candidate_list`). It still does not read scorecard remarks, the Not suitable reason list, leaving reason or private remarks.
