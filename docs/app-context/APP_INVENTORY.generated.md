@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 253   API routes (`route.ts`): 264
-- Migrations: 591 (first `20260530_create_positions.sql`, latest `20271048000000_quotation_pictures_unused.sql`)
+- Migrations: 592 (first `20260530_create_positions.sql`, latest `20271049000000_quotation_images_no_client_delete.sql`)
 - Tables ever created: 322 (dropped at some point: 8)   SQL functions: 1266   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -556,7 +556,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271018000000_announcement_views.sql`
 - `20271019000000_fabric_library.sql`
 - `20271020000000_fabric_indoor_outdoor.sql`
 - `20271021000000_add_payment_find_bank_money.sql`
@@ -586,6 +585,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271046000000_incentive_owner_share.sql`
 - `20271047000000_for_you_bundle_hiring_dispatch.sql`
 - `20271048000000_quotation_pictures_unused.sql`
+- `20271049000000_quotation_images_no_client_delete.sql`
 
 ## All SQL function names
 
