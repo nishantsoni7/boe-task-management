@@ -102,6 +102,15 @@ describe('the routes and screens', () => {
     assert.match(card, /href=\{MY_OFFER_PATH\}/)
     assert.match(read('src/components/incentive/MyIncentiveScreen.tsx'), /<OfferCard signedIn=\{!!profile\} \/>/)
   })
+  test('the offer page can be saved as a PDF through the print window, without the menu, and the pods section draws a map', () => {
+    const src = code(read('src/components/incentive/MyOfferScreen.tsx'))
+    assert.match(src, /window\.print\(\)/)
+    const css = read('src/components/incentive/incentive.module.css')
+    assert.match(css, /@media print[^}]*hideOnPrint[\s\S]*boe-sidebar/)
+    const body = read('src/components/incentive/StructureBody.tsx')
+    assert.match(body, /<PodMap \/>/)
+    assert.doesNotMatch(body.slice(body.indexOf('function PodMap'), body.indexOf('function LetterSection')), /[\u20b9]|\d{3,}/)
+  })
   test('the offer page opens with a how-to panel, only when the page is drawn, and holds no figures', () => {
     const src = code(read('src/components/incentive/MyOfferScreen.tsx'))
     assert.match(src, /\{!previewing && model && <HowTo \/>\}/)

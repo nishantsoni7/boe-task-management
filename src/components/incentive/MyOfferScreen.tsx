@@ -46,6 +46,10 @@ function HowTo() {
         <li>Start with <b>What you can earn</b>: four example months, slow to exceptional, showing your salary + incentive + team reward = what you take home, with today beside it.</li>
         <li>Note anything that looks different from what you expected, any question about a figure, a rule or your role, and what would help you most to reach your goal. We will go through it together.</li>
       </ul>
+      <p className={s.hideOnPrint}>
+        <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => window.print()}>Download as PDF</button>
+        <span className={s.hint}> Choose &ldquo;Save as PDF&rdquo; as the printer, to keep the whole page on your own computer.</span>
+      </p>
     </details>
   )
 }
