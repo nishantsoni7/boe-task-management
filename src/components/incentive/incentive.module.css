@@ -244,7 +244,10 @@
   :global(.boe-app-shell):has(.page) :global(.boe-main-content) { margin-left: 0 !important; padding-left: 0 !important; }
 }
 .howTo > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 700 15px Manrope, Inter, sans-serif; color: #303536; }
-.howTo ul { margin: 0 0 12px; padding-left: 18px; color: #4C5352; line-height: 1.55; font-size: 14px; }
+.howTo ul { margin: 0 0 4px; padding: 0; list-style: none; color: #4C5352; line-height: 1.55; font-size: 14px; }
+/* the download button and its hint: one row, breathing room above and below, aligned with the text */
+.howToRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 16px 0 18px; }
+.howToRow > span { font-size: 13px; line-height: 1.5; color: #4C5352; }
 .howTo li + li { margin-top: 4px; }
 .mgmtBox { grid-column: 2 / -1; display: flex; gap: 8px; align-items: center; min-height: 40px; font-size: 13px; color: #4C5352; cursor: pointer; }
 .mgmtBox input { width: 18px; height: 18px; accent-color: #B9472E; }
