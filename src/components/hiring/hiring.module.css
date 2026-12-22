@@ -190,6 +190,8 @@ a.todayCell:hover { background: #F7F6F3; }
 .side section div:has(> label) { display: flex; flex-direction: column; align-items: stretch; }
 .side section div:has(> div > label) { grid-template-columns: 1fr; }
 @media (min-width: 1100px) { .columns { grid-template-columns: minmax(0, 1fr) 340px; } }
+/* The paperclip sits on the date's line (icons are blocks by default). */
+.from svg { display: inline; vertical-align: -1px; }
 /* A phone browser does not draw a PDF inside a page. */
 @media (max-width: 767px) { .resume { display: none; } }
 

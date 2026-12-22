@@ -209,6 +209,10 @@ export type ScreeningInput = {
 export const saveScreening = (s: Supabase, candidateId: string, input: ScreeningInput) =>
   call<{ status: 'saved' | 'unchanged' }>(() => s.rpc('save_hiring_screening', { p_candidate_id: candidateId, p: input }))
 
+// ── Strengths and weaknesses (20271050000000) ──
+export const saveAssessment = (s: Supabase, candidateId: string, input: { strengths: string; weaknesses: string }) =>
+  call<{ status: 'saved' | 'unchanged' }>(() => s.rpc('save_hiring_assessment', { p_candidate_id: candidateId, p: input }))
+
 // ── Piece 4a: interviews (20271037000000) ──
 export const fetchPeople = (s: Supabase) => call<{ id: string; full_name: string | null }[]>(() => s.rpc('hiring_people'))
 

@@ -185,6 +185,8 @@ export type Candidate = {
   stage_changed_at: string | null
   will_relocate: Relocate | null
   leaving_reason: string | null
+  strengths: string | null
+  weaknesses: string | null
   offer_salary: number | null
   offer_joining_date: string | null
   offer_status: OfferStatus | null
@@ -237,7 +239,7 @@ export const FIELD_LABELS: Record<string, string> = {
   source: 'source', source_detail: 'source detail', consent_at: 'consent', consent_how: 'consent', roles: 'roles',
   will_relocate: 'will relocate', leaving_reason: 'why leaving',
   offer_salary: 'salary offered', offer_joining_date: 'joining date', offer_status: 'offer status', offer_reason: 'why declined',
-  role: 'role',
+  role: 'role', strengths: 'strengths', weaknesses: 'weaknesses',
 }
 
 // ── Piece 4a: interviews (20271037000000; every list matches a CHECK there) ──

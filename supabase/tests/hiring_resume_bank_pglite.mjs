@@ -633,6 +633,23 @@ ok('a second apply of the AI reader migration stops at the guard')
   ok('a second reading changes nothing already filled, logs nothing, and the browser cannot write a fit')
 }
 
+// ── Strengths and weaknesses (20271050000000) ─────────────────────────────
+await db.exec(mig('20271050000000_hiring_assessment.sql'))
+await assert.rejects(() => db.exec(mig('20271050000000_hiring_assessment.sql')), /ALREADY APPLIED/)
+{
+  const id = (await db.query(`select id from public.hiring_candidates order by created_at limit 1`)).rows[0].id
+  const get = async () => (await rpc(U.viewer, 'get_hiring_candidate', id))
+  assert.equal((await rpc(U.jasvi, 'save_hiring_assessment', id, { strengths: ' Zebrawood veneer ', weaknesses: 'Quokka speed' })).status, 'saved')
+  assert.equal((await rpc(U.jasvi, 'save_hiring_assessment', id, { strengths: 'Zebrawood veneer', weaknesses: 'Quokka speed' })).status, 'unchanged')
+  const d = await get()
+  assert.equal(d.candidate.strengths, 'Zebrawood veneer')
+  assert.ok(!JSON.stringify(d.events).includes('Zebrawood'), 'the history never carries the words')
+  for (const q of ['zebrawood', 'quokka']) assert.equal((await rpc(U.viewer, 'hiring_candidate_list', { q })).total, 1, q)
+  await assert.rejects(() => rpc(U.viewer, 'save_hiring_assessment', id, { strengths: 'x', weaknesses: '' }))
+  await assert.rejects(() => rpc(U.jasvi, 'save_hiring_assessment', id, { strengths: 'x'.repeat(1001), weaknesses: '' }))
+  ok('strengths and weaknesses: saved by a Contributor, found by search, kept out of the history')
+}
+
 // ── Grants ───────────────────────────────────────────────────────────────
 {
   const r = await db.query(`select p.oid::regprocedure::text fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -640,7 +657,7 @@ ok('a second apply of the AI reader migration stops at the guard')
                                ('save_hiring_candidate','add_hiring_files','remove_hiring_file','import_hiring_candidates',
                                 'save_hiring_department','save_hiring_role','get_hiring_candidate','set_hiring_stage','save_hiring_opening','set_hiring_candidate_opening','save_hiring_screening',
                                 'save_hiring_interview','set_hiring_interview_status','save_hiring_scorecard','save_hiring_private_note',
-                                'my_hiring_interviews','get_hiring_interview','save_hiring_offer','save_hiring_ai_reading'))`)
+                                'my_hiring_interviews','get_hiring_interview','save_hiring_offer','save_hiring_ai_reading','save_hiring_assessment'))`)
   for (const { fn } of r.rows) assert.equal((await db.query(`select has_function_privilege('anon', $1::regprocedure, 'EXECUTE') x`, [fn])).rows[0].x, false, fn)
   ok(`anon can execute none of the ${r.rows.length} hiring functions`)
 }
