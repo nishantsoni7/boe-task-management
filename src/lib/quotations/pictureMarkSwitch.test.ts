@@ -2,7 +2,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { pictureRequestProblem } from './pictureStore'
+import { pictureRequestProblem, picturePathsOf } from './pictureStore'
 import { pictureSrc } from './api'
 
 const read = (p: string) => readFileSync(p, 'utf8')
@@ -71,5 +71,18 @@ describe('the switch', () => {
     assert.ok(!builder.includes('pictureUrl('), 'the builder asks pictureSrc, not the public bucket directly')
     assert.ok(screens.includes("pictureSrc(supabase, path, { markOn: mq.data !== false, quotationId: id })"))
     assert.ok(screens.includes('pictureSrc(supabase, path, { token })'))
+  })
+})
+
+describe('picturePathsOf (what a delete may clean up)', () => {
+  const p = (n: number) => `6507df9f-cdeb-4ebd-849f-8498c165d596/00000000-0000-0000-0000-0000000000${String(n).padStart(2, '0')}.jpg`
+  test('the product picture, every reference picture and every choice swatch, once each; nothing that is not a stored picture path', () => {
+    const lines = [
+      { image_path: p(1), references: [{ path: p(2), kind: 'drawing' as const }], choices: { x_seat01: { source: 'stock' as const, status: 'to_confirm' as const, label: 'Seat', photo: p(3) } } },
+      { image_path: p(1), references: [], choices: { fabric: { source: 'catalog' as const, status: 'to_confirm' as const, photo: null } } },
+      { image_path: '../escape.jpg', references: undefined, choices: undefined },
+      { image_path: null },
+    ]
+    assert.deepEqual(picturePathsOf(lines), [p(1), p(2), p(3)])
   })
 })

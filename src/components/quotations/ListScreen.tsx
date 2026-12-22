@@ -159,7 +159,7 @@ export default function ListScreen() {
         onClose={() => setToRename(null)} onRenamed={() => { setToRename(null); void qc.invalidateQueries({ queryKey: quotationKeys.one(toRename.id) }) }} />}
       {toReassign && profile && <ChangeSalesPersonDialog supabase={supabase} id={toReassign.id} quoteNo={toReassign.quote_no} ownerId={toReassign.owner_id} ownerName={toReassign.owner_name} userId={profile.id}
         onClose={() => setToReassign(null)} onChanged={() => setToReassign(null)} />}
-      {toDelete && <DeleteQuotationDialog supabase={supabase} target={toDelete} onClose={() => setToDelete(null)} onDeleted={() => setToDelete(null)} />}
+      {toDelete && <DeleteQuotationDialog target={toDelete} onClose={() => setToDelete(null)} onDeleted={() => setToDelete(null)} />}
       {showNew && profile && !picked && (
         <LeadStep supabase={supabase} userId={profile.id} canAssign={canAssign} canAddLead={canAddLead} initialLeadId={params.get('lead')} title="New quotation" action="Read the client’s message or file" onClose={closeNew}
           hint="Has the client sent a message, photos or a file? Choose the lead, then let BOE read it: the products, sizes and quantities fill in by themselves."

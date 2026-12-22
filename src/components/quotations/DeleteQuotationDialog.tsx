@@ -2,16 +2,14 @@
 
 // The confirm before a quotation is deleted (owner, 20 Nov 2026), shared by the list's bin and the quotation page's Delete button. It names the
 // quotation and says what goes and that it cannot be undone; the database (quotation_delete, 20270817000000) decides whether the person may,
-// so a refusal (somebody sent it to a senior a moment ago) is shown here in its own words and nothing is lost.
+// so a refusal (somebody sent it to a senior a moment ago) is shown here in its own words and nothing is lost. The delete goes through
+// /api/quotations/delete (22 Dec 2026), which also removes the picture files only this quotation held.
 
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { createClient } from '@/lib/supabase/client'
 import { STATUS_LABEL, deleteQuotation, errorText, type QuotationStatus } from '@/lib/quotations/api'
 import { useDialogFocus } from '@/components/salesLeads/useDialogFocus'
 import s from './quotations.module.css'
-
-type Supabase = ReturnType<typeof createClient>
 
 export type DeleteTarget = { id: string; quote_no: string; client_name: string; project_name: string | null; status: QuotationStatus }
 
@@ -20,8 +18,8 @@ export function goneOutNote(status: QuotationStatus): string | null {
   return status === 'draft' ? null : `It is marked ${STATUS_LABEL[status]}. If its client link was shared, the link stops working.`
 }
 
-export function DeleteQuotationDialog({ supabase, target, onClose, onDeleted }: {
-  supabase: Supabase; target: DeleteTarget; onClose: () => void; onDeleted: () => void
+export function DeleteQuotationDialog({ target, onClose, onDeleted }: {
+  target: DeleteTarget; onClose: () => void; onDeleted: () => void
 }) {
   const qc = useQueryClient()
   const [busy, setBusy] = useState(false)
@@ -32,7 +30,7 @@ export function DeleteQuotationDialog({ supabase, target, onClose, onDeleted }: 
   const confirm = async () => {
     setBusy(true); setErr('')
     try {
-      await deleteQuotation(supabase, target.id)
+      await deleteQuotation(target.id)
     } catch (e) { setErr(errorText(e)); setBusy(false); return }
     onDeleted()
     // Every list, card and lead line that counted it, except this quotation's own queries (they would only answer "not found" before the page leaves).

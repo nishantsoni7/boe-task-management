@@ -15,12 +15,16 @@ import type { Quotation, QuotationStatus } from '@/lib/quotations/api'
 const TARGET: DeleteTarget = { id: 'q-1', quote_no: 'QT-NS-01009', client_name: 'Hotel Aravali', project_name: 'Aravali Resort', status: 'draft' }
 
 function open(target: DeleteTarget, answer: { error: { message: string } | null }) {
-  const calls: { fn: string; args: unknown }[] = []
+  const calls: { url: string; body: unknown }[] = []
   let closed = 0, deleted = 0
-  const supabase = { rpc: async (fn: string, args: unknown) => { calls.push({ fn, args }); return { data: null, error: answer.error } } }
+  // The dialog deletes through /api/quotations/delete (22 Dec 2026), which answers { message } with the database's words on a refusal.
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    calls.push({ url, body: JSON.parse(String(init.body)) })
+    return new Response(JSON.stringify(answer.error ? { message: answer.error.message } : { ok: true }), { status: answer.error ? 400 : 200 })
+  }) as typeof fetch
   const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false }, mutations: { gcTime: Infinity } } })
   const ui = mount(createElement(QueryClientProvider, { client: qc },
-    createElement(DeleteQuotationDialog, { supabase: supabase as never, target, onClose: () => { closed++ }, onDeleted: () => { deleted++ } })))
+    createElement(DeleteQuotationDialog, { target, onClose: () => { closed++ }, onDeleted: () => { deleted++ } })))
   return { ui, calls, closed: () => closed, deleted: () => deleted }
 }
 
@@ -42,11 +46,11 @@ describe('the delete confirm', () => {
     assert.match(ui.text(), /It is marked Sent\./)
     ui.unmount()
   })
-  test('Delete calls quotation_delete with the id, then reports it deleted', async () => {
+  test('Delete asks /api/quotations/delete with the id, then reports it deleted', async () => {
     const { ui, calls, closed, deleted } = open(TARGET, { error: null })
     ui.click(ui.button('Delete quotation'))
     await ui.settle(); await ui.settle()
-    assert.deepEqual(calls, [{ fn: 'quotation_delete', args: { p_id: 'q-1' } }])
+    assert.deepEqual(calls, [{ url: '/api/quotations/delete', body: { id: 'q-1' } }])
     assert.equal(deleted(), 1)
     assert.equal(closed(), 0)
     ui.unmount()
@@ -106,7 +110,7 @@ describe('where the Delete is wired', () => {
   test('the list offers Delete only on a row the database marked may_delete, from the ⋯ menu', () => {
     const list = read('src/components/quotations/ListScreen.tsx')
     assert.match(list, /if \(r\.may_delete\) actions\.push\(\{ key: 'delete', label: 'Delete…', danger: true \}\)/)
-    assert.match(list, /<DeleteQuotationDialog supabase=\{supabase\} target=\{toDelete\}/)
+    assert.match(list, /<DeleteQuotationDialog target=\{toDelete\}/)
   })
   test('the page asks quotation_delete_check, leaves for the list after a delete, and clears its unsaved-edits guard first', () => {
     const page = read('src/components/quotations/BuilderScreen.tsx')
@@ -114,11 +118,16 @@ describe('where the Delete is wired', () => {
     assert.match(page, /canDelete=\{delQ\.data\?\.may === true\} onDelete=\{\(\) => setDeleting\(true\)\}/)
     assert.match(page, /onDeleted=\{\(\) => \{ dirtyRef\.current = false; router\.push\('\/quotations'\) \}\}/)
   })
-  test('the api calls the two functions the migration makes, and the list row type carries may_delete', () => {
+  test('the api asks quotation_delete_check, deletes through the route (quotation_delete as the caller), and the list row type carries may_delete', () => {
     const api = read('src/lib/quotations/api.ts')
     assert.match(api, /s\.rpc\('quotation_delete_check', \{ p_id: id \}\)/)
-    assert.match(api, /s\.rpc\('quotation_delete', \{ p_id: id \}\)/)
+    assert.match(api, /fetch\('\/api\/quotations\/delete'/)
     assert.match(api, /may_delete\?: boolean/)
+    const route = read('src/app/api/quotations/delete/route.ts')
+    assert.match(route, /await s\.rpc\('quotation_delete', \{ p_id: id \}\)/)
+    // The files go only after the delete succeeded, and only those nothing else holds.
+    assert.ok(route.indexOf("rpc('quotation_delete'") < route.indexOf("rpc('quotation_pictures_unused'"))
+    assert.match(route, /\.remove\(unused as string\[\]\)/)
   })
   test('the confirm uses the shared dialog keyboard hook like every other quotation dialog', () => {
     const src = read('src/components/quotations/DeleteQuotationDialog.tsx')
