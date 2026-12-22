@@ -372,15 +372,22 @@ function Glance({ m }: { m: PageModel }) {
   )
 }
 
-/** The two pods, drawn: who sits where, and who covers whom. Words only, no figures. The numbers match the steps below, from Pod 1's side. */
+/** The two pods and the three cases, drawn: S1 + J1, S2 + J2, who steps in when. Words only, no figures. */
 function PodMap() {
-  const node = (who: string, n: number) => <div className={p.podNode}><span className={p.podNo} aria-hidden>{n}</span>{who}</div>
+  const node = (who: string, sub: string) => <div className={p.podNode}><b>{who}</b><small>{sub}</small></div>
+  const chip = (t: string, tone?: 'up') => <span className={`${p.chip} ${tone ? p.chipUp : ''}`}>{t}</span>
+  const arrow = <span className={p.arrow} aria-hidden>&rarr;</span>
   return (
-    <figure className={p.podMap} aria-label="How the two pods work together: each pod is a senior and a junior; the juniors cover for each other and the seniors cover for each other">
-      <div className={p.podCol}><b>Pod 1</b>{node('Senior 1', 3)}<span className={p.podLink} aria-hidden>guides</span>{node('Junior 1', 1)}</div>
-      <div className={p.podMid} aria-hidden><span>Senior steps in</span><span>Junior covers</span></div>
-      <div className={p.podCol}><b>Pod 2</b>{node('Senior 2', 4)}<span className={p.podLink} aria-hidden>guides</span>{node('Junior 2', 2)}</div>
-      <figcaption>Numbers show the order of cover for a Pod 1 client; Pod 2 is the mirror. Juniors cover for each other, seniors cover for each other, and everything stays with its own pod.</figcaption>
+    <figure className={p.podMap} aria-label="How the two pods work together: S1 and J1 form one pod, S2 and J2 the other. Both juniors are in every client group. When a junior is away the other junior updates the client; when a senior is away their junior does; when a client wants someone senior the senior steps in, and then the other senior as a partner.">
+      <div className={p.podCol}><b>Pod 1</b>{node('S1', 'Senior')}<span className={p.podLink} aria-hidden>guides</span>{node('J1', 'Junior')}</div>
+      <div className={p.podMid} aria-hidden><span>Cover each other</span><span>Both in every client group</span></div>
+      <div className={p.podCol}><b>Pod 2</b>{node('S2', 'Senior')}<span className={p.podLink} aria-hidden>guides</span>{node('J2', 'Junior')}</div>
+      <div className={p.cases}>
+        <div className={p.caseRow}><b>J1 is away</b>{chip('J1 tells J2')}{arrow}{chip('J2 updates the client')}{arrow}{chip('Urgent? J2 asks S1', 'up')}</div>
+        <div className={p.caseRow}><b>S1 is away</b>{chip('J1 tells the client')}{arrow}{chip('S1 is back on this day', 'up')}</div>
+        <div className={p.caseRow}><b>Client wants someone senior</b>{chip('S1 steps in for J1')}{arrow}{chip('Wants the partners? S2 steps in', 'up')}</div>
+      </div>
+      <figcaption>The same works the other way round for Pod 2. Stepping in is temporary: the order, the client and the incentive stay with their own pod.</figcaption>
     </figure>
   )
 }
