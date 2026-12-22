@@ -342,3 +342,5 @@ The private check (`senior-parity-check.mts`) also checks the new page model on 
 - Owner structure pages (22 Dec 2026): one "Owner controls" bar above the tabs holds the sharing control and "Adjust figures"; the tabs sit alone.
 
 - Offer page (22 Dec 2026): "Working together" opens with a pod picture (Pod 1 / Pod 2, numbered cover steps; no figures). "Download as PDF" in the how-to panel opens the print window (menu, header and button hidden); the person saves as PDF.
+
+- Owner structure pages (22 Dec 2026): a "Download PDF" button in the owner bar opens the print window (menu, header and owner bar hidden), to save a page and send it to the person. Printing puts each section on its own page and never cuts a card or row.

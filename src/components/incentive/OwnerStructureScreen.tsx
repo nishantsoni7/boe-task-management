@@ -94,6 +94,7 @@ export function StructureView({ docKey, title, payload, figures, figuresUpdatedA
   const tools = (
     <>
       {adjusted && <span className={p.chipAdj}>Adjusted, not saved</span>}
+      <button type="button" className={p.adjBtn} onClick={() => window.print()} title="Opens the print window: choose Save as PDF">Download PDF</button>
       <button type="button" className={p.adjBtn} aria-expanded={open} onClick={() => setOpen(o => !o)}>
         {adjusted && <span className={p.dot} aria-hidden />}{open ? 'Hide figures' : 'Adjust figures'}
       </button>

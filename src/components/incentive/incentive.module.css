@@ -237,11 +237,11 @@
 .offerCard { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 18px 20px; max-width: 760px; }
 .offerCardTitle { margin: 4px 0 6px; font: 700 18px Manrope, Inter, sans-serif; color: #303536; }
 .howTo { padding: 4px 20px; margin-bottom: 14px; }
-/* Download as PDF = the browser print window: only the page itself prints, without the menu, header or how-to panel. Each selector names a local class so the file stays valid for every CSS-module loader. */
+/* Download as PDF = the browser print window: only the page itself prints, without the menu, header or how-to panel, on the person's page and on the owner's. Each selector names a local class so the file stays valid for every CSS-module loader. */
 @media print {
   .hideOnPrint, .howTo { display: none !important; }
-  :global(.boe-app-shell):has(.howTo) :global(.boe-sidebar), :global(.boe-app-shell):has(.howTo) :global(.boe-sidebar-overlay), :global(.boe-app-shell):has(.howTo) :global(.boe-page-header) { display: none !important; }
-  :global(.boe-app-shell):has(.howTo) :global(.boe-main-content) { margin-left: 0 !important; padding-left: 0 !important; }
+  :global(.boe-app-shell):has(.page) :global(.boe-sidebar), :global(.boe-app-shell):has(.page) :global(.boe-sidebar-overlay), :global(.boe-app-shell):has(.page) :global(.boe-page-header) { display: none !important; }
+  :global(.boe-app-shell):has(.page) :global(.boe-main-content) { margin-left: 0 !important; padding-left: 0 !important; }
 }
 .howTo > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 700 15px Manrope, Inter, sans-serif; color: #303536; }
 .howTo ul { margin: 0 0 12px; padding-left: 18px; color: #4C5352; line-height: 1.55; font-size: 14px; }
