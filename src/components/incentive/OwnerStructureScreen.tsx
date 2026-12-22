@@ -6,7 +6,7 @@
 // the same engine as the calculator (lib/incentive/senior/page.ts), so a changed figure changes the whole page.
 // NO rule value, and no person's name, is in this file.
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { SeniorInputError } from '@/lib/incentive/senior/calculate'
 import { baseFigures, parseFigures, sameFigures, type Figures } from '@/lib/incentive/senior/figures'
@@ -24,7 +24,8 @@ type Ready = { rules: SeniorRules; doc: StructureDoc; saved: Figures; note: stri
 
 const problemOf = (e: unknown): string => (e instanceof SeniorRulesError || e instanceof SeniorInputError ? e.message : 'This page could not be read.')
 
-export function StructureView({ docKey, title, payload, figures, figuresUpdatedAt }: {
+export function StructureView({ docKey, title, payload, figures, figuresUpdatedAt, bar }: {
+  bar?: ReactNode // the sharing control: it sits with Adjust figures in one owner bar above the page
   docKey: string
   title: string
   payload: unknown
@@ -100,7 +101,11 @@ export function StructureView({ docKey, title, payload, figures, figuresUpdatedA
   )
   return (
     <>
-      <StructureBody model={model} tools={tools} shifted={open} />
+      <section className={`${p.ownerBar} ${p.noPrint}`} aria-label="Owner controls">
+        {bar}
+        <div className={p.ownerTools}>{tools}</div>
+      </section>
+      <StructureBody model={model} shifted={open} />
       {open && draft && (
         <FiguresPanel
           key={`${stamp}-${resets}`}

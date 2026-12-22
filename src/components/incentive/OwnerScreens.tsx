@@ -99,10 +99,7 @@ export function OwnerPageScreen({ docKey }: { docKey: string }) {
       <div className={s.page}>
         {!previewing && q.isLoading && <div className={s.panel} aria-busy="true"><div className={s.stateBox}><p>Opening…</p></div></div>}
         {(previewing || q.error || (q.data && !doc)) && <NotAvailable />}
-        {!previewing && doc && doc.kind === 'structure' && listed && people.data && (
-          <section className={s.panel} aria-label="Share this page"><ShareControl doc={listed} people={people.data} /></section>
-        )}
-        {!previewing && doc && doc.kind === 'structure' && <StructureView docKey={docKey} title={doc.title} payload={doc.payload} figures={doc.figures ?? null} figuresUpdatedAt={doc.figures_updated_at ?? null} />}
+        {!previewing && doc && doc.kind === 'structure' && <StructureView docKey={docKey} title={doc.title} payload={doc.payload} figures={doc.figures ?? null} figuresUpdatedAt={doc.figures_updated_at ?? null} bar={listed && people.data ? <ShareControl doc={listed} people={people.data} /> : undefined} />}
         {!previewing && doc && doc.kind === 'page' && (
           <div className={s.frameBox}>
             <iframe ref={frame} title={doc.title} sandbox={FRAME_SANDBOX} srcDoc={frameHtml(doc.body ?? '')} style={{ height }} />
