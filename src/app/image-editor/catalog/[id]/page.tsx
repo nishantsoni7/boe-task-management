@@ -26,10 +26,10 @@ import { colors } from '@/lib/tokens'
 import { COST } from '@/lib/imageCredits/costs'
 import { shrinkPhoto } from '@/lib/vendors/photos'
 import {
-  BED_PIECE, CHANGE_CHIPS, EDITION_HINTS, EDITION_LABELS, instructionProblem, MAX_FINISH, MAX_INSTRUCTION, MAX_NAME, MAX_REFERENCES, MAX_THEME, PIECE_CHANGE_CHIPS,
+  BED_PIECE, CHANGE_CHIPS, EDITION_HINTS, EDITION_LABELS, instructionProblem, MAX_FINISH, MAX_INSTRUCTION, MAX_NAME, MAX_REFERENCES, MAX_THEME, PIECE_CHANGE_CHIPS, SEAT_CHANGE_CHIPS,
   type CatalogCollection, type CatalogPicture, type Edition,
 } from '@/lib/hotelCatalog/catalog'
-import { briefLine, briefSummary, isBrief } from '@/lib/hotelCatalog/library'
+import { briefLine, briefSummary, isBrief, SEATING } from '@/lib/hotelCatalog/library'
 import { pieceOf, piecesFor, sizeText } from '@/lib/hotelCatalog/pieces'
 import type { Sizes } from '@/lib/hotelCatalog/sizes'
 import {
@@ -766,7 +766,7 @@ export default function HotelCatalogCollectionPage() {
                       onChange={e => setInstruction(e.target.value)}
                     />
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0 12px' }}>
-                      {(room ? ROOM_CHANGE_CHIPS : isBed ? CHANGE_CHIPS : PIECE_CHANGE_CHIPS).map(chip => (
+                      {(room ? ROOM_CHANGE_CHIPS : isBed ? CHANGE_CHIPS : (SEATING as readonly string[]).includes(piece.key) ? SEAT_CHANGE_CHIPS : PIECE_CHANGE_CHIPS).map(chip => (
                         <button key={chip} type="button" className="boe-chip" onClick={() => setInstruction(chip)}>{chip.replace(/\.$/, '')}</button>
                       ))}
                     </div>

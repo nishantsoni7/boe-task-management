@@ -20,7 +20,7 @@
 // fresh), so the earlier bed wall and TV wall pictures no longer show; their rows are kept. They changed again the same
 // day, when the Business hotel and Resort looks became one universal room: the four look keys no longer show either.
 
-import { asSentence, BED_PIECE, type Edition } from './catalog'
+import { asSentence, BED_PIECE, FABRIC_FROM_BED, type Edition } from './catalog'
 import { pieceOf } from './pieces'
 import { outerSize } from './sizeGuide'
 import type { SizeGroup, Sizes } from './sizes'
@@ -208,7 +208,7 @@ export function roomPrompt(room: Room, pieces: readonly string[], sizesOf: (piec
     `Photorealistic interior photograph of ${LOOK.hotel}, as shot by a professional architectural photographer for the hotel's brochure.`,
     `Furnish the room with exactly these ${pieces.length === 1 ? 'one furniture piece' : `${pieces.length} furniture pieces`} and NO other furniture. Each reference image shows one piece on a plain studio background: take only the piece and keep it the same product, without changing its design, its proportions, its wood colour and grain, its drawer pulls or its upholstery.`,
     ...pieces.map((key, i) => line(room.view, key, i + 1, sizesOf(key), edition, hung)),
-    'Every piece is at its true size relative to the others and to the room; a door in this room is 84 inches high. ONE FINISH FOR THE WHOLE SET: the bed in IMAGE 1 is the master. The wood of every piece is exactly the wood of the bed, the same colour, tone, sheen and grain, even where the reference image of a piece looks a little lighter, warmer or more orange; no piece is lighter, paler or redder than the bed. Every upholstered part of every piece (seats, backs, cushions) is exactly the colour and texture of the upholstery on the bed headboard.',
+    `Every piece is at its true size relative to the others and to the room; a door in this room is 84 inches high. ONE FINISH FOR THE WHOLE SET: the bed in IMAGE 1 is the master. The wood of every piece is exactly the wood of the bed, the same colour, tone, sheen and grain, even where the reference image of a piece looks a little lighter, warmer or more orange; no piece is lighter, paler or redder than the bed. Every upholstered part of every piece (seats, backs, cushions) is in ${FABRIC_FROM_BED}.`,
     LOOK.room,
     business ? BUSINESS_ENTRANCE_WALL[room.view] : ENTRANCE_WALL[room.view],
     business ? businessCamera(room.view, hung) : CAMERA[room.view],

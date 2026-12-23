@@ -319,7 +319,8 @@ export const briefSummary = (brief: string | null): string | null => lineOf(brie
 
 /**
  * Owner, 18 Dec 2026 (Fern, an all-wood bed: the bench came back taupe and the study chair cream): the brief names the
- * ONE upholstery fabric of the range and every seat is pictured in it. A brief of before has no such line.
+ * ONE upholstery fabric of the range. Since 23 Dec 2026 a new bed's runner and cushions are pictured in it and every
+ * seat copies the locked bed (catalog.ts FABRIC_FROM_BED). A brief of before has no such line.
  */
 export const briefFabric = (brief: string | null): string | null => lineOf(brief, 'FABRIC')?.[2].trim() ?? null
 

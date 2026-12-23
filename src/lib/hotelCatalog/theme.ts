@@ -100,7 +100,7 @@ export function briefInstruction(others: readonly { name: string; brief: string 
 
 /** Owner, 18 Dec 2026: one fabric for the whole range, written once; without it each seat picked its own (library.ts briefFabric). */
 export const FABRIC_LINE =
-  'FABRIC: 10 to 20 words: the ONE upholstery fabric of the whole range, its material, its weave and its exact colour (for example: a flat-woven linen blend in warm oatmeal). If the bed in the photographs is upholstered anywhere, name that fabric and colour exactly as it is; if the bed is all wood, choose the one that suits its wood and the hotels this range is for. Every seat is upholstered in it and in nothing else.'
+  'FABRIC: 10 to 20 words: the ONE upholstery fabric of the whole range, its material, its weave and its exact colour (for example: a flat-woven linen blend in warm oatmeal). If the bed in the photographs is upholstered anywhere, name that fabric and colour exactly as it is; if the bed is all wood, choose the one that suits its wood and the hotels this range is for. Every seat is upholstered in it and in nothing else, and the runner and cushions on the bed are made in it.'
 
 /** The plain built-in range, for the 20% comparison when no other Business collection has a brief yet. */
 export const DEFAULT_BUSINESS_RANGE =
