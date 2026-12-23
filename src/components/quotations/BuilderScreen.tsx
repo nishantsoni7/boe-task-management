@@ -8,7 +8,7 @@ import { fetchAccess, fetchLibrary, fetchRework, photoUrl, trainingKeys, type Re
 import { lineWood, pickFor, withPick } from '@/lib/pricing/training/match'
 import { closeNotesFor, sendFeedback, type FeedbackDoc } from '@/lib/pricing/learning/api'
 import type { DiffersReport } from '@/components/pricing/training/TaughtPrice'
-import { Check, ChevronRight, FileUp, LayoutGrid, Palette, Plus, Save, Trash2, X } from 'lucide-react'
+import { Check, ChevronRight, FileUp, LayoutGrid, Palette, Paperclip, Plus, Save, Trash2, X } from 'lucide-react'
 import { saveProblem } from '@/lib/quotations/saveCheck'
 import { clearDraft, draftAction, draftKey, draftWhen, readDraft, writeDraft } from '@/lib/quotations/localDraft'
 import { fetchVersions, issuedAt } from '@/lib/quotations/versions'
@@ -48,6 +48,8 @@ import { SavingCover } from './SavingCover'
 import { SAVE_LIMIT_MS, slowSaveNote, withLimit } from '@/lib/quotations/saveGuard'
 import { useSalesAccess } from '@/hooks/useSalesAccess'
 import { ProductRow } from './ProductLine'
+import { DocumentsRow } from './Files'
+import { addDocument, fetchDocuments, openQuoteFile, removeDocument, uploadQuoteFile, type QuoteFile } from '@/lib/quotations/files'
 import { NEW_AREA, useRowActions } from './rowActions'
 import { CopyChoiceDialog } from './ChoicesPanel'
 import { CostingPage } from './CostingPage'
@@ -162,6 +164,11 @@ export default function BuilderScreen() {
         suggestion: { taught: { case_id: r.caseId, case_no: r.caseNo, case_name: r.caseName, price: r.taught, quoted: r.quoted, reason: r.reason } } }).catch(() => {})
     },
   }, [libraryQ.data, reworkQ.data, supabase, id])
+  // Files (20271054000000). Until that is applied the read fails, and no file control shows: a save would silently drop them.
+  const docsQ = useQuery({ queryKey: ['quotations', 'documents', id], queryFn: () => fetchDocuments(supabase, id), enabled: accessLoaded && !notSetUp, retry: false })
+  const openFile = useCallback((f: QuoteFile) => { void openQuoteFile(supabase, f).catch(e => setMsg({ tone: 'bad', text: e.message })) }, [supabase])
+  // Product files on their way. Save waits for them: it gives every product a new key, and a file landing after it would have no product.
+  const [filesComing, setFilesComing] = useState(0)
   const [importing, setImporting] = useState(false)
   const router = useRouter()
   const dirtyRef = useRef(false)
@@ -293,6 +300,7 @@ export default function BuilderScreen() {
 
   const save = useCallback(async () => {
     if (!base || !h || saving) return
+    if (filesComing > 0) { setMsg({ tone: 'warn', text: 'A file is still uploading. Save when it is done.' }); return }
     const problem = !h.client_name.trim() ? 'Enter the client’s name.'
       : h.client_email.trim() && !EMAIL_OK.test(h.client_email.trim()) ? EMAIL_PROBLEM
       : null
@@ -330,7 +338,7 @@ export default function BuilderScreen() {
     } catch (e) {
       setMsg({ tone: errorKind(e) === 'stale' ? 'warn' : 'bad', text: errorText(e) })
     } finally { setSaving(false) }
-  }, [base, h, areas, lines, saving, supabase, qc, quoteQ, dKey])
+  }, [base, h, areas, lines, saving, filesComing, supabase, qc, quoteQ, dKey])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (dirtyRef.current) save() } }
@@ -359,6 +367,17 @@ export default function BuilderScreen() {
     try { const path = await uploadPicture(supabase, profile.id, file); updLine(key, { image_path: path }); setMsg({ tone: 'warn', text: 'Picture added. Save to keep it.' }) }
     catch (e) { setMsg({ tone: 'bad', text: errorText(e) }) }
   }
+  const addFile = async (key: string, file: File) => {
+    if (!profile) throw new Error('sign in again')
+    setFilesComing(n => n + 1)
+    try {
+      const f = await uploadQuoteFile(supabase, profile.id, file)
+      if (!latest.current.lines.some(l => l.key === key)) { setMsg({ tone: 'bad', text: `${file.name} was not added: its product changed while it uploaded. Attach it again.` }); return }
+      // onto the product as it is now: the person may have typed or attached more while it uploaded
+      setLines(p => p.map(l => (l.key === key ? { ...l, files: [...(l.files ?? []), f] } : l))); touch()
+      setMsg({ tone: 'warn', text: 'File added. Save to keep it.' })
+    } finally { setFilesComing(n => n - 1) }
+  }
   const removeLine = (key: string) => {
     const before = lines
     setLines(p => p.filter(l => l.key !== key)); touch()
@@ -385,7 +404,7 @@ export default function BuilderScreen() {
   }
   const openChoices = (key: string, open: boolean) => setChOpen(p => { const n = new Set(p); if (open) n.add(key); else n.delete(key); return n })
   const rowActions = useRowActions({
-    change: updLine, upload, improve: setStudioFor, view: setViewing, remove: removeLine, move: moveLine, duplicate: duplicateLine, moveToArea,
+    change: updLine, upload, addFile, improve: setStudioFor, view: setViewing, remove: removeLine, move: moveLine, duplicate: duplicateLine, moveToArea,
     choicesOpen: openChoices, copyChoice: (key, choice) => setCopying({ from: key, key: choice }), teach: (key, note) => setTeachFor({ key, note }), editTaught: (key, caseId) => setTeachFor({ key, note: '', caseId }),
   })
   const uploadSwatch = useCallback((f: File) => (profile ? uploadPicture(supabase, profile.id, f) : Promise.reject(new Error('Sign in again to add a picture'))), [supabase, profile])
@@ -473,8 +492,13 @@ export default function BuilderScreen() {
   const setState = (v: string) => {
     setH(p => (p ? { ...p, supply_state: v, gst_mode: SUPPLY_STATES.some(x => x.toLowerCase() === v.trim().toLowerCase()) ? gstModeForState(v) : p.gst_mode } : p)); touch()
   }
+  const docs = docsQ.data ?? []
+  const fileCount = docs.length + lines.reduce((n, l) => n + (l.files?.length ?? 0), 0)
+  const reloadDocs = () => qc.invalidateQueries({ queryKey: ['quotations', 'documents', id] })
+  const putDocument = async (f: QuoteFile) => { await addDocument(supabase, id, f); await reloadDocs() }
   const actions = (
     <>
+      {fileCount > 0 && <a href="#q-docs" className={`${s.chip} ${s.fileCount}`}><Paperclip size={13} aria-hidden /> {fileCount} {fileCount === 1 ? 'file' : 'files'}</a>}
       {dirty ? <span className={`${s.dirty} ${s.saveState}`}>Unsaved changes</span> : <span className={`${s.small} ${s.muted} ${s.saveState} ${s.hideOnPhone}`}><Check size={13} aria-hidden /> Saved</span>}
       {editable && <button className={`${s.btn} ${s.btnPrimary}`} onClick={save} disabled={!dirty || saving}><Save size={15} aria-hidden /> {saving ? 'Saving…' : 'Save'}</button>}
     </>
@@ -534,7 +558,10 @@ export default function BuilderScreen() {
           onDuplicate={access.create || access.admin ? () => setDuplicating(true) : undefined}
           onRename={() => setRenaming(true)}
           onSalesPerson={isDesk ? () => setReassigning(true) : undefined}
-          onChanged={() => { quoteQ.refetch() }} />
+          onChanged={() => { quoteQ.refetch() }}
+          documents={docsQ.data && <DocumentsRow docs={docs} editable={editable && !!profile} onOpen={openFile}
+            onAdd={async file => putDocument(await uploadQuoteFile(supabase, profile!.id, file))} onRestore={putDocument}
+            onRemove={async d => { try { await removeDocument(supabase, d.id) } catch (e) { setMsg({ tone: 'bad', text: errorText(e) }); throw e } await reloadDocs() }} />} />
       </div>
 
       {/* Products and the Fabric and packing sheet: ONE card whose head is the two tabs (owner, 25 Nov 2026: the separate tab strip and the
@@ -604,7 +631,7 @@ export default function BuilderScreen() {
                   {g.lines.map((l, li) => (
                     <ProductRow key={l.key} l={l} n={lineNo.get(l.key) ?? li + 1} area={g.area} areas={areas} unit={unit} editable={editable} qty={totals.lineQty[l.key] ?? 0} total={totals.lineTotal[l.key] ?? 0}
                       first={li === 0} last={li === g.lines.length - 1} url={picSrc} actions={rowActions} onUploadSwatch={uploadSwatch}
-                      choicesOpen={chOpen.has(l.key)} canCopyChoice={editable && lines.length > 1} canTeach={mayTeach && editable}
+                      choicesOpen={chOpen.has(l.key)} onOpenFile={docsQ.data ? openFile : undefined} canCopyChoice={editable && lines.length > 1} canTeach={mayTeach && editable}
                       hint={suggestOn ? hintFor.get(l.name.trim()) : undefined} model={suggestOn ? modelFor.get(l.key) : null} taught={suggestOn ? taught : undefined}
                       feedbackCtx={seesWhy ? { clientType: h?.client_type ?? null, quotationId: id, isDesk,
                         facts: l.image_path ? factsQ.data?.[`quotation-images/${l.image_path}`] ?? null : null } : undefined} />

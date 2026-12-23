@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ClipboardPaste, Copy, Eye, ImagePlus, Lock, Maximize2, Palette, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ClipboardPaste, Copy, Eye, ImagePlus, Lock, Maximize2, Palette, Paperclip, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
 import { formatINR } from '@/lib/currency'
 import type { PriceHint } from '@/lib/quotations/api'
 import { sizeInInches, sizeToInches, type ChoiceKey, type DimensionUnit, type LineRef, type QuoteArea, type QuoteLine } from '@/lib/quotations/math'
@@ -16,6 +16,8 @@ import { Pic } from './Pic'
 import { ChoicesPanel, ChoicesSummary } from './ChoicesPanel'
 import { copyPicture, forgetPicture, pointAtPicture, useCopiedPicture, type PictureTarget } from './pictureClipboard'
 import { NEW_AREA, type RowActions } from './rowActions'
+import { AddFiles, FileCards, TeamOnly, useUploads } from './Files'
+import { MAX_LINE_FILES, type QuoteFile } from '@/lib/quotations/files'
 import s from './quotations.module.css'
 
 /**
@@ -33,7 +35,7 @@ export const REF_LABEL: Record<LineRef['kind'], string> = { swatch: 'Swatch', dr
 /** 13500 → "13,500" (Indian grouping); the box shows the plain digits while it is being typed in. */
 const grouped = (n: number | null) => (n === null ? '' : n.toLocaleString('en-IN'))
 
-export function LineRow({ l, n, area, unit, editable, qty, total, first, last, url, choicesOpen, onChoicesOpen, onCopyChoice, onChange, onUpload, onUploadSwatch, onImprove, onView, hint, model, feedbackCtx, taught, onTeach, onEditTaught, onRemove, onMove, onDuplicate, areas, onMoveToArea }: {
+export function LineRow({ l, n, area, unit, editable, qty, total, first, last, url, choicesOpen, onChoicesOpen, onCopyChoice, onChange, onUpload, onUploadSwatch, onImprove, onView, hint, model, feedbackCtx, taught, onTeach, onEditTaught, onRemove, onMove, onDuplicate, areas, onMoveToArea, onAddFile, onOpenFile }: {
   l: QuoteLine; n: number; area: QuoteArea | null; unit: DimensionUnit; editable: boolean; qty: number; total: number; first: boolean; last: boolean
   url: (p: string) => string
   /** Whether the Client choices are open; the builder holds it, so its Client choices bar can open or close them all (25 Nov 2026). */
@@ -51,10 +53,15 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
   /** "Edit" on the Taught price: opens the picked case in the same panel (6 Dec 2026); for the same people as Teach. */
   onEditTaught?: (caseId: string) => void
   onRemove: () => void; onMove: (d: -1 | 1) => void; onDuplicate: () => void
+  /** Files on the product (23 Dec 2026). No `onOpenFile` = the database has no files yet, and nothing about them shows. */
+  onAddFile?: (f: File) => Promise<void>; onOpenFile?: (f: QuoteFile) => void
   /** The quotation's areas, for the Area picker (owner, 9 Dec 2026); shown only when there is at least one area and a handler. */
   areas?: readonly QuoteArea[]; onMoveToArea?: (target: string) => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
+  const files = l.files ?? []
+  const uploads = useUploads(files.length, MAX_LINE_FILES, async f => { await onAddFile?.(f) })
+  const [removedFile, setRemovedFile] = useState<QuoteFile | null>(null)
   const [noteOpen, setNoteOpen] = useState(false)
   const [priceFocus, setPriceFocus] = useState(false)
   const inches = unit === 'in' ? sizeInInches(l.size_text) : null
@@ -80,7 +87,7 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
   const pcs = `${qty.toLocaleString('en-IN')} ${qty === 1 ? 'piece' : 'pieces'}`
 
   return (
-    <div className={s.pl} id={`line-${l.key}`}>
+    <div className={`${s.pl} ${uploads.over ? s.fileOver : ''}`} id={`line-${l.key}`} {...(onOpenFile && editable ? uploads.drop : {})}>
       <div className={s.plPic} onMouseEnter={() => pointAtPicture(target)} onMouseLeave={() => pointAtPicture(null)} onFocus={() => pointAtPicture(target)}
         onBlur={e => { if (!e.currentTarget.matches(':hover')) pointAtPicture(null) }}
         title={editable ? 'Point here and press Ctrl+C to copy this picture, or Ctrl+V to paste one' : l.image_path ? 'Point here and press Ctrl+C to copy this picture' : undefined}>
@@ -191,6 +198,19 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
       </div>
 
       <div className={s.plStrip}>
+        {onOpenFile && (editable || files.length > 0) && (
+          <div className={s.plFiles} role="group" aria-label={`Drawings and files of ${label}`}>
+            <div className={s.docsHead}>
+              {files.length > 0 && <b className={s.plFilesTitle}><Paperclip size={14} aria-hidden /> Drawings and files ({files.length})</b>}
+              {files.length > 0 && <TeamOnly />}
+              {editable && <AddFiles label="Attach drawing or file" onPick={uploads.take} />}
+              {editable && files.length === 0 && <span className={`${s.small} ${s.muted} ${s.hideOnPhone}`}>or drop it anywhere on this product</span>}
+            </div>
+            <FileCards files={files} editable={editable} uploads={uploads} onOpen={onOpenFile}
+              onRemove={f => { onChange({ files: files.filter(x => x.path !== f.path) }); setRemovedFile(f) }}
+              removed={removedFile} onUndo={() => { onChange({ files: [...files, removedFile!] }); setRemovedFile(null) }} />
+          </div>
+        )}
         <button type="button" className={s.stripBtn} aria-expanded={noteOpen} onClick={() => setNoteOpen(v => !v)}>
           <Lock size={15} aria-hidden /> Internal note{note && <span className={s.stripSum}>{note}</span>}
         </button>
@@ -233,7 +253,7 @@ export function LineRow({ l, n, area, unit, editable, qty, total, first, last, u
 }
 
 type LineRowProps = Parameters<typeof LineRow>[0]
-type RowProps = Omit<LineRowProps, 'onChange' | 'onUpload' | 'onImprove' | 'onView' | 'onRemove' | 'onMove' | 'onDuplicate' | 'onMoveToArea' | 'onChoicesOpen' | 'onCopyChoice' | 'onTeach' | 'onEditTaught'>
+type RowProps = Omit<LineRowProps, 'onChange' | 'onUpload' | 'onAddFile' | 'onImprove' | 'onView' | 'onRemove' | 'onMove' | 'onDuplicate' | 'onMoveToArea' | 'onChoicesOpen' | 'onCopyChoice' | 'onTeach' | 'onEditTaught'>
   & { actions: RowActions; canCopyChoice: boolean; canTeach: boolean }
 // The builder rebuilds these three on every keystroke with the same values (a new price suggestion object, a new feedback object,
 // a new hint), so they are compared by what they hold; every other prop by identity.
@@ -253,6 +273,7 @@ function Row({ actions, canCopyChoice, canTeach, ...rest }: RowProps) {
   const fns = useMemo(() => ({
     onChange: (patch: Partial<QuoteLine>) => actions.change(key, patch),
     onUpload: (file: File | undefined) => actions.upload(key, file),
+    onAddFile: (file: File) => actions.addFile(key, file),
     onImprove: () => actions.improve(key),
     onView: () => actions.view(key),
     onRemove: () => actions.remove(key),

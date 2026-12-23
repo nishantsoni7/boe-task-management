@@ -2258,4 +2258,64 @@ await db.exec(mig('20271048000000_quotation_pictures_unused.sql'))
   ok('now even an unused own upload cannot be deleted from the browser; the file stays')
 }
 
+// ── 20271054000000: files on a product and documents on the quotation, team only (owner, 23 Dec 2026) ──
+await db.exec(mig('20271054000000_quotation_files.sql'))
+{
+  const id = await rpc(U.sales, 'quotation_start', '00000000-0000-0000-0000-0000000001a1', {})
+  const path = n => `${U.sales}/${crypto.randomUUID()}-${n}`
+  const file = { path: path('headboard.pdf'), name: 'headboard.pdf', size: 1200 }
+  const header = { client_name: 'Files Hotel', valid_days: 7, gst_mode: 'igst', quote_name: 'Files' }
+  const bed = { name: 'Bed', qty_fixed: 2, unit_price: 42000, tax_rate: 18 }
+  const saved = async () => (await rpc(U.sales, 'quotation_get', id)).lines[0].files
+  await rpc(U.sales, 'quotation_save', id, { header, areas: [], lines: [{ ...bed, files: [file] }] })
+  assert.deepEqual(await saved(), [file])
+  await rpc(U.sales, 'quotation_save', id, { header, areas: [], lines: [bed] })
+  assert.deepEqual(await saved(), [file])
+  ok('a product file is saved and read back, and an older browser tab that sends no files keeps it')
+  await rpc(U.sales, 'quotation_save', id, { header, areas: [], lines: [{ ...bed, files: [] }] })
+  assert.deepEqual(await saved(), [])
+  ok('removing the last file really removes it')
+  for (const bad of [[{ ...file, path: '../x' }], [{ ...file, name: '' }], [{ path: file.path, name: 'x' }], Array(11).fill(file), {}])
+    await assert.rejects(() => rpc(U.sales, 'quotation_save', id, { header, areas: [], lines: [{ ...bed, files: bad }] }), /QUOTATION_INVALID/)
+  ok('a bad path, no name, no size, eleven files or something that is not a list is refused')
+
+  await rpc(U.sales, 'quotation_save', id, { header, areas: [], lines: [{ ...bed, files: [file] }] })
+  const doc = path('brief.docx')
+  const add = (u, p) => as(u, 'select public.quotation_document_add($1, $2, $3, $4)', [id, p, 'brief.docx', 900])
+  const before = (await rpc(U.sales, 'quotation_get', id)).quotation.updated_at
+  await add(U.sales, doc)
+  const [row, ...rest] = await rpc(U.sales, 'quotation_documents_list', id)
+  assert.equal(rest.length, 0); assert.equal(row.path, doc); assert.ok(row.added_by)
+  assert.deepEqual((await rpc(U.sales, 'quotation_get', id)).quotation.updated_at, before)
+  ok('a document is added and listed with who added it, without making an open editor stale')
+  assert.equal((await rpc(U.manager, 'quotation_documents_list', id)).length, 1)
+  await assert.rejects(() => add(U.manager, path('m.pdf')), /FORBIDDEN/)
+  await assert.rejects(() => as(U.manager, 'select public.quotation_document_remove($1)', [row.id]), /FORBIDDEN/)
+  for (const u of [U.sales2, U.nobody]) await assert.rejects(() => rpc(u, 'quotation_documents_list', id), /NOT_FOUND|FORBIDDEN/)
+  await assert.rejects(() => as(U.sales, 'select * from public.quotation_documents'), /permission denied/)
+  ok('a reader reads but changes nothing; people who cannot see the quotation see no documents; the table is closed')
+
+  await rpc(U.sales, 'quotation_share', id, true)
+  const token = (await rpc(U.sales, 'quotation_get', id)).quotation.share_token
+  const client = JSON.stringify((await as(null, 'select public.quotation_public($1) r', [token], 'anon')).rows[0].r)
+  assert.ok(client.includes('Bed'))
+  for (const secret of ['headboard', 'brief.docx', '"files"']) assert.ok(!client.includes(secret), secret)
+  ok('TEAM ONLY: the client link carries the product but no file, no document and no path')
+
+  const put = (u, p) => as(u, "insert into storage.objects (bucket_id, name, owner_id) values ('quotation-files', $1, $2)", [p, u])
+  await put(U.sales, doc)
+  await assert.rejects(() => put(U.sales, `${U.sales2}/x.pdf`), /row-level security/)
+  await assert.rejects(() => put(U.manager, `${U.manager}/x.pdf`), /row-level security/)
+  const see = async (u, role) => (await as(u, 'select count(*)::int n from storage.objects where name = $1', [doc], role)).rows[0].n
+  assert.equal(await see(U.manager), 1); assert.equal(await see(U.nobody), 0)
+  assert.equal((await db.query("select public from storage.buckets where id = 'quotation-files'")).rows[0].public, false)
+  ok('the bucket is private: own folder only, Create or Edit to add, Quotations people only to read')
+
+  await as(U.sales, 'select public.quotation_document_remove($1)', [row.id])
+  assert.deepEqual(await rpc(U.sales, 'quotation_documents_list', id), [])
+  for (let i = 0; i < 20; i++) await add(U.sales, path(`${i}.pdf`))
+  await assert.rejects(() => add(U.sales, path('21.pdf')), /at most 20/)
+  ok('a document is removed; the twenty-first is refused')
+}
+
 console.log(`all ${checks} checks passed`)

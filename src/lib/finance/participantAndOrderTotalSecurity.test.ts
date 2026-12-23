@@ -1608,6 +1608,8 @@ describe('the applied migrations are frozen', () => {
       '20271051000000_incentives_module_rename.sql',
       // Sales: move_sales_lead re-issued, a move to Negotiation asks for the value only. One function, no table or data change.
       '20271052000000_sales_negotiation_value_only.sql',
+      // Quotations: files. A private bucket, one column on quotation_lines, the closed table quotation_documents with three functions, quotation_save re-issued. No existing row changes.
+      '20271054000000_quotation_files.sql',
     ])
   })
 
@@ -2380,6 +2382,8 @@ describe('the applied migrations are frozen', () => {
       '20271051000000_incentives_module_rename.sql',
       // Sales: move_sales_lead re-issued, a move to Negotiation asks for the value only. One function, no table or data change.
       '20271052000000_sales_negotiation_value_only.sql',
+      // Quotations: files. A private bucket, one column on quotation_lines, the closed table quotation_documents with three functions, quotation_save re-issued. No existing row changes.
+      '20271054000000_quotation_files.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

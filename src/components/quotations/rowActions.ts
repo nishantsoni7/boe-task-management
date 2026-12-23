@@ -8,6 +8,8 @@ export const NEW_AREA = '__new'
 export type RowActions = {
   change: (key: string, patch: Partial<QuoteLine>) => void
   upload: (key: string, file: File | undefined) => void
+  /** Uploads one file and puts it on the product. */
+  addFile: (key: string, file: File) => Promise<void>
   improve: (key: string) => void
   view: (key: string) => void
   remove: (key: string) => void
@@ -32,6 +34,7 @@ export function useRowActions(actions: RowActions): RowActions {
   return useMemo<RowActions>(() => ({
     change: (key, patch) => live.current.change(key, patch),
     upload: (key, file) => live.current.upload(key, file),
+    addFile: (key, file) => live.current.addFile(key, file),
     improve: key => live.current.improve(key),
     view: key => live.current.view(key),
     remove: key => live.current.remove(key),
