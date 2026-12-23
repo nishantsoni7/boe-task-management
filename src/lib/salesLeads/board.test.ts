@@ -231,10 +231,10 @@ describe('the order of My day', () => {
 describe('the stage checklist', () => {
   const lead = { stage: 'visit_meeting', first_contact_at: null as string | null, requirement: null as string | null, quantity: null as string | null, timeline: null as string | null, expected_value_paise: null as number | null }
   test('asks for what the database asks for', () => {
-    assert.deepEqual(checklistFor({ ...lead, stage: 'new' }, false)?.items.map(i => i.fact), ['contact'])
-    assert.equal(checklistFor({ ...lead, stage: 'under_process' }, false), null, 'Visit / Meeting asks for nothing first')
-    assert.deepEqual(checklistFor(lead, false)?.items.map(i => i.fact), ['requirement'], 'Potential Clients asks for the requirement only (20270728000100)')
-    assert.deepEqual(checklistFor({ ...lead, stage: 'potential' }, false)?.items.map(i => i.fact), ['quotation', 'value', 'timeline'])
+    assert.deepEqual(checklistFor({ ...lead, stage: 'new' })?.items.map(i => i.fact), ['contact'])
+    assert.equal(checklistFor({ ...lead, stage: 'under_process' }), null, 'Visit / Meeting asks for nothing first')
+    assert.deepEqual(checklistFor(lead)?.items.map(i => i.fact), ['requirement'], 'Potential Clients asks for the requirement only (20270728000100)')
+    assert.deepEqual(checklistFor({ ...lead, stage: 'potential' })?.items.map(i => i.fact), ['value'], 'Negotiation asks for the value only (20271052000000)')
   })
   test('the owner\'s stages, in the owner\'s order (2026-11-13)', () => {
     assert.deepEqual(PATH_STAGES.map(stageLabel), ['New', 'Under Process', 'Visit / Meeting', 'Potential Clients', 'Negotiation'])
@@ -243,14 +243,14 @@ describe('the stage checklist', () => {
     assert.ok(sql.includes("'new', 'under_process', 'visit_meeting', 'potential', 'negotiation', 'follow_up_later', 'converted', 'dead'"))
   })
   test('counts what is left', () => {
-    assert.equal(checklistFor(lead, false)?.left, 1)
-    assert.equal(checklistFor({ ...lead, requirement: 'Chairs' }, false)?.left, 0, 'the project value is not asked for Potential Clients')
-    const check = checklistFor({ ...lead, stage: 'potential', expected_value_paise: 1_40_00_000, timeline: 'March' }, true)
+    assert.equal(checklistFor(lead)?.left, 1)
+    assert.equal(checklistFor({ ...lead, requirement: 'Chairs' })?.left, 0, 'the project value is not asked for Potential Clients')
+    const check = checklistFor({ ...lead, stage: 'potential', expected_value_paise: 1_40_00_000 })
     assert.equal(check?.left, 0)
-    assert.equal(check?.items[1].value, '₹ 1.4 L')
+    assert.equal(check?.items[0].value, '₹ 1.4 L')
   })
   test('the last steps have no checklist', () => {
-    for (const stage of ['negotiation', 'follow_up_later', 'converted', 'dead']) assert.equal(checklistFor({ ...lead, stage }, false), null)
+    for (const stage of ['negotiation', 'follow_up_later', 'converted', 'dead']) assert.equal(checklistFor({ ...lead, stage }), null)
   })
 })
 
