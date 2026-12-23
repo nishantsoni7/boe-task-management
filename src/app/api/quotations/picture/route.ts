@@ -85,7 +85,8 @@ export async function POST(req: NextRequest) {
   }
 
   // Picture credits, taken just before the paying call (see src/lib/imageCredits/spend.ts).
-  const spend = await spendCredits(user.id, mode === 'clean' ? 'quotation_clean' : 'quotation_change')
+  const spend = await spendCredits(user.id, mode === 'clean' ? 'quotation_clean' : 'quotation_change', undefined,
+    { action: mode === 'clean' ? 'new' : 'edit', subject: `quote:${sourcePath}` })
   if (!spend.ok) return fail(spend.status, spend.code, spend.message, { noRetry: true })
 
   const result = await callFal({

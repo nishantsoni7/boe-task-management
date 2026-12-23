@@ -224,7 +224,7 @@ export async function POST(req: Request, ctx: Context) {
   }
 
   // Picture credits, taken just before the paying call (see src/lib/imageCredits/spend.ts).
-  const spend = await spendCredits(userId, 'hotel_catalog', svc)
+  const spend = await spendCredits(userId, 'hotel_catalog', svc, { action: parentId ? 'edit' : 'new', subject: `hotel:${id}:${pieceKey}` })
   if (!spend.ok) return fail(spend.status, spend.message, { code: spend.code, noRetry: true })
 
   const result = await callFal({

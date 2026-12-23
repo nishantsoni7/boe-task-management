@@ -270,6 +270,9 @@ export default function HotelCatalogCollectionPage() {
   }
 
   const make = async () => {
+    // Owner, 23 Dec 2026: most credits went on making the same thing again, so a repeat is asked about first.
+    const again = `This ${name} already has ${versions.length} picture${versions.length === 1 ? '' : 's'}. A fresh one uses ${COST.hotel_catalog.credits} more credits.\n\nTo fix one thing, press Cancel and use "Change this" instead.\n\nMake a fresh picture anyway?`
+    if (versions.length > 0 && !window.confirm(again)) return
     if (!room && !(await briefReady())) return
     await generate('make',
       room ? { mode: 'room', room: room.key, bed: bedInRoom }
