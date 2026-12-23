@@ -72,10 +72,12 @@ type Props = {
   onSalesPerson?: () => void
   /** The lead or the ask changed something the quotation shows: read it again. */
   onChanged: () => void; onSentBack?: () => void
+  /** The quotation's documents, first in the panel so they are not missed (23 Dec 2026). */
+  documents?: React.ReactNode
 }
 
 export function TopPanel({
-  supabase, id, base, me, dirty, busy, lineCount, phone, waText, copied, markOn, onMark, onCopy, onExcel, onShare, canDelete, onDelete, onDuplicate, onRename, onSalesPerson, onChanged, onSentBack,
+  supabase, id, base, me, dirty, busy, lineCount, phone, waText, copied, markOn, onMark, onCopy, onExcel, onShare, canDelete, onDelete, onDuplicate, onRename, onSalesPerson, onChanged, onSentBack, documents,
 }: Props) {
   const status = base.status
   const may = base.may_edit
@@ -95,6 +97,7 @@ export function TopPanel({
 
   return (
     <section className={s.panel} aria-label="Status, lead and sharing">
+      {documents}
       <LeadCard supabase={supabase} base={base} dirty={dirty} onChanged={onChanged} />
       <AskNote supabase={supabase} base={base} me={me} />
       {base.pi && <OrderRow key={`${base.pi.id}:${base.pi.status}`} supabase={supabase} id={id} />}

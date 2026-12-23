@@ -181,6 +181,7 @@ type DbLine = {
   finish: string | null; category?: string | null; qty_per_unit: number | string | null; qty_fixed: number | string | null
   unit_price: number | string | null; tax_rate: number | string; image_path: string | null; is_optional: boolean
   client_note: string | null; internal_note?: string | null; reference_images?: LineRef[] | null
+  files?: QuoteLine['files'] | null
   client_choices?: LineChoices | null
   /** 20270819000000: fabric metres and rate, packing type and price per piece. Absent before that migration. */
   costing?: LineCosting | null
@@ -204,6 +205,7 @@ export function toLines(rows: DbLine[]): QuoteLine[] {
       image_path: l.image_path, is_optional: !!l.is_optional,
       client_note: l.client_note ?? '', internal_note: l.internal_note ?? '',
       ...(Array.isArray(l.reference_images) && l.reference_images.length ? { references: l.reference_images } : {}),
+      ...(Array.isArray(l.files) && l.files.length ? { files: l.files } : {}),
       ...(l.client_choices && Object.keys(l.client_choices).length ? { choices: l.client_choices } : {}),
       ...(l.costing && Object.keys(l.costing).length ? { costing: l.costing } : {}),
       // a client copy carries the database's view; a staff copy works it out, and only for a line that has costing (as the database does)
@@ -291,6 +293,7 @@ export function saveDoc(header: Header, areas: QuoteArea[], lines: QuoteLine[], 
       category: l.category, qty_per_unit: l.qty_mode === 'per_unit' ? l.qty : null, qty_fixed: l.qty_mode === 'fixed' ? l.qty : null,
       unit_price: l.unit_price, tax_rate: l.tax_rate, image_path: l.image_path, is_optional: l.is_optional,
       client_note: l.client_note, internal_note: l.internal_note, reference_images: l.references ?? [],
+      files: l.files ?? [],
       client_choices: cleanChoices(l.choices),
       costing: cleanCosting(l.costing),
     })),

@@ -27,6 +27,8 @@ export type QuoteLine = {
   internal_note: string
   /** Its other pictures (20270721000000): a swatch, a drawing, another reference. Internal: never on the client's copy. */
   references?: LineRef[]
+  /** Drawings and other files attached to this product (20271054000000). Team only. */
+  files?: { path: string; name: string; size: number }[]
   /** What the client picked for this product (20270808000100): fabric, finish, stone, rope weave. Internal for now; never changes a price. */
   choices?: LineChoices
   /** Fabric and packing priced per piece (20270819000000); finish has no price, only its code and picture in `choices`. */

@@ -877,3 +877,14 @@ This replaces the columns and "Pending from" of section 28, and the list's part 
 ## 65. Fabric Stock in the Quotations menu (owner, 21 Dec 2026; branch `feat/quotations-fabric-stock`; NO SQL)
 
 - `/quotations/fabric-stock` shows Inventory's Fabric Stock view (one card per fabric, filters, "I need") in the Quotations shell; details in `17-inventory.md`, last section.
+
+## 66. Files: drawings on a product, documents on the quotation (owner, 23 Dec 2026, approved a mockup, "Team only"; branch `feat/quotation-files`; migration `20271054000000_quotation_files.sql`, **APPLIED 23 Dec 2026 after a verified backup**)
+
+- **Team only.** `quotation_client_doc` lists its fields by name, so no file reaches the client link, a sent version, the PDF or the Excel. Never add `files` there. The PGlite suite checks it.
+- **Documents** (`quotation_documents`, closed table; `quotation_documents_list / _add / _remove`) show first in the top panel (`DocumentsRow`, `Files.tsx`) and save at once. They do not touch `quotations`, so an open editor does not go stale. At most 20.
+- **Product files** (`quotation_lines.files`, jsonb `{path, name, size}`, at most 10) travel with the line like `reference_images`: kept by Save, a duplicate and the local draft. An older tab that sends no `files` keeps them.
+- **Bucket** `quotation-files`: private, 25 MB, photos, PDF, Office, text, DWG, DXF. Paths `{uploader}/{uuid}-{name}`. Reading needs Quotations; adding needs Create or Edit. Opened through a 5-minute signed link.
+- **Trap:** Save gives every product a new key, so Save waits while a product file uploads (`filesComing`), and a file whose product is gone says so.
+- **Before the migration** the list read fails and no file control shows.
+- **Left out:** files are not carried to the PI or the order; documents are not copied by Duplicate; objects are never deleted from the bucket.
+- **Tests.** `files.dom.test.tsx`; the last block of `quotations_pglite.mjs`.
