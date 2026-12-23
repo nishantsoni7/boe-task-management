@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 253   API routes (`route.ts`): 264
-- Migrations: 595 (first `20260530_create_positions.sql`, latest `20271052000000_sales_negotiation_value_only.sql`)
+- Migrations: 596 (first `20260530_create_positions.sql`, latest `20271053000000_picture_credit_press_detail.sql`)
 - Tables ever created: 322 (dropped at some point: 8)   SQL functions: 1267   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -137,7 +137,7 @@
 - `src/lib/followUps` — 2 source, 1 test
 - `src/lib/hiring` — 7 source, 1 test
 - `src/lib/hotelCatalog` — 10 source, 3 test
-- `src/lib/imageCredits` — 6 source, 1 test
+- `src/lib/imageCredits` — 7 source, 2 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 27 source, 14 test
 - `src/lib/inventory` — 12 source, 7 test
@@ -556,7 +556,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271022000000_quotation_discount_amount.sql`
 - `20271024000000_fabric_stock.sql`
 - `20271025000000_order_find_bank_money.sql`
 - `20271026000000_clickup_order_sheets.sql`
@@ -586,6 +585,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271050000000_hiring_assessment.sql`
 - `20271051000000_incentives_module_rename.sql`
 - `20271052000000_sales_negotiation_value_only.sql`
+- `20271053000000_picture_credit_press_detail.sql`
 
 ## All SQL function names
 

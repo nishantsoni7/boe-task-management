@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
   if (!source.ok) return fail(source.code === 'SOURCE_MISSING' ? 404 : 422, source.code, SOURCE_MESSAGES[source.code])
 
   // Picture credits, taken just before the paying call (see src/lib/imageCredits/spend.ts).
-  const spend = await spendCredits(user.id, 'pi_customize', admin.client)
+  const spend = await spendCredits(user.id, 'pi_customize', admin.client, { action: 'new', subject: `pi:${itemId}` })
   if (!spend.ok) return fail(spend.status, spend.code, spend.message, { noRetry: true })
 
   const result = await callFal({

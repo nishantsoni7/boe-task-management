@@ -42,7 +42,10 @@ export const NOT_BILLED: ReadonlySet<string> = new Set([
 
 const refused = (code: SpendCode): Spend => ({ ok: false, code, ...SPEND_REFUSALS[code] })
 
-export async function spendCredits(userId: string, tool: CreditTool, client?: SupabaseClient): Promise<Spend> {
+/** What the press was for, kept on the ledger row for the tracking page. */
+export type PressDetail = { action: 'new' | 'edit'; subject: string }
+
+export async function spendCredits(userId: string, tool: CreditTool, client?: SupabaseClient, detail?: PressDetail): Promise<Spend> {
   let svc = client
   if (!svc) {
     const admin = adminClient()
@@ -57,6 +60,11 @@ export async function spendCredits(userId: string, tool: CreditTool, client?: Su
 
   if (!error && answer?.ok === true && typeof answer.ledger_id === 'string') {
     const ledgerId = answer.ledger_id
+    // Best effort: the credits are taken either way; a failed note only leaves the page knowing less.
+    if (detail) {
+      const { error: noteError } = await db.from('image_credit_ledger').update(detail).eq('id', ledgerId)
+      if (noteError) console.error('[image-credits] press detail not saved:', noteError.message)
+    }
     return {
       ok: true,
       ledgerId,
