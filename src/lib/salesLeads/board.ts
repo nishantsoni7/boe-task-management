@@ -101,7 +101,7 @@ export const outcomeLabel = (outcome: string) => OUTCOME_WORDS[outcome] ?? outco
 /**
  * The quick notes under the comment box (owner, 2026-11-13: three or four, the things written again and again). A tap
  * fills the text; the person can add to it. Two carry a meaning the database keeps: a try nobody answered, and a quotation
- * that was shared (which satisfies the Negotiation checklist). The others are only words.
+ * that was shared (recorded as a quotation entry). The others are only words.
  */
 export type CommentTag = 'not_responding' | 'quotation' | 'boq'
 export const QUICK_NOTES: readonly { key: string; label: string; text: string; tag: CommentTag | null }[] = [
@@ -212,7 +212,7 @@ type Facts = {
 export type CheckItem = { fact: NeededFact; label: string; value: string | null; done: boolean }
 
 /** What this lead needs before its next stage. Null when the next step of the sale has no checklist. */
-export function checklistFor(lead: Facts, quotationSent: boolean): { to: Stage; items: CheckItem[]; left: number } | null {
+export function checklistFor(lead: Facts): { to: Stage; items: CheckItem[]; left: number } | null {
   const to = NEXT_STAGE[lead.stage as Stage]
   // Visit / Meeting asks for nothing first (20270710000000).
   if (!to || to === 'visit_meeting') return null
@@ -222,11 +222,8 @@ export function checklistFor(lead: Facts, quotationSent: boolean): { to: Stage; 
     : to === 'potential'
       // The requirement only: not the quantity (20270711000000), and not the project value (20270728000100), often not known yet.
       ? [item('requirement', lead.requirement)]
-      : [
-          item('quotation', quotationSent ? 'Sent' : null),
-          item('value', lead.expected_value_paise === null ? null : valueLabel(lead.expected_value_paise)),
-          item('timeline', lead.timeline),
-        ]
+      // Negotiation asks for the value only (20271052000000).
+      : [item('value', lead.expected_value_paise === null ? null : valueLabel(lead.expected_value_paise))]
   return { to, items, left: items.filter(i => !i.done).length }
 }
 

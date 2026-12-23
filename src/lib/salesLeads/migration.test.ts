@@ -254,3 +254,15 @@ describe('Potential Clients asks for the requirement only (20270728000100)', () 
     assert.ok(/ROLLBACK: re-run the 20270711000000 definition/.test(POTENTIAL))
   })
 })
+
+describe('Negotiation asks for the value only (20271052000000)', () => {
+  const body = (s: string) => s.slice(s.indexOf('create or replace function public.move_sales_lead('), s.indexOf('$$;', s.indexOf('create or replace function public.move_sales_lead(')))
+  const fn = body(read('supabase/migrations/20271052000000_sales_negotiation_value_only.sql'))
+
+  test('no quotation or timeline, and no contact or requirement for that one move; the value stays', () => {
+    assert.ok(!fn.includes("'quotation'") && !fn.includes("'timeline'"))
+    assert.ok(fn.includes("p_to not in ('visit_meeting', 'negotiation') and v_row.first_contact_at is null"))
+    assert.ok(fn.includes("if v_rank >= 3 and p_to <> 'negotiation' and v_row.requirement is null"))
+    assert.ok(fn.includes("if v_rank >= 4 and v_row.expected_value_paise is null"))
+  })
+})
