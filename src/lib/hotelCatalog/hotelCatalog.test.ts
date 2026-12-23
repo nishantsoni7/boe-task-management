@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { bedKingBoxes, guideSvg, outerSize } from './sizeGuide'
 import {
   BED_PIECE, bedPrompt, changePrompt, CHANGE_CHIPS, instructionProblem, MAX_INSTRUCTION, MAX_NAME, nameProblem,
-  BEDSIDES_INSTRUCTION, bedsidesPrompt, MAX_THEME, PIECE_CHANGE_CHIPS, picturePath, themeProblem, UUID,
+  BEDSIDES_INSTRUCTION, bedsidesPrompt, MAX_THEME, FABRIC_FROM_BED, SEAT_CHANGE_CHIPS, picturePath, themeProblem, UUID,
 } from './catalog'
 import { approvedNote, NAME_THE_COLOUR, briefInstruction, briefText, businessBriefInstruction, BUSINESS_THREAD, cleanBrief, DEFAULT_BUSINESS_RANGE } from './theme'
 import {
@@ -231,7 +231,7 @@ test('a change to a room piece names the piece, and uses the bed for colour only
   assert.match(prompt, /current studio photograph of a hotel study table/)
   assert.match(prompt, /Make ONLY this change to it: Make the legs thicker\. Keep everything else exactly/)
   assert.match(prompt, /IMAGE 2 is the bed of the same collection.*do not add the bed to the picture/)
-  for (const chip of PIECE_CHANGE_CHIPS) assert.equal(instructionProblem(chip), null, chip)
+  for (const chip of SEAT_CHANGE_CHIPS) assert.equal(instructionProblem(chip), null, chip)
 })
 
 // ── The room pictures (step 3) ──────────────────────────────────────────────────────────────────────────────
@@ -316,7 +316,7 @@ test('the room words number the pictures in the order they are sent, with each p
   assert.match(entrance, /nearest the camera, at the right edge, the study table flat against the wall with its chair pushed in facing the wall/)
   assert.doesNotMatch(entrance, /right foreground|just behind the study chair/)
   // Owner, 4 Dec 2026: the whole set is one finish, the bed's; on Trial 1 the desk and chair came out lighter and in another fabric.
-  for (const p of [hero, entrance]) assert.match(p, /ONE FINISH FOR THE WHOLE SET: the bed in IMAGE 1 is the master..*no piece is lighter, paler or redder than the bed..*exactly the colour and texture of the upholstery on the bed headboard/)
+  for (const p of [hero, entrance]) assert.match(p, /ONE FINISH FOR THE WHOLE SET: the bed in IMAGE 1 is the master..*no piece is lighter, paler or redder than the bed..*is in the fabric of the bed set in IMAGE 1.*where the bed is all wood, the fabric of the runner and the lumbar cushions/)
   // The hero keeps its proved entrance wall words.
   assert.match(hero, /fluted-glass partition about 4\.5 feet wide.*then the plain 7-foot wooden entrance door\./)
   assert.doesNotMatch(hero, /entry corridor/)
@@ -1062,7 +1062,7 @@ test('no bed or piece without a brief; the writer reads whole briefs and researc
 })
 
 // Owner, 18 Dec 2026: Fern's bed is all wood; its new bench came back taupe and its study chair cream.
-test('one fabric for the whole range: the brief names it and every seat is pictured in it', () => {
+test('one fabric for the whole range: the brief names it, a new bed is dressed in it, and every seat copies the locked bed', () => {
   assert.equal(briefFabric(BRIEF), 'a flat-woven linen blend in warm oatmeal.')
   const old = BRIEF.replace(/^FABRIC.*\n/m, '')
   assert.equal(briefFabric(old), null)
@@ -1070,12 +1070,17 @@ test('one fabric for the whole range: the brief names it and every seat is pictu
   for (const key of SEATING) {
     const piece = pieceOf(key)!
     const prompt = piecePrompt(piece, 'wide', false, D, BRIEF)
-    assert.ok(prompt.includes('Every upholstered part is in the COLLECTION FABRIC below'), key)
-    assert.ok(prompt.includes('COLLECTION FABRIC: a flat-woven linen blend in warm oatmeal.'), key)
-    assert.ok(!prompt.includes('colour of the headboard for every upholstered part'), key)
-    assert.ok(piecePrompt(piece, 'wide', false, D, old).includes('the upholstery material and colour of the headboard for every upholstered part'), 'a brief of before is pictured as before')
+    // Owner, 23 Dec 2026 (Amber): the bed was changed to charcoal, the brief still said sage, and the bench came in sage.
+    assert.ok(prompt.includes(`Every upholstered part is in ${FABRIC_FROM_BED}`), key)
+    assert.ok(!prompt.includes('oatmeal'), `${key}: the brief's fabric words would win over the bed picture`)
+    assert.equal(piecePrompt(piece, 'wide', false, D, old), prompt, 'the same rule with or without a FABRIC line')
   }
-  assert.ok(!piecePrompt(pieceOf('wardrobe')!, 'wide', false, D, BRIEF).includes('COLLECTION FABRIC'), 'tables and cabinets are never upholstered')
+  assert.ok(!piecePrompt(pieceOf('wardrobe')!, 'wide', false, D, BRIEF).includes(FABRIC_FROM_BED), 'tables and cabinets are never upholstered')
+  const bed = bedPrompt(1, 'wide', D, BRIEF)
+  assert.ok(bed.includes('two lumbar cushions and a runner across the foot, all three in the COLLECTION FABRIC below'))
+  assert.match(bed, /COLLECTION FABRIC \(for the lumbar cushions and the runner only.*\): a flat-woven linen blend in warm oatmeal\./)
+  assert.ok(!bed.includes('terracotta'))
+  assert.ok(bedPrompt(1, 'wide', D, old).includes('two terracotta lumbar cushions and a terracotta runner'), 'a brief of before is dressed as before')
   for (const text of [briefInstruction([], ALL_CODES), businessBriefInstruction([], ALL_CODES, null)]) {
     assert.ok(text.includes('FABRIC: 10 to 20 words: the ONE upholstery fabric of the whole range'))
     assert.ok(text.indexOf('\nLOOK:') < text.indexOf('\nFABRIC:') && text.indexOf('\nFABRIC:') < text.indexOf('\nSHARED:'))

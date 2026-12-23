@@ -575,3 +575,16 @@ Cabana was the first old collection done from the page after section 26 (19 Dec 
 - **The defect.** "Write it from the photos" ran about four and a half minutes; the route saved the brief, but the answer never reached the page, which showed "The theme could not be saved. Please try again." A reload showed the brief. Which link dropped the answer is not known (the route stays inside `maxDuration`).
 - **The fix.** When the AI write fails, `saveTheme` in `catalog/[id]/page.tsx` reads the collection again (`savedBrief`). A brief there that differs from the one before the press is taken as the success: it is shown and the error is cleared. A typed brief (PUT) is not re-read, and a brief that did not change keeps the error.
 - **Tests.** `hotelCatalog.test.ts`: one new source test (72 pass).
+
+## 29. Hotel Catalog: the locked bed decides the fabric of the whole room (branch `feat/hotel-catalog-fabric-from-bed`, 2026-12-23, no database change)
+
+**Why.** Amber (all-wood bed) had a charcoal runner, cushions and chairs, and a sage green bench. Two causes. `bedPrompt` always asked for a terracotta runner and cushions, whatever fabric the brief named. And the seats carried the brief's FABRIC words (section 24), so after the designer changed the bed's runner every fresh seat still came in the old fabric. She had been correcting seats by hand on Indigo, Arabica and Atlantis too.
+
+- **A new bed is dressed in the collection's fabric.** `bedPrompt` in `catalog.ts`: the two lumbar cushions and the runner are in the COLLECTION FABRIC (the brief's FABRIC line). A brief with no such line keeps the terracotta words.
+- **Every seat copies the locked bed.** `FABRIC_FROM_BED` in `catalog.ts`, used by `SEATED_DESIGN` in `pieces.ts`: the bed's upholstery where it is upholstered, or the runner and lumbar cushions where it is all wood. This replaces section 24's rule: a seat no longer gets the FABRIC words, because words win over the picture and the line goes stale.
+- **Rooms.** `roomPrompt` uses the same words; it used to name the headboard's upholstery, which a wooden bed does not have.
+- **Existing seat pictures.** `SEAT_CHANGE_CHIPS` adds "Make the fabric exactly match the bed's upholstery, or its runner and cushions if the bed is all wood." to "Change this" on the study chair, lounge chair, sofa and bench (2 credits, like any change).
+- **To change a room's fabric.** Change the runner and cushions on the bed and lock it first, then make the seats.
+- **Know this.** An older all-wood bed locked with a terracotta runner now gives terracotta seats, even where its brief names another fabric (Cabana: dove white).
+- **Open.** Not proven on a paid picture: the picture key on the development PC was refused on 18 Dec. First proof on the live site: a fresh Amber bench (should be charcoal) and one new bed.
+- **Tests.** `hotelCatalog.test.ts`: the one-fabric test now covers the bed, every seat and the rooms.
