@@ -136,7 +136,7 @@ test('credits left: the monthly credits minus what was used, never below zero, a
   assert.equal(creditsLeft(300, 120), 180)
   assert.equal(creditsLeft(300, 300), 0)
   assert.equal(creditsLeft(10, 14), 0)
-  const page = read('src/app/image-editor/usage/page.tsx')
+  const page = read('src/components/imageCredits/CreditLimits.tsx')
   assert.match(page, /'Left this month'/)
   assert.match(page, /creditsLeft\(a\.monthly_credits, used\.get\(a\.user_id\) \?\? 0\)/)
 })
@@ -182,7 +182,7 @@ test('the wallet functions are reachable by the service role only, and the table
 })
 
 test('the founders’ switches say what state they are in, and limits cannot be ticked while nobody has credits', () => {
-  const page = read('src/app/image-editor/usage/page.tsx')
+  const page = read('src/components/imageCredits/CreditLimits.tsx')
   // A box labelled "Limits are on." while unticked reads as a status, which it is not (found on the live page, 18 Nov 2026).
   assert.doesNotMatch(page, /<strong>(Limits|Picture making) are? on\.<\/strong>/)
   assert.match(page, /settings\.enforce \? 'ON' : 'OFF'/)

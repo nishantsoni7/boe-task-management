@@ -43,7 +43,7 @@ describe('the file, and where it sits', () => {
   test('it exists, heads the credits migrations, and sorts after everything that was there before it', () => {
     const all = readdirSync(MIGRATIONS).filter(f => f.endsWith('.sql')).sort()
     assert.ok(all.includes(FILE))
-    assert.deepEqual(all.filter(f => /credit/i.test(f)), [
+    assert.deepEqual(all.filter(f => /boe_credits/i.test(f)), [
       FILE,
       '20261102000000_boe_credits_review_reward.sql',
       '20261103000000_boe_credits_attendance_redemption.sql',
