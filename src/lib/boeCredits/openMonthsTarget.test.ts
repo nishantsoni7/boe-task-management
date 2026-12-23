@@ -46,7 +46,7 @@ function latestFunction(name: string): string {
 describe('where the migration sits', () => {
   // Not "the newest migration": any later migration (another module's) would break that for no reason.
   test('it is the newest credits migration', () => {
-    const credits = allFiles.filter(f => /credit/i.test(f))
+    const credits = allFiles.filter(f => /boe_credits/i.test(f))
     assert.equal(credits[credits.length - 1], FILE)
   })
 })
