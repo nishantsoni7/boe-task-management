@@ -225,7 +225,7 @@ export function FabricCatalogTool() {
             {busy ? (
               <div>
                 <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, marginBottom: 8 }}>
-                  <Loader2 size={16} className="animate-spin" color={colors.brand} />{progress.step}...
+                  <Loader2 size={16} className="boe-spin" color={colors.brand} />{progress.step}...
                 </div>
                 <div style={{ height: 6, borderRadius: 3, background: colors.float, overflow: 'hidden', marginBottom: 12 }}>
                   <div style={{ width: `${Math.max(3, progress.done * 100)}%`, height: '100%', background: colors.brand, transition: 'width 400ms' }} />
