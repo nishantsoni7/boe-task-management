@@ -619,7 +619,7 @@ Cabana was the first old collection done from the page after section 26 (19 Dec 
 
 ## 32. Fabric Catalog Images: engine and page (branch `feat/fabric-catalog-images`, 2026-12-24, no database change)
 
-The owner had Solara Shades 23 and 24 turned from small swatch photos into 1000 x 1000 catalogue pictures and asked for the same as a tool in the Image Editor. Agreed plan: piece 1 the engine and piece 2 a page beside Hotel Catalog (both here), piece 3 many photos at once and save to the Fabric Library (not built).
+The owner had Solara Shades 23 and 24 turned from small swatch photos into 1000 x 1000 catalogue pictures and asked for the same as a tool in the Image Editor. Agreed plan: piece 1 the engine and piece 2 a page beside Hotel Catalog (both here), piece 3 many photos at once and save to the Fabric Library (section 34).
 
 **Rule (owner's brief): real pixels only.** No AI, no provider, no picture credits. A stripe, colour or yarn is never invented; when the tool cannot be sure it says so.
 
@@ -653,5 +653,27 @@ The owner had Solara Shades 23 and 24 turned from small swatch photos into 1000 
 - **A locked bed whose top looks like cloth**: make its bedside tables again first; the twin beds copy what the locked bed shows.
 - **The brief writer** must name the bedside top's material and colour. A typed brief is not checked for it.
 - **Proven on pictures (24 Dec 2026, 23 Dec Saffron).** New bedside tables on the king bed came in wood with the bedding and the front view kept; the twin beds made from it took the same wooden top. A first wording ("stone or wood") had given black stone.
-- **Open.** That twin picture drew the king bed's canopy with one corner post missing, and cane on the foot ends that the king bed does not have.
+- **Corrected in section 35:** that twin picture drew the king bed's canopy with one corner post missing, and cane on the foot ends that the king bed does not have.
 - Unchanged: pictures already made, the wall-hung bedside, a collection with no brief.
+
+## 34. Fabric Catalog Images: many photos, Fabric Library and ZIP (branch `feat/fabric-catalog-batch`, 2026-12-24, no database change)
+
+Piece 3 of section 32. Choosing or dropping more than one photo opens a list (`FabricBatch.tsx`); one photo works as before.
+
+- **List.** Up to 50 photos, one per shade. The code comes from the file name (`codeFromFileName`) or is typed; a missing or repeated code is named. One size for all. Pictures are made one after another in the browser; Stop puts the current one back in the line. The list keeps the files, small copies and finished JPGs, and opens a full photo only while it is read, made or checked.
+- **Check.** Opening one shows photo and picture side by side: corners, stains, folded mode, "Make it again" (goes first in the line). "Looks right" is the person's tick. Nothing is saved or put in the ZIP without it, even on PASS: the tool cannot see stains. Moving the marks takes the tick off.
+- **Save to Fabric Library.** Only with `inventory.manage_fabrics` (`fetchAccess`). Opens the library's own `AddShadesSheet` with the ticked pictures (`ready`): a code already in the catalog keeps its photo unless "replace its photo" is ticked, and the database refuses it too, because these rows send `replace: true` only for a code the sheet showed as existing. Empty colours are named by the library's AI (Anthropic credit, not picture credits). The library copy is at most 1600 px; the download keeps the full size.
+- **ZIP.** `fflate`, stored without compression; `zipNames` keeps two codes from sharing a file name.
+- **Leaving.** The browser warns on closing or reloading, and the app's own links ask first, while a finished picture is neither saved nor downloaded. The browser's Back button is not caught.
+- **Shared code.** `src/lib/fabricCatalog/browser.ts` (open a photo, worker, JPG, download), `parts.tsx` (marking, size, result), `src/lib/fabricCatalog/batch.ts` (order, codes, names; `batch.test.ts`).
+- **Not included.** Cutting one photo of a whole shade card into shades; the same real-life scale for every fabric (needs each swatch's width in cm).
+
+## 35. Hotel Catalog: twin beds with a headboard each, whole canopies and one bedside table (branch `feat/hotel-catalog-twin-canopy`, 2026-12-24, no database change)
+
+- **Owner's complaint.** A twin picture of a four-poster had "no symmetry in headboard and vertical poles". The page started every twin set on "One long headboard behind both beds", which put panels between the beds of a king bed whose headboard is only as wide as the bed.
+- **The choice** (`headboards` in the collection page) is now kept per bed set: the king bed starts on the wide one, the twin beds on a headboard each. The long one can still be chosen.
+- **A canopy set** (the brief says canopy or four-poster) always gets a headboard on each bed: `twinHeadboard` in `pieces.ts`, applied by the generate route whatever the page sends. The radio buttons still show; the long choice has no effect there.
+- **The words** (`twinCopy`, `TWIN_CANOPY`): each bed has its own four posts to the floor and four rails; each headboard is centred, its halves mirror, with whole panels and the same number on both beds; the foot ends are the king bed's; exactly ONE bedside table, between the beds (the king bed's two outer places had been copied).
+- **Proven on pictures (24 Dec 2026, both Saffrons, 2 of 2 right on every point).** The number of arches is the model's choice (two or three).
+- **Not tried on pictures:** the new words on a bed without a canopy.
+- Unchanged: pictures already made, the king bed, the room pictures.
