@@ -319,10 +319,26 @@ export const briefSummary = (brief: string | null): string | null => lineOf(brie
 
 /**
  * Owner, 18 Dec 2026 (Fern, an all-wood bed: the bench came back taupe and the study chair cream): the brief names the
- * ONE upholstery fabric of the range. Since 23 Dec 2026 a new bed's runner and cushions are pictured in it and every
- * seat copies the locked bed (catalog.ts FABRIC_FROM_BED). A brief of before has no such line.
+ * ONE upholstery fabric of the range. A new bed's runner and cushions are pictured in it. Since 24 Dec 2026 locking the
+ * bed writes the fabric it really has into the line (fabricReader.ts), and every seat is pictured in those words.
+ * A brief of before has no such line.
  */
 export const briefFabric = (brief: string | null): string | null => lineOf(brief, 'FABRIC')?.[2].trim() ?? null
+
+/** The AI's answer as one FABRIC line, or null when it is not one (a colour name needs a few words, not a paragraph). */
+export function cleanFabric(text: string): string | null {
+  const words = text.replace(/^\s*FABRIC\s*:/i, '').replace(/["`*]/g, '').replace(/\s+/g, ' ').trim()
+  return words.length >= 8 && words.length <= 240 ? words.replace(/[.\s]*$/, '.') : null
+}
+
+/** The brief with this as its FABRIC line: the line it has is replaced, a brief without one gets it after the LOOK. */
+export function withFabric(brief: string, fabric: string): string {
+  const lines = brief.split(/\r?\n/)
+  const at = lines.findIndex(l => /^\s*FABRIC\s*:/i.test(l))
+  if (at >= 0) lines[at] = `FABRIC: ${fabric}`
+  else lines.splice(lines.findIndex(l => /^\s*LOOK\s*:/i.test(l)) + 1, 0, `FABRIC: ${fabric}`)
+  return lines.join('\n')
+}
 
 /** One piece's own design line, or null. */
 export const briefLine = (brief: string | null, key: string): string | null =>

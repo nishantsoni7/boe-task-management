@@ -1617,6 +1617,8 @@ describe('the applied migrations are frozen', () => {
       '20271056000000_orders_by_pod.sql',
       // My Role & Pay: the Sales pods board, one read and one save over the applied pod doors. Functions only.
       '20271057000000_sales_pods_board.sql',
+      // Image Editor: Hotel Catalog picture prompt (one new nullable text column on hotel_catalog_pictures with a length check; no row changes). APPLIED 2026-12-24.
+      '20271058000000_hotel_catalog_picture_prompt.sql',
     ])
   })
 
@@ -2398,6 +2400,8 @@ describe('the applied migrations are frozen', () => {
       '20271056000000_orders_by_pod.sql',
       // My Role & Pay: the Sales pods board, one read and one save over the applied pod doors. Functions only.
       '20271057000000_sales_pods_board.sql',
+      // Image Editor: Hotel Catalog picture prompt (one new nullable text column on hotel_catalog_pictures with a length check; no row changes). APPLIED 2026-12-24.
+      '20271058000000_hotel_catalog_picture_prompt.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

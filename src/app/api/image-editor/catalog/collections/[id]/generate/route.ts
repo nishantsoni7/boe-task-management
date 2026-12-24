@@ -24,8 +24,8 @@ import { spendCredits } from '@/lib/imageCredits/spend'
 import {
   BED_PIECE, bedPrompt, BEDSIDES_INSTRUCTION, bedsidesPrompt, CATALOG_BUCKET, changePrompt, HUNG_BED_INSTRUCTION, hungBedPrompt, instructionProblem, picturePath, UUID,
 } from '@/lib/hotelCatalog/catalog'
-import { briefLine, isBrief } from '@/lib/hotelCatalog/library'
-import { cameraOf, pieceOf, piecePrompt, piecesFor, ROOM_PIECES } from '@/lib/hotelCatalog/pieces'
+import { briefFabric, briefLine, isBrief, SEATING } from '@/lib/hotelCatalog/library'
+import { cameraOf, pieceOf, piecePrompt, piecesFor, ROOM_PIECES, takesPhoto } from '@/lib/hotelCatalog/pieces'
 import { roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, roomsFor, type RoomBed } from '@/lib/hotelCatalog/rooms'
 import { bedCamera, bedKingBoxes, guideSvg, HEADBOARDS, type Headboard } from '@/lib/hotelCatalog/sizeGuide'
 import { completeSizes, type Sizes } from '@/lib/hotelCatalog/sizes'
@@ -160,10 +160,11 @@ export async function POST(req: Request, ctx: Context) {
     pieceKey = room.key
     aspect = '3:2'
   } else if (piece) {
-    // IMAGE 1 is the locked bed, then a photograph of the real bed (true colour), then the piece's size guide LAST.
+    // IMAGE 1 is the locked bed, then a photograph of the real bed (true colour, not with a seat or
+    // the twin beds), then the piece's size guide LAST.
     const [bed, photo] = await Promise.all([
       lockedBed(),
-      references[0] ? readPicture(svc, references[0].storage_path) : null,
+      references[0] && takesPhoto(piece) ? readPicture(svc, references[0].storage_path) : null,
     ])
     if (!bed) return fail(500, 'The locked bed picture could not be read. Please try again.')
     const headboard = piece.bedSet ? (body.headboard as Headboard) : 'wide'
@@ -218,7 +219,8 @@ export async function POST(req: Request, ctx: Context) {
     prompt = isRoom
       ? roomChangePrompt(instruction)
       : bedsideLine ? bedsidesPrompt(sizes ?? standard.sizes, bedsideLine, !!colour)
-      : changePrompt(instruction, !!colour, isBed ? undefined : (pieceOf(pieceKey)?.label.toLowerCase() ?? 'furniture piece'))
+      : changePrompt(instruction, !!colour, isBed ? undefined : (pieceOf(pieceKey)?.label.toLowerCase() ?? 'furniture piece'),
+        (SEATING as readonly string[]).includes(pieceKey) ? briefFabric(collection.design_theme) : null)
     images = [toDataUrl(current, 'image/jpeg'), ...(colour ? [toDataUrl(colour, 'image/jpeg')] : [])]
     if (isRoom) aspect = '3:2'
   }
@@ -266,7 +268,7 @@ export async function POST(req: Request, ctx: Context) {
     .from('hotel_catalog_pictures')
     .insert({
       id: pictureId, collection_id: id, piece: pieceKey, kind: 'generated', storage_path: path,
-      parent_id: parentId, instruction, created_by: userId, sizes,
+      parent_id: parentId, instruction, prompt, created_by: userId, sizes,
     })
     .select(PICTURE_COLUMNS).single()
   if (error || !data) {
