@@ -13,7 +13,7 @@ export default function FabricCatalogPage() {
   if (!profile) return <LoadingScreen message="Loading Fabric Catalog Images..." />
   return (
     <ImageEditorLayout profile={profile} title="Fabric Catalog Images" subtitle="A swatch photo becomes a catalog picture of the real fabric" onSignOut={signOut}>
-      <FabricCatalogTool />
+      <FabricCatalogTool userId={profile.id} />
     </ImageEditorLayout>
   )
 }
