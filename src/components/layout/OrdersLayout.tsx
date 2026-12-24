@@ -3,7 +3,7 @@
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState, useCallback } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
-import { ArrowLeftRight, LayoutDashboard, List, FileText, Bell, GraduationCap, Archive, ClipboardList, Truck, ChartPie } from 'lucide-react'
+import { ArrowLeftRight, LayoutDashboard, List, FileText, Bell, GraduationCap, Archive, ClipboardList, Truck, ChartPie, Users } from 'lucide-react'
 import { LEARNING_PATH, canTrainCustomizeImage } from '@/lib/orders/customizationLearning'
 import { deriveOrdersCapabilities } from '@/lib/permissions/orders'
 import type { UserProfile } from '@/lib/types'
@@ -16,6 +16,7 @@ import { NotificationsNavItem } from '@/components/layout/NotificationsNavItem'
 import { useUnreadOrderNotifications } from '@/hooks/queries/useUnreadNotifications'
 import { activeOrdersNav, type OrdersNavKey } from '@/lib/navigation/moduleNav'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
+import { useOrderPod } from '@/hooks/queries/useOrderPod'
 import { ShellHomeLink, ShellNavLink, ShellRefreshButton } from './ModuleShellControls'
 import { PiFormatNavLink } from '@/components/orders/PiFormatLink'
 import { SidebarPinButton, railShellClass, useSidebarPinned } from './RailControls'
@@ -86,6 +87,7 @@ export function OrdersLayout({
   // Sales performance (20271033000000): the same reading; sales_performance_read asks again.
   const canSeeSalesPerformance = role === 'admin' || (permissionsByModule.get('orders') ?? [])
     .some(p => p.allowed && p.actionKey === 'view_sales_performance')
+  const pod = useOrderPod()
   const { triggerRefresh } = useRefresh()
 
   // Orders-only unread count — drives both the sidebar "Notifications" badge
@@ -165,6 +167,10 @@ export function OrdersLayout({
       ? [{ label: 'Sales performance', path: '/orders/sales-performance', icon: <ChartPie size={15} strokeWidth={1.8} />, key: 'sales_performance' as const }]
       : []),
     { label: 'Confirmed Orders', path: '/orders/all',    icon: <List            size={15} strokeWidth={1.8} />, key: 'confirmed' },
+    // My pod (20271056000000): a junior's limited list. A senior sees their juniors in the lists themselves.
+    ...(pod.kind === 'junior'
+      ? [{ label: 'My pod', path: '/orders/pod', icon: <Users size={15} strokeWidth={1.8} />, key: 'pod' as const }]
+      : []),
     { label: 'PI Drafts',        path: '/orders/drafts', icon: <FileText        size={15} strokeWidth={1.8} />, key: 'drafts' },
     ...(canSeeDispatchPlan
       ? [{ label: 'Dispatch plan', path: '/orders/dispatch-plan', icon: <Truck size={15} strokeWidth={1.8} />, key: 'dispatch_plan' as const }]

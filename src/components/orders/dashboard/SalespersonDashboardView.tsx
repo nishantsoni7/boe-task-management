@@ -54,6 +54,7 @@ import {
   SP_RETURNED_HINT_MANY,
   SP_RETURNED_HINT_ONE,
   SP_SALES_BASIS,
+  SP_SALES_BASIS_POD,
   SP_SALES_LAST_MONTH,
   SP_SALES_NOT_AVAILABLE,
   SP_SALES_THIS_MONTH,
@@ -104,11 +105,12 @@ function List({ area, title, hint, count, countText, empty, children }: {
 }
 
 /** Number and client, the same two first cells in every row. */
-function Who({ number, client, children }: { number: string; client: string; children?: ReactNode }) {
+function Who({ number, client, person, children }: { number: string; client: string; person?: string | null; children?: ReactNode }) {
   return (
     <span className="spd-who">
       <span className="spd-num">{number}</span>
       <span className="spd-client">{client || 'Client not recorded'}</span>
+      {person ? <span className="spd-meta">{person}</span> : null}
       {children}
     </span>
   )
@@ -129,7 +131,7 @@ function OrderLink({ orderId, className, children }: { orderId: string; classNam
 function ReturnedRow({ r }: { r: SpReviewedRow }) {
   const body = (
     <>
-      <Who number={r.reference} client={r.clientName} />
+      <Who number={r.reference} client={r.clientName} person={r.person} />
       <span className="spd-ret-meta">
         <span className="spd-meta">{returnedByText(r.byName)}</span>
         <span className="spd-pill" data-tone={isReturnedPiUrgent(r.sinceSeconds) ? 'alert' : 'warn'}>{waitingText(r.sinceSeconds)}</span>
@@ -169,7 +171,8 @@ function SalesFigure({ label, amount, month, orders, notes }: {
   )
 }
 
-export function SalespersonDashboardView({ data }: { data: SalespersonDashboard }) {
+/** `own` false: a senior is looking at a junior or the whole pod, so nothing says "you" or asks them to act. */
+export function SalespersonDashboardView({ data, own = true }: { data: SalespersonDashboard; own?: boolean }) {
   const last = data.revenueLastMonth
   const returned = data.returned
   const advanceCount = advanceCountText(data.advance.length, data.advanceUnchecked.length)
@@ -182,8 +185,8 @@ export function SalespersonDashboardView({ data }: { data: SalespersonDashboard 
           {returned.length > 0 ? (
             <section className="spd-returned" aria-labelledby="spd-returned-title">
               <header className="spd-returned-head">
-                <h2 id="spd-returned-title" className="spd-returned-title">{returnedTitle(returned.length)}</h2>
-                <span className="spd-returned-hint">{returned.length === 1 ? SP_RETURNED_HINT_ONE : SP_RETURNED_HINT_MANY}</span>
+                <h2 id="spd-returned-title" className="spd-returned-title">{returnedTitle(returned.length, own)}</h2>
+                {own ? <span className="spd-returned-hint">{returned.length === 1 ? SP_RETURNED_HINT_ONE : SP_RETURNED_HINT_MANY}</span> : null}
               </header>
               <ul className="spd-returned-rows">
                 {returned.map(r => <ReturnedRow key={r.submissionId} r={r} />)}
@@ -196,7 +199,7 @@ export function SalespersonDashboardView({ data }: { data: SalespersonDashboard 
               {data.pending.map(r => {
                 const body = (
                   <>
-                    <Who number={r.reference} client={r.clientName} />
+                    <Who number={r.reference} client={r.clientName} person={r.person} />
                     <span className="spd-pill" data-tone="warn">{waitingText(r.waitingSeconds)}</span>
                     {r.canOpen ? null : <span className="spd-meta spd-restricted">{SP_NOT_OPENABLE_SHORT}</span>}
                   </>
@@ -217,7 +220,7 @@ export function SalespersonDashboardView({ data }: { data: SalespersonDashboard 
 
         {/* ── Your sales ── */}
         <div className="spd-col" data-col="sales">
-          <section className="spd-sales" aria-label="Your sales">
+          <section className="spd-sales" aria-label={own ? 'Your sales' : 'Sales'}>
             <SalesFigure
               label={SP_SALES_THIS_MONTH}
               amount={data.revenue.amount}
@@ -232,7 +235,7 @@ export function SalespersonDashboardView({ data }: { data: SalespersonDashboard 
               orders={last ? last.orders : null}
               notes={last ? revenueNotes(last, 'last month') : []}
             />
-            <p className="spd-sales-basis">{SP_SALES_BASIS}</p>
+            <p className="spd-sales-basis">{own ? SP_SALES_BASIS : SP_SALES_BASIS_POD}</p>
           </section>
 
           <nav className="spd-chips" aria-label="Jump to a list">
@@ -249,7 +252,7 @@ export function SalespersonDashboardView({ data }: { data: SalespersonDashboard 
                 return (
                   <OrderLink key={r.orderId} orderId={r.orderId} className="spd-row">
                     <span className="spd-stack">
-                      <Who number={r.displayNumber} client={r.clientName} />
+                      <Who number={r.displayNumber} client={r.clientName} person={r.person} />
                       {since ? <span className="spd-meta">{since}</span> : null}
                     </span>
                     <span className="spd-pill" data-tone={planned.tone}>{planned.text}</span>
@@ -282,7 +285,7 @@ export function SalespersonDashboardView({ data }: { data: SalespersonDashboard 
                           {r.clientName || 'Client not recorded'}
                           {r.exceptionApproved ? <>{' '}<span className="spd-pill" data-tone="muted">{SP_EXCEPTION_APPROVED}</span></> : null}
                         </span>
-                        <span className="spd-meta">{confirmedAgoText(r.daysSinceConfirmation)}</span>
+                        <span className="spd-meta">{r.person ? `${r.person} · ` : ''}{confirmedAgoText(r.daysSinceConfirmation)}</span>
                       </span>
                       <span className="spd-pct">{advancePercentText(r.percent)}</span>
                       <span className="spd-short">{shortfallText(r.shortfall)}</span>
@@ -298,7 +301,7 @@ export function SalespersonDashboardView({ data }: { data: SalespersonDashboard 
                 <ul className="spd-rows">
                   {data.advanceUnchecked.map(r => (
                     <OrderLink key={r.orderId} orderId={r.orderId} className="spd-row">
-                      <Who number={r.displayNumber} client={r.clientName} />
+                      <Who number={r.displayNumber} client={r.clientName} person={r.person} />
                       <span className="spd-pill" data-tone="muted">{SP_ADVANCE_UNCHECKED_PILL}</span>
                     </OrderLink>
                   ))}

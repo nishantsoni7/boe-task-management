@@ -444,7 +444,9 @@ describe('no Order screen waits more than it must', () => {
       // DETAIL 46 -> 47 (20271025000000, owner 16 Dec 2026): who is on the source PI (created_by,
       // submitted_by, assigned_to), read in an effect after the Order arrives, only to decide whether
       // "Already in the bank" is offered. Nothing awaits it; the startup path is unchanged.
-      [GUARD]: 0, [DASHBOARD]: 5, [ALL]: 7, [DETAIL]: 47,
+      // DASHBOARD 5 -> 6 (20271056000000): the same dashboard function for a senior's junior or whole pod, on a tab press.
+      // Never at load; the startup path is unchanged.
+      [GUARD]: 0, [DASHBOARD]: 6, [ALL]: 7, [DETAIL]: 47,
       // PI_DETAIL went 19 -> 20: can_admin_edit_order_submission, the second
       // capability probe added in 20260927000000. It is resolved INSIDE the
       // page's existing Promise.all, so the count grew and the number of times

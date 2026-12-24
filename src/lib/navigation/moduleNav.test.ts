@@ -23,6 +23,8 @@ describe('the Orders entry a path belongs to', () => {
 
   test('Draft Orders (ClickUp) lights itself, not Confirmed Orders (an unknown segment would read as an Order record)', () => {
     assert.equal(activeOrdersNav('/orders/clickup'), 'clickup')
+    assert.equal(activeOrdersNav('/orders/pod'), 'pod')
+    assert.equal(activeOrdersNav(`/orders/pod/${ORDER_ID}`), 'pod')
     assert.equal(activeOrdersNav(`/orders/clickup/${ORDER_ID}`), 'clickup')
     assert.equal(activeOrdersNav('/orders/clickup/import'), 'clickup')
   })
