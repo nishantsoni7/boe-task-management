@@ -78,7 +78,7 @@ export const PIECES: readonly Piece[] = [
       'The bedside table is the same bedside table as in IMAGE 1.',
       headboard === 'wide'
         ? 'ONE continuous headboard runs behind both beds and the bedside table.'
-        : 'Each bed has its own headboard, only as wide as that bed; the wall shows between them above the bedside table.',
+        : 'Each bed has its own headboard, only as wide as that bed; the wall shows between them above the bedside table, and no part of a headboard stands behind it. The two beds are identical. Each headboard is centred on its own bed and symmetrical: its left half mirrors its right half. Where the headboard in IMAGE 1 is divided into panels, arches or channels, each twin headboard has a smaller number of them, whole and all of one width, the same number on both beds, filling the width exactly between its two back posts or outer edges: none cut, squeezed, left over or crossed by a post.',
     ].join(' '),
   },
   {
@@ -335,8 +335,15 @@ export const BEDSIDE_COPY =
 
 // Owner, 24 Dec 2026: the twin beds took the green marble of the COLLECTION LOOK for a bedside top that is terracotta on the
 // king bed. Everything in a twin set is in IMAGE 1, so no words about the collection go with it.
-const TWIN_COPY =
-  'This is the twin version of the bed set in IMAGE 1, made by the same factory in the same batch: no new design. Copy from IMAGE 1 exactly the headboard design, the base, the legs, every material, and the wood colour, its grain and its finish. The one bedside table is the very same table as in IMAGE 1: the same form, top, edge, drawer front, pull, legs or base, shelf or niche, and its top in the same material and colour. ' + TOP_AS_SHOWN + ' Add no part, moulding, handle, metal, stone or decoration that IMAGE 1 does not have. No logo. It must be furniture a factory can build.'
+// Saffron, 24 Dec 2026: one canopy was stretched over both beds with a corner post missing. Said only when the brief names a
+// canopy: naming it for every bed could put one on a bed that has none.
+const CANOPY = /\b(canopy|canopies|four-?\s?poster)\b/i
+/** One long headboard cannot stand between the posts of two canopies, so a canopy set always has a headboard on each bed. */
+export const twinHeadboard = (headboard: Headboard, brief: string | null): Headboard => CANOPY.test(brief ?? '') ? 'bed' : headboard
+const TWIN_CANOPY =
+  'EACH bed has its own complete canopy like the bed in IMAGE 1, only narrower: FOUR full-height posts, one at each corner of that bed, every post standing on the floor, joined at the top by four rails. That is eight posts in the picture, all visible, or hidden only where something stands in front of them. No canopy corner without a post under it, no post that stops in the air, and no canopy or rail shared by the two beds. The grey block model does not show the canopies.'
+const twinCopy = (canopy: boolean) =>
+  'This is the twin version of the bed set in IMAGE 1, made by the same factory in the same batch: no new design. Copy from IMAGE 1 exactly the headboard design, the base, the legs, every material, and the wood colour, its grain and its finish. The foot end and the long sides of each bed are those of the bed in IMAGE 1, the same boards in the same material: a plain wood board stays plain wood. ' + (canopy ? TWIN_CANOPY + ' ' : '') + 'BEDSIDE TABLES: exactly ONE in the whole picture, against the wall in the gap between the two beds, where the block model shows it. IMAGE 1 has two, one on each outer side of the king bed: do NOT copy those places. The outer side of the left bed and the outer side of the right bed are empty floor. That one bedside table is the very same table as in IMAGE 1: the same form, top, edge, drawer front, pull, legs or base, shelf or niche, and its top in the same material and colour. ' + TOP_AS_SHOWN + ' Add no part, moulding, handle, metal, stone or decoration that IMAGE 1 does not have. No logo. It must be furniture a factory can build.'
 
 const isSeat = (piece: Piece) => (SEATING as readonly string[]).includes(piece.key)
 
@@ -357,7 +364,7 @@ export function piecePrompt(piece: Piece, headboard: Headboard, hasPhoto: boolea
   return [
     piece.bedSet ? `Create a professional studio catalogue photograph of ONE twin hotel bed set. ${SHOT}` : piece.builtIn ? BUILT_IN_SHOT : PIECE_SHOT,
     `THE PIECE: ${designed ? piece.must!(sizes, own!) : piece.words(headboard, sizes, !!theme)}`,
-    `DESIGN: ${piece.builtIn ? BUILT_IN_DESIGN(look && lookFor(look, own ?? '', STONE_TOPS.includes(piece.key)), own) : designed ? seat ? SEATED_DESIGN(fabric, own!) : CASE_DESIGN(look && lookFor(look, own!, STONE_TOPS.includes(piece.key)), own!) : theme ? piece.key === 'bedside' ? BEDSIDE_COPY : piece.bedSet ? TWIN_COPY : THEMED_DESIGN(theme) : DESIGN}`,
+    `DESIGN: ${piece.builtIn ? BUILT_IN_DESIGN(look && lookFor(look, own ?? '', STONE_TOPS.includes(piece.key)), own) : designed ? seat ? SEATED_DESIGN(fabric, own!) : CASE_DESIGN(look && lookFor(look, own!, STONE_TOPS.includes(piece.key)), own!) : theme ? piece.key === 'bedside' ? BEDSIDE_COPY : piece.bedSet ? twinCopy(CANOPY.test(brief ?? '')) : THEMED_DESIGN(theme) : DESIGN}`,
     seat && !designed && fabric ? seatFabric(fabric) : '',
     hasPhoto ? 'IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; ignore its surroundings and its camera angle.' : '',
     `SIZE: IMAGE ${guide} is a grey block model with the true proportions${piece.bedSet ? ', the layout and the camera angle' : ''}: match its overall width to depth to height relationship. It shows the outer size only, not the design.${piece.guide ? ` ${piece.guide}` : ''} Do not show any grey blocks.`,

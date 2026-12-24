@@ -25,7 +25,7 @@ import {
   BED_PIECE, bedPrompt, BEDSIDES_INSTRUCTION, bedsidesPrompt, CATALOG_BUCKET, changePrompt, HUNG_BED_INSTRUCTION, hungBedPrompt, instructionProblem, picturePath, UUID,
 } from '@/lib/hotelCatalog/catalog'
 import { briefFabric, briefLine, isBrief, SEATING } from '@/lib/hotelCatalog/library'
-import { cameraOf, pieceOf, piecePrompt, piecesFor, ROOM_PIECES, takesPhoto } from '@/lib/hotelCatalog/pieces'
+import { cameraOf, pieceOf, piecePrompt, piecesFor, ROOM_PIECES, takesPhoto, twinHeadboard } from '@/lib/hotelCatalog/pieces'
 import { roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, roomsFor, type RoomBed } from '@/lib/hotelCatalog/rooms'
 import { bedCamera, bedKingBoxes, guideSvg, HEADBOARDS, type Headboard } from '@/lib/hotelCatalog/sizeGuide'
 import { completeSizes, type Sizes } from '@/lib/hotelCatalog/sizes'
@@ -167,7 +167,7 @@ export async function POST(req: Request, ctx: Context) {
       references[0] && takesPhoto(piece) ? readPicture(svc, references[0].storage_path) : null,
     ])
     if (!bed) return fail(500, 'The locked bed picture could not be read. Please try again.')
-    const headboard = piece.bedSet ? (body.headboard as Headboard) : 'wide'
+    const headboard = piece.bedSet ? twinHeadboard(body.headboard as Headboard, collection.design_theme) : 'wide'
     const boxes = piece.boxes(headboard, standard.sizes)
     const guide = await sharp(Buffer.from(guideSvg(boxes, cameraOf(piece, boxes)))).png().toBuffer()
     prompt = piecePrompt(piece, headboard, !!photo, standard.sizes, collection.design_theme)
