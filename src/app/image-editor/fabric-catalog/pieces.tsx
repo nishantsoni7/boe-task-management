@@ -13,7 +13,7 @@ import s from './fabricCatalog.module.css'
 
 const KINDS = { stripes: 'Stripes', repeat: 'Repeating pattern', plain: 'Plain or textured', print: 'Large print, no full repeat seen' }
 export const STATUS = {
-  PASS: { label: 'Pass', badge: 'boe-badge-completed', text: 'All measured checks passed. Look for stains, which the tool cannot see.' },
+  PASS: { label: 'Pass', badge: 'boe-badge-completed', text: 'All measured checks passed. Small specks are cleaned by the tool; look for anything it missed.' },
   'NEEDS REVIEW': { label: 'Needs review', badge: 'boe-badge-waiting', text: 'Compare it closely with the photo.' },
   'LOW RESOLUTION': { label: 'Low resolution', badge: 'boe-badge-waiting', text: 'The photo is too small for a sharp picture at this size.' },
 }
