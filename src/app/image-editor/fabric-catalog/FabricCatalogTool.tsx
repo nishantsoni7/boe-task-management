@@ -13,7 +13,7 @@ import { catalogsKey, codeFromFileName, fetchCatalogs, fetchShades, shadesKey } 
 import type { Quad } from '@/lib/fabricCatalog/engine'
 import { isFourSided } from '@/lib/fabricCatalog/files'
 import { type Status, codeProblems, continueCodes, nextUp, timeLeft, zipNames } from '@/lib/fabricCatalog/batch'
-import { type Box, type Made, type Marks, boxOf, download, findShades, flatMarks, makePicture, openPhoto, thumbnail } from '@/lib/fabricCatalog/browser'
+import { type Box, type Made, type Marks, boxOf, cardSpan, download, findShades, flatMarks, makePicture, openPhoto, thumbnail } from '@/lib/fabricCatalog/browser'
 import { AddShadesSheet, type ReadyShade } from '@/components/inventory/FabricSheets'
 import { CardStage } from './CardStage'
 import { EmptyState, Fix, STATUS, SizePicker, Spinner, Why, sizeOf, startSize, useBlobUrl } from './pieces'
@@ -26,6 +26,7 @@ type Shade = {
   key: string; photo: string; code: string; colour: string
   /** The box as it was found or drawn. */ first: Quad; marks: Marks; thumb: string
   status: Status; urgent: boolean; error: string; made: Made | null; small: string
+  /** The card's yardstick when the picture was made. */ span?: number
   /** Marks were moved after the picture was made. */ changed: boolean
   /** The person looked and it is right. */ ok: boolean
   saved: boolean; downloaded: boolean
@@ -148,7 +149,9 @@ export function FabricCatalogTool({ userId }: { userId: string }) {
 
   // ── Making ──
   const { w, h, problem } = sizeOf(size)
-  const otherSize = (x: Shade) => usable(x) && (x.made!.w !== w || x.made!.h !== h)
+  const spanOf = (l: Shade[], x: Shade) => (x.marks.folded ? undefined : cardSpan(l.filter(y => y.photo === x.photo).map(y => y.marks), w / h))
+  // Also when the widest swatch of its card was added, moved or left out since.
+  const otherSize = (x: Shade) => usable(x) && (x.made!.w !== w || x.made!.h !== h || Math.abs((spanOf(shades, x) ?? 1) / (x.span ?? 1) - 1) > 0.05)
   const toMake = problem ? 0 : shades.filter(x => x.status === 'waiting' || x.changed || otherSize(x)).length
   const make = async () => {
     halt.current = false
@@ -164,10 +167,10 @@ export function FabricCatalogTool({ userId }: { userId: string }) {
         const photo = await openPhoto(snap.file)
         try {
           if (halt.current || !alive.current) throw new Error('Stopped.')
-          const run = makePicture(photo, x.marks, w, h, setProgress)
+          const span = spanOf(list.current, x), run = makePicture(photo, x.marks, w, h, span, setProgress)
           job.current = { key: x.key, stop: run.stop }
           const made = await run.made, bitmap = await createImageBitmap(made.blob)
-          patch(x.key, { status: 'done', made, small: URL.createObjectURL(await thumbnail({ bitmap, w: made.w, h: made.h })), changed: false, ok: false, saved: false, downloaded: false })
+          patch(x.key, { status: 'done', made, span, small: URL.createObjectURL(await thumbnail({ bitmap, w: made.w, h: made.h })), changed: false, ok: false, saved: false, downloaded: false })
           bitmap.close()
           setTook(t => [...t, (performance.now() - start) / 1000])
         } finally { photo.bitmap.close() }

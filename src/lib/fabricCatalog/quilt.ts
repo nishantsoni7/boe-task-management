@@ -27,6 +27,25 @@ export function cut(e: (x: number, y: number) => number, n: number, m: number): 
   return path
 }
 
+/**
+ * Clear specks on plain cloth. Left where they are, but not copied into added cloth.
+ * shortcut: a speck on a pattern, or a faint one, is not seen; the person marks it. Tried on 5 shades (24 Dec 2026): looser rules flagged ordinary yarns.
+ */
+function specks(src: Img): Uint8Array {
+  const { w, h } = src, fine = blur(src, 2.5), wide = blur(src, 25), off = new Float32Array(w * h), out = new Uint8Array(w * h)
+  for (let i = 0; i < w * h; i++) for (let k = 0; k < 3; k++) off[i] += Math.abs(fine.d[i * 3 + k] - wide.d[i * 3 + k])
+  const usual = off.slice().sort()[Math.floor(w * h * 0.99)]
+  for (let i = 0; i < w * h; i++) if (off[i] > 1.6 * usual + 6) out[i] = 1
+  return out
+}
+
+/** Running sums of a mask, to ask at once whether a rectangle holds any of it. */
+function anyIn(m: Uint8Array, w: number, h: number) {
+  const s = new Int32Array((w + 1) * (h + 1))
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) s[(y + 1) * (w + 1) + x + 1] = m[y * w + x] + s[y * (w + 1) + x + 1] + s[(y + 1) * (w + 1) + x] - s[y * (w + 1) + x]
+  return (x: number, y: number, pw: number, ph: number) => s[(y + ph) * (w + 1) + x + pw] - s[y * (w + 1) + x + pw] - s[(y + ph) * (w + 1) + x] + s[y * (w + 1) + x] > 0
+}
+
 export function quilt(src: Img, bad: Uint8Array, W: number, H: number, plan: QuiltPlan): Quilt {
   const { w, h } = src, rnd = random(plan.seed), soft = blur(src, 1)
   // The canvas is never smaller than the swatch while working; it is trimmed at the end.
@@ -36,9 +55,8 @@ export function quilt(src: Img, bad: Uint8Array, W: number, H: number, plan: Qui
     out.d.set(src.d.subarray(y * w * 3, (y + 1) * w * 3), y * cw * 3); low.d.set(soft.d.subarray(y * w * 3, (y + 1) * w * 3), y * cw * 3)
     filled.fill(1, y * cw, y * cw + w); ox.fill(0, y * cw, y * cw + w); oy.fill(0, y * cw, y * cw + w)
   }
-  const badSum = new Int32Array((w + 1) * (h + 1))
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) badSum[(y + 1) * (w + 1) + x + 1] = bad[y * w + x] + badSum[y * (w + 1) + x + 1] + badSum[(y + 1) * (w + 1) + x] - badSum[y * (w + 1) + x]
-  const clean = (x: number, y: number, pw: number, ph: number) => x >= 0 && y >= 0 && x + pw <= w && y + ph <= h && badSum[(y + ph) * (w + 1) + x + pw] - badSum[y * (w + 1) + x + pw] - badSum[(y + ph) * (w + 1) + x] + badSum[y * (w + 1) + x] === 0
+  const stained = anyIn(bad, w, h), specked = plan.kind === 'plain' ? anyIn(specks(src), w, h) : null
+  const clean = (x: number, y: number, pw: number, ph: number) => x >= 0 && y >= 0 && x + pw <= w && y + ph <= h && !stained(x, y, pw, ph)
   let patches = 0, unhealed = 0, gaps = 0
 
   const put = (X: number, Y: number, pw: number, ph: number, ov: { l?: number; r?: number; t?: number; b?: number }): boolean => {
@@ -58,6 +76,10 @@ export function quilt(src: Img, bad: Uint8Array, W: number, H: number, plan: Qui
       for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) if (clean(x0 + i, y0 + j, pw, ph)) { const e = error(x0 + i, y0 + j); if (!best || e < best.e) best = { x: x0 + i, y: y0 + j, e } }
       if (best) options.push(best)
     }
+    // Yarns run straight through: cloth grown downwards comes from the same columns, cloth grown sideways from the same rows.
+    // Below cloth that was itself added, the columns are those of the piece above.
+    const beside = Y + ph <= h, columns = !beside || cw === w, rows = beside && (X + pw > w || ch === h), slack = Math.round(Math.min(w, h) * 0.05)
+    const above = X + pw <= w ? X : X - ox[(Y + (t >> 1)) * cw + X + (pw >> 1)]
     if (plan.kind === 'stripes') {
       // Stripes never move sideways: same column in, same column out.
       const tries: { y: number; e: number }[] = []
@@ -65,20 +87,22 @@ export function quilt(src: Img, bad: Uint8Array, W: number, H: number, plan: Qui
       tries.sort((a, b2) => a.e - b2.e).slice(0, 30).forEach(s => options.push({ x: X, y: s.y, e: error(X, s.y) }))
     } else if (plan.basis) {
       const [p, q = { x: 0, y: 0 }] = plan.basis, n = Math.ceil((cw + ch) / Math.min(...plan.basis.map(s => Math.hypot(s.x, s.y)))) + 1, m = plan.basis.length > 1 ? n : 0
-      const seen: Point[] = []
+      let seen: Point[] = []
       for (let i = -n; i <= n; i++) for (let j = -m; j <= m; j++) { const x = X - i * p.x - j * q.x, y = Y - i * p.y - j * q.y; if (x >= -1 && y >= -1 && x + pw <= w + 1 && y + ph <= h + 1) seen.push({ x, y }) }
+      const straight = seen.filter(p => (!columns || Math.abs(p.x - above) <= slack) && (!rows || Math.abs(p.y - Y) <= slack))
+      if (straight.length >= 6) seen = straight
       // A pattern of small repeats offers hundreds of equal places; a fair sample is enough.
       while (seen.length > 60) seen.splice(Math.floor(rnd() * seen.length), 1)
       for (const s of seen) refine(s.x, s.y, 1)
     } else {
       const tries: { x: number; y: number; e: number }[] = []
-      // Yarns run straight through: cloth grown downwards comes from the same columns, cloth grown sideways from the same rows.
-      const slack = Math.round(Math.min(w, h) * 0.05), pick = (at: number, room: number, locked: boolean) => {
+      const pick = (at: number, room: number, locked: boolean) => {
         const lo = locked ? Math.min(room, Math.max(0, at - slack)) : 0, hi = locked ? Math.max(lo, Math.min(room, at + slack)) : room
         return lo + Math.floor(rnd() * (hi - lo + 1))
       }
-      for (let i = 0; i < 260; i++) { const x = pick(X, w - pw, cw === w), y = pick(Y, h - ph, ch === h); if (clean(x, y, pw, ph)) tries.push({ x, y, e: error(x, y, 4) }) }
-      tries.sort((a, b2) => a.e - b2.e).slice(0, 10).forEach(s => refine(s.x, s.y, 4))
+      for (let i = 0; i < 260; i++) { const x = pick(above, w - pw, columns), y = pick(Y, h - ph, rows); if (clean(x, y, pw, ph)) tries.push({ x, y, e: error(x, y, 4) }) }
+      const tidy = tries.filter(p => !specked!(p.x, p.y, pw, ph))
+      ;(tidy.length >= 10 ? tidy : tries).sort((a, b2) => a.e - b2.e).slice(0, 10).forEach(s => refine(s.x, s.y, 4))
     }
     if (!options.length) return false
     // Prefer places not used much, and never the piece that already sits next door.

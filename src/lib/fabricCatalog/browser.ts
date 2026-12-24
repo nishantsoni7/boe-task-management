@@ -2,6 +2,7 @@
 import type { Quad, Report, Spot } from './engine'
 import { FIND_SIZE } from './findSwatches'
 import { withSrgbProfile } from './files'
+import { ownSpan } from './straighten'
 import type { FindJob, WorkerJob, WorkerReply } from './worker'
 
 export type Photo = { bitmap: ImageBitmap; w: number; h: number }
@@ -14,6 +15,12 @@ export type Made = { blob: Blob; w: number; h: number; report: Report }
 const READ_LIMIT = 6000
 
 export const flatMarks = (quad: Quad): Marks => ({ quad, spots: [], folded: false, square: true })
+
+/** How much cloth every picture from one photo shows across: as much as its widest swatch, so all the weaves match. Nothing to match when a photo holds one swatch. */
+export function cardSpan(marks: Marks[], ratio: number): number | undefined {
+  const flat = marks.filter(m => !m.folded)
+  return flat.length > 1 ? Math.max(...flat.map(m => ownSpan(m.quad, ratio))) : undefined
+}
 
 /** The part of the photo round one swatch, with a margin as a share of its longer side. */
 export function boxOf(quad: Quad, photo: { w: number; h: number }, margin: number): Box {
@@ -66,7 +73,7 @@ export function findShades(photo: Photo, box?: Box): Promise<Quad[]> {
 export const thumbnail = (p: Photo, box?: Box, size = 360) => jpgOf(draw(p, size, box).canvas, 0.85)
 
 /** Makes one catalogue picture beside the page. `stop` ends it at once and `made` fails. */
-export function makePicture(photo: Photo, marks: Marks, width: number, height: number, onStep: (s: { step: string; done: number }) => void): { made: Promise<Made>; stop: () => void } {
+export function makePicture(photo: Photo, marks: Marks, width: number, height: number, span: number | undefined, onStep: (s: { step: string; done: number }) => void): { made: Promise<Made>; stop: () => void } {
   const w = startWorker()
   let stop = () => {}
   const made = new Promise<Made>((resolve, reject) => {
@@ -91,7 +98,7 @@ export function makePicture(photo: Photo, marks: Marks, width: number, height: n
       const box = marks.folded ? { x: 0, y: 0, w: photo.w, h: photo.h } : boxOf(marks.quad, photo, 0.02)
       const { data, w: pw, h: ph, f } = draw(photo, READ_LIMIT, box)
       const job: WorkerJob = {
-        bytes: data, w: pw, h: ph, width, height, folded: marks.folded ? { square: marks.square } : undefined,
+        bytes: data, w: pw, h: ph, width, height, span: span && span * f, folded: marks.folded ? { square: marks.square } : undefined,
         quad: marks.quad.map(p => ({ x: (p.x - box.x) * f, y: (p.y - box.y) * f })) as Quad, spots: marks.spots.map(s => ({ x: (s.x - box.x) * f, y: (s.y - box.y) * f, r: s.r * f })),
       }
       w.postMessage(job, [data.buffer])

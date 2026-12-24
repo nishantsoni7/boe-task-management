@@ -6,7 +6,7 @@
 import { type Img, clamp, crop, makeImg, mapImg, resize, toLinear, transpose } from './pixels'
 import { deltaE2000, groupColours, mainColours } from './colour'
 import { BUSY, energy, type FabricKind, type Repeat, classify, faintShapes, isPrint, localMatches, matchWindow, tone } from './structure'
-import { type Quad, type Spot, bandProfiles, cameraTilt, firstLook, flatSize, straighten } from './straighten'
+import { type Quad, type Spot, bandProfiles, cameraTilt, firstLook, flatSize, ownSpan, straighten } from './straighten'
 import { unfold } from './unfold'
 import { type Quilt, type QuiltPlan, quilt } from './quilt'
 
@@ -20,6 +20,7 @@ export type CatalogRequest = {
   /** The cloth is folded or draped: `quad` marks ONE full repeat of the pattern on it. */ folded?: { square: boolean }
   width: number
   height: number
+  /** How much cloth the picture should show across, in photo pixels: the same for every shade of one card, so their weaves match. */ span?: number
   /** How many versions to make and compare. */ versions?: number
   onProgress?: (step: string, done: number) => void
 }
@@ -176,6 +177,9 @@ function fromFolded({ photo, quad, folded, width, height, onProgress }: CatalogR
   }
 }
 
+/** Most a swatch may grow to match its card. shortcut: beyond this the same yarns come back too often, raise it if a card ever needs more. */
+const MOST = 3
+
 export function makeCatalogImage(req: CatalogRequest): { image: Img; report: Report } {
   if (req.folded) return fromFolded(req)
   const say = req.onProgress ?? (() => {}), notes: string[] = []
@@ -185,7 +189,11 @@ export function makeCatalogImage(req: CatalogRequest): { image: Img; report: Rep
   const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), y0 = Math.max(0, Math.floor(Math.min(...ys) - pad)), x1 = Math.min(photo.w, Math.ceil(Math.max(...xs) + pad)), y1 = Math.min(photo.h, Math.ceil(Math.max(...ys) + pad))
   if (x1 - x0 < 60 || y1 - y0 < 60) throw new Error('The marked fabric is too small. Mark a bigger area.')
   photo = crop(photo, x0, y0, x1 - x0, y1 - y0)
-  const size = flatSize(quad), f = Math.min(1, Math.max((1.7 * width) / size.w, (1.7 * height) / size.h))
+  const size = flatSize(quad), alone = ownSpan(quad, width / height)
+  // A card a little too small for this size is extended rather than enlarged, every shade alike.
+  const card = req.span && req.span < width && width <= 1.25 * req.span ? width : req.span, wanted = card && card > 1.05 * alone ? Math.min(card, MOST * alone) : 0
+  // Matching a card means weaving up to four times the area, so that is done nearer to the final size.
+  const f = Math.min(1, Math.max((1.7 * width) / size.w, (1.7 * height) / size.h), wanted ? (1.25 * width) / wanted : 1)
   if (f < 1) photo = resize(photo, Math.round(photo.w * f), Math.round(photo.h * f))
   const fx = photo.w / (x1 - x0), fy = photo.h / (y1 - y0)
   quad = quad.map(p => ({ x: (p.x - x0) * fx, y: (p.y - y0) * fy })) as Quad
@@ -209,15 +217,19 @@ export function makeCatalogImage(req: CatalogRequest): { image: Img; report: Rep
   }
   // A one-colour cloth whose pattern comes round only along its long side is extended as cloth: cropping it would enlarge the weave.
   const oneWay = found.repeat?.basis.length === 1 && !isPrint(found.measures) && (found.repeat.up ? look.w / look.h < width / height : look.w / look.h > width / height)
-  if (oneWay) found = { ...found, kind: 'plain', repeat: null }
+  // The same when it must grow both ways to match its card.
+  const partly = oneWay || (found.repeat?.basis.length === 1 && !isPrint(found.measures) && wanted > 0)
+  if (partly) found = { ...found, kind: 'plain', repeat: null }
   const { kind, repeat } = found
   say('Straightening', 0.15)
   const camera = kind === 'stripes' ? cameraTilt(lin, quad) : null
   const flat = straighten(lin, quad, spots, kind, repeat, camera?.tilt), ref = flat.img
 
-  // The canvas: extend the shorter side. Stripes keep every column, so only their length can grow.
+  // The canvas: extend the shorter side, or both to match the card.
   const ratio = width / height
-  let cw = kind === 'stripes' || ref.w / ref.h >= ratio ? ref.w : Math.round(ref.h * ratio), ch = Math.round(cw / ratio)
+  // Stripes keep every column, so a narrow striped swatch cannot be widened to match its card.
+  const span = wanted * f * (across ? ratio : 1)
+  let cw = kind === 'stripes' ? ref.w : Math.max(Math.round(span), ref.w / ref.h >= ratio ? ref.w : Math.round(ref.h * ratio)), ch = Math.round(cw / ratio)
   let cropped = kind === 'print'
   const plainCrop = () => { cw = Math.min(ref.w, Math.floor(ref.h * ratio)); ch = Math.min(ref.h, Math.round(cw / ratio)) } // a real crop, never a guess
   if (repeat?.basis.length === 1) {
@@ -225,7 +237,7 @@ export function makeCatalogImage(req: CatalogRequest): { image: Img; report: Rep
     if (repeat.up) { cw = ref.w; ch = Math.round(cw / ratio) } else { ch = ref.h; cw = Math.round(ch * ratio) }
     notes.push(`The photo shows a full repeat ${repeat.up ? 'up and down' : 'across'} only, so the picture was extended only that way.`)
   } else if (cropped) plainCrop()
-  else if (kind !== 'stripes' && width > cw && width <= cw * (repeat ? 2 : 1.25)) { cw = width; ch = height }
+  else if (!wanted && kind !== 'stripes' && width > cw && width <= cw * (repeat ? 2 : 1.25)) { cw = width; ch = height }
   const centres = mainColours(ref)
   const band = Math.max(16, Math.round(Math.min(ref.h, ch) / 4)), own = kind === 'stripes' ? summary(stripeErrors(ref, ref, band)) : repeat ? summary(repeatErrors(ref, repeat)) : null
 
@@ -246,10 +258,10 @@ export function makeCatalogImage(req: CatalogRequest): { image: Img; report: Rep
   // A crop shows only part of the pattern, so its colours are compared with that same part.
   const share = () => (cw <= ref.w && ch <= ref.h ? groupColours(crop(flat.raw, 0, 0, cw, ch), centres) : groupColours(flat.raw, centres, flat.bad))
   let before = share()
-  weave(cropped ? 1 : req.versions ?? 4)
+  weave(cropped ? 1 : req.versions ?? (wanted ? 2 : 4))
   if (best!.q.gaps) { cropped = true; plainCrop(); before = share(); best = null; weave(1) }
   const enlarged = width / cw
-  const { q, part } = best!, motifs = kind === 'plain' && (oneWay || faintShapes(look)), hints = notes.length + (kind === 'plain' && !motifs ? 1 : 0)
+  const { q, part } = best!, motifs = kind === 'plain' && (partly || faintShapes(look)), hints = notes.length + (kind === 'plain' && !motifs ? 1 : 0)
 
   say('Finishing', 0.95)
   const worstColour = Math.max(part.colour.overall, ...part.colour.groups.map(g => g.difference))
@@ -269,13 +281,15 @@ export function makeCatalogImage(req: CatalogRequest): { image: Img; report: Rep
   }
   const failed = notes.length > hints
   if (camera && !camera.repeats) notes.push('The stripe sequence does not come round again in this photo, so the picture may not show all of it.')
+  const bigger = (Math.max(req.span ?? 0, card ?? 0) * f * (across ? ratio : 1)) / cw
+  if (bigger > 1.05) notes.push(`This swatch could not be extended enough to match its card: the weave looks ${bigger.toFixed(1)} times bigger than on the widest swatch.`)
   if (enlarged > 1.1) notes.push(`The photo is too small for this size: it was enlarged ${enlarged.toFixed(1)} times.`)
   let image = resize(q.img, width, height)
   if (across) image = transpose(image)
   return {
     image,
     report: {
-      kind, stripesRun: kind === 'stripes' ? (across ? 'across' : 'up') : null, ...part, reuse: q.reuse, patches: q.patches, enlarged, notes,
+      kind, stripesRun: kind === 'stripes' ? (across ? 'across' : 'up') : null, ...part, reuse: q.reuse, patches: q.patches, enlarged: enlarged * f, notes,
       repeat: repeat && { across: repeat.across, up: repeat.up },
       status: failed ? 'NEEDS REVIEW' : enlarged > 1.1 ? 'LOW RESOLUTION' : 'PASS',
     },
