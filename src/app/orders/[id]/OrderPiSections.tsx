@@ -43,6 +43,7 @@ import {
   type OrderProductView,
   type ProductViewRow,
 } from '@/components/orders/ProductViews'
+import { ProductFilesLink } from '@/components/orders/QuotationFiles'
 import { OrderDispatchLedger, OrderDispatchRecords } from './OrderDispatch'
 import { LineFlagBand } from './OrderLineReview'
 import bandStyles from './lineFlags.module.css'
@@ -603,8 +604,10 @@ function OrderProductTableHead() {
 }
 
 export function OrderPiProducts({
-  products, isMobile, representativeThumbnail, customizationThumbnails, unresolvedImages, views, lineFlags, pictureNotes,
+  products, isMobile, representativeThumbnail, customizationThumbnails, unresolvedImages, views, lineFlags, pictureNotes, quotationFiles,
 }: {
+  /** How many of the quotation's files each product has, by item id. */
+  quotationFiles?: ReadonlyMap<string, number>
   /** Notes on the customization pictures, for the Gallery view. */
   pictureNotes?: PiPictureNotes
   products: readonly PersistedProduct[]
@@ -773,6 +776,7 @@ export function OrderPiProducts({
                   <MultilineText className="order-product-name" style={{ margin: 0 }}>
                     {orDash(p.productName)}
                   </MultilineText>
+                  <ProductFilesLink count={quotationFiles?.get(p.id)} product={p.productName} />
                   <div style={{ fontSize: '12px', color: colors.secondary }}>
                     {p.quantity ?? '—'} × {formatInr(p.costPerPiece)}
                   </div>
@@ -842,6 +846,7 @@ export function OrderPiProducts({
                     <MultilineText className="order-product-name" style={{ margin: 0, overflowWrap: 'anywhere' }}>
                       {orDash(p.productName)}
                     </MultilineText>
+                    <ProductFilesLink count={quotationFiles?.get(p.id)} product={p.productName} />
                   </td>
                   <td style={{ whiteSpace: 'nowrap', color: colors.primary, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                     {p.quantity ?? '—'}

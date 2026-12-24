@@ -94,6 +94,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { EDIT_PI_LABEL } from '@/components/orders/PiEditor'
 import { useProductCosts } from '@/components/orders/useProductCosts'
+import { ProductFilesLink, QuotationFilesCard, filesByProduct, useQuotationFiles } from '@/components/orders/QuotationFiles'
 import {
   ProductViewBody,
   ProductViewTabs,
@@ -565,6 +566,7 @@ function PiDraftDetailPageInner() {
    */
   const costsVersion = rowVersion !== null && rowVersion !== firstRowVersion ? rowVersion : ''
   const productCosts = useProductCosts(submissionId, `${costsVersion}:${costSheetSaves}`)
+  const quotationFiles = useQuotationFiles(submissionId)
   const [correctionOpen, setCorrectionOpen] = useState(false)
   const [correctionSaving, setCorrectionSaving] = useState(false)
   const [correctionFailure, setCorrectionFailure] = useState<string | null>(null)
@@ -2701,6 +2703,7 @@ function PiDraftDetailPageInner() {
   /** The breakdown's own "Product value, before discount", for the table's totals row. */
   const productValueBeforeDiscount = breakdown.rows.find(row => row.key === 'gross')?.value ?? null
   const switchProductView = (view: ProductView) => { setProductView(view); setProductViewMoved(true) }
+  const productFiles = filesByProduct(quotationFiles === 'failed' ? null : quotationFiles, products)
   /** What stays put while F&P Cost or Approvals is open. */
   const productViewRows: ProductViewRow[] = products.map(p => ({
     id: p.id,
@@ -2950,6 +2953,8 @@ function PiDraftDetailPageInner() {
           <PiBlockingPanel entries={draft.blocking} />
         )}
 
+        <QuotationFilesCard files={quotationFiles} />
+
         {/* ── 4. Products, and what they add up to ──
             Three tabs (owner, 2026-10-30): Product details, F&P Cost and
             Approvals. No cost shows until one of the last two is opened, and
@@ -3052,6 +3057,7 @@ function PiDraftDetailPageInner() {
                         <MultilineText style={{ fontSize: '13px', fontWeight: 600, color: colors.primary, margin: 0 }}>
                           {orDash(p.productName)}
                         </MultilineText>
+                        <ProductFilesLink count={productFiles.get(p.id)} product={p.productName} />
                         <div style={{ fontSize: '12px', color: colors.secondary }}>
                           {p.quantity ?? '—'} × {formatInr(p.costPerPiece)}
                         </div>
@@ -3121,6 +3127,7 @@ function PiDraftDetailPageInner() {
                         <MultilineText style={{ fontSize: '13px', fontWeight: 600, color: colors.primary, margin: 0 }}>
                           {orDash(p.productName)}
                         </MultilineText>
+                        <ProductFilesLink count={productFiles.get(p.id)} product={p.productName} />
                         {/* INSIDE THE PRODUCT CELL, not in a column of its own:
                             an edit control is not a fact about the product. */}
                         {canEditProducts && (
