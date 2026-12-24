@@ -133,7 +133,7 @@
 - `src/lib/dayClose` — 7 source, 7 test
 - `src/lib/errors` — 1 source, 1 test
 - `src/lib/exhibitionLeads` — 19 source, 9 test
-- `src/lib/fabricCatalog` — 14 source, 4 test
+- `src/lib/fabricCatalog` — 15 source, 5 test
 - `src/lib/finance` — 61 source, 79 test
 - `src/lib/followUps` — 2 source, 1 test
 - `src/lib/hiring` — 7 source, 1 test

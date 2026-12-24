@@ -27,18 +27,6 @@ export function cut(e: (x: number, y: number) => number, n: number, m: number): 
   return path
 }
 
-/**
- * Clear specks on plain cloth. Left where they are, but not copied into added cloth.
- * shortcut: a speck on a pattern, or a faint one, is not seen; the person marks it. Tried on 5 shades (24 Dec 2026): looser rules flagged ordinary yarns.
- */
-function specks(src: Img): Uint8Array {
-  const { w, h } = src, fine = blur(src, 2.5), wide = blur(src, 25), off = new Float32Array(w * h), out = new Uint8Array(w * h)
-  for (let i = 0; i < w * h; i++) for (let k = 0; k < 3; k++) off[i] += Math.abs(fine.d[i * 3 + k] - wide.d[i * 3 + k])
-  const usual = off.slice().sort()[Math.floor(w * h * 0.99)]
-  for (let i = 0; i < w * h; i++) if (off[i] > 1.6 * usual + 6) out[i] = 1
-  return out
-}
-
 /** Running sums of a mask, to ask at once whether a rectangle holds any of it. */
 function anyIn(m: Uint8Array, w: number, h: number) {
   const s = new Int32Array((w + 1) * (h + 1))
@@ -62,7 +50,7 @@ export function quilt(src: Img, bad: Uint8Array, W: number, H: number, plan: Qui
     out.d.set(src.d.subarray(y * w * 3, (y + 1) * w * 3), y * cw * 3); low.d.set(soft.d.subarray(y * w * 3, (y + 1) * w * 3), y * cw * 3)
     filled.fill(1, y * cw, y * cw + w); ox.fill(0, y * cw, y * cw + w); oy.fill(0, y * cw, y * cw + w)
   }
-  const stained = anyIn(bad, w, h), specked = plan.kind === 'plain' ? anyIn(specks(src), w, h) : null
+  const stained = anyIn(bad, w, h)
   const clean = (x: number, y: number, pw: number, ph: number) => x >= 0 && y >= 0 && x + pw <= w && y + ph <= h && !stained(x, y, pw, ph)
   let patches = 0, unhealed = 0, gaps = 0
 
@@ -108,8 +96,7 @@ export function quilt(src: Img, bad: Uint8Array, W: number, H: number, plan: Qui
         return lo + Math.floor(rnd() * (hi - lo + 1))
       }
       for (let i = 0; i < 260; i++) { const x = pick(above, w - pw, columns), y = pick(Y, h - ph, rows); if (clean(x, y, pw, ph)) tries.push({ x, y, e: error(x, y, 4) }) }
-      const tidy = tries.filter(p => !specked!(p.x, p.y, pw, ph))
-      ;(tidy.length >= 10 ? tidy : tries).sort((a, b2) => a.e - b2.e).slice(0, 10).forEach(s => refine(s.x, s.y, 4))
+      tries.sort((a, b2) => a.e - b2.e).slice(0, 10).forEach(s => refine(s.x, s.y, 4))
     }
     if (!options.length) return false
     // Prefer places not used much, and never the piece that already sits next door.

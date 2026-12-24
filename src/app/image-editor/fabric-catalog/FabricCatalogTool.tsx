@@ -2,7 +2,7 @@
 
 // A photo of a shade card in, one catalogue picture for every shade out, in three steps: name the shades, check each
 // picture beside the photo, save. All on this computer: no upload, no AI, no picture credits. Nothing is saved
-// without a person's tick, because the tool cannot see stains. The work itself is src/lib/fabricCatalog, in a worker.
+// without a person's tick, because the tool can miss stains. The work itself is src/lib/fabricCatalog, in a worker.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'

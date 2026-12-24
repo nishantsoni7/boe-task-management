@@ -9,6 +9,7 @@ import { BUSY, energy, type FabricKind, type Repeat, classify, faintShapes, isPr
 import { type Quad, type Spot, bandProfiles, cameraTilt, firstLook, flatSize, ownSpan, straighten } from './straighten'
 import { unfold } from './unfold'
 import { type Quilt, type QuiltPlan, quilt } from './quilt'
+import { findSpecks } from './specks'
 
 export type { Img, Quad, Spot, FabricKind }
 export type Status = 'PASS' | 'NEEDS REVIEW' | 'LOW RESOLUTION'
@@ -225,6 +226,11 @@ export function makeCatalogImage(req: CatalogRequest): { image: Img; report: Rep
   const camera = kind === 'stripes' ? cameraTilt(lin, quad) : null
   const flat = straighten(lin, quad, spots, kind, repeat, camera?.tilt), ref = flat.img
 
+  // Specks the person did not mark are cleaned like those they did, or they would be copied over and over. Only on plain
+  // cloth and full repeats, where the clean copy shows the same place of the design: on a print or stripes, a rare colour is part of it.
+  const copies = kind === 'plain' || (repeat?.basis.length === 2 && repeat.basis.every(s => Math.max(Math.abs(s.x), Math.abs(s.y)) < 0.85 * Math.min(ref.w, ref.h))), specks = copies ? findSpecks(ref) : []
+  for (const s of specks) for (let y = Math.max(0, Math.floor(s.y - s.r)); y <= Math.min(ref.h - 1, s.y + s.r); y++) for (let x = Math.max(0, Math.floor(s.x - s.r)); x <= Math.min(ref.w - 1, s.x + s.r); x++) if (Math.hypot(x - s.x, y - s.y) <= s.r) flat.bad[y * ref.w + x] = 1
+
   // The canvas: extend the shorter side, or both to match the card.
   const ratio = width / height
   // Stripes keep every column, so a narrow striped swatch cannot be widened to match its card.
@@ -280,6 +286,7 @@ export function makeCatalogImage(req: CatalogRequest): { image: Img; report: Rep
     if (sides.length) notes.push(`Paper, a cut edge or a shadow may show along the ${sides.join(' and ')}. Move those corners inwards and make it again.`)
   }
   const failed = notes.length > hints
+  if (specks.length) notes.push(`${specks.length === 1 ? 'One small mark was' : `${specks.length} small marks were`} cleaned with fabric from the same swatch. Compare with the photo.`)
   if (camera && !camera.repeats) notes.push('The stripe sequence does not come round again in this photo, so the picture may not show all of it.')
   const bigger = (Math.max(req.span ?? 0, card ?? 0) * f * (across ? ratio : 1)) / cw
   if (bigger > 1.05) notes.push(`This swatch could not be extended enough to match its card: the weave looks ${bigger.toFixed(1)} times bigger than on the widest swatch.`)
