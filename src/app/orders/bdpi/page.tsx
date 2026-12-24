@@ -5,7 +5,7 @@
 // is kept as BDPI-0001, BDPI-0002, … with its lines, pictures and details.
 //
 // Who may see / upload is the database's answer (bdpi_list, create_bdpi:
-// view_payment_plan / edit_payment_plan). The capabilities read here only
+// use_bdpi / edit_bdpi). The capabilities read here only
 // decide what is drawn.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -84,7 +84,7 @@ export default function BdpiListPage() {
       if (meRow) setProfile(meRow)
       const c = deriveOrdersCapabilities(meRow?.role, perms)
       setCaps(c)
-      if (c.canViewPaymentPlan) await load()
+      if (c.canViewBdpi) await load()
     })()
     return () => { live = false }
   }, [supabase, qc, router, load])
@@ -145,24 +145,24 @@ export default function BdpiListPage() {
   return (
     <OrdersLayout profile={profile} title="Sample BDPI" onSignOut={handleSignOut} showRefresh={false}
       phoneSubtitle={rows ? `${rows.length} old order${rows.length === 1 ? '' : 's'}` : undefined}
-      actions={caps?.canEditPaymentPlan ? (
+      actions={caps?.canEditBdpi ? (
         <button type="button" className="boe-phone-only boe-header-icon boe-header-icon--add" aria-label="New BDPI" title="New BDPI"
           aria-haspopup="dialog" aria-expanded={uploadOpen} onClick={() => setUploadOpen(true)}>
           <Plus size={20} strokeWidth={2} aria-hidden="true" />
         </button>
       ) : undefined}>
       <div className="opp-page">
-        {caps && !caps.canViewPaymentPlan && (
-          <p className="opp-warn" role="alert">You do not have access to old orders. An Admin can grant &quot;View Payment plan&quot; in Control Center.</p>
+        {caps && !caps.canViewBdpi && (
+          <p className="opp-warn" role="alert">You do not have access to old orders. An Admin can switch on Sample BDPI in Control Center.</p>
         )}
-        {caps?.canViewPaymentPlan && (
+        {caps?.canViewBdpi && (
           <>
             <p className="opp-sub bdpi-intro">
               Orders that were never uploaded into the app. Upload the old PI (the usual PI format) to get the same
               Payment plan: dispatch lots, what is paid in account and in cash, and what is still due.
             </p>
 
-            {caps.canEditPaymentPlan && (
+            {caps.canEditBdpi && (
               <>
               {uploadOpen && <div className="boe-phone-only boe-psheet-backdrop" aria-hidden="true" onClick={() => setUploadOpen(false)} />}
               <section className={`opp bdpi-upload${uploadOpen ? ' is-open' : ''}`} aria-label="New BDPI">

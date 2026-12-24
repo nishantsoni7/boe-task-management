@@ -413,6 +413,10 @@ registerModule({
     // Sales performance (/orders/sales-performance), 20271033000000, deny-by-default:
     // every salesperson's sales against target, for the head of sales.
     { actionKey: 'view_sales_performance', displayName: 'View sales performance' },
+    // The sections that had no action of their own (20271064000000): Orders and PIs, and Sample BDPI with its editing.
+    { actionKey: 'use_orders', displayName: 'Use Orders and PIs' },
+    { actionKey: 'use_bdpi', displayName: 'View Sample BDPI' },
+    { actionKey: 'edit_bdpi', displayName: 'Edit Sample BDPI' },
     // RE-REGISTERED 2026-10-29 under its honest meaning, on the owner's
     // decision. The retirement comment above was right that no Order Request
     // reads this key any more — but the database still does:

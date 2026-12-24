@@ -1,7 +1,7 @@
 // SERVER ONLY. The one way a BDPI is created (20270503000000): by "New BDPI" (/api/orders/bdpi/import) and from a
 // Draft Order's Excel (/api/orders/clickup-drafts/{id}/payment-plan).
 //
-// create_bdpi() is called AS THE PERSON: the database checks the Orders entry gate and edit_payment_plan, and every
+// create_bdpi() is called AS THE PERSON: the database checks the Orders entry gate and edit_bdpi, and every
 // figure. Only after that are the workbook and the pictures stored under order-files/bdpi/<id>/, and bdpi_attach_files()
 // (as the person) records their paths. A failed file step leaves the BDPI usable without pictures; the notes say so.
 

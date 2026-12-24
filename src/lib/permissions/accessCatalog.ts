@@ -34,6 +34,8 @@ export type SectionWords = {
   meaning: string
   /** The actions ticked under it. */
   ticks: string[]
+  /** A department whose people see everything here without the `view_all` tick (a rule in the database, not a grant). */
+  everyoneIn?: { team: string; says: string }
 }
 
 export type RelatedSetting = {
@@ -72,7 +74,21 @@ const CC = '/admin/control-center'
 export const MODULE_WORDS: Record<string, ModuleWords> = {
   orders: {
     blurb: 'PI Drafts, Confirmed Orders, production and dispatch.',
-    open: 'See the PI Drafts and Orders they are named on, plus their Order Visibility scope',
+    sections: [
+      {
+        key: 'use_orders', label: 'Orders and PIs', meaning: 'Dashboard, Confirmed Orders and PI Drafts they are named on, plus their Order Visibility scope',
+        ticks: [
+          'create', 'view_all', 'approve_order', 'approve_advance_exception', 'manage', 'align_production', 'view_payment_plan',
+          'edit_payment_plan', 'record_dispatch', 'view_pi_commission', 'can_be_order_assignee',
+        ],
+        everyoneIn: { team: 'operations', says: 'Sees every order, because they are in Operations' },
+      },
+      { key: 'view_dispatch_plan', label: 'Dispatch plan', meaning: 'See the shared monthly plan, upload the pending sheet and print the factory sheet. Told when the plan is shared or changed', ticks: ['plan_dispatch'] },
+      { key: 'view_sales_performance', label: 'Sales performance', meaning: 'See every salesperson’s sales by month against their target, their share, advance due and PIs, with talking points', ticks: [] },
+      { key: 'use_bdpi', label: 'Sample BDPI', meaning: 'See the old orders that were never in the app, with what each client paid and owes', ticks: ['edit_bdpi'] },
+      { key: 'train_customize_image', label: 'Customize image training', meaning: 'Review AI attempts, write house rules and approve examples for Edit PI', ticks: [] },
+    ],
+    open: 'Open Order Management',
     ticks: {
       create: { label: 'Make and submit PI Drafts', meaning: 'Import or create a PI Draft, submit it and revise it.' },
       view_all: { label: 'See all company orders', meaning: 'Every Order and PI in the company, with their activity and amendments, not only the ones they are named on.' },
@@ -83,11 +99,9 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
       view_payment_plan: { label: 'See the Payment plan', meaning: 'How much more the client must pay before each dispatch, on a Confirmed Order.' },
       edit_payment_plan: { label: 'Change the Payment plan', meaning: 'Set and change the dispatch lots and their amounts. Changing a lot already marked dispatched stays Admin only.' },
       record_dispatch: { label: 'Record dispatches', meaning: 'Record what left on an Order they can open, and add its invoice, e-way bill and other papers. Changing goods or the date afterwards stays Admin only.' },
-      plan_dispatch: { label: 'Plan dispatch', meaning: 'Make the monthly Dispatch plan: which orders the factory packs, in what order, and share it.' },
-      view_sales_performance: { label: 'See sales performance', meaning: 'See every salesperson\'s sales by month against their target, their share, advance due and PIs, with talking points.' },
-      view_dispatch_plan: { label: 'See the Dispatch plan', meaning: 'See the shared Dispatch plan, upload the pending sheet and print the factory sheet. Told when the plan is shared or changed.' },
+      plan_dispatch: { label: 'Make and change the plan', meaning: 'Decide which orders the factory packs each month, in what order, and share it.' },
+      edit_bdpi: { label: 'Add and change them', meaning: 'Upload an old PI and keep its dispatch lots and payments up to date.' },
       manage: { label: 'Amend or cancel any Confirmed Order', meaning: 'Change or cancel orders they do not own.' },
-      train_customize_image: { label: 'Train Customize image', meaning: 'Review AI attempts, write house rules and approve examples for Edit PI.' },
       can_be_order_assignee: { label: 'Counts as a sales candidate', meaning: 'Treated like the Sales department for Order Visibility and the salesperson dashboards, while outside Sales. Sales members count without it.' },
     },
     related: [

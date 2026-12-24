@@ -104,6 +104,9 @@ export type OrdersCapabilities = {
    */
   canViewPaymentPlan: boolean
   canEditPaymentPlan: boolean
+  /** Sample BDPI, the old orders kept as records: its own section since 20271064000000 (`use_bdpi`, `edit_bdpi`). */
+  canViewBdpi: boolean
+  canEditBdpi: boolean
   canExportOrders: boolean
   canDeleteOrder: boolean
   /** Administrative control of the module. */
@@ -120,6 +123,8 @@ export const NO_ORDERS_CAPABILITIES: OrdersCapabilities = {
   canAlignProduction: false,
   canViewPaymentPlan: false,
   canEditPaymentPlan: false,
+  canViewBdpi: false,
+  canEditBdpi: false,
   canExportOrders: false,
   canDeleteOrder: false,
   canManageOrders: false,
@@ -164,6 +169,8 @@ export function deriveOrdersCapabilities(
       // The admin branch of actor_has_module_permission, as for alignment.
       canViewPaymentPlan: true,
       canEditPaymentPlan: true,
+      canViewBdpi: true,
+      canEditBdpi: true,
       canExportOrders: true,
       canDeleteOrder: true,
       canManageOrders: true,
@@ -186,6 +193,8 @@ export function deriveOrdersCapabilities(
     canAlignProduction: withEntry('align_production'),
     canViewPaymentPlan: withEntry('view_payment_plan'),
     canEditPaymentPlan: withEntry('edit_payment_plan'),
+    canViewBdpi: withEntry('use_bdpi'),
+    canEditBdpi: withEntry('edit_bdpi'),
     canExportOrders: withEntry('export'),
     canDeleteOrder: withEntry('delete'),
     canManageOrders: withEntry('manage'),
