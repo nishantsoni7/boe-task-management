@@ -44,6 +44,14 @@ function shapes(g: Img): number {
   return Math.sqrt(energy(blur(small, Math.max(2, Math.min(small.w, small.h) * 0.014))))
 }
 
+/** Large shapes in light and shade on a cloth of one colour, such as a damask. Limits set on 23 photos (24 Dec 2026): plain cloths reach a share of 0.13, the damask 0.24. */
+export function faintShapes(look: Img): boolean {
+  const f = Math.min(1, 1300 / Math.max(look.w, look.h)), a = f < 1 ? resize(look, Math.round(look.w * f), Math.round(look.h * f)) : look, g = makeImg(a.w, a.h, 1)
+  for (let i = 0; i < g.d.length; i++) g.d[i] = 0.3 * a.d[i * 3] + 0.59 * a.d[i * 3 + 1] + 0.11 * a.d[i * 3 + 2]
+  const wide = blur(g, 60), large = Math.sqrt(energy(minus(blur(g, 10), wide)))
+  return large > 3 && large > 0.2 * Math.sqrt(energy(minus(g, wide)))
+}
+
 function fft(re: Float64Array, im: Float64Array, at: number, step: number, n: number) {
   for (let i = 1, j = 0; i < n; i++) {
     let bit = n >> 1

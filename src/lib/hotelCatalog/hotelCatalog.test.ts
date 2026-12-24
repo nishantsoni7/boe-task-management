@@ -778,7 +778,7 @@ test('a common thread, not the motif on every piece; upholstery motifs are cut i
   assert.ok(!bedPrompt(1, 'wide', D, THEME_TEXT).includes(MOTIF_IN_WOOD), 'a plain theme of before keeps its words')
   const src = read('src/app/image-editor/catalog/[id]/page.tsx')
   assert.match(src, /const ownLine = room \|\| isBed \? null : briefLine\(collection\?\.designTheme \?\? null, piece\.key\)/)
-  assert.match(src, /<details className="boe-card" style=\{\{ padding: 14 \}\} open=\{isBed \|\| !ownLine\}>/, 'the whole brief folds away on a piece tab')
+  assert.match(src, /setTab\('brief'\)/, 'the whole brief has its own tab')
   assert.equal(src.split('toLowerCase').length, 2, 'labels go through lower(), so the TV unit keeps its capitals')
 })
 
@@ -1264,4 +1264,16 @@ test('twin beds of a canopy bed each get a whole canopy; a bed without one hears
     assert.match(prompt, /a plain wood board stays plain wood/)
     assert.match(prompt, /exactly ONE in the whole picture, against the wall in the gap between the two beds/) // the king's outer tables were copied
   }
+})
+
+test('the brief is read on screen line by line, with nothing left out', async () => {
+  const { briefParts } = await import('./library')
+  assert.deepEqual(briefParts('LOOK: Round posts. Edges: square.\nStudy chair [NEW]: A slim chair\nwith a raked back.\nTV unit [V4]: Low.\nIN SHORT: Warm teak.'), [
+    { label: 'LOOK', code: null, text: 'Round posts. Edges: square.' },
+    { label: 'Study chair', code: 'NEW', text: 'A slim chair with a raked back.' },
+    { label: 'TV unit', code: 'V4', text: 'Low.' },
+    { label: 'IN SHORT', code: null, text: 'Warm teak.' },
+  ])
+  assert.deepEqual(briefParts('Walnut with soft edges'), [{ label: '', code: null, text: 'Walnut with soft edges' }], 'a plain theme of before')
+  assert.deepEqual(briefParts(null), [])
 })

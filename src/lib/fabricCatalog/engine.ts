@@ -5,7 +5,7 @@
 // straighten, even the light, extend with real patches along the weave, measure.
 import { type Img, clamp, crop, makeImg, mapImg, resize, toLinear, transpose } from './pixels'
 import { deltaE2000, groupColours, mainColours } from './colour'
-import { BUSY, energy, type FabricKind, type Repeat, classify, localMatches, matchWindow, tone } from './structure'
+import { BUSY, energy, type FabricKind, type Repeat, classify, faintShapes, localMatches, matchWindow, tone } from './structure'
 import { type Quad, type Spot, bandProfiles, cameraTilt, firstLook, flatSize, straighten } from './straighten'
 import { unfold } from './unfold'
 import { type Quilt, type QuiltPlan, quilt } from './quilt'
@@ -246,12 +246,12 @@ export function makeCatalogImage(req: CatalogRequest): { image: Img; report: Rep
   weave(cropped ? 1 : req.versions ?? 4)
   if (best!.q.gaps) { cropped = true; plainCrop(); before = share(); best = null; weave(1) }
   const enlarged = width / cw
-  const { q, part } = best!, hints = notes.length + (kind === 'plain' ? 1 : 0)
+  const { q, part } = best!, motifs = kind === 'plain' && faintShapes(look), hints = notes.length + (kind === 'plain' && !motifs ? 1 : 0)
 
   say('Finishing', 0.95)
   const worstColour = Math.max(part.colour.overall, ...part.colour.groups.map(g => g.difference))
   if (cropped) notes.push(repeat ? 'The photo does not show every part of the repeat, so this is a plain crop of the photo. Photograph a bigger piece.' : 'Large shapes were found but no full repeat, or the fabric is not lying flat, so this is a plain crop of the photo. Photograph a bigger, flat piece.')
-  if (kind === 'plain') notes.push('No repeating pattern was found. If this fabric has one, check the picture closely.')
+  if (kind === 'plain') notes.push(motifs ? 'Faint large shapes were seen but no full repeat, so a motif may be broken. Compare closely, or photograph a bigger piece.' : 'No repeating pattern was found. If this fabric has one, check the picture closely.')
   if (worstColour > 2) notes.push('A colour moved more than allowed from the photo.')
   if (part.alignment && (part.alignment.p95 > clamp(2.5 * part.alignment.original, 2.5, 4) || part.alignment.lost > part.alignment.points * 0.02)) notes.push('The pattern does not line up closely enough.')
   // `squared` leaves a step off its axis only when it is too far off to be straightened away.

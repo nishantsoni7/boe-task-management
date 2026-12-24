@@ -1,10 +1,11 @@
 // The browser's half of the tool: open a photo, run the engine in a worker, write the JPG.
-import { type Quad, type Report, type Spot, fromBytes } from './engine'
-import { findFabric } from './findFabric'
+import type { Quad, Report, Spot } from './engine'
+import { FIND_SIZE } from './findSwatches'
 import { withSrgbProfile } from './files'
-import type { WorkerJob, WorkerReply } from './worker'
+import type { FindJob, WorkerJob, WorkerReply } from './worker'
 
-export type Photo = { url: string; bitmap: ImageBitmap; w: number; h: number; /** Where the fabric seems to be. */ guess: Quad }
+export type Photo = { bitmap: ImageBitmap; w: number; h: number }
+export type Box = { x: number; y: number; w: number; h: number }
 /** What the person marked on a photo, in photo pixels. */
 export type Marks = { quad: Quad; spots: Spot[]; folded: boolean; /** Folded cloth only: the repeat is square. */ square: boolean }
 export type Made = { blob: Blob; w: number; h: number; report: Report }
@@ -14,15 +15,22 @@ const READ_LIMIT = 6000
 
 export const flatMarks = (quad: Quad): Marks => ({ quad, spots: [], folded: false, square: true })
 
-function draw(photo: Pick<Photo, 'bitmap' | 'w' | 'h'>, limit: number) {
-  const f = Math.min(1, limit / Math.max(photo.w, photo.h)), w = Math.round(photo.w * f), h = Math.round(photo.h * f)
+/** The part of the photo round one swatch, with a margin as a share of its longer side. */
+export function boxOf(quad: Quad, photo: { w: number; h: number }, margin: number): Box {
+  const xs = quad.map(p => p.x), ys = quad.map(p => p.y), m = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * margin
+  const x = Math.max(0, Math.floor(Math.min(...xs) - m)), y = Math.max(0, Math.floor(Math.min(...ys) - m))
+  return { x, y, w: Math.max(1, Math.min(photo.w, Math.ceil(Math.max(...xs) + m)) - x), h: Math.max(1, Math.min(photo.h, Math.ceil(Math.max(...ys) + m)) - y) }
+}
+
+function draw(photo: Photo, limit: number, box: Box = { x: 0, y: 0, w: photo.w, h: photo.h }) {
+  const f = Math.min(1, limit / Math.max(box.w, box.h)), w = Math.max(1, Math.round(box.w * f)), h = Math.max(1, Math.round(box.h * f))
   const c = document.createElement('canvas')
   c.width = w; c.height = h
   // A plain canvas is sRGB, so an iPhone's wider colours are converted here.
   const ctx = c.getContext('2d', { willReadFrequently: true })!
   ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h)
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(photo.bitmap, 0, 0, w, h)
+  ctx.drawImage(photo.bitmap, box.x, box.y, box.w, box.h, 0, 0, w, h)
   return { canvas: c, data: ctx.getImageData(0, 0, w, h).data, w, h, f }
 }
 
@@ -33,21 +41,33 @@ const jpgOf = async (c: HTMLCanvasElement, quality: number): Promise<Blob> => {
 }
 
 export async function openPhoto(file: File): Promise<Photo> {
-  let bitmap: ImageBitmap
-  try { bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }) } catch { throw new Error(`${file.name} could not be opened. Use a JPG, PNG or WebP photo.`) }
-  const size = { bitmap, w: bitmap.width, h: bitmap.height }, small = draw(size, 240)
-  const guess = findFabric(fromBytes(small.data, small.w, small.h, 4)).map(p => ({ x: p.x / small.f, y: p.y / small.f })) as Quad
-  return { ...size, url: URL.createObjectURL(file), guess }
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    return { bitmap, w: bitmap.width, h: bitmap.height }
+  } catch { throw new Error(`${file.name} could not be opened. Use a JPG, PNG or WebP photo.`) }
 }
 
-export const closePhoto = (p: Photo) => { URL.revokeObjectURL(p.url); p.bitmap.close() }
+const startWorker = () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
 
-/** A small copy for a list, so fifty phone photos are not all held at full size. */
-export const thumbnail = (p: Photo) => jpgOf(draw(p, 360).canvas, 0.85)
+/** Every swatch in the photo, or in one part of it, in reading order. */
+export function findShades(photo: Photo, box?: Box): Promise<Quad[]> {
+  const small = draw(photo, FIND_SIZE, box), w = startWorker()
+  return new Promise<Quad[]>((resolve, reject) => {
+    w.onerror = () => reject(new Error('The photo could not be searched on this computer.'))
+    w.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
+      if ('found' in data) resolve(data.found.map(q => q.map(p => ({ x: p.x / small.f + (box?.x ?? 0), y: p.y / small.f + (box?.y ?? 0) })) as Quad))
+      else if ('error' in data) reject(new Error(data.error))
+    }
+    w.postMessage({ find: true, bytes: small.data, w: small.w, h: small.h } satisfies FindJob, [small.data.buffer])
+  }).finally(() => w.terminate())
+}
+
+/** A small copy for a list, of the photo or one part of it. */
+export const thumbnail = (p: Photo, box?: Box, size = 360) => jpgOf(draw(p, size, box).canvas, 0.85)
 
 /** Makes one catalogue picture beside the page. `stop` ends it at once and `made` fails. */
 export function makePicture(photo: Photo, marks: Marks, width: number, height: number, onStep: (s: { step: string; done: number }) => void): { made: Promise<Made>; stop: () => void } {
-  const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  const w = startWorker()
   let stop = () => {}
   const made = new Promise<Made>((resolve, reject) => {
     const fail = (message: string) => { w.terminate(); reject(new Error(message)) }
@@ -56,6 +76,7 @@ export function makePicture(photo: Photo, marks: Marks, width: number, height: n
     w.onmessage = async ({ data }: MessageEvent<WorkerReply>) => {
       if ('step' in data) { onStep(data); return }
       if ('error' in data) { fail(data.error); return }
+      if ('found' in data) return
       w.terminate()
       try {
         const c = document.createElement('canvas')
@@ -66,10 +87,12 @@ export function makePicture(photo: Photo, marks: Marks, width: number, height: n
       } catch (e) { reject(e) }
     }
     try {
-      const { data, w: pw, h: ph, f } = draw(photo, READ_LIMIT)
+      // Only the swatch itself is read at full size; folded cloth is followed beyond the marked repeat, so it needs the whole photo.
+      const box = marks.folded ? { x: 0, y: 0, w: photo.w, h: photo.h } : boxOf(marks.quad, photo, 0.02)
+      const { data, w: pw, h: ph, f } = draw(photo, READ_LIMIT, box)
       const job: WorkerJob = {
         bytes: data, w: pw, h: ph, width, height, folded: marks.folded ? { square: marks.square } : undefined,
-        quad: marks.quad.map(p => ({ x: p.x * f, y: p.y * f })) as Quad, spots: marks.spots.map(s => ({ x: s.x * f, y: s.y * f, r: s.r * f })),
+        quad: marks.quad.map(p => ({ x: (p.x - box.x) * f, y: (p.y - box.y) * f })) as Quad, spots: marks.spots.map(s => ({ x: (s.x - box.x) * f, y: (s.y - box.y) * f, r: s.r * f })),
       }
       w.postMessage(job, [data.buffer])
     } catch { fail('The photo is too big for this computer to read.') }

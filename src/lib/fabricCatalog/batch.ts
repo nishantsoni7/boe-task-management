@@ -15,6 +15,21 @@ export function codeProblems(codes: readonly string[]): string[] {
   return upper.map(c => (!c ? 'Type the shade code.' : !CODE_RE.test(c) ? 'Letters, numbers, space, dot, dash or slash only.' : seen.get(c)! > 1 ? `${c} is in this list twice.` : ''))
 }
 
+/** Carries the numbering on: 007 then nothing becomes 007, 008, 009. Codes already typed stay. Null when there is nothing to fill. */
+export function continueCodes(codes: readonly string[]): string[] | null {
+  const taken = new Set(codes.map(c => c.trim().toUpperCase()).filter(Boolean)), out = [...codes]
+  let filled = false
+  for (let i = 1; i < out.length; i++) {
+    const last = /^(.*?)(\d+)$/.exec(out[i - 1].trim())
+    if (out[i].trim() || !last) continue
+    let n = Number(last[2])
+    do n++; while (taken.has(`${last[1]}${String(n).padStart(last[2].length, '0')}`.toUpperCase()))
+    out[i] = `${last[1]}${String(n).padStart(last[2].length, '0')}`
+    taken.add(out[i].toUpperCase()); filled = true
+  }
+  return filled ? out : null
+}
+
 /** File names for the ZIP. Two codes that end up with the same name ("7/B" and "7-B") must not overwrite each other. */
 export function zipNames(fabric: string, codes: readonly string[]): string[] {
   const used = new Set<string>()
