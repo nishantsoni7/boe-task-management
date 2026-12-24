@@ -1,5 +1,5 @@
 import ModuleGuard from '@/components/layout/ModuleGuard'
-import { ImageEditorSectionGuard } from '@/components/layout/ImageEditorSectionGuard'
+import { ModuleSectionGuard } from '@/components/layout/ModuleSectionGuard'
 import { IMAGE_EDITOR_MODULE_KEY } from '@/lib/permissions/imageEditor'
 
 // The parent gate, as a route guard.
@@ -11,7 +11,7 @@ import { IMAGE_EDITOR_MODULE_KEY } from '@/lib/permissions/imageEditor'
 export default function ImageEditorLayout({ children }: { children: React.ReactNode }) {
   return (
     <ModuleGuard moduleKey={IMAGE_EDITOR_MODULE_KEY}>
-      <ImageEditorSectionGuard>{children}</ImageEditorSectionGuard>
+      <ModuleSectionGuard moduleKey={IMAGE_EDITOR_MODULE_KEY}>{children}</ModuleSectionGuard>
     </ModuleGuard>
   )
 }

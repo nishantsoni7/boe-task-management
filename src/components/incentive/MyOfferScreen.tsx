@@ -16,17 +16,18 @@ import { fetchMyOffer, ownerKeys } from './ownerClient'
 import { NotAvailable } from './NotAvailable'
 import { OfferAccept } from './OfferAccept'
 import { OfferHistory, OfferStamp, OfferVersionView } from './OfferHistory'
+import { BlocksBody } from './BlocksBody'
 import { StructureBody } from './StructureBody'
 import s from './incentive.module.css'
 
 // A short guide above the person's own page, in the app, so nothing needs downloading. No figures: only where to look.
-function HowTo() {
+function HowTo({ blocks }: { blocks: boolean }) {
   return (
     <details className={`${s.panel} ${s.howTo}`} open>
       <summary>How to read this page</summary>
       <ul>
         <li>Read from the top, or use the row of tabs to jump to any part.</li>
-        <li>Start with <b>What you can earn</b>: four example months, slow to exceptional, showing your salary + incentive + team reward = what you take home, with today beside it.</li>
+        {!blocks && <li>Start with <b>What you can earn</b>: four example months, slow to exceptional, showing your salary + incentive + team reward = what you take home, with today beside it.</li>}
         <li>Note anything that looks different from what you expected, any question about a figure, a rule or your role, and what would help you most to reach your goal. We will go through it together.</li>
       </ul>
       <div className={`${s.hideOnPrint} ${s.howToRow}`}>
@@ -66,8 +67,8 @@ export function MyOfferScreen() {
           <a className={`${s.btn} ${s.btnPrimary}`} href={model.invite ? '#offer-invite' : '#accept-offer'}>Go to accept</a>
         </div>
       )}
-      {shown && <HowTo />}
-      {shown && <StructureBody model={model} />}
+      {shown && <HowTo blocks={'layout' in model} />}
+      {shown && ('layout' in model ? <BlocksBody page={model} /> : <StructureBody model={model} />)}
       {shown && offer?.can_accept && <OfferAccept versionId={offer.version_id!} version={offer.version!} />}
       {shown && <OfferHistory history={history} onOpen={id => { setOpen(id); window.scrollTo(0, 0) }} />}
       </div>

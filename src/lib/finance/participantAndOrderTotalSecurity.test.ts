@@ -1625,6 +1625,10 @@ describe('the applied migrations are frozen', () => {
       '20271060000000_incentive_final_offer.sql',
       // Image Editor: one switch per section. Four permission actions and a copy of what people hold today. New rows only; no table, function or existing row changes.
       '20271061000000_image_editor_sections.sql',
+      // Inventory and Quotations: one switch per section. Five permission actions, a copy of what people hold today, module_section_open(), and the two modules' doors and row rules narrowed to it. No Finance or Orders object.
+      '20271062000000_inventory_quotations_sections.sql',
+      // a page of blocks no longer carries the senior rule set: two functions replaced, no table or data
+      '20271063000000_incentive_offer_blocks_no_rules.sql',
     ])
   })
 
@@ -2414,6 +2418,10 @@ describe('the applied migrations are frozen', () => {
       '20271060000000_incentive_final_offer.sql',
       // Image Editor: one switch per section. Four permission actions and a copy of what people hold today. New rows only; no table, function or existing row changes.
       '20271061000000_image_editor_sections.sql',
+      // Inventory and Quotations: one switch per section. Five permission actions, a copy of what people hold today, module_section_open(), and the two modules' doors and row rules narrowed to it. No Finance or Orders object.
+      '20271062000000_inventory_quotations_sections.sql',
+      // a page of blocks no longer carries the senior rule set: two functions replaced, no table or data
+      '20271063000000_incentive_offer_blocks_no_rules.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

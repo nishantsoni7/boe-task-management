@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import ModuleGuardStartsEarly from '@/components/layout/ModuleGuardStartsEarly'
+import { ModuleSectionGuard } from '@/components/layout/ModuleSectionGuard'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { createClient } from '@/lib/supabase/client'
 import { QUOTATIONS_MODULE_KEY } from '@/lib/quotations/api'
@@ -29,5 +30,9 @@ export default function QuotationsRouteLayout({ children }: { children: React.Re
   }, [router])
 
   if (!ready) return <LoadingScreen />
-  return <ModuleGuardStartsEarly moduleKey={QUOTATIONS_MODULE_KEY} deniedRoute="/modules">{children}</ModuleGuardStartsEarly>
+  return (
+    <ModuleGuardStartsEarly moduleKey={QUOTATIONS_MODULE_KEY} deniedRoute="/modules">
+      <ModuleSectionGuard moduleKey={QUOTATIONS_MODULE_KEY}>{children}</ModuleSectionGuard>
+    </ModuleGuardStartsEarly>
+  )
 }

@@ -78,7 +78,7 @@ describe('the four states', () => {
     assert.equal(imageEditorSectionAt('/image-editor/catalog/abc'), 'use_hotel_catalog')
     assert.equal(imageEditorSectionAt('/image-editor/fabric-catalog'), 'use_fabric_images')
     assert.equal(imageEditorSectionAt('/image-editor/credits'), null)
-    assert.ok(readFileSync(join(process.cwd(), 'src/app/image-editor/layout.tsx'), 'utf8').includes('<ImageEditorSectionGuard'))
+    assert.ok(readFileSync(join(process.cwd(), 'src/app/image-editor/layout.tsx'), 'utf8').includes('<ModuleSectionGuard'))
   })
 
   test('Use stored WITHOUT View grants nothing at all', () => {

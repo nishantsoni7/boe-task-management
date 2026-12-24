@@ -37,13 +37,13 @@ function usePrintOpensAll(root: React.RefObject<HTMLElement | null>) {
 }
 
 /** The section in view, for the menu. */
-function useInView(ids: SectionId[]): SectionId {
-  const [on, setOn] = useState<SectionId>('top')
+export function useInView<T extends string>(ids: (T | 'top')[]): T | 'top' {
+  const [on, setOn] = useState<T | 'top'>('top')
   const key = ids.join(',')
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver(entries => {
-      for (const e of entries) if (e.isIntersecting) setOn(e.target.id.replace(/^sp-/, '') as SectionId)
+      for (const e of entries) if (e.isIntersecting) setOn(e.target.id.replace(/^sp-/, '') as T)
     }, { rootMargin: '-30% 0px -60% 0px' })
     key.split(',').forEach(id => { const el = document.getElementById(`sp-${id}`); if (el) io.observe(el) })
     return () => io.disconnect()

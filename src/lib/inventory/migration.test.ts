@@ -128,8 +128,8 @@ describe('Control Center registration', () => {
   it('matches src/lib/permissions/modules.ts', () => {
     const reg = getRegisteredModules().find(m => m.moduleKey === 'inventory')
     assert.ok(reg, 'inventory must be registered in modules.ts')
-    // manage_fabrics: the Fabric Library, registered by 20271019000000.
-    assert.deepEqual(reg.actions.map(a => a.actionKey).sort(), ['approve', 'create', 'delete', 'edit', 'manage_fabrics', 'view'])
+    // manage_fabrics: the Fabric Library, registered by 20271019000000. use_*: the three sections, 20271062000000.
+    assert.deepEqual(reg.actions.map(a => a.actionKey).sort(), ['approve', 'create', 'delete', 'edit', 'manage_fabrics', 'use_fabric_library', 'use_fabric_stock', 'use_stock', 'view'])
     assert.match(code, new RegExp(`'${(reg.description ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`))
   })
 })

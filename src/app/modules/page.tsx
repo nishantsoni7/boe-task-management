@@ -21,6 +21,7 @@ import { batchedCountGet } from '@/lib/notifications/batchedCounts'
 import { canAccessManagementModule } from '@/lib/permissions/moduleVisibility'
 import { deriveCustomerReviewCapabilities } from '@/lib/permissions/customerReviewOutreach'
 import { deriveFinanceCapabilities } from '@/lib/permissions/finance'
+import { mayOpenPage } from '@/lib/permissions/sections'
 import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
 import { buildQuickActions, QuickActionList } from '@/components/layout/QuickActions'
 import { useCanUseFollowUps } from '@/hooks/useCanUseFollowUps'
@@ -512,7 +513,7 @@ export default function BoeOsHomePage() {
   const mayOpenQuotations = readsMayStart && canOpenModule('quotations')
   const quotationWaiting = useQuery<number>({
     queryKey: QUOTATION_WAITING_KEY,
-    enabled: mayOpenQuotations && !viewMode,
+    enabled: mayOpenQuotations && !viewMode && mayOpenPage('quotations', '/quotations', subjectRole, subjectPermissions.get('quotations') ?? []),
     queryFn: async () => {
       const { data, error } = await supabase.rpc('quotation_requests_count')
       if (error) throw error

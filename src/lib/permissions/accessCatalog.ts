@@ -145,8 +145,13 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     },
   },
   inventory: {
-    blurb: 'Furniture stock for sale: stage, condition, availability and booking requests.',
-    open: 'See every product, request a booking and follow their own requests',
+    blurb: 'Furniture stock for sale, the Fabric Library and the fabric rolls in stock.',
+    sections: [
+      { key: 'use_stock', label: 'Stock', meaning: 'See every product, request a booking and follow their own requests', ticks: ['create', 'edit', 'approve', 'delete'] },
+      { key: 'use_fabric_library', label: 'Fabric Library', meaning: 'See the fabric catalogs shown to sales, with shades and rates', ticks: ['manage_fabrics'] },
+      { key: 'use_fabric_stock', label: 'Fabric Stock', meaning: 'See the fabric rolls in stock, copied from the ERP every night', ticks: [] },
+    ],
+    open: 'Open Inventory',
     ticks: {
       create: { label: 'Add products', meaning: 'Add a product to stock.' },
       edit: { label: 'Edit products', meaning: 'Change a product, its stage and its condition.' },
@@ -188,11 +193,16 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
   },
   quotations: {
     blurb: 'Quotations by room type, priced, printed and shared with the client.',
-    open: 'Read their own quotations',
+    sections: [
+      { key: 'use_quotations', label: 'Quotations', meaning: 'Read their own quotations and requests', ticks: ['create', 'edit', 'view_all', 'view_reports'] },
+      { key: 'use_fabric_stock', label: 'Fabric Stock', meaning: 'See the fabric rolls in stock, the same list as in Inventory', ticks: [] },
+    ],
+    open: 'Open Quotations',
     ticks: {
       create: { label: 'Start quotations', meaning: 'Start a new quotation.' },
       edit: { label: 'Change and share quotations', meaning: 'Change and share their own quotations.' },
       view_all: { label: 'See all quotations', meaning: 'A manager’s sight of every salesperson’s quotations. With “Change and share quotations”, also change them (the pricing desk).' },
+      view_reports: { label: 'See Reports', meaning: 'The Reports page: what was made, sent, won and lost, for the quotations they can see.' },
     },
   },
   seo: {
@@ -278,6 +288,7 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
       approve_incentives: { label: 'Approve incentive details', meaning: 'Verify and approve what a salesperson entered. Nobody approves their own sale.', tag: 'Money' },
       manage: { label: 'Manage people, targets and pods', meaning: 'Set the people, targets, pods and rule versions.', tag: 'Money' },
     },
+    related: [{ label: 'Who sees their own payslip', where: 'Staff experience › Own payslips', href: `${CC}/own-payslips` }],
   },
   showroom_qr: {
     blurb: 'QR-based showroom enquiries and quotations.',

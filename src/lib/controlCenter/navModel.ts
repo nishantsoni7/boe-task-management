@@ -199,6 +199,13 @@ export const NAV_HUBS: readonly NavHub[] = [
           'payment request', 'always on', 'customize'],
       },
       {
+        id: 'own-payslips', label: 'Own payslips', href: `${MAIN_PATH}/own-payslips`,
+        description: 'Choose who can see their own payslip. Nobody sees another person’s.',
+        short: 'Who sees their own payslip',
+        affects: 'The people you choose', related: ['by-module'],
+        keywords: ['payslip', 'payslips', 'salary slip', 'payroll', 'my payroll', 'own salary', 'who can see salary'],
+      },
+      {
         id: 'review-rankings', label: 'Review leaderboard', href: `${MAIN_PATH}/review-rankings`,
         description: 'Show or hide the review leaderboard for every employee.',
         short: 'Show or hide the ranking',
