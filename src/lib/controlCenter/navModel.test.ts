@@ -26,17 +26,21 @@ describe('navigation model', () => {
     }
   })
 
-  test('the sidebar is short: Access and Employees, then five areas, holding nineteen settings', () => {
+  test('the sidebar is short: Access and Employees, then five areas, holding twenty settings', () => {
     assert.equal(NAV_HUBS.length, 7)
     assert.deepEqual(NAV_HUBS.map(h => h.id), ['access', 'employees', 'departments', 'orders', 'sales', 'staff', 'data'])
     assert.deepEqual(NAV_HUBS.filter(h => h.main).map(h => h.id), ['access', 'employees'])
-    assert.equal(SETTINGS.length, 19)
+    assert.equal(SETTINGS.length, 20)
   })
 
   test('Quotation price approval is findable and opens its own page, in Sales', () => {
     assert.equal(searchSections('price approval')[0]?.id, 'quotation-price-approval')
     assert.equal(searchSections('disable price approval')[0]?.id, 'quotation-price-approval')
     assert.equal(activeHub({ pathname: `${MAIN_PATH}/quotation-price-approval`, tab: null })?.id, 'sales')
+  })
+
+  test('searching payslip finds the list of who sees their own', () => {
+    assert.equal(searchSections('payslip')[0]?.id, 'own-payslips')
   })
 
   test('only Data & Safety is a danger area, and the setting that cannot be undone says so', () => {

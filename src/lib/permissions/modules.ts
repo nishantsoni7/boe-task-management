@@ -535,6 +535,10 @@ registerModule({
     // manage_fabrics: the Fabric Library (20271019000000): add and change BOE Standard catalogs, shades, photos and
     // rates. Protected, granted per person (the owner names Nitish and the person who shoots the swatches).
     { actionKey: 'manage_fabrics', displayName: 'Manage Fabrics' },
+    // The three sections, given one by one (20271062000000). Each is dormant without view.
+    { actionKey: 'use_stock', displayName: 'Use Stock' },
+    { actionKey: 'use_fabric_library', displayName: 'Use Fabric Library' },
+    { actionKey: 'use_fabric_stock', displayName: 'Use Fabric Stock' },
   ],
 })
 
@@ -599,6 +603,10 @@ registerModule({
     { actionKey: 'edit', displayName: 'Edit' },
     // view_all: see every salesperson's quotations.
     { actionKey: 'view_all', displayName: 'View All' },
+    // The two sections, given one by one, and the Reports page (20271062000000). Each is dormant without view.
+    { actionKey: 'use_quotations', displayName: 'Use Quotations' },
+    { actionKey: 'use_fabric_stock', displayName: 'Use Fabric Stock' },
+    { actionKey: 'view_reports', displayName: 'View Reports' },
   ],
 })
 

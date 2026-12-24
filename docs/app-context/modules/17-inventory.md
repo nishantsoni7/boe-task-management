@@ -10,6 +10,8 @@ Verified against checkout `852e0493`. Newest module group member (PR #305 `03a2c
 
 ## 2. Status at commit 852e0493
 
+- **24 Dec 2026, three sections (`20271062000000`):** `use_stock` (every Stock page, requests and notifications; ticks create, edit, delete, approve), `use_fabric_library` (tick manage_fabrics), `use_fabric_stock`. `view` is only the door. `inventory_actor()` and the four `*_module_entry_gate` policies ask for `use_stock`; `fabric_can_manage()` needs `use_fabric_library`; catalogs can be read from any fabric section or from Quotations, because Fabric Stock shows library rates and the builder picks from it. `inventory_my_access()` answers all false, not an error, to somebody without Stock. Booking requests are announced only to approvers who hold Stock.
+
 - SHIPPED (all three migrations on main, applied to prod 2026-10-13 after dry-run and explicit go-ahead, from memory): `20270313000000_inventory_module.sql`, `20270314000000_inventory_notification_types.sql`, `20270314000100_inventory_booking_notifications.sql`.
 - Memory follow-ups: "no notification to the manager on a new request" is now DONE by #306; "removed pictures stay in storage" remains true (see traps).
 

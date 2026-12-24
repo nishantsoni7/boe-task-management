@@ -130,7 +130,8 @@ describe('registration: the code and the migration agree', () => {
   test('module key, actions, engine gate', () => {
     const m = getRegisteredModule('quotations')
     assert.ok(m)
-    assert.deepEqual(m.actions.map(a => a.actionKey).sort(), ['create', 'edit', 'view', 'view_all'])
+    // use_quotations, use_fabric_stock, view_reports: the sections and the Reports page, 20271062000000.
+    assert.deepEqual(m.actions.map(a => a.actionKey).sort(), ['create', 'edit', 'use_fabric_stock', 'use_quotations', 'view', 'view_all', 'view_reports'])
     assert.ok(isEngineGatedModule('quotations'))
     assert.ok(MIGRATION.includes("pa.action_key in ('view', 'create', 'edit', 'view_all')"))
     assert.ok(MIGRATION.includes("('quotations', 'Quotations', 'Build quotations by room type, price them and share a client link.', '/quotations', 'live', null, 115)"))
