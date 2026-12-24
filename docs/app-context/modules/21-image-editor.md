@@ -590,3 +590,14 @@ Cabana was the first old collection done from the page after section 26 (19 Dec 
 - **Know this.** An older all-wood bed locked with a terracotta runner now gives terracotta seats, even where its brief names another fabric (Cabana: dove white).
 - **Open.** Not proven on a paid picture: the picture key on the development PC was refused on 18 Dec. First proof on the live site: a fresh Amber bench (should be charcoal) and one new bed.
 - **Tests.** `hotelCatalog.test.ts`: the one-fabric test now covers the bed, every seat and the rooms.
+
+## 30. Hotel Catalog: deleting a collection (branch `feat/hotel-catalog-delete`, 2026-12-24, no database change)
+
+- **What it is.** A bin on every card of the collection list opens a confirmation (`DeleteCollectionModal.tsx`). "Delete for good" removes the photographs, every picture, the 4K pictures and the brief. There is no undo in the app.
+- **Who.** `approve` ("Lock catalog designs") and administrators, checked by `DELETE /api/image-editor/catalog/collections/[id]`; the bin is hidden from everyone else.
+- **Two editions.** A Resort collection with a Business hotel edition is refused (409) until that edition is deleted. The database refuses it too (`pair_of` is on delete restrict). Deleting the Business hotel edition leaves the Resort one untouched.
+- **Locked collections can be deleted**; the confirmation says the design is locked.
+- **Order (`deleteCollection.ts`).** Files first (`<id>/final`, then `<id>`, by listing the folders), then the picture rows, then the collection. A failure half way leaves the collection in the list, possibly with its pictures gone; pressing Delete again finishes it.
+- **Picture credits.** The ledger is untouched, nothing is refunded. The Picture credits page names it "Deleted collection"; presses from before 23 Dec 2026 that were matched to a picture lose what was made and new/edit.
+- **Know this.** A 4K picture still being made while its collection is deleted can leave one stray private file. Who deleted it is only in the server log.
+- **Tests.** `deleteCollection.test.ts` (against a stand-in, not a real bucket).

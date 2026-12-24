@@ -348,7 +348,7 @@ const THEME = read(`${API}/[id]/theme/route.ts`)
 test('each route asks for the grant its action needs, before anything else', () => {
   const grantsOf = (src: string) => [...src.matchAll(/authorizeCatalogCaller\(req, '([a-z]+)'\)/g)].map(m => m[1])
   assert.deepEqual(grantsOf(LIST), ['view', 'create'])
-  assert.deepEqual(grantsOf(ONE), ['view', 'approve'])
+  assert.deepEqual(grantsOf(ONE), ['view', 'approve', 'approve'])
   assert.deepEqual(grantsOf(REFERENCES), ['create', 'create'])
   assert.deepEqual(grantsOf(GENERATE), ['create'])
   assert.deepEqual(grantsOf(THEME), ['create', 'create'])
