@@ -86,7 +86,7 @@
 - **finance** (4): `/bank/parse [POST]`, `/handovers/remind [GET]`, `/notify [POST]`, `/payments/delete [POST]`
 - **hiring** (1): `/read-resume [POST]`
 - **image-credits** (4): `/allowance [POST]`, `/me [GET]`, `/report [GET]`, `/settings [POST]`
-- **image-editor** (12): `/catalog/collections [GET,POST]`, `/catalog/collections/[id] [GET,PATCH]`, `/catalog/collections/[id]/generate [POST]`, `/catalog/collections/[id]/pdf [POST]`, `/catalog/collections/[id]/references [DELETE,POST]`, `/catalog/collections/[id]/theme [POST,PUT]`, `/catalog/sizes [GET,PUT]`, `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
+- **image-editor** (12): `/catalog/collections [GET,POST]`, `/catalog/collections/[id] [DELETE,GET,PATCH]`, `/catalog/collections/[id]/generate [POST]`, `/catalog/collections/[id]/pdf [POST]`, `/catalog/collections/[id]/references [DELETE,POST]`, `/catalog/collections/[id]/theme [POST,PUT]`, `/catalog/sizes [GET,PUT]`, `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
 - **impersonation** (3): `/end [POST]`, `/members [GET]`, `/start [POST]`
 - **incentives** (23): `/approvals [GET]`, `/approvals/approve-clean [POST]`, `/help [GET]`, `/me [GET]`, `/month [GET]`, `/my-offer [GET]`, `/orders/[orderId]/decision [POST]`, `/orders/[orderId]/help [POST]`, `/orders/[orderId]/note [POST]`, `/orders/[orderId]/preview [POST]`, `/owner/docs [GET]`, `/owner/docs/[key] [GET]`, `/owner/docs/[key]/figures [POST]`, `/owner/docs/[key]/share [POST]`, `/owner/people [GET]`, `/pod [GET]`, `/pod/[userId] [GET]`, `/team [GET]`, `/team/pod [POST]`, `/team/pod/end [POST]`, `/team/profile [POST]`, `/team/target [POST]`, `/waiting [GET]`
 - **integrations** (7): `/meta/review [GET]`, `/meta/sync [GET]`, `/minop/partner/punches [GET]`, `/minop/webhook [POST]`, `/minop/webhook/[token] [POST]`, `/seo/decisions [GET]`, `/seo/ingest [POST]`
@@ -136,7 +136,7 @@
 - `src/lib/finance` — 61 source, 79 test
 - `src/lib/followUps` — 2 source, 1 test
 - `src/lib/hiring` — 7 source, 1 test
-- `src/lib/hotelCatalog` — 10 source, 3 test
+- `src/lib/hotelCatalog` — 11 source, 4 test
 - `src/lib/imageCredits` — 7 source, 2 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 27 source, 14 test

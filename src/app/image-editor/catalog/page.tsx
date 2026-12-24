@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Lock, Plus } from 'lucide-react'
+import { Lock, Plus, Trash2 } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { ImageEditorLayout } from '@/components/layout/ImageEditorLayout'
@@ -14,16 +14,18 @@ import {
   EDITION_HINTS, EDITION_LABELS, MAX_NAME, nameProblem, type CatalogCollectionCard, type Edition,
 } from '@/lib/hotelCatalog/catalog'
 import { piecesFor } from '@/lib/hotelCatalog/pieces'
+import { DeleteCollectionModal } from './DeleteCollectionModal'
 import { errorOf, useCatalogSession } from './useCatalogSession'
 
 export default function HotelCatalogPage() {
   const router = useRouter()
-  const { profile, canGenerate, call, signOut } = useCatalogSession()
+  const { profile, canGenerate, canApprove, call, signOut } = useCatalogSession()
   const [collections, setCollections] = useState<CatalogCollectionCard[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState<CatalogCollectionCard | null>(null)
   const [show, setShow] = useState<Edition | 'all'>('all')
   const shown = collections?.filter(c => show === 'all' || c.edition === show)
 
@@ -132,8 +134,8 @@ export default function HotelCatalogPage() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 16 }}>
           {shown?.map(c => (
+            <div key={c.id} style={{ position: 'relative' }}>
             <Link
-              key={c.id}
               href={`/image-editor/catalog/${c.id}`}
               className="boe-card boe-card-interactive"
               style={{ display: 'block', overflow: 'hidden', textDecoration: 'none', color: 'inherit' }}
@@ -160,8 +162,29 @@ export default function HotelCatalogPage() {
                 </div>
               </div>
             </Link>
+            {/* Beside the link, not inside it: a button in a link is not valid and would open the collection. */}
+            {canApprove && (
+              <button
+                type="button" className="boe-btn boe-btn-ghost" title="Delete collection"
+                aria-label={`Delete ${c.name}, ${EDITION_LABELS[c.edition]} edition`} onClick={() => setDeleting(c)}
+                style={{ position: 'absolute', top: 8, right: 8, width: 44, height: 44, padding: 0, justifyContent: 'center', background: colors.base }}
+              >
+                <Trash2 size={16} />
+              </button>
+            )}
+            </div>
           ))}
         </div>
+
+        {deleting && (
+          <DeleteCollectionModal
+            collection={deleting}
+            hasBusiness={!!collections?.some(c => c.pairOf === deleting.id)}
+            call={call}
+            onClose={() => setDeleting(null)}
+            onDeleted={() => { setCollections(list => list?.filter(c => c.id !== deleting.id) ?? null); setDeleting(null) }}
+          />
+        )}
       </div>
     </ImageEditorLayout>
   )

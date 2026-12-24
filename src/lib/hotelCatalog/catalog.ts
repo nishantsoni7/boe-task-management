@@ -79,6 +79,9 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 export const picturePath = (collectionId: string, pictureId: string) => `${collectionId}/${pictureId}.jpg`
 
+/** Why a Resort collection cannot be deleted yet: said by the dialog, and by the route when the list was old. */
+export const HAS_BUSINESS = 'This collection has a Business hotel edition. Delete the Business hotel edition first.'
+
 export function nameProblem(value: unknown): string | null {
   if (typeof value !== 'string' || !value.trim()) return 'Give the collection a name.'
   if (value.trim().length > MAX_NAME) return `Keep the name under ${MAX_NAME} characters.`

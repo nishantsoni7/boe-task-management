@@ -3,6 +3,8 @@
 //                                                   { lockedPictureId: null, piece? }  unlock that piece (the king
 //                                                                        bed when no piece is named)
 //                                                                        (needs "Lock catalog designs")
+// DELETE /api/image-editor/catalog/collections/[id]                      delete it for good, with every picture
+//                                                                        (needs "Lock catalog designs")
 //
 // Hotel Catalog. Locking a picture also makes its 4K picture (finals.ts): one paid request to the enlarger, no
 // picture credits, skipped when the 4K picture is already there. Locking the same picture again makes a 4K picture
@@ -10,6 +12,7 @@
 
 import { NextResponse } from 'next/server'
 import { BED_PIECE, UUID } from '@/lib/hotelCatalog/catalog'
+import { deleteCollection } from '@/lib/hotelCatalog/deleteCollection'
 import { makeFinal, signFinals } from '@/lib/hotelCatalog/finals'
 import { pieceOf } from '@/lib/hotelCatalog/pieces'
 import { roomOf } from '@/lib/hotelCatalog/rooms'
@@ -63,6 +66,22 @@ export async function GET(req: Request, ctx: Context) {
     pictures: rows.map(r => toPicture(r, urls.get(r.storage_path) ?? null, finals.get(r.id) ?? null, sizes)),
     sizes,
   })
+}
+
+export async function DELETE(req: Request, ctx: Context) {
+  const auth = await authorizeCatalogCaller(req, 'approve')
+  if (!auth.ok) return auth.response
+  const { svc } = auth
+  const { id } = await ctx.params
+  if (!UUID.test(id)) return fail(404, MISSING)
+  const collection = await readCollection(svc, id)
+  if (!collection) return fail(404, MISSING)
+
+  const problem = await deleteCollection(svc, id)
+  if (problem) return fail(problem.status, problem.error)
+  // The only record of who deleted it: the row is gone.
+  console.info('[hotel-catalog] collection deleted:', id, 'by', auth.userId)
+  return NextResponse.json({ ok: true })
 }
 
 export async function PATCH(req: Request, ctx: Context) {
