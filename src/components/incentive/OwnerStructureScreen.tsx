@@ -9,6 +9,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { SeniorInputError } from '@/lib/incentive/senior/calculate'
+import { isBlocksPage, parseBlocksPage } from '@/lib/incentive/senior/blocks'
 import { baseFigures, parseFigures, sameFigures, type Figures } from '@/lib/incentive/senior/figures'
 import { buildPage, type PageModel } from '@/lib/incentive/senior/page'
 import { parseSeniorRules, SENIOR_RULES_DOC_KEY, SeniorRulesError, type SeniorRules } from '@/lib/incentive/senior/rules'
@@ -18,6 +19,7 @@ import { NotAvailable } from './NotAvailable'
 import { FiguresPanel } from './FiguresPanel'
 import { OfferVersionView } from './OfferHistory'
 import { OfferLock } from './OfferLock'
+import { BlocksBody } from './BlocksBody'
 import { StructureBody } from './StructureBody'
 import p from './ownerPage.module.css'
 import s from './incentive.module.css'
@@ -26,7 +28,7 @@ type Ready = { rules: SeniorRules; doc: StructureDoc; saved: Figures; note: stri
 
 const problemOf = (e: unknown): string => (e instanceof SeniorRulesError || e instanceof SeniorInputError ? e.message : 'This page could not be read.')
 
-export function StructureView({ docKey, title, payload, pageAt, figures, figuresUpdatedAt, person, bar }: {
+type ViewProps = {
   bar?: ReactNode // the sharing control: it sits with Adjust figures in one owner bar above the page
   docKey: string
   title: string
@@ -35,7 +37,33 @@ export function StructureView({ docKey, title, payload, pageAt, figures, figures
   figuresUpdatedAt: string | null
   pageAt: string // when the page's content last changed: locking refuses if it moved on
   person: string | null // who the page is shared with
-}) {
+}
+
+export function StructureView(props: ViewProps) {
+  return isBlocksPage(props.payload) ? <BlocksView {...props} /> : <FiguresView {...props} />
+}
+
+/** A page of blocks: its figures are part of the stored page, so there is nothing to adjust; sharing and locking are the same. */
+function BlocksView({ docKey, title, payload, pageAt, figures, figuresUpdatedAt, person, bar }: ViewProps) {
+  const [version, setVersion] = useState<string | null>(null)
+  const offer = useQuery({ queryKey: ownerKeys.offerState(docKey), queryFn: () => fetchOfferState(docKey), enabled: version !== null, staleTime: 60_000, retry: false })
+  const copy = useMemo(() => ({ title, payload, figures, rules: null }), [title, payload, figures])
+  const page = useMemo(() => { try { return parseBlocksPage(payload) } catch (e) { return { problem: problemOf(e) } } }, [payload])
+  if ('problem' in page) return <div className={`${s.banner} ${s.bannerErr}`} role="alert">The saved page does not fit: {page.problem} Load it again.</div>
+  if (version) return <OfferVersionView id={version} history={offer.data?.history ?? []} onBack={() => setVersion(null)} />
+  return (
+    <>
+      <section className={`${p.ownerBar} ${p.noPrint}`} aria-label="Owner controls">
+        {bar}
+        <div className={p.ownerTools}><button type="button" className={p.adjBtn} onClick={() => window.print()} title="Opens the print window: choose Save as PDF">Download PDF</button></div>
+      </section>
+      <OfferLock docKey={docKey} copy={copy} pageAt={pageAt} figuresAt={figuresUpdatedAt} person={person} unsaved={false} onOpen={id => { setVersion(id); window.scrollTo(0, 0) }} />
+      <BlocksBody page={page} />
+    </>
+  )
+}
+
+function FiguresView({ docKey, title, payload, pageAt, figures, figuresUpdatedAt, person, bar }: ViewProps) {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ownerKeys.doc(SENIOR_RULES_DOC_KEY), queryFn: () => fetchOwnerDoc(SENIOR_RULES_DOC_KEY), staleTime: 5 * 60_000, retry: false })
 

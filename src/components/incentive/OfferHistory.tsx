@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query'
 import { offerModel, offerStanding, offerTime, type OfferEntry } from '@/lib/incentive/senior/offerView'
 import { fetchOfferVersion, ownerKeys } from './ownerClient'
 import { NotAvailable } from './NotAvailable'
+import { BlocksBody } from './BlocksBody'
 import { StructureBody } from './StructureBody'
 import s from './incentive.module.css'
 
@@ -69,7 +70,7 @@ export function OfferVersionView({ id, history, onBack }: { id: string; history:
       {at >= 0 && <OfferStamp e={history[at]} newest={at === 0} />}
       {q.isLoading && <div className={s.panel} aria-busy="true"><div className={s.stateBox}><p>Opening…</p></div></div>}
       {(q.error || (q.data && !model)) && <NotAvailable />}
-      {model && <StructureBody model={model} />}
+      {model && ('layout' in model ? <BlocksBody page={model} /> : <StructureBody model={model} />)}
     </>
   )
 }
