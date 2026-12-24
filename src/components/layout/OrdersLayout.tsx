@@ -4,8 +4,8 @@ import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState, useCallback } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { ArrowLeftRight, LayoutDashboard, List, FileText, Bell, GraduationCap, Archive, ClipboardList, Truck, ChartPie, Users } from 'lucide-react'
-import { LEARNING_PATH, canTrainCustomizeImage } from '@/lib/orders/customizationLearning'
-import { deriveOrdersCapabilities } from '@/lib/permissions/orders'
+import { LEARNING_PATH } from '@/lib/orders/customizationLearning'
+import { mayOpenPage } from '@/lib/permissions/sections'
 import type { UserProfile } from '@/lib/types'
 import { BoeBrandIcon } from './BoeBrandIcon'
 import { ModuleSwitchButton, useModuleSwitch } from './ModuleSwitchButton'
@@ -73,20 +73,12 @@ export function OrdersLayout({
   // session-scoped context already holds the same row (it is the one the module
   // switch reads), so the account block at the foot of the sidebar is drawn
   // from the first frame instead of appearing when the page lands. Display only.
-  const { profile: sessionProfile, role, permissionsByModule } = usePermissionContext()
-  // Customize image learning (admin / train_customize_image): read from the
-  // context this layout already resolves, so the link costs no query. Shows
-  // the link only; the page's routes ask the database.
-  const canTrain = canTrainCustomizeImage(role, permissionsByModule.get('orders') ?? [])
-  // Old orders (BDPI): the same reading of the context; the page and the
-  // database ask again (bdpi_list, view_payment_plan).
-  const canSeeOldOrders = deriveOrdersCapabilities(role, permissionsByModule.get('orders') ?? []).canViewPaymentPlan
-  // Dispatch plan (20271027000000): the same reading; the page's database functions ask again.
-  const canSeeDispatchPlan = role === 'admin' || (permissionsByModule.get('orders') ?? [])
-    .some(p => p.allowed && (p.actionKey === 'plan_dispatch' || p.actionKey === 'view_dispatch_plan'))
-  // Sales performance (20271033000000): the same reading; sales_performance_read asks again.
-  const canSeeSalesPerformance = role === 'admin' || (permissionsByModule.get('orders') ?? [])
-    .some(p => p.allowed && p.actionKey === 'view_sales_performance')
+  const { ready, profile: sessionProfile, role, permissionsByModule } = usePermissionContext()
+  // The sections this person may open, read from the context this layout already
+  // resolves, so a link costs no query. The guard and the database ask again.
+  const mayOpen = (path: string) => mayOpenPage('orders', path, role, permissionsByModule.get('orders') ?? [])
+  // Drawn while the answer is on its way, because nearly everybody holds it.
+  const canSeeOrders = !ready || mayOpen('/orders')
   const pod = useOrderPod()
   const { triggerRefresh } = useRefresh()
 
@@ -162,20 +154,26 @@ export function OrdersLayout({
   // left this list for its own quiet "Resources" block at the foot of the
   // sidebar (see below).
   const navItems: { label: string; path: string; icon: React.ReactNode; key: OrdersNavKey }[] = [
-    { label: 'Dashboard',        path: '/orders',        icon: <LayoutDashboard size={15} strokeWidth={1.8} />, key: 'dashboard' },
-    ...(canSeeSalesPerformance
+    ...(canSeeOrders
+      ? [{ label: 'Dashboard', path: '/orders', icon: <LayoutDashboard size={15} strokeWidth={1.8} />, key: 'dashboard' as const }]
+      : []),
+    ...(mayOpen('/orders/sales-performance')
       ? [{ label: 'Sales performance', path: '/orders/sales-performance', icon: <ChartPie size={15} strokeWidth={1.8} />, key: 'sales_performance' as const }]
       : []),
-    { label: 'Confirmed Orders', path: '/orders/all',    icon: <List            size={15} strokeWidth={1.8} />, key: 'confirmed' },
+    ...(canSeeOrders
+      ? [{ label: 'Confirmed Orders', path: '/orders/all', icon: <List size={15} strokeWidth={1.8} />, key: 'confirmed' as const }]
+      : []),
     // My pod (20271056000000): a junior's limited list. A senior sees their juniors in the lists themselves.
     ...(pod.kind === 'junior'
       ? [{ label: 'My pod', path: '/orders/pod', icon: <Users size={15} strokeWidth={1.8} />, key: 'pod' as const }]
       : []),
-    { label: 'PI Drafts',        path: '/orders/drafts', icon: <FileText        size={15} strokeWidth={1.8} />, key: 'drafts' },
-    ...(canSeeDispatchPlan
+    ...(canSeeOrders
+      ? [{ label: 'PI Drafts', path: '/orders/drafts', icon: <FileText size={15} strokeWidth={1.8} />, key: 'drafts' as const }]
+      : []),
+    ...(mayOpen('/orders/dispatch-plan')
       ? [{ label: 'Dispatch plan', path: '/orders/dispatch-plan', icon: <Truck size={15} strokeWidth={1.8} />, key: 'dispatch_plan' as const }]
       : []),
-    ...(canSeeOldOrders
+    ...(mayOpen('/orders/bdpi')
       ? [{ label: 'Sample BDPI', path: '/orders/bdpi', icon: <Archive size={15} strokeWidth={1.8} />, key: 'bdpi' as const }]
       : []),
     // Draft Orders (ClickUp), 20270713000000: Administrators only. Drawn from
@@ -275,8 +273,8 @@ export function OrdersLayout({
           <div className="boe-sidebar-resources" role="group" aria-label="Resources">
             <SidebarPinButton pinned={railPinned} onToggle={toggleRailPinned} />
             <div className="boe-sidebar-resources-label boe-rail-ghost">Resources</div>
-            <PiFormatNavLink quiet onNavigate={() => setSidebarOpen(false)} />
-            {canTrain && (
+            {canSeeOrders && <PiFormatNavLink quiet onNavigate={() => setSidebarOpen(false)} />}
+            {mayOpen(LEARNING_PATH) && (
               <ShellNavLink
                 href={LEARNING_PATH}
                 label="Customize image learning"

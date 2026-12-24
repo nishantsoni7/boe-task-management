@@ -31,6 +31,15 @@ describe('which page a person may open', () => {
     assert.equal(mayOpenPage('quotations', '/quotations/reports', 'member', held('view', 'use_quotations', 'view_reports')), true)
   })
 
+  test('the Dispatch plan alone opens no Order, PI or old order', () => {
+    const plan = held('view', 'view_dispatch_plan')
+    assert.equal(firstPage('orders', 'member', plan), '/orders/dispatch-plan')
+    assert.equal(mayOpenPage('orders', '/orders/notifications', 'member', plan), true)
+    for (const path of ['/orders', '/orders/all', '/orders/drafts/abc', '/orders/abc', '/orders/pod', '/orders/import', '/orders/bdpi/abc', '/orders/sales-performance']) {
+      assert.equal(mayOpenPage('orders', path, 'member', plan), false, path)
+    }
+  })
+
   test('a section without the module itself opens nothing, an unknown role nothing, an administrator everything', () => {
     assert.equal(mayOpenPage('inventory', '/inventory', 'member', held('use_stock')), false)
     assert.equal(mayOpenPage('inventory', '/inventory', null, held('view', 'use_stock')), false)
@@ -44,6 +53,7 @@ test('every section on the Access page has a page, and every module with section
   for (const [key, words] of withSections) {
     const firstNeeds = MODULE_PAGES[key].map(p => p.needs[0])
     for (const s of words.sections!) assert.ok(firstNeeds.includes(s.key), `${key}.${s.key} opens no page`)
-    assert.match(read(`src/app/${key.replace('_', '-')}/layout.tsx`), /<ModuleSectionGuard moduleKey=/)
+    // Orders decides for the signed-in person inside its own guard.
+    assert.match(read(`src/app/${key.replace('_', '-')}/layout.tsx`), key === 'orders' ? /!mayOpenPage\('orders', pathname, role, held\)/ : /<ModuleSectionGuard moduleKey=/)
   }
 })

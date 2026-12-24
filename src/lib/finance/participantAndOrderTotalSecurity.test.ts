@@ -1629,6 +1629,8 @@ describe('the applied migrations are frozen', () => {
       '20271062000000_inventory_quotations_sections.sql',
       // a page of blocks no longer carries the senior rule set: two functions replaced, no table or data
       '20271063000000_incentive_offer_blocks_no_rules.sql',
+      // Order Management: one switch per section. Three permission actions, a copy of what people hold today, and the doors and row rules of Orders and PIs narrowed from module entry to the section. finance_payment_allocations keeps its rule, narrowed the same way.
+      '20271064000000_orders_sections.sql',
     ])
   })
 
@@ -2422,6 +2424,8 @@ describe('the applied migrations are frozen', () => {
       '20271062000000_inventory_quotations_sections.sql',
       // a page of blocks no longer carries the senior rule set: two functions replaced, no table or data
       '20271063000000_incentive_offer_blocks_no_rules.sql',
+      // Order Management: one switch per section. Three permission actions, a copy of what people hold today, and the doors and row rules of Orders and PIs narrowed from module entry to the section. finance_payment_allocations keeps its rule, narrowed the same way.
+      '20271064000000_orders_sections.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

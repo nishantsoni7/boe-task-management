@@ -129,6 +129,7 @@ function AccessInner({ by }: { by: 'module' | 'person' }) {
     const admin = p.emp.role === 'admin'
     const perPerson = ticksOf(p.sections).filter(t => p.held[t.actionKey]).map(t => t.label)
     const summary = admin ? `Administrator${perPerson.length ? `. ${joinWords(perPerson)}` : ''}` : accessSummary(p.sections, p.keys, p.held)
+    const byTeam = admin || p.held.view_all ? undefined : moduleWords(p.mod.moduleKey)?.sections?.find(s => p.held[s.key] && s.everyoneIn?.team === p.emp.team)?.everyoneIn?.says
     return (
       <div key={p.id} className={`${styles.person}${isOpen ? ` ${styles.personOpen}` : ''}`}>
         <div className={styles.summary}>
@@ -137,7 +138,7 @@ function AccessInner({ by }: { by: 'module' | 'person' }) {
             <b>{nameOf(p)}</b>
             {by === 'module' && <small>{team(p.emp)}{p.emp.is_active ? '' : ' · Inactive'}</small>}
           </div>
-          <div className={styles.what}>{isOpen ? `Now: ${summary}` : summary}</div>
+          <div className={styles.what}>{isOpen ? `Now: ${summary}` : summary}{byTeam && <small>{byTeam}</small>}</div>
           {!isOpen && <button type="button" className="boe-btn boe-btn-ghost" onClick={() => edit(p)} aria-label={`Change ${p.emp.name}’s access to ${p.mod.displayName}`}>Change</button>}
         </div>
         {isOpen && sheet(p)}

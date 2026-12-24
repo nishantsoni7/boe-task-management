@@ -1,17 +1,19 @@
 'use client'
 
 import { useEffect, useSyncExternalStore } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { Lock } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { colors } from '@/lib/tokens'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { OrdersShownContext } from '@/lib/orders/ordersShown'
+import { firstPage, mayOpenPage } from '@/lib/permissions/sections'
 
 const subscribeNothing = () => () => {}
 
 export default function OrdersGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter()
+  const pathname = usePathname() ?? ''
   // In the browser and past hydration (2026-11-18): the server and the first browser render build no hidden page,
   // as before, so their HTML matches (#897 drew it on the server too: React error #418 on some loads). The hidden
   // page is built a moment later, still long before the permission answer lands.
@@ -42,7 +44,6 @@ export default function OrdersGuard({ children }: { children: React.ReactNode })
   // yes: the same page is shown, not built again. Said no: it is removed and the denial is drawn. Anything a page
   // does on opening beyond reading waits for OrdersShownContext (the Order page's "seen" mark).
   const pending = !ready
-  if (ready && !userId) return <LoadingScreen />
 
   // Admin always has access; otherwise defer to Control Center's
   // Order Management access level (view = can open this module at all).
@@ -51,10 +52,23 @@ export default function OrdersGuard({ children }: { children: React.ReactNode })
     || (permissionsByModule.get('orders') ?? []).some(p => p.actionKey === 'view' && p.allowed)
   )
 
+  // THEN THE SECTION (20271064000000): Orders and PIs, Dispatch plan, Sales performance, Sample BDPI, Customize image
+  // training. Somebody without this one goes to the first they hold (null: none), because /orders is where every link
+  // and card points.
+  const held = permissionsByModule.get('orders') ?? []
+  const elsewhere = allowed && !mayOpenPage('orders', pathname, role, held) ? firstPage('orders', role, held) : undefined
+  useEffect(() => {
+    if (elsewhere) router.replace(elsewhere)
+  }, [elsewhere, router])
+
+  if (ready && !userId) return <LoadingScreen />
+
   // DENIED IN PLACE. This used to redirect to /coming-soon, a hard-coded
   // ATTENDANCE placeholder, so somebody without Orders access was told a
   // different module was "under development". The rule is unchanged.
   if (!pending && !allowed) return <OrdersAccessDenied onBack={() => router.push('/modules')} />
+  if (elsewhere === null) return <OrdersAccessDenied onBack={() => router.push('/modules')} />
+  if (elsewhere) return <LoadingScreen />
   return (
     <OrdersShownContext.Provider value={!pending}>
       {pending && <LoadingScreen />}

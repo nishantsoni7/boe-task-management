@@ -24,7 +24,7 @@ import { createBdpi } from '@/lib/orders/bdpiStore'
 // 2. The workbook is read HERE, with the same parser the PI upload uses; the
 //    browser's parse is never an input. The temporary file is always removed.
 // 3. create_bdpi() is called AS THE PERSON: the database checks the Orders
-//    entry gate and edit_payment_plan, and every figure it is given.
+//    entry gate and edit_bdpi, and every figure it is given.
 // 4. Only after that does the service role store the workbook and the pictures
 //    under order-files/bdpi/<id>/, and bdpi_attach_files() (as the person)
 //    records their paths. A failed file step leaves the BDPI usable without
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   // create a BDPI is not handed an upload key.
   const [entry, may] = await Promise.all([
     authClient.rpc('module_entry_open', { p_module_key: 'orders' }),
-    authClient.rpc('actor_has_module_permission', { p_module_key: 'orders', p_action_key: 'edit_payment_plan' }),
+    authClient.rpc('actor_has_module_permission', { p_module_key: 'orders', p_action_key: 'edit_bdpi' }),
   ])
   if (entry.error || may.error || entry.data !== true || may.data !== true) {
     return fail(403, 'BDPI_REFUSED', describeBdpiError('PAYMENT_PLAN_FORBIDDEN'))

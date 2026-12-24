@@ -11,7 +11,7 @@ import { fail, requireDraftsAdmin } from '../../guard'
 // POST /api/orders/clickup-drafts/{id}/payment-plan → { id, bdpiNo, notes }
 // Starts payments and dispatch for a Draft Order: the Excel its products were saved from becomes a BDPI under the same
 // order number, with the Payment plan, the lots and Finance's receipts every old order has. One per order number: the
-// database refuses a second one. Administrator only (guard.ts), and create_bdpi asks edit_payment_plan as the person.
+// database refuses a second one. Administrator only (guard.ts), and create_bdpi asks edit_bdpi as the person.
 
 export const runtime = 'nodejs'
 export const maxDuration = 60

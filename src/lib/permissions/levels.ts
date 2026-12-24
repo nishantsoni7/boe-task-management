@@ -310,9 +310,12 @@ export const ACTION_DEPENDENCIES: Readonly<Record<string, string>> = {
   // The Dispatch tab lives on the Confirmed Order page behind module entry.
   record_dispatch: 'view',
   // /orders/dispatch-plan sits behind the Orders module gate.
-  plan_dispatch: 'view',
+  plan_dispatch: 'view_dispatch_plan',
   view_dispatch_plan: 'view',
   view_sales_performance: 'view',
+  // Sample BDPI: a section of its own, and changing its records needs sight of them.
+  use_bdpi: 'view',
+  edit_bdpi: 'use_bdpi',
   // /orders/customize-learning sits behind the Orders module gate.
   train_customize_image: 'view',
   // A sales candidate's standing is exercised on the Orders dashboards, which

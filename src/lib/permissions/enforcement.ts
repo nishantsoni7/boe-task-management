@@ -287,8 +287,9 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
       'view', 'create', 'view_all', 'approve_order', 'approve_advance_exception', 'align_production',
       'view_pi_commission', 'manage', 'train_customize_image', 'view_payment_plan', 'edit_payment_plan',
       'record_dispatch', 'can_be_order_assignee', 'plan_dispatch', 'view_dispatch_plan', 'view_sales_performance',
+      'use_orders', 'use_bdpi', 'edit_bdpi',
     ],
-    detail: 'Opening the module, creating and submitting PIs, seeing all company orders, PI review, advance exceptions, production alignment, commission sight, amend/cancel, the Payment plan, the Dispatch plan, Sales performance, Customize-image training and sales-candidate standing are enforced. Edit follows PI ownership; Export and Delete decide nothing.',
+    detail: 'Five sections, each refused in the screen and in the database: Orders and PIs, Dispatch plan, Sales performance, Sample BDPI, Customize image training. Opening the module, creating and submitting PIs, seeing all company orders, PI review, advance exceptions, production alignment, commission sight, amend/cancel, the Payment plan, the Dispatch plan, Sales performance, Customize-image training and sales-candidate standing are enforced. Edit follows PI ownership; Export and Delete decide nothing.',
   },
 
   // Cut over by the same migration:

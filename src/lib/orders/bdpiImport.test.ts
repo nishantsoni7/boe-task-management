@@ -170,7 +170,7 @@ test('the routes ask the database as the person before the service role touches 
   // The upload key is handed out only after the same two questions create_bdpi asks...
   assert.ok(upload.indexOf("rpc('actor_has_module_permission'") < upload.indexOf('adminClient()'))
   assert.ok(upload.indexOf("rpc('module_entry_open'") < upload.indexOf('adminClient()'))
-  assert.match(upload, /p_action_key: 'edit_payment_plan'/)
+  assert.match(upload, /p_action_key: 'edit_bdpi'/)
   // ...and nothing is stored under bdpi/<id>/ until the database has created the BDPI.
   const store = read('src/lib/orders/bdpiStore.ts')
   assert.ok(upload.includes('createBdpi(authClient, storage'), 'created as the person')
