@@ -4,8 +4,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { deltaE2000 } from './colour'
 import { type CatalogRequest, makeCatalogImage } from './engine'
-import { type Img, makeImg, sampleInto, transpose } from './pixels'
+import { type Img, blur, makeImg, random, sampleInto, transpose } from './pixels'
 import { type Quad, bandProfiles } from './straighten'
+import { classify } from './structure'
 import { photograph, swatches } from './testSwatches'
 
 const run = (name: string, more: Partial<CatalogRequest> = {}) => {
@@ -117,6 +118,20 @@ test('a large print with no repeat is cropped, never invented', () => {
   assert.equal(report.kind, 'print')
   assert.equal(report.patches, 0)
   assert.equal(report.status, 'NEEDS REVIEW')
+})
+
+test('uneven thick yarns on a cloth of one colour are extended at their own size, never cropped and enlarged', () => {
+  // Blurred noise in one colour: big soft patches of light and shade that never come round again.
+  const cloth = swatches.plain(), rnd = random(5), noise = makeImg(cloth.w, cloth.h, 1)
+  for (let i = 0; i < noise.d.length; i++) noise.d[i] = rnd() - 0.5
+  const patchy = blur(noise, 9)
+  for (let i = 0; i < noise.d.length; i++) for (let k = 0; k < 3; k++) cloth.d[i * 3 + k] += patchy.d[i] * 900
+  const { photo, quad } = photograph(cloth), wide = Math.hypot(quad[1].x - quad[0].x, quad[1].y - quad[0].y)
+  const { report } = makeCatalogImage({ photo, quad, width: 320, height: 320, versions: 1 })
+  assert.ok(classify(photo).measures.shapes > 2.2, 'the patches are strong enough to look like shapes')
+  assert.equal(report.kind, 'plain')
+  assert.ok(report.patches > 0)
+  assert.ok(Math.abs(report.enlarged - 320 / wide) < 0.03, `the whole swatch width should fill the picture, but it was enlarged ${report.enlarged}`)
 })
 
 test('a size the photo cannot fill sharply says so', () => {

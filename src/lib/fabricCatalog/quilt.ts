@@ -72,7 +72,12 @@ export function quilt(src: Img, bad: Uint8Array, W: number, H: number, plan: Qui
       for (const s of seen) refine(s.x, s.y, 1)
     } else {
       const tries: { x: number; y: number; e: number }[] = []
-      for (let i = 0; i < 260; i++) { const x = Math.floor(rnd() * (w - pw + 1)), y = Math.floor(rnd() * (h - ph + 1)); if (clean(x, y, pw, ph)) tries.push({ x, y, e: error(x, y, 4) }) }
+      // Yarns run straight through: cloth grown downwards comes from the same columns, cloth grown sideways from the same rows.
+      const slack = Math.round(Math.min(w, h) * 0.05), pick = (at: number, room: number, locked: boolean) => {
+        const lo = locked ? Math.min(room, Math.max(0, at - slack)) : 0, hi = locked ? Math.max(lo, Math.min(room, at + slack)) : room
+        return lo + Math.floor(rnd() * (hi - lo + 1))
+      }
+      for (let i = 0; i < 260; i++) { const x = pick(X, w - pw, cw === w), y = pick(Y, h - ph, ch === h); if (clean(x, y, pw, ph)) tries.push({ x, y, e: error(x, y, 4) }) }
       tries.sort((a, b2) => a.e - b2.e).slice(0, 10).forEach(s => refine(s.x, s.y, 4))
     }
     if (!options.length) return false

@@ -700,6 +700,15 @@ Replaces the page of sections 32 and 34 (`FabricBatch.tsx` and `parts.tsx` are g
 - **Damask.** Plain cloth with faint large shapes is now Needs review (`faintShapes`), because a motif may be broken; it used to pass.
 - **Not done.** Reading the printed codes; a warning for a blurred photo (a blurred one measured too close to the real Solara shades to tell apart); Back button still not caught; the same real-life scale for every fabric.
 
+### 37.1 Cloth keeps its own size (branch `fix/fabric-true-scale`, 2026-12-24, no database change)
+
+The owner's Shade 43 came out zoomed in. Its thick, uneven yarns read as "large shapes", so it was taken for a print, which is never extended: the engine cut out a square as tall as the swatch and enlarged it. Rules now:
+
+- **A print has shapes in other colours** (`isPrint`, `measures.hues`), or soft checks. A cloth of one colour is extended however uneven its yarns are, so the picture shows the whole long side of the swatch.
+- **A one-colour cloth whose repeat runs only along its long side** is extended as cloth too, and marked Needs review.
+- **Added cloth comes from the same columns** (or rows, when it grows sideways), within 5% of the swatch, because yarns run straight through. Free choice put a tighter part of the weave beside a looser one.
+- **Still a crop:** a coloured print, a soft check, or a repeat the photo does not show whole. The note says the fabric looks bigger than it is.
+
 ## 38. Sections with their own access (24 Dec 2026, migration `20271061000000_image_editor_sections.sql`)
 
 Before this, `view` opened all three sections together and `create` paid for pictures in two of them. Now (`src/lib/permissions/imageEditor.ts`, `IMAGE_EDITOR_NEEDS`, read by the pages and the routes alike):
