@@ -74,10 +74,10 @@ export default function BdpiPage() {
   return (
     <OrdersLayout profile={profile} title={title} onSignOut={handleSignOut} showRefresh={false}>
       <div className="opp-page">
-        {caps && !caps.canViewPaymentPlan && (
-          <p className="opp-warn" role="alert">You do not have access to the Payment plan. An Admin can grant it in Control Center.</p>
+        {caps && !caps.canViewBdpi && (
+          <p className="opp-warn" role="alert">You do not have access to old orders. An Admin can switch on Sample BDPI in Control Center.</p>
         )}
-        {caps?.canViewPaymentPlan && (
+        {caps?.canViewBdpi && (
           <>
             {head && (
               <p className="opp-sub">
@@ -87,7 +87,7 @@ export default function BdpiPage() {
               </p>
             )}
             <OrderPaymentPlan orderId={id} submissionId={null} bdpiId={id}
-              canEdit={caps.canEditPaymentPlan} isAdmin={isAdmin} />
+              canEdit={caps.canEditBdpi} isAdmin={isAdmin} />
             {isAdmin && (
               <div className="opp-actions opp-mark">
                 {!deleting ? (

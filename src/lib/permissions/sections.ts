@@ -27,6 +27,16 @@ export const MODULE_PAGES: Readonly<Record<string, readonly ModulePage[]>> = {
     { href: '/quotations/fabric-stock', needs: ['use_fabric_stock'] },
     { href: '/quotations/reports', needs: ['use_quotations', 'view_reports'] },
   ],
+  // Checked by the Orders guard itself (src/app/orders/layout.tsx), which decides for the signed-in person.
+  orders: [
+    { href: '/orders', needs: ['use_orders'] },
+    { href: '/orders/dispatch-plan', needs: ['view_dispatch_plan'] },
+    { href: '/orders/sales-performance', needs: ['view_sales_performance'] },
+    { href: '/orders/bdpi', needs: ['use_bdpi'] },
+    { href: '/orders/customize-learning', needs: ['train_customize_image'] },
+    { href: '/orders/notifications', needs: [] },
+    { href: '/orders/clickup', needs: [] }, // administrators only; the page checks for itself
+  ],
 }
 
 type Held = readonly EffectivePermission[]
