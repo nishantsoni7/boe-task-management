@@ -886,5 +886,6 @@ This replaces the columns and "Pending from" of section 28, and the list's part 
 - **Bucket** `quotation-files`: private, 25 MB, photos, PDF, Office, text, DWG, DXF. Paths `{uploader}/{uuid}-{name}`. Reading needs Quotations; adding needs Create or Edit. Opened through a 5-minute signed link.
 - **Trap:** Save gives every product a new key, so Save waits while a product file uploads (`filesComing`), and a file whose product is gone says so.
 - **Before the migration** the list read fails and no file control shows.
-- **Left out:** files are not carried to the PI or the order; documents are not copied by Duplicate; objects are never deleted from the bucket.
+- **On the PI and the Order** since 20271055000000: read live, see "Drawings from the quotation" in `01-orders.md`.
+- **Left out:** documents are not copied by Duplicate; objects are never deleted from the bucket.
 - **Tests.** `files.dom.test.tsx`; the last block of `quotations_pglite.mjs`.
