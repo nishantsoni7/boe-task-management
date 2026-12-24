@@ -666,7 +666,7 @@ Piece 3 of section 32. Choosing or dropping more than one photo opens a list (`F
 - **ZIP.** `fflate`, stored without compression; `zipNames` keeps two codes from sharing a file name.
 - **Leaving.** The browser warns on closing or reloading, and the app's own links ask first, while a finished picture is neither saved nor downloaded. The browser's Back button is not caught.
 - **Shared code.** `src/lib/fabricCatalog/browser.ts` (open a photo, worker, JPG, download), `parts.tsx` (marking, size, result), `src/lib/fabricCatalog/batch.ts` (order, codes, names; `batch.test.ts`).
-- **Not included.** Cutting one photo of a whole shade card into shades; the same real-life scale for every fabric (needs each swatch's width in cm).
+- **Not included.** Cutting one photo of a whole shade card into shades (done in section 37); the same real-life scale for every fabric (needs each swatch's width in cm).
 
 ## 35. Hotel Catalog: twin beds with a headboard each, whole canopies and one bedside table (branch `feat/hotel-catalog-twin-canopy`, 2026-12-24, no database change)
 
@@ -688,3 +688,14 @@ Piece 3 of section 32. Choosing or dropping more than one photo opens a list (`F
 - **Sizes.** On a desktop each column scrolls by itself (`collection.module.css`); under 1181 px the actions go below; on a phone everything is one column and the pieces are a strip.
 - The routes, the grants, the words sent for a picture and the credits are unchanged.
 - **Seen** with Breeze's real pictures outside the app (desktop and phone). Not seen signed in.
+
+## 37. Fabric Catalog Images: the three-step workspace (branch `feat/fabric-catalog-workspace`, 2026-12-24, no database change)
+
+Replaces the page of sections 32 and 34 (`FabricBatch.tsx` and `parts.tsx` are gone); the engine, the safety rules, the library save and the ZIP are kept. Why: the person photographs pages of a supplier's shade card, five or six shades each, and the old page took one shade per photo.
+
+- **One flow for one photo or many, each step on one screen.** 1 Shades: every shade on the card is boxed; type a code and "Number the rest" carries it on; draw a box round a missed one. 2 Check: photo beside picture, "Looks right, next", or "Fix edges or stains" on an enlarged view. Checking can start while the rest are still being made. 3 Save: Fabric Library and download. Up to 60 shades.
+- **Finding the shades** (`findSwatches.ts`, `findSwatches.test.ts`): the paper's own light is followed across the page, what differs from it is cloth, and the corners go just inside the zigzag edge. Swatches joined by a narrow bridge are cut apart. All 19 shades on four real card pages came out right, read as the browser reads them (iPhone colours turned into sRGB; `sharp` alone differs enough to hide a miss). Nothing found: one box is suggested, as before.
+- **Only the swatch is read at full size**, with a small margin, so a card page gives sharper pictures than before. Folded cloth still reads the whole photo.
+- **File-name codes** are used only when the photo holds one shade.
+- **Damask.** Plain cloth with faint large shapes is now Needs review (`faintShapes`), because a motif may be broken; it used to pass.
+- **Not done.** Reading the printed codes; a warning for a blurred photo (a blurred one measured too close to the real Solara shades to tell apart); Back button still not caught; the same real-life scale for every fabric.

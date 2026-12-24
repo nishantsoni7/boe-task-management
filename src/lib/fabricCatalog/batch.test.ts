@@ -1,7 +1,7 @@
 // Run: npm run test:file -- src/lib/fabricCatalog/batch.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { type Status, codeProblems, nextUp, timeLeft, zipNames } from './batch'
+import { type Status, codeProblems, continueCodes, nextUp, timeLeft, zipNames } from './batch'
 
 test('photos are made in order, one asked for again goes first', () => {
   const x = (id: number, status: Status, urgent = false) => ({ id, status, urgent })
@@ -15,6 +15,13 @@ test('a missing, wrong or repeated code is named', () => {
   assert.equal(p[0], '')
   assert.ok(p.slice(1).every(Boolean), JSON.stringify(p))
   assert.match(p[4], /F18 is in this list twice/)
+})
+
+test('shade codes carry on from the last one typed', () => {
+  assert.deepEqual(continueCodes(['007', '', '', '', '', '']), ['007', '008', '009', '010', '011', '012'])
+  assert.deepEqual(continueCodes(['F9', '', 'F10', '', 'X', '']), ['F9', 'F11', 'F10', 'F12', 'X', ''])
+  assert.equal(continueCodes(['', '7']), null)
+  assert.equal(continueCodes(['1', '2']), null)
 })
 
 test('no picture in the ZIP overwrites another', () => {
