@@ -1619,6 +1619,10 @@ describe('the applied migrations are frozen', () => {
       '20271057000000_sales_pods_board.sql',
       // Image Editor: Hotel Catalog picture prompt (one new nullable text column on hotel_catalog_pictures with a length check; no row changes). APPLIED 2026-12-24.
       '20271058000000_hotel_catalog_picture_prompt.sql',
+      // Incentives, final offers (1 of 2): two notification types, nothing else.
+      '20271059000000_incentive_offer_notification_types.sql',
+      // Incentives, final offers (2 of 2): one closed, unchangeable table of locked versions (the pages already shared are copied in as version 0), five new doors, incentive_my_offer and for_you_bundle re-created with the same grants. No existing row changed.
+      '20271060000000_incentive_final_offer.sql',
     ])
   })
 
@@ -2402,6 +2406,10 @@ describe('the applied migrations are frozen', () => {
       '20271057000000_sales_pods_board.sql',
       // Image Editor: Hotel Catalog picture prompt (one new nullable text column on hotel_catalog_pictures with a length check; no row changes). APPLIED 2026-12-24.
       '20271058000000_hotel_catalog_picture_prompt.sql',
+      // Incentives, final offers (1 of 2): two notification types, nothing else.
+      '20271059000000_incentive_offer_notification_types.sql',
+      // Incentives, final offers (2 of 2): one closed, unchangeable table of locked versions (the pages already shared are copied in as version 0), five new doors, incentive_my_offer and for_you_bundle re-created with the same grants. No existing row changed.
+      '20271060000000_incentive_final_offer.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

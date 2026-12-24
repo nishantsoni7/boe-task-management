@@ -423,6 +423,9 @@ describe('the read side excludes system types too', () => {
     // sentence added to the SAME reviewer notice (the version just replaced is closed). The same two inserts, the one
     // Orders type; no trigger installed; nothing scheduled.
     const PI_CHANGE_CHAIN = '20271039000000_order_pi_change_chain.sql'
+    // 20271060000000, final offers: the owner's own press tells the one person their offer is ready, and that person's own
+    // press tells the owner it was accepted. The two Incentive types only; its triggers guard its own table; nothing scheduled.
+    const FINAL_OFFER = '20271060000000_incentive_final_offer.sql'
     assertNamedSuccessors(inserters, [
       '20260833000000_task_creator_approval.sql',
       '20261016000000_notifications_link_activity_log.sql',
@@ -664,7 +667,16 @@ describe('the read side excludes system types too', () => {
       assert.equal(/cron\.schedule|pg_net|http_post/i.test(sql), false, `${PI_CHANGE_CHAIN}: nothing is scheduled`)
       for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${PI_CHANGE_CHAIN} must not write ${t}`)
     }
-    for (const f of inserters.filter(name => name !== PI_CHANGE_CHAIN && name !== DISPATCH_PLAN && name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD && name !== PI_WITHDRAW)) {
+    {
+      const sql = read(join(dir, FINAL_OFFER))
+      assert.deepEqual([...sql.matchAll(/'(\w+)'::notification_type/g)].map(m => m[1]), ['incentive_offer_ready', 'incentive_offer_accepted'], `${FINAL_OFFER}: one notice for each press`)
+      assert.equal((sql.match(/insert\s+into\s+public\.notifications/gi) ?? []).length, 2)
+      assert.ok(sql.includes('v_actor uuid := public.incentive_assert_owner();') && sql.includes('v_me   uuid := auth.uid();'), `${FINAL_OFFER}: both doors act as a signed-in person`)
+      assert.deepEqual([...new Set([...sql.matchAll(/create trigger \w+\s+before [\w ]+ on public\.(\w+)/g)].map(m => m[1]))], ['incentive_offer_versions'])
+      assert.equal(/cron\.schedule|pg_net|http_post/i.test(sql), false, `${FINAL_OFFER}: nothing is scheduled`)
+      for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${FINAL_OFFER} must not write ${t}`)
+    }
+    for (const f of inserters.filter(name => name !== FINAL_OFFER && name !== PI_CHANGE_CHAIN && name !== DISPATCH_PLAN && name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD && name !== PI_WITHDRAW)) {
       const rpc = read(join(dir, f))
       assert.ok(rpc.includes('v_uid        uuid := auth.uid()'), `${f}: it acts as a signed-in person`)
       assert.ok(rpc.includes('transition_task_review'), `${f}: and it is that one function`)

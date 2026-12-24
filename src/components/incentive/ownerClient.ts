@@ -2,7 +2,7 @@
 // missing page read the same ("This page is not available."), by design: nothing here says whether the tool exists.
 // These queries are never saved to the device's copy of the cache (queryPersist allows only listed families).
 import type { OwnerDoc, OwnerDocListItem } from '@/lib/incentive/senior/ownerApi'
-import type { MyOffer, SharePerson } from '@/lib/incentive/senior/offerApi'
+import type { LockRequest, MyOffer, OfferState, OfferVersion, SharePerson } from '@/lib/incentive/senior/offerApi'
 
 export const ownerKeys = {
   docs: ['incentive', 'owner', 'docs'] as const,
@@ -10,6 +10,8 @@ export const ownerKeys = {
   people: ['incentive', 'owner', 'people'] as const,
   /** The signed-in person's own shared page: a family the device cache never keeps. */
   myOffer: ['incentive', 'my-offer'] as const,
+  offerState: (key: string) => ['incentive', 'owner', 'offer', key] as const,
+  offerVersion: (id: string) => ['incentive', 'offer-version', id] as const,
 }
 
 async function readError(res: Response): Promise<Error> {
@@ -66,4 +68,27 @@ export async function fetchMyOffer(): Promise<MyOffer | null> {
   const res = await fetch('/api/incentives/my-offer', { cache: 'no-store' })
   if (!res.ok) throw await readError(res)
   return ((await res.json()) as { offer: MyOffer | null }).offer
+}
+
+async function send(url: string, body: unknown): Promise<void> {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (!res.ok) throw await readError(res)
+}
+
+/** Where the owner's page stands: its versions, and whether it still equals the newest one. */
+export async function fetchOfferState(key: string): Promise<OfferState> {
+  const res = await fetch(`/api/incentives/owner/docs/${encodeURIComponent(key)}/offer`, { cache: 'no-store' })
+  if (!res.ok) throw await readError(res)
+  return (await res.json()) as OfferState
+}
+
+export const lockFinalOffer = (key: string, r: LockRequest) => send(`/api/incentives/owner/docs/${encodeURIComponent(key)}/offer`, r)
+
+export const acceptMyOffer = (versionId: string, name: string) => send('/api/incentives/my-offer/accept', { versionId, name })
+
+/** One earlier version, for the owner or the person it was made for. */
+export async function fetchOfferVersion(id: string): Promise<OfferVersion> {
+  const res = await fetch(`/api/incentives/my-offer/versions/${encodeURIComponent(id)}`, { cache: 'no-store' })
+  if (!res.ok) throw await readError(res)
+  return (await res.json()) as OfferVersion
 }

@@ -118,7 +118,8 @@ describe('the routes and screens', () => {
   })
   test('the offer page opens with a how-to panel, only when the page is drawn, and holds no figures', () => {
     const src = code(read('src/components/incentive/MyOfferScreen.tsx'))
-    assert.match(src, /\{!previewing && model && <HowTo \/>\}/)
+    assert.match(src, /const shown = !previewing && model && !open\n/)
+    assert.match(src, /\{shown && <HowTo \/>\}/)
     assert.doesNotMatch(src.slice(src.indexOf('function HowTo'), src.indexOf('export function MyOfferScreen')), /[\u20b9]|\d{2,}/)
   })
   test("the person's page is never kept in the device's copy of the cache", () => {

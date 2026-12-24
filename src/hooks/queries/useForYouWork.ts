@@ -21,6 +21,7 @@ import {
   incentiveApprovalsCard,
   incentiveDetailsCard,
   incentiveHelpCard,
+  incentiveOfferCard,
   isOpenForOperations,
   operationsCard,
   paymentRequestCard,
@@ -222,6 +223,21 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
     refetchInterval: 5 * 60_000,
   })
 
+  // The reader's own final offer, until they accept it (20271060000000). It travels in the bundle: no extra request.
+  // A database without the function answers nothing.
+  const offer = useQuery<{ id: string; version: number; locked_at: string } | null>({
+    queryKey: ['for-you', 'work', 'incentive_offer', userId ?? null],
+    enabled: wanted('incentive_offer'),
+    queryFn: async () => {
+      const { data, error } = await bundledRead('incentive_offer', () => createClient().rpc('incentive_offer_for_you'))
+      if (isDashboardFunctionMissing(error)) return null
+      if (error) throw new Error(error.message || 'Could not read your offer.')
+      return (data ?? null) as { id: string; version: number; locked_at: string } | null
+    },
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  })
+
   // Sales Incentives (piece 3c-A): ONE read for whichever of the three cards is on, through /api/incentives/waiting (the
   // engine runs on the server, so the rule table never reaches the browser). The key starts with 'incentive' on purpose:
   // the module's own saves invalidate ['incentive'], so a card clears as soon as the thing it names is dealt with.
@@ -360,6 +376,15 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
       moreLabel: () => 'Review rates →',
       failed: rates.isError,
       failedLabel: 'Rates to review',
+    },
+    {
+      item: 'incentive_offer',
+      cards: incentiveOfferCard(offer.data ?? null),
+      unread: 0,
+      moreHref: '/my-offer',
+      moreLabel: () => 'Open your offer →',
+      failed: offer.isError,
+      failedLabel: 'Offer to accept',
     },
     {
       item: 'incentive_details_needed',
