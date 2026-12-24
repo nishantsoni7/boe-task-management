@@ -179,7 +179,7 @@ function trueRepeats(g: Img, least: number, wanted: (x: number, y: number) => bo
     return { ...c, worst: one !== null && (two === null || two > 0.72 * one) ? one : -1 }
   })
   const best = Math.max(-1, ...rated.map(r => r.worst))
-  return best < least ? [] : rated.filter(r => r.worst >= best * 0.8).sort((p, q) => Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y))
+  return best < least ? [] : rated.filter(r => r.worst >= best * 0.88).sort((p, q) => Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y))
 }
 
 const isUp = (x: number, y: number) => Math.abs(x) < 0.12 * Math.abs(y), isAcross = (x: number, y: number) => Math.abs(y) < 0.12 * Math.abs(x)

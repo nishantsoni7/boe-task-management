@@ -2,7 +2,7 @@
 import { type Quad, type Report, type Spot, fromBytes, makeCatalogImage } from './engine'
 import { findSwatches } from './findSwatches'
 
-export type WorkerJob = { bytes: Uint8ClampedArray; w: number; h: number; quad: Quad; spots: Spot[]; folded?: { square: boolean }; width: number; height: number }
+export type WorkerJob = { bytes: Uint8ClampedArray; w: number; h: number; quad: Quad; spots: Spot[]; folded?: { square: boolean }; width: number; height: number; span?: number }
 /** Look for the swatches in a small copy of a photo. */
 export type FindJob = { find: true; bytes: Uint8ClampedArray; w: number; h: number }
 export type WorkerReply =

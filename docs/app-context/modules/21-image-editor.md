@@ -709,6 +709,19 @@ The owner's Shade 43 came out zoomed in. Its thick, uneven yarns read as "large 
 - **Added cloth comes from the same columns** (or rows, when it grows sideways), within 5% of the swatch, because yarns run straight through. Free choice put a tighter part of the weave beside a looser one.
 - **Still a crop:** a coloured print, a soft check, or a repeat the photo does not show whole. The note says the fabric looks bigger than it is.
 
+### 37.2 One card, one weave size (branch `feat/fabric-card-scale`, 2026-12-24, no database change)
+
+Each picture used to show its own swatch's full width, so a half-width swatch came out about twice as big as a full-width one beside it. Now `cardSpan` (browser.ts) takes the widest swatch of a photo as the yardstick and the engine grows every other swatch, sideways and down, to show as much cloth (`CatalogRequest.span`, in photo pixels, at most three times its own width). A photo with one swatch is made as before.
+
+- **What cannot match says so in a note:** a striped swatch narrower than the widest one (stripes are never added), and crops (coloured prints, soft checks).
+- **Change of yardstick:** when the widest swatch is added, moved or left out later, the pictures that no longer match are offered to be made again (`otherSize`).
+- **Only within one photo.** Two photos taken from different distances still differ; nothing in a photo tells the real size.
+- Matched pictures are woven nearer to the final size and in two versions instead of four, because the area is up to four times as large.
+- **Light is evened per colour channel** (`lightGain`, straighten.ts), over distances up to half the swatch: window light is often bluer on one side, and added cloth then showed patches. The average colour of the swatch is kept. This applies to every fabric except prints.
+- **Added cloth keeps to its own rows and columns** on small repeats too, and clear specks on PLAIN cloth are not copied (`specks`, quilt.ts). A speck on a patterned fabric is not seen: the person marks it, or it is repeated many times on a narrow swatch.
+- **The true repeat is preferred over a near one** (`structure.ts`, 0.88 of the best): three diamond shades had been joined at the width of one yarn.
+- Known limit: a swatch whose own weave is looser on one side still looks slightly patchy, and passes.
+
 ## 38. Sections with their own access (24 Dec 2026, migration `20271061000000_image_editor_sections.sql`)
 
 Before this, `view` opened all three sections together and `create` paid for pictures in two of them. Now (`src/lib/permissions/imageEditor.ts`, `IMAGE_EDITOR_NEEDS`, read by the pages and the routes alike):

@@ -2,10 +2,11 @@
 // Run: npm run test:file -- src/lib/fabricCatalog/engine.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { cardSpan, flatMarks } from './browser'
 import { deltaE2000 } from './colour'
 import { type CatalogRequest, makeCatalogImage } from './engine'
 import { type Img, blur, makeImg, random, sampleInto, transpose } from './pixels'
-import { type Quad, bandProfiles } from './straighten'
+import { type Quad, bandProfiles, ownSpan } from './straighten'
 import { classify } from './structure'
 import { photograph, swatches } from './testSwatches'
 
@@ -132,6 +133,27 @@ test('uneven thick yarns on a cloth of one colour are extended at their own size
   assert.equal(report.kind, 'plain')
   assert.ok(report.patches > 0)
   assert.ok(Math.abs(report.enlarged - 320 / wide) < 0.03, `the whole swatch width should fill the picture, but it was enlarged ${report.enlarged}`)
+})
+
+test('the widest flat swatch of a photo sets the size for all, and one swatch alone needs none', () => {
+  const at = (w: number, h: number) => flatMarks([{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }])
+  assert.equal(cardSpan([at(900, 500), at(1950, 500), { ...at(3000, 500), folded: true }], 1), 1950)
+  assert.equal(cardSpan([at(900, 500), at(400, 600)], 2), 1200)
+  assert.equal(cardSpan([at(900, 500)], 1), undefined)
+})
+
+test('a narrow swatch is extended to show as much cloth as the widest one on its card', () => {
+  const { quad } = photograph(swatches.plain()), alone = ownSpan(quad, 1)
+  for (const name of ['plain', 'diamond']) {
+    const { report } = run(name, { span: 1.8 * alone })
+    assert.ok(Math.abs(report.enlarged * 1.8 * alone / 320 - 1) < 0.02, `${name}: ${report.enlarged}`)
+    assert.ok(!report.notes.some(n => n.includes('match its card')), report.notes.join(' '))
+    assert.ok(report.colour.overall < 2 && report.seams < 1.12, `${name}: ${report.seams}`)
+  }
+  // Columns are never added to stripes, so it says that it does not match.
+  const { report } = run('stripesUp', { span: 1.8 * alone })
+  assert.equal(report.kind, 'stripes')
+  assert.match(report.notes.join(' '), /match its card.*1\.[789] times bigger/)
 })
 
 test('a size the photo cannot fill sharply says so', () => {

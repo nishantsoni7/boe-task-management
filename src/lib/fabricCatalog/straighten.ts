@@ -8,6 +8,11 @@ export type Spot = Point & { r: number }
 
 const len = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 export const flatSize = (q: Quad) => ({ w: Math.round((len(q[0], q[1]) + len(q[3], q[2])) / 2), h: Math.round((len(q[0], q[3]) + len(q[1], q[2])) / 2) })
+/** The cloth one swatch shows across when it alone sets the size, in photo pixels. */
+export function ownSpan(quad: Quad, ratio: number): number {
+  const { w, h } = flatSize(quad)
+  return Math.max(w, h * ratio)
+}
 
 /**
  * Map from the flat w x h rectangle to the photo.
@@ -196,15 +201,16 @@ function straightenRepeat(photo: Img, map: (x: number, y: number) => Point, w: n
   return { shift, residual }
 }
 
-/** Smooth lighting falloff, as one gain for all channels in linear light. Stripes are compared only with themselves. */
-function lightGain(lin: Img, stripes: boolean, steps: Point[]): Float32Array {
+/** Smooth lighting falloff in one colour channel, in linear light: window light is bluer on one side of a swatch than the other. Stripes are compared only with themselves. */
+function lightGain(lin: Img, channel: number, stripes: boolean, steps: Point[]): Float32Array {
   const { w, h } = lin, y1 = makeImg(w, h, 1), basis = (x: number, y: number) => { const u = (2 * x) / w - 1, v = (2 * y) / h - 1; return stripes ? [v, v * v - 1 / 3, u * v] : [u, v, u * u - 1 / 3, u * v, v * v - 1 / 3] }
-  for (let i = 0; i < w * h; i++) y1.d[i] = 0.2126 * lin.d[i * 3] + 0.7152 * lin.d[i * 3 + 1] + 0.0722 * lin.d[i * 3 + 2]
+  for (let i = 0; i < w * h; i++) y1.d[i] = lin.d[i * 3 + channel]
   const s = blur(y1, Math.max(4, h / 40)), n = stripes ? 3 : 5, ls = new LeastSquares(n, 1), st = 4
   const log = (x: number, y: number) => Math.log(Math.max(s.d[y * w + x], 1e-4))
   let all = 0, count = 0
-  // A big motif is not a shadow: compare each place only with the same place one repeat away.
-  for (const t of steps) for (let y = Math.max(0, -t.y); y < h - Math.max(0, t.y); y += st) for (let x = Math.max(0, -t.x); x < w - Math.max(0, t.x); x += st) {
+  // A big motif is not a shadow: compare each place only with the same place some repeats away, up to half the swatch, as a slow change hardly shows from one small repeat to the next.
+  const far = steps.map(t => { const k = Math.max(1, Math.floor(Math.min(w / 2 / Math.max(1, Math.abs(t.x)), h / 2 / Math.max(1, Math.abs(t.y))))); return { x: t.x * k, y: t.y * k } })
+  for (const t of far) for (let y = Math.max(0, -t.y); y < h - Math.max(0, t.y); y += st) for (let x = Math.max(0, -t.x); x < w - Math.max(0, t.x); x += st) {
     const a = basis(x, y), b = basis(x + t.x, y + t.y)
     ls.add(b.map((v, i) => v - a[i]), [log(x + t.x, y + t.y) - log(x, y)])
   }
@@ -249,8 +255,8 @@ export function straighten(photoLinear: Img, quad: Quad, spots: Spot[], kind: Fa
     if (!worst || r - l < w / 2 || b - t < h / 2) break
     if (worst === left / (b - t)) l++; else if (worst === right / (b - t)) r--; else if (worst === top / (r - l)) t++; else b--
   }
-  const cut = crop(lin, l, t, r - l, b - t), gain = kind === 'print' ? new Float32Array(cut.w * cut.h).fill(1) : lightGain(cut, kind === 'stripes', repeat?.steps ?? []), lit = makeImg(cut.w, cut.h, 3), flags = new Uint8Array(cut.w * cut.h)
-  for (let i = 0; i < gain.length; i++) for (let k = 0; k < 3; k++) lit.d[i * 3 + k] = cut.d[i * 3 + k] * gain[i]
+  const cut = crop(lin, l, t, r - l, b - t), gains = kind === 'print' ? null : [0, 1, 2].map(k => lightGain(cut, k, kind === 'stripes', repeat?.steps ?? [])), lit = makeImg(cut.w, cut.h, 3), flags = new Uint8Array(cut.w * cut.h)
+  for (let i = 0; i < cut.w * cut.h; i++) for (let k = 0; k < 3; k++) lit.d[i * 3 + k] = cut.d[i * 3 + k] * (gains ? gains[k][i] : 1)
   for (let y = 0; y < cut.h; y++) for (let x = 0; x < cut.w; x++) flags[y * cut.w + x] = bad[(y + t) * w + x + l]
   return { img: mapImg(lit, toSrgb), raw: mapImg(cut, toSrgb), bad: flags, residual }
 }
