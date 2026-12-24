@@ -163,6 +163,7 @@ import {
   PiHistoryModal,
 } from './OrderStatusWorkspace'
 import { useProductCosts } from '@/components/orders/useProductCosts'
+import { QuotationFilesCard, filesByProduct, useQuotationFiles } from '@/components/orders/QuotationFiles'
 import type { OrderProductView } from '@/components/orders/ProductViews'
 import { buildDispatchLedger } from '@/lib/orders/dispatch'
 import { useOrderDispatch } from './useOrderDispatch'
@@ -1046,6 +1047,7 @@ export default function OrderDetailPage() {
   // the one read is taken when a tab is first opened.
   const costSubmissionId = viewAsUserId ? null : order?.source_order_submission_id ?? null
   const pictureNotes = usePictureNotes(costSubmissionId)
+  const quotationFiles = useQuotationFiles(costSubmissionId)
   const productCosts = useProductCosts(costSubmissionId ?? '', costSheetSaves, costSubmissionId !== null && (productView === 'cost' || productView === 'approvals'))
   const switchProductView = (view: OrderProductView) => { setProductView(view); setProductViewMoved(true) }
   // Dispatched and pending (20270520000000). Read beside the Order, not awaited
@@ -3375,6 +3377,7 @@ export default function OrderDetailPage() {
       representativeThumbnail={representativeThumbnail}
       customizationThumbnails={customizationThumbnails}
       pictureNotes={pictureNotes}
+      quotationFiles={filesByProduct(quotationFiles === 'failed' ? null : quotationFiles, piProducts)}
       unresolvedImages={piImages.unresolved}
       lineFlags={new Map((lineFlagsRead?.flags ?? []).flatMap(f => (f.itemId ? [[f.itemId, f] as const] : [])))}
       views={costSubmissionId ? {
@@ -3867,6 +3870,7 @@ export default function OrderDetailPage() {
           />
         </OrderDocumentsRow>
         </div>
+        <QuotationFilesCard files={quotationFiles} />
         {pendingUploadSettled && (
           <RunOnce run={() => {
             setPendingUpload(null)

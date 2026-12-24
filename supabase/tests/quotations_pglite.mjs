@@ -2318,4 +2318,42 @@ await db.exec(mig('20271054000000_quotation_files.sql'))
   ok('a document is removed; the twenty-first is refused')
 }
 
+// ── 20271055000000: the same files, seen from the PI and the Order (owner, 23 Dec 2026) ──
+{
+  // Orders' own rule, as a stand-in: the PI's maker, or anyone with Orders once it is an Order.
+  await db.exec(`create function public.can_view_order_submission_fabric_finish(p uuid) returns boolean language sql stable security definer as
+    $$ select exists (select 1 from public.order_submissions s where s.id = p and (s.created_by = auth.uid() or (s.order_id is not null and public.module_entry_open('orders')))) $$`)
+  await db.exec(mig('20271055000000_quotation_files_on_pi.sql'))
+  await db.query("insert into public.grants values ($1, 'orders', 'view')", [U.nobody])
+  const id = await rpc(U.sales, 'quotation_start', '00000000-0000-0000-0000-0000000001a1', {})
+  const file = n => ({ path: `${U.sales}/${crypto.randomUUID()}-${n}`, name: n, size: 1200 })
+  const [bed, spare, brief, loose] = ['bed.dwg', 'spare.pdf', 'brief.docx', 'loose.pdf'].map(file)
+  const line = { qty_fixed: 2, unit_price: 42000, tax_rate: 18 }
+  await rpc(U.sales, 'quotation_save', id, { header: { client_name: 'PI Hotel', valid_days: 7, gst_mode: 'igst', quote_name: 'PI files' },
+    areas: [{ key: 'r', name: 'Deluxe', multiplier: 1, unit_label: 'rooms' }],
+    lines: [{ ...line, name: ' Bed ', area_key: 'r', files: [bed] }, { ...line, name: 'Chair' }, { ...line, name: 'Lamp', is_optional: true, files: [spare] }] })
+  await as(U.sales, 'select public.quotation_document_add($1, $2, $3, $4)', [id, brief.path, brief.name, brief.size])
+  for (const f of [bed, spare, brief, loose]) await as(U.sales, "insert into storage.objects (bucket_id, name, owner_id) values ('quotation-files', $1, $2)", [f.path, U.sales])
+  const sub = (await db.query("insert into public.order_submissions (created_by, draft_reference) values ($1, 'PID-FILES') returning id", [U.sales])).rows[0].id
+  const read = u => rpc(u, 'quotation_files_for_pi', sub)
+  const sees = async (u, f) => (await as(u, 'select count(*)::int n from storage.objects where name = $1', [f.path])).rows[0].n === 1
+  assert.equal(await read(U.sales), null)
+  ok('a PI made from no quotation has no files')
+
+  await db.query("update public.quotations set pi_submission_id = $2, pi_linked_at = now(), status = 'confirmed' where id = $1", [id, sub])
+  assert.deepEqual(await read(U.sales), { documents: [brief], products: [{ name: 'Deluxe · Bed', files: [bed] }, { name: 'Chair', files: [] }] })
+  ok('the PI lists the documents and every product under the PI workbook name; an optional product is left out')
+
+  assert.equal(await read(U.nobody), null); assert.equal(await sees(U.nobody, bed), false); assert.equal(await sees(U.nobody, brief), false)
+  ok('someone who may not open the PI reads no list and opens no file')
+  const order = (await db.query("insert into public.orders (display_number) values ('FILES') returning id")).rows[0].id
+  await db.query('update public.order_submissions set order_id = $1 where id = $2', [order, sub])
+  assert.equal((await read(U.nobody)).products.length, 2)
+  assert.deepEqual([await sees(U.nobody, bed), await sees(U.nobody, brief), await sees(U.nobody, spare), await sees(U.nobody, loose)], [true, true, false, false])
+  ok('once it is an Order, Orders people without Quotations open its drawings and documents, and no other quotation file')
+  await assert.rejects(() => as(null, 'select public.quotation_files_for_pi($1)', [sub], 'anon'), /permission denied/)
+  await assert.rejects(() => as(U.nobody, "insert into storage.objects (bucket_id, name, owner_id) values ('quotation-files', $1, $2)", [`${U.nobody}/x.pdf`, U.nobody]), /row-level security/)
+  ok('a visitor is refused, and reading through an Order gives no right to add')
+}
+
 console.log(`all ${checks} checks passed`)
