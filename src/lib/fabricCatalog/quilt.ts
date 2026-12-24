@@ -47,6 +47,13 @@ function anyIn(m: Uint8Array, w: number, h: number) {
 }
 
 export function quilt(src: Img, bad: Uint8Array, W: number, H: number, plan: QuiltPlan): Quilt {
+  if (W > src.w && H > src.h && plan.kind !== 'stripes' && !plan.basis?.some(s => Math.max(Math.abs(s.x), Math.abs(s.y)) > src.h / 3)) {
+    // Growing both ways at once sets looser and tighter weave side by side as blocks. So first sideways in full-height
+    // pieces, then downwards with every column kept: such differences then run along the yarns, as they do in the cloth.
+    const wide = quilt(src, bad, W, src.h, { ...plan, patchH: src.h }), all = quilt(wide.img, new Uint8Array(W * src.h), W, H, plan)
+    for (let i = 0; i < wide.seam.length; i++) all.seam[i] |= wide.seam[i]
+    return { ...all, patches: wide.patches + all.patches, unhealed: wide.unhealed, gaps: wide.gaps + all.gaps, reuse: wide.reuse * all.reuse, sharpness: wide.sharpness * all.sharpness }
+  }
   const { w, h } = src, rnd = random(plan.seed), soft = blur(src, 1)
   // The canvas is never smaller than the swatch while working; it is trimmed at the end.
   const cw = Math.max(W, w), ch = Math.max(H, h), out = makeImg(cw, ch, 3), low = makeImg(cw, ch, 3)
@@ -90,7 +97,7 @@ export function quilt(src: Img, bad: Uint8Array, W: number, H: number, plan: Qui
       let seen: Point[] = []
       for (let i = -n; i <= n; i++) for (let j = -m; j <= m; j++) { const x = X - i * p.x - j * q.x, y = Y - i * p.y - j * q.y; if (x >= -1 && y >= -1 && x + pw <= w + 1 && y + ph <= h + 1) seen.push({ x, y }) }
       const straight = seen.filter(p => (!columns || Math.abs(p.x - above) <= slack) && (!rows || Math.abs(p.y - Y) <= slack))
-      if (straight.length >= 6) seen = straight
+      if (straight.length >= 4) seen = straight
       // A pattern of small repeats offers hundreds of equal places; a fair sample is enough.
       while (seen.length > 60) seen.splice(Math.floor(rnd() * seen.length), 1)
       for (const s of seen) refine(s.x, s.y, 1)

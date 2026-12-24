@@ -6,6 +6,7 @@ import { cardSpan, flatMarks } from './browser'
 import { deltaE2000 } from './colour'
 import { type CatalogRequest, makeCatalogImage } from './engine'
 import { type Img, blur, makeImg, random, sampleInto, transpose } from './pixels'
+import { quilt } from './quilt'
 import { type Quad, bandProfiles, ownSpan } from './straighten'
 import { classify } from './structure'
 import { photograph, swatches } from './testSwatches'
@@ -154,6 +155,22 @@ test('a narrow swatch is extended to show as much cloth as the widest one on its
   const { report } = run('stripesUp', { span: 1.8 * alone })
   assert.equal(report.kind, 'stripes')
   assert.match(report.notes.join(' '), /match its card.*1\.[789] times bigger/)
+})
+
+test('looser and tighter weave runs down the cloth instead of standing in blocks', () => {
+  // Uneven yarns, columns lighter in some places than in others, and few places a piece could come from: a real narrow swatch.
+  const w = 240, h = 160, src = makeImg(w, h, 3), rnd = random(3)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = 110 + 12 * Math.sin((2 * Math.PI * x) / 10) * Math.sin((2 * Math.PI * y) / 26) + 6 * Math.sin(x / 23) + 90 * (rnd() - 0.5)
+    src.d.fill(v, (y * w + x) * 3, (y * w + x) * 3 + 3)
+  }
+  for (const basis of [[{ x: 10, y: 0 }, { x: 0, y: 26 }], null]) {
+    const { img } = quilt(src, new Uint8Array(w * h), 500, 500, { kind: basis ? 'repeat' : 'plain', basis, patchW: 47, patchH: 47, overlapX: 13, overlapY: 13, seed: 7 })
+    const mean = (x: number, y: number) => { let s = 0; for (let j = 0; j < 60; j++) for (let i = 0; i < 20; i++) s += img.d[((y + j) * 500 + x + i) * 3] / 1200; return s }
+    let off = 0
+    for (let x = 0; x < 500; x += 20) for (let y = 120; y + 60 <= 500; y += 60) off += Math.abs(mean(x, y) - mean(x, 0)) / 150
+    assert.ok(off < 1.4, `${basis ? 'repeat' : 'plain'}: ${off.toFixed(2)}`)
+  }
 })
 
 test('a size the photo cannot fill sharply says so', () => {
