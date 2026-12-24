@@ -527,6 +527,7 @@ const WORK_ICON: Record<WorkItemKey, typeof Banknote> = {
   dispatch_plan_close_month: CalendarCheck,
   dispatch_plan_sheet_old: FileUp,
   pricing_rates_due: Scale,
+  incentive_offer: FilePen,
   incentive_details_needed: Coins,
   incentive_help_asked: HandHelping,
   incentive_approvals_waiting: CheckCheck,

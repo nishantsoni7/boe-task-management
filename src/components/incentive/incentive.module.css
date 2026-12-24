@@ -266,3 +266,27 @@
   .resultCols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 }
 @media (max-width: 999px) { .resultCols { display: flex; flex-direction: column; gap: 16px; } }
+
+/* final offers: the stamp, the lock and accept boxes, the history */
+.offerStamp { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; margin-bottom: 14px; border: 1px solid #E6D2A0; border-radius: 10px; background: #FFFCF4; color: #4C5352; font-size: 13.5px; line-height: 1.5; max-width: 1120px; }
+.offerStamp b { font: 700 16px Manrope, Inter, sans-serif; color: #303536; }
+.offerStamp.offerOk { background: #E8F2EC; border-color: #BCD8C8; }
+.offerWelcome { margin-top: 0; font: 700 18px/1.5 Manrope, Inter, sans-serif; color: #276247; }
+.offerCall { align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 14px; font-size: 15px; max-width: 1120px; }
+.offerLock, .offerHistory { padding: 16px 20px; margin: 14px 0; max-width: 1120px; color: #4C5352; font-size: 14px; line-height: 1.55; }
+.offerLock p, .offerHistory p { margin: 6px 0 0; }
+.offerLock h2, .offerHistory h2 { margin: 0; font: 700 18px Manrope, Inter, sans-serif; color: #303536; }
+.offerLock h3 { margin: 0; font: 700 16px Manrope, Inter, sans-serif; color: #303536; }
+.offerLock ul, .offerHistory ul { margin: 4px 0 0; padding-left: 18px; }
+.offerLock form, .offerAsk { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 14px; }
+.offerAsk { border-top: 1px solid #E4DED7; padding-top: 14px; }
+.offerLock .input, .offerLock .textarea { width: 100%; max-width: 560px; }
+.offerHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.offerHead > b { font: 700 16px Manrope, Inter, sans-serif; color: #303536; }
+.offerHead > .btn:only-of-type { margin-left: auto; }
+.offerChip { border: 1px solid #CFC8BF; border-radius: 6px; padding: 2px 9px; font-size: 12.5px; font-weight: 650; background: #FBFAF8; color: #4C5352; }
+.offerChip.offerOk { background: #E8F2EC; border-color: #BCD8C8; color: #276247; }
+.offerWait { background: #FAF0DA; border-color: #E6D2A0; color: #805B0D; }
+.offerHistory ol { list-style: none; margin: 8px 0 0; padding: 0; }
+.offerHistory ol > li { padding: 14px 0; border-top: 1px solid #F0EDE8; break-inside: avoid; }
+.offerHistory ol > li:first-child { border-top: 0; }

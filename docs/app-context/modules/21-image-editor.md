@@ -653,7 +653,7 @@ The owner had Solara Shades 23 and 24 turned from small swatch photos into 1000 
 - **A locked bed whose top looks like cloth**: make its bedside tables again first; the twin beds copy what the locked bed shows.
 - **The brief writer** must name the bedside top's material and colour. A typed brief is not checked for it.
 - **Proven on pictures (24 Dec 2026, 23 Dec Saffron).** New bedside tables on the king bed came in wood with the bedding and the front view kept; the twin beds made from it took the same wooden top. A first wording ("stone or wood") had given black stone.
-- **Open.** That twin picture drew the king bed's canopy with one corner post missing, and cane on the foot ends that the king bed does not have.
+- **Corrected in section 35:** that twin picture drew the king bed's canopy with one corner post missing, and cane on the foot ends that the king bed does not have.
 - Unchanged: pictures already made, the wall-hung bedside, a collection with no brief.
 
 ## 34. Fabric Catalog Images: many photos, Fabric Library and ZIP (branch `feat/fabric-catalog-batch`, 2026-12-24, no database change)
@@ -666,9 +666,30 @@ Piece 3 of section 32. Choosing or dropping more than one photo opens a list (`F
 - **ZIP.** `fflate`, stored without compression; `zipNames` keeps two codes from sharing a file name.
 - **Leaving.** The browser warns on closing or reloading, and the app's own links ask first, while a finished picture is neither saved nor downloaded. The browser's Back button is not caught.
 - **Shared code.** `src/lib/fabricCatalog/browser.ts` (open a photo, worker, JPG, download), `parts.tsx` (marking, size, result), `src/lib/fabricCatalog/batch.ts` (order, codes, names; `batch.test.ts`).
-- **Not included.** Cutting one photo of a whole shade card into shades (done in section 36); the same real-life scale for every fabric (needs each swatch's width in cm).
+- **Not included.** Cutting one photo of a whole shade card into shades (done in section 37); the same real-life scale for every fabric (needs each swatch's width in cm).
 
-## 36. Fabric Catalog Images: the three-step workspace (branch `feat/fabric-catalog-workspace`, 2026-12-24, no database change)
+## 35. Hotel Catalog: twin beds with a headboard each, whole canopies and one bedside table (branch `feat/hotel-catalog-twin-canopy`, 2026-12-24, no database change)
+
+- **Owner's complaint.** A twin picture of a four-poster had "no symmetry in headboard and vertical poles". The page started every twin set on "One long headboard behind both beds", which put panels between the beds of a king bed whose headboard is only as wide as the bed.
+- **The choice** (`headboards` in the collection page) is now kept per bed set: the king bed starts on the wide one, the twin beds on a headboard each. The long one can still be chosen.
+- **A canopy set** (the brief says canopy or four-poster) always gets a headboard on each bed: `twinHeadboard` in `pieces.ts`, applied by the generate route whatever the page sends. The radio buttons still show; the long choice has no effect there.
+- **The words** (`twinCopy`, `TWIN_CANOPY`): each bed has its own four posts to the floor and four rails; each headboard is centred, its halves mirror, with whole panels and the same number on both beds; the foot ends are the king bed's; exactly ONE bedside table, between the beds (the king bed's two outer places had been copied).
+- **Proven on pictures (24 Dec 2026, both Saffrons, 2 of 2 right on every point).** The number of arches is the model's choice (two or three).
+- **Not tried on pictures:** the new words on a bed without a canopy.
+- Unchanged: pictures already made, the king bed, the room pictures.
+
+## 36. Hotel Catalog: the collection page in three columns (branch `feat/hotel-catalog-page-layout`, 2026-12-24, no database change)
+
+- **Why.** The owner rated the old page 6 of 10: a long scroll, an empty area under the picture and the brief in a small box.
+- **Left:** every piece and room picture, grouped, with its picture (the locked one, or the newest) and Locked, Review or Old size. The link to the standard sizes is under it.
+- **Middle:** the picture, its versions (when there is more than one) and "View large and prompt"; the design brief has its own tab. `briefParts` in `library.ts` cuts the brief into lines for reading and leaves nothing out; Edit opens the same text box as before. Unsaved words keep the box open and mark the tab "(not saved)".
+- **Right:** what can be done with the piece on screen. One main button: Lock when there is a picture to lock, Make when there is none.
+- **Header:** the two editions, pieces locked, and "Catalog PDF", which now opens the form (title, finish) in a pop-up.
+- **Sizes.** On a desktop each column scrolls by itself (`collection.module.css`); under 1181 px the actions go below; on a phone everything is one column and the pieces are a strip.
+- The routes, the grants, the words sent for a picture and the credits are unchanged.
+- **Seen** with Breeze's real pictures outside the app (desktop and phone). Not seen signed in.
+
+## 37. Fabric Catalog Images: the three-step workspace (branch `feat/fabric-catalog-workspace`, 2026-12-24, no database change)
 
 Replaces the page of sections 32 and 34 (`FabricBatch.tsx` and `parts.tsx` are gone); the engine, the safety rules, the library save and the ZIP are kept. Why: the person photographs pages of a supplier's shade card, five or six shades each, and the old page took one shade per photo.
 

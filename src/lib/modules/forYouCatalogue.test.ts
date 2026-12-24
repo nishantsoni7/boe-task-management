@@ -38,9 +38,9 @@ describe('the list', () => {
     }
   })
 
-  test('only the two items that must not be missed start Always on: cash handed to you, a PI Operations flagged (owner, 2026-11-11)', () => {
+  test('only the items that must not be missed start Always on: cash handed to you, a PI Operations flagged (owner, 2026-11-11), your own final offer', () => {
     assert.deepEqual(FOR_YOU_ITEMS.filter(i => i.defaultMode === 'always').map(i => i.key),
-      ['cash_handed_to_you', 'pi_flagged_by_operations'])
+      ['cash_handed_to_you', 'pi_flagged_by_operations', 'incentive_offer'])
   })
 
   test('every card that existed before keeps showing by default', () => {

@@ -349,11 +349,15 @@ export const SALES_NOTIFICATION_TYPES = [
 //   incentive_help_answered    the senior confirmed or declined. Addressed to the salesperson.
 //   incentive_note_returned    the approver sent a note back, with their words. Addressed to the salesperson.
 //   incentive_note_approved    the approver approved a note. Addressed to the salesperson.
+//   incentive_offer_ready      the owner locked a final offer (20271060000000). Addressed to the person it is for; no entity_id.
+//   incentive_offer_accepted   that person accepted it. Addressed to the owner; no entity_id.
 export const INCENTIVE_NOTIFICATION_TYPES = [
   'incentive_help_requested',
   'incentive_help_answered',
   'incentive_note_returned',
   'incentive_note_approved',
+  'incentive_offer_ready',
+  'incentive_offer_accepted',
 ] as const
 
 export type NotificationCategory = 'task' | 'finance' | 'order' | 'asset' | 'attendance_payroll' | 'review' | 'inventory' | 'sales' | 'incentive'

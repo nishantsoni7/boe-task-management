@@ -7,7 +7,9 @@ import { readFileSync } from 'node:fs'
 import { BUNDLE_PARTS, bundledRead, type BundleAnswer, type Deps } from './forYouBundle'
 import { OPEN_HANDOVER_STATUSES } from '@/lib/finance/handover'
 
-const SQL = readFileSync('supabase/migrations/20271047000000_for_you_bundle_hiring_dispatch.sql', 'utf8')
+// the newest definition of the function, on its own: the rest of that migration is the final offer's doors
+const OFFER_SQL = readFileSync('supabase/migrations/20271060000000_incentive_final_offer.sql', 'utf8')
+const SQL = OFFER_SQL.slice(OFFER_SQL.indexOf('create or replace function public.for_you_bundle('), OFFER_SQL.indexOf('6. The history starts'))
 const FIRST_SQL = readFileSync('supabase/migrations/20270730000000_for_you_bundle.sql', 'utf8')
 
 /** Deps whose window is flushed by hand, recording every bundle call. */

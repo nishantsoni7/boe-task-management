@@ -296,6 +296,17 @@ export const FOR_YOU_ITEMS = [
     applies: a => a.approvesIncentives,
   },
   {
+    // A final offer locked by the owner (20271060000000). For everyone, because the person may hold no Incentives access;
+    // the database answers only for the reader's own offer, and only until they accept it (incentive_offer_for_you).
+    key: 'incentive_offer',
+    label: 'Offer to accept',
+    meaning: 'Your final salary and incentive offer is waiting for you to accept it.',
+    audience: 'The person an offer is made to',
+    forWhom: 'for a person with an offer',
+    defaultMode: 'always',
+    applies: everyone,
+  },
+  {
     // Hiring piece 4b (owner, 19 Dec 2026): an interviewer needs no Hiring access, so this is for everyone; the
     // database answers only with the rounds the reader sits on (my_hiring_interviews, 20271037000000).
     key: 'hiring_interviews',

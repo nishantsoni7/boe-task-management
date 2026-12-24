@@ -5,4 +5,4 @@
 - Type the first code and the rest are numbered on.
 - Photo and picture sit side by side, large; approve and go to the next while the others are still being made.
 - A cloth with faint large shapes (damask) is marked Needs review instead of Pass.
-- No database change, no picture credits. Rollback: revert the pull request. Dossier 21, section 36.
+- No database change, no picture credits. Rollback: revert the pull request. Dossier 21, section 37.

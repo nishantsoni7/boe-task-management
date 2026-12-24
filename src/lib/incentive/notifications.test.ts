@@ -17,6 +17,8 @@ import type { Notification } from '../types'
 
 const root = process.cwd()
 const read = (p: string) => readFileSync(join(root, p), 'utf8').replace(/\r/g, '')
+// The four about an order's notes (piece 3c-B); the two about a final offer came later (20271060000000) and never touch a note.
+const NOTE_TYPES = ['incentive_help_requested', 'incentive_help_answered', 'incentive_note_returned', 'incentive_note_approved']
 const ORDER_ID = '8f3b1c52-1111-4222-8333-444455556666'
 
 const row = (type: string, over: Partial<Notification> = {}): Notification => ({
@@ -26,15 +28,15 @@ const row = (type: string, over: Partial<Notification> = {}): Notification => ({
 } as unknown as Notification)
 
 describe('the Incentives category and its feed', () => {
-  test('four types, each its own, in no other module\'s feed', () => {
-    assert.deepEqual([...INCENTIVE_NOTIFICATION_TYPES], ['incentive_help_requested', 'incentive_help_answered', 'incentive_note_returned', 'incentive_note_approved'])
+  test('six types, each its own, in no other module\'s feed', () => {
+    assert.deepEqual([...INCENTIVE_NOTIFICATION_TYPES], [...NOTE_TYPES, 'incentive_offer_ready', 'incentive_offer_accepted'])
     const others: readonly (readonly string[])[] = [
       FINANCE_NOTIFICATION_TYPES, ORDER_NOTIFICATION_TYPES, ASSET_NOTIFICATION_TYPES, ATTENDANCE_PAYROLL_NOTIFICATION_TYPES,
       REVIEW_NOTIFICATION_TYPES, INVENTORY_NOTIFICATION_TYPES, SALES_NOTIFICATION_TYPES,
     ]
     for (const t of INCENTIVE_NOTIFICATION_TYPES) for (const list of others) assert.ok(!list.includes(t), t)
   })
-  test('the feed filter names exactly these four, and the category is a valid request', () => {
+  test('the feed filter names exactly these six, and the category is a valid request', () => {
     assert.equal(getNotificationCategoryFilter('incentive'), `type.in.(${INCENTIVE_NOTIFICATION_TYPES.join(',')})`)
     assert.deepEqual(resolveNotificationCategory('incentive'), { ok: true, category: 'incentive' })
     assert.equal(resolveNotificationCategory('incentives').ok, false, 'a typo is refused loudly, not routed into another feed')
@@ -47,6 +49,8 @@ describe('what a row says and where it opens', () => {
     const open = (type: string) => getNotificationMeta(row(type))
     assert.equal(open('incentive_help_requested').href, '/my-incentive/help')
     for (const t of ['incentive_help_answered', 'incentive_note_returned', 'incentive_note_approved']) assert.equal(open(t).href, '/my-incentive', t)
+    assert.equal(open('incentive_offer_ready').href, '/my-offer')
+    assert.equal(open('incentive_offer_accepted').href, '/my-incentive/owner')
     for (const t of INCENTIVE_NOTIFICATION_TYPES) {
       const meta = open(t)
       assert.equal(meta.heading, 'My Role & Pay')
@@ -90,7 +94,7 @@ describe('the three migrations', () => {
   test('the types are added alone, additively, and exactly the four the code names', () => {
     const statements = types.split('\n').filter(l => /^\s*alter\s+type/i.test(l))
     assert.equal(statements.length, 4)
-    for (const t of INCENTIVE_NOTIFICATION_TYPES) assert.match(types, new RegExp(`ADD VALUE IF NOT EXISTS '${t}'`))
+    for (const t of NOTE_TYPES) assert.match(types, new RegExp(`ADD VALUE IF NOT EXISTS '${t}'`))
     assert.ok(!/create\s|insert\s|update\s|delete\s|drop\s/i.test(types.replace(/--.*$/gm, '')), 'nothing but the four ADD VALUEs')
   })
 
@@ -100,7 +104,7 @@ describe('the three migrations', () => {
     assert.match(trigger, /revoke all on function public\.incentive_notes_notify\(\) from public, anon, authenticated/)
   })
   test('it writes the four types, one event each, and never tells a person about their own action', () => {
-    for (const t of INCENTIVE_NOTIFICATION_TYPES) assert.match(trigger, new RegExp(`'${t}'::notification_type`), t)
+    for (const t of NOTE_TYPES) assert.match(trigger, new RegExp(`'${t}'::notification_type`), t)
     assert.equal((trigger.match(/is distinct from v_actor/g) ?? []).length, 4)
     assert.match(trigger, /new\.status = 'submitted' and new\.assisted_by is not null and new\.assist_response is null/)
     assert.match(trigger, /new\.assist_response is not null and new\.assist_response is distinct from v_old_answer/)

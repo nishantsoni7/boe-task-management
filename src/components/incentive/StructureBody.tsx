@@ -96,9 +96,20 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
               </div>
             ))}
           </div>
+          {m.highlight && <div className={p.highlight}><b>{m.highlight.title}</b><p>{m.highlight.text}</p></div>}
           {m.typical && <Typical m={m} />}
         </div>
       </header>
+
+      {m.terms && (
+        <section id="sp-terms" className={p.sec}>
+          <div className={p.sh}><span className={p.no}>{no('terms')}</span><h2>{m.terms.title}</h2></div>
+          {m.terms.lede && <p className={p.lede}>{m.terms.lede}</p>}
+          <div className={`${p.panel} ${p.exp}`}>
+            {m.terms.rows.map(r => [<div key={`${r.k}-k`} className={p.expK}>{r.k}</div>, <div key={`${r.k}-t`}>{r.text}</div>])}
+          </div>
+        </section>
+      )}
 
       {m.compare && (
         <section id="sp-changes" className={p.sec}>
@@ -158,7 +169,7 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
         </div>
         <div className={p.two}>
           <div className={p.panel}>
-            <div className={p.ph}><h3>Your team reward</h3><p>Paid with your incentive once the junior&apos;s orders are dispatched.</p></div>
+            <div className={p.ph}><h3>Your team reward</h3><p>{m.paidWhen ? `Paid with your incentive, ${m.paidWhen}.` : "Paid with your incentive once the junior's orders are dispatched."}</p></div>
             <ol className={p.rules}>{m.teamRules.map(t => <li key={t}>{t}</li>)}</ol>
           </div>
           <div className={p.panel}>
@@ -254,6 +265,14 @@ export function StructureBody({ model: m, tools, shifted }: { model: PageModel; 
       {m.closing && <LetterSection id="note" no={no('note')} l={m.closing} m={m} />}
 
       {m.footer && <p className={p.foot}>{m.footer}</p>}
+
+      {m.invite && (
+        <section id="offer-invite" className={p.invite} aria-labelledby="offer-invite-title">
+          <h2 id="offer-invite-title">{m.invite.title}</h2>
+          {m.invite.paras.map(t => <p key={t}>{t}</p>)}
+          {m.invite.sign && <p className={p.inviteSign}>{m.invite.sign}</p>}
+        </section>
+      )}
     </div>
   )
 }
@@ -307,6 +326,7 @@ function Earn({ m, no, root }: { m: PageModel; no: number; root: React.RefObject
           : <>Each month&apos;s incentive, {m.compare ? 'today against the new structure' : 'under this structure'}.</>}
         {' '}<b>Open any month to see exactly how it is worked out.</b>
       </p>
+      {m.targetNote && <div className={p.highlight}><p>{m.targetNote}</p></div>}
       {m.showPay && <Glance m={m} />}
       <div className={p.legend}>
         <span><span className={p.oc}>10</span> an order, in ₹ lakh</span>
