@@ -238,7 +238,7 @@ const squared = (r: Repeat): Repeat => {
   return { ...r, basis: r.basis.map(to), steps: r.steps.map(to) }
 }
 
-export type Structure = { kind: FabricKind; across: boolean; repeat: Repeat | null; measures: { columns: number; rows: number; shapes: number; left: number } }
+export type Structure = { kind: FabricKind; across: boolean; repeat: Repeat | null; measures: { columns: number; rows: number; shapes: number; left: number; /** The part of `shapes` that is a change of colour, not of light and shade. */ hues: number } }
 /** Working size for recognition: small enough to be quick and to forgive a crumpled photo, big enough to keep the weave. */
 const LOOK = 480
 
@@ -249,12 +249,16 @@ export function classify(photo: Img): Structure {
   // Stripes only when nothing but yarn is left once the stripes are taken away.
   // Corners marked a little askew slant the stripes; with nothing at all running the other way, judge them band by band.
   const askew = Math.min(up, sideways) < 0.04 && Math.max(up, sideways) > 0.3
-  const left = shapes(askew ? minus(g, bars(g, !across, 8)) : across ? noRows : noColumns), any = shapes(g), measures = { columns: up, rows: sideways, shapes: any, left }
+  const left = shapes(askew ? minus(g, bars(g, !across, 8)) : across ? noRows : noColumns), any = shapes(g), hues = shapes({ ...g, d: g.d.map((v, i) => (i % 3 ? v : 0)) }), measures = { columns: up, rows: sideways, shapes: any, left, hues }
   if (Math.max(up, sideways) > 0.3 && left < Math.max(1.5, 0.3 * any)) return { kind: 'stripes', across, repeat: null, measures }
   const small = findRepeat(g, noColumns, noRows, any > PLAIN_LIMIT ? 0.55 : 0.85), repeat = small && squared(f < 1 ? enlarge(small, photo, f) : small)
-  return { kind: repeat ? 'repeat' : any > PLAIN_LIMIT ? 'print' : 'plain', across: false, repeat, measures }
+  return { kind: repeat ? 'repeat' : isPrint(measures) ? 'print' : 'plain', across: false, repeat, measures }
 }
 // Real repeats scored 0.62-0.98 on 13 fabrics (24 Dec 2026), chance matches under 0.5. A nearly plain cloth
 // matches itself everywhere through its yarns alone, so there only a near-perfect match counts.
 /** Lab steps of blurred colour spread above which a fabric has shapes on it. */
 const PLAIN_LIMIT = 2.2
+/** Shapes that differ in colour by more than this are a print. Thick yarns, slubs and curls on a cloth of one colour stay under it (0.2-2.5). */
+const HUE_LIMIT = 3
+/** Too big or too coloured to extend without its repeat: motifs in other colours, or soft checks (lines both ways, 0.86 together; plain cloths reach 0.18). */
+export const isPrint = (m: Structure['measures']) => m.shapes > PLAIN_LIMIT && (m.hues > HUE_LIMIT || m.columns + m.rows > 0.3)
