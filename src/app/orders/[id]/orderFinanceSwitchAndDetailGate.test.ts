@@ -145,7 +145,7 @@ describe('the page asks for the Finance record only on a press, and only then', 
   const page = code(PAGE)
 
   test('the capability is FINANCE MODULE ENTRY, resolved and not re-derived', () => {
-    assert.ok(page.includes('const mayViewPaymentDetails = financeCaps.canAccessFinanceModule'))
+    assert.ok(page.includes('const mayViewPaymentDetails = financeCaps.canUsePayments'))
     // The same resolver that answers every other Finance question on this page,
     // and no role check of its own.
     // (callerModulePermissions answers from the guard's context when fresh and from that resolver otherwise.)

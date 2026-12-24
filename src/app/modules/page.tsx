@@ -344,8 +344,8 @@ export default function BoeOsHomePage() {
   // where the one action that has to be instant belongs: recording an expense
   // they have just paid for, without opening Finance and finding a list first.
   //
-  // GATED ON THE SAME TWO FACTS THE ROUTE AND THE DATABASE USE — Finance entry
-  // and finance.create — through deriveFinanceCapabilities, the module's own
+  // GATED ON THE SAME TWO FACTS THE ROUTE AND THE DATABASE USE — the Expenses
+  // section and finance.add_expense — through deriveFinanceCapabilities, the module's own
   // derivation. Somebody who may open Finance but may not record anything is not
   // offered a form that would be refused, and somebody without Finance sees
   // neither this nor the Finance card. It grants nothing: ModuleGuard decides
@@ -354,7 +354,7 @@ export default function BoeOsHomePage() {
     subjectRole,
     subjectPermissions.get('finance') ?? [],
   )
-  const canQuickAddExpense = permsReady && financeCaps.canCreatePaymentRecord
+  const canQuickAddExpense = permsReady && financeCaps.canAddExpense
 
   // Attendance request is for the SIGNED-IN person's own request, so it reads the
   // real profile, not the display subject, and is off while previewing somebody

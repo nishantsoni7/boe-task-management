@@ -1025,7 +1025,7 @@ function PiDraftDetailPageInner() {
       // capability, and deliberately granting nothing on the PI itself.
       setCanApprovePayments(financeCaps.canApprovePayment)
       setCanDecideOwnPayments(financeCaps.canDecideOwnPayment)
-      setCanViewPaymentActivity(financeCaps.canAccessFinanceModule)
+      setCanViewPaymentActivity(financeCaps.canUsePayments)
       // finance.allocate — the PROTECTED action, never a preset, and the only
       // Finance capability that opens payment entry. Wider Finance access
       // (view, view_all, approve, manage) deliberately does not, which is the

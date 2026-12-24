@@ -309,9 +309,9 @@ export function mayDiscardDraft(row: { status: string }): boolean {
  */
 export function mayActOnDraft(
   row: { created_by: string },
-  actor: { userId: string | null; canManageFinance: boolean },
+  actor: { userId: string | null; canManageExpenses: boolean },
 ): boolean {
-  if (actor.canManageFinance) return true
+  if (actor.canManageExpenses) return true
   return actor.userId !== null && row.created_by === actor.userId
 }
 

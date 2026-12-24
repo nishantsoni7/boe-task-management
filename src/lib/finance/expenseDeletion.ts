@@ -66,10 +66,10 @@ export function liveExpenses<T extends { deleted_at?: string | null }>(
  */
 export function mayDeleteExpense(
   row: Pick<ExpenseRow, 'created_by'> & { deleted_at?: string | null },
-  actor: { userId: string | null; canManageFinance: boolean },
+  actor: { userId: string | null; canManageExpenses: boolean },
 ): boolean {
   if (isExpenseDeleted(row)) return false
-  if (actor.canManageFinance) return true
+  if (actor.canManageExpenses) return true
   return actor.userId !== null && row.created_by === actor.userId
 }
 
@@ -82,10 +82,10 @@ export function mayDeleteExpense(
  */
 export function mayEditExpense(
   row: Pick<ExpenseRow, 'created_by'> & { deleted_at?: string | null },
-  actor: { userId: string | null; canManageFinance: boolean },
+  actor: { userId: string | null; canManageExpenses: boolean },
 ): boolean {
   if (isExpenseDeleted(row)) return false
-  if (actor.canManageFinance) return true
+  if (actor.canManageExpenses) return true
   return actor.userId !== null && row.created_by === actor.userId
 }
 

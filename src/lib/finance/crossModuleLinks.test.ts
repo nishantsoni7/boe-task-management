@@ -156,7 +156,7 @@ describe('the Order screen links into Finance, and gates it', () => {
     // on Finance module entry — and moving it into a dialog does not change who
     // may open it. The brief list is the Order's own money; the record behind it
     // is Finance's, and stays behind Finance's door.
-    assert.ok(page.includes('const mayViewPaymentDetails = financeCaps.canAccessFinanceModule'))
+    assert.ok(page.includes('const mayViewPaymentDetails = financeCaps.canUsePayments'))
     assert.ok(page.includes('canViewDetails={mayViewPaymentDetails}'))
     // And nothing sensitive is fetched for a reader who may not open it.
     assert.ok(page.includes('orderPaymentDetailQuery({'))

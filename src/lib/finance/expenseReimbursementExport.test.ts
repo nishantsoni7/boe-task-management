@@ -142,20 +142,21 @@ describe('numbers and file names', () => {
 describe('finance.reimburse sees and pays, but never edits or deletes', () => {
   const grant = (...actions: string[]) => ['view', ...actions].map(actionKey => ({ actionKey, allowed: true })) as never
 
-  test('reimburse + view_all can reimburse, and gain no authority over other people’s expenses', () => {
-    const caps = deriveFinanceCapabilities('employee', grant('view_all', 'reimburse'))
+  test('reimburse + view_all_expenses can reimburse, and gain no authority over other people’s expenses', () => {
+    const caps = deriveFinanceCapabilities('employee', grant('use_expenses', 'view_all_expenses', 'reimburse'))
+    assert.equal(caps.canViewAllFinance, false, 'and sees no payment for it')
     assert.equal(caps.canReimburseExpenses, true)
     assert.equal(mayRecordReimbursement(caps), true)
-    assert.equal(caps.canManageFinance, false)
-    const actor = { userId: 'fin', canManageFinance: caps.canManageFinance }
+    assert.equal(caps.canManageExpenses, false)
+    const actor = { userId: 'fin', canManageExpenses: caps.canManageExpenses }
     const owners = { created_by: 'u1', deleted_at: null }
     assert.equal(mayEditExpense(owners, actor), false, 'cannot edit the owner’s expense')
     assert.equal(mayDeleteExpense(owners, actor), false, 'cannot delete the owner’s expense')
   })
 
-  test('manage alone no longer reimburses, and reimburse without view_all does not', () => {
-    assert.equal(deriveFinanceCapabilities('employee', grant('manage', 'view_all')).canReimburseExpenses, false)
-    assert.equal(deriveFinanceCapabilities('employee', grant('reimburse')).canReimburseExpenses, false)
+  test('manage alone no longer reimburses, and reimburse without view_all_expenses does not', () => {
+    assert.equal(deriveFinanceCapabilities('employee', grant('manage', 'view_all', 'use_expenses', 'view_all_expenses', 'manage_expenses')).canReimburseExpenses, false)
+    assert.equal(deriveFinanceCapabilities('employee', grant('use_expenses', 'reimburse')).canReimburseExpenses, false)
     assert.equal(deriveFinanceCapabilities('employee', []).canReimburseExpenses, false)
   })
 
@@ -163,9 +164,9 @@ describe('finance.reimburse sees and pays, but never edits or deletes', () => {
     assert.equal(deriveFinanceCapabilities('admin', []).canReimburseExpenses, true)
   })
 
-  test('it is protected (no access level grants it) and depends on view_all', () => {
+  test('it is protected (no access level grants it) and depends on view_all_expenses', () => {
     assert.ok(PROTECTED_ACTIONS.has('reimburse'))
-    assert.equal(ACTION_DEPENDENCIES.reimburse, 'view_all')
+    assert.equal(ACTION_DEPENDENCIES.reimburse, 'view_all_expenses')
   })
 })
 

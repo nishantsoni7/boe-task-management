@@ -1,4 +1,5 @@
 import ModuleGuardStartsEarly from '@/components/layout/ModuleGuardStartsEarly'
+import { ModuleSectionGuard } from '@/components/layout/ModuleSectionGuard'
 
 // Finance entry now resolves through the permission engine instead of
 // app_modules.visibility_type.
@@ -13,7 +14,12 @@ import ModuleGuardStartsEarly from '@/components/layout/ModuleGuardStartsEarly'
 // (approve / manage / delete / view_all) are still resolved per action by
 // deriveFinanceCapabilities and still enforced by RLS and the approval RPCs.
 // Record-level visibility is still ownership-scoped. This gate only decides
-// whether the module opens at all.
+// whether the module opens at all; ModuleSectionGuard then decides the section
+// (Payments, Expenses, Bank statements ...; 20271065000000).
 export default function FinanceLayout({ children }: { children: React.ReactNode }) {
-  return <ModuleGuardStartsEarly moduleKey="finance">{children}</ModuleGuardStartsEarly>
+  return (
+    <ModuleGuardStartsEarly moduleKey="finance">
+      <ModuleSectionGuard moduleKey="finance">{children}</ModuleSectionGuard>
+    </ModuleGuardStartsEarly>
+  )
 }

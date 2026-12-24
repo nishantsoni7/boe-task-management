@@ -19,6 +19,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { activeFinanceNav, type FinanceNavKey } from '@/lib/navigation/moduleNav'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
+import { useModulePages } from '@/hooks/queries/useModulePages'
 import { deriveFinanceCapabilities } from '@/lib/permissions/finance'
 import { ShellHomeLink, ShellNavLink, ShellRefreshButton } from './ModuleShellControls'
 import { SidebarPinButton, railShellClass, useSidebarPinned } from './RailControls'
@@ -130,8 +131,9 @@ export function FinanceLayout({
   // from the first frame instead of appearing when the page lands. Display only.
   const { profile: sessionProfile, role: sessionRole, permissionsByModule } = usePermissionContext()
   const financeCaps = deriveFinanceCapabilities(sessionRole, permissionsByModule.get('finance') ?? [])
-  // Cash journeys is drawn for everybody EXCEPT a person it was hidden from
-  // (finance.hide_cash_journeys). It follows the DISPLAYED person, so an
+  // The sections are given one by one (20271065000000), for the displayed person.
+  const { mayOpen } = useModulePages('finance')
+  // Cash journeys is a section of its own (finance.use_cash_journeys). It follows the DISPLAYED person, so an
   // administrator previewing that employee with View As sees what they see; outside
   // a preview the subject is the signed-in user. Until the permissions have resolved
   // it stays drawn, so nothing flickers away for the people who keep it. The
@@ -157,7 +159,7 @@ export function FinanceLayout({
   // Neutral volume count for the Confirmed Payments entry. Not an unread
   // count: opening the page never changes it.
   // Only "all" is drawn, so only "all" is counted — one head query, not four.
-  const receivedCounts = useReceivedPaymentsCounts(financeCaps.canAllocatePayment ? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS, !holdCounts)
+  const receivedCounts = useReceivedPaymentsCounts(financeCaps.canAllocatePayment ? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS, !holdCounts && mayOpen(RECEIVED_PAYMENTS_PATH))
 
   const handleRefresh = useCallback(async () => {
     if (refreshing) return
@@ -235,16 +237,18 @@ export function FinanceLayout({
   // moduleNav.ts). It used to be an exact path match, so no sub-route of
   // Confirmed Payments, and not the retired Payments to Verify page, lit anything.
   const navItems: { label: string; path: string; icon: React.ReactNode; key: FinanceNavKey; badge?: number; alertBadge?: number; alertLabel?: string }[] = [
-    { label: 'Payment Requests',  path: '/finance',              icon: <CheckSquare size={15} strokeWidth={1.8} />, key: 'requests' },
-    { label: 'Confirmed Payments', path: RECEIVED_PAYMENTS_PATH,  icon: <CreditCard size={15} strokeWidth={1.8} />, key: 'confirmed', badge: receivedCounts.all,
+    ...(mayOpen('/finance') ? [{ label: 'Payment Requests',  path: '/finance',              icon: <CheckSquare size={15} strokeWidth={1.8} />, key: 'requests' as const },
+    { label: 'Confirmed Payments', path: RECEIVED_PAYMENTS_PATH,  icon: <CreditCard size={15} strokeWidth={1.8} />, key: 'confirmed' as const, badge: receivedCounts.all,
       // Work waiting on an allocator, not volume: money with an unallocated balance. Drawn in the alert style
       // when above zero (it then stands in for the grey total), absent for everybody who cannot allocate.
       alertBadge: financeCaps.canAllocatePayment ? receivedCounts.available : undefined,
-      alertLabel: 'payments with money still to allocate' },
+      alertLabel: 'payments with money still to allocate' }] : []),
     // MONEY GOING OUT. Not a third payment section — see EXPENSES_PATH above.
     // No badge: an expense log has no queue and nothing waiting on anybody, so a
     // number beside it would count rows rather than report work.
-    { label: 'Expenses',           path: EXPENSES_PATH,           icon: <Receipt size={15} strokeWidth={1.8} />,    key: 'expenses' },
+    ...(mayOpen(EXPENSES_PATH)
+      ? [{ label: 'Expenses',      path: EXPENSES_PATH,           icon: <Receipt size={15} strokeWidth={1.8} />,    key: 'expenses' as const }]
+      : []),
     // Money in the bank against money recorded. A drawing rule only: no badge,
     // and the entry is absent (not disabled) for anybody without finance.reconcile.
     ...(canReconcileBank
@@ -254,8 +258,7 @@ export function FinanceLayout({
     ...(canReimburseExpenses
       ? [{ label: 'Reimbursements', path: REIMBURSEMENTS_PATH, icon: <HandCoins size={15} strokeWidth={1.8} />, key: 'reimbursements' as const }]
       : []),
-    // Cash handed between people, each needing acceptance. Open for everybody in
-    // Finance except a person it was hidden from (finance.hide_cash_journeys).
+    // Cash handed between people, each needing acceptance.
     ...(showCashJourneys
       ? [{ label: 'Cash journeys', path: HANDOVERS_PATH, icon: <Wallet size={15} strokeWidth={1.8} />, key: 'handovers' as const, alertBadge: openHandovers.mine.length }]
       : []),

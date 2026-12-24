@@ -167,11 +167,11 @@ describe('Quick Add Expense on the launcher', () => {
 
   test('IT IS GATED ON THE SAME AUTHORITY THE ROUTE AND THE DATABASE USE', () => {
     // deriveFinanceCapabilities is the module's own derivation, and
-    // canCreatePaymentRecord is Finance entry AND finance.create — exactly what
+    // canAddExpense is the Expenses section AND finance.add_expense — exactly what
     // expenses_create_insert requires in the database. UNCHANGED by the move:
     // the launcher still computes the gate, the shared list only draws it.
     assert.ok(modules.includes('deriveFinanceCapabilities('))
-    assert.ok(modules.includes('financeCaps.canCreatePaymentRecord'))
+    assert.ok(modules.includes('financeCaps.canAddExpense'))
     // The third gate is Exhibition Leads' own module access, the fourth the
     // Follow-ups grant; they are NAMED here so a FIFTH gate appearing from
     // anywhere else still fails.
@@ -458,7 +458,7 @@ describe('the expense list', () => {
     // database cannot drift apart.
     assert.ok(view.includes('mayEditExpense(row, actor)'))
     assert.ok(view.includes('mayDeleteExpense(row, actor)'))
-    assert.ok(view.includes('canManageFinance: caps.canManageFinance'))
+    assert.ok(view.includes('canManageExpenses: caps.canManageExpenses'))
   })
 
   test('NO SURFACE EVER ISSUES A HARD DELETE', () => {
@@ -3880,24 +3880,16 @@ describe('REGRESSION — the existing Finance and Orders surfaces are unchanged'
     }
   })
 
-  test('the Finance permission model gained no action and lost none', () => {
+  test('the Finance permission model still derives every payment action, and expenses have their own', () => {
     const perms = read('src/lib/permissions/finance.ts')
     for (const action of ['view', 'view_all', 'create', 'edit', 'approve',
                           'export', 'manage', 'delete', 'allocate', 'allocate_correct']) {
       assert.ok(perms.includes(`'${action}'`), `finance.${action} is still derived`)
     }
-    // The two capabilities expenses have of their own are the reimbursement door
-    // (finance.reimburse, 20270403000000) and company-wide READING of expenses
-    // (finance.view_all_expenses, 20270904000000, which edits and deletes nothing);
-    // everything else reuses view, create and manage. Prose is not a capability,
-    // so comments are stripped before the search.
-    for (const action of ['view_all_expenses', 'hide_cash_journeys']) {
+    // Since 20271065000000 expenses share no permission with payments.
+    for (const action of ['use_expenses', 'add_expense', 'view_all_expenses', 'manage_expenses', 'reimburse']) {
       assert.ok(perms.includes(`'${action}'`), `finance.${action} is derived`)
     }
-    const code = perms.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
-    const withoutSanctioned = code.split('\n').filter(line => !/reimburse|view_all_expenses|ViewAllExpenses/i.test(line)).join('\n')
-    assert.equal(/expense/i.test(withoutSanctioned), false,
-      'expenses introduce no Finance capability of their own besides reimburse and view_all_expenses — they reuse view, create and manage')
   })
 
   test('the expense tables are referenced by nothing outside the expense feature', () => {

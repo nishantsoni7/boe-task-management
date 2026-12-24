@@ -158,58 +158,44 @@ describe('founders’ payouts: explicit grant only (20270501000000)', () => {
   })
 })
 
-describe('reading every expense, and hiding Cash journeys (20270904000000)', () => {
-  const grant = (actionKey: string, allowed = true): EffectivePermission => ({ actionKey, allowed, source: 'employee_override' as const })
+describe('the sections, and what was split from create, manage and view_all (20271065000000)', () => {
+  const caps = (...keys: string[]) => deriveFinanceCapabilities('member', keys.map(actionKey => ({ actionKey, allowed: true, source: 'employee_override' as const })))
 
   test('view_all_expenses reads every expense and nothing else', () => {
-    const caps = deriveFinanceCapabilities('member', [grant('view'), grant('view_all_expenses')])
-    assert.equal(caps.canViewAllExpenses, true)
-    assert.equal(caps.canViewAllFinance, false, 'it shows no payment')
-    assert.equal(caps.canManageFinance, false, 'nobody else’s expense can be edited or deleted with it')
-    assert.equal(caps.canCorrectOrReversePayment, false)
-    assert.equal(caps.canDeletePaymentRecord, false)
-    assert.equal(caps.canReimburseExpenses, false)
-    assert.equal(caps.canReconcileBank, false)
-  })
-
-  test('it needs Finance entry, and view_all and admin read expenses too', () => {
-    assert.equal(deriveFinanceCapabilities('member', [grant('view_all_expenses')]).canViewAllExpenses, false)
-    assert.equal(deriveFinanceCapabilities('member', [grant('view'), grant('view_all')]).canViewAllExpenses, true)
-    assert.equal(deriveFinanceCapabilities('admin', []).canViewAllExpenses, true)
-    assert.equal(deriveFinanceCapabilities('member', [grant('view')]).canViewAllExpenses, false)
-    assert.equal(deriveFinanceCapabilities('member', [grant('view'), grant('view_all_expenses', false)]).canViewAllExpenses, false)
-  })
-
-  test('no access level grants either action', () => {
-    // The registered list INCLUDING the two new actions, so a preset really had the
-    // chance to set them.
-    const registered = [...FINANCE_ACTIONS, 'view_all_expenses', 'hide_cash_journeys']
-    for (const level of ['viewer', 'contributor', 'manager'] as const) {
-      const map = presetAllowedActions(level, registered)
-      const caps = deriveFinanceCapabilities('member', registered.map(actionKey => ({
-        actionKey, allowed: !!map[actionKey], source: 'employee_override' as const,
-      })))
-      assert.equal(caps.canViewAllExpenses, false, `${level} must not read every expense`)
-      assert.equal(caps.canSeeCashJourneys, true, `${level} must not hide Cash journeys`)
+    const c = caps('view', 'use_expenses', 'view_all_expenses')
+    assert.equal(c.canViewAllExpenses, true)
+    for (const [name, value] of Object.entries(c)) {
+      if (!['canAccessFinanceModule', 'canUseExpenses', 'canViewAllExpenses'].includes(name)) assert.equal(value, false, name)
     }
   })
 
-  test('Cash journeys is drawn for everyone with Finance entry unless it was hidden from them', () => {
-    assert.equal(deriveFinanceCapabilities('member', [grant('view')]).canSeeCashJourneys, true)
-    assert.equal(deriveFinanceCapabilities('member', [grant('view'), grant('hide_cash_journeys')]).canSeeCashJourneys, false)
-    assert.equal(deriveFinanceCapabilities('member', [grant('view'), grant('hide_cash_journeys', false)]).canSeeCashJourneys, true)
+  test('the payment permissions reach no expense, and the expense permissions reach no payment', () => {
+    const payments = caps('view', 'use_payments', 'use_expenses', 'create', 'manage', 'view_all')
+    assert.deepEqual([payments.canAddExpense, payments.canManageExpenses, payments.canViewAllExpenses], [false, false, false])
+    const expenses = caps('view', 'use_payments', 'use_expenses', 'add_expense', 'manage_expenses', 'view_all_expenses')
+    assert.deepEqual([expenses.canCreatePaymentRecord, expenses.canManageFinance, expenses.canViewAllFinance], [false, false, false])
+    assert.deepEqual([expenses.canAddExpense, expenses.canManageExpenses, expenses.canViewAllExpenses], [true, true, true])
   })
 
-  test('hiding Cash journeys takes nothing else away', () => {
-    const everything = [...FINANCE_ACTIONS.map(a => grant(a)), grant('hide_cash_journeys')]
-    const hidden = deriveFinanceCapabilities('member', everything)
-    const shown = deriveFinanceCapabilities('member', FINANCE_ACTIONS.map(a => grant(a)))
-    assert.equal(hidden.canSeeCashJourneys, false)
-    assert.deepEqual({ ...hidden, canSeeCashJourneys: true }, shown)
+  test('an expense permission is dormant without the section, and a section without the module', () => {
+    const c = caps('view', 'add_expense', 'manage_expenses', 'view_all_expenses', 'reimburse')
+    assert.deepEqual([c.canAddExpense, c.canManageExpenses, c.canViewAllExpenses, c.canReimburseExpenses], [false, false, false, false])
+    const closed = caps('use_payments', 'use_expenses', 'add_expense', 'use_cash_journeys')
+    assert.deepEqual([closed.canUsePayments, closed.canUseExpenses, closed.canAddExpense, closed.canSeeCashJourneys], [false, false, false, false])
   })
 
-  test('an administrator is never hidden, whatever is stored for them', () => {
-    assert.equal(deriveFinanceCapabilities('admin', [grant('hide_cash_journeys')]).canSeeCashJourneys, true)
+  test('Cash journeys is its own switch, and an administrator always has it', () => {
+    assert.equal(caps('view').canSeeCashJourneys, false)
+    assert.equal(caps('view', 'use_cash_journeys').canSeeCashJourneys, true)
+    assert.equal(deriveFinanceCapabilities('admin', []).canSeeCashJourneys, true)
+  })
+
+  test('no access level grants what was split from a protected action', () => {
+    const registered = [...FINANCE_ACTIONS, 'view_all_expenses', 'manage_expenses', 'view_all_cash']
+    for (const level of ['viewer', 'contributor', 'manager'] as const) {
+      const map = presetAllowedActions(level, registered)
+      for (const a of ['view_all_expenses', 'manage_expenses', 'view_all_cash']) assert.equal(!!map[a], false, `${level} ${a}`)
+    }
   })
 })
 

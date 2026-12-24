@@ -95,7 +95,7 @@ export function useForYouAccess(): { ready: boolean; viewMode: boolean; access: 
     viewMode,
     access: {
       admin: !viewMode && actorRole === 'admin',
-      finance: finance.canAccessFinanceModule,
+      finance: finance.canUsePayments,
       orders: orders.canAccessOrdersModule,
       // `approve` decides a payment, and only view_all reads other people's.
       verifiesPayments: finance.canApprovePayment && finance.canViewAllFinance,

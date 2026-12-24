@@ -875,7 +875,7 @@ export default function OrderDetailPage() {
   /**
    * MAY THIS READER SEE FINANCE'S OWN RECORD OF A PAYMENT?
    *
-   * FINANCE MODULE ENTRY, and nothing finer — the same capability that used to
+   * FINANCE'S PAYMENTS SECTION, and nothing finer — the same capability that used to
    * decide whether the `Finance record` link was drawn beside a payment row.
    * That link is gone; the door it stood at is not.
    *
@@ -884,7 +884,7 @@ export default function OrderDetailPage() {
    * no field can flash before the reader is known to be entitled to it. This
    * page re-derives nothing and checks no role.
    */
-  const mayViewPaymentDetails = financeCaps.canAccessFinanceModule
+  const mayViewPaymentDetails = financeCaps.canUsePayments
 
   /**
    * THE ROWS BEHIND THE FIGURE A READER OPENED, and the only ids this screen

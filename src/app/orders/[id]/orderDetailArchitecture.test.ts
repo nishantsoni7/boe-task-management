@@ -670,7 +670,7 @@ describe('the payment section states a position and opens its rows', () => {
     // through a control gated on Finance module entry, and moving that control
     // into a dialog did not change who may open it. Row-level database access is
     // not that gate.
-    assert.ok(page.includes('const mayViewPaymentDetails = financeCaps.canAccessFinanceModule'))
+    assert.ok(page.includes('const mayViewPaymentDetails = financeCaps.canUsePayments'))
     assert.ok(body.includes('canViewDetails={mayViewPaymentDetails}'))
     assert.ok(code(WORKSPACE).includes('const open = canViewDetails ? orderPaymentById(rows, openId) : null'),
       'an openId without the capability must not open the detail')

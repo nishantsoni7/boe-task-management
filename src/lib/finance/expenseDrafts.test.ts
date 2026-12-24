@@ -263,10 +263,10 @@ describe('completing a capture opens the ordinary form, prefilled', () => {
   })
 
   test('only its author, or a holder of the protected finance.manage, may act on it', () => {
-    assert.equal(mayActOnDraft(draft(), { userId: 'author', canManageFinance: false }), true)
-    assert.equal(mayActOnDraft(draft(), { userId: 'other', canManageFinance: true }), true)
-    assert.equal(mayActOnDraft(draft(), { userId: 'other', canManageFinance: false }), false)
-    assert.equal(mayActOnDraft(draft(), { userId: null, canManageFinance: false }), false)
+    assert.equal(mayActOnDraft(draft(), { userId: 'author', canManageExpenses: false }), true)
+    assert.equal(mayActOnDraft(draft(), { userId: 'other', canManageExpenses: true }), true)
+    assert.equal(mayActOnDraft(draft(), { userId: 'other', canManageExpenses: false }), false)
+    assert.equal(mayActOnDraft(draft(), { userId: null, canManageExpenses: false }), false)
   })
 })
 

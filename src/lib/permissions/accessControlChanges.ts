@@ -196,7 +196,9 @@ export const PROTECTED_ACTION_WORDS: Record<string, string> = {
   reconcile:                 'Upload bank statements and match them to payments',
   reimburse:                 'Reimburse staff expenses and see all reimbursements',
   view_all_expenses:         'See every company expense and its bills (reading only)',
-  hide_cash_journeys:        'Hide Cash journeys from this person',
+  add_expense:               'Add expenses',
+  manage_expenses:           'Edit or delete anyone\'s expenses',
+  view_all_cash:             'See everyone\'s cash',
 }
 
 /** `view_all` means something different in Orders, Finance and Performance. */

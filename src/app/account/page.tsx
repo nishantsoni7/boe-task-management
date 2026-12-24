@@ -52,7 +52,7 @@ function AccountPageInner() {
   )
   const [profile,         setProfile]         = useState<UserProfile | null>(null)
   const quickActions = buildQuickActions({
-    canQuickAddExpense: permsReady && financeCaps.canCreatePaymentRecord,
+    canQuickAddExpense: permsReady && financeCaps.canAddExpense,
     canRequestAttendance: !!profile && profile.is_active !== false,
   })
   const [loading,         setLoading]         = useState(true)

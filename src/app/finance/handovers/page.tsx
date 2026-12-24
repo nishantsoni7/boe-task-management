@@ -120,7 +120,7 @@ function CashJourneysView() {
   const queryClient = useQueryClient()
   const params = useSearchParams()
   const { role } = usePermissionContext()
-  // A person Cash journeys was hidden from (finance.hide_cash_journeys) is shown a
+  // Somebody without the Cash journeys section (finance.use_cash_journeys) is shown a
   // refusal, and nothing below is even asked of the database for them. Like the
   // sidebar entry it follows the DISPLAYED person, so View As previews it faithfully.
   const displaySubject = useDisplaySubject()

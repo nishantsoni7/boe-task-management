@@ -174,7 +174,7 @@ export default function QuickAddExpensePage() {
           fields and nothing else, and stretching it to 1400px would put the
           Save button a screen away from the last field. */}
       <div style={{ maxWidth: '560px' }}>
-        {!caps.canCreatePaymentRecord ? (
+        {!caps.canAddExpense ? (
           <div className="boe-card" style={{ padding: '22px', fontSize: '13px', color: colors.secondary, lineHeight: 1.6 }}>
             You do not have permission to record an expense. Ask an administrator
             for Finance access.
