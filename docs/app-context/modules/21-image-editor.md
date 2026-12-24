@@ -720,7 +720,7 @@ Each picture used to show its own swatch's full width, so a half-width swatch ca
 - **Light is evened per colour channel** (`lightGain`, straighten.ts), over distances up to half the swatch: window light is often bluer on one side, and added cloth then showed patches. The average colour of the swatch is kept. This applies to every fabric except prints.
 - **Added cloth keeps to its own rows and columns** on small repeats too, and clear specks on PLAIN cloth are not copied (`specks`, quilt.ts). A speck on a patterned fabric is not seen: the person marks it, or it is repeated many times on a narrow swatch.
 - **The true repeat is preferred over a near one** (`structure.ts`, 0.88 of the best): three diamond shades had been joined at the width of one yarn.
-- Known limit: a swatch whose own weave is looser on one side still looks slightly patchy, and passes.
+- **Sideways first, then down** (`quilt`, 24 Dec 2026, branch `fix/fabric-even-patches`): a swatch that must grow both ways is widened in full-height pieces, then grown downwards with every column kept. Growing both ways at once had set looser and tighter weave side by side as blocks. Such differences now run down the cloth in soft bands, as in the real fabric. Repeats larger than a third of the swatch height still grow the old way.
 
 ## 38. Sections with their own access (24 Dec 2026, migration `20271061000000_image_editor_sections.sql`)
 
