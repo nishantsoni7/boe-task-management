@@ -206,10 +206,10 @@ export async function POST(req: Request, ctx: Context) {
       return fail(409, isBed ? LOCKED : isRoom ? ROOM_LOCKED : PIECE_LOCKED, { noRetry: true })
     }
     // IMAGE 2 is for the true colour only: a photograph of the real bed for the king bed, the locked bed for a
-    // piece. A room picture is changed from itself alone.
+    // piece. A room picture, and new bedside tables, are made from the picture itself alone.
     const [current, colour] = await Promise.all([
       readPicture(svc, parent.storage_path as string),
-      isRoom ? null : isBed ? (references[0] ? readPicture(svc, references[0].storage_path) : null) : lockedBed(),
+      isRoom || bedsideLine ? null : isBed ? (references[0] ? readPicture(svc, references[0].storage_path) : null) : lockedBed(),
     ])
     if (!current) return fail(500, 'That picture could not be read. Please try again.')
     parentId = parent.id as string
@@ -218,7 +218,7 @@ export async function POST(req: Request, ctx: Context) {
     instruction = bedsideLine ? BEDSIDES_INSTRUCTION : (body.instruction as string).trim()
     prompt = isRoom
       ? roomChangePrompt(instruction)
-      : bedsideLine ? bedsidesPrompt(sizes ?? standard.sizes, bedsideLine, !!colour)
+      : bedsideLine ? bedsidesPrompt(sizes ?? standard.sizes, bedsideLine)
       : changePrompt(instruction, !!colour, isBed ? undefined : (pieceOf(pieceKey)?.label.toLowerCase() ?? 'furniture piece'),
         (SEATING as readonly string[]).includes(pieceKey) ? briefFabric(collection.design_theme) : null)
     images = [toDataUrl(current, 'image/jpeg'), ...(colour ? [toDataUrl(colour, 'image/jpeg')] : [])]

@@ -374,6 +374,10 @@ export function briefProblems(brief: string, allowed: Record<FamilyKey, readonly
  */
 export const COMMON_THREAD = 'COMMON THREAD, NOT A COPY: every piece shares the wood and its finish, the edge profile and the pull style, and that is what makes it one range. The bed\'s signature motif is used in full on at most three tables and cabinets (the ones a guest sees first, such as the bedside tables, the wardrobe or the TV unit); on the others it is one small trace (an edge, a pull or a leg) or nothing, so the room is never all the same. Built-in lights only when the bed has one, and then on at most two other pieces.'
 
+/** Owner, 24 Dec 2026 (Saffron: a terracotta top that looked like leather): "majorly stone or wood. No fabric on bedside top". */
+export const BEDSIDE_TOP =
+  'The top of the bedside table is a hard, smooth surface: the stone its own design names, or otherwise the same wood as the bed. It is never fabric or leather and never padded or covered.'
+
 /** A grid, channel or tuft taken from the bed's upholstery is cut into wood; the TV unit came back with padded leather squares. */
 export const MOTIF_IN_WOOD = 'A detail taken from the bed\'s upholstery (channels, tufting, buttons or a grid of squares) is cut into the wood or veneer as shallow grooves, never padded and never covered in leather or fabric.'
 

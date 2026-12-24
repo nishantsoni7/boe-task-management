@@ -323,11 +323,20 @@ const CASE_DESIGN = (look: string | null, own: string) =>
  * of the real bed when there is one and the piece takes it (takesPhoto), then the piece's size guide LAST. Without a theme the words are the tested ones;
  * with a plain theme of before (no brief lines) they are exactly the words of 4 Dec 2026.
  */
+// Owner, 24 Dec 2026: the same top as the king bed's, never fabric. Told "stone or wood", the twin beds gave a wooden top in black stone.
+const TOP_AS_SHOWN =
+  'Look at the top of the bedside table in IMAGE 1 and make this one identical: where it is wood, the top is that same wood with its grain, and no stone; where it is stone, it is that same stone in the same colour. It is a hard top, never padded and never covered in fabric or leather.'
+
 // Owner, 19 Dec 2026: "bedside generated is different then what is shown in the image of bed with bedside ... first we
 // have to lock bed and bedside". The locked bed picture holds the bedside; this picture only copies it. With the brief's
 // words here too, the words won over the picture (Fern: a plain cube beside the bed, turned legs when shown alone).
 export const BEDSIDE_COPY =
-  'This is the bedside table of the bed set in IMAGE 1, shown alone: the very same table and no other design. Copy from IMAGE 1 exactly its form, its top, its drawer front, its pull, its legs or base, its shelf or niche, its edges, every material, and the wood colour, its grain and its finish. Do not redesign or improve it, and add no part, moulding, handle, metal, stone or decoration that the bedside table in IMAGE 1 does not have. It is never upholstered. No logo. It must be furniture a factory can build.'
+  'This is the bedside table of the bed set in IMAGE 1, shown alone: the very same table and no other design. Copy from IMAGE 1 exactly its form, its top, its drawer front, its pull, its legs or base, its shelf or niche, its edges, every material, and the wood colour, its grain and its finish. Do not redesign or improve it, and add no part, moulding, handle, metal, stone or decoration that the bedside table in IMAGE 1 does not have. It is never upholstered. ' + TOP_AS_SHOWN + ' No logo. It must be furniture a factory can build.'
+
+// Owner, 24 Dec 2026: the twin beds took the green marble of the COLLECTION LOOK for a bedside top that is terracotta on the
+// king bed. Everything in a twin set is in IMAGE 1, so no words about the collection go with it.
+const TWIN_COPY =
+  'This is the twin version of the bed set in IMAGE 1, made by the same factory in the same batch: no new design. Copy from IMAGE 1 exactly the headboard design, the base, the legs, every material, and the wood colour, its grain and its finish. The one bedside table is the very same table as in IMAGE 1: the same form, top, edge, drawer front, pull, legs or base, shelf or niche, and its top in the same material and colour. ' + TOP_AS_SHOWN + ' Add no part, moulding, handle, metal, stone or decoration that IMAGE 1 does not have. No logo. It must be furniture a factory can build.'
 
 const isSeat = (piece: Piece) => (SEATING as readonly string[]).includes(piece.key)
 
@@ -348,7 +357,7 @@ export function piecePrompt(piece: Piece, headboard: Headboard, hasPhoto: boolea
   return [
     piece.bedSet ? `Create a professional studio catalogue photograph of ONE twin hotel bed set. ${SHOT}` : piece.builtIn ? BUILT_IN_SHOT : PIECE_SHOT,
     `THE PIECE: ${designed ? piece.must!(sizes, own!) : piece.words(headboard, sizes, !!theme)}`,
-    `DESIGN: ${piece.builtIn ? BUILT_IN_DESIGN(look && lookFor(look, own ?? '', STONE_TOPS.includes(piece.key)), own) : designed ? seat ? SEATED_DESIGN(fabric, own!) : CASE_DESIGN(look && lookFor(look, own!, STONE_TOPS.includes(piece.key)), own!) : theme ? piece.key === 'bedside' ? BEDSIDE_COPY : THEMED_DESIGN(theme) : DESIGN}`,
+    `DESIGN: ${piece.builtIn ? BUILT_IN_DESIGN(look && lookFor(look, own ?? '', STONE_TOPS.includes(piece.key)), own) : designed ? seat ? SEATED_DESIGN(fabric, own!) : CASE_DESIGN(look && lookFor(look, own!, STONE_TOPS.includes(piece.key)), own!) : theme ? piece.key === 'bedside' ? BEDSIDE_COPY : piece.bedSet ? TWIN_COPY : THEMED_DESIGN(theme) : DESIGN}`,
     seat && !designed && fabric ? seatFabric(fabric) : '',
     hasPhoto ? 'IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; ignore its surroundings and its camera angle.' : '',
     `SIZE: IMAGE ${guide} is a grey block model with the true proportions${piece.bedSet ? ', the layout and the camera angle' : ''}: match its overall width to depth to height relationship. It shows the outer size only, not the design.${piece.guide ? ` ${piece.guide}` : ''} Do not show any grey blocks.`,
