@@ -602,7 +602,7 @@ Cabana was the first old collection done from the page after section 26 (19 Dec 
 - **Know this.** A 4K picture still being made while its collection is deleted can leave one stray private file. Who deleted it is only in the server log.
 - **Tests.** `deleteCollection.test.ts` (against a stand-in, not a real bucket).
 
-## 31. Hotel Catalog: seats in the bed's own fabric, and the prompt of every picture (branch `feat/hotel-catalog-seat-colour`, 2026-12-24, migration `20271057000000` NOT APPLIED)
+## 31. Hotel Catalog: seats in the bed's own fabric, and the prompt of every picture (branch `feat/hotel-catalog-seat-colour`, 2026-12-24, migration `20271058000000` APPLIED 24 Dec 2026)
 
 **Why.** After section 29, 12 fresh seats were compared with their beds: 3 matched. The model follows words over pictures. With no colour named, seats took a colour from elsewhere: the marble in the LOOK (dark red sofa, sage sofa) or the bedding in the factory photograph (mustard and tan chairs, orange twin runner). This replaces the rule of section 29 that a seat never gets the fabric's words.
 

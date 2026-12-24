@@ -5,4 +5,4 @@
 - "Change this" about a fabric no longer also asks to keep the upholstery.
 - "Write it again from the photos" keeps the fabric while the bed is locked.
 - Opening a picture shows the prompt it was made or edited with. Pictures made before this have none.
-- Migration `20271057000000_hotel_catalog_picture_prompt.sql` (one new empty column) goes in before the code. Rollback: revert the pull request, then drop the column. Dossier 21, section 31.
+- Migration `20271058000000_hotel_catalog_picture_prompt.sql` (one new empty column) goes in before the code. Rollback: revert the pull request, then drop the column. Dossier 21, section 31.

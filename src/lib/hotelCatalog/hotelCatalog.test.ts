@@ -1225,7 +1225,7 @@ test('every picture keeps its prompt, read one at a time and only within its col
   assert.match(GENERATE, /parent_id: parentId, instruction, prompt, created_by: userId, sizes,/)
   assert.match(ONE, /select\('prompt'\)\.eq\('id', promptOf\)\.eq\('collection_id', id\)/)
   assert.doesNotMatch(read('src/lib/hotelCatalog/server.ts'), /PICTURE_COLUMNS = '[^']*prompt/, 'the page would carry every prompt')
-  const sql = read('supabase/migrations/20271057000000_hotel_catalog_picture_prompt.sql')
+  const sql = read('supabase/migrations/20271058000000_hotel_catalog_picture_prompt.sql')
   assert.match(sql, /add column if not exists prompt text\s+check \(prompt is null or length\(prompt\) between 1 and 40000\)/)
   assert.doesNotMatch(sql, /create policy|grant /i)
 })

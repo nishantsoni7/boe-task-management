@@ -1,4 +1,4 @@
--- 20271057000000_hotel_catalog_picture_prompt.sql
+-- 20271058000000_hotel_catalog_picture_prompt.sql
 --
 -- Hotel Catalog (owner, 24 Dec 2026): opening a picture shows the prompt it was made or changed with.
 --
