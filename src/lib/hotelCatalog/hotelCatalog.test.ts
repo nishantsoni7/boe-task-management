@@ -14,10 +14,10 @@ import {
 } from './catalog'
 import { approvedNote, NAME_THE_COLOUR, briefInstruction, briefText, businessBriefInstruction, BUSINESS_THREAD, cleanBrief, DEFAULT_BUSINESS_RANGE } from './theme'
 import {
-  BRIEF_LABELS, BUDGET, briefFabric, briefSummary, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
+  BRIEF_LABELS, BUDGET, briefFabric, briefSummary, cleanFabric, withFabric, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
-import { BEDSIDE_COPY, cameraOf, pieceOf, piecePrompt, PIECES, piecesFor, ROOM_PIECES, sizeText } from './pieces'
+import { BEDSIDE_COPY, cameraOf, pieceOf, piecePrompt, PIECES, piecesFor, ROOM_PIECES, sizeText, takesPhoto } from './pieces'
 import { completeSizes, DEFAULT_SIZES as D, sizesProblem } from './sizes'
 import { PLACES, ROOM_CHANGE_CHIPS, roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, ROOMS, TWIN_PIECE } from './rooms'
 
@@ -602,7 +602,7 @@ test('with a brief, a seat, coffee table or TV unit says only what it must have 
       assert.ok(prompt.includes(`THE PIECE: ${piece.must!(D, own!)}`), piece.key)
       assert.ok(!prompt.includes(piece.words('wide', D)), `${piece.key}: the tuned design words are gone`)
       assert.ok(prompt.includes(`THIS PIECE'S DESIGN: ${own}`), piece.key)
-      assert.ok(prompt.includes(`COLLECTION LOOK: ${briefLook(BRIEF)}`), piece.key)
+      assert.equal(prompt.includes(`COLLECTION LOOK: ${briefLook(BRIEF)}`), !SEATING.includes(piece.key as never), piece.key)
       assert.doesNotMatch(piece.must!(D), /solid-wood|hand-hold|piped|square legs|apron/, `${piece.key}: no design in the must-haves`)
     } else {
       assert.equal(piece.must, undefined, piece.key)
@@ -1070,10 +1070,9 @@ test('one fabric for the whole range: the brief names it, a new bed is dressed i
   for (const key of SEATING) {
     const piece = pieceOf(key)!
     const prompt = piecePrompt(piece, 'wide', false, D, BRIEF)
-    // Owner, 23 Dec 2026 (Amber): the bed was changed to charcoal, the brief still said sage, and the bench came in sage.
-    assert.ok(prompt.includes(`Every upholstered part is in ${FABRIC_FROM_BED}`), key)
-    assert.ok(!prompt.includes('oatmeal'), `${key}: the brief's fabric words would win over the bed picture`)
-    assert.equal(piecePrompt(piece, 'wide', false, D, old), prompt, 'the same rule with or without a FABRIC line')
+    // Owner, 24 Dec 2026 (Saffron): with no colour named, the sofa took the colour of the marble in the brief.
+    assert.ok(prompt.includes(`Every upholstered part is in ONE fabric: a flat-woven linen blend in warm oatmeal. It is ${FABRIC_FROM_BED}`), key)
+    assert.ok(piecePrompt(piece, 'wide', false, D, old).includes(`Every upholstered part is in ${FABRIC_FROM_BED}`), 'a brief of before copies the picture')
   }
   assert.ok(!piecePrompt(pieceOf('wardrobe')!, 'wide', false, D, BRIEF).includes(FABRIC_FROM_BED), 'tables and cabinets are never upholstered')
   const bed = bedPrompt(1, 'wide', D, BRIEF)
@@ -1174,4 +1173,59 @@ test('a brief saved after its answer was lost on the way back is shown, not repo
   assert.match(page, /const written = answer \? answer\.theme \?\? null : theme === undefined \? await savedBrief\(\) : null/)
   assert.match(page, /if \(!answer && \(!written \|\| written === before\)\) return false/)
   assert.match(page, /const savedBrief = async \(\) => \{\s+const res = await call\(base\)/)
+})
+
+// Owner, 24 Dec 2026: two Saffron collections, a rust and a green runner; the first seats came mustard, dark red, sage and tan.
+test('nothing with another colour goes with a seat: not the look of the brief, not the factory photograph; twin beds copy the runner', () => {
+  const look = briefLook(BRIEF)!
+  for (const key of SEATING) {
+    const piece = pieceOf(key)!
+    assert.ok(!piecePrompt(piece, 'wide', false, D, BRIEF).includes(look), key)
+    assert.equal(takesPhoto(piece), false, key)
+  }
+  const twin = pieceOf('bed_twin')!
+  assert.equal(takesPhoto(twin), false)
+  assert.ok(piecePrompt(twin, 'wide', false, D, BRIEF).includes('the very fabric and colour of the runner and cushions in IMAGE 1'))
+  assert.ok(!piecePrompt(twin, 'wide', false, D, BRIEF).includes('oatmeal'), 'the runner of an upholstered bed is not its upholstery')
+  for (const key of ['wardrobe', 'pantry_unit', 'tv_unit']) assert.equal(takesPhoto(pieceOf(key)!), true, key)
+  assert.match(GENERATE, /references\[0\] && takesPhoto\(piece\) \?/)
+})
+
+test('a change of fabric is not told to keep the upholstery, and names the fabric; any other change is as before', () => {
+  const fabric = 'a flat-woven cotton in deep rust brown.'
+  for (const words of ['change the fabric color to match the bed runner', 'make it exactly as in the beds cushion', SEAT_CHANGE_CHIPS[0]]) {
+    const prompt = changePrompt(words, true, 'sofa', fabric)
+    assert.ok(!prompt.includes('the upholstery, the camera angle'), words)
+    assert.ok(prompt.includes(`That fabric is: ${fabric}`), words)
+    assert.ok(!prompt.includes('for the true wood colour and materials only'), words)
+  }
+  const other = changePrompt('Remove the metal lines.', true, 'sofa', fabric)
+  assert.ok(other.includes('the upholstery, the camera angle') && !other.includes('rust'))
+})
+
+test('the fabric of the bed becomes the FABRIC line of the brief, whatever the brief had', () => {
+  const next = withFabric(BRIEF, 'a slubbed cotton in rust brown.')
+  assert.equal(briefFabric(next), 'a slubbed cotton in rust brown.')
+  assert.equal(next.split('\n').length, BRIEF.split('\n').length)
+  const old = BRIEF.replace(/^FABRIC.*\n/m, '')
+  assert.equal(briefFabric(withFabric(old, 'a slubbed cotton in rust brown.')), 'a slubbed cotton in rust brown.')
+  assert.equal(briefLook(withFabric(old, 'x')), briefLook(BRIEF))
+  assert.equal(cleanFabric(' FABRIC: "A flat-woven cotton\n in rust brown" '), 'A flat-woven cotton in rust brown.')
+  assert.equal(cleanFabric(''), null)
+  assert.equal(cleanFabric('word '.repeat(80)), null)
+})
+
+test('locking a new king bed writes its fabric; locking the same one again, or a Business bed, does not; a new brief keeps it', () => {
+  assert.match(ONE, /return answer\(!!pictureId && pictureId !== collection\.locked_picture_id && collection\.edition === 'resort'\)/)
+  assert.ok(ONE.indexOf("update(\n      pictureId") < ONE.indexOf("return answer(!!pictureId"), 'the lock is saved first')
+  assert.match(THEME, /if \(now\?\.locked_picture_id\) \{\s+let fabric = briefFabric\(now\.design_theme\) \?\? briefFabric\(partner\)/)
+})
+
+test('every picture keeps its prompt, read one at a time and only within its collection', () => {
+  assert.match(GENERATE, /parent_id: parentId, instruction, prompt, created_by: userId, sizes,/)
+  assert.match(ONE, /select\('prompt'\)\.eq\('id', promptOf\)\.eq\('collection_id', id\)/)
+  assert.doesNotMatch(read('src/lib/hotelCatalog/server.ts'), /PICTURE_COLUMNS = '[^']*prompt/, 'the page would carry every prompt')
+  const sql = read('supabase/migrations/20271057000000_hotel_catalog_picture_prompt.sql')
+  assert.match(sql, /add column if not exists prompt text\s+check \(prompt is null or length\(prompt\) between 1 and 40000\)/)
+  assert.doesNotMatch(sql, /create policy|grant /i)
 })

@@ -29,13 +29,14 @@ import {
   BED_PIECE, CHANGE_CHIPS, EDITION_HINTS, EDITION_LABELS, instructionProblem, MAX_FINISH, MAX_INSTRUCTION, MAX_NAME, MAX_REFERENCES, MAX_THEME, PIECE_CHANGE_CHIPS, SEAT_CHANGE_CHIPS,
   type CatalogCollection, type CatalogPicture, type Edition,
 } from '@/lib/hotelCatalog/catalog'
-import { briefLine, briefSummary, isBrief, SEATING } from '@/lib/hotelCatalog/library'
+import { briefLine, briefSummary, isBrief, SEATING, withFabric } from '@/lib/hotelCatalog/library'
 import { pieceOf, piecesFor, sizeText } from '@/lib/hotelCatalog/pieces'
 import type { Sizes } from '@/lib/hotelCatalog/sizes'
 import {
   placesFor, ROOM_CHANGE_CHIPS, roomPieces, roomProblem, roomsFor, TWIN_PIECE, type RoomBed,
 } from '@/lib/hotelCatalog/rooms'
 import type { Headboard } from '@/lib/hotelCatalog/sizeGuide'
+import { PictureViewer } from '../PictureViewer'
 import { errorOf, useCatalogSession } from '../useCatalogSession'
 
 type Busy = 'photo' | 'theme' | 'make' | 'all' | 'change' | 'lock' | 'unlock' | 'pdf' | 'edition' | null
@@ -94,6 +95,7 @@ export default function HotelCatalogCollectionPage() {
   const [pdfTitle, setPdfTitle] = useState<string | null>(null) // null: the collection's name
   const [finish, setFinish] = useState('')
   const [themeDraft, setThemeDraft] = useState<string | null>(null) // null: the saved theme
+  const [viewing, setViewing] = useState(false) // the picture on screen is open large, with its prompt
   const [progress, setProgress] = useState('') // the wait line while the room pieces are made
   const fileRef = useRef<HTMLInputElement>(null)
   // A ref as well as state: two presses in one frame would both read busy === null.
@@ -172,7 +174,7 @@ export default function HotelCatalogCollectionPage() {
       const res = await call(path, init)
       if (!res) return null
       if (!res.ok) { setError(await errorOf(res, fallback)); return null }
-      return (await res.json()) as { picture?: CatalogPicture; finalError?: string | null; theme?: string | null; collection?: CatalogCollection }
+      return (await res.json()) as { picture?: CatalogPicture; finalError?: string | null; fabric?: string | null; fabricError?: string | null; theme?: string | null; collection?: CatalogCollection }
     } catch {
       setError(fallback)
       return null
@@ -292,7 +294,10 @@ export default function HotelCatalogCollectionPage() {
     }, 'That could not be saved. Please try again.')
     if (!answer) return
     await load()
-    if (answer.finalError) setError(answer.finalError)
+    // Words typed in the brief but not saved yet get the bed's fabric too, or saving them would bring the old one back.
+    if (answer.fabric) setThemeDraft(d => d && withFabric(d, answer.fabric!))
+    const problems = [answer.finalError, answer.fabricError].filter(Boolean).join(' ')
+    if (problems) setError(problems)
   }
 
   /** Owner, 5 Dec 2026: the Business hotel edition of this bed, a collection of its own with a copy of the locked bed. */
@@ -339,6 +344,12 @@ export default function HotelCatalogCollectionPage() {
     >
       {/* Fixed, above everything, and it takes the clicks from its first frame; it fades in after 0.8 s, so a quick action never flashes it. */}
       {busy && <LoadingScreen message={busy === 'all' && progress ? progress : WAIT[busy]} />}
+      {viewing && selected?.url && collection && (
+        <PictureViewer
+          key={selected.id} title={`${collection.name}: ${room ? room.label : piece.label}`} picture={selected}
+          base={base} call={call} onClose={() => setViewing(false)}
+        />
+      )}
       <div style={{ maxWidth: 1180 }}>
         <p style={{ margin: '0 0 12px', fontSize: 13 }}>
           <Link href="/image-editor/catalog" style={{ color: colors.brandInk }}>All collections</Link>
@@ -461,12 +472,17 @@ export default function HotelCatalogCollectionPage() {
 
                 <div className="boe-card" style={{ padding: 12 }}>
                   {selected?.url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={selected.url}
-                      alt={`${collection.name}: ${room ? room.label : name}`}
-                      style={{ display: 'block', width: '100%', aspectRatio: frame, objectFit: 'contain', borderRadius: 8, background: colors.float, opacity: busy === 'change' ? 0.5 : 1 }}
-                    />
+                    <button
+                      type="button" onClick={() => setViewing(true)} title="Open large, with its prompt"
+                      style={{ display: 'block', width: '100%', padding: 0, border: 'none', background: 'none', cursor: 'zoom-in' }}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={selected.url}
+                        alt={`${collection.name}: ${room ? room.label : name}`}
+                        style={{ display: 'block', width: '100%', aspectRatio: frame, objectFit: 'contain', borderRadius: 8, background: colors.float, opacity: busy === 'change' ? 0.5 : 1 }}
+                      />
+                    </button>
                   ) : (
                     <div style={{ aspectRatio: frame, borderRadius: 8, background: colors.float, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center', fontSize: 13, color: colors.secondary }}>
                       {busy === 'make' ? 'Making the picture. This takes about half a minute.'
@@ -491,7 +507,7 @@ export default function HotelCatalogCollectionPage() {
                         )}
                       </div>
                       {selected.url && (
-                        <a className="boe-btn boe-btn-ghost" href={selected.url} target="_blank" rel="noreferrer">Open full size</a>
+                        <button type="button" className="boe-btn boe-btn-ghost" onClick={() => setViewing(true)}>View large and prompt</button>
                       )}
                       {canApprove && (!locked || (business && isBed && selected.id !== lockedId)) && (
                         <button className="boe-btn boe-btn-primary" disabled={busy !== null} onClick={() => void setLock(selected.id)}>
@@ -634,7 +650,7 @@ export default function HotelCatalogCollectionPage() {
                     <summary style={{ ...heading, cursor: 'pointer' }}>{isBed ? '2. Design brief of this collection' : 'Design brief of the whole collection'}</summary>
                     <p style={help}>
                       One look for the range and one line per piece, so this collection gets its own range and does not repeat another. Each piece names its design family in [ ], or NEW.
-                      {isBed ? ' It is written from the photographs, the other collections and a check of the internet. Read it, change any word, then make the bed picture.' : ' A change applies to pictures made after it.'}
+                      {isBed ? ' It is written from the photographs, the other collections and a check of the internet. Read it, change any word, then make the bed picture. When the bed is locked, the FABRIC line is written again from the locked picture, and every seat is made in it.' : ' A change applies to pictures made after it.'}
                     </p>
                     {canGenerate ? (
                       <>

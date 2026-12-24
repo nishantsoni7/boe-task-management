@@ -63,8 +63,8 @@ test('the catalog has a cover, a page per room and per piece, and a back page, a
 test('locking makes the 4K picture only after the lock is saved, and the enlarger is called once and costs no credits', () => {
   const one = read(`${API}/[id]/route.ts`)
   const finals = read('src/lib/hotelCatalog/finals.ts')
-  assert.equal((one.match(/return answer\(\)/g) ?? []).length, 2, 'both lock paths answer through the 4K step')
-  assert.ok(one.indexOf('const answer = async') < one.indexOf('return answer()'))
+  assert.equal((one.match(/return answer\(/g) ?? []).length, 2, 'both lock paths answer through the 4K step')
+  assert.ok(one.indexOf('const answer = async') < one.indexOf('return answer('))
   assert.match(one, /export const maxDuration = 60/)
   assert.equal((finals.match(/callFal\(/g) ?? []).length, 1)
   assert.doesNotMatch(finals + one, /spendCredits/)

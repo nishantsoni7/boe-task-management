@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 255   API routes (`route.ts`): 264
-- Migrations: 598 (first `20260530_create_positions.sql`, latest `20271056000000_orders_by_pod.sql`)
+- Migrations: 599 (first `20260530_create_positions.sql`, latest `20271057000000_hotel_catalog_picture_prompt.sql`)
 - Tables ever created: 323 (dropped at some point: 8)   SQL functions: 1280   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -136,7 +136,7 @@
 - `src/lib/finance` — 61 source, 79 test
 - `src/lib/followUps` — 2 source, 1 test
 - `src/lib/hiring` — 7 source, 1 test
-- `src/lib/hotelCatalog` — 11 source, 4 test
+- `src/lib/hotelCatalog` — 12 source, 4 test
 - `src/lib/imageCredits` — 7 source, 2 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 27 source, 14 test
@@ -173,7 +173,7 @@
 
 Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_BACKUP_AND_RECOVERY.md`.
 
-- `ANTHROPIC_API_KEY` (28 reads)
+- `ANTHROPIC_API_KEY` (29 reads)
 - `BACKUP_RETRY_WAIT_MS` (1 reads)
 - `BOE_BACKUP_COPY_TO` (1 reads)
 - `BOE_BACKUP_PASSPHRASE` (2 reads)
@@ -557,7 +557,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271026000000_clickup_order_sheets.sql`
 - `20271027000000_dispatch_plan.sql`
 - `20271028000000_dispatch_plan_reminders.sql`
 - `20271029000000_dispatch_plan_fair_share.sql`
@@ -587,6 +586,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271053000000_picture_credit_press_detail.sql`
 - `20271054000000_quotation_files.sql`
 - `20271056000000_orders_by_pod.sql`
+- `20271057000000_hotel_catalog_picture_prompt.sql`
 
 ## All SQL function names
 

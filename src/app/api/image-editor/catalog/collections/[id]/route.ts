@@ -1,4 +1,5 @@
 // GET   /api/image-editor/catalog/collections/[id]                       the collection and all its pictures
+// GET   /api/image-editor/catalog/collections/[id]?prompt=<picture id>   the words one picture was made or changed with
 // PATCH /api/image-editor/catalog/collections/[id]  { lockedPictureId }         lock that picture for its piece
 //                                                   { lockedPictureId: null, piece? }  unlock that piece (the king
 //                                                                        bed when no piece is named)
@@ -9,15 +10,19 @@
 // Hotel Catalog. Locking a picture also makes its 4K picture (finals.ts): one paid request to the enlarger, no
 // picture credits, skipped when the 4K picture is already there. Locking the same picture again makes a 4K picture
 // that failed the first time. The lock is saved first and stands even when the 4K picture fails.
+// Locking the king bed also reads its fabric into the FABRIC line of the brief: every seat is pictured in it.
 
 import { NextResponse } from 'next/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { BED_PIECE, UUID } from '@/lib/hotelCatalog/catalog'
 import { deleteCollection } from '@/lib/hotelCatalog/deleteCollection'
+import { readFabric } from '@/lib/hotelCatalog/fabricReader'
 import { makeFinal, signFinals } from '@/lib/hotelCatalog/finals'
+import { isBrief, withFabric } from '@/lib/hotelCatalog/library'
 import { pieceOf } from '@/lib/hotelCatalog/pieces'
 import { roomOf } from '@/lib/hotelCatalog/rooms'
 import {
-  authorizeCatalogCaller, BUSINESS_BED, fail, PICTURE_COLUMNS, readCollection, readSizes, signPaths, toCollection, toPicture,
+  authorizeCatalogCaller, BUSINESS_BED, fail, PICTURE_COLUMNS, readCollection, readPicture, readSizes, signPaths, toCollection, toPicture,
   type PictureRow,
 } from '@/lib/hotelCatalog/server'
 
@@ -36,6 +41,18 @@ export async function GET(req: Request, ctx: Context) {
   const { svc } = auth
   const { id } = await ctx.params
   if (!UUID.test(id)) return fail(404, MISSING)
+
+  const promptOf = new URL(req.url).searchParams.get('prompt')
+  if (promptOf !== null) {
+    if (!UUID.test(promptOf)) return fail(404, 'That picture no longer exists.')
+    const { data, error } = await svc.from('hotel_catalog_pictures').select('prompt').eq('id', promptOf).eq('collection_id', id).maybeSingle()
+    if (error) {
+      console.error('[hotel-catalog] prompt read failed:', error.message)
+      return fail(500, 'The prompt could not be loaded.')
+    }
+    if (!data) return fail(404, 'That picture no longer exists.')
+    return NextResponse.json({ prompt: data.prompt as string | null })
+  }
 
   // Two reads at once, then two more at once: four round trips cost the time of two.
   const [row, { data, error }, { sizes }, { data: business }] = await Promise.all([
@@ -66,6 +83,21 @@ export async function GET(req: Request, ctx: Context) {
     pictures: rows.map(r => toPicture(r, urls.get(r.storage_path) ?? null, finals.get(r.id) ?? null, sizes)),
     sizes,
   })
+}
+
+const FABRIC_FAILED = 'The bed is locked, but its fabric could not be read. Check the FABRIC line of the design brief: every seat is made in it.'
+
+/** Writes the fabric of the bed just locked into its brief. Null when done (or there is no brief yet), or the message to show. */
+async function saveFabric(svc: SupabaseClient, id: string, storagePath: string): Promise<{ fabric: string | null; error: string | null }> {
+  const picture = await readPicture(svc, storagePath)
+  const fabric = picture && await readFabric(picture)
+  // Read again after the wait: the brief may have been saved meanwhile.
+  const brief = (await readCollection(svc, id))?.design_theme ?? null
+  if (!isBrief(brief)) return { fabric: null, error: null } // the brief written later reads it (theme route)
+  if (!fabric) return { fabric: null, error: FABRIC_FAILED }
+  const { error } = await svc.from('hotel_catalog_collections').update({ design_theme: withFabric(brief!, fabric) }).eq('id', id)
+  if (error) console.error('[hotel-catalog] fabric save failed:', error.message)
+  return error ? { fabric: null, error: FABRIC_FAILED } : { fabric, error: null }
 }
 
 export async function DELETE(req: Request, ctx: Context) {
@@ -115,10 +147,13 @@ export async function PATCH(req: Request, ctx: Context) {
     storagePath = picture.storage_path
   }
   /** After a lock is saved: its 4K picture, made now unless it is already there. */
-  const answer = async () => NextResponse.json({
-    ok: true,
-    finalError: pictureId ? await makeFinal(svc, id, pictureId, storagePath, startedAt + ROUTE_BUDGET_MS) : null,
-  })
+  const answer = async (newBed = false) => {
+    const [finalError, read] = await Promise.all([
+      pictureId ? makeFinal(svc, id, pictureId, storagePath, startedAt + ROUTE_BUDGET_MS) : null,
+      newBed ? saveFabric(svc, id, storagePath) : null,
+    ])
+    return NextResponse.json({ ok: true, finalError, fabric: read?.fabric ?? null, fabricError: read?.error ?? null })
+  }
   // A room picture is locked the same way as a room piece: on its own picture, one per room.
   if (!pieceOf(piece) && !roomOf(piece)) return fail(400, 'Choose the piece to unlock.')
   const now = new Date().toISOString()
@@ -137,7 +172,9 @@ export async function PATCH(req: Request, ctx: Context) {
       console.error('[hotel-catalog] lock failed:', error.message)
       return fail(500, 'That could not be saved. Please try again.')
     }
-    return answer()
+    // Not when the same bed is locked again for its 4K picture: a line corrected by hand stays. A Business bed is a copy,
+    // and its brief takes the line of its Resort edition.
+    return answer(!!pictureId && pictureId !== collection.locked_picture_id && collection.edition === 'resort')
   }
 
   // A room piece's lock is on its picture, one per piece (a unique index holds that): the old one is released first.

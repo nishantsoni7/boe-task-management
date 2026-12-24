@@ -16,7 +16,8 @@
 
 import { NextResponse } from 'next/server'
 import { MAX_THEME, themeProblem, UUID } from '@/lib/hotelCatalog/catalog'
-import { BRIEF_LABELS, briefKeys, briefProblems, FAMILY_PIECES, familiesFree, type Family, type FamilyKey } from '@/lib/hotelCatalog/library'
+import { BRIEF_LABELS, briefFabric, briefKeys, briefProblems, FAMILY_PIECES, familiesFree, withFabric, type Family, type FamilyKey } from '@/lib/hotelCatalog/library'
+import { readFabric } from '@/lib/hotelCatalog/fabricReader'
 import { briefInstruction, businessBriefInstruction, briefText, cleanBrief, THEME_SYSTEM } from '@/lib/hotelCatalog/theme'
 import { authorizeCatalogCaller, fail, readCollection, readPicture } from '@/lib/hotelCatalog/server'
 
@@ -162,13 +163,27 @@ export async function POST(req: Request, ctx: Context) {
     return fail(502, 'The theme could not be written right now. Try again, or type it.')
   }
   const written = answer.stop_reason === 'refusal' ? '' : briefText(answer.content ?? [])
-  const theme = cleanBrief(written)
+  let theme = cleanBrief(written)
   const problems = briefProblems(theme, free, edition)
   // Lines past the limit used to be dropped without a word (IN SHORT and RESEARCH come last).
   if (!problems.length && cleanBrief(written, Infinity).length > theme.length) problems.push(`it is longer than ${MAX_THEME} characters`)
   if (problems.length) {
     console.error('[hotel-catalog] theme: unusable brief', { problems })
     return fail(502, `The brief that came back was not usable (${problems[0]}). Press it again.`)
+  }
+  // Owner, 24 Dec 2026: once the bed is locked its fabric is decided, so a new brief keeps the line it had. The brief as it
+  // is now, not as it was minutes ago: the bed may have been locked while this was being written.
+  const now = await readCollection(svc, id)
+  if (now?.locked_picture_id) {
+    let fabric = briefFabric(now.design_theme) ?? briefFabric(partner)
+    if (!fabric && Date.now() < deadline - 26_000) {
+      const { data: bed } = await svc.from('hotel_catalog_pictures').select('storage_path').eq('id', now.locked_picture_id).maybeSingle()
+      const picture = bed && await readPicture(svc, bed.storage_path as string)
+      fabric = picture ? await readFabric(picture) : null
+    }
+    // A line that no longer fits keeps the brief as written: the limit is the database's.
+    const kept = fabric ? withFabric(theme, fabric) : theme
+    if (kept.length <= MAX_THEME) theme = kept
   }
   if (!(await save(svc, id, theme))) return fail(500, 'The theme was written but could not be saved. Please try again.')
   return NextResponse.json({ theme })

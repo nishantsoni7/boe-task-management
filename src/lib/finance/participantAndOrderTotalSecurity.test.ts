@@ -1613,6 +1613,8 @@ describe('the applied migrations are frozen', () => {
       '20271054000000_quotation_files.sql',
       // Orders by pod: read rules, and one trigger that stops a senior paying onto a junior's record.
       '20271056000000_orders_by_pod.sql',
+      // Image Editor: Hotel Catalog picture prompt (one new nullable text column on hotel_catalog_pictures with a length check; no row changes). NOT APPLIED.
+      '20271057000000_hotel_catalog_picture_prompt.sql',
     ])
   })
 
@@ -2390,6 +2392,8 @@ describe('the applied migrations are frozen', () => {
       '20271054000000_quotation_files.sql',
       // Orders by pod: read rules, and one trigger that stops a senior paying onto a junior's record.
       '20271056000000_orders_by_pod.sql',
+      // Image Editor: Hotel Catalog picture prompt (one new nullable text column on hotel_catalog_pictures with a length check; no row changes). NOT APPLIED.
+      '20271057000000_hotel_catalog_picture_prompt.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

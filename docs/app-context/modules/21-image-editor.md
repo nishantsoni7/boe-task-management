@@ -601,3 +601,18 @@ Cabana was the first old collection done from the page after section 26 (19 Dec 
 - **Picture credits.** The ledger is untouched, nothing is refunded. The Picture credits page names it "Deleted collection"; presses from before 23 Dec 2026 that were matched to a picture lose what was made and new/edit.
 - **Know this.** A 4K picture still being made while its collection is deleted can leave one stray private file. Who deleted it is only in the server log.
 - **Tests.** `deleteCollection.test.ts` (against a stand-in, not a real bucket).
+
+## 31. Hotel Catalog: seats in the bed's own fabric, and the prompt of every picture (branch `feat/hotel-catalog-seat-colour`, 2026-12-24, migration `20271057000000` NOT APPLIED)
+
+**Why.** After section 29, 12 fresh seats were compared with their beds: 3 matched. The model follows words over pictures. With no colour named, seats took a colour from elsewhere: the marble in the LOOK (dark red sofa, sage sofa) or the bedding in the factory photograph (mustard and tan chairs, orange twin runner). This replaces the rule of section 29 that a seat never gets the fabric's words.
+
+- **Locking a king bed reads its fabric.** `fabricReader.ts` (Anthropic API, server only) names the upholstery, or the runner and cushions of an all-wood bed; the PATCH route writes it into the brief's FABRIC line beside the 4K step. The lock is saved first and stands if the read fails; the page then says to check the line. Locking the same bed again, or a Business hotel bed, does not read.
+- **Seats** (study chair, lounge chair, sofa, bench) get that line in words (`seatFabric` in `pieces.ts`), and no longer get the COLLECTION LOOK or the factory photograph (`takesPhoto`).
+- **Twin beds** get no factory photograph and copy the runner and cushions of IMAGE 1, not the FABRIC line (an upholstered bed's runner is another fabric).
+- **"Change this" about a fabric** no longer says to keep the upholstery, and names the fabric on a seat. Other changes are worded as before.
+- **"Write it again from the photos"** keeps the FABRIC line while the bed is locked.
+- **The prompt.** `hotel_catalog_pictures.prompt` keeps the exact text sent. `PictureViewer.tsx` (press the picture, or "View large and prompt") shows it beside the picture; it is read one at a time by `GET .../collections/[id]?prompt=<picture id>` (Image Editor "View"). Older pictures say it was not kept.
+- **Order of release.** Apply the migration BEFORE the code (every new picture writes the column). Correct the stale FABRIC lines of collections locked before this at the same time: seats now follow the line.
+- **Proven on pictures (24 Dec 2026).** The reader named the fabric of nine locked beds correctly. Eight paid pictures on two Saffrons and Amber (three sofas, two lounge chairs, a bench, twin beds, one "Change this") all matched their bed. A study chair was not tried.
+- **Seen, not changed.** The twin beds' bedside table came with a green top where the king bed's is terracotta: twin beds still get the COLLECTION LOOK.
+- Unchanged: tables, cabinets, new beds, room pictures.
