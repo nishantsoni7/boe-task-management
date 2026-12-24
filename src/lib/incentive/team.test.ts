@@ -8,7 +8,7 @@ import { EXAMPLE_RULES } from './exampleRules'
 import { toFact, type RpcClient } from './api'
 import type { ConfigProfile, IncentiveConfig, RulesPayload } from './monthView'
 import { buildTeamView, startMonths, targetCollides, type TeamPersonRow } from './team'
-import { addTarget, checkPod, checkProfile, endPod, endTarget, loadTeam, savePod, saveProfile } from './teamApi'
+import { addTarget, checkProfile, endTarget, loadBoard, loadTeam, saveBoard, saveProfile } from './teamApi'
 import { shiftMonth } from './format'
 
 const R = (rupees: number) => rupees * 100
@@ -200,38 +200,30 @@ describe('a person\'s place on the scheme', () => {
   })
 })
 
-describe('pods', () => {
-  const input = { podId: null as string | null, name: 'Pod A', seniorId: S, juniorIds: [A], from: '2026-12' }
-  test('the checks, in words, and nothing in the past', () => {
-    assert.equal(checkPod(input, '2026-11'), null)
-    assert.match(checkPod({ ...input, name: '  ' }, '2026-11') ?? '', /name/)
-    assert.match(checkPod({ ...input, name: 'x'.repeat(81) }, '2026-11') ?? '', /name/)
-    assert.match(checkPod({ ...input, juniorIds: [] }, '2026-11') ?? '', /at least one junior/)
-    assert.match(checkPod({ ...input, juniorIds: [A, A] }, '2026-11') ?? '', /twice/)
-    assert.match(checkPod({ ...input, juniorIds: [S] }, '2026-11') ?? '', /own pod/)
-    assert.match(checkPod({ ...input, from: '2026-10' }, '2026-11') ?? '', /this month or later/)
-    assert.match(checkPod({ ...input, from: '12/2026' }, '2026-11') ?? '', /2026-12/)
-    assert.match(checkPod({ ...input, seniorId: 'x' }, '2026-11') ?? '', /senior/)
-  })
-  test('a good save calls the change-from door, once, and returns the pod it made', async () => {
+describe('the Sales pods board', () => {
+  const good = { month: '2026-12', seen: [], pods: [{ id: null, name: 'Pod A', senior: S, juniors: [A] }], off: [], on: [] }
+  test('it is read for one month, by the board door', async () => {
     const calls: { fn: string; args: Record<string, unknown> }[] = []
-    const r = await savePod(client(() => ({ data: POD }), calls), { ...input, podId: POD, name: ' Pod A2 ' }, '2026-11')
-    assert.ok(r.ok && r.podId === POD)
-    assert.deepEqual(calls, [{ fn: 'incentive_pod_change_from', args: { p_id: POD, p_name: 'Pod A2', p_senior: S, p_juniors: [A], p_from: '2026-12' } }])
+    assert.ok((await loadBoard(client(() => ({ data: { pods: [] } }), calls), '2026-12')).ok)
+    assert.equal((await loadBoard(client(() => ({}), calls), '12/2026')).ok, false)
+    assert.deepEqual(calls, [{ fn: 'incentive_pod_board', args: { p_month: '2026-12' } }])
   })
-  test('a request in the past never reaches the door', async () => {
+  test('a save is one call, with what the screen was drawn from', async () => {
     const calls: { fn: string; args: Record<string, unknown> }[] = []
-    const r = await savePod(client(() => ({}), calls), { ...input, from: '2026-10' }, '2026-11')
-    assert.equal(r.ok, false)
+    assert.ok((await saveBoard(client(() => ({}), calls), good)).ok)
+    assert.deepEqual(calls, [{ fn: 'incentive_pod_board_save', args: { p_from: '2026-12', p_seen: [], p_pods: good.pods, p_off: [], p_on: [] } }])
+  })
+  test('an incomplete or malformed save never reaches the door', async () => {
+    const calls: { fn: string; args: Record<string, unknown> }[] = []
+    const pod = good.pods[0]
+    for (const bad of [null, {}, { ...good, month: 'x' }, { ...good, pods: [{ ...pod, senior: null }] }, { ...good, pods: [{ ...pod, juniors: ['x'] }] }, { ...good, pods: [null] }, { ...good, off: ['x'] }, { ...good, seen: undefined }]) {
+      assert.equal((await saveBoard(client(() => ({}), calls), bad)).ok, false)
+    }
     assert.equal(calls.length, 0)
   })
-  test('ending a pod checks the month, and asks the end door', async () => {
-    const calls: { fn: string; args: Record<string, unknown> }[] = []
-    assert.equal((await endPod(client(() => ({}), calls), POD, '2026-10', '2026-11')).ok, false)
-    assert.equal((await endPod(client(() => ({}), calls), 'nope', '2026-12', '2026-11')).ok, false)
-    assert.equal(calls.length, 0)
-    assert.ok((await endPod(client(() => ({}), calls), POD, '2026-12', '2026-11')).ok)
-    assert.deepEqual(calls, [{ fn: 'incentive_pod_end', args: { p_id: POD, p_from: '2026-12' } }])
+  test('a refusal from the database keeps its own sentence', async () => {
+    const r = await saveBoard(client(() => ({ error: { message: 'INCENTIVE_POD_STALE: the pods were changed somewhere else', code: '22023' } })), good)
+    assert.ok(!r.ok && /changed somewhere else/i.test(r.failure.message))
   })
 })
 
@@ -307,7 +299,7 @@ describe('the migration and the routes', () => {
     assert.equal((src.match(/20270902000000_incentives_team_doors\.sql/g) ?? []).length, 2)
   })
 
-  const routes = ['team/route.ts', 'team/profile/route.ts', 'team/pod/route.ts', 'team/pod/end/route.ts', 'team/target/route.ts']
+  const routes = ['team/route.ts', 'team/profile/route.ts', 'team/pods/route.ts', 'team/target/route.ts']
   test('every route runs as the signed-in person: the cookie session, never the service role', () => {
     for (const r of routes) {
       const path = `src/app/api/incentives/${r}`
