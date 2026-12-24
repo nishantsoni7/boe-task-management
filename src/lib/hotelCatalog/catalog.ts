@@ -5,7 +5,7 @@
 // camera, the same light and the same linen, so the only things that differ between two collections are the
 // photographs of the real bed. That is what keeps a catalog looking like one catalog.
 
-import { briefFabric, briefLine, briefLook, CRAFT, motifRule, WALL_HUNG } from './library'
+import { BEDSIDE_TOP, briefFabric, briefLine, briefLook, CRAFT, motifRule, WALL_HUNG } from './library'
 import type { Headboard } from './sizeGuide'
 import type { Sizes } from './sizes'
 
@@ -165,7 +165,7 @@ export function bedPrompt(referenceCount: number, headboard: Headboard, sizes: S
       ? 'The headboard is much wider than the mattress and extends past it on both sides, behind the bedside tables.'
       : 'The headboard is only as wide as the bed, and the bedside tables stand beside it.',
     `Complete the set as follows: a king mattress (${m.w} inches wide, ${m.l} inches long, 10 inches thick) on the bed, made up with crisp white hotel linen, two white pillows, ${fabric ? 'two lumbar cushions and a runner across the foot, all three in the COLLECTION FABRIC below' : 'two terracotta lumbar cushions and a terracotta runner across the foot'}; one bedside table on EACH side of the bed, ${hung ? 'hung on the wall beside the bed with open floor under it (no legs, not standing on the floor)' : 'standing on the floor (not floating, not attached)'}, each ${theme
-      ? `${hung ? `${b.w} inches wide and ${b.d} inches deep, its top ${b.h} inches above the floor` : `${b.w} inches wide, ${b.d} inches deep and ${b.h} inches high`}, with one drawer over an open niche or shelf, or two drawers, designed from the COLLECTION THEME below and not a plain cube: its drawers, materials, top, base or legs, edges and pull follow the theme, so it is plainly of the same family as this bed. A bedside table is never upholstered.${own ? `${motifRule(own) ? ` ${motifRule(own)}` : ''} ${CRAFT}` : ''}`
+      ? `${hung ? `${b.w} inches wide and ${b.d} inches deep, its top ${b.h} inches above the floor` : `${b.w} inches wide, ${b.d} inches deep and ${b.h} inches high`}, with one drawer over an open niche or shelf, or two drawers, designed from the COLLECTION THEME below and not a plain cube: its drawers, materials, top, base or legs, edges and pull follow the theme, so it is plainly of the same family as this bed. A bedside table is never upholstered. ${BEDSIDE_TOP}${own ? `${motifRule(own) ? ` ${motifRule(own)}` : ''} ${CRAFT}` : ''}`
       : `a simple cube ${b.w} inches wide, ${b.d} inches deep and ${b.h} inches high in the same wood and finish as the bed, with one flush drawer at the top that has a small recessed finger pull, and an open niche below.`} The top of each bedside table is level with or slightly below the top of the mattress.`,
     fabric ? `COLLECTION FABRIC (for the lumbar cushions and the runner only; the bed itself is copied from the photographs): ${fabric}` : '',
     theme ? `COLLECTION THEME (for the bedside tables only; the bed itself is copied from the photographs): ${theme}` : '',
@@ -216,22 +216,23 @@ export const BEDSIDES_INSTRUCTION = 'New bedside tables from the design brief'
  * and the bedside shown alone copies the bed picture (pieces.ts BEDSIDE_COPY). This gives IMAGE 1 the bedside tables of
  * the brief and changes nothing else. Built like hungBedPrompt (the camera named first and last); its "Change ONLY"
  * line is the sentence typed into "Change this" on Fern, 19 Dec, which kept the bed and replaced both tables.
+ * 24 Dec 2026 (Saffron): no factory photograph goes with it (its orange bedding replaced the white linen), and the view is
+ * not named, since a bed pictured from the front was turned.
  */
-export function bedsidesPrompt(sizes: Sizes, own: string, hasReference: boolean): string {
+export function bedsidesPrompt(sizes: Sizes, own: string): string {
   const { w, d, h } = sizes.bedside
   const hung = WALL_HUNG.test(own)
   return [
-    'IMAGE 1 is a finished studio catalogue photograph of a king-size hotel bed set, seen in a three-quarter view.',
-    'THE CAMERA DOES NOT MOVE: the same three-quarter view from the same side and the same height as IMAGE 1, the bed turned at exactly the same angle, the same size and place in the frame. Never turn it to a straight front view.',
+    'IMAGE 1 is a finished studio catalogue photograph of a king-size hotel bed set.',
+    'THE CAMERA DOES NOT MOVE: the same view from the same side and the same height as IMAGE 1, the bed turned at exactly the same angle, the same size and place in the frame. A bed seen straight from the front stays straight from the front; a bed seen at an angle stays at that angle.',
     'Keep IMAGE 1 exactly as it is: the same bed, headboard, base, linen, pillows and cushions, the same wood colour and grain, the upholstery, the framing, the lighting and the off-white studio background. Change nothing else.',
-    `Change ONLY the two bedside tables: replace both with the design below, the same on each side, in the same places, ${hung ? `hung on the wall beside the bed with open floor under them (no legs, not standing on the floor), each ${w} inches wide and ${d} inches deep, its top ${h} inches above the floor` : `standing on the floor (not floating, not attached), each ${w} inches wide, ${d} inches deep and ${h} inches high`}, in the wood colour, grain and finish of the bed. The top of each bedside table is level with or slightly below the top of the mattress. A bedside table is never upholstered.${motifRule(own) ? ` ${motifRule(own)}` : ''}`,
+    `Change ONLY the two bedside tables: replace both with the design below, the same on each side, in the same places, ${hung ? `hung on the wall beside the bed with open floor under them (no legs, not standing on the floor), each ${w} inches wide and ${d} inches deep, its top ${h} inches above the floor` : `standing on the floor (not floating, not attached), each ${w} inches wide, ${d} inches deep and ${h} inches high`}, in the wood colour, grain and finish of the bed. The top of each bedside table is level with or slightly below the top of the mattress. A bedside table is never upholstered. ${BEDSIDE_TOP}${motifRule(own) ? ` ${motifRule(own)}` : ''}`,
     `THE BEDSIDE TABLE: ${own}`,
     // Cabana, 19 Dec 2026: the first press stood a vase and a plant on the new tables ("No props" alone was not enough).
     'Nothing stands on or in either bedside table: no vase, plant, flowers, lamp, book or any other object. Their tops and niches are empty.',
-    hasReference ? 'IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; do not copy its surroundings or its camera angle.' : '',
-    'The result is IMAGE 1, from the same three-quarter camera, with only the bedside tables changed.',
+    'The result is IMAGE 1, from the same camera, with only the bedside tables changed: the same bed, the same white linen, the same cushions and runner.',
     'It must be furniture a factory can build in solid wood and veneered plywood. No props, no people, no text, no logo, no watermark. Photorealistic, natural colours.',
-  ].filter(Boolean).join(' ')
+  ].join(' ')
 }
 
 /** A change that is about the fabric: the picture's own upholstery is then not in the list of things to keep. */

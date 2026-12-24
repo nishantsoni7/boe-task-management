@@ -616,3 +616,15 @@ Cabana was the first old collection done from the page after section 26 (19 Dec 
 - **Proven on pictures (24 Dec 2026).** The reader named the fabric of nine locked beds correctly. Eight paid pictures on two Saffrons and Amber (three sofas, two lounge chairs, a bench, twin beds, one "Change this") all matched their bed. A study chair was not tried.
 - **Seen, not changed.** The twin beds' bedside table came with a green top where the king bed's is terracotta: twin beds still get the COLLECTION LOOK.
 - Unchanged: tables, cabinets, new beds, room pictures.
+
+## 32. Hotel Catalog: bedside tops in stone or wood, and the twin beds' bedside table (branch `feat/hotel-catalog-bedside-top`, 2026-12-24, no database change)
+
+- **Owner's rule.** A bedside top is stone or wood, never fabric or leather. The 23 Dec Saffron king bed got a terracotta top that looked like leather: its bedside line named no material for the top.
+- **New king beds and "New bedside tables from the brief"** (`BEDSIDE_TOP` in `library.ts`): the stone the bedside line names, otherwise the wood of the bed.
+- **Twin beds** (`TWIN_COPY` in `pieces.ts`) copy everything from the locked king bed, the bedside table and its top included, and no longer get the collection's theme: its green marble had become the twin's top.
+- **"New bedside tables from the brief"** no longer sends the factory photograph and no longer calls every bed a three-quarter view: on the 23 Dec Saffron (pictured from the front) the bedding turned orange and the bed turned.
+- **A locked bed whose top looks like cloth**: make its bedside tables again first; the twin beds copy what the locked bed shows.
+- **The brief writer** must name the bedside top's material and colour. A typed brief is not checked for it.
+- **Proven on pictures (24 Dec 2026, 23 Dec Saffron).** New bedside tables on the king bed came in wood with the bedding and the front view kept; the twin beds made from it took the same wooden top. A first wording ("stone or wood") had given black stone.
+- **Open.** That twin picture drew the king bed's canopy with one corner post missing, and cane on the foot ends that the king bed does not have.
+- Unchanged: pictures already made, the wall-hung bedside, a collection with no brief.

@@ -14,7 +14,7 @@ import {
 } from './catalog'
 import { approvedNote, NAME_THE_COLOUR, briefInstruction, briefText, businessBriefInstruction, BUSINESS_THREAD, cleanBrief, DEFAULT_BUSINESS_RANGE } from './theme'
 import {
-  BRIEF_LABELS, BUDGET, briefFabric, briefSummary, cleanFabric, withFabric, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
+  BEDSIDE_TOP, BRIEF_LABELS, BUDGET, briefFabric, briefSummary, cleanFabric, withFabric, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
 import { BEDSIDE_COPY, cameraOf, pieceOf, piecePrompt, PIECES, piecesFor, ROOM_PIECES, sizeText, takesPhoto } from './pieces'
@@ -482,7 +482,7 @@ test('with a design theme every piece keeps its parts but takes its style from t
     const themed = piecePrompt(piece, 'wide', true, D, THEME_TEXT)
     assert.match(plain, /the plain straight frame with square corners/, piece.key)
     assert.doesNotMatch(themed, /the plain straight frame with square corners/, piece.key)
-    if (piece.key === 'bedside') continue // it copies the locked bed picture: the test above
+    if (piece.key === 'bedside' || piece.bedSet) continue // they copy the locked bed picture: tests of their own
     assert.ok(themed.endsWith(`COLLECTION THEME: ${THEME_TEXT} IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only; ignore its surroundings and its camera angle. ${/SIZE: [^]*$/.exec(plain)![0]}`), piece.key)
     assert.match(themed, /every count, size, opening and part THE PIECE names stays/, piece.key)
     if (piece.key !== 'bedside') assert.ok(themed.includes(piece.words('wide', D)), `${piece.key}: its tuned words are unchanged`)
@@ -606,7 +606,7 @@ test('with a brief, a seat, coffee table or TV unit says only what it must have 
       assert.doesNotMatch(piece.must!(D), /solid-wood|hand-hold|piped|square legs|apron/, `${piece.key}: no design in the must-haves`)
     } else {
       assert.equal(piece.must, undefined, piece.key)
-      if (piece.key !== 'bedside') assert.ok(prompt.includes(`COLLECTION THEME: ${briefLook(BRIEF)}${own ? ` THIS PIECE: ${own}` : ''}`), piece.key)
+      if (piece.key !== 'bedside' && !piece.bedSet) assert.ok(prompt.includes(`COLLECTION THEME: ${briefLook(BRIEF)}${own ? ` THIS PIECE: ${own}` : ''}`), piece.key)
       if (piece.key !== 'bedside') assert.ok(prompt.includes(piece.words('wide', D)), `${piece.key}: its parts stay`)
     }
   }
@@ -1122,15 +1122,16 @@ test('the writer sees the locked pieces of the collection and writes around them
 
 test('new bedside tables from the brief: only the bedside tables of the bed picture change', () => {
   const own = briefLine(BRIEF, 'bedside')!
-  const prompt = bedsidesPrompt(D, own, true)
+  const prompt = bedsidesPrompt(D, own)
   assert.match(prompt, /^IMAGE 1 is a finished studio catalogue photograph of a king-size hotel bed set/)
   assert.match(prompt, /THE CAMERA DOES NOT MOVE/)
   assert.match(prompt, /Keep IMAGE 1 exactly as it is: the same bed, headboard, base, linen/)
   assert.ok(prompt.includes(`Change ONLY the two bedside tables: replace both with the design below, the same on each side, in the same places, standing on the floor (not floating, not attached), each ${D.bedside.w} inches wide, ${D.bedside.d} inches deep and ${D.bedside.h} inches high`))
   assert.ok(prompt.includes(`THE BEDSIDE TABLE: ${own}`))
-  assert.match(prompt, /IMAGE 2 is a factory photograph of the real bed, for the true wood colour and materials only/)
-  assert.doesNotMatch(bedsidesPrompt(D, own, false), /IMAGE 2/)
-  assert.match(bedsidesPrompt(D, 'A slim box that hangs on the wall with one drawer.', false), /hung on the wall beside the bed with open floor under them/)
+  // Saffron, 24 Dec 2026: the factory photograph's bedding replaced the white linen, and a front view was turned.
+  assert.doesNotMatch(prompt, /IMAGE 2|three-quarter/)
+  assert.match(GENERATE, /isRoom \|\| bedsideLine \? null/)
+  assert.match(bedsidesPrompt(D, 'A slim box that hangs on the wall with one drawer.'), /hung on the wall beside the bed with open floor under them/)
   assert.equal(BEDSIDES_INSTRUCTION, 'New bedside tables from the design brief')
   // The route: an unlocked Resort bed with a bedside line, refused before the paying call otherwise.
   const route = read(`${API}/[id]/generate/route.ts`)
@@ -1157,7 +1158,7 @@ test('a brief has room for every line and is never cut without a word; arms the 
 
 // Cabana, 19 Dec 2026, the first collection made from the page after the five fixes: two wording gaps.
 test('nothing stands on the new bedside tables, and the writer names every material with its colour', () => {
-  const prompt = bedsidesPrompt(D, briefLine(BRIEF, 'bedside')!, true)
+  const prompt = bedsidesPrompt(D, briefLine(BRIEF, 'bedside')!)
   assert.ok(prompt.includes('Nothing stands on or in either bedside table: no vase, plant, flowers, lamp, book or any other object.'))
   assert.ok(prompt.indexOf('THE BEDSIDE TABLE:') < prompt.indexOf('Nothing stands on or in either bedside table'))
   for (const text of [briefInstruction([], ALL_CODES), businessBriefInstruction([], ALL_CODES, null)]) {
@@ -1228,4 +1229,20 @@ test('every picture keeps its prompt, read one at a time and only within its col
   const sql = read('supabase/migrations/20271058000000_hotel_catalog_picture_prompt.sql')
   assert.match(sql, /add column if not exists prompt text\s+check \(prompt is null or length\(prompt\) between 1 and 40000\)/)
   assert.doesNotMatch(sql, /create policy|grant /i)
+})
+
+// Owner, 24 Dec 2026: the twin beds' bedside top came in the look's green marble, the king bed's was terracotta and looked like leather.
+test('the twin beds copy the bedside table of the king bed, and a bedside top is stone or wood, never fabric', () => {
+  const twin = pieceOf('bed_twin')!
+  for (const brief of [BRIEF, THEME_TEXT]) {
+    const prompt = piecePrompt(twin, 'wide', false, D, brief)
+    assert.ok(!prompt.includes(briefLook(brief)!), 'no words of the collection')
+    assert.match(prompt, /its top in the same material and colour/)
+    assert.match(prompt, /where it is wood, the top is that same wood with its grain, and no stone; where it is stone, it is that same stone.*never covered in fabric or leather/)
+    assert.ok(prompt.includes(twin.words('wide', D)))
+  }
+  assert.match(piecePrompt(pieceOf('bedside')!, 'wide', false, D, BRIEF), /never covered in fabric or leather/)
+  assert.ok(bedPrompt(1, 'wide', D, BRIEF).includes(BEDSIDE_TOP))
+  assert.ok(bedsidesPrompt(D, briefLine(BRIEF, 'bedside')!).includes(BEDSIDE_TOP))
+  assert.match(read('src/lib/hotelCatalog/theme.ts'), /a top in the main wood or in stone, never fabric or leather, with its material and colour named in its line/)
 })
