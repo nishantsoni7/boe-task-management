@@ -35,7 +35,7 @@ end $dep$;
 
 create function public.order_pod_juniors()
 returns setof uuid
-language sql stable security definer set search_path to 'public', 'pg_temp'
+language sql stable security definer set search_path = public, pg_temp
 as $$
   select m.junior_id
     from public.incentive_pods p
@@ -51,7 +51,7 @@ comment on function public.order_pod_juniors() is
 -- The senior and fellow juniors of the signed-in junior: whose orders pod_orders() may show.
 create function public.order_pod_peers()
 returns setof uuid
-language sql stable security definer set search_path to 'public', 'pg_temp'
+language sql stable security definer set search_path = public, pg_temp
 as $$
   select x.id
     from public.incentive_pod_members me
@@ -73,7 +73,7 @@ comment on function public.order_pod_peers() is
 
 create or replace function public.can_view_order_unscoped(p_order_id uuid)
 returns boolean
-language sql stable security definer set search_path to 'public', 'pg_temp'
+language sql stable security definer set search_path = public, pg_temp
 as $$
   select exists (
     select 1
@@ -93,7 +93,7 @@ $$;
 
 create or replace function public.can_view_order_submission(p_submission_id uuid)
 returns boolean
-language sql stable security definer set search_path to 'public', 'pg_temp'
+language sql stable security definer set search_path = public, pg_temp
 as $$
   select exists (
     select 1 from public.order_submissions s
@@ -129,7 +129,7 @@ create policy order_activity_log_pod_senior_select on public.order_activity_log 
 -- junior submitted that are still waiting, unless they name a record outside the pod.
 create function public.order_pod_payment_visible(p_payment_id uuid, p_submitted_by uuid)
 returns boolean
-language sql stable security definer set search_path to 'public', 'pg_temp'
+language sql stable security definer set search_path = public, pg_temp
 as $$
   select p_submitted_by in (select public.order_pod_juniors())
      and not exists (
@@ -152,7 +152,7 @@ CREATE OR REPLACE FUNCTION public.received_payment_visible_to_actor(p_payment_re
  RETURNS boolean
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
+ set search_path = public, pg_temp
 AS $function$
 declare
   v_actor uuid := auth.uid();
@@ -204,7 +204,7 @@ $function$;
 
 create function public.order_pod_payment_guard()
 returns trigger
-language plpgsql security definer set search_path to 'public', 'pg_temp'
+language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare
   v_actor uuid := auth.uid();
@@ -242,7 +242,7 @@ create trigger order_pod_payment_guard before insert on public.finance_payment_a
 -- 'all' (sees every order: the pods, as a filter), 'senior' (their juniors), 'junior' (their pod's names), or 'none'.
 create function public.order_pod_context()
 returns jsonb
-language sql stable security definer set search_path to 'public', 'pg_temp'
+language sql stable security definer set search_path = public, pg_temp
 as $$
   with live as (
     select p.id, p.name, p.senior_id, p.senior_id = auth.uid() as leads
@@ -280,7 +280,7 @@ $$;
 create function public.pod_orders()
 returns table (order_id uuid, display_number text, client_name text, salesperson text, confirm_date date, due_date date,
                status text, in_production boolean, ordered numeric, dispatched numeric)
-language sql stable security definer set search_path to 'public', 'pg_temp'
+language sql stable security definer set search_path = public, pg_temp
 as $$
   select o.id, o.display_number, o.client_name, u.full_name, o.confirm_date, o.due_date, o.status,
          coalesce(o.production_alignment = 'aligned', false), p.ordered, p.dispatched
@@ -294,7 +294,7 @@ $$;
 
 create function public.pod_order(p_order_id uuid)
 returns jsonb
-language sql stable security definer set search_path to 'public', 'pg_temp'
+language sql stable security definer set search_path = public, pg_temp
 as $$
   select to_jsonb(o) || jsonb_build_object('products', coalesce((
            select jsonb_agg(jsonb_build_object(
@@ -313,7 +313,7 @@ $$;
 -- A product picture of a pod order, by its exact name. The PI workbook sits in the same folder and is never matched.
 create function public.can_view_pod_picture(p_name text)
 returns boolean
-language sql stable security definer set search_path to 'public', 'pg_temp'
+language sql stable security definer set search_path = public, pg_temp
 as $$
   select exists (
     select 1
@@ -338,7 +338,7 @@ create function public.salesperson_orders_dashboard(p_person uuid default null, 
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
+ set search_path = public, pg_temp
 AS $function$
 declare
   v_actor      uuid := public.assert_order_submission_actor();

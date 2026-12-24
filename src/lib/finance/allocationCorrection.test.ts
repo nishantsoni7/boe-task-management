@@ -524,9 +524,12 @@ describe('payment_allocation_ledger_for_correction() — the read boundary', () 
       'finance_payment_requests_order_request_owner_select',
       'finance_payment_requests_own_select',
       'finance_payment_requests_participant_select',
+      'finance_payment_requests_pod_senior_select',
       'finance_payment_requests_view_all_select',
     ])
-    for (const name of permissiveSelect) {
+    // Left out on purpose (20271056000000): a pod senior only reads a junior's payment, and this ledger exists to correct
+    // one. It refuses them outright, so nothing partial is ever shown.
+    for (const name of permissiveSelect.filter(n => n !== 'finance_payment_requests_pod_senior_select')) {
       assert.ok(body.includes(`-- ${name}`), `the RPC must mirror ${name}`)
     }
   })
