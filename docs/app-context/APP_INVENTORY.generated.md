@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 256   API routes (`route.ts`): 266
-- Migrations: 603 (first `20260530_create_positions.sql`, latest `20271060000000_incentive_final_offer.sql`)
+- Pages (`page.tsx`): 255   API routes (`route.ts`): 266
+- Migrations: 604 (first `20260530_create_positions.sql`, latest `20271061000000_image_editor_sections.sql`)
 - Tables ever created: 324 (dropped at some point: 8)   SQL functions: 1294   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -14,7 +14,7 @@
 
 - **(root)** (1): `/`
 - **account** (1): `/account`
-- **admin** (21): `/admin/control-center`, `/admin/control-center/announcements`, `/admin/control-center/data-management`, `/admin/control-center/day-close`, `/admin/control-center/departments`, `/admin/control-center/for-you`, `/admin/control-center/operations-handoff`, `/admin/control-center/order-notifications`, `/admin/control-center/order-numbering`, `/admin/control-center/order-visibility`, `/admin/control-center/people`, `/admin/control-center/permissions`, `/admin/control-center/permissions/authorities`, `/admin/control-center/permissions/modules`, `/admin/control-center/positions`, `/admin/control-center/quotation-price-approval`, `/admin/control-center/review-rankings`, `/admin/control-center/sales-team`, `/admin/control-center/test-data-cleanup`, `/admin/control-center/whatsapp-connection`, `/admin/members`
+- **admin** (20): `/admin/control-center`, `/admin/control-center/announcements`, `/admin/control-center/data-management`, `/admin/control-center/day-close`, `/admin/control-center/departments`, `/admin/control-center/for-you`, `/admin/control-center/operations-handoff`, `/admin/control-center/order-notifications`, `/admin/control-center/order-numbering`, `/admin/control-center/order-visibility`, `/admin/control-center/people`, `/admin/control-center/permissions`, `/admin/control-center/permissions/modules`, `/admin/control-center/positions`, `/admin/control-center/quotation-price-approval`, `/admin/control-center/review-rankings`, `/admin/control-center/sales-team`, `/admin/control-center/test-data-cleanup`, `/admin/control-center/whatsapp-connection`, `/admin/members`
 - **announcements** (2): `/announcements`, `/announcements/[id]`
 - **assets-access** (3): `/assets-access`, `/assets-access/[id]`, `/assets-access/notifications`
 - **attendance** (15): `/attendance`, `/attendance/correction-log`, `/attendance/employees`, `/attendance/employees/[id]`, `/attendance/holidays`, `/attendance/minop`, `/attendance/minop/incoming`, `/attendance/month`, `/attendance/monthly-review`, `/attendance/monthly-review/[userId]`, `/attendance/notifications`, `/attendance/records`, `/attendance/requests`, `/attendance/today`, `/attendance/upload`
@@ -559,7 +559,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271031000000_dispatch_plan_find_orders.sql`
 - `20271032000000_pi_draft_without_payment.sql`
 - `20271033000000_sales_performance.sql`
 - `20271034000000_hiring_resume_bank.sql`
@@ -589,6 +588,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271058000000_hotel_catalog_picture_prompt.sql`
 - `20271059000000_incentive_offer_notification_types.sql`
 - `20271060000000_incentive_final_offer.sql`
+- `20271061000000_image_editor_sections.sql`
 
 ## All SQL function names
 

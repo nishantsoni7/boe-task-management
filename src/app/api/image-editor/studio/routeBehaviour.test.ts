@@ -123,7 +123,7 @@ let userSeq = 0
  * store the dormant-child state (view false, create true) that Control Center
  * genuinely allows.
  */
-let permissionGrants: Record<string, boolean> = { view: true, create: true }
+let permissionGrants: Record<string, boolean> = { view: true, use_studio: true, create: true }
 let permissionRole: string | null = 'member'
 /** Every resolve_permission action asked for, in order. */
 let permissionCalls: string[] = []
@@ -203,7 +203,7 @@ async function post(upload: Buffer) {
 }
 
 beforeEach(() => {
-  permissionGrants = { view: true, create: true }
+  permissionGrants = { view: true, use_studio: true, create: true }
   permissionRole = 'member'
   permissionCalls = []
   creditAnswer = { ok: true, ledger_id: 'ledger-1' }
@@ -538,13 +538,13 @@ describe('permission enforcement', () => {
   }
 
   test('View + Use generates normally', async () => {
-    const { res, providerCalls: calls } = await attempt({ view: true, create: true })
+    const { res, providerCalls: calls } = await attempt({ view: true, use_studio: true, create: true })
     assert.equal(res.status, 200)
     assert.equal(calls.length, 2)
   })
 
   test('View only is refused with 403, and spends nothing', async () => {
-    const { res, providerCalls: calls } = await attempt({ view: true, create: false })
+    const { res, providerCalls: calls } = await attempt({ view: true, use_studio: true, create: false })
     assert.equal(res.status, 403)
     assert.equal(calls.length, 0, 'a refusal must not reach a provider')
     const payload = await res.json()
@@ -562,15 +562,22 @@ describe('permission enforcement', () => {
     // Control Center allows this pair to be stored. The Image Editor has no
     // tables, so no RESTRICTIVE policy applies it and resolve_permission returns
     // `create` = true on its own. The route must still refuse.
-    const { res, providerCalls: calls, asked } = await attempt({ view: false, create: true })
+    const { res, providerCalls: calls, asked } = await attempt({ view: false, use_studio: true, create: true })
     assert.equal(res.status, 403)
     assert.equal(calls.length, 0, 'the dormant-child state must not spend money')
     assert.ok(asked.includes('view'), 'the route must resolve `view`, not only `create`')
   })
 
-  test('BOTH actions are resolved, never `create` alone', async () => {
-    const { asked } = await attempt({ view: true, create: true })
+  test('Use without the Studio Image section spends nothing', async () => {
+    const { res, providerCalls: calls } = await attempt({ view: true, use_studio: false, create: true })
+    assert.equal(res.status, 403)
+    assert.equal(calls.length, 0)
+  })
+
+  test('EVERY action is resolved, never `create` alone', async () => {
+    const { asked } = await attempt({ view: true, use_studio: true, create: true })
     assert.ok(asked.includes('view'))
+    assert.ok(asked.includes('use_studio'))
     assert.ok(asked.includes('create'))
   })
 
@@ -601,7 +608,7 @@ describe('permission enforcement', () => {
   })
 
   test('the refusal names no provider, module key or action', async () => {
-    const { res } = await attempt({ view: true, create: false })
+    const { res } = await attempt({ view: true, use_studio: true, create: false })
     const text = JSON.stringify(await res.json())
     for (const leak of ['fal', 'bria', 'seedvr', 'image_editor', 'resolve_permission', 'create']) {
       assert.ok(!text.toLowerCase().includes(leak.toLowerCase()), `"${leak}" reached the browser`)

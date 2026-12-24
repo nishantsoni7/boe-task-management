@@ -17,7 +17,7 @@ export function useCatalogSession() {
   const supabase = useMemo(() => createClient(), [])
   const queryClient = useQueryClient()
   const permissionContext = usePermissionContext()
-  const { canGenerate, canApprove } = deriveImageEditorCapabilities(
+  const { canMakeCatalog: canGenerate, canApprove } = deriveImageEditorCapabilities(
     permissionContext.role,
     permissionContext.permissionsByModule.get(IMAGE_EDITOR_MODULE_KEY) ?? [],
   )

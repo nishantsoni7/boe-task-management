@@ -690,53 +690,22 @@ describe('Sample Tracking no longer fetches before authorization', () => {
 
 // ── Control Center ──────────────────────────────────────────────────────────
 
-describe('Control Center employee cards', () => {
-  const page = read('src/app/admin/control-center/permissions/page.tsx')
+describe('Control Center Access page', () => {
+  const page = read('src/components/controlCenter/AccessScreen.tsx')
+  const catalog = read('src/lib/permissions/accessCatalog.ts')
 
-  test('Visible/Hidden is derived from view alone', () => {
-    assert.ok(page.includes("const MODULE_ENTRY_ACTION = 'view'"))
-    assert.ok(page.includes('function moduleIsAccessible('))
-    assert.ok(
-      page.includes('moduleIsAccessible(mod, overrides)'),
-      'the card must not derive Open from "any action is allowed"',
-    )
+  test('whether a module is open is decided by its entry action, never by any leftover grant', () => {
+    assert.ok(page.includes('openSections(p.sections, p.keys, p.held).length > 0'))
+    assert.ok(catalog.includes('return held[entryOf(actionKeys)] === true ? sections.filter('))
   })
 
-  test('no card computes access from an arbitrary allowed action any more', () => {
-    assert.ok(
-      !page.includes('mod.actions.some(a => effective[a.actionKey])'),
-      'a leftover child grant must not make a disabled module read as Visible',
-    )
-    assert.ok(
-      !page.includes('modules.filter(mod => mod.actions.some(a => a.allowed))'),
-      'the accessible counter must key on view too',
-    )
+  test('an action nothing reads is never offered', () => {
+    assert.ok(catalog.includes('isActionEnforced(moduleKey, actionKey)'))
   })
 
-  test('readiness badges are gone from employee cards', () => {
-    assert.ok(
-      !page.includes('<EnforcementBadge'),
-      'Partly active / Prepared / Not used / Active describe the product, not the employee',
-    )
-    assert.ok(!page.includes('ENFORCEMENT_BADGE_LABEL'))
-    assert.ok(!page.includes('ENFORCEMENT_BADGE_STYLE'))
-  })
-
-  test('action-enforcement information is kept inside the modal', () => {
-    // Since 2026-10-29 an action that does nothing is not offered at all; the Modules screen
-    // says which are withheld, from the catalogue that reads the enforcement map.
-    const modules = read('src/app/admin/control-center/permissions/modules/page.tsx')
-    assert.ok(modules.includes('hiddenActions('))
-    assert.ok(modules.includes('read by nothing'))
-  })
-
-  test('the protected-permission warning is untouched', () => {
-    assert.ok(page.includes('authoritiesClearedByOff'))
-  })
-
-  test('turning a module off still writes no_access across every action', () => {
-    assert.ok(page.includes("desiredForLevel(mod.moduleKey, keysOf(mod), 'off', current)"))
-    assert.ok(read('src/lib/permissions/accessCatalog.ts').includes('for (const a of moduleActionKeys) map[a] = false'))
+  test('removing a module still writes no access across every registered action', () => {
+    assert.ok(page.includes('setDraft(desiredOff(p.keys))'))
+    assert.ok(catalog.includes('Object.fromEntries(actionKeys.map(a => [a, false]))'))
   })
 })
 

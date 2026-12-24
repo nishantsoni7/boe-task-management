@@ -306,9 +306,9 @@ describe('Module Visibility is no longer a separate administrator workflow', () 
   })
 
   test('nothing was deleted — the tab and its data remain for rollback', () => {
-    assert.ok(layout.includes("'modules'"), 'the tab id survives so ?tab=modules still resolves')
+    assert.ok(read('src/lib/controlCenter/navModel.ts').includes("'modules'"), 'the tab id survives so ?tab=modules still resolves')
     const page = read('src/app/admin/control-center/page.tsx')
-    assert.ok(page.includes("tab === 'modules'"), 'the tab implementation is untouched')
+    assert.ok(page.includes("tab !== 'modules'"), 'the tab implementation is untouched')
   })
 
   test('app_modules itself is untouched by either migration', () => {
@@ -319,34 +319,9 @@ describe('Module Visibility is no longer a separate administrator workflow', () 
   })
 })
 
-describe('the Access Control page uses the shared level model', () => {
-  const page = read('src/app/admin/control-center/permissions/page.tsx')
-
-  test('it imports the five V1 levels rather than declaring its own', () => {
-    assert.ok(page.includes("from '@/lib/permissions/levels'"))
-    assert.equal(
-      page.includes("type AccessLevel = 'no_access' | 'viewer' | 'editor' | 'manager' | 'admin' | 'custom'"),
-      false,
-      'the page-local six-level vocabulary must be gone',
-    )
-  })
-
-  test('the delete-granting Admin level is gone', () => {
-    assert.equal(page.includes("key: 'admin', label: 'Admin'"), false)
-    assert.equal(page.includes("{ key: 'editor'"), false)
-  })
-
-  test('it warns before clearing protected permissions', () => {
-    // Since 2026-10-29 only Off removes authorities, and it names them first.
-    assert.ok(page.includes('authoritiesClearedByOff'))
-    assert.ok(page.includes('<OffConfirm'))
-    assert.ok(read('src/components/controlCenter/AccessRow.tsx').includes('Turn off and remove'))
-  })
-
-  test('the warning names the actions in plain words', () => {
-    // The plain-words map lives in the shared change rule now, read by both
-    // Access Control screens.
-    const words = read('src/lib/permissions/accessControlChanges.ts')
-    assert.ok(words.includes("assign:                'Assign assets'"))
+describe('the Access page has no levels', () => {
+  test('no level vocabulary, its own or shared, is left on the screen', () => {
+    const screen = read('src/components/controlCenter/AccessScreen.tsx')
+    assert.equal(/AccessLevel|permissions\/levels'/.test(screen), false)
   })
 })

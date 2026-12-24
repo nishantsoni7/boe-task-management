@@ -69,11 +69,11 @@ function triggerSave(href: string, fileName: string) {
 
 export default function ImageEditorPage() {
   // Entry is already decided by ModuleGuard in layout.tsx; what this reads is
-  // the SECOND grant. `canGenerate` is false unless BOTH view and create are
+  // the paid grant. `canGenerate` is false unless view, use_studio and create are all
   // effective, so the dormant-child state cannot light the button up.
   //
   // This hides a control. It does not authorize anything: POST
-  // /api/image-editor/studio resolves the same two grants server-side before it
+  // /api/image-editor/studio resolves the same grants server-side before it
   // reads the upload, and refuses with 403 whatever the browser believes.
   const permissionContext = usePermissionContext()
   const { canGenerate } = deriveImageEditorCapabilities(
@@ -604,9 +604,9 @@ export default function ImageEditorPage() {
           }}>
             <Lock size={14} strokeWidth={2} color={colors.amber} style={{ flexShrink: 0, marginTop: '1px' }} />
             <div style={{ fontSize: '12px', color: colors.secondary, lineHeight: 1.45 }}>
-              <strong style={{ color: colors.primary }}>Use access is not enabled for your account.</strong>
-              {' '}You can open the Image Editor and look at earlier results, but not generate
-              new studio images. Ask an administrator to enable <em>Use</em> for the Image Editor.
+              <strong style={{ color: colors.primary }}>Making pictures is not switched on for your account.</strong>
+              {' '}You can look at earlier results, but not generate new studio images. Ask an
+              administrator to switch on <em>Make pictures</em> for Studio Image.
             </div>
           </div>
         )}

@@ -6,6 +6,10 @@ import { usePathname, useRouter } from 'next/navigation'
 import { BarChart3, BedDouble, Home, Scissors, Wand2 } from 'lucide-react'
 import type { UserProfile } from '@/lib/types'
 import { isAdminRole } from '@/lib/permissions/moduleVisibility'
+import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
+import {
+  deriveImageEditorCapabilities, imageEditorSectionAt, IMAGE_EDITOR_MODULE_KEY, IMAGE_EDITOR_SECTIONS,
+} from '@/lib/permissions/imageEditor'
 import { BoeBrandIcon } from './BoeBrandIcon'
 import { ViewModeBanner, ViewModeSidebarSection } from '@/components/layout/AdminViewModeControls'
 import { SidebarPinButton, railShellClass, useSidebarPinned } from './RailControls'
@@ -17,8 +21,9 @@ import { SidebarPinButton, railShellClass, useSidebarPinned } from './RailContro
 // shared user area at the bottom. Same structure as MeetingsLayout and
 // SamplesLayout — a module has one shell, and this one does not invent a second.
 //
-// Studio Image, Hotel Catalog and Fabric Catalog Images are for everyone. Administrators also get "Picture
-// credits" (the founders' spend tracking page); nobody else is shown it.
+// The menu lists the sections this person may open (src/lib/permissions/imageEditor.ts). Administrators also get
+// "Picture credits" (the founders' spend tracking page); nobody else is shown it.
+const SECTION_ICON = { use_studio: Wand2, use_hotel_catalog: BedDouble, use_fabric_images: Scissors }
 
 type ImageEditorLayoutProps = {
   profile: UserProfile | null
@@ -39,8 +44,12 @@ export function ImageEditorLayout({
   const router = useRouter()
   const pathname = usePathname() ?? ''
   const onCredits = pathname.startsWith('/image-editor/usage')
-  const onCatalog = pathname.startsWith('/image-editor/catalog')
-  const onFabric = pathname.startsWith('/image-editor/fabric-catalog')
+  const here = imageEditorSectionAt(pathname)
+  // The person whose screen this is (the viewed employee in View As), the same answer the section guard reads.
+  const subject = useDisplaySubject()
+  const { sections } = deriveImageEditorCapabilities(
+    subject.subjectRole, subject.subjectPermissionsByModule.get(IMAGE_EDITOR_MODULE_KEY) ?? [],
+  )
 
   return (
     <div className={railShellClass(railPinned)}>
@@ -83,39 +92,23 @@ export function ImageEditorLayout({
 
         {/* Nav */}
         <div className="boe-sidebar-section">
-          <button
-            className={`boe-nav-item${onCredits || onCatalog || onFabric ? '' : ' active'}`}
-            onClick={() => { setSidebarOpen(false); router.push('/image-editor') }}
-            title="Studio Image"
-            style={{ fontWeight: 600, marginBottom: '2px' }}
-          >
-            <span style={{ color: '#B9472E', display: 'flex', alignItems: 'center' }}>
-              <Wand2 size={15} strokeWidth={1.8} />
-            </span>
-            <span className="boe-rail-label">Studio Image</span>
-          </button>
-          <button
-            className={`boe-nav-item${onCatalog ? ' active' : ''}`}
-            onClick={() => { setSidebarOpen(false); router.push('/image-editor/catalog') }}
-            title="Hotel Catalog"
-            style={{ fontWeight: 600, marginBottom: '2px' }}
-          >
-            <span style={{ color: '#B9472E', display: 'flex', alignItems: 'center' }}>
-              <BedDouble size={15} strokeWidth={1.8} />
-            </span>
-            <span className="boe-rail-label">Hotel Catalog</span>
-          </button>
-          <button
-            className={`boe-nav-item${onFabric ? ' active' : ''}`}
-            onClick={() => { setSidebarOpen(false); router.push('/image-editor/fabric-catalog') }}
-            title="Fabric Catalog Images"
-            style={{ fontWeight: 600, marginBottom: '2px' }}
-          >
-            <span style={{ color: '#B9472E', display: 'flex', alignItems: 'center' }}>
-              <Scissors size={15} strokeWidth={1.8} />
-            </span>
-            <span className="boe-rail-label">Fabric Catalog Images</span>
-          </button>
+          {IMAGE_EDITOR_SECTIONS.filter(section => sections.includes(section.key)).map(section => {
+            const Icon = SECTION_ICON[section.key]
+            return (
+              <button
+                key={section.key}
+                className={`boe-nav-item${here === section.key ? ' active' : ''}`}
+                onClick={() => { setSidebarOpen(false); router.push(section.href) }}
+                title={section.label}
+                style={{ fontWeight: 600, marginBottom: '2px' }}
+              >
+                <span style={{ color: '#B9472E', display: 'flex', alignItems: 'center' }}>
+                  <Icon size={15} strokeWidth={1.8} />
+                </span>
+                <span className="boe-rail-label">{section.label}</span>
+              </button>
+            )
+          })}
           {isAdminRole(profile?.role) && (
             <button
               className={`boe-nav-item${onCredits ? ' active' : ''}`}

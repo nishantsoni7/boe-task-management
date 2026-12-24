@@ -3,74 +3,79 @@ import type { EffectivePermission } from './types'
 /** One spelling of the module key, shared by the routes, the guard and the page. */
 export const IMAGE_EDITOR_MODULE_KEY = 'image_editor'
 
-// Image Editor capability derivation.
+// What a person may do in the Image Editor.
 //
-// Two capabilities, two actions, and one rule between them.
+//   view                    the module's door: its launcher card and /image-editor.
+//   use_studio              Studio Image. `create` = make its pictures (two paid requests a press).
+//   use_hotel_catalog       Hotel Catalog. `make_catalog_pictures` = make and change its pictures (paid);
+//                           `approve` = lock a design, change the standard sizes, delete a collection.
+//   use_fabric_images       Fabric Catalog Images (runs on the person's own computer, free).
 //
-//   view    → OPEN the module: see its launcher card and load /image-editor.
-//   create  → GENERATE: upload a photograph and spend two billable provider
-//             requests on it.
-//
-// THE RULE THIS FILE EXISTS TO STATE: `create` is dormant without `view`.
-//
-// Control Center lets an administrator leave a child action stored while the
-// parent gate is closed — the toggles are not coupled, and turning `view` back
-// on restores whatever `create` was. That is the house convention (see
-// MODULE_ENTRY_ACTION in the permissions page: "They are dormant, and they come
-// back the moment view does"). What it means here is that the stored pair
-// (view = false, create = true) is REACHABLE, and must grant nothing.
-//
-// Elsewhere that gate is applied by RESTRICTIVE row-level security —
-// module_entry_open() in 20260905000000, AND-ed with every policy on a module's
-// tables. THE IMAGE EDITOR HAS NO TABLES. It stores nothing: no bucket, no
-// rows, no history. So there is no RLS to inherit the gate from, and
-// resolve_permission() does not apply it either — it returns the raw effective
-// value for the action it was asked about, nothing more.
-//
-// Which is why `canGenerate` below reads BOTH actions rather than just
-// `create`. It is not belt-and-braces; without it the dormant-child state would
-// be a way to spend money on a module you cannot open.
-//
-// Note this deliberately does NOT follow deriveMeetingsCapabilities, which
-// widens entry (`view || manage || edit || create`) so a stronger grant implies
-// the weaker one. That is right for a module whose rows are separately gated.
-// Here it would defeat the parent gate outright.
+// THE RULE THIS FILE EXISTS TO STATE: a stored action is dormant until everything above it is on. Control Center
+// writes parent and child together, but a stored child without its parent is reachable (an older grant, a script),
+// resolve_permission() answers only for the action it is asked about, and these screens have no row level security
+// to inherit a gate from. So the page and every route ask for the WHOLE list of actions, never the last one alone.
 //
 // Admins bypass the engine entirely, matching every other cut-over module.
 
+export type ImageEditorSectionKey = 'use_studio' | 'use_hotel_catalog' | 'use_fabric_images'
+
+/** The sections in menu order. The first one a person holds is where /image-editor opens for them. */
+export const IMAGE_EDITOR_SECTIONS: readonly { key: ImageEditorSectionKey; label: string; href: string }[] = [
+  { key: 'use_studio', label: 'Studio Image', href: '/image-editor' },
+  { key: 'use_hotel_catalog', label: 'Hotel Catalog', href: '/image-editor/catalog' },
+  { key: 'use_fabric_images', label: 'Fabric Catalog Images', href: '/image-editor/fabric-catalog' },
+]
+
+/** The section a page belongs to, or null for a page that is no section (Picture credits, which checks for itself). */
+export function imageEditorSectionAt(pathname: string): ImageEditorSectionKey | null {
+  if (pathname === '/image-editor') return 'use_studio'
+  return IMAGE_EDITOR_SECTIONS.find(s => s.href !== '/image-editor' && (pathname === s.href || pathname.startsWith(`${s.href}/`)))?.key ?? null
+}
+
+/** What each ability needs, all of it. The routes resolve these lists on the server; the pages read them here. */
+export const IMAGE_EDITOR_NEEDS = {
+  studio: ['view', 'use_studio'],
+  studioCreate: ['view', 'use_studio', 'create'],
+  catalog: ['view', 'use_hotel_catalog'],
+  catalogCreate: ['view', 'use_hotel_catalog', 'make_catalog_pictures'],
+  catalogApprove: ['view', 'use_hotel_catalog', 'approve'],
+  fabric: ['view', 'use_fabric_images'],
+} as const
+
 export type ImageEditorCapabilities = {
-  /** May see the launcher card and open /image-editor. */
+  /** May see the launcher card and open the module. */
   canOpen: boolean
-  /** May upload a photograph and start a generation. Implies canOpen. */
+  /** The sections this person may open, in menu order. */
+  sections: ImageEditorSectionKey[]
+  /** Studio Image: may start a generation. */
   canGenerate: boolean
-  /** Hotel Catalog: may lock and unlock a design. Implies canOpen, for the same reason canGenerate does. */
+  /** Hotel Catalog: may start a collection and make or change pictures. */
+  canMakeCatalog: boolean
+  /** Hotel Catalog: may lock and unlock a design, change the standard sizes and delete a collection. */
   canApprove: boolean
 }
 
 export const NO_IMAGE_EDITOR_CAPABILITIES: ImageEditorCapabilities = {
-  canOpen: false,
-  canGenerate: false,
-  canApprove: false,
+  canOpen: false, sections: [], canGenerate: false, canMakeCatalog: false, canApprove: false,
 }
 
 export function deriveImageEditorCapabilities(
   role: string | null | undefined,
   permissions: readonly EffectivePermission[],
 ): ImageEditorCapabilities {
-  if (role === 'admin') return { canOpen: true, canGenerate: true, canApprove: true }
-
   // A missing role means the profile read failed, not that the caller is an
   // ordinary employee. Fail closed, exactly as canAccessManagementModule does.
   if (!role) return NO_IMAGE_EDITOR_CAPABILITIES
 
-  const allowed = (actionKey: string) =>
-    permissions.some(p => p.actionKey === actionKey && p.allowed)
+  const holds = (needs: readonly string[]) =>
+    role === 'admin' || needs.every(key => permissions.some(p => p.actionKey === key && p.allowed))
 
-  const canOpen = allowed('view')
   return {
-    canOpen,
-    // The parent gate, in one expression.
-    canGenerate: canOpen && allowed('create'),
-    canApprove: canOpen && allowed('approve'),
+    canOpen: holds(['view']),
+    sections: IMAGE_EDITOR_SECTIONS.map(s => s.key).filter(key => holds(['view', key])),
+    canGenerate: holds(IMAGE_EDITOR_NEEDS.studioCreate),
+    canMakeCatalog: holds(IMAGE_EDITOR_NEEDS.catalogCreate),
+    canApprove: holds(IMAGE_EDITOR_NEEDS.catalogApprove),
   }
 }

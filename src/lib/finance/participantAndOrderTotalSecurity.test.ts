@@ -1623,6 +1623,8 @@ describe('the applied migrations are frozen', () => {
       '20271059000000_incentive_offer_notification_types.sql',
       // Incentives, final offers (2 of 2): one closed, unchangeable table of locked versions (the pages already shared are copied in as version 0), five new doors, incentive_my_offer and for_you_bundle re-created with the same grants. No existing row changed.
       '20271060000000_incentive_final_offer.sql',
+      // Image Editor: one switch per section. Four permission actions and a copy of what people hold today. New rows only; no table, function or existing row changes.
+      '20271061000000_image_editor_sections.sql',
     ])
   })
 
@@ -2410,6 +2412,8 @@ describe('the applied migrations are frozen', () => {
       '20271059000000_incentive_offer_notification_types.sql',
       // Incentives, final offers (2 of 2): one closed, unchangeable table of locked versions (the pages already shared are copied in as version 0), five new doors, incentive_my_offer and for_you_bundle re-created with the same grants. No existing row changed.
       '20271060000000_incentive_final_offer.sql',
+      // Image Editor: one switch per section. Four permission actions and a copy of what people hold today. New rows only; no table, function or existing row changes.
+      '20271061000000_image_editor_sections.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

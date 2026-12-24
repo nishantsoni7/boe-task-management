@@ -13,7 +13,6 @@ import {
   type ControlCenterAppModule,
 } from '@/hooks/queries/useControlCenterData'
 import { ModuleMemberPicker } from './ModuleMemberPicker'
-import { HomeDirectory } from '@/components/controlCenter/HomeDirectory'
 
 // ── Local types ───────────────────────────────────────────────────────────────
 
@@ -136,6 +135,8 @@ function ControlCenterPageInner() {
   // somewhere useful; it just lands on the real screen.
   useEffect(() => {
     if (tab === 'people') router.replace(`${MAIN_PATH}/people`)
+    // The Control Center opens on Access. next.config.ts sends the bare address; this catches an unknown ?tab=.
+    if (tab === 'overview') router.replace(`${MAIN_PATH}/permissions/modules`)
   }, [tab, router])
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -213,7 +214,7 @@ function ControlCenterPageInner() {
 
   // ── Render ────────────────────────────────────────────────────────────────
 
-  if (loading) return <ControlCenterSkeleton />
+  if (loading || tab !== 'modules') return <ControlCenterSkeleton />
 
   const deptLabel = (key: string | null | undefined) => {
     if (!key) return '—'
@@ -236,21 +237,9 @@ function ControlCenterPageInner() {
     .map(m => ({ id: m.id, full_name: m.full_name, email: m.email, team: m.team }))
     .sort((a, b) => (a.full_name ?? '').localeCompare(b.full_name ?? ''))
 
-  // members is already loaded pre-filtered to non-deleted users (see
-  // /api/admin-members), so this is exactly "people currently assigned to
-  // this department" — the same set that blocks a department delete.
-  const peopleInDept = (key: string) =>
-    members.filter(m => m.team === key).length
-
   return (
     <>
-      {/* ── Overview ─────────────────────────────────────────────────────── */}
-      {tab === 'overview' && (
-        <HomeDirectory members={members} depts={depts} modules={modules} peopleInDept={peopleInDept} />
-      )}
-
       {/* ── Module Visibility (hidden; ?tab=modules, kept for rollback) ──── */}
-      {tab === 'modules' && (
         <CcSection>
           <CcTable>
             <thead>
@@ -277,7 +266,6 @@ function ControlCenterPageInner() {
             </tbody>
           </CcTable>
         </CcSection>
-      )}
 
       {/* ── Module edit dialog ────────────────────────────────────────────── */}
       {editMod && (

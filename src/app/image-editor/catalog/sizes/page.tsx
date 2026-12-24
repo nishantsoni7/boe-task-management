@@ -2,7 +2,7 @@
 
 // Hotel Catalog: the standard sizes. Every NEW picture (bed, room piece) is made at these sizes: its grey size guide,
 // its words and its catalog PDF page. A picture made earlier keeps its own sizes and is marked "old size" on the
-// collection page. Everyone with View can read them; "Lock catalog designs" (and administrators) can change them.
+// collection page. Everyone with the Hotel Catalog can read them; "Lock designs" (and administrators) can change them.
 
 import { useCallback, useEffect, useState } from 'react'
 import { LoadingScreen } from '@/components/ui/atoms'
@@ -84,7 +84,7 @@ export default function HotelCatalogSizesPage() {
           the words sent with it and its page in the catalog PDF. Pictures already made keep the sizes they were made at,
           and are marked &quot;old size&quot; so you can make a fresh one.
           {changed.at && <> Last changed {when(changed.at)}{changed.by ? ` by ${changed.by}` : ''}.</>}
-          {!canApprove && <> Only people with &quot;Lock catalog designs&quot; can change them.</>}
+          {!canApprove && <> Only people with &quot;Lock designs and delete a collection&quot; can change them.</>}
         </div>
 
         {error && <div className="boe-alert-red" role="alert" style={{ marginBottom: 12, fontSize: 13 }}>{error}</div>}

@@ -24,7 +24,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  deriveImageEditorCapabilities, NO_IMAGE_EDITOR_CAPABILITIES, IMAGE_EDITOR_MODULE_KEY,
+  deriveImageEditorCapabilities, imageEditorSectionAt, NO_IMAGE_EDITOR_CAPABILITIES, IMAGE_EDITOR_MODULE_KEY,
 } from './imageEditor'
 import { canAccessManagementModule, ENGINE_GATED_MODULE_KEYS } from './moduleVisibility'
 import type { EffectivePermission, PermissionLevel } from './types'
@@ -37,41 +37,54 @@ const grants = (spec: Record<string, boolean>): EffectivePermission[] =>
     actionKey, allowed, source: SOURCE,
   }))
 
-const NEITHER = grants({ view: false, create: false })
-const VIEW_ONLY = grants({ view: true, create: false })
-const VIEW_AND_USE = grants({ view: true, create: true })
+const NEITHER = grants({ view: false, use_studio: false, create: false })
+const VIEW_ONLY = grants({ view: true, use_studio: true, create: false })
+const VIEW_AND_USE = grants({ view: true, use_studio: true, create: true })
 /** The dormant-child state: Use stored, View withdrawn. */
-const USE_WITHOUT_VIEW = grants({ view: false, create: true })
+const USE_WITHOUT_VIEW = grants({ view: false, use_studio: true, create: true })
 
 describe('the four states', () => {
   test('neither grant: cannot open, cannot generate', () => {
     assert.deepEqual(deriveImageEditorCapabilities('member', NEITHER), {
-      canOpen: false, canGenerate: false, canApprove: false,
+      canOpen: false, sections: [], canGenerate: false, canMakeCatalog: false, canApprove: false,
     })
   })
 
   test('View only: may open, may NOT generate', () => {
     assert.deepEqual(deriveImageEditorCapabilities('member', VIEW_ONLY), {
-      canOpen: true, canGenerate: false, canApprove: false,
+      canOpen: true, sections: ['use_studio'], canGenerate: false, canMakeCatalog: false, canApprove: false,
     })
   })
 
   test('View + Use: may open and generate', () => {
     assert.deepEqual(deriveImageEditorCapabilities('member', VIEW_AND_USE), {
-      canOpen: true, canGenerate: true, canApprove: false,
+      canOpen: true, sections: ['use_studio'], canGenerate: true, canMakeCatalog: false, canApprove: false,
     })
   })
 
   test('Hotel Catalog: locking a design needs its own grant, and is dormant without View like Use is', () => {
-    assert.equal(deriveImageEditorCapabilities('member', grants({ view: true, approve: true })).canApprove, true)
-    assert.equal(deriveImageEditorCapabilities('member', grants({ view: false, approve: true })).canApprove, false)
-    assert.equal(deriveImageEditorCapabilities('member', grants({ view: true, create: true })).canApprove, false)
+    assert.equal(deriveImageEditorCapabilities('member', grants({ view: true, use_hotel_catalog: true, approve: true })).canApprove, true)
+    assert.equal(deriveImageEditorCapabilities('member', grants({ view: false, use_hotel_catalog: true, approve: true })).canApprove, false)
+    assert.equal(deriveImageEditorCapabilities('member', grants({ view: true, approve: true })).canApprove, false)
+  })
+
+  test('one section alone: only that section, and no paid action leaks across', () => {
+    const only = deriveImageEditorCapabilities('member', grants({ view: true, use_fabric_images: true, create: true, make_catalog_pictures: true, approve: true }))
+    assert.deepEqual(only, { canOpen: true, sections: ['use_fabric_images'], canGenerate: false, canMakeCatalog: false, canApprove: false })
+  })
+
+  test('every page of the module belongs to its section, so a typed address is caught', () => {
+    assert.equal(imageEditorSectionAt('/image-editor'), 'use_studio')
+    assert.equal(imageEditorSectionAt('/image-editor/catalog/abc'), 'use_hotel_catalog')
+    assert.equal(imageEditorSectionAt('/image-editor/fabric-catalog'), 'use_fabric_images')
+    assert.equal(imageEditorSectionAt('/image-editor/credits'), null)
+    assert.ok(readFileSync(join(process.cwd(), 'src/app/image-editor/layout.tsx'), 'utf8').includes('<ImageEditorSectionGuard'))
   })
 
   test('Use stored WITHOUT View grants nothing at all', () => {
     // The whole point. `create` is true in the database and must stay dormant.
     assert.deepEqual(deriveImageEditorCapabilities('member', USE_WITHOUT_VIEW), {
-      canOpen: false, canGenerate: false, canApprove: false,
+      canOpen: false, sections: [], canGenerate: false, canMakeCatalog: false, canApprove: false,
     })
   })
 })
@@ -129,7 +142,7 @@ describe('failing closed', () => {
 
   test('no permissions at all grants nothing', () => {
     assert.deepEqual(deriveImageEditorCapabilities('member', []), {
-      canOpen: false, canGenerate: false, canApprove: false,
+      canOpen: false, sections: [], canGenerate: false, canMakeCatalog: false, canApprove: false,
     })
   })
 })
@@ -137,13 +150,13 @@ describe('failing closed', () => {
 describe('the administrator convention is preserved', () => {
   test('an admin holds both, with no grant rows', () => {
     assert.deepEqual(deriveImageEditorCapabilities('admin', []), {
-      canOpen: true, canGenerate: true, canApprove: true,
+      canOpen: true, sections: ['use_studio', 'use_hotel_catalog', 'use_fabric_images'], canGenerate: true, canMakeCatalog: true, canApprove: true,
     })
   })
 
   test('an admin is not affected by a withdrawn view', () => {
     assert.deepEqual(deriveImageEditorCapabilities('admin', USE_WITHOUT_VIEW), {
-      canOpen: true, canGenerate: true, canApprove: true,
+      canOpen: true, sections: ['use_studio', 'use_hotel_catalog', 'use_fabric_images'], canGenerate: true, canMakeCatalog: true, canApprove: true,
     })
   })
 
@@ -218,14 +231,6 @@ describe('the Control Center label', () => {
       'no new or renamed action key')
   })
 
-  test('the page prints the resolved label without re-deriving it', () => {
-    const page = readFileSync(join(process.cwd(),
-      'src/app/admin/control-center/permissions/page.tsx'), 'utf8')
-    // The label now comes from the catalogue (levelLabel / levelSentence), which reads the
-    // module's own registered actions; the page does not hard-code any module's wording.
-    assert.ok(page.includes('levelSentence('), 'the row renders the catalogue sentence')
-    assert.equal(/'Use'/.test(page), false, 'no module-specific label is hard-coded on the page')
-  })
 })
 
 describe('the migration', () => {

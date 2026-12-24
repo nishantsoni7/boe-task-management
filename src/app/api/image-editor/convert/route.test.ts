@@ -103,9 +103,9 @@ describe('permission enforcement', () => {
   const SOURCE = readFileSync(
     join(process.cwd(), 'src/app/api/image-editor/convert/route.ts'), 'utf8')
 
-  test("it requires 'view', the module's parent gate", () => {
+  test("it requires the module and its Studio Image section", () => {
     assert.ok(SOURCE.includes('canConvert('), 'the guard must exist')
-    assert.match(SOURCE, /hasPermission\(svc, userId, IMAGE_EDITOR_MODULE_KEY, 'view'\)/)
+    assert.match(SOURCE, /holdsImageEditor\(svc, userId, IMAGE_EDITOR_NEEDS\.studio\)/)
   })
 
   test("it does NOT require 'create'", () => {

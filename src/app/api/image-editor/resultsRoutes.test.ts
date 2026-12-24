@@ -107,8 +107,8 @@ describe('no admin back door', () => {
 })
 
 describe('module entry gates the history', () => {
-  test('reading requires the view grant', () => {
-    assert.match(AUTH, /IMAGE_EDITOR_MODULE_KEY, 'view'/)
+  test('reading requires the module and its Studio Image section', () => {
+    assert.match(AUTH, /needs: readonly string\[\] = IMAGE_EDITOR_NEEDS\.studio/)
   })
 
   // Deliberate: `create` authorizes SPENDING. Requiring it to read or DELETE

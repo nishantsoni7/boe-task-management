@@ -2,17 +2,17 @@
 //
 // SERVER ONLY. Imports the service-role key; never reachable from a bundle.
 //
-// WHY THE GRANT HERE IS `view`, NOT `view AND create`
+// WHY THE GRANT HERE IS THE SECTION, NOT THE SECTION AND `create`
 // ---------------------------------------------------
 // `create` authorizes SPENDING — two billable provider requests per press. The
 // studio route checks both because generating costs money. Reading, keeping and
 // deleting your OWN already-generated results costs nothing and spends nothing,
-// so requiring `create` for them would mean an employee whose Use access was
+// so requiring `create` for them would mean an employee whose paid access was
 // withdrawn could no longer reach — or delete — work they had already made.
 // That is the wrong answer for a retention feature: the whole point of Delete
 // is that a person can get rid of their own material.
 //
-// So: module entry (`view`) is the gate, and ownership does the rest.
+// So: module entry and the section are the gate, and ownership does the rest.
 //
 // THE SERVICE ROLE, AND WHY OWNERSHIP IS STILL FILTERED IN CODE
 // -------------------------------------------------------------
@@ -27,11 +27,11 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { hasPermission } from '@/lib/permissions/resolver'
 import { isAdminRole } from '@/lib/permissions/moduleVisibility'
-import { IMAGE_EDITOR_MODULE_KEY } from '@/lib/permissions/imageEditor'
+import { IMAGE_EDITOR_MODULE_KEY, IMAGE_EDITOR_NEEDS } from '@/lib/permissions/imageEditor'
 
-/** Said to somebody without module entry. Same wording the launcher uses. */
+/** Said to somebody without the section. Same wording the launcher uses. */
 export const HISTORY_FORBIDDEN =
-  'You do not have permission to use the Image Editor. Ask an administrator for access.'
+  'You do not have permission to use this part of the Image Editor. Ask an administrator for access.'
 
 /** Said instead of "that is not yours". A 404 rather than a 403 on purpose: a
  *  403 would confirm that the id exists, which is a small leak but a real one
@@ -59,8 +59,14 @@ export function serviceClient(): SupabaseClient {
   )
 }
 
+/** Whether this person holds every one of these Image Editor actions. The list comes from IMAGE_EDITOR_NEEDS. */
+export async function holdsImageEditor(svc: SupabaseClient, userId: string, needs: readonly string[]): Promise<boolean> {
+  const answers = await Promise.all(needs.map(key => hasPermission(svc, userId, IMAGE_EDITOR_MODULE_KEY, key)))
+  return answers.every(Boolean)
+}
+
 /**
- * Resolve the bearer token to a BOE user who may open the Image Editor.
+ * Resolve the bearer token to a BOE user who may open one section of the Image Editor.
  *
  * The token is resolved SERVER-SIDE against Supabase and then confirmed against
  * the `users` table, exactly as the studio route does: a valid auth token for
@@ -68,6 +74,7 @@ export function serviceClient(): SupabaseClient {
  */
 export async function authorizeHistoryCaller(
   req: Request,
+  needs: readonly string[] = IMAGE_EDITOR_NEEDS.studio,
 ): Promise<Authorized | Unauthorized> {
   const token = (req.headers.get('authorization') ?? '').replace('Bearer ', '').trim()
   if (!token) {
@@ -89,8 +96,7 @@ export async function authorizeHistoryCaller(
   const isAdmin = isAdminRole(profile.role)
   const allowed = isAdmin
     ? true
-    : Boolean(profile.role) &&
-      await hasPermission(svc, user.id, IMAGE_EDITOR_MODULE_KEY, 'view')
+    : Boolean(profile.role) && await holdsImageEditor(svc, user.id, needs)
 
   if (!allowed) {
     return {

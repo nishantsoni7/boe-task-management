@@ -103,19 +103,12 @@ describe('summaries', () => {
   })
 })
 
-describe('By Employee delegates to the same rule', () => {
-  const page = readFileSync(join(process.cwd(), 'src/app/admin/control-center/permissions/page.tsx'), 'utf8')
-    .replace(/\r\n/g, '\n')
-  const byModule = readFileSync(join(process.cwd(), 'src/app/admin/control-center/permissions/modules/page.tsx'), 'utf8')
-    .replace(/\r\n/g, '\n')
-
-  test('both screens import the shared rule and neither re-derives it', () => {
-    const edits = readFileSync(join(process.cwd(), 'src/components/controlCenter/accessEdits.ts'), 'utf8')
-    assert.ok(page.includes("from '@/lib/permissions/accessControlChanges'"))
-    assert.ok(byModule.includes("from '@/components/controlCenter/accessEdits'"), 'Modules saves through the shared hook')
+describe('the Access page delegates to the same rule', () => {
+  test('its one save goes through the shared rule and nothing re-derives it', () => {
+    const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
+    const edits = read('src/components/controlCenter/accessEdits.ts')
     assert.ok(edits.includes("from '@/lib/permissions/accessControlChanges'"))
-    assert.ok(page.includes('choicesForDesired('), 'applyDesiredActions must delegate')
     assert.ok(edits.includes('choicesForDesired(') && edits.includes('changesBetween('))
-    assert.equal(byModule.includes('hasExistingOverride'), false, 'the rule lives in one place')
+    assert.equal(read('src/components/controlCenter/AccessScreen.tsx').includes('hasExistingOverride'), false, 'the rule lives in one place')
   })
 })

@@ -242,7 +242,7 @@ describe('the claims still match the code', () => {
   })
 
   test('the Access Control screen reads this file, not a local set', () => {
-    const page = read('src/app/admin/control-center/permissions/page.tsx')
+    const page = read('src/components/controlCenter/AccessScreen.tsx')
     const catalog = read('src/lib/permissions/accessCatalog.ts')
     assert.ok(
       catalog.includes("from './enforcement'") && page.includes("from '@/lib/permissions/accessCatalog'"),

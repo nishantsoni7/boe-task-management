@@ -4,7 +4,7 @@ import { PageBackButton } from '@/components/layout/PageBackButton'
 import { Suspense, useEffect, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
-import { ChevronRight, Home, LayoutGrid, Search, X } from 'lucide-react'
+import { ChevronRight, Home, Search, X } from 'lucide-react'
 import { BoeBrandIcon } from './BoeBrandIcon'
 import type { UserProfile } from '@/lib/types'
 import { ViewModeBanner, ViewModeSidebarSection } from '@/components/layout/AdminViewModeControls'
@@ -27,14 +27,12 @@ export type { ControlCenterTab }
 type Heading = { title: string; subtitle: string; section: (NavSection & { hub: NavHub }) | null }
 
 // One heading per destination, read from the registry so the title and the sidebar can never disagree.
-// Home, and any screen outside the map, is plain "Control Center". The shell is mounted once by
+// A screen outside the map is plain "Control Center". The shell is mounted once by
 // control-center/layout.tsx and owns the header, so a section never hands over its own title on mount.
 function headingFor(loc: NavLocation): Heading {
   const section = activeSection(loc)
-  if (!section || section.id === 'home') {
-    return { title: 'Control Center', subtitle: 'Find any setting in one step.', section: null }
-  }
-  return { title: section.label, subtitle: section.description, section }
+  if (!section) return { title: 'Control Center', subtitle: '', section: null }
+  return { title: section.hub.main ? section.hub.label : section.label, subtitle: section.description, section }
 }
 
 type ControlCenterLayoutProps = {
@@ -181,7 +179,7 @@ function ControlCenterHeader({ pathname, tab, sidebarOpen, onToggle, onHome, onF
       </button>
       <PageBackButton />
       <div className="boe-page-title-group">
-        {section && (
+        {section && !section.hub.main && (
           // Where you are. The way back is the header's one Back button; a phone drops the trail, the drawer names the rest.
           <nav className={cc.crumbs} aria-label="Breadcrumb">
             <span className={cc.crumbsFull}>
@@ -232,9 +230,10 @@ function SectionContextWithTab({ pathname }: { pathname: string }) {
   const tab = resolveControlCenterTab(useSearchParams().get('tab'))
   const section = activeSection({ pathname, tab })
   const id = section?.id ?? null
-  useEffect(() => { if (id && id !== 'home') rememberSection(id) }, [id])
+  useEffect(() => { if (id) rememberSection(id) }, [id])
 
-  if (!section || section.id === 'home') return null
+  // Access says who it touches on the screen itself.
+  if (!section || section.hub.id === 'access') return null
   const related = section.related.map(sectionById).filter((s): s is NonNullable<typeof s> => !!s)
   return (
     <div className={cc.context}>
@@ -260,7 +259,7 @@ function ControlCenterNavWithTab({ pathname, onNavigate }: { pathname: string; o
   return <ControlCenterNav pathname={pathname} tab={tab} onNavigate={onNavigate} />
 }
 
-// Home, then one entry per area. Only the area you are in is open, showing its pages
+// Access and Employees first, then one entry per area. Only the area you are in is open, showing its pages
 // underneath, so the list never grows past one screen and the pages are never hidden
 // behind a second row of tabs. Every entry is a real link to a real route, so Back/Forward walk
 // through every screen. Data & Safety sits apart, in the warning colour.
@@ -282,11 +281,10 @@ function ControlCenterNav({
 }) {
   const loc = { pathname, tab }
   const current = activeHub(loc)
-  const onMain = pathname === MAIN_PATH
   // The one open area can be folded away by clicking it again. The fold belongs to that visit:
   // moving to another area (or back) forgets it.
   const [folded, setFolded] = useState<HubId | null>(null)
-  const areas = NAV_HUBS.filter(h => h.id !== 'home')
+  const areas = NAV_HUBS.filter(h => !h.main)
   const navigate = () => { setFolded(null); onNavigate() }
 
   const area = (hub: NavHub) => {
@@ -315,7 +313,7 @@ function ControlCenterNav({
           {/* inert while folded: a hidden page must not be a tab stop. */}
           <div className={`boe-rail-tree ${cc.sub}`} inert={!open}>
             {hub.sections.map(s => {
-              const active = isSectionActive(s, loc) || (s.id === 'by-module' && onMain && tab === 'modules') || (s.id === 'employees' && onMain && tab === 'people')
+              const active = isSectionActive(s, loc)
               return (
                 <Link
                   key={s.id}
@@ -337,24 +335,30 @@ function ControlCenterNav({
 
   const everyday = areas.filter(h => !h.danger)
   const danger = areas.filter(h => h.danger)
-  const homeActive = current?.id === 'home'
 
   return (
     <nav className="boe-sidebar-section" aria-label="Control Center">
-      <Link
-        href={hubHref(NAV_HUBS[0])}
-        onClick={navigate}
-        className={`boe-nav-item${homeActive ? ' active' : ''}`}
-        aria-current={homeActive ? 'page' : undefined}
-        title="Home"
-        style={{ fontWeight: homeActive ? 600 : 400, marginBottom: '2px', textDecoration: 'none' }}
-      >
-        <span style={{ color: homeActive ? '#B9472E' : '#686D6C', display: 'flex', alignItems: 'center' }}>
-          <LayoutGrid size={15} strokeWidth={1.8} />
-        </span>
-        <span className="boe-rail-label">Home</span>
-      </Link>
-      <div className={`${cc.navLabel} boe-rail-ghost`}>Settings</div>
+      {NAV_HUBS.filter(h => h.main).map(hub => {
+        const Icon = HUB_ICON[hub.id]
+        const here = current?.id === hub.id
+        return (
+          <Link
+            key={hub.id}
+            href={hubHref(hub)}
+            onClick={navigate}
+            className={`boe-nav-item${here ? ' active' : ''}`}
+            aria-current={here ? 'page' : undefined}
+            title={hub.label}
+            style={{ fontWeight: here ? 600 : 400, marginBottom: '2px', textDecoration: 'none' }}
+          >
+            <span style={{ color: here ? '#B9472E' : '#686D6C', display: 'flex', alignItems: 'center' }}>
+              <Icon size={15} strokeWidth={1.8} />
+            </span>
+            <span className="boe-rail-label">{hub.label}</span>
+          </Link>
+        )
+      })}
+      <div className={`${cc.navLabel} boe-rail-ghost`}>Other settings</div>
       {everyday.map(area)}
       <div className={cc.navDivider} />
       {danger.map(area)}

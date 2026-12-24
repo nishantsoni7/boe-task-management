@@ -70,9 +70,9 @@
 // never in a client bundle, never in a provider URL.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { hasPermission } from '@/lib/permissions/resolver'
+import { holdsImageEditor } from '@/lib/imageEditor/historyServer'
 import { isAdminRole } from '@/lib/permissions/moduleVisibility'
-import { IMAGE_EDITOR_MODULE_KEY } from '@/lib/permissions/imageEditor'
+import { IMAGE_EDITOR_NEEDS } from '@/lib/permissions/imageEditor'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   validateSourceImage,
@@ -198,7 +198,7 @@ const GENERATION_FORBIDDEN =
  * Whether this caller may spend two provider requests.
  *
  * Admins bypass the engine, matching every other cut-over module. Everyone else
- * needs BOTH grants — see the note at the call site for why 'create' alone is
+ * needs module entry, the Studio Image section and 'create' — see the note at the call site for why 'create' alone is
  * not enough here.
  */
 async function canGenerate(
@@ -208,11 +208,7 @@ async function canGenerate(
 ): Promise<boolean> {
   if (isAdminRole(role)) return true
   if (!role) return false
-  const [view, create] = await Promise.all([
-    hasPermission(svc, userId, IMAGE_EDITOR_MODULE_KEY, 'view'),
-    hasPermission(svc, userId, IMAGE_EDITOR_MODULE_KEY, 'create'),
-  ])
-  return view && create
+  return holdsImageEditor(svc, userId, IMAGE_EDITOR_NEEDS.studioCreate)
 }
 
 // ─── Route ────────────────────────────────────────────────────────────────────
@@ -244,8 +240,8 @@ export async function POST(req: NextRequest) {
   // here — before the upload is read, before the studio reference is loaded,
   // and before any provider call. A 403 from this route has spent nothing.
   //
-  // BOTH actions, not just 'create'. Control Center lets an administrator leave
-  // 'create' stored while 'view' is off, and that dormant-child state must
+  // ALL of them, not just 'create'. 'create' can be stored while 'view' or the
+  // section is off, and that dormant-child state must
   // grant nothing. Every module before this one inherits that gate from
   // RESTRICTIVE row-level security (module_entry_open, 20260905000000), but the
   // Image Editor has no tables for a policy to attach to, and

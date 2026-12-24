@@ -677,3 +677,18 @@ Piece 3 of section 32. Choosing or dropping more than one photo opens a list (`F
 - **Proven on pictures (24 Dec 2026, both Saffrons, 2 of 2 right on every point).** The number of arches is the model's choice (two or three).
 - **Not tried on pictures:** the new words on a bed without a canopy.
 - Unchanged: pictures already made, the king bed, the room pictures.
+
+## 36. Sections with their own access (24 Dec 2026, migration `20271061000000_image_editor_sections.sql`)
+
+Before this, `view` opened all three sections together and `create` paid for pictures in two of them. Now (`src/lib/permissions/imageEditor.ts`, `IMAGE_EDITOR_NEEDS`, read by the pages and the routes alike):
+
+| Section | Opens with | Ticks |
+|---|---|---|
+| Studio Image | `use_studio` | `create` make pictures (paid) |
+| Hotel Catalog | `use_hotel_catalog` | `make_catalog_pictures` make and change pictures (paid; was `create`), `approve` lock and delete |
+| Fabric Catalog Images | `use_fabric_images` | none (free, runs in the browser) |
+
+- `view` is still the module's door; every section and tick is dormant without everything above it. Earlier sections of this file that say a catalog route needs `create` now mean `make_catalog_pictures`.
+- The menu draws only the sections a person holds. `ImageEditorSectionGuard.tsx` sends a typed address to the first section they do hold, before the page mounts; the Studio and Hotel Catalog routes refuse on the server. Fabric Catalog Images has no route of its own (saving to the Fabric Library is still `inventory.manage_fabrics`).
+- The migration copies what each person and department held, with the same answer, granter and date, and aborts if any person's answer would change. **Apply it BEFORE the deploy**: without the rows the new code shows nobody but administrators any section.
+- Rollback: revert the pull request; then the one delete in the migration header.

@@ -15,8 +15,8 @@ function memory(initial?: string) {
 describe('recent Control Center screens', () => {
   test('newest first, each once, and only the last four are kept', () => {
     const store = memory()
-    for (const id of ['employees', 'departments', 'by-person', 'authorities', 'employees', 'numbering']) rememberSection(id, store)
-    assert.deepEqual(recentSectionIds(store), ['numbering', 'employees', 'authorities', 'by-person'])
+    for (const id of ['employees', 'departments', 'by-person', 'by-module', 'employees', 'numbering']) rememberSection(id, store)
+    assert.deepEqual(recentSectionIds(store), ['numbering', 'employees', 'by-module', 'by-person'])
   })
 
   test('nothing stored, or something unreadable, is "nothing recent", never an error', () => {
