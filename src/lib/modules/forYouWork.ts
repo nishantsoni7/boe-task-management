@@ -125,7 +125,7 @@ export const FOR_YOU_READ_LIMIT = 20
 
 export type WorkItemKey = Extract<ForYouItemKey,
   'payment_request' | 'payment_sent_back' | 'pi_waiting_approval' | 'order_change_request' | 'pi_waiting_operations' | 'pi_flagged_by_operations'
-  | 'pi_draft_unsent' | 'dispatch_plan_changed' | 'dispatch_plan_close_month' | 'dispatch_plan_sheet_old' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting' | 'hiring_interviews'>
+  | 'pi_draft_unsent' | 'dispatch_plan_changed' | 'dispatch_plan_close_month' | 'dispatch_plan_sheet_old' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting' | 'incentive_offer' | 'hiring_interviews'>
 
 export type WorkCard = {
   /** Clear all's key: the record and its version. */
@@ -356,6 +356,19 @@ export function incentiveHelpCard(w: Waiting): WorkCard[] {
     detail: `Until you answer, the help counts for nothing.${w.since ? ` Oldest asked ${timeAgo(w.since)}.` : ''}`,
     action: 'Answer',
     href: `${INCENTIVES}/help`,
+  }]
+}
+
+/** The reader's own final offer, until they accept it. No figure is on the card. */
+export function incentiveOfferCard(due: { id: string; version: number; locked_at: string } | null): WorkCard[] {
+  if (!due) return []
+  return [{
+    key: itemKeys.work('incentive-offer', due.id, String(due.version)),
+    label: 'Your final offer is ready',
+    brief: `Sent ${timeAgo(due.locked_at)}`,
+    detail: 'Read your role, salary and incentive to the end, then accept it on the page.',
+    action: 'Read and accept',
+    href: '/my-offer',
   }]
 }
 

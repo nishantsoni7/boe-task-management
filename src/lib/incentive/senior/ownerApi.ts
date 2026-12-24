@@ -33,6 +33,13 @@ export function mapOwnerError(error: RpcError): OwnerFailure {
   const m = error.message ?? ''
   if (/INCENTIVE_SHARE_TAKEN/.test(m)) return { status: 409, code: 'TAKEN', message: 'Another page is already shared with that person. Stop sharing it first.' }
   if (/INCENTIVE_SHARE_INVALID/.test(m)) return { status: 400, code: 'INVALID', message: 'That person cannot be given this page.' }
+  if (/INCENTIVE_OFFER_NOT_OPEN/.test(m)) return { status: 409, code: 'NOT_OPEN', message: 'This offer changed since you opened it. Reload the page and read it again.' }
+  if (/INCENTIVE_OFFER_STALE/.test(m)) return { status: 409, code: 'STALE', message: 'The page changed since you opened it. Reload it and check it before locking.' }
+  if (/INCENTIVE_OFFER_SAME/.test(m)) return { status: 409, code: 'SAME', message: 'Nothing has changed since the last version, so there is nothing new to lock.' }
+  if (/INCENTIVE_OFFER_NOTE/.test(m)) return { status: 400, code: 'NOTE', message: 'Say in a line what changed.' }
+  if (/INCENTIVE_OFFER_NAME/.test(m)) return { status: 400, code: 'NAME', message: 'Type your full name.' }
+  if (/INCENTIVE_OFFER_NOT_SHARED/.test(m)) return { status: 400, code: 'NOT_SHARED', message: 'Share the page with the person first.' }
+  if (/INCENTIVE_OFFER_INVALID/.test(m)) return { status: 400, code: 'INVALID', message: 'That could not be locked. Reload the page and try again.' }
   if (/INCENTIVE_UNAUTHENTICATED/.test(m) || error.code === '28000') {
     return { status: 401, code: 'UNAUTHENTICATED', message: 'Please sign in again.' }
   }

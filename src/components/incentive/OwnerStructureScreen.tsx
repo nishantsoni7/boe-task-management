@@ -13,9 +13,11 @@ import { baseFigures, parseFigures, sameFigures, type Figures } from '@/lib/ince
 import { buildPage, type PageModel } from '@/lib/incentive/senior/page'
 import { parseSeniorRules, SENIOR_RULES_DOC_KEY, SeniorRulesError, type SeniorRules } from '@/lib/incentive/senior/rules'
 import { parseStructureDoc, type StructureDoc } from '@/lib/incentive/senior/structure'
-import { fetchOwnerDoc, ownerKeys, saveFigures } from './ownerClient'
+import { fetchOfferState, fetchOwnerDoc, ownerKeys, saveFigures } from './ownerClient'
 import { NotAvailable } from './NotAvailable'
 import { FiguresPanel } from './FiguresPanel'
+import { OfferVersionView } from './OfferHistory'
+import { OfferLock } from './OfferLock'
 import { StructureBody } from './StructureBody'
 import p from './ownerPage.module.css'
 import s from './incentive.module.css'
@@ -24,13 +26,15 @@ type Ready = { rules: SeniorRules; doc: StructureDoc; saved: Figures; note: stri
 
 const problemOf = (e: unknown): string => (e instanceof SeniorRulesError || e instanceof SeniorInputError ? e.message : 'This page could not be read.')
 
-export function StructureView({ docKey, title, payload, figures, figuresUpdatedAt, bar }: {
+export function StructureView({ docKey, title, payload, pageAt, figures, figuresUpdatedAt, person, bar }: {
   bar?: ReactNode // the sharing control: it sits with Adjust figures in one owner bar above the page
   docKey: string
   title: string
   payload: unknown
   figures: unknown
   figuresUpdatedAt: string | null
+  pageAt: string // when the page's content last changed: locking refuses if it moved on
+  person: string | null // who the page is shared with
 }) {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ownerKeys.doc(SENIOR_RULES_DOC_KEY), queryFn: () => fetchOwnerDoc(SENIOR_RULES_DOC_KEY), staleTime: 5 * 60_000, retry: false })
@@ -82,6 +86,11 @@ export function StructureView({ docKey, title, payload, figures, figuresUpdatedA
     onError: (e: Error) => setMessage({ ok: false, text: e.message }),
   })
 
+  // The final offer: an earlier version opened from the history replaces the working page while it is read.
+  const [version, setVersion] = useState<string | null>(null)
+  const offer = useQuery({ queryKey: ownerKeys.offerState(docKey), queryFn: () => fetchOfferState(docKey), enabled: version !== null, staleTime: 60_000, retry: false })
+  const copy = useMemo(() => ({ title, payload, figures, rules: q.data?.payload }), [title, payload, figures, q.data])
+
   const close = useCallback(() => setOpen(false), [])
   const reset = () => { setTyped(null); setResets(n => n + 1); setMessage(null) }
 
@@ -90,6 +99,8 @@ export function StructureView({ docKey, title, payload, figures, figuresUpdatedA
   if ('problem' in ready) return <div className={`${s.banner} ${s.bannerErr}`} role="alert">The saved page does not fit: {ready.problem} Load it again.</div>
   if (!model) return null
   if ('problem' in model) return <div className={`${s.banner} ${s.bannerErr}`} role="alert">These figures do not work: {model.problem}</div>
+
+  if (version) return <OfferVersionView id={version} history={offer.data?.history ?? []} onBack={() => setVersion(null)} />
 
   const tools = (
     <>
@@ -106,6 +117,7 @@ export function StructureView({ docKey, title, payload, figures, figuresUpdatedA
         {bar}
         <div className={p.ownerTools}>{tools}</div>
       </section>
+      <OfferLock docKey={docKey} copy={copy} pageAt={pageAt} figuresAt={figuresUpdatedAt} person={person} unsaved={adjusted} onOpen={id => { setVersion(id); window.scrollTo(0, 0) }} />
       <StructureBody model={model} shifted={open} />
       {open && draft && (
         <FiguresPanel

@@ -221,6 +221,8 @@ const TYPE_BADGES: Record<string, { label: string; color: string; bg: string }> 
   incentive_help_answered:      { label: 'Help answered',     color: colors.blue,  bg: colors.blueTint  },
   incentive_note_returned:      { label: 'Returned',          color: colors.red,   bg: colors.redTint   },
   incentive_note_approved:      { label: 'Approved',          color: colors.green, bg: colors.greenTint },
+  incentive_offer_ready:        { label: 'Needs your answer', color: colors.amber, bg: colors.amberTint },
+  incentive_offer_accepted:     { label: 'Accepted',          color: colors.green, bg: colors.greenTint },
 }
 
 const NEUTRAL_BADGE = { label: 'Activity', color: colors.muted, bg: colors.float }
@@ -409,6 +411,18 @@ export function getNotificationMeta(n: Notification): NotificationMeta {
       badge: TYPE_BADGES[type] ?? NEUTRAL_BADGE,
       href: type === 'incentive_help_requested' ? '/my-incentive/help' : '/my-incentive',
       actionLabel: type === 'incentive_help_requested' ? 'Answer' : type === 'incentive_note_returned' ? 'Fix it' : 'Open My Incentive',
+    }
+  }
+
+  // A final offer (20271060000000): the person opens their own page, the owner opens the private pages. Neither link names an offer.
+  if (type === 'incentive_offer_ready' || type === 'incentive_offer_accepted') {
+    return {
+      category: 'other',
+      heading: 'My Role & Pay',
+      headingIsActor: false,
+      badge: TYPE_BADGES[type] ?? NEUTRAL_BADGE,
+      href: type === 'incentive_offer_ready' ? '/my-offer' : '/my-incentive/owner',
+      actionLabel: type === 'incentive_offer_ready' ? 'Read and accept' : 'Open',
     }
   }
 

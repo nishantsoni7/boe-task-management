@@ -78,9 +78,23 @@ export type StructureDoc = {
   /** A section in the owner's own words: the role as one of the owners, and the closing note. */
   owner: Letter | null
   closing: Letter | null
+  /** The owner's words at the end, right above where a final offer is accepted. */
+  invite: Letter | null
+  /** What the person reads once they have accepted. */
+  welcome: string | null
   /** A section of its own for an award on top of the month (its figures, then its rules). */
   bonus: Bonus | null
   footer: string | null
+  /** One thing to be noticed first, in the box under the headline cards. */
+  highlight: { title: string; text: string } | null
+  /** The agreed terms of a final offer, as a list. */
+  terms: { title: string; lede: string; rows: { k: string; text: string }[] } | null
+  /** When incentive is paid, after the words "Incentive is paid"; null: once the order is dispatched. */
+  paidWhen: string | null
+  /** A line about the target beside the sample months (a different target for a first period, say). */
+  targetNote: string | null
+  /** The year of service whose top amounts apply today, when the page gives a later year's; null: the same year. Words only: the worked months do not use it. */
+  capsTodayYearId: number | null
 }
 
 export type Bonus = { title: string; lede: string; cards: { label: string; value: string; sub: string }[]; rows: { k: string; text: string }[] }
@@ -248,6 +262,7 @@ export function parseStructureDoc(payload: unknown, rules: SeniorRules): Structu
     sizesLakh: list(p.sizesLakh ?? [], 'the order sizes', 0, 10).map((v, i) => lakhNumber(v, `order size ${i + 1}`)),
     typicalYear, levers, expect, pods, growth,
     owner: letter(p.owner, 'the owner section'), closing: letter(p.closing, 'the closing note'),
+    invite: letter(p.invite, 'the invitation'), welcome: optWords(p.welcome, 'the welcome line'),
     bonus: p.bonus == null ? null : (() => {
       const b = obj(p.bonus, 'the bonus section')
       return {
@@ -257,6 +272,24 @@ export function parseStructureDoc(payload: unknown, rules: SeniorRules): Structu
       }
     })(),
     footer: optWords(p.footer, 'the footer'),
+    highlight: p.highlight == null ? null : (() => {
+      const h = obj(p.highlight, 'the highlight')
+      return { title: words(h.title, 'the highlight title'), text: words(h.text, 'the highlight text') }
+    })(),
+    terms: p.terms == null ? null : (() => {
+      const t = obj(p.terms, 'the terms')
+      return {
+        title: words(t.title, 'the terms title'), lede: optWords(t.lede, 'the terms lead') ?? '',
+        rows: list(t.rows, 'the terms list', 1, 30).map((r, i) => { const q = obj(r, `term ${i + 1}`); return { k: words(q.k, `term ${i + 1} name`), text: words(q.text, `term ${i + 1} text`) } }),
+      }
+    })(),
+    paidWhen: optWords(p.paidWhen, 'when incentive is paid'),
+    targetNote: optWords(p.targetNote, 'the target note'),
+    capsTodayYearId: p.capsTodayYearId == null ? null : (() => {
+      const y = rules.years.find(x => x.id === p.capsTodayYearId)
+      if (!y) throw new SeniorRulesError('the year of today\'s top amounts is not in the rule set')
+      return y.id
+    })(),
   }
 }
 

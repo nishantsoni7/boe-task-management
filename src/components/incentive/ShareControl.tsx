@@ -20,7 +20,7 @@ export function ShareControl({ doc, people }: { doc: OwnerDocListItem; people: S
   const share = useMutation({
     mutationFn: (userId: string | null) => shareDoc(doc.doc_key, userId),
     onSuccess: async (_d, userId) => {
-      setNote({ ok: true, text: userId ? `Shared. Send them the link: ${window.location.origin}${MY_OFFER_PATH}` : 'Sharing stopped. They can no longer open it.' })
+      setNote({ ok: true, text: userId ? `Shared. Send them the link: ${window.location.origin}${MY_OFFER_PATH}` : 'Sharing stopped.' })
       setPick('')
       await qc.invalidateQueries({ queryKey: ownerKeys.docs })
     },
@@ -34,7 +34,7 @@ export function ShareControl({ doc, people }: { doc: OwnerDocListItem; people: S
     share.mutate(pick)
   }
   const onStop = () => {
-    if (!window.confirm(`Stop sharing "${doc.title}" with ${doc.shared_name ?? 'this person'}?`)) return
+    if (!window.confirm(`Stop sharing "${doc.title}" with ${doc.shared_name ?? 'this person'}? A final offer they have not accepted yet is withdrawn; one they accepted stays with them.`)) return
     share.mutate(null)
   }
 
