@@ -49,7 +49,15 @@ API routes (all re-verify the caller as an ACTIVE, non-deleted admin from the be
 | `/api/admin/user-permissions` | GET | View As support (legacy Sample Tracking path; reads centralized resolver) |
 | `/api/view-as/subject` | GET | resolves a previewed employee's permissions server-side (module 08) |
 
-### 3a. Access screens since 2026-10-29 (PR pending; supersedes the By Employee / By Module description above)
+### 3b. Access since 2026-12-24: sections and ticks, no levels (supersedes 3 pages list and 3a)
+- One screen, `src/components/controlCenter/AccessScreen.tsx`, drawn by two routes: `/permissions/modules` (By module, `?module=`, where the Control Center opens) and `/permissions` (By person, `?employee=`). `/permissions/authorities` redirects here.
+- `src/lib/permissions/accessCatalog.ts` holds every word on it. A module is one or more **sections** (switches) with **ticks** under them; each is ONE stored action. Only `image_editor` has several sections today; every other module is one switch, "Open", on its entry action. To split a module: register an action per section, copy today's holders in a migration, add `sections` to its entry, and check it in the pages AND routes.
+- What a choice writes: a section on also opens the module; the last section off, or Remove all, writes every registered action false; a tick brings its section and dependency chain; unticking takes what was built on it. Opening a closed module starts empty, so an old dormant grant never wakes up. "Switch on everything" skips a tick tagged 'Hides something' (`finance.hide_cash_journeys`).
+- An enforced action with no words fails `accessCatalog.test.ts`. One stated exception: `incentives.owner_tools`. An action nothing reads is never offered.
+- Administrators: switches locked (authority is the role); only per-person ticks (`orders.approve_order`) can be changed. Whole-team rules stay in `TeamAccessCard`, folded under the list, and are not offered for a module with several sections (a team rule opens only the entry action).
+- Save: `accessEdits.ts` `saveAccess`, one PUT per person through `accessControlChanges.ts`. `levels.ts` stays for the protected-action list and dependency chains; the GET on `employees/[id]` has no screen reading it any more.
+
+### 3a. Access screens 2026-10-29 to 2026-12-24 (history)
 - `/admin/control-center/permissions` = **People**, `/permissions/modules` = **Modules**, `/permissions/authorities` = **Authorities**. Shared pieces: `accessCatalog.ts` (what is offered and its words; reads `enforcement.ts`), `AccessRow.tsx`, `accessEdits.ts` (pending edits, one PUT per employee through `choicesForDesired`/`changesBetween`).
 - Routes: `GET /api/control-center/permissions/matrix` (replaces `/modules/[key]/employees`), per-employee GET/PUT (GET now returns grantedBy/grantedAt).
 - Rules: a level writes only offered standard actions and keeps authorities; Off writes every registered action false after naming lost authorities; giving an authority pulls in its dependency chain and module entry.

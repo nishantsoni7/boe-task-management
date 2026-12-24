@@ -8,7 +8,7 @@ import {
   hubHref, isSectionActive, resolveControlCenterTab, searchSections, sectionById,
 } from './navModel'
 
-const SETTINGS = NAV_SECTIONS.filter(s => s.hub.id !== 'home')
+const SETTINGS = NAV_SECTIONS
 
 describe('navigation model', () => {
   test('ids and hrefs are unique, so nothing is listed twice', () => {
@@ -26,10 +26,11 @@ describe('navigation model', () => {
     }
   })
 
-  test('the sidebar is short: Home and six areas, holding twenty settings', () => {
+  test('the sidebar is short: Access and Employees, then five areas, holding nineteen settings', () => {
     assert.equal(NAV_HUBS.length, 7)
-    assert.deepEqual(NAV_HUBS.map(h => h.id), ['home', 'people', 'access', 'orders', 'sales', 'staff', 'data'])
-    assert.equal(SETTINGS.length, 20)
+    assert.deepEqual(NAV_HUBS.map(h => h.id), ['access', 'employees', 'departments', 'orders', 'sales', 'staff', 'data'])
+    assert.deepEqual(NAV_HUBS.filter(h => h.main).map(h => h.id), ['access', 'employees'])
+    assert.equal(SETTINGS.length, 19)
   })
 
   test('Quotation price approval is findable and opens its own page, in Sales', () => {
@@ -82,11 +83,9 @@ describe('navigation model', () => {
     assert.equal(activeHub({ pathname: `${MAIN_PATH}/review-rankings`, tab: null })?.id, 'staff')
   })
 
-  test('every screen but Home has its own route: no ?tab= address is left in the map', () => {
+  test('every screen has its own route: no ?tab= address is left in the map', () => {
     for (const s of NAV_SECTIONS) {
-      if (s.id === 'home') { assert.equal(s.href, MAIN_PATH); continue }
       assert.equal(s.href.includes('?'), false, `${s.id} still has a query-string address`)
-      assert.equal(s.tab, undefined, `${s.id} still claims to be a tab of the main page`)
     }
   })
 
@@ -103,12 +102,12 @@ describe('navigation model', () => {
       assert.equal(href, `${MAIN_PATH}/${tab}`)
       assert.ok(existsSync(join(process.cwd(), 'src/app', href, 'page.tsx')), `${href} has no page`)
     }
-    // The resolver no longer knows them: reaching the main page with one of them is Home.
+    // The resolver no longer knows them: reaching the main page with one of them is overview, which goes to Access.
     for (const tab of LEGACY_TAB_SCREENS) assert.equal(resolveControlCenterTab(tab), 'overview')
   })
 
   test('next.config redirects each old ?tab= address, as a temporary redirect, and nothing else on the main path', async () => {
-    const rules = (await nextConfig.redirects!()).filter(r => r.source === MAIN_PATH)
+    const rules = (await nextConfig.redirects!()).filter(r => r.source === MAIN_PATH && r.has)
     assert.equal(rules.length, LEGACY_TAB_REDIRECTS.length)
     for (const { tab, href } of LEGACY_TAB_REDIRECTS) {
       const rule = rules.find(r => r.destination === href)
@@ -124,18 +123,22 @@ describe('navigation model', () => {
     assert.equal(resolveControlCenterTab(null), 'overview')
   })
 
-  test('Home is active with no tab, with ?tab=overview, and with a tab it does not know', () => {
-    const home = NAV_SECTIONS.find(s => s.id === 'home')!
-    assert.equal(isSectionActive(home, { pathname: MAIN_PATH, tab: null }), true)
-    assert.equal(isSectionActive(home, { pathname: MAIN_PATH, tab: resolveControlCenterTab('bogus') }), true)
-    assert.equal(isSectionActive(home, { pathname: `${MAIN_PATH}/people`, tab: null }), false)
+  test('the Control Center opens on Access, and the retired Authorities address goes there too', async () => {
+    const access = `${MAIN_PATH}/permissions/modules`
+    assert.equal(hubHref(NAV_HUBS[0]), access)
+    const rules = await nextConfig.redirects!()
+    const bare = rules.find(r => r.source === MAIN_PATH && !r.has)
+    // Only the bare address: ?tab=modules and ?tab=people must still reach the page.
+    assert.deepEqual(bare?.missing, [{ type: 'query', key: 'tab' }])
+    assert.equal(bare?.destination, access)
+    assert.equal(rules.find(r => r.source === `${MAIN_PATH}/permissions/authorities`)?.destination, access)
   })
 
   test('the area on show follows the screen, including the retired and orphaned ones', () => {
     assert.equal(activeHub({ pathname: `${MAIN_PATH}/permissions/modules`, tab: null })?.id, 'access')
     assert.equal(activeHub({ pathname: MAIN_PATH, tab: 'modules' })?.id, 'access')
-    assert.equal(activeHub({ pathname: MAIN_PATH, tab: 'people' })?.id, 'people')
-    assert.equal(activeHub({ pathname: `${MAIN_PATH}/departments`, tab: null })?.id, 'people')
+    assert.equal(activeHub({ pathname: MAIN_PATH, tab: 'people' })?.id, 'employees')
+    assert.equal(activeHub({ pathname: `${MAIN_PATH}/departments`, tab: null })?.id, 'departments')
     assert.equal(activeHub({ pathname: `${MAIN_PATH}/sales-team`, tab: null })?.id, 'sales')
     assert.equal(activeHub({ pathname: `${MAIN_PATH}/order-visibility`, tab: null })?.id, 'orders')
     assert.equal(activeHub({ pathname: `${MAIN_PATH}/data-management`, tab: null })?.id, 'data')

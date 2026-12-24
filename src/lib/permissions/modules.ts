@@ -449,8 +449,14 @@ registerModule({
     { actionKey: 'view', displayName: 'View' },
     { actionKey: 'create', displayName: 'Create' },
     // Hotel Catalog: lock and unlock a design. Registered by 20270907000000; off for everybody except the admin
-    // role until an administrator ticks it for a person. Control Center shows it as "Lock catalog designs".
+    // role until an administrator ticks it for a person.
     { actionKey: 'approve', displayName: 'Approve' },
+    // One switch per section, and the Hotel Catalog's own paid action (20271059000000). `view` stays the module door
+    // and `create` is Studio Image's paid action.
+    { actionKey: 'use_studio', displayName: 'Use Studio Image' },
+    { actionKey: 'use_hotel_catalog', displayName: 'Use Hotel Catalog' },
+    { actionKey: 'make_catalog_pictures', displayName: 'Make Hotel Catalog pictures' },
+    { actionKey: 'use_fabric_images', displayName: 'Use Fabric Catalog Images' },
   ],
 })
 

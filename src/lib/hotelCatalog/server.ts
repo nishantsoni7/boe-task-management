@@ -4,17 +4,17 @@
 // bucket have no policies at all, so the checks in this file are the only door.
 //
 // WHO MAY DO WHAT (owner decision, 2026-12-03: a catalog is company work, shared with the team)
-//   view     read every collection and its pictures
-//   create   start a collection, add photographs, generate and change pictures (this spends picture credits)
+//   view     read every collection and its pictures (the Hotel Catalog section, use_hotel_catalog)
+//   create   start a collection, add photographs, generate and change pictures (this spends picture credits;
+//            the stored action is make_catalog_pictures)
 //   approve  lock and unlock a design, delete a collection
-// `view` is the parent gate: create and approve are dormant without it, the same rule as Studio Image
-// (see src/lib/permissions/imageEditor.ts). authorizeHistoryCaller checks `view` first for every caller.
+// Module entry and the section are the parent gate: create and approve are dormant without them, the same rule as
+// Studio Image (see src/lib/permissions/imageEditor.ts). authorizeHistoryCaller checks both first for every caller.
 
 import { NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { hasPermission } from '@/lib/permissions/resolver'
-import { IMAGE_EDITOR_MODULE_KEY } from '@/lib/permissions/imageEditor'
-import { authorizeHistoryCaller, type Authorized, type Unauthorized } from '@/lib/imageEditor/historyServer'
+import { IMAGE_EDITOR_NEEDS } from '@/lib/permissions/imageEditor'
+import { authorizeHistoryCaller, holdsImageEditor, type Authorized, type Unauthorized } from '@/lib/imageEditor/historyServer'
 import { CATALOG_BUCKET, type CatalogCollection, type CatalogPicture, type Edition } from './catalog'
 import { completeSizes, madeAtOldSize, type Sizes } from './sizes'
 
@@ -22,17 +22,18 @@ export const fail = (status: number, error: string, extra: Record<string, unknow
   NextResponse.json({ error, ...extra }, { status })
 
 const REFUSED = {
-  create: 'Your access can look at the Hotel Catalog but not make pictures. Ask an administrator for "Use".',
-  approve: 'Your access cannot lock or unlock a design, or delete a collection. Ask an administrator for "Lock catalog designs".',
+  create: 'Your access can look at the Hotel Catalog but not make pictures. Ask an administrator for "Make and change pictures".',
+  approve: 'Your access cannot lock or unlock a design, or delete a collection. Ask an administrator for "Lock designs and delete a collection".',
 }
 
 export async function authorizeCatalogCaller(
   req: Request,
   need: 'view' | 'create' | 'approve',
 ): Promise<Authorized | Unauthorized> {
-  const auth = await authorizeHistoryCaller(req)
+  const auth = await authorizeHistoryCaller(req, IMAGE_EDITOR_NEEDS.catalog)
   if (!auth.ok || need === 'view' || auth.isAdmin) return auth
-  if (await hasPermission(auth.svc, auth.userId, IMAGE_EDITOR_MODULE_KEY, need)) return auth
+  const needs = need === 'create' ? IMAGE_EDITOR_NEEDS.catalogCreate : IMAGE_EDITOR_NEEDS.catalogApprove
+  if (await holdsImageEditor(auth.svc, auth.userId, needs)) return auth
   return { ok: false, response: fail(403, REFUSED[need]) }
 }
 

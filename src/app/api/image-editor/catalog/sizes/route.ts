@@ -1,5 +1,5 @@
-// GET /api/image-editor/catalog/sizes              the standard sizes new pictures are made at (needs View)
-// PUT /api/image-editor/catalog/sizes  { sizes }    save new standard sizes (needs "Lock catalog designs")
+// GET /api/image-editor/catalog/sizes              the standard sizes new pictures are made at (needs the Hotel Catalog)
+// PUT /api/image-editor/catalog/sizes  { sizes }    save new standard sizes (needs "Lock designs")
 //
 // Hotel Catalog, standard sizes (owner, 3 Dec 2026). Every NEW picture follows the saved sizes; a picture made
 // earlier keeps the sizes it was made at (src/lib/hotelCatalog/sizes.ts). Makes no provider call.

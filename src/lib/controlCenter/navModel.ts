@@ -1,53 +1,46 @@
 // The Control Center's map, as data.
 //
-// ONE REGISTRY, FOUR READERS. The sidebar, the Home directory, the page frame
-// (breadcrumb, "affects", related settings) and the Find-anything search all
-// read this list, so a setting is added once and appears in all four — and
-// cannot be findable in one and missing from another.
+// ONE REGISTRY, THREE READERS. The sidebar, the page frame (breadcrumb,
+// "affects", related settings) and the Find-anything search all read this list,
+// so a setting is added once and cannot be findable in one and missing from
+// another.
 //
-// SIX AREAS, NAMED BY THE JOB. The sidebar used to offer nine groups, four of
-// them holding one page each and named after the feature that had just arrived
-// ("For you", "Reviews", "Day Close & Scoreboard"); two screens were both called
-// "People"; WhatsApp Connection sat in the red Records & Data group. An
-// administrator looking for "who can open Finance" or "the next Order number"
-// had to guess a group first. An area is something an administrator manages
-// ("People", "Orders", "Sales"), a setting lives in exactly ONE area, and the
-// sidebar opens the pages of the area you are in, so there are no tabs above
-// the page any more.
+// ACCESS FIRST (owner, 24 Dec 2026). Giving somebody access is what this place
+// is opened for, so the Control Center opens on Access; there is no dashboard.
+// Access and Employees are one entry each; everything else sits below them
+// under "Other settings", each setting in exactly ONE area, named by the job.
 //
 // WHAT IS NOT HERE: pending work (approvals, payments to allocate, change
 // requests). It shows on the dashboard of the module that owns it, never in the
 // Control Center.
 
-// The main page (Home) still answers three ?tab= values: overview (Home itself) and the two retired
-// screens that resolve to a real one (modules, people). Every other screen has its own route.
+// The main page answers three ?tab= values: overview (it sends you to Access) and two retired screens
+// (modules, people). Every other screen has its own route.
 export type ControlCenterTab = 'overview' | 'people' | 'modules'
 
 export const MAIN_PATH = '/admin/control-center'
 
 const TABS: readonly ControlCenterTab[] = ['people', 'modules']
 
-/** The section the main page shows for a ?tab= value. Anything unknown is Home. */
+/** The section the main page shows for a ?tab= value. Anything unknown is overview, which goes to Access. */
 export function resolveControlCenterTab(tabParam: string | null): ControlCenterTab {
   return TABS.find(t => t === tabParam) ?? 'overview'
 }
 
-export type HubId = 'home' | 'people' | 'access' | 'orders' | 'sales' | 'staff' | 'data'
+export type HubId = 'access' | 'employees' | 'departments' | 'orders' | 'sales' | 'staff' | 'data'
 
 export type NavSection = {
   id: string
   label: string
   /** What the screen is for, in the words an administrator would use. Also the page's subtitle. */
   description: string
-  /** The few words under the label on the Home directory. */
+  /** The same in a few words; the search reads it too. */
   short: string
   /** Who or what a change here touches, said under the title so the weight of a change is known first. */
   affects: string
   /** Other settings worth a look from here, by section id. */
   related: string[]
   href: string
-  /** Set only on Home, which is the main page itself (?tab=overview is Home too). */
-  tab?: ControlCenterTab
   /** Extra words the search matches — what people type when they do not know the label. */
   keywords: string[]
   /** The change cannot be undone: said in the warning colour. */
@@ -57,8 +50,8 @@ export type NavSection = {
 export type NavHub = {
   id: HubId
   label: string
-  /** One line under the area's name on the Home directory. */
-  blurb: string
+  /** One plain entry at the top of the sidebar, with no pages folded under it. */
+  main?: boolean
   /** Rendered apart from the everyday areas, in the warning colour. */
   danger?: boolean
   sections: NavSection[]
@@ -66,20 +59,33 @@ export type NavHub = {
 
 export const NAV_HUBS: readonly NavHub[] = [
   {
-    id: 'home',
-    label: 'Home',
-    blurb: 'Find any setting in one step.',
-    sections: [{
-      id: 'home', label: 'Home', href: MAIN_PATH, tab: 'overview',
-      description: 'Find any setting in one step.',
-      short: 'Find any setting in one step.', affects: '', related: [],
-      keywords: ['overview', 'dashboard', 'summary', 'all settings'],
-    }],
+    id: 'access',
+    label: 'Access',
+    main: true,
+    sections: [
+      {
+        id: 'by-module', label: 'By module', href: `${MAIN_PATH}/permissions/modules`,
+        description: 'Pick a module, pick a person, switch on what they need.',
+        short: 'Who can open one module',
+        affects: 'Everyone, for one module', related: ['by-person'],
+        keywords: ['who can open', 'who has access', 'by module', 'modules', 'module access', 'module visibility', 'launcher',
+          'hide module', 'team access', 'department access', 'who can approve', 'approve pi', 'all payments', 'all orders',
+          'authority', 'authorities', 'decisions', 'reconcile', 'allocate', 'verify', 'who decides'],
+      },
+      {
+        id: 'by-person', label: 'By person', href: `${MAIN_PATH}/permissions`,
+        description: 'Pick a person, pick a module, switch on what they need.',
+        short: 'What one person can open',
+        affects: 'The person you pick', related: ['by-module'],
+        keywords: ['permission', 'permissions', 'access control', 'grant', 'revoke', 'can see', 'cannot see', 'level',
+          'by employee', 'by person', 'people', 'finance access', 'orders access', 'turn off access', 'remove access'],
+      },
+    ],
   },
   {
-    id: 'people',
-    label: 'People',
-    blurb: 'Who works here: accounts, departments and job titles.',
+    id: 'employees',
+    label: 'Employees',
+    main: true,
     sections: [
       {
         id: 'employees', label: 'Employees', href: `${MAIN_PATH}/people`,
@@ -89,6 +95,12 @@ export const NAV_HUBS: readonly NavHub[] = [
         keywords: ['staff', 'user', 'account', 'member', 'add employee', 'new employee', 'password', 'reset password',
           'deactivate', 'remove', 'delete employee', 'restore', 'role', 'level', 'designation level', 'email', 'phone'],
       },
+    ],
+  },
+  {
+    id: 'departments',
+    label: 'Departments and titles',
+    sections: [
       {
         id: 'departments', label: 'Departments', href: `${MAIN_PATH}/departments`,
         description: 'Create, rename, deactivate or delete a department.',
@@ -106,40 +118,8 @@ export const NAV_HUBS: readonly NavHub[] = [
     ],
   },
   {
-    id: 'access',
-    label: 'Access',
-    blurb: 'Who can open what, and who makes which decisions.',
-    sections: [
-      {
-        id: 'by-person', label: 'By person', href: `${MAIN_PATH}/permissions`,
-        description: 'One person: what they can open, how much they can do inside, and which decisions are theirs.',
-        short: 'What one person can open',
-        affects: 'The person you pick', related: ['by-module', 'authorities'],
-        keywords: ['permission', 'permissions', 'access control', 'grant', 'revoke', 'can see', 'cannot see', 'level',
-          'by employee', 'by person', 'people', 'finance access', 'orders access', 'turn off access', 'remove access'],
-      },
-      {
-        id: 'by-module', label: 'By module', href: `${MAIN_PATH}/permissions/modules`,
-        description: 'One module across everyone: who can open it, at what level, and who holds its authorities.',
-        short: 'Who can open one module',
-        affects: 'Everyone, for one module', related: ['by-person', 'authorities'],
-        keywords: ['who can open', 'who has access', 'by module', 'modules', 'module access', 'module visibility', 'launcher',
-          'hide module', 'team access', 'department access'],
-      },
-      {
-        id: 'authorities', label: 'Authorities', href: `${MAIN_PATH}/permissions/authorities`,
-        description: 'Every decision granted to a named person, in one list: who can approve, see everything, or move money.',
-        short: 'Who can approve or decide',
-        affects: 'Named people', related: ['by-person', 'operations-handoff'],
-        keywords: ['who can approve', 'approve pi', 'all payments', 'all orders', 'authority', 'authorities',
-          'decisions', 'reconcile', 'allocate', 'verify', 'team performance', 'who decides'],
-      },
-    ],
-  },
-  {
     id: 'orders',
     label: 'Orders',
-    blurb: 'How Confirmed Orders are numbered, announced and handed to production.',
     sections: [
       {
         id: 'order-numbering', label: 'Numbering', href: `${MAIN_PATH}/order-numbering`,
@@ -159,7 +139,7 @@ export const NAV_HUBS: readonly NavHub[] = [
         id: 'operations-handoff', label: 'Operations handoff', href: `${MAIN_PATH}/operations-handoff`,
         description: 'Who reviews each approved PI version for production.',
         short: 'Who reviews PIs for production',
-        affects: 'Operations reviewers', related: ['authorities', 'order-notifications'],
+        affects: 'Operations reviewers', related: ['by-module', 'order-notifications'],
         keywords: ['operations', 'reviewer', 'pi review', 'production', 'handoff'],
       },
       {
@@ -174,7 +154,6 @@ export const NAV_HUBS: readonly NavHub[] = [
   {
     id: 'sales',
     label: 'Sales',
-    blurb: 'Who uses Sales, whose leads they can read, the company WhatsApp number, and price approval on quotations.',
     sections: [
       {
         id: 'sales-team', label: 'Sales team', href: `${MAIN_PATH}/sales-team`,
@@ -203,7 +182,6 @@ export const NAV_HUBS: readonly NavHub[] = [
   {
     id: 'staff',
     label: 'Staff experience',
-    blurb: 'What your team sees on their own screens.',
     sections: [
       {
         id: 'announcements', label: 'Announcements', href: `${MAIN_PATH}/announcements`,
@@ -241,7 +219,6 @@ export const NAV_HUBS: readonly NavHub[] = [
   {
     id: 'data',
     label: 'Data & Safety',
-    blurb: 'Removing test data and task records. Some of this cannot be undone.',
     danger: true,
     sections: [
       {
@@ -274,11 +251,11 @@ export const NAV_HUBS: readonly NavHub[] = [
 export const NAV_SECTIONS: readonly (NavSection & { hub: NavHub })[] =
   NAV_HUBS.flatMap(hub => hub.sections.map(s => ({ ...s, hub })))
 
-/** The jobs done most often, straight to the screen. Home draws them; the empty search offers them too. */
+/** The jobs done most often, straight to the screen. The empty search offers them. */
 export const COMMON_JOBS: readonly { id: string; label: string; href: string; sectionId: string }[] = [
   { id: 'add-employee', label: 'Add an employee', href: `${MAIN_PATH}/people?new=1`, sectionId: 'employees' },
   { id: 'reset-password', label: 'Reset a password', href: `${MAIN_PATH}/people`, sectionId: 'employees' },
-  { id: 'change-access', label: 'Change someone’s access', href: `${MAIN_PATH}/permissions`, sectionId: 'by-person' },
+  { id: 'change-access', label: 'Change someone’s access', href: `${MAIN_PATH}/permissions/modules`, sectionId: 'by-module' },
   { id: 'announce', label: 'Publish an announcement', href: `${MAIN_PATH}/announcements`, sectionId: 'announcements' },
   { id: 'next-number', label: 'Set the next Order number', href: `${MAIN_PATH}/order-numbering`, sectionId: 'order-numbering' },
 ]
@@ -303,12 +280,7 @@ export const LEGACY_TAB_REDIRECTS: readonly { tab: string; href: string }[] =
 export type NavLocation = { pathname: string; tab: ControlCenterTab | null }
 
 /** Is this section the one on screen? */
-export function isSectionActive(section: NavSection, { pathname, tab }: NavLocation): boolean {
-  if (section.tab) {
-    if (pathname !== MAIN_PATH) return false
-    if (section.tab === 'overview') return tab === null || tab === 'overview'
-    return tab === section.tab
-  }
+export function isSectionActive(section: NavSection, { pathname }: NavLocation): boolean {
   return pathname === section.href
 }
 

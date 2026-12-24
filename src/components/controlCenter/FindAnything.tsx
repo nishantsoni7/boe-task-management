@@ -15,8 +15,7 @@ import cc from './controlCenter.module.css'
 // lives in should not have to learn the map first. Typing "password", "next
 // order number", "delete test order" or somebody's name lands on the right
 // screen (or the right person's record) in two keystrokes. With nothing typed
-// it offers the screens opened lately in this tab and the jobs done most often;
-// the full directory is Home.
+// it offers the screens opened lately in this tab and the jobs done most often.
 //
 // Employees and departments come from the same cached lists the rest of the
 // Control Center reads, and are only requested once the box is first opened

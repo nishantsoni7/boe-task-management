@@ -160,6 +160,9 @@ const nextConfig: NextConfig = {
         destination: '/attendance/monthly-review?view=decisions',
         permanent: false,
       },
+      // The Control Center opens on Access (owner, 24 Dec 2026). ?tab=modules and ?tab=people still reach the page.
+      { source: MAIN_PATH, missing: [{ type: 'query' as const, key: 'tab' }], destination: `${MAIN_PATH}/permissions/modules`, permanent: false },
+      { source: `${MAIN_PATH}/permissions/authorities`, destination: `${MAIN_PATH}/permissions/modules`, permanent: false },
       // CONTROL CENTER SCREENS THAT WERE ?tab= VIEWS OF ONE PAGE (2026-11-15): each has its own route now.
       // The old address keeps working for bookmarks and old links, from the one list navModel.ts holds.
       ...LEGACY_TAB_REDIRECTS.map(({ tab, href }) => ({

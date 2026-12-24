@@ -805,7 +805,7 @@ export default function HotelCatalogCollectionPage() {
             )}
 
             {!canGenerate && (
-              <p className={styles.under}>Your access can look at this collection. Making and changing pictures needs &quot;Use&quot; on the Image Editor.</p>
+              <p className={styles.under}>Your access can look at this collection. Making and changing pictures needs &quot;Make and change pictures&quot; on the Hotel Catalog.</p>
             )}
           </div>
         </div>

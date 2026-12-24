@@ -1,4 +1,4 @@
-// POST /api/image-editor/catalog/collections/[id]/pdf  { title, finish }   the catalog PDF (needs "Use")
+// POST /api/image-editor/catalog/collections/[id]/pdf  { title, finish }   the catalog PDF (needs "Make and change pictures")
 //
 // Hotel Catalog, step 4. Made from the LOCKED pictures only: the room pictures in ROOMS order (the locked bed
 // hero is the cover), then the pieces in the order of its edition (piecesFor); a piece or room that is not locked is left out. Each

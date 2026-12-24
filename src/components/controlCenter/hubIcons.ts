@@ -1,7 +1,7 @@
-import { DatabaseZap, Hash, LayoutGrid, Monitor, ShieldCheck, TrendingUp, Users } from 'lucide-react'
+import { Building2, DatabaseZap, Hash, Monitor, ShieldCheck, TrendingUp, Users } from 'lucide-react'
 import type { HubId } from '@/lib/controlCenter/navModel'
 
-// One icon per area, shared by the sidebar and the Home directory so the two can never show an area differently.
+// One icon per area of the sidebar.
 export const HUB_ICON: Record<HubId, typeof Users> = {
-  home: LayoutGrid, people: Users, access: ShieldCheck, orders: Hash, sales: TrendingUp, staff: Monitor, data: DatabaseZap,
+  access: ShieldCheck, employees: Users, departments: Building2, orders: Hash, sales: TrendingUp, staff: Monitor, data: DatabaseZap,
 }

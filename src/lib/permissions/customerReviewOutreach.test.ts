@@ -509,24 +509,10 @@ describe('the launcher card', () => {
 })
 
 describe('Control Center', () => {
-  const page = read('src/app/admin/control-center/permissions/page.tsx')
-
-  test('the module switch follows the module’s own entry action', () => {
-    assert.ok(page.includes('function entryActionFor(mod: ModuleState)'))
-    assert.ok(page.includes('entryActionForModule(mod.actions.map(a => a.actionKey)) ?? MODULE_ENTRY_ACTION'))
-    assert.ok(page.includes('effectiveMapForModule(mod, overrides)[entryActionFor(mod)] === true'))
-  })
-
-  test('`view` is still the default for every other module', () => {
-    assert.ok(page.includes("const MODULE_ENTRY_ACTION = 'view'"))
-  })
-
-  test('withdrawing verify is named in plain words in the confirmation', () => {
-    // The plain-words map moved to the shared change rule, which both Access
-    // Control screens (By Employee and By Module) read for their confirmations.
-    const words = read('src/lib/permissions/accessControlChanges.ts')
-    assert.ok(words.includes("verify:                'Verify and close customer review requests',"))
-    assert.ok(page.includes("from '@/lib/permissions/accessControlChanges'"))
+  test('the module switch follows the module’s own entry action, `view` when it has none', () => {
+    const catalog = read('src/lib/permissions/accessCatalog.ts')
+    assert.ok(catalog.includes("entryActionForModule(actionKeys) ?? 'view'"))
+    assert.ok(catalog.includes('key: entryOf(actionKeys),'))
   })
 })
 

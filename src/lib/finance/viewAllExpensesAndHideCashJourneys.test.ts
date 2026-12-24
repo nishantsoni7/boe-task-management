@@ -133,7 +133,7 @@ describe('Cash journeys is hidden for the person it was hidden from', () => {
 describe('the two actions are offered in Control Center in plain words', () => {
   test('both have a label, a meaning and are protected, so no level sets them', async () => {
     await import('@/lib/permissions/modules')   // registers every module as a side effect
-    const { authoritiesFor } = await import('@/lib/permissions/accessCatalog')
+    const { sectionsFor, ticksOf } = await import('@/lib/permissions/accessCatalog')
     const { getRegisteredModule } = await import('@/lib/permissions/registry')
     const { isProtectedAction } = await import('@/lib/permissions/levels')
     const finance = getRegisteredModule('finance')
@@ -143,7 +143,7 @@ describe('the two actions are offered in Control Center in plain words', () => {
       assert.ok(keys.includes(key), `${key} is registered`)
       assert.equal(isProtectedAction(key), true, `${key} is protected: no level sets it`)
     }
-    const by = Object.fromEntries(authoritiesFor('finance', keys).map(a => [a.actionKey, a]))
+    const by = Object.fromEntries(ticksOf(sectionsFor('finance', 'Finance', keys)).map(a => [a.actionKey, a]))
     assert.match(by.view_all_expenses.meaning, /bills to view and download/)
     assert.match(by.view_all_expenses.meaning, /no payments are shown/)
     assert.match(by.hide_cash_journeys.meaning, /Administrators are never hidden/)

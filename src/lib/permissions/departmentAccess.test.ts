@@ -85,12 +85,12 @@ describe('the route', () => {
 
 describe('the screen', () => {
   const card = read('src/components/controlCenter/TeamAccessCard.tsx')
-  const page = read('src/app/admin/control-center/permissions/modules/page.tsx')
+  const page = read('src/components/controlCenter/AccessScreen.tsx')
   const exhibitions = read('src/components/exhibitionLeads/ExhibitionsScreen.tsx')
-  test('By Module shows it for the selected module, above the people table, and re-reads the table after a save', () => {
-    assert.match(page, /<TeamAccessCard\s+moduleKey=\{selectedKey\}/)
-    assert.ok(page.indexOf('<TeamAccessCard') < page.indexOf('<CcToolbar>'))
+  test('By module offers it for the chosen module, and re-reads the page after a save', () => {
+    assert.match(page, /<TeamAccessCard moduleKey=\{chosen\.moduleKey\}/)
     assert.match(page, /onSaved=\{\(\) => \{ void matrixQuery\.refetch\(\) \}\}/)
+    assert.match(page, /\{chosen && !words\?\.sections && \(/, 'a team rule opens one door, so not where sections are switched one by one')
   })
   test('every department has a labelled control, unsaved changes are marked and can be discarded', () => {
     assert.match(card, /aria-label=\{`\$\{d\.departmentName\}: access to \$\{moduleName\}`\}/)

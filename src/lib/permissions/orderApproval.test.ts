@@ -293,30 +293,13 @@ describe('the Control Centre route refuses the same change', () => {
     }
   })
 
-  test('the People screen unlocks exactly that, and still locks module access', () => {
-    const page = lf(readFileSync(
-      join(ROOT, 'src/app/admin/control-center/permissions/page.tsx'), 'utf8'))
-
-    // The save loop filters per action rather than refusing the whole employee.
-    assert.ok(page.includes('if (admin && !isAdminEditableAction(mod.moduleKey, action.actionKey)) continue'),
+  test('the Access page unlocks exactly that for an administrator, and the save filters again', () => {
+    const page = lf(readFileSync(join(ROOT, 'src/components/controlCenter/AccessScreen.tsx'), 'utf8'))
+    const edits = lf(readFileSync(join(ROOT, 'src/components/controlCenter/accessEdits.ts'), 'utf8'))
+    assert.ok(page.includes('s.ticks.filter(t => t.perPerson)'))
+    assert.ok(page.includes('disabled={admin}'), 'the module switch itself stays role-driven')
+    assert.ok(edits.includes("if (employee.role === 'admin') changes = changes.filter(c => isAdminEditableAction(moduleKey, c.actionKey))"),
       'a bypassed UI must still be unable to send an override that decides nothing')
-    assert.ok(!page.includes('if (isSystemAdmin(tree)) return'),
-      'the blanket early return is what made the grant impossible')
-
-    // The level control stays locked for an administrator; only the per-person authorities open.
-    assert.ok(page.includes('locked={adminLocked}'), 'the level control is still role-driven')
-    assert.ok(page.includes('perPersonOnly={adminLocked}'), 'an admin is offered the per-person authorities only')
-    assert.ok(page.includes('adminEditableActions(mod.moduleKey)'))
-  })
-
-  test('the Modules screen lets only per-person authorities through for an admin row', () => {
-    const page = lf(readFileSync(
-      join(ROOT, 'src/app/admin/control-center/permissions/modules/page.tsx'), 'utf8'))
-    const edits = lf(readFileSync(
-      join(ROOT, 'src/components/controlCenter/accessEdits.ts'), 'utf8'))
-    assert.ok(page.includes('perPersonOnly={locked}'))
-    assert.ok(edits.includes("if (emp.role === 'admin') diff = diff.filter(c => isAdminEditableAction(moduleKey, c.actionKey))"),
-      'the shared save must still send an admin only what an override can decide')
   })
 
   test('the PUT handler calls it, and refuses before it writes anything', () => {

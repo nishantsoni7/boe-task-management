@@ -1,69 +1,39 @@
+import { actionDependencyChain, entryActionForModule } from './levels'
 import { isActionEnforced } from './enforcement'
-import {
-  entryActionForModule,
-  isProtectedAction,
-  standardActionsForLevel,
-  actionDependencyChain,
-  type PresetLevel,
-} from './levels'
-import { isSelfServiceModule } from '@/lib/moduleAccess'
-import { PROTECTED_ACTION_WORDS, MODULE_SCOPED_ACTION_WORDS } from './accessControlChanges'
+import { isSelfServiceModule } from '../moduleAccess'
 
-// ── The access catalogue: what the Control Center OFFERS, in plain words ─────
+// What the Access page offers, and what each choice writes.
 //
-// The Access screens (People, Modules, Authorities) show an administrator two
-// kinds of control per module:
+// THE MODEL (owner, 24 Dec 2026): pick a module, pick a person, switch on the sections they need, tick the smaller
+// permissions under each. A module with no sections of its own is one switch, "Open", with its ticks underneath.
+// There are no levels: a switch or a tick is one stored action.
 //
-//   a LEVEL    Off, or how much of the everyday work the person may do:
-//              Viewer / Contributor / Manager. A level is a set of STANDARD
-//              actions (view, create, edit, approve, export) — see levels.ts.
-//   AUTHORITIES the decisions granted per person: every PROTECTED action the
-//              module registers (levels.ts). Each is a chip with its meaning
-//              written next to it.
+// Only what the app really reads is offered (enforcement.ts). accessCatalog.test.ts fails when an enforced action has
+// no words here, or when words name an action nothing reads, so registration and words cannot drift apart silently.
 //
-// THE RULE THAT SHAPES BOTH: only a control that changes behaviour is offered.
-// Which actions change behaviour is the enforcement map (enforcement.ts), the
-// one place that answers that question and the one the tests pin to the code.
-// So:
-//
-//   * a level is offered only when its ENFORCED standard actions differ from
-//     the level below it. Orders registers `export`, but nothing reads it, so
-//     Manager would add nothing over Contributor there — and is not offered.
-//     Finance's Manager adds `approve` (payment verification), so it is.
-//   * a module whose only enforced standard action is entry is a two-state
-//     control (Off / On) rather than a ladder of identical rungs.
-//   * an action that is registered but read by nothing is HIDDEN: never
-//     drawn, never written by a level, and reported by hiddenActions() so the
-//     dossier and the tests can say exactly what is withheld. Existing stored
-//     grants of hidden actions are left untouched; nothing reads them.
-//
-// The WORDS below are the only hand-written part: a sentence per offered
-// level, a label and meaning per authority. They are keyed by module and
-// action so that a module's registration (modules.ts) and its words cannot
-// drift apart silently — accessCatalog.test.ts fails when a protected,
-// enforced action has no words, or when words name an action that is not
-// enforced.
-//
-// Nothing here decides a permission. The resolver decides; these are the
-// administrator's reading glasses.
+// Nothing here decides a permission. The resolver decides; these are the administrator's reading glasses.
 
-export type OfferedLevel = Exclude<PresetLevel, 'no_access'>
-export const OFFERED_LEVEL_ORDER: readonly OfferedLevel[] = ['viewer', 'contributor', 'manager']
-
-export const OFFERED_LEVEL_LABELS: Record<OfferedLevel | 'off' | 'on', string> = {
-  off: 'Off', on: 'On', viewer: 'Viewer', contributor: 'Contributor', manager: 'Manager',
-}
-
-export type AuthorityWords = {
-  /** What the chip says. */
+export type TickWords = {
+  /** What the tick says. */
   label: string
   /** One sentence: what the holder can do that others cannot. */
   meaning: string
+  /** A short warning beside the label. 'Hides something' takes away instead of giving, so "everything" leaves it off. */
+  tag?: 'Uses credits' | 'Money' | 'Hides something'
   /**
    * Granted per person even to an Administrator, because the database door has
    * no role branch (today: orders.approve_order). Mirrors ADMIN_EDITABLE_ACTIONS.
    */
   perPerson?: boolean
+}
+
+export type SectionWords = {
+  /** The stored action that opens the section. */
+  key: string
+  label: string
+  meaning: string
+  /** The actions ticked under it. */
+  ticks: string[]
 }
 
 export type RelatedSetting = {
@@ -75,14 +45,14 @@ export type RelatedSetting = {
 }
 
 export type ModuleWords = {
-  /** The Authorities register groups modules under these headings. */
-  group: 'Orders' | 'Money' | 'Work' | 'Sales' | 'Sourcing' | 'People & assets'
   /** One line under the module name. */
   blurb: string
-  /** A sentence per level that may be offered. The Off/On sentence lives under `on`. */
-  levels: Partial<Record<OfferedLevel | 'on', string>>
-  authorities: Record<string, AuthorityWords>
-  /** Shown on the module header when the module keeps a second rule outside the engine. */
+  /** What opening the module gives, before any tick. */
+  open: string
+  /** Set when the module's sections are switched on one by one. */
+  sections?: SectionWords[]
+  ticks: Record<string, TickWords>
+  /** Shown under the module name when the module keeps a second rule outside the engine. */
   note?: string
   /** Entry is on for everyone unless switched off (module_permission_actions.default_allowed). */
   defaultOn?: boolean
@@ -101,13 +71,10 @@ const CC = '/admin/control-center'
 
 export const MODULE_WORDS: Record<string, ModuleWords> = {
   orders: {
-    group: 'Orders',
     blurb: 'PI Drafts, Confirmed Orders, production and dispatch.',
-    levels: {
-      viewer: 'Open the module and see the PI Drafts and Orders they are named on, plus their Order Visibility scope.',
-      contributor: 'Viewer, plus import or create a PI Draft, submit it and revise it.',
-    },
-    authorities: {
+    open: 'See the PI Drafts and Orders they are named on, plus their Order Visibility scope',
+    ticks: {
+      create: { label: 'Make and submit PI Drafts', meaning: 'Import or create a PI Draft, submit it and revise it.' },
       view_all: { label: 'See all company orders', meaning: 'Every Order and PI in the company, with their activity and amendments, not only the ones they are named on.' },
       approve_order: { label: 'Approve PI / Confirm Order', meaning: 'Review a submitted PI: send it back, reject it, or approve it into a numbered Order. Their own submissions approve themselves.', perPerson: true },
       approve_advance_exception: { label: 'Approve advance exception', meaning: 'Accept or refuse an advance below the standard 40%, on a PI or an Order.' },
@@ -129,32 +96,28 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     ],
   },
   finance: {
-    group: 'Money',
     blurb: 'Payments received, verification, allocations, payment requests, bank statements and cash custody.',
-    levels: {
-      viewer: 'Open Finance and see the payments and requests they are named on.',
-      contributor: 'Viewer, plus record payments and expenses, and add a bank credit as a Confirmed Payment.',
-      manager: 'Contributor, plus verify, reject or ask for clarification on a payment.',
-    },
-    authorities: {
+    open: 'See the payments and requests they are named on',
+    ticks: {
+      create: { label: 'Record payments and expenses', meaning: 'Record a payment or an expense, and add a bank credit as a Confirmed Payment.' },
+      approve: { label: 'Verify or reject a payment', meaning: 'Verify, reject or ask for clarification on a payment.', tag: 'Money' },
       view_all: { label: 'See all company payments', meaning: 'Every payment, request and bank line in the company.' },
       view_all_expenses: { label: 'See all company expenses', meaning: 'Every expense in the company, with its bills to view and download. Reading only: nobody’s expense can be edited or deleted with it, and no payments are shown.' },
-      hide_cash_journeys: { label: 'Hide Cash journeys', meaning: 'Takes Cash journeys off this person’s Finance menu and closes the page and the Hand over cash button. Administrators are never hidden.' },
-      allocate: { label: 'Allocate payments', meaning: 'Decide which PI or Order a verified payment belongs to.' },
-      allocate_correct: { label: 'Correct allocations', meaning: 'Move or undo an allocation that has already been recorded.' },
-      verify_own_payment: { label: 'Verify own payments', meaning: 'Record and verify a payment in one step, and decide payments they recorded themselves.' },
-      reconcile: { label: 'Reconcile bank statements', meaning: 'Upload bank statements and match bank credits to payments.' },
-      reimburse: { label: 'Reimburse expenses', meaning: 'Pay staff back for expenses and reverse a reimbursement; sees every reimbursement.' },
-      founder_payouts: { label: 'Founders’ payouts', meaning: 'See and record the money paid into the partners’ and their families’ accounts, and the tax planner. Administrators do not get it by role.' },
-      manage: { label: 'Correct anyone’s payment records', meaning: 'Link, unlink and correct payment records entered by others, and edit or delete their expenses.' },
+      hide_cash_journeys: { label: 'Hide Cash journeys', meaning: 'Takes Cash journeys off this person’s Finance menu and closes the page and the Hand over cash button. Administrators are never hidden.', tag: 'Hides something' },
+      allocate: { label: 'Allocate payments', meaning: 'Decide which PI or Order a verified payment belongs to.', tag: 'Money' },
+      allocate_correct: { label: 'Correct allocations', meaning: 'Move or undo an allocation that has already been recorded.', tag: 'Money' },
+      verify_own_payment: { label: 'Verify own payments', meaning: 'Record and verify a payment in one step, and decide payments they recorded themselves.', tag: 'Money' },
+      reconcile: { label: 'Reconcile bank statements', meaning: 'Upload bank statements and match bank credits to payments.', tag: 'Money' },
+      reimburse: { label: 'Reimburse expenses', meaning: 'Pay staff back for expenses and reverse a reimbursement; sees every reimbursement.', tag: 'Money' },
+      founder_payouts: { label: 'Founders’ payouts', meaning: 'See and record the money paid into the partners’ and their families’ accounts, and the tax planner. Administrators do not get it by role.', tag: 'Money' },
+      manage: { label: 'Correct anyone’s payment records', meaning: 'Link, unlink and correct payment records entered by others, and edit or delete their expenses.', tag: 'Money' },
       delete: { label: 'Delete others’ unapproved requests', meaning: 'Remove another person’s payment request before it is verified. Deleting a confirmed payment stays Admin only.' },
     },
   },
   task_management: {
-    group: 'Work',
     blurb: 'Create, assign and track tasks across the team.',
-    levels: { on: 'Open Task Management and work the tasks assigned to them or created by them.' },
-    authorities: {
+    open: 'Work the tasks assigned to them or created by them',
+    ticks: {
       view_quotations: { label: 'See quotation requests and prices', meaning: 'Customer contact details and quoted commercial terms on quotation tasks.' },
       manage_quotations: { label: 'Submit quotation requests', meaning: 'Create and send quotation requests.' },
       receive_quotations: { label: 'Receive quotation requests', meaning: 'Appears in Send to on the request form and makes the quotations sent to them.' },
@@ -162,120 +125,100 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     },
   },
   meetings: {
-    group: 'Work',
     blurb: 'Structured order-review meetings, SKU updates and follow-ups.',
-    levels: {
-      viewer: 'Open Meetings and see the meetings they lead, created or attended.',
-      contributor: 'Viewer, plus create meetings, conduct and update any open meeting they can see, and import a PI workbook.',
-    },
-    authorities: {
+    open: 'See the meetings they lead, created or attended',
+    ticks: {
+      create: { label: 'Create meetings', meaning: 'Start a meeting, and remove a draft one.' },
+      edit: { label: 'Update any open meeting they can see', meaning: 'Record updates, add orders and SKU lines, and import a PI workbook.' },
       manage: { label: 'See and run every meeting', meaning: 'Every meeting in the company, and the authority to complete or reopen one.' },
       delete: { label: 'Delete meetings', meaning: 'Remove any draft meeting.' },
     },
   },
   vendors: {
-    group: 'Sourcing',
     blurb: 'Outsourcing vendor base and a log of every visit, with photographs and location.',
-    levels: {
-      viewer: 'Open Vendors and read every vendor, visit, photograph and note.',
-      contributor: 'Viewer, plus add vendors, log visits, edit profiles and move a vendor between Potential and Contacted.',
-      manager: 'Contributor, plus decide the later stages, archive or restore, set the back-dating limit and see Visit Activity.',
-    },
-    authorities: {
+    open: 'Read every vendor, visit, photograph and note',
+    ticks: {
+      create: { label: 'Add vendors and log visits', meaning: 'Add a vendor, and log a visit with its photographs.' },
+      edit: { label: 'Edit vendor profiles', meaning: 'Correct a profile, and move a vendor between Potential and Contacted.' },
+      approve: { label: 'Decide the later stages', meaning: 'Move a vendor to the later stages, archive or restore, set the back-dating limit and see Visit Activity.' },
       view_all: { label: 'See Visit Activity (read only)', meaning: 'The visit report, without the authority to decide anything.' },
     },
   },
   inventory: {
-    group: 'Sourcing',
     blurb: 'Furniture stock for sale: stage, condition, availability and booking requests.',
-    levels: {
-      viewer: 'Open Inventory, see every product, request a booking and follow their own requests.',
-      contributor: 'Viewer, plus add and edit products.',
-      manager: 'Contributor, plus confirm, reject or reverse any booking request.',
-    },
-    authorities: {
+    open: 'See every product, request a booking and follow their own requests',
+    ticks: {
+      create: { label: 'Add products', meaning: 'Add a product to stock.' },
+      edit: { label: 'Edit products', meaning: 'Change a product, its stage and its condition.' },
+      approve: { label: 'Accept or reject booking requests', meaning: 'Confirm, reject or reverse any booking request.' },
       delete: { label: 'Delete products', meaning: 'Remove a product from stock (kept in history).' },
       manage_fabrics: { label: 'Manage the Fabric Library', meaning: 'Add BOE Standard fabric catalogs and shade photos, change their rates for the client, and show or hide them to sales.' },
     },
   },
   exhibition_leads: {
-    group: 'Sales',
     blurb: 'Capture visitors at an exhibition and follow them up afterwards.',
-    levels: { on: 'Capture leads and work the ones they currently own; appear in the ranking.' },
-    authorities: {
+    open: 'Capture leads and work the ones they hold; appear in the ranking',
+    ticks: {
       view_all: { label: 'See every lead', meaning: 'Read-only sight of everyone’s leads and sheets; the holder is left out of the ranking.' },
     },
   },
   sales: {
-    group: 'Sales',
     blurb: 'My day, the Lead Board and the Lead Master.',
-    levels: {
-      viewer: 'Open Sales and work your own leads.',
-      contributor: 'Viewer, plus add a lead and correct its details.',
-    },
-    authorities: {
+    open: 'Work their own leads',
+    ticks: {
+      create: { label: 'Add a lead', meaning: 'Add a new lead or a new enquiry.' },
+      edit: { label: 'Correct a lead’s details', meaning: 'Change the details of a lead.' },
       assign: { label: 'Allot leads', meaning: 'Choose who holds a lead and change it later, and step in on any lead. Sees every lead. The screen asks before an existing name is changed.' },
       view_all: { label: 'See all leads', meaning: 'A manager’s sight of everyone’s leads and the Lead Master. Reads only: it does not log or move a lead.' },
     },
   },
   marketing: {
-    group: 'Sales',
     blurb: 'Meta Ads: what the ads cost and which to keep.',
-    levels: {
-      viewer: 'Open Marketing and read everything in it.',
-      contributor: 'Viewer, plus set the monthly spending cap and the target cost per enquiry.',
+    open: 'Read everything in Marketing',
+    ticks: {
+      edit: { label: 'Set the spending cap and target', meaning: 'Set the monthly spending cap and the target cost per enquiry.', tag: 'Money' },
     },
-    authorities: {},
   },
   pricing: {
-    group: 'Sales',
     blurb: 'The price book, and Training where the price of a product is taught.',
-    levels: {
-      viewer: 'Open Pricing: read the price book and the training cases.',
-      contributor: 'Viewer, plus teach a training case, change any case and submit it.',
+    open: 'Read the price book and the training cases',
+    ticks: {
+      create: { label: 'Teach prices', meaning: 'Teach a training case, change any case and submit it.' },
     },
-    authorities: {},
   },
   quotations: {
-    group: 'Sales',
     blurb: 'Quotations by room type, priced, printed and shared with the client.',
-    levels: {
-      viewer: 'Open Quotations and read your own.',
-      contributor: 'Viewer, plus start quotations and change and share your own.',
-    },
-    authorities: {
-      view_all: { label: 'See all quotations', meaning: 'A manager’s sight of every salesperson’s quotations. With Edit, also change them (the pricing desk).' },
+    open: 'Read their own quotations',
+    ticks: {
+      create: { label: 'Start quotations', meaning: 'Start a new quotation.' },
+      edit: { label: 'Change and share quotations', meaning: 'Change and share their own quotations.' },
+      view_all: { label: 'See all quotations', meaning: 'A manager’s sight of every salesperson’s quotations. With “Change and share quotations”, also change them (the pricing desk).' },
     },
   },
   seo: {
-    group: 'Sales',
     blurb: 'Google rankings, competitors, the plan and the weekly review.',
-    levels: {
-      viewer: 'Open SEO and read everything in it.',
-      contributor: 'Viewer, plus update Vision board items.',
-      manager: 'Contributor, plus answer proposed strategy changes.',
+    open: 'Read everything in SEO',
+    ticks: {
+      edit: { label: 'Update Vision board items', meaning: 'Update an item on the Vision board.' },
+      approve: { label: 'Answer strategy changes', meaning: 'Accept or refuse a proposed strategy change.' },
     },
-    authorities: {},
   },
   hiring: {
-    group: 'People & assets',
     blurb: 'Resume bank: every job applicant, sorted by department and role.',
-    levels: {
-      viewer: 'Open Hiring and read every candidate, resume, salary and note.',
-      contributor: 'Viewer, plus add candidates, upload resumes, import a job portal file and correct a candidate.',
-      manager: 'Contributor, plus add, rename and switch off departments and roles.',
+    open: 'Read every candidate, resume, salary and note',
+    ticks: {
+      create: { label: 'Add candidates', meaning: 'Add a candidate, upload resumes and import a job portal file.' },
+      edit: { label: 'Correct a candidate', meaning: 'Change a candidate’s details.' },
+      approve: { label: 'Manage departments and roles', meaning: 'Add, rename and switch off the departments and roles people are hired for.' },
     },
-    authorities: {},
   },
   assets_access: {
-    group: 'People & assets',
     blurb: 'Assigned devices and the access register.',
     defaultOn: true,
-    levels: {
-      viewer: 'On for everyone by default: see their own assets and access records, accept handovers, request a change to their own asset.',
-      contributor: 'Viewer, plus add and edit asset records and see the whole company inventory.',
-    },
-    authorities: {
+    open: 'See their own assets and access records, accept handovers, request a change',
+    ticks: {
+      create: { label: 'Add assets', meaning: 'Add an asset record. Also sees the whole company inventory.' },
+      edit: { label: 'Edit assets', meaning: 'Change an asset record. Also sees the whole company inventory.' },
       assign: { label: 'Hand out assets', meaning: 'Give an available asset to an employee (and see the whole inventory).' },
       manage: { label: 'Return, transfer or write off assets', meaning: 'Transfer, return, mark lost or recovered, repair, retire or restore, and decide change requests.' },
       manage_access_records: { label: 'Manage the access register', meaning: 'Read, add and edit every employee’s login and credential records.' },
@@ -284,10 +227,9 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     },
   },
   performance: {
-    group: 'People & assets',
     blurb: 'Daily performance scores, EOD reports and trends.',
-    levels: { on: 'Personal Performance: their own score, month, daily history and EOD report.' },
-    authorities: {
+    open: 'See their own score, month, daily history and EOD report',
+    ticks: {
       view_team: { label: 'Team Performance', meaning: 'Scores, rankings and EOD discipline of the people in their department.' },
       view_all: { label: 'Every employee in Team Performance', meaning: 'The whole company, not only their own department.' },
     },
@@ -296,10 +238,9 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     ],
   },
   sample_tracking: {
-    group: 'Sourcing',
     blurb: 'Request catalogues, track dispatch and returns.',
-    levels: { on: 'Open Sample Tracking, raise a sample request, and see and edit their own requests.' },
-    authorities: {
+    open: 'Raise a sample request, and see and edit their own requests',
+    ticks: {
       dispatch: { label: 'Dispatch samples', meaning: 'Move an approved request to Dispatched; also see every request.' },
       receive: { label: 'Receive samples back', meaning: 'Mark a dispatched sample Returned; also see every request.' },
       mark_lost: { label: 'Mark a sample lost', meaning: 'Mark a dispatched sample Lost; also see every request.' },
@@ -307,37 +248,48 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     },
   },
   customer_review_requests: {
-    group: 'Sales',
     blurb: 'Draft reviews for customers; the candidate chooses the WhatsApp recipient.',
-    levels: { on: 'Book review cards and run the workflow for a chosen recipient.' },
-    authorities: {
+    open: 'Book review cards and run the workflow for a chosen recipient',
+    ticks: {
       verify: { label: 'Verify reviews and generate drafts', meaning: 'Say a review was really checked, read other people’s tests, and hand one back.' },
     },
     note: 'Administrators hold this module through role rows, not the usual Admin short-circuit: a team “Blocked” rule would close it for an Admin in that team.',
   },
   image_editor: {
-    group: 'Work',
-    blurb: 'Turn factory photographs into catalogue studio images.',
-    levels: {
-      viewer: 'Open the Image Editor (download and re-encode only).',
-      contributor: 'Viewer, plus generate studio images and Hotel Catalog pictures. Every run is billed.',
-      manager: 'Contributor, plus lock and unlock a Hotel Catalog design, and delete a collection.',
+    blurb: 'Studio pictures, the Hotel Catalog and fabric catalog pictures.',
+    sections: [
+      { key: 'use_studio', label: 'Studio Image', meaning: 'Turn a factory photo into a studio picture', ticks: ['create'] },
+      { key: 'use_hotel_catalog', label: 'Hotel Catalog', meaning: 'See every collection and its pictures', ticks: ['make_catalog_pictures', 'approve'] },
+      { key: 'use_fabric_images', label: 'Fabric Catalog Images', meaning: 'Turn swatch photos into catalog pictures. Free to use', ticks: [] },
+    ],
+    open: 'Open the Image Editor',
+    ticks: {
+      create: { label: 'Make pictures', meaning: 'Generate studio pictures.', tag: 'Uses credits' },
+      approve: { label: 'Lock designs and delete a collection', meaning: 'Lock and unlock a design, change the standard sizes and delete a collection.' },
+      make_catalog_pictures: { label: 'Make and change pictures', meaning: 'Start a collection, add photographs, make and change its pictures.', tag: 'Uses credits' },
     },
-    authorities: {},
+  },
+  incentives: {
+    blurb: 'Monthly sales incentive: targets, bands and payouts.',
+    open: 'See their own numbers; a senior also sees the juniors of their pod',
+    ticks: {
+      edit: { label: 'Enter incentive details', meaning: 'Fill in the client kind and who assisted, on their own orders.' },
+      view_all: { label: 'See every salesperson’s numbers', meaning: 'Everyone’s numbers, including middleman commission amounts.', tag: 'Money' },
+      approve_incentives: { label: 'Approve incentive details', meaning: 'Verify and approve what a salesperson entered. Nobody approves their own sale.', tag: 'Money' },
+      manage: { label: 'Manage people, targets and pods', meaning: 'Set the people, targets, pods and rule versions.', tag: 'Money' },
+    },
   },
   showroom_qr: {
-    group: 'Sales',
     blurb: 'QR-based showroom enquiries and quotations.',
-    levels: { on: 'Open the Showroom admin screens.' },
-    authorities: {},
+    open: 'Open the Showroom admin screens',
+    ticks: {},
     note: 'Two rules guard this door: this grant AND the Module Visibility rule (Sales department) that the Showroom admin screens still read. Retiring the second is a separate change.',
   },
   employee_records: {
-    group: 'People & assets',
     blurb: 'Opens the Employees screen. Everything inside is Admin only.',
     adminOnly: true,
-    levels: { on: 'Shows the launcher card; a non-admin is sent away from everything behind it.' },
-    authorities: {},
+    open: 'Shows the launcher card; everything behind it is for administrators',
+    ticks: {},
   },
 }
 
@@ -357,234 +309,126 @@ export function isModuleOfferedTo(moduleKey: string, role: string | null | undef
   return true
 }
 
-// ── Levels ───────────────────────────────────────────────────────────────────
+// ── What is offered ──────────────────────────────────────────────────────────
 
-/**
- * The actions a level really grants in this module: the preset's standard set
- * (levels.ts) plus the entry action, kept only where the enforcement map says
- * the action is read. `use` is the entry action of Review Workflow, which
- * registers no `view`, so entry is read off the module's own actions.
- */
-export function enforcedActionsForLevel(
-  moduleKey: string,
-  moduleActionKeys: readonly string[],
-  level: OfferedLevel,
-): string[] {
-  const entry = entryActionForModule(moduleActionKeys)
-  const standard = new Set(standardActionsForLevel(level, moduleActionKeys))
-  if (entry) standard.add(entry)
-  return moduleActionKeys.filter(a => standard.has(a) && isActionEnforced(moduleKey, a))
-}
+export type AccessTick = TickWords & { actionKey: string }
+export type AccessSection = { key: string; label: string; meaning: string; ticks: AccessTick[] }
+type Held = Readonly<Record<string, boolean>>
 
-/**
- * The levels worth offering for this module, lowest first: each one adds at
- * least one enforced action over the level before it. A result of one level
- * means the control is Off / On.
- */
-export function offeredLevels(moduleKey: string, moduleActionKeys: readonly string[]): OfferedLevel[] {
-  const out: OfferedLevel[] = []
-  let previous = ''
-  for (const level of OFFERED_LEVEL_ORDER) {
-    const key = [...enforcedActionsForLevel(moduleKey, moduleActionKeys, level)].sort().join(',')
-    if (key === '' || key === previous) continue
-    out.push(level)
-    previous = key
-  }
-  return out
-}
+const entryOf = (actionKeys: readonly string[]) => entryActionForModule(actionKeys) ?? 'view'
 
-/** True when the only level worth offering is entry: the control reads Off / On. */
-export function isEntryOnly(moduleKey: string, moduleActionKeys: readonly string[]): boolean {
-  return offeredLevels(moduleKey, moduleActionKeys).length <= 1
-}
-
-/** What the control calls a level in this module: "On" for an entry-only module. */
-export function levelLabel(moduleKey: string, moduleActionKeys: readonly string[], level: OfferedLevel | 'off'): string {
-  if (level === 'off') return OFFERED_LEVEL_LABELS.off
-  if (isEntryOnly(moduleKey, moduleActionKeys)) return OFFERED_LEVEL_LABELS.on
-  return OFFERED_LEVEL_LABELS[level]
-}
-
-/** The sentence under a module row for the level the person holds. */
-export function levelSentence(moduleKey: string, moduleActionKeys: readonly string[], level: OfferedLevel | 'off' | 'custom'): string {
+/** The switches of a module, each with the ticks under it. Only registered, enforced actions with words are offered. */
+export function sectionsFor(moduleKey: string, moduleName: string, actionKeys: readonly string[]): AccessSection[] {
   const words = MODULE_WORDS[moduleKey]
-  if (level === 'off') return 'Cannot open this module.'
-  if (level === 'custom') return 'A hand-picked mix of permissions. Choose a level to tidy it.'
-  if (!words) return ''
-  if (isEntryOnly(moduleKey, moduleActionKeys)) return words.levels.on ?? words.levels.viewer ?? ''
-  return words.levels[level] ?? ''
-}
-
-/** Every standard action any offered level grants — the actions a level write may touch. */
-export function offeredStandardActions(moduleKey: string, moduleActionKeys: readonly string[]): string[] {
-  const union = new Set<string>()
-  for (const level of offeredLevels(moduleKey, moduleActionKeys)) {
-    for (const a of enforcedActionsForLevel(moduleKey, moduleActionKeys, level)) union.add(a)
+  const tick = (actionKey: string): AccessTick[] =>
+    words?.ticks[actionKey] && actionKeys.includes(actionKey) && isActionEnforced(moduleKey, actionKey)
+      ? [{ actionKey, ...words.ticks[actionKey] }]
+      : []
+  if (words?.sections) {
+    return words.sections.filter(s => actionKeys.includes(s.key)).map(s => ({ ...s, ticks: s.ticks.flatMap(tick) }))
   }
-  return moduleActionKeys.filter(a => union.has(a))
+  return [{
+    key: entryOf(actionKeys),
+    label: `Open ${moduleName}`,
+    meaning: words?.open ?? '',
+    ticks: Object.keys(words?.ticks ?? {}).flatMap(tick),
+  }]
 }
 
-// ── Authorities ──────────────────────────────────────────────────────────────
+export const ticksOf = (sections: readonly AccessSection[]): AccessTick[] => sections.flatMap(s => s.ticks)
 
-export type CatalogAuthority = {
-  actionKey: string
-  label: string
-  meaning: string
-  /** The label of the authority this one needs, or "Open" when it needs module entry only. */
-  needs: string
-  perPerson: boolean
+/** The sections this person may open. A stored section is dormant while the module itself is off. */
+export function openSections(sections: readonly AccessSection[], actionKeys: readonly string[], held: Held): AccessSection[] {
+  return held[entryOf(actionKeys)] === true ? sections.filter(s => held[s.key] === true) : []
 }
 
-/**
- * The per-person decisions this module offers: every PROTECTED action the
- * module registers that the app really reads, in the catalogue's order. An
- * enforced protected action without words still appears (with the shared
- * wording from accessControlChanges.ts), so a new authority is never silently
- * invisible — the test asks for words anyway.
- */
-export function authoritiesFor(moduleKey: string, moduleActionKeys: readonly string[]): CatalogAuthority[] {
-  const words = MODULE_WORDS[moduleKey]?.authorities ?? {}
-  const keys = moduleActionKeys.filter(a => isProtectedAction(a) && isActionEnforced(moduleKey, a))
-  const ordered = [...Object.keys(words).filter(k => keys.includes(k)), ...keys.filter(k => !(k in words))]
-  return ordered.map(actionKey => {
-    const w = words[actionKey]
-    const scoped = MODULE_SCOPED_ACTION_WORDS[moduleKey]?.[actionKey]
-    const label = w?.label ?? scoped ?? PROTECTED_ACTION_WORDS[actionKey] ?? actionKey
-    const meaning = w?.meaning ?? scoped ?? PROTECTED_ACTION_WORDS[actionKey] ?? ''
-    const parent = actionDependencyChain(actionKey).find(p => moduleActionKeys.includes(p))
-    const needs = parent && isProtectedAction(parent)
-      ? (words[parent]?.label ?? PROTECTED_ACTION_WORDS[parent] ?? parent)
-      : (parent && parent !== entryActionForModule(moduleActionKeys) && !isProtectedAction(parent)
-          ? OFFERED_LEVEL_LABELS.manager
-          : 'Open')
-    return { actionKey, label, meaning, needs, perPerson: w?.perPerson === true }
-  })
+// ── What a choice writes ─────────────────────────────────────────────────────
+
+/** Every registered action off, unoffered ones included, so nothing left behind can come alive later. */
+export function desiredOff(actionKeys: readonly string[]): Record<string, boolean> {
+  return Object.fromEntries(actionKeys.map(a => [a, false]))
 }
 
-/**
- * Registered actions that are neither entry, nor granted by an offered level,
- * nor an authority: stored by the database, read by nothing, offered to nobody.
- */
-export function hiddenActions(moduleKey: string, moduleActionKeys: readonly string[]): string[] {
-  const offered = new Set([
-    ...offeredStandardActions(moduleKey, moduleActionKeys),
-    ...authoritiesFor(moduleKey, moduleActionKeys).map(a => a.actionKey),
-  ])
-  return moduleActionKeys.filter(a => !offered.has(a))
-}
-
-// ── Reading and writing a person's state for one module ─────────────────────
-
-export type DetectedLevel = OfferedLevel | 'off' | 'custom'
-
-/**
- * The level a person's effective permissions amount to, judged on the OFFERED
- * standard actions only. Authorities are chips of their own and never make a
- * level "custom"; a hand-picked mix of standard actions does.
- */
-export function detectOfferedLevel(
-  moduleKey: string,
-  moduleActionKeys: readonly string[],
-  effective: Readonly<Record<string, boolean>>,
-): DetectedLevel {
-  const entry = entryActionForModule(moduleActionKeys)
-  if (!entry || effective[entry] !== true) return 'off'
-  const offered = offeredStandardActions(moduleKey, moduleActionKeys)
-  const held = offered.filter(a => effective[a] === true).sort().join(',')
-  for (const level of [...offeredLevels(moduleKey, moduleActionKeys)].reverse()) {
-    const granted = [...enforcedActionsForLevel(moduleKey, moduleActionKeys, level)].sort().join(',')
-    if (granted === held) return level
+/** Every section and tick on. A tick that takes something away stays as it is. */
+export function desiredEverything(sections: readonly AccessSection[], actionKeys: readonly string[], held: Held): Record<string, boolean> {
+  const map: Record<string, boolean> = { ...held, [entryOf(actionKeys)]: true }
+  for (const s of sections) {
+    map[s.key] = true
+    for (const t of s.ticks) if (t.tag !== 'Hides something') map[t.actionKey] = true
   }
-  return 'custom'
-}
-
-/**
- * The complete allow/deny map a level choice writes for one module.
- *
- *   a level   every offered standard action set to the level's set; every
- *             AUTHORITY and every hidden action carried through unchanged.
- *             Changing a level keeps the authorities — the owner's decision of
- *             2026-10-29 — because the row shows both and the level is no
- *             longer asked to be the whole truth.
- *   off       every registered action false, hidden ones included, so a grant
- *             nobody reads today cannot come alive in a later cutover for a
- *             person who was switched off (the 2026-07-16 Assets incident).
- *
- * Pure: `current` is read, never written to.
- */
-export function desiredForLevel(
-  moduleKey: string,
-  moduleActionKeys: readonly string[],
-  level: OfferedLevel | 'off',
-  current: Readonly<Record<string, boolean>>,
-): Record<string, boolean> {
-  const map: Record<string, boolean> = {}
-  if (level === 'off') {
-    for (const a of moduleActionKeys) map[a] = false
-    return map
-  }
-  const granted = new Set(enforcedActionsForLevel(moduleKey, moduleActionKeys, level))
-  const offered = new Set(offeredStandardActions(moduleKey, moduleActionKeys))
-  for (const a of moduleActionKeys) map[a] = offered.has(a) ? granted.has(a) : current[a] === true
   return map
 }
 
-/**
- * The map after giving or taking one authority. Giving pulls its dependency
- * chain in (an authority needs somewhere to act, including module entry);
- * taking removes every authority that depended on it. Pure.
- */
-export function desiredWithAuthority(
-  moduleKey: string,
-  moduleActionKeys: readonly string[],
-  actionKey: string,
-  on: boolean,
-  current: Readonly<Record<string, boolean>>,
+/** One section on or off. Off takes its ticks with it, and the last section off closes the module. */
+export function desiredWithSection(
+  sections: readonly AccessSection[], actionKeys: readonly string[], sectionKey: string, on: boolean, held: Held,
 ): Record<string, boolean> {
-  const map: Record<string, boolean> = {}
-  for (const a of moduleActionKeys) map[a] = current[a] === true
+  const entry = entryOf(actionKeys)
+  // A module that is off starts empty: an old dormant grant must not wake up with the first switch.
+  const map: Record<string, boolean> = held[entry] === true ? { ...held } : desiredOff(actionKeys)
+  map[sectionKey] = on
+  if (on) { map[entry] = true; return map }
+  for (const t of sections.find(s => s.key === sectionKey)?.ticks ?? []) map[t.actionKey] = false
+  return sections.some(s => map[s.key] === true) ? map : desiredOff(actionKeys)
+}
+
+/** One tick on or off. On brings what it needs (its section, and any permission it builds on); off takes what needs it. */
+export function desiredWithTick(
+  sections: readonly AccessSection[], actionKeys: readonly string[], actionKey: string, on: boolean, held: Held,
+): Record<string, boolean> {
+  const map: Record<string, boolean> = { ...held, [actionKey]: on }
   if (on) {
-    map[actionKey] = true
-    for (const dep of actionDependencyChain(actionKey)) if (moduleActionKeys.includes(dep)) map[dep] = true
-    // Entry comes with the first authority: a chip on a closed module decides nothing.
-    const entry = entryActionForModule(moduleActionKeys)
-    if (entry && isActionEnforced(moduleKey, entry)) map[entry] = true
+    map[entryOf(actionKeys)] = true
+    const section = sections.find(s => s.ticks.some(t => t.actionKey === actionKey))
+    if (section) map[section.key] = true
+    for (const dep of actionDependencyChain(actionKey)) if (actionKeys.includes(dep)) map[dep] = true
     return map
   }
-  map[actionKey] = false
-  let changed = true
-  while (changed) {
-    changed = false
-    for (const a of moduleActionKeys) {
-      if (map[a] && actionDependencyChain(a).some(dep => moduleActionKeys.includes(dep) && !map[dep])) {
-        map[a] = false
-        changed = true
-      }
-    }
-  }
+  for (const a of actionKeys) if (map[a] && actionDependencyChain(a).includes(actionKey)) map[a] = false
   return map
 }
 
-/** The authorities a person holds in a module, in catalogue order. */
-export function heldAuthorities(
-  moduleKey: string,
-  moduleActionKeys: readonly string[],
-  effective: Readonly<Record<string, boolean>>,
-): CatalogAuthority[] {
-  return authoritiesFor(moduleKey, moduleActionKeys).filter(a => effective[a.actionKey] === true)
-}
-
-/** The authorities switching a module Off would take away — what the confirmation names. */
-export function authoritiesClearedByOff(
-  moduleKey: string,
-  moduleActionKeys: readonly string[],
-  effective: Readonly<Record<string, boolean>>,
-): string[] {
-  return heldAuthorities(moduleKey, moduleActionKeys, effective).map(a => a.label)
-}
+// ── Saying it in words ───────────────────────────────────────────────────────
 
 /** Join labels the way a sentence does: "A, B and C". */
 export function joinWords(labels: readonly string[]): string {
   if (labels.length <= 1) return labels[0] ?? ''
   return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
+}
+
+/** A person's access to a module in a few words: "Everything", "Only Hotel Catalog", "Open, and 3 of 13 more". */
+export function accessSummary(sections: readonly AccessSection[], actionKeys: readonly string[], held: Held): string {
+  const on = openSections(sections, actionKeys, held)
+  if (on.length === 0) return 'No access'
+  const giving = ticksOf(sections).filter(t => t.tag !== 'Hides something')
+  const ticked = ticksOf(on).filter(t => held[t.actionKey] === true)
+  if (sections.length > 1) {
+    if (on.length < sections.length) return `Only ${joinWords(on.map(s => s.label))}`
+    return ticked.length === giving.length ? 'Everything' : `All ${sections.length} sections`
+  }
+  if (giving.length === 0) return 'Can open'
+  if (ticked.length === 0) return 'Can open, nothing more'
+  if (ticked.length === giving.length && ticked.every(t => t.tag !== 'Hides something')) return 'Everything'
+  return ticked.length <= 2 ? joinWords(ticked.map(t => t.label)) : `${ticked[0].label} and ${ticked.length - 1} more`
+}
+
+/** What saving will mean for the person, in one sentence. */
+export function resultSentence(
+  name: string, moduleName: string, sections: readonly AccessSection[], actionKeys: readonly string[], held: Held,
+): string {
+  const on = openSections(sections, actionKeys, held)
+  if (on.length === 0) return `${name} will not see ${moduleName} at all.`
+  if (sections.length > 1) {
+    return `${name} will open ${moduleName} and see ${on.length < sections.length ? 'only ' : ''}${joinWords(on.map(s => s.label))}.`
+  }
+  const ticked = ticksOf(on).filter(t => held[t.actionKey] === true).length
+  const extra = ticked === 0 ? '' : `, with ${ticked} extra ${ticked === 1 ? 'permission' : 'permissions'}`
+  return `${name} will open ${moduleName}${extra}.`
+}
+
+/** The switches and ticks that would be taken away, by label. */
+export function takenAway(sections: readonly AccessSection[], before: Held, after: Held): string[] {
+  return [...sections.map(s => ({ key: s.key, label: s.label })), ...ticksOf(sections).map(t => ({ key: t.actionKey, label: t.label }))]
+    .filter(x => before[x.key] === true && after[x.key] !== true)
+    .map(x => x.label)
 }

@@ -21,9 +21,9 @@
 // gone when the request ends.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { hasPermission } from '@/lib/permissions/resolver'
+import { holdsImageEditor } from '@/lib/imageEditor/historyServer'
 import { isAdminRole } from '@/lib/permissions/moduleVisibility'
-import { IMAGE_EDITOR_MODULE_KEY } from '@/lib/permissions/imageEditor'
+import { IMAGE_EDITOR_NEEDS } from '@/lib/permissions/imageEditor'
 import { NextRequest, NextResponse } from 'next/server'
 import { convertImage, isDownloadFormat } from '@/lib/imageEditor/imageFormats'
 
@@ -71,7 +71,7 @@ async function canConvert(
 ): Promise<boolean> {
   if (isAdminRole(role)) return true
   if (!role) return false
-  return hasPermission(svc, userId, IMAGE_EDITOR_MODULE_KEY, 'view')
+  return holdsImageEditor(svc, userId, IMAGE_EDITOR_NEEDS.studio)
 }
 
 export async function POST(req: NextRequest) {
@@ -91,14 +91,14 @@ export async function POST(req: NextRequest) {
 
   // ── Permission ──────────────────────────────────────────────────────────────
   //
-  // 'view' only, and deliberately so. This route re-encodes an image the caller
+  // The Studio Image section only, and deliberately so. This route re-encodes an image the caller
   // is already holding in their browser — it calls no provider and costs
-  // nothing. Requiring 'create' would mean an employee whose Use access was
+  // nothing. Requiring 'create' would mean an employee whose paid access was
   // revoked could no longer download work they had already generated, which is
   // punishment rather than access control.
   //
-  // 'view' is still the module's parent gate, so somebody who cannot open the
-  // Image Editor cannot use this route as a side door into sharp.
+  // The section is still the gate, so somebody who cannot open Studio Image
+  // cannot use this route as a side door into sharp.
   if (!(await canConvert(svc, user.id, profile.role))) {
     return NextResponse.json(
       { error: 'You do not have permission to use the Image Editor.' },

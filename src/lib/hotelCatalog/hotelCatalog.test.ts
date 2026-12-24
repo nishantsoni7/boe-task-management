@@ -362,9 +362,9 @@ test('each route asks for the grant its action needs, before anything else', () 
 
 test('a second grant is checked on top of View, and administrators bypass it as everywhere else', () => {
   const server = read('src/lib/hotelCatalog/server.ts')
-  assert.match(server, /const auth = await authorizeHistoryCaller\(req\)/)
+  assert.match(server, /const auth = await authorizeHistoryCaller\(req, IMAGE_EDITOR_NEEDS\.catalog\)/)
   assert.match(server, /if \(!auth\.ok \|\| need === 'view' \|\| auth\.isAdmin\) return auth/)
-  assert.match(server, /hasPermission\(auth\.svc, auth\.userId, IMAGE_EDITOR_MODULE_KEY, need\)/)
+  assert.match(server, /holdsImageEditor\(auth\.svc, auth\.userId, needs\)/)
 })
 
 test('a locked bed is refused before any credit is taken, and before a photograph is added or removed', () => {

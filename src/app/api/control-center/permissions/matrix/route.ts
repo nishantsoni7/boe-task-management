@@ -6,13 +6,13 @@ import { getEffectivePermissionsForUser } from '@/lib/permissions/resolver'
 // employee with the resolver's answer for each registered action, plus who
 // set each override and when.
 //
-// This is what Control Center › Access › Modules and › Authorities read: one
+// This is what Control Center › Access reads: one
 // request for the whole hub, cached by React Query for the stale window and
-// refetched after a save. It decides nothing and writes nothing — the level
-// and the authority chips shown per row are derived on the client by the
+// refetched after a save. It decides nothing and writes nothing; the switches
+// and ticks shown per person are derived on the client by the
 // shared catalogue (src/lib/permissions/accessCatalog.ts), and every change
 // is saved through the existing per-employee PUT
-// (/api/control-center/permissions/employees/[id]), so the three Access
+// (/api/control-center/permissions/employees/[id]), so the two Access
 // screens can never store different things for the same intention.
 //
 // It supersedes the per-module matrix route

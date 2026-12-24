@@ -18,8 +18,8 @@ const shell = read('src/components/layout/ControlCenterLayout.tsx')
 const model = read('src/lib/controlCenter/navModel.ts')
 
 describe('Control Center navigation', () => {
-  test('the sidebar offers Home and six areas, not one entry per screen', () => {
-    for (const area of ['People', 'Access', 'Orders', 'Sales', 'Staff experience', 'Data & Safety']) {
+  test('the sidebar offers Access, Employees and five areas, not one entry per screen', () => {
+    for (const area of ['Access', 'Employees', 'Departments and titles', 'Orders', 'Sales', 'Staff experience', 'Data & Safety']) {
       assert.ok(model.includes(`label: '${area}',`), `${area} must be an area`)
     }
     // Areas are drawn from the registry; the shell lists no screen of its own.
@@ -28,7 +28,7 @@ describe('Control Center navigation', () => {
   })
 
   test('every screen that has a destination is a setting of an area', () => {
-    for (const label of ['Employees', 'Departments', 'Designations', 'By person', 'By module', 'Authorities', 'Numbering',
+    for (const label of ['Employees', 'Departments', 'Designations', 'By person', 'By module', 'Numbering',
       'Notifications', 'Operations handoff', 'Order visibility', 'Sales team', 'WhatsApp connection', 'Announcements',
       'For you column', 'Review leaderboard', 'Day Close & Scoreboard', 'Test data cleanup', 'Data management',
       'Task records']) {
@@ -40,7 +40,7 @@ describe('Control Center navigation', () => {
     // "Positions" is gone as a LABEL, not as a screen: the same route and the
     // same editor are offered as Designations, which is what the field is
     // called everywhere else now.
-    for (const label of ['Roles', 'Positions', 'Module Visibility', 'Action Queue', 'Change History']) {
+    for (const label of ['Home', 'Authorities', 'Roles', 'Positions', 'Module Visibility', 'Action Queue', 'Change History']) {
       assert.equal(model.includes(`label: '${label}'`), false, `${label} must not be offered`)
     }
   })
@@ -86,10 +86,9 @@ describe('Control Center navigation', () => {
       assert.ok(read(`src/app/admin/control-center/${route}/page.tsx`).includes(render), `${route} must render its screen`)
       assert.equal(page.includes(`tab === '${route}'`), false, `${route} must not also be a tab of the main page`)
     }
-    // What stays on the main page: Home, the retired employee tab's redirect, the hidden Module Visibility tab.
-    assert.ok(page.includes('<HomeDirectory'))
-    assert.ok(page.includes("tab === 'modules'"))
-    assert.ok(page.split(/\r?\n/).length < 500, 'the main page is Home plus one hidden tab, not every screen')
+    // What stays on the main page: two redirects and the hidden Module Visibility tab.
+    assert.ok(page.includes("tab !== 'modules'"))
+    assert.ok(page.split(/\r?\n/).length < 500, 'the main page is one hidden tab, not every screen')
   })
 
   test('the pages of the open area show under it, and there are no tabs above the page', () => {
@@ -111,7 +110,6 @@ describe('Control Center navigation', () => {
   test('the hidden ?tab=modules route still resolves', () => {
     assert.ok(model.includes("'modules'"))
     assert.ok(model.includes("loc.tab === 'modules'"))
-    assert.ok(shell.includes("tab === 'modules'"))
   })
 
   test('Search opens from the sidebar, the header and Ctrl/Cmd+K', () => {
@@ -140,20 +138,14 @@ describe('Control Center navigation', () => {
     assert.equal(settings.includes("from('positions')"), false, 'the settings page wraps; it does not query')
   })
 
-  test('Home is the settings directory, and pending work is not in the Control Center', () => {
-    // Owner rule, 15 Nov 2026: approvals and other action items show on the dashboard of the module that
-    // owns them. The Action Queue page, its loader and its hook are gone; Home fetches nothing of its own.
-    for (const gone of ['src/app/admin/control-center/action-queue/page.tsx', 'src/lib/controlCenter/actionQueue.ts', 'src/hooks/queries/useActionQueue.ts']) {
+  test('there is no dashboard, and pending work is not in the Control Center', () => {
+    // Owner, 24 Dec 2026: the Control Center opens on Access. Owner, 15 Nov 2026: approvals and other action items
+    // show on the dashboard of the module that owns them.
+    for (const gone of ['src/components/controlCenter/HomeDirectory.tsx', 'src/app/admin/control-center/action-queue/page.tsx', 'src/lib/controlCenter/actionQueue.ts', 'src/hooks/queries/useActionQueue.ts']) {
       assert.equal(existsSync(join(ROOT, gone)), false, `${gone} must stay deleted`)
     }
     const page = read('src/app/admin/control-center/page.tsx')
-    assert.ok(page.includes('<HomeDirectory'))
-    assert.equal(page.includes('useActionQueue'), false)
-    const home = read('src/components/controlCenter/HomeDirectory.tsx')
-    assert.equal(/\.from\(|useQuery|fetch\(/.test(home), false, 'Home derives everything from lists already loaded')
-    assert.equal(/finance_payment_requests|order_change_requests|pendingAgeLabel/.test(home), false, 'no pending work on Home')
-    for (const file of [shell, model, home]) {
-      assert.equal(/action-queue/.test(file), false)
-    }
+    assert.ok(page.includes("if (tab === 'overview') router.replace(`${MAIN_PATH}/permissions/modules`)"))
+    for (const file of [shell, model]) assert.equal(/action-queue/.test(file), false)
   })
 })

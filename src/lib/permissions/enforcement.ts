@@ -101,23 +101,24 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
     state: 'enforced',
     detail: 'Every action is enforced — in the database and in the screen.',
   },
-  // Both actions are enforced, and BOTH are checked server-side on every
-  // generation. The Image Editor stores nothing, so it has no tables and
+  // Every action is enforced, and the whole list an ability needs is checked server-side. The Image Editor stores nothing, so it has no tables and
   // therefore no RESTRICTIVE parent gate from 20260905000000 to inherit; the
   // gate lives in src/lib/permissions/imageEditor.ts and in the two API routes
   // instead. That is why 'create' is never checked on its own here — the
   // dormant-child state (view off, create on) must grant nothing.
   //
-  // Entry: src/app/image-editor/page.tsx via ModuleGuard.
+  // Entry: src/app/image-editor/layout.tsx via ModuleGuard. Sections (use_studio, use_hotel_catalog,
+  // use_fabric_images; 20271059000000): ImageEditorSectionGuard in the same layout, and every route below.
+  // Fabric Catalog Images has no route of its own: it runs in the browser, so its page guard is the whole door.
   // Generation: POST /api/image-editor/studio, before the upload is read.
-  // Download re-encode: POST /api/image-editor/convert, 'view' only — it
+  // Download re-encode: POST /api/image-editor/convert, the section only — it
   // re-encodes an image the caller already holds and calls no provider.
   // Hotel Catalog: /api/image-editor/catalog/collections/** and /api/image-editor/catalog/sizes via
-  // authorizeCatalogCaller (view to read, create to make pictures, approve to lock a design or change the
-  // standard sizes).
+  // authorizeCatalogCaller (the section to read, make_catalog_pictures to make pictures, approve to lock a design,
+  // change the standard sizes or delete a collection).
   image_editor: {
     state: 'enforced',
-    detail: 'View, Use and Lock catalog designs are enforced in the screen and in the API. Use and Lock require View.',
+    detail: 'Each section, its paid action and Lock designs are enforced in the screen and in the API. All of them require module entry and their own section.',
   },
 
   // Every read and write goes through a SECURITY DEFINER function that checks
