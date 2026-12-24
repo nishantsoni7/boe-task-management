@@ -87,7 +87,8 @@ export default function HotelCatalogCollectionPage() {
   const [partnerId, setPartnerId] = useState<string | null>(null)
   const [pieceKey, setPieceKey] = useState<string>(BED_PIECE)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [headboard, setHeadboard] = useState<Headboard>('wide')
+  // Twin beds start on a headboard each: the long one put panels between the beds of a bed-wide design (owner, 24 Dec 2026).
+  const [headboards, setHeadboards] = useState<Record<string, Headboard>>({ [BED_PIECE]: 'wide', bed_twin: 'bed' })
   const [roomBed, setRoomBed] = useState<RoomBed>('king')
   const [instruction, setInstruction] = useState('')
   const [busy, setBusy] = useState<Busy>(null)
@@ -254,7 +255,7 @@ export default function HotelCatalogCollectionPage() {
       for (const p of list) {
         setProgress(`Making the ${lower(p.label)}: ${done + 1} of ${list.length}. About half a minute each.`)
         const res = await call(`${base}/generate`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'piece', piece: p.key, headboard }),
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'piece', piece: p.key, headboard: headboards[p.key] }),
         })
         if (!res) return
         if (!res.ok) { setError(`${done} of ${list.length} pieces were made. ${await errorOf(res, `The ${lower(p.label)} could not be made.`)}`); return }
@@ -278,7 +279,7 @@ export default function HotelCatalogCollectionPage() {
     if (!room && !(await briefReady())) return
     await generate('make',
       room ? { mode: 'room', room: room.key, bed: bedInRoom }
-        : isBed ? { mode: 'bed', headboard } : { mode: 'piece', piece: piece.key, headboard })
+        : isBed ? { mode: 'bed', headboard: headboards[BED_PIECE] } : { mode: 'piece', piece: piece.key, headboard: headboards[piece.key] })
   }
 
   const change = () => {
@@ -725,7 +726,7 @@ export default function HotelCatalogCollectionPage() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
                           {headboardChoices.map(c => (
                             <label key={c.value} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: colors.primary, cursor: 'pointer' }}>
-                              <input type="radio" name="headboard" checked={headboard === c.value} onChange={() => setHeadboard(c.value)} />
+                              <input type="radio" name="headboard" checked={headboards[piece.key] === c.value} onChange={() => setHeadboards(old => ({ ...old, [piece.key]: c.value }))} />
                               {c.label}
                             </label>
                           ))}

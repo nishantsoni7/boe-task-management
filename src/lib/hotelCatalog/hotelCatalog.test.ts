@@ -17,7 +17,7 @@ import {
   BEDSIDE_TOP, BRIEF_LABELS, BUDGET, briefFabric, briefSummary, cleanFabric, withFabric, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
-import { BEDSIDE_COPY, cameraOf, pieceOf, piecePrompt, PIECES, piecesFor, ROOM_PIECES, sizeText, takesPhoto } from './pieces'
+import { BEDSIDE_COPY, cameraOf, pieceOf, piecePrompt, PIECES, piecesFor, ROOM_PIECES, sizeText, takesPhoto, twinHeadboard } from './pieces'
 import { completeSizes, DEFAULT_SIZES as D, sizesProblem } from './sizes'
 import { PLACES, ROOM_CHANGE_CHIPS, roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, ROOMS, TWIN_PIECE } from './rooms'
 
@@ -1245,4 +1245,23 @@ test('the twin beds copy the bedside table of the king bed, and a bedside top is
   assert.ok(bedPrompt(1, 'wide', D, BRIEF).includes(BEDSIDE_TOP))
   assert.ok(bedsidesPrompt(D, briefLine(BRIEF, 'bedside')!).includes(BEDSIDE_TOP))
   assert.match(read('src/lib/hotelCatalog/theme.ts'), /a top in the main wood or in stone, never fabric or leather, with its material and colour named in its line/)
+})
+
+// Saffron, 24 Dec 2026: one canopy over both twin beds, a corner post missing, and cane on foot ends that are plain wood.
+test('twin beds of a canopy bed each get a whole canopy; a bed without one hears nothing of it', () => {
+  const twin = pieceOf('bed_twin')!
+  const canopy = piecePrompt(twin, 'wide', false, D, BRIEF.replace('LOOK: ', 'LOOK: The slim round poles of the canopy. '))
+  assert.match(canopy, /EACH bed has its own complete canopy.*FOUR full-height posts.*every post standing on the floor/)
+  // One long headboard ran behind the posts and the bedside table, so a canopy set never gets it.
+  const canopyBrief = BRIEF.replace('LOOK: ', 'LOOK: The slim round poles of the canopy. ')
+  assert.equal(twinHeadboard('wide', canopyBrief), 'bed')
+  assert.equal(twinHeadboard('wide', BRIEF), 'wide')
+  assert.equal(twinHeadboard('wide', null), 'wide')
+  assert.match(piecePrompt(twin, 'bed', false, D, canopyBrief), /its left half mirrors its right half.*the same number on both beds/)
+  const plain = piecePrompt(twin, 'wide', false, D, BRIEF)
+  assert.doesNotMatch(plain, /canopy|canopies/i)
+  for (const prompt of [canopy, plain]) {
+    assert.match(prompt, /a plain wood board stays plain wood/)
+    assert.match(prompt, /exactly ONE in the whole picture, against the wall in the gap between the two beds/) // the king's outer tables were copied
+  }
 })
