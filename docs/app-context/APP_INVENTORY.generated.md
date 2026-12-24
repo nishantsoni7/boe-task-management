@@ -5,7 +5,7 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 255   API routes (`route.ts`): 263
+- Pages (`page.tsx`): 256   API routes (`route.ts`): 263
 - Migrations: 601 (first `20260530_create_positions.sql`, latest `20271058000000_hotel_catalog_picture_prompt.sql`)
 - Tables ever created: 323 (dropped at some point: 8)   SQL functions: 1285   Enums: 0
 - Next.js 16.2.6, React 19.2.4
@@ -26,7 +26,7 @@
 - **forgot-password** (1): `/forgot-password`
 - **handover** (1): `/handover/[id]`
 - **hiring** (10): `/hiring`, `/hiring/[id]`, `/hiring/[id]/edit`, `/hiring/new`, `/hiring/openings`, `/hiring/openings/[id]`, `/hiring/openings/[id]/edit`, `/hiring/openings/new`, `/hiring/settings`, `/hiring/upload`
-- **image-editor** (5): `/image-editor`, `/image-editor/catalog`, `/image-editor/catalog/[id]`, `/image-editor/catalog/sizes`, `/image-editor/usage`
+- **image-editor** (6): `/image-editor`, `/image-editor/catalog`, `/image-editor/catalog/[id]`, `/image-editor/catalog/sizes`, `/image-editor/fabric-catalog`, `/image-editor/usage`
 - **inventory** (9): `/inventory`, `/inventory/[id]`, `/inventory/[id]/edit`, `/inventory/fabric-stock`, `/inventory/fabrics`, `/inventory/fabrics/[id]`, `/inventory/new`, `/inventory/notifications`, `/inventory/requests`
 - **login** (1): `/login`
 - **manager** (1): `/manager`
@@ -133,6 +133,7 @@
 - `src/lib/dayClose` — 7 source, 7 test
 - `src/lib/errors` — 1 source, 1 test
 - `src/lib/exhibitionLeads` — 19 source, 9 test
+- `src/lib/fabricCatalog` — 11 source, 2 test
 - `src/lib/finance` — 61 source, 79 test
 - `src/lib/followUps` — 2 source, 1 test
 - `src/lib/hiring` — 7 source, 1 test
