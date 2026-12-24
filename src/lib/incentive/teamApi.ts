@@ -7,6 +7,7 @@
 import { mapIncentiveError, toFact, type Failure, type RpcClient } from './api'
 import { MONTH_RE, shiftMonth } from './format'
 import type { IncentiveConfig } from './monthView'
+import type { BoardSave, PodBoard } from './podBoard'
 import { buildTeamView, targetCollides, type TeamPersonRow, type TeamView } from './team'
 
 type Fail = { ok: false; failure: Failure }
@@ -76,41 +77,31 @@ export async function saveProfile(client: RpcClient, input: ProfileInput): Promi
   return error ? { ok: false, failure: mapIncentiveError(error) } : { ok: true }
 }
 
-// ── pods ────────────────────────────────────────────────────────────────────────────────────────
-export type PodInput = { podId: string | null; name: string; seniorId: string; juniorIds: string[]; from: string }
-
-export function checkPod(input: PodInput, thisMonth: string): string | null {
-  if (input.podId != null && !UUID.test(input.podId)) return 'That is not a pod.'
-  const name = input.name.trim()
-  if (name.length < 1 || name.length > 80) return 'Give the pod a name of up to 80 characters.'
-  if (!UUID.test(input.seniorId)) return 'Choose the senior.'
-  if (!input.juniorIds.length) return 'A pod needs at least one junior.'
-  if (input.juniorIds.length > 100 || input.juniorIds.some(id => !UUID.test(id))) return 'Those juniors are not valid.'
-  if (new Set(input.juniorIds).size !== input.juniorIds.length) return 'A junior is listed twice.'
-  if (input.juniorIds.includes(input.seniorId)) return 'The senior cannot be in their own pod.'
-  if (!MONTH_RE.test(input.from)) return 'Months are written like 2026-12.'
-  if (input.from < thisMonth) return 'A change can start this month or later; past months stay as they were.'
-  return null
+// ── the Sales pods board ────────────────────────────────────────────────────────────────────────
+export async function loadBoard(client: RpcClient, month: string): Promise<{ ok: true; board: PodBoard } | Fail> {
+  if (!MONTH_RE.test(month)) return refuse('Months are written like 2026-12.')
+  const { data, error } = await client.rpc('incentive_pod_board', { p_month: month })
+  return error ? { ok: false, failure: mapIncentiveError(error) } : { ok: true, board: data as PodBoard }
 }
 
-export async function savePod(client: RpcClient, input: PodInput, thisMonth: string): Promise<{ ok: true; podId: string } | Fail> {
-  const problem = checkPod(input, thisMonth)
-  if (problem) return refuse(problem)
-  const { data, error } = await client.rpc('incentive_pod_change_from', {
-    p_id: input.podId,
-    p_name: input.name.trim(),
-    p_senior: input.seniorId,
-    p_juniors: input.juniorIds,
-    p_from: input.from,
+const isId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v)
+const areIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 200 && v.every(isId)
+
+/** The shape only: the door checks every rule and compares `seen` with the pods as they are now. */
+export function readBoardSave(body: unknown): BoardSave | null {
+  const b = (body ?? {}) as Partial<BoardSave>
+  const good = typeof b.month === 'string' && MONTH_RE.test(b.month) && Array.isArray(b.seen) && areIds(b.off) && areIds(b.on)
+    && Array.isArray(b.pods) && b.pods.length <= 50
+    && b.pods.every(p => p && (p.id === null || isId(p.id)) && typeof p.name === 'string' && isId(p.senior) && areIds(p.juniors))
+  return good ? (b as BoardSave) : null
+}
+
+export async function saveBoard(client: RpcClient, body: unknown): Promise<Done> {
+  const save = readBoardSave(body)
+  if (!save) return refuse('Those pods are not complete. Every pod needs a name, a senior and a junior.')
+  const { error } = await client.rpc('incentive_pod_board_save', {
+    p_from: save.month, p_seen: save.seen, p_pods: save.pods, p_off: save.off, p_on: save.on,
   })
-  return error ? { ok: false, failure: mapIncentiveError(error) } : { ok: true, podId: String(data) }
-}
-
-export async function endPod(client: RpcClient, podId: string, from: string, thisMonth: string): Promise<Done> {
-  if (!UUID.test(podId)) return refuse('That is not a pod.')
-  if (!MONTH_RE.test(from)) return refuse('Months are written like 2026-12.')
-  if (from < thisMonth) return refuse('A pod can stop from this month or later; past months stay as they were.')
-  const { error } = await client.rpc('incentive_pod_end', { p_id: podId, p_from: from })
   return error ? { ok: false, failure: mapIncentiveError(error) } : { ok: true }
 }
 

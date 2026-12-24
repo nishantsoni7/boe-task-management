@@ -1012,3 +1012,12 @@ Replaces the 16 Dec month band and row tags above. Changelog `changelog/2026-12-
 - **Checked in a browser** (local app, live data, read only): Order 534 (14 products, 49 rows, 15 not chosen, the workbook's pictures as swatches, product pictures), Order 550 (nothing chosen: the "add them first" line), the button on Order 550's Approvals, phone width 375 px, no console errors. The browser's print window itself was not opened.
 - **Not built (owner's plan):** the Excel copy waits for the "BOE PO management sheet" (question a).
 
+## Drawings from the quotation (owner, 23 Dec 2026; branch `feat/pi-order-quote-files`; migration `20271055000000_quotation_files_on_pi.sql`, no table or row changes)
+
+- **What.** A card on the PI page and the Order page, above Products, with the linked quotation's client documents and each product's files (`src/components/orders/QuotationFiles.tsx`). Nothing is drawn without files. PIs uploaded from Excel have no quotation, so no card.
+- **Read live, never copied:** `quotation_files_for_pi(submission)` through `quotations.pi_submission_id`. Optional products are left out.
+- **Who.** `can_view_order_submission_fabric_finish` ("anyone on the Order"). The storage policy `quotation_files_select_on_pi` (`quotation_file_on_pi(path)`) lets the same people open the file without Quotations access.
+- **Never matched by code.** Codes change on every Edit PI and reorder. The card uses the quotation's names; the paperclip beside a product needs a name that fits exactly one product on both sides (`filesByProduct`), so a renamed product loses it but its drawing stays in the card.
+- **Not on client papers:** the PI's PDF and Excel do not read this.
+- **Before the migration** the card says the drawings could not be read: apply it first.
+- **Tests.** `quotationFiles.dom.test.tsx`; the last block of `quotations_pglite.mjs`.

@@ -127,8 +127,8 @@ export const SEAT_CHANGE_CHIPS = [
 
 /**
  * Owner, 23 Dec 2026 (Amber: charcoal runner, sage green bench): the locked bed decides the fabric of the whole room.
- * The brief's FABRIC line only dresses a NEW bed; a seat never gets its words, because words win over the picture and
- * the line goes stale when the bed's runner is changed.
+ * 24 Dec 2026 (Saffron): these words alone name no colour, so a sofa took the colour of the marble in the brief and a
+ * chair that of the bedding in the factory photograph. A seat now gets the fabric in words too (pieces.ts seatFabric).
  */
 export const FABRIC_FROM_BED =
   'the fabric of the bed set in IMAGE 1, its exact colour, material and weave: the upholstery of the bed where the bed is upholstered, or, where the bed is all wood, the fabric of the runner and the lumbar cushions on it (never the white linen)'
@@ -234,16 +234,22 @@ export function bedsidesPrompt(sizes: Sizes, own: string, hasReference: boolean)
   ].filter(Boolean).join(' ')
 }
 
-export function changePrompt(instruction: string, hasReference: boolean, roomPiece?: string): string {
+/** A change that is about the fabric: the picture's own upholstery is then not in the list of things to keep. */
+const FABRIC_CHANGE = /\b(fabrics?|upholster\w*|cloth|runners?|cushions?)\b/i
+
+/** `fabric`: the FABRIC line of the brief, for a seat only. */
+export function changePrompt(instruction: string, hasReference: boolean, roomPiece?: string, fabric: string | null = null): string {
   const change = asSentence(instruction)
   if (roomPiece) {
+    const aboutFabric = FABRIC_CHANGE.test(change)
     return [
       `IMAGE 1 is the current studio photograph of a hotel ${roomPiece}.`,
       `Make ONLY this change to it: ${change}`,
-      'Keep everything else exactly as it is in IMAGE 1: the design, the proportions, the wood colour and grain, the upholstery, the camera angle, the framing, the lighting, the shadow and the off-white studio background.',
-      hasReference
-        ? 'IMAGE 2 is the bed of the same collection, for the true wood colour and materials only; do not add the bed to the picture.'
-        : '',
+      `Keep everything else exactly as it is in IMAGE 1: the design, the proportions, the wood colour and grain, ${aboutFabric ? '' : 'the upholstery, '}the camera angle, the framing, the lighting, the shadow and the off-white studio background.`,
+      !hasReference ? ''
+        : aboutFabric
+          ? `IMAGE 2 is the bed of the same collection. Where the change asks to match the bed, its runner or its cushions, copy that fabric from IMAGE 2: the same colour, no lighter, darker, redder or yellower, and the same weave.${fabric ? ` That fabric is: ${asSentence(fabric)}` : ''} Do not add the bed to the picture.`
+          : 'IMAGE 2 is the bed of the same collection, for the true wood colour and materials only; do not add the bed to the picture.',
       'The result must be furniture a factory can build in solid wood and veneered plywood. No props, no people, no text, no logo, no watermark. Photorealistic, natural colours.',
     ].filter(Boolean).join(' ')
   }

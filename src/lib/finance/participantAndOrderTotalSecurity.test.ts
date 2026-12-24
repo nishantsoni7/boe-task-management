@@ -1611,8 +1611,14 @@ describe('the applied migrations are frozen', () => {
       '20271053000000_picture_credit_press_detail.sql',
       // Quotations: files. A private bucket, one column on quotation_lines, the closed table quotation_documents with three functions, quotation_save re-issued. No existing row changes.
       '20271054000000_quotation_files.sql',
+      // The files of a quotation, seen from its PI and Order. Two read functions and one storage SELECT policy. No table or row changes.
+      '20271055000000_quotation_files_on_pi.sql',
       // Orders by pod: read rules, and one trigger that stops a senior paying onto a junior's record.
       '20271056000000_orders_by_pod.sql',
+      // My Role & Pay: the Sales pods board, one read and one save over the applied pod doors. Functions only.
+      '20271057000000_sales_pods_board.sql',
+      // Image Editor: Hotel Catalog picture prompt (one new nullable text column on hotel_catalog_pictures with a length check; no row changes). APPLIED 2026-12-24.
+      '20271058000000_hotel_catalog_picture_prompt.sql',
     ])
   })
 
@@ -2388,8 +2394,14 @@ describe('the applied migrations are frozen', () => {
       '20271053000000_picture_credit_press_detail.sql',
       // Quotations: files. A private bucket, one column on quotation_lines, the closed table quotation_documents with three functions, quotation_save re-issued. No existing row changes.
       '20271054000000_quotation_files.sql',
+      // The files of a quotation, seen from its PI and Order. Two read functions and one storage SELECT policy. No table or row changes.
+      '20271055000000_quotation_files_on_pi.sql',
       // Orders by pod: read rules, and one trigger that stops a senior paying onto a junior's record.
       '20271056000000_orders_by_pod.sql',
+      // My Role & Pay: the Sales pods board, one read and one save over the applied pod doors. Functions only.
+      '20271057000000_sales_pods_board.sql',
+      // Image Editor: Hotel Catalog picture prompt (one new nullable text column on hotel_catalog_pictures with a length check; no row changes). APPLIED 2026-12-24.
+      '20271058000000_hotel_catalog_picture_prompt.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
