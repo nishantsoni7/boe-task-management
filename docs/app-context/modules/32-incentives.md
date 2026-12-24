@@ -361,3 +361,14 @@ The owner locks a structure page as the person's final offer; the person accepts
 - **New optional blocks of a page's private content** (absent: nothing is drawn): `highlight`, `terms`, `paidWhen`, `targetNote`, `capsTodayYearId` (words of the comparison only), `invite` (the owner's words right above the accept box) and `welcome` (shown once accepted).
 - **Tests**: `finalOffer.test.ts`; rehearsal `supabase/tests/incentives_final_offer_rehearsal_footer.sql` (its header says why the notices cannot be proven in one transaction).
 - **Before changing it**: never add a write to a locked version; the change list comes from the owner's browser and is only a description, the copies are the record. In-app acceptance is a record, not a digital signature.
+
+### 13.3 Pages made of blocks (branch `feat/incentive-junior-page`, 24 Dec 2026)
+
+A structure page is built from the senior rule set. A person on another scheme gets a page of plain blocks instead: same store (`incentive_owner_docs`, kind `structure`), sharing, lock, accept, history and PDF, but the stored page says `layout: "blocks"` and every word and figure in it is already worked out.
+
+- **Shape and check**: `src/lib/incentive/senior/blocks.ts` (sections of rows, steps, cards, box, timeline and table blocks; a page that does not fit is refused). `offerModel` in `offerView.ts` picks the kind of page. Drawn by `BlocksBody.tsx`.
+- **Owner screen**: `OwnerStructureScreen.tsx` shows a blocks page with sharing, lock and Download PDF. There is no "Adjust figures": the figures are changed in the private content.
+- **Migration `20271063000000`** (two functions replaced, no table or data): `incentive_my_offer` and `incentive_offer_version_read` send no rule set with a blocks page, so nobody can read a scheme that is not theirs.
+- **The change list between two versions of a blocks page** covers its blocks (cards, rows, steps, boxes, timelines, tables); a change only in the header, invite, welcome or footer needs a note from the owner.
+- **Tests**: `blocks.test.ts` (made-up content only).
+- **Before changing it**: names, figures and rates stay in the private files outside git; keep both functions in step with 13.2 when either is re-created.

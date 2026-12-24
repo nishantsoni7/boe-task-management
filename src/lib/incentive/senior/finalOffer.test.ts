@@ -12,13 +12,15 @@ import type { RpcClient } from '../api'
 import { EXAMPLE_PAGE, EXAMPLE_SENIOR_RULES } from './exampleSeniorRules'
 import { acceptOffer, lockOffer, readOfferState, readOfferVersion } from './offerApi'
 import { inr } from './format'
-import { offerChanges, offerModel, offerStanding, offerTime, type OfferEntry } from './offerView'
+import { offerChanges, offerModel as anyModel, offerStanding, offerTime, type OfferCopy, type OfferEntry } from './offerView'
+import type { PageModel } from './page'
 import { mapOwnerError, NOT_AVAILABLE } from './ownerApi'
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8').replace(/\r/g, '')
 const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|--).*$/gm, '')
 const SQL = code(read('supabase/migrations/20271060000000_incentive_final_offer.sql'))
 const fn = (name: string) => { const at = SQL.indexOf(`function public.${name}(`); return SQL.slice(at, SQL.indexOf('$fn$;', at)) }
+const offerModel = (o: OfferCopy) => anyModel(o) as PageModel | null // every copy here is a structure page
 const ID = '11111111-1111-4111-8111-111111111111'
 const copy = (payload: object, figures: unknown = null) => ({ title: 'T', payload, figures, rules: EXAMPLE_SENIOR_RULES })
 

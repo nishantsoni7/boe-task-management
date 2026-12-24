@@ -283,6 +283,23 @@
 .shift { transition: max-width .15s; }
 
 /* the open panel is 380px wide at the right: the page narrows to keep clear of it */
+/* a page made of blocks (BlocksBody) */
+.blockGap { margin-top: 16px; }
+.blockTitle { margin: 24px 0 10px !important; font-size: 17px; }
+.blockList { list-style: none; padding: 0; margin-bottom: 0; }
+.highlight ul { margin: 10px 0 0; padding-left: 20px; }
+.blockTable { min-width: 620px; }
+.blockTable th.gr { text-align: right; }
+.blockTable tfoot td { border-top: 2px solid #E4DED7; }
+.tdMark { background: #FAF0DA; font-weight: 700; }
+.timeline { display: grid; grid-template-columns: 2fr 1fr 1fr; border-radius: 12px; overflow: hidden; color: #fff; print-color-adjust: exact; }
+.timeline li { padding: 14px 16px; background: #276247; }
+.timeline li:nth-child(2) { background: #805B0D; }
+.timeline li:nth-child(3) { background: #963B27; }
+.timeline b { display: block; font-size: 16px; }
+.timeline span { font-size: 13.5px; }
+@media (max-width: 720px) { .timeline { grid-template-columns: 1fr; } }
+
 @media (min-width: 1180px) {
   .shift { max-width: min(1120px, calc(100% - 396px)); }
 }

@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 256   API routes (`route.ts`): 266
-- Migrations: 605 (first `20260530_create_positions.sql`, latest `20271062000000_inventory_quotations_sections.sql`)
+- Migrations: 606 (first `20260530_create_positions.sql`, latest `20271063000000_incentive_offer_blocks_no_rules.sql`)
 - Tables ever created: 324 (dropped at some point: 8)   SQL functions: 1295   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -140,7 +140,7 @@
 - `src/lib/hotelCatalog` — 12 source, 4 test
 - `src/lib/imageCredits` — 7 source, 2 test
 - `src/lib/imageEditor` — 17 source, 15 test
-- `src/lib/incentive` — 29 source, 16 test
+- `src/lib/incentive` — 30 source, 17 test
 - `src/lib/inventory` — 12 source, 7 test
 - `src/lib/meetings` — 16 source, 18 test
 - `src/lib/meta` — 11 source, 8 test
@@ -559,7 +559,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271033000000_sales_performance.sql`
 - `20271034000000_hiring_resume_bank.sql`
 - `20271035000000_hiring_stages.sql`
 - `20271036000000_hiring_openings.sql`
@@ -589,6 +588,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271060000000_incentive_final_offer.sql`
 - `20271061000000_image_editor_sections.sql`
 - `20271062000000_inventory_quotations_sections.sql`
+- `20271063000000_incentive_offer_blocks_no_rules.sql`
 
 ## All SQL function names
 
