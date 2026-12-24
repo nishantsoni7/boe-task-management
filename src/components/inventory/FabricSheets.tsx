@@ -216,12 +216,16 @@ export function RateSheet({ supabase, catalog, shades, selected, onClose, onDone
 
 type Draft = { key: string; file: File; preview: string; code: string; colour: string; rate: string; replace: boolean }
 
-export function AddShadesSheet({ supabase, userId, catalog, shades, onClose, onDone }: {
-  supabase: Supabase; userId: string; catalog: FabricCatalog; shades: FabricShade[]; onClose: () => void; onDone: (msg: string) => void
+/** Photos that come ready with their codes (Fabric Catalog Images). A code already in the catalog keeps its photo unless ticked. */
+export type ReadyShade = { file: File; code: string; colour: string }
+
+export function AddShadesSheet({ supabase, userId, catalog, shades, ready, onClose, onDone }: {
+  supabase: Supabase; userId: string; catalog: FabricCatalog; shades: FabricShade[]; ready?: readonly ReadyShade[]
+  onClose: () => void; onDone: (msg: string, saved: File[]) => void
 }) {
   const refresh = useRefresh()
   const fileRef = useRef<HTMLInputElement>(null)
-  const [rows, setRows] = useState<Draft[]>([])
+  const [rows, setRows] = useState<Draft[]>(() => (ready ?? []).map(x => ({ ...x, key: crypto.randomUUID(), preview: '', rate: '', replace: false })))
   const [over, setOver] = useState(false)
   const [paste, setPaste] = useState<string | null>(null)
   const [busy, setBusy] = useState('')
@@ -251,6 +255,19 @@ export function AddShadesSheet({ supabase, userId, catalog, shades, onClose, onD
       setNaming(n => new Set([...n].filter(k => !keys.includes(k))))
     }
   }
+
+  // Ready photos get their pictures and colour names once the sheet is open.
+  useEffect(() => {
+    if (!ready?.length) return
+    const t = setTimeout(() => {
+      const made = rows.map(x => { const preview = URL.createObjectURL(x.file); urls.current.push(preview); return [x.key, preview] as const })
+      const byKey = new Map(made)
+      setRows(r => r.map(x => ({ ...x, preview: byKey.get(x.key) ?? x.preview })))
+      void nameMissing(rows)
+    }, 0)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the photos it opened with
+  }, [])
 
   const existing = useMemo(() => new Map(shades.map(x => [x.code.toUpperCase(), x])), [shades])
   const add = (files: FileList | File[]) => {
@@ -301,14 +318,14 @@ export function AddShadesSheet({ supabase, userId, catalog, shades, onClose, onD
         setBusy(`Uploading photo ${i + 1} of ${go.length}…`)
         const path = await uploadImage(supabase, userId, x.file, FABRIC_BUCKET)
         uploaded.push(path)
-        const row: ShadeRow = { code: x.code.trim(), colour: x.colour.trim(), photo_path: path, replace: true }
+        const row: ShadeRow = { code: x.code.trim(), colour: x.colour.trim(), photo_path: path, replace: ready ? existing.has(x.code.trim().toUpperCase()) : true }
         if (x.rate.trim()) row.own_rate = wholeRupees(x.rate)
         out.push(row)
       }
       setBusy('Saving…')
       const res = await addShades(supabase, catalog.id, out)
       await refresh()
-      onDone(`${res.added} shade${res.added === 1 ? '' : 's'} added${res.replaced ? `, ${res.replaced} photo${res.replaced === 1 ? '' : 's'} replaced` : ''}.`)
+      onDone(`${res.added} shade${res.added === 1 ? '' : 's'} added${res.replaced ? `, ${res.replaced} photo${res.replaced === 1 ? '' : 's'} replaced` : ''}.`, go.map(x => x.file))
     } catch (e) {
       await discardUploads(supabase, uploaded, FABRIC_BUCKET)
       setErr(errorMessage(e)); setBusy('')
@@ -317,14 +334,14 @@ export function AddShadesSheet({ supabase, userId, catalog, shades, onClose, onD
 
   const label = `Add ${adding} shade${adding === 1 ? '' : 's'}${replacing ? `, replace ${replacing} photo${replacing === 1 ? '' : 's'}` : ''}`
   return (
-    <Sheet title={`Add shades to ${catalog.name}`} subtitle="Name each photo with its code (F18.jpg) and the code fills itself" onClose={onClose} busy={!!busy} wide
+    <Sheet title={`Add shades to ${catalog.name}`} subtitle={ready ? 'The pictures you ticked. Colours are named by AI: check them' : 'Name each photo with its code (F18.jpg) and the code fills itself'} onClose={onClose} busy={!!busy} wide
       footer={<>
         <button type="button" className={s.btn} onClick={onClose} disabled={!!busy}>Cancel</button>
         <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={save} disabled={!!busy || naming.size > 0 || badCount > 0 || adding + replacing === 0}>{busy || (naming.size ? `Naming ${naming.size} colour${naming.size === 1 ? '' : 's'}…` : label)}</button>
       </>}>
       {err && <Notice kind="err">{err}</Notice>}
       <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={e => { if (e.target.files) add(e.target.files); e.target.value = '' }} />
-      <button type="button" className={`${f.drop}${over ? ` ${f.dropOn}` : ''}`} onClick={() => fileRef.current?.click()}
+      {!ready && <button type="button" className={`${f.drop}${over ? ` ${f.dropOn}` : ''}`} onClick={() => fileRef.current?.click()}
         onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
         onDrop={e => { e.preventDefault(); setOver(false); add(e.dataTransfer.files) }}>
         <ImagePlus size={26} aria-hidden="true" color="#B9472E" />
@@ -332,7 +349,7 @@ export function AddShadesSheet({ supabase, userId, catalog, shades, onClose, onD
           <b>{rows.length ? `${rows.length} photo${rows.length === 1 ? '' : 's'} read · add more` : 'Choose or drop all the shade photos'}</b>
           <span className={s.hint}>Up to {MAX_SHADES_PER_ADD} at once. Each is resized to a JPEG on this device before upload. Colours are named by AI: check them.</span>
         </span>
-      </button>
+      </button>}
       {rows.length > 0 && (paste === null
         ? <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
             <button type="button" className={s.linkBtn} onClick={() => setPaste('')}>Paste colours and rates from Excel</button>
@@ -360,7 +377,7 @@ export function AddShadesSheet({ supabase, userId, catalog, shades, onClose, onD
         {[...checked].sort((a, b) => Number(!!b.bad) - Number(!!a.bad) || Number(!!b.exists) - Number(!!a.exists)).map(({ x, bad, exists }) => (
           <div key={x.key} className={`${f.row}${bad ? ` ${f.rowBad}` : exists ? ` ${f.rowWarn}` : ''}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={f.rowThumb} src={x.preview} alt="" />
+            <img className={f.rowThumb} src={x.preview || undefined} alt="" />
             <div className={f.rowFields}>
               <input className={f.rowInput} aria-label={`Code for ${x.file.name}`} value={x.code} maxLength={40} placeholder="Code" onChange={e => set(x.key, { code: e.target.value })} />
               <input className={f.rowInput} aria-label={`Colour for ${x.file.name}`} value={x.colour} maxLength={60} placeholder={naming.has(x.key) ? 'Naming colour…' : 'Colour (optional)'} onChange={e => set(x.key, { colour: e.target.value })} />
