@@ -26,6 +26,9 @@ import { loadPaymentTotals, loadPaymentsHoldingPi } from '@/lib/finance/paymentC
 import { loadCancelledLinks, needsHistoricalLink, withCancelledLinks } from '@/lib/finance/paymentCancelledLinks'
 import { DeletePaymentModal } from '@/components/finance/DeletePaymentModal'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
+import { useOrderPod } from '@/hooks/queries/useOrderPod'
+import { PodFilter } from '@/components/orders/PodFilter'
+import { podJuniors } from '@/lib/orders/orderPod'
 import {
   deriveFinanceCapabilities,
   NO_FINANCE_CAPABILITIES,
@@ -174,6 +177,8 @@ function FinancePageInner() {
   // search and page. ?tab= already arrived this way.
   const initialSearchParams = useSearchParams()
   const [search, setSearch]             = useState(() => initialSearchParams.get('q') ?? '')
+  // Whose requests, for a senior with a pod (20271056000000); '' is everything row security allows.
+  const [person, setPerson]             = useState('')
   const [highlightId, setHighlightId]   = useState<string | null>(null)
   // ── Paging ──
   // The list carried no range and no limit, and PostgREST truncates at 1000 rows
@@ -197,6 +202,7 @@ function FinancePageInner() {
   // reads of the Pending tab wait for the list (2026-12-01). Nothing is drawn from this value: it
   // only lets those reads start beside the list. It is the same derivation `caps` gets, from the
   // same inputs, and it fails closed to false.
+  const juniors = podJuniors(useOrderPod(), sessionProfile?.id)
   const canReadBankEarly = deriveFinanceCapabilities(sessionProfile?.role, permissionsByModule.get('finance') ?? []).canReconcileBank
   const searchParams = useSearchParams()
   const queryClient  = useQueryClient()
@@ -249,6 +255,7 @@ function FinancePageInner() {
    * the first change after mount always counts.
    */
   const countedSearch = useRef<string | null | undefined>(undefined)
+  const countedPerson = useRef('')
 
   // The narrowing, as the DATABASE will be asked it. One instant decides the
   // archive cutoff for the list AND for all four counts, so a record on the
@@ -256,7 +263,8 @@ function FinancePageInner() {
   const filters = useMemo(() => ({
     tab: activeTab,
     search: paymentRequestsSearchFilter(search),
-  }), [activeTab, search])
+    person,
+  }), [activeTab, search, person])
 
   /**
    * The archive cutoff the LOADED rows were selected against.
@@ -320,6 +328,7 @@ function FinancePageInner() {
     // has to be named here to appear, rather than appearing by default.
     let scoped = query.in('status', REQUEST_STAGE_STATUSES as unknown as string[])
     if (filters.search) scoped = scoped.or(filters.search)
+    if (filters.person) scoped = scoped.eq('submitted_by', filters.person)
     return scoped
   }
 
@@ -472,7 +481,7 @@ function FinancePageInner() {
 
   const loadCounts = async (cutoffIso: string) => {
     const token = loadToken.current
-    const results = (!filters.search ? await countTabsAtOnce(cutoffIso) : null) ?? await Promise.all(COUNTED_TABS.map(async tab => {
+    const results = (!filters.search && !filters.person ? await countTabsAtOnce(cutoffIso) : null) ?? await Promise.all(COUNTED_TABS.map(async tab => {
       const { count, error } = await applyTab(
         scopedQuery(
           supabase
@@ -493,6 +502,7 @@ function FinancePageInner() {
     // on screen are still the previous search's, and the next change must
     // recount. Erring toward recounting is the safe direction.
     countedSearch.current = filters.search
+    countedPerson.current = filters.person
   }
 
   /**
@@ -597,7 +607,7 @@ function FinancePageInner() {
       // re-reads the rows for the newly selected tab and keeps the four counts
       // already on screen, which are still exactly right (see countedSearch).
       // That turns a tab click from five round trips into one.
-      if (countedSearch.current === filters.search) {
+      if (countedSearch.current === filters.search && countedPerson.current === person) {
         loadRequests(new Date(cutoffMs).toISOString())
       } else {
         reload()
@@ -605,7 +615,7 @@ function FinancePageInner() {
     }, delay)
     return () => clearTimeout(timer)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.search, activeTab])
+  }, [filters.search, activeTab, person])
 
   // A page change is one more page of the SAME narrowing, so the badges are
   // already right and only the rows are re-read — against the cutoff the badges
@@ -994,6 +1004,7 @@ function FinancePageInner() {
                 <button type="button" onClick={() => { setSearch(''); setPage(1) }} aria-label="Clear search" className="boe-list-search-clear">✕</button>
               )}
             </label>
+            {sessionProfile?.id && <PodFilter viewerId={sessionProfile.id} juniors={juniors} value={person} onChange={next => { setPerson(next); setPage(1) }} />}
           </div>
         </div>
 

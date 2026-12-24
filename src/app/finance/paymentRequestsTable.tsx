@@ -94,7 +94,7 @@ export function PaymentsTable({
    * THE SALESPERSON'S LIST (not an admin, not a payment approver, not a company-
    * wide Finance viewer): Payment ID, Client, Against, Total Before GST, Payment
    * Request Amount, Payment Date, Payment Mode, Actions. Status stays in the tabs
-   * and in the request details, and Requested By is always the viewer themself.
+   * and in the request details. A senior's juniors are named under the client.
    * Every other reader keeps the review columns.
    */
   salesView?: boolean
@@ -278,6 +278,8 @@ export function PaymentsTable({
                 >
                   {customerDisplayName(r.client_name)}
                 </div>
+                {/* A senior's list holds their juniors' requests too (20271056000000): say whose. */}
+                {salesView && r.submitted_by !== userId && r.submitted_by_name ? <span className="fin-sub">{r.submitted_by_name}</span> : null}
               </td>
             )
             const dateCell = (

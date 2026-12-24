@@ -187,6 +187,8 @@ export type PersistedSubmission = PersistedAdvance & PersistedFinanceVerificatio
   // about the record rather than a claim the browser was handed.
   created_by: string | null
   submitted_by: string | null
+  /** The PI's salesperson; read by the list only. */
+  salesperson_id?: string | null
   // The reviewer this PI is routed to. Read on the detail page for one reason:
   // the PI's named reviewer is one of the three people record_pi_submission_payment()
   // permits to record a payment against it, so the screen can offer the control
@@ -387,6 +389,8 @@ export const PI_DRAFT_LIST_COLUMNS = [
   // order_submission_deletable_by() both read, so the screen asks the same
   // question the database answers. A courtesy, never the authority.
   'created_by',
+  // Whose PI it is, for a senior's pod filter (20271056000000).
+  'salesperson_id',
   // THE DRAFT'S IDENTITY AND ITS NUMBER, as 20270114000000 left them: its own
   // PID- reference, and a reservation only where an older draft holds one. The
   // Order number itself is never read here — a PI Draft has none.
@@ -541,6 +545,8 @@ export type PiDraftListEntry = {
    */
   createdBy: string | null
   submittedBy: string | null
+  /** Whose PI it is: its salesperson, or whoever sent or made it. The rule the database scopes a pod by. */
+  personId: string | null
   /** Where "Open Draft" goes. Built here so the route shape has one source. */
   href: string
   client: string
@@ -750,6 +756,7 @@ export function describeDraftListEntry(
     id: row.id,
     createdBy: row.created_by,
     submittedBy: row.submitted_by,
+    personId: row.salesperson_id ?? row.submitted_by ?? row.created_by,
     href: draftDetailHref(row.id),
     client: text(row.client_name) ?? text(row.bill_to_name) ?? 'Unnamed client',
     // The workbook's own author, verbatim. Never resolved against `users`, and

@@ -408,7 +408,7 @@ describe('the page issues a bounded, server-filtered read', () => {
     // head-count queries — to arrive at the same four numbers it started with.
     // Five round trips where one was needed, on the most-clicked control on the
     // page.
-    assert.ok(page.includes('if (countedSearch.current === filters.search) {'),
+    assert.ok(page.includes('if (countedSearch.current === filters.search && countedPerson.current === person) {'),
       'the counts are re-run only when the set they describe has moved')
     assert.ok(page.includes('const countedSearch = useRef<string | null | undefined>(undefined)'),
       'undefined until the first count, which no real filter value equals')

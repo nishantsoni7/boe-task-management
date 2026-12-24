@@ -39,6 +39,8 @@ import { AdminDashboardView } from '@/components/orders/dashboard/AdminDashboard
 import { FlaggedPiStrip } from '@/components/orders/dashboard/FlaggedPiStrip'
 import { startDecisionRead, type EarlyDecisionRead } from '@/components/orders/dashboard/DecisionQueue'
 import { useViewAs } from '@/contexts/ViewAsContext'
+import { useOrderPod } from '@/hooks/queries/useOrderPod'
+import { podJuniors } from '@/lib/orders/orderPod'
 import { SalespersonDashboardView } from '@/components/orders/dashboard/SalespersonDashboardView'
 import { UnsentDraftsStrip } from '@/components/orders/dashboard/UnsentDraftsStrip'
 import { OperationsDashboardView, OperationsResponses, type OpsHandoffsState } from '@/components/orders/dashboard/OperationsDashboardView'
@@ -101,6 +103,9 @@ export default function OrdersDashboardPage() {
   )
   const [summary,     setSummary]     = useState<SummaryState>({ kind: 'loading' })
   const [personal,    setPersonal]    = useState<PersonalState>({ kind: 'loading' })
+  // A senior's other views (20271056000000): 'mine' is `personal` above; 'pod' or a junior's id is read when chosen.
+  const [podView,     setPodView]     = useState<string>('mine')
+  const [podRead,     setPodRead]     = useState<PersonalState>({ kind: 'loading' })
   const [operations,  setOperations]  = useState<OperationsState>({ kind: 'loading' })
   // The orders that have come back to Operations (owner, 2026-11-15), for the "New update" mark on the
   // Operations dashboard. Read only for the Operations team; empty for everybody else and on a failed read.
@@ -121,8 +126,19 @@ export default function OrdersDashboardPage() {
   const router   = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const { viewAsUserId } = useViewAs()
+  const juniors = podJuniors(useOrderPod(), profile?.id)
   // A read that has been overtaken by a newer one must not overwrite it.
   const latest = useRef(0)
+  const latestPod = useRef(0)
+
+  const openPodView = async (view: string) => {
+    const ticket = ++latestPod.current
+    setPodView(view)
+    if (view === 'mine') return
+    setPodRead({ kind: 'loading' })
+    const res = await supabase.rpc('salesperson_orders_dashboard', view === 'pod' ? { p_pod: true } : { p_person: view })
+    if (ticket === latestPod.current) setPodRead(resolvePersonalRead(res))
+  }
 
   /**
    * THE DASHBOARD'S DATA — ONE SUMMARY READ, and the few queue counts beside it.
@@ -267,6 +283,7 @@ export default function OrdersDashboardPage() {
 
   const reload = () => {
     setReloadTick(t => t + 1)
+    if (podView !== 'mine') void openPodView(podView)
     return loadData(profile?.id ?? '00000000-0000-0000-0000-000000000000')
   }
 
@@ -278,6 +295,7 @@ export default function OrdersDashboardPage() {
   // The PI Drafts link is dropped for them: "New PIs to approve" is the same queue, in full.
   const approverView = ordersCaps.canApproveOrderSubmission && !!ready?.overview
   const queues = orderDashboardCards({ counts, orders: ordersCaps }).filter(q => !(approverView && q.key === 'pi_drafts'))
+  const shownPersonal = podView === 'mine' ? personal : podRead
   const personalView = personal.kind === 'ready' || personal.kind === 'error'
   // The Operations team gets its own dashboard once the database offers it.
   const operationsView = !personalView && profile?.team === 'operations' && operations.kind !== 'absent'
@@ -306,12 +324,28 @@ export default function OrdersDashboardPage() {
       {personalView ? (
         // ── THE SALESPERSON'S OWN DASHBOARD ── three figures, four complete lists, nothing else.
         <div className="od-stack">
+          {/* A SENIOR'S POD ── mine, one junior, or everybody together. View only: the database lets nobody act for a junior. */}
+          {juniors.length > 0 ? (
+            <div className="fin-tabs" role="tablist" aria-label="Whose orders">
+              {[{ id: 'mine', name: 'Mine' }, ...juniors, { id: 'pod', name: 'Whole pod' }].map(v => (
+                <button key={v.id} type="button" role="tab" className="fin-tab" aria-selected={podView === v.id} onClick={() => void openPodView(v.id)}>
+                  {v.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {/* A PI Operations flagged waits on them: first, above everything. Draws nothing when none does. */}
+          {podView === 'mine' ? <>
           <FlaggedPiStrip supabase={supabase} viewingAs={!!viewAsUserId} reloadKey={reloadTick} />
           {/* PI drafts they made and have not submitted (owner, 2026-12-08). Draws nothing when there is none. */}
           <UnsentDraftsStrip supabase={supabase} userId={profile?.id ?? null} viewingAs={!!viewAsUserId} reloadKey={reloadTick} />
-          {personal.kind === 'ready' ? (
-            <SalespersonDashboardView data={personal.data} />
+          </> : null}
+          {shownPersonal.kind === 'ready' ? (
+            <SalespersonDashboardView data={shownPersonal.data} own={podView === 'mine'} />
+          ) : shownPersonal.kind === 'loading' ? (
+            <div aria-busy="true" aria-label={DASHBOARD_LOADING_LABEL}>
+              <ModulePageSkeleton variant="orders-dashboard" label={DASHBOARD_LOADING_LABEL} />
+            </div>
           ) : (
             <div className="od-error" role="alert">
               <h2 className="od-error-title">{SP_ERROR_HEADING}</h2>

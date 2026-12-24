@@ -50,7 +50,10 @@ import {
   FinanceStatusCards,
   type FinanceTabTone,
 } from '@/app/finance/components/FinanceListParts'
-import { enumParam, textParam } from '@/lib/listState'
+import { enumParam, idParam, textParam } from '@/lib/listState'
+import { useOrderPod } from '@/hooks/queries/useOrderPod'
+import { PodFilter } from '@/components/orders/PodFilter'
+import { podJuniors } from '@/lib/orders/orderPod'
 import { useListUrlState, useUrlSearchInput } from '@/hooks/useListUrlState'
 import { colors } from '@/lib/tokens'
 import type { UserProfile } from '@/lib/types'
@@ -136,6 +139,8 @@ const STATUS_CARDS: { key: DraftStatusFilter; label: string; tone: FinanceTabTon
 const DRAFTS_LIST_PARAMS = {
   status: enumParam<DraftStatusFilter>(['all', 'draft', 'submitted', 'needs_changes', 'rejected'], 'all'),
   q:      textParam(),
+  // A senior's "whose" (20271056000000); empty is everything row security allows.
+  person: idParam(),
 }
 
 /** Does this row answer the search? Client, PI reference and the salesperson. */
@@ -223,7 +228,10 @@ export default function PiDraftsPage() {
   const statusFilter = listState.status
   const [searchInput, setSearchInput, flushSearch] = useUrlSearchInput(listState.q, next => setListState({ q: next }))
   const search = listState.q.trim().toLowerCase()
-  const narrowed = statusFilter !== 'all' || search !== ''
+  const juniors = podJuniors(useOrderPod(), actor.userId)
+  const person = juniors.length > 0 ? listState.person : ''
+  const isTheirs = (entry: PiDraftListEntry) => person === '' || entry.personId === person
+  const narrowed = statusFilter !== 'all' || search !== '' || person !== ''
   const clearView = () => {
     setSearchInput('')
     resetListState()
@@ -695,13 +703,13 @@ export default function PiDraftsPage() {
   // exactly as it was. The status card and the search then narrow each part.
   const split = splitDraftsForReview(entries ?? [], canReview)
   const inView = (entry: PiDraftListEntry) =>
-    (statusFilter === 'all' || entry.status === statusFilter) && matchesSearch(entry, search)
+    (statusFilter === 'all' || entry.status === statusFilter) && matchesSearch(entry, search) && isTheirs(entry)
   const review = split.review.filter(inView)
   const working = split.working.filter(inView)
 
   // What each card would show under the current search: a number never
   // contradicts the list once its card is pressed.
-  const searched = (entries ?? []).filter(entry => matchesSearch(entry, search))
+  const searched = (entries ?? []).filter(entry => matchesSearch(entry, search) && isTheirs(entry))
   const cardCounts: Record<DraftStatusFilter, number> = {
     all: searched.length, draft: 0, submitted: 0, needs_changes: 0, rejected: 0,
   }
@@ -741,6 +749,7 @@ export default function PiDraftsPage() {
             <button type="button" onClick={() => setSearchInput('')} aria-label="Clear search" className="boe-list-search-clear">✕</button>
           )}
         </label>
+        {actor.userId && <PodFilter viewerId={actor.userId} juniors={juniors} value={person} onChange={next => setListState({ person: next })} />}
         {narrowed && (
           <button type="button" onClick={clearView} className="boe-btn boe-btn-ghost" style={{ padding: '4px 10px', fontSize: '12px' }}>
             Clear filters
