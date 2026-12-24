@@ -677,3 +677,14 @@ Piece 3 of section 32. Choosing or dropping more than one photo opens a list (`F
 - **Proven on pictures (24 Dec 2026, both Saffrons, 2 of 2 right on every point).** The number of arches is the model's choice (two or three).
 - **Not tried on pictures:** the new words on a bed without a canopy.
 - Unchanged: pictures already made, the king bed, the room pictures.
+
+## 36. Hotel Catalog: the collection page in three columns (branch `feat/hotel-catalog-page-layout`, 2026-12-24, no database change)
+
+- **Why.** The owner rated the old page 6 of 10: a long scroll, an empty area under the picture and the brief in a small box.
+- **Left:** every piece and room picture, grouped, with its picture (the locked one, or the newest) and Locked, Review or Old size. The link to the standard sizes is under it.
+- **Middle:** the picture, its versions (when there is more than one) and "View large and prompt"; the design brief has its own tab. `briefParts` in `library.ts` cuts the brief into lines for reading and leaves nothing out; Edit opens the same text box as before. Unsaved words keep the box open and mark the tab "(not saved)".
+- **Right:** what can be done with the piece on screen. One main button: Lock when there is a picture to lock, Make when there is none.
+- **Header:** the two editions, pieces locked, and "Catalog PDF", which now opens the form (title, finish) in a pop-up.
+- **Sizes.** On a desktop each column scrolls by itself (`collection.module.css`); under 1181 px the actions go below; on a phone everything is one column and the pieces are a strip.
+- The routes, the grants, the words sent for a picture and the credits are unchanged.
+- **Seen** with Breeze's real pictures outside the app (desktop and phone). Not seen signed in.

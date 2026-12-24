@@ -348,6 +348,18 @@ export const briefLine = (brief: string | null, key: string): string | null =>
 export const briefCode = (brief: string | null, key: string): string | null =>
   BRIEF_LABELS[key] ? lineOf(brief, BRIEF_LABELS[key])?.[1]?.toUpperCase() ?? null : null
 
+/** The brief cut into its lines, for reading on screen: nothing is left out. A line without a label joins the one above it. */
+export function briefParts(brief: string | null): Array<{ label: string; code: string | null; text: string }> {
+  const parts: Array<{ label: string; code: string | null; text: string }> = []
+  for (const line of (brief ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean)) {
+    const m = /^([A-Za-z][^:[\]]{0,39}?)\s*(?:\[([^\]]+)\])?\s*:\s*(.+)$/.exec(line)
+    if (m) parts.push({ label: m[1], code: m[2] ?? null, text: m[3] })
+    else if (parts.length) parts[parts.length - 1].text += ` ${line}`
+    else parts.push({ label: '', code: null, text: line })
+  }
+  return parts
+}
+
 /** A brief has the LOOK line; anything else is a plain theme of before. */
 export const isBrief = (brief: string | null) => !!brief && /^\s*LOOK\s*:/im.test(brief)
 
