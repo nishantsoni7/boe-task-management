@@ -601,3 +601,30 @@ Cabana was the first old collection done from the page after section 26 (19 Dec 
 - **Picture credits.** The ledger is untouched, nothing is refunded. The Picture credits page names it "Deleted collection"; presses from before 23 Dec 2026 that were matched to a picture lose what was made and new/edit.
 - **Know this.** A 4K picture still being made while its collection is deleted can leave one stray private file. Who deleted it is only in the server log.
 - **Tests.** `deleteCollection.test.ts` (against a stand-in, not a real bucket).
+
+## 31. Fabric Catalog Images: engine and page (branch `feat/fabric-catalog-images`, 2026-12-24, no database change)
+
+The owner had Solara Shades 23 and 24 turned from small swatch photos into 1000 x 1000 catalogue pictures and asked for the same as a tool in the Image Editor. Agreed plan: piece 1 the engine and piece 2 a page beside Hotel Catalog (both here), piece 3 many photos at once and save to the Fabric Library (not built).
+
+**Rule (owner's brief): real pixels only.** No AI, no provider, no picture credits. A stripe, colour or yarn is never invented; when the tool cannot be sure it says so.
+
+**Page.** `/image-editor/fabric-catalog` (`FabricCatalogTool.tsx`, `MarkFabric.tsx`), for anyone who can view the Image Editor: nothing is spent or stored. Upload; `findFabric.ts` suggests the four corners from smooth paper round the cloth, the person corrects them and taps stains; name and shade code; 1000, 2000 or own size (200 to 3000); `worker.ts` runs the engine off the page with Cancel; result with its status, reasons and figures; Download JPG (sRGB profile inside), only once a shade code is typed.
+
+**Folded or draped cloth** (`unfold.ts`): the person puts the corners round ONE repeat; the tool follows the pattern from repeat to repeat, flattens the clean ones and lays the picture from them. Always `NEEDS REVIEW`: the true shape of the repeat is taken as marked (square, if ticked), and evening out the fold shadows moves colour (2.5 on the teal check, limit 2).
+
+**Code.** `src/lib/fabricCatalog/`, plain TypeScript with no DOM, sharp or network. `makeCatalogImage({ photo, quad, spots, width, height })` gives `{ image, report }`:
+
+1. `straighten.ts` flattens the four marked corners, straightens (stripes: track edges band by band; repeats: match the pattern with itself) and evens the light. Resampled once from the photo.
+2. `structure.ts` decides the kind: `stripes`, `repeat` (checks, diamonds, motifs), `plain` or `print` (large shapes, no repeat found).
+3. `quilt.ts` extends with overlapping real patches cut along the cheapest join. Stripes never move sideways; repeats move by whole repeats.
+4. `engine.ts` makes four versions, measures each (CIEDE2000, pattern position, joins, sharpness, reuse), keeps the best and reports `PASS`, `NEEDS REVIEW` or `LOW RESOLUTION`. A `print` is a plain crop, always `NEEDS REVIEW`.
+
+**Tried on real photos (24 Dec 2026).** PASS: stripes (Shade 24), diamond weave (Shade 23), a plaid, a gingham, a half-drop motif, a bouquet print (grown one way only, because the photo shows its repeat one way only). NEEDS REVIEW: a floral and a kilim (both join cleanly, but run 2.8% and 4.7% off level in the photo), a plaid (shadow along its top edge), a folded check (folded mode). Refused, plain crop: a check, a damask and a floral velvet whose photos show no full repeat. Plain cloth is proven on made-up swatches only; real plain, boucle and plain velvet are not tried.
+
+**Photo rule for the team:** the photo must show at least one whole repeat plus a margin in each direction, flat and straight from above. The tool never invents the missing part.
+
+**Traps.** (1) Track stripes only after evening each band's brightness, and only on strong edges: otherwise darker rows look shifted and straight stripes get bent. (2) Corners cannot tell a tilted camera from a nearer edge; `cameraTilt` settles it from the stripe sequence coming round again, else takes the middle. The hand-made Shade 24 had its right-hand stripes 6% too wide for this reason. (3) A slanted yarn line looks like a repeat; a real one still matches when taken twice. (4) Hide marked stains before measuring anything. (5) iPhone photos can be Display P3: convert to sRGB before calling the engine. (6) No swatch photo in git: the repository is public. (7) Compare in colour, not lightness: motifs of different colours are not a repeat. (8) Lines running up match at every upward shift, so take the column averages out before looking for the upward repeat (and rows for across). (9) Even the light on a repeat only by comparing places one repeat apart; a dark motif is not a shadow. (10) Where no single piece covers a patch, `lay` splits it; if a part was never photographed the result is a plain crop, never a blank. (11) A print can drop a little with every repeat sideways; `squared` keeps a drop of 8 px or more, because taking it as level put the added part 15 px too high. (12) A busy place that finds no partner counts as a miss (`lost`); leaving it out is how that passed. (13) `dirtySides` compares the outer strip with the same place elsewhere, so paper or a cut edge inside the corners never passes. It cannot see stains: the person marks those.
+
+**Try a photo.** `npx tsx scripts/fabric-catalog-bench.ts <jobs.json> [name]`; the format is at the top of the script. About 15 to 30 s a photo on the owner's PC. Do not create small functions inside per-pixel loops: that alone made it three times slower.
+
+**Tests.** `engine.test.ts`: stripe edges within 1 px in both directions, exact repeats, light not taken for stripes, stain gone, print refused, a motif seen little more than once extended with nothing left empty, too-small photo reported, same photo same picture, a corner marked askew, paper left inside, a print that drops, folded cloth. `files.test.ts`: file names, sizes, profile, corner finding.
