@@ -108,7 +108,7 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
   // dormant-child state (view off, create on) must grant nothing.
   //
   // Entry: src/app/image-editor/layout.tsx via ModuleGuard. Sections (use_studio, use_hotel_catalog,
-  // use_fabric_images; 20271059000000): ImageEditorSectionGuard in the same layout, and every route below.
+  // use_fabric_images; 20271059000000): ModuleSectionGuard in the same layout, and every route below.
   // Fabric Catalog Images has no route of its own: it runs in the browser, so its page guard is the whole door.
   // Generation: POST /api/image-editor/studio, before the upload is read.
   // Download re-encode: POST /api/image-editor/convert, the section only — it
@@ -158,7 +158,7 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
   // tables refuse direct writes. Entry: src/app/inventory/layout.tsx via ModuleGuard.
   inventory: {
     state: 'enforced',
-    detail: 'View is enforced in the screen and in the database (products and own requests). Create, Edit and Delete are enforced in the save/delete functions; Approve is enforced in the decision/reversal functions and in the RLS that exposes every request. The overbooking guard is a CHECK on the product row. Manage Fabrics is enforced in the fabric_* save functions and the fabric-swatches upload policy; Fabric Library reads need Inventory or Quotations entry (RLS).',
+    detail: 'View is enforced in the screen and in the database (products and own requests). Create, Edit and Delete are enforced in the save/delete functions; Approve is enforced in the decision/reversal functions and in the RLS that exposes every request. The overbooking guard is a CHECK on the product row. Manage Fabrics is enforced in the fabric_* save functions and the fabric-swatches upload policy; Stock, Fabric Library and Fabric Stock are separate sections, each refused in the screen and in the database (module_section_open).',
   },
 
   // Sales: every read is RLS on the sales_lead* tables (module_entry_open('sales') and sales_lead_visible) or a SECURITY
@@ -201,7 +201,7 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
   // The client link is quotation_public(token), the only function open to anon. Entry: src/app/quotations/layout.tsx.
   quotations: {
     state: 'enforced',
-    detail: 'View, Create, Edit and View all are enforced in the database functions; the tables cannot be read or written directly.',
+    detail: 'View, Create, Edit and View all are enforced in the database functions; the tables cannot be read or written directly. Quotations and Fabric Stock are separate sections, refused in the screen and in the database. See Reports is a page switch: the report only counts quotations its reader may already open.',
   },
 
   // Incentives (20270831000000, 20270831000100): every table is closed to client roles and every door re-checks the

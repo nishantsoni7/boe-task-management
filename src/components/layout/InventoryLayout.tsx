@@ -13,6 +13,7 @@ import { useUnreadInventoryNotifications } from '@/hooks/queries/useUnreadNotifi
 import { ViewModeBanner, ViewModeSidebarSection } from '@/components/layout/AdminViewModeControls'
 import s from '@/components/inventory/inventory.module.css'
 import { SidebarPinButton, railShellClass, useSidebarPinned } from './RailControls'
+import { useModulePages } from '@/hooks/queries/useModulePages'
 
 // The Inventory module shell — the BOE Module Layout Standard: two columns, a module header with Home →
 // /modules, module-only navigation, and the shared user area at the bottom.
@@ -42,15 +43,16 @@ export function InventoryLayout({ profile, access, pending, title, subtitle, act
   const pathname = usePathname()
   const unread = useUnreadInventoryNotifications()
 
+  const { mayOpen } = useModulePages('inventory')
   const items = [
     { href: BASE, label: 'Stock', icon: LayoutGrid, exact: true, badge: 0 },
     ...(access.create ? [{ href: `${BASE}/new`, label: 'Add Product', icon: Plus, exact: true, badge: 0, primary: true }] : []),
     { href: `${BASE}/requests`, label: access.approve ? 'Booking Requests' : 'My Requests', icon: ClipboardList, exact: false, badge: pending },
-    // The Fabric Library (20271019000000): BOE Standard catalogs that Quotations picks from. Everyone in Inventory reads it.
+    // The Fabric Library (20271019000000): BOE Standard catalogs that Quotations picks from.
     { href: `${BASE}/fabrics`, label: 'Fabric Library', icon: Palette, exact: false, badge: 0 },
     // Fabric Stock (20271024000000): the stock fabrics copied from the ERP once a night.
     { href: `${BASE}/fabric-stock`, label: 'Fabric Stock', icon: PackageSearch, exact: false, badge: 0 },
-  ]
+  ].filter(item => mayOpen(item.href))
 
   return (
     <div className={railShellClass(railPinned)}>
@@ -103,7 +105,8 @@ export function InventoryLayout({ profile, access, pending, title, subtitle, act
               </button>
             )
           })}
-          <NotificationsNavItem onNavigate={() => setSidebarOpen(false)} count={unread} href={`${BASE}/notifications`} />
+          {/* Every Inventory notification is about a stock booking. */}
+          {mayOpen(BASE) && <NotificationsNavItem onNavigate={() => setSidebarOpen(false)} count={unread} href={`${BASE}/notifications`} />}
         </div>
 
         <div className="boe-sidebar-foot">

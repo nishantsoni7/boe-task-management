@@ -11,6 +11,7 @@ import { askKeys, fetchRequestCount, type QuotationAccess } from '@/lib/quotatio
 import { BoeBrandIcon } from './BoeBrandIcon'
 import { ViewModeBanner, ViewModeSidebarSection } from '@/components/layout/AdminViewModeControls'
 import { SidebarPinButton, railShellClass, useSidebarPinned } from './RailControls'
+import { useModulePages } from '@/hooks/queries/useModulePages'
 
 // The Quotations module shell — the BOE Module Layout Standard: two columns, a module header with Home →
 // /modules, module-only navigation, and the shared user area at the bottom. Same build as InventoryLayout.
@@ -34,9 +35,10 @@ export function QuotationsLayout({ profile, access, title, subtitle, actions, co
   const [railPinned, toggleRailPinned] = useSidebarPinned()
   const router = useRouter()
   const pathname = usePathname()
+  const { mayOpen } = useModulePages('quotations')
 
   // Requests waiting for this person to answer (20 Nov 2026): one small read, after the page has drawn, refreshed every two minutes.
-  const waitingQ = useQuery({ queryKey: askKeys.count, queryFn: () => fetchRequestCount(createClient()), enabled: !!profile, staleTime: 60_000, refetchInterval: 120_000, retry: false })
+  const waitingQ = useQuery({ queryKey: askKeys.count, queryFn: () => fetchRequestCount(createClient()), enabled: !!profile && mayOpen(BASE), staleTime: 60_000, refetchInterval: 120_000, retry: false })
   const waiting = waitingQ.data ?? 0
 
   const items = [
@@ -49,7 +51,7 @@ export function QuotationsLayout({ profile, access, title, subtitle, actions, co
     { href: `${BASE}/reports`, label: 'Reports', icon: BarChart3, active: pathname.startsWith(`${BASE}/reports`), primary: false },
     // Price learning is the pricing desk's (Admin, or edit + see-all), the same rule as price approval; the database decides.
     ...(access.admin || (access.edit && access.view_all) ? [{ href: `${BASE}/learning`, label: 'Price learning', icon: Sparkles, active: pathname.startsWith(`${BASE}/learning`), primary: false }] : []),
-  ]
+  ].filter(item => mayOpen(item.href.split('?')[0]))
 
   return (
     <div className={railShellClass(railPinned)}>

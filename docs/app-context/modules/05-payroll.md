@@ -6,6 +6,7 @@ Verified against checkout `852e0493`. Part of "Attendance & Payroll" (03 Attenda
 
 - Turns each employee's month of attendance into gross salary, attendance deductions, adjustments, a settlement (carry-forward, payment, closing balance) and a payslip; supports admin correction, locking/unlocking, deletion of test periods, a salary-processing report with WhatsApp text, and an employee self-service payslip.
 - **Admin**: all `/payroll/*` and `/api/payroll/*` management (generate, correct, adjust, settle, lock, unlock, delete, settings, participation, reports). Admin only; no Control Center grant widens it.
+- **Who gets My Payroll at all** is `app_modules.payroll`, a list of people edited in Control Center > Staff experience > Own payslips (24 Dec 2026).
 - **Employee**: `/my-payroll` and `/my-payroll/[periodId]` (own payslip; mark as reviewed; raise an issue; apply/redeem BOE Credits, see 06), and `/payroll/how-it-works` (the only `/payroll` route an employee may open).
 - **Manager role**: no payroll access.
 
