@@ -23,7 +23,9 @@ import { formatDate, formatMonth, formatRupees, plural } from './orderDashboardS
 
 // ── The payload ───────────────────────────────────────────────────────────────
 
+/** `person`: whose it is, sent only in the whole-pod view (20271056000000). */
 export type SpPendingRow = {
+  person?: string | null
   submissionId: string
   /** The PI's draft reference. An Order number does not exist until approval. */
   reference: string
@@ -35,6 +37,7 @@ export type SpPendingRow = {
 
 /** A PI the reviewer sent back for changes, or rejected (20270328000200). */
 export type SpReviewedRow = {
+  person?: string | null
   submissionId: string
   reference: string
   clientName: string
@@ -48,6 +51,7 @@ export type SpReviewedRow = {
 }
 
 export type SpAdvanceRow = {
+  person?: string | null
   orderId: string
   displayNumber: string
   clientName: string
@@ -86,12 +90,14 @@ export type SpUnknownRow = {
 
 /** An open order whose advance could not be checked: no total before GST is on record for its current value. */
 export type SpUncheckedRow = {
+  person?: string | null
   orderId: string
   displayNumber: string
   clientName: string
 }
 
 export type SpReadyRow = {
+  person?: string | null
   orderId: string
   displayNumber: string
   clientName: string
@@ -189,6 +195,8 @@ const kindsOf = (v: unknown, what: string): SpPendingKind[] => {
   return (['fabric', 'finish'] as const).filter(k => seen.has(k))
 }
 const clientOf = (v: unknown): string => (typeof v === 'string' ? v : '')
+/** Drawn only when the database sent a name, so a personal dashboard's rows are exactly what they were. */
+const personOf = (v: unknown): { person?: string } => (typeof v === 'string' && v !== '' ? { person: v } : {})
 
 /** Turns the RPC's answer into the page's model, or says why it cannot. */
 export function parseSalespersonDashboard(raw: unknown): ParsedSalespersonDashboard {
@@ -210,6 +218,7 @@ export function parseSalespersonDashboard(raw: unknown): ParsedSalespersonDashbo
         clientName: clientOf(o.client_name),
         waitingSeconds: Math.max(0, num(o.waiting_seconds, 'waiting_seconds')),
         canOpen: o.can_open === true,
+        ...personOf(o.person),
       }
     })
     // A payload from a database that predates 20270328000200 has neither list: that is "none", never an error.
@@ -223,6 +232,7 @@ export function parseSalespersonDashboard(raw: unknown): ParsedSalespersonDashbo
         byName: typeof o.by_name === 'string' && o.by_name !== '' ? o.by_name : null,
         sinceSeconds: Math.max(0, num(o.waiting_seconds ?? 0, 'waiting_seconds')),
         canOpen: o.can_open === true,
+        ...personOf(o.person),
       }
     })
     const returned = reviewed(root.returned, 'returned')
@@ -249,11 +259,12 @@ export function parseSalespersonDashboard(raw: unknown): ParsedSalespersonDashbo
           shortfall: optNum(o.shortfall, 'shortfall'),
           daysSinceConfirmation: optNum(o.days_since_confirmation, 'days_since_confirmation'),
           exceptionApproved: o.exception_approved === true,
+          ...personOf(o.person),
         }
       }),
       advanceUnchecked: arr(root.advance_unchecked, 'advance_unchecked').map((x): SpUncheckedRow => {
         const o = obj(x, 'unchecked row')
-        return { orderId: str(o.order_id, 'order_id'), displayNumber: str(o.display_number, 'display_number'), clientName: clientOf(o.client_name) }
+        return { orderId: str(o.order_id, 'order_id'), displayNumber: str(o.display_number, 'display_number'), clientName: clientOf(o.client_name), ...personOf(o.person) }
       }),
       fabricFinish: arr(root.fabric_finish, 'fabric_finish').map((x): SpFabricFinishRow => {
         const o = obj(x, 'fabric row')
@@ -296,6 +307,7 @@ export function parseSalespersonDashboard(raw: unknown): ParsedSalespersonDashbo
           displayNumber: str(o.display_number, 'display_number'),
           clientName: clientOf(o.client_name),
           plannedDispatchDate: optDate(o.planned_dispatch_date, 'planned_dispatch_date'),
+          ...personOf(o.person),
           ...('ready_days' in o ? { readyDays: optNum(o.ready_days, 'ready_days') } : {}),
         }
       }),
@@ -361,6 +373,8 @@ export const SP_LOADING_LABEL = 'Loading your orders'
 export const SP_SALES_THIS_MONTH = 'This month so far'
 export const SP_SALES_LAST_MONTH = 'Last month'
 export const SP_SALES_BASIS = 'Your confirmed orders, by confirmation date · product value after discount, excluding GST'
+/** The same basis when a senior looks at a junior, or at the whole pod. */
+export const SP_SALES_BASIS_POD = 'Confirmed orders, by confirmation date · product value after discount, excluding GST'
 export const SP_SALES_NOT_AVAILABLE = 'Not available yet'
 
 // A PI returned to Sales: one line each. The approver's note is NOT drawn here;
@@ -415,8 +429,8 @@ export function revenueNotes(r: SpRevenue, when = 'this month'): string[] {
 }
 
 /** `1 PI returned to you`, `3 PIs returned to you`. */
-export function returnedTitle(n: number): string {
-  return `${n} ${n === 1 ? 'PI' : 'PIs'} returned to you`
+export function returnedTitle(n: number, own = true): string {
+  return `${n} ${n === 1 ? 'PI' : 'PIs'} returned${own ? ' to you' : ''}`
 }
 
 export function returnedByText(byName: string | null): string {

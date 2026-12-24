@@ -70,7 +70,7 @@ describe('the function counts what the four queries count', () => {
 
 describe('the page', () => {
   test('uses the one call only when no search is typed, and falls back to the four queries otherwise', () => {
-    assert.match(PAGE, /\(!filters\.search \? await countTabsAtOnce\(cutoffIso\) : null\) \?\? await Promise\.all\(COUNTED_TABS\.map/)
+    assert.match(PAGE, /\(!filters\.search && !filters\.person \? await countTabsAtOnce\(cutoffIso\) : null\) \?\? await Promise\.all\(COUNTED_TABS\.map/)
     assert.match(PAGE, /supabase\.rpc\('finance_payment_request_tab_counts', \{ p_cutoff: cutoffIso \}\)/)
   })
 

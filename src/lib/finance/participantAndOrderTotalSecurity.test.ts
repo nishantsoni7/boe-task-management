@@ -1613,6 +1613,8 @@ describe('the applied migrations are frozen', () => {
       '20271054000000_quotation_files.sql',
       // The files of a quotation, seen from its PI and Order. Two read functions and one storage SELECT policy. No table or row changes.
       '20271055000000_quotation_files_on_pi.sql',
+      // Orders by pod: read rules, and one trigger that stops a senior paying onto a junior's record.
+      '20271056000000_orders_by_pod.sql',
     ])
   })
 
@@ -2390,6 +2392,8 @@ describe('the applied migrations are frozen', () => {
       '20271054000000_quotation_files.sql',
       // The files of a quotation, seen from its PI and Order. Two read functions and one storage SELECT policy. No table or row changes.
       '20271055000000_quotation_files_on_pi.sql',
+      // Orders by pod: read rules, and one trigger that stops a senior paying onto a junior's record.
+      '20271056000000_orders_by_pod.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

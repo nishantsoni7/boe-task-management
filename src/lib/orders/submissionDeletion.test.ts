@@ -1306,7 +1306,9 @@ const PI_STRUCTURAL_CHANGE =
 function reachesIntoPiSubmissions(file: string): boolean {
   if (/order_submission/i.test(file)) return false          // this feature's own work
   const sql = withoutSanctionedActivityExtension(
-    readFileSync(join(process.cwd(), 'supabase', 'migrations', file), 'utf8'))
+    // ONE NAMED EXCEPTION: 20271056000000 adds a SELECT policy, so a pod senior reads their juniors' PIs. Nothing else is forgiven.
+    readFileSync(join(process.cwd(), 'supabase', 'migrations', file), 'utf8')
+      .replace(/create\s+policy\s+order_submissions_pod_senior_select\s+on\s+public\.order_submissions\s+for\s+select\s/i, ''))
   return PI_STRUCTURAL_CHANGE.test(sql)
 }
 

@@ -27,6 +27,8 @@ There is no other way to create an Order (the older Order Request workflow is re
 | Operations team (`users.team = 'operations'`) | Sees every Order; may move status running / on_hold / ready_for_dispatch |
 | Active administrator (`users.role = 'admin'`) | Amend / cancel Orders, dispatch, approve/reject PI revisions (permission-gated since 20270120), delete PIs and Orders, Test Data Cleanup, number cycle |
 | Finance verifier (`finance.approve`) | Verifies payments attached to PIs (see Finance dossier); no direct PI decisions |
+| Pod senior (20271056000000) | Reads their juniors' orders, PIs, files, payments and approvals. View only, no commission |
+| Pod junior (20271056000000) | Own orders as before, plus `/orders/pod`: the pod's other orders without prices, payments, approvals or files |
 | Owner only | Factory Focus selections, Order visibility scopes (via `is_orders_owner()` / `is_permanent_order_approver`) |
 
 ## 2. Status at commit 852e0493
@@ -53,6 +55,17 @@ There is no other way to create an Order (the older Order Request workflow is re
 | Meeting order-discussion hand-off | **Lives in Meetings** (`meeting_orders`, `meeting_discussion_*`), reads Orders only by order-number text | 3.5 |
 
 The Order's `dispatched` status is **set by the dispatches themselves since 2026-11-03** (migration 20270528000000, APPLIED 2026-11-03): the last piece recorded closes the Order, and an admin's manual `ready_for_dispatch` -> `dispatched` remains for older Orders that have no dispatch records; nothing checks payment (see 6.8 and "Dispatch drives the Order's status" at the end). What physically left is recorded separately: see "Dispatch section" at the end of this dossier.
+
+## 2a. Orders by pod (20271056000000, branch `feat/orders-pod-visibility`, APPLIED 24 Dec 2026)
+
+- **Who is in a pod** is `incentive_pods` / `incentive_pod_members` for the current India month; there is no second list. `order_pod_juniors()` = the signed-in senior's juniors, `order_pod_peers()` = the rest of the signed-in junior's pod.
+- **An order's person** is `coalesce(assigned_to, requested_by)`. A PI's is its Order's person once approved, before that `coalesce(salesperson_id, submitted_by, created_by)`.
+- **Senior = row access.** Added to `can_view_order_unscoped`, `can_view_order_submission` and `*_pod_senior_select` policies on `orders`, `order_submissions`, `order_activity_log`, `finance_payment_requests`.
+- **Junior = NO row access** (row security cannot hide a price column). `pod_orders()` and `pod_order(id)` send a fixed column list; `can_view_pod_picture(name)` opens the representative product picture only, never the workbook in the same folder. Adding a column to either function shows it to every junior.
+- **RULE: these two read checks must never decide a write.** All write doors were audited on 24 Dec 2026 and each has its own check. The one gap, naming a PI or Order as a payment's target, is closed by the `order_pod_payment_guard` triggers (`ORDER_POD_VIEW_ONLY`).
+- **Not limited by pods:** admin, Operations, `orders.view_all`, `orders.approve_order` (every PI) and the manager role (may record any fabric / finish approval). A senior holding one of these still sees or acts across pods.
+- `salesperson_orders_dashboard(p_person, p_pod)`: no argument is the caller's own, as before.
+- Screens: `useOrderPod()` reads `order_pod_context()` once per ten minutes.
 
 ## 3. Pages and API routes
 

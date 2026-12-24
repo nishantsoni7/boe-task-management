@@ -6,7 +6,7 @@
 // WHO MAY DO WHAT (owner decision, 2026-12-03: a catalog is company work, shared with the team)
 //   view     read every collection and its pictures
 //   create   start a collection, add photographs, generate and change pictures (this spends picture credits)
-//   approve  lock and unlock a design
+//   approve  lock and unlock a design, delete a collection
 // `view` is the parent gate: create and approve are dormant without it, the same rule as Studio Image
 // (see src/lib/permissions/imageEditor.ts). authorizeHistoryCaller checks `view` first for every caller.
 
@@ -23,7 +23,7 @@ export const fail = (status: number, error: string, extra: Record<string, unknow
 
 const REFUSED = {
   create: 'Your access can look at the Hotel Catalog but not make pictures. Ask an administrator for "Use".',
-  approve: 'Your access cannot lock or unlock a design. Ask an administrator for "Lock catalog designs".',
+  approve: 'Your access cannot lock or unlock a design, or delete a collection. Ask an administrator for "Lock catalog designs".',
 }
 
 export async function authorizeCatalogCaller(

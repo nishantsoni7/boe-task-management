@@ -260,7 +260,10 @@ describe('the migration itself', () => {
             ? text
                 .replace(/drop\s+trigger\s+if\s+exists\s+order_submissions_reopen_quotation\s+on\s+public\.order_submissions\s*;/i, '')
                 .replace(/create\s+trigger\s+order_submissions_reopen_quotation\s+before\s+delete\s+on\s+public\.order_submissions/i, '')
-            : text
+            // A FOURTH NAMED EXCEPTION (20271056000000): a SELECT policy, so a pod senior reads their juniors' PIs.
+            : file === '20271056000000_orders_by_pod.sql'
+              ? text.replace(/create\s+policy\s+order_submissions_pod_senior_select\s+on\s+public\.order_submissions\s+for\s+select\s/i, '')
+              : text
 
       for (const table of ALL_TABLES) {
         assert.ok(

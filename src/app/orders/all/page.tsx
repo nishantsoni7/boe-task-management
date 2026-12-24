@@ -28,6 +28,8 @@ import { enumParam, idParam, optionParam, textParam } from '@/lib/listState'
 import {
   OPERATIONS_REVIEW_QUEUE_BANNER, QUEUE_HANDOFF_COLUMNS, WITH_SALES_LABEL, WITH_SALES_NOTE, ordersWithSales, type QueueHandoff,
 } from '@/lib/orders/operationsHandoff'
+import { useOrderPod } from '@/hooks/queries/useOrderPod'
+import { peopleFor } from '@/lib/orders/orderPod'
 import { useListUrlState, useUrlSearchInput } from '@/hooks/useListUrlState'
 import { useListScrollRestore } from '@/hooks/useListScrollRestore'
 import { listReturnPathWithSearch, withReturnTo } from '@/lib/navigation/recordReturn'
@@ -291,6 +293,9 @@ export default function AllOrdersPage() {
   // on the Task lists, so leaving the box never drops what was typed.
   const [searchInput, setSearchInput, flushSearch] = useUrlSearchInput(listState.q, next => setListState({ q: next }))
   const search = listState.q
+  // THE POD FILTER (20271056000000) shares this control: a pod's id stands for everybody in it.
+  const orderPod = useOrderPod()
+  const podOptions = orderPod.kind === 'all' ? orderPod.pods : []
   const setStatusTab  = (next: StatusFilter) => setListState({ status: next })
   const setAssignee   = (next: string) => setListState({ assignee: next === 'all' ? '' : next })
   const setSource     = (next: string) => setListState({ source: next === 'all' ? '' : next })
@@ -571,7 +576,10 @@ export default function AllOrdersPage() {
         return to === null || to === profile?.id
       })
     }
-    if (assignee !== 'all') list = list.filter(o => o.assigned_to === assignee)
+    if (assignee !== 'all') {
+      const people = peopleFor(orderPod, assignee)
+      list = list.filter(o => o.assigned_to !== null && people.has(o.assigned_to))
+    }
     if (source   !== 'all') list = list.filter(o => o.lead_source === source)
 
     const start = dateFilterStart(dateFilter)
@@ -588,7 +596,7 @@ export default function AllOrdersPage() {
       )
     }
     return list
-  }, [orders, assignee, source, dateFilter, search, opsFilter, awaitingOps, profile])
+  }, [orders, assignee, source, dateFilter, search, opsFilter, awaitingOps, profile, orderPod])
 
   const tabCounts = useMemo(() => {
     const counts: Record<StatusFilter, number> = {
@@ -736,7 +744,7 @@ export default function AllOrdersPage() {
             groups={[
               {
                 id: 'person', label: 'Sales person', value: assignee, onChange: setAssignee,
-                options: [{ value: 'all', label: 'Anyone' }, ...assigneeOptions.map(a => ({ value: a.id, label: a.name }))],
+                options: [{ value: 'all', label: 'Anyone' }, ...podOptions.map(p => ({ value: p.id, label: `Pod: ${p.name}` })), ...assigneeOptions.map(a => ({ value: a.id, label: a.name }))],
               },
               {
                 id: 'date', label: 'Order date', value: dateFilter, onChange: v => setDateFilter(v as DateFilter),
@@ -774,7 +782,7 @@ export default function AllOrdersPage() {
             </label>
             <FilterChip
               icon="person"
-              label={assigneeOptions.find(a => a.id === assignee)?.name ?? 'Sales Person'}
+              label={podOptions.find(p => p.id === assignee)?.name ?? assigneeOptions.find(a => a.id === assignee)?.name ?? 'Sales Person'}
               isSet={assignee !== 'all'}
             >
               <select
@@ -784,6 +792,7 @@ export default function AllOrdersPage() {
                 onChange={e => setAssignee(e.target.value)}
               >
                 <option value="all">All sales people</option>
+                {podOptions.map(p => <option key={p.id} value={p.id}>Pod: {p.name}</option>)}
                 {assigneeOptions.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
             </FilterChip>

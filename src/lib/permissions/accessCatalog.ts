@@ -321,7 +321,7 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     levels: {
       viewer: 'Open the Image Editor (download and re-encode only).',
       contributor: 'Viewer, plus generate studio images and Hotel Catalog pictures. Every run is billed.',
-      manager: 'Contributor, plus lock and unlock a Hotel Catalog design.',
+      manager: 'Contributor, plus lock and unlock a Hotel Catalog design, and delete a collection.',
     },
     authorities: {},
   },

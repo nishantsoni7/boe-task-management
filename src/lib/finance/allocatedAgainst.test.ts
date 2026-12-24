@@ -353,7 +353,6 @@ describe('20261216000000 — the complete targets read and the complete status',
     sql.indexOf(`create or replace function public.${name}(`),
     sql.indexOf(`comment on function public.${name}(`))
   const code = (name: string) => bodyOf(name).replace(/--[^\n]*/g, '')
-  const visible = bodyOf('received_payment_visible_to_actor')
   const targets = code('received_payment_allocation_targets')
   const status = code('complete_allocation_status')
   const rule = code('received_payment_allocation_status')
@@ -477,10 +476,15 @@ describe('20261216000000 — the complete targets read and the complete status',
       'finance_payment_requests_order_request_owner_select',
       'finance_payment_requests_own_select',
       'finance_payment_requests_participant_select',
+      'finance_payment_requests_pod_senior_select',
       'finance_payment_requests_view_all_select',
     ])
+    // The body in force: the newest migration that writes the helper (20271056000000 added the pod line).
+    const inForce = readdirSync(join('supabase', 'migrations')).sort()
+      .map(f => readFileSync(join('supabase', 'migrations', f), 'utf8').replace(/\r\n/g, '\n'))
+      .filter(text => /create or replace function public\.received_payment_visible_to_actor\(/i.test(text)).at(-1) ?? ''
     for (const name of permissiveSelect) {
-      assert.ok(visible.includes(`-- ${name}`), `the helper must mirror ${name}`)
+      assert.ok(inForce.includes(`-- ${name}`), `the helper must mirror ${name}`)
     }
   })
 

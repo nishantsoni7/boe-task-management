@@ -78,7 +78,7 @@ Note: `app_modules.route_path` for `incentives` is `/incentives`, but the pages 
 **Tables** (seven; every one closed to every client role: RLS on, no policy, no grant; the functions below are the only door):
 - `incentive_profiles`: who earns incentive (senior or junior), an optional structure override (always with a reason). The joining date is read from `users`, never copied.
 - `incentive_custom_targets`: an individual monthly target (paise) for a window of months.
-- `incentive_pods` and `incentive_pod_members`: a senior with juniors for a window of months; a junior is in one pod at a time.
+- `incentive_pods` and `incentive_pod_members`: a senior with juniors for a window of months; a junior is in one pod at a time. **Orders reads the same two tables to decide who sees whose orders (20271056000000): a change here changes that access at once.**
 - `incentive_rule_versions`: the engine's whole rule set as json from an effective month. **Append only; created EMPTY** (decision 11). A correction is a newer version.
 - `incentive_audit`: append-only history of every change made through a door.
 - `incentive_order_notes`: one row per Order: client kind, new/repeat correction, short payment (paise), assisted-by and when it was asked, its status (draft, submitted, approved, returned) with who decided and why, and **the sale's month, FIXED at approval** (`sales_month`, `sales_month_source`; null in every other status, enforced by a check).
