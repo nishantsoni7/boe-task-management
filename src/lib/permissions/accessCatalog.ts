@@ -18,8 +18,8 @@ export type TickWords = {
   label: string
   /** One sentence: what the holder can do that others cannot. */
   meaning: string
-  /** A short warning beside the label. 'Hides something' takes away instead of giving, so "everything" leaves it off. */
-  tag?: 'Uses credits' | 'Money' | 'Hides something'
+  /** A short warning beside the label. */
+  tag?: 'Uses credits' | 'Money'
   /**
    * Granted per person even to an Administrator, because the database door has
    * no role branch (today: orders.approve_order). Mirrors ADMIN_EDITABLE_ACTIONS.
@@ -111,20 +111,30 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
   },
   finance: {
     blurb: 'Payments received, verification, allocations, payment requests, bank statements and cash custody.',
-    open: 'See the payments and requests they are named on',
+    open: 'Open Finance',
+    sections: [
+      {
+        key: 'use_payments', label: 'Payments', meaning: 'Payment Requests and Confirmed Payments they are named on. Adding a payment on a PI or an Order needs this too',
+        ticks: ['create', 'approve', 'view_all', 'allocate', 'allocate_correct', 'verify_own_payment', 'manage', 'delete'],
+      },
+      { key: 'use_expenses', label: 'Expenses', meaning: 'The expenses they recorded or paid', ticks: ['add_expense', 'view_all_expenses', 'manage_expenses'] },
+      { key: 'reconcile', label: 'Bank statements', meaning: 'Upload bank statements and match bank credits to payments. Brings “See all company payments” with it', ticks: [] },
+      { key: 'reimburse', label: 'Reimbursements', meaning: 'Pay staff back for expenses and reverse it; see every reimbursement. Brings “See all company expenses” with it', ticks: [] },
+      { key: 'use_cash_journeys', label: 'Cash journeys', meaning: 'Where their cash is, and the Hand over cash button. Somebody handed cash is told and can accept it even with this off', ticks: ['view_all_cash'] },
+      { key: 'founder_payouts', label: 'Founders’ payouts', meaning: 'See and record the money paid into the partners’ and their families’ accounts, and the tax planner. Administrators do not get it by role', ticks: [] },
+    ],
     ticks: {
-      create: { label: 'Record payments and expenses', meaning: 'Record a payment or an expense, and add a bank credit as a Confirmed Payment.' },
+      create: { label: 'Record payments', meaning: 'Record a payment, and add a bank credit as a Confirmed Payment.' },
+      add_expense: { label: 'Add expenses', meaning: 'Record an expense with its bill, and add a category.' },
+      manage_expenses: { label: 'Edit or delete others’ expenses', meaning: 'Change or delete an expense somebody else recorded, and record one in another person’s name.', tag: 'Money' },
+      view_all_cash: { label: 'See everyone’s cash', meaning: 'Who holds how much of the company’s cash, and every handover.', tag: 'Money' },
       approve: { label: 'Verify or reject a payment', meaning: 'Verify, reject or ask for clarification on a payment.', tag: 'Money' },
-      view_all: { label: 'See all company payments', meaning: 'Every payment, request and bank line in the company.' },
+      view_all: { label: 'See all company payments', meaning: 'Every payment and request in the company.' },
       view_all_expenses: { label: 'See all company expenses', meaning: 'Every expense in the company, with its bills to view and download. Reading only: nobody’s expense can be edited or deleted with it, and no payments are shown.' },
-      hide_cash_journeys: { label: 'Hide Cash journeys', meaning: 'Takes Cash journeys off this person’s Finance menu and closes the page and the Hand over cash button. Administrators are never hidden.', tag: 'Hides something' },
       allocate: { label: 'Allocate payments', meaning: 'Decide which PI or Order a verified payment belongs to.', tag: 'Money' },
       allocate_correct: { label: 'Correct allocations', meaning: 'Move or undo an allocation that has already been recorded.', tag: 'Money' },
       verify_own_payment: { label: 'Verify own payments', meaning: 'Record and verify a payment in one step, and decide payments they recorded themselves.', tag: 'Money' },
-      reconcile: { label: 'Reconcile bank statements', meaning: 'Upload bank statements and match bank credits to payments.', tag: 'Money' },
-      reimburse: { label: 'Reimburse expenses', meaning: 'Pay staff back for expenses and reverse a reimbursement; sees every reimbursement.', tag: 'Money' },
-      founder_payouts: { label: 'Founders’ payouts', meaning: 'See and record the money paid into the partners’ and their families’ accounts, and the tax planner. Administrators do not get it by role.', tag: 'Money' },
-      manage: { label: 'Correct anyone’s payment records', meaning: 'Link, unlink and correct payment records entered by others, and edit or delete their expenses.', tag: 'Money' },
+      manage: { label: 'Correct anyone’s payment records', meaning: 'Link, unlink and correct payment records entered by others.', tag: 'Money' },
       delete: { label: 'Delete others’ unapproved requests', meaning: 'Remove another person’s payment request before it is verified. Deleting a confirmed payment stays Admin only.' },
     },
   },
@@ -374,26 +384,44 @@ export function desiredOff(actionKeys: readonly string[]): Record<string, boolea
   return Object.fromEntries(actionKeys.map(a => [a, false]))
 }
 
-/** Every section and tick on. A tick that takes something away stays as it is. */
+/** Every section and tick on. */
 export function desiredEverything(sections: readonly AccessSection[], actionKeys: readonly string[], held: Held): Record<string, boolean> {
   const map: Record<string, boolean> = { ...held, [entryOf(actionKeys)]: true }
   for (const s of sections) {
     map[s.key] = true
-    for (const t of s.ticks) if (t.tag !== 'Hides something') map[t.actionKey] = true
+    for (const t of s.ticks) map[t.actionKey] = true
   }
   return map
 }
 
-/** One section on or off. Off takes its ticks with it, and the last section off closes the module. */
+/** An action on, with every permission it builds on and the sections those sit in. */
+function bring(map: Record<string, boolean>, sections: readonly AccessSection[], actionKeys: readonly string[], actionKey: string) {
+  for (const a of [actionKey, ...actionDependencyChain(actionKey)]) {
+    if (!actionKeys.includes(a)) continue
+    map[a] = true
+    const section = sections.find(s => s.ticks.some(t => t.actionKey === a))
+    if (section) map[section.key] = true
+  }
+}
+
+/** Actions off, with whatever was built on them, in any section. */
+function drop(map: Record<string, boolean>, actionKeys: readonly string[], gone: readonly string[]) {
+  for (const a of actionKeys) if (gone.includes(a) || actionDependencyChain(a).some(dep => gone.includes(dep))) map[a] = false
+}
+
+/** One section on or off. On brings what it needs; off takes its ticks with it, and the last section off closes the module. */
 export function desiredWithSection(
   sections: readonly AccessSection[], actionKeys: readonly string[], sectionKey: string, on: boolean, held: Held,
 ): Record<string, boolean> {
   const entry = entryOf(actionKeys)
   // A module that is off starts empty: an old dormant grant must not wake up with the first switch.
   const map: Record<string, boolean> = held[entry] === true ? { ...held } : desiredOff(actionKeys)
-  map[sectionKey] = on
-  if (on) { map[entry] = true; return map }
-  for (const t of sections.find(s => s.key === sectionKey)?.ticks ?? []) map[t.actionKey] = false
+  if (on) {
+    map[entry] = true
+    bring(map, sections, actionKeys, sectionKey)
+    return map
+  }
+  drop(map, actionKeys, [sectionKey, ...(sections.find(s => s.key === sectionKey)?.ticks ?? []).map(t => t.actionKey)])
   return sections.some(s => map[s.key] === true) ? map : desiredOff(actionKeys)
 }
 
@@ -404,12 +432,10 @@ export function desiredWithTick(
   const map: Record<string, boolean> = { ...held, [actionKey]: on }
   if (on) {
     map[entryOf(actionKeys)] = true
-    const section = sections.find(s => s.ticks.some(t => t.actionKey === actionKey))
-    if (section) map[section.key] = true
-    for (const dep of actionDependencyChain(actionKey)) if (actionKeys.includes(dep)) map[dep] = true
+    bring(map, sections, actionKeys, actionKey)
     return map
   }
-  for (const a of actionKeys) if (map[a] && actionDependencyChain(a).includes(actionKey)) map[a] = false
+  drop(map, actionKeys, [actionKey])
   return map
 }
 
@@ -425,7 +451,7 @@ export function joinWords(labels: readonly string[]): string {
 export function accessSummary(sections: readonly AccessSection[], actionKeys: readonly string[], held: Held): string {
   const on = openSections(sections, actionKeys, held)
   if (on.length === 0) return 'No access'
-  const giving = ticksOf(sections).filter(t => t.tag !== 'Hides something')
+  const giving = ticksOf(sections)
   const ticked = ticksOf(on).filter(t => held[t.actionKey] === true)
   if (sections.length > 1) {
     if (on.length < sections.length) return `Only ${joinWords(on.map(s => s.label))}`
@@ -433,7 +459,7 @@ export function accessSummary(sections: readonly AccessSection[], actionKeys: re
   }
   if (giving.length === 0) return 'Can open'
   if (ticked.length === 0) return 'Can open, nothing more'
-  if (ticked.length === giving.length && ticked.every(t => t.tag !== 'Hides something')) return 'Everything'
+  if (ticked.length === giving.length) return 'Everything'
   return ticked.length <= 2 ? joinWords(ticked.map(t => t.label)) : `${ticked[0].label} and ${ticked.length - 1} more`
 }
 

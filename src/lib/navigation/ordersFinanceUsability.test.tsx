@@ -268,7 +268,7 @@ describe('related-record links follow the reader\'s own access', () => {
     // orderDetailArchitecture / orderFinanceSwitchAndDetailGate pin that the
     // link itself stays gone.
     const order = code(ORDER_DETAIL)
-    assert.ok(order.includes('const mayViewPaymentDetails = financeCaps.canAccessFinanceModule'))
+    assert.ok(order.includes('const mayViewPaymentDetails = financeCaps.canUsePayments'))
     assert.ok(order.includes('canViewDetails={mayViewPaymentDetails}'))
     const workspace = code('src/app/orders/[id]/OrderWorkspace.tsx')
     assert.ok(workspace.includes('{canViewDetails && ('), 'no View details control without Finance entry')
@@ -308,7 +308,7 @@ describe('a re-read never throws away what the reader has', () => {
 
   test('the sidebar counts only the badges it draws: one for everybody, one more for an allocator', () => {
     // (2026-12-01: a second argument, `!holdCounts`, keeps the loading frame from reading them.)
-    assert.ok(code(FINANCE_LAYOUT).includes('useReceivedPaymentsCounts(financeCaps.canAllocatePayment ? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS, !holdCounts)'))
+    assert.ok(code(FINANCE_LAYOUT).includes('useReceivedPaymentsCounts(financeCaps.canAllocatePayment ? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS, !holdCounts && mayOpen(RECEIVED_PAYMENTS_PATH))'))
   })
 
   test('Delete all notifications asks first, like the per-task delete beside it', () => {

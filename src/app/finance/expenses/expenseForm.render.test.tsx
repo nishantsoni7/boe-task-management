@@ -469,7 +469,7 @@ describe('what a row shows', () => {
     // braces — but mayEdit/mayDelete refuse a tombstoned row whatever reaches
     // them, which is what stops a stale list arming a control.
     const dead = { ...ROW, deleted_at: '2026-09-19T10:00:00Z', deleted_by: 'user-1' }
-    const actor = { userId: 'user-1', canManageFinance: true }
+    const actor = { userId: 'user-1', canManageExpenses: true }
     assert.equal(mayEditExpense(dead, actor), false)
     assert.equal(mayDeleteExpense(dead, actor), false)
   })

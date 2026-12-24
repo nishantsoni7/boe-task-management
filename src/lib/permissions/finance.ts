@@ -42,6 +42,14 @@ import type { EffectivePermission } from './types'
 export type FinanceCapabilities = {
   /** May open Finance at all. Says nothing about which records are visible. */
   canAccessFinanceModule: boolean
+  /** The Payments section: Payment Requests and Confirmed Payments (`use_payments`, 20271065000000). */
+  canUsePayments: boolean
+  /** The Expenses section (`use_expenses`, 20271065000000). */
+  canUseExpenses: boolean
+  /** May record an expense (`add_expense`; it was `create`, which now means payments only). */
+  canAddExpense: boolean
+  /** May edit or delete anybody's expense, and name somebody else as its payer (`manage_expenses`; it was `manage`). */
+  canManageExpenses: boolean
   /**
    * May see EVERY payment record in the company, not only their own and the
    * ones their order participation already allows. Backed by the protected
@@ -122,22 +130,25 @@ export type FinanceCapabilities = {
   canSeeFounderPayouts: boolean
   /**
    * May READ every expense in the company and view or download its bills: the
-   * protected `view_all_expenses` (20270904000000) or the wider `view_all`.
-   * Reading only. Editing or deleting somebody else's expense stays `manage`
-   * (canManageFinance), and holding this shows no payment.
+   * protected `view_all_expenses` (20270904000000). Reading only. Editing or
+   * deleting somebody else's expense is canManageExpenses, and holding this
+   * shows no payment.
    */
   canViewAllExpenses: boolean
   /**
-   * Cash journeys is drawn for this person. True for everyone who can open Finance
-   * unless the restriction `hide_cash_journeys` (20270904000000) is ticked for
-   * them; an administrator is never hidden. A drawing rule: the database already
-   * limits an ordinary person to their own cash rows.
+   * The Cash journeys section (`use_cash_journeys`, 20271065000000). The database
+   * limits an ordinary person to their own cash rows either way, and accepting
+   * cash somebody handed over never asks for it.
    */
   canSeeCashJourneys: boolean
 }
 
 export const NO_FINANCE_CAPABILITIES: FinanceCapabilities = {
   canAccessFinanceModule: false,
+  canUsePayments: false,
+  canUseExpenses: false,
+  canAddExpense: false,
+  canManageExpenses: false,
   canViewAllFinance: false,
   canCreatePaymentRecord: false,
   canEditPaymentRecord: false,
@@ -166,6 +177,10 @@ export function deriveFinanceCapabilities(
   if (role === 'admin') {
     return {
       canAccessFinanceModule: true,
+      canUsePayments: true,
+      canUseExpenses: true,
+      canAddExpense: true,
+      canManageExpenses: true,
       // Admins already match finance_payment_requests_admin_select, which
       // 20260903000000 does not touch.
       canViewAllFinance: true,
@@ -204,9 +219,14 @@ export function deriveFinanceCapabilities(
   // left behind by a half-finished grant cannot produce a button on a module
   // the person cannot open.
   const withEntry = (actionKey: string) => canAccessFinanceModule && allowed(actionKey)
+  const canUseExpenses = withEntry('use_expenses')
 
   return {
     canAccessFinanceModule,
+    canUsePayments: withEntry('use_payments'),
+    canUseExpenses,
+    canAddExpense: canUseExpenses && allowed('add_expense'),
+    canManageExpenses: canUseExpenses && allowed('manage_expenses'),
     canViewAllFinance: withEntry('view_all'),
     canCreatePaymentRecord: withEntry('create'),
     canEditPaymentRecord: withEntry('edit'),
@@ -219,9 +239,9 @@ export function deriveFinanceCapabilities(
     canManageFinance: withEntry('manage'),
     canDecideOwnPayment: withEntry('verify_own_payment'),
     canReconcileBank: withEntry('reconcile'),
-    canReimburseExpenses: withEntry('reimburse') && withEntry('view_all'),
+    canReimburseExpenses: canUseExpenses && allowed('reimburse') && allowed('view_all_expenses'),
     canSeeFounderPayouts: canAccessFinanceModule && holdsFounderPayouts,
-    canViewAllExpenses: withEntry('view_all') || withEntry('view_all_expenses'),
-    canSeeCashJourneys: canAccessFinanceModule && !allowed('hide_cash_journeys'),
+    canViewAllExpenses: canUseExpenses && allowed('view_all_expenses'),
+    canSeeCashJourneys: withEntry('use_cash_journeys'),
   }
 }

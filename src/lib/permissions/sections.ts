@@ -37,6 +37,15 @@ export const MODULE_PAGES: Readonly<Record<string, readonly ModulePage[]>> = {
     { href: '/orders/notifications', needs: [] },
     { href: '/orders/clickup', needs: [] }, // administrators only; the page checks for itself
   ],
+  finance: [
+    { href: '/finance', needs: ['use_payments'] },
+    { href: '/finance/expenses', needs: ['use_expenses'] },
+    { href: '/finance/bank', needs: ['reconcile'] },
+    { href: '/finance/reimbursements', needs: ['reimburse'] },
+    { href: '/finance/handovers', needs: ['use_cash_journeys'] },
+    { href: '/finance/founders', needs: ['founder_payouts'] }, // no administrator branch; the page checks for itself
+    { href: '/finance/notifications', needs: [] },
+  ],
 }
 
 type Held = readonly EffectivePermission[]

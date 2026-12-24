@@ -100,10 +100,10 @@ describe('a deleted expense is excluded from everything a person sees', () => {
 // ── Who may delete ───────────────────────────────────────────────────────────
 
 describe('only somebody allowed to manage the expense may delete it', () => {
-  const author = { userId: 'author', canManageFinance: false }
-  const stranger = { userId: 'someone-else', canManageFinance: false }
-  const manager = { userId: 'someone-else', canManageFinance: true }
-  const anonymous = { userId: null, canManageFinance: false }
+  const author = { userId: 'author', canManageExpenses: false }
+  const stranger = { userId: 'someone-else', canManageExpenses: false }
+  const manager = { userId: 'someone-else', canManageExpenses: true }
+  const anonymous = { userId: null, canManageExpenses: false }
 
   test('its author may', () => {
     assert.equal(mayDeleteExpense(ROW, author), true)
@@ -130,12 +130,12 @@ describe('only somebody allowed to manage the expense may delete it', () => {
 
 describe('A DELETED EXPENSE IS NOT EDITABLE, BY ANYBODY', () => {
   test('not by its author, not by a manager', () => {
-    assert.equal(mayEditExpense(DEAD, { userId: 'author', canManageFinance: false }), false)
-    assert.equal(mayEditExpense(DEAD, { userId: 'x', canManageFinance: true }), false)
+    assert.equal(mayEditExpense(DEAD, { userId: 'author', canManageExpenses: false }), false)
+    assert.equal(mayEditExpense(DEAD, { userId: 'x', canManageExpenses: true }), false)
   })
 
   test('and it cannot be deleted a second time', () => {
-    assert.equal(mayDeleteExpense(DEAD, { userId: 'author', canManageFinance: true }), false)
+    assert.equal(mayDeleteExpense(DEAD, { userId: 'author', canManageExpenses: true }), false)
   })
 })
 

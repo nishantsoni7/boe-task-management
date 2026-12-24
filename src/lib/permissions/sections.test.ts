@@ -40,6 +40,15 @@ describe('which page a person may open', () => {
     }
   })
 
+  test('Expenses alone opens no payment, bank line, cash or founders’ page', () => {
+    const expenses = held('view', 'use_expenses', 'add_expense')
+    assert.equal(firstPage('finance', 'member', expenses), '/finance/expenses')
+    for (const path of ['/finance/expenses/new', '/finance/notifications']) assert.equal(mayOpenPage('finance', path, 'member', expenses), true, path)
+    for (const path of ['/finance', '/finance/received', '/finance/received/linked', '/finance/payments-to-verify', '/finance/bank', '/finance/reimbursements', '/finance/handovers', '/finance/founders']) {
+      assert.equal(mayOpenPage('finance', path, 'member', expenses), false, path)
+    }
+  })
+
   test('a section without the module itself opens nothing, an unknown role nothing, an administrator everything', () => {
     assert.equal(mayOpenPage('inventory', '/inventory', 'member', held('use_stock')), false)
     assert.equal(mayOpenPage('inventory', '/inventory', null, held('view', 'use_stock')), false)

@@ -212,9 +212,9 @@ describe('selecting expenses to reimburse', () => {
 
 describe('who may do what — the courtesy mirrors the database', () => {
   test('recording takes finance.reimburse AND company-wide sight — not finance.manage', () => {
-    assert.equal(mayRecordReimbursement({ canReimburseExpenses: true, canViewAllFinance: true }), true)
-    assert.equal(mayRecordReimbursement({ canReimburseExpenses: true, canViewAllFinance: false }), false)
-    assert.equal(mayRecordReimbursement({ canReimburseExpenses: false, canViewAllFinance: true }), false)
+    assert.equal(mayRecordReimbursement({ canReimburseExpenses: true, canViewAllExpenses: true }), true)
+    assert.equal(mayRecordReimbursement({ canReimburseExpenses: true, canViewAllExpenses: false }), false)
+    assert.equal(mayRecordReimbursement({ canReimburseExpenses: false, canViewAllExpenses: true }), false)
     // The original migration asked for manage; 20270403000000 replaced it, and
     // the LAST definition is the one in force.
     assert.ok(/actor_has_module_permission\('finance', 'manage'\)/.test(MIGRATION), 'the original door (superseded)')
@@ -240,7 +240,7 @@ describe('who may do what — the courtesy mirrors the database', () => {
   })
 
   test('naming somebody else as the payer takes finance.manage', () => {
-    assert.equal(mayRecordForOthers({ canManageFinance: false }), false)
+    assert.equal(mayRecordForOthers({ canManageExpenses: false }), false)
     assert.ok(MIGRATION.includes("Only Finance can record an expense as paid by somebody else"))
   })
 
@@ -406,7 +406,7 @@ describe('the list and the reimbursement surfaces', () => {
   })
 
   test('only Finance is offered the whole batch', () => {
-    assert.ok(VIEW.includes('onOpenReimbursement={caps.canViewAllFinance ?'))
+    assert.ok(VIEW.includes('onOpenReimbursement={caps.canReimburseExpenses ?'))
   })
 
   test('a reimbursement is written only through the RPC, with the total the person confirmed', () => {

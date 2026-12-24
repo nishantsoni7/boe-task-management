@@ -63,15 +63,16 @@ describe('the migration', () => {
 })
 
 describe('reading every expense is not editing or deleting one', () => {
-  const holder = { userId: 'alice', canManageFinance: false }
+  const holder = { userId: 'alice', canManageExpenses: false }
   const caps = deriveFinanceCapabilities('member', [
     { actionKey: 'view', allowed: true, source: 'employee_override' },
+    { actionKey: 'use_expenses', allowed: true, source: 'employee_override' },
     { actionKey: 'view_all_expenses', allowed: true, source: 'employee_override' },
   ])
 
   test('the holder reads everything and manages nothing', () => {
     assert.equal(caps.canViewAllExpenses, true)
-    assert.equal(caps.canManageFinance, false)
+    assert.equal(caps.canManageExpenses, false)
     assert.equal(caps.canViewAllFinance, false)
   })
 
@@ -80,13 +81,13 @@ describe('reading every expense is not editing or deleting one', () => {
     assert.equal(mayDeleteExpense({ created_by: 'bob' }, holder), false)
     assert.equal(mayEditExpense({ created_by: 'alice' }, holder), true)
     assert.equal(mayDeleteExpense({ created_by: 'alice' }, holder), true)
-    assert.equal(mayEditExpense({ created_by: 'bob' }, { userId: 'alice', canManageFinance: true }), true)
+    assert.equal(mayEditExpense({ created_by: 'bob' }, { userId: 'alice', canManageExpenses: true }), true)
   })
 
-  test('the expenses screen draws "who paid" for any company-wide reader but keeps reimbursement batches for view_all', () => {
+  test('the expenses screen draws "who paid" for any company-wide reader but keeps reimbursement batches for the reimburser', () => {
     const view = readScreenSource('src/app/finance/expenses/ExpensesView.tsx')
     assert.ok(view.includes('{caps.canViewAllExpenses && ('), 'the Who paid filter follows company-wide sight of expenses')
-    assert.ok(view.includes('onOpenReimbursement={caps.canViewAllFinance ?'), 'the whole reimbursement batch is still Finance’s')
+    assert.ok(view.includes('onOpenReimbursement={caps.canReimburseExpenses ?'), 'the whole reimbursement batch is still Finance’s')
     assert.equal(/canViewAllExpenses[^\n]*(mayRecord|Reimburs)/.test(view), false)
   })
 })
@@ -95,11 +96,11 @@ describe('Cash journeys is hidden for the person it was hidden from', () => {
   const layout = readScreenSource('src/components/layout/FinanceLayout.tsx')
   const page = readScreenSource('src/app/finance/handovers/page.tsx')
 
-  test('the capability is on unless the restriction is ticked, never for nobody-with-entry, never off for an admin', () => {
+  test('the capability is the section’s own switch since 20271065000000; the old restriction is read by nothing', () => {
     const grant = (actionKey: string) => ({ actionKey, allowed: true, source: 'employee_override' as const })
-    assert.equal(deriveFinanceCapabilities('member', [grant('view')]).canSeeCashJourneys, true)
-    assert.equal(deriveFinanceCapabilities('member', [grant('view'), grant('hide_cash_journeys')]).canSeeCashJourneys, false)
-    assert.equal(deriveFinanceCapabilities('admin', [grant('hide_cash_journeys')]).canSeeCashJourneys, true)
+    assert.equal(deriveFinanceCapabilities('member', [grant('view')]).canSeeCashJourneys, false)
+    assert.equal(deriveFinanceCapabilities('member', [grant('view'), grant('use_cash_journeys'), grant('hide_cash_journeys')]).canSeeCashJourneys, true)
+    assert.equal(deriveFinanceCapabilities('admin', []).canSeeCashJourneys, true)
   })
 
   test('the layout takes the sidebar entry, both Hand over cash buttons and the money line away, and nothing flickers while loading', () => {
@@ -139,13 +140,13 @@ describe('the two actions are offered in Control Center in plain words', () => {
     const finance = getRegisteredModule('finance')
     assert.ok(finance)
     const keys = finance.actions.map(a => a.actionKey)
-    for (const key of ['view_all_expenses', 'hide_cash_journeys']) {
+    for (const key of ['view_all_expenses', 'view_all_cash']) {
       assert.ok(keys.includes(key), `${key} is registered`)
       assert.equal(isProtectedAction(key), true, `${key} is protected: no level sets it`)
     }
     const by = Object.fromEntries(ticksOf(sectionsFor('finance', 'Finance', keys)).map(a => [a.actionKey, a]))
     assert.match(by.view_all_expenses.meaning, /bills to view and download/)
     assert.match(by.view_all_expenses.meaning, /no payments are shown/)
-    assert.match(by.hide_cash_journeys.meaning, /Administrators are never hidden/)
+    assert.equal(keys.includes('hide_cash_journeys'), false, 'the restriction is retired: Cash journeys is a switch')
   })
 })

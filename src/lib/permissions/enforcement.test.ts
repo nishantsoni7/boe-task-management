@@ -85,8 +85,8 @@ describe('the enforcement claims themselves', () => {
     for (const action of [
       'view', 'create', 'approve', 'manage', 'delete', 'view_all',
       'allocate', 'allocate_correct', 'verify_own_payment', 'reconcile', 'reimburse',
-      // 20270904000000: read every expense and its bills; hide Cash journeys.
-      'view_all_expenses', 'hide_cash_journeys',
+      // 20270904000000: read every expense and its bills. 20271065000000: the sections and what was split.
+      'view_all_expenses', 'use_payments', 'use_expenses', 'use_cash_journeys', 'add_expense', 'manage_expenses', 'view_all_cash',
     ]) {
       assert.equal(isActionEnforced('finance', action), true, `finance.${action} is enforced`)
     }

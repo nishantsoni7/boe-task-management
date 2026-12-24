@@ -232,18 +232,19 @@ registerModule({
     // branch, so an administrator holds it only when granted. Seeded for the
     // owner account alone. Registered by 20270501000000.
     { actionKey: 'founder_payouts', displayName: "Founders' Payouts" },
-    // Company-wide sight of every EXPENSE and its bills (view and download), and
-    // nothing else: no payment, request, bank line or cash total, and no right to
-    // edit or delete anybody's expense (that stays `manage`). Narrower than
-    // `view_all`, which already reads expenses too. Protected; needs `view`.
-    // Registered by 20270904000000.
+    // The sections of Finance and what sits under them (20271065000000). `create`,
+    // `manage` and `view_all` above mean payments only since then. Bank statements,
+    // Reimbursements and Founders' payouts are sections too, opened by `reconcile`,
+    // `reimburse` and `founder_payouts`. hide_cash_journeys is retired: its grants
+    // stay in the database and nothing reads them.
+    { actionKey: 'use_payments', displayName: 'Use Payments' },
+    { actionKey: 'use_expenses', displayName: 'Use Expenses' },
+    { actionKey: 'add_expense', displayName: 'Add Expenses' },
+    // Reading every expense and its bills, and nothing else. Registered by 20270904000000.
     { actionKey: 'view_all_expenses', displayName: 'View All Expenses' },
-    // A RESTRICTION, not a grant: ticked for one person it takes Cash journeys off
-    // their Finance menu, closes the page and removes the Hand over cash button.
-    // Read by the app only; the database needs no door because it already limits
-    // an ordinary person to their own cash rows. Administrators are never hidden.
-    // Protected, so no access level ever sets it. Registered by 20270904000000.
-    { actionKey: 'hide_cash_journeys', displayName: 'Hide Cash Journeys' },
+    { actionKey: 'manage_expenses', displayName: 'Manage All Expenses' },
+    { actionKey: 'use_cash_journeys', displayName: 'Use Cash Journeys' },
+    { actionKey: 'view_all_cash', displayName: 'View All Cash' },
   ],
 })
 

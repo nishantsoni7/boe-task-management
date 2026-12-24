@@ -172,10 +172,10 @@ export const PROTECTED_ACTIONS: ReadonlySet<string> = new Set([
   // of other people's spending, granted per person and never by a preset.
   // Registered by 20270904000000.
   'view_all_expenses',
-  // A restriction: hides Cash journeys from the person it is ticked for. Listed
-  // here so no preset ever sets it and so Control Center draws it as a chip.
-  // Registered by 20270904000000.
-  'hide_cash_journeys',
+  // Editing other people's expenses, and seeing everybody's cash: split from
+  // `manage` and `view_all`, and as protected as they are. 20271065000000.
+  'manage_expenses',
+  'view_all_cash',
   // Aligning a Confirmed Order for production: the Head of Manufacturing's
   // statement that the factory can make it. Protected because it is the gate
   // between a commercial approval and work starting, and a preset must not
@@ -278,9 +278,14 @@ export const ACTION_DEPENDENCIES: Readonly<Record<string, string>> = {
   // every payment: finance.view_all.
   reconcile: 'view_all',
   // A reimburser pays back expenses, so must be able to read every expense.
-  reimburse: 'view_all',
-  // Reading every expense happens inside Finance, behind module entry.
-  view_all_expenses: 'view',
+  reimburse: 'view_all_expenses',
+  // Expenses and Cash journeys: sections of Finance, and what sits under them.
+  use_expenses: 'view',
+  add_expense: 'use_expenses',
+  view_all_expenses: 'use_expenses',
+  manage_expenses: 'view_all_expenses',
+  use_cash_journeys: 'view',
+  view_all_cash: 'use_cash_journeys',
   view_quotations:   'view',
   // Team Performance is inside the Performance module, so it cannot be held by
   // somebody who may not open it.

@@ -325,17 +325,20 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
   //                                 with NO admin branch
   //   view_all_expenses             expenses_view_all_expenses_select and
   //                                 can_view_expense (20270904000000)
-  //   hide_cash_journeys            the app only (FinanceLayout and the Cash
-  //                                 journeys page); a restriction, no database door
+  //   use_payments, use_expenses, use_cash_journeys, add_expense, manage_expenses, view_all_cash
+  //                                 the sections and what was split from create, manage and view_all (20271065000000).
+  //                                 use_cash_journeys closes the page and everyone's cash; a person's own cash stays
+  //                                 readable, so they can always answer a handover
   // Edit and Export are still read by nothing.
   finance: {
     state: 'partial',
     enforcedActions: [
       'view', 'create', 'approve', 'manage', 'delete', 'view_all',
       'allocate', 'allocate_correct', 'verify_own_payment', 'reconcile', 'reimburse',
-      'founder_payouts', 'view_all_expenses', 'hide_cash_journeys',
+      'founder_payouts', 'view_all_expenses',
+      'use_payments', 'use_expenses', 'use_cash_journeys', 'add_expense', 'manage_expenses', 'view_all_cash',
     ],
-    detail: 'Opening the module, recording, verification, correction, deleting unapproved requests, company-wide sight, company-wide sight of expenses only, allocation, own-payment verification, bank reconciliation, reimbursement, the founders’ payouts and hiding Cash journeys are enforced. Which records you see still follows ownership; Edit and Export decide nothing.',
+    detail: 'Opening the module, each of its sections, recording, verification, correction, deleting unapproved requests, company-wide sight, company-wide sight of expenses only, allocation, own-payment verification, bank reconciliation, reimbursement, the founders’ payouts and sight of everyone’s cash are enforced. Which records you see still follows ownership; Edit and Export decide nothing.',
   },
 
   // The quotation actions are enforced in the app — the navigation, the

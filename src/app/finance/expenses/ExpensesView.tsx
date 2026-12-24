@@ -626,7 +626,7 @@ export function ExpensesView() {
   // holder of the protected finance.manage — and never once it has been
   // deleted. Exactly what the two UPDATE policies and the guard trigger allow,
   // so a button drawn here matches what the database will accept.
-  const actor = { userId, canManageFinance: caps.canManageFinance }
+  const actor = { userId, canManageExpenses: caps.canManageExpenses }
   const mayEdit = (row: ExpenseRow) => mayEditExpense(row, actor)
   // A reimbursed expense is not deletable: the database's guard refuses it until
   // the reimbursement is reversed, so no button is drawn for it.
@@ -647,7 +647,7 @@ export function ExpensesView() {
         await loadHistory()
         await loadPendingSummary()
       }}
-      actions={caps.canCreatePaymentRecord && (
+      actions={caps.canAddExpense && (
         <div className="fin-hdr-icons" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <button onClick={() => setCapturing(true)} className="boe-btn boe-btn-ghost boe-desktop-only">
             {QUICK_CAPTURE_LABEL}
@@ -1132,7 +1132,7 @@ export function ExpensesView() {
           onClose={() => setDetail(null)}
           // The whole batch is Finance's to open; everybody else sees their own
           // expense's receipt in the details and no link to the batch.
-          onOpenReimbursement={caps.canViewAllFinance ? (id => { setDetail(null); setBatchId(id) }) : undefined}
+          onOpenReimbursement={caps.canReimburseExpenses ? (id => { setDetail(null); setBatchId(id) }) : undefined}
           onBillsChanged={() => void loadExpenses()}
         />
       )}

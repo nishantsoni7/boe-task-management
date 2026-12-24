@@ -209,13 +209,13 @@ export function validateReimbursementForm(form: ReimbursementFormState, todayIso
 
 /**
  * Record or reverse a reimbursement, and open the list of every one:
- * finance.reimburse AND company-wide Finance sight — exactly
+ * finance.reimburse AND sight of every expense — exactly
  * can_record_expense_reimbursement() in the database (20270403000000; before
  * that it was finance.manage, which also lets its holder edit and delete other
  * people's expenses). An admin holds both through the admin branch.
  */
-export function mayRecordReimbursement(caps: { canReimburseExpenses: boolean; canViewAllFinance: boolean }): boolean {
-  return caps.canReimburseExpenses && caps.canViewAllFinance
+export function mayRecordReimbursement(caps: { canReimburseExpenses: boolean; canViewAllExpenses: boolean }): boolean {
+  return caps.canReimburseExpenses && caps.canViewAllExpenses
 }
 
 /**
@@ -231,9 +231,9 @@ export function mayAddBillAsPayer(
   return userId !== null && row.deleted_at == null && row.paid_from === 'personal' && row.paid_by === userId
 }
 
-/** Name somebody else as the payer: finance.manage, as the database's guard. */
-export function mayRecordForOthers(caps: { canManageFinance: boolean }): boolean {
-  return caps.canManageFinance
+/** Name somebody else as the payer: finance.manage_expenses, as the database's guard. */
+export function mayRecordForOthers(caps: { canManageExpenses: boolean }): boolean {
+  return caps.canManageExpenses
 }
 
 // ── The database's refusals, in words ────────────────────────────────────────

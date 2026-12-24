@@ -95,7 +95,7 @@ describe('exact counts', () => {
     // payments also gets "available" (the money still to allocate), and only that person pays for it.
     const layout = read('src/components/layout/FinanceLayout.tsx')
     // (2026-12-01: a second argument, `!holdCounts`, keeps the loading frame from reading them.)
-    assert.ok(layout.includes('useReceivedPaymentsCounts(financeCaps.canAllocatePayment ? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS, !holdCounts)'))
+    assert.ok(layout.includes('useReceivedPaymentsCounts(financeCaps.canAllocatePayment ? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS, !holdCounts && mayOpen(RECEIVED_PAYMENTS_PATH))'))
     assert.ok(layout.includes("const SIDEBAR_COUNTED_VIEWS = ['all'] as const"))
     assert.ok(layout.includes("const ALLOCATOR_COUNTED_VIEWS = ['all', 'available'] as const"))
     assert.ok(layout.includes('alertBadge: financeCaps.canAllocatePayment ? receivedCounts.available : undefined'),

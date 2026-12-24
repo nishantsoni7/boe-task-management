@@ -102,7 +102,7 @@ describe('switches', () => {
 
   test('opening a closed module does not wake an old grant', () => {
     const finance = of('finance')
-    assert.deepEqual(on(desiredWithSection(finance.sections, finance.keys, 'view', true, { view: false, allocate: true })), ['view'])
+    assert.deepEqual(on(desiredWithSection(finance.sections, finance.keys, 'use_payments', true, { view: false, allocate: true })), ['use_payments', 'view'])
   })
 
   test('Review Workflow opens through `use`, and writes that key', () => {
@@ -120,12 +120,20 @@ describe('ticks', () => {
   const { keys, sections } = of('finance')
 
   test('a tick brings what it needs, the module included', () => {
-    assert.deepEqual(on(desiredWithTick(sections, keys, 'reconcile', true, {})), ['reconcile', 'view', 'view_all'])
+    assert.deepEqual(on(desiredWithTick(sections, keys, 'verify_own_payment', true, {})), ['approve', 'use_payments', 'verify_own_payment', 'view'])
+  })
+
+  test('a section built on another one brings it, and goes with it', () => {
+    const bank = desiredWithSection(sections, keys, 'reconcile', true, {})
+    assert.deepEqual(on(bank), ['reconcile', 'use_payments', 'view', 'view_all'])
+    const both = desiredWithSection(sections, keys, 'reimburse', true, bank)
+    assert.deepEqual(on(both), ['reconcile', 'reimburse', 'use_expenses', 'use_payments', 'view', 'view_all', 'view_all_expenses'])
+    assert.deepEqual(on(desiredWithSection(sections, keys, 'use_payments', false, both)), ['reimburse', 'use_expenses', 'view', 'view_all_expenses'])
   })
 
   test('unticking takes what was built on it, and nothing else', () => {
-    const next = desiredWithTick(sections, keys, 'view_all', false, { view: true, view_all: true, reconcile: true, reimburse: true, allocate: true })
-    assert.deepEqual(on(next), ['allocate', 'view'])
+    const next = desiredWithTick(sections, keys, 'view_all', false, { view: true, use_payments: true, view_all: true, reconcile: true, reimburse: true, allocate: true })
+    assert.deepEqual(on(next), ['allocate', 'reimburse', 'use_payments', 'view'])
   })
 
   test('a tick brings its own section', () => {
@@ -133,11 +141,11 @@ describe('ticks', () => {
     assert.deepEqual(on(desiredWithTick(image.sections, image.keys, 'approve', true, {})), ['approve', 'use_hotel_catalog', 'view'])
   })
 
-  test('"everything" gives every tick except one that takes something away, in every module, with its needs met', () => {
+  test('"everything" gives every tick, in every module, with its needs met', () => {
     for (const moduleKey of Object.keys(MODULE_WORDS)) {
       const m = of(moduleKey)
       const all = desiredEverything(m.sections, m.keys, {})
-      for (const t of ticksOf(m.sections)) assert.equal(all[t.actionKey] === true, t.tag !== 'Hides something', `${moduleKey}.${t.actionKey}`)
+      for (const t of ticksOf(m.sections)) assert.equal(all[t.actionKey], true, `${moduleKey}.${t.actionKey}`)
       for (const a of on(all)) {
         for (const dep of actionDependencyChain(a)) if (m.keys.includes(dep)) assert.equal(all[dep], true, `${moduleKey}.${a} needs ${dep}`)
       }
@@ -157,9 +165,12 @@ describe('in words', () => {
     assert.equal(accessSummary(sections, keys, { view: false, allocate: true }), 'No access')
   })
   test('a person’s access reads in a few words', () => {
-    assert.equal(accessSummary(sections, keys, { view: true }), 'Can open, nothing more')
-    assert.equal(accessSummary(sections, keys, { view: true, create: true }), 'Record payments and expenses')
-    assert.equal(accessSummary(sections, keys, { view: true, create: true, approve: true, view_all: true }), 'Record payments and expenses and 2 more')
+    assert.equal(accessSummary(sections, keys, { view: true }), 'No access')
+    assert.equal(accessSummary(sections, keys, { view: true, use_payments: true, create: true, use_expenses: true }), 'Only Payments and Expenses')
+    const m = of('meetings') // one switch, with ticks
+    assert.equal(accessSummary(m.sections, m.keys, { view: true }), 'Can open, nothing more')
+    assert.equal(accessSummary(m.sections, m.keys, { view: true, create: true }), 'Create meetings')
+    assert.equal(accessSummary(m.sections, m.keys, { view: true, create: true, edit: true, manage: true }), 'Create meetings and 2 more')
   })
   test('what would be taken away is named', () => {
     assert.deepEqual(takenAway(sections, { view: true, allocate: true }, { view: true }), ['Allocate payments'])

@@ -776,7 +776,7 @@ describe('Details opens under its row', () => {
 
   test('the page supplies the history only to a reader with Finance access', () => {
     const page = readFileSync(join(process.cwd(), 'src/app/orders/drafts/[submissionId]/page.tsx'), 'utf8')
-    assert.ok(page.includes('setCanViewPaymentActivity(financeCaps.canAccessFinanceModule)'))
+    assert.ok(page.includes('setCanViewPaymentActivity(financeCaps.canUsePayments)'))
     assert.ok(page.includes('paymentActivity={canViewPaymentActivity ? paymentActivity : null}'))
     assert.ok(page.includes('<PaymentRequestActivity'))
     const source = readFileSync(join(process.cwd(), 'src/components/orders/PiPaymentCard.tsx'), 'utf8')

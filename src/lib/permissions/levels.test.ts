@@ -276,12 +276,14 @@ describe('Manager never receives a protected action', () => {
     // expense and its bills, nothing else) and `finance.hide_cash_journeys` (a
     // restriction that takes Cash journeys off one person's menu). Both are
     // ticked per person in Control Center and no preset may set either.
+    // 20271065000000 retired the restriction (Cash journeys is a switch) and split
+    // `finance.manage_expenses` and `finance.view_all_cash` from manage and view_all.
     assert.deepEqual([...PROTECTED_ACTIONS].sort(), [
       'admin', 'align_production', 'allocate', 'allocate_correct', 'approve_advance_exception', 'approve_incentives',
       'approve_order', 'assign', 'can_be_order_assignee', 'close', 'delete',
-      'dispatch', 'edit_payment_plan', 'founder_payouts', 'hide_cash_journeys', 'manage', 'manage_access_records', 'manage_asset_catalogue', 'manage_fabrics', 'manage_quotations',
+      'dispatch', 'edit_payment_plan', 'founder_payouts', 'manage', 'manage_access_records', 'manage_asset_catalogue', 'manage_expenses', 'manage_fabrics', 'manage_quotations',
       'mark_lost', 'owner_tools', 'plan_dispatch', 'receive', 'receive_quotations', 'reconcile', 'record_dispatch', 'reimburse', 'train_customize_image', 'use_follow_ups', 'verify', 'verify_own_payment',
-      'view_all', 'view_all_expenses', 'view_dispatch_plan', 'view_payment_plan', 'view_pi_commission', 'view_quotations', 'view_sales_performance', 'view_team',
+      'view_all', 'view_all_cash', 'view_all_expenses', 'view_dispatch_plan', 'view_payment_plan', 'view_pi_commission', 'view_quotations', 'view_sales_performance', 'view_team',
     ])
   })
 

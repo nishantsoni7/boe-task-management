@@ -94,7 +94,7 @@ describe('the sidebar counts of a loading Finance page', () => {
     assert.match(read('src/components/layout/ModuleRouteFallback.tsx'), /<FinanceLayout profile=\{null\} title=\{title\} onSignOut=\{signOut\} holdCounts>/)
     const layout = read('src/components/layout/FinanceLayout.tsx')
     assert.match(layout, /holdCounts = false,/)
-    assert.match(layout, /useReceivedPaymentsCounts\(financeCaps\.canAllocatePayment \? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS, !holdCounts\)/)
+    assert.match(layout, /useReceivedPaymentsCounts\(financeCaps\.canAllocatePayment \? ALLOCATOR_COUNTED_VIEWS : SIDEBAR_COUNTED_VIEWS, !holdCounts && mayOpen\(RECEIVED_PAYMENTS_PATH\)\)/)
     assert.match(read('src/hooks/queries/useReceivedPaymentsCounts.ts'), /enabled = true,[\s\S]*?useQuery\(\{\s*enabled,/)
   })
 
