@@ -6,6 +6,7 @@
 // photographs of the real bed. That is what keeps a catalog looking like one catalog.
 
 import { BEDSIDE_TOP, briefFabric, briefLine, briefLook, CRAFT, motifRule, WALL_HUNG } from './library'
+import type { CatalogueSheet } from './master'
 import type { Headboard } from './sizeGuide'
 import type { Sizes } from './sizes'
 
@@ -65,6 +66,10 @@ export type CatalogCollection = {
   edition: Edition
   /** A Business hotel edition: the Resort collection it was made from. */
   pairOf: string | null
+  /** In the client's catalogue since then; null = not in it (master.ts). */
+  publishedAt: string | null
+  /** What the client reads about it, once somebody has filled it in. */
+  catalogue: CatalogueSheet | null
 }
 
 export type CatalogCollectionCard = CatalogCollection & {

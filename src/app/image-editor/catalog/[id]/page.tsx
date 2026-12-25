@@ -17,7 +17,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { Download, FileText, Lock, Unlock, Upload, X } from 'lucide-react'
+import { BookOpen, Download, FileText, Lock, Unlock, Upload, X } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { ImageEditorLayout } from '@/components/layout/ImageEditorLayout'
@@ -38,6 +38,7 @@ import {
 } from '@/lib/hotelCatalog/rooms'
 import type { Headboard } from '@/lib/hotelCatalog/sizeGuide'
 import { PictureViewer } from '../PictureViewer'
+import { PublishModal } from './PublishModal'
 import { errorOf, useCatalogSession } from '../useCatalogSession'
 import styles from './collection.module.css'
 
@@ -99,6 +100,7 @@ export default function HotelCatalogCollectionPage() {
   const [tab, setTab] = useState<'picture' | 'brief'>('picture')
   const [editingBrief, setEditingBrief] = useState(false)
   const [pdfOpen, setPdfOpen] = useState(false)
+  const [publishOpen, setPublishOpen] = useState(false)
   const [viewing, setViewing] = useState(false) // the picture on screen is open large, with its prompt
   const [progress, setProgress] = useState('') // the wait line while the room pieces are made
   const fileRef = useRef<HTMLInputElement>(null)
@@ -483,7 +485,13 @@ export default function HotelCatalogCollectionPage() {
             <progress max={PIECES.length} value={lockedPieces.length} aria-label="Pieces locked" />
           </div>
           {canGenerate && (
-            <button className="boe-btn boe-btn-ghost" disabled={busy !== null} onClick={() => { setError(null); setPdfOpen(true) }}><FileText />Catalog PDF</button>
+            <button className="boe-btn boe-btn-ghost" disabled={busy !== null} onClick={() => { setError(null); setPdfOpen(true) }}><FileText />Detailed PDF</button>
+          )}
+          {canApprove && (
+            <button
+              className="boe-btn boe-btn-ghost" disabled={busy !== null || !bedLockedId} title={bedLockedId ? undefined : 'Lock the king bed first'}
+              onClick={() => { setError(null); setPublishOpen(true) }}
+            ><BookOpen />{collection.publishedAt ? 'In the catalogue' : 'Publish'}</button>
           )}
         </>
       )}
@@ -497,14 +505,23 @@ export default function HotelCatalogCollectionPage() {
         />
       )}
 
-      {/* The catalog PDF: the locked pictures only, with sizes and materials, no prices. */}
+      {publishOpen && collection && canApprove && (
+        <PublishModal
+          collection={collection} base={base} call={call} missingRooms={ROOMS.length - lockedRooms}
+          pictures={lockedPieces.flatMap(p => { const url = pictureOf(p.key)?.url; return url ? [{ key: p.key, label: p.label, url }] : [] })}
+          onClose={() => setPublishOpen(false)}
+          onSaved={saved => { setCollection(c => c && { ...c, publishedAt: saved.publishedAt, catalogue: saved.catalogue }); setPublishOpen(!!saved.publishedAt) }}
+        />
+      )}
+
+      {/* The detailed PDF, a page per piece: the locked pictures only, with sizes and materials, no prices. */}
       {pdfOpen && collection && canGenerate && (
-        <FinanceModal title="Catalog PDF" onClose={() => setPdfOpen(false)} width="560px">
+        <FinanceModal title="Detailed PDF" onClose={() => setPdfOpen(false)} width="560px">
           <div className={styles.pdf}>
             {error && <div className="boe-alert-red" role="alert">{error}</div>}
             <p>
               Made from the locked pictures: {lockedRooms} room picture{lockedRooms === 1 ? '' : 's'} and {lockedPieces.length} of {PIECES.length} pieces,
-              each with its size and materials. No prices. Small enough to send on WhatsApp or by email.
+              one page each, with its size and materials. No prices. Small enough to send on WhatsApp or by email.
             </p>
             {notLocked.length > 0 && <p>Not locked, so left out: {notLocked.join(', ')}.</p>}
             {without4k > 0 && <p>{`${without4k} locked picture${without4k === 1 ? ' has' : 's have'} no 4K picture yet; the catalog uses ${without4k === 1 ? 'it' : 'them'} as locked.`}</p>}

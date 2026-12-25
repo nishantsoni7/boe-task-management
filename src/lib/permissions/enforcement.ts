@@ -113,9 +113,9 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
   // Generation: POST /api/image-editor/studio, before the upload is read.
   // Download re-encode: POST /api/image-editor/convert, the section only — it
   // re-encodes an image the caller already holds and calls no provider.
-  // Hotel Catalog: /api/image-editor/catalog/collections/** and /api/image-editor/catalog/sizes via
+  // Hotel Catalog: /api/image-editor/catalog/collections/**, /api/image-editor/catalog/master/** and /api/image-editor/catalog/sizes via
   // authorizeCatalogCaller (the section to read, make_catalog_pictures to make pictures, approve to lock a design,
-  // change the standard sizes or delete a collection).
+  // change the standard sizes, publish to the client's catalogue or delete a collection).
   image_editor: {
     state: 'enforced',
     detail: 'Each section, its paid action and Lock designs are enforced in the screen and in the API. All of them require module entry and their own section.',

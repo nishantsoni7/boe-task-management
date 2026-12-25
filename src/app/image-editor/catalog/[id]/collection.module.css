@@ -103,6 +103,12 @@
 .pdf p { margin: 0; }
 .pdf label { font-size: 12px; font-weight: 600; }
 .pdf input { margin-top: 4px; }
+.finish { border: 1px solid var(--boe-border); border-radius: 8px; margin: 0; padding: 8px 12px 12px; display: grid; gap: 8px; min-width: 0; }
+.finish legend { padding: 0 4px; font-size: 12px; font-weight: 600; }
+.finish button { position: relative; justify-self: start; width: 300px; max-width: 100%; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: none; cursor: crosshair; line-height: 0; }
+.finish button:focus-visible { outline: 2px solid var(--boe-brand); outline-offset: 2px; }
+.finish img { width: 100%; }
+.finish span { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 1px #252421, 0 0 0 999px rgba(37, 36, 33, 0.35); }
 
 @media (max-width: 1180px) {
   .page { grid-template-columns: 208px minmax(0, 1fr); height: auto; min-height: 0; }

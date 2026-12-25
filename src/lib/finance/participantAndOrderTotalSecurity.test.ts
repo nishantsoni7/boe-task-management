@@ -1633,6 +1633,8 @@ describe('the applied migrations are frozen', () => {
       '20271064000000_orders_sections.sql',
       // Finance: one switch per section. Six permission actions, a copy of what people hold today, and the doors and row rules narrowed from module entry to the section.
       '20271065000000_finance_sections.sql',
+      // Hotel Catalog: three columns for the client's catalogue, the one-row master list, and the private bucket takes PDF. No finance or order object.
+      '20271066000000_hotel_catalog_master_catalogue.sql',
     ])
   })
 
@@ -2430,6 +2432,8 @@ describe('the applied migrations are frozen', () => {
       '20271064000000_orders_sections.sql',
       // Finance: one switch per section. Six permission actions, a copy of what people hold today, and the doors and row rules narrowed from module entry to the section.
       '20271065000000_finance_sections.sql',
+      // Hotel Catalog: three columns for the client's catalogue, the one-row master list, and the private bucket takes PDF. No finance or order object.
+      '20271066000000_hotel_catalog_master_catalogue.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
