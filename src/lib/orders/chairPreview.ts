@@ -25,8 +25,8 @@ export function swatchColour(data: Uint8ClampedArray): [number, number, number] 
   return [r / n, g / n, b / n]
 }
 
-/** How wide the whole swatch is drawn on the chair, in its pixels. Somewhat larger than life: at true size the grain would vanish on a whole chair. 0: a smooth finish. */
-export const GRAIN: Record<FinishType, number> = { gloss: 0, satin: 0, matt: 0, texture: 150, structure: 230, metallic: 170 }
+/** How wide the whole swatch is drawn on the chair, in its pixels. The owner chose this size from three (25 Dec 2026). 0: a smooth finish. */
+export const GRAIN: Record<FinishType, number> = { gloss: 0, satin: 0, matt: 0, texture: 48, structure: 74, metallic: 54 }
 export type Swatch = { data: Uint8ClampedArray; size: number }
 export const swatchSize = (type: FinishType | null) => (type && GRAIN[type]) || 48
 /** Each swatch pixel against the average: above 1 is a lit bump or a speckle, below 1 a hollow. A power above 1 brings back the relief that making the swatch small has softened; metal flakes need none. */
@@ -40,15 +40,25 @@ export function paintChair({ background, light }: ChairLayers, { data, size }: S
   const out = new Uint8ClampedArray(w * h * 4)
   const rgb = swatchColour(data)
   const [sharp, softly, metal] = SHINE[type ?? 'satin']
-  const bumps = type && GRAIN[type] ? grainOf(data, type === 'metallic' ? 0.85 : 1.3) : null
-  const mirror = (v: number) => { const m = v % (2 * size); return m < size ? m : 2 * size - 1 - m } // no seam where the swatch repeats
+  const bumps = type && GRAIN[type] ? grainOf(data, type === 'metallic' ? 0.85 : 1.9).map(Math.log) : null
+  // The grain is patches of the swatch, each from another place in it and faded into the next, so no mark repeats down a leg.
+  const cell = Math.max(1, Math.floor(size / 3)), room = Math.max(1, size - 2 * cell)
+  const pick = (a: number, b: number) => { const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return Math.floor((n - Math.floor(n)) * room) }
+  const grainAt = (logs: Float32Array, x: number, y: number, c: number) => {
+    const X = Math.floor(x / cell), Y = Math.floor(y / cell), u = x / cell - X, v = y / cell - Y
+    let sum = 0, squares = 0
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const weight = (i ? u : 1 - u) * (j ? v : 1 - v), a = X + i, b = Y + j
+      sum += weight * logs[((y - (b - 1) * cell + pick(b, a + 57)) * size + x - (a - 1) * cell + pick(a, b)) * 3 + c]; squares += weight * weight
+    }
+    return Math.exp(sum / Math.sqrt(squares)) // the square root keeps the relief as strong where patches overlap
+  }
   const at = (x: number, y: number) => toLight[light[(y * w * 2 + x) * 4]]
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = (y * w + x) * 4
     const d = at(x, y), s = sharp * at(x + w, y) + softly * at(x, y + h), m = metal * at(x + w, y + h)
-    const g = bumps && d > 0 ? (mirror(y) * size + mirror(x)) * 3 : -1
     for (let c = 0; c < 3; c++) {
-      const b = g < 0 ? 1 : bumps![g + c]
+      const b = bumps && d > 0 ? grainAt(bumps, x, y, c) : 1
       const v = toLinear[background[i + c]] + soft(rgb[c] * b * (d * (metal ? 0.72 : 1) + m) + s * Math.min(b, 2.5))
       out[i + c] = toByte[Math.min(4096, Math.round(v * 4096))]
     }
