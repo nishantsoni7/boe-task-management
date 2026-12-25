@@ -116,7 +116,7 @@ describe('the column', () => {
   })
 
   test('Clear all covers them, and five show before "N more"', () => {
-    assert.match(PANEL, /group\.cards\.filter\(c => shown\(c\.key\)\)/)
+    assert.match(PANEL, /group\.cards\.filter\(c => shown\(c\.key\) && !isCardHidden\(hiddenRates\.state, c\.hideKeys\)\)/)
     assert.match(PANEL, /\.\.\.work\.flatMap\(group => group\.cards\.map\(c => c\.key\)\)/)
     assert.match(PANEL, /cards\.slice\(0, FOR_YOU_CARDS_SHOWN\)/)
   })

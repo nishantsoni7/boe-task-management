@@ -82,6 +82,7 @@ describe('rate reminders: steel every 30 days, wood every 90, a missing rate at 
     assert.equal(card.href, '/pricing/woods'); assert.equal(card.action, 'Review rates')
     assert.notEqual(ratesDueCard(due.slice(1))[0].key, card.key)
     assert.deepEqual(ratesDueCard([]), [])
+    assert.equal(card.hideKeys?.length, 4) // every due rate, not just the three named
   })
   test('the item is optional, and only for people who teach prices', () => {
     const item = FOR_YOU_ITEMS.find(i => i.key === 'pricing_rates_due')!

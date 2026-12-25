@@ -38,6 +38,7 @@ export function ratesDueCard(due: readonly DueRate[]): WorkCard[] {
     detail: `Steel every ${REVIEW_DAYS.metal} days, chair rates such as cane and cushion every ${REVIEW_DAYS.part}, wood every ${REVIEW_DAYS.wood}. "Still right" keeps a rate as it is.`,
     action: 'Review rates',
     href: '/pricing/woods',
+    hideKeys: due.map(d => `${d.kind}/${d.name}`),
   }]
 }
 
@@ -159,6 +160,8 @@ export type WorkCard = {
   href: string
   /** Drawn in the urgent style: something is stuck until this person acts. */
   urgent?: boolean
+  /** The card offers "Hide for 30 days": the things it names, one key each. */
+  hideKeys?: string[]
 }
 
 type Person = { full_name: string | null } | null

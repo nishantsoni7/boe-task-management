@@ -8,7 +8,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  EMPTY_SNOOZE, SNOOZE_MS, isHidden, isSnoozed, itemKeys, readSnooze, snoozeAll, snoozeStorageKey,
+  EMPTY_SNOOZE, HIDE_CARD_MS, SNOOZE_MS, isCardHidden, isHidden, isSnoozed, itemKeys, readSnooze, snoozeAll, snoozeStorageKey,
 } from './forYouSnooze'
 
 const NOW = Date.UTC(2026, 9, 29, 6, 0, 0)
@@ -42,6 +42,26 @@ describe('Clear all hides for 24 hours', () => {
 
   test('nothing hidden with no Clear all', () => {
     assert.equal(isHidden(EMPTY_SNOOZE, 'request:1'), false)
+  })
+})
+
+describe('Hide for 30 days on one card', () => {
+  const s = snoozeAll(['metal/MS sheet', 'metal/MS tube'], NOW, HIDE_CARD_MS)
+
+  test('lasts 30 days, then comes back', () => {
+    assert.equal(readSnooze(JSON.stringify(s), NOW + 30 * SNOOZE_MS - 1).until, s.until)
+    assert.deepEqual(readSnooze(JSON.stringify(s), NOW + 30 * SNOOZE_MS), EMPTY_SNOOZE)
+  })
+
+  test('stays hidden when a rate is reviewed, returns when another falls due', () => {
+    assert.equal(isCardHidden(s, ['metal/MS sheet', 'metal/MS tube']), true)
+    assert.equal(isCardHidden(s, ['metal/MS sheet']), true)
+    assert.equal(isCardHidden(s, ['metal/MS sheet', 'wood/Teak']), false)
+  })
+
+  test('a card without its own Hide is never hidden by it', () => {
+    assert.equal(isCardHidden(s, undefined), false)
+    assert.equal(isCardHidden(EMPTY_SNOOZE, ['metal/MS sheet']), false)
   })
 })
 
