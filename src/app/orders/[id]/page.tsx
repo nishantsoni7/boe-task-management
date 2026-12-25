@@ -3714,7 +3714,7 @@ export default function OrderDetailPage() {
               previous={{ id: replacedVersionRow.id, versionNumber: replacedVersionRow.version_number }}
               current={liveHandoff.version_number}
               changedLine={liveVersionRow
-                ? `PI changed by ${(liveVersionRow.uploaded_by ? piNames.get(liveVersionRow.uploaded_by) : null) ?? 'the salesperson'} · ${fmtDateTime(liveVersionRow.uploaded_at)}`
+                ? `${(liveVersionRow.uploaded_by ? piNames.get(liveVersionRow.uploaded_by) : null) ?? 'The salesperson'} · ${fmtDateTime(liveVersionRow.uploaded_at)}`
                 : null}
               reason={liveVersionRow?.revision_reason ?? null}
               onOpenFull={piHistory.current && piHistory.current.id === liveHandoff.pi_version_id

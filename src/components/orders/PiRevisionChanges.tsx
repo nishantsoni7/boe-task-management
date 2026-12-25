@@ -2,22 +2,21 @@
 
 // ── WHAT WAS ASKED OF OPERATIONS (owner, 14 Dec 2026) ────────────────────────
 //
-// Drawn inside the one "PI Vn awaiting operations review" notice: who changed
-// the PI and when, the salesperson's reason, and every change against the
-// version it replaced — Product, What changed, Was, Change to. Read under the
+// Drawn under the title row of the one "PI Vn awaiting operations review" notice
+// (layout: owner, 25 Dec 2026): on the left the salesperson's reason, who changed
+// the PI and when, and the Order value; on the right every change against the
+// version it replaced, each product named once. Read under the
 // viewer's own access: the version in force from the live PI rows, the one it
 // replaced from its captured copy (order_pi_version_detail).
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { colors } from '@/lib/tokens'
 import { diffPi, normalizePi, type NormalizedPi } from '@/lib/orders/piEdit'
 import { loadPiContentAsViewer } from '@/components/orders/PiEditor'
 import { normalizeVersionContent } from '@/components/orders/PiVersionsPanel'
-import { revisionChangeFooter, revisionChangeRows } from '@/lib/orders/piRevisionWithdraw'
+import { revisionChangeRows, revisionValue, type RevisionChangeRow } from '@/lib/orders/piRevisionWithdraw'
 
-const cell: React.CSSProperties = { padding: '6px 8px', borderTop: `1px solid ${colors.border}`, verticalAlign: 'top', textAlign: 'left' }
-const head: React.CSSProperties = { ...cell, borderTop: 'none', fontSize: '11px', fontWeight: 600, color: colors.secondary, textTransform: 'uppercase', letterSpacing: '0.03em' }
+type Pair = { before: NormalizedPi; after: NormalizedPi } | 'loading' | 'failed'
 
 export function PiRevisionChanges({ supabase, submissionId, previous, current, changedLine, reason, onOpenFull }: {
   supabase: SupabaseClient
@@ -25,14 +24,14 @@ export function PiRevisionChanges({ supabase, submissionId, previous, current, c
   /** The version this one replaced. */
   previous: { id: string; versionNumber: number }
   current: number
-  /** "PI changed by X · when", or null when unknown. */
+  /** "X · when", who changed the PI, or null when unknown. */
   changedLine: string | null
   /** The salesperson's reason for the change. */
   reason: string | null
   /** Opens the full revised PI with its photos. */
   onOpenFull?: () => void
 }) {
-  const [pair, setPair] = useState<{ before: NormalizedPi; after: NormalizedPi } | 'loading' | 'failed'>('loading')
+  const [pair, setPair] = useState<Pair>('loading')
   useEffect(() => {
     let live = true
     void (async () => {
@@ -47,56 +46,79 @@ export function PiRevisionChanges({ supabase, submissionId, previous, current, c
     return () => { live = false }
   }, [supabase, submissionId, previous.id])
 
-  const rows = useMemo(() => (typeof pair === 'object' ? revisionChangeRows(diffPi(pair.before, pair.after), previous.versionNumber) : []), [pair, previous.versionNumber])
+  return <PiRevisionView pair={pair} previous={previous.versionNumber} current={current} changedLine={changedLine} reason={reason} onOpenFull={onOpenFull} />
+}
 
+/** The drawing, apart from the reading. */
+export function PiRevisionView({ pair, previous, current, changedLine, reason, onOpenFull }: {
+  pair: Pair
+  previous: number
+  current: number
+  changedLine: string | null
+  reason: string | null
+  onOpenFull?: () => void
+}) {
+  const read = typeof pair === 'object' ? pair : null
+  const rows = read ? revisionChangeRows(diffPi(read.before, read.after), previous) : []
+  const value = read ? revisionValue(read.before.grandTotal, read.after.grandTotal) : null
+  const groups: RevisionChangeRow[][] = []
+  for (const r of rows) {
+    const last = groups[groups.length - 1]
+    if (last && last[0].group === r.group) last.push(r)
+    else groups.push([r])
+  }
   return (
-    <div data-pi-revision-changes="true" style={{ marginTop: '6px', display: 'grid', gap: '6px' }}>
-      {changedLine && <span style={{ fontSize: '12.5px', color: colors.secondary }}>{changedLine}</span>}
-      {reason && (
-        <span style={{ fontSize: '12.5px' }}>
-          <span style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: colors.secondary, textTransform: 'uppercase', letterSpacing: '0.03em' }}>Reason for the change</span>
-          {reason}
-        </span>
-      )}
-      {pair === 'loading' && <span style={{ fontSize: '12.5px', color: colors.muted }}>Reading the changes…</span>}
-      {pair === 'failed' && <span style={{ fontSize: '12.5px', color: colors.muted }}>The list of changes could not be read just now. Open the full PI to see them.</span>}
-      {typeof pair === 'object' && (rows.length === 0
-        ? <span style={{ fontSize: '12.5px', color: colors.muted }}>No change to the products or figures was found.</span>
-        : (
-          <div style={{ overflowX: 'auto', background: colors.base, border: `1px solid ${colors.border}`, borderRadius: '8px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-              <thead>
-                <tr>
-                  <th scope="col" style={head}>Product</th>
-                  <th scope="col" style={head}>What changed</th>
-                  <th scope="col" style={head}>Was (PI V{previous.versionNumber})</th>
-                  <th scope="col" style={head}>Change to (PI V{current})</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(r => (
+    <div className="pi-rev" data-pi-revision-changes="true">
+      <div className="pi-rev-side">
+        <div>
+          <h3>Reason for the change</h3>
+          <p className="pi-rev-reason">{reason ?? 'No reason was given.'}</p>
+          {changedLine && <p className="pi-rev-by">{changedLine}</p>}
+        </div>
+        {value && (
+          <div>
+            <h3>Order value</h3>
+            <p className="pi-rev-value">
+              {value.delta && <><span>{value.was}</span><span aria-label="changed to">→</span></>}
+              <strong>{value.now}</strong>
+            </p>
+            <p className="pi-rev-by">{value.delta ? `${value.delta} from PI V${previous}` : `Same as PI V${previous}`}</p>
+          </div>
+        )}
+      </div>
+      <div className="pi-rev-main">
+        <div className="pi-rev-bar">
+          <h3>{rows.length > 0 ? `${rows.length} change${rows.length === 1 ? '' : 's'} from PI V${previous}` : `Changes from PI V${previous}`}</h3>
+          {onOpenFull && <button type="button" className="pi-rev-open" onClick={onOpenFull}>Open full PI V{current} with photos</button>}
+        </div>
+        {pair === 'loading' && <p className="pi-rev-by">Reading the changes…</p>}
+        {pair === 'failed' && <p className="pi-rev-by">The list of changes could not be read just now. Open the full PI to see them.</p>}
+        {read && rows.length === 0 && <p className="pi-rev-by">No change to the products or figures was found.</p>}
+        {rows.length > 0 && (
+          <table className="pi-rev-table">
+            <thead>
+              <tr>
+                <th scope="col">Product</th>
+                <th scope="col">What changed</th>
+                <th scope="col">Was (PI V{previous})</th>
+                <th scope="col">Change to (PI V{current})</th>
+              </tr>
+            </thead>
+            {groups.map(group => (
+              <tbody key={group[0].id}>
+                {group.map((r, i) => (
                   <tr key={r.id}>
-                    <td style={{ ...cell, fontWeight: 600 }}>{r.product}</td>
-                    <td style={cell}>{r.what}</td>
-                    <td style={{ ...cell, color: colors.secondary }}>{r.was}</td>
-                    <td style={{ ...cell, fontWeight: 600 }}>{r.now}</td>
+                    {i === 0 && <th scope="rowgroup" rowSpan={group.length}>{r.product}</th>}
+                    <td>{r.what}</td>
+                    <td data-label="Was">{r.was}</td>
+                    <td data-label="Now">{r.now}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
-        ))}
-      {typeof pair === 'object' && (
-        <span style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', fontSize: '12.5px', color: colors.secondary }}>
-          {revisionChangeFooter(rows.length, pair.before.grandTotal, pair.after.grandTotal)}
-          {onOpenFull && (
-            <button type="button" onClick={onOpenFull}
-              style={{ background: 'none', border: 'none', padding: 0, color: colors.blue, cursor: 'pointer', fontSize: '12.5px', textDecoration: 'underline' }}>
-              Open full PI V{current} with photos
-            </button>
-          )}
-        </span>
-      )}
+            ))}
+          </table>
+        )}
+      </div>
     </div>
   )
 }
