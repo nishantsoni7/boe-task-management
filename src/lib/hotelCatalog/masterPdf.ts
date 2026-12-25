@@ -114,7 +114,8 @@ export function titleLines(title: string, widthAt: (text: string, size: number) 
 
 export type ProductBox = { x0: number; y0: number; x1: number; y1: number }
 
-/** Where the furniture is in a studio picture, as fractions: what differs from the off-white background in light or colour. */
+/** Where the furniture is in a studio picture, as fractions: what differs from the off-white background in light or colour. A
+ *  wall that only turns warmer or darker little by little is still background, however far it goes. */
 export async function productBox(image: Buffer): Promise<ProductBox> {
   const { data, info: { width, height } } = await sharp(image).resize(240, 240, { fit: 'inside' }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
   const at = (x: number, y: number) => { const i = (y * width + x) * 3; return [data[i], data[i + 1], data[i + 2]] }
@@ -123,10 +124,18 @@ export async function productBox(image: Buffer): Promise<ProductBox> {
   const top = Array.from({ length: width }, (_, x) => at(x, 1))
   const middle = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1]
   const bgLight = middle(top.map(light)), bgColour = middle(top.map(colour))
+  // The background is followed from the top edge for as long as each step is small; the furniture's edge is a jump.
+  const near = (i: number, j: number) => [0, 1, 2].every(k => Math.abs(data[i * 3 + k] - data[j * 3 + k]) <= 6)
+  const back = new Uint8Array(width * height).fill(1, 0, width), next = Array.from({ length: width }, (_, x) => x)
+  for (let i = next.pop(); i !== undefined; i = next.pop()) {
+    for (const j of [i % width ? i - 1 : -1, (i + 1) % width ? i + 1 : -1, i - width, i + width]) {
+      if (j >= 0 && j < back.length && !back[j] && near(i, j)) { back[j] = 1; next.push(j) }
+    }
+  }
   const cols = new Array<number>(width).fill(0), rows = new Array<number>(height).fill(0)
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const p = at(x, y)
-    if (bgLight - light(p) > 55 || colour(p) - bgColour > 14) { cols[x]++; rows[y]++ }
+    if (!back[y * width + x] && (bgLight - light(p) > 55 || colour(p) - bgColour > 14)) { cols[x]++; rows[y]++ }
   }
   const span = (v: number[]) => [v.findIndex(n => n > 1), v.findLastIndex(n => n > 1)]
   const [x0, x1] = span(cols), [y0, y1] = span(rows)
