@@ -738,7 +738,7 @@ Before this, `view` opened all three sections together and `create` paid for pic
 - The migration copies what each person and department held, with the same answer, granter and date, and aborts if any person's answer would change. **Apply it BEFORE the deploy**: without the rows the new code shows nobody but administrators any section.
 - Rollback: revert the pull request; then the one delete in the migration header.
 
-## 38. Hotel Catalog: the client's catalogue and the master catalogue (branch `feat/hotel-catalog-master-pdf`, 2026-12-24; migration `20271066000000` NOT APPLIED, apply before the merge)
+## 38. Hotel Catalog: the client's catalogue and the master catalogue (branch `feat/hotel-catalog-master-pdf`, 2026-12-24; migration `20271066000000`, applied before the merge)
 
 **Why.** The owner brought an approved three-page design for one collection and asked for one master catalogue of all, with new intro and end pages and extra pages in the middle.
 
