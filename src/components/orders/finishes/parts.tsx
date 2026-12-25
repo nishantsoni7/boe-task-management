@@ -12,8 +12,8 @@ import s from './finishes.module.css'
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
 /** Escape and the ✕ close it, a click beside it does not (BOE form rule). Only the top one listens. */
-export function Dialog({ title, sub, narrow = false, wide = false, busy = false, onClose, children, foot, tools }: {
-  title: string; sub?: ReactNode; narrow?: boolean; wide?: boolean; busy?: boolean; onClose: () => void; children: ReactNode; foot?: ReactNode; tools?: ReactNode
+export function Dialog({ title, sub, narrow = false, wide = false, side = false, busy = false, onClose, children, foot, tools, lead }: {
+  title: string; sub?: ReactNode; narrow?: boolean; wide?: boolean; /** Along the right edge, beside the list. */ side?: boolean; lead?: ReactNode; busy?: boolean; onClose: () => void; children: ReactNode; foot?: ReactNode; tools?: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -42,8 +42,9 @@ export function Dialog({ title, sub, narrow = false, wide = false, busy = false,
   }, [onClose, busy])
   return createPortal(
     <div className={s.shade}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} className={cx(s.dialog, narrow && s.narrow, wide && s.wide)}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} className={cx(s.dialog, narrow && s.narrow, wide && s.wide, side && s.sidePanel)}>
         <div className={s.head}>
+          {lead}
           <div className={s.grow} style={{ minWidth: 0 }}><h2 id={id}>{title}</h2>{sub && <div className={cx(s.mut, s.small)}>{sub}</div>}</div>
           {tools}
           <button type="button" className={s.btn} aria-label="Close" onClick={onClose} disabled={busy}><X size={18} aria-hidden /></button>
@@ -64,10 +65,10 @@ export function Shade({ option, urls, small = false }: { option: FinishOption | 
 export const matClass = (m: Material) => cx(s.mat, s[`m_${m}`])
 
 /** Asks for a few words before something happens. */
-export function SayDialog({ title, label, chips = [], action, onSubmit, onClose }: {
-  title: string; label: string; chips?: readonly string[]; action: string; onSubmit: (note: string) => Promise<void>; onClose: () => void
+export function SayDialog({ title, label, chips = [], action, start = '', onSubmit, onClose }: {
+  title: string; label: string; chips?: readonly string[]; action: string; start?: string; onSubmit: (note: string) => Promise<void>; onClose: () => void
 }) {
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(start)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const go = async () => {

@@ -1,6 +1,6 @@
 'use client'
 
-// What Operations can answer on one finish. Used in the Order and on Finishes for Operations.
+// What Operations can answer on one choice. Used in the Order and on Approvals for Operations.
 
 import { useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'

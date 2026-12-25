@@ -354,7 +354,7 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
       moreHref: '/orders/all',
       moreLabel: n => `${n} more orders →`,
       failed: finishes.isError,
-      failedLabel: 'Finish approvals',
+      failedLabel: 'Fabric and finish approvals',
     },
     {
       item: 'hiring_interviews',

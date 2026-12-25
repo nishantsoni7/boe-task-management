@@ -23,6 +23,6 @@ export default function FinishSheetPage() {
     },
   })
   if (q.isError) return <p role="alert" style={{ padding: 40, textAlign: 'center' }}>{q.error.message}</p>
-  if (!q.data) return <p role="status" style={{ padding: 40, textAlign: 'center' }}>Preparing the finishes…</p>
+  if (!q.data) return <p role="status" style={{ padding: 40, textAlign: 'center' }}>Preparing the PDF…</p>
   return <Suspense><DocumentPage {...q.data} back={q.data.orderId ? `/orders/${q.data.orderId}?view=approvals` : '/orders/all'} /></Suspense>
 }

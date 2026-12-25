@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { byFinish, countsOf, docPages, draftsFromPi, finishError, headingMeans, isProduct, needsStockCheck, onChair, optionFinish, productStage, where, type ClientItem, type FinishItem, type FinishOption } from './finishApprovals'
+import { byFinish, countsOf, docPages, draftsFromPi, finishError, headingMeans, isProduct, needsStockCheck, onChair, optionFinish, productStages, roundNo, roundsOf, sameShade, shortState, asksSales, where, type ClientItem, type FinishEvent, type FinishItem, type FinishOption } from './finishApprovals'
 import { nameFromFile } from './standardFinishNames'
 
 const line = (finish: { heading: string; value: string; imagePath?: string | null; source?: string | null }[]) => ({
@@ -85,7 +85,31 @@ test('a product is found by name or code, and by what is still to do on it', () 
   const shade = [{ source: 'standard' as const, name: 'Walnut', code: 'W1' }]
   const of = (seq: string, state: FinishItem['state'], options: FinishOption[] = shade) => item({ item_sequence: seq, state, options })
   const r = { sheet: { no_finish: ['none needed'] } as never, items: [of('half', 'ready'), of('half', 'draft', []), of('sent', 'approved'), of('sent', 'with_client'), of('done', 'approved'), of('ready', 'ready')] }
-  assert.deepEqual(['new', 'half', 'none needed', 'ready', 'sent', 'done'].map(x => productStage(r, x)), ['none', 'none', 'chosen', 'chosen', 'client', 'approved'])
+  assert.deepEqual(['new', 'half', 'none needed', 'ready', 'sent', 'done'].map(x => productStages(r, x)), [['none'], ['none', 'sales'], ['approved'], ['sales'], ['client'], ['approved']])
+  const two = { ...r, items: [of('a', 'with_client'), of('a', 'ready')] }
+  assert.deepEqual(productStages(two, 'a'), ['sales', 'client'], 'one product waits for two at once')
   const p = { seq: 'B50', name: 'Garden Bench', code: '539-B050', qty: 1 }
   assert.ok(isProduct(p, ' b050') && isProduct(p, 'garden') && isProduct(p, '') && !isProduct(p, 'stool'))
+})
+
+test('the rounds of one choice, newest first, old ones by name only', () => {
+  const e = (text: string, who: 'sales' | 'client' = 'sales', data?: object) => ({ item_id: 'x', who, text, at: '2026-12-25T10:00:00Z', name: null, ...(data ? { data } : {}) }) as FinishEvent
+  // Stored newest first, as order_finish_read returns them.
+  const events = [e('Asked: Is it matt?', 'client', { kind: 'question' }), e('Sent to the client, issue 4', 'sales', { kind: 'sent', options: [{ source: 'standard', name: 'Teak', image_path: 'p' }], terms: 'No change' }), e('Chose Teak'),
+    e('Asked for a change: Darker', 'client'), e('Sent to the client, issue 1'), e('Chose Walnut'), { ...e('Sent to the client, issue 1'), item_id: 'other' }]
+  const r = roundsOf(events, 'x')
+  assert.deepEqual(r.map(x => [x.n, x.name, x.options?.length ?? 0, x.terms]), [[2, 'Teak', 1, 'No change'], [1, 'Walnut', 0, null], [0, '', 0, null]])
+  assert.deepEqual(r[1].said.map(x => x.text), ['Asked for a change: Darker', 'Chose Teak']); assert.equal(roundNo(events, 'x'), 2); assert.equal(roundNo([], 'x'), 0)
+})
+
+test('a question or a wish is for Sales to answer', () => {
+  const i = item({ state: 'with_client', options: [{ source: 'standard', name: 'Walnut' }], question: 'Matt?', answer: null })
+  assert.ok(asksSales(i)); assert.equal(shortState(i), 'Asks a question'); assert.equal(shortState({ ...i, answer: 'Yes' }), 'With client')
+  assert.ok(asksSales({ ...i, state: 'approved', question: null, wish: 'Olive' })); assert.ok(!asksSales({ ...i, state: 'reopen', question: null, wish: 'Olive' }))
+})
+
+test('the same shade elsewhere can go with one request', () => {
+  const of = (id: string, name: string, state = 'with_client', client_ok = false) => ({ id, seq: id, material: 'fabric', part: 'Seat', state, client_ok, picked: null, options: [{ source: 'standard', name }] }) as unknown as ClientItem
+  const all = [of('a', 'Sand'), of('b', 'Sand'), of('c', 'Clay'), of('d', 'Sand', 'approved'), of('e', 'Sand', 'with_client', true)]
+  assert.deepEqual(sameShade(all, [all[0]]).map(i => i.id), ['b'])
 })
