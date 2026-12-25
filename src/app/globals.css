@@ -14975,6 +14975,10 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
 .pi-rev-table td:last-child { font-weight: 600; color: #303536; }
 .pi-rev-photo { display: block; width: 104px; height: 78px; padding: 3px; border: 1px solid #D9D2C9; border-radius: 8px; background: #fff; cursor: zoom-in; }
 .pi-rev-photo img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 5px; }
+.pi-rev-photos { display: flex; flex-wrap: wrap; gap: 10px; }
+.pi-rev-pic { display: flex; flex-direction: column; gap: 3px; width: 104px; font-size: 12px; font-weight: 400; line-height: 16px; color: #4C5352; }
+.pi-rev-pic strong { font-weight: 600; color: #276247; }
+.pi-rev-pic strong[data-mark="Removed"] { color: #A12438; }
 .pi-rev-photo:hover { border-color: #B9472E; }
 .pi-rev-photo:focus-visible { outline: 2px solid #B9472E; outline-offset: 2px; }
 @media (max-width: 1100px) {
@@ -14997,7 +15001,7 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
   .pi-rev-table tbody tr + tr td { border-top: 0; }
   .pi-rev-table td:nth-last-child(3) { font-size: 13px; color: #686D6C; }
   .pi-rev-table td[data-label]::before { content: attr(data-label) ': '; font-weight: 400; color: #686D6C; }
-  .pi-rev-photo { margin: 4px 0 6px; }
+  .pi-rev-photos { margin: 4px 0 6px; }
 }
 
 /* PI products: Gallery view (release 2, 2026-12-09) */
