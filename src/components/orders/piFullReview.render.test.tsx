@@ -1,5 +1,5 @@
 /**
- * THE REVISED PI IN FULL, WITH EVERY CHANGE TO TICK, rendered.
+ * THE REVISED PI IN FULL, WITH EVERY CHANGE PAINTED, rendered.
  *
  * Run:
  *   npx tsx --import ./scripts/testing/screen-source-preload.mjs --test src/components/orders/piFullReview.render.test.tsx
@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { diffPi, type NormalizedLine, type NormalizedPi } from '@/lib/orders/piEdit'
-import { badPrice, PiFullReview, reviewChanges, sendBackDraft, type PiPricing } from './PiFullReview'
+import { badPrice, PiFullReview, type PiPricing } from './PiFullReview'
 
 const line = (id: string, name: string, quantity: number, rate: number, over: Partial<NormalizedLine> = {}): NormalizedLine => ({
   id, name, code: `C-${id}`, description: '', dimensions: '84 x 34 in', material: 'Teak legs', customization: '', quantity, rate,
@@ -23,19 +23,9 @@ const current = pi([line('a', 'Sofa', 2, 1000), line('b', 'Bed', 1, 500), line('
 const revised = pi([line('a', 'Sofa', 3, 1000, { material: 'MS legs, powder coated' }), line('b', 'Bed', 1, 500), line('d', 'Chair', 4, 50)], { client_name: 'Old Co', due_date: '2027-01-28' })
 const diff = diffPi(current, revised)
 
-const render = (checked: Record<string, boolean> = {}) => renderToStaticMarkup(
-  <PiFullReview current={current} revised={revised} diff={diff} revisedLabel="V2" photoUrls={{}} checked={checked} remarks={{}} onCheck={() => {}} onRemark={() => {}} />,
+const render = () => renderToStaticMarkup(
+  <PiFullReview current={current} revised={revised} diff={diff} revisedLabel="V2" photoUrls={{}} />,
 )
-
-test('every change is its own tick item, material and quantity apart, line total left out', () => {
-  const titles = reviewChanges(diff).map(c => c.title)
-  assert.ok(titles.includes('Sofa: Material'))
-  assert.ok(titles.includes('Sofa: Quantity'))
-  assert.ok(titles.includes('Due date changed'))
-  assert.ok(titles.includes('New product: Chair'))
-  assert.ok(titles.includes('Removed: Lamp'))
-  assert.ok(!titles.some(t => t.endsWith('Line total')))
-})
 
 test('the whole PI is on screen, unchanged products included, with the old and new material painted', () => {
   const html = render()
@@ -45,34 +35,45 @@ test('the whole PI is on screen, unchanged products included, with the old and n
   assert.match(html, /MS legs, powder coated/)
   assert.match(html, /data-card-kind="removed"/)
   assert.match(html, /data-card-kind="added"/)
-  assert.match(html, /5 CHANGES · 0 CHECKED/)
+  assert.match(html, /2027-01-20.*→.*2027-01-28/, 'a changed header fact shows old and new')
+  assert.doesNotMatch(html, /type="checkbox"|Remark for Sales/, 'no list of ticks beside it')
 })
 
-test('the three views are offered, and ticks move the count', () => {
-  const html = render({ 'f:due_date': true })
+test('the three views are offered', () => {
+  const html = render()
   assert.match(html, /Revised PI \(V2\)/)
   assert.match(html, /Changes highlighted/)
   assert.match(html, /Current PI \(in force\)/)
-  assert.match(html, /5 CHANGES · 1 CHECKED/)
 })
 
-test('remarks become the first draft of the send-back comments; empty remarks add nothing', () => {
-  const changes = reviewChanges(diff)
-  const legs = changes.find(c => c.title === 'Sofa: Material')!
-  assert.equal(sendBackDraft(changes, {}), '')
-  assert.match(sendBackDraft(changes, { [legs.id]: 'MS legs will not hold this design' }), /Sofa: Material.*MS legs will not hold this design/)
+test('every kind of product change is drawn on its card, since no list repeats it', () => {
+  const was = line('a', 'Sofa', 2, 1000, { photo: 'p1', pictures: ['x'], pictureNotes: ['Round edge'], customization: 'Piping' })
+  const becomes = line('a', 'Settee', 3, 900, { code: '', dimensions: '90 in', material: 'MS', customization: 'No piping', photo: 'p2', pictures: ['x', 'y'], pictureNotes: ['Round edge', ''] })
+  const cards = (after: NormalizedLine) => {
+    const [a, b] = [pi([was]), pi([after])]
+    const d = diffPi(a, b)
+    return { labels: d.changed[0].changes.map(c => c.label), html: renderToStaticMarkup(<PiFullReview current={a} revised={b} diff={d} revisedLabel="V2" photoUrls={{}} />) }
+  }
+  const all = cards(becomes)
+  assert.deepEqual(all.labels, ['Name', 'Code', 'Size', 'Material', 'Customization', 'Quantity', 'Price', 'Line total', 'Customization pictures', 'Photo'])
+  for (const old of ['Sofa', 'C-a', '84 x 34 in', 'Teak legs', 'Piping', '2', '₹1,000', '₹2,000', '1']) assert.ok(all.html.includes(`line-through;border-radius:4px;padding:1px 5px">${old}</span>`), `${old} is struck through`)
+  assert.match(all.html, /Customization pictures/)
+  assert.match(all.html, /Photo changed\. Before:/)
+  const note = cards({ ...was, pictureNotes: ['Square edge'] })
+  assert.deepEqual(note.labels, ['Customization picture notes'])
+  assert.match(note.html, /Customization picture notes.*reworded or replaced/)
 })
 
-test('Pass to Operations is locked until every change is ticked (source check)', () => {
+test('the decision is pinned to the window, and waits only for the PI and a good price (source check)', () => {
   const src = readFileSync('src/components/orders/PiVersionsPanel.tsx', 'utf8')
-  assert.match(src, /const allChecked = changeList\.every\(c => checked\[c\.id\]\)/)
-  assert.match(src, /disabled=\{busy \|\| pricesBad \|\| !allChecked\}/)
-  assert.match(src, /setReason\(sendBackDraft\(changeList, remarks\)\)/)
+  assert.match(src, /data-review-actions style=\{\{ position: 'sticky', bottom: 0/)
+  assert.match(src, /disabled=\{busy \|\| pricesBad \|\| \(!content && !unavailable\)\}/)
+  assert.match(src, /disabled=\{busy \|\| reason\.trim\(\) === ''\}/, 'sending back still needs comments')
 })
 
 test('Edit prices: a box per product on the revised PI only, what Sales sent kept in sight, a bad price said', () => {
   const show = (pricing?: PiPricing) => renderToStaticMarkup(
-    <PiFullReview current={current} revised={revised} diff={diff} revisedLabel="V2" photoUrls={{}} checked={{}} remarks={{}} onCheck={() => {}} onRemark={() => {}} pricing={pricing} />)
+    <PiFullReview current={current} revised={revised} diff={diff} revisedLabel="V2" photoUrls={{}} pricing={pricing} />)
   const pricing: PiPricing = { editing: false, typed: {}, sent: { a: 1200, b: 500, d: 50 }, onStart: () => {}, onType: () => {}, onReset: () => {} }
   assert.doesNotMatch(show(), /Edit prices/, 'nobody but the approver is offered it')
   assert.match(show(pricing), /Edit prices/)
