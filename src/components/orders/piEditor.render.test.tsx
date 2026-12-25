@@ -173,6 +173,9 @@ describe('PI history — the versions popup that replaced the standalone strip',
 
     test('who and when: uploader and decider by name; an undecided version says so; a refusal gives its reason', () => {
       const [cur, orig] = piHistoryCards([V1, V2], NAMES)
+      const priced = { version_id: V2.id, version_number: 2, price_changes: [{ item_id: 'x', name: 'Outdoor Table', from: 30600, to: 29000 }], grand_total: 1, change_summary: ['1 product changed'] }
+      assert.deepEqual(piHistoryCards([V2], NAMES, [], [{ payload: priced, created_at: '2999-01-01T00:00:00Z' }])[0].chips.map(c => c.text),
+        ['1 product changed', 'Price set at approval: Outdoor Table ₹30,600 → ₹29,000'], 'the approver’s own prices are named')
       assert.deepEqual(cur.uploaded, { by: 'Nishant Soni', when: '25 Oct 2026' })
       assert.deepEqual(orig.decided, { by: 'Nishant Soni', when: '20 Oct 2026' })
       assert.equal(cur.reason, 'Prices were revised.')
@@ -202,7 +205,7 @@ describe('PI history — the versions popup that replaced the standalone strip',
 
     test('the popup uses the shell with a subtitle, a footnote and the wide size; the CSS carries the timeline', () => {
       const source = readFileSync('src/components/orders/PiVersionsPanel.tsx', 'utf8')
-      assert.ok(source.includes('<PiHistoryTimeline cards={piHistoryCards(versions, names, handoffs)}'))
+      assert.ok(source.includes('<PiHistoryTimeline cards={piHistoryCards(versions, names, handoffs, priceEvents)}'))
       assert.ok(source.includes('subtitle={versions && versions.length > 0 ? piHistorySubtitle(versions) : null}'))
       assert.ok(source.includes('footer={PI_HISTORY_INTRO}'))
       const css = readFileSync('src/app/globals.css', 'utf8')

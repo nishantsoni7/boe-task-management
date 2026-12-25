@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { diffPi, type NormalizedLine, type NormalizedPi } from '@/lib/orders/piEdit'
-import { PiFullReview, reviewChanges, sendBackDraft } from './PiFullReview'
+import { badPrice, PiFullReview, reviewChanges, sendBackDraft, type PiPricing } from './PiFullReview'
 
 const line = (id: string, name: string, quantity: number, rate: number, over: Partial<NormalizedLine> = {}): NormalizedLine => ({
   id, name, code: `C-${id}`, description: '', dimensions: '84 x 34 in', material: 'Teak legs', customization: '', quantity, rate,
@@ -66,6 +66,19 @@ test('remarks become the first draft of the send-back comments; empty remarks ad
 test('Pass to Operations is locked until every change is ticked (source check)', () => {
   const src = readFileSync('src/components/orders/PiVersionsPanel.tsx', 'utf8')
   assert.match(src, /const allChecked = changeList\.every\(c => checked\[c\.id\]\)/)
-  assert.match(src, /disabled=\{busy \|\| !allChecked\}/)
+  assert.match(src, /disabled=\{busy \|\| pricesBad \|\| !allChecked\}/)
   assert.match(src, /setReason\(sendBackDraft\(changeList, remarks\)\)/)
+})
+
+test('Edit prices: a box per product on the revised PI only, what Sales sent kept in sight, a bad price said', () => {
+  const show = (pricing?: PiPricing) => renderToStaticMarkup(
+    <PiFullReview current={current} revised={revised} diff={diff} revisedLabel="V2" photoUrls={{}} checked={{}} remarks={{}} onCheck={() => {}} onRemark={() => {}} pricing={pricing} />)
+  const pricing: PiPricing = { editing: false, typed: {}, sent: { a: 1200, b: 500, d: 50 }, onStart: () => {}, onType: () => {}, onReset: () => {} }
+  assert.doesNotMatch(show(), /Edit prices/, 'nobody but the approver is offered it')
+  assert.match(show(pricing), /Edit prices/)
+  const html = show({ ...pricing, editing: true, typed: { a: '1000', b: '0' } })
+  assert.equal(html.match(/Price per piece: /g)?.length, 3, 'the removed product has none')
+  assert.match(html, /Sales sent ₹1,200/)
+  assert.match(html, /Enter a price more than 0/)
+  assert.deepEqual([undefined, '', 'abc', '0', '-1', '1,200.50'].map(badPrice), [false, true, true, true, true, false])
 })

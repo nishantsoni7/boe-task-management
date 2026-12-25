@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { adminClient } from '@/lib/supabase/admin'
-import { isUuid, isWorkbookPathFor } from '@/lib/orders/submissionPayload'
+import { isUuid, isWorkbookPathFor, sha256Hex } from '@/lib/orders/submissionPayload'
 import { processUnderLease } from '@/app/api/orders/import/process-draft/route'
+import { diffPi, normalizePi, normalizeProposal, PI_PRICES_CHANGED_EVENT, repriceProposal, summarizeChanges, type PiPricesChanged, type StoredProposal } from '@/lib/orders/piEdit'
+import { loadPiContent } from '@/lib/orders/piEditServer'
 
 // Approving a REVISED PI on a Confirmed Order (20261119000000).
 //
@@ -20,11 +22,13 @@ import { processUnderLease } from '@/app/api/orders/import/process-draft/route'
 // does not hold the version back.
 //
 // ACTIVE ADMIN ONLY, re-derived here before a byte is downloaded and again by
-// the RPC under a row lock. The body carries ONE id.
+// the RPC under a row lock. The body carries ONE id, and — for an edit revision
+// only — the approver's own product rates ({item id: rate}); every total that
+// follows from them is worked out here, never sent.
 
 export const runtime = 'nodejs'
 
-type ApproveRequest = { versionId?: unknown; lineMap?: unknown }
+type ApproveRequest = { versionId?: unknown; lineMap?: unknown; prices?: unknown }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -40,6 +44,16 @@ function readLineMap(v: unknown): Record<string, string> | null | 'invalid' {
     out[k] = val
   }
   return out
+}
+
+/** {item id: rate}, or null when no price was changed. */
+function readPrices(v: unknown): Record<string, number> | null | 'invalid' {
+  if (v === undefined || v === null) return null
+  if (typeof v !== 'object' || Array.isArray(v)) return 'invalid'
+  const entries = Object.entries(v as Record<string, unknown>)
+  if (entries.length > 200) return 'invalid'
+  if (entries.some(([k, n]) => !UUID_RE.test(k) || typeof n !== 'number' || !Number.isFinite(n) || n <= 0)) return 'invalid'
+  return entries.length > 0 ? Object.fromEntries(entries) as Record<string, number> : null
 }
 
 const fail = (status: number, code: string, message: string) =>
@@ -67,6 +81,8 @@ export async function POST(req: NextRequest) {
   if (!isUuid(versionId)) return fail(400, 'BAD_REQUEST', 'A valid version id is required.')
   const lineMap = readLineMap(body.lineMap)
   if (lineMap === 'invalid') return fail(400, 'BAD_REQUEST', 'The product matching could not be read.')
+  const prices = readPrices(body.prices)
+  if (prices === 'invalid') return fail(400, 'PRICES_INVALID', 'Every price must be a number more than 0. Nothing was changed.')
 
   const admin = adminClient()
   if (!admin.ok) {
@@ -131,10 +147,36 @@ export async function POST(req: NextRequest) {
   // proposed, and is applied exactly as a parsed workbook would be — the same
   // RPC, the same transaction, the same amendment and handoff.
   if (version.source_kind === 'edit') {
-    const proposal = version.proposal as { payload?: Record<string, unknown> } | null
+    const proposal = version.proposal as StoredProposal | null
     if (!proposal?.payload) return fail(409, 'ORDER_PI_REVISION_INVALID', 'This revision carries no proposed PI.')
+    let payload = proposal.payload
+    let pricesChanged: PiPricesChanged | null = null
+
+    // THE APPROVER'S OWN PRICES (owner, 2026-12-25). What Sales proposed is
+    // permanent and stays as it was; the approval applies these rates instead.
+    if (prices) {
+      let repriced: ReturnType<typeof repriceProposal<StoredProposal>>
+      try { repriced = repriceProposal(proposal, prices) } catch (e) {
+        if (!(e instanceof RangeError)) throw e
+        return fail(400, 'PRICES_INVALID', `${e.message} Nothing was changed.`)
+      }
+      if (repriced.changes.length > 0) {
+        const inForce = await loadPiContent(service, submissionId)
+        if (!inForce.ok) return fail(inForce.status, inForce.code, inForce.message)
+        const { fingerprint: _sent, ...content } = repriced.proposal.payload
+        void _sent
+        payload = { ...content, fingerprint: sha256Hex(new TextEncoder().encode(JSON.stringify(content))) }
+        const after = normalizeProposal(repriced.proposal)
+        pricesChanged = {
+          version_id: versionId, version_number: Number(version.version_number),
+          price_changes: repriced.changes, grand_total: after.grandTotal as number,
+          change_summary: summarizeChanges(diffPi(normalizePi(inForce.content), after)),
+        }
+      }
+    }
+
     const { data, error } = await service.rpc('approve_order_pi_revision', {
-      p_version_id: versionId, p_actor_id: user.id, p_payload: proposal.payload,
+      p_version_id: versionId, p_actor_id: user.id, p_payload: payload,
     })
     if (error) {
       const m = error.message ?? ''
@@ -147,8 +189,16 @@ export async function POST(req: NextRequest) {
       if (/ORDER_SUBMISSION_PROCESSING_BUSY|55P03/.test(m)) return fail(409, 'PROCESSING_BUSY', 'This PI is already being processed. Please try again shortly.')
       return fail(500, 'APPROVE_FAILED', 'This revision could not be approved just now. Nothing was changed.')
     }
+    if (pricesChanged) {
+      // Already in force: a failed record is logged, never told as a failed approval.
+      const { error: logErr } = await service.from('order_activity_log')
+        .insert({ order_id: version.order_id, actor_id: user.id, event_type: PI_PRICES_CHANGED_EVENT, payload: pricesChanged })
+      if (logErr) console.error('[orders/pi-revisions/approve] price change not recorded', { code: logErr.code, message: logErr.message, pricesChanged })
+    }
     return NextResponse.json({ ok: true, ...(data as object) })
   }
+
+  if (prices) return fail(400, 'PRICES_NEED_EDIT_REVISION', 'Prices of a revised Excel PI cannot be changed here. Send it back to Sales.')
 
   // ── 4. TAKE THE SUBMISSION, exactly as a save does ──
   const processingToken = crypto.randomUUID()

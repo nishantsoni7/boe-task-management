@@ -887,6 +887,74 @@ export function summarizeChanges(diff: PiDiff, formatMoney: (n: number) => strin
   return out.length > 0 ? out : ['No changes']
 }
 
+// ── The approver's own prices on a revision that waits for a decision ────────
+
+export type PiPriceChange = { item_id: string; name: string; from: number | null; to: number }
+
+/** What order_pi_versions.proposal holds, as far as re-pricing reads it. */
+export type StoredProposal = {
+  payload: Record<string, unknown>
+  terms?: Record<string, unknown> | null
+  change_summary?: string[]
+}
+
+/**
+ * The order_activity_log event that records them. A version's proposal is
+ * permanent (order_pi_versions_kind_is_permanent), so what the approver changed
+ * is kept here, beside what Sales sent.
+ */
+export const PI_PRICES_CHANGED_EVENT = 'pi_revision_prices_changed'
+export type PiPricesChanged = { version_id: string; version_number: number; price_changes: PiPriceChange[]; grand_total: number; change_summary: string[] }
+
+/** The prices a version was approved with, when the approver set them. An event from before its last decision (approved, withdrawn, approved again) is history. */
+export function pricesSetAtApproval(version: { id: string; decided_at: string | null }, events: readonly { payload: unknown; created_at: string }[]): PiPricesChanged | null {
+  if (!version.decided_at) return null
+  const since = Date.parse(version.decided_at)
+  const hit = events.find(e => (e.payload as PiPricesChanged | null)?.version_id === version.id && Date.parse(e.created_at) >= since)
+  return hit ? hit.payload as PiPricesChanged : null
+}
+
+/**
+ * A waiting revision with other product rates and nothing else changed: line
+ * totals, GST (same percentage) and grand total follow, by priceEdit's own
+ * arithmetic. `changes` is empty when no rate differs. The browser previews with
+ * it and the server applies with it. Throws on a rate that is not more than 0 or
+ * a product the revision does not have.
+ */
+export function repriceProposal<T extends StoredProposal>(proposal: T, rates: Record<string, number>): { proposal: T; changes: PiPriceChange[] } {
+  const p = proposal.payload
+  const rows = p.items as PiContentItem[]
+  const content: PiContent = {
+    submission: { ...(p.header as object), ...(p.commercial as object), ...(proposal.terms ?? {}) },
+    items: rows, images: [],
+  }
+  const wanted = new Map(Object.entries(rates).map(([id, rate]) => [id, round2(rate)]))
+  for (const [id, rate] of wanted) {
+    if (!Number.isFinite(rate) || rate <= 0) throw new RangeError('A price must be more than 0.')
+    if (!rows.some(i => i.id === id)) throw new RangeError('A price names a product that is not in this revision.')
+  }
+  const changes = rows.flatMap(i => {
+    const to = wanted.get(i.id)
+    return to === undefined || to === num(i.cost_per_piece) ? []
+      : [{ item_id: i.id, name: str(i.product_name), from: num(i.cost_per_piece), to }]
+  })
+  if (changes.length === 0) return { proposal, changes }
+
+  const state = initialEditState(content)
+  for (const item of state.items) {
+    const to = wanted.get(item.key)
+    if (to !== undefined) item.cost_per_piece = String(to)
+  }
+  const priced = priceEdit(content, state)
+  const byId = new Map(priced.lines.map(l => [l.item.key, l]))
+  const items = rows.map(i => ({ ...i, cost_per_piece: byId.get(i.id)!.cost_per_piece, total_amount: byId.get(i.id)!.total_amount }))
+  return { proposal: { ...proposal, payload: { ...p, commercial: priced.commercial, items } }, changes }
+}
+
+/** "Outdoor Table ₹30,600 → ₹29,000", one per product. */
+export const priceChangeLines = (changes: readonly PiPriceChange[]): string[] =>
+  changes.map(c => `${c.name || 'Product'} ${c.from === null ? '—' : formatRupees(c.from)} → ${formatRupees(c.to)}`)
+
 /** Whether an edit changes anything at all — an empty proposal is refused. */
 export function editChangesSomething(diff: PiDiff): boolean {
   return diff.fields.length + diff.added.length + diff.removed.length + diff.changed.length > 0

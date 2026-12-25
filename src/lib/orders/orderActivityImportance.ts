@@ -20,6 +20,7 @@ export const KEY_ORDER_EVENT_TYPES: ReadonlySet<string> = new Set([
   'order_workbook_replaced',
   'pi_revision_proposed',
   'pi_revision_approved',
+  'pi_revision_prices_changed',
   'pi_revision_rejected',
   'pi_revision_withdrawn',
   'production_alignment_changed',
