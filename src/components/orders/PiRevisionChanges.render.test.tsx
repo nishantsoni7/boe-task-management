@@ -26,6 +26,17 @@ test('each product line is named once, even when two lines share a name', () => 
   assert.match(html, /Open full PI V4 with photos/)
 })
 
+test('a changed photo is drawn old and new once its address is known; until then, and if one is refused, the words stay', () => {
+  assert.match(renderToStaticMarkup(view()), /Previous photo<\/td>.*New photo<\/td>/)
+  const html = renderToStaticMarkup(view({ photoUrls: { one: 'https://x/one', two: 'https://x/two' } }))
+  assert.match(html, /aria-label="View Previous photo \(PI V2\) of Outdoor Table"[^>]*><img src="https:\/\/x\/one"/)
+  assert.match(html, /aria-label="View New photo \(PI V4\) of Outdoor Table"[^>]*><img src="https:\/\/x\/two"/)
+  assert.equal(html.split('<img').length, 3, 'only the line whose photo changed')
+  const half = renderToStaticMarkup(view({ photoUrls: { two: 'https://x/two' } }))
+  assert.match(half, /Previous photo<\/td>/)
+  assert.equal(half.split('<img').length, 2)
+})
+
 test('while reading, and when it fails, the reason still shows and no value is invented', () => {
   for (const pair of ['loading', 'failed'] as const) {
     const html = renderToStaticMarkup(view({ pair, reason: null }))
