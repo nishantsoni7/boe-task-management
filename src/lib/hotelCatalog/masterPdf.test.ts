@@ -161,6 +161,27 @@ test('a real product code goes before the size and never touches the name; a ver
   assert.ok(pages[1].runs.some(r => r.str.startsWith('BOE-HTL') && r.str.endsWith('…')))
 })
 
+test('product codes are only what was typed: empty ones leave, long and repeated ones are refused by name', () => {
+  const start = startingSheet('Atlantis', 'resort', new Set(['bed_king']))
+  const codes = (given: unknown, edition: 'resort' | 'business' = 'resort') => { const s = cleanSheet({ ...start, codes: given }, edition); return typeof s === 'string' ? s : s.codes }
+  assert.deepEqual(codes({ bed_king: '  WBC-KB  01 ', sofa: ' ', bedside: 7, entrance_wall: 'X', __proto__x: 'Y' }), { bed_king: 'WBC-KB 01' })
+  assert.deepEqual(codes('nonsense'), {})
+  assert.equal((codes({ bed_king: 'A'.repeat(30) }) as Record<string, string>).bed_king.length, 30)
+  assert.match(codes({ bed_king: 'A'.repeat(31) }) as string, /King bed under 31/)
+  assert.match(codes({ bed_king: 'wbc-1', wardrobe: 'WBC-1' }) as string, /King bed and Wardrobe|Wardrobe and King bed/)
+  assert.match(read('src/lib/hotelCatalog/masterServer.ts'), /code: sheet\.codes\?\.\[p\.key\]/)
+})
+
+test('a short code is shown whole under every picture, and goes in the enquiry', async () => {
+  const { pages } = await open([await collection('Codes', APPROVED, { pieces: pieces(APPROVED).map((p, i) => ({ ...p, code: i === 3 ? undefined : `WBC-KB-${String(i + 1).padStart(2, '0')}` })) })])
+  const shown = pages.flatMap(p => p.runs.map(r => r.str)).filter(s => s.startsWith('WBC-KB-'))
+  assert.deepEqual(shown.sort(), APPROVED.flatMap((_, i) => i === 3 ? [] : [`WBC-KB-${String(i + 1).padStart(2, '0')}`]))
+  const mails = pages.flatMap(p => p.links).flatMap(l => l.url?.includes('subject=') ? [decodeURIComponent(l.url)] : [])
+  assert.equal(mails.length, 12)
+  assert.equal(mails.filter(m => m.includes('WBC-KB-')).length, 11)
+  assert.ok(mails.some(m => m.includes('Item 04')), 'a piece without a code keeps its number')
+})
+
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 test('the list: a new collection goes after the last one, before the end pages; an unpublished one leaves', () => {
   const list: MasterEntry[] = [{ type: 'page', id: id(1), label: 'Intro' }, { type: 'collection', id: id(2) }, { type: 'page', id: id(3), label: 'Middle' }, { type: 'collection', id: id(4) }, { type: 'page', id: id(5), label: 'End' }]
@@ -172,7 +193,7 @@ test('the list: a new collection goes after the last one, before the end pages; 
 test('what the client reads is checked: a name, short finishes, close-ups inside the picture', () => {
   const start = startingSheet('Atlantis', 'resort', new Set(['bed_king', 'wardrobe']))
   assert.equal(start.wood.piece, 'wardrobe')
-  assert.deepEqual(cleanSheet(start, 'resort'), start)
+  assert.deepEqual(cleanSheet(start, 'resort'), { ...start, codes: {} }, 'a sheet saved before the codes is still good')
   assert.equal(typeof cleanSheet({ ...start, title: ' ' }, 'resort'), 'string')
   assert.equal(typeof cleanSheet({ ...start, wood: { ...start.wood, piece: 'entrance_wall' } }, 'resort'), 'string', 'a Business piece is not in a Resort collection')
   const moved = cleanSheet({ ...start, fabric: { ...start.fabric, x: 5, y: -1 } }, 'resort')
