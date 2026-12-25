@@ -70,6 +70,10 @@ test('the furniture is found on its off-white background', async () => {
   const picture = await sharp({ create: { width: 1200, height: 900, channels: 3, background: '#ece9e4' } }).composite([{ input: brown, left: 300, top: 250 }]).jpeg().toBuffer()
   const box = await productBox(picture)
   for (const [found, real] of [[box.x0, 0.25], [box.x1, 0.5], [box.y0, 250 / 900], [box.y1, 650 / 900]]) assert.ok(Math.abs(found - real) < 0.02)
+  // The Atlantis wardrobe: the wall turns warmer to the right, and was taken for furniture, so the wardrobe came out small.
+  const wall = Buffer.from('<svg width="1200" height="900"><linearGradient id="g"><stop offset="0" stop-color="#ece9e4"/><stop offset="0.5" stop-color="#ece9e4"/><stop offset="1" stop-color="#d9c8ae"/></linearGradient><rect width="1200" height="900" fill="url(#g)"/></svg>')
+  const warm = await productBox(await sharp(wall).composite([{ input: brown, left: 300, top: 250 }]).jpeg().toBuffer())
+  for (const key of ['x0', 'x1', 'y0', 'y1'] as const) assert.ok(Math.abs(warm[key] - box[key]) < 0.01, `${key} on a warm wall`)
   const empty = await sharp({ create: { width: 1200, height: 900, channels: 3, background: '#ece9e4' } }).jpeg().toBuffer()
   assert.deepEqual(await productBox(empty), { x0: 0, y0: 0, x1: 1, y1: 1 }, 'nothing found: the whole picture is kept')
 })
