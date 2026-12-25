@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Clock3, Trash2 } from 'lucide-react'
+import { Check, Clock3, Play, Trash2 } from 'lucide-react'
 import { AppLink } from '@/components/ui/AppLink'
 import {
-  OLD_AFTER_DAYS, daysOpen, isHidden, keepOrder, matchPeople, placeColumns, rankFavourites, rankPeople, returnDate, shortDate,
+  daysOpen, isHidden, keepOrder, placeColumns, rankPeople, returnDate, shortDate,
   type FollowUpItem, type FollowUpPerson, type PersonChoiceRow,
 } from '@/lib/followUps/followUps'
 import {
@@ -20,10 +20,9 @@ import { Confetti } from './Confetti'
 import styles from './followUps.module.css'
 
 const KEY = ['follow-ups']
-const FACES = 5
 /** A box is never narrower than this; GAP matches .board's gap in the CSS. */
 const BOX_MIN = 290
-const GAP = 18
+const GAP = 24
 
 type Tab = 'open' | 'hidden' | 'done'
 type Open = { kind: 'detail' | 'hide' | 'move'; id: string } | { kind: 'person' } | null
@@ -49,7 +48,6 @@ export function FollowUpsBoard() {
   const [over, setOver] = useState<string | null>(null)
   const [order, setOrder] = useState<string[]>([])
   const [focus, setFocus] = useState<string | null>(null)
-  const [faceKeys, setFaceKeys] = useState<string[]>()
   const [columns, setColumns] = useState(1)
   const [placed, setPlaced] = useState<string[][]>([])
   const adding = useRef(0)
@@ -88,8 +86,6 @@ export function FollowUpsBoard() {
 
   const nextOrder = data ? keepOrder(order, rankPeople(data.people, data.items).map(g => g.person.id)) : order
   if (nextOrder.join() !== order.join()) setOrder(nextOrder)
-  // Ranked once, when the page opens: the names do not move under the finger while points are added.
-  if (data && !faceKeys) setFaceKeys(rankFavourites(data.people, data.team, data.items).slice(0, FACES).map(r => r.key))
 
   if (isPending) return <p className={styles.state}>Loading your follow-ups…</p>
   if (isError || !data) {
@@ -112,10 +108,7 @@ export function FollowUpsBoard() {
   const nextPlaced = placeColumns(placed, nextOrder, id => 2 + (ranked.find(g => g.person.id === id)?.items.length ?? 0), columns)
   if (JSON.stringify(nextPlaced) !== JSON.stringify(placed)) setPlaced(nextPlaced)
   const boxOf = (id: string) => boxes.find(g => g.person.id === id)
-  const everyone = matchPeople('', people, team)
-  const faces = (faceKeys ?? []).map(key => everyone.find(r => r.key === key)).filter(r => !!r)
-  const personTint = (p?: FollowUpPerson) => tintOf(p?.user_id ?? p?.id ?? '')
-  const tintFor = (id: string) => personTint(people.find(p => p.id === id))
+  const personTint = (p: FollowUpPerson) => tintOf(p.user_id ?? p.id)
   const nameOf = (id: string) => people.find(p => p.id === id)?.name ?? ''
   const noteOf = (id: string) => notes.find(n => n.item_id === id)
   const reload = () => queryClient.invalidateQueries({ queryKey: KEY })
@@ -163,7 +156,7 @@ export function FollowUpsBoard() {
   const moveToBox = (i: FollowUpItem, personId: string) =>
     void move(i, { key: personId, boxId: personId, name: nameOf(personId) })
 
-  /** A face or a searched name: the box opens with the cursor in it. */
+  /** A searched name: the box opens with the cursor in it. */
   const startBox = async (row: PersonChoiceRow) => {
     setSheet(null)
     setTab('open')
@@ -185,15 +178,15 @@ export function FollowUpsBoard() {
   }
 
   /** The point shows at once; the line stays ready for the next one. */
-  const add = async (personId: string, title: string): Promise<boolean> => {
+  const add = async (personId: string, title: string, details: string): Promise<boolean> => {
     const temp: FollowUpItem = {
-      id: `tmp:${++adding.current}`, person_id: personId, task_id: null, title,
+      id: `tmp:${++adding.current}`, person_id: personId, task_id: null, title, details: details || null,
       hidden_until: null, done_at: null, created_at: new Date().toISOString(),
     }
     setPending(list => [...list, temp])
     const ok = await run(async () => {
       // The saved point replaces the grey one at once, before the reload.
-      const saved = await addFollowUp({ personId }, title)
+      const saved = await addFollowUp({ personId }, title, null, details)
       queryClient.setQueryData<FollowUpBook>(KEY, book => book && { ...book, items: [saved, ...book.items] })
       setPending(list => list.filter(i => i.id !== temp.id))
     })
@@ -218,11 +211,9 @@ export function FollowUpsBoard() {
     const item = items.find(i => i.id === drag)
     setDrag(null); setOver(null)
     if (!item) return
-    const face = faces.find(r => `u:${r.key}` === target)
     if (target === 'done') markDone(item)
     else if (target === 'delete') remove(item)
     else if (target === 'hide') setSheet({ kind: 'hide', id: item.id })
-    else if (face) void move(item, face)
     else moveToBox(item, target)
   }
   const dropZone = (target: string) => ({
@@ -246,41 +237,33 @@ export function FollowUpsBoard() {
 
       {tab === 'open' && (
         <>
-          <div className={styles.start}>
-            <span>{boxes.length ? 'Add a point for:' : 'Who do you need to follow up with?'}</span>
-            {faces.map(r => (
-              <button key={r.key} type="button" className={styles.face} style={tintOf(r.key)} {...dropZone(`u:${r.key}`)}
-                onClick={() => void startBox(r)}>
-                <span className={styles.avatar}>{initials(r.name)}</span>{r.name.split(' ')[0]}
-              </button>
-            ))}
-            <button type="button" className={styles.pill} onClick={() => setSheet({ kind: 'person' })}>Search all names…</button>
-          </div>
+          {!boxes.length && <p className={styles.state}>Who do you need to follow up with? Choose + Person.</p>}
 
           <div className={styles.board} ref={boardRef}>
             {nextPlaced.map((ids, at) => (
               <div key={at} className={styles.column}>
                 {ids.map(boxOf).filter(g => !!g).map(({ person, items: mine }) => (
-                  <section key={person.id} className={styles.person} style={personTint(person)} aria-label={person.name} {...dropZone(person.id)}>
+                  <section key={person.id} className={styles.person} aria-label={person.name} {...dropZone(person.id)}>
                     <header>
                       <span className={styles.avatar}>{initials(person.name)}</span>
                       <h2>{person.name}</h2>
                       {mine.length > 0 && (
                         <button type="button" className={styles.talk} onClick={() => setTalk({ person, queue: mine })}
-                          aria-label={`Talk to ${person.name}, ${mine.length} points`}>Talk <em>{mine.length}</em></button>
+                          title={`Talk to ${person.name}`} aria-label={`Talk to ${person.name}, ${mine.length} ${mine.length === 1 ? 'point' : 'points'}`}>
+                          {mine.length}<span><Play size={14} fill="currentColor" /></span>
+                        </button>
                       )}
                     </header>
-                    <div className={styles.list}>
-                      <Composer name={person.name} focus={focus === person.id} onFocused={() => setFocus(null)}
-                        onAdd={title => add(person.id, title)} />
+                    <div>
                       {[...mine].reverse().map(item => (
-                        <Card key={item.id} item={item} note={noteOf(item.id)?.body} noteDate={noteOf(item.id)?.created_at}
-                          chip={taskChip(item)} age={daysOpen(item, today)}
+                        <Card key={item.id} item={item} age={daysOpen(item, today)}
                           onOpen={() => setSheet({ kind: 'detail', id: item.id })}
                           onDone={() => markDone(item)} onDelete={() => remove(item)}
                           onHide={() => setSheet({ kind: 'hide', id: item.id })}
                           onDrag={on => { setDrag(on ? item.id : null); if (!on) setOver(null) }} />
                       ))}
+                      <Composer name={person.name} focus={focus === person.id} onFocused={() => setFocus(null)}
+                        onAdd={(title, details) => add(person.id, title, details)} />
                     </div>
                   </section>
                 ))}
@@ -294,7 +277,7 @@ export function FollowUpsBoard() {
         <div>
           {(tab === 'hidden' ? hidden : done).map(item => (
             <div key={item.id} className={styles.row}>
-              <span className={styles.avatar} style={tintFor(item.person_id)}>{initials(nameOf(item.person_id))}</span>
+              <span className={styles.avatar}>{initials(nameOf(item.person_id))}</span>
               <button type="button" className={styles.rowText} onClick={() => setSheet({ kind: 'detail', id: item.id })}>
                 {item.title}
                 <small>{nameOf(item.person_id)} · {tab === 'hidden' ? `returns ${shortDate(item.hidden_until!)}` : `done ${shortDate(item.done_at!)}`}</small>
@@ -332,9 +315,9 @@ export function FollowUpsBoard() {
       )}
       {sheet?.kind === 'detail' && selected && (
         <Sheet key={selected.id} label={selected.title} onClose={() => setSheet(null)}>
-          <DetailForm title={selected.title} onSave={async (title, note) => {
+          <DetailForm title={selected.title} details={selected.details ?? ''} onSave={async (title, details, note) => {
             const ok = await run(async () => {
-              if (title !== selected.title) await updateFollowUp(selected.id, { title })
+              if (title !== selected.title || details !== (selected.details ?? '')) await updateFollowUp(selected.id, { title, details: details || null })
               if (note) await addFollowUpNote(selected.id, note)
             })
             if (ok) setSheet(null)
@@ -373,11 +356,13 @@ export function FollowUpsBoard() {
   )
 }
 
-/** The line at the top of every box. Enter adds and the cursor stays for the next point. */
+/** The line at the foot of every box. Enter adds and the cursor stays for the next point; details are optional. */
 function Composer({ name, focus, onFocused, onAdd }: {
-  name: string; focus: boolean; onFocused: () => void; onAdd: (title: string) => Promise<boolean>
+  name: string; focus: boolean; onFocused: () => void; onAdd: (title: string, details: string) => Promise<boolean>
 }) {
   const [text, setText] = useState('')
+  /** null: the details box is closed. */
+  const [details, setDetails] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (!focus) return
@@ -390,19 +375,33 @@ function Composer({ name, focus, onFocused, onAdd }: {
       e.preventDefault()
       const title = text.trim()
       if (!title) return
+      const more = details?.trim() ?? ''
       setText('')
+      setDetails(null)
+      input.current?.focus()
       // A failed save gives the words back, unless the next point is already being typed.
-      if (!await onAdd(title)) setText(now => now || title)
+      if (await onAdd(title, more)) return
+      setText(now => now || title)
+      if (more) setDetails(now => now || more)
     }}>
-      <input ref={input} aria-label={`Add a point for ${name}`} placeholder="Add a point, press Enter" maxLength={300}
-        enterKeyHint="send" autoComplete="off" value={text} onChange={e => setText(e.target.value)} />
-      <button type="submit" aria-label={`Add for ${name}`} disabled={!text.trim()}>↵</button>
+      <div className={styles.composeLine}>
+        <input ref={input} aria-label={`Add a point for ${name}`} placeholder="Add a point" maxLength={300}
+          enterKeyHint="send" autoComplete="off" value={text} onChange={e => setText(e.target.value)} />
+        {details === null && <button type="submit" aria-label={`Add for ${name}`} disabled={!text.trim()}>↵</button>}
+      </div>
+      {details !== null
+        ? <>
+          <textarea className={styles.field} aria-label={`Details for ${name}`} placeholder="Details (optional)" maxLength={2000} autoFocus
+            value={details} onChange={e => setDetails(e.target.value)} />
+          <button type="submit" className={styles.solid} disabled={!text.trim()}>Add point</button>
+        </>
+        : text.trim() && <button type="button" className={styles.more} onClick={() => setDetails('')}>+ Add details</button>}
     </form>
   )
 }
 
-function Card({ item, note, noteDate, chip, age, onOpen, onDone, onDelete, onHide, onDrag }: {
-  item: FollowUpItem; note?: string; noteDate?: string; chip: React.ReactNode; age: number
+function Card({ item, age, onOpen, onDone, onDelete, onHide, onDrag }: {
+  item: FollowUpItem; age: number
   onOpen: () => void; onDone: () => void; onDelete: () => void; onHide: () => void
   onDrag: (dragging: boolean) => void
 }) {
@@ -424,7 +423,6 @@ function Card({ item, note, noteDate, chip, age, onOpen, onDone, onDelete, onHid
     <article
       className={styles.card}
       data-saving={saving || undefined}
-      data-old={age > OLD_AFTER_DAYS || undefined}
       data-swipe={dx > 90 ? 'done' : dx < -90 ? 'hide' : undefined}
       style={dx ? { transform: `translateX(${dx}px)` } : undefined}
       draggable={mouse && !saving}
@@ -445,13 +443,7 @@ function Card({ item, note, noteDate, chip, age, onOpen, onDone, onDelete, onHid
       </button>
       <button type="button" className={styles.open} disabled={saving} onClick={() => { if (!swiped.current) onOpen() }}>
         <strong>{item.title}</strong>
-        {note && noteDate && <span className={styles.last}>{shortDate(noteDate)} · {note}</span>}
-        {(chip || age > OLD_AFTER_DAYS) && (
-          <span className={styles.meta}>
-            {chip}
-            {age > OLD_AFTER_DAYS && <span className={styles.chip} data-tone="bad">{age} days waiting</span>}
-          </span>
-        )}
+        {age > 0 && <span className={styles.age}>{age} {age === 1 ? 'day' : 'days'}</span>}
       </button>
       {!saving && (
         <div className={styles.hover}>
@@ -480,9 +472,12 @@ function HideForm({ onHide }: { onHide: (days: number) => void }) {
   )
 }
 
-/** The wording and today's note, saved together. */
-function DetailForm({ title, onSave }: { title: string; onSave: (title: string, note: string) => Promise<void> }) {
+/** The wording, the details and today's note, saved together. */
+function DetailForm({ title, details, onSave }: {
+  title: string; details: string; onSave: (title: string, details: string, note: string) => Promise<void>
+}) {
   const [text, setText] = useState(title)
+  const [more, setMore] = useState(details)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   return (
@@ -490,15 +485,17 @@ function DetailForm({ title, onSave }: { title: string; onSave: (title: string, 
       e.preventDefault()
       if (!text.trim() || busy) return
       setBusy(true)
-      await onSave(text.trim(), note.trim())
+      await onSave(text.trim(), more.trim(), note.trim())
       setBusy(false)
     }}>
       <label className={styles.label} htmlFor="fu-point">Point</label>
       <textarea id="fu-point" className={styles.field} maxLength={300} value={text} onChange={e => setText(e.target.value)} />
+      <label className={styles.label} htmlFor="fu-details">Details</label>
+      <textarea id="fu-details" className={styles.field} maxLength={2000} value={more} onChange={e => setMore(e.target.value)} placeholder="Anything to remember about this point" />
       <label className={styles.label} htmlFor="note">What was discussed?</label>
       <textarea id="note" className={styles.field} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} />
       <button type="submit" className={styles.solid}
-        disabled={busy || !text.trim() || (text.trim() === title && !note.trim())}>Save</button>
+        disabled={busy || !text.trim() || (text.trim() === title && more.trim() === details && !note.trim())}>Save</button>
     </form>
   )
 }

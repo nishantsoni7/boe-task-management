@@ -14,7 +14,7 @@ function open(count: number, saves = true) {
   const calls: string[] = []
   let closed = 0
   const queue = Array.from({ length: count }, (_, i) => ({
-    id: `i${i + 1}`, person_id: 'p', task_id: null, title: `Point ${i + 1}`, hidden_until: null, done_at: null, created_at: new Date().toISOString(),
+    id: `i${i + 1}`, person_id: 'p', task_id: null, title: `Point ${i + 1}`, details: i ? null : 'Ask for the walnut sample', hidden_until: null, done_at: null, created_at: new Date().toISOString(),
   }))
   const ui = mount(createElement(TalkMode, {
     person: { id: 'p', user_id: null, name: 'Zoya Sample' }, queue, notes: [], tint: {}, taskLabel: () => null,
@@ -34,6 +34,7 @@ function open(count: number, saves = true) {
 
 test('the arrow keys and the on-screen arrows move, stop at both ends and save nothing', () => {
   const t = open(3)
+  assert.match(t.ui.one('h3').parentElement!.textContent!, /Ask for the walnut sample/)
   assert.equal(t.label('Previous point').disabled, true)
   t.ui.press('ArrowLeft')
   assert.equal(t.on(), 'Point 1')

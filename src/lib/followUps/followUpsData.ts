@@ -10,7 +10,7 @@ export type FollowUpBook = {
 /** Who a new point is for: an existing box, a BOE One user, or a typed name. */
 export type PersonChoice = { personId: string } | { userId: string; name: string } | { name: string }
 
-const ITEM_COLUMNS = 'id, person_id, task_id, title, hidden_until, done_at, created_at'
+const ITEM_COLUMNS = 'id, person_id, task_id, title, details, hidden_until, done_at, created_at'
 
 function must<T>({ data, error }: { data: unknown; error: { message: string } | null }): T {
   if (error) throw new Error(error.message)
@@ -51,13 +51,13 @@ export async function ensurePerson(choice: PersonChoice): Promise<string> {
     .insert({ name, user_id: 'userId' in choice ? choice.userId : null }).select('id').single()).id
 }
 
-export async function addFollowUp(choice: PersonChoice, title: string, taskId: string | null = null): Promise<FollowUpItem> {
+export async function addFollowUp(choice: PersonChoice, title: string, taskId: string | null = null, details = ''): Promise<FollowUpItem> {
   const person_id = await ensurePerson(choice)
   return must<FollowUpItem>(await createClient().from('follow_up_items')
-    .insert({ person_id, title: title.trim().slice(0, 300), task_id: taskId }).select(ITEM_COLUMNS).single())
+    .insert({ person_id, title: title.trim().slice(0, 300), details: details.trim() || null, task_id: taskId }).select(ITEM_COLUMNS).single())
 }
 
-export type ItemPatch = Partial<{ title: string; person_id: string; hidden_until: string | null; done_at: string | null; deleted_at: string | null }>
+export type ItemPatch = Partial<{ title: string; details: string | null; person_id: string; hidden_until: string | null; done_at: string | null; deleted_at: string | null }>
 
 export async function updateFollowUp(id: string, patch: ItemPatch): Promise<void> {
   must(await createClient().from('follow_up_items').update(patch).eq('id', id).select('id').single())
