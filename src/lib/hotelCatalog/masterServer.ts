@@ -5,6 +5,7 @@
 
 import sharp from 'sharp'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { BOE_PHOTOS, BOE_REPLACED, originalPath, replacedPath, type BoePage } from './boePages'
 import { MATERIALS } from './catalogPdf'
 import { BED_PIECE, CATALOG_BUCKET, type Edition } from './catalog'
 import { finalIds, finalPath } from './finals'
@@ -57,13 +58,20 @@ export async function readLocked(svc: SupabaseClient, collections: readonly Book
   return rows
 }
 
+/** Which photos of BOE's own pages have been replaced. Throws when the store cannot be read: a new photo is never quietly left out. */
+export async function readReplaced(svc: SupabaseClient): Promise<Set<string>> {
+  const { data, error } = await svc.storage.from(CATALOG_BUCKET).list(BOE_REPLACED, { limit: 1000 })
+  if (error) throw new Error(`BOE page photos could not be read: ${error.message}`)
+  return new Set((data ?? []).map(f => f.name.replace(/\.jpg$/, '')))
+}
+
 const ROOM_CAPTIONS: Record<string, string> = { room_hero: 'Guest room view', room_entrance: 'Entrance view' }
 
 /** A message made for the person, not for the log. */
 export class CatalogueError extends Error {}
 
 /** The PDF of these pages and collections, in this order. */
-export async function makeCatalogue(svc: SupabaseClient, chosen: readonly (SavedPage | BookRow)[], quality: Quality, title: string): Promise<Buffer> {
+export async function makeCatalogue(svc: SupabaseClient, chosen: readonly (BoePage | SavedPage | BookRow)[], quality: Quality, title: string): Promise<Buffer> {
   const q = QUALITIES[quality]
   const shrink = (image: Buffer, longSide: number) =>
     sharp(image).rotate().resize(longSide, longSide, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: q.jpeg, mozjpeg: true }).toBuffer()
@@ -72,9 +80,17 @@ export async function makeCatalogue(svc: SupabaseClient, chosen: readonly (Saved
     if (!bytes) throw new CatalogueError(`${what} could not be read. Please try again.`)
     return bytes
   }
-  const rows = await readLocked(svc, chosen.filter(e => 'edition' in e))
+  const [rows, replaced] = await Promise.all([readLocked(svc, chosen.filter(e => 'edition' in e)), chosen.some(e => 'key' in e) ? readReplaced(svc) : new Set<string>()])
 
   const entries = chosen.map((e): BookEntry => {
+    if ('key' in e) return {
+      kind: 'boe', page: e.key, label: e.label,
+      photos: async () => new Map(await Promise.all(BOE_PHOTOS.filter(p => p.page === e.key).map(async p => {
+        const own = replaced.has(p.key), bytes = await read(own ? replacedPath(p.key) : originalPath(p.key), `The photo "${p.label}"`)
+        // Of some first photos only a part is shown, so they are kept large.
+        return [p.key, { bytes: await shrink(bytes, p.part && !own ? Math.max(q.large, 1800) : q.large), replaced: own }] as const
+      }))),
+    }
     if (!('edition' in e)) return { kind: 'page', image: async () => shrink(await read(extraPagePath(e.id), `The page "${e.label}"`), Math.max(q.large, 1800)) }
     // Nobody has typed what the client reads yet: its own name, and no finish.
     const c = e, title = c.catalogue?.title ?? c.name, finishes = c.catalogue ? [c.catalogue.wood, c.catalogue.fabric] : []

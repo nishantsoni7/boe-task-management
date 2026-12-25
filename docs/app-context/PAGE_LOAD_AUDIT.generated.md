@@ -6,7 +6,7 @@ How to read the columns: **Served** is `static` (a file from the edge), `prepare
 
 ## Summary
 
-- Pages: 257; source files read: 2107.
+- Pages: 257; source files read: 2112.
 - Served: 206 static, 50 prepared and cached, 1 by a server function on every open.
 - Client pages: 167; pages that read data without the shared query cache: 57 of 237.
 - Reads with no limit: 476 in 85 pages; fetch-all loops in 42 pages; select("*") in 10; polling in 60. (Pages import their module shell directly, so "own code" and these counts include the shell: compare pages of one module with each other, not across modules.)
@@ -150,7 +150,7 @@ How to read the columns: **Served** is `static` (a file from the edge), `prepare
 | `/image-editor` | static | client | 131 KB / 24 | 8 (1/0/7) | - | - | - | - | - |
 | `/image-editor/catalog` | static | client | 243 KB / 24 | 1 (1/0/0) | - | - | - | - | - |
 | `/image-editor/catalog/[id]` | prepared | client | 301 KB / 31 | 2 (1/0/1) | - | - | - | - | - |
-| `/image-editor/catalog/master` | static | client | 220 KB / 22 | 1 (1/0/0) | - | - | - | - | - |
+| `/image-editor/catalog/master` | static | client | 248 KB / 26 | 1 (1/0/0) | - | - | - | - | - |
 | `/image-editor/catalog/sizes` | static | client | 77 KB / 17 | 1 (1/0/0) | - | - | - | - | - |
 | `/image-editor/fabric-catalog` | static | client | 265 KB / 40 | 23 (8/14/1) | 4 | 2 | 1 | - | - |
 | `/image-editor/usage` | static | client | 252 KB / 27 | 1 (1/0/0) | - | - | - | - | - |

@@ -109,7 +109,8 @@ export function arrange(pages: readonly SavedPage[], ids: readonly string[]): Re
 
 /** Rows in one column of the contents page; it has two. */
 export const CONTENTS_ROWS = 11
-export const contentsPagesFor = (collections: number) => collections > 1 ? Math.ceil(collections / (2 * CONTENTS_ROWS)) : 0
+/** `linked`: a page of BOE's own has words that open the contents page. */
+export const contentsPagesFor = (collections: number, linked = false) => collections > 1 || (linked && collections > 0) ? Math.ceil(collections / (2 * CONTENTS_ROWS)) : 0
 
 /** What the Create catalogue screen knows about a collection that can go in: its king bed is locked. */
 export type MasterCollection = {
