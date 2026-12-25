@@ -1,0 +1,46 @@
+// The revised PI's notice (owner, 25 Dec 2026): the buttons in the title row, then
+// the reason and the Order value on the left, the changes on the right.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { PiRevisionView } from './PiRevisionChanges'
+import { OrderAttentionBar } from '@/app/orders/[id]/OrderWorkspace'
+import type { NormalizedLine, NormalizedPi } from '@/lib/orders/piEdit'
+
+const line = (over: Partial<NormalizedLine>): NormalizedLine => ({
+  id: 'a', name: 'Outdoor Table', code: '', description: '', dimensions: '', material: 'Marble', customization: 'Brass inlay',
+  quantity: 1, rate: 30600, total: 30600, photo: 'one', pictures: [], pictureNotes: [], ...over,
+})
+const before: NormalizedPi = { fields: {}, lines: [line({}), line({ id: 'b' })], grandTotal: 2192145 }
+const after: NormalizedPi = { fields: {}, lines: [line({ customization: '', rate: 26800, photo: 'two' }), line({ id: 'b', rate: 100 })], grandTotal: 2147305 }
+const view = (over: Partial<Parameters<typeof PiRevisionView>[0]> = {}) => (
+  <PiRevisionView pair={{ before, after }} previous={2} current={4} changedLine="Saksham · 25 Dec 2026" reason="New top." onOpenFull={() => {}} {...over} />
+)
+
+test('each product line is named once, even when two lines share a name', () => {
+  const html = renderToStaticMarkup(view())
+  assert.deepEqual([...html.matchAll(/<th scope="rowgroup" rowSpan="(\d)">Outdoor Table/g)].map(m => m[1]), ['3', '1'])
+  assert.match(html, /4 changes from PI V2/)
+  assert.match(html, /New top\.<\/p><p class="pi-rev-by">Saksham · 25 Dec 2026/)
+  assert.match(html, /₹21,92,145.*₹21,47,305.*−₹44,840 from PI V2/)
+  assert.match(html, /Open full PI V4 with photos/)
+})
+
+test('while reading, and when it fails, the reason still shows and no value is invented', () => {
+  for (const pair of ['loading', 'failed'] as const) {
+    const html = renderToStaticMarkup(view({ pair, reason: null }))
+    assert.match(html, /No reason was given\./)
+    assert.doesNotMatch(html, /Order value|<table/)
+  }
+})
+
+test('the notice draws the buttons in its title row, the changes under it, and only on the review notice', () => {
+  const html = renderToStaticMarkup(
+    <OrderAttentionBar revision={view()} actions={<button type="button">Withdraw request</button>} items={[
+      { key: 'operations_review', label: 'PI V4', tone: 'amber' }, { key: 'overdue', label: 'Overdue', tone: 'red' },
+    ]} />,
+  )
+  assert.ok(html.indexOf('Withdraw request') < html.indexOf('class="pi-rev"'))
+  assert.equal(html.split('order-notice--review').length, 2)
+  assert.doesNotMatch(renderToStaticMarkup(<OrderAttentionBar items={[{ key: 'operations_review', label: 'PI V1', tone: 'amber' }]} />), /order-notice--review/)
+})

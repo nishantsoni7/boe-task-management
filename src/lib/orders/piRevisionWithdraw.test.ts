@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { NormalizedLine, PiDiff } from './piEdit'
 import {
-  canWithdrawRevision, describeWithdrawFailure, revisionChangeFooter, revisionChangeRows, withdrawNote,
+  canWithdrawRevision, describeWithdrawFailure, revisionChangeRows, revisionValue, withdrawNote,
 } from './piRevisionWithdraw'
 
 const SQL = readFileSync(join(process.cwd(), 'supabase', 'migrations', '20271017000000_order_submission_pi_withdraw.sql'), 'utf8')
@@ -90,8 +90,17 @@ describe('the change list asked of Operations', () => {
       ['Whole PI', 'Transport', '—', 'Extra, at actuals'],
     ])
   })
-  test('the footer counts the changes and states the Order value once', () => {
-    assert.equal(revisionChangeFooter(4, 1240000, 1318000), '4 changes · Order value ₹12,40,000 → ₹13,18,000 (+₹78,000)')
-    assert.equal(revisionChangeFooter(1, 500, 500), '1 change')
+  test('a cleared detail says Removed, and a replaced photo says which is which', () => {
+    const changed = [{ ...diff.changed[0], changes: [
+      { label: 'Customization', before: 'Brass-coated SS inlay.', after: '' },
+      { label: 'Photo', before: 'Photo', after: 'New photo' },
+    ] }]
+    assert.deepEqual(revisionChangeRows({ ...diff, changed, added: [], removed: [], fields: [] }, 2).map(r => [r.was, r.now]),
+      [['Brass-coated SS inlay.', 'Removed'], ['Previous photo', 'New photo']])
+  })
+  test('the Order value, before and after', () => {
+    assert.deepEqual(revisionValue(2192145, 2147305), { was: '₹21,92,145', now: '₹21,47,305', delta: '−₹44,840' })
+    assert.equal(revisionValue(500, 500)?.delta, null)
+    assert.equal(revisionValue(null, 500), null)
   })
 })

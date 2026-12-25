@@ -93,7 +93,7 @@ export function OrderAttentionBar({ items, actions, reviewThread, revision, id }
   actions?: React.ReactNode
   /** The PI review thread's link, drawn inside the operations-review notice (owner, 14 Nov 2026). */
   reviewThread?: React.ReactNode
-  /** What was asked of Operations — who changed the PI, why, every change — inside the same notice (owner, 14 Dec 2026). */
+  /** What was asked of Operations — who changed the PI, why, every change — full width under the same notice's title row (owner, 14 and 25 Dec 2026). */
   revision?: React.ReactNode
   id?: string
 }) {
@@ -106,7 +106,7 @@ export function OrderAttentionBar({ items, actions, reviewThread, revision, id }
   return (
     <section id={id} className="order-notices" aria-label={attentionAriaLabel(items)}>
       {items.map(item => (
-        <div key={item.key} className={`order-notice order-notice--${item.tone}`}>
+        <div key={item.key} className={`order-notice order-notice--${item.tone}${item.key === 'operations_review' && revision ? ' order-notice--review' : ''}`}>
           <span className="order-notice-icon">{icon(item.tone)}</span>
           <div className="order-notice-text">
             <strong className="order-notice-title">{item.title ?? item.label}</strong>
@@ -120,10 +120,10 @@ export function OrderAttentionBar({ items, actions, reviewThread, revision, id }
                 <span className="order-notice-sent-comment">“{item.sent.comment}”</span>
               </span>
             )}
-            {item.key === 'operations_review' && revision}
             {item.key === 'operations_review' && reviewThread}
           </div>
           {actions && item.key === actionHost && <div className="order-notice-actions">{actions}</div>}
+          {item.key === 'operations_review' && revision}
         </div>
       ))}
     </section>

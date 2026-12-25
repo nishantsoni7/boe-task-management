@@ -65,9 +65,10 @@ export function describeWithdrawFailure(message: string | null | undefined): str
 
 // ── THE CHANGE LIST UNDER "PI Vn awaiting operations review" ─────────────────
 
-export type RevisionChangeRow = { id: string; product: string; what: string; was: string; now: string }
+/** `group` is the line the change belongs to: two lines may share a product name. */
+export type RevisionChangeRow = { id: string; group: string; product: string; what: string; was: string; now: string }
 
-/** Totals that follow from the lines; the footer states the Order value once instead. */
+/** Totals that follow from the lines; the notice states the Order value once instead. */
 const FOLLOWS_FROM_LINES = new Set(['gross_product_amount', 'total_before_gst', 'gst_amount', 'grand_total'])
 const money = (n: number | null) => (n === null ? '—' : formatInr(n))
 const piece = (q: number | null, rate: number | null) => `${q ?? '—'} × ${money(rate)}`
@@ -78,27 +79,27 @@ export function revisionChangeRows(diff: PiDiff, previous: number): RevisionChan
   for (const c of diff.changed) {
     for (const x of c.changes) {
       if (x.label === 'Line total') continue // follows from quantity and price
-      const shown = (v: string) => (v === '' ? '—' : x.label === 'Price' ? money(Number(v)) : v)
-      rows.push({ id: `l:${c.id}:${x.label}`, product: c.name, what: x.label, was: shown(x.before), now: shown(x.after) })
+      const shown = (v: string, empty: string) => (v === '' ? empty : x.label === 'Price' ? money(Number(v)) : v)
+      const replacedPhoto = x.label === 'Photo' && x.before === 'Photo' && x.after === 'New photo'
+      rows.push({ id: `l:${c.id}:${x.label}`, group: `l:${c.id}`, product: c.name, what: x.label, was: replacedPhoto ? 'Previous photo' : shown(x.before, '—'), now: shown(x.after, 'Removed') })
     }
   }
   for (const l of diff.added) {
-    rows.push({ id: `a:${l.id}`, product: l.name, what: 'New product', was: `Not in PI V${previous}`, now: piece(l.quantity, l.rate) })
+    rows.push({ id: `a:${l.id}`, group: `a:${l.id}`, product: l.name, what: 'New product', was: `Not in PI V${previous}`, now: piece(l.quantity, l.rate) })
   }
   for (const l of diff.removed) {
-    rows.push({ id: `r:${l.id}`, product: l.name, what: 'Removed', was: piece(l.quantity, l.rate), now: 'Removed' })
+    rows.push({ id: `r:${l.id}`, group: `r:${l.id}`, product: l.name, what: 'Removed', was: piece(l.quantity, l.rate), now: 'Removed' })
   }
   for (const f of diff.fields) {
     if (FOLLOWS_FROM_LINES.has(f.key)) continue
-    rows.push({ id: `f:${f.key}`, product: 'Whole PI', what: f.label, was: f.before || '—', now: f.after || '—' })
+    rows.push({ id: `f:${f.key}`, group: 'pi', product: 'Whole PI', what: f.label, was: f.before || '—', now: f.after || 'Removed' })
   }
   return rows
 }
 
-/** "4 changes · Order value ₹12,40,000 → ₹13,18,000 (+₹78,000)" */
-export function revisionChangeFooter(count: number, before: number | null, after: number | null): string {
-  const changes = `${count} change${count === 1 ? '' : 's'}`
-  if (before === null || after === null || before === after) return changes
+/** The Order value before and after, and the difference ("−₹44,840"); null when either is unknown. */
+export function revisionValue(before: number | null, after: number | null): { was: string; now: string; delta: string | null } | null {
+  if (before === null || after === null) return null
   const delta = after - before
-  return `${changes} · Order value ${money(before)} → ${money(after)} (${delta > 0 ? '+' : '−'}${money(Math.abs(delta))})`
+  return { was: money(before), now: money(after), delta: delta === 0 ? null : `${delta > 0 ? '+' : '−'}${money(Math.abs(delta))}` }
 }
