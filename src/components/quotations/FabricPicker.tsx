@@ -22,8 +22,8 @@ export type FabricPick = { name: string; code: string; photo: string; rate: numb
  * is copied into the quotation's own pictures through `upload` (the same path as a photo added by hand), so the PDF, the
  * client link and the marks work as before, and the rate is copied: a later rate change in the library never changes it.
  */
-export function FabricPicker({ forWhat, upload, onPick, onClose }: {
-  forWhat: string; upload: (f: File) => Promise<string>; onPick: (pick: FabricPick) => void; onClose: () => void
+export function FabricPicker({ forWhat, note, upload, onPick, onClose }: {
+  forWhat: string; /** What happens to the pick, where it is not a quotation. */ note?: string; upload: (f: File) => Promise<string>; onPick: (pick: FabricPick) => void; onClose: () => void
 }) {
   const supabase = useMemo(() => createClient(), [])
   const catsQ = useQuery({ queryKey: catalogsKey, queryFn: () => fetchCatalogs(supabase), staleTime: 60_000 })
@@ -143,7 +143,7 @@ export function FabricPicker({ forWhat, upload, onPick, onClose }: {
                   <b>{pickedCat.name} · {picked.code}</b>
                   {picked.colour && <span className={p.small}>{picked.colour}</span>}
                   <span className={`${p.rateBox} ${p.hidePhone}`}><b>{rupees(shadeRate(picked, pickedCat))}</b><span className={p.small}>/ metre · {picked.own_rate === null ? 'catalog rate' : 'own rate for this shade'}</span></span>
-                  <span className={`${p.small} ${p.hidePhone}`}>The name, code and photo go into this product’s Fabric. The rate goes to Fabric and packing, where you add the metres and can still change it.</span>
+                  <span className={`${p.small} ${p.hidePhone}`}>{note ?? 'The name, code and photo go into this product’s Fabric. The rate goes to Fabric and packing, where you add the metres and can still change it.'}</span>
                 </div>
                 <button type="button" className={p.useBtn} onClick={use} disabled={busy}>{busy ? 'Adding…' : `Use ${picked.code}`}</button>
                 {err && <span className={p.small} role="alert" style={{ color: '#A12438' }}>{err}</span>}

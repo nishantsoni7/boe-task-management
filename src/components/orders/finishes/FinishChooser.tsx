@@ -156,7 +156,7 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
         <button type="button" className={s.btn} onClick={() => setChair(null)}>Close</button>
         {!options.some(o => o.source === 'standard' && same(o, chair)) && <button type="button" className={cx(s.btn, s.pri)} disabled={!!busy} onClick={() => { pickStandard(chair); setChair(null) }}>Choose this shade</button>}</>}>
         <div className={s.main}><ChairPreview src={imageUrl(supabase, chair.image_path, STANDARD_BUCKET)} name={chair.name} type={chair.finish_type} /></div></Dialog>}
-      {picking === 'library' && <FabricPicker forWhat={forWhat} upload={upload} onClose={() => setPicking(null)}
+      {picking === 'library' && <FabricPicker forWhat={forWhat} note="The client sees the name, code and photo, never the rate." upload={upload} onClose={() => setPicking(null)}
         onPick={p => { setPicking(null); add({ source: 'library', name: p.name, image_path: p.photo, ...(p.code ? { code: p.code } : {}) }) }} />}
       {picking === 'stock' && <StockPicker forWhat={forWhat} pieces={pieces} metres={metres} upload={upload} onClose={() => setPicking(null)}
         onPick={p => { setPicking(null); add({ source: 'stock', name: p.name, ref: p.ref, ...(p.code ? { code: p.code } : {}), ...(p.photo ? { image_path: p.photo } : {}) }) }} />}
