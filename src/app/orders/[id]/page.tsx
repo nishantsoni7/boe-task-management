@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { OrderHighlightRemark } from '@/components/orders/PiHighlightRemark'
 import { useRouter, useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { useQueryClient } from '@tanstack/react-query'
+import { finishKey, readFinishes } from '@/lib/orders/finishApprovalsApi'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { callerModulePermissions, callerProfile } from '@/hooks/queries/usePermissionContext'
 import {
   deriveOrdersCapabilities,
@@ -1005,9 +1006,11 @@ export default function OrderDetailPage() {
   const [approvalError, setApprovalError] = useState<string | null>(null)
   // Product details, F&P Cost or Approvals (owner, 2026-10-30).
   // ?view=dispatch: back from the Record dispatch screen, to what was just saved.
-  const [productView, setProductView] = useState<OrderProductView>(() => (
-    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'dispatch' ? 'dispatch' : 'details'
-  ))
+  // ?view=approvals: from For you and Finishes for Operations.
+  const [productView, setProductView] = useState<OrderProductView>(() => {
+    const v = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('view')
+    return v === 'dispatch' || v === 'approvals' ? v : 'details'
+  })
   const [productViewMoved, setProductViewMoved] = useState(false)
   const [costSheetSaves, setCostSheetSaves] = useState(0)
   const [proofBusy,     setProofBusy]     = useState<string | null>(null)
@@ -1049,6 +1052,12 @@ export default function OrderDetailPage() {
   const pictureNotes = usePictureNotes(costSubmissionId)
   const quotationFiles = useQuotationFiles(costSubmissionId)
   const productCosts = useProductCosts(costSubmissionId ?? '', costSheetSaves, costSubmissionId !== null && (productView === 'cost' || productView === 'approvals'))
+  // The client's fabric and finish approvals (20271067000000), read when their tab is first opened.
+  const finishes = useQuery({
+    queryKey: finishKey(costSubmissionId ?? ''),
+    queryFn: () => readFinishes(supabase, costSubmissionId!),
+    enabled: costSubmissionId !== null && productView === 'approvals',
+  })
   const switchProductView = (view: OrderProductView) => { setProductView(view); setProductViewMoved(true) }
   // Dispatched and pending (20270520000000). Read beside the Order, not awaited
   // by it; null when this person has no sight of them, and the tab is not drawn.
@@ -3385,6 +3394,7 @@ export default function OrderDetailPage() {
         view: productView,
         onChange: switchProductView,
         data: productCosts,
+        finishes,
         animate: productViewMoved,
         onChanged: () => setCostSheetSaves(n => n + 1),
         dispatch: orderDispatch === null ? undefined : {
@@ -3417,7 +3427,11 @@ export default function OrderDetailPage() {
   <OrderFabricFinishCard
     standing={approvalView}
     canUpdate={mayRecordApproval}
-    onUpdate={() => { setApprovalError(null); setApprovalOpen(true) }}
+    onUpdate={() => {
+      // With a PI behind the Order, the finishes themselves are approved, in the Approvals tab.
+      if (costSubmissionId) { switchProductView('approvals'); document.getElementById('order-products')?.scrollIntoView({ block: 'start' }); return }
+      setApprovalError(null); setApprovalOpen(true)
+    }}
     onViewEvidence={path => { void viewEvidence(path) }}
     busyEvidence={proofBusy}
     pendencies={{

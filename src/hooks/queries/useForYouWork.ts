@@ -1,5 +1,6 @@
 'use client'
 
+import type { FinishWork } from '@/lib/orders/finishApprovalsApi'
 import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { useSignedInUserId } from '@/hooks/queries/usePermissionContext'
@@ -29,7 +30,7 @@ import {
   piDraftCard,
   ratesDueCard,
   dispatchPlanCard,
-  hiringInterviewCards,
+  finishCards, hiringInterviewCards,
   type MyRoundRow,
   closeMonthCard,
   sheetOldCard,
@@ -201,6 +202,20 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
     refetchInterval: 60_000,
   })
 
+  // The client's finish approvals (20271067000000). shortcut: its own request, move into for_you_bundle when that function is next changed.
+  const finishes = useQuery<FinishWork | null>({
+    queryKey: ['for-you', 'work', 'order_finishes', userId ?? null],
+    enabled: wanted('order_finishes'),
+    queryFn: async () => {
+      const { data, error } = await createClient().rpc('order_finish_my_work')
+      if (isDashboardFunctionMissing(error)) return null
+      if (error) throw new Error(error.message || 'Could not read the finish approvals.')
+      return data as FinishWork
+    },
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  })
+
   // The Dispatch plan (20271027000000, reminders 20271028000000): ONE read answers its three cards. The database says
   // whether this person has a shared change they have not opened, a month to close, or a sheet over 7 days old.
   // A database without the function answers nothing.
@@ -331,6 +346,15 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
       moreLabel: n => `${n} more waiting →`,
       failed: operations.isError,
       failedLabel: 'PIs waiting for Operations',
+    },
+    {
+      item: 'order_finishes',
+      cards: finishes.data ? finishCards(finishes.data) : [],
+      unread: 0,
+      moreHref: '/orders/all',
+      moreLabel: n => `${n} more orders →`,
+      failed: finishes.isError,
+      failedLabel: 'Finish approvals',
     },
     {
       item: 'hiring_interviews',

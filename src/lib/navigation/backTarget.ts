@@ -35,6 +35,8 @@ const PARENT_OVERRIDES: ReadonlyArray<readonly [RegExp, string]> = [
   [new RegExp(`^/orders/(${UUID})/dispatch/[^/]+$`, 'i'), '/orders/$1'],
   // A PI version's client PDF (print page) goes back to its Order.
   [new RegExp(`^/orders/(${UUID})/client-pdf/[^/]+$`, 'i'), '/orders/$1'],
+  // A finish approval copy opened cold (its own Back goes to the Order).
+  [/^\/orders\/finish-sheet\/[^/]+$/, '/orders/all'],
   // Task Detail's own default list; every other Tasks list goes up to the Tasks home.
   [new RegExp(`^/tasks/${UUID}$`, 'i'), '/tasks/my'],
   [/^\/tasks\/[^/]+$/, '/dashboard'],

@@ -11,6 +11,8 @@
 //
 // Pure, so the test runner can execute it.
 
+import type { FinishWork } from '@/lib/orders/finishApprovalsApi'
+import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
 import { formatINR } from '@/lib/currency'
 import { isTrackedPaymentMode } from '@/lib/finance/cashJourney'
 import { customerDisplayName, paymentModeLabel } from '@/lib/finance/paymentEntry'
@@ -37,6 +39,26 @@ export function ratesDueCard(due: readonly DueRate[]): WorkCard[] {
     action: 'Review rates',
     href: '/pricing/woods',
   }]
+}
+
+/** The reader's finish approvals: one card per Order that waits for them as Sales, and one for all of Operations' checks. */
+export function finishCards(w: Pick<FinishWork, 'sales' | 'ops' | 'ready'>): WorkCard[] {
+  const no = (n: string | null) => formatOrderOperationalNumber(n) ?? ''
+  const waiting = w.ops.filter(i => i.state !== 'ops_problem')
+  return [
+    ...w.sales.map(o => ({
+      key: itemKeys.work('order-finishes', o.submission_id, `${o.since}:${o.n}`),
+      label: `Order ${no(o.number)}: ${o.changes ? 'the client wants a change' : 'a finish needs you'}`,
+      brief: `${o.n} ${o.n === 1 ? 'finish waits' : 'finishes wait'} for you${o.client ? `, ${o.client}` : ''}`,
+      detail: 'Open the Approvals tab: "Do this now" says what to answer.', action: 'Open approvals', href: `/orders/${o.order_id}?view=approvals`,
+    })),
+    ...(waiting.length || w.ready.length ? [{
+      key: itemKeys.work('order-finishes', 'operations', `${waiting.length}:${w.ready.length}:${waiting.map(i => i.updated_at).sort().at(-1) ?? ''}`),
+      label: waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'finish' : 'finishes'} for Operations to check` : `${w.ready.length} ${w.ready.length === 1 ? 'order has' : 'orders have'} every finish approved`,
+      brief: waiting.length ? `Oldest: Order ${no(waiting[0].display_number)}` : 'Accept the final list',
+      detail: 'Sales and the client wait for your answer.', action: 'Open finishes', href: '/orders/finishes',
+    }] : []),
+  ]
 }
 
 /** One round the reader sits on (my_hiring_interviews). */
@@ -125,7 +147,7 @@ export const FOR_YOU_READ_LIMIT = 20
 
 export type WorkItemKey = Extract<ForYouItemKey,
   'payment_request' | 'payment_sent_back' | 'pi_waiting_approval' | 'order_change_request' | 'pi_waiting_operations' | 'pi_flagged_by_operations'
-  | 'pi_draft_unsent' | 'dispatch_plan_changed' | 'dispatch_plan_close_month' | 'dispatch_plan_sheet_old' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting' | 'incentive_offer' | 'hiring_interviews'>
+  | 'pi_draft_unsent' | 'dispatch_plan_changed' | 'dispatch_plan_close_month' | 'dispatch_plan_sheet_old' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting' | 'incentive_offer' | 'hiring_interviews' | 'order_finishes'>
 
 export type WorkCard = {
   /** Clear all's key: the record and its version. */

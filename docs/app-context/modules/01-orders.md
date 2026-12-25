@@ -1027,3 +1027,15 @@ Replaces the 16 Dec month band and row tags above. Changelog `changelog/2026-12-
 - **Not on client papers:** the PI's PDF and Excel do not read this.
 - **Before the migration** the card says the drawings could not be read: apply it first.
 - **Tests.** `quotationFiles.dom.test.tsx`; the last block of `quotations_pglite.mjs`.
+
+## The client's fabric and finish approvals (owner, 25 Dec 2026, design version 2; branch `feat/client-finish-approvals`; migration `20271067000000_order_finish_approvals.sql`, APPLIED 25 Dec 2026 14:27 IST after a verified backup)
+
+- **What.** The Order's Products → Approvals tab is `FinishApprovals` (`src/components/orders/finishes/`). One row per finish in `order_finish_items`: product (`item_sequence`), material, part, 1 to 3 options, and a state that names whose turn it is (`turnOf`, `src/lib/orders/finishApprovals.ts`). The states and their moves are listed at the top of the migration. A PI Draft keeps the old Approvals list.
+- **Only the client approves.** Typing a finish on the PI no longer counts. All approved: the sheet writes the Order's Fabric and Finish approvals itself (`order_approval_events.from_finish_sheet`); starting a sheet on an Order that was marked approved reopens those two until the client answers or Sales records a signed copy (`order_finish_record`, with proof).
+- **The client's page.** `/f/[token]` and `/f/[token]/pdf`, no login: the 64-character token is the key, so whoever holds the link can answer. `/api/finishes/[token]` is the only door (service role; `order_finish_public*` are granted to nobody else). It returns only what was sent: a new choice stays hidden until Sales sends it. `?staff=1` neither marks the page opened nor allows an answer in the page. A new link stops the old one; a cancelled Order's link is off.
+- **Operations.** A custom finish and the client's own fabric go to Operations before the client; stock is checked again when the PI's pieces grow. `/orders/finishes`, menu "Finishes to check" for admins and the Operations team; the database decides through `order_finish_is_ops`.
+- **Papers.** `FinishDocument` draws the client's PDF and the approved copy (`/orders/finish-sheet/[submissionId]`, `?copy=approved`) as fixed A4 pages; the product's part has its own line so a long name never hides it. Excel: `finishExcel.ts`.
+- **Standard shades.** `finish_standards`, kept in Inventory → Standard finishes by whoever manages the Fabric Library. A chosen shade's picture is copied under the PI, so changing the library never changes what a client approved.
+- **Superseded, not deleted.** `/orders/fabric-sheet/[submissionId]` still opens but the Order no longer links to it.
+- **Not built.** Phone (push) alerts; a For you card covers it, in a request of its own, not in `for_you_bundle`.
+- **Tests.** `supabase/tests/order_finish_approvals_pglite.mjs` (35 checks on the real migration), `finishApprovals.test.ts`. Walked in a browser against a stand-in database with sample data; not yet on live data.
