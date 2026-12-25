@@ -5,9 +5,9 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 256   API routes (`route.ts`): 266
-- Migrations: 608 (first `20260530_create_positions.sql`, latest `20271065000000_finance_sections.sql`)
-- Tables ever created: 324 (dropped at some point: 8)   SQL functions: 1295   Enums: 0
+- Pages (`page.tsx`): 257   API routes (`route.ts`): 270
+- Migrations: 609 (first `20260530_create_positions.sql`, latest `20271066000000_hotel_catalog_master_catalogue.sql`)
+- Tables ever created: 325 (dropped at some point: 8)   SQL functions: 1295   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
 ## Pages by top-level area
@@ -26,7 +26,7 @@
 - **forgot-password** (1): `/forgot-password`
 - **handover** (1): `/handover/[id]`
 - **hiring** (10): `/hiring`, `/hiring/[id]`, `/hiring/[id]/edit`, `/hiring/new`, `/hiring/openings`, `/hiring/openings/[id]`, `/hiring/openings/[id]/edit`, `/hiring/openings/new`, `/hiring/settings`, `/hiring/upload`
-- **image-editor** (6): `/image-editor`, `/image-editor/catalog`, `/image-editor/catalog/[id]`, `/image-editor/catalog/sizes`, `/image-editor/fabric-catalog`, `/image-editor/usage`
+- **image-editor** (7): `/image-editor`, `/image-editor/catalog`, `/image-editor/catalog/[id]`, `/image-editor/catalog/master`, `/image-editor/catalog/sizes`, `/image-editor/fabric-catalog`, `/image-editor/usage`
 - **inventory** (9): `/inventory`, `/inventory/[id]`, `/inventory/[id]/edit`, `/inventory/fabric-stock`, `/inventory/fabrics`, `/inventory/fabrics/[id]`, `/inventory/new`, `/inventory/notifications`, `/inventory/requests`
 - **login** (1): `/login`
 - **manager** (1): `/manager`
@@ -86,7 +86,7 @@
 - **finance** (4): `/bank/parse [POST]`, `/handovers/remind [GET]`, `/notify [POST]`, `/payments/delete [POST]`
 - **hiring** (1): `/read-resume [POST]`
 - **image-credits** (4): `/allowance [POST]`, `/me [GET]`, `/report [GET]`, `/settings [POST]`
-- **image-editor** (12): `/catalog/collections [GET,POST]`, `/catalog/collections/[id] [DELETE,GET,PATCH]`, `/catalog/collections/[id]/generate [POST]`, `/catalog/collections/[id]/pdf [POST]`, `/catalog/collections/[id]/references [DELETE,POST]`, `/catalog/collections/[id]/theme [POST,PUT]`, `/catalog/sizes [GET,PUT]`, `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
+- **image-editor** (16): `/catalog/collections [GET,POST]`, `/catalog/collections/[id] [DELETE,GET,PATCH]`, `/catalog/collections/[id]/generate [POST]`, `/catalog/collections/[id]/pdf [POST]`, `/catalog/collections/[id]/publish [PUT]`, `/catalog/collections/[id]/references [DELETE,POST]`, `/catalog/collections/[id]/theme [POST,PUT]`, `/catalog/master [GET,PUT]`, `/catalog/master/pages [POST]`, `/catalog/master/pdf [POST]`, `/catalog/sizes [GET,PUT]`, `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
 - **impersonation** (3): `/end [POST]`, `/members [GET]`, `/start [POST]`
 - **incentives** (25): `/approvals [GET]`, `/approvals/approve-clean [POST]`, `/help [GET]`, `/me [GET]`, `/month [GET]`, `/my-offer [GET]`, `/my-offer/accept [POST]`, `/my-offer/versions/[id] [GET]`, `/orders/[orderId]/decision [POST]`, `/orders/[orderId]/help [POST]`, `/orders/[orderId]/note [POST]`, `/orders/[orderId]/preview [POST]`, `/owner/docs [GET]`, `/owner/docs/[key] [GET]`, `/owner/docs/[key]/figures [POST]`, `/owner/docs/[key]/offer [GET,POST]`, `/owner/docs/[key]/share [POST]`, `/owner/people [GET]`, `/pod [GET]`, `/pod/[userId] [GET]`, `/team [GET]`, `/team/pods [GET,POST]`, `/team/profile [POST]`, `/team/target [POST]`, `/waiting [GET]`
 - **integrations** (7): `/meta/review [GET]`, `/meta/sync [GET]`, `/minop/partner/punches [GET]`, `/minop/webhook [POST]`, `/minop/webhook/[token] [POST]`, `/seo/decisions [GET]`, `/seo/ingest [POST]`
@@ -137,7 +137,7 @@
 - `src/lib/finance` — 61 source, 79 test
 - `src/lib/followUps` — 2 source, 1 test
 - `src/lib/hiring` — 7 source, 1 test
-- `src/lib/hotelCatalog` — 12 source, 4 test
+- `src/lib/hotelCatalog` — 15 source, 5 test
 - `src/lib/imageCredits` — 7 source, 2 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 30 source, 17 test
@@ -358,6 +358,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `hiring_roles` — 20271034000000
 - `hiring_scorecards` — 20271037000000
 - `hotel_catalog_collections` — 20270907000000
+- `hotel_catalog_master` — 20271066000000
 - `hotel_catalog_pictures` — 20270907000000
 - `hotel_catalog_sizes` — 20270909000000
 - `image_credit_allowances` — 20270808000000
@@ -559,7 +560,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271036000000_hiring_openings.sql`
 - `20271037000000_hiring_interviews.sql`
 - `20271038000000_hiring_offers.sql`
 - `20271039000000_order_pi_change_chain.sql`
@@ -589,6 +589,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271063000000_incentive_offer_blocks_no_rules.sql`
 - `20271064000000_orders_sections.sql`
 - `20271065000000_finance_sections.sql`
+- `20271066000000_hotel_catalog_master_catalogue.sql`
 
 ## All SQL function names
 

@@ -77,6 +77,13 @@ const nextConfig: NextConfig = {
     '/api/image-editor/catalog/collections/\\[id\\]/generate': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     // Locking a catalog picture makes its 4K picture with sharp; the catalog PDF shrinks pictures and draws the logo.
     '/api/image-editor/catalog/collections/\\[id\\]': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
+    // The client's catalogue shrinks pictures with sharp and reads its own fonts and logo from disk.
+    '/api/image-editor/catalog/master/pdf': [
+      './node_modules/@img/sharp-libvips-linux-x64/**/*',
+      './assets/hotel-catalogue/**',
+    ],
+    // master/ reads the list only, but its code path imports sharp too.
+    '/api/image-editor/catalog/master': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     '/api/image-editor/catalog/collections/\\[id\\]/pdf': [
       './node_modules/@img/sharp-libvips-linux-x64/**/*',
       './public/branding/boe-one-logo-horizontal.png',

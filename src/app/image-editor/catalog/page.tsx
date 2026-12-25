@@ -73,6 +73,9 @@ export default function HotelCatalogPage() {
         <p style={{ margin: '0 0 12px', fontSize: 13 }}>
           <Link href="/image-editor/catalog/sizes" style={{ color: colors.brandInk }}>Standard sizes</Link>
           <span style={{ color: colors.secondary }}> for the beds and room pieces</span>
+          <span style={{ color: colors.secondary }}> · </span>
+          <Link href="/image-editor/catalog/master" style={{ color: colors.brandInk }}>Master catalogue</Link>
+          <span style={{ color: colors.secondary }}> to send to hotels: one collection, several or all</span>
         </p>
         {error && <div className="boe-alert-red" role="alert" style={{ marginBottom: 12, fontSize: 13 }}>{error}</div>}
 
@@ -153,7 +156,7 @@ export default function HotelCatalogPage() {
                   {c.name}
                 </div>
                 <div style={{ fontSize: 11, fontWeight: 600, color: c.edition === 'business' ? colors.brandInk : colors.secondary, marginTop: 2 }}>
-                  {EDITION_LABELS[c.edition]} edition
+                  {EDITION_LABELS[c.edition]} edition{c.publishedAt && ', in the catalogue'}
                 </div>
                 <div style={{ fontSize: 12, color: c.lockedPictureId ? colors.green : colors.secondary, marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
                   {c.lockedPictureId
