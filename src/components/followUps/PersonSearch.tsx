@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { matchPeople, type FollowUpPerson, type PersonChoiceRow } from '@/lib/followUps/followUps'
 import type { PersonChoice } from '@/lib/followUps/followUpsData'
 import type { TaskPerson } from '@/lib/tasks/taskPeople'
-import { initials, tintOf } from './look'
+import { initials } from './look'
 import styles from './followUps.module.css'
 
 export const choiceOf = (row: PersonChoiceRow): PersonChoice =>
@@ -43,8 +43,7 @@ export function PersonSearch({ people, team, exclude, onPick }: {
         }} />
       <div className={styles.results} ref={list} role="listbox" aria-label="People">
         {rows.map((row, i) => (
-          <button key={row.boxId ?? row.key} type="button" role="option" aria-selected={i === selected}
-            style={tintOf(row.key === 'new' ? row.name : row.key)} onClick={() => onPick(row)}>
+          <button key={row.boxId ?? row.key} type="button" role="option" aria-selected={i === selected} onClick={() => onPick(row)}>
             <span className={styles.avatar}>{initials(row.name)}</span>
             {row.name}
             {row.isNew && <i>new name</i>}

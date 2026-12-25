@@ -1637,6 +1637,8 @@ describe('the applied migrations are frozen', () => {
       '20271066000000_hotel_catalog_master_catalogue.sql',
       // Client fabric and finish approvals: new tables and functions only, plus one column on order_approval_events.
       '20271067000000_order_finish_approvals.sql',
+      // Follow-ups: one nullable details column on follow_up_items. No finance or order object.
+      '20271068000000_follow_up_details.sql',
     ])
   })
 
@@ -2438,6 +2440,8 @@ describe('the applied migrations are frozen', () => {
       '20271066000000_hotel_catalog_master_catalogue.sql',
       // Client fabric and finish approvals: new tables and functions only, plus one column on order_approval_events.
       '20271067000000_order_finish_approvals.sql',
+      // Follow-ups: one nullable details column on follow_up_items. No finance or order object.
+      '20271068000000_follow_up_details.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

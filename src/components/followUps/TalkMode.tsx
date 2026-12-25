@@ -137,6 +137,7 @@ export function TalkMode({ person, queue, notes, tint, taskLabel, onAnswer, onCl
             <div className={styles.big} key={item.id}>
               <h3>{item.title}</h3>
               <div className={styles.meta}>{taskLabel(item)}<span className={styles.chip}>{daysOpen(item) ? `${daysOpen(item)} days open` : 'New'}</span></div>
+              {item.details && <p className={styles.details}>{item.details}</p>}
               <div className={styles.recap}>
                 <b>{history[0] ? `LAST TIME · ${shortDate(history[0].created_at)}` : 'FIRST TIME'}</b>
                 <p>{history[0]?.body ?? 'Not discussed yet.'}</p>

@@ -4,11 +4,10 @@ import { istDateOf, istToday } from '@/lib/istDate'
 export type FollowUpPerson = { id: string; user_id: string | null; name: string }
 export type FollowUpNote = { id: string; item_id: string; body: string; created_at: string }
 export type FollowUpItem = {
-  id: string; person_id: string; task_id: string | null; title: string
+  id: string; person_id: string; task_id: string | null; title: string; details: string | null
   hidden_until: string | null; done_at: string | null; created_at: string
 }
 
-export const OLD_AFTER_DAYS = 7
 const DAY_MS = 86_400_000
 
 /** Hidden until the morning of `hidden_until`: on that India date it is back. */
@@ -64,23 +63,6 @@ export function matchPeople(query: string, people: FollowUpPerson[], team: { id:
   const found = all.filter(r => r.name.toLowerCase().includes(q)).sort((a, b) => Number(starts(b)) - Number(starts(a)))
   if (typed && !all.some(r => r.name.trim().toLowerCase() === q)) found.push({ key: 'new', name: typed.slice(0, 80), isNew: true })
   return found
-}
-
-/** The owner's starting order for the names row (first names): it settles ties until real use says more. */
-export const STARTERS = ['nitish', 'mahendra', 'dhruv', 'jasvi', 'rakesh', 'ashok', 'mohit', 'prerna', 'saksham', 'namrata']
-
-/** The names row, like favourites on a phone: whoever has the most points first; ties follow `starters`, then the name. */
-export function rankFavourites(
-  people: FollowUpPerson[], team: { id: string; full_name: string }[], items: FollowUpItem[], starters = STARTERS,
-): PersonChoiceRow[] {
-  const used = new Map<string, number>()
-  for (const i of items) used.set(i.person_id, (used.get(i.person_id) ?? 0) + 1)
-  const count = (r: PersonChoiceRow) => (r.boxId && used.get(r.boxId)) || 0
-  const place = (r: PersonChoiceRow) => {
-    const at = starters.indexOf(r.name.trim().split(' ')[0].toLowerCase())
-    return at < 0 ? starters.length : at
-  }
-  return matchPeople('', people, team).sort((a, b) => count(b) - count(a) || place(a) - place(b) || a.name.localeCompare(b.name))
 }
 
 /** Boxes keep the places they already have, so nothing jumps while typing; a new box goes first. */
