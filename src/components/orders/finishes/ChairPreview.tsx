@@ -1,10 +1,11 @@
 'use client'
 
-// One powder coat shade on a real-looking chair, so a client sees more than a small square. Drawn in the browser from the shade's own picture.
+// One powder coat shade, large, beside a real-looking chair in it. Drawn in the browser from the shade's own picture.
 
 import { useEffect, useRef, useState } from 'react'
-import { CHAIR_H, CHAIR_W, paintChair, type ChairLayers } from '@/lib/orders/chairPreview'
+import { CHAIR_H, CHAIR_W, paintChair, swatchSize, type ChairLayers } from '@/lib/orders/chairPreview'
 import type { FinishType } from '@/lib/orders/finishApprovals'
+import s from './ChairPreview.module.css'
 
 async function pixels(src: string, w: number, h: number): Promise<Uint8ClampedArray> {
   // no-cache: the same picture may be in the browser from an <img>, without the permission a canvas needs.
@@ -25,20 +26,28 @@ export function ChairPreview({ src, name, type }: { src: string; name: string; t
   const [state, setState] = useState<'wait' | 'ok' | 'error'>('wait')
   useEffect(() => {
     let live = true
-    Promise.all([readLayers(), pixels(src, 48, 48)]).then(([l, data]) => {
+    const size = swatchSize(type)
+    Promise.all([readLayers(), pixels(src, size, size)]).then(([l, data]) => {
       if (!live) return
-      canvas.current?.getContext('2d')?.putImageData(new ImageData(paintChair(l, data, type), CHAIR_W, CHAIR_H), 0, 0)
+      canvas.current?.getContext('2d')?.putImageData(new ImageData(paintChair(l, { data, size }, type), CHAIR_W, CHAIR_H), 0, 0)
       setState('ok')
     }).catch(() => { if (live) setState('error') })
     return () => { live = false }
   }, [src, type])
   return (
-    <figure style={{ margin: 0 }}>
-      <div style={{ position: 'relative', maxWidth: 'min(100%, 52dvh)', margin: '0 auto' }}>
-        <canvas ref={canvas} width={CHAIR_W} height={CHAIR_H} role="img" aria-label={`A chair in ${name}`} style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 6, background: '#8f8e8b' }} />
-        {state !== 'ok' && <div role={state === 'error' ? 'alert' : 'status'} style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#fff', padding: 16, textAlign: 'center' }}>{state === 'error' ? 'The chair could not be shown. Please close this and try again.' : 'Putting the shade on the chair…'}</div>}
-      </div>
-      <figcaption style={{ fontSize: 13, marginTop: 8, textAlign: 'center' }}>A sample chair, to show the colour only. Your own product keeps its design.</figcaption>
-    </figure>
+    <div className={s.pair}>
+      <figure className={s.fig}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className={s.swatch} src={src} alt={`${name}, close up`} />
+        <figcaption>Close up: the shade and its surface</figcaption>
+      </figure>
+      <figure className={s.fig}>
+        <div className={s.chair}>
+          <canvas ref={canvas} width={CHAIR_W} height={CHAIR_H} role="img" aria-label={`A chair in ${name}`} />
+          {state !== 'ok' && <div role={state === 'error' ? 'alert' : 'status'}>{state === 'error' ? 'The chair could not be shown. Please close this and try again.' : 'Putting the shade on the chair…'}</div>}
+        </div>
+        <figcaption>On a sample chair. Your own product keeps its design.</figcaption>
+      </figure>
+    </div>
   )
 }
