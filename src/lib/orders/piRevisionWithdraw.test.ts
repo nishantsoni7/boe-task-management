@@ -94,9 +94,10 @@ describe('the change list asked of Operations', () => {
     const changed = [{ ...diff.changed[0], changes: [
       { label: 'Customization', before: 'Brass-coated SS inlay.', after: '' },
       { label: 'Photo', before: 'Photo', after: 'New photo' },
+      { label: 'Customization pictures', before: '0', after: '2' },
     ] }]
     assert.deepEqual(revisionChangeRows({ ...diff, changed, added: [], removed: [], fields: [] }, 2).map(r => [r.was, r.now]),
-      [['Brass-coated SS inlay.', 'Removed'], ['Previous photo', 'New photo']])
+      [['Brass-coated SS inlay.', 'Removed'], ['Previous photo', 'New photo'], ['None', '2 pictures']])
   })
   test('the Order value, before and after', () => {
     assert.deepEqual(revisionValue(2192145, 2147305), { was: '₹21,92,145', now: '₹21,47,305', delta: '−₹44,840' })

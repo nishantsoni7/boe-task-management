@@ -37,6 +37,21 @@ test('a changed photo is drawn old and new once its address is known; until then
   assert.equal(half.split('<img').length, 2)
 })
 
+test('customization pictures are drawn old and new; the ones that came or went say so, a moved one does not', () => {
+  const urls = Object.fromEntries(['p/0-aa.jpg', 'p/1-bb.jpg', 'p/0-bb.jpg', 'p/1-cc.jpg'].map(p => [p, `https://x/${p}`]))
+  const pair = (was: Partial<NormalizedLine>, now: Partial<NormalizedLine>) => ({
+    before: { fields: {}, lines: [line(was)], grandTotal: 1 }, after: { fields: {}, lines: [line(now)], grandTotal: 1 } })
+  const html = renderToStaticMarkup(view({ photoUrls: urls, pair: pair(
+    { pictures: ['p/0-aa.jpg', 'p/1-bb.jpg'], pictureNotes: ['', 'Cane back'] }, { pictures: ['p/0-bb.jpg', 'p/1-cc.jpg'], pictureNotes: ['Cane back', ''] }) }))
+  assert.equal(html.split('<img').length, 5)
+  assert.deepEqual([...html.matchAll(/data-mark="(\w+)"/g)].map(m => m[1]), ['Removed', 'New'])
+  assert.match(html, /View Customization picture 2 of 2 \(PI V4\) of Outdoor Table/)
+  const notes = renderToStaticMarkup(view({ photoUrls: urls, pair: pair(
+    { pictures: ['p/0-aa.jpg', 'p/1-bb.jpg'], pictureNotes: ['Same', ''] }, { pictures: ['p/0-aa.jpg', 'p/1-bb.jpg'], pictureNotes: ['Same', 'Darker'] }) }))
+  assert.equal(notes.split('<img').length, 3, 'only the picture whose note changed')
+  assert.match(notes, /No note<\/span>.*Darker<\/span>/)
+})
+
 test('while reading, and when it fails, the reason still shows and no value is invented', () => {
   for (const pair of ['loading', 'failed'] as const) {
     const html = renderToStaticMarkup(view({ pair, reason: null }))

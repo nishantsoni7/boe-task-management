@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { diffPi, normalizePi, type NormalizedPi } from '@/lib/orders/piEdit'
+import { diffPi, normalizePi, type NormalizedLine, type NormalizedPi } from '@/lib/orders/piEdit'
 import { loadPiContentAsViewer } from '@/components/orders/PiEditor'
 import { normalizeVersionContent } from '@/components/orders/PiVersionsPanel'
 import { PiImageViewer } from '@/components/orders/piPreview'
@@ -21,11 +21,37 @@ import { revisionChangeRows, revisionValue, type RevisionChangeRow } from '@/lib
 
 type Pair = { before: NormalizedPi; after: NormalizedPi } | 'loading' | 'failed'
 
-/** The old and new photo of every line whose photo changed, by the change row's `group`. */
-function changedPhotos(before: NormalizedPi, after: NormalizedPi) {
-  const was = new Map(before.lines.map(l => [l.id, l.photo]))
-  return new Map(after.lines.filter(l => was.has(l.id) && was.get(l.id) !== l.photo)
-    .map(l => [`l:${l.id}`, { was: was.get(l.id) ?? null, now: l.photo }]))
+type Picture = { path: string; title: string; note: string; mark: 'New' | 'Removed' | null }
+type Sides = Record<'was' | 'now', Picture[]>
+
+/** The same file, wherever it now stands in the list: a stored name ends in the picture's own fingerprint. */
+const fileOf = (path: string) => path.split('-').pop()
+
+/** The pictures of every change that is about pictures, by the change row's `id`. */
+function changedPictures(before: NormalizedPi, after: NormalizedPi): Map<string, Sides> {
+  const found = new Map<string, Sides>()
+  const old = new Map(before.lines.map(l => [l.id, l]))
+  for (const now of after.lines) {
+    const was = old.get(now.id)
+    if (!was) continue
+    if (was.photo !== now.photo) {
+      const photo = (path: string | null, title: string): Picture[] => (path ? [{ path, title, note: '', mark: null }] : [])
+      found.set(`l:${now.id}:Photo`, { was: photo(was.photo, 'Previous photo'), now: photo(now.photo, 'New photo') })
+    }
+    const strip = (l: NormalizedLine, other: NormalizedLine, mark: 'New' | 'Removed'): Picture[] => l.pictures.map((path, i) => ({
+      path, title: `Customization picture ${i + 1} of ${l.pictures.length}`, note: l.pictureNotes[i] ?? '',
+      mark: other.pictures.some(p => fileOf(p) === fileOf(path)) ? null : mark,
+    }))
+    const sides = { was: strip(was, now, 'Removed'), now: strip(now, was, 'New') }
+    if (was.pictures.join('|') !== now.pictures.join('|')) found.set(`l:${now.id}:Customization pictures`, sides)
+    else {
+      const reworded = (_: Picture, i: number) => (was.pictureNotes[i] ?? '') !== (now.pictureNotes[i] ?? '')
+      if (now.pictures.some((_, i) => reworded(sides.now[i], i))) {
+        found.set(`l:${now.id}:Customization picture notes`, { was: sides.was.filter(reworded), now: sides.now.filter(reworded) })
+      }
+    }
+  }
+  return found
 }
 
 export function PiRevisionChanges({ supabase, submissionId, previous, current, changedLine, reason, onOpenFull }: {
@@ -55,9 +81,9 @@ export function PiRevisionChanges({ supabase, submissionId, previous, current, c
       if (!now || !b) { setPair('failed'); return }
       const after = normalizePi(now)
       setPair({ before: b, after })
-      const paths = [...changedPhotos(b, after).values()].flatMap(p => [p.was, p.now]).filter((p): p is string => !!p)
+      const paths = [...new Set([...changedPictures(b, after).values()].flatMap(s => [...s.was, ...s.now]).map(p => p.path))]
       if (paths.length === 0) return
-      // A photo that cannot be signed keeps its words ("Previous photo").
+      // A picture that cannot be signed keeps its words ("Previous photo").
       const { data } = await supabase.storage.from('order-files').createSignedUrls(paths, 3600)
       if (live && data) setPhotoUrls(Object.fromEntries(data.filter(x => x.signedUrl && x.path).map(x => [x.path as string, x.signedUrl as string])))
     })()
@@ -75,7 +101,7 @@ export function PiRevisionView({ pair, previous, current, changedLine, reason, o
   changedLine: string | null
   reason: string | null
   onOpenFull?: () => void
-  /** Signed addresses of the changed photos, by stored path. */
+  /** Signed addresses of the changed pictures, by stored path. */
   photoUrls?: Record<string, string>
 }) {
   const [viewing, setViewing] = useState<string | null>(null)
@@ -89,27 +115,41 @@ export function PiRevisionView({ pair, previous, current, changedLine, reason, o
     if (last && last[0].group === r.group) last.push(r)
     else groups.push([r])
   }
-  // The changed photos, old then new, line by line: the order the full-size viewer steps through.
-  const photos = read ? changedPhotos(read.before, read.after) : new Map<string, { was: string | null; now: string | null }>()
-  const items: PiViewerItem[] = rows.filter(r => r.what === 'Photo').flatMap((r, row) => (['was', 'now'] as const).flatMap(side => {
-    const path = photos.get(r.group)?.[side]
-    const url = path ? photoUrls[path] : undefined
-    const roleLabel = side === 'was' ? `Previous photo (PI V${previous})` : `New photo (PI V${current})`
-    return url ? [{ key: `${r.id}:${side}`, row, role: 'representative' as const, roleLabel, sequence: '—', name: r.product, url, label: `View ${roleLabel} of ${r.product}` }] : []
-  }))
+  // The changed pictures, old then new, row by row: the order the full-size viewer steps through.
+  const pictures = read ? changedPictures(read.before, read.after) : new Map<string, Sides>()
+  const keyOf = (r: RevisionChangeRow, side: 'was' | 'now', i: number) => `${r.id}:${side}:${i}`
+  const items: PiViewerItem[] = rows.flatMap((r, row) => (['was', 'now'] as const).flatMap(side => (pictures.get(r.id)?.[side] ?? []).flatMap((p, i) => {
+    const url = photoUrls[p.path]
+    const roleLabel = `${p.title} (PI V${side === 'was' ? previous : current})`
+    return url ? [{ key: keyOf(r, side, i), row, role: r.what === 'Photo' ? 'representative' as const : 'customization' as const, roleLabel, sequence: '—',
+      name: p.note ? `${r.product}: ${p.note}` : r.product, url, label: `View ${roleLabel} of ${r.product}` }] : []
+  })))
   const at = items.findIndex(i => i.key === viewing)
   const nav = viewerNav(Math.max(at, 0), items.length)
   const step = (index: number | null) => { if (index !== null) setViewing(items[index]?.key ?? null) }
   const closeViewer = () => { setViewing(null); openedFrom.current?.focus() }
   const cell = (r: RevisionChangeRow, side: 'was' | 'now') => {
-    const item = items.find(i => i.key === `${r.id}:${side}`)
-    if (!item) return r[side]
+    const shown = pictures.get(r.id)?.[side] ?? []
+    if (!shown.some(p => photoUrls[p.path])) return r[side]
     return (
-      <button type="button" className="pi-rev-photo" aria-label={item.label}
-        onClick={e => { openedFrom.current = e.currentTarget; setViewing(item.key) }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={item.url} alt="" loading="lazy" />
-      </button>
+      <span className="pi-rev-photos">
+        {shown.map((p, i) => {
+          const item = items.find(x => x.key === keyOf(r, side, i))
+          return (
+            <span key={i} className="pi-rev-pic">
+              {item ? (
+                <button type="button" className="pi-rev-photo" aria-label={item.label}
+                  onClick={e => { openedFrom.current = e.currentTarget; setViewing(item.key) }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.url} alt="" loading="lazy" />
+                </button>
+              ) : <span>{p.title}</span>}
+              {p.mark && <strong data-mark={p.mark}>{p.mark}</strong>}
+              {(p.note || r.what === 'Customization picture notes') && <span>{p.note || 'No note'}</span>}
+            </span>
+          )
+        })}
+      </span>
     )
   }
   return (

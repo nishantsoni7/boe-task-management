@@ -80,6 +80,11 @@ export function revisionChangeRows(diff: PiDiff, previous: number): RevisionChan
     for (const x of c.changes) {
       if (x.label === 'Line total') continue // follows from quantity and price
       const shown = (v: string, empty: string) => (v === '' ? empty : x.label === 'Price' ? money(Number(v)) : v)
+      const pictures = (n: string) => (n === '0' ? 'None' : `${n} picture${n === '1' ? '' : 's'}`)
+      if (x.label === 'Customization pictures') {
+        rows.push({ id: `l:${c.id}:${x.label}`, group: `l:${c.id}`, product: c.name, what: x.label, was: pictures(x.before), now: pictures(x.after) })
+        continue
+      }
       const replacedPhoto = x.label === 'Photo' && x.before === 'Photo' && x.after === 'New photo'
       rows.push({ id: `l:${c.id}:${x.label}`, group: `l:${c.id}`, product: c.name, what: x.label, was: replacedPhoto ? 'Previous photo' : shown(x.before, '—'), now: shown(x.after, 'Removed') })
     }
