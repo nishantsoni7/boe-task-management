@@ -207,7 +207,7 @@ describe('the screens and the menu', () => {
   const layout = read('src/components/layout/IncentivesLayout.tsx')
 
   test('while View As is on the screens do not even ask, and show the plain "not available"', () => {
-    assert.equal((screens.match(/enabled: !!profile && !previewing/g) ?? []).length, 5, 'the hub, its people list, the page screen and its share box (list + people) all hold back')
+    assert.equal((screens.match(/enabled: !!profile && !previewing/g) ?? []).length, 6, 'the hub, its people list, where each offer stands, the page screen and its share box (list + people) all hold back')
     const structure = read('src/components/incentive/OwnerStructureScreen.tsx')
     assert.match(screens, /!previewing && doc && doc\.kind === 'structure' && <StructureView/, 'a structure page is drawn only when View As is off')
     assert.match(structure, /saveFigures\(docKey, f, figuresUpdatedAt\)/, 'a save names the saved figures the page was opened with')
@@ -310,7 +310,7 @@ describe('nothing private reaches the repository', () => {
     'src/components/incentive/StructureBody.tsx', 'src/components/incentive/FiguresPanel.tsx', 'src/app/api/incentives/owner/docs/[key]/figures/route.ts',
     'src/lib/incentive/senior/figures.ts', 'src/lib/incentive/senior/page.ts', 'src/lib/incentive/senior/tokens.ts',
     'src/components/incentive/OwnerStructureScreen.tsx', 'src/components/incentive/SeniorSchemeView.tsx', 'src/components/incentive/NotAvailable.tsx',
-    'src/lib/incentive/senior/structure.ts',
+    'src/lib/incentive/senior/structure.ts', 'src/lib/incentive/senior/offerBoard.ts', 'src/components/incentive/OwnerOfferBoard.tsx', 'src/components/incentive/ShareControl.tsx',
     'src/components/incentive/ownerClient.ts', 'src/hooks/useOwnerTools.ts', 'src/lib/incentive/senior/exampleSeniorRules.ts',
     'src/lib/incentive/senior/ownerApi.ts', 'src/lib/incentive/senior/rules.ts', 'src/lib/incentive/senior/frame.ts',
   ]

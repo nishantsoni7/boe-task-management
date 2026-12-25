@@ -372,3 +372,10 @@ A structure page is built from the senior rule set. A person on another scheme g
 - **The change list between two versions of a blocks page** covers its blocks (cards, rows, steps, boxes, timelines, tables); a change only in the header, invite, welcome or footer needs a note from the owner.
 - **Tests**: `blocks.test.ts` (made-up content only).
 - **Before changing it**: names, figures and rates stay in the private files outside git; keep both functions in step with 13.2 when either is re-created.
+
+### 13.4 The hub: one row per offer (branch `feat/owner-only-redesign`, 25 Dec 2026, no SQL)
+
+- **What it shows**: each structure page as one row (shared, locked, accepted, with dates in IST) in the groups "Ready for you to lock", "Waiting for their answer", "Not shared yet" and "Accepted"; an empty group is not drawn. A stored page (`kind = 'page'`) sits under "Other pages"; the calculator is a button in the header.
+- **Where it is worked out**: `src/lib/incentive/senior/offerBoard.ts` (pure, tested in `offerBoard.test.ts`) from `incentive_owner_docs_list` and one `incentive_owner_offer_state` read per page. A version newer than 0 is locked; `same = false` means the page (or the shared rule set) changed since the lock, so it goes back to the owner.
+- **Drawn by** `OwnerOfferBoard.tsx`, styles in `ownerHub.module.css`. The Share and Stop sharing boxes live in `ShareControl.tsx` and are used by the hub and by the owner bar of a structure page.
+- **Before changing it**: an unshared page may still carry the history of an earlier share, which must not be shown as its status; never guess a status that could not be read; the suggested person is only a suggestion, the owner confirms.
