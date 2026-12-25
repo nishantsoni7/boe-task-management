@@ -80,7 +80,7 @@ export async function makeCatalogue(svc: SupabaseClient, chosen: readonly Master
     const mine = new Map(rows.filter(r => r.collection_id === c.id).map(r => [r.piece, r]))
     return {
       kind: 'collection', title: sheet.title, edition: EDITION_LINE[c.edition], construction: MATERIALS,
-      pieces: piecesFor(c.edition).filter(p => mine.has(p.key)).map(p => ({ key: p.key, name: p.label, size: catalogueSize(p.key, completeSizes(mine.get(p.key)!.sizes)) })),
+      pieces: piecesFor(c.edition).filter(p => mine.has(p.key)).map(p => ({ key: p.key, name: p.label, size: catalogueSize(p.key, completeSizes(mine.get(p.key)!.sizes)), code: sheet.codes?.[p.key] })),
       rooms: ROOMS.filter(r => mine.has(r.key)).map(r => ({ key: r.key, caption: ROOM_CAPTIONS[r.key] })),
       finishes: [sheet.wood, sheet.fabric],
       pictures: async () => {

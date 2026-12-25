@@ -104,7 +104,9 @@
 .pdf label { font-size: 12px; font-weight: 600; }
 .pdf input { margin-top: 4px; }
 .finish { border: 1px solid var(--boe-border); border-radius: 8px; margin: 0; padding: 8px 12px 12px; display: grid; gap: 8px; min-width: 0; }
-.finish legend { padding: 0 4px; font-size: 12px; font-weight: 600; }
+.codes { border: 1px solid var(--boe-border); border-radius: 8px; margin: 0; padding: 8px 12px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 12px; min-width: 0; }
+.codes p { grid-column: 1 / -1; }
+.finish legend, .codes legend { padding: 0 4px; font-size: 12px; font-weight: 600; }
 .finish button { position: relative; justify-self: start; width: 300px; max-width: 100%; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: none; cursor: crosshair; line-height: 0; }
 .finish button:focus-visible { outline: 2px solid var(--boe-brand); outline-offset: 2px; }
 .finish img { width: 100%; }

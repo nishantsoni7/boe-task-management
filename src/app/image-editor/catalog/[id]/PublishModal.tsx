@@ -7,7 +7,8 @@ import { useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { FinanceModal } from '@/app/finance/components/FinanceModalShell'
 import { MAX_NAME, type CatalogCollection } from '@/lib/hotelCatalog/catalog'
-import { CROP_H, CROP_W, MAX_FINISH_NAME, startingSheet, type CatalogueSheet, type Finish } from '@/lib/hotelCatalog/master'
+import { CROP_H, CROP_W, MAX_CODE, MAX_FINISH_NAME, startingSheet, type CatalogueSheet, type Finish } from '@/lib/hotelCatalog/master'
+import { piecesFor } from '@/lib/hotelCatalog/pieces'
 import { errorOf } from '../useCatalogSession'
 import styles from './collection.module.css'
 
@@ -58,6 +59,8 @@ export function PublishModal({ collection, pictures, missingRooms, base, call, o
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const published = !!collection.publishedAt
+  // A piece unlocked since then keeps its code, and its box, so a repeated code can always be put right.
+  const coded = piecesFor(collection.edition).filter(p => pictures.some(x => x.key === p.key) || collection.catalogue?.codes?.[p.key])
 
   const save = async (publish: boolean) => {
     setSaving(true); setError(null)
@@ -79,7 +82,6 @@ export function PublishModal({ collection, pictures, missingRooms, base, call, o
   return (
     <FinanceModal title={published ? 'In the catalogue' : 'Publish to the catalogue'} onClose={onClose} width="620px">
       <div className={styles.pdf}>
-        {error && <div className="boe-alert-red" role="alert">{error}</div>}
         <p>
           The {pictures.length} locked piece{pictures.length === 1 ? '' : 's'} go in, each with its size. No prices.
           {missingRooms > 0 && ` ${missingRooms === 2 ? 'The two room pictures are' : 'One room picture is'} not locked, so a picture of the bed is shown there instead.`}
@@ -90,6 +92,17 @@ export function PublishModal({ collection, pictures, missingRooms, base, call, o
         </label>
         <FinishField legend="Wood finish" example="Walnut veneer" finish={sheet.wood} pictures={pictures} onChange={wood => setSheet({ ...sheet, wood })} />
         <FinishField legend="Fabric" example="Grey upholstery" finish={sheet.fabric} pictures={pictures} onChange={fabric => setSheet({ ...sheet, fabric })} />
+        <fieldset className={styles.codes}>
+          <legend>Product codes</legend>
+          <p>Leave a box empty to print no code. Short codes fit best: under the small pictures only about 10 to 12 letters are shown.</p>
+          {coded.map(p => (
+            <label key={p.key}>
+              {p.label}
+              <input className="boe-input" maxLength={MAX_CODE} autoComplete="off" value={sheet.codes?.[p.key] ?? ''} onChange={e => setSheet({ ...sheet, codes: { ...sheet.codes, [p.key]: e.target.value } })} />
+            </label>
+          ))}
+        </fieldset>
+        {error && <div className="boe-alert-red" role="alert">{error}</div>}
         <div className={styles.pair}>
           <button className="boe-btn boe-btn-primary" disabled={saving || !sheet.title.trim()} aria-busy={saving} onClick={() => void save(true)}>{saving ? 'Saving...' : published ? 'Save' : 'Publish'}</button>
           {published && <button className="boe-btn boe-btn-ghost" disabled={saving} onClick={() => void save(false)}>Take out of the catalogue</button>}

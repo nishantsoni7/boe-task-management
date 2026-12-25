@@ -10,6 +10,7 @@ import { pieceOf, piecesFor } from './pieces'
 import type { Sizes } from './sizes'
 
 export const MAX_FINISH_NAME = 40
+export const MAX_CODE = 30
 export const MAX_PAGE_LABEL = 80
 export const MAX_EXTRA_PAGES = 60
 export const PAGE_FOLDER = 'master'
@@ -22,7 +23,8 @@ export const CROP_H = 220 / 1344
 
 /** A finish as the client reads it, with the part of a locked picture that shows it (top left corner, fractions). */
 export type Finish = { name: string; piece: string | null; x: number; y: number }
-export type CatalogueSheet = { title: string; wood: Finish; fabric: Finish }
+/** `codes`: BOE's own product code of a piece, typed by the team, by piece key. A piece without one is not in it. */
+export type CatalogueSheet = { title: string; wood: Finish; fabric: Finish; codes?: Record<string, string> }
 
 export const EDITION_LINE: Record<Edition, string> = { resort: 'Resort edition', business: 'Business hotel edition' }
 
@@ -53,7 +55,19 @@ export function cleanSheet(raw: unknown, edition: Edition): CatalogueSheet | str
     const inside = (v: unknown, size: number) => Math.min(Math.max(typeof v === 'number' && Number.isFinite(v) ? v : 0, 0), 1 - size)
     finishes.push({ name, piece: f.piece as string | null, x: inside(f.x, CROP_W), y: inside(f.y, CROP_H) })
   }
-  return { title, wood: finishes[0], fabric: finishes[1] }
+  const typed = (given.codes && typeof given.codes === 'object' ? given.codes : {}) as Record<string, unknown>
+  const codes: Record<string, string> = {}
+  const usedBy = new Map<string, string>()
+  for (const p of piecesFor(edition)) {
+    const code = oneLine(typed[p.key])
+    if (!code) continue
+    if (code.length > MAX_CODE) return `Keep the code of the ${p.label} under ${MAX_CODE + 1} characters.`
+    const other = usedBy.get(code.toUpperCase())
+    if (other) return `The code ${code} is on two pieces: ${other} and ${p.label}. Give each piece its own code.`
+    usedBy.set(code.toUpperCase(), p.label)
+    codes[p.key] = code
+  }
+  return { title, wood: finishes[0], fabric: finishes[1], codes }
 }
 
 export type MasterEntry = { type: 'collection'; id: string } | { type: 'page'; id: string; label: string }
