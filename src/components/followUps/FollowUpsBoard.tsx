@@ -48,6 +48,8 @@ export function FollowUpsBoard() {
   const [over, setOver] = useState<string | null>(null)
   const [order, setOrder] = useState<string[]>([])
   const [focus, setFocus] = useState<string | null>(null)
+  /** People being written to: their box stays although they have no points yet. */
+  const [writing, setWriting] = useState<string[]>([])
   const [columns, setColumns] = useState(1)
   const [placed, setPlaced] = useState<string[][]>([])
   const adding = useRef(0)
@@ -84,7 +86,8 @@ export function FollowUpsBoard() {
     return () => clearTimeout(timer)
   }, [party])
 
-  const nextOrder = data ? keepOrder(order, rankPeople(data.people, data.items).map(g => g.person.id)) : order
+  const nextOrder = data ? keepOrder(order, rankPeople(data.people, data.items)
+    .filter(g => g.items.length || writing.includes(g.person.id)).map(g => g.person.id)) : order
   if (nextOrder.join() !== order.join()) setOrder(nextOrder)
 
   if (isPending) return <p className={styles.state}>Loading your follow-ups…</p>
@@ -111,6 +114,7 @@ export function FollowUpsBoard() {
   const personTint = (p: FollowUpPerson) => tintOf(p.user_id ?? p.id)
   const nameOf = (id: string) => people.find(p => p.id === id)?.name ?? ''
   const noteOf = (id: string) => notes.find(n => n.item_id === id)
+  const keepBox = (id: string) => setWriting(list => list.includes(id) ? list : [...list, id])
   const reload = () => queryClient.invalidateQueries({ queryKey: KEY })
 
   /** Runs a write; says so when it fails, so nothing is ever silently lost. */
@@ -174,6 +178,7 @@ export function FollowUpsBoard() {
         return
       }
     }
+    keepBox(personId)
     setFocus(personId)
   }
 
@@ -191,6 +196,7 @@ export function FollowUpsBoard() {
       setPending(list => list.filter(i => i.id !== temp.id))
     })
     setPending(list => list.filter(i => i.id !== temp.id))
+    if (ok) setWriting(list => list.filter(id => id !== personId))
     return ok
   }
 
@@ -262,7 +268,7 @@ export function FollowUpsBoard() {
                           onHide={() => setSheet({ kind: 'hide', id: item.id })}
                           onDrag={on => { setDrag(on ? item.id : null); if (!on) setOver(null) }} />
                       ))}
-                      <Composer name={person.name} focus={focus === person.id} onFocused={() => setFocus(null)}
+                      <Composer name={person.name} focus={focus === person.id} onFocused={() => setFocus(null)} onTyping={() => keepBox(person.id)}
                         onAdd={(title, details) => add(person.id, title, details)} />
                     </div>
                   </section>
@@ -357,8 +363,8 @@ export function FollowUpsBoard() {
 }
 
 /** The line at the foot of every box. Enter adds and the cursor stays for the next point; details are optional. */
-function Composer({ name, focus, onFocused, onAdd }: {
-  name: string; focus: boolean; onFocused: () => void; onAdd: (title: string, details: string) => Promise<boolean>
+function Composer({ name, focus, onFocused, onTyping, onAdd }: {
+  name: string; focus: boolean; onFocused: () => void; onTyping: () => void; onAdd: (title: string, details: string) => Promise<boolean>
 }) {
   const [text, setText] = useState('')
   /** null: the details box is closed. */
@@ -386,7 +392,7 @@ function Composer({ name, focus, onFocused, onAdd }: {
     }}>
       <div className={styles.composeLine}>
         <input ref={input} aria-label={`Add a point for ${name}`} placeholder="Add a point" maxLength={300}
-          enterKeyHint="send" autoComplete="off" value={text} onChange={e => setText(e.target.value)} />
+          enterKeyHint="send" autoComplete="off" value={text} onChange={e => { setText(e.target.value); onTyping() }} />
         {details === null && <button type="submit" aria-label={`Add for ${name}`} disabled={!text.trim()}>↵</button>}
       </div>
       {details !== null

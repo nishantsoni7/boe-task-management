@@ -47,7 +47,7 @@ export function PersonSearch({ people, team, exclude, onPick }: {
             <span className={styles.avatar}>{initials(row.name)}</span>
             {row.name}
             {row.isNew && <i>new name</i>}
-            {row.boxId && <i>on your board</i>}
+            {row.boxId && <i>on your list</i>}
           </button>
         ))}
         {!rows.length && <p>Type a name.</p>}
