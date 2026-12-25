@@ -232,7 +232,7 @@ describe('print and the saved PDF', () => {
     assert.ok(read('src/components/quotations/screens.module.css').includes('.barHint { display: none; } .btn { min-height: 44px; } }'))
   })
   test('Download PDF waits for the fonts and pictures, names the file after the quotation, and puts the title back', () => {
-    const src = read('src/components/quotations/DocumentScreens.tsx')
+    const src = read('src/components/quotations/DocumentScreens.tsx') + read('src/lib/savePdf.ts')
     for (const x of ['Download PDF', 'document.fonts?.ready', 'i.decode()', 'document.title = fileName', "'afterprint'", 'documentFileName(', "i.loading = 'eager'", '20_000']) assert.ok(src.includes(x), x)
     assert.ok(!src.includes('Print or save as PDF'))
   })

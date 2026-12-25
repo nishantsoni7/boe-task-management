@@ -120,7 +120,7 @@ describe('the choices pages, and whether there is a second PDF at all', () => {
 })
 
 describe('two PDFs from one page', () => {
-  const screens = read('src/components/quotations/DocumentScreens.tsx')
+  const screens = read('src/components/quotations/DocumentScreens.tsx') + read('src/lib/savePdf.ts')
   const css = read('src/components/quotations/document.module.css')
   test('the print page and the client link draw the sheet under the quotation, from the same copy', () => {
     assert.equal((screens.match(/<CostingDocument /g) ?? []).length, 2)

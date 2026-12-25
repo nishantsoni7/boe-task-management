@@ -3382,6 +3382,7 @@ export default function OrderDetailPage() {
   const piProductsCard = piHandoff.kind === 'ready' && (
     <OrderPiProducts
       products={piProducts}
+      orderNumber={displayOrderNumber(order.display_number)}
       isMobile={isMobile}
       representativeThumbnail={representativeThumbnail}
       customizationThumbnails={customizationThumbnails}

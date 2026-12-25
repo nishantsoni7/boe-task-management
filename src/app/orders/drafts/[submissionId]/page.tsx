@@ -162,6 +162,8 @@ import {
   PI_THUMBNAIL_SIZE,
   type PiThumbnailProps,
 } from '@/components/orders/piPreview'
+import { ProductListPdf } from '@/components/orders/ProductListPdf'
+import { orderListRows } from '@/lib/productList'
 import { PiGalleryToggle, PiProductGallery, noteLabeller, usePictureNotes, type PiProductsMode } from '@/components/orders/PiProductGallery'
 import {
   PiBillingPercentageModal,
@@ -2976,6 +2978,12 @@ function PiDraftDetailPageInner() {
               )
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                {products.length > 0 && (
+                  <ProductListPdf
+                    reference={submission.draft_reference ? `PI draft ${submission.draft_reference}` : 'PI draft'}
+                    rows={() => orderListRows(products, row => representativeThumbnail(row).url, row => customizationThumbnails(row).map(t => t.props.url))}
+                  />
+                )}
                 <PiGalleryToggle mode={productsMode} onChange={setProductsMode} />
                 {draft.unresolvedImages > 0 && (
                   <span style={{
