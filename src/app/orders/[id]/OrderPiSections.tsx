@@ -63,6 +63,8 @@ import {
   PI_THUMBNAIL_SIZE,
   type PiThumbnailProps,
 } from '@/components/orders/piPreview'
+import { ProductListPdf } from '@/components/orders/ProductListPdf'
+import { orderListRows } from '@/lib/productList'
 import { PiGalleryToggle, PiProductGallery, type PiPictureNotes, type PiProductsMode } from '@/components/orders/PiProductGallery'
 import { colors } from '@/lib/tokens'
 import {
@@ -606,8 +608,10 @@ function OrderProductTableHead() {
 }
 
 export function OrderPiProducts({
-  products, isMobile, representativeThumbnail, customizationThumbnails, unresolvedImages, views, lineFlags, pictureNotes, quotationFiles,
+  products, orderNumber, isMobile, representativeThumbnail, customizationThumbnails, unresolvedImages, views, lineFlags, pictureNotes, quotationFiles,
 }: {
+  /** Named on the product list PDF. */
+  orderNumber?: string | null
   /** How many of the quotation's files each product has, by item id. */
   quotationFiles?: ReadonlyMap<string, number>
   /** Notes on the customization pictures, for the Gallery view. */
@@ -696,6 +700,12 @@ export function OrderPiProducts({
           sheetView === 'cost' && open.data?.canEdit && <WorkbookRefresh submissionId={open.submissionId} onDone={open.onChanged} />
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            {products.length > 0 && (
+              <ProductListPdf
+                reference={orderNumber ? `Order ${orderNumber}` : 'Confirmed Order'}
+                rows={() => orderListRows(products, row => representativeThumbnail(row).url, row => customizationThumbnails(row).map(t => t.props.url))}
+              />
+            )}
             <PiGalleryToggle mode={mode} onChange={setMode} />
             {unresolvedImages > 0 && (
               <span style={{

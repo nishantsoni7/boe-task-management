@@ -13,6 +13,9 @@ import { documentFileName } from '@/lib/quotations/documentPlan'
 import { hasSheet, sheetName } from '@/lib/quotations/costingDoc'
 import { formatDateIN, validUntil, type QuoteLine } from '@/lib/quotations/math'
 import { istDateOf } from '@/lib/istDate'
+import { savePdf } from '@/lib/savePdf'
+import { quotationListRows } from '@/lib/productList'
+import { ProductListPdf } from '@/components/orders/ProductListPdf'
 import { fetchVersions, issuedAt } from '@/lib/quotations/versions'
 import { PRICE_NOTE_DEFAULT, QuotationDocument, type DocData } from './QuotationDocument'
 import { CostingDocument } from './CostingDocument'
@@ -30,20 +33,7 @@ import p from './screens.module.css'
 // Since 5 Dec 2026 there are two PDFs: the quotation, and the fabric and packing sheet drawn under it (CostingDocument.tsx). Both are
 // on the page; a download marks <html> with the one it wants and the print stylesheet hides the other (plain Ctrl+P prints the quotation).
 
-export async function savePdf(fileName: string, sheet = false) {
-  const old = document.title
-  document.title = fileName
-  if (sheet) document.documentElement.dataset.printDoc = 'sheet'
-  window.addEventListener('afterprint', () => { document.title = old; delete document.documentElement.dataset.printDoc }, { once: true })
-  try {
-    await document.fonts?.ready
-    // the pictures below the first screen are lazy: ask for all of them now, and give them 20 s at most
-    for (const i of document.images) i.loading = 'eager'
-    const later = new Promise<void>(r => setTimeout(r, 20_000))
-    await Promise.race([Promise.all(Array.from(document.images, i => i.decode().catch(() => undefined))), later])
-  } catch { /* print anyway: a missing font or picture is better than no PDF */ }
-  window.print()
-}
+export { savePdf }
 
 const PRINT_HINT = 'In the print window: Save as PDF, Margins None, Headers and footers off'
 
@@ -168,6 +158,8 @@ export function PrintScreen() {
       <div className={p.printDownloads} role="group" aria-label="Download">
         {/* the second PDF carries prices per piece, so it goes with the prices */}
         <PdfButtons first={p.btnPrimary} lines={prices ? x.lines : []} fileName={prices ? fileName : `${fileName} without prices`} />
+        {/* only the products, with the columns the person ticks (owner, 25 Dec 2026) */}
+        {x.lines.length > 0 && <ProductListPdf className={p.btn} reference={`Quotation ${x.quote_no}`} rows={() => quotationListRows(x.areas, x.lines, x.header.dimension_unit, pictureUrl)} />}
         {/* the Excel with the same choices (owner, 10 Dec 2026); the builder's own Download Excel stays the full quotation */}
         <button className={p.btn} disabled={excelBusy} onClick={() => void downloadExcel()}><Download size={15} aria-hidden /> {excelBusy ? 'Preparing Excel…' : 'Download Excel'}</button>
         {excelMsg ? <span className={p.barHint} role="status">{excelMsg}</span> : null}
