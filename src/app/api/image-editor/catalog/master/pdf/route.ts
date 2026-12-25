@@ -1,12 +1,12 @@
 // POST /api/image-editor/catalog/master/pdf  { ids, quality, title }   make the client's catalogue from these rows
 //                                                                       (needs "Make and change pictures")
 //
-// One collection, several, or all: always in the master catalogue's order, from the LOCKED pictures of PUBLISHED
-// collections only. The PDF is kept in the private bucket for KEEP_DAYS and answered as signed links, because a combined
+// One collection, several, or all: in the order sent, from LOCKED pictures only. The PDF is kept in the private bucket for KEEP_DAYS and answered as signed links, because a combined
 // catalogue is larger than a direct answer may be. Makes no provider call and takes no picture credits.
 
 import { NextResponse } from 'next/server'
 import { CATALOG_BUCKET, MAX_NAME } from '@/lib/hotelCatalog/catalog'
+import { BOE_PAGES } from '@/lib/hotelCatalog/boePages'
 import { bookFileName, PDF_FOLDER, QUALITIES, type Quality } from '@/lib/hotelCatalog/master'
 import { CatalogueError, deleteOldCatalogues, KEEP_DAYS, makeCatalogue, readMaster } from '@/lib/hotelCatalog/masterServer'
 import { authorizeCatalogCaller, fail } from '@/lib/hotelCatalog/server'
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
 
   try {
     const { pages, collections } = await readMaster(svc)
-    const known = new Map<unknown, (typeof pages)[number] | (typeof collections)[number]>([...pages, ...collections].map(e => [e.id, e]))
+    const known = new Map<unknown, (typeof BOE_PAGES)[number] | (typeof pages)[number] | (typeof collections)[number]>([...BOE_PAGES, ...pages, ...collections].map(e => [e.id, e]))
     const chosen = ids.flatMap(id => known.get(id) ?? [])
     if (chosen.length !== ids.length) return fail(409, 'A page or collection you chose is no longer available. Load this page again.')
     if (!chosen.some(e => 'edition' in e)) return fail(400, 'Choose at least one collection.')

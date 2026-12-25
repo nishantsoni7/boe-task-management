@@ -6,9 +6,10 @@
 
 import { NextResponse } from 'next/server'
 import { CATALOG_BUCKET, BED_PIECE } from '@/lib/hotelCatalog/catalog'
+import { BOE_PHOTOS, originalPath, replacedPath, type BoePhotoNow } from '@/lib/hotelCatalog/boePages'
 import { cleanPages, extraPagePath, MAX_EXTRA_PAGES, type MasterCollection, type MasterPage } from '@/lib/hotelCatalog/master'
 import { planSheets } from '@/lib/hotelCatalog/masterPdf'
-import { readLocked, readMaster } from '@/lib/hotelCatalog/masterServer'
+import { readLocked, readMaster, readReplaced } from '@/lib/hotelCatalog/masterServer'
 import { pendingPieces, piecesFor } from '@/lib/hotelCatalog/pieces'
 import { authorizeCatalogCaller, fail, signPaths } from '@/lib/hotelCatalog/server'
 
@@ -21,12 +22,14 @@ export async function GET(req: Request) {
   if (!auth.ok) return auth.response
   const { svc } = auth
   try {
-    const { pages, collections, updatedAt } = await readMaster(svc)
+    const [{ pages, collections, updatedAt }, replaced] = await Promise.all([readMaster(svc), readReplaced(svc)])
+    const photoPath = (key: string) => replaced.has(key) ? replacedPath(key) : originalPath(key)
     const locked = await readLocked(svc, collections)
     const beds = new Map(locked.filter(r => r.piece === BED_PIECE).map(r => [r.collection_id, r.storage_path]))
-    const urls = await signPaths(svc, [...pages.map(p => extraPagePath(p.id)), ...beds.values()])
-    const answer: { pages: MasterPage[]; collections: MasterCollection[]; updatedAt: string | null } = {
+    const urls = await signPaths(svc, [...pages.map(p => extraPagePath(p.id)), ...beds.values(), ...BOE_PHOTOS.map(p => photoPath(p.key))])
+    const answer: { pages: MasterPage[]; collections: MasterCollection[]; photos: BoePhotoNow[]; updatedAt: string | null } = {
       updatedAt,
+      photos: BOE_PHOTOS.map(p => ({ key: p.key, url: urls.get(photoPath(p.key)) ?? null, replaced: replaced.has(p.key) })),
       pages: pages.map(p => ({ ...p, pictureUrl: urls.get(extraPagePath(p.id)) ?? null })),
       collections: collections.map(c => {
         const keys = new Set(locked.filter(r => r.collection_id === c.id).map(r => r.piece))

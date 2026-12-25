@@ -10,6 +10,8 @@
 
 import path from 'node:path'
 import sharp from 'sharp'
+import { linksToContents, type BoePageKey } from './boePages'
+import { drawBoeFooter, drawBoePage, type BoeInk } from './boePagesPdf'
 import { BED_PIECE } from './catalog'
 import { CONTENTS_ROWS, contentsPagesFor, CROP_W } from './master'
 
@@ -48,7 +50,9 @@ export type BookCollection = {
   pictures: () => Promise<Map<string, Buffer>>
 }
 export type BookPage = { kind: 'page'; image: () => Promise<Buffer> }
-export type BookEntry = BookCollection | BookPage
+/** One of BOE's own five pages, with the photos it shows. */
+export type BookBoePage = { kind: 'boe'; page: BoePageKey; label: string; photos: () => Promise<Map<string, { bytes: Buffer; replaced: boolean }>> }
+export type BookEntry = BookCollection | BookPage | BookBoePage
 
 // ── Which piece goes where ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -161,13 +165,13 @@ export async function buildBook(entries: readonly BookEntry[], title: string): P
 
   // Page numbers first: the guides and the contents page name pages that are not drawn yet.
   const collections = entries.filter(e => e.kind === 'collection')
-  const contentsPages = contentsPagesFor(collections.length)
+  const contentsPages = contentsPagesFor(collections.length, entries.some(e => e.kind === 'boe' && linksToContents(e.page)))
   const firstCollection = entries.findIndex(e => e.kind === 'collection')
   const plans = new Map<BookCollection, { id: string; first: number; sheets: Sheet[] }>()
   let total = 0
   entries.forEach((e, i) => {
     if (i === firstCollection) total += contentsPages
-    if (e.kind === 'page') { total++; return }
+    if (e.kind !== 'collection') { total++; return }
     const sheets = planSheets(e.pieces)
     plans.set(e, { id: `c${plans.size + 1}`, first: total + 1, sheets })
     total += 1 + sheets.length
@@ -229,7 +233,7 @@ export async function buildBook(entries: readonly BookEntry[], title: string): P
     for (let n = 0; n < contentsPages; n++) {
       newPage()
       if (n === 0) { doc.addNamedDestination('contents', 'Fit'); doc.outline.addItem('Contents') }
-      heading('Contents', 'Hotel furniture collections', `${collections.length} COLLECTIONS`)
+      heading('Contents', 'Hotel furniture collections', `${collections.length} COLLECTION${collections.length === 1 ? '' : 'S'}`)
       collections.slice(n * 2 * CONTENTS_ROWS, (n + 1) * 2 * CONTENTS_ROWS).forEach((c, i) => {
         const x = M + Math.floor(i / CONTENTS_ROWS) * (PANEL + GAP), y = 100 + (i % CONTENTS_ROWS) * 39
         const plan = plans.get(c)!
@@ -360,6 +364,17 @@ export async function buildBook(entries: readonly BookEntry[], title: string): P
       const a4 = Math.abs((p.w / p.h) / (W / H) - 1) < 0.02
       if (a4) doc.image(p.image, 0, 0, { width: W, height: H })
       else contain(p, 0, 0, W, H)
+      continue
+    }
+    if (entry.kind === 'boe') {
+      const photos = new Map(await Promise.all([...await entry.photos()].map(async ([key, p]) => [key, { ...await open(p.bytes), replaced: p.replaced }] as const)))
+      newPage()
+      doc.outline.addItem(entry.label)
+      const ink: Omit<BoeInk, 'footer'> = {
+        doc, text, window, photo: key => photos.get(key)!,
+        logo: (x, y, w, align) => doc.image(logo as unknown as PDFKit.Mixins.ImageSrc, align === 'left' ? x : x - w, y, { width: w, height: w * logo.height / logo.width }),
+      }
+      drawBoePage(entry.page, { ...ink, footer: () => drawBoeFooter(ink, `${no(page)}  /  ${no(total)}`, contentsPages > 0, logo.height / logo.width) })
       continue
     }
     const pics = new Map(await Promise.all([...await entry.pictures()].map(async ([key, bytes]) => [key, await open(bytes)] as const)))
