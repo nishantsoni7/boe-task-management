@@ -392,7 +392,7 @@ test('a room picture is built from locked pictures only, and every refusal comes
   assert.match(GENERATE, /\.eq\('collection_id', id\)\.eq\('kind', 'generated'\)\s+\.or\(`locked_at\.not\.is\.null\$\{workBedId \? `,id\.eq\.\$\{workBedId\}` : ''\}`\)/)
   assert.match(GENERATE, /filter\(r => r\.piece !== BED_PIECE \|\| r\.id === workBedId\)/)
   // The list card counts furniture only: a locked room picture is not a "room piece".
-  assert.match(LIST, /p\.locked_at && pieceOf\(p\.piece\)/)
+  assert.match(LIST, /pending: pendingPieces\(row\.edition, keys\)/)
 })
 
 test('one locked picture for each piece of a collection, and only a generated picture', () => {
@@ -834,7 +834,7 @@ test('the Business hotel edition copies the locked bed, keeps it, and refuses pi
   const page = read('src/app/image-editor/catalog/[id]/page.tsx')
   assert.match(page, /businessOf: id/)
   assert.match(page, /!\(business && isBed\)/, 'no Unlock on the copied bed')
-  assert.match(read('src/app/image-editor/catalog/page.tsx'), /piecesFor\(c\.edition\)\.length - 1/)
+  assert.match(read('src/app/image-editor/catalog/page.tsx'), /total = \(c: CatalogCollectionCard\) => piecesFor\(c\.edition\)\.length/)
 })
 
 // Owner, 5 Dec 2026 (plan step 2): the built-in pieces of the Business hotel edition.

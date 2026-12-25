@@ -9,7 +9,8 @@ import { NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { BED_PIECE, CATALOG_BUCKET, nameProblem, picturePath, UUID, type CatalogCollectionCard } from '@/lib/hotelCatalog/catalog'
 import { finalPath } from '@/lib/hotelCatalog/finals'
-import { pieceOf } from '@/lib/hotelCatalog/pieces'
+import { pendingPieces } from '@/lib/hotelCatalog/pieces'
+import { ROOMS } from '@/lib/hotelCatalog/rooms'
 import {
   authorizeCatalogCaller, COLLECTION_COLUMNS, fail, PICTURE_COLUMNS, readCollection, signPaths, toCollection,
   type CollectionRow, type PictureRow,
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
   if (!auth.ok) return auth.response
   const { svc } = auth
 
-  // shortcut: the newest 100 collections and their newest 2000 pictures, add paging when a catalog outgrows that.
+  // shortcut: the newest 100 collections, their newest 1,000 bed pictures and 1,000 locked ones, add paging when a catalog outgrows that.
   const { data, error } = await svc
     .from('hotel_catalog_collections').select(COLLECTION_COLUMNS).order('created_at', { ascending: false }).limit(100)
   if (error) {
@@ -34,35 +35,39 @@ export async function GET(req: Request) {
   const rows = (data ?? []) as CollectionRow[]
   if (rows.length === 0) return NextResponse.json({ collections: [] })
 
-  const { data: pictureData } = await svc
-    .from('hotel_catalog_pictures').select('id, collection_id, piece, storage_path, locked_at')
+  // The locked pictures are asked for apart: one answer holds 1,000 rows, and a count of what is pending must not lose any.
+  const generated = () => svc.from('hotel_catalog_pictures').select('id, collection_id, piece, storage_path')
     .eq('kind', 'generated').in('collection_id', rows.map(r => r.id))
-    .order('created_at', { ascending: false }).limit(2000)
-  const pictures = (pictureData ?? []) as Array<{
-    id: string; collection_id: string; piece: string; storage_path: string; locked_at: string | null
-  }>
+  const [bedRead, lockedRead] = await Promise.all([
+    generated().eq('piece', BED_PIECE).order('created_at', { ascending: false }),
+    generated().neq('piece', BED_PIECE).not('locked_at', 'is', null).limit(1000),
+  ])
+  if (lockedRead.error) {
+    console.error('[hotel-catalog] locked pieces failed:', lockedRead.error.message)
+    return fail(500, 'The collections could not be loaded.')
+  }
+  type Row = { id: string; collection_id: string; piece: string; storage_path: string }
+  const allBeds = (bedRead.data ?? []) as Row[], locked = (lockedRead.data ?? []) as Row[]
 
   // The cover is the locked bed when there is one, otherwise the newest bed picture.
   const cover = new Map<string, string>()
-  const count = new Map<string, number>()
-  const lockedPieces = new Map<string, number>()
   for (const row of rows) {
-    const mine = pictures.filter(p => p.collection_id === row.id)
-    const beds = mine.filter(p => p.piece === BED_PIECE)
-    count.set(row.id, beds.length)
-    // Room pictures (rooms.ts) are locked on their rows too; the card counts furniture only.
-    lockedPieces.set(row.id, mine.filter(p => p.locked_at && pieceOf(p.piece)).length)
+    const beds = allBeds.filter(p => p.collection_id === row.id)
     const chosen = beds.find(p => p.id === row.locked_picture_id) ?? beds[0]
     if (chosen) cover.set(row.id, chosen.storage_path)
   }
   const urls = await signPaths(svc, [...cover.values()])
 
-  const collections: CatalogCollectionCard[] = rows.map(row => ({
-    ...toCollection(row),
-    coverUrl: urls.get(cover.get(row.id) ?? '') ?? null,
-    pictureCount: count.get(row.id) ?? 0,
-    lockedPieces: lockedPieces.get(row.id) ?? 0,
-  }))
+  const collections: CatalogCollectionCard[] = rows.map(row => {
+    // The king bed's lock is on the collection, every other on its picture.
+    const keys = new Set([...(row.locked_picture_id ? [BED_PIECE] : []), ...locked.filter(p => p.collection_id === row.id).map(p => p.piece)])
+    return {
+      ...toCollection(row),
+      coverUrl: urls.get(cover.get(row.id) ?? '') ?? null,
+      pending: pendingPieces(row.edition, keys),
+      rooms: ROOMS.filter(r => keys.has(r.key)).length,
+    }
+  })
   return NextResponse.json({ collections })
 }
 

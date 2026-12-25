@@ -68,5 +68,7 @@ test('a failure half way is reported and leaves the collection, so Delete can be
 
 test('the bin shows only to people who can lock designs, and sits beside the card link', () => {
   const page = readFileSync('src/app/image-editor/catalog/page.tsx', 'utf8')
-  assert.match(page, /<\/Link>\s+\{\/\*[^\n]+\*\/\}\s+\{canApprove && \(\s+<button/)
+  assert.match(page, /\{canApprove && \(\s+<button type=\"button\" title=\"Delete collection\"/)
+  const card = page.slice(page.indexOf('<article'), page.indexOf('</article>'))
+  assert.ok(card.indexOf('Delete collection') > card.indexOf('</Link>'), 'never inside the link')
 })

@@ -1,6 +1,6 @@
 'use client'
 
-// Hotel Catalog: putting a collection in the client's catalogue. The name and finishes a client reads are typed here once;
+// Hotel Catalog: what a client reads about a collection. The name and finishes a client reads are typed here once;
 // the close-up of each finish is a place chosen on one of the collection's own locked pictures, never a made-up swatch.
 
 import { useState } from 'react'
@@ -54,22 +54,21 @@ function FinishField({ legend, example, finish, pictures, onChange }: { legend: 
   )
 }
 
-export function PublishModal({ collection, pictures, missingRooms, base, call, onClose, onSaved }: Props) {
+export function ClientDetailsModal({ collection, pictures, missingRooms, base, call, onClose, onSaved }: Props) {
   const [sheet, setSheet] = useState<CatalogueSheet>(() => collection.catalogue ?? startingSheet(collection.name, collection.edition, new Set(pictures.map(p => p.key))))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const published = !!collection.publishedAt
   // A piece unlocked since then keeps its code, and its box, so a repeated code can always be put right.
   const coded = piecesFor(collection.edition).filter(p => pictures.some(x => x.key === p.key) || collection.catalogue?.codes?.[p.key])
 
-  const save = async (publish: boolean) => {
+  const save = async () => {
     setSaving(true); setError(null)
     try {
       // A close-up whose picture is no longer locked is saved as the name only: the client's copy could not show it.
       const known = (f: Finish) => pictures.some(p => p.key === f.piece) ? f : { ...f, piece: null }
-      const res = await call(`${base}/publish`, {
+      const res = await call(`${base}/details`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ published: publish, sheet: { ...sheet, wood: known(sheet.wood), fabric: known(sheet.fabric) } }),
+        body: JSON.stringify({ sheet: { ...sheet, wood: known(sheet.wood), fabric: known(sheet.fabric) } }),
       })
       if (!res) return
       if (!res.ok) { setError(await errorOf(res, 'That could not be saved. Please try again.')); return }
@@ -80,7 +79,7 @@ export function PublishModal({ collection, pictures, missingRooms, base, call, o
   }
 
   return (
-    <FinanceModal title={published ? 'In the catalogue' : 'Publish to the catalogue'} onClose={onClose} width="620px">
+    <FinanceModal title="Client details" onClose={onClose} width="620px">
       <div className={styles.pdf}>
         <p>
           The {pictures.length} locked piece{pictures.length === 1 ? '' : 's'} go in, each with its size. No prices.
@@ -104,10 +103,9 @@ export function PublishModal({ collection, pictures, missingRooms, base, call, o
         </fieldset>
         {error && <div className="boe-alert-red" role="alert">{error}</div>}
         <div className={styles.pair}>
-          <button className="boe-btn boe-btn-primary" disabled={saving || !sheet.title.trim()} aria-busy={saving} onClick={() => void save(true)}>{saving ? 'Saving...' : published ? 'Save' : 'Publish'}</button>
-          {published && <button className="boe-btn boe-btn-ghost" disabled={saving} onClick={() => void save(false)}>Take out of the catalogue</button>}
+          <button className="boe-btn boe-btn-primary" disabled={saving || !sheet.title.trim()} aria-busy={saving} onClick={() => void save()}>{saving ? 'Saving...' : 'Save'}</button>
         </div>
-        {published && <p><Link href={`/image-editor/catalog/master?only=${collection.id}`}>Make the PDF of this collection</Link></p>}
+        {collection.catalogue && <p><Link href={`/image-editor/catalog/master?ids=${collection.id}`}>Make the PDF of this collection</Link></p>}
       </div>
     </FinanceModal>
   )

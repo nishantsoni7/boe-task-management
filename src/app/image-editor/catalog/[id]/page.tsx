@@ -38,7 +38,7 @@ import {
 } from '@/lib/hotelCatalog/rooms'
 import type { Headboard } from '@/lib/hotelCatalog/sizeGuide'
 import { PictureViewer } from '../PictureViewer'
-import { PublishModal } from './PublishModal'
+import { ClientDetailsModal } from './ClientDetailsModal'
 import { errorOf, useCatalogSession } from '../useCatalogSession'
 import styles from './collection.module.css'
 
@@ -100,7 +100,9 @@ export default function HotelCatalogCollectionPage() {
   const [tab, setTab] = useState<'picture' | 'brief'>('picture')
   const [editingBrief, setEditingBrief] = useState(false)
   const [pdfOpen, setPdfOpen] = useState(false)
-  const [publishOpen, setPublishOpen] = useState(false)
+  // The Create catalogue screen sends people here to type what the client reads, and gets them back when it is saved.
+  const [fromCatalogue] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('details'))
+  const [detailsOpen, setDetailsOpen] = useState(fromCatalogue)
   const [viewing, setViewing] = useState(false) // the picture on screen is open large, with its prompt
   const [progress, setProgress] = useState('') // the wait line while the room pieces are made
   const fileRef = useRef<HTMLInputElement>(null)
@@ -489,9 +491,9 @@ export default function HotelCatalogCollectionPage() {
           )}
           {canApprove && (
             <button
-              className="boe-btn boe-btn-ghost" disabled={busy !== null || !bedLockedId} title={bedLockedId ? undefined : 'Lock the king bed first'}
-              onClick={() => { setError(null); setPublishOpen(true) }}
-            ><BookOpen />{collection.publishedAt ? 'In the catalogue' : 'Publish'}</button>
+              className="boe-btn boe-btn-ghost" disabled={busy !== null || !bedLockedId} title={bedLockedId ? 'The name, finishes and product codes a client reads' : 'Lock the king bed first'}
+              onClick={() => { setError(null); setDetailsOpen(true) }}
+            ><BookOpen />Client details</button>
           )}
         </>
       )}
@@ -505,12 +507,15 @@ export default function HotelCatalogCollectionPage() {
         />
       )}
 
-      {publishOpen && collection && canApprove && (
-        <PublishModal
+      {detailsOpen && collection && bedLockedId && canApprove && (
+        <ClientDetailsModal
           collection={collection} base={base} call={call} missingRooms={ROOMS.length - lockedRooms}
           pictures={lockedPieces.flatMap(p => { const url = pictureOf(p.key)?.url; return url ? [{ key: p.key, label: p.label, url }] : [] })}
-          onClose={() => setPublishOpen(false)}
-          onSaved={saved => { setCollection(c => c && { ...c, publishedAt: saved.publishedAt, catalogue: saved.catalogue }); setPublishOpen(!!saved.publishedAt) }}
+          onClose={() => setDetailsOpen(false)}
+          onSaved={saved => {
+            setCollection(c => c && { ...c, catalogue: saved.catalogue }); setDetailsOpen(false)
+            if (fromCatalogue) router.back()
+          }}
         />
       )}
 

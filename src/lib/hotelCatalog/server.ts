@@ -54,7 +54,7 @@ export async function pieceIsLocked(svc: SupabaseClient, collectionId: string, p
   return (data ?? []).length > 0
 }
 
-export const COLLECTION_COLUMNS = 'id, name, created_at, locked_picture_id, locked_by, locked_at, design_theme, edition, pair_of, published_at, published_by, catalogue'
+export const COLLECTION_COLUMNS = 'id, name, created_at, locked_picture_id, locked_by, locked_at, design_theme, edition, pair_of, catalogue'
 export type CollectionRow = {
   id: string
   name: string
@@ -65,8 +65,6 @@ export type CollectionRow = {
   design_theme: string | null
   edition: Edition
   pair_of: string | null
-  published_at: string | null
-  published_by: string | null
   catalogue: CatalogueSheet | null
 }
 
@@ -107,7 +105,6 @@ export const toCollection = (row: CollectionRow, lockedByName: string | null = n
   designTheme: row.design_theme,
   edition: row.edition,
   pairOf: row.pair_of,
-  publishedAt: row.published_at,
   catalogue: row.catalogue,
 })
 

@@ -11,7 +11,7 @@
 import path from 'node:path'
 import sharp from 'sharp'
 import { BED_PIECE } from './catalog'
-import { CROP_W } from './master'
+import { CONTENTS_ROWS, contentsPagesFor, CROP_W } from './master'
 
 // PDFKit is a CJS module. Next.js may wrap it so the constructor lands on .default.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -147,7 +147,6 @@ export function fillWindow(iw: number, ih: number, w: number, h: number, box: Pr
 
 // ── The pages ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const CONTENTS_ROWS = 11
 type Doc = PDFKit.PDFDocument
 type Picture = { image: PDFKit.Mixins.ImageSrc; w: number; h: number; bytes: Buffer }
 
@@ -162,7 +161,7 @@ export async function buildBook(entries: readonly BookEntry[], title: string): P
 
   // Page numbers first: the guides and the contents page name pages that are not drawn yet.
   const collections = entries.filter(e => e.kind === 'collection')
-  const contentsPages = collections.length > 1 ? Math.ceil(collections.length / (2 * CONTENTS_ROWS)) : 0
+  const contentsPages = contentsPagesFor(collections.length)
   const firstCollection = entries.findIndex(e => e.kind === 'collection')
   const plans = new Map<BookCollection, { id: string; first: number; sheets: Sheet[] }>()
   let total = 0

@@ -11,9 +11,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { bookFileName, catalogueSize, cleanEntries, cleanSheet, CROP_W, startingSheet, withPublished, type MasterEntry } from './master'
+import { arrange, bookFileName, catalogueSize, cleanPages, cleanSheet, CROP_W, startingSheet, type SavedPage } from './master'
 import { buildBook, fillWindow, planSheets, productBox, titleLines, type BookCollection, type BookEntry, type BookPiece } from './masterPdf'
-import { piecesFor } from './pieces'
+import { pendingPieces, piecesFor } from './pieces'
 import { DEFAULT_SIZES } from './sizes'
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8')
@@ -169,7 +169,7 @@ test('product codes are only what was typed: empty ones leave, long and repeated
   assert.equal((codes({ bed_king: 'A'.repeat(30) }) as Record<string, string>).bed_king.length, 30)
   assert.match(codes({ bed_king: 'A'.repeat(31) }) as string, /King bed under 31/)
   assert.match(codes({ bed_king: 'wbc-1', wardrobe: 'WBC-1' }) as string, /King bed and Wardrobe|Wardrobe and King bed/)
-  assert.match(read('src/lib/hotelCatalog/masterServer.ts'), /code: sheet\.codes\?\.\[p\.key\]/)
+  assert.match(read('src/lib/hotelCatalog/masterServer.ts'), /code: c\.catalogue\?\.codes\?\.\[p\.key\]/)
 })
 
 test('a short code is shown whole under every picture, and goes in the enquiry', async () => {
@@ -183,11 +183,31 @@ test('a short code is shown whole under every picture, and goes in the enquiry',
 })
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
-test('the list: a new collection goes after the last one, before the end pages; an unpublished one leaves', () => {
-  const list: MasterEntry[] = [{ type: 'page', id: id(1), label: 'Intro' }, { type: 'collection', id: id(2) }, { type: 'page', id: id(3), label: 'Middle' }, { type: 'collection', id: id(4) }, { type: 'page', id: id(5), label: 'End' }]
-  assert.deepEqual(withPublished(list, [id(4), id(6)]).map(e => e.id), [id(1), id(3), id(4), id(6), id(5)])
-  assert.deepEqual(withPublished([], [id(6), id(7)]).map(e => e.id), [id(6), id(7)])
-  assert.deepEqual(cleanEntries([...list, list[0], { type: 'page', id: '../x' }, { type: 'other', id: id(9) }, null]), list)
+const PAGES: SavedPage[] = [
+  { id: id(1), label: 'Cover', place: 'intro', after: null }, { id: id(2), label: 'About', place: 'intro', after: null },
+  { id: id(3), label: 'Finishes', place: 'middle', after: id(10) }, { id: id(4), label: 'Contact', place: 'end', after: null },
+]
+test('a catalogue starts with the saved pages in their places, a middle page behind its collection', () => {
+  assert.deepEqual(arrange(PAGES, [id(11), id(10), id(12)]), { intro: [id(1), id(2)], middle: [id(11), id(10), id(3), id(12)], end: [id(4)] })
+  assert.deepEqual(arrange(PAGES, [id(11), id(12)]).middle, [id(11), id(12), id(3)], 'its collection is not chosen: last, never lost')
+  assert.deepEqual(arrange([], []), { intro: [], middle: [], end: [] })
+})
+test('an order chosen before is kept exactly, and two pages behind one collection keep their order', () => {
+  const ids = [id(2), id(1), id(3), id(12), id(10), id(4)]
+  assert.deepEqual(arrange(PAGES, ids), { intro: [id(2), id(1)], middle: [id(3), id(12), id(10)], end: [id(4)] })
+  assert.deepEqual(arrange([...PAGES, { id: id(5), label: 'Care', place: 'middle', after: id(10) }], [id(10), id(11)]).middle, [id(10), id(3), id(5), id(11)])
+})
+test('saved pages: only whole ones, never twice, and an unknown place is the middle', () => {
+  assert.deepEqual(cleanPages([...PAGES, PAGES[0], { id: '../x' }, null, 'x']), PAGES)
+  assert.deepEqual(cleanPages([{ id: id(7), label: '  a   b ', place: 'top', after: 'nonsense' }, { id: id(8), place: 'end', after: id(1) }]), [
+    { id: id(7), label: 'a b', place: 'middle', after: null }, { id: id(8), label: 'Page', place: 'end', after: null }])
+  assert.deepEqual(cleanPages(undefined), [])
+})
+test('what is pending is named, the king bed among it, and it is never less than nothing', () => {
+  const all = piecesFor('resort').map(p => p.key)
+  assert.deepEqual(pendingPieces('resort', new Set(all)), [])
+  assert.deepEqual(pendingPieces('resort', new Set(all.filter(k => k !== 'bench' && k !== 'bed_king'))), ['King bed', 'Bench'])
+  assert.equal(pendingPieces('business', new Set(['wardrobe', 'room_hero'])).length, piecesFor('business').length, 'a piece of the other edition or a room picture does not count')
 })
 
 test('what the client reads is checked: a name, short finishes, close-ups inside the picture', () => {
@@ -203,16 +223,16 @@ test('what the client reads is checked: a name, short finishes, close-ups inside
   assert.equal(catalogueSize('bed_twin', DEFAULT_SIZES), 'Mattresses: 42 × 78 in each')
 })
 
-test('each route asks for its grant first, and only published, locked, client-safe data goes in', () => {
+test('each route asks for its grant first, and only locked, client-safe data goes in', () => {
   const API = 'src/app/api/image-editor/catalog'
   const firstAwait = (file: string, method: string) => read(file).split(`export async function ${method}`)[1].split('\n').find(l => l.includes('await '))!
   assert.match(firstAwait(`${API}/master/route.ts`, 'GET'), /authorizeCatalogCaller\(req, 'view'\)/)
   assert.match(firstAwait(`${API}/master/route.ts`, 'PUT'), /authorizeCatalogCaller\(req, 'create'\)/)
   assert.match(firstAwait(`${API}/master/pages/route.ts`, 'POST'), /authorizeCatalogCaller\(req, 'create'\)/)
   assert.match(firstAwait(`${API}/master/pdf/route.ts`, 'POST'), /authorizeCatalogCaller\(req, 'create'\)/)
-  assert.match(firstAwait(`${API}/collections/[id]/publish/route.ts`, 'PUT'), /authorizeCatalogCaller\(req, 'approve'\)/)
+  assert.match(firstAwait(`${API}/collections/[id]/details/route.ts`, 'PUT'), /authorizeCatalogCaller\(req, 'approve'\)/)
   const server = read('src/lib/hotelCatalog/masterServer.ts')
-  assert.match(server, /\.not\('published_at', 'is', null\)/)
+  assert.match(server, /\.not\('locked_picture_id', 'is', null\)/)
   assert.match(server, /\.not\('locked_at', 'is', null\)/)
   assert.doesNotMatch(server, /design_theme|prompt'|instruction|created_by|spendCredits|callFal/)
   const config = read('next.config.ts')

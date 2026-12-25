@@ -1,31 +1,31 @@
 'use client'
 
-// Hotel Catalog: the master catalogue. One ordered list of the published collections and the team's own pages (intro, middle
-// and end pages are only positions in it). Tick what should be in the PDF, make it, look at it, then download or share it.
+// Hotel Catalog: making a catalogue. Intro pages, then the chosen collections with pages of the team's own among them, then
+// end pages; make it, look at it, then download or share it.
+//
+// The address holds what goes in and its order (?ids=), so leaving to add a collection or a client's name loses nothing.
+// Without it every collection with a locked bed goes in: the master catalogue. Only the team's own pages are saved.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Copy, Download, FilePlus2, FileText, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Download, FilePlus2, FileText, GripVertical, Plus, Trash2, Undo2, X } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { ImageEditorLayout } from '@/components/layout/ImageEditorLayout'
-import { colors } from '@/lib/tokens'
 import { MAX_NAME } from '@/lib/hotelCatalog/catalog'
-import { EDITION_LINE, MAX_EXTRA_PAGES, MAX_PAGE_LABEL, QUALITIES, type MasterRow, type Quality } from '@/lib/hotelCatalog/master'
+import {
+  arrange, contentsPagesFor, EDITION_LINE, MAX_EXTRA_PAGES, MAX_PAGE_LABEL, QUALITIES,
+  type MasterCollection, type MasterPage, type Place, type Quality,
+} from '@/lib/hotelCatalog/master'
 import { errorOf, useCatalogSession } from '../useCatalogSession'
 import styles from './master.module.css'
 
+type Data = { pages: MasterPage[]; collections: MasterCollection[]; updatedAt: string | null }
 type Made = { url: string; downloadUrl: string; fileName: string; bytes: number; days: number }
 const API = '/api/image-editor/catalog/master'
 /** A page is sent at A4's 300 dots per inch long side. */
 const PAGE_LONG_EDGE = 3500
 const MAX_UPLOAD = 4_000_000
-
-/** Intro, middle or end: where the page stands among the collections. */
-function kindOf(rows: readonly MasterRow[], i: number): string {
-  if (rows[i].type === 'collection') return EDITION_LINE[rows[i].edition ?? 'resort']
-  if (!rows.slice(0, i).some(r => r.type === 'collection')) return 'Intro page'
-  return rows.slice(i).some(r => r.type === 'collection') ? 'Middle page' : 'End page'
-}
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 const toJpeg = async (canvas: HTMLCanvasElement): Promise<Blob> => {
   for (const q of [0.88, 0.75, 0.6]) {
@@ -35,30 +35,34 @@ const toJpeg = async (canvas: HTMLCanvasElement): Promise<Blob> => {
   throw new Error('That page is too large. Save it as a smaller picture and try again.')
 }
 
-export default function MasterCataloguePage() {
-  const { profile, canGenerate, call, signOut } = useCatalogSession()
-  const [rows, setRows] = useState<MasterRow[] | null>(null)
-  const [updatedAt, setUpdatedAt] = useState<string | null>(null)
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+export default function CreateCataloguePage() {
+  const { profile, canGenerate, canApprove, call, signOut } = useCatalogSession()
+  const [data, setData] = useState<Data | null>(null)
+  /** What goes in, in order: collections and own pages. */
+  const [ids, setIds] = useState<string[]>([])
   const [quality, setQuality] = useState<Quality>('standard')
-  /** The typed name; null = the name that fits what is ticked. */
+  /** The typed name; null = the name that fits what is chosen. */
   const [typedTitle, setTypedTitle] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [made, setMade] = useState<Made | null>(null)
   const [copied, setCopied] = useState(false)
+  const [dragged, setDragged] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  const insertAt = useRef(0)
+  /** Where the next added page goes: its part, and the row it stands behind. */
+  const target = useRef<{ place: Place; after: string | null; behind: string | null }>({ place: 'intro', after: null, behind: null })
 
   const load = useCallback(async () => {
     const res = await call(API)
     if (!res) return
-    if (!res.ok) { setError(await errorOf(res, 'The master catalogue could not be loaded.')); setRows(old => old ?? []); return }
-    const json = (await res.json()) as { rows: MasterRow[]; updatedAt: string | null }
-    setRows(json.rows); setUpdatedAt(json.updatedAt)
-    // From a collection's own page: only that one is ticked.
-    const only = new URLSearchParams(window.location.search).get('only')
-    setTicked(new Set(json.rows.filter(r => !r.waiting && (!only || r.id === only)).map(r => r.id)))
+    if (!res.ok) { setError(await errorOf(res, 'The catalogue could not be loaded.')); setData(old => old ?? { pages: [], collections: [], updatedAt: null }); return }
+    const json = (await res.json()) as Data
+    const query = new URLSearchParams(window.location.search)
+    const asked = (query.get('ids') ?? '').split(',').filter(id => json.collections.some(c => c.id === id) || json.pages.some(p => p.id === id))
+    const { intro, middle, end } = arrange(json.pages, query.has('ids') ? asked : json.collections.map(c => c.id))
+    setData(json)
+    // An address made by this screen (set=1) also says which own pages were left out; any other starts with all of them.
+    setIds([...intro, ...middle, ...end].filter(id => !query.has('set') || asked.includes(id)))
   }, [call])
 
   // A fetch is started here; every setState in load() runs after its first await (the house fetch-on-mount shape).
@@ -67,43 +71,45 @@ export default function MasterCataloguePage() {
     startFetch()
   }, [load])
 
-  /** Saves the list. When it cannot be saved, the list on the server is loaded again, so the screen never shows an order that is not kept. */
-  const save = async (next: MasterRow[], doing: string) => {
+  const choose = (next: string[]) => {
+    setIds(next); setMade(null)
+    window.history.replaceState(null, '', `${window.location.pathname}?ids=${next.join(',')}&set=1`)
+  }
+
+  /** Saves the team's pages. When they cannot be saved the server's are loaded again, so the screen never shows a page that is not kept. */
+  const savePages = async (pages: MasterPage[], doing: string): Promise<boolean> => {
     setBusy(doing); setError(null)
     try {
       const res = await call(API, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ updatedAt, entries: next.map(r => r.type === 'page' ? { type: r.type, id: r.id, label: r.title } : { type: r.type, id: r.id }) }),
+        body: JSON.stringify({ updatedAt: data!.updatedAt, pages: pages.map(({ id, label, place, after }) => ({ id, label, place, after })) }),
       })
-      if (!res) return
-      if (!res.ok) { const words = await errorOf(res, 'The master catalogue could not be saved. Please try again.'); await load(); setError(words); return }
-      setUpdatedAt(((await res.json()) as { updatedAt: string }).updatedAt)
-      setRows(next); setMade(null)
+      if (!res) return false
+      if (!res.ok) { const words = await errorOf(res, 'The pages could not be saved. Please try again.'); await load(); setError(words); return false }
+      const { updatedAt } = (await res.json()) as { updatedAt: string }
+      setData(old => old && { ...old, pages, updatedAt })
+      return true
     } catch {
-      setError('The master catalogue could not be saved. Please try again.')
+      setError('The pages could not be saved. Please try again.')
+      return false
     } finally { setBusy(null) }
   }
-
-  const move = (i: number, by: number) => {
-    if (!rows) return
-    const next = [...rows]
-    ;[next[i], next[i + by]] = [next[i + by], next[i]]
-    void save(next, 'Saving...')
+  const rename = (page: MasterPage, typed: string) => {
+    const label = typed.replace(/\s+/g, ' ').trim()
+    if (data && label && label !== page.label) void savePages(data.pages.map(p => p.id === page.id ? { ...p, label } : p), 'Saving...')
   }
-  const remove = (row: MasterRow) => {
-    if (rows && window.confirm(`Remove the page "${row.title}"? Its picture is deleted.`)) void save(rows.filter(r => r.id !== row.id), 'Removing the page...')
+  const remove = async (page: MasterPage) => {
+    if (!data || !window.confirm(`Delete the page "${page.label}" for good? It is removed for everyone, from every new catalogue.`)) return
+    if (await savePages(data.pages.filter(p => p.id !== page.id), 'Deleting the page...')) choose(ids.filter(id => id !== page.id))
   }
-  const rename = (row: MasterRow, title: string) => {
-    const name = title.replace(/\s+/g, ' ').trim()
-    if (rows && name && name !== row.title) void save(rows.map(r => r.id === row.id ? { ...r, title: name } : r), 'Saving...')
-  }
-  const choosePage = (at: number) => { insertAt.current = at; fileRef.current?.click() }
+  const addPage = (place: Place, after: string | null = null, behind: string | null = null) => { target.current = { place, after, behind }; fileRef.current?.click() }
 
   /** A picture is one page; every page of a PDF becomes a page. */
   const addFiles = async (files: File[]) => {
-    if (!rows) return
+    if (!data) return
+    const { place, after, behind } = target.current
     setBusy('Opening the file...'); setError(null)
-    const added: MasterRow[] = []
+    const added: MasterPage[] = []
     let problem: string | null = null
     try {
       const { filePages, scanKind } = await import('@/lib/quotations/scanPages')
@@ -112,7 +118,7 @@ export default function MasterCataloguePage() {
         if (kind !== 'pdf' && kind !== 'photo') throw new Error(`${file.name}: use a PDF or a picture (JPG, PNG, WebP).`)
         const { pages, close } = await filePages(file, 1, () => {})
         try {
-          if (rows.filter(r => r.type === 'page').length + added.length + pages.length > MAX_EXTRA_PAGES) throw new Error(`The master catalogue takes up to ${MAX_EXTRA_PAGES} pages of your own.`)
+          if (data.pages.length + added.length + pages.length > MAX_EXTRA_PAGES) throw new Error(`You can keep up to ${MAX_EXTRA_PAGES} pages of your own.`)
           for (const [n, p] of pages.entries()) {
             setBusy(`Adding page ${n + 1} of ${pages.length}...`)
             const blob = await toJpeg(await p.draw(PAGE_LONG_EDGE))
@@ -121,32 +127,26 @@ export default function MasterCataloguePage() {
             if (!res.ok) throw new Error(await errorOf(res, 'The page could not be stored. Please try again.'))
             const { id } = (await res.json()) as { id: string }
             const name = file.name.replace(/\.[^.]+$/, '').slice(0, MAX_PAGE_LABEL - 9)
-            const title = pages.length > 1 ? `${name}, page ${n + 1}` : name
-            added.push({ type: 'page', id, label: title, title, pictureUrl: URL.createObjectURL(blob) })
+            added.push({ id, label: pages.length > 1 ? `${name}, page ${n + 1}` : name, place, after, pictureUrl: URL.createObjectURL(blob) })
           }
         } finally { close() }
       }
     } catch (e) { problem = e instanceof Error ? e.message : 'That file could not be opened.' }
     setBusy(null)
     if (added.length) {
-      setTicked(old => new Set([...old, ...added.map(r => r.id)]))
-      await save([...rows.slice(0, insertAt.current), ...added, ...rows.slice(insertAt.current)], 'Saving...')
+      const at = behind ? ids.indexOf(behind) + 1 : ids.length
+      const saved = await savePages([...data.pages, ...added], 'Saving...')
+      if (!saved) return
+      choose([...ids.slice(0, at), ...added.map(p => p.id), ...ids.slice(at)])
     }
     if (problem) setError(added.length ? `${problem} The ${added.length} page${added.length === 1 ? '' : 's'} before it ${added.length === 1 ? 'was' : 'were'} added.` : problem)
   }
-
-  const collections = rows?.filter(r => r.type === 'collection') ?? []
-  const chosen = collections.filter(r => ticked.has(r.id))
-  const all = chosen.length > 1 && chosen.length === collections.filter(r => !r.waiting).length
-  const title = typedTitle ?? (chosen.length === 1 ? `${chosen[0].title} - ${EDITION_LINE[chosen[0].edition ?? 'resort']}` : all ? 'Master catalogue' : 'Hotel furniture collections')
-  const tick = (id: string, on: boolean) => { setMade(null); setTicked(old => { const next = new Set(old); if (on) next.add(id); else next.delete(id); return next }) }
 
   const make = async () => {
     setBusy(chosen.length > 3 ? 'Making the catalogue. A large one takes a minute or two...' : 'Making the catalogue...'); setError(null); setMade(null); setCopied(false)
     try {
       const res = await call(`${API}/pdf`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: rows!.filter(r => ticked.has(r.id)).map(r => r.id), quality, title }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: order, quality, title }),
       })
       if (!res) return
       if (!res.ok) { setError(await errorOf(res, 'The catalogue could not be made. Please try again.')); return }
@@ -159,69 +159,138 @@ export default function MasterCataloguePage() {
     try { await navigator.clipboard.writeText(made!.url); setCopied(true) } catch { setError('The link could not be copied. Open the PDF and copy its address.') }
   }
 
-  if (!profile) return <LoadingScreen message="Loading the master catalogue..." />
-  const off = busy !== null
-  // Where "Add intro page" and "Add end page" put theirs: after the intro pages there are, and at the very end.
-  const firstCollection = rows?.findIndex(r => r.type === 'collection') ?? -1
+  if (!profile) return <LoadingScreen message="Loading the catalogue..." />
+  const off = busy !== null || !canGenerate
+  const pageOf = new Map(data?.pages.map(p => [p.id, p]))
+  const collectionOf = new Map(data?.collections.map(c => [c.id, c]))
+  const parts = arrange(data?.pages ?? [], ids)
+  const inIt = (id: string) => ids.includes(id)
+  const order = [...parts.intro, ...parts.middle, ...parts.end].filter(inIt)
+  const chosen = order.flatMap(id => collectionOf.get(id) ?? [])
+  const rest = (data?.collections.length ?? 0) - chosen.length
+  const title = typedTitle ?? (chosen.length === 1 ? `${chosen[0].title} - ${EDITION_LINE[chosen[0].edition]}` : chosen.length > 1 && rest === 0 ? 'Master catalogue' : 'Hotel furniture collections')
+  const used = (place: Place) => parts[place].filter(id => inIt(id) && pageOf.has(id)).length
+  const contents = contentsPagesFor(chosen.length)
+  const sheets = chosen.reduce((n, c) => n + c.sheets, 0)
+
+  /** Puts a row where another stands, inside its own part. */
+  const moveTo = (place: Place, id: string, to: string) => {
+    const part = parts[place].filter(inIt), at = part.indexOf(to)
+    if (id === to || at < 0 || !part.includes(id)) return
+    const moved = part.filter(x => x !== id)
+    moved.splice(at, 0, id)
+    const next = { ...parts, [place]: moved }
+    choose([...next.intro, ...next.middle, ...next.end].filter(inIt))
+  }
+  const step = (place: Place, id: string, by: number) => { const part = parts[place].filter(inIt); const to = part[part.indexOf(id) + by]; if (to) moveTo(place, id, to) }
+  const isLast = (place: Place, id: string, by: number) => { const part = parts[place].filter(inIt); return !part[part.indexOf(id) + by] }
+  const drag = (place: Place, id: string) => off || !inIt(id) ? {} : {
+    draggable: true, onDragStart: (e: React.DragEvent) => { e.dataTransfer.effectAllowed = 'move'; setDragged(id) }, onDragEnd: () => setDragged(null),
+    onDragOver: (e: React.DragEvent) => { if (dragged && parts[place].includes(dragged)) e.preventDefault() },
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); if (dragged) moveTo(place, dragged, id); setDragged(null) },
+  }
+  const Move = (place: Place, id: string, name: string, back: boolean) => {
+    const by = back ? -1 : 1, across = place !== 'middle'
+    const word = across ? (back ? 'earlier' : 'later') : (back ? 'up' : 'down')
+    const Icon = across ? (back ? ArrowLeft : ArrowRight) : (back ? ArrowUp : ArrowDown)
+    return <button className="boe-btn boe-btn-ghost" title={`Move ${word}`} aria-label={`Move ${name} ${word}`} disabled={off || isLast(place, id, by)} onClick={() => step(place, id, by)}><Icon /></button>
+  }
+  /** Leave a page out and put it back; a page left out can also be deleted for good. */
+  const pageTools = (page: MasterPage) => inIt(page.id) ? <>
+    {Move(page.place, page.id, page.label, true)}{Move(page.place, page.id, page.label, false)}
+    <button className="boe-btn boe-btn-ghost" title="Leave out of this catalogue" aria-label={`Leave out ${page.label}`} disabled={off} onClick={() => choose(order.filter(id => id !== page.id))}><X /></button>
+  </> : <>
+    <button className="boe-btn boe-btn-ghost" title="Put back" aria-label={`Put back ${page.label}`} disabled={off} onClick={() => {
+      const next = [...parts.intro, ...parts.middle, ...parts.end].filter(id => id === page.id || inIt(id)); choose(next)
+    }}><Undo2 /></button>
+    <button className="boe-btn boe-btn-ghost" title="Delete for good" aria-label={`Delete ${page.label} for good`} disabled={off} onClick={() => void remove(page)}><Trash2 /></button>
+  </>
+  const pageName = (page: MasterPage) => (
+    <input key={page.label} className="boe-input" aria-label="Page name (not printed)" title="Only for this list; not printed" maxLength={MAX_PAGE_LABEL} defaultValue={page.label} disabled={off} onBlur={e => rename(page, e.target.value)} />
+  )
+  const picture = (url: string | null) => url
+    // eslint-disable-next-line @next/next/no-img-element
+    ? <img src={url} alt="" loading="lazy" decoding="async" draggable={false} /> : <i />
+
+  const ownPages = (place: 'intro' | 'end', heading: string, hint: string, button: string) => (
+    <section className={styles.part}>
+      <h2>{heading}</h2>
+      <p>{hint}</p>
+      <ul className={styles.thumbs}>
+        {parts[place].map(id => {
+          const page = pageOf.get(id)!
+          return (
+            <li key={id} data-out={!inIt(id)} data-dragged={dragged === id} {...drag(place, id)}>
+              {picture(page.pictureUrl)}
+              {!inIt(id) && <span>Left out</span>}
+              {pageName(page)}
+              <div className={styles.buttons}>{pageTools(page)}</div>
+            </li>
+          )
+        })}
+        {canGenerate && <li><button className={styles.add} disabled={off} onClick={() => addPage(place)}><FilePlus2 /><b>{button}</b>PDF or picture</button></li>}
+      </ul>
+    </section>
+  )
 
   return (
-    <ImageEditorLayout profile={profile} title="Master catalogue" subtitle="One PDF of every collection, or of the ones you tick" onSignOut={signOut}>
+    <ImageEditorLayout profile={profile} title="Create catalogue" subtitle="Arrange the pages, then make one PDF" onSignOut={signOut}>
       {busy && <LoadingScreen message={busy} />}
-      <p className={styles.back}><Link href="/image-editor/catalog" style={{ color: colors.brandInk }}>All collections</Link></p>
       {error && <div className="boe-alert-red" role="alert" style={{ marginBottom: 12, fontSize: 13 }}>{error}</div>}
-      {rows === null ? <div className="boe-empty">Loading...</div> : (
+      {data === null ? <div className="boe-empty">Loading...</div> : (
         <div className={styles.page}>
-          <section>
-            <div className={styles.bar}>
-              <span>{chosen.length} of {collections.length} collections ticked</span>
-              <button className="boe-btn boe-btn-ghost" disabled={off} onClick={() => { setMade(null); setTicked(new Set(rows.filter(r => !r.waiting).map(r => r.id))) }}>Tick all</button>
-              <button className="boe-btn boe-btn-ghost" disabled={off} onClick={() => { setMade(null); setTicked(new Set()) }}>Untick all</button>
-              {canGenerate && <>
-                <button className="boe-btn boe-btn-ghost" disabled={off} onClick={() => choosePage(firstCollection < 0 ? 0 : firstCollection)}><FilePlus2 />Add intro page</button>
-                <button className="boe-btn boe-btn-ghost" disabled={off} onClick={() => choosePage(rows.length)}><FilePlus2 />Add end page</button>
-              </>}
-            </div>
-            {collections.length === 0 && (
-              <div className="boe-card boe-empty">
-                <p className="boe-empty-title">No published collections yet</p>
-                Open a collection and press Publish. It then shows here.
-              </div>
-            )}
-            <ol className={styles.list}>
-              {rows.map((r, i) => (
-                <li key={r.id} className={`boe-card ${styles.row}`}>
-                  <input type="checkbox" aria-label={`Include ${r.title}`} checked={ticked.has(r.id)} disabled={off || r.waiting} onChange={e => tick(r.id, e.target.checked)} />
-                  {r.pictureUrl
-                    // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={r.pictureUrl} alt="" loading="lazy" decoding="async" /> : <i />}
-                  <div className={styles.name}>
-                    {r.type === 'page' && canGenerate
-                      ? <input key={r.title} className="boe-input" aria-label="Page name (not printed)" title="Only for this list; not printed" maxLength={MAX_PAGE_LABEL} defaultValue={r.title} disabled={off} onBlur={e => rename(r, e.target.value)} />
-                      : r.type === 'collection' ? <Link href={`/image-editor/catalog/${r.id}`}>{r.title}</Link> : <b>{r.title}</b>}
-                    <span>{kindOf(rows, i)}{r.type === 'collection' && `, ${r.pieces} piece${r.pieces === 1 ? '' : 's'}`}{r.waiting && '. Its king bed is not locked, so it cannot be included yet'}</span>
-                  </div>
-                  {canGenerate && (
-                    <div className={styles.tools}>
-                      <button className="boe-btn boe-btn-ghost" title="Move up" aria-label={`Move ${r.title} up`} disabled={off || i === 0} onClick={() => move(i, -1)}><ArrowUp /></button>
-                      <button className="boe-btn boe-btn-ghost" title="Move down" aria-label={`Move ${r.title} down`} disabled={off || i === rows.length - 1} onClick={() => move(i, 1)}><ArrowDown /></button>
-                      <button className="boe-btn boe-btn-ghost" title="Add a page below" aria-label={`Add a page below ${r.title}`} disabled={off} onClick={() => choosePage(i + 1)}><FilePlus2 /></button>
-                      {r.type === 'page' && <button className="boe-btn boe-btn-ghost" title="Remove this page" aria-label={`Remove ${r.title}`} disabled={off} onClick={() => remove(r)}><Trash2 /></button>}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ol>
+          <div>
+            {ownPages('intro', '1. Intro pages', 'Shown first: the cover, about BOE, the factory. Best at A4 landscape.', 'Add intro pages')}
+
+            <section className={styles.part}>
+              <h2>2. Collections</h2>
+              <p>Drag to change the order, or use the arrows.{contents > 0 && ' A contents page with links is added before them.'}</p>
+              {chosen.length === 0 && <div className="boe-card boe-empty">No collection is chosen yet.</div>}
+              <ol className={styles.list}>
+                {parts.middle.map(id => {
+                  const c = collectionOf.get(id), page = pageOf.get(id)
+                  if (!c && !page) return null
+                  const behind = parts.middle.slice(0, parts.middle.indexOf(id) + 1).findLast(x => collectionOf.has(x)) ?? null
+                  return (
+                    <li key={id}>
+                      <div className={`boe-card ${styles.row}`} data-own={!!page} data-out={!inIt(id)} data-dragged={dragged === id} {...drag('middle', id)}>
+                        <GripVertical aria-hidden />
+                        {picture((c ?? page)!.pictureUrl)}
+                        <div className={styles.name}>
+                          {c ? <>
+                            <b>{c.title}</b>
+                            <span>{EDITION_LINE[c.edition]}, {plural(c.pieces, 'piece')}, {plural(c.sheets, 'page')}</span>
+                            {c.pending.length > 0 && <span className={styles.warn}>{plural(c.pending.length, 'pending piece')} left out: {c.pending.join(', ')}</span>}
+                            {!c.detailed && <span>The client reads the name above, and no finishes. {canApprove && <Link href={`/image-editor/catalog/${c.id}?details=1`}>Add client details</Link>}</span>}
+                          </> : <>{pageName(page!)}<span>{inIt(id) ? 'Your own page' : 'Your own page, left out'}</span></>}
+                        </div>
+                        <div className={styles.buttons}>
+                          {page ? pageTools(page) : <>
+                            {Move('middle', id, c!.title, true)}{Move('middle', id, c!.title, false)}
+                            <button className="boe-btn boe-btn-ghost" title="Take out of this catalogue" aria-label={`Take out ${c!.title}`} disabled={off} onClick={() => choose(order.filter(x => x !== id))}><X /></button>
+                          </>}
+                        </div>
+                      </div>
+                      {canGenerate && inIt(id) && <button className={styles.insert} disabled={off} onClick={() => addPage('middle', behind, id)}><span><Plus />Add a page here</span></button>}
+                    </li>
+                  )
+                })}
+              </ol>
+              {rest > 0 && <Link className="boe-btn boe-btn-ghost" href={`/image-editor/catalog?ids=${order.join(',')}&set=1`}><Plus />Add more collections</Link>}
+            </section>
+
+            {ownPages('end', '3. End pages', 'Shown last: projects, contact, thank you.', 'Add end pages')}
             <input
               ref={fileRef} type="file" hidden multiple accept=".pdf,.jpg,.jpeg,.png,.webp" aria-label="Pages to add"
               onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) void addFiles(files) }}
             />
-          </section>
+          </div>
 
           <aside className={`boe-card ${styles.side}`}>
             {canGenerate ? <>
               <label>
-                <span className="boe-input-label">Name of the file</span>
-                <input className="boe-input" maxLength={MAX_NAME} value={title} disabled={off} onChange={e => { setMade(null); setTypedTitle(e.target.value || null) }} />
+                <span className="boe-input-label">Name of the catalogue</span>
+                <input className="boe-input" maxLength={MAX_NAME} value={title} disabled={off} onChange={e => { setMade(null); setTypedTitle(e.target.value) }} onBlur={() => { if (!title.trim()) setTypedTitle(null) }} />
               </label>
               <fieldset disabled={off}>
                 <legend className="boe-input-label">Kind of file</legend>
@@ -232,14 +301,16 @@ export default function MasterCataloguePage() {
                   </label>
                 ))}
               </fieldset>
+              <dl className={styles.sum}>
+                {([['Intro pages', used('intro')], ['Contents', contents], [plural(chosen.length, 'collection'), sheets], ['Middle pages', used('middle')], ['End pages', used('end')]] as const)
+                  .map(([name, n]) => <div key={name}><dt>{name}</dt><dd>{n}</dd></div>)}
+                <div><dt>Total pages</dt><dd>{used('intro') + contents + sheets + used('middle') + used('end')}</dd></div>
+              </dl>
               <button className={`boe-btn ${made ? 'boe-btn-ghost' : 'boe-btn-primary'}`} disabled={off || chosen.length === 0 || !title.trim()} onClick={() => void make()}>
-                <FileText />{all ? 'Make the master catalogue' : 'Make the catalogue'}
+                <FileText />Make the PDF
               </button>
-              <p>
-                {chosen.length > 1 && 'A contents page with links is added before the first collection. '}
-                Your own pages work best at A4 landscape. They are added as pictures, so links inside them do not work.
-              </p>
-            </> : <p>Your access can look at the master catalogue but not make it. Ask an administrator for &quot;Make and change pictures&quot;.</p>}
+              {!made && <p>You see the PDF here first, then download it or copy a link. Your own pages go in as pictures, so links inside them do not work.</p>}
+            </> : <p>Your access can look at this but not make a catalogue. Ask an administrator for &quot;Make and change pictures&quot;.</p>}
             {made && (
               <div className={styles.made} role="status">
                 <b>Ready: {(made.bytes / 1_048_576).toFixed(1)} MB</b>
