@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, X } from 'lucide-react'
 import { FOCUSABLE_SELECTOR, resolveTrapTarget } from '@/lib/ui/modalDismissal'
-import { LETTERS, MATERIAL_LABEL, optionCodes, optionNames, shownOption, stateText, turnOf, type FinishItem, type FinishOption, type Material } from '@/lib/orders/finishApprovals'
+import { LETTERS, MATERIAL_LABEL, optionCodes, optionFinish, optionNames, shownOption, stateText, turnOf, type FinishItem, type FinishOption, type Material } from '@/lib/orders/finishApprovals'
 import s from './finishes.module.css'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -72,6 +72,7 @@ export function FinishCard({ item, urls, onOpen, children }: { item: FinishItem;
         <div><span className={matClass(item.material)}>{MATERIAL_LABEL[item.material]}</span> · {item.part}</div>
         <div className={s.name}>{optionNames(item)}</div>
         {optionCodes(item) && <div>Code <span className={s.code}>{optionCodes(item)}</span></div>}
+        {optionFinish(item) && <div className={s.mut}>{optionFinish(item)}</div>}
         <span className={cx(s.pill, s[`p_${turn}`])}>{turn === 'sales' ? 'Sales: ' : ''}{turn === 'sales' ? stateText(item)[0].toLowerCase() + stateText(item).slice(1) : stateText(item)}</span>
         {(onOpen || children) && <div className={s.bar} style={{ gap: 12 }}>
           {onOpen && <button type="button" className={s.link} onClick={onOpen} aria-label={`${turn === 'done' ? 'Details of' : 'Choose'} ${MATERIAL_LABEL[item.material]}, ${item.part}`}>{turn === 'done' ? 'Details' : item.options.length ? 'Change' : 'Choose'}</button>}

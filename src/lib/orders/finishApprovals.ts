@@ -6,7 +6,9 @@ import { effectiveFinish, finishFamily, finishIsDone, type FabricFinishLine } fr
 export type Material = 'wood' | 'metal' | 'fabric' | 'marble' | 'rope' | 'wicker'
 export type OptionSource = 'standard' | 'library' | 'stock' | 'custom' | 'client'
 export type FinishState = 'draft' | 'ready' | 'ops_check' | 'with_client' | 'change' | 'sample' | 'ops_problem' | 'reopen' | 'approved'
-export type FinishOption = { source: OptionSource; name: string; code?: string; image_path?: string; ref?: string; ops_ok?: boolean }
+/** How a standard shade feels, beside its colour (20271069000000). */
+export type FinishType = 'gloss' | 'satin' | 'matt' | 'texture' | 'structure' | 'metallic'
+export type FinishOption = { source: OptionSource; name: string; code?: string; finish?: FinishType; image_path?: string; ref?: string; ops_ok?: boolean }
 
 export type FinishItem = {
   id: string; item_sequence: string; material: Material; part: string; options: FinishOption[]; picked: number | null; state: FinishState
@@ -32,6 +34,11 @@ export const MATERIALS: readonly Material[] = ['wood', 'metal', 'fabric', 'marbl
 export const MATERIAL_LABEL: Record<Material, string> = { wood: 'Wood finish', metal: 'Metal finish', fabric: 'Fabric', marble: 'Marble', rope: 'Rope', wicker: 'Wicker' }
 export const SOURCE_LABEL: Record<OptionSource, string> = {
   standard: 'BOE standard', library: 'BOE standard', stock: 'BOE fabric stock', custom: 'Custom', client: 'Client’s own fabric',
+}
+export const FINISH_TYPES: readonly FinishType[] = ['gloss', 'satin', 'matt', 'texture', 'structure', 'metallic']
+export const FINISH_TYPE_LABEL: Record<FinishType, string> = { gloss: 'Gloss', satin: 'Satin', matt: 'Matt', texture: 'Textured', structure: 'Structure', metallic: 'Metallic' }
+export const FINISH_TYPE_HINT: Record<FinishType, string> = {
+  gloss: 'Shiny, with clear reflections', satin: 'Soft, low shine', matt: 'Flat, no shine', texture: 'Raised grain you can feel', structure: 'Fine grain', metallic: 'Metal flakes, antique or hammertone',
 }
 export const FULL = 'Full product'
 /** The parts offered as buttons; any other part is typed. */
@@ -69,6 +76,13 @@ export const optionNames = (i: { options: FinishOption[]; picked: number | null 
   i.options.length > 1 && i.picked === null ? i.options.map((o, n) => `${LETTERS[n]}: ${o.name}`).join(' or ') : shownOption(i)?.name ?? 'Not chosen yet'
 export const optionCodes = (i: { options: FinishOption[]; picked: number | null }): string =>
   (i.options.length > 1 && i.picked === null ? i.options : [shownOption(i)]).flatMap(o => (o?.code ? [o.code] : [])).join(', ')
+/** "Satin finish"; each option's own while the client still picks between different ones. */
+export const optionFinish = (i: { options: FinishOption[]; picked: number | null }): string => {
+  const kinds = [...new Set((i.options.length > 1 && i.picked === null ? i.options : [shownOption(i)]).flatMap(o => (o?.finish ? [FINISH_TYPE_LABEL[o.finish]] : [])))]
+  return kinds.length ? `${kinds.join(' or ')} finish` : ''
+}
+/** The metal shades that can be shown on the chair: BOE's own, whose picture is only the colour. */
+export const onChair = (material: Material, o: FinishOption | undefined): boolean => material === 'metal' && o?.source === 'standard' && !!o.image_path
 
 /** More pieces than the client approved for, on a fabric that can run out: Operations looks again. */
 export const needsStockCheck = (i: FinishItem, qty: number | null): boolean =>
