@@ -212,6 +212,19 @@
   cursor: default;
 }
 
+/* A record's button, and Hide beside it where the card offers one. */
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.hideCard {
+  height: 36px;
+  margin-top: 8px;
+}
+
 .button:focus-visible,
 .buttonPrimary:focus-visible,
 .clearAll:focus-visible,

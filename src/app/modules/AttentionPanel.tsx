@@ -48,6 +48,8 @@
 // CLEAR ALL hides every card showing for 24 hours, on this device; anything
 // still not dealt with then comes back, and anything new shows at once (see
 // src/lib/modules/forYouSnooze.ts). Nothing is deleted, decided or marked read.
+// RATES TO REVIEW also has its own "Hide for 30 days" (owner, 2026-12-25), kept
+// the same way; another rate falling due brings the card back sooner.
 //
 // WITH NOTHING TO SHOW THE PANEL IS NOT DRAWN AT ALL, and the tiles take the
 // whole width again.
@@ -82,7 +84,7 @@ import { formatINR } from '@/lib/currency'
 import { handoverPaymentCount, handoverRole, waitingFor, type Handover } from '@/lib/finance/handover'
 import { ACCEPT_CONFIRMS_NOTE, sumAmounts, waitingAge } from '@/lib/finance/cashJourney'
 import {
-  EMPTY_SNOOZE, isHidden, itemKeys, readSnooze, snoozeAll, snoozeStorageKey, type SnoozeState,
+  EMPTY_SNOOZE, HIDE_CARD_MS, isCardHidden, isHidden, itemKeys, readSnooze, snoozeAll, snoozeStorageKey, type SnoozeState,
 } from '@/lib/modules/forYouSnooze'
 import { FOR_YOU_SETTINGS_HREF } from '@/lib/modules/forYouCatalogue'
 import { pendingFromCards, type PendingFrom } from '@/lib/modules/forYouPending'
@@ -142,12 +144,14 @@ function useSnooze(userId: string | null) {
   useEffect(() => {
     if (state.until === 0) return
     const left = Math.max(0, state.until - Date.now())
-    const timer = window.setTimeout(() => setState(EMPTY_SNOOZE), Math.min(left, 2 ** 31 - 1))
+    // Longer than a timer can hold (about 24 days): the next load ends it.
+    if (left > 2 ** 31 - 1) return
+    const timer = window.setTimeout(() => setState(EMPTY_SNOOZE), left)
     return () => window.clearTimeout(timer)
   }, [state.until])
 
-  const clear = useCallback((keys: string[]) => {
-    const next = snoozeAll(keys, Date.now())
+  const clear = useCallback((keys: string[], ms?: number) => {
+    const next = snoozeAll(keys, Date.now(), ms)
     setState(next)
     if (!userId) return
     try { window.localStorage.setItem(snoozeStorageKey(userId), JSON.stringify(next)) } catch { /* private mode */ }
@@ -173,6 +177,8 @@ export function useAttentionSummary({ userId, ordersAllowed, showAttendance, lat
   const machineHealth = useMachineHealth(machineOn)
   const workGroups = useForYouWork(on, access)
   const snooze = useSnooze(userId)
+  // Its own stored value, so a later Clear all does not end the 30 days.
+  const hiddenRates = useSnooze(userId && `${userId}.rates`)
   // The state is only ever unexpired (readSnooze on load, the timer after), so
   // the check needs no clock here.
   const shown = (key: string) => !isHidden(snooze.state, key)
@@ -198,7 +204,7 @@ export function useAttentionSummary({ userId, ordersAllowed, showAttendance, lat
     .filter(h => shown(itemKeys.handover(h.id)))
 
   // Records waiting on the viewer: Clear all filters the cards, as everywhere here.
-  const work = workGroups.map(group => ({ ...group, cards: group.cards.filter(c => shown(c.key)) }))
+  const work = workGroups.map(group => ({ ...group, cards: group.cards.filter(c => shown(c.key) && !isCardHidden(hiddenRates.state, c.hideKeys)) }))
   const workCount = work.reduce((sum, group) => sum + group.cards.length + group.unread, 0)
 
   const allPayments = unclosed.data?.payments ?? []
@@ -257,6 +263,7 @@ export function useAttentionSummary({ userId, ordersAllowed, showAttendance, lat
     cashError: unclosed.isError && (cashOn || on('cash_you_hold')),
     approvalsError: leaveOn && approvals.isError,
     actCount, itemCount, visibleKeys, shown, clearAll: () => snooze.clear(visibleKeys),
+    hideRates: (keys: string[]) => hiddenRates.clear(keys, HIDE_CARD_MS),
   }
 }
 
@@ -377,6 +384,7 @@ export function AttentionPanel(props: AttentionSources) {
             moreLabel={group.moreLabel}
             failed={group.failed}
             failedLabel={group.failedLabel}
+            onHide={s.hideRates}
           />
         ))}
 
@@ -535,7 +543,7 @@ const WORK_ICON: Record<WorkItemKey, typeof Banknote> = {
   order_finishes: SwatchBook,
 }
 
-function WorkCards({ item, cards, unread, moreHref, moreLabel, failed, failedLabel }: {
+function WorkCards({ item, cards, unread, moreHref, moreLabel, failed, failedLabel, onHide }: {
   item: WorkItemKey
   cards: WorkCard[]
   unread: number
@@ -543,6 +551,7 @@ function WorkCards({ item, cards, unread, moreHref, moreLabel, failed, failedLab
   moreLabel: (n: number) => string
   failed: boolean
   failedLabel: string
+  onHide: (keys: string[]) => void
 }) {
   const Icon = WORK_ICON[item]
   if (failed) {
@@ -564,9 +573,22 @@ function WorkCards({ item, cards, unread, moreHref, moreLabel, failed, failedLab
           </span>
           <span className={styles.cardBrief}>{card.brief}</span>
           {card.detail && <span className={styles.cardDetail}>{card.detail}</span>}
-          <Link href={card.href} className={styles.button} aria-label={`${card.action}: ${card.brief}`}>
-            {card.action}
-          </Link>
+          <div className={styles.cardActions}>
+            <Link href={card.href} className={styles.button} aria-label={`${card.action}: ${card.brief}`}>
+              {card.action}
+            </Link>
+            {card.hideKeys && (
+              <button
+                type="button"
+                className={`${styles.clearAll} ${styles.hideCard}`}
+                onClick={() => onHide(card.hideKeys ?? [])}
+                aria-label={`Hide for 30 days: ${card.label}`}
+                title="Hides this card on this device. No rate is changed. Another rate falling due brings it back."
+              >
+                Hide for 30 days
+              </button>
+            )}
+          </div>
         </li>
       ))}
       {more > 0 && (

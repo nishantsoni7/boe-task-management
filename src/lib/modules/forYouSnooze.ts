@@ -13,6 +13,9 @@
 
 export const SNOOZE_MS = 24 * 60 * 60 * 1000
 
+/** "Hide for 30 days" on one card (owner, 2026-12-25): Rates to review. */
+export const HIDE_CARD_MS = 30 * SNOOZE_MS
+
 export type SnoozeState = { until: number; keys: string[] }
 
 export const EMPTY_SNOOZE: SnoozeState = { until: 0, keys: [] }
@@ -20,9 +23,9 @@ export const EMPTY_SNOOZE: SnoozeState = { until: 0, keys: [] }
 /** The localStorage key for one signed-in user. */
 export const snoozeStorageKey = (userId: string) => `boe.forYou.cleared.${userId}`
 
-/** Hide these keys for 24 hours from `now`. */
-export function snoozeAll(keys: readonly string[], now: number): SnoozeState {
-  return { until: now + SNOOZE_MS, keys: [...new Set(keys)] }
+/** Hide these keys from `now`, for 24 hours unless told otherwise. */
+export function snoozeAll(keys: readonly string[], now: number, ms = SNOOZE_MS): SnoozeState {
+  return { until: now + ms, keys: [...new Set(keys)] }
 }
 
 /** Whether this key is hidden at `now`. */
@@ -36,6 +39,11 @@ export function isSnoozed(state: SnoozeState, key: string, now: number): boolean
  */
 export function isHidden(state: SnoozeState, key: string): boolean {
   return state.until > 0 && state.keys.includes(key)
+}
+
+/** Whether a card with its own Hide is hidden: only while EVERY thing it names was hidden, so one more brings it back. */
+export function isCardHidden(state: SnoozeState, hideKeys: readonly string[] | undefined): boolean {
+  return !!hideKeys?.length && hideKeys.every(k => isHidden(state, k))
 }
 
 /** Read a stored value; anything malformed, or already expired, is no snooze. */
