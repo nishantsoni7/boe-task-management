@@ -41,7 +41,7 @@ import {
   type StoredProposal,
 } from '@/lib/orders/piEdit'
 import { loadPiContentAsViewer } from './PiEditor'
-import { badPrice, PiFullReview, reviewChanges, sendBackDraft } from './PiFullReview'
+import { badPrice, PiFullReview } from './PiFullReview'
 import { PiLineReview, requestPiRevisionApproval, type PiLineReviewData } from './PiLineReview'
 import { percentText, rupees, type AdvanceReadiness } from '@/lib/orders/advanceReadiness'
 import {
@@ -390,6 +390,9 @@ export function PiVersionHistory({
   )
 }
 
+/** The matching step opens at the end of the PI, so it is brought into view. Stable, so it runs once. */
+const scrollToIt = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' })
+
 /** The review door: opens one version's dialog from its id, without the history list. */
 export function PiRevisionReview({ supabase, versionId, orderId, submissionId, isAdmin, liveHandoff, onClose, onDecided }: {
   supabase: SupabaseClient
@@ -437,9 +440,6 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
   const [workbookPreview, setWorkbookPreview] = useState<'loading' | 'ready' | 'failed' | null>(null)
   const [linesToMatch, setLinesToMatch] = useState<WorkbookLineReview[]>([])
   const [verified, setVerified] = useState<number | null>(null)
-  // THE APPROVER'S CHECKS: each change ticked against the design, and a remark on it.
-  const [ticked, setTicked] = useState<Record<string, boolean>>({})
-  const [remarks, setRemarks] = useState<Record<string, string>>({})
   // THE APPROVER'S OWN PRICES, typed over what Sales sent; null = not editing.
   const [typedPrices, setTypedPrices] = useState<Record<string, string> | null>(null)
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
@@ -512,15 +512,6 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
   }, [priceable, typedPrices, version.proposal])
   const shown = repriced?.pi ?? content
   const diff = useMemo(() => (open && shown && current ? diffPi(current, shown) : null), [open, shown, current])
-  const changeList = useMemo(() => (diff ? reviewChanges(diff) : []), [diff])
-  // What the approver's own prices moved needs no tick from them: it is ticked already.
-  const checked = useMemo(() => {
-    if (!repriced || !content || !current) return ticked
-    const sent = new Map(reviewChanges(diffPi(current, content)).map(c => [c.id, c.detail]))
-    return { ...ticked, ...Object.fromEntries(changeList.filter(c => sent.get(c.id) !== c.detail).map(c => [c.id, true])) }
-  }, [ticked, repriced, content, current, changeList])
-  // Passing a revision on needs every change ticked; nothing to compare = nothing to tick.
-  const allChecked = changeList.every(c => checked[c.id])
 
   // Sign every photo of both versions so the review shows the real product.
   useEffect(() => {
@@ -620,9 +611,6 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
           )}
           {diff && current && content && shown && (
             <PiFullReview current={current} revised={shown} diff={diff} revisedLabel={`V${version.version_number}`} photoUrls={photoUrls}
-              checked={checked} remarks={remarks}
-              onCheck={(id, v) => setTicked(c => ({ ...c, [id]: v }))}
-              onRemark={(id, v) => setRemarks(r => ({ ...r, [id]: v }))}
               pricing={priceable && !rejecting && !busy ? {
                 editing: typedPrices !== null, typed: typedPrices ?? {},
                 sent: Object.fromEntries(content.lines.map(l => [l.id, l.rate])),
@@ -652,40 +640,44 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
               </div>
             </div>
           )}
-          {isAdmin && version.status === 'pending' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderTop: `1px solid ${colors.border}`, paddingTop: '10px' }}>
-              {rejecting ? (
-                <>
-                  <label style={{ fontSize: '12px', fontWeight: 600 }}>Your comments for Sales (why it is sent back) *
-                    <textarea rows={2} maxLength={1000} value={reason} onChange={e => setReason(e.target.value)}
-                      style={{ width: '100%', boxSizing: 'border-box', marginTop: '4px', padding: '7px', borderRadius: '6px', border: `1px solid ${colors.border}` }} />
-                  </label>
-                  <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                    <button type="button" className="boe-btn boe-btn-ghost" onClick={() => setRejecting(false)} disabled={busy}>Back</button>
-                    <button type="button" className="boe-btn boe-btn-primary" disabled={busy || reason.trim() === ''} onClick={() => void reject()}>Send back to Sales</button>
-                  </div>
-                </>
-              ) : (
-                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                  <span style={{ flex: 1, fontSize: '12px', color: colors.muted, minWidth: '200px' }}>
-                    {repriced && 'Your new prices go to Sales and Operations together. The PDF shows them once you pass it on. '}
-                    Pass to Operations puts it in force now and amends the Order to its values (recorded with the old and new values). Operations is then sent it for review. Send back keeps the current PI and tells Sales.
-                  </span>
-                  <button type="button" className="boe-btn boe-btn-ghost" onClick={() => { if (reason.trim() === '') setReason(sendBackDraft(changeList, remarks)); setRejecting(true) }} disabled={busy}>Send back to Sales…</button>
-                  <button type="button" className="boe-btn boe-btn-primary" onClick={() => void approve()} disabled={busy || pricesBad || !allChecked}
-                    title={pricesBad ? 'Correct the price marked in red first' : allChecked ? undefined : 'Tick every change in the list first'}>
-                    {busy ? 'Passing on…' : `Pass V${version.version_number} to Operations${repriced ? ' with new prices' : ''}`}
-                  </button>
-                </div>
-              )}
+          {review && (
+            <div ref={scrollToIt}>
+              <PiLineReview versionNumber={version.version_number} review={review} busy={busy} failure={failure}
+                onConfirm={lineMap => { void approve(lineMap) }} onCancel={() => setReview(null)} />
             </div>
           )}
-          {failure && <div role="alert" style={{ color: colors.red, fontSize: '12.5px' }}>{failure}</div>}
-          {review && (
-            <PiLineReview versionNumber={version.version_number} review={review} busy={busy}
-              onConfirm={lineMap => { void approve(lineMap) }} onCancel={() => setReview(null)} />
-          )}
         </div>
+        {/* PINNED to the bottom of the window: a long PI must not hide the decision. */}
+        {isAdmin && version.status === 'pending' && !review && (
+          <div data-review-actions style={{ position: 'sticky', bottom: 0, zIndex: 1, background: '#fff', borderTop: `1px solid ${colors.border}`, padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {failure && <div role="alert" style={{ color: colors.red, fontSize: '12.5px' }}>{failure}</div>}
+            {rejecting ? (
+              <>
+                <label style={{ fontSize: '12px', fontWeight: 600 }}>Your comments for Sales (why it is sent back) *
+                  <textarea rows={2} maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} autoFocus
+                    style={{ width: '100%', boxSizing: 'border-box', marginTop: '4px', padding: '7px', borderRadius: '6px', border: `1px solid ${colors.border}` }} />
+                </label>
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                  <button type="button" className="boe-btn boe-btn-ghost" onClick={() => setRejecting(false)} disabled={busy}>Back</button>
+                  <button type="button" className="boe-btn boe-btn-primary" disabled={busy || reason.trim() === ''} onClick={() => void reject()}>Send back to Sales</button>
+                </div>
+              </>
+            ) : (
+              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap' }}>
+                {pricesBad
+                  ? <span role="alert" style={{ flex: 1, fontSize: '12px', color: colors.red, minWidth: '200px' }}>Correct the price marked in red first.</span>
+                  : <span style={{ flex: 1, fontSize: '12px', color: colors.muted, minWidth: '200px' }}>
+                      Passing it on puts V{version.version_number} in force and updates the Order; Operations then reviews it.
+                      {repriced && ' Sales and Operations both get your new prices, and the PDF shows them.'}
+                    </span>}
+                <button type="button" className="boe-btn boe-btn-ghost" onClick={() => setRejecting(true)} disabled={busy}>Send back to Sales…</button>
+                <button type="button" className="boe-btn boe-btn-primary" onClick={() => void approve()} disabled={busy || pricesBad || (!content && !unavailable)}>
+                  {busy ? 'Passing on…' : `Pass V${version.version_number} to Operations${repriced ? ' with new prices' : ''}`}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
