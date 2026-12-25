@@ -37,7 +37,7 @@ export default function OperationsFinishesPage() {
     </div>
   )
   return (
-    <OrdersLayout profile={profile} title="Finishes for Operations" subtitle="What Sales and clients wait for from you" onSignOut={async () => { await supabase.auth.signOut(); router.replace('/login') }} onRefresh={async () => { await work.refetch() }}>
+    <OrdersLayout profile={profile} title="Approvals for Operations" subtitle="What Sales and clients wait for from you" onSignOut={async () => { await supabase.auth.signOut(); router.replace('/login') }} onRefresh={async () => { await work.refetch() }}>
       <div className={s.wrap} style={{ padding: 0 }}>
         {work.isError ? <div role="alert" className={s.err}>{work.error.message} <button type="button" className={s.link} onClick={() => void work.refetch()}>Try again</button></div>
           : !work.data ? <p role="status" className={s.mut}>Loading…</p> : <>

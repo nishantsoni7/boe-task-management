@@ -51,6 +51,7 @@ button.shot { position: relative; } .onChair { position: absolute; left: 10px; b
 .li img { width: 58px; height: 44px; object-fit: cover; border-radius: 3px; flex: none; } .li b { font-weight: 500; color: var(--deep); }
 .field { display: flex; flex-direction: column; gap: 6px; font-weight: 500; }
 .field input, .field textarea { width: 100%; box-sizing: border-box; min-height: 52px; padding: 12px 14px; border: 1px solid #8C8277; border-radius: 4px; font: 400 17px var(--sans); color: var(--deep); background: #fff; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .two .btn { padding: 4px 8px; line-height: 1.2; font-size: 14.5px; } .wait { color: #7A5410; font-weight: 500; } .said { padding: 11px 14px; background: var(--paper); border-radius: 4px; font-size: 14px; overflow-wrap: anywhere; } .said b { font-weight: 500; color: var(--deep); } .nb { white-space: nowrap; } .field .tickIn { width: 22px; height: 22px; min-height: 0; accent-color: var(--terra); margin: 0; flex: none; }
 .check { display: flex; gap: 12px; align-items: flex-start; font-size: 14.5px; cursor: pointer; } .check input { width: 22px; height: 22px; accent-color: var(--terra); margin: 0; flex: none; }
 .done { background: var(--sand); padding: 44px 24px 34px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; } .done h1 { font-size: 34px; }
 .tick { width: 66px; height: 66px; border-radius: 50%; background: #2F6B4C; color: #fff; display: flex; align-items: center; justify-content: center; }

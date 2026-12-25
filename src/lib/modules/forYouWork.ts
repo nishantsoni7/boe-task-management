@@ -49,15 +49,15 @@ export function finishCards(w: Pick<FinishWork, 'sales' | 'ops' | 'ready'>): Wor
   return [
     ...w.sales.map(o => ({
       key: itemKeys.work('order-finishes', o.submission_id, `${o.since}:${o.n}`),
-      label: `Order ${no(o.number)}: ${o.changes ? 'the client wants a change' : 'a finish needs you'}`,
-      brief: `${o.n} ${o.n === 1 ? 'finish waits' : 'finishes wait'} for you${o.client ? `, ${o.client}` : ''}`,
-      detail: 'Open the Approvals tab: "Do this now" says what to answer.', action: 'Open approvals', href: `/orders/${o.order_id}?view=approvals`,
+      label: `Order ${no(o.number)}: ${o.changes ? 'the client wants a change' : o.asks ? 'the client asks you something' : o.late ? 'the client has not answered in time' : 'an approval needs you'}`,
+      brief: `${o.n} ${o.n === 1 ? 'approval waits' : 'approvals wait'} for you${o.client ? `, ${o.client}` : ''}`,
+      detail: 'Open the Approvals tab: "Waiting for you" says what to answer.', action: 'Open approvals', href: `/orders/${o.order_id}?view=approvals`,
     })),
     ...(waiting.length || w.ready.length ? [{
       key: itemKeys.work('order-finishes', 'operations', `${waiting.length}:${w.ready.length}:${waiting.map(i => i.updated_at).sort().at(-1) ?? ''}`),
-      label: waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'finish' : 'finishes'} for Operations to check` : `${w.ready.length} ${w.ready.length === 1 ? 'order has' : 'orders have'} every finish approved`,
+      label: waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'approval' : 'approvals'} for Operations to check` : `${w.ready.length} ${w.ready.length === 1 ? 'order has' : 'orders have'} everything approved`,
       brief: waiting.length ? `Oldest: Order ${no(waiting[0].display_number)}` : 'Accept the final list',
-      detail: 'Sales and the client wait for your answer.', action: 'Open finishes', href: '/orders/finishes',
+      detail: 'Sales and the client wait for your answer.', action: 'Open approvals', href: '/orders/finishes',
     }] : []),
   ]
 }

@@ -41,15 +41,15 @@ export function FinishMany({ submissionId, read, start, urls, onUrl, onChanged, 
     } catch (e) { setErr(e instanceof Error ? e.message : 'That did not work. Please try again.'); setBusy(false) }
   }
   return (
-    <Dialog title="One finish, many products" sub="The fastest way to fill a big order" busy={busy} onClose={onClose} foot={<>
+    <Dialog title="Same choice for many products" sub="Fabric, finish, marble, rope or wicker" busy={busy} onClose={onClose} foot={<>
       <span className={s.grow}>{options.length > 0 && chosen.length > 0 && `${options.map(o => o.name).join(' or ')} on ${many(chosen.length, 'product')}, ${pieces(chosen.reduce((n, p) => n + (p.qty ?? 0), 0))}`}</span>
       {err && <span role="alert" className={s.err}>{err}</span>}
       <button type="button" className={cx(s.btn, s.pri)} disabled={busy || !options.length || !chosen.length || !part.trim()} onClick={() => void give()}>{busy ? 'Saving…' : `Give to ${many(chosen.length, 'product')}`}</button>
     </>}>
       <div className={s.main} style={{ flex: 1 }}>
-        {given ? <div className={s.pad}><b>The finish</b><div className={s.bar} style={{ gap: 12 }}><Shade small option={options[0]} urls={urls} /><span className={s.grow}><b>{options.map(o => o.name).join(' or ')}</b><br />{MATERIAL_LABEL[material]} · {part}</span><button type="button" className={s.link} onClick={() => setGiven(false)}>Change it</button></div></div> : <>
+        {given ? <div className={s.pad}><b>The choice</b><div className={s.bar} style={{ gap: 12 }}><Shade small option={options[0]} urls={urls} /><span className={s.grow}><b>{options.map(o => o.name).join(' or ')}</b><br />{MATERIAL_LABEL[material]} · {part}</span><button type="button" className={s.link} onClick={() => setGiven(false)}>Change it</button></div></div> : <>
         <div className={s.tabs} role="group" aria-label="Material">{MATERIALS.map(m => <button key={m} type="button" aria-pressed={m === material} className={cx(s.tab, m === material && s.tabOn)} onClick={() => { setMaterial(m); setPart(FULL); setOptions([]) }}>{MATERIAL_LABEL[m]}</button>)}</div>
-        <h3 className={s.h3}>1. Pick the finish</h3>
+        <h3 className={s.h3}>1. Pick the {MATERIAL_LABEL[material].toLowerCase()}</h3>
         <FinishChooser key={material} submissionId={submissionId} seq="many" material={material} forWhat="many products" pieces={chosen.reduce((n, p) => n + (p.qty ?? 0), 0)} options={options} onChange={setOptions} urls={urls} onUrl={onUrl} />
         <h3 className={s.h3}>2. Which part?</h3>
         <div className={s.bar}>{[FULL, ...PARTS[material]].map(p => <button key={p} type="button" aria-pressed={p === part} className={cx(s.btn, p === part && s.on)} onClick={() => setPart(p)}>{p}</button>)}</div></>}

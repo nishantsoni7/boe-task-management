@@ -21,7 +21,7 @@ export const readFinishes = (s: Supabase, submissionId: string) => call<FinishRe
 export const saveFinishes = (s: Supabase, submissionId: string, products: ProductDraft[]) => call<void>(s.rpc('order_finish_save', { p_submission: submissionId, p_products: products }))
 export const sendFinishes = (s: Supabase, submissionId: string, replyBy: string | null) => call<number>(s.rpc('order_finish_send', { p_submission: submissionId, p_reply_by: replyBy }))
 export const linkAction = (s: Supabase, submissionId: string, action: 'reminded' | 'new_link' | 'link_off') => call<void>(s.rpc('order_finish_link', { p_submission: submissionId, p_action: action }))
-export const salesAction = (s: Supabase, itemId: string, action: 'use_suggestion' | 'sample_sent' | 'answer' | 'ask_ops' | 'ask_change', note?: string) =>
+export const salesAction = (s: Supabase, itemId: string, action: 'use_suggestion' | 'sample_sent' | 'answer' | 'ask_ops' | 'ask_change' | 'client_said' | 'reply' | 'terms' | 'wish_yes' | 'wish_no', note?: string) =>
   call<void>(s.rpc('order_finish_sales', { p_item: itemId, p_action: action, p_note: note ?? null }))
 export type OpsAct = { action: 'can_make' | 'problem' | 'received' | 'allow_change' | 'refuse_change' | 'stock_ok'; note?: string; option?: FinishOption | null; metres?: number }
 export const opsAction = (s: Supabase, itemId: string, a: OpsAct) =>
@@ -32,7 +32,7 @@ export const recordApproval = (s: Supabase, submissionId: string, picks: Record<
 
 export type OrderRef = { order_id: string; submission_id: string; number: string | null; client: string | null }
 export type OpsWorkItem = FinishItem & { submission_id: string; order_id: string; display_number: string | null; client_name: string | null; product: string | null; qty: number | null }
-export type FinishWork = { sales: (OrderRef & { n: number; since: string; changes: number })[]; ops: OpsWorkItem[]; ready: OrderRef[] }
+export type FinishWork = { sales: (OrderRef & { n: number; since: string; changes: number; late?: number; asks?: number })[]; ops: OpsWorkItem[]; ready: OrderRef[] }
 export const readFinishWork = (s: Supabase) => call<FinishWork>(s.rpc('order_finish_my_work'))
 
 export const readStandards = (s: Supabase) => call<StandardFinish[]>(s.from('finish_standards').select('id, material, name, code, image_path, is_active, finish_type').order('code'))

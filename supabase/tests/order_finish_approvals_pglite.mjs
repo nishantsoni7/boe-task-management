@@ -1,4 +1,4 @@
-// Database regression suite for 20271067000000 (Orders: the client's fabric and finish approvals).
+// Database regression suite for 20271067000000 and 20271070000000 (Orders: the client's fabric and finish approvals, and their rounds).
 //
 // Applies the REAL migration on an in-memory Postgres (PGlite) over a small stand-in for what it depends on. Stubbed: auth.uid(), the
 // module gates, who may read or edit a PI's sheet, and storage. Everything the migration itself defines is the real thing.
@@ -48,7 +48,8 @@ insert into public.order_submission_items (submission_id, item_sequence, product
 `)
 await db.exec(readFileSync(`${REPO}/supabase/migrations/20271067000000_order_finish_approvals.sql`, 'utf8'))
 await db.exec(readFileSync(`${REPO}/supabase/migrations/20271069000000_finish_type.sql`, 'utf8'))
-ok('both migrations apply, self-checks included')
+await db.exec(readFileSync(`${REPO}/supabase/migrations/20271070000000_order_finish_rounds.sql`, 'utf8'))
+ok('the three migrations apply, self-checks included')
 
 const as = uid => db.query(`select set_config('test.uid', $1, false)`, [uid ?? ''])
 const q = async (sql, p = []) => (await db.query(sql, p)).rows
@@ -177,6 +178,54 @@ assert.equal(w.sales.length, 1); assert.equal(w.ops.length, 0); ok('it is Sales�
 await db.exec(`update public.order_submission_items set quantity = 80 where item_sequence = 'B1'`)
 await as(OPS); w = (await q('select public.order_finish_my_work() as r'))[0].r
 assert.deepEqual(w.ops.map(i => i.part), ['Seat']); ok('more pieces on the PI asks Operations about stock and client fabric again')
+
+// 20271070000000: the to and fro
+const act = (k, action, note = null) => q('select public.order_finish_sales($1, $2, $3)', [by[k].id, action, note])
+const seen = async k => { await as(null); return (await pub()).items.find(i => i.id === by[k].id) }
+const offer = async (o) => { await as(SALES); await refresh(); await save([{ seq: 'B2', items: [{ ...line(T), options: [o] }] }]); await refresh() }
+await as(SALES); await refresh()
+await offer({ ...wood, name: 'Smoke', code: 'WD-7', image_path: pic('7') })
+await act(T, 'terms', 'No change in price or delivery'); await q('select public.order_finish_send($1, $2)', [PI, '2020-01-01'])
+c = await seen(T)
+assert.equal(c.asked, null); assert.equal(c.terms, 'No change in price or delivery'); assert.equal(c.round, 3); ok('the round is counted, and the client reads about price and delivery')
+await as(SALES); w = (await q('select public.order_finish_my_work() as r'))[0].r
+assert.equal(w.sales[0].late, 1); ok('a client who is late is on the list of Sales')
+await q("select public.order_finish_link($1, 'reminded')", [PI]); w = (await q('select public.order_finish_my_work() as r'))[0].r
+assert.equal(w.sales.length, 0); ok('and leaves it once reminded')
+await as(null); await refused(() => answer([by[T].id], 'question'), /FINISH_NOTE_NEEDED/, 'a question needs words')
+await answer([by[T].id], 'question', null, 'Is it matt?')
+await as(SALES); w = (await q('select public.order_finish_my_work() as r'))[0].r; assert.equal(w.sales[0].asks, 1)
+await act(T, 'reply', 'Yes, fully matt'); w = (await q('select public.order_finish_my_work() as r'))[0].r; assert.equal(w.sales.length, 0)
+c = await seen(T); assert.deepEqual([c.state, c.question, c.answer], ['with_client', 'Is it matt?', 'Yes, fully matt']); ok('a question is answered while the client can still approve')
+await answer([by[T].id], 'change', null, 'Darker'); await answer([by[T].id], 'change', null, 'Lighter'); c = await seen(T)
+assert.deepEqual([c.can_edit, c.client_note], [true, 'Lighter']); await answer([by[T].id], 'withdraw'); c = await seen(T); assert.deepEqual([c.state, c.can_edit, c.question], ['with_client', false, null]); ok('a request is corrected or taken back before Sales answers it')
+await answer([by[T].id], 'change', null, 'Much lighter')
+await offer(wood); await as(null); await refused(() => answer([by[T].id], 'withdraw'), /FINISH_STALE/, 'but not once another is chosen')
+await as(SALES); await q('select public.order_finish_send($1)', [PI]); c = await seen(T)
+assert.deepEqual([c.asked, c.terms, c.previous.name, c.round], ['Much lighter', null, 'Smoke', 4]); ok('the client reads their own words beside the next choice, and old terms do not carry over')
+await as(SALES); r = await refresh(); const sent = r.events.filter(e => e.item_id === by[T].id && e.data?.kind === 'sent')
+assert.deepEqual(sent.map(e => e.data.options[0].name), ['Walnut', 'Smoke', 'Dark walnut', 'Walnut']); ok('each round keeps what was offered')
+await act(T, 'client_said', 'Wants it darker'); await refresh(); assert.equal(by[T].state, 'change'); ok('what the client said by phone is a request too')
+await offer({ ...wood, name: 'Smoke', code: 'WD-7', image_path: pic('7') }); await q('select public.order_finish_send($1)', [PI]); assert.equal((await seen(T)).asked, 'Wants it darker')
+await refused(() => answer([by[T].id], 'wish', null, 'x'), /FINISH_STALE/, 'a wish is only for what is signed')
+await answer([by[T].id], 'approve'); await sign([by[T].id])
+await answer([by[T].id], 'wish', null, 'Olive after all'); await as(SALES); r = await refresh()
+assert.deepEqual([by[T].state, by[T].wish, r.complete], ['approved', 'Olive after all', true]); ok('a wish after signing leaves the signed choice in force')
+w = (await q('select public.order_finish_my_work() as r'))[0].r; assert.equal(w.sales[0].asks, 1)
+await as(OPS); await refused(() => q('select public.order_finish_accept($1)', [PI]), /FINISH_WISH_OPEN/, 'Operations does not accept the list over an open wish'); assert.equal((await q('select public.order_finish_my_work() as r'))[0].r.ready.length, 0)
+await as(null); await answer([by[T].id], 'unwish'); await answer([by[T].id], 'wish', null, 'Olive after all')
+await as(SALES); await refused(() => act(T, 'wish_no'), /FINISH_STALE/, 'a no needs words for the client'); await act(T, 'wish_no', 'It is already polished')
+assert.deepEqual([(await seen(T)).wish, (await seen(T)).wish_answer], [null, 'It is already polished']); ok('a no is told to the client, and the approval stays')
+await as(OPS); await q('select public.order_finish_accept($1)', [PI])
+await as(SALES); await refused(() => act(T, 'client_said', 'x'), /FINISH_STALE/, 'after the final list the phone does not reopen it')
+await as(null); await answer([by[T].id], 'wish', null, 'Please, olive')
+await as(SALES); await act(T, 'wish_yes'); await refresh(); assert.equal(by[T].state, 'reopen')
+await as(OPS); await q("select public.order_finish_ops($1, 'refuse_change', 'Already cut')", [by[T].id])
+await as(SALES); await refresh(); assert.deepEqual([by[T].state, by[T].wish, by[T].ops_note], ['approved', 'Please, olive', 'Already cut']); ok('Operations’ no returns the wish to Sales, to tell the client')
+await act(T, 'wish_yes'); await as(OPS); await q("select public.order_finish_ops($1, 'allow_change')", [by[T].id])
+await as(SALES); r = await refresh(); assert.deepEqual([by[T].state, by[T].wish, r.sheet.accepted_at], ['change', null, null]); ok('Operations’ yes starts another round')
+await as(NOBODY); await refused(() => act(T, 'client_said', 'x'), /FINISH_FORBIDDEN/, 'a stranger cannot speak for the client')
+
 await as(SALES); await q(`select public.order_finish_link($1, 'new_link')`, [PI])
 await as(null); await refused(() => pub(), /FINISH_LINK_OFF/, 'the old link stops when a new one is made')
 await as(SALES); await refresh(); await db.exec(`update public.orders set status = 'cancelled'`)

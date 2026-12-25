@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import {
-  FULL, MATERIALS, MATERIAL_LABEL, PARTS, dayTime, draftsOf, isProduct, pieces, productStage, shownOption, type FinishRead, type ItemDraft, type Material,
+  FULL, MATERIALS, MATERIAL_LABEL, PARTS, dayTime, draftsOf, isProduct, pieces, productStages, shownOption, type FinishRead, type ItemDraft, type Material,
 } from '@/lib/orders/finishApprovals'
 import { salesAction, saveFinishes } from '@/lib/orders/finishApprovalsApi'
 import { FinishChooser } from './FinishChooser'
@@ -14,16 +14,22 @@ import type { ManyStart } from './FinishMany'
 import { cx, Dialog, matClass, SayDialog, Shade } from './parts'
 import s from './finishes.module.css'
 
+const blank = (items: readonly ItemDraft[], material: Material): ItemDraft => {
+  const used = items.filter(i => i.material === material).map(i => i.part)
+  return { material, part: used.length === 0 ? FULL : PARTS[material].find(p => !used.includes(p)) ?? '', options: [], note: '' }
+}
+
 export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, piWords, metres, onChanged, onClose, onSend, onMany }: {
-  submissionId: string; read: FinishRead; start: { seq: string; itemId?: string }
+  submissionId: string; read: FinishRead; start: { seq: string; itemId?: string; material?: Material }
   urls: Readonly<Record<string, string>>; onUrl: (path: string, url: string) => void
   picture: (seq: string, small: boolean) => React.ReactNode; piWords: (seq: string) => string; metres: (seq: string) => number | null
   onChanged: () => Promise<unknown>; onClose: () => void; onSend: () => void; onMany: (finish: NonNullable<ManyStart['finish']>) => void
 }) {
   const supabase = useMemo(() => createClient(), [])
   const [seq, setSeq] = useState(start.seq)
-  const [items, setItems] = useState<ItemDraft[]>(() => draftsOf(read.items, start.seq))
-  const [at, setAt] = useState(() => Math.max(0, draftsOf(read.items, start.seq).findIndex(i => i.id === start.itemId)))
+  // Opened from a material's own button: that one is added and open. Nothing is saved until something is chosen.
+  const [items, setItems] = useState<ItemDraft[]>(() => { const d = draftsOf(read.items, start.seq); return start.material ? [...d, blank(d, start.material)] : d })
+  const [at, setAt] = useState(() => (start.material ? items.length - 1 : Math.max(0, items.findIndex(i => i.id === start.itemId))))
   const [none, setNone] = useState(() => !!read.sheet?.no_finish.includes(start.seq))
   const [dirty, setDirty] = useState(false)
   const [adding, setAdding] = useState(items.length === 0)
@@ -38,7 +44,7 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
   useEffect(() => { here.current?.scrollIntoView({ block: 'nearest' }) }, [seq, listOpen, q, left])
   const n = read.products.findIndex(p => p.seq === seq)
   const product = read.products[n]
-  const todo = read.products.filter(p => productStage(read, p.seq) === 'none')
+  const todo = read.products.filter(p => productStages(read, p.seq).includes('none'))
   // Next and Previous walk through these, so "Still to choose" skips the ones already done. A search does not stop them.
   const walk = left ? read.products.filter(p => todo.includes(p) || p.seq === seq) : read.products
   const shown = walk.filter(p => isProduct(p, q))
@@ -50,16 +56,14 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
   const patch = (p: Partial<ItemDraft>) => { setDirty(true); setErr(''); setItems(xs => xs.map((x, k) => (k === at ? { ...x, ...p } : x))) }
   const open = (to: string) => { const d = draftsOf(read.items, to); setSeq(to); setItems(d); setAt(0); setNone(!!read.sheet?.no_finish.includes(to)); setAdding(d.length === 0); setOther(null); setDirty(false); setErr('') }
   const add = (material: Material) => {
-    const used = items.filter(i => i.material === material).map(i => i.part)
-    const part = used.length === 0 ? FULL : PARTS[material].find(p => !used.includes(p)) ?? ''
-    setItems(xs => [...xs, { material, part, options: [], note: '' }]); setAt(items.length); setAdding(false); setNone(false); setOther(null); setDirty(true)
+    setItems(xs => [...xs, blank(xs, material)]); setAt(items.length); setAdding(false); setNone(false); setOther(null); setDirty(true)
   }
   const close = () => { if (!dirty || window.confirm('Leave without saving your changes to this product?')) onClose() }
 
   /** Saves this product if it changed. False: it could not be saved, so stay on it. */
   const keep = async (): Promise<boolean> => {
     if (!dirty) return true
-    if (items.some(i => !i.part.trim())) { setErr('Say which part each finish is for.'); return false }
+    if (items.some(i => !i.part.trim())) { setErr('Say which part each one is for.'); return false }
     setBusy(true); setErr('')
     try { await saveFinishes(supabase, submissionId, [{ seq, items, no_finish: none }]); setDirty(false); await onChanged(); return true }
     catch (e) { setErr(e instanceof Error ? e.message : 'That did not work. Please try again.'); await onChanged(); return false } finally { setBusy(false) }
@@ -97,7 +101,7 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
           <div>{picture(seq, false)}</div>
           {hint && <div className={s.small}><b>The PI says</b><br />{hint}</div>}
           <b>This product needs</b>
-          {items.length === 0 && <span className={cx(s.mut, s.small)}>{none ? 'No finish.' : 'Nothing added yet.'}</span>}
+          {items.length === 0 && <span className={cx(s.mut, s.small)}>{none ? 'No fabric or finish.' : 'Nothing added yet.'}</span>}
           {items.map((i, k) => (
             <button key={i.id ?? `new${k}`} type="button" aria-pressed={k === at && !adding} className={cx(s.need, k === at && !adding && s.needOn)} onClick={() => { setAt(k); setAdding(false); setOther(null) }}>
               <Shade small option={shownOption({ options: i.options, picked: null })} urls={urls} />
@@ -106,7 +110,7 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
               {i.options.length > 0 && <Check size={17} color="#276247" aria-label="Chosen" />}
             </button>
           ))}
-          <button type="button" className={cx(s.btn, adding && s.on)} onClick={() => setAdding(true)}><Plus size={16} aria-hidden />Add a finish</button>
+          <button type="button" className={cx(s.btn, adding && s.on)} onClick={() => setAdding(true)}><Plus size={16} aria-hidden />Add another</button>
           {history.length > 0 && <><b style={{ marginTop: 8 }}>What happened</b><ul className={s.log}>
             {history.map((e, k) => <li key={k}><b>{e.who === 'client' ? 'Client' : e.name ?? (e.who === 'sales' ? 'Sales' : 'Operations')}</b> <span className={s.mut}>{dayTime(e.at)}</span><br />{e.text}</li>)}
           </ul></>}
@@ -122,7 +126,7 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
             {saved?.ops_note && saved.state === 'ops_problem' && <div className={s.say}><b>Operations said:</b> {saved.ops_note}</div>}
             <div className={s.bar}><h3 className={cx(s.h3, s.grow)}>{MATERIAL_LABEL[cur.material]}</h3>
               {saved && ['ready', 'change'].includes(saved.state) && cur.options.length > 0 && !dirty && <button type="button" className={s.link} onClick={() => setAsk('ask_ops')}>Ask Operations a question</button>}
-              {!locked && <button type="button" className={s.link} onClick={() => { setItems(xs => xs.filter((_, k) => k !== at)); setAt(0); setDirty(true) }}>Remove this finish</button>}
+              {!locked && <button type="button" className={s.link} onClick={() => { setItems(xs => xs.filter((_, k) => k !== at)); setAt(0); setDirty(true) }}>Remove this</button>}
             </div>
             {locked ? <>
               <div className={s.info}>{saved!.approved_name} approved this on {dayTime(saved!.approved_at)}, and Operations has the final list. A change needs Operations’ yes first.</div>

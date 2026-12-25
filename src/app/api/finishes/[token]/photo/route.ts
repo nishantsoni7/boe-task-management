@@ -17,7 +17,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (Number(req.headers.get('content-length') ?? 0) > MAX_IMAGE_OBJECT_BYTES + 10_000) return fail(400, 'The photo is too large. Please send one under 10 MB.')
   const { data, error } = await admin.client.rpc('order_finish_public', { p_token: token, p_opened: false })
   const sheet = data as ClientSheet | null
-  if (error || !sheet || !sheet.items.some(i => i.state === 'with_client')) return fail(404, finishError('FINISH_LINK_OFF'))
+  if (error || !sheet || !sheet.items.length) return fail(404, finishError('FINISH_LINK_OFF'))
   const file = (await req.formData().catch(() => null))?.get('file')
   if (!(file instanceof Blob)) return fail(400, 'The photo could not be read.')
   const stored = await writeFinishPicture(sheet.submission_id, 'client', new Uint8Array(await file.arrayBuffer()))

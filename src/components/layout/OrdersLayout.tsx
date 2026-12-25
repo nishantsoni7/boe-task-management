@@ -175,7 +175,7 @@ export function OrdersLayout({
       : []),
     // Finishes for Operations (20271067000000). The configured reviewer outside Operations comes from For you; the page asks the database.
     ...(canSeeOrders && (role === 'admin' || sessionProfile?.team === 'operations')
-      ? [{ label: 'Finishes to check', path: '/orders/finishes', icon: <SwatchBook size={15} strokeWidth={1.8} />, key: 'finishes' as const }]
+      ? [{ label: 'Approvals to check', path: '/orders/finishes', icon: <SwatchBook size={15} strokeWidth={1.8} />, key: 'finishes' as const }]
       : []),
     ...(mayOpen('/orders/bdpi')
       ? [{ label: 'Sample BDPI', path: '/orders/bdpi', icon: <Archive size={15} strokeWidth={1.8} />, key: 'bdpi' as const }]

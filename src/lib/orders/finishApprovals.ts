@@ -16,9 +16,15 @@ export type FinishItem = {
   ops_note: string | null; ops_option: FinishOption | null; previous: FinishOption | null
   approved_at: string | null; approved_name: string | null; proof_path: string | null; approved_qty: number | null
   received_at: string | null; received_metres: number | null; updated_at: string
+  /** 20271070000000: a client's question and its answer; a change asked after signing (and Sales' no); what the choice does to price or delivery. */
+  question: string | null; answer: string | null; wish: string | null; wish_photo: string | null; wish_answer: string | null; terms: string | null
 }
 export type FinishProduct = { seq: string; name: string | null; code: string | null; qty: number | null }
-export type FinishEvent = { item_id: string | null; who: 'sales' | 'client' | 'operations'; text: string; at: string; name: string | null }
+export type FinishEvent = {
+  item_id: string | null; who: 'sales' | 'client' | 'operations'; text: string; at: string; name: string | null
+  /** What the words cannot show. Absent on events from before 20271070000000. */
+  data?: { kind: string; options?: FinishOption[]; note?: string; photo?: string; terms?: string } | null
+}
 export type FinishSignature = { name: string; at: string; issue: number; proof_path: string | null; recorded_by: string | null }
 export type FinishRead = {
   can_sales: boolean; can_ops: boolean; complete: boolean
@@ -88,6 +94,45 @@ export const onChair = (material: Material, o: FinishOption | undefined): boolea
 export const needsStockCheck = (i: FinishItem, qty: number | null): boolean =>
   i.state === 'approved' && i.approved_qty !== null && (qty ?? 0) > i.approved_qty && ['stock', 'client'].includes(shownOption(i)?.source ?? '')
 
+/** The client waits for Sales' words on it: a question, or a change asked after signing. */
+export const asksSales = (i: Pick<FinishItem, 'state' | 'question' | 'answer' | 'wish'>): boolean => (i.state === 'with_client' && !!i.question && !i.answer) || (i.state === 'approved' && !!i.wish)
+
+/** The state in two or three words, for a narrow column. */
+export function shortState(i: Pick<FinishItem, 'state' | 'options' | 'client_ok' | 'question' | 'answer' | 'wish'>): string {
+  if (asksSales(i)) return i.state === 'approved' ? 'Asks to change' : 'Asks a question'
+  switch (i.state) {
+    case 'with_client': return i.client_ok ? 'Yes, not signed' : 'With client'
+    case 'change': return 'Change asked'
+    case 'sample': return 'Sample asked'
+    case 'ops_check': case 'reopen': return 'With Operations'
+    case 'ops_problem': return 'Problem raised'
+    case 'draft': return 'To choose'
+    default: return stateText(i)
+  }
+}
+
+// ── Rounds ────────────────────────────────────────────────────────────────────
+
+/** One time the client was shown this choice, and what was said after it. `options` is null for a round from before pictures were kept. */
+export type Round = { n: number; at: string | null; options: FinishOption[] | null; name: string; note: string | null; terms: string | null; said: FinishEvent[] }
+/** Newest first. Round 0 is what happened before anything was sent. */
+export function roundsOf(events: readonly FinishEvent[], itemId: string): Round[] {
+  const out: Round[] = []
+  let chose = ''
+  for (const e of events.filter(x => x.item_id === itemId).slice().reverse()) {
+    if (e.data?.kind === 'sent' || e.text.startsWith('Sent to the client, issue ')) {
+      const options = e.data?.options ?? null
+      out.push({ n: out.filter(r => r.n).length + 1, at: e.at, options, name: options?.map(o => o.name).join(' or ') || chose, note: e.data?.note ?? null, terms: e.data?.terms ?? null, said: [] })
+    } else {
+      if (e.text.startsWith('Chose ')) chose = e.text.slice(6)
+      if (!out.length) out.push({ n: 0, at: null, options: null, name: '', note: null, terms: null, said: [] })
+      out[out.length - 1].said.push(e)
+    }
+  }
+  return out.reverse()
+}
+export const roundNo = (events: readonly FinishEvent[], itemId: string): number => roundsOf(events, itemId)[0]?.n ?? 0
+
 export type Counts = Record<Turn, number> & { total: number; ready: number; noneYet: FinishProduct[] }
 export function countsOf(r: Pick<FinishRead, 'items' | 'products' | 'sheet'>): Counts {
   const c: Counts = { sales: 0, client: 0, ops: 0, done: 0, total: r.items.length, ready: 0, noneYet: [] }
@@ -95,20 +140,20 @@ export function countsOf(r: Pick<FinishRead, 'items' | 'products' | 'sheet'>): C
   c.noneYet = r.products.filter(p => !r.sheet?.no_finish.includes(p.seq) && !r.items.some(i => i.item_sequence === p.seq))
   return c
 }
-/** Where one product stands, for finding it in a long Order. */
-export const STAGES = ['none', 'chosen', 'client', 'approved'] as const
+/** Whom a product waits for, for finding it in a long Order. A product can wait for two at once: its fabric with the client, its metal with Sales. */
+export const STAGES = ['none', 'sales', 'ops', 'client', 'approved'] as const
 export type ProductStage = (typeof STAGES)[number]
-export const STAGE_LABEL: Record<ProductStage, string> = { none: 'Still to choose', chosen: 'Chosen', client: 'With client', approved: 'Approved' }
-export function productStage(r: Pick<FinishRead, 'items' | 'sheet'>, seq: string): ProductStage {
+export const STAGE_LABEL: Record<ProductStage, string> = { none: 'Still to choose', sales: 'With Sales', ops: 'With Operations', client: 'With client', approved: 'Approved' }
+export function productStages(r: Pick<FinishRead, 'items' | 'sheet'>, seq: string): ProductStage[] {
   const items = r.items.filter(i => i.item_sequence === seq)
-  if (!items.length) return r.sheet?.no_finish.includes(seq) ? 'chosen' : 'none'
-  if (items.some(i => !i.options.length)) return 'none'
-  return items.every(i => i.state === 'approved') ? 'approved' : items.some(i => i.state === 'with_client') ? 'client' : 'chosen'
+  if (!items.length) return [r.sheet?.no_finish.includes(seq) ? 'approved' : 'none']
+  const waits = (t: Turn) => items.some(i => i.options.length > 0 && turnOf(i) === t)
+  return STAGES.filter(x => x === 'none' ? items.some(i => !i.options.length) : x === 'approved' ? items.every(i => i.state === 'approved') : waits(x) || (x === 'sales' && items.some(asksSales)))
 }
 export const isProduct = (p: FinishProduct, q: string) => `${p.name ?? ''} ${p.code ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())
 
 /** What the Approvals tab counts: finishes not approved, and products with nothing chosen. */
-export const openCount = (r: FinishRead): number => { const c = countsOf(r); return c.total - c.done + c.noneYet.length }
+export const openCount = (r: FinishRead): number => { const c = countsOf(r); return c.total - c.done + c.noneYet.length + r.items.filter(i => i.state === 'approved' && i.wish).length }
 
 // ── Saving ────────────────────────────────────────────────────────────────────
 
@@ -150,6 +195,9 @@ export function draftsFromPi(lines: readonly FabricFinishLine[], seqs: ReadonlyS
     return items.length ? [{ seq: l.itemSequence, items }] : []
   })
 }
+/** What the PI says in words about these materials: shown where they are chosen. */
+export const piSays = (line: FabricFinishLine | undefined, materials: readonly Material[]): string =>
+  line ? effectiveFinish(line).filter(f => { const m = headingMeans(f.entry.heading); return !!m && materials.includes(m.material) && finishIsDone(f.entry.value) }).map(f => f.entry.value.trim()).join(', ') : ''
 /** What the PI says in words, per product: shown beside the choice. */
 export const piWords = (line: FabricFinishLine | undefined): string =>
   line ? effectiveFinish(line).filter(f => finishIsDone(f.entry.value)).map(f => `${f.entry.heading}: ${f.entry.value.trim()}`).join(' · ') : ''
@@ -158,10 +206,10 @@ export function finishError(message: string): string {
   if (/FINISH_FORBIDDEN/.test(message)) return 'You do not have access to do this.'
   if (/FINISH_STALE/.test(message)) return 'Somebody changed this meanwhile. The latest is loaded now, please look again.'
   if (/FINISH_NOTHING_READY/.test(message)) return 'Nothing is ready to send yet.'
-  if (/FINISH_NOT_COMPLETE/.test(message)) return 'Some finishes are not approved yet.'
+  if (/FINISH_NOT_COMPLETE/.test(message)) return 'Some choices are not approved yet.'
   if (/FINISH_PROOF_NEEDED/.test(message)) return 'Add the proof: a photo of the message, or the signed PDF.'
   if (/FINISH_NAME_NEEDED/.test(message)) return 'Write the full name of the person who approves.'
-  if (/FINISH_NOTE_NEEDED/.test(message)) return 'Tell us what you would like instead, or add a photo.'
+  if (/FINISH_NOTE_NEEDED/.test(message)) return 'Please write a few words, or add a photo.'
   if (/FINISH_LINK_OFF/.test(message)) return 'This link does not work any more. Please ask your salesperson for the new one.'
   if (/FINISH_NO_ORDER/.test(message)) return 'This PI is not a Confirmed Order yet.'
   const own = /FINISH_[A-Z_]+: (.+)$/.exec(message)
@@ -186,6 +234,9 @@ export function byFinish<T extends { material: Material; options: FinishOption[]
 export type ClientItem = {
   id: string; seq: string; material: Material; part: string; picked: number | null; client_ok: boolean; state: 'with_client' | 'approved' | 'with_boe'
   note: string | null; client_note: string | null; approved_at: string | null; previous: FinishOption | null; options: FinishOption[]
+  /** Their request can still be corrected; how many times they were shown it; their words before this choice. */
+  can_edit?: boolean; sample?: boolean; round?: number; asked?: string | null; terms?: string | null
+  question?: string | null; answer?: string | null; wish?: string | null; wish_answer?: string | null
 }
 export type ClientSheet = {
   submission_id: string; issue: number; reply_by: string | null; sent_at: string | null; number: string | null; client: string | null; salesperson: string | null
@@ -204,8 +255,12 @@ export function clientSheetOf(r: FinishRead, submissionId: string): ClientSheet 
 }
 
 /** Everything a sheet draws from storage. */
-export const picturePaths = (items: readonly { options: FinishOption[]; previous?: FinishOption | null; ops_option?: FinishOption | null; client_photo?: string | null }[]): string[] =>
-  [...new Set(items.flatMap(i => [...i.options.map(o => o.image_path), i.previous?.image_path, i.ops_option?.image_path, i.client_photo]).filter((p): p is string => !!p))]
+export const picturePaths = (items: readonly { options: FinishOption[]; previous?: FinishOption | null; ops_option?: FinishOption | null; client_photo?: string | null; wish_photo?: string | null }[]): string[] =>
+  [...new Set(items.flatMap(i => [...i.options.map(o => o.image_path), i.previous?.image_path, i.ops_option?.image_path, i.client_photo, i.wish_photo]).filter((p): p is string => !!p))]
+
+/** Other choices with the client that are the same shade: one request can cover them too. */
+export const sameShade = (items: readonly ClientItem[], group: readonly ClientItem[]): ClientItem[] =>
+  items.filter(i => i.state === 'with_client' && !i.client_ok && !group.some(g => g.id === i.id) && i.material === group[0].material && optionNames(i) === optionNames(group[0]) && optionCodes(i) === optionCodes(group[0]))
 
 export type DocBlock = { product: FinishProduct; items: ClientItem[]; more: boolean }
 /** Products onto A4 pages: a page holds 9 units, a product's head is 1 and each finish 1. A long product goes on with its head repeated. */
@@ -240,12 +295,12 @@ export const many = (n: number, one: string, more = `${one}s`): string => `${n} 
 export const where = (product: string | null | undefined, part: string): string => part === FULL ? product || 'Product' : `${product || 'Product'}, ${part[0].toLowerCase()}${part.slice(1)}`
 
 export function clientMessage(o: { number: string; client: string | null; link: string; waiting: number; replyBy: string | null; reminder: boolean; again: boolean }): string {
-  const what = o.waiting === 1 ? '1 finish' : `${o.waiting} finishes`
+  const what = o.waiting === 1 ? '1 fabric or finish' : `${o.waiting} fabrics and finishes`
   return [
     `Hello${o.client ? ` ${o.client}` : ''},`,
     o.reminder ? `A gentle reminder: ${what} for your order ${o.number} ${o.waiting === 1 ? 'is' : 'are'} waiting for your approval.`
       : o.again ? `Here ${o.waiting === 1 ? 'is' : 'are'} ${what} to check again for your order ${o.number}.`
-        : `The finishes for your order ${o.number} are ready for your approval.`,
+        : `The fabrics and finishes for your order ${o.number} are ready for your approval.`,
     `Please open this page, look at each picture and tap Approve or Change:\n${o.link}`,
     ...(o.replyBy ? [`Please answer by ${day(o.replyBy)}, so we can start on time.`] : []),
     'Best of Exports',

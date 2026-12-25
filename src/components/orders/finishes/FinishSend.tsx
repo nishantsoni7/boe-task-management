@@ -6,13 +6,14 @@ import { useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { istToday } from '@/lib/istDate'
 import {
-  LETTERS, MATERIAL_LABEL, clientMessage, countsOf, many, optionNames, where, type FinishRead,
+  LETTERS, MATERIAL_LABEL, clientMessage, countsOf, many, optionNames, roundNo, where, type FinishRead,
 } from '@/lib/orders/finishApprovals'
-import { linkAction, recordApproval, sendFinishes, storeFinishFile } from '@/lib/orders/finishApprovalsApi'
+import { linkAction, recordApproval, salesAction, sendFinishes, storeFinishFile } from '@/lib/orders/finishApprovalsApi'
 import { cx, Dialog, Shade } from './parts'
 import s from './finishes.module.css'
 
 const inDays = (n: number) => new Date(Date.parse(`${istToday()}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+const SAME = 'No change in price or delivery'
 export const clientLink = (token: string) => `${window.location.origin}/f/${token}`
 
 export function SendDialog({ submissionId, read, orderNumber, remind, onChanged, onClose }: {
@@ -26,14 +27,18 @@ export function SendDialog({ submissionId, read, orderNumber, remind, onChanged,
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [copied, setCopied] = useState(false)
+  // The client has seen another choice here before, so they must read whether the new one changes the price or the delivery.
+  const [offered] = useState(() => (remind ? [] : read.items.filter(i => i.state === 'ready' && roundNo(read.events, i.id) > 0)))
+  const [terms, setTerms] = useState<Record<string, string>>({})
+  const said = offered.every(i => terms[i.id]?.trim())
   const token = read.sheet?.token
   const text = sent !== null && token ? clientMessage({ number: orderNumber, client: read.order.client, link: clientLink(token), waiting: c.client, replyBy: remind ? read.sheet?.reply_by ?? null : replyBy || null, reminder: remind, again }) : ''
   const run = async (f: () => Promise<void>) => { setBusy(true); setErr(''); try { await f() } catch (e) { setErr(e instanceof Error ? e.message : 'That did not work. Please try again.') } finally { setBusy(false) } }
   const told = () => { if (remind) void run(async () => { await linkAction(supabase, submissionId, 'reminded'); await onChanged() }) }
   return (
-    <Dialog narrow title={remind ? 'Remind the client' : sent === null ? `Send ${many(c.ready, 'finish', 'finishes')} to the client` : 'Now share the page with the client'} busy={busy} onClose={onClose} foot={<>
+    <Dialog narrow title={remind ? 'Remind the client' : sent === null ? `Send ${many(c.ready, 'choice')} to the client` : 'Now share the page with the client'} busy={busy} onClose={onClose} foot={<>
       <span className={s.grow} />
-      {sent === null ? <button type="button" className={cx(s.btn, s.pri)} disabled={busy || !c.ready} onClick={() => void run(async () => { const n = await sendFinishes(supabase, submissionId, replyBy || null); await onChanged(); setSent(n) })}>{busy ? 'Preparing…' : 'Make the client’s page'}</button> : <>
+      {sent === null ? <button type="button" className={cx(s.btn, s.pri)} disabled={busy || !c.ready || !said} onClick={() => void run(async () => { await Promise.all(offered.map(i => salesAction(supabase, i.id, 'terms', terms[i.id].trim()))); const n = await sendFinishes(supabase, submissionId, replyBy || null); await onChanged(); setSent(n) })}>{busy ? 'Preparing…' : 'Make the client’s page'}</button> : <>
         <button type="button" className={s.btn} onClick={() => void navigator.clipboard.writeText(text).then(() => { setCopied(true); told() }, () => setErr('Could not copy. Select the message and copy it.'))}>{copied ? 'Copied' : 'Copy the message'}</button>
         <a className={cx(s.btn, s.pri)} href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" onClick={told}>Open WhatsApp</a>
       </>}
@@ -43,6 +48,12 @@ export function SendDialog({ submissionId, read, orderNumber, remind, onChanged,
         {sent === null ? <>
           <p style={{ margin: 0 }}>{again ? 'The client sees only what is new or still open. What they approved stays approved.' : 'The client gets one page with every picture, and approves by tapping. No login is needed.'}</p>
           {c.noneYet.length > 0 && <div className={s.say}>{many(c.noneYet.length, 'product')} still {c.noneYet.length === 1 ? 'has' : 'have'} nothing chosen: {c.noneYet.slice(0, 4).map(p => p.name).join(', ')}{c.noneYet.length > 4 ? '…' : ''}. You can send the rest now.</div>}
+          {offered.length > 0 && <div className={s.pad}><b>Does the price or the delivery change?</b><span className={cx(s.mut, s.small)}>The client reads this before approving. A new price still needs a revised PI.</span>
+            {offered.map(i => { const t = terms[i.id], set = (v: string) => setTerms(x => ({ ...x, [i.id]: v })), name = `${where(read.products.find(p => p.seq === i.item_sequence)?.name, i.part)}: ${optionNames(i)}`; return (
+              <div key={i.id} role="group" aria-label={name} className={s.termsRow}><span className={s.grow}>{name}</span>
+                <button type="button" aria-pressed={t === SAME} className={cx(s.btn, t === SAME && s.on)} onClick={() => set(SAME)}>No change</button>
+                <button type="button" aria-pressed={t !== undefined && t !== SAME} className={cx(s.btn, t !== undefined && t !== SAME && s.on)} onClick={() => set('')}>It changes</button>
+                {t !== undefined && t !== SAME && <input className={s.in} maxLength={400} aria-label={`What changes for ${name}`} placeholder="For example: ₹800 more per piece, 5 days later" value={t} onChange={e => set(e.target.value)} />}</div>) })}</div>}
           <label className={s.field} style={{ maxWidth: 240 }}>Ask for an answer by<input className={s.in} type="date" min={istToday()} value={replyBy} onChange={e => setReplyBy(e.target.value)} /></label>
         </> : <>
           <label className={s.field}>The message<textarea className={s.in} rows={11} readOnly value={text} /></label>

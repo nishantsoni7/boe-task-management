@@ -1,7 +1,7 @@
 'use client'
 
-// What the client opens from the link (owner, 25 Dec 2026, design version 2): large pictures, Approve or Change on each finish, one
-// signature at the end. On a phone one product at a time; on a computer all of them. Every tap is saved at once, so they can stop and return.
+// What the client opens from the link (owner, 25 Dec 2026, design version 2): large pictures, an answer on each choice, one
+// signature at the end. The same link carries every later round: what is new, what is with us, what is approved. On a phone one product at a time; on a computer all of them. Every tap is saved at once, so they can stop and return.
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
@@ -10,7 +10,7 @@ import { Check, ChevronLeft } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { toJpeg } from '@/lib/inventory/images'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
-import { FINISH_TYPE_LABEL, LETTERS, MATERIAL_LABEL, byFinish, day, dayTime, many, onChair, optionCodes, optionFinish, optionNames, pieces, shownOption, where, type ClientItem, type FinishOption } from '@/lib/orders/finishApprovals'
+import { FINISH_TYPE_LABEL, LETTERS, MATERIAL_LABEL, byFinish, day, dayTime, many, onChair, optionCodes, optionFinish, optionNames, pieces, sameShade, shownOption, where, type ClientItem, type FinishOption } from '@/lib/orders/finishApprovals'
 import { ChairPreview } from './ChairPreview'
 import { DocumentPage, LOGO, type DocProps } from './FinishDocument'
 import { cx } from './parts'
@@ -45,7 +45,9 @@ export function ClientFinishPdf() {
   return q.data ? <DocumentPage {...q.data} back={`/f/${token}${staff ? '?staff=1' : ''}`} /> : <LoadingScreen />
 }
 
-type Act = { action: 'approve' | 'undo' | 'change' | 'sample'; items: string[]; pick?: number; note?: string; photo?: string | null }
+/** What a client can write: ask for another, ask a question, or ask to change what they signed. */
+type Ask = 'change' | 'question' | 'wish'
+type Act = { action: 'approve' | 'undo' | 'sample' | 'withdraw' | 'unwish' | Ask; items: string[]; pick?: number; note?: string; photo?: string | null }
 
 export function ClientFinishPage() {
   const { token, staff, q } = useClientSheet()
@@ -54,7 +56,7 @@ export function ClientFinishPage() {
   const [by, setBy] = useState<'product' | 'finish'>('product')
   const [signing, setSigning] = useState(false)
   const [signedNow, setSignedNow] = useState<number | null>(null)
-  const [change, setChange] = useState<ClientItem[] | null>(null)
+  const [ask, setAsk] = useState<{ kind: Ask; items: ClientItem[] } | null>(null)
   const [big, setBig] = useState<{ url: string; o: FinishOption; chair: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -72,7 +74,7 @@ export function ClientFinishPage() {
   const products = sheet.products.filter(p => items.some(i => i.seq === p.seq))
   // Later rounds: only what is open comes first.
   const steps = products.filter(p => open.some(i => i.seq === p.seq))
-  const again = open.length > 0 && approved.length > 0
+  const again = approved.length + withBoe.length > 0 || open.some(i => (i.round ?? 0) > 1)
 
   const send = async (body: object): Promise<boolean> => {
     setBusy(true); setErr('')
@@ -86,7 +88,7 @@ export function ClientFinishPage() {
 
   const card = (i: ClientItem, group: ClientItem[] = [i]) => (
     <Card key={i.id} i={i} group={group} where={group.length > 1 || by === 'finish' ? group.map(nameOf).join(', ') : null} urls={urls} busy={busy} readOnly={staff}
-      onAct={act} onChange={() => setChange(group)} onBig={(url, o) => setBig({ url, o, chair: onChair(i.material, o) })} />
+      onAct={act} onAsk={kind => setAsk({ kind, items: kind === 'change' ? group : [i] })} onBig={(url, o) => setBig({ url, o, chair: onChair(i.material, o) })} />
   )
   const section = (p: (typeof products)[number]) => {
     const mine = items.filter(i => i.seq === p.seq && !(phone && step >= 0 && open.length > 0 && i.state === 'approved')).sort((a, b) => Number(b.state === 'with_client') - Number(a.state === 'with_client')), simple = mine.filter(i => i.state === 'with_client' && !i.client_ok && i.options.length === 1)
@@ -99,28 +101,37 @@ export function ClientFinishPage() {
     )
   }
   const dialogs = <>
-    {change && <ChangeSheet items={change} name={change.map(nameOf).join(', ')} busy={busy} err={err} token={token} onClose={() => { setChange(null); setErr('') }} onSend={async a => { if (await act({ ...a, items: change.map(i => i.id) })) setChange(null) }} />}
+    {ask && <AskSheet {...ask} same={ask.kind === 'change' ? sameShade(items, ask.items) : []} nameOf={nameOf} urls={urls} busy={busy} err={err} token={token} onClose={() => { setAsk(null); setErr('') }} onSend={async a => { if (await act(a)) setAsk(null) }} />}
     {big && <Over label={big.o.name} onClose={() => setBig(null)}>
       {big.chair ? <><ChairPreview src={big.url} name={big.o.name} type={big.o.finish ?? null} />
         <div className={s.li} style={{ padding: 0, border: 0 }}><div><b>{big.o.name}</b><br />{[big.o.code, big.o.finish && `${FINISH_TYPE_LABEL[big.o.finish]} finish`].filter(Boolean).join(' · ')}</div></div></>
         : <img className={s.big} src={big.url} alt={big.o.name} />}</Over>}
   </>
   const pdf = (copy = false) => <a className={s.btn} href={`/f/${token}/pdf?${[staff && 'staff=1', copy && 'copy=approved'].filter(Boolean).join('&')}`}>{copy ? 'Download the signed copy' : 'Download as PDF'}</a>
-  const error = err && !change ? <div role="alert" className={s.err}>{err}</div> : null
+  /** One line of a list: what is with us (it can still be corrected) or approved (a change can be asked). */
+  const line = (i: ClientItem) => { const u = url(shownOption(i)?.image_path), mine = i.state === 'with_boe'; return (
+    <div key={i.id} className={s.li}>{u && <img src={u} alt="" />}<div style={{ flex: 1, minWidth: 0 }}><b>{nameOf(i)}</b><br />
+      {mine ? i.can_edit ? <><span className={s.wait}>{i.sample ? 'You asked for a real sample' : 'You asked for another'}</span>{i.client_note && <><br />“{i.client_note}”</>}</> : 'We are preparing the next step.'
+        : <>{optionNames(i)} <span className={s.nb}>{optionCodes(i)}</span>{i.wish ? <><br /><span className={s.wait}>You asked to change it: “{i.wish}”</span></> : i.wish_answer ? <><br />Our answer: {i.wish_answer}</> : null}</>}</div>
+      {!staff && (mine ? i.can_edit && <button type="button" className={s.link} aria-label={`Edit your request for ${nameOf(i)}`} onClick={() => setAsk({ kind: 'change', items: [i] })}>Edit</button>
+        : <button type="button" className={s.link} aria-label={`${i.wish ? 'Take back your request' : 'Ask to change'} for ${nameOf(i)}`} disabled={busy} onClick={() => (i.wish ? void act({ action: 'unwish', items: [i.id] }) : setAsk({ kind: 'wish', items: [i] }))}>{i.wish ? 'Take it back' : 'Ask to change'}</button>)}</div>) }
+  const part = (title: string, xs: ClientItem[]) => xs.length > 0 && <div><div className={s.lab} style={{ marginBottom: 6 }}>{title}</div><div className={s.list}>{xs.map(line)}</div></div>
+  const later = approved.length > 0 && !staff && <div className={s.note}>Changed your mind? Ask soon. Once we order the material or start production, a change may affect the price and the delivery, or may not be possible.</div>
+  const error = err && !ask ? <div role="alert" className={s.err}>{err}</div> : null
 
   // Nothing left for the client, or they have just signed.
   if ((signedNow !== null || !open.length) && !signing) return (
     <div className={s.page}>
       <div className={s.done}><span className={s.tick}><Check size={34} strokeWidth={2.6} aria-hidden /></span>
-        <h1>{sheet.complete ? 'Thank you, all your finishes are approved' : signedNow !== null ? `Thank you, ${many(signedNow, 'finish is', 'finishes are')} approved` : 'Nothing to approve right now'}</h1>
+        <h1>{sheet.complete ? 'Thank you, everything is approved' : signedNow !== null ? `Thank you, ${many(signedNow, 'choice is', 'choices are')} approved` : 'Nothing to approve right now'}</h1>
         {sheet.signed && <div>Signed by {sheet.signed.name}<br />{dayTime(sheet.signed.at)}</div>}</div>
       <div className={s.narrow}>
-        {sheet.complete && <p style={{ margin: 0 }}>All fabric and finish approvals are given, and nothing is pending. We will make your order with these finishes.</p>}
-        {open.length > 0 && <button type="button" className={cx(s.btn, s.pri)} onClick={() => { setSignedNow(null); setStep(-1) }}>{many(open.length, 'finish', 'finishes')} still to answer</button>}
-        {withBoe.length > 0 && <div className={s.list}>{withBoe.map(i => <div key={i.id} className={s.li}>{url(shownOption(i)?.image_path) && <img src={url(shownOption(i)?.image_path)} alt="" />}<div><b>{nameOf(i)}</b><br />With us now. We will send you the next step.</div></div>)}</div>}
+        {error}{sheet.complete && <p style={{ margin: 0 }}>We will make your order with these fabrics and finishes.</p>}
+        {open.length > 0 && <button type="button" className={cx(s.btn, s.pri)} onClick={() => { setSignedNow(null); setStep(-1) }}>{many(open.length, 'choice')} still to answer</button>}
+        {part('With Best of Exports', withBoe)}
         {approved.length > 0 && pdf(true)}
-        {approved.length > 0 && <div className={s.list}>{approved.map(i => <div key={i.id} className={s.li}>{url(shownOption(i)?.image_path) && <img src={url(shownOption(i)?.image_path)} alt="" />}<div style={{ flex: 1 }}><b>{shownOption(i)?.name}</b> {shownOption(i)?.code}<br />{nameOf(i)}</div><Check size={18} color="#1F5239" aria-label="Approved" /></div>)}</div>}
-      </div>
+        {part('Approved', approved)}{later}
+      </div>{dialogs}
     </div>
   )
 
@@ -129,7 +140,7 @@ export function ClientFinishPage() {
       onSign={async name => { const n = agreed.length; if (await send({ action: 'sign', items: agreed.map(i => i.id), name })) { setSigning(false); setSignedNow(n) } }} /></div>
   )
 
-  const toggle = <div className={s.row}>{(['product', 'finish'] as const).map(k => <button key={k} type="button" aria-pressed={by === k} className={cx(s.chip, by === k && s.chipOn)} onClick={() => setBy(k)}>{k === 'product' ? 'By product' : 'By finish'}</button>)}</div>
+  const toggle = <div className={s.row}>{(['product', 'finish'] as const).map(k => <button key={k} type="button" aria-pressed={by === k} className={cx(s.chip, by === k && s.chipOn)} onClick={() => setBy(k)}>{k === 'product' ? 'By product' : 'By material'}</button>)}</div>
   const signBtn = !staff && <button type="button" className={cx(s.btn, s.dark)} disabled={busy || !agreed.length} onClick={() => { setSigning(true); setErr('') }}>Check and sign{agreed.length ? ` ${agreed.length}` : ''}</button>
   const bar = <div className={s.bar}><div className={s.in}>
     {phone && step >= 0 && <button type="button" className={s.link} style={{ textDecoration: 'none', color: 'inherit', padding: 0, display: 'inline-flex', alignItems: 'center' }} onClick={() => setStep(step - 1)}><ChevronLeft size={18} aria-hidden />Back</button>}
@@ -137,57 +148,65 @@ export function ClientFinishPage() {
     <div className={s.track} role="progressbar" aria-label="Approved" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={yes}><div style={{ width: `${(yes / items.length) * 100}%` }} /></div>
     {!phone && toggle}{!phone && signBtn}
   </div></div>
-  const head = <header className={s.top}><div className={s.in}><img src={LOGO} alt="Best of Exports" /><div className={s.grow}><h1>{again ? (left.length === 1 ? 'Just one thing to check' : 'A few things to check again') : 'Your finishes, ready to approve'}</h1>
+  const head = <header className={s.top}><div className={s.in}><img src={LOGO} alt="Best of Exports" /><div className={s.grow}><h1>{again ? (left.length === 1 ? 'One thing to check' : left.length ? 'A few things to check' : 'All answered, please sign') : 'Your fabrics and finishes, ready to approve'}</h1>
     <div>Order {no}{sheet.client ? ` for ${sheet.client}` : ''}{sheet.reply_by ? ` · please answer by ${day(sheet.reply_by)}` : ''}</div></div>{!phone && pdf()}</div></header>
   const preview = staff && <div className={s.in} style={{ paddingTop: 14 }}><div className={s.note}>This is what the client sees. Only the client can answer, from their own link.</div></div>
   const groups = byFinish(items.filter(i => i.state === 'with_client'))
 
+  if (phone && step < 0 && by === 'product' && again) return <div className={s.page}>{head}{preview}
+    <div className={s.narrow} style={{ gap: 16, paddingTop: 18 }}>{error}
+      <div><div className={s.lab} style={{ marginBottom: 6 }}>{left.length ? 'New for you' : 'Ready to sign'}</div><div className={s.list}>{(left.length ? left : agreed).map(i => { const u = url(shownOption(i)?.image_path); return <div key={i.id} className={s.li}>{u && <img src={u} alt="" />}<div style={{ minWidth: 0 }}><b>{nameOf(i)}</b><br />{optionNames(i)}{i.asked && <><br /><span className={s.mut}>You asked: “{i.asked}”</span></>}{i.answer && <><br /><span className={s.wait}>We answered your question</span></>}</div></div> })}</div></div>
+      {part('With Best of Exports', withBoe)}{part('Approved', approved)}</div>
+    <div className={s.foot}>{left.length === 0 && signBtn}<button type="button" className={cx(s.btn, left.length > 0 && s.pri)} onClick={() => setStep(0)}>{left.length ? 'Check now' : 'Look again'}</button><div className={s.mut}>What you approved stays approved.</div></div>{dialogs}</div>
   if (phone && step < 0 && by === 'product') {
     const seen = byFinish(again ? open : items).map(g => url(shownOption(g[0])?.image_path)).filter(Boolean).slice(0, 9)
     return <div className={s.page} style={{ display: 'flex', flexDirection: 'column' }}>{head}{preview}
       <div className={s.in} style={{ paddingTop: 20, paddingBottom: 20, display: 'flex', flexDirection: 'column', gap: 16, flex: 1, width: '100%' }}>
         {error}<div className={s.mosaic}>{seen.map(u => <img key={u} src={u} alt="" />)}</div>
-        <div>{many(products.length, 'product')}, {many(items.length, 'finish', 'finishes')}. {left.length ? `${left.length} to answer.` : 'All answered, please sign.'}</div>
-        <div className={s.mut}>Look at each picture, tap Approve or Change, then sign once. Your answers are saved as you go.{sheet.salesperson ? ` Any question? Ask ${sheet.salesperson}.` : ''}</div></div>
+        <div>{many(products.length, 'product')}, {many(items.length, 'choice')}. {left.length ? `${left.length} to answer.` : 'All answered, please sign.'}</div>
+        <div className={s.mut}>Look at each picture, approve it or ask for another, then sign once. Your answers are saved as you go.{sheet.salesperson ? ` Any question? Ask ${sheet.salesperson}.` : ''}</div></div>
       <div className={s.foot}>{left.length === 0 && signBtn}<button type="button" className={cx(s.btn, left.length > 0 && s.pri)} onClick={() => setStep(0)}>{left.length ? 'Start' : 'Look again'}</button>
-        <div className={s.row}><button type="button" className={s.btn} style={{ flex: 1, padding: '0 8px' }} onClick={() => setBy('finish')}>Approve by finish</button><span style={{ flex: 1, display: 'grid' }}><a className={s.btn} style={{ padding: '0 8px' }} href={`/f/${token}/pdf${staff ? '?staff=1' : ''}`}>See the PDF</a></span></div></div>{dialogs}</div>
+        <div className={s.row}><button type="button" className={s.btn} style={{ flex: 1, padding: '0 8px' }} onClick={() => setBy('finish')}>Approve by material</button><span style={{ flex: 1, display: 'grid' }}><a className={s.btn} style={{ padding: '0 8px' }} href={`/f/${token}/pdf${staff ? '?staff=1' : ''}`}>See the PDF</a></span></div></div>{dialogs}</div>
   }
   if (phone && by === 'product') {
     const p = steps[Math.min(step, steps.length - 1)] ?? steps[0], at = steps.indexOf(p), last = at === steps.length - 1
     return <div className={s.page}>{bar}<div className={s.in} style={{ paddingTop: 12 }}><div className={s.lab}>Product {at + 1} of {steps.length}</div>{error}{section(p)}</div>
       <div className={s.foot}>{!last ? <button type="button" className={cx(s.btn, s.dark)} onClick={() => setStep(at + 1)}>Next: {steps[at + 1].name}</button> : staff ? <button type="button" className={s.btn} onClick={() => setStep(-1)}>Back to the start</button> : signBtn}
-        {last && left.length > 0 && !staff && <div className={s.mut}>{many(left.length, 'finish', 'finishes')} not answered yet. You can sign the others now.</div>}</div>{dialogs}</div>
+        {last && left.length > 0 && !staff && <div className={s.mut}>{many(left.length, 'choice')} not answered yet. You can sign the others now.</div>}</div>{dialogs}</div>
   }
   return <div className={s.page}>{!phone && head}{bar}{preview}
     <div className={s.in} style={{ paddingTop: 10, paddingBottom: 40 }}>{phone && <div style={{ padding: '8px 0' }}>{toggle}</div>}{error}
       {by === 'finish' ? <><h2 style={{ fontSize: 27, padding: '16px 0' }}>Approve once for every product that uses it</h2><div className={s.cards}>{groups.map(g => card(g[0], g))}</div></>
         : [...products].sort((a, b) => Number(steps.includes(b)) - Number(steps.includes(a))).map(section)}
-      <p className={s.mut}>Colours on screen can differ from the real material. If the exact shade matters, tap Change and ask for a real sample.</p></div>
+      <p className={s.mut}>Colours on screen can differ from the real material. If the exact shade matters, ask for a real sample.</p></div>
     {phone && <div className={s.foot}>{signBtn}</div>}{dialogs}</div>
 }
 
-function Card({ i, group, where: used, urls, busy, readOnly, onAct, onChange, onBig }: {
+function Card({ i, group, where: used, urls, busy, readOnly, onAct, onAsk, onBig }: {
   i: ClientItem; group: ClientItem[]; where: string | null; urls: Readonly<Record<string, string>>; busy: boolean; readOnly: boolean
-  onAct: (a: Act) => Promise<boolean>; onChange: () => void; onBig: (url: string, o: FinishOption) => void
+  onAct: (a: Act) => Promise<boolean>; onAsk: (kind: Ask) => void; onBig: (url: string, o: FinishOption) => void
 }) {
   const [pick, setPick] = useState<number | null>(null)
   const ids = group.map(x => x.id), choose = i.options.length > 1 && i.picked === null
   const shots = choose ? i.options : [shownOption(i)!]
   const ok = group.every(x => x.client_ok || x.state === 'approved')
-  const before = i.previous?.image_path && i.state === 'with_client' && !ok ? urls[i.previous.image_path] : null
+  const later = i.state === 'with_client' && !ok, before = later && i.previous?.image_path ? urls[i.previous.image_path] : null
   return (
     <article className={s.card}>
       <div className={s.shots}>{shots.map((o, k) => o?.image_path && urls[o.image_path] ? <button key={k} type="button" className={s.shot} style={{ padding: 0 }} aria-label={onChair(i.material, o) ? `See ${o.name} on a chair` : `See ${o.name} larger`} onClick={() => onBig(urls[o.image_path!], o)}><img className={s.shot} src={urls[o.image_path]} alt={o.name} />{onChair(i.material, o) && <span className={s.onChair}>See on a chair</span>}</button> : <div key={k} className={s.shot} />)}</div>
       <div className={s.body}>
-        <div><div className={s.lab}>{MATERIAL_LABEL[i.material]}{used ? '' : ` · ${i.part}`}</div><h3>{choose ? `Pick ${i.options.map((_, k) => LETTERS[k]).join(' or ')}` : optionNames(i)}</h3>{!choose && optionCodes(i) && <div className={cx(s.mut, s.code)}>Code <b>{optionCodes(i)}</b></div>}{!choose && optionFinish(i) && <div className={s.mut}>{optionFinish(i)}</div>}{used && <div style={{ marginTop: 4 }}>For {used}</div>}</div>
-        {before && <div className={s.li} style={{ padding: 0, border: 0 }}><img src={before} alt="" style={{ opacity: .75 }} /><span className={s.mut}>Before: {i.previous!.name}</span></div>}
-        {i.note && <div className={s.note}>{i.note}</div>}
-        {i.state === 'with_boe' ? <div className={s.note}><b style={{ fontWeight: 500 }}>With us now.</b> {i.client_note ? `You asked: ${i.client_note}` : 'We will send you the next step.'}</div>
-          : ok ? <div className={s.row} style={{ flexWrap: 'nowrap' }}><div className={s.ok}><Check size={18} strokeWidth={2.6} aria-hidden />Approved</div>{i.state === 'with_client' && !readOnly && <button type="button" className={s.link} disabled={busy} onClick={() => void onAct({ action: 'undo', items: ids })}>Undo</button>}</div>
+        <div><div className={s.lab}>{MATERIAL_LABEL[i.material]}{used ? '' : ` · ${i.part}`}{later && (i.round ?? 0) > 1 ? ` · choice ${i.round}` : ''}</div><h3>{choose ? `Pick ${i.options.map((_, k) => LETTERS[k]).join(' or ')}` : optionNames(i)}</h3>{!choose && optionCodes(i) && <div className={cx(s.mut, s.code)}>Code <b>{optionCodes(i)}</b></div>}{!choose && optionFinish(i) && <div className={s.mut}>{optionFinish(i)}</div>}{used && <div style={{ marginTop: 4 }}>For {used}</div>}</div>
+        {(before || (later && i.asked)) && <div className={s.li} style={{ padding: 0, border: 0 }}>{before && <img src={before} alt="" style={{ opacity: .75 }} />}<div style={{ minWidth: 0 }}>{before && <span className={s.mut}>Before: {i.previous!.name}</span>}{before && i.asked && <br />}{i.asked && <>You said: “{i.asked}”</>}</div></div>}
+        {(i.note || i.terms) && <div className={s.note}>{[i.note, i.terms].filter(Boolean).map(x => <div key={x}>{x}</div>)}</div>}
+        {later && i.question && <div className={s.said}><div>You asked: “{i.question}”</div><b>{i.answer ? `Our answer: ${i.answer}` : 'We will answer here. You can still approve.'}</b></div>}
+        {i.state === 'with_boe' ? <div className={s.note}><b style={{ fontWeight: 500 }}>With us now.</b> {i.sample ? 'You asked for a real sample. ' : ''}{i.client_note ? `You asked: “${i.client_note}”` : i.sample ? '' : 'We will send you the next step.'}{i.can_edit && !readOnly && <button type="button" className={s.link} style={{ display: 'block', padding: 0 }} disabled={busy} onClick={() => onAsk('change')}>Edit your request</button>}</div>
+          : ok ? <div className={s.row} style={{ flexWrap: 'nowrap' }}><div className={s.ok}><Check size={18} strokeWidth={2.6} aria-hidden />Approved</div>{i.state === 'with_client' && !readOnly && <button type="button" className={s.link} disabled={busy} onClick={() => void onAct({ action: 'undo', items: ids })}>Undo</button>}{i.state === 'approved' && !i.wish && !readOnly && <button type="button" className={s.link} disabled={busy} onClick={() => onAsk('wish')}>Ask to change</button>}</div>
             : readOnly ? <div className={s.mut}>Waiting for the client</div> : <>
               {choose && <div role="radiogroup" aria-label={`Pick one for ${i.part}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{i.options.map((o, k) => <label key={k} className={cx(s.opt, pick === k && s.optOn)}><input type="radio" name={i.id} checked={pick === k} onChange={() => setPick(k)} />{o.image_path && <img src={urls[o.image_path]} alt="" />}<span>Option {LETTERS[k]}<br /><b style={{ fontWeight: 500 }}>{o.name}</b>{o.code ? ` · ${o.code}` : ''}{o.finish ? ` · ${FINISH_TYPE_LABEL[o.finish]}` : ''}</span></label>)}</div>}
-              <div className={s.row} style={{ flexWrap: 'nowrap' }}><button type="button" className={s.btn} style={{ flex: '0 0 auto' }} disabled={busy} onClick={onChange}>{choose ? 'Neither' : 'Change'}</button>
-                <button type="button" className={cx(s.btn, s.pri)} style={{ flex: 1 }} disabled={busy || (choose && pick === null)} onClick={() => void onAct({ action: 'approve', items: ids, ...(pick !== null ? { pick } : {}) })}>{choose ? pick === null ? 'Pick one' : `Approve ${LETTERS[pick]}` : group.length > 1 ? `Approve for ${group.length}` : 'Approve'}</button></div></>}
+              <button type="button" className={cx(s.btn, s.pri)} disabled={busy || (choose && pick === null)} onClick={() => void onAct({ action: 'approve', items: ids, ...(pick !== null ? { pick } : {}) })}>{choose ? pick === null ? 'Pick one' : `Approve ${LETTERS[pick]}` : group.length > 1 ? `Approve for ${group.length}` : 'Approve'}</button>
+              <div className={s.two}><button type="button" className={s.btn} disabled={busy} onClick={() => onAsk('change')}>{choose ? 'Neither' : i.asked ? 'Still not right' : 'Ask for another'}</button><button type="button" className={s.btn} disabled={busy} onClick={() => onAsk('question')}>Ask a question</button></div></>}
+        {ok && i.wish && <div className={s.note}>You asked to change it: “{i.wish}”. What you signed stays until we agree.{!readOnly && <button type="button" className={s.link} style={{ display: 'block', padding: 0 }} disabled={busy} onClick={() => void onAct({ action: 'unwish', items: [i.id] })}>Take it back</button>}</div>}
+        {ok && !i.wish && i.wish_answer && <div className={s.note}>Our answer: {i.wish_answer}</div>}
       </div>
     </article>
   )
@@ -202,9 +221,14 @@ function Over({ label, onClose, children }: { label: string; onClose: () => void
 
 const WISHES = ['Lighter', 'Darker', 'Different colour', 'Different material'] as const
 const SAMPLE = 'Send me a real sample first'
-function ChangeSheet({ items, name, busy, err, token, onSend, onClose }: { items: ClientItem[]; name: string; busy: boolean; err: string; token: string; onSend: (a: Omit<Act, 'items'>) => Promise<void>; onClose: () => void }) {
+const TITLE: Record<Ask, string> = { change: 'What would you like instead?', question: 'What would you like to know?', wish: 'What would you like to change?' }
+function AskSheet({ kind, items, same, nameOf, urls, busy, err, token, onSend, onClose }: { kind: Ask; items: ClientItem[]; same: ClientItem[]; nameOf: (i: ClientItem) => string; urls: Readonly<Record<string, string>>; busy: boolean; err: string; token: string; onSend: (a: Act) => Promise<void>; onClose: () => void }) {
+  // A request not answered yet opens with their own words in it.
+  const first = items[0], editing = !!first.can_edit, back = kind === 'change' && first.previous ? `Go back to ${first.previous.name}` : null
+  const chips = kind === 'question' ? [] : [...WISHES, ...(back ? [back] : []), ...(kind === 'change' && !first.sample ? [SAMPLE] : [])]
+  const [also, setAlso] = useState<string[]>([])
   const [wish, setWish] = useState<string | null>(null)
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(editing ? first.client_note ?? '' : '')
   const [file, setFile] = useState<File | null>(null)
   const [own, setOwn] = useState('')
   const [up, setUp] = useState(false)
@@ -221,16 +245,20 @@ function ChangeSheet({ items, name, busy, err, token, onSend, onClose }: { items
       } catch (e) { setOwn((e instanceof Error && e.message) || 'The photo was not added. Please try again.'); setUp(false); return }
       setUp(false)
     }
-    await onSend(wish === SAMPLE ? { action: 'sample', note: note.trim() } : { action: 'change', note: [wish, note.trim()].filter(Boolean).join('. '), photo })
+    const ids = [...items.map(i => i.id), ...also]
+    await onSend(wish === SAMPLE ? { action: 'sample', items: ids, note: note.trim() } : { action: kind, items: ids, note: [wish, note.trim()].filter(Boolean).join('. ').slice(0, 400), photo })
   }
   return (
-    <Over label="What would you like instead?" onClose={onClose}>
-      <div><div className={s.lab}>{MATERIAL_LABEL[items[0].material]} · {optionNames(items[0])}</div><h2>What would you like instead?</h2><div className={s.mut}>For {name}</div></div>
-      <div className={s.row}>{[...WISHES, SAMPLE].map(w => <button key={w} type="button" aria-pressed={wish === w} className={cx(s.chip, wish === w && s.chipOn)} onClick={() => setWish(wish === w ? null : w)}>{w}</button>)}</div>
-      <label className={s.field}>Tell us more, if you like<textarea rows={3} maxLength={350} value={note} onChange={e => setNote(e.target.value)} /></label>
-      {wish !== SAMPLE && <label className={s.field}>Add a photo, if you have one<input type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>}
+    <Over label={TITLE[kind]} onClose={onClose}>
+      <div><div className={s.lab}>{MATERIAL_LABEL[first.material]} · {optionNames(first)}</div><h2>{TITLE[kind]}</h2><div className={s.mut}>For {items.map(nameOf).join(', ')}</div></div>
+      {kind === 'wish' && <div className={s.note}>What you signed stays until we agree. A change now may affect the price and the delivery, or may not be possible.</div>}
+      {chips.length > 0 && <div className={s.row}>{chips.map(w => <button key={w} type="button" aria-pressed={wish === w} className={cx(s.chip, wish === w && s.chipOn)} onClick={() => setWish(wish === w ? null : w)}>{w}</button>)}</div>}
+      <label className={s.field}>{kind === 'question' ? 'Your question' : 'Tell us more, if you like'}<textarea rows={3} maxLength={kind === 'question' || !wish ? 400 : 350} value={note} onChange={e => setNote(e.target.value)} /></label>
+      {same.length > 0 && <div className={s.field}>Use it for these too?<div className={s.list} style={{ fontWeight: 400 }}>{same.map(i => { const u = shownOption(i)?.image_path; return <label key={i.id} className={s.li} style={{ cursor: 'pointer' }}>{u && urls[u] && <img src={urls[u]} alt="" />}<span style={{ flex: 1, minWidth: 0 }}><b>{nameOf(i)}</b><br />Has the same {MATERIAL_LABEL[i.material].toLowerCase()}</span><input type="checkbox" className={s.tickIn} checked={also.includes(i.id)} onChange={e => setAlso(x => (e.target.checked ? [...x, i.id] : x.filter(y => y !== i.id)))} /></label> })}</div></div>}
+      {kind !== 'question' && wish !== SAMPLE && <label className={s.field}>Add a photo, if you have one<input type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>}
       {(err || own) && <div role="alert" className={s.err}>{own || err}</div>}
       <button type="button" className={cx(s.btn, s.pri)} disabled={busy || up || (!wish && !note.trim() && !file)} onClick={() => void go()}>{busy || up ? 'Sending…' : 'Send to Best of Exports'}</button>
+      {kind === 'change' && (editing ? <button type="button" className={s.btn} disabled={busy || up} onClick={() => void onSend({ action: 'withdraw', items: [first.id] })}>Take my request back</button> : <div className={s.mut}>You can edit this until we send you a new choice.</div>)}
     </Over>
   )
 }
@@ -240,13 +268,13 @@ function Sign({ agreed, left, nameOf, urls, busy, err, onSign, onBack }: { agree
   const [sure, setSure] = useState(false)
   return (
     <form className={s.narrow} onSubmit={e => { e.preventDefault(); void onSign(name.trim()) }}>
-      <div><button type="button" className={s.link} style={{ padding: 0 }} onClick={onBack}>Back to the finishes</button><h1>Check once, then sign</h1></div>
+      <div><button type="button" className={s.link} style={{ padding: 0 }} onClick={onBack}>Back</button><h1>Check once, then sign</h1></div>
       <div className={s.list}>{agreed.map(i => { const o = shownOption(i); return <div key={i.id} className={s.li}>{o?.image_path && urls[o.image_path] && <img src={urls[o.image_path]} alt="" />}<div style={{ flex: 1, minWidth: 0 }}><b>{o?.name}</b> {o?.code}<br /><span className={s.mut}>{nameOf(i)}, {MATERIAL_LABEL[i.material].toLowerCase()}</span></div><Check size={18} color="#1F5239" aria-label="Approved" /></div> })}</div>
-      {left > 0 && <div className={s.note}>{many(left, 'finish is', 'finishes are')} not answered yet. You can sign these now and answer the rest later, from the same link.</div>}
+      {left > 0 && <div className={s.note}>{many(left, 'choice is', 'choices are')} not answered yet. You can sign these now and answer the rest later, from the same link.</div>}
       <label className={s.field}>Your full name<input autoComplete="name" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
-      <label className={s.check}><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} />I approve these finishes. I know that natural materials vary a little, and that a change after production starts may affect the price and the delivery date.</label>
+      <label className={s.check}><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} />I approve these fabrics and finishes. I know that natural materials vary a little, and that a change after production starts may affect the price and the delivery date.</label>
       {err && <div role="alert" className={s.err}>{err}</div>}
-      <button type="submit" className={cx(s.btn, s.pri)} disabled={busy || !sure || !name.trim() || !agreed.length}>{busy ? 'Signing…' : `Sign and approve ${many(agreed.length, 'finish', 'finishes')}`}</button>
+      <button type="submit" className={cx(s.btn, s.pri)} disabled={busy || !sure || !name.trim() || !agreed.length}>{busy ? 'Signing…' : `Sign and approve ${many(agreed.length, 'choice')}`}</button>
     </form>
   )
 }

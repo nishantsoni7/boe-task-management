@@ -6,7 +6,7 @@ export function finishRows(r: Pick<FinishRead, 'products' | 'items' | 'sheet'>):
   return r.products.flatMap(p => {
     const base = { product: p.name ?? '', code: p.code ?? '', qty: p.qty }
     const items = r.items.filter(i => i.item_sequence === p.seq)
-    if (!items.length) return [{ ...base, material: '', part: '', finish: '', finishCode: '', type: '', from: '', status: r.sheet?.no_finish.includes(p.seq) ? 'No finish needed' : 'Not chosen yet', on: '', by: '', path: null }]
+    if (!items.length) return [{ ...base, material: '', part: '', finish: '', finishCode: '', type: '', from: '', status: r.sheet?.no_finish.includes(p.seq) ? 'No fabric or finish needed' : 'Not chosen yet', on: '', by: '', path: null }]
     return items.map(i => ({ ...base, material: MATERIAL_LABEL[i.material], part: i.part, finish: optionNames(i), finishCode: optionCodes(i), type: optionFinish(i).replace(/ finish$/, ''), from: shownOption(i) ? SOURCE_LABEL[shownOption(i)!.source] : '',
       status: stateText(i), on: i.state === 'approved' ? day(i.approved_at) : '', by: i.state === 'approved' ? i.approved_name ?? '' : '', path: shownOption(i)?.image_path ?? null }))
   })
@@ -15,13 +15,13 @@ export function finishRows(r: Pick<FinishRead, 'products' | 'items' | 'sheet'>):
 export async function finishWorkbook(r: FinishRead, urls: Readonly<Record<string, string>>, orderNumber: string): Promise<ArrayBuffer> {
   const { default: ExcelJS } = await import('exceljs')
   const wb = new ExcelJS.Workbook()
-  const ws = wb.addWorksheet('Finish approvals', { views: [{ state: 'frozen', ySplit: 4 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } })
-  const heads: [string, number][] = [['Sample', 17], ['Product', 28], ['Product code', 16], ['Pieces', 9], ['Material', 15], ['Where', 20], ['Finish', 30], ['Finish code', 15], ['Finish type', 13], ['From', 19], ['Status', 24], ['Approved on', 14], ['Approved by', 22]]
+  const ws = wb.addWorksheet('Approvals', { views: [{ state: 'frozen', ySplit: 4 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } })
+  const heads: [string, number][] = [['Sample', 17], ['Product', 28], ['Product code', 16], ['Pieces', 9], ['Material', 15], ['Where', 20], ['Choice', 30], ['Code', 15], ['Finish type', 13], ['From', 19], ['Status', 24], ['Approved on', 14], ['Approved by', 22]]
   ws.columns = heads.map(([, width]) => ({ width }))
   ws.addRow([`Order ${orderNumber}: fabric and finish approvals`]).font = { bold: true, size: 15 }
   ws.addRow([[r.order.client, r.sheet?.issue ? `Issue ${r.sheet.issue}` : ''].filter(Boolean).join(' · ')])
   const open = r.items.filter(i => i.state !== 'approved').length
-  const say = ws.addRow([r.complete ? `${ALL_APPROVED}. Nothing is pending.` : `${open} of ${r.items.length} finishes are not approved yet.`])
+  const say = ws.addRow([r.complete ? `${ALL_APPROVED}. Nothing is pending.` : `${open} of ${r.items.length} choices are not approved yet.`])
   say.font = { bold: true, color: { argb: r.complete ? 'FF276247' : 'FF805B0D' } }
   for (const n of [1, 2, 3]) ws.mergeCells(n, 1, n, heads.length)
   const head = ws.addRow(heads.map(h => h[0]))
@@ -47,6 +47,6 @@ export async function finishWorkbook(r: FinishRead, urls: Readonly<Record<string
 export async function downloadFinishExcel(r: FinishRead, urls: Readonly<Record<string, string>>, orderNumber: string) {
   const url = URL.createObjectURL(new Blob([await finishWorkbook(r, urls, orderNumber)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
   const a = document.createElement('a')
-  a.href = url; a.download = `Order ${orderNumber} finish approvals.xlsx`; a.click()
+  a.href = url; a.download = `Order ${orderNumber} fabric and finish approvals.xlsx`; a.click()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }

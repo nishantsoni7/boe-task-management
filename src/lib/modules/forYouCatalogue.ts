@@ -310,8 +310,8 @@ export const FOR_YOU_ITEMS = [
     // The client's fabric and finish approvals (20271067000000): the database answers with the reader's own turns
     // (order_finish_my_work): the Order's salesperson, and whoever answers for Operations.
     key: 'order_finishes',
-    label: 'Finish approvals',
-    meaning: 'A client asked for another finish, or a finish waits for Sales or Operations.',
+    label: 'Fabric and finish approvals',
+    meaning: 'A client asked for a change or a question, is late to answer, or an approval waits for Sales or Operations.',
     audience: 'Salespeople and Operations',
     forWhom: 'for salespeople and Operations',
     defaultMode: 'optional',
