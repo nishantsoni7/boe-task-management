@@ -1044,10 +1044,10 @@ Replaces the 16 Dec month band and row tags above. Changelog `changelog/2026-12-
 - **Not built.** Phone (push) alerts; a For you card covers it, in a request of its own, not in `for_you_bundle`.
 - **Tests.** `supabase/tests/order_finish_approvals_pglite.mjs` (40 checks on the real migrations), `finishApprovals.test.ts`. Walked in a browser against a stand-in database with sample data; not yet on live data.
 
-## Product list PDF (2026-12-25, owner; branch `feat/product-list-pdf`; no SQL)
+## Product list PDF (2026-12-25, owner; PR #1403 merged as `c63bab89`, live 18:44 IST; no SQL)
 
 - **What.** A button beside List / Gallery on the Confirmed Order and the PI draft (`ProductListPdf.tsx`), and on the quotation print page: tick columns, preview, then the browser print window. Columns, their starting ticks, widths and the page direction are in `src/lib/productList.ts`.
 - **Owner decisions.** Cost / piece, Line total and Customization pictures start off; an empty Remarks column starts on. No client name on the sheet. Ticks are not remembered.
 - **Access.** It draws only the rows and signed pictures the page already holds: no new read, route or permission.
-- **Traps.** The print rules hide everything that does not hold `.sheet` (`:has`); `@page` is written inside the dialog so the direction follows the ticks and beats the quotation page own margins. A class named after a column key also styles its cells, so do not reuse those names.
+- **Traps.** The print rules hide everything that does not hold `.sheet` (`:has`); `@page` is written inside the dialog so the direction follows the ticks, with margin 0: the print window can drop an `@page` margin (Margins = None did, on Order 542), so the margins are in the sheet, as side padding and the table's repeated heading band and foot (branch `fix/product-list-design`). A class named after a column key also styles its cells, so do not reuse those names.
 - **Tests.** `productListPdf.dom.test.tsx`. Printed to real PDFs from sample rows; not yet seen on a signed-in order.

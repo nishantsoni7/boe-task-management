@@ -5,27 +5,35 @@
 .options input { width: 17px; height: 17px; margin: 0; accent-color: var(--boe-brand); }
 .hint { font-size: 13px; color: var(--boe-text-muted); }
 .preview { flex: 1; min-height: 0; overflow: auto; padding: 20px; background: var(--boe-canvas); }
-.sheet { width: 794px; box-sizing: border-box; margin: 0 auto; padding: 38px; background: #fff; border: 1px solid var(--boe-border); color: #303536; font: 400 12px/1.4 var(--boe-font-body); }
+/* The paper's margins live here, not in @page: 12 mm at the sides, and at the top and bottom the table's own repeated heading band and foot. */
+.sheet { width: 794px; box-sizing: border-box; margin: 0 auto; padding: 0 12mm; background: #fff; border: 1px solid var(--boe-border); color: #303536; font: 400 12.5px/1.45 var(--boe-font-body); }
 .wide { width: 1123px; }
-.head { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 10px; }
-.head > :last-child { text-align: right; }
-.head h1, .head b { margin: 0; font: 700 18px/1.3 var(--boe-font-heading); color: #303536; }
-.head b { font-size: 14px; }
-.head p { margin: 2px 0 0; font-size: 13px; }
-.table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.table th, .table td { border: 1px solid #A9A39A; padding: 6px 7px; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+.table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 .table thead { display: table-header-group; }
-.table thead th { background: #F1EEE9; font-weight: 600; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.table tfoot { display: table-footer-group; }
+.table .band { height: auto; padding: 11mm 0 4mm; border: 0; }
+.table .foot { height: 10mm; padding: 0; border: 0; }
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; white-space: normal; }
+.head > :last-child { text-align: right; }
+.head h1 { margin: 0; font: 700 21px/1.2 var(--boe-font-heading); color: #303536; }
+.head b { font: 700 14px/1.3 var(--boe-font-heading); color: #303536; }
+.head p { margin: 3px 0 0; font-size: 12.5px; color: #5D6362; }
+.table th, .table td { padding: 8px 9px; text-align: left; vertical-align: middle; overflow-wrap: anywhere; border-right: 1px solid #DDD7CF; border-bottom: 1px solid #C9C2B8; }
+.table tr > :first-child:not(.band, .foot) { border-left: 1px solid #DDD7CF; }
+.table thead th { background: #F1EEE9; border-top: 1px solid #C9C2B8; font-size: 11.5px; font-weight: 600; color: #4C5352; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .table tr { break-inside: avoid; }
-.table td { white-space: pre-line; height: 60px; }
+/* One height for every product, so 5 fit a sideways page and 8 an upright one; long text still makes its row taller. */
+.table td { white-space: pre-line; height: 30.5mm; box-sizing: border-box; }
 .table .group { break-after: avoid; }
 .table .group th { background: #F8F6F3; font-weight: 700; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-.table .qty { text-align: center; }
+.table .qty { text-align: center; font-weight: 600; }
 .table .cost, .table .total { text-align: right; }
 .table td.qty, .table td.cost, .table td.total { white-space: nowrap; overflow-wrap: normal; }
-.table img { display: block; max-width: 100%; max-height: 150px; margin: 0 auto; object-fit: contain; }
+.table img { display: block; max-width: 100%; max-height: 26mm; margin: 0 auto; object-fit: contain; }
+.dense .table { font-size: 11.5px; }
+.dense .table th, .dense .table td:not(.band, .foot) { padding: 8px 6px; }
 .strip { display: flex; flex-wrap: wrap; gap: 4px; }
-.table .strip img { max-width: calc(50% - 2px); max-height: 90px; margin: 0; }
+.table .strip img { max-width: calc(50% - 2px); max-height: 12.5mm; margin: 0; }
 .gone { color: #686D6C; font-size: 11px; }
 
 @media (max-width: 767px) { .options { padding: 10px 14px; max-height: 38vh; overflow-y: auto; } .options label { min-height: 40px; } .preview { padding: 12px; } }
@@ -34,5 +42,5 @@
 @media print {
   :global(body):has(.sheet) :not(:has(.sheet), .sheet, .sheet *) { display: none !important; }
   :global(html):has(.sheet), :global(html) :has(.sheet) { display: block !important; position: static !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; background: #fff !important; }
-  .sheet { width: auto; margin: 0; padding: 0; border: 0; }
+  .sheet { width: auto; margin: 0; border: 0; }
 }

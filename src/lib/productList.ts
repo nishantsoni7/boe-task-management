@@ -28,12 +28,12 @@ export const PRODUCT_LIST_COLUMNS = [
   { key: 'image', label: 'Image', on: true, weight: 30 },
   { key: 'name', label: 'Product', on: true, weight: 30 },
   { key: 'qty', label: 'Qty', on: true, weight: 18 },
-  { key: 'dimensions', label: 'Dimensions', on: true, weight: 30 },
+  { key: 'dimensions', label: 'Dimensions', on: true, weight: 34 },
   { key: 'material', label: 'Material', on: true, weight: 30 },
   { key: 'customization', label: 'Customization', on: true, weight: 46 },
   { key: 'pictures', label: 'Customization pictures', on: false, weight: 40 },
-  { key: 'cost', label: 'Cost / piece', on: false, weight: 25 },
-  { key: 'total', label: 'Line total', on: false, weight: 32 },
+  { key: 'cost', label: 'Cost / piece', on: false, weight: 28 },
+  { key: 'total', label: 'Line total', on: false, weight: 34 },
   { key: 'remarks', label: 'Remarks', on: true, weight: 48 },
 ] as const
 
@@ -43,8 +43,8 @@ export type ProductListColumn = (typeof PRODUCT_LIST_COLUMNS)[number]['key']
 export function productListLayout(picked: ReadonlySet<ProductListColumn>) {
   const columns = PRODUCT_LIST_COLUMNS.filter(c => picked.has(c.key))
   const sum = columns.reduce((s, c) => s + c.weight, 0)
-  // an upright A4 page has 190 mm between its margins
-  return { landscape: sum > 190, columns: columns.map(c => ({ key: c.key, label: c.label, width: (c.weight * 100) / sum })) }
+  // an upright A4 page has 186 mm between the sheet's margins
+  return { landscape: sum > 186, columns: columns.map(c => ({ key: c.key, label: c.label, width: (c.weight * 100) / sum })) }
 }
 
 export function orderListRows(
