@@ -1,23 +1,24 @@
 'use client'
 
-// One product's finishes: what it needs on the left, the shade of the chosen one on the right.
+// Any product's finishes: every product on the left, what the open one needs beside it, the shade of the chosen finish on the right.
 
-import { useMemo, useState } from 'react'
-import { Check, Plus } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import {
-  FULL, MATERIALS, MATERIAL_LABEL, PARTS, dayTime, draftsOf, optionNames, pieces, shownOption, type FinishRead, type ItemDraft, type Material,
+  FULL, MATERIALS, MATERIAL_LABEL, PARTS, dayTime, draftsOf, isProduct, pieces, productStage, shownOption, type FinishRead, type ItemDraft, type Material,
 } from '@/lib/orders/finishApprovals'
 import { salesAction, saveFinishes } from '@/lib/orders/finishApprovalsApi'
 import { FinishChooser } from './FinishChooser'
+import type { ManyStart } from './FinishMany'
 import { cx, Dialog, matClass, SayDialog, Shade } from './parts'
 import s from './finishes.module.css'
 
-export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, piWords, metres, onChanged, onClose, onSend }: {
+export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, piWords, metres, onChanged, onClose, onSend, onMany }: {
   submissionId: string; read: FinishRead; start: { seq: string; itemId?: string }
   urls: Readonly<Record<string, string>>; onUrl: (path: string, url: string) => void
-  picture: (seq: string) => React.ReactNode; piWords: (seq: string) => string; metres: (seq: string) => number | null
-  onChanged: () => Promise<unknown>; onClose: () => void; onSend: () => void
+  picture: (seq: string, small: boolean) => React.ReactNode; piWords: (seq: string) => string; metres: (seq: string) => number | null
+  onChanged: () => Promise<unknown>; onClose: () => void; onSend: () => void; onMany: (finish: NonNullable<ManyStart['finish']>) => void
 }) {
   const supabase = useMemo(() => createClient(), [])
   const [seq, setSeq] = useState(start.seq)
@@ -30,14 +31,24 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
   const [ask, setAsk] = useState<'ask_ops' | 'ask_change' | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [q, setQ] = useState('')
+  const [left, setLeft] = useState(false)
+  const [listOpen, setListOpen] = useState(false)
+  const here = useRef<HTMLLIElement>(null)
+  useEffect(() => { here.current?.scrollIntoView({ block: 'nearest' }) }, [seq, listOpen, q, left])
   const n = read.products.findIndex(p => p.seq === seq)
   const product = read.products[n]
-  const next = read.products[n + 1]
+  const todo = read.products.filter(p => productStage(read, p.seq) === 'none')
+  // Next and Previous walk through these, so "Still to choose" skips the ones already done. A search does not stop them.
+  const walk = left ? read.products.filter(p => todo.includes(p) || p.seq === seq) : read.products
+  const shown = walk.filter(p => isProduct(p, q))
+  const next = read.products.find((p, k) => k > n && walk.includes(p))
+  const before = read.products.findLast((p, k) => k < n && walk.includes(p))
   const cur = items[at]
   const saved = read.items.find(i => i.id === cur?.id)
   const locked = !!read.sheet?.accepted_at && (saved?.state === 'approved' || saved?.state === 'reopen')
   const patch = (p: Partial<ItemDraft>) => { setDirty(true); setErr(''); setItems(xs => xs.map((x, k) => (k === at ? { ...x, ...p } : x))) }
-  const open = (to: string) => { const d = draftsOf(read.items, to); setSeq(to); setItems(d); setAt(0); setNone(!!read.sheet?.no_finish.includes(to)); setAdding(d.length === 0); setOther(null); setDirty(false) }
+  const open = (to: string) => { const d = draftsOf(read.items, to); setSeq(to); setItems(d); setAt(0); setNone(!!read.sheet?.no_finish.includes(to)); setAdding(d.length === 0); setOther(null); setDirty(false); setErr('') }
   const add = (material: Material) => {
     const used = items.filter(i => i.material === material).map(i => i.part)
     const part = used.length === 0 ? FULL : PARTS[material].find(p => !used.includes(p)) ?? ''
@@ -45,28 +56,45 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
   }
   const close = () => { if (!dirty || window.confirm('Leave without saving your changes to this product?')) onClose() }
 
-  const save = async (then: 'close' | 'next' | 'send') => {
-    if (items.some(i => !i.part.trim())) { setErr('Say which part each finish is for.'); return }
+  /** Saves this product if it changed. False: it could not be saved, so stay on it. */
+  const keep = async (): Promise<boolean> => {
+    if (!dirty) return true
+    if (items.some(i => !i.part.trim())) { setErr('Say which part each finish is for.'); return false }
     setBusy(true); setErr('')
-    try {
-      if (dirty) { await saveFinishes(supabase, submissionId, [{ seq, items, no_finish: none }]); setDirty(false); await onChanged() }
-      if (then === 'next' && next) open(next.seq); else { onClose(); if (then === 'send') onSend() }
-    } catch (e) { setErr(e instanceof Error ? e.message : 'That did not work. Please try again.'); await onChanged() } finally { setBusy(false) }
+    try { await saveFinishes(supabase, submissionId, [{ seq, items, no_finish: none }]); setDirty(false); await onChanged(); return true }
+    catch (e) { setErr(e instanceof Error ? e.message : 'That did not work. Please try again.'); await onChanged(); return false } finally { setBusy(false) }
   }
+  const go = async (to: string) => { setListOpen(false); if (to !== seq && await keep()) open(to) }
+  const finish = async (then?: () => void) => { if (await keep()) { onClose(); then?.() } }
 
   const history = saved ? read.events.filter(e => e.item_id === saved.id).slice().reverse() : []
   const hint = piWords(seq)
   return (
-    <Dialog title={product?.name ?? 'Product'} sub={[product?.code, pieces(product?.qty ?? null), `Product ${n + 1} of ${read.products.length}`].filter(Boolean).join(' · ')} busy={busy} onClose={close} foot={<>
-      <span className={s.grow}>{cur?.options.length ? optionNames({ options: cur.options, picked: null }) : none ? 'No finish needed' : ''}</span>
+    <Dialog wide title={product?.name ?? 'Product'} sub={[product?.code, pieces(product?.qty ?? null), `Product ${n + 1} of ${read.products.length}`].filter(Boolean).join(' · ')} busy={busy} onClose={close} tools={<>
+      <button type="button" className={cx(s.btn, s.phone)} aria-expanded={listOpen} onClick={() => setListOpen(o => !o)}>All products</button>
+      <button type="button" className={s.btn} aria-label="Previous product" disabled={busy || !before} onClick={() => void go(before!.seq)}><ChevronLeft size={17} aria-hidden /><span className={s.desk}>Previous</span></button>
+      <button type="button" className={s.btn} aria-label="Next product" disabled={busy || !next} onClick={() => void go(next!.seq)}><span className={s.desk}>Next</span><ChevronRight size={17} aria-hidden /></button>
+    </>} foot={<>
+      <span className={cx(s.grow, s.mut, s.desk)}>{busy ? 'Saving…' : 'Your choices are saved when you go to another product.'}</span>
       {err && <span role="alert" className={s.err}>{err}</span>}
-      <button type="button" className={s.btn} disabled={busy} onClick={() => void save('close')}>Save</button>
-      {start.itemId ? <button type="button" className={cx(s.btn, s.pri)} disabled={busy} onClick={() => void save('send')}>Save, then send</button>
-        : <button type="button" className={cx(s.btn, s.pri)} disabled={busy} onClick={() => void save(next ? 'next' : 'close')}>{next ? 'Save and next product' : 'Save and finish'}</button>}
+      {!adding && cur && cur.options.length > 0 && !!cur.part.trim() && !locked && read.products.length > 1 && <button type="button" className={s.btn} disabled={busy} onClick={() => void finish(() => onMany({ material: cur.material, part: cur.part.trim(), options: cur.options }))}>Use on other products too</button>}
+      {start.itemId && <button type="button" className={s.btn} disabled={busy} onClick={() => void finish(onSend)}>Save, then send</button>}
+      <button type="button" className={cx(s.btn, s.pri)} disabled={busy} onClick={() => void finish()}>Save and close</button>
     </>}>
-      <div className={s.body}>
+      <div className={cx(s.body, s.body3)}>
+        <nav className={cx(s.list, listOpen && s.listOpen)} aria-label="All products">
+          <input className={s.in} type="search" aria-label="Search product name or code" placeholder="Search name or code" value={q} onChange={e => setQ(e.target.value)} />
+          <div className={s.bar} style={{ gap: 14 }}>{[false, true].map(x => <button key={String(x)} type="button" aria-pressed={left === x} className={cx(s.tab, left === x && s.tabOn)} onClick={() => setLeft(x)}>{x ? `Still to choose ${todo.length}` : `All ${read.products.length}`}</button>)}</div>
+          <ul>{shown.map(p => (
+            <li key={p.seq} ref={p.seq === seq ? here : undefined} className={cx(s.pick, p.seq === seq && s.pickOn)}>
+              {picture(p.seq, true)}
+              <button type="button" aria-current={p.seq === seq || undefined} disabled={busy} onClick={() => void go(p.seq)}><b>{p.name}</b><br /><span className={s.mut}>{p.code}</span></button>
+              {!todo.includes(p) && <Check size={17} color="#276247" aria-label="Chosen" />}
+            </li>))}
+            {!shown.length && <li className={s.mut}>No product matches.</li>}</ul>
+        </nav>
         <div className={s.side}>
-          <div>{picture(seq)}</div>
+          <div>{picture(seq, false)}</div>
           {hint && <div className={s.small}><b>The PI says</b><br />{hint}</div>}
           <b>This product needs</b>
           {items.length === 0 && <span className={cx(s.mut, s.small)}>{none ? 'No finish.' : 'Nothing added yet.'}</span>}

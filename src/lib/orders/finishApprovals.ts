@@ -95,6 +95,18 @@ export function countsOf(r: Pick<FinishRead, 'items' | 'products' | 'sheet'>): C
   c.noneYet = r.products.filter(p => !r.sheet?.no_finish.includes(p.seq) && !r.items.some(i => i.item_sequence === p.seq))
   return c
 }
+/** Where one product stands, for finding it in a long Order. */
+export const STAGES = ['none', 'chosen', 'client', 'approved'] as const
+export type ProductStage = (typeof STAGES)[number]
+export const STAGE_LABEL: Record<ProductStage, string> = { none: 'Still to choose', chosen: 'Chosen', client: 'With client', approved: 'Approved' }
+export function productStage(r: Pick<FinishRead, 'items' | 'sheet'>, seq: string): ProductStage {
+  const items = r.items.filter(i => i.item_sequence === seq)
+  if (!items.length) return r.sheet?.no_finish.includes(seq) ? 'chosen' : 'none'
+  if (items.some(i => !i.options.length)) return 'none'
+  return items.every(i => i.state === 'approved') ? 'approved' : items.some(i => i.state === 'with_client') ? 'client' : 'chosen'
+}
+export const isProduct = (p: FinishProduct, q: string) => `${p.name ?? ''} ${p.code ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())
+
 /** What the Approvals tab counts: finishes not approved, and products with nothing chosen. */
 export const openCount = (r: FinishRead): number => { const c = countsOf(r); return c.total - c.done + c.noneYet.length }
 

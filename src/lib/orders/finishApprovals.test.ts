@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { byFinish, countsOf, docPages, draftsFromPi, finishError, headingMeans, needsStockCheck, onChair, optionFinish, where, type ClientItem, type FinishItem, type FinishOption } from './finishApprovals'
+import { byFinish, countsOf, docPages, draftsFromPi, finishError, headingMeans, isProduct, needsStockCheck, onChair, optionFinish, productStage, where, type ClientItem, type FinishItem, type FinishOption } from './finishApprovals'
 import { nameFromFile } from './standardFinishNames'
 
 const line = (finish: { heading: string; value: string; imagePath?: string | null; source?: string | null }[]) => ({
@@ -79,4 +79,13 @@ test('the finish type is said in words, and only a standard metal shade goes on 
   assert.equal(optionFinish({ options: [o('satin'), o('gloss')], picked: 1 }), 'Gloss finish')
   assert.equal(optionFinish({ options: [o()], picked: null }), '')
   assert.equal(onChair('metal', o()), true); assert.equal(onChair('wood', o()), false); assert.equal(onChair('metal', { ...o(), source: 'custom' }), false)
+})
+
+test('a product is found by name or code, and by what is still to do on it', () => {
+  const shade = [{ source: 'standard' as const, name: 'Walnut', code: 'W1' }]
+  const of = (seq: string, state: FinishItem['state'], options: FinishOption[] = shade) => item({ item_sequence: seq, state, options })
+  const r = { sheet: { no_finish: ['none needed'] } as never, items: [of('half', 'ready'), of('half', 'draft', []), of('sent', 'approved'), of('sent', 'with_client'), of('done', 'approved'), of('ready', 'ready')] }
+  assert.deepEqual(['new', 'half', 'none needed', 'ready', 'sent', 'done'].map(x => productStage(r, x)), ['none', 'none', 'chosen', 'chosen', 'client', 'approved'])
+  const p = { seq: 'B50', name: 'Garden Bench', code: '539-B050', qty: 1 }
+  assert.ok(isProduct(p, ' b050') && isProduct(p, 'garden') && isProduct(p, '') && !isProduct(p, 'stool'))
 })

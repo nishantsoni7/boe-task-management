@@ -6,14 +6,14 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, X } from 'lucide-react'
 import { FOCUSABLE_SELECTOR, resolveTrapTarget } from '@/lib/ui/modalDismissal'
-import { LETTERS, MATERIAL_LABEL, optionCodes, optionFinish, optionNames, shownOption, stateText, turnOf, type FinishItem, type FinishOption, type Material } from '@/lib/orders/finishApprovals'
+import { LETTERS, type FinishOption, type Material } from '@/lib/orders/finishApprovals'
 import s from './finishes.module.css'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
 /** Escape and the ✕ close it, a click beside it does not (BOE form rule). Only the top one listens. */
-export function Dialog({ title, sub, narrow = false, busy = false, onClose, children, foot }: {
-  title: string; sub?: ReactNode; narrow?: boolean; busy?: boolean; onClose: () => void; children: ReactNode; foot?: ReactNode
+export function Dialog({ title, sub, narrow = false, wide = false, busy = false, onClose, children, foot, tools }: {
+  title: string; sub?: ReactNode; narrow?: boolean; wide?: boolean; busy?: boolean; onClose: () => void; children: ReactNode; foot?: ReactNode; tools?: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -42,9 +42,10 @@ export function Dialog({ title, sub, narrow = false, busy = false, onClose, chil
   }, [onClose, busy])
   return createPortal(
     <div className={s.shade}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} className={cx(s.dialog, narrow && s.narrow)}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} className={cx(s.dialog, narrow && s.narrow, wide && s.wide)}>
         <div className={s.head}>
           <div className={s.grow} style={{ minWidth: 0 }}><h2 id={id}>{title}</h2>{sub && <div className={cx(s.mut, s.small)}>{sub}</div>}</div>
+          {tools}
           <button type="button" className={s.btn} aria-label="Close" onClick={onClose} disabled={busy}><X size={18} aria-hidden /></button>
         </div>
         {children}
@@ -61,27 +62,6 @@ export function Shade({ option, urls, small = false }: { option: FinishOption | 
 }
 
 export const matClass = (m: Material) => cx(s.mat, s[`m_${m}`])
-
-/** One finish: picture, material and part, name, code, whose turn. */
-export function FinishCard({ item, urls, onOpen, children }: { item: FinishItem; urls: Readonly<Record<string, string>>; onOpen?: () => void; children?: ReactNode }) {
-  const turn = turnOf(item)
-  return (
-    <article className={cx(s.card, turn === 'sales' && s.mine)}>
-      <Shade option={shownOption(item)} urls={urls} />
-      <div className={s.cardText}>
-        <div><span className={matClass(item.material)}>{MATERIAL_LABEL[item.material]}</span> · {item.part}</div>
-        <div className={s.name}>{optionNames(item)}</div>
-        {optionCodes(item) && <div>Code <span className={s.code}>{optionCodes(item)}</span></div>}
-        {optionFinish(item) && <div className={s.mut}>{optionFinish(item)}</div>}
-        <span className={cx(s.pill, s[`p_${turn}`])}>{turn === 'sales' ? 'Sales: ' : ''}{turn === 'sales' ? stateText(item)[0].toLowerCase() + stateText(item).slice(1) : stateText(item)}</span>
-        {(onOpen || children) && <div className={s.bar} style={{ gap: 12 }}>
-          {onOpen && <button type="button" className={s.link} onClick={onOpen} aria-label={`${turn === 'done' ? 'Details of' : 'Choose'} ${MATERIAL_LABEL[item.material]}, ${item.part}`}>{turn === 'done' ? 'Details' : item.options.length ? 'Change' : 'Choose'}</button>}
-          {children}
-        </div>}
-      </div>
-    </article>
-  )
-}
 
 /** Asks for a few words before something happens. */
 export function SayDialog({ title, label, chips = [], action, onSubmit, onClose }: {
