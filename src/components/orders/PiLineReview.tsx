@@ -29,11 +29,11 @@ export function lineReviewFrom(body: unknown): PiLineReviewData | null {
   return r && Array.isArray(r.lines) && Array.isArray(r.candidates) ? r : null
 }
 
-/** POST the approval, with the admin's matching when there is one. */
-export async function requestPiRevisionApproval(versionId: string, lineMap?: Record<string, string>) {
+/** POST the approval, with the admin's matching and the approver's own product rates when there are any. */
+export async function requestPiRevisionApproval(versionId: string, lineMap?: Record<string, string>, prices?: Record<string, number>) {
   const res = await fetch('/api/orders/pi-revisions/approve', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(lineMap ? { versionId, lineMap } : { versionId }),
+    body: JSON.stringify({ versionId, lineMap, prices }),
   })
   const body = await res.json().catch(() => ({})) as Record<string, unknown>
   return { ok: res.ok, body, review: res.ok ? null : lineReviewFrom(body) }

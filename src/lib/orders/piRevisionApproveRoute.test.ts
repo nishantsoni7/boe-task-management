@@ -96,9 +96,9 @@ describe('the approve route', () => {
   test('no service key exists in any client page, and the Order page hands up only the version id', () => {
     const page = read(ORDER_PAGE)
     assert.ok(!/service_role|SERVICE_ROLE/.test(page))
-    // The version id, and — only when the database asked for it — the
-    // admin's matching of ambiguous workbook lines. Nothing else.
-    assert.ok(read(LINE_REVIEW).includes('JSON.stringify(lineMap ? { versionId, lineMap } : { versionId })'))
+    // The version id, the admin's matching of ambiguous workbook lines when the
+    // database asked for it, and the approver's own rates. Never a total.
+    assert.ok(read(LINE_REVIEW).includes('JSON.stringify({ versionId, lineMap, prices })'))
     assert.ok(!page.includes("rpc('approve_order_pi_revision'"), 'the service-role door is unreachable from the browser')
     assert.ok(!read(LINE_REVIEW).includes("rpc('approve_order_pi_revision'"))
   })

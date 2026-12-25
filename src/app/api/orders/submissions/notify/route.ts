@@ -1,6 +1,7 @@
 import { createClient as createServerClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
+import { formatRupees, PI_PRICES_CHANGED_EVENT, priceChangeLines, pricesSetAtApproval } from '@/lib/orders/piEdit'
 
 // PI-submission notifications for the reduced-payment exception.
 //
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
 
   const { data: submission } = await supabase
     .from('order_submissions')
-    .select('id, client_name, created_by, submitted_by, advance_exception_requested_by')
+    .select('id, client_name, created_by, submitted_by, salesperson_id, advance_exception_requested_by')
     .eq('id', submissionId)
     .maybeSingle()
 
@@ -157,7 +158,7 @@ export async function POST(req: NextRequest) {
     // never named by the browser.
     const { data: latest } = await supabase
       .from('order_pi_versions')
-      .select('uploaded_by')
+      .select('id, order_id, uploaded_by, status, decided_at')
       .eq('submission_id', submissionId)
       .in('status', ['admin_approved', 'approved', 'rejected', 'superseded'])
       .order('version_number', { ascending: false })
@@ -165,11 +166,22 @@ export async function POST(req: NextRequest) {
       .maybeSingle()
     // SINCE 20270116000000 AN ADMIN APPROVAL PUTS THE REVISION IN FORCE (and
     // amends the Order to it); Operations is told by the database to review it.
-    const text = event === 'pi_revision_approved'
+    // Prices the approver set are named here, so Sales can tell the client.
+    const decided = latest as { id: string; order_id: string; uploaded_by: string | null; status: string; decided_at: string | null } | null
+    const { data: priceEvents } = event === 'pi_revision_approved' && decided?.status === 'approved'
+      ? await supabase.from('order_activity_log').select('payload, created_at').eq('order_id', decided.order_id).eq('event_type', PI_PRICES_CHANGED_EVENT)
+      : { data: null }
+    const set = decided ? pricesSetAtApproval(decided, priceEvents ?? []) : null
+    const repriced = set?.price_changes ?? []
+    const more = repriced.length > 3 ? ` and ${repriced.length - 3} more` : ''
+    const text = repriced.length > 0
+      ? `New price for ${clientName}: ${priceChangeLines(repriced.slice(0, 3)).join(', ')}${more}. New grand total ${formatRupees(set?.grand_total ?? 0)}. The revised PI is in force; share it with the client. Operations has it too.`
+      : event === 'pi_revision_approved'
       ? `The revised PI for ${clientName} was approved by an admin and is now the PI in force. Operations has been sent it for review.`
       : `The revised PI for ${clientName} was rejected.`
-    push((latest as { uploaded_by?: string | null } | null)?.uploaded_by, text)
+    push(decided?.uploaded_by, text)
     push(owner, text)
+    if (repriced.length > 0) push(submission.salesperson_id, text)
   } else {
     return NextResponse.json({ error: 'Unknown event' }, { status: 400 })
   }

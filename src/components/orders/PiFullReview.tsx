@@ -17,7 +17,7 @@
 import { useState } from 'react'
 import { colors } from '@/lib/tokens'
 import { formatInr } from '@/lib/pi/previewView'
-import { DIFF_FIELD_LABELS, type NormalizedLine, type NormalizedPi, type PiDiff } from '@/lib/orders/piEdit'
+import { DIFF_FIELD_LABELS, parseAmount, type NormalizedLine, type NormalizedPi, type PiDiff } from '@/lib/orders/piEdit'
 
 const GREEN = { bg: '#E6F4EC', fg: '#276247' }
 const RED = { bg: '#FBE9EC', fg: '#A12438' }
@@ -74,17 +74,47 @@ function Photo({ path, urls }: { path: string | null; urls: Record<string, strin
   )
 }
 
+/** The approver's own rates, while a revision waits. Absent = the prices can only be read. */
+export type PiPricing = {
+  editing: boolean
+  /** What is typed, by product id. */
+  typed: Record<string, string>
+  /** What Sales sent, by product id. */
+  sent: Record<string, number | null>
+  onStart: () => void
+  onType: (id: string, value: string) => void
+  onReset: () => void
+}
+
+export const badPrice = (typed: string | undefined): boolean => typed !== undefined && !((parseAmount(typed) ?? 0) > 0)
+
+function RateInput({ line, pricing }: { line: NormalizedLine; pricing: PiPricing }) {
+  const typed = pricing.typed[line.id]
+  const sent = pricing.sent[line.id] ?? null
+  const bad = badPrice(typed)
+  return (
+    <>
+      <input value={typed ?? (sent === null ? '' : String(sent))} onChange={e => pricing.onType(line.id, e.target.value)} inputMode="decimal"
+        aria-label={`Price per piece: ${line.name}`} aria-invalid={bad}
+        style={{ width: 110, textAlign: 'right', border: `1px solid ${bad ? RED.fg : colors.border}`, borderRadius: 6, padding: '4px 6px', font: 'inherit', fontWeight: 600 }} />
+      {bad ? <span role="alert" style={{ display: 'block', color: RED.fg }}>Enter a price more than 0</span>
+        : typed !== undefined && line.rate !== sent && <span style={{ display: 'block', color: colors.muted }}>Sales sent {money(sent)}</span>}
+    </>
+  )
+}
+
 const TAG: Record<string, { text: string; bg: string }> = {
   changed: { text: 'CHANGED', bg: '#B8860B' }, added: { text: 'NEW', bg: '#276247' }, removed: { text: 'REMOVED', bg: '#A12438' },
 }
 
-function ProductCard({ line, other, kind, mode, photoUrls }: {
+function ProductCard({ line, other, kind, mode, photoUrls, pricing }: {
   line: NormalizedLine
   /** The same product in the other version, when it has one. */
   other: NormalizedLine | null
   kind: 'same' | 'changed' | 'added' | 'removed'
   mode: PiReviewMode
   photoUrls: Record<string, string>
+  pricing?: PiPricing
 }) {
   const marked = mode === 'changes' && kind === 'changed' && other
   const differs = (label: string) => !!marked && ((): boolean => {
@@ -138,7 +168,7 @@ function ProductCard({ line, other, kind, mode, photoUrls }: {
       </div>
       <div style={{ textAlign: 'right', fontSize: 12.5 }}>
         Qty {val('Quantity', line.quantity === null ? '' : String(line.quantity))}<br />
-        Rate {val('Price', line.rate === null ? '' : formatInr(line.rate))}<br />
+        Rate {pricing?.editing ? <RateInput line={line} pricing={pricing} /> : val('Price', line.rate === null ? '' : formatInr(line.rate))}<br />
         <b style={{ fontSize: 14 }}>{val('Line total', line.total === null ? '' : formatInr(line.total))}</b>
       </div>
     </div>
@@ -166,7 +196,7 @@ function HeaderFacts({ shown, other, mode }: { shown: NormalizedPi; other: Norma
   )
 }
 
-export function PiFullReview({ current, revised, diff, revisedLabel, photoUrls, checked, remarks, onCheck, onRemark }: {
+export function PiFullReview({ current, revised, diff, revisedLabel, photoUrls, checked, remarks, onCheck, onRemark, pricing }: {
   current: NormalizedPi
   revised: NormalizedPi
   diff: PiDiff
@@ -176,6 +206,7 @@ export function PiFullReview({ current, revised, diff, revisedLabel, photoUrls, 
   remarks: Record<string, string>
   onCheck: (id: string, value: boolean) => void
   onRemark: (id: string, value: string) => void
+  pricing?: PiPricing
 }) {
   const [mode, setMode] = useState<PiReviewMode>('changes')
   const changes = reviewChanges(diff)
@@ -224,12 +255,16 @@ export function PiFullReview({ current, revised, diff, revisedLabel, photoUrls, 
           <span role="group" aria-label="View" style={{ display: 'inline-flex', border: `1px solid ${colors.border}`, borderRadius: 8, overflow: 'hidden' }}>
             {seg('revised', `Revised PI (${revisedLabel})`)}{seg('changes', 'Changes highlighted')}{seg('current', 'Current PI (in force)')}
           </span>
+          {pricing && mode !== 'current' && (
+            <button type="button" className="boe-btn boe-btn-secondary" style={{ marginLeft: 'auto' }}
+              onClick={pricing.editing ? pricing.onReset : pricing.onStart}>{pricing.editing ? 'Undo price changes' : 'Edit prices'}</button>
+          )}
         </div>
         <HeaderFacts shown={shown} other={other} mode={mode} />
         {mode === 'current'
           ? current.lines.map(l => <ProductCard key={l.id} line={l} other={null} kind="same" mode={mode} photoUrls={photoUrls} />)
           : <>
-              {revised.lines.map(l => <ProductCard key={l.id} line={l} other={byId.get(l.id) ?? null} kind={kindOf(l)} mode={mode} photoUrls={photoUrls} />)}
+              {revised.lines.map(l => <ProductCard key={l.id} line={l} other={byId.get(l.id) ?? null} kind={kindOf(l)} mode={mode} photoUrls={photoUrls} pricing={pricing} />)}
               {mode === 'changes' && diff.removed.map(l => <ProductCard key={l.id} line={l} other={null} kind="removed" mode={mode} photoUrls={photoUrls} />)}
             </>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 24, fontWeight: 700, padding: '12px 16px', borderTop: `1px solid ${colors.border}`, flexWrap: 'wrap' }}>

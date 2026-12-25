@@ -25,6 +25,7 @@ import {
   describeOperationsHandoffEvent,
 } from './operationsHandoff'
 import { holdCauseText } from './advanceReadiness'
+import { priceChangeLines, type PiPriceChange } from './piEdit'
 import { displayOrderNumber } from '@/lib/orderNumbering'
 
 /** One row of order_activity_log, as the Order page reads it. */
@@ -59,6 +60,7 @@ export const ORDER_EVENT_LABEL: Record<string, string> = {
   ...OPERATIONS_HANDOFF_EVENT_LABEL,
   pi_revision_proposed:         'Revised PI uploaded',
   pi_revision_approved:         'Revised PI approved',
+  pi_revision_prices_changed:   'Prices changed at approval',
   pi_revision_rejected:         'Revised PI rejected',
   pi_revision_withdrawn:        'Revised PI withdrawn',
   production_alignment_changed: 'Production alignment changed',
@@ -91,6 +93,7 @@ export const ORDER_EVENT_TONE: Record<string, PiActivityTone> = {
   order_dispatch_recorded:      'green',
   pi_revision_proposed:         'amber',
   pi_revision_approved:         'green',
+  pi_revision_prices_changed:   'amber',
   pi_revision_rejected:         'red',
   pi_revision_withdrawn:        'amber',
   production_alignment_changed: 'blue',
@@ -136,6 +139,10 @@ export function describeOrderEvent(row: OrderActivityRow): string | null {
       const prev = typeof p.superseded_version_number === 'number'
         ? `PI V${p.superseded_version_number} superseded` : null
       return [v, prev].filter(Boolean).join(' · ') || null
+    }
+    case 'pi_revision_prices_changed': {
+      const v = typeof p.version_number === 'number' ? `PI V${p.version_number}` : null
+      return [v, ...(Array.isArray(p.price_changes) ? priceChangeLines(p.price_changes as PiPriceChange[]) : [])].filter(Boolean).join(' · ') || null
     }
     case 'pi_revision_rejected': {
       const v = typeof p.version_number === 'number' ? `PI V${p.version_number}` : null

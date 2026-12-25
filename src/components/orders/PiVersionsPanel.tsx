@@ -30,12 +30,18 @@ import {
   diffPi,
   normalizePi,
   normalizeProposal,
+  parseAmount,
+  PI_PRICES_CHANGED_EVENT,
+  priceChangeLines,
+  pricesSetAtApproval,
+  repriceProposal,
   type NormalizedPi,
   type PiContentImage,
   type PiContentItem,
+  type StoredProposal,
 } from '@/lib/orders/piEdit'
 import { loadPiContentAsViewer } from './PiEditor'
-import { PiFullReview, reviewChanges, sendBackDraft } from './PiFullReview'
+import { badPrice, PiFullReview, reviewChanges, sendBackDraft } from './PiFullReview'
 import { PiLineReview, requestPiRevisionApproval, type PiLineReviewData } from './PiLineReview'
 import { percentText, rupees, type AdvanceReadiness } from '@/lib/orders/advanceReadiness'
 import {
@@ -71,7 +77,7 @@ export type PiVersionRow = {
   revision_reason: string | null
   decision_reason: string | null
   operations_reason: string | null
-  proposal: { change_summary?: string[] } | null
+  proposal: Partial<StoredProposal> | null
   /** A revised workbook's file, read for the Admin's preview before approval. */
   workbook_path?: string | null
 }
@@ -107,6 +113,8 @@ export function changeChip(text: string): PiChangeChip {
   return { text, direction: 'none' }
 }
 
+type PriceEvent = { payload: unknown; created_at: string }
+
 export type PiHistoryCard = {
   id: string
   versionNumber: number
@@ -135,7 +143,7 @@ export type PiHistoryCard = {
  * Nothing is re-derived: every field is the row's own, worded here once.
  */
 export function piHistoryCards(versions: readonly PiVersionRow[], names: Record<string, string>,
-  handoffs: readonly PersistedOperationsHandoff[] = []): PiHistoryCard[] {
+  handoffs: readonly PersistedOperationsHandoff[] = [], priceEvents: readonly PriceEvent[] = []): PiHistoryCard[] {
   const nameOf = (id: string | null) => (id && names[id] ? names[id] : null)
   const operations = operationsOutcomeByVersion({
     handoffs, formatWhen: whenTime,
@@ -145,6 +153,7 @@ export function piHistoryCards(versions: readonly PiVersionRow[], names: Record<
     .sort((a, b) => b.version_number - a.version_number)
     .map(v => {
       const decided = !!v.decided_at && v.status !== 'pending'
+      const priced = pricesSetAtApproval(v, priceEvents)
       return {
         id: v.id,
         versionNumber: v.version_number,
@@ -152,7 +161,7 @@ export function piHistoryCards(versions: readonly PiVersionRow[], names: Record<
         status: v.status,
         statusLabel: VERSION_STATUS_LABEL[v.status],
         isCurrent: v.status === 'approved',
-        chips: versionChanges(v).map(changeChip),
+        chips: (priced ? [...priced.change_summary, ...priceChangeLines(priced.price_changes).map(l => `Price set at approval: ${l}`)] : versionChanges(v)).map(changeChip),
         reason: v.version_number > 1 && v.revision_reason ? v.revision_reason : null,
         rejection: v.status === 'rejected' ? (v.operations_reason ?? v.decision_reason ?? null) : null,
         editedNote: v.source_kind === 'edit' && v.status === 'approved' ? PI_EDITED_VERSION_WORKBOOK_NOTE(v.version_number) : null,
@@ -312,6 +321,7 @@ export function PiVersionHistory({
 }) {
   const [versions, setVersions] = useState<PiVersionRow[] | null>(null)
   const [names, setNames] = useState<Record<string, string>>({})
+  const [priceEvents, setPriceEvents] = useState<PriceEvent[]>([])
   const [readError, setReadError] = useState(false)
   const [viewing, setViewing] = useState<PiVersionRow | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -322,10 +332,14 @@ export function PiVersionHistory({
     let live = true
     void (async () => {
       setReadError(false)
-      const { data, error } = await supabase.from('order_pi_versions')
-        .select('id, version_number, status, source_kind, uploaded_by, uploaded_at, decided_by, decided_at, revision_reason, decision_reason, operations_reason, proposal, workbook_path')
-        .eq('order_id', orderId).order('version_number', { ascending: true })
+      const [{ data, error }, priceLog] = await Promise.all([
+        supabase.from('order_pi_versions')
+          .select('id, version_number, status, source_kind, uploaded_by, uploaded_at, decided_by, decided_at, revision_reason, decision_reason, operations_reason, proposal, workbook_path')
+          .eq('order_id', orderId).order('version_number', { ascending: true }),
+        supabase.from('order_activity_log').select('payload, created_at').eq('order_id', orderId).eq('event_type', PI_PRICES_CHANGED_EVENT),
+      ])
       if (!live) return
+      setPriceEvents((priceLog.data ?? []) as PriceEvent[])
       if (error) { setReadError(true); return }
       const rows = (data ?? []) as unknown as PiVersionRow[]
       setVersions(rows)
@@ -360,7 +374,7 @@ export function PiVersionHistory({
           ) : versions.length === 0 ? (
             <p className="order-status-empty">{PI_HISTORY_EMPTY}</p>
           ) : (
-            <PiHistoryTimeline cards={piHistoryCards(versions, names, handoffs)} isAdmin={isAdmin} onView={setViewing} />
+            <PiHistoryTimeline cards={piHistoryCards(versions, names, handoffs, priceEvents)} isAdmin={isAdmin} onView={setViewing} />
           )}
         </OrderModalShell>
       )}
@@ -424,8 +438,10 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
   const [linesToMatch, setLinesToMatch] = useState<WorkbookLineReview[]>([])
   const [verified, setVerified] = useState<number | null>(null)
   // THE APPROVER'S CHECKS: each change ticked against the design, and a remark on it.
-  const [checked, setChecked] = useState<Record<string, boolean>>({})
+  const [ticked, setTicked] = useState<Record<string, boolean>>({})
   const [remarks, setRemarks] = useState<Record<string, string>>({})
+  // THE APPROVER'S OWN PRICES, typed over what Sales sent; null = not editing.
+  const [typedPrices, setTypedPrices] = useState<Record<string, string> | null>(null)
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
 
   useEffect(() => {
@@ -485,8 +501,24 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
   }, [supabase, orderId, version.status])
 
   const open = version.status === 'pending' || version.status === 'admin_approved'
-  const diff = useMemo(() => (open && content && current ? diffPi(current, content) : null), [open, content, current])
+  // Only an edit revision holds its whole PI in the app; a workbook's prices are in its file.
+  const priceable = isAdmin && version.status === 'pending' && version.source_kind === 'edit' && !!version.proposal?.payload
+  const pricesBad = Object.values(typedPrices ?? {}).some(badPrice)
+  const repriced = useMemo(() => {
+    if (!priceable || !typedPrices) return null
+    const rates = Object.fromEntries(Object.entries(typedPrices).filter(([, v]) => !badPrice(v)).map(([id, v]) => [id, parseAmount(v) as number]))
+    const { proposal, changes } = repriceProposal(version.proposal as StoredProposal, rates)
+    return changes.length > 0 ? { pi: normalizeProposal(proposal), rates: Object.fromEntries(changes.map(c => [c.item_id, c.to])) } : null
+  }, [priceable, typedPrices, version.proposal])
+  const shown = repriced?.pi ?? content
+  const diff = useMemo(() => (open && shown && current ? diffPi(current, shown) : null), [open, shown, current])
   const changeList = useMemo(() => (diff ? reviewChanges(diff) : []), [diff])
+  // What the approver's own prices moved needs no tick from them: it is ticked already.
+  const checked = useMemo(() => {
+    if (!repriced || !content || !current) return ticked
+    const sent = new Map(reviewChanges(diffPi(current, content)).map(c => [c.id, c.detail]))
+    return { ...ticked, ...Object.fromEntries(changeList.filter(c => sent.get(c.id) !== c.detail).map(c => [c.id, true])) }
+  }, [ticked, repriced, content, current, changeList])
   // Passing a revision on needs every change ticked; nothing to compare = nothing to tick.
   const allChecked = changeList.every(c => checked[c.id])
 
@@ -506,7 +538,7 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
   const approve = async (lineMap?: Record<string, string>) => {
     setBusy(true); setFailure(null)
     try {
-      const { ok, body, review: needsReview } = await requestPiRevisionApproval(version.id, lineMap)
+      const { ok, body, review: needsReview } = await requestPiRevisionApproval(version.id, lineMap, repriced?.rates)
       // A revised WORKBOOK whose lines cannot all be matched by item number:
       // the admin matches them here, and approves again (20270116000000).
       if (needsReview) { setReview(needsReview); return }
@@ -517,7 +549,7 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
       const short = adv && adv.below && !adv.ready
         ? ` The verified advance is now ${percentText(adv.percent)} of the new value: ${rupees(adv.shortfall)} more must be verified, or production approved below 40%, before Operations can align production.`
         : ''
-      onDecided(`PI V${version.version_number} approved — it is now the PI in force${body.order_amendment ? ', and the Order was amended to its values' : ''}. Operations has been sent it for review.${short}`)
+      onDecided(`PI V${version.version_number} approved${repriced ? ' with your new prices' : ''} — it is now the PI in force${body.order_amendment ? ', and the Order was amended to its values' : ''}. Operations has been sent it for review.${short}`)
     } finally { setBusy(false) }
   }
   const reject = async () => {
@@ -573,7 +605,7 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
             </div>
           )}
           {open && content && (() => {
-            const note = approvalAdvanceNote(verified, content.grandTotal)
+            const note = approvalAdvanceNote(verified, shown?.grandTotal ?? null)
             return note ? (
               <div role="note" style={{ fontSize: '12px', color: '#805B0D', background: colors.amberTint, borderRadius: '8px', padding: '8px 10px' }}>{note}</div>
             ) : null
@@ -586,11 +618,18 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
           {open && version.revision_reason && (
             <div style={{ fontSize: '12.5px' }}><strong>Sales says:</strong> “{version.revision_reason}”</div>
           )}
-          {diff && current && content && (
-            <PiFullReview current={current} revised={content} diff={diff} revisedLabel={`V${version.version_number}`} photoUrls={photoUrls}
+          {diff && current && content && shown && (
+            <PiFullReview current={current} revised={shown} diff={diff} revisedLabel={`V${version.version_number}`} photoUrls={photoUrls}
               checked={checked} remarks={remarks}
-              onCheck={(id, v) => setChecked(c => ({ ...c, [id]: v }))}
-              onRemark={(id, v) => setRemarks(r => ({ ...r, [id]: v }))} />
+              onCheck={(id, v) => setTicked(c => ({ ...c, [id]: v }))}
+              onRemark={(id, v) => setRemarks(r => ({ ...r, [id]: v }))}
+              pricing={priceable && !rejecting && !busy ? {
+                editing: typedPrices !== null, typed: typedPrices ?? {},
+                sent: Object.fromEntries(content.lines.map(l => [l.id, l.rate])),
+                onStart: () => setTypedPrices({}),
+                onType: (id, v) => setTypedPrices(p => ({ ...p, [id]: v })),
+                onReset: () => setTypedPrices(null),
+              } : undefined} />
           )}
           {content && !diff && (
             <div style={{ overflowX: 'auto' }}>
@@ -629,12 +668,13 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
               ) : (
                 <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                   <span style={{ flex: 1, fontSize: '12px', color: colors.muted, minWidth: '200px' }}>
+                    {repriced && 'Your new prices go to Sales and Operations together. The PDF shows them once you pass it on. '}
                     Pass to Operations puts it in force now and amends the Order to its values (recorded with the old and new values). Operations is then sent it for review. Send back keeps the current PI and tells Sales.
                   </span>
                   <button type="button" className="boe-btn boe-btn-ghost" onClick={() => { if (reason.trim() === '') setReason(sendBackDraft(changeList, remarks)); setRejecting(true) }} disabled={busy}>Send back to Sales…</button>
-                  <button type="button" className="boe-btn boe-btn-primary" onClick={() => void approve()} disabled={busy || !allChecked}
-                    title={allChecked ? undefined : 'Tick every change in the list first'}>
-                    {busy ? 'Passing on…' : `Pass V${version.version_number} to Operations`}
+                  <button type="button" className="boe-btn boe-btn-primary" onClick={() => void approve()} disabled={busy || pricesBad || !allChecked}
+                    title={pricesBad ? 'Correct the price marked in red first' : allChecked ? undefined : 'Tick every change in the list first'}>
+                    {busy ? 'Passing on…' : `Pass V${version.version_number} to Operations${repriced ? ' with new prices' : ''}`}
                   </button>
                 </div>
               )}
