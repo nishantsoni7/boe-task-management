@@ -228,8 +228,11 @@ export function makeCatalogImage(req: CatalogRequest): { image: Img; report: Rep
 
   // Specks the person did not mark are cleaned like those they did, or they would be copied over and over. Only on plain
   // cloth and full repeats, where the clean copy shows the same place of the design: on a print or stripes, a rare colour is part of it.
-  const copies = kind === 'plain' || (repeat?.basis.length === 2 && repeat.basis.every(s => Math.max(Math.abs(s.x), Math.abs(s.y)) < 0.85 * Math.min(ref.w, ref.h))), specks = copies ? findSpecks(ref) : []
-  for (const s of specks) for (let y = Math.max(0, Math.floor(s.y - s.r)); y <= Math.min(ref.h - 1, s.y + s.r); y++) for (let x = Math.max(0, Math.floor(s.x - s.r)); x <= Math.min(ref.w - 1, s.x + s.r); x++) if (Math.hypot(x - s.x, y - s.y) <= s.r) flat.bad[y * ref.w + x] = 1
+  const copies = kind === 'plain' || (repeat?.basis.length === 2 && repeat.basis.every(s => Math.max(Math.abs(s.x), Math.abs(s.y)) < 0.85 * Math.min(ref.w, ref.h))), marked = flat.bad.slice()
+  // The doubtful ones only on a repeat: plain cloth is grown in long strips, and each spot rules out all it touches.
+  let specks = copies ? findSpecks(ref).filter(s => !s.doubtful || repeat) : []
+  const clean = () => { flat.bad.set(marked); for (const s of specks) for (let y = Math.max(0, Math.floor(s.y - s.r)); y <= Math.min(ref.h - 1, s.y + s.r); y++) for (let x = Math.max(0, Math.floor(s.x - s.r)); x <= Math.min(ref.w - 1, s.x + s.r); x++) if (Math.hypot(x - s.x, y - s.y) <= s.r) flat.bad[y * ref.w + x] = 1 }
+  clean()
 
   // The canvas: extend the shorter side, or both to match the card.
   const ratio = width / height
@@ -265,6 +268,8 @@ export function makeCatalogImage(req: CatalogRequest): { image: Img; report: Rep
   const share = () => (cw <= ref.w && ch <= ref.h ? groupColours(crop(flat.raw, 0, 0, cw, ch), centres) : groupColours(flat.raw, centres, flat.bad))
   let before = share()
   weave(cropped ? 1 : req.versions ?? (wanted ? 2 : 4))
+  // Too little clean cloth left without the doubtful specks: then only the sure ones go.
+  if ((best!.q.gaps || best!.q.unhealed) && specks.some(s => s.doubtful)) { specks = specks.filter(s => !s.doubtful); clean(); before = share(); best = null; weave(req.versions ?? (wanted ? 2 : 4)) }
   if (best!.q.gaps) { cropped = true; plainCrop(); before = share(); best = null; weave(1) }
   const enlarged = width / cw
   const { q, part } = best!, motifs = kind === 'plain' && (partly || faintShapes(look)), hints = notes.length + (kind === 'plain' && !motifs ? 1 : 0)
@@ -286,7 +291,7 @@ export function makeCatalogImage(req: CatalogRequest): { image: Img; report: Rep
     if (sides.length) notes.push(`Paper, a cut edge or a shadow may show along the ${sides.join(' and ')}. Move those corners inwards and make it again.`)
   }
   const failed = notes.length > hints
-  if (specks.length) notes.push(`${specks.length === 1 ? 'One small mark was' : `${specks.length} small marks were`} cleaned with fabric from the same swatch. Compare with the photo.`)
+  if (specks.length) notes.push('Small spots that looked like marks were cleaned with fabric from the same swatch. Some may have been ordinary threads. Compare with the photo.')
   if (camera && !camera.repeats) notes.push('The stripe sequence does not come round again in this photo, so the picture may not show all of it.')
   const bigger = (Math.max(req.span ?? 0, card ?? 0) * f * (across ? ratio : 1)) / cw
   if (bigger > 1.05) notes.push(`This swatch could not be extended enough to match its card: the weave looks ${bigger.toFixed(1)} times bigger than on the widest swatch.`)

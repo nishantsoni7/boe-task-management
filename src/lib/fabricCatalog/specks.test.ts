@@ -20,6 +20,13 @@ test('a speck is found on plain and on patterned cloth, and clean cloth is left 
   }
 })
 
+test('a short dull hair is found on patterned cloth', () => {
+  const clean = swatches.diamond(), d = clean.d.slice()
+  for (let i = 0; i < 10; i++) for (let j = 0; j < 2; j++) [90, 75, 65].forEach((v, k) => { d[((150 + j + (i >> 2)) * clean.w + 120 + i) * 3 + k] = v })
+  const found = findSpecks({ ...clean, d })
+  assert.ok(found.some(s => Math.hypot(s.x - 125, s.y - 152) < 8), JSON.stringify(found))
+})
+
 test('the flowers of a print are not taken for specks', () => {
   assert.deepEqual(findSpecks(swatches.print()), [])
 })

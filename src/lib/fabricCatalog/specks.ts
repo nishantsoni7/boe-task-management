@@ -2,7 +2,7 @@
 import { rgbToLab } from './colour'
 import { type Img, blur, makeImg, resize } from './pixels'
 
-export type Speck = { x: number; y: number; r: number }
+export type Speck = { x: number; y: number; r: number; /** Perhaps only an odd yarn. */ doubtful?: true }
 
 /** How far the average colour of each small place is from the usual, in spreads of this cloth (Mahalanobis). */
 function strangeness(lab: Img): Float32Array {
@@ -21,6 +21,30 @@ function strangeness(lab: Img): Float32Array {
     }
   }
   return out
+}
+
+/** How much greyer and darker each place is than yarns of the same brightness close by: a short hair, a faint smudge. */
+function dullness(lab: Img): Float32Array {
+  const { w, h } = lab, n = w * h, K = 12, z = 4, sw = Math.ceil(w / z), sh = Math.ceil(h / z), out = makeImg(w, h, 1)
+  const sorted = Float32Array.from({ length: n }, (_, i) => lab.d[i * 3]).sort(), lo = sorted[Math.floor(n * 0.005)], hi = Math.max(lo + 1, sorted[Math.floor(n * 0.995)])
+  const level = Float32Array.from({ length: n }, (_, i) => Math.min(1, Math.max(0, (lab.d[i * 3] - lo) / (hi - lo))) * (K - 1)), cell = (i: number) => Math.floor(Math.floor(i / w) / z) * sw + Math.floor((i % w) / z)
+  // The usual colour here for each brightness, on a grid four times coarser: it changes slowly.
+  const usual = new Float32Array(n * 2)
+  for (let k = 0; k < K; k++) {
+    const sum = makeImg(sw, sh, 3), share = (i: number) => Math.max(0, 1 - Math.abs(level[i] - k))
+    for (let i = 0; i < n; i++) { const q = share(i), j = cell(i) * 3; if (q) { sum.d[j] += q; sum.d[j + 1] += q * lab.d[i * 3 + 1]; sum.d[j + 2] += q * lab.d[i * 3 + 2] } }
+    const near = blur(sum, 12 / z).d
+    for (let i = 0; i < n; i++) { const q = share(i), j = cell(i) * 3; if (q) for (let c = 0; c < 2; c++) usual[i * 2 + c] += (q * near[j + 1 + c]) / (near[j] + 1e-4) }
+  }
+  const grey = Float32Array.from({ length: n }, (_, i) => Math.hypot(usual[i * 2], usual[i * 2 + 1]) - Math.hypot(lab.d[i * 3 + 1], lab.d[i * 3 + 2])), spread = new Float64Array(K), many = new Float64Array(K)
+  for (let i = 0; i < n; i++) if (grey[i] > 0) { const k = Math.round(level[i]); spread[k] += grey[i] ** 2; many[k]++ }
+  const light = makeImg(w, h, 1), off = makeImg(w, h, 1)
+  for (let i = 0; i < n; i++) light.d[i] = lab.d[i * 3]
+  const mid = blur(light, 12).d
+  for (let i = 0; i < n; i++) off.d[i] = (light.d[i] - mid[i]) ** 2
+  const sd = blur(off, 12).d
+  for (let i = 0; i < n; i++) { const k = Math.round(level[i]); out.d[i] = Math.max(-1, grey[i] / (Math.sqrt(spread[k] / Math.max(1, many[k])) + 0.4)) + (0.5 * (mid[i] - light.d[i])) / Math.sqrt(sd[i] + 4) }
+  return blur(out, 1.5).d
 }
 
 /**
@@ -63,5 +87,21 @@ export function findSpecks(src: Img): Speck[] {
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
     found.push({ x: (x0 + x1 + 1) / 2 / f, y: (y0 + y1 + 1) / 2 / f, r: (Math.max(x1 - x0, y1 - y0) / 2 + 2) / f })
   }
-  return found.length > 12 || found.some(s => s.r * f > 22) ? [] : found
+  if (found.length > 12 || found.some(s => s.r * f > 22)) return []
+  // The dullest few as well. An odd yarn may be among them: no harm, the same swatch fills its place.
+  const dull = dullness(toLab(blur(sharp, 0.6)))
+  for (let k = 0; k < 8; k++) {
+    let p = 0
+    for (let i = 1; i < n; i++) if (dull[i] > dull[p]) p = i
+    if (dull[p] < 1.9) break
+    const X = p % w, Y = Math.floor(p / w), peak = dull[p]
+    let x0 = X, x1 = X, y0 = Y, y1 = Y
+    for (let y = Math.max(0, Y - 10); y <= Math.min(h - 1, Y + 10); y++) for (let x = Math.max(0, X - 10); x <= Math.min(w - 1, X + 10); x++) {
+      if (dull[y * w + x] > 0.5 * peak && Math.hypot(x - X, y - Y) < 9) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+      dull[y * w + x] = 0
+    }
+    const s = { x: (x0 + x1 + 1) / 2 / f, y: (y0 + y1 + 1) / 2 / f, r: (Math.max(x1 - x0, y1 - y0) / 2 + 2) / f, doubtful: true as const }
+    if (!found.some(o => Math.hypot(o.x - s.x, o.y - s.y) < o.r)) found.push(s)
+  }
+  return found
 }
