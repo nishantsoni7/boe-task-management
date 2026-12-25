@@ -55,7 +55,7 @@ button.shot { position: relative; } .onChair { position: absolute; left: 10px; b
 .done { background: var(--sand); padding: 44px 24px 34px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; } .done h1 { font-size: 34px; }
 .tick { width: 66px; height: 66px; border-radius: 50%; background: #2F6B4C; color: #fff; display: flex; align-items: center; justify-content: center; }
 .over { position: fixed; inset: 0; z-index: 20; background: rgba(35, 29, 26, .55); display: flex; align-items: center; justify-content: center; padding: 20px; }
-.sheet { background: var(--paper2); width: 560px; max-width: 100%; max-height: 100%; overflow-y: auto; border-radius: 8px; padding: 22px; display: flex; flex-direction: column; gap: 16px; outline: none; } .sheet h2 { font-size: 27px; }
+.sheet { background: var(--paper2); width: 560px; max-width: 100%; max-height: 100%; overflow-y: auto; border-radius: 8px; padding: 22px; display: flex; flex-direction: column; gap: 16px; outline: none; } .sheet h2 { font-size: 27px; } .sheet:has(canvas) { width: 860px; } /* the swatch and the chair, side by side */
 .big { max-width: 100%; max-height: 82dvh; border-radius: 4px; }
 .msg { min-height: 60dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; }
 @media (max-width: 767px) {

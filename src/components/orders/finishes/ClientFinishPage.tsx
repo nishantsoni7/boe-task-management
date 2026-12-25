@@ -102,7 +102,7 @@ export function ClientFinishPage() {
     {change && <ChangeSheet items={change} name={change.map(nameOf).join(', ')} busy={busy} err={err} token={token} onClose={() => { setChange(null); setErr('') }} onSend={async a => { if (await act({ ...a, items: change.map(i => i.id) })) setChange(null) }} />}
     {big && <Over label={big.o.name} onClose={() => setBig(null)}>
       {big.chair ? <><ChairPreview src={big.url} name={big.o.name} type={big.o.finish ?? null} />
-        <div className={s.li} style={{ padding: 0, border: 0 }}><img src={big.url} alt="" /><div><b>{big.o.name}</b><br />{[big.o.code, big.o.finish && `${FINISH_TYPE_LABEL[big.o.finish]} finish`].filter(Boolean).join(' · ')}</div></div></>
+        <div className={s.li} style={{ padding: 0, border: 0 }}><div><b>{big.o.name}</b><br />{[big.o.code, big.o.finish && `${FINISH_TYPE_LABEL[big.o.finish]} finish`].filter(Boolean).join(' · ')}</div></div></>
         : <img className={s.big} src={big.url} alt={big.o.name} />}</Over>}
   </>
   const pdf = (copy = false) => <a className={s.btn} href={`/f/${token}/pdf?${[staff && 'staff=1', copy && 'copy=approved'].filter(Boolean).join('&')}`}>{copy ? 'Download the signed copy' : 'Download as PDF'}</a>
@@ -195,7 +195,7 @@ function Card({ i, group, where: used, urls, busy, readOnly, onAct, onChange, on
 
 function Over({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { ref.current?.showModal() }, [])
+  useEffect(() => { ref.current?.showModal(); ref.current?.scrollTo(0, 0) }, []) // the browser scrolls down to the first button
   return <dialog ref={ref} aria-label={label} onClose={onClose} style={{ border: 0, padding: 0, background: 'none', maxWidth: '100vw', maxHeight: '100dvh', margin: 'auto' }}>
     <div className={cx(s.page, s.sheet)} style={{ minHeight: 0 }}>{children}<button type="button" className={s.btn} onClick={() => ref.current?.close()}>Close</button></div></dialog>
 }
