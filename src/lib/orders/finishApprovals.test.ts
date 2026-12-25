@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { byFinish, countsOf, docPages, draftsFromPi, finishError, headingMeans, needsStockCheck, where, type ClientItem, type FinishItem } from './finishApprovals'
+import { byFinish, countsOf, docPages, draftsFromPi, finishError, headingMeans, needsStockCheck, onChair, optionFinish, where, type ClientItem, type FinishItem, type FinishOption } from './finishApprovals'
 import { nameFromFile } from './standardFinishNames'
 
 const line = (finish: { heading: string; value: string; imagePath?: string | null; source?: string | null }[]) => ({
@@ -67,5 +67,16 @@ test('a photo file name gives the code and the name', () => {
   assert.deepEqual(nameFromFile('WD-01 Java 25.jpg'), { code: 'WD-01', name: 'Java 25' })
   assert.deepEqual(nameFromFile('pc02_Ivory matt.JPEG'), { code: 'PC02', name: 'Ivory matt' })
   assert.deepEqual(nameFromFile('Java 25.png'), { code: '', name: 'Java 25' })
+  assert.deepEqual(nameFromFile('H8N00827A2 Antique Copper.jpg'), { code: 'H8N00827A2', name: 'Antique Copper' })
+  assert.deepEqual(nameFromFile('H1C0293CS9 Pure Blue Gloss.jpg'), { code: 'H1C0293CS9', name: 'Pure Blue Gloss' })
   assert.deepEqual(nameFromFile('Java 25 dark.png'), { code: '', name: 'Java 25 dark' })
+})
+
+test('the finish type is said in words, and only a standard metal shade goes on the chair', () => {
+  const o = (finish?: 'satin' | 'gloss'): FinishOption => ({ source: 'standard', name: 'Black', image_path: 'p', ...(finish ? { finish } : {}) })
+  assert.equal(optionFinish({ options: [o('satin')], picked: null }), 'Satin finish')
+  assert.equal(optionFinish({ options: [o('satin'), o('gloss')], picked: null }), 'Satin or Gloss finish')
+  assert.equal(optionFinish({ options: [o('satin'), o('gloss')], picked: 1 }), 'Gloss finish')
+  assert.equal(optionFinish({ options: [o()], picked: null }), '')
+  assert.equal(onChair('metal', o()), true); assert.equal(onChair('wood', o()), false); assert.equal(onChair('metal', { ...o(), source: 'custom' }), false)
 })

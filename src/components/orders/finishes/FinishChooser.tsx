@@ -11,9 +11,10 @@ import { imageUrl, toJpeg } from '@/lib/inventory/images'
 import { FabricPicker } from '@/components/quotations/FabricPicker'
 import { StockPicker } from '@/components/quotations/StockPicker'
 import { StockMetres } from '@/components/quotations/ChoicesPanel'
-import { MATERIAL_LABEL, SOURCE_LABEL, type FinishOption, type Material } from '@/lib/orders/finishApprovals'
+import { FINISH_TYPES, FINISH_TYPE_HINT, FINISH_TYPE_LABEL, MATERIAL_LABEL, SOURCE_LABEL, type FinishOption, type FinishType, type Material } from '@/lib/orders/finishApprovals'
 import { STANDARD_BUCKET, readStandards, standardsKey, storeFinishFile, type StandardFinish } from '@/lib/orders/finishApprovalsApi'
-import { cx, letterOf, Shade, TickBadge } from './parts'
+import { ChairPreview } from './ChairPreview'
+import { cx, Dialog, letterOf, Shade, TickBadge } from './parts'
 import s from './finishes.module.css'
 
 type Tab = 'standard' | 'stock' | 'own'
@@ -39,8 +40,12 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
   const missing = useRef<HTMLInputElement>(null)
   const [missingAt, setMissingAt] = useState(0)
   const standardsQ = useQuery({ queryKey: standardsKey, queryFn: () => readStandards(supabase), staleTime: 60_000, enabled: !fabric })
+  const [type, setType] = useState<FinishType | null>(null)
+  const [chair, setChair] = useState<StandardFinish | null>(null)
   const needle = q.trim().toLowerCase()
-  const standards = (standardsQ.data ?? []).filter(x => x.is_active && x.material === material && `${x.name} ${x.code}`.toLowerCase().includes(needle))
+  const ours = (standardsQ.data ?? []).filter(x => x.is_active && x.material === material)
+  const types = FINISH_TYPES.filter(t => ours.some(x => x.finish_type === t))
+  const standards = ours.filter(x => (!type || x.finish_type === type) && `${x.name} ${x.code}`.toLowerCase().includes(needle))
 
   const upload = async (f: Blob): Promise<string> => {
     const path = await storeFinishFile(submissionId, seq, f)
@@ -63,7 +68,7 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
     void work(x.id, async () => {
       const res = await fetch(imageUrl(supabase, x.image_path, STANDARD_BUCKET))
       if (!res.ok) throw new Error('The photo of this shade could not be read. Please try again.')
-      add({ source: 'standard', name: x.name, code: x.code, image_path: await upload(await res.blob()) })
+      add({ source: 'standard', name: x.name, code: x.code, image_path: await upload(await res.blob()), ...(x.finish_type ? { finish: x.finish_type } : {}) })
     })
   }
   const addOwn = () => void work('own', async () => {
@@ -86,7 +91,7 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
                   {letterOf(n, options.length) && <div className={s.mut}>{letterOf(n, options.length)}</div>}
                   <div className={s.name}>{o.name}</div>
                   {o.code && <div>Code <span className={s.code}>{o.code}</span></div>}
-                  <div className={s.mut}>{SOURCE_LABEL[o.source]}{o.ref && <> · <StockMetres stockRef={o.ref} /></>}</div>
+                  <div className={s.mut}>{o.finish && `${FINISH_TYPE_LABEL[o.finish]} · `}{SOURCE_LABEL[o.source]}{o.ref && <> · <StockMetres stockRef={o.ref} /></>}</div>
                   <div className={s.bar} style={{ gap: 12 }}>
                     {!o.image_path && <button type="button" className={s.link} disabled={!!busy} onClick={() => { setMissingAt(n); missing.current?.click() }}>Add its photo</button>}
                     <button type="button" className={s.link} disabled={!!busy} aria-label={`Remove ${o.name}`} onClick={() => onChange(options.filter((_, k) => k !== n))}>Remove</button>
@@ -112,6 +117,9 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
       {tab === 'stock' && <div><button type="button" className={cx(s.btn, s.pri)} disabled={!!busy} onClick={() => setPicking('stock')}>Choose from our stock</button></div>}
       {tab === 'standard' && !fabric && <>
         <label className={s.field} style={{ maxWidth: 360 }}><span className={s.bar}><Search size={15} aria-hidden />Search name or code</span><input className={s.in} type="search" value={q} onChange={e => setQ(e.target.value)} /></label>
+        {types.length > 1 && <div><div className={s.tabs} role="group" aria-label="Finish type">
+          {[null, ...types].map(t => <button key={t ?? 'all'} type="button" aria-pressed={type === t} className={cx(s.tab, type === t && s.tabOn)} onClick={() => setType(t)}>{t ? FINISH_TYPE_LABEL[t] : 'All'} {t ? ours.filter(x => x.finish_type === t).length : ours.length}</button>)}
+        </div>{type && <div className={s.mut}>{FINISH_TYPE_HINT[type]}</div>}</div>}
         {standardsQ.isError ? <div role="alert" className={s.err}>The standard shades could not be read. <button type="button" className={s.link} onClick={() => void standardsQ.refetch()}>Try again</button></div>
           : standardsQ.isLoading ? <p className={s.mut} role="status">Loading the shades…</p>
             : standards.length === 0 ? <p className={s.mut}>{needle ? 'No shade matches.' : `No standard ${MATERIAL_LABEL[material].toLowerCase()} shades yet. They are added in Inventory, Standard finishes. You can use Custom meanwhile.`}</p>
@@ -119,14 +127,16 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
                 {standards.map(x => {
                   const on = options.some(o => o.source === 'standard' && same(o, x))
                   return (
-                    <button key={x.id} type="button" aria-pressed={on} className={cx(s.sw, on && s.swOn)} disabled={!!busy} onClick={() => pickStandard(x)}>
+                    <div key={x.id}><button type="button" style={{ width: '100%' }} aria-pressed={on} className={cx(s.sw, on && s.swOn)} disabled={!!busy} onClick={() => pickStandard(x)}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={imageUrl(supabase, x.image_path, STANDARD_BUCKET)} alt="" loading="lazy" />
                       {on && <TickBadge />}
                       <span className={s.name}>{x.name}</span>
                       {refused && same(refused, x) && <span style={{ display: 'block', color: '#A12438', fontWeight: 600 }}>Client said no</span>}
                       <span style={{ display: 'block' }}>Code <span className={s.code}>{x.code}</span></span>
+                      {x.finish_type && <span className={s.mut} style={{ display: 'block' }}>{FINISH_TYPE_LABEL[x.finish_type]} finish</span>}
                     </button>
+                    {material === 'metal' && <button type="button" className={s.link} aria-label={`See ${x.name} on a chair`} onClick={() => setChair(x)}>See on a chair</button>}</div>
                   )
                 })}
               </div>}
@@ -142,6 +152,10 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
         <div><button type="button" className={cx(s.btn, s.pri)} disabled={!!busy || !own.file || !own.name.trim() || (multi && options.length >= 3)} onClick={addOwn}>Use this</button></div>
       </div>}
 
+      {chair && <Dialog narrow title={chair.name} sub={[chair.code, chair.finish_type && `${FINISH_TYPE_LABEL[chair.finish_type]} finish`].filter(Boolean).join(' · ')} onClose={() => setChair(null)} foot={<>
+        <button type="button" className={s.btn} onClick={() => setChair(null)}>Close</button>
+        {!options.some(o => o.source === 'standard' && same(o, chair)) && <button type="button" className={cx(s.btn, s.pri)} disabled={!!busy} onClick={() => { pickStandard(chair); setChair(null) }}>Choose this shade</button>}</>}>
+        <div className={s.main}><ChairPreview src={imageUrl(supabase, chair.image_path, STANDARD_BUCKET)} name={chair.name} type={chair.finish_type} /></div></Dialog>}
       {picking === 'library' && <FabricPicker forWhat={forWhat} upload={upload} onClose={() => setPicking(null)}
         onPick={p => { setPicking(null); add({ source: 'library', name: p.name, image_path: p.photo, ...(p.code ? { code: p.code } : {}) }) }} />}
       {picking === 'stock' && <StockPicker forWhat={forWhat} pieces={pieces} metres={metres} upload={upload} onClose={() => setPicking(null)}

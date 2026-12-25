@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 262   API routes (`route.ts`): 273
-- Migrations: 611 (first `20260530_create_positions.sql`, latest `20271068000000_follow_up_details.sql`)
+- Migrations: 612 (first `20260530_create_positions.sql`, latest `20271069000000_finish_type.sql`)
 - Tables ever created: 330 (dropped at some point: 8)   SQL functions: 1321   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -150,7 +150,7 @@
 - `src/lib/modules` — 7 source, 8 test
 - `src/lib/navigation` — 7 source, 10 test
 - `src/lib/notifications` — 9 source, 26 test
-- `src/lib/orders` — 136 source, 191 test
+- `src/lib/orders` — 137 source, 192 test
 - `src/lib/payroll` — 38 source, 40 test
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 21 source, 34 test
@@ -567,7 +567,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271039000000_order_pi_change_chain.sql`
 - `20271040000000_sales_whatsapp_safety.sql`
 - `20271041000000_hiring_ai_reader.sql`
 - `20271042000000_quotation_choices_stock_other.sql`
@@ -597,6 +596,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271066000000_hotel_catalog_master_catalogue.sql`
 - `20271067000000_order_finish_approvals.sql`
 - `20271068000000_follow_up_details.sql`
+- `20271069000000_finish_type.sql`
 
 ## All SQL function names
 

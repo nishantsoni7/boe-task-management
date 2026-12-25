@@ -1,11 +1,11 @@
 import type { createClient } from '@/lib/supabase/client'
 import { ORDER_FILES_BUCKET } from './draftsView'
-import { finishError, type FinishItem, type FinishOption, type FinishRead, type Material, type ProductDraft } from './finishApprovals'
+import { finishError, type FinishItem, type FinishOption, type FinishRead, type FinishType, type Material, type ProductDraft } from './finishApprovals'
 
 type Supabase = ReturnType<typeof createClient>
 
 export const STANDARD_BUCKET = 'finish-standards'
-export type StandardFinish = { id: string; material: Exclude<Material, 'fabric'>; name: string; code: string; image_path: string; is_active: boolean }
+export type StandardFinish = { id: string; material: Exclude<Material, 'fabric'>; name: string; code: string; image_path: string; is_active: boolean; finish_type: FinishType | null }
 
 const call = async <T,>(run: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T> => {
   const { data, error } = await run
@@ -35,7 +35,7 @@ export type OpsWorkItem = FinishItem & { submission_id: string; order_id: string
 export type FinishWork = { sales: (OrderRef & { n: number; since: string; changes: number })[]; ops: OpsWorkItem[]; ready: OrderRef[] }
 export const readFinishWork = (s: Supabase) => call<FinishWork>(s.rpc('order_finish_my_work'))
 
-export const readStandards = (s: Supabase) => call<StandardFinish[]>(s.from('finish_standards').select('id, material, name, code, image_path, is_active').order('code'))
+export const readStandards = (s: Supabase) => call<StandardFinish[]>(s.from('finish_standards').select('id, material, name, code, image_path, is_active, finish_type').order('code'))
 export const saveStandard = (s: Supabase, id: string | null, data: Omit<StandardFinish, 'id'>) => call<string>(s.rpc('finish_standard_save', { p_id: id, p_data: data }))
 
 /** Copies a picture (or, as proof, a PDF) under this PI, and returns its key. */

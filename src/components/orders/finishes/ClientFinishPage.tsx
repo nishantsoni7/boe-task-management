@@ -10,7 +10,8 @@ import { Check, ChevronLeft } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { toJpeg } from '@/lib/inventory/images'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
-import { LETTERS, MATERIAL_LABEL, byFinish, day, dayTime, many, optionCodes, optionNames, pieces, shownOption, where, type ClientItem } from '@/lib/orders/finishApprovals'
+import { FINISH_TYPE_LABEL, LETTERS, MATERIAL_LABEL, byFinish, day, dayTime, many, onChair, optionCodes, optionFinish, optionNames, pieces, shownOption, where, type ClientItem, type FinishOption } from '@/lib/orders/finishApprovals'
+import { ChairPreview } from './ChairPreview'
 import { DocumentPage, LOGO, type DocProps } from './FinishDocument'
 import { cx } from './parts'
 import s from './client.module.css'
@@ -54,7 +55,7 @@ export function ClientFinishPage() {
   const [signing, setSigning] = useState(false)
   const [signedNow, setSignedNow] = useState<number | null>(null)
   const [change, setChange] = useState<ClientItem[] | null>(null)
-  const [big, setBig] = useState<{ url: string; name: string } | null>(null)
+  const [big, setBig] = useState<{ url: string; o: FinishOption; chair: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   useEffect(() => { window.scrollTo(0, 0) }, [step, signing, signedNow])
@@ -85,7 +86,7 @@ export function ClientFinishPage() {
 
   const card = (i: ClientItem, group: ClientItem[] = [i]) => (
     <Card key={i.id} i={i} group={group} where={group.length > 1 || by === 'finish' ? group.map(nameOf).join(', ') : null} urls={urls} busy={busy} readOnly={staff}
-      onAct={act} onChange={() => setChange(group)} onBig={(u, n) => setBig({ url: u, name: n })} />
+      onAct={act} onChange={() => setChange(group)} onBig={(url, o) => setBig({ url, o, chair: onChair(i.material, o) })} />
   )
   const section = (p: (typeof products)[number]) => {
     const mine = items.filter(i => i.seq === p.seq && !(phone && step >= 0 && open.length > 0 && i.state === 'approved')).sort((a, b) => Number(b.state === 'with_client') - Number(a.state === 'with_client')), simple = mine.filter(i => i.state === 'with_client' && !i.client_ok && i.options.length === 1)
@@ -99,7 +100,10 @@ export function ClientFinishPage() {
   }
   const dialogs = <>
     {change && <ChangeSheet items={change} name={change.map(nameOf).join(', ')} busy={busy} err={err} token={token} onClose={() => { setChange(null); setErr('') }} onSend={async a => { if (await act({ ...a, items: change.map(i => i.id) })) setChange(null) }} />}
-    {big && <Over label={big.name} onClose={() => setBig(null)}><img className={s.big} src={big.url} alt={big.name} /></Over>}
+    {big && <Over label={big.o.name} onClose={() => setBig(null)}>
+      {big.chair ? <><ChairPreview src={big.url} name={big.o.name} type={big.o.finish ?? null} />
+        <div className={s.li} style={{ padding: 0, border: 0 }}><img src={big.url} alt="" /><div><b>{big.o.name}</b><br />{[big.o.code, big.o.finish && `${FINISH_TYPE_LABEL[big.o.finish]} finish`].filter(Boolean).join(' · ')}</div></div></>
+        : <img className={s.big} src={big.url} alt={big.o.name} />}</Over>}
   </>
   const pdf = (copy = false) => <a className={s.btn} href={`/f/${token}/pdf?${[staff && 'staff=1', copy && 'copy=approved'].filter(Boolean).join('&')}`}>{copy ? 'Download the signed copy' : 'Download as PDF'}</a>
   const error = err && !change ? <div role="alert" className={s.err}>{err}</div> : null
@@ -164,7 +168,7 @@ export function ClientFinishPage() {
 
 function Card({ i, group, where: used, urls, busy, readOnly, onAct, onChange, onBig }: {
   i: ClientItem; group: ClientItem[]; where: string | null; urls: Readonly<Record<string, string>>; busy: boolean; readOnly: boolean
-  onAct: (a: Act) => Promise<boolean>; onChange: () => void; onBig: (url: string, name: string) => void
+  onAct: (a: Act) => Promise<boolean>; onChange: () => void; onBig: (url: string, o: FinishOption) => void
 }) {
   const [pick, setPick] = useState<number | null>(null)
   const ids = group.map(x => x.id), choose = i.options.length > 1 && i.picked === null
@@ -173,15 +177,15 @@ function Card({ i, group, where: used, urls, busy, readOnly, onAct, onChange, on
   const before = i.previous?.image_path && i.state === 'with_client' && !ok ? urls[i.previous.image_path] : null
   return (
     <article className={s.card}>
-      <div className={s.shots}>{shots.map((o, k) => o?.image_path && urls[o.image_path] ? <button key={k} type="button" className={s.shot} style={{ padding: 0 }} aria-label={`See ${o.name} larger`} onClick={() => onBig(urls[o.image_path!], o.name)}><img className={s.shot} src={urls[o.image_path]} alt={o.name} /></button> : <div key={k} className={s.shot} />)}</div>
+      <div className={s.shots}>{shots.map((o, k) => o?.image_path && urls[o.image_path] ? <button key={k} type="button" className={s.shot} style={{ padding: 0 }} aria-label={onChair(i.material, o) ? `See ${o.name} on a chair` : `See ${o.name} larger`} onClick={() => onBig(urls[o.image_path!], o)}><img className={s.shot} src={urls[o.image_path]} alt={o.name} />{onChair(i.material, o) && <span className={s.onChair}>See on a chair</span>}</button> : <div key={k} className={s.shot} />)}</div>
       <div className={s.body}>
-        <div><div className={s.lab}>{MATERIAL_LABEL[i.material]}{used ? '' : ` · ${i.part}`}</div><h3>{choose ? `Pick ${i.options.map((_, k) => LETTERS[k]).join(' or ')}` : optionNames(i)}</h3>{!choose && optionCodes(i) && <div className={cx(s.mut, s.code)}>Code <b>{optionCodes(i)}</b></div>}{used && <div style={{ marginTop: 4 }}>For {used}</div>}</div>
+        <div><div className={s.lab}>{MATERIAL_LABEL[i.material]}{used ? '' : ` · ${i.part}`}</div><h3>{choose ? `Pick ${i.options.map((_, k) => LETTERS[k]).join(' or ')}` : optionNames(i)}</h3>{!choose && optionCodes(i) && <div className={cx(s.mut, s.code)}>Code <b>{optionCodes(i)}</b></div>}{!choose && optionFinish(i) && <div className={s.mut}>{optionFinish(i)}</div>}{used && <div style={{ marginTop: 4 }}>For {used}</div>}</div>
         {before && <div className={s.li} style={{ padding: 0, border: 0 }}><img src={before} alt="" style={{ opacity: .75 }} /><span className={s.mut}>Before: {i.previous!.name}</span></div>}
         {i.note && <div className={s.note}>{i.note}</div>}
         {i.state === 'with_boe' ? <div className={s.note}><b style={{ fontWeight: 500 }}>With us now.</b> {i.client_note ? `You asked: ${i.client_note}` : 'We will send you the next step.'}</div>
           : ok ? <div className={s.row} style={{ flexWrap: 'nowrap' }}><div className={s.ok}><Check size={18} strokeWidth={2.6} aria-hidden />Approved</div>{i.state === 'with_client' && !readOnly && <button type="button" className={s.link} disabled={busy} onClick={() => void onAct({ action: 'undo', items: ids })}>Undo</button>}</div>
             : readOnly ? <div className={s.mut}>Waiting for the client</div> : <>
-              {choose && <div role="radiogroup" aria-label={`Pick one for ${i.part}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{i.options.map((o, k) => <label key={k} className={cx(s.opt, pick === k && s.optOn)}><input type="radio" name={i.id} checked={pick === k} onChange={() => setPick(k)} />{o.image_path && <img src={urls[o.image_path]} alt="" />}<span>Option {LETTERS[k]}<br /><b style={{ fontWeight: 500 }}>{o.name}</b>{o.code ? ` · ${o.code}` : ''}</span></label>)}</div>}
+              {choose && <div role="radiogroup" aria-label={`Pick one for ${i.part}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{i.options.map((o, k) => <label key={k} className={cx(s.opt, pick === k && s.optOn)}><input type="radio" name={i.id} checked={pick === k} onChange={() => setPick(k)} />{o.image_path && <img src={urls[o.image_path]} alt="" />}<span>Option {LETTERS[k]}<br /><b style={{ fontWeight: 500 }}>{o.name}</b>{o.code ? ` · ${o.code}` : ''}{o.finish ? ` · ${FINISH_TYPE_LABEL[o.finish]}` : ''}</span></label>)}</div>}
               <div className={s.row} style={{ flexWrap: 'nowrap' }}><button type="button" className={s.btn} style={{ flex: '0 0 auto' }} disabled={busy} onClick={onChange}>{choose ? 'Neither' : 'Change'}</button>
                 <button type="button" className={cx(s.btn, s.pri)} style={{ flex: 1 }} disabled={busy || (choose && pick === null)} onClick={() => void onAct({ action: 'approve', items: ids, ...(pick !== null ? { pick } : {}) })}>{choose ? pick === null ? 'Pick one' : `Approve ${LETTERS[pick]}` : group.length > 1 ? `Approve for ${group.length}` : 'Approve'}</button></div></>}
       </div>

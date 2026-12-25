@@ -47,7 +47,8 @@ insert into public.order_submissions values ('${PI}', '${ORDER}', 'Client', '${S
 insert into public.order_submission_items (submission_id, item_sequence, product_name, quantity, sort_order) values ('${PI}', 'B1', 'Chair', 50, 0), ('${PI}', 'B2', 'Table', 10, 1), ('${PI}', 'B3', 'Mirror', 2, 2);
 `)
 await db.exec(readFileSync(`${REPO}/supabase/migrations/20271067000000_order_finish_approvals.sql`, 'utf8'))
-ok('the migration applies, self-checks included')
+await db.exec(readFileSync(`${REPO}/supabase/migrations/20271069000000_finish_type.sql`, 'utf8'))
+ok('both migrations apply, self-checks included')
 
 const as = uid => db.query(`select set_config('test.uid', $1, false)`, [uid ?? ''])
 const q = async (sql, p = []) => (await db.query(sql, p)).rows
@@ -69,6 +70,23 @@ let token, by
 const refresh = async () => { const r = await read(); by = Object.fromEntries(r.items.map(i => [`${i.item_sequence}/${i.material}/${i.part}`, i])); token = r.sheet.token ?? token; return r }
 const line = k => { const i = by[k]; return { id: i.id, material: i.material, part: i.part, options: i.options } }
 const W = 'B1/wood/Full product', SEAT = 'B1/fabric/Seat', CUSH = 'B1/fabric/Cushion', T = 'B2/wood/Full product'
+
+// 20271069000000: the finish type
+await db.exec(`insert into storage.objects (bucket_id, name) values ('finish-standards', '${OPS}/${OPS}.jpg')`)
+const shade = { material: 'metal', name: 'Black Satin', code: 'H8N1', image_path: `${OPS}/${OPS}.jpg` }
+const saveShade = (sid, d) => q('select public.finish_standard_save($1, $2) as id', [sid, JSON.stringify(d)])
+const typeOf = async sid => (await q('select finish_type t from public.finish_standards where id = $1', [sid]))[0].t
+await as(SALES); await refused(() => saveShade(null, { ...shade, finish_type: 'satin' }), /FINISH_FORBIDDEN/, 'only who manages fabrics adds a shade')
+await as(OPS)
+const [{ id: sid }] = await saveShade(null, { ...shade, finish_type: 'satin' })
+assert.equal(await typeOf(sid), 'satin'); ok('a shade keeps its finish type')
+await saveShade(sid, shade); assert.equal(await typeOf(sid), 'satin'); ok('a page that does not know the finish type does not wipe it')
+await saveShade(sid, { ...shade, finish_type: null }); assert.equal(await typeOf(sid), null)
+await refused(() => saveShade(sid, { ...shade, finish_type: 'shiny' }), /FINISH_INVALID/, 'an unknown finish type is refused')
+const checked = async o => (await q('select public.order_finish_check_options($1, $2, null) as r', [PI, JSON.stringify([o])]))[0].r[0]
+assert.equal((await checked({ source: 'standard', name: 'B', image_path: pic('a'), finish: 'satin' })).finish, 'satin')
+assert.equal((await checked({ source: 'standard', name: 'B', image_path: pic('a'), finish: '<b>' })).finish, undefined)
+assert.equal((await checked({ source: 'custom', name: 'B', image_path: pic('a'), finish: 'satin' })).finish, undefined); ok('an option keeps a known finish type, of a standard shade only')
 
 await as(NOBODY)
 await refused(() => read(), /FINISH_FORBIDDEN/, 'a stranger cannot read')
