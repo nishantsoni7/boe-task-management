@@ -20,6 +20,9 @@
 // approved PI screen. This adds no new design; it puts the agreed treatment on
 // a second screen so the two cannot look like two different products.
 
+import type { UseQueryResult } from '@tanstack/react-query'
+import { openCount, type FinishRead } from '@/lib/orders/finishApprovals'
+import { FinishApprovals } from '@/components/orders/finishes/FinishApprovals'
 import { Fragment, useState } from 'react'
 import { ChevronRight, Download, FileSpreadsheet, Truck, Upload } from 'lucide-react'
 import {
@@ -70,7 +73,6 @@ import { formatCustomization, formatInr, orDash } from '@/lib/pi/previewView'
 import { SECTION_HEADER_STYLE } from './OrderWorkspace'
 import type { PersistedProduct } from '@/lib/orders/draftsView'
 import type { FabricFinishData } from '@/lib/orders/fabricFinishCost'
-import { productCostSummary } from '@/lib/orders/productCostColumns'
 import {
   BILLING_LABEL,
   BILLING_VALUE_LABEL,
@@ -625,6 +627,8 @@ export function OrderPiProducts({
     onChange: (view: OrderProductView) => void
     /** The sheet, read only once a tab has been opened. */
     data: FabricFinishData | null | undefined
+    /** The client's fabric and finish approvals: the Approvals tab. */
+    finishes: UseQueryResult<FinishRead>
     animate: boolean
     onChanged: () => void
     /** The Dispatch tab (20270520000000). Left out, this person has no sight of it. */
@@ -644,7 +648,6 @@ export function OrderPiProducts({
   const sheetView = views && (views.view === 'cost' || views.view === 'approvals') ? views.view : null
   const open = sheetView ? views : null
   const dispatch = views?.view === 'dispatch' ? views.dispatch ?? null : null
-  const summary = views?.data ? productCostSummary(views.data) : null
   const openDispatch = (lotId: string) => {
     setOpenLot(lotId)
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
@@ -677,7 +680,7 @@ export function OrderPiProducts({
             <ProductViewTabs
               view={views.view}
               onChange={views.onChange}
-              pending={summary?.approvals.pending ?? null}
+              pending={views.finishes.data ? openCount(views.finishes.data) : null}
               dispatchPending={views.dispatch ? views.dispatch.ledger?.pending ?? null : undefined}
             />
           </span>
@@ -690,7 +693,7 @@ export function OrderPiProducts({
             </button>
           )
         ) : open ? (
-          open.data?.canEdit && <WorkbookRefresh submissionId={open.submissionId} onDone={open.onChanged} />
+          sheetView === 'cost' && open.data?.canEdit && <WorkbookRefresh submissionId={open.submissionId} onDone={open.onChanged} />
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <PiGalleryToggle mode={mode} onChange={setMode} />
@@ -731,6 +734,8 @@ export function OrderPiProducts({
         ) : (
           <p className="pv-note" role="status">{dispatch ? 'Reading the dispatches…' : 'The dispatches could not be read.'}</p>
         )
+      ) : open && sheetView === 'approvals' ? (
+        <FinishApprovals submissionId={open.submissionId} query={open.finishes} rows={viewRows} piData={open.data ?? null} />
       ) : open && sheetView ? (
         <ProductViewBody
           view={sheetView}

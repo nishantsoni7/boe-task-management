@@ -1,0 +1,71 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { byFinish, countsOf, docPages, draftsFromPi, finishError, headingMeans, needsStockCheck, where, type ClientItem, type FinishItem } from './finishApprovals'
+import { nameFromFile } from './standardFinishNames'
+
+const line = (finish: { heading: string; value: string; imagePath?: string | null; source?: string | null }[]) => ({
+  itemSequence: 'B1', sheet: null, typed: { finish: finish.map(f => ({ imagePath: null, imageSha256: null, source: null, code: null, supplier: null, ref: null, ...f })) },
+}) as never
+const item = (o: Partial<FinishItem>): FinishItem => ({ id: 'x', item_sequence: 'B1', material: 'wood', part: 'Full product', options: [], picked: null, state: 'draft', approved_qty: null, ...o }) as FinishItem
+
+test('a PI heading gives a material and a part', () => {
+  assert.deepEqual(headingMeans('Seat'), { material: 'fabric', part: 'Seat' })
+  assert.deepEqual(headingMeans('Fabric cushion'), { material: 'fabric', part: 'Removable cushion' })
+  assert.deepEqual(headingMeans('Wood  finish'), { material: 'wood', part: 'Full product' })
+  assert.deepEqual(headingMeans('Marble/Rope'), { material: 'marble', part: 'Full product' })
+  assert.deepEqual(headingMeans('Rope colour'), { material: 'rope', part: 'Full product' })
+  assert.deepEqual(headingMeans('Cane'), { material: 'wicker', part: 'Full product' })
+  assert.equal(headingMeans('Remarks'), null)
+})
+
+test('a typed name without a picture is never a choice; pending and NA are left out', () => {
+  const [p] = draftsFromPi([line([
+    { heading: 'Wood finish', value: 'Walnut' }, { heading: 'Metal finish', value: 'PENDING' }, { heading: 'Marble', value: 'NA' },
+    { heading: 'Seat', value: 'Olive', imagePath: 'p.jpg', source: 'client' }])], new Set(['B1']))
+  assert.deepEqual(p.items.map(i => [i.material, i.part, i.options.length]), [['wood', 'Full product', 0], ['fabric', 'Seat', 1]])
+  assert.equal(p.items[1].options[0].source, 'client')
+  assert.deepEqual(draftsFromPi([line([{ heading: 'Seat', value: 'Olive' }])], new Set(['B2'])), [])
+})
+
+test('counts say whose turn it is, and name products with nothing chosen', () => {
+  const c = countsOf({
+    products: ['B1', 'B2', 'B3'].map(seq => ({ seq, name: seq, code: null, qty: 1 })), sheet: { no_finish: ['B3'] } as never,
+    items: [item({ state: 'ready' }), item({ state: 'with_client' }), item({ state: 'reopen' }), item({ state: 'approved' })],
+  })
+  assert.deepEqual([c.sales, c.client, c.ops, c.done, c.ready, c.noneYet.map(p => p.seq)], [1, 1, 1, 1, 1, ['B2']])
+})
+
+test('more pieces than approved is checked only for fabric that can run out', () => {
+  const approved = (source: 'stock' | 'standard') => item({ state: 'approved', picked: 0, approved_qty: 50, options: [{ source, name: 'x' }] })
+  assert.equal(needsStockCheck(approved('stock'), 80), true)
+  assert.equal(needsStockCheck(approved('stock'), 50), false)
+  assert.equal(needsStockCheck(approved('standard'), 80), false)
+})
+
+test('the same shade is one group; a choice of options stays alone', () => {
+  const w = [{ source: 'standard' as const, name: 'Walnut', code: 'W1' }]
+  const g = byFinish([item({ id: 'a', options: w }), item({ id: 'b', options: w }), item({ id: 'c', options: [...w, ...w] })])
+  assert.deepEqual(g.map(x => x.map(i => i.id)), [['a', 'b'], ['c']])
+})
+
+test('PDF pages lose no finish, keep a short product whole and split a long one', () => {
+  const products = [['A', 3], ['B', 6], ['C', 14]].map(([seq]) => ({ seq: String(seq), name: null, code: null, qty: 1 }))
+  const items = [['A', 3], ['B', 6], ['C', 14]].flatMap(([seq, n]) => Array.from({ length: Number(n) }, (_, k) => ({ id: `${seq}${k}`, seq }) as unknown as ClientItem))
+  const pages = docPages({ products, items })
+  assert.equal(pages.flat().flatMap(b => b.items).length, 23)
+  for (const p of pages) assert.ok(p.reduce((n, b) => n + 1 + b.items.length, 0) <= 9)
+  assert.equal(pages.flat().filter(b => b.product.seq === 'B').length, 1)
+})
+
+test('words', () => {
+  assert.equal(where('Chair', 'Seat'), 'Chair, seat'); assert.equal(where('Table', 'Full product'), 'Table')
+  assert.equal(finishError('FINISH_PHOTO_NEEDED: Teak needs a photo'), 'Teak needs a photo.')
+  assert.match(finishError('boom'), /did not work/)
+})
+
+test('a photo file name gives the code and the name', () => {
+  assert.deepEqual(nameFromFile('WD-01 Java 25.jpg'), { code: 'WD-01', name: 'Java 25' })
+  assert.deepEqual(nameFromFile('pc02_Ivory matt.JPEG'), { code: 'PC02', name: 'Ivory matt' })
+  assert.deepEqual(nameFromFile('Java 25.png'), { code: '', name: 'Java 25' })
+  assert.deepEqual(nameFromFile('Java 25 dark.png'), { code: '', name: 'Java 25 dark' })
+})

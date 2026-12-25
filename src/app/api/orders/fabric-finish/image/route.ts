@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     return fail(400, 'PHOTO_SIZE', 'A picture must be between 1 byte and 10 MB.')
   }
 
-  const stored = await storeFabricFinishPicture(authClient as never, submissionId, itemSequence, new Uint8Array(await file.arrayBuffer()))
+  const stored = await storeFabricFinishPicture(authClient as never, submissionId, itemSequence, new Uint8Array(await file.arrayBuffer()), form.get('proof') === '1')
   if (!stored.ok) return fail(stored.status, stored.code, stored.message)
   return NextResponse.json({ ok: true, storage_path: stored.storagePath, sha256: stored.sha256, mime_type: stored.mimeType })
 }

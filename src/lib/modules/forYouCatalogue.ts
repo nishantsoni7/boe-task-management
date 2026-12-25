@@ -307,6 +307,17 @@ export const FOR_YOU_ITEMS = [
     applies: everyone,
   },
   {
+    // The client's fabric and finish approvals (20271067000000): the database answers with the reader's own turns
+    // (order_finish_my_work): the Order's salesperson, and whoever answers for Operations.
+    key: 'order_finishes',
+    label: 'Finish approvals',
+    meaning: 'A client asked for another finish, or a finish waits for Sales or Operations.',
+    audience: 'Salespeople and Operations',
+    forWhom: 'for salespeople and Operations',
+    defaultMode: 'optional',
+    applies: a => a.orders,
+  },
+  {
     // Hiring piece 4b (owner, 19 Dec 2026): an interviewer needs no Hiring access, so this is for everyone; the
     // database answers only with the rounds the reader sits on (my_hiring_interviews, 20271037000000).
     key: 'hiring_interviews',

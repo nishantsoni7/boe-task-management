@@ -103,8 +103,9 @@ describe('no Order Request navigation remains', () => {
       // The owner's order since 2026-10-19; Old orders (BDPI) since 2026-10-29,
       // drawn only for holders of view_payment_plan; Draft Orders (ClickUp) since
       // 2026-11-13, drawn only for an Administrator; Dispatch plan since 2026-12-16,
-      // drawn for admins and plan_dispatch / view_dispatch_plan holders.
-      ['Dashboard', 'Sales performance', 'Confirmed Orders', 'My pod', 'PI Drafts', 'Dispatch plan', 'Sample BDPI', 'Old Orders ClickUp'],
+      // drawn for admins and plan_dispatch / view_dispatch_plan holders; Finishes to check
+      // since 2026-12-25, drawn for admins and the Operations team.
+      ['Dashboard', 'Sales performance', 'Confirmed Orders', 'My pod', 'PI Drafts', 'Dispatch plan', 'Finishes to check', 'Sample BDPI', 'Old Orders ClickUp'],
     )
   })
 

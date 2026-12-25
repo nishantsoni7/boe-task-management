@@ -2195,7 +2195,7 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
 .boe-back-btn:hover { background: #B9472E; border-color: #B9472E; color: #FFFFFF; }
 .boe-back-btn:focus-visible { outline: 2px solid #B9472E; outline-offset: 2px; }
 .boe-back-btn + .boe-page-title-group { margin-right: auto; }
-@media print { .boe-back-btn { display: none; } }
+@media print { .boe-back-btn, .boe-viewas { display: none; } }
 
 /* Mobile menu toggle — hidden on desktop */
 .boe-menu-toggle {

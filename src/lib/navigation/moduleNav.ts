@@ -18,7 +18,7 @@
 // NOTHING HERE DECIDES ACCESS. A lit entry is a statement about location. Each
 // route's own guard and the database still decide what opens.
 
-export type OrdersNavKey = 'dashboard' | 'drafts' | 'confirmed' | 'bdpi' | 'clickup' | 'dispatch_plan' | 'sales_performance' | 'pod'
+export type OrdersNavKey = 'dashboard' | 'drafts' | 'confirmed' | 'bdpi' | 'clickup' | 'dispatch_plan' | 'sales_performance' | 'pod' | 'finishes'
 export type FinanceNavKey = 'requests' | 'confirmed' | 'expenses' | 'bank' | 'reimbursements' | 'handovers' | 'founders'
 
 // The destinations themselves (labels, paths, icons) stay in OrdersLayout and
@@ -52,6 +52,8 @@ export function activeOrdersNav(pathname: string): OrdersNavKey | null {
   if (section === 'dispatch-plan') return 'dispatch_plan'
   // Sales performance, 20271033000000.
   if (section === 'sales-performance') return 'sales_performance'
+  // Finishes for Operations (20271067000000).
+  if (section === 'finishes') return 'finishes'
   // My pod, a junior's limited list (20271056000000).
   if (section === 'pod') return 'pod'
   // customize-learning sits under Resources (admin), not among the destinations.

@@ -127,8 +127,8 @@ describe('every page has a real parent', () => {
   const all = pageRoutes().filter(r => r !== '/')
   const exists = all.map(toRegExp)
   // Pages with no module header, so no Back button to point anywhere: the link a
-  // client opens without a login (/q) and the showroom QR flow, which has its own pages.
-  const noHeader = (r: string) => r.startsWith('/q/') || r.startsWith('/showroom/')
+  // client opens without a login (/q, /f) and the showroom QR flow, which has its own pages.
+  const noHeader = (r: string) => r.startsWith('/q/') || r.startsWith('/f/') || r.startsWith('/showroom/')
   const routes = all.filter(r => !noHeader(r))
   const matches = (path: string) => path === MODULES_PATH || exists.some(re => re.test(path))
 

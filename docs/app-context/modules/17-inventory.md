@@ -160,3 +160,9 @@ The owner asked for a place to upload BOE Standard fabric catalogs (catalog name
 - `FabricStockScreen` is split: `FabricStock` is the view, given its module frame. Inventory › Fabric Stock is unchanged; `/quotations/fabric-stock` shows the same view in the Quotations shell (menu item "Fabric Stock", after Requests), behind the Quotations gate.
 - Nothing new is granted: `fabric_stock_items` and the Fabric Library already admit Inventory or Quotations (20271024000000, 20271019000000). The sync log stays Inventory-only, so a Quotations reader sees no sync line instead of "Not synced yet", and never Sync now (`manage` is false there).
 - Checked in the local app on live data (owner's account): both pages show 440 rolls / 5,930 m, the Quotations one without Sync now, no console errors. Not checked as a Quotations-only user.
+
+## Standard finishes (owner, 25 Dec 2026; branch `feat/client-finish-approvals`; migration `20271067000000`, APPLIED 25 Dec 2026 14:27 IST after a verified backup)
+
+- `/inventory/finishes`: BOE's own wood, metal, marble, rope and wicker shades (`finish_standards`, public bucket `finish-standards`), offered to clients from an Order's Approvals tab. Fabrics stay in the Fabric Library.
+- Needs `use_fabric_library` to open and `manage_fabrics` to add. Many photos at once: a file named `WD-01 Java 25.jpg` fills the code and the name.
+- Full story: Orders dossier, last section.

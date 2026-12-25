@@ -30,7 +30,7 @@ import {
 // every page of every module, including the launcher. Rules and the session
 // model are in src/lib/impersonation.ts.
 
-const PUBLIC_PATHS = ['/login', '/forgot-password', '/reset-password']
+const PUBLIC_PATHS = ['/login', '/forgot-password', '/reset-password', '/f']
 
 // Phone widths, where globals.css turns the round button into a slim edge tab. Keep the two in step.
 const PHONE_QUERY = '(max-width: 767px)'

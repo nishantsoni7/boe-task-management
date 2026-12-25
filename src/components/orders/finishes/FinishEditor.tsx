@@ -1,0 +1,123 @@
+'use client'
+
+// One product's finishes: what it needs on the left, the shade of the chosen one on the right.
+
+import { useMemo, useState } from 'react'
+import { Check, Plus } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import {
+  FULL, MATERIALS, MATERIAL_LABEL, PARTS, dayTime, draftsOf, optionNames, pieces, shownOption, type FinishRead, type ItemDraft, type Material,
+} from '@/lib/orders/finishApprovals'
+import { salesAction, saveFinishes } from '@/lib/orders/finishApprovalsApi'
+import { FinishChooser } from './FinishChooser'
+import { cx, Dialog, matClass, SayDialog, Shade } from './parts'
+import s from './finishes.module.css'
+
+export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, piWords, metres, onChanged, onClose, onSend }: {
+  submissionId: string; read: FinishRead; start: { seq: string; itemId?: string }
+  urls: Readonly<Record<string, string>>; onUrl: (path: string, url: string) => void
+  picture: (seq: string) => React.ReactNode; piWords: (seq: string) => string; metres: (seq: string) => number | null
+  onChanged: () => Promise<unknown>; onClose: () => void; onSend: () => void
+}) {
+  const supabase = useMemo(() => createClient(), [])
+  const [seq, setSeq] = useState(start.seq)
+  const [items, setItems] = useState<ItemDraft[]>(() => draftsOf(read.items, start.seq))
+  const [at, setAt] = useState(() => Math.max(0, draftsOf(read.items, start.seq).findIndex(i => i.id === start.itemId)))
+  const [none, setNone] = useState(() => !!read.sheet?.no_finish.includes(start.seq))
+  const [dirty, setDirty] = useState(false)
+  const [adding, setAdding] = useState(items.length === 0)
+  const [other, setOther] = useState<string | null>(null)
+  const [ask, setAsk] = useState<'ask_ops' | 'ask_change' | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const n = read.products.findIndex(p => p.seq === seq)
+  const product = read.products[n]
+  const next = read.products[n + 1]
+  const cur = items[at]
+  const saved = read.items.find(i => i.id === cur?.id)
+  const locked = !!read.sheet?.accepted_at && (saved?.state === 'approved' || saved?.state === 'reopen')
+  const patch = (p: Partial<ItemDraft>) => { setDirty(true); setErr(''); setItems(xs => xs.map((x, k) => (k === at ? { ...x, ...p } : x))) }
+  const open = (to: string) => { const d = draftsOf(read.items, to); setSeq(to); setItems(d); setAt(0); setNone(!!read.sheet?.no_finish.includes(to)); setAdding(d.length === 0); setOther(null); setDirty(false) }
+  const add = (material: Material) => {
+    const used = items.filter(i => i.material === material).map(i => i.part)
+    const part = used.length === 0 ? FULL : PARTS[material].find(p => !used.includes(p)) ?? ''
+    setItems(xs => [...xs, { material, part, options: [], note: '' }]); setAt(items.length); setAdding(false); setNone(false); setOther(null); setDirty(true)
+  }
+  const close = () => { if (!dirty || window.confirm('Leave without saving your changes to this product?')) onClose() }
+
+  const save = async (then: 'close' | 'next' | 'send') => {
+    if (items.some(i => !i.part.trim())) { setErr('Say which part each finish is for.'); return }
+    setBusy(true); setErr('')
+    try {
+      if (dirty) { await saveFinishes(supabase, submissionId, [{ seq, items, no_finish: none }]); setDirty(false); await onChanged() }
+      if (then === 'next' && next) open(next.seq); else { onClose(); if (then === 'send') onSend() }
+    } catch (e) { setErr(e instanceof Error ? e.message : 'That did not work. Please try again.'); await onChanged() } finally { setBusy(false) }
+  }
+
+  const history = saved ? read.events.filter(e => e.item_id === saved.id).slice().reverse() : []
+  const hint = piWords(seq)
+  return (
+    <Dialog title={product?.name ?? 'Product'} sub={[product?.code, pieces(product?.qty ?? null), `Product ${n + 1} of ${read.products.length}`].filter(Boolean).join(' · ')} busy={busy} onClose={close} foot={<>
+      <span className={s.grow}>{cur?.options.length ? optionNames({ options: cur.options, picked: null }) : none ? 'No finish needed' : ''}</span>
+      {err && <span role="alert" className={s.err}>{err}</span>}
+      <button type="button" className={s.btn} disabled={busy} onClick={() => void save('close')}>Save</button>
+      {start.itemId ? <button type="button" className={cx(s.btn, s.pri)} disabled={busy} onClick={() => void save('send')}>Save, then send</button>
+        : <button type="button" className={cx(s.btn, s.pri)} disabled={busy} onClick={() => void save(next ? 'next' : 'close')}>{next ? 'Save and next product' : 'Save and finish'}</button>}
+    </>}>
+      <div className={s.body}>
+        <div className={s.side}>
+          <div>{picture(seq)}</div>
+          {hint && <div className={s.small}><b>The PI says</b><br />{hint}</div>}
+          <b>This product needs</b>
+          {items.length === 0 && <span className={cx(s.mut, s.small)}>{none ? 'No finish.' : 'Nothing added yet.'}</span>}
+          {items.map((i, k) => (
+            <button key={i.id ?? `new${k}`} type="button" aria-pressed={k === at && !adding} className={cx(s.need, k === at && !adding && s.needOn)} onClick={() => { setAt(k); setAdding(false); setOther(null) }}>
+              <Shade small option={shownOption({ options: i.options, picked: null })} urls={urls} />
+              <span className={s.grow} style={{ minWidth: 0 }}><span className={matClass(i.material)}>{MATERIAL_LABEL[i.material]}</span> · {i.part || 'which part?'}<br />
+                <span className={s.mut}>{i.options.length > 1 ? `${i.options.length} options for the client` : i.options[0]?.name ?? 'Not chosen yet'}</span></span>
+              {i.options.length > 0 && <Check size={17} color="#276247" aria-label="Chosen" />}
+            </button>
+          ))}
+          <button type="button" className={cx(s.btn, adding && s.on)} onClick={() => setAdding(true)}><Plus size={16} aria-hidden />Add a finish</button>
+          {history.length > 0 && <><b style={{ marginTop: 8 }}>What happened</b><ul className={s.log}>
+            {history.map((e, k) => <li key={k}><b>{e.who === 'client' ? 'Client' : e.name ?? (e.who === 'sales' ? 'Sales' : 'Operations')}</b> <span className={s.mut}>{dayTime(e.at)}</span><br />{e.text}</li>)}
+          </ul></>}
+        </div>
+        <div className={s.main}>
+          {adding || !cur ? <>
+            <h3 className={s.h3}>What does it need?</h3>
+            <div className={s.bar}>{MATERIALS.map(m => <button key={m} type="button" className={s.btn} onClick={() => add(m)}>{MATERIAL_LABEL[m]}</button>)}</div>
+            {items.length === 0 && <label className={s.check}><input type="checkbox" checked={none} onChange={e => { setNone(e.target.checked); setDirty(true) }} />This product needs no finish or fabric</label>}
+          </> : <>
+            {saved?.client_note && saved.state !== 'approved' && <div className={s.say}><b>The client said:</b> {saved.client_note}</div>}
+            {saved?.client_photo && saved.state !== 'approved' && urls[saved.client_photo] && <a href={urls[saved.client_photo]} target="_blank" rel="noreferrer" className={s.link}>See the client’s photo</a>}
+            {saved?.ops_note && saved.state === 'ops_problem' && <div className={s.say}><b>Operations said:</b> {saved.ops_note}</div>}
+            <div className={s.bar}><h3 className={cx(s.h3, s.grow)}>{MATERIAL_LABEL[cur.material]}</h3>
+              {saved && ['ready', 'change'].includes(saved.state) && cur.options.length > 0 && !dirty && <button type="button" className={s.link} onClick={() => setAsk('ask_ops')}>Ask Operations a question</button>}
+              {!locked && <button type="button" className={s.link} onClick={() => { setItems(xs => xs.filter((_, k) => k !== at)); setAt(0); setDirty(true) }}>Remove this finish</button>}
+            </div>
+            {locked ? <>
+              <div className={s.info}>{saved!.approved_name} approved this on {dayTime(saved!.approved_at)}, and Operations has the final list. A change needs Operations’ yes first.</div>
+              <div className={s.card}><Shade option={shownOption(saved!)} urls={urls} /><div className={s.cardText}><div className={s.name}>{shownOption(saved!)?.name}</div>Code <span className={s.code}>{shownOption(saved!)?.code ?? '-'}</span></div></div>
+              {saved!.state === 'approved' && <div><button type="button" className={s.btn} onClick={() => setAsk('ask_change')}>Ask to change it</button></div>}
+            </> : <>
+              {saved?.state === 'approved' && <div className={s.info}>{saved.approved_name} approved this on {dayTime(saved.approved_at)}. If you choose another, the client must approve again.</div>}
+              {saved?.state === 'with_client' && <div className={s.info}>This is with the client now. If you choose another, it leaves their page until you send it again.</div>}
+              <div className={s.pad}><b>Which part is it for?</b><div className={s.bar}>
+                {[FULL, ...PARTS[cur.material]].map(p => <button key={p} type="button" aria-pressed={cur.part === p} className={cx(s.btn, cur.part === p && s.on)} onClick={() => { setOther(null); patch({ part: p }) }}>{p}</button>)}
+                <button type="button" className={cx(s.btn, (other !== null || ![FULL, ...PARTS[cur.material]].includes(cur.part)) && s.on)} onClick={() => { setOther(''); patch({ part: '' }) }}>Other part</button>
+              </div>
+                {(other !== null || ![FULL, ...PARTS[cur.material]].includes(cur.part)) && <label className={s.field}>Name of the part<input className={s.in} maxLength={80} value={cur.part} onChange={e => patch({ part: e.target.value })} /></label>}
+              </div>
+              <FinishChooser key={`${seq}:${cur.id ?? at}`} submissionId={submissionId} seq={seq} material={cur.material} forWhat={`${product?.name ?? 'Product'}, ${cur.part}`} pieces={product?.qty ?? 0}
+                metres={cur.part === FULL ? metres(seq) : null} options={cur.options} onChange={options => patch({ options })} urls={urls} onUrl={onUrl} refused={saved?.state === 'change' ? shownOption(saved) : saved?.previous} />
+              <label className={s.field}>Message to the client, if any<textarea className={s.in} rows={2} maxLength={400} value={cur.note} onChange={e => patch({ note: e.target.value })} /></label>
+            </>}
+          </>}
+        </div>
+      </div>
+      {ask && saved && <SayDialog title={ask === 'ask_ops' ? 'Ask Operations a question' : 'Ask Operations to allow a change'} label={ask === 'ask_ops' ? 'Your question' : 'What the client wants, and why'} action="Send to Operations"
+        onClose={() => setAsk(null)} onSubmit={async note => { await salesAction(supabase, saved.id, ask, note); await onChanged(); onClose() }} />}
+    </Dialog>
+  )
+}

@@ -1920,8 +1920,8 @@ describe('the drafts list carries the review queue', () => {
     // Old orders (BDPI, 20270503000000) is the one addition, and it is drawn
     // only for holders of view_payment_plan. Draft Orders (ClickUp, 20270713000000)
     // is the other, drawn only for an Administrator. Dispatch plan (20271027000000) is
-    // a page of its own, not the review queue.
-    assert.deepEqual(items, ['Dashboard', 'Sales performance', 'Confirmed Orders', 'My pod', 'PI Drafts', 'Dispatch plan', 'Sample BDPI', 'Old Orders ClickUp'],
+    // a page of its own, not the review queue. So is Finishes to check (20271067000000), for Operations.
+    assert.deepEqual(items, ['Dashboard', 'Sales performance', 'Confirmed Orders', 'My pod', 'PI Drafts', 'Dispatch plan', 'Finishes to check', 'Sample BDPI', 'Old Orders ClickUp'],
       'the review queue is not an entry of its own')
   })
 })

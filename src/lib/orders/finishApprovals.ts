@@ -1,0 +1,227 @@
+// The client's fabric and finish approvals of an Order (owner, 25 Dec 2026, design version 2; 20271067000000). Pure: the words, whose turn
+// each finish is, what the PI already says, the client's view and the A4 pages. The rules themselves are the database's (order_finish_*).
+
+import { effectiveFinish, finishFamily, finishIsDone, type FabricFinishLine } from './fabricFinishCost'
+
+export type Material = 'wood' | 'metal' | 'fabric' | 'marble' | 'rope' | 'wicker'
+export type OptionSource = 'standard' | 'library' | 'stock' | 'custom' | 'client'
+export type FinishState = 'draft' | 'ready' | 'ops_check' | 'with_client' | 'change' | 'sample' | 'ops_problem' | 'reopen' | 'approved'
+export type FinishOption = { source: OptionSource; name: string; code?: string; image_path?: string; ref?: string; ops_ok?: boolean }
+
+export type FinishItem = {
+  id: string; item_sequence: string; material: Material; part: string; options: FinishOption[]; picked: number | null; state: FinishState
+  resume: 'ready' | 'approved'; sales_note: string | null; client_ok: boolean; client_note: string | null; client_photo: string | null
+  ops_note: string | null; ops_option: FinishOption | null; previous: FinishOption | null
+  approved_at: string | null; approved_name: string | null; proof_path: string | null; approved_qty: number | null
+  received_at: string | null; received_metres: number | null; updated_at: string
+}
+export type FinishProduct = { seq: string; name: string | null; code: string | null; qty: number | null }
+export type FinishEvent = { item_id: string | null; who: 'sales' | 'client' | 'operations'; text: string; at: string; name: string | null }
+export type FinishSignature = { name: string; at: string; issue: number; proof_path: string | null; recorded_by: string | null }
+export type FinishRead = {
+  can_sales: boolean; can_ops: boolean; complete: boolean
+  sheet: null | {
+    token: string | null; link_on: boolean; issue: number; reply_by: string | null; sent_at: string | null; opened_at: string | null
+    reminded_at: string | null; no_finish: string[]; accepted_at: string | null; accepted_by: string | null
+  }
+  order: { id: string | null; number: string | null; client: string | null; salesperson: string | null }
+  products: FinishProduct[]; items: FinishItem[]; signatures: FinishSignature[]; events: FinishEvent[]
+}
+
+export const MATERIALS: readonly Material[] = ['wood', 'metal', 'fabric', 'marble', 'rope', 'wicker']
+export const MATERIAL_LABEL: Record<Material, string> = { wood: 'Wood finish', metal: 'Metal finish', fabric: 'Fabric', marble: 'Marble', rope: 'Rope', wicker: 'Wicker' }
+export const SOURCE_LABEL: Record<OptionSource, string> = {
+  standard: 'BOE standard', library: 'BOE standard', stock: 'BOE fabric stock', custom: 'Custom', client: 'Client’s own fabric',
+}
+export const FULL = 'Full product'
+/** The parts offered as buttons; any other part is typed. */
+export const PARTS: Record<Material, readonly string[]> = {
+  fabric: ['Seat', 'Back', 'Arms', 'Removable cushion', 'Piping'],
+  wood: ['Frame', 'Legs', 'Top'], metal: ['Frame', 'Legs', 'Base'], marble: ['Top', 'Border'], rope: ['Seat', 'Back', 'Arms'], wicker: ['Seat', 'Back', 'Arms'],
+}
+export const ALL_APPROVED = 'All fabric and finish approvals have been given by the client'
+
+export type Turn = 'sales' | 'client' | 'ops' | 'done'
+const TURN: Record<FinishState, Turn> = {
+  draft: 'sales', ready: 'sales', change: 'sales', sample: 'sales', ops_problem: 'sales', ops_check: 'ops', reopen: 'ops', with_client: 'client', approved: 'done',
+}
+export const turnOf = (i: Pick<FinishItem, 'state'>): Turn => TURN[i.state]
+
+export function stateText(i: Pick<FinishItem, 'state' | 'options' | 'client_ok'>): string {
+  switch (i.state) {
+    case 'draft': return 'Not chosen yet'
+    case 'ready': return 'Ready to send'
+    case 'ops_check': return 'Operations is checking'
+    case 'with_client': return i.client_ok ? 'Client agreed, not signed yet' : i.options.length > 1 ? `Client picks from ${i.options.length} options` : 'Client to approve'
+    case 'change': return 'Client wants a change'
+    case 'sample': return 'Client wants a real sample'
+    case 'ops_problem': return 'Operations raised a problem'
+    case 'reopen': return 'Operations to allow the change'
+    case 'approved': return 'Approved'
+  }
+}
+
+/** The shade a finish stands for now: the picked one, else the first. */
+export const shownOption = (i: { options: FinishOption[]; picked: number | null }): FinishOption | undefined => i.options[i.picked ?? 0]
+export const LETTERS = ['A', 'B', 'C'] as const
+/** "Acacia Walnut", or "A Olive, or B Forest" while the client still picks. */
+export const optionNames = (i: { options: FinishOption[]; picked: number | null }): string =>
+  i.options.length > 1 && i.picked === null ? i.options.map((o, n) => `${LETTERS[n]}: ${o.name}`).join(' or ') : shownOption(i)?.name ?? 'Not chosen yet'
+export const optionCodes = (i: { options: FinishOption[]; picked: number | null }): string =>
+  (i.options.length > 1 && i.picked === null ? i.options : [shownOption(i)]).flatMap(o => (o?.code ? [o.code] : [])).join(', ')
+
+/** More pieces than the client approved for, on a fabric that can run out: Operations looks again. */
+export const needsStockCheck = (i: FinishItem, qty: number | null): boolean =>
+  i.state === 'approved' && i.approved_qty !== null && (qty ?? 0) > i.approved_qty && ['stock', 'client'].includes(shownOption(i)?.source ?? '')
+
+export type Counts = Record<Turn, number> & { total: number; ready: number; noneYet: FinishProduct[] }
+export function countsOf(r: Pick<FinishRead, 'items' | 'products' | 'sheet'>): Counts {
+  const c: Counts = { sales: 0, client: 0, ops: 0, done: 0, total: r.items.length, ready: 0, noneYet: [] }
+  for (const i of r.items) { c[turnOf(i)] += 1; if (i.state === 'ready') c.ready += 1 }
+  c.noneYet = r.products.filter(p => !r.sheet?.no_finish.includes(p.seq) && !r.items.some(i => i.item_sequence === p.seq))
+  return c
+}
+/** What the Approvals tab counts: finishes not approved, and products with nothing chosen. */
+export const openCount = (r: FinishRead): number => { const c = countsOf(r); return c.total - c.done + c.noneYet.length }
+
+// ── Saving ────────────────────────────────────────────────────────────────────
+
+export type ItemDraft = { id?: string; material: Material; part: string; options: FinishOption[]; note: string }
+export type ProductDraft = { seq: string; items: ItemDraft[]; no_finish?: boolean }
+export const draftsOf = (items: readonly FinishItem[], seq: string): ItemDraft[] =>
+  items.filter(i => i.item_sequence === seq).map(i => ({ id: i.id, material: i.material, part: i.part, options: i.options, note: i.sales_note ?? '' }))
+
+/** "Seat", "Fabric", "Marble/Rope": the material and the part a PI heading means, or null when it cannot be told. */
+export function headingMeans(heading: string): { material: Material; part: string } | null {
+  const h = heading.replace(/\s+/g, ' ').trim()
+  const material: Material | null = /wicker|cane|rattan/i.test(h) ? 'wicker' : /rope/i.test(h) && !/marble/i.test(h) ? 'rope'
+    : ({ fabric: 'fabric', wood: 'wood', metal: 'metal', marble: 'marble', other: null } as const)[finishFamily(h)]
+  if (!material) return null
+  const area = /\b(seat|back|arms?|piping|cushions?)\b/i.exec(h)?.[1]?.toLowerCase()
+  const part = !area ? FULL : area.startsWith('arm') ? 'Arms' : area.startsWith('cushion') ? 'Removable cushion' : area[0].toUpperCase() + area.slice(1)
+  return { material, part }
+}
+
+/**
+ * The first fill, from what the PI's own sheet says: one finish per heading. A choice with a picture is ready to use; one that is only typed
+ * comes in empty (the client approves from a picture), and its words are shown as a hint.
+ */
+export function draftsFromPi(lines: readonly FabricFinishLine[], seqs: ReadonlySet<string>): ProductDraft[] {
+  return lines.filter(l => seqs.has(l.itemSequence)).flatMap(l => {
+    const items: ItemDraft[] = []
+    for (const { entry } of effectiveFinish(l)) {
+      const m = headingMeans(entry.heading)
+      if (!m || /^(n\/?a|not applicable)$/i.test(entry.value.trim()) || (!finishIsDone(entry.value) && !entry.imagePath)) continue
+      if (items.some(i => i.material === m.material && i.part === m.part)) continue
+      const source: OptionSource = m.material === 'fabric' && entry.source === 'stock' ? 'stock' : m.material === 'fabric' && entry.source === 'catalog' ? 'library'
+        : m.material === 'fabric' && entry.source === 'client' ? 'client' : 'custom'
+      const name = entry.value.replace(/\s+/g, ' ').trim()
+      items.push({ ...m, note: '', options: entry.imagePath && finishIsDone(name) ? [{
+        source, name: name.slice(0, 200), image_path: entry.imagePath,
+        ...(entry.code ? { code: entry.code.slice(0, 80) } : {}), ...(source === 'stock' && entry.ref ? { ref: entry.ref } : {}),
+      }] : [] })
+    }
+    return items.length ? [{ seq: l.itemSequence, items }] : []
+  })
+}
+/** What the PI says in words, per product: shown beside the choice. */
+export const piWords = (line: FabricFinishLine | undefined): string =>
+  line ? effectiveFinish(line).filter(f => finishIsDone(f.entry.value)).map(f => `${f.entry.heading}: ${f.entry.value.trim()}`).join(' · ') : ''
+
+export function finishError(message: string): string {
+  if (/FINISH_FORBIDDEN/.test(message)) return 'You do not have access to do this.'
+  if (/FINISH_STALE/.test(message)) return 'Somebody changed this meanwhile. The latest is loaded now, please look again.'
+  if (/FINISH_NOTHING_READY/.test(message)) return 'Nothing is ready to send yet.'
+  if (/FINISH_NOT_COMPLETE/.test(message)) return 'Some finishes are not approved yet.'
+  if (/FINISH_PROOF_NEEDED/.test(message)) return 'Add the proof: a photo of the message, or the signed PDF.'
+  if (/FINISH_NAME_NEEDED/.test(message)) return 'Write the full name of the person who approves.'
+  if (/FINISH_NOTE_NEEDED/.test(message)) return 'Tell us what you would like instead, or add a photo.'
+  if (/FINISH_LINK_OFF/.test(message)) return 'This link does not work any more. Please ask your salesperson for the new one.'
+  if (/FINISH_NO_ORDER/.test(message)) return 'This PI is not a Confirmed Order yet.'
+  const own = /FINISH_[A-Z_]+: (.+)$/.exec(message)
+  return own ? own[1][0].toUpperCase() + own[1].slice(1) + '.' : 'That did not work. Please try again.'
+}
+
+// ── The same finish on many products ──────────────────────────────────────────
+
+/** Groups finishes that are the same shade, for "By finish". A choice of options stays on its own. */
+export function byFinish<T extends { material: Material; options: FinishOption[]; picked: number | null; id: string }>(items: readonly T[]): T[][] {
+  const groups = new Map<string, T[]>()
+  for (const i of items) {
+    const o = i.options.length === 1 || i.picked !== null ? shownOption(i) : undefined
+    const key = o ? [i.material, o.name, o.code ?? ''].join('|').toLowerCase() : i.id
+    groups.set(key, [...(groups.get(key) ?? []), i])
+  }
+  return [...groups.values()]
+}
+
+// ── What the client sees ──────────────────────────────────────────────────────
+
+export type ClientItem = {
+  id: string; seq: string; material: Material; part: string; picked: number | null; client_ok: boolean; state: 'with_client' | 'approved' | 'with_boe'
+  note: string | null; client_note: string | null; approved_at: string | null; previous: FinishOption | null; options: FinishOption[]
+}
+export type ClientSheet = {
+  submission_id: string; issue: number; reply_by: string | null; sent_at: string | null; number: string | null; client: string | null; salesperson: string | null
+  complete: boolean; signed: { name: string; at: string } | null; products: FinishProduct[]; items: ClientItem[]
+}
+/** The staff's copy of the client's sheet: everything chosen, with its answer. */
+export function clientSheetOf(r: FinishRead, submissionId: string): ClientSheet {
+  return {
+    submission_id: submissionId, issue: r.sheet?.issue ?? 0, reply_by: r.sheet?.reply_by ?? null, sent_at: r.sheet?.sent_at ?? null, number: r.order.number, client: r.order.client,
+    salesperson: r.order.salesperson, complete: r.complete, signed: r.signatures[0] ? { name: r.signatures[0].name, at: r.signatures[0].at } : null, products: r.products,
+    items: r.products.flatMap(p => r.items.filter(i => i.item_sequence === p.seq && i.options.length)).map(i => ({
+      id: i.id, seq: i.item_sequence, material: i.material, part: i.part, picked: i.picked, client_ok: i.client_ok, note: null, client_note: null, approved_at: i.approved_at,
+      previous: null, options: i.options, state: i.state === 'approved' || i.state === 'reopen' ? 'approved' : i.state === 'with_client' ? 'with_client' : 'with_boe',
+    })),
+  }
+}
+
+/** Everything a sheet draws from storage. */
+export const picturePaths = (items: readonly { options: FinishOption[]; previous?: FinishOption | null; ops_option?: FinishOption | null; client_photo?: string | null }[]): string[] =>
+  [...new Set(items.flatMap(i => [...i.options.map(o => o.image_path), i.previous?.image_path, i.ops_option?.image_path, i.client_photo]).filter((p): p is string => !!p))]
+
+export type DocBlock = { product: FinishProduct; items: ClientItem[]; more: boolean }
+/** Products onto A4 pages: a page holds 9 units, a product's head is 1 and each finish 1. A long product goes on with its head repeated. */
+export function docPages(sheet: Pick<ClientSheet, 'products' | 'items'>, perPage = 9): DocBlock[][] {
+  const pages: DocBlock[][] = [[]]
+  let left = perPage
+  for (const product of sheet.products) {
+    let rest = sheet.items.filter(i => i.seq === product.seq)
+    let more = false
+    while (rest.length) {
+      // Keep a short product whole when a new page would hold it.
+      if (left < 2 || (left < rest.length + 1 && rest.length + 1 <= perPage && left < perPage)) { pages.push([]); left = perPage }
+      const n = Math.min(rest.length, left - 1)
+      pages[pages.length - 1].push({ product, items: rest.slice(0, n), more })
+      rest = rest.slice(n); left -= n + 1; more = true
+    }
+  }
+  return pages.filter(p => p.length)
+}
+export const chunk = <T,>(xs: readonly T[], first: number, then: number): T[][] => {
+  const out: T[][] = []
+  for (let i = 0; i < xs.length;) { const n = out.length ? then : first; out.push(xs.slice(i, i + n)); i += n }
+  return out
+}
+
+const IST = 'Asia/Kolkata'
+export const day = (iso: string | null | undefined): string => iso ? new Date(iso.length === 10 ? `${iso}T06:00:00Z` : iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IST }) : ''
+export const dayTime = (iso: string | null | undefined): string => iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: IST }) : ''
+export const pieces = (n: number | null): string => n === null ? '' : `${Number(n).toLocaleString('en-IN')} ${Number(n) === 1 ? 'piece' : 'pieces'}`
+export const many = (n: number, one: string, more = `${one}s`): string => `${n} ${n === 1 ? one : more}`
+/** "Chair, seat" · "Table" when it covers the whole product. */
+export const where = (product: string | null | undefined, part: string): string => part === FULL ? product || 'Product' : `${product || 'Product'}, ${part[0].toLowerCase()}${part.slice(1)}`
+
+export function clientMessage(o: { number: string; client: string | null; link: string; waiting: number; replyBy: string | null; reminder: boolean; again: boolean }): string {
+  const what = o.waiting === 1 ? '1 finish' : `${o.waiting} finishes`
+  return [
+    `Hello${o.client ? ` ${o.client}` : ''},`,
+    o.reminder ? `A gentle reminder: ${what} for your order ${o.number} ${o.waiting === 1 ? 'is' : 'are'} waiting for your approval.`
+      : o.again ? `Here ${o.waiting === 1 ? 'is' : 'are'} ${what} to check again for your order ${o.number}.`
+        : `The finishes for your order ${o.number} are ready for your approval.`,
+    `Please open this page, look at each picture and tap Approve or Change:\n${o.link}`,
+    ...(o.replyBy ? [`Please answer by ${day(o.replyBy)}, so we can start on time.`] : []),
+    'Best of Exports',
+  ].join('\n\n')
+}

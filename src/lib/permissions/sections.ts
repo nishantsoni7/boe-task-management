@@ -20,6 +20,7 @@ export const MODULE_PAGES: Readonly<Record<string, readonly ModulePage[]>> = {
   inventory: [
     { href: '/inventory', needs: ['use_stock'] },
     { href: '/inventory/fabrics', needs: ['use_fabric_library'] },
+    { href: '/inventory/finishes', needs: ['use_fabric_library'] },
     { href: '/inventory/fabric-stock', needs: ['use_fabric_stock'] },
   ],
   quotations: [
