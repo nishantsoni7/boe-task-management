@@ -111,7 +111,7 @@ function EditSheet({ item, picture, save, onClose }: { item: StandardFinish; pic
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   return (
-    <Sheet title="Edit shade" subtitle="What clients already approved does not change" onClose={onClose} busy={busy} footer={<>
+    <Sheet wide={x.material === 'metal'} title="Edit shade" subtitle="What clients already approved does not change" onClose={onClose} busy={busy} footer={<>
       <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Cancel</button>
       <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || !x.name.trim() || !x.code.trim()} onClick={() => { setBusy(true); setErr(''); save(x, file).catch((e: Error) => { setErr(e.message); setBusy(false) }) }}>{busy ? 'Saving…' : 'Save'}</button></>}>
       {err && <Notice kind="err">{err}</Notice>}
