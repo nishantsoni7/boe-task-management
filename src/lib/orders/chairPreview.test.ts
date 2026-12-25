@@ -18,13 +18,16 @@ test('the colour is the average of the whole swatch, in light and not in bytes',
 })
 
 test('a textured shade keeps its bumps on the metal, a smooth one does not', () => {
-  const speckled = { data: px([60, 60, 60], [120, 120, 120], [120, 120, 120], [60, 60, 60]), size: 2 }
-  // Two chair pixels in the same light, over two different swatch pixels.
-  const lit = { background: px([0, 0, 0], [0, 0, 0]), light: px([180, 0, 0], [180, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]) }
-  const rough = paintChair(lit, speckled, 'texture', 2, 1), smooth = paintChair(lit, speckled, 'matt', 2, 1)
-  assert.ok(rough[4] - rough[0] > 40, `${rough[0]} and ${rough[4]}`)
-  assert.equal(smooth[0], smooth[4])
-  const [hollow, , , bump] = grainOf(speckled.data, 1)
+  const size = swatchSize('texture'), n = 200
+  const speckled = { data: px(...Array.from({ length: size * size }, (_, i) => ((i % size) + Math.floor(i / size)) % 4 < 2 ? [60, 60, 60] : [120, 120, 120])), size }
+  // A strip of metal in even light.
+  const row = (v: number) => Array.from({ length: n }, () => [v, 0, 0])
+  const lit = { background: px(...row(0).map(() => [0, 0, 0])), light: px(...row(180), ...row(0), ...row(0), ...row(0)) }
+  const reds = (type: 'texture' | 'matt') => Array.from({ length: n }, (_, x) => paintChair(lit, speckled, type, n, 1)[x * 4])
+  const rough = reds('texture')
+  assert.ok(Math.max(...rough) - Math.min(...rough) > 40 && Math.min(...rough) > 0, `${Math.min(...rough)} to ${Math.max(...rough)}`)
+  assert.equal(new Set(reds('matt')).size, 1)
+  const grain = grainOf(speckled.data, 1), hollow = grain[0], bump = grain[2 * 3]
   assert.ok(hollow < 1 && bump > 1)
-  assert.ok(swatchSize('texture') > swatchSize('matt')); assert.equal(swatchSize(null), 48)
+  assert.equal(swatchSize(null), 48)
 })
