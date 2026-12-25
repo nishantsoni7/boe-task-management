@@ -27,7 +27,7 @@ const openIt = () => {
   ui.click(ui.one('button'))
   return ui
 }
-const heads = () => Array.from(document.querySelectorAll('[role="dialog"] thead th'), h => h.textContent)
+const heads = () => Array.from(document.querySelectorAll('[role="dialog"] thead th[scope="col"]'), h => h.textContent)
 const box = (label: string) => Array.from(document.querySelectorAll('[role="dialog"] label')).find(l => l.textContent === label)!.querySelector('input')!
 
 describe('the product list PDF', () => {

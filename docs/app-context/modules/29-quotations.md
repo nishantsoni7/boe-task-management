@@ -892,7 +892,7 @@ This replaces the columns and "Pending from" of section 28, and the list's part 
 - **Left out:** documents are not copied by Duplicate; objects are never deleted from the bucket.
 - **Tests.** `files.dom.test.tsx`; the last block of `quotations_pglite.mjs`.
 
-## Product list PDF (2026-12-25, owner; branch `feat/product-list-pdf`; no SQL)
+## Product list PDF (2026-12-25, owner; PR #1403 merged as `c63bab89`, live 18:44 IST; no SQL)
 
 - On the print page, beside Download PDF: only the products, with the columns the person ticks (dossier 01, same heading). Rooms are heading rows; quantity is for all rooms; the code is split off the name; Customization holds the fabric, finish, remarks and note, as on the PI. Internal notes are never on it. It is for the team: customization pictures include the line references, which the client copy leaves out.
 - `savePdf` now lives in `src/lib/savePdf.ts`.

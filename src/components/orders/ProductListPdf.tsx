@@ -58,7 +58,8 @@ function ProductListDialog({ reference, rows, onClose }: { reference: string; ro
       case 'cost': return formatInr(r.cost)
       case 'total': return formatInr(r.total)
       case 'remarks': return null
-      default: return r[key] || '—'
+      // an empty line between two facts only makes the row taller
+      default: return r[key].replace(/\n\s*\n/g, '\n') || '—'
     }
   }
 
@@ -80,8 +81,9 @@ function ProductListDialog({ reference, rows, onClose }: { reference: string; ro
         </>
       }
     >
-      {/* Here and not in the stylesheet: the page turns with the columns, and it must win over another printed page's own margins. */}
-      <style>{`@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 10mm; }`}</style>
+      {/* Here and not in the stylesheet: the page turns with the columns, and it must win over another printed page's
+          own rule. No margin here: the print window's Margins setting can drop it, so the sheet carries its own (productListPdf.module.css). */}
+      <style>{`@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 0; }`}</style>
       <fieldset className={s.options}>
         <legend>Columns</legend>
         {PRODUCT_LIST_COLUMNS.map(c => (
@@ -93,14 +95,20 @@ function ProductListDialog({ reference, rows, onClose }: { reference: string; ro
       </fieldset>
       <div className={s.preview}>
         {columns.length === 0 ? <p className={s.hint}>Tick at least one column.</p> : (
-          <article className={cx(s.sheet, landscape && s.wide)} aria-label="Preview">
-            <header className={s.head}>
-              <div><h1>Product list</h1><p>{reference}</p></div>
-              <div><b>Best of Exports</b><p>{today()}</p></div>
-            </header>
+          <article className={cx(s.sheet, landscape && s.wide, columns.length > 8 && s.dense)} aria-label="Preview">
             <table className={s.table}>
               <colgroup>{columns.map(c => <col key={c.key} style={{ width: `${c.width}%` }} />)}</colgroup>
-              <thead><tr>{columns.map(c => <th key={c.key} scope="col" className={s[c.key]}>{c.label}</th>)}</tr></thead>
+              {/* The heading band and the empty foot are part of the table, so every printed page repeats them: they are its top and bottom margins. */}
+              <thead>
+                <tr><td className={s.band} colSpan={columns.length}>
+                  <div className={s.head}>
+                    <div><h1>{reference}</h1><p>Product list · {rows.length} product{rows.length === 1 ? '' : 's'}</p></div>
+                    <div><b>Best of Exports</b><p>{today()}</p></div>
+                  </div>
+                </td></tr>
+                <tr>{columns.map(c => <th key={c.key} scope="col" className={s[c.key]}>{c.label}</th>)}</tr>
+              </thead>
+              <tfoot aria-hidden><tr><td className={s.foot} colSpan={columns.length} /></tr></tfoot>
               <tbody>
                 {rows.map((r, i) => (
                   <Fragment key={r.id}>
