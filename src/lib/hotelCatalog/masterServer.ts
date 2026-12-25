@@ -1,6 +1,6 @@
-// Hotel Catalog: reading the master catalogue and turning it into the PDF's entries. SERVER ONLY (service role).
+// Hotel Catalog: reading what can go in a catalogue and turning it into the PDF's entries. SERVER ONLY (service role).
 //
-// Only what a client may read leaves here: the published name, the locked pictures, sizes and finish names. The brief, the
+// Only what a client may read leaves here: the client's name for it, the locked pictures, sizes and finish names. The brief, the
 // prompts, who made what and the credits are never read for it.
 
 import sharp from 'sharp'
@@ -10,35 +10,36 @@ import { BED_PIECE, CATALOG_BUCKET, type Edition } from './catalog'
 import { finalIds, finalPath } from './finals'
 import { buildBook, isLargePicture, type BookEntry } from './masterPdf'
 import {
-  catalogueSize, cleanEntries, EDITION_LINE, extraPagePath, PDF_FOLDER, QUALITIES, withPublished,
-  type CatalogueSheet, type MasterEntry, type Quality,
+  catalogueSize, cleanPages, EDITION_LINE, extraPagePath, PDF_FOLDER, QUALITIES,
+  type CatalogueSheet, type Quality, type SavedPage,
 } from './master'
 import { piecesFor } from './pieces'
 import { ROOMS } from './rooms'
 import { completeSizes } from './sizes'
 import { readPicture } from './server'
 
-export type PublishedRow = { id: string; edition: Edition; locked_picture_id: string | null; catalogue: CatalogueSheet }
+export type BookRow = { id: string; name: string; edition: Edition; locked_picture_id: string; catalogue: CatalogueSheet | null }
 export type LockedRow = { id: string; collection_id: string; piece: string; storage_path: string; sizes: unknown }
 
-/** The saved order with today's published collections in it. Throws when the database cannot be read. */
+/** The team's saved pages, and every collection whose king bed is locked. Throws when the database cannot be read. */
 export async function readMaster(svc: SupabaseClient) {
   const [saved, collections] = await Promise.all([
     svc.from('hotel_catalog_master').select('entries, updated_at').eq('id', true).maybeSingle(),
-    svc.from('hotel_catalog_collections').select('id, edition, locked_picture_id, catalogue')
-      .not('published_at', 'is', null).order('published_at', { ascending: true }),
+    svc.from('hotel_catalog_collections').select('id, name, edition, locked_picture_id, catalogue')
+      .not('locked_picture_id', 'is', null).order('created_at', { ascending: false }),
   ])
   const error = saved.error ?? collections.error
   if (error) throw new Error(`master catalogue could not be read: ${error.message}`)
-  const published = (collections.data ?? []) as PublishedRow[]
-  const stored = cleanEntries(saved.data?.entries)
-  return { stored, entries: withPublished(stored, published.map(c => c.id)), published, updatedAt: (saved.data?.updated_at as string | undefined) ?? null }
+  return {
+    pages: cleanPages(saved.data?.entries), collections: (collections.data ?? []) as BookRow[],
+    updatedAt: (saved.data?.updated_at as string | undefined) ?? null,
+  }
 }
 
 /** The locked pictures of these collections: the king bed's lock is on the collection, every other on its picture. */
-export async function readLocked(svc: SupabaseClient, collections: readonly PublishedRow[]): Promise<LockedRow[]> {
+export async function readLocked(svc: SupabaseClient, collections: readonly BookRow[]): Promise<LockedRow[]> {
   if (collections.length === 0) return []
-  const beds = collections.flatMap(c => c.locked_picture_id ? [c.locked_picture_id] : [])
+  const beds = collections.map(c => c.locked_picture_id)
   const columns = 'id, collection_id, piece, storage_path, sizes'
   // Read a few collections at a time: one answer holds 1,000 rows, and a collection has under 20.
   const rows: LockedRow[] = []
@@ -61,8 +62,8 @@ const ROOM_CAPTIONS: Record<string, string> = { room_hero: 'Guest room view', ro
 /** A message made for the person, not for the log. */
 export class CatalogueError extends Error {}
 
-/** The PDF of these rows, in the master catalogue's order. */
-export async function makeCatalogue(svc: SupabaseClient, chosen: readonly MasterEntry[], published: readonly PublishedRow[], quality: Quality, title: string): Promise<Buffer> {
+/** The PDF of these pages and collections, in this order. */
+export async function makeCatalogue(svc: SupabaseClient, chosen: readonly (SavedPage | BookRow)[], quality: Quality, title: string): Promise<Buffer> {
   const q = QUALITIES[quality]
   const shrink = (image: Buffer, longSide: number) =>
     sharp(image).rotate().resize(longSide, longSide, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: q.jpeg, mozjpeg: true }).toBuffer()
@@ -71,25 +72,25 @@ export async function makeCatalogue(svc: SupabaseClient, chosen: readonly Master
     if (!bytes) throw new CatalogueError(`${what} could not be read. Please try again.`)
     return bytes
   }
-  const byId = new Map(published.map(c => [c.id, c]))
-  const rows = await readLocked(svc, chosen.flatMap(e => byId.get(e.id) ?? []))
+  const rows = await readLocked(svc, chosen.filter(e => 'edition' in e))
 
   const entries = chosen.map((e): BookEntry => {
-    if (e.type === 'page') return { kind: 'page', image: async () => shrink(await read(extraPagePath(e.id), `The page "${e.label}"`), Math.max(q.large, 1800)) }
-    const c = byId.get(e.id)!, sheet = c.catalogue
+    if (!('edition' in e)) return { kind: 'page', image: async () => shrink(await read(extraPagePath(e.id), `The page "${e.label}"`), Math.max(q.large, 1800)) }
+    // Nobody has typed what the client reads yet: its own name, and no finish.
+    const c = e, title = c.catalogue?.title ?? c.name, finishes = c.catalogue ? [c.catalogue.wood, c.catalogue.fabric] : []
     const mine = new Map(rows.filter(r => r.collection_id === c.id).map(r => [r.piece, r]))
     return {
-      kind: 'collection', title: sheet.title, edition: EDITION_LINE[c.edition], construction: MATERIALS,
-      pieces: piecesFor(c.edition).filter(p => mine.has(p.key)).map(p => ({ key: p.key, name: p.label, size: catalogueSize(p.key, completeSizes(mine.get(p.key)!.sizes)), code: sheet.codes?.[p.key] })),
+      kind: 'collection', title, edition: EDITION_LINE[c.edition], construction: MATERIALS,
+      pieces: piecesFor(c.edition).filter(p => mine.has(p.key)).map(p => ({ key: p.key, name: p.label, size: catalogueSize(p.key, completeSizes(mine.get(p.key)!.sizes)), code: c.catalogue?.codes?.[p.key] })),
       rooms: ROOMS.filter(r => mine.has(r.key)).map(r => ({ key: r.key, caption: ROOM_CAPTIONS[r.key] })),
-      finishes: [sheet.wood, sheet.fabric],
+      finishes,
       pictures: async () => {
         const finals = quality === 'share' ? new Set<string>() : await finalIds(svc, c.id)
         const wanted = [...mine.values()].filter(r => piecesFor(c.edition).some(p => p.key === r.piece) || ROOMS.some(x => x.key === r.piece))
         return new Map(await Promise.all(wanted.map(async r => {
-          const bytes = await read(finals.has(r.id) ? finalPath(c.id, r.id) : r.storage_path, `A locked picture of ${sheet.title}`)
+          const bytes = await read(finals.has(r.id) ? finalPath(c.id, r.id) : r.storage_path, `A locked picture of ${title}`)
           // A close-up enlarges its picture about three times, so its source is kept large too.
-          const large = isLargePicture(r.piece) || r.piece === sheet.wood.piece || r.piece === sheet.fabric.piece
+          const large = isLargePicture(r.piece) || finishes.some(f => f.piece === r.piece)
           return [r.piece, await shrink(bytes, large ? q.large : q.small)] as const
         })))
       },

@@ -66,18 +66,16 @@ export type CatalogCollection = {
   edition: Edition
   /** A Business hotel edition: the Resort collection it was made from. */
   pairOf: string | null
-  /** In the client's catalogue since then; null = not in it (master.ts). */
-  publishedAt: string | null
   /** What the client reads about it, once somebody has filled it in. */
   catalogue: CatalogueSheet | null
 }
 
 export type CatalogCollectionCard = CatalogCollection & {
   coverUrl: string | null
-  /** Bed pictures made so far. */
-  pictureCount: number
-  /** Room pieces with a locked version (the king bed is not counted). */
-  lockedPieces: number
+  /** The names of the pieces still without a locked picture, the king bed among them. */
+  pending: string[]
+  /** Room pictures locked (rooms.ts). */
+  rooms: number
 }
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

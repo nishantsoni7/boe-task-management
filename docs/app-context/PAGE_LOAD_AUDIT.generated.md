@@ -148,12 +148,12 @@ How to read the columns: **Served** is `static` (a file from the edge), `prepare
 | `/hiring/settings` | static | server | 80 KB / 17 | 32 (7/24/1) | 2 | 5 | - | - | - |
 | `/hiring/upload` | static | server | 150 KB / 24 | 32 (7/24/1) | 2 | 5 | - | - | - |
 | `/image-editor` | static | client | 131 KB / 24 | 8 (1/0/7) | - | - | - | - | - |
-| `/image-editor/catalog` | static | client | 217 KB / 23 | 1 (1/0/0) | - | - | - | - | - |
-| `/image-editor/catalog/[id]` | prepared | client | 302 KB / 31 | 2 (1/0/1) | - | - | - | - | - |
-| `/image-editor/catalog/master` | static | client | 215 KB / 22 | 1 (1/0/0) | - | - | - | - | - |
+| `/image-editor/catalog` | static | client | 243 KB / 24 | 1 (1/0/0) | - | - | - | - | - |
+| `/image-editor/catalog/[id]` | prepared | client | 301 KB / 31 | 2 (1/0/1) | - | - | - | - | - |
+| `/image-editor/catalog/master` | static | client | 220 KB / 22 | 1 (1/0/0) | - | - | - | - | - |
 | `/image-editor/catalog/sizes` | static | client | 77 KB / 17 | 1 (1/0/0) | - | - | - | - | - |
 | `/image-editor/fabric-catalog` | static | client | 265 KB / 40 | 23 (8/14/1) | 4 | 2 | 1 | - | - |
-| `/image-editor/usage` | static | client | 253 KB / 27 | 1 (1/0/0) | - | - | - | - | - |
+| `/image-editor/usage` | static | client | 252 KB / 27 | 1 (1/0/0) | - | - | - | - | - |
 | `/inventory` | static | server | 143 KB / 31 | 12 (4/8/0) | 3 | - | - | - | - |
 | `/inventory/[id]` | prepared | server | 157 KB / 32 | 12 (4/8/0) | 5 | - | - | - | - |
 | `/inventory/[id]/edit` | prepared | server | 159 KB / 31 | 12 (4/8/0) | 4 | - | - | - | - |

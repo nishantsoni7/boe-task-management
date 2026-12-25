@@ -24,21 +24,21 @@ export async function POST(req: Request) {
   const { svc } = auth
   let body: Record<string, unknown>
   try { body = (await req.json()) as Record<string, unknown> } catch { return fail(400, 'The request could not be read.') }
-  const ids = new Set(Array.isArray(body.ids) ? body.ids : [])
+  // In the order given: the order is the person's, chosen for this PDF.
+  const ids = [...new Set<unknown>(Array.isArray(body.ids) ? body.ids : [])]
   const quality = body.quality as Quality
   if (typeof body.quality !== 'string' || !Object.hasOwn(QUALITIES, body.quality)) return fail(400, 'Choose the kind of file.')
   const title = typeof body.title === 'string' ? body.title.replace(/\s+/g, ' ').trim() : ''
   if (!title || title.length > MAX_NAME) return fail(400, `Give the catalogue a name of up to ${MAX_NAME} characters.`)
 
   try {
-    const { entries, published } = await readMaster(svc)
-    const chosen = entries.filter(e => ids.has(e.id))
-    if (chosen.length !== ids.size) return fail(409, 'The master catalogue has changed. Load the page again and choose once more.')
-    if (!chosen.some(e => e.type === 'collection')) return fail(400, 'Choose at least one collection.')
-    const waiting = published.find(c => ids.has(c.id) && !c.locked_picture_id)
-    if (waiting) return fail(409, `The king bed of ${waiting.catalogue.title} is not locked. Lock it, or leave the collection out.`)
+    const { pages, collections } = await readMaster(svc)
+    const known = new Map<unknown, (typeof pages)[number] | (typeof collections)[number]>([...pages, ...collections].map(e => [e.id, e]))
+    const chosen = ids.flatMap(id => known.get(id) ?? [])
+    if (chosen.length !== ids.length) return fail(409, 'A page or collection you chose is no longer available. Load this page again.')
+    if (!chosen.some(e => 'edition' in e)) return fail(400, 'Choose at least one collection.')
 
-    const pdf = await makeCatalogue(svc, chosen, published, quality, title)
+    const pdf = await makeCatalogue(svc, chosen, quality, title)
     if (pdf.byteLength > MAX_BYTES) return fail(413, `The catalogue came out at ${Math.round(pdf.byteLength / 1_048_576)} MB; the limit is 50 MB. Choose a smaller kind of file or fewer collections.`)
     const path = `${PDF_FOLDER}/${crypto.randomUUID()}.pdf`
     const store = svc.storage.from(CATALOG_BUCKET)

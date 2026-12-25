@@ -1,9 +1,8 @@
-// Hotel Catalog: what a published collection says in the client's catalogue, and the order of the master catalogue.
+// Hotel Catalog: what a collection says in the client's catalogue, and the order of a catalogue's pages.
 // Client-safe and pure: the screens, the routes and the PDF share it.
 //
-// THE MASTER CATALOGUE IS ONE ORDERED LIST (owner, 24 Dec 2026: "one master catalog of all", with new intro and end
-// pages and extra pages in the middle): each row is a published collection or a page the team uploaded. A page above the
-// collections is an intro page, one between them a middle page, one below them an end page. Nothing else marks it.
+// THREE PARTS (owner, 24 and 25 Dec 2026): intro pages, the collections with pages of the team's own among them, end pages.
+// Only the team's pages are saved. Which collections go in, and the order, are chosen each time and live in the address.
 
 import { BED_PIECE, MAX_NAME, UUID, type Edition } from './catalog'
 import { pieceOf, piecesFor } from './pieces'
@@ -70,38 +69,63 @@ export function cleanSheet(raw: unknown, edition: Edition): CatalogueSheet | str
   return { title, wood: finishes[0], fabric: finishes[1], codes }
 }
 
-export type MasterEntry = { type: 'collection'; id: string } | { type: 'page'; id: string; label: string }
+/** Where a page of the team's own stands: before the contents, among the collections, or after them. */
+export type Place = 'intro' | 'middle' | 'end'
+/** `after`: the collection a middle page was put behind; it stands there again when that collection is chosen. */
+export type SavedPage = { id: string; label: string; place: Place; after: string | null }
 
-/** The saved list, or the browser's, with anything that is not a row dropped, and no row twice. */
-export function cleanEntries(raw: unknown): MasterEntry[] {
+/** The saved pages, or the browser's, with anything that is not a page dropped, and no page twice. */
+export function cleanPages(raw: unknown): SavedPage[] {
   const seen = new Set<string>()
-  return (Array.isArray(raw) ? raw : []).flatMap((e): MasterEntry[] => {
+  return (Array.isArray(raw) ? raw : []).flatMap((e): SavedPage[] => {
     if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !UUID.test(e.id) || seen.has(e.id)) return []
     seen.add(e.id)
-    if (e.type === 'collection') return [{ type: 'collection', id: e.id }]
-    if (e.type === 'page') return [{ type: 'page', id: e.id, label: oneLine(e.label).slice(0, MAX_PAGE_LABEL) || 'Page' }]
-    return []
+    const place: Place = e.place === 'intro' || e.place === 'end' ? e.place : 'middle'
+    const after = place === 'middle' && typeof e.after === 'string' && UUID.test(e.after) ? e.after : null
+    return [{ id: e.id, label: oneLine(e.label).slice(0, MAX_PAGE_LABEL) || 'Page', place, after }]
   })
 }
 
-/** The list with today's published collections: one no longer published is left out, a new one goes after the last collection. */
-export function withPublished(entries: readonly MasterEntry[], published: readonly string[]): MasterEntry[] {
-  const kept = entries.filter(e => e.type === 'page' || published.includes(e.id))
-  const fresh = published.filter(id => !entries.some(e => e.id === id)).map(id => ({ type: 'collection' as const, id }))
-  const last = kept.findLastIndex(e => e.type === 'collection')
-  const at = last >= 0 ? last + 1 : kept.length
-  return [...kept.slice(0, at), ...fresh, ...kept.slice(at)]
+/**
+ * The catalogue's three parts, in order. `ids` are the chosen collections and pages in the order wanted. A saved page not in
+ * `ids` is put where it belongs: intro and end pages last in their part, a middle page behind its collection.
+ */
+export function arrange(pages: readonly SavedPage[], ids: readonly string[]): Record<Place, string[]> {
+  const byId = new Map(pages.map(p => [p.id, p]))
+  const part = (place: Place) => [
+    ...ids.filter(id => byId.get(id)?.place === place),
+    ...pages.filter(p => p.place === place && !ids.includes(p.id)).map(p => p.id),
+  ]
+  const middle = ids.filter(id => (byId.get(id)?.place ?? 'middle') === 'middle')
+  for (const p of pages) {
+    if (p.place !== 'middle' || middle.includes(p.id)) continue
+    let at = p.after ? middle.indexOf(p.after) + 1 : 0
+    if (at === 0) at = middle.length
+    else while (at < middle.length && byId.has(middle[at])) at++
+    middle.splice(at, 0, p.id)
+  }
+  return { intro: part('intro'), middle, end: part('end') }
 }
 
-/** One row of the Master catalogue screen. */
-export type MasterRow = MasterEntry & {
+/** Rows in one column of the contents page; it has two. */
+export const CONTENTS_ROWS = 11
+export const contentsPagesFor = (collections: number) => collections > 1 ? Math.ceil(collections / (2 * CONTENTS_ROWS)) : 0
+
+/** What the Create catalogue screen knows about a collection that can go in: its king bed is locked. */
+export type MasterCollection = {
+  id: string
+  /** What the client reads: the typed name, or the collection's own while nobody has typed one. */
   title: string
+  detailed: boolean
+  edition: Edition
   pictureUrl: string | null
-  edition?: Edition
-  pieces?: number
-  /** Published, but its king bed is unlocked: it waits, unticked. */
-  waiting?: boolean
+  pieces: number
+  /** Pieces without a locked picture: left out of the PDF. */
+  pending: string[]
+  /** Pages it takes. */
+  sheets: number
 }
+export type MasterPage = SavedPage & { pictureUrl: string | null }
 
 export type Quality = 'share' | 'standard' | 'high'
 /** Pixels on the long side of the large pictures (rooms, beds, wardrobe) and the small ones, and the JPEG quality. */

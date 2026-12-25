@@ -1,24 +1,56 @@
-/* The master catalogue: the list on the left, what to make on the right, the preview under both. */
-.back { margin: 0 0 12px; font-size: 13px; }
-.page { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; max-width: 1240px; }
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; color: var(--boe-text-muted); }
-.bar > span { margin-right: auto; }
-.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
-.row input[type='checkbox'], .side input[type='radio'] { width: 18px; height: 18px; flex: none; accent-color: var(--boe-brand); }
-.row > img, .row > i { width: 76px; height: 54px; flex: none; border-radius: 6px; object-fit: contain; background: #F8F6F2; }
-.row > i { border: 1px dashed var(--boe-border-strong); }
-.name { flex: 1; min-width: 0; font-size: 14px; }
-.name a, .name b { display: block; font-weight: 600; color: var(--boe-text); overflow-wrap: anywhere; }
-.name > span { display: block; margin-top: 2px; font-size: 12px; color: var(--boe-text-muted); }
-.tools { display: flex; gap: 4px; }
-.tools button { width: 36px; height: 36px; padding: 0; justify-content: center; }
+/* Create catalogue: the three parts on the left, what to make on the right, the preview under both. */
+.page { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; max-width: 1420px; }
+.part { margin-bottom: 26px; }
+.part h2 { margin: 0 0 2px; font-family: var(--boe-font-heading); font-size: 16px; font-weight: 700; color: var(--boe-text); }
+.part > p { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--boe-text-muted); }
+
+.thumbs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px; }
+.thumbs li { position: relative; width: 190px; display: grid; gap: 6px; align-content: start; }
+.thumbs img, .thumbs li > i { width: 190px; height: 134px; object-fit: contain; border: 1px solid var(--boe-border); border-radius: 7px; background: var(--boe-surface); }
+.thumbs li > span { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 6px; background: var(--boe-pending-bg); color: var(--boe-pending-fg); font-size: 12px; font-weight: 600; }
+.thumbs input { font-size: 12.5px; }
+.add { width: 190px; height: 134px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 1.5px dashed #B9AFA3; border-radius: 7px; background: var(--boe-surface); font: inherit; font-size: 12px; color: var(--boe-text-muted); cursor: pointer; }
+.add svg { width: 20px; height: 20px; color: var(--boe-brand-ink); }
+.add b { font-size: 13px; font-weight: 600; color: var(--boe-brand-ink); }
+.add:hover { border-color: var(--boe-brand); }
+.add:focus-visible, .insert:focus-visible { outline: 2px solid var(--boe-brand); outline-offset: 2px; }
+
+.list { list-style: none; margin: 0 0 10px; padding: 0; }
+.row { display: flex; align-items: center; gap: 14px; padding: 10px 12px; }
+.row[draggable='true'], .thumbs li[draggable='true'] { cursor: grab; }
+.row[data-own='true'] { background: #FBF6F1; }
+.row[data-dragged='true'], .thumbs li[data-dragged='true'] { opacity: 0.45; }
+.row[data-out='true'] img, .thumbs li[data-out='true'] img { opacity: 0.4; }
+.row > svg { width: 18px; flex: none; color: var(--boe-text-muted); }
+.row[data-out='true'] > svg { visibility: hidden; }
+.row > img, .row > i { width: 92px; height: 66px; flex: none; border-radius: 6px; object-fit: cover; background: var(--boe-surface-sunken); }
+.name { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--boe-text-muted); }
+.name b { display: block; font-size: 14.5px; font-weight: 600; color: var(--boe-text); overflow-wrap: anywhere; }
+.name span { display: block; }
+.name input { max-width: 340px; margin-bottom: 3px; }
+.name a { color: var(--boe-brand-ink); font-weight: 600; }
+.name .warn { color: var(--boe-waiting-fg); }
+.buttons { display: flex; gap: 6px; }
+.buttons button { width: 40px; min-width: 40px; height: 40px; padding: 0; justify-content: center; }
+.insert { width: 100%; height: 36px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--boe-brand-ink); cursor: pointer; }
+.insert::before, .insert::after { content: ''; flex: 1; height: 1px; background: var(--boe-border-strong); }
+.insert span { display: inline-flex; align-items: center; gap: 5px; }
+.insert svg { width: 15px; height: 15px; }
+.insert:disabled, .add:disabled { cursor: not-allowed; opacity: 0.6; }
+
 .side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 14px; padding: 16px; font-size: 13px; }
+.side > :global(.boe-btn) { justify-content: center; }
 .side p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--boe-text-muted); }
 .side fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
 .side fieldset label { display: flex; gap: 8px; cursor: pointer; }
 .side fieldset label b { display: block; }
+.side input[type='radio'] { width: 18px; height: 18px; flex: none; accent-color: var(--boe-brand); }
+.sum { margin: 0; padding: 12px; display: grid; gap: 5px; border-radius: 8px; background: var(--boe-surface-quiet); }
+.sum div { display: flex; }
+.sum dd { margin: 0 0 0 auto; font-variant-numeric: tabular-nums; }
+.sum div:last-child { padding-top: 7px; border-top: 1px solid var(--boe-border); font-weight: 700; }
 .made { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--boe-border); }
+.made a, .made button { justify-content: center; }
 .made span { overflow-wrap: anywhere; font-size: 12px; color: var(--boe-text-muted); }
 .preview { grid-column: 1 / -1; width: 100%; height: 78vh; border: 1px solid var(--boe-border); border-radius: 10px; background: var(--boe-surface-sunken); }
 
@@ -27,8 +59,12 @@
   .side { position: static; }
 }
 @media (max-width: 767px) {
-  .row { flex-wrap: wrap; }
-  .name { flex-basis: 50%; }
-  .tools { flex-basis: 100%; justify-content: flex-end; }
-  .tools button { width: 44px; height: 44px; }
+  .row { flex-wrap: wrap; gap: 10px; }
+  .row > svg { display: none; }
+  .name { flex-basis: 55%; }
+  .row .buttons { flex-basis: 100%; justify-content: flex-end; }
+  .buttons button { width: 44px; min-width: 44px; height: 44px; }
+  .insert { height: 44px; }
+  .thumbs li, .thumbs img, .thumbs li > i, .add { width: 158px; }
+  .thumbs img, .thumbs li > i, .add { height: 112px; }
 }

@@ -257,6 +257,10 @@ const RESORT_PIECES = PIECES.filter(p => !p.builtIn)
 export const piecesFor = (edition: Edition): readonly Piece[] =>
   edition === 'business' ? BUSINESS_PIECES.map(k => PIECES.find(p => p.key === k)!) : RESORT_PIECES
 
+/** The names of the pieces still without a locked picture, in catalog order. */
+export const pendingPieces = (edition: Edition, locked: ReadonlySet<string>): string[] =>
+  piecesFor(edition).filter(p => !locked.has(p.key)).map(p => p.label)
+
 export const pieceOf = (key: unknown): Piece | undefined => PIECES.find(p => p.key === key)
 
 /** A piece's size in inches as the screen shows it: "48 x 24 x 30", "Mattress 72 x 78", "24 across x 18". */
