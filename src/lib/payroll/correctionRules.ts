@@ -68,6 +68,11 @@ export type ValidatedCorrection = {
   waive_early_checkout: boolean
   waive_missing_punch: boolean
   remark: string
+  // ── Set by an approval only; the correction form leaves them out.
+  excused_late_minutes?: number
+  excused_early_minutes?: number
+  uses_machine_punches?: boolean
+  decision_source?: 'issue' | 'request' | null
 }
 
 export type ValidationResult =
@@ -129,6 +134,9 @@ export function toEngineCorrection(v: ValidatedCorrection): AttendanceDayCorrect
     waive_late_arrival:   v.waive_late_arrival,
     waive_early_checkout: v.waive_early_checkout,
     waive_missing_punch:  v.waive_missing_punch,
+    ...(v.excused_late_minutes  ? { excused_late_minutes:  v.excused_late_minutes }  : {}),
+    ...(v.excused_early_minutes ? { excused_early_minutes: v.excused_early_minutes } : {}),
+    ...(v.uses_machine_punches  ? { uses_machine_punches: true } : {}),
   }
 }
 

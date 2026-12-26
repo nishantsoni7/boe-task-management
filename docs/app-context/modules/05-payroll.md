@@ -144,7 +144,7 @@ closing_balance         = salary_payable - amount_paid     (NULL until a payment
 - Excluded members keep imported history; exclusion hides from calculation and counts only.
 - Month-end rule has no bypass (no final-settlement path exists; `users.exit_date` unused by engine).
 - Unlock target is `generated` (no new status).
-- Employee issue = report only (07).
+- A payroll issue = report only (07). An approved ATTENDANCE issue or late/early request changes the salary (07 section 6a): `excused_late_minutes` / `excused_early_minutes` on the day's correction make the engine charge only the minutes not approved (`clockLine` in `engine.ts`; `explain.approved_minutes`). `uses_machine_punches = true` means the correction does not replace the punches. `dayChargeBeforeLeave` is the figure shown before and after.
 
 ## 9. Known traps / gotchas / unfixed defects
 - **A whole-number column cannot hold what the engine produces.** Until `20270604000000` a payslip in the 11-15 days-present band could not be saved (`22P02 invalid input syntax for type smallint: "0.5"`). First hit for October 2026: two employees with 15 and 14 days present were left off the run. Before adding or changing an engine output, check the column type that stores it; `halfPaidLeaveColumns.test.ts` guards these two.

@@ -25,7 +25,7 @@ import { RefreshCw } from 'lucide-react'
 import { useRefresh } from '@/contexts/RefreshContext'
 import { MonthPicker, Notice, StateBlock, ui } from '@/components/attendancePayroll/ui'
 import styles from './myAttendance.module.css'
-import { RaiseIssueModal } from '@/components/objections/RaiseIssueModal'
+import { RaiseIssueModal, type IssueDetailsInput } from '@/components/objections/RaiseIssueModal'
 import { IssueHistoryModal } from '@/components/objections/IssueHistoryModal'
 import { MyAttendanceRequests } from '@/components/attendanceRequests/MyAttendanceRequests'
 import { MonthRequestsPanel, DayRequestChips, requestsByDate, type MonthRequest } from '@/components/attendanceRequests/MonthRequests'
@@ -233,14 +233,14 @@ export default function MyAttendancePage() {
     return byDate
   }, [objections])
 
-  const submitIssue = async (date: string, reason: string): Promise<string | null> => {
+  const submitIssue = async (date: string, reason: string, details?: IssueDetailsInput): Promise<string | null> => {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session) { router.push('/login'); return 'Session expired.' }
 
     const res = await fetch('/api/objections', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ attendance_date: date, reason }),
+      body: JSON.stringify({ attendance_date: date, reason, ...details }),
     })
     const json = await res.json().catch(() => ({}))
     if (!res.ok) return json.error ?? 'Could not submit your issue.'
@@ -344,7 +344,7 @@ export default function MyAttendancePage() {
               className={ui.badge}
               style={{ background: objectionTone(objection.status).bg, color: objectionTone(objection.status).fg }}
             >
-              {employeeStatusLabel(objection.status)}
+              {employeeStatusLabel(objection.status, objection.decision_effect)}
             </span>
             <button
               type="button"
@@ -563,9 +563,9 @@ export default function MyAttendancePage() {
               ? 'Days marked “Corrected” were adjusted by an admin after the machine import. '
               : ''}
             Something look wrong? Use <strong>Raise Issue</strong> on that day. An admin
-            reviews it — raising an issue does not change your attendance or salary by
-            itself. Applied corrections show as <strong>Corrected</strong>. Once an admin
-            has resolved or rejected an issue you can raise it again; every earlier
+            approves or rejects it, and your salary changes only if it is approved.
+            Applied corrections show as <strong>Corrected</strong>. Once an admin
+            has decided an issue you can raise it again; every earlier
             submission and reply stays under <strong>History</strong>, and all of them are
             listed on <strong>My Issues</strong>.
           </Notice>
@@ -579,7 +579,8 @@ export default function MyAttendancePage() {
             summary: `${clock(issueDay.check_in_at)} → ${clock(issueDay.check_out_at)} · ${statusLabel(issueDay.effective_status)}`,
           }}
           onClose={() => setIssueDay(null)}
-          onSubmit={reason => submitIssue(issueDay.attendance_date, reason)}
+          attendance
+          onSubmit={(reason, details) => submitIssue(issueDay.attendance_date, reason, details)}
         />
       )}
 

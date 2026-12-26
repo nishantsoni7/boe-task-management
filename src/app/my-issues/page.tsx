@@ -39,8 +39,9 @@ import { AttendancePayrollLayout } from '@/components/layout/AttendancePayrollLa
 import { LoadingScreen } from '@/components/ui/atoms'
 import { USER_PROFILE_COLUMNS } from '@/lib/users/safeColumns'
 import { colors } from '@/lib/tokens'
-import { RaiseIssueModal } from '@/components/objections/RaiseIssueModal'
+import { RaiseIssueModal, type IssueDetailsInput } from '@/components/objections/RaiseIssueModal'
 import { IssueHistoryModal } from '@/components/objections/IssueHistoryModal'
+import { approvalText } from '@/lib/attendance/issues'
 import { istToday } from '@/lib/istDate'
 import {
   ISSUE_PARAM,
@@ -209,7 +210,7 @@ function MyIssues() {
 
   // ─── Submitting ─────────────────────────────────────────────────────────────
 
-  const submitIssue = async (target: Target, reason: string): Promise<string | null> => {
+  const submitIssue = async (target: Target, reason: string, details?: IssueDetailsInput): Promise<string | null> => {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session) { router.push('/login'); return 'Session expired.' }
 
@@ -218,7 +219,7 @@ function MyIssues() {
       headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
       body: JSON.stringify(
         target.kind === 'attendance'
-          ? { attendance_date: target.attendanceDate, reason }
+          ? { attendance_date: target.attendanceDate, reason, ...details }
           : { payroll_result_id: target.payrollResultId, reason },
       ),
     })
@@ -293,8 +294,8 @@ function MyIssues() {
           </div>
           <div style={{ fontSize: 13, color: colors.tertiary, lineHeight: 1.55 }}>
             If a day on My Attendance or a figure on My Payroll looks wrong, raise an
-            issue here or from the record itself. An admin reviews it — raising an
-            issue does not change your attendance or salary by itself.
+            issue here or from the record itself. An admin approves or rejects it,
+            and your salary changes only if it is approved.
           </div>
         </div>
       ) : (
@@ -344,6 +345,7 @@ function MyIssues() {
                     </td>
                     <td style={{ padding: '11px 14px', fontSize: 12.5, color: '#4C5352', minWidth: 220 }}>
                       {latest.reason}
+                      {approvalText(latest) && <div style={{ color: '#276247', marginTop: 3 }}>{approvalText(latest)}</div>}
                     </td>
                     <td style={{ padding: '11px 14px', fontSize: 12, color: colors.muted, whiteSpace: 'nowrap' }}>
                       {stamp(latest.reviewed_at ?? latest.created_at)}
@@ -354,7 +356,7 @@ function MyIssues() {
                         fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
                         background: tone.bg, color: tone.fg,
                       }}>
-                        {employeeStatusLabel(latest.status)}
+                        {employeeStatusLabel(latest.status, latest.decision_effect)}
                       </span>
                     </td>
                     <td style={{ padding: '11px 14px', whiteSpace: 'nowrap' }}>
@@ -426,7 +428,7 @@ function RaiseIssueDialog({
   initial: Target | null
   results: MyResultRow[]
   onClose: () => void
-  onSubmit: (target: Target, reason: string) => Promise<string | null>
+  onSubmit: (target: Target, reason: string, details?: IssueDetailsInput) => Promise<string | null>
 }) {
   // Today in IST, not in the browser's zone — an employee abroad must not be
   // offered a date the company has not reached.
@@ -458,6 +460,7 @@ function RaiseIssueDialog({
   return (
     <RaiseIssueModal
       subject={{ title, summary }}
+      attendance={kind === 'attendance'}
       targetChosen={target != null}
       targetPicker={initial ? undefined : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 9, flexShrink: 0 }}>
@@ -522,7 +525,7 @@ function RaiseIssueDialog({
         </div>
       )}
       onClose={onClose}
-      onSubmit={reason => (target ? onSubmit(target, reason) : Promise.resolve('Choose a record first.'))}
+      onSubmit={(reason, details) => (target ? onSubmit(target, reason, details) : Promise.resolve('Choose a record first.'))}
     />
   )
 }

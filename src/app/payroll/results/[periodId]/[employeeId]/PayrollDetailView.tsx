@@ -31,6 +31,8 @@
 import React from 'react'
 import { formatRupees } from '@/lib/payroll/money'
 import { ReviewCreditsCard } from '@/components/payroll/ReviewCreditsCard'
+import { AttendanceDecisionsCard } from '@/components/payroll/AttendanceDecisionsCard'
+import type { AttendanceDecisionLine } from '@/lib/attendance/issues'
 import { withLiveSpendable, type PayslipReviewCreditsBlock } from '@/lib/payroll/reviewCredits'
 import { periodLabel, formatGeneratedAt } from '@/lib/payroll/months'
 import { Avatar } from '@/components/ui/atoms'
@@ -124,6 +126,7 @@ export type DeductionLineView = {
     grace_end_minutes?: number
     actual_minutes?: number
     minutes_beyond?: number
+    approved_minutes?: number
   }
 }
 
@@ -221,6 +224,8 @@ export type DetailPayload = {
   considered_days: ConsideredDay[]
   corrections: CorrectionRow[]
   correctable_dates: string[]
+  /** Issues reported and requests approved this month, and what each did to the salary. */
+  attendance_decisions?: AttendanceDecisionLine[]
   /**
    * The employee's BOE Credits standing for this month (Phase 1D): what they
    * can spend, the rate, and the active application. Null on the admin view.
@@ -1666,6 +1671,10 @@ export function PayrollDetailWorkspace({
           shows their effect: what can be applied sits directly above the
           figure it changes. */}
       {creditsPanel}
+
+      {data.attendance_decisions && data.attendance_decisions.length > 0 && (
+        <AttendanceDecisionsCard lines={data.attendance_decisions} />
+      )}
 
       {data.settlement && (
         <AdjustmentsAndSettlement

@@ -145,6 +145,8 @@ export type DeductionExplanation = {
   actual_minutes?: number
   /** Minutes past (or short of) the scheduled boundary, before rounding. */
   minutes_beyond?: number
+  /** Minutes of those an admin approved. The line then charges only the rest. */
+  approved_minutes?: number
 }
 
 // A deduction line before it is written to the database.

@@ -24,6 +24,7 @@ import type {
 } from './types'
 import { classifyAttendanceDay } from '../attendance/classification'
 import {
+  excusedMinutes,
   resolveEffectiveAttendance,
   waivedDeductionTypes,
   type AttendanceDayCorrection,
@@ -436,6 +437,27 @@ export function classifyDayForAttendance(
 }
 
 /**
+ * What one day costs BEFORE the month's paid leave and BOE Credits: the figure
+ * an approval is decided on ("deducts Rs 59 now, Rs 29 after"), and the one the
+ * payslip shows beside it. Same classifier and same line builders as payroll,
+ * so it cannot disagree with them.
+ */
+export function dayChargeBeforeLeave(
+  date: string,
+  record: EngineAttendanceRecord | undefined,
+  monthlySalary: number,
+  s: PayrollSettings,
+  correction?: AttendanceDayCorrection,
+  halfDayHolidaySession?: HolidayHalfSession,
+): number {
+  const rates = computeRates(monthlySalary, s)
+  const day = classifySingleDay(date, record, rates, s, correction, halfDayHolidaySession)
+  if (day.classification === 'full_absent') return dayLine(date, 'absent', rates, s).amount_deducted
+  const half = day.classification === 'half_day' ? dayLine(date, 'half_day', rates, s).amount_deducted : 0
+  return half + sumRupees(day.deduction_lines.map(l => l.amount_deducted))
+}
+
+/**
  * A waived late arrival or early exit means the day is judged as if the person
  * was on time, not only that the charge line is dropped (owner, 2026-12-07: an
  * early exit waived because he left for company work means he stayed till office
@@ -451,19 +473,47 @@ function punchesAsIfWaivedWereOnTime(
   s: PayrollSettings,
 ): { check_in_at: string | null; check_out_at: string | null } {
   const waived = waivedDeductionTypes(correction)
+  const excusedLate = excusedMinutes(correction, 'late')
+  const excusedEarly = excusedMinutes(correction, 'early')
   const { check_in_at, check_out_at } = punches
-  if (waived.size === 0 || check_in_at == null || check_out_at == null) return punches
+  if ((waived.size === 0 && !excusedLate && !excusedEarly) || check_in_at == null || check_out_at == null) return punches
   if (Date.parse(check_out_at) <= Date.parse(check_in_at)) return punches
 
   const at = (minute: number, fallback: string) => istClockToUtc(date, formatMinutesOfDay(minute)) ?? fallback
+  const inMin = istMinutesOfDay(check_in_at)
+  const outMin = istMinutesOfDay(check_out_at)
+  // Approved minutes move the punch that far towards on time, never past it.
   return {
-    check_in_at: waived.has('late_arrival') && istMinutesOfDay(check_in_at) > s.scheduled_in_minutes
-      ? at(s.scheduled_in_minutes, check_in_at)
+    check_in_at: (waived.has('late_arrival') || excusedLate) && inMin > s.scheduled_in_minutes
+      ? at(waived.has('late_arrival') ? s.scheduled_in_minutes : Math.max(s.scheduled_in_minutes, inMin - excusedLate), check_in_at)
       : check_in_at,
-    check_out_at: waived.has('early_checkout') && istMinutesOfDay(check_out_at) < s.scheduled_out_minutes
-      ? at(s.scheduled_out_minutes, check_out_at)
+    check_out_at: (waived.has('early_checkout') || excusedEarly) && outMin < s.scheduled_out_minutes
+      ? at(waived.has('early_checkout') ? s.scheduled_out_minutes : Math.min(s.scheduled_out_minutes, outMin + excusedEarly), check_out_at)
       : check_out_at,
   }
+}
+
+/**
+ * A late or early line, or null when nothing is charged.
+ *
+ * With approved minutes the line charges exactly the minutes that were NOT
+ * approved (owner, 2026-12-26: 30 late, 15 approved, 15 deducted). The free
+ * grace and the round-up belong to the unapproved case only: applying the grace
+ * again would make approving 15 of 30 the same as approving all 30.
+ */
+function clockLine(
+  date: string,
+  type: 'late_arrival' | 'early_checkout',
+  excused: number,
+  rates: PayrollRates,
+  s: PayrollSettings,
+  clock: { scheduled_minutes: number; grace_end_minutes: number; actual_minutes: number; minutes_beyond: number },
+): PendingDeductionLine | null {
+  const ruleHours = roundDeductionHours(clock.minutes_beyond, s)
+  const hours = excused > 0 ? Math.min(ruleHours, Math.max(0, clock.minutes_beyond - excused) / 60) : ruleHours
+  if (hours <= 0) return null
+  const line = hourlyLine(date, type, hours, rates, clock)
+  return excused > 0 ? { ...line, explain: { ...line.explain!, approved_minutes: excused } } : line
 }
 
 function classifySingleDay(
@@ -584,15 +634,13 @@ function classifySingleDay(
     ) {
       const inMin = classified.check_in_minutes!
       if (inMin > s.grace_end_minutes) {
-        const lateHours = roundDeductionHours(inMin - s.scheduled_in_minutes, s)
-        if (lateHours > 0) {
-          missingLines.push(hourlyLine(date, 'late_arrival', lateHours, rates, {
-            scheduled_minutes:  s.scheduled_in_minutes,
-            grace_end_minutes:  s.grace_end_minutes,
-            actual_minutes:     inMin,
-            minutes_beyond:     inMin - s.scheduled_in_minutes,
-          }))
-        }
+        const late = clockLine(date, 'late_arrival', excusedMinutes(correction, 'late'), rates, s, {
+          scheduled_minutes:  s.scheduled_in_minutes,
+          grace_end_minutes:  s.grace_end_minutes,
+          actual_minutes:     inMin,
+          minutes_beyond:     inMin - s.scheduled_in_minutes,
+        })
+        if (late) missingLines.push(late)
       }
     }
 
@@ -606,39 +654,39 @@ function classifySingleDay(
     }
   }
 
-  const { classification, effective_hours_worked, on_office_timing, check_in_minutes, check_out_minutes } = classified
+  const { classification, effective_hours_worked, on_office_timing } = classified
 
   // Late arrival / early departure deductions — only for near-full-day presence.
   // Skipped when the office-timing override applies, and skipped for half-day / short-present
   // classifications (those carry their own deduction via the half-day mechanism).
   const deduction_lines: PendingDeductionLine[] = []
   const isNearFullDay = classification === 'full_present' || classification === 'present_with_shortfall'
-  if (!on_office_timing && isNearFullDay) {
-    const inMin  = check_in_minutes!
-    const outMin = check_out_minutes!
+  const excusedLate  = excusedMinutes(correction, 'late')
+  const excusedEarly = excusedMinutes(correction, 'early')
+  // Approved minutes can bring the classifier's punches inside office timing;
+  // the minutes that were not approved are still charged, from the real punches.
+  if ((!on_office_timing || excusedLate > 0 || excusedEarly > 0) && isNearFullDay) {
+    const inMin  = istMinutesOfDay(punches.check_in_at!)
+    const outMin = istMinutesOfDay(punches.check_out_at!)
 
     if (inMin > s.grace_end_minutes && !isWaived('late_arrival')) {
-      const lateHours = roundDeductionHours(inMin - s.scheduled_in_minutes, s)
-      if (lateHours > 0) {
-        deduction_lines.push(hourlyLine(date, 'late_arrival', lateHours, rates, {
-          scheduled_minutes: s.scheduled_in_minutes,
-          grace_end_minutes: s.grace_end_minutes,
-          actual_minutes:    inMin,
-          minutes_beyond:    inMin - s.scheduled_in_minutes,
-        }))
-      }
+      const late = clockLine(date, 'late_arrival', excusedLate, rates, s, {
+        scheduled_minutes: s.scheduled_in_minutes,
+        grace_end_minutes: s.grace_end_minutes,
+        actual_minutes:    inMin,
+        minutes_beyond:    inMin - s.scheduled_in_minutes,
+      })
+      if (late) deduction_lines.push(late)
     }
 
     if (outMin < s.scheduled_out_minutes && !isWaived('early_checkout')) {
-      const earlyHours = roundDeductionHours(s.scheduled_out_minutes - outMin, s)
-      if (earlyHours > 0) {
-        deduction_lines.push(hourlyLine(date, 'early_checkout', earlyHours, rates, {
-          scheduled_minutes: s.scheduled_out_minutes,
-          grace_end_minutes: s.scheduled_out_minutes - (s.grace_end_minutes - s.scheduled_in_minutes),
-          actual_minutes:    outMin,
-          minutes_beyond:    s.scheduled_out_minutes - outMin,
-        }))
-      }
+      const early = clockLine(date, 'early_checkout', excusedEarly, rates, s, {
+        scheduled_minutes: s.scheduled_out_minutes,
+        grace_end_minutes: s.scheduled_out_minutes - (s.grace_end_minutes - s.scheduled_in_minutes),
+        actual_minutes:    outMin,
+        minutes_beyond:    s.scheduled_out_minutes - outMin,
+      })
+      if (early) deduction_lines.push(early)
     }
   }
 

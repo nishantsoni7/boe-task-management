@@ -72,7 +72,7 @@ export function IssueHistoryModal({
           padding: '2px 10px', borderRadius: 12, fontSize: 12, fontWeight: 600,
           background: tone.bg, color: tone.fg,
         }}>
-          {employeeStatusLabel(latest.status)}
+          {employeeStatusLabel(latest.status, latest.decision_effect)}
         </span>
         <span style={{ fontSize: 12, color: colors.muted }}>
           {chain.length === 1
@@ -124,8 +124,8 @@ export function IssueHistoryModal({
       </ol>
 
       <div style={{ fontSize: 12, color: colors.muted, lineHeight: 1.5, flexShrink: 0 }}>
-        Reviewing an issue records the outcome. It never changes attendance or
-        salary by itself — an applied correction shows on the record itself.
+        Salary changes only when an issue is approved, and only by what the
+        approval says. Your payslip shows the calculation for that day.
       </div>
     </PayrollModal>
   )

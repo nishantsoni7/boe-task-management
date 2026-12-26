@@ -5,7 +5,7 @@ Verified against checkout `852e0493`. Two related halves of Attendance & Payroll
 ## 1. Purpose & users
 
 - (A) Employee Master: an admin-only screen to maintain the fields attendance and payroll depend on - `employee_code`, `fingerprint_employee_code` (machine code used by the importer), `joining_date`, `monthly_salary`, `office_timing`, `payroll_active` (participation), `employment_type`, `payroll_notes`, plus performance tracking flags - and to open one employee's attendance history.
-- (B) An employee reports that their OWN attendance day or payroll result looks wrong. An issue is a REPORT, never a change: nothing in the workflow can move a punch, a classification, a deduction, a salary or an adjustment. If the employee is right, the admin still corrects through the attendance-correction workflow (03/05), which keeps its own audit trail.
+- (B) An employee reports that their OWN attendance day or payroll result looks wrong. A PAYROLL issue is a report only: the admin still makes the change on the payslip. An ATTENDANCE issue (2026-12-26, `20271071000000`) says what happened, whose reason it was (company or personal) and how long, and an admin's approval changes the salary by itself: see section 6a.
 - Users: **Employee** (raise, re-raise, read own history, receive outcome notifications); **Admin** (review queue, approve/reject with a note, receive "raised" notifications). Manager role: none.
 
 ## 2. Status at commit 852e0493
@@ -30,7 +30,7 @@ Verified against checkout `852e0493`. Two related halves of Attendance & Payroll
   |---|---|---|
   | `/api/objections` | GET | `resolveCaller`; non-admin pinned to own rows; admin may filter `employee_id`, `status`, `id`, and a payroll run (`payroll_period_id` or `payroll_year`+`payroll_month`, resolved via `payroll_results.payroll_period_id`); admin rows embed the employee and `payroll_result ( payroll_period_id, employee_id )` |
   | `/api/objections` | POST | `resolveCaller`; body `{attendance_date | payroll_result_id (exactly one), reason}`; snapshot built SERVER-SIDE from the caller's own data; 409 on duplicate pending; 403 (flat, same for colleague's or missing result) on foreign payroll result; 201 + notifies every active admin |
-  | `/api/objections/review` | POST | `requireAdmin` + calls RPC `review_employee_record_objection` as the admin (anon client carrying the caller's bearer) ; 404 not found, 409 already reviewed; then notifies the employee once |
+  | `/api/objections/review` | POST | `requireAdmin` + calls RPC `review_employee_record_objection` as the admin (anon client carrying the caller's bearer) ; 404 not found, 409 already reviewed; then notifies the employee once. ATTENDANCE issues go through `decideAttendanceIssue` instead (section 6a): body `issue_kind, reason_code, effect, minutes / in_time / out_time, review_note`; `describe: true` and `preview: true` only read |
   | `/api/update-employee` | POST | Admin only (`ALLOWED_ROLES=['admin']`); writes Employee Master fields incl. `monthly_salary`, `payroll_notes` |
   | `/api/attendance/employee-records` | GET | `requireSelfOrAdmin`; paged read of ALL attendance rows for one employee (id from the authorised result, never the raw query string) |
   | `/api/attendance/employee-monthly-detail` | GET | `requireSelfOrAdmin` (shared with 03; includes requests) |
@@ -63,7 +63,7 @@ Verified against checkout `852e0493`. Two related halves of Attendance & Payroll
 
 ## 6. Business rules
 
-- Status flow: `pending -> approved | rejected`, final. Employee labels: Issue Pending / Resolved / Rejected.
+- Status flow: `pending -> approved | rejected`. Rejected is final. An approved ATTENDANCE issue can be approved again with other terms (that is also how one resolved before `20271071000000` gets its salary effect: "Apply to salary"). Employee labels: Issue Pending / Approved (attendance, decided with an effect) / Resolved / Rejected.
 - One pending per record (employee + date, or employee + payroll result). After a decision the employee may "Raise Again": a NEW row; the old one is never reopened, rewritten or deleted. Attempts link by the record they dispute, not by a parent id. History modal (`buildIssueHistory`) is derived from the rows - sound only because nothing overwrites them.
 - Reason: required, trimmed, max `REASON_MAX_LENGTH = 500`. Exactly one target.
 - Snapshots: attendance (date, IST punch clock, effective status; absent when no row) and payroll (month/year, gross, deductions, net) are built by the server, never accepted from the browser.
@@ -71,6 +71,17 @@ Verified against checkout `852e0493`. Two related halves of Attendance & Payroll
 - Payroll issues shown on a payroll screen are scoped to that run via the result's `payroll_period_id` (never by comparing month text or the calendar).
 - Participation (`payroll_active`): excluded members are not calculated or counted but their history stays; the importer keeps writing their rows.
 - Employee Master: the fingerprint code maps imports by exact string (no normalisation); manual one-off mapping in the import UI does NOT write a code.
+
+## 6a. Deciding an attendance issue (owner, 2026-12-26)
+
+- **Report** (`RaiseIssueModal` with `attendance`): what happened (late, early, missed punch, marked absent, other), the reason from two separate lists (company: vehicle late, punch machine, no electricity, company work, other; personal: medical, traffic, family, personal, other), minutes for late/early, the actual time for a missed punch. Rules and words: `src/lib/attendance/issues.ts`. Future dates are refused.
+- **Decision** (`IssueDecisionModal`, from `ObjectionQueue` on `/attendance/correction-log`): waiting issues are grouped Company / Personal / Reason not given, oldest first; more than 2 days is marked. Effects: `full` (nothing deducted), `part` (only the approved minutes are not deducted), `times` (count the day with these times), `full_day`, `none` (accept, salary unchanged). The deduction before and after is shown first, from the salary engine.
+- **RULE (part approval):** 30 minutes late, 15 approved = exactly the other 15 minutes are deducted. The free 15 minutes and the round-up to half an hour do NOT apply again to the rest, and it never costs more than the normal rule.
+- An approval is possible from the day AFTER the date; a rejection any time and needs a reason. Nobody decides their own issue.
+- **Salary:** locked month refused (except `none`); a person who already has a result is recalculated at once (`applyAttendanceCorrection`); otherwise the correction is saved with no period and used at generation (`saveCorrectionBeforePayroll`). The salary is saved FIRST, then `decide_attendance_issue()` (SECURITY DEFINER, active admin) records the decision and refuses one whose correction is missing.
+- A day an admin set by hand (full / half / absent) is never overwritten, and an approval that would deduct more than now is refused.
+- **Seen by both:** the payslip card "Attendance issues and approvals" lists every issue of the month and every request approved with minutes: reason, asked, allowed, note, and the day's deduction by the machine record against what is counted (before paid leave and BOE Credits).
+- **Who must act:** the launcher's For you panel shows "Attendance issues, N waiting" to an admin with the leave and late cards (same request).
 
 ## 7. Key components & lib files
 - `src/lib/objections.ts` (statuses, `canRaiseIssue`, `payrollObjectionHref`, scope query helpers, `validateObjectionInput`, snapshot builders, `buildIssueHistory`), `src/components/objections/{RaiseIssueModal,IssueHistoryModal,ObjectionQueue,ObjectionReviewPanel,useObjections}.ts(x)`.

@@ -145,6 +145,8 @@ export function toEngineAttendanceRecord(row: {
 
 export type StoredCorrection = AttendanceDayCorrection & {
   id: string
+  /** 'issue' / 'request' when an approval wrote it. */
+  decision_source?: string | null
   remark: string
   corrected_by: string
   corrected_at: string
@@ -170,7 +172,7 @@ export async function fetchCurrentCorrections(
 
   const { data, error } = await svc
     .from('attendance_day_corrections')
-    .select('id, attendance_date, corrected_check_in_at, corrected_check_out_at, day_treatment, waive_late_arrival, waive_early_checkout, waive_missing_punch, remark, corrected_by, corrected_at')
+    .select('id, attendance_date, corrected_check_in_at, corrected_check_out_at, day_treatment, waive_late_arrival, waive_early_checkout, waive_missing_punch, excused_late_minutes, excused_early_minutes, uses_machine_punches, decision_source, remark, corrected_by, corrected_at')
     .eq('user_id', employeeId)
     .eq('is_current', true)
     .gte('attendance_date', start)
@@ -207,7 +209,7 @@ export async function fetchCurrentCorrectionsByEmployee(
 
   const { data, error } = await svc
     .from('attendance_day_corrections')
-    .select('user_id, id, attendance_date, corrected_check_in_at, corrected_check_out_at, day_treatment, waive_late_arrival, waive_early_checkout, waive_missing_punch, remark, corrected_by, corrected_at')
+    .select('user_id, id, attendance_date, corrected_check_in_at, corrected_check_out_at, day_treatment, waive_late_arrival, waive_early_checkout, waive_missing_punch, excused_late_minutes, excused_early_minutes, uses_machine_punches, decision_source, remark, corrected_by, corrected_at')
     .eq('is_current', true)
     .gte('attendance_date', start)
     .lt('attendance_date', end)

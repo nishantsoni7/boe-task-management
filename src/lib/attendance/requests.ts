@@ -103,13 +103,29 @@ export type AttendanceRequestRow = {
   cancel_reason: string | null
   replaces_request_id: string | null
   updated_at: string
+  /** Approved time that is not deducted: 'full' = the time asked. Null = permission only. */
+  pay_effect?: 'full' | 'part' | null
+  pay_minutes?: number | null
+}
+
+/** Minutes a late or early request asks for, or null when it does not say. */
+export function requestedMinutes(
+  r: Pick<AttendanceRequestRow, 'request_type' | 'expected_arrival_time' | 'departure_time'>,
+  shift: { scheduled_in_minutes: number; scheduled_out_minutes: number },
+): number | null {
+  const n = r.request_type === 'late_arrival'
+    ? (clockMinutes(r.expected_arrival_time) ?? shift.scheduled_in_minutes) - shift.scheduled_in_minutes
+    : r.request_type === 'early_departure'
+      ? shift.scheduled_out_minutes - (clockMinutes(r.departure_time) ?? shift.scheduled_out_minutes)
+      : 0
+  return n > 0 ? n : null
 }
 
 export const REQUEST_COLUMNS =
   'id, employee_id, request_type, start_date, end_date, expected_arrival_time, departure_time, ' +
   'return_time, half_session, work_kind, reason_code, reason_note, submitted_at, original_submitted_at, ' +
   'shift_start_at, informed_before_shift, status, decided_by, decided_at, decision_note, cancelled_at, ' +
-  'cancel_reason, replaces_request_id, updated_at'
+  'cancel_reason, replaces_request_id, updated_at, pay_effect, pay_minutes'
 
 /** The validated, normalised content of a new request (or a correction). */
 export type RequestInput = {

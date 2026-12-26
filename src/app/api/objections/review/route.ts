@@ -1,9 +1,12 @@
 // POST /api/objections/review    admin marks an objection resolved or rejected
 //
-// This changes the OBJECTION and nothing else. It cannot touch a punch, a
-// classification, a deduction, a salary or an adjustment — if the employee was
-// right, the admin still makes the actual correction through the existing
-// attendance correction workflow, which keeps its own audit trail.
+// A PAYROLL issue: this changes the objection and nothing else. If the employee
+// was right, the admin still makes the change on the payslip.
+//
+// An ATTENDANCE issue (owner, 2026-12-26): an approval says what it does to the
+// salary (all of it, part of it, the real times, a full day, or nothing) and
+// that is applied here, through the same correction path the payslip uses. See
+// src/lib/attendance/issueDecisionService.ts. `describe` and `preview` only read.
 //
 // The admin check is asserted twice on purpose: here, so the route answers 403
 // rather than surfacing a Postgres error, and again inside
@@ -14,6 +17,8 @@ import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, isResponse, type ServiceClient } from '@/lib/security/attendancePayrollApiAuth'
 import { isReviewableStatus, issueSubjectLabel, type ObjectionRow } from '@/lib/objections'
+import { decideAttendanceIssue, decisionMessage, describeIssueDay } from '@/lib/attendance/issueDecisionService'
+import { istToday } from '@/lib/istDate'
 
 /**
  * An anon client carrying the caller's own token, so `auth.uid()` resolves
@@ -49,8 +54,28 @@ export async function POST(req: NextRequest) {
   if (!objectionId) {
     return NextResponse.json({ error: 'objection_id is required' }, { status: 400 })
   }
+
+  const { data: found, error: readError } = await auth.svc
+    .from('employee_record_objections').select('*').eq('id', objectionId).maybeSingle()
+  if (readError) return NextResponse.json({ error: readError.message }, { status: 500 })
+  const issue = found as ObjectionRow | null
+
+  if (issue?.attendance_date && body.describe === true) {
+    const r = await describeIssueDay(auth.svc, issue)
+    return NextResponse.json(r.body, { status: r.status })
+  }
+
   if (!isReviewableStatus(status)) {
     return NextResponse.json({ error: 'status must be approved or rejected' }, { status: 400 })
+  }
+
+  if (issue?.attendance_date) {
+    const r = await decideAttendanceIssue(auth.svc, {
+      issue, body, actorId: auth.id, today: istToday(),
+      record: args => callerClient(req).rpc('decide_attendance_issue', args),
+    })
+    if (r.decided) await notifyEmployeeOfDecision(auth.svc, r.decided)
+    return NextResponse.json(r.body, { status: r.status })
   }
 
   const { data, error } = await callerClient(req).rpc('review_employee_record_objection', {
@@ -107,7 +132,7 @@ async function notifyEmployeeOfDecision(
 
   try {
     const isAttendance = !!row.attendance_date
-    const outcome  = row.status === 'approved' ? 'resolved' : 'rejected'
+    const outcome  = row.decision_effect ? 'approved' : row.status === 'approved' ? 'resolved' : 'rejected'
     const subject  = issueSubjectLabel(row)
     const what     = isAttendance ? 'attendance issue' : 'payroll issue'
 
@@ -115,9 +140,7 @@ async function notifyEmployeeOfDecision(
       user_id:   row.employee_id,
       type:      isAttendance ? 'attendance_issue_reviewed' : 'payroll_issue_reviewed',
       title:     `Your ${what} for ${subject} was ${outcome}`,
-      body:      row.review_note?.trim()
-        ? row.review_note.trim()
-        : 'Open the issue to read the full history.',
+      body:      decisionMessage(row),
       entity_id: row.id,
     })
 

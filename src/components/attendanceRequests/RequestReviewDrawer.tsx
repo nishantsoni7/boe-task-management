@@ -9,7 +9,8 @@
 // CHANGED:
 //   • the admin who raised a request cannot decide it (the route refuses too);
 //   • rejecting needs a reason, and so does changing an earlier decision;
-//   • approval records permission only — pay is decided in the payroll review;
+//   • approving a late arrival or early exit also says what happens to the salary
+//     (owner, 2026-12-26); other types record permission only;
 //   • every change is written to the audit trail by the database trigger, which
 //     this panel shows.
 //
@@ -26,6 +27,7 @@ import {
   requestSummary,
   submissionTiming,
   SUBMISSION_TIMING_LABEL,
+  requestedMinutes,
   type AttendanceRequestRow,
 } from '@/lib/attendance/requests'
 import { formatMinutesOfDay, istClockOf } from '@/lib/istDate'
@@ -40,6 +42,8 @@ export type QueueRow = AttendanceRequestRow & {
   decider?: { full_name: string | null } | null
 }
 export type Punch = { check_in_at: string | null; check_out_at: string | null; corrected: boolean }
+/** What approving does to the salary. Absent = permission only, deducted as normal. */
+export type RequestPay = { pay_effect: 'full' | 'part'; pay_minutes?: number }
 export type Shift = { scheduled_in_minutes: number; scheduled_out_minutes: number }
 
 export function actualPunchText(p: Punch | undefined): string {
@@ -59,7 +63,7 @@ export function RequestReviewDrawer({
   getToken: () => Promise<string | null>
   onClose: () => void
   /** Resolves to an error message, or null when the decision was saved. */
-  onDecide: (status: 'approved' | 'rejected', note: string) => Promise<string | null>
+  onDecide: (status: 'approved' | 'rejected', note: string, pay?: RequestPay) => Promise<string | null>
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -68,6 +72,9 @@ export function RequestReviewDrawer({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [noteMissing, setNoteMissing] = useState(false)
+  const [pay, setPay] = useState<'full' | 'part' | 'normal' | null>(null)
+  const [minutes, setMinutes] = useState('')
+  const [payError, setPayError] = useState<string | null>(null)
   const inFlight = useRef(false)
 
   useScrollLock()
@@ -109,8 +116,16 @@ export function RequestReviewDrawer({
   const canApprove = !own && row.status !== 'cancelled' && row.status !== 'approved'
   const canReject  = !own && row.status !== 'cancelled' && row.status !== 'rejected'
 
+  const asked = shift ? requestedMinutes(row, shift) : null
+  const choosesPay = mode === 'approved' && (row.request_type === 'late_arrival' || row.request_type === 'early_departure')
+
   const confirm = async () => {
     if (!mode || inFlight.current) return
+    if (choosesPay && !pay) { setPayError('Choose what happens to the salary.'); return }
+    if (choosesPay && pay === 'part' && !(Number.isInteger(Number(minutes)) && Number(minutes) >= 1 && Number(minutes) <= 720)) {
+      setPayError('Enter the minutes you approve, from 1 to 720.')
+      return
+    }
     if (noteRequired && !note.trim()) {
       // Say so next to the field, and put the cursor there.
       setNoteMissing(true)
@@ -121,7 +136,8 @@ export function RequestReviewDrawer({
     setSaving(true)
     setError(null)
     try {
-      const message = await onDecide(mode, note.trim())
+      const message = await onDecide(mode, note.trim(), !choosesPay || !pay || pay === 'normal' ? undefined
+        : pay === 'part' ? { pay_effect: 'part', pay_minutes: Number(minutes) } : { pay_effect: 'full' })
       if (message) setError(message)
       // On success the parent closes the drawer.
     } catch {
@@ -210,6 +226,31 @@ export function RequestReviewDrawer({
 
           {mode ? (
             <div>
+              {choosesPay && (
+                <fieldset style={{ border: 0, margin: '0 0 14px', padding: 0 }}>
+                  <legend className={styles.label} style={{ padding: 0 }}>Salary for this time</legend>
+                  {([
+                    ...(asked ? [['full', `Do not deduct the ${asked} minutes asked`] as const] : []),
+                    ['part', 'Do not deduct only some minutes'] as const,
+                    ['normal', 'Allow it, but deduct as normal'] as const,
+                  ]).map(([value, label]) => (
+                    <label key={value} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 14, color: '#303536' }}>
+                      <input type="radio" name="request-pay" checked={pay === value} onChange={() => { setPay(value); setPayError(null) }} />
+                      {label}
+                    </label>
+                  ))}
+                  {pay === 'part' && (
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: '#303536' }}>
+                      <input
+                        type="number" inputMode="numeric" min={1} max={720} value={minutes} className={styles.input}
+                        style={{ width: 110 }} onChange={e => { setMinutes(e.target.value); setPayError(null) }}
+                      />
+                      minutes not deducted
+                    </label>
+                  )}
+                  {payError && <div role="alert" style={{ color: '#B42332', fontSize: 12.5, marginTop: 6 }}>{payError}</div>}
+                </fieldset>
+              )}
               <label className={styles.label} htmlFor="review-note">
                 {noteRequired ? 'Reason (required)' : <>Note <span className={styles.optional}>(optional)</span></>}
               </label>
@@ -225,8 +266,9 @@ export function RequestReviewDrawer({
                 </div>
               )}
               <p className={styles.footnote} style={{ margin: '8px 0 0' }}>
-                This records permission only. Whether any missed time is paid is decided in the
-                payroll review, and pay changes only through an attendance correction.
+                {choosesPay
+                  ? 'Any time beyond the approved minutes is deducted. The employee is told what you decide.'
+                  : 'This records permission only. Whether any missed time is paid is decided in the payroll review.'}
               </p>
             </div>
           ) : (

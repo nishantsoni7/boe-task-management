@@ -58,6 +58,12 @@ export type ReconCorrection = {
   waive_early_checkout: boolean
   waive_missing_punch: boolean
   remark: string | null
+  excused_late_minutes?: number
+  excused_early_minutes?: number
+  /** The correction leaves the punches to the machine's row. */
+  uses_machine_punches?: boolean
+  /** Set when an approved issue or request wrote it: the day is already decided. */
+  decision_source?: string | null
 }
 
 /**
@@ -440,13 +446,16 @@ export function buildReconciliation(input: ReconInput): ReconResult {
       const workingDay = !isWeeklyOff(date, s.weekly_off_day) && !input.holidayDates.has(date)
       const upcoming = date > input.today
 
-      const checkIn  = corr ? corr.corrected_check_in_at  : raw?.check_in_at  ?? null
-      const checkOut = corr ? corr.corrected_check_out_at : raw?.check_out_at ?? null
-      const source: ReconEvent['actual']['source'] = corr ? 'corrected' : raw ? 'machine' : 'none'
+      // A correction that states punches replaces the machine's; an approval that
+      // only excuses minutes does not.
+      const stated = corr && !corr.uses_machine_punches ? corr : undefined
+      const checkIn  = stated ? stated.corrected_check_in_at  : raw?.check_in_at  ?? null
+      const checkOut = stated ? stated.corrected_check_out_at : raw?.check_out_at ?? null
+      const source: ReconEvent['actual']['source'] = stated ? 'corrected' : raw ? 'machine' : 'none'
       // A lone machine punch whose direction was only guessed from the clock is
       // not a measured arrival or departure (see src/lib/attendance/punchDirection.ts).
       const rawDirectionConfirmed = !!raw && ((raw.check_in_at != null && raw.check_out_at != null) || raw.punch_direction_source === 'confirmed')
-      const directionKnown = !!corr || (checkIn != null && checkOut != null) || raw?.punch_direction_source === 'confirmed'
+      const directionKnown = !!stated || (checkIn != null && checkOut != null) || raw?.punch_direction_source === 'confirmed'
       const inMin  = checkIn  && directionKnown ? istMinutesOfDay(checkIn)  : null
       const outMin = checkOut && directionKnown ? istMinutesOfDay(checkOut) : null
 
@@ -660,7 +669,7 @@ export function buildReconciliation(input: ReconInput): ReconResult {
 
       // ── Absence with no request ────────────────────────────────────────────
       const covered = reqs.some(r => r.request_type === 'full_day_leave' || r.request_type === 'half_day')
-      if (workingDay && !upcoming && !raw && !corr && !covered &&
+      if (workingDay && !upcoming && !raw && (!corr || (corr.uses_machine_punches && corr.day_treatment === 'auto')) && !covered &&
           reviewableThrough != null && date <= reviewableThrough) {
         const ev = makeEvent('absent', 'absent', 'Absent · no request', null, DRAFT_TYPES.absent)
         ev.flags.push('No punches and no request for this working day.')
@@ -730,11 +739,31 @@ export function draftMatchesDecision(ev: Pick<ReconEvent, 'draft_amount' | 'waiv
   return false
 }
 
+/**
+ * An approved issue or request already said what this event costs, and wrote it
+ * into the day's correction. Asking for a second decision here would hold up
+ * locking the month for something that is settled.
+ */
+function decidedByApproval(ev: ReconEvent): boolean {
+  const c = ev.day_state.correction
+  if (!c?.decision_source) return false
+  if (c.day_treatment !== 'auto') return true
+  switch (ev.kind) {
+    case 'late_arrival':    return c.waive_late_arrival   || (c.excused_late_minutes  ?? 0) > 0
+    case 'early_departure': return c.waive_early_checkout || (c.excused_early_minutes ?? 0) > 0
+    default:                return false
+  }
+}
+
 function settleSalaryStatus(ev: ReconEvent, draftGenerated: boolean): void {
   const d = ev.decision?.pay_decision ?? null
   let status: SalaryStatus
   let note: string | null = null
   if (ev.upcoming) status = 'upcoming'
+  else if (d == null && decidedByApproval(ev)) {
+    status = 'resolved'
+    note = 'Decided when the employee\'s issue or request was approved.'
+  }
   else if (!ev.decision || d == null) status = 'needs_decision'
   else if (ev.stale) { status = 'stale'; note = `Review again: ${ev.stale_reasons.join(' ')}` }
   else if (d === 'needs_correction') status = 'needs_correction'
@@ -814,8 +843,8 @@ export function planReviewApplication(
     kind: 'apply',
     correction: {
       attendance_date: ev.date,
-      corrected_check_in_at:  corr ? corr.corrected_check_in_at  : raw!.check_in_at,
-      corrected_check_out_at: corr ? corr.corrected_check_out_at : raw!.check_out_at,
+      corrected_check_in_at:  corr && !corr.uses_machine_punches ? corr.corrected_check_in_at  : raw?.check_in_at  ?? null,
+      corrected_check_out_at: corr && !corr.uses_machine_punches ? corr.corrected_check_out_at : raw?.check_out_at ?? null,
       day_treatment: 'auto',
       waive_late_arrival:   field === 'waive_late_arrival'   ? want : !!corr?.waive_late_arrival,
       waive_early_checkout: field === 'waive_early_checkout' ? want : !!corr?.waive_early_checkout,
