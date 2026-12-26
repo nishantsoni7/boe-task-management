@@ -72,13 +72,13 @@ test('a photo file name gives the code and the name', () => {
   assert.deepEqual(nameFromFile('Java 25 dark.png'), { code: '', name: 'Java 25 dark' })
 })
 
-test('the finish type is said in words, and only a standard metal shade goes on the chair', () => {
+test('the finish type is said in words, and only a standard metal shade or rope goes on a chair', () => {
   const o = (finish?: 'satin' | 'gloss'): FinishOption => ({ source: 'standard', name: 'Black', image_path: 'p', ...(finish ? { finish } : {}) })
   assert.equal(optionFinish({ options: [o('satin')], picked: null }), 'Satin finish')
   assert.equal(optionFinish({ options: [o('satin'), o('gloss')], picked: null }), 'Satin or Gloss finish')
   assert.equal(optionFinish({ options: [o('satin'), o('gloss')], picked: 1 }), 'Gloss finish')
   assert.equal(optionFinish({ options: [o()], picked: null }), '')
-  assert.equal(onChair('metal', o()), true); assert.equal(onChair('wood', o()), false); assert.equal(onChair('metal', { ...o(), source: 'custom' }), false)
+  assert.equal(onChair('metal', o()), true); assert.equal(onChair('rope', o()), true); assert.equal(onChair('wood', o()), false); assert.equal(onChair('metal', { ...o(), source: 'custom' }), false)
 })
 
 test('a product is found by name or code, and by what is still to do on it', () => {

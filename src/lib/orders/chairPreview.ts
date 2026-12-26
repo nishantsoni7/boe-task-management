@@ -66,3 +66,42 @@ export function paintChair({ background, light }: ChairLayers, { data, size }: S
   }
   return out
 }
+
+// ── Rope (owner, 26 Dec 2026) ─────────────────────────────────────────────────
+// A second chair, woven. Its picture is four in one: what is not rope, light that touched the rope once, light that touched it twice (each as
+// sqrt(value / 2)), and where a two-colour rope shows its second colour. BOE's swatches are all drawn in one weave, so /finishes/rope-weave.png
+// says which of their pixels are which colour. A photo in another weave gives its average colour for both.
+export const WEAVE = 200
+/** The light on BOE's drawn weave: shine, once, twice. */
+const LIT = [0.013, 0.74, 0.13] as const
+const ropeSoft = (x: number) => (x < 0.75 ? x : 0.75 + 0.25 * (1 - Math.exp((0.75 - x) / 0.25)))
+const ropeHard = (y: number) => (y < 0.75 ? y : 0.75 - 0.25 * Math.log(Math.max(0.001, 1 - (y - 0.75) / 0.25)))
+
+/** The rope's two colours in linear light, first and second for red, green and blue; the same twice for a plain rope. */
+export function ropeColours(swatch: Uint8ClampedArray, weave: Uint8ClampedArray): [number, number][] {
+  return [0, 1, 2].map(c => {
+    const sum = [0, 0], n = [0, 0]
+    for (let i = 0; i < swatch.length; i += 4) {
+      if (weave[i] > 12 && weave[i] < 243) continue // the edge between the two
+      const k = weave[i] < 128 ? 0 : 1
+      sum[k] += ropeHard(toLinear[swatch[i + c]]); n[k]++
+    }
+    const [x, y] = [sum[0] / n[0], sum[1] / n[1]]
+    let a = x, b = y
+    for (let k = 0; k < 8; k++) { const lit = LIT[1] + (LIT[2] * (a + b)) / 2; a = Math.min(1, Math.max(0, (x - LIT[0]) / lit)); b = Math.min(1, Math.max(0, (y - LIT[0]) / lit)) }
+    return [a, b]
+  })
+}
+
+export function paintRopeChair(sheet: Uint8ClampedArray, colours: readonly (readonly [number, number])[], w = CHAIR_W, h = CHAIR_H): Uint8ClampedArray<ArrayBuffer> {
+  const out = new Uint8ClampedArray(w * h * 4)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, at = (y * w * 2 + x) * 4, once = at + w * 4, twice = at + w * 2 * h * 4, second = sheet[twice + w * 4] / 255
+    for (let c = 0; c < 3; c++) {
+      const [a, b] = colours[c], v = toLight[sheet[at + c]] + (a + (b - a) * second) * (toLight[sheet[once + c]] + (toLight[sheet[twice + c]] * (a + b)) / 2)
+      out[i + c] = toByte[Math.min(4096, Math.round(ropeSoft(v) * 4096))]
+    }
+    out[i + 3] = 255
+  }
+  return out
+}

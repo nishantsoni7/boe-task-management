@@ -1,10 +1,10 @@
 'use client'
 
-// One powder coat shade, large, beside a real-looking chair in it. Drawn in the browser from the shade's own picture.
+// One powder coat shade or rope, large, beside a real-looking chair in it. Drawn in the browser from the shade's own picture.
 
 import { useEffect, useRef, useState } from 'react'
-import { CHAIR_H, CHAIR_W, paintChair, swatchSize, type ChairLayers } from '@/lib/orders/chairPreview'
-import type { FinishType } from '@/lib/orders/finishApprovals'
+import { CHAIR_H, CHAIR_W, WEAVE, paintChair, paintRopeChair, ropeColours, swatchSize, type ChairLayers } from '@/lib/orders/chairPreview'
+import type { FinishType, Material } from '@/lib/orders/finishApprovals'
 import s from './ChairPreview.module.css'
 
 async function pixels(src: string, w: number, h: number): Promise<Uint8ClampedArray> {
@@ -21,25 +21,37 @@ let layers: Promise<ChairLayers> | null = null
 const readLayers = () => (layers ??= Promise.all([pixels('/finishes/chair.jpg', CHAIR_W, CHAIR_H), pixels('/finishes/chair-light.jpg', CHAIR_W * 2, CHAIR_H * 2)])
   .then(([background, light]) => ({ background, light })).catch(e => { layers = null; throw e }))
 
-export function ChairPreview({ src, name, type }: { src: string; name: string; type: FinishType | null }) {
+let woven: Promise<[Uint8ClampedArray, Uint8ClampedArray]> | null = null
+const readWoven = () => (woven ??= Promise.all([pixels('/finishes/rope-chair.jpg', CHAIR_W * 2, CHAIR_H * 2), pixels('/finishes/rope-weave.png', WEAVE, WEAVE)])
+  .catch(e => { woven = null; throw e }))
+
+async function paint(src: string, material: Material, type: FinishType | null) {
+  if (material === 'rope') {
+    const [[sheet, weave], swatch] = await Promise.all([readWoven(), pixels(src, WEAVE, WEAVE)])
+    return paintRopeChair(sheet, ropeColours(swatch, weave))
+  }
+  const size = swatchSize(type), [l, data] = await Promise.all([readLayers(), pixels(src, size, size)])
+  return paintChair(l, { data, size }, type)
+}
+
+export function ChairPreview({ src, name, material, type }: { src: string; name: string; material: Material; type: FinishType | null }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [state, setState] = useState<'wait' | 'ok' | 'error'>('wait')
   useEffect(() => {
     let live = true
-    const size = swatchSize(type)
-    Promise.all([readLayers(), pixels(src, size, size)]).then(([l, data]) => {
+    paint(src, material, type).then(picture => {
       if (!live) return
-      canvas.current?.getContext('2d')?.putImageData(new ImageData(paintChair(l, { data, size }, type), CHAIR_W, CHAIR_H), 0, 0)
+      canvas.current?.getContext('2d')?.putImageData(new ImageData(picture, CHAIR_W, CHAIR_H), 0, 0)
       setState('ok')
     }).catch(() => { if (live) setState('error') })
     return () => { live = false }
-  }, [src, type])
+  }, [src, material, type])
   return (
     <div className={s.pair}>
       <figure className={s.fig}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className={s.swatch} src={src} alt={`${name}, close up`} />
-        <figcaption>Close up: the shade and its surface</figcaption>
+        <figcaption>{material === 'rope' ? 'Close up: the rope and its weave' : 'Close up: the shade and its surface'}</figcaption>
       </figure>
       <figure className={s.fig}>
         <div className={s.chair}>
