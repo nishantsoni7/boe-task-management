@@ -392,6 +392,10 @@ export const COMMON_THREAD = 'COMMON THREAD, NOT A COPY: every piece shares the 
 export const BEDSIDE_TOP =
   'The top of the bedside table is a hard, smooth surface: the stone its own design names, or otherwise the same wood as the bed. It is never fabric or leather and never padded or covered.'
 
+/** Owner, 26 Dec 2026: "from the back, it should always be open", to save wood. The rail keeps the table from racking. */
+export const BEDSIDE_BACK =
+  'The open niche or shelf of a bedside table that stands on the floor has NO back panel: it is open at the back, so you look straight through it to the wall or headboard behind. Only one slim wooden rail runs across the back, resting on the shelf. Its sides may be closed; the drawer keeps its own back.'
+
 /** A grid, channel or tuft taken from the bed's upholstery is cut into wood; the TV unit came back with padded leather squares. */
 export const MOTIF_IN_WOOD = 'A detail taken from the bed\'s upholstery (channels, tufting, buttons or a grid of squares) is cut into the wood or veneer as shallow grooves, never padded and never covered in leather or fabric.'
 
