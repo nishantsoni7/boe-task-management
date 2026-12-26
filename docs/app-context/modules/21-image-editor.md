@@ -812,7 +812,7 @@ The twin beds of Lagoon and Atelier were then made again so their one bedside ma
 
 **Where it lives.** `BEDSIDE_BACK` (`library.ts`), in the bed picture and in "New bedside tables from the brief" (`catalog.ts`), and one clause for the brief writer (`theme.ts`). A bedside shown alone copies the bed picture, so it needs no words of its own.
 
-**Live data, 26 Dec.** New versions with the open back: 15 bedsides (all except Atlantis and Fern, already open, Urban, wall-hung, and Evoque, being made again that day) and 13 king beds (the same without Alcove and Breeze, which show two drawers there). On Arabica, Curio and Travis the wide headboard stands behind the table; the model drew a bright wall there twice, so the opening was retouched by hand (no prompt on those versions). The briefs of Amber, Atelier (cane), Cabana and Lagoon named a back and were corrected.
+**Live data, 26 Dec.** New versions with the open back: 15 bedsides (all except Atlantis and Fern, already open, Urban, wall-hung, and Evoque, being made again that day) and 13 king beds (the same without Alcove and Breeze, which show two drawers there). Owner, the same day: where the headboard runs behind the bedside it is seen through the open shelf, and only a headboard as wide as the bed leaves the wall there. Four of these beds have such a headboard (Arabica, Curio, Travis and the green marble Atelier); the model drew a bright wall there, so the opening was retouched by hand with the real headboard (no prompt on those versions). The briefs of Amber, Atelier (cane), Cabana and Lagoon named a back and were corrected.
 
 **Not done.** Room pictures still show the closed back.
 

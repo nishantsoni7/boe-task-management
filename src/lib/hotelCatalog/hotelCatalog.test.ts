@@ -1247,6 +1247,7 @@ test('the twin beds copy the bedside table of the king bed, and a bedside top is
   assert.ok(bedsidesPrompt(D, briefLine(BRIEF, 'bedside')!).includes(BEDSIDE_TOP))
   // Owner, 26 Dec 2026: the open shelf has no wooden back. A bedside hung on the wall is fixed through its back.
   assert.ok(bedPrompt(1, 'wide', D, BRIEF).includes(BEDSIDE_BACK))
+  assert.match(BEDSIDE_BACK, /Where the headboard runs on behind the bedside table, .* that same headboard.* never a bright wall; where the headboard is only as wide as the bed, it is the plain wall/)
   assert.ok(bedsidesPrompt(D, briefLine(BRIEF, 'bedside')!).includes(BEDSIDE_BACK))
   assert.ok(!bedsidesPrompt(D, 'hangs on the wall: a teak box with one drawer over an open niche').includes(BEDSIDE_BACK))
   assert.match(read('src/lib/hotelCatalog/theme.ts'), /no back panel behind the open niche or shelf .* unless it hangs on the wall/)
