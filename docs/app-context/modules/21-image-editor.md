@@ -791,3 +791,17 @@ Before this, `view` opened all three sections together and `create` paid for pic
 **Tests.** `mirror.test.ts` (pixels, 4K, the first version untouched, no file left when the row fails).
 
 **Not verified.** The button was not pressed signed in.
+
+## 41. Hotel Catalog: cane only where a guest sees it (branch `feat/hotel-catalog-visible-cane`, 2026-12-26, no SQL)
+
+**Rule.** Owner, 26 Dec 2026: cane is expensive, so it is never used where it cannot be seen. On a table, desk or cabinet, cane, rattan and woven cord go only on a drawer front, a door front or an open lower shelf; never on the back of a niche, open bay or desk, never on the ends or sides. Where they do not fit, plain wood.
+
+**Where it lives.** One sentence group at the end of `CRAFT` (`library.ts`), so the brief writer of both editions and every picture made from a brief (pieces, and the bedside tables in the bed picture) get it. It names tables, desks and cabinets only: the arms of a lounge chair or sofa and the ends of a bench (families L2, S5, B10) are not changed.
+
+**Live data, 26 Dec.** Seven new versions made with "Change this" wording: king bed and bedside of Lagoon and of Atelier (the cane one; cane moved from the niche back to the drawer front), king bed of Cabana (paper-cord niche back now walnut), TV unit of Saffron (cane strip inside the open bay removed), study table of Atlantis (cane ends removed). The briefs of Lagoon, Atelier, Cabana and Saffron were corrected to match; the brief of Atlantis never asked for the cane.
+
+The twin beds of Lagoon and Atelier were then made again so their one bedside matches (cane drawer).
+
+**Tried on paid pictures, 26 Dec.** Two pieces made fresh with the rule in the prompt: the Saffron TV unit from its old brief (no cane strip in the open bay any more) and the Atlantis study table (no cane at all). The brief writer was not run with the rule yet.
+
+**Tests.** `hotelCatalog.test.ts` holds the words of the rule and that `CRAFT` reaches the writer and the pictures.
