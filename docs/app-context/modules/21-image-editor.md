@@ -757,3 +757,23 @@ Before this, `view` opened all three sections together and `create` paid for pic
 - **The PDF** is made by `POST .../master/pdf` (needs create; no credits, no provider call), kept in `books/` for 30 days and answered as signed links. Whoever has the link can open it. Contents page when there is more than one collection. Test sizes with 14 pieces each: 20 collections 9 MB (small), 22 MB (standard); high resolution about 4 MB a collection, so all of them pass the 50 MB limit and are refused in plain words.
 - **Only client-safe data:** `masterServer.ts` never reads the brief, prompts, makers or credits (a test holds that).
 - **Tests:** `masterPdf.test.ts` (every subset of pieces in both editions, approved baselines, links and page numbers across a combined file, long codes and names, routes' grants). The migration was rehearsed on an in-memory Postgres. **Not checked:** signed in on the real app, a PDF from live collections, adding a real file as a page.
+
+## 39. Hotel Catalog: categories, and a Business hotel collection from its own photographs (branch `feat/hotel-catalog-categories`, 2026-12-26; migrations `20271072000000` and `20271073000000`, NOT APPLIED when this was written, apply before the merge)
+
+**Why.** Owner, 26 Dec 2026: he could not find how to make a Business hotel edition (its only button was in a side card of a Resort collection with a locked bed), and he wants the beds sorted (cane, wood, upholstery) so somebody looking for cane sees every cane bed.
+
+**Categories.**
+- `hotel_catalog_categories` (name, unique without regard to capitals, up to 40 letters; the route stops at 30 categories) and `hotel_catalog_collection_categories` (collection, category). Both cascade, so deleting a category or a collection removes only the link. Closed to browsers like every catalog table.
+- **The link is always on the bed's first collection** (`pair_of ?? id`): the two editions of one bed share its categories. The categories route writes it there and the list route reads it there; keep the two the same.
+- `/api/image-editor/catalog/categories`: POST add, PATCH rename, DELETE `?id=`, PUT `{ collectionIds, add, remove }`. All need "Make and change pictures". They are read with the collections list (`categories`, and `categoryIds` on each card).
+- PUT sends only the boxes that were pressed, so sorting many beds at once leaves a half-ticked category as it was.
+- The open category is in the address (`?category=`), beside `?ids=`. The status and category counts follow the edition filter.
+- Every collection can be ticked, to sort it; Create catalogue still takes only locked beds (the master screen drops the others).
+
+**The edition of a new collection.** `NewCollectionModal.tsx` asks for it. Business hotel: "Use a locked bed" (`{ businessOf }`, as before) or "New bed from photos" (`{ name, edition: 'business' }`, `pair_of` null). The edition switch on a Resort collection also makes the Business hotel edition.
+
+**A Business hotel collection that stands alone** (`pair_of` null) treats its bed like a Resort one: it can be unlocked, and locking it writes the FABRIC line. Rules about a copied bed ask for `pair_of`, not for the edition. Its pieces and rooms are made from `plainBedId` (catalog.ts): the locked bed, or the bed as it was before the wall-hung bedsides were put beside it.
+
+**Tests.** `src/app/image-editor/catalog/categories.dom.test.tsx` drives the real dialogs. Both migrations were run twice on an in-memory Postgres.
+
+**Not verified.** No Business hotel collection has been made from photographs with paid pictures. Nothing here was tried signed in.

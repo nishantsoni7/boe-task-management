@@ -22,7 +22,7 @@ import { PI_IMAGE_EDIT_MODEL } from '@/lib/orders/customizationImage'
 import { sniffImageFormat } from '@/lib/xlsxMediaOptimizer'
 import { spendCredits } from '@/lib/imageCredits/spend'
 import {
-  BED_PIECE, bedPrompt, BEDSIDES_INSTRUCTION, bedsidesPrompt, CATALOG_BUCKET, changePrompt, HUNG_BED_INSTRUCTION, hungBedPrompt, instructionProblem, picturePath, UUID,
+  BED_PIECE, bedPrompt, BEDSIDES_INSTRUCTION, bedsidesPrompt, CATALOG_BUCKET, changePrompt, HUNG_BED_INSTRUCTION, hungBedPrompt, instructionProblem, picturePath, plainBedId, UUID,
 } from '@/lib/hotelCatalog/catalog'
 import { briefFabric, briefLine, isBrief, SEATING } from '@/lib/hotelCatalog/library'
 import { cameraOf, pieceOf, piecePrompt, piecesFor, ROOM_PIECES, takesPhoto, twinHeadboard } from '@/lib/hotelCatalog/pieces'
@@ -102,14 +102,14 @@ export async function POST(req: Request, ctx: Context) {
   if (mode === 'bedsides' && !bedsideLine) return fail(409, NO_BRIEF, { noRetry: true })
 
   // Owner, 5 Dec 2026: a Business bed locked with the wall-hung bedsides is for its catalog page only. Its pieces and rooms
-  // are still made from the bed as copied from the Resort edition (the one bed picture there with no parent), so the
-  // room words, which leave IMAGE 1's bedside tables out of the room, stay true.
+  // are still made from the bed as it was before them (the copy of the Resort bed, or its own), so the room words, which
+  // leave IMAGE 1's bedside tables out of the room, stay true.
   let workBedId = collection.locked_picture_id
   if (collection.edition === 'business' && workBedId) {
-    const { data: copy } = await svc.from('hotel_catalog_pictures').select('id')
-      .eq('collection_id', id).eq('piece', BED_PIECE).eq('kind', 'generated').is('parent_id', null)
-      .order('created_at', { ascending: true }).limit(1).maybeSingle()
-    if (copy) workBedId = copy.id as string
+    const { data: beds, error } = await svc.from('hotel_catalog_pictures').select('id, parent_id, instruction')
+      .eq('collection_id', id).eq('piece', BED_PIECE).eq('kind', 'generated')
+    if (error) return fail(500, 'The locked bed picture could not be read. Please try again.')
+    workBedId = plainBedId(beds ?? [], workBedId)
   }
 
   /** The bed picture's bytes the pieces are made from, or null when the bed is not locked or cannot be read. */

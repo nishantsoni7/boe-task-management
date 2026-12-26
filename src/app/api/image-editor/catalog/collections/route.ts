@@ -1,5 +1,6 @@
 // GET  /api/image-editor/catalog/collections            every collection, newest first, each with a cover picture
-// POST /api/image-editor/catalog/collections  { name }  start a collection (needs Use)
+//                                                       picture and its categories, and the list of categories
+// POST /api/image-editor/catalog/collections  { name, edition? }  start a collection from photographs (needs Use)
 // POST /api/image-editor/catalog/collections  { businessOf }  make the Business hotel edition of a Resort collection
 //                                             with a locked bed (needs Use); answers the one already made if there is one
 //
@@ -7,7 +8,7 @@
 
 import { NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { BED_PIECE, CATALOG_BUCKET, nameProblem, picturePath, UUID, type CatalogCollectionCard } from '@/lib/hotelCatalog/catalog'
+import { BED_PIECE, CATALOG_BUCKET, nameProblem, picturePath, UUID, type CatalogCategory, type CatalogCollectionCard } from '@/lib/hotelCatalog/catalog'
 import { finalPath } from '@/lib/hotelCatalog/finals'
 import { pendingPieces } from '@/lib/hotelCatalog/pieces'
 import { ROOMS } from '@/lib/hotelCatalog/rooms'
@@ -26,14 +27,20 @@ export async function GET(req: Request) {
   const { svc } = auth
 
   // shortcut: the newest 100 collections, their newest 1,000 bed pictures and 1,000 locked ones, add paging when a catalog outgrows that.
-  const { data, error } = await svc
-    .from('hotel_catalog_collections').select(COLLECTION_COLUMNS).order('created_at', { ascending: false }).limit(100)
-  if (error) {
-    console.error('[hotel-catalog] list failed:', error.message)
+  const [{ data, error }, categoryRead, linkRead] = await Promise.all([
+    svc.from('hotel_catalog_collections').select(COLLECTION_COLUMNS).order('created_at', { ascending: false }).limit(100),
+    svc.from('hotel_catalog_categories').select('id, name').order('name'),
+    svc.from('hotel_catalog_collection_categories').select('collection_id, category_id').limit(1000),
+  ])
+  const listError = error ?? categoryRead.error ?? linkRead.error
+  if (listError) {
+    console.error('[hotel-catalog] list failed:', listError.message)
     return fail(500, 'The collections could not be loaded.')
   }
   const rows = (data ?? []) as CollectionRow[]
-  if (rows.length === 0) return NextResponse.json({ collections: [] })
+  const categories = (categoryRead.data ?? []) as CatalogCategory[]
+  if (rows.length === 0) return NextResponse.json({ collections: [], categories })
+  const links = (linkRead.data ?? []) as { collection_id: string; category_id: string }[]
 
   // The locked pictures are asked for apart: one answer holds 1,000 rows, and a count of what is pending must not lose any.
   const generated = () => svc.from('hotel_catalog_pictures').select('id, collection_id, piece, storage_path')
@@ -66,9 +73,10 @@ export async function GET(req: Request) {
       coverUrl: urls.get(cover.get(row.id) ?? '') ?? null,
       pending: pendingPieces(row.edition, keys),
       rooms: ROOMS.filter(r => keys.has(r.key)).length,
+      categoryIds: links.filter(l => l.collection_id === (row.pair_of ?? row.id)).map(l => l.category_id),
     }
   })
-  return NextResponse.json({ collections })
+  return NextResponse.json({ collections, categories })
 }
 
 export async function POST(req: Request) {
@@ -80,10 +88,11 @@ export async function POST(req: Request) {
   if (body.businessOf !== undefined) return businessEdition(auth.svc, auth.userId, body.businessOf)
   const problem = nameProblem(body.name)
   if (problem) return fail(400, problem)
+  if (body.edition !== undefined && body.edition !== 'resort' && body.edition !== 'business') return fail(400, 'Choose the edition.')
 
   const { data, error } = await auth.svc
     .from('hotel_catalog_collections')
-    .insert({ name: (body.name as string).trim(), created_by: auth.userId })
+    .insert({ name: (body.name as string).trim(), created_by: auth.userId, edition: body.edition ?? 'resort' })
     .select(COLLECTION_COLUMNS).single()
   if (error || !data) {
     console.error('[hotel-catalog] create failed:', error?.message)

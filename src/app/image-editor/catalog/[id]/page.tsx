@@ -132,6 +132,8 @@ export default function HotelCatalogCollectionPage() {
   // What is on screen: a room picture, or a piece of furniture (the king bed when the key is neither).
   const edition: Edition = collection?.edition ?? 'resort'
   const business = edition === 'business'
+  /** Its bed is a copy of a Resort collection's; a Business hotel collection made from photographs has its own. */
+  const copied = !!collection?.pairOf
   const PIECES = piecesFor(edition)
   const ROOMS = roomsFor(edition)
   const room = ROOMS.find(r => r.key === pieceKey)
@@ -478,8 +480,10 @@ export default function HotelCatalogCollectionPage() {
               <span key={e} aria-current="page" title={EDITION_HINTS[e]}>{EDITION_LABELS[e]}</span>
             ) : partnerId ? (
               <Link key={e} href={`/image-editor/catalog/${partnerId}`} title={EDITION_HINTS[e]}>{EDITION_LABELS[e]}</Link>
+            ) : e === 'business' && canGenerate ? (
+              <button key={e} type="button" disabled={busy !== null || !bedLockedId} title={bedLockedId ? 'Make the Business hotel edition with a copy of this bed' : 'Lock the king bed first'} onClick={() => void makeBusiness()}>+ {EDITION_LABELS[e]}</button>
             ) : (
-              <span key={e} title="Not made yet" className={styles.notYet}>{EDITION_LABELS[e]}</span>
+              <span key={e} title={business ? 'This bed was made for the Business hotel edition only' : 'Not made yet'} className={styles.notYet}>{EDITION_LABELS[e]}</span>
             ))}
           </div>
           <div className={styles.progress}>
@@ -703,7 +707,7 @@ export default function HotelCatalogCollectionPage() {
                 {locked ? (isBed ? (
                   <>
                     Locked{collection.lockedByName ? ` by ${collection.lockedByName}` : ''}{collection.lockedAt ? ` on ${when(collection.lockedAt)}` : ''}.{' '}
-                    {business ? 'It is used on the bed page; the room pieces are made from the bed as it came from the Resort edition.' : 'The room pieces are made from it.'}
+                    {business ? 'It is used on the bed page; the room pieces are made from the bed without its wall-hung bedside.' : 'The room pieces are made from it.'}
                   </>
                 ) : 'It is the one the catalog will use.')
                   : versions.length ? (canApprove ? 'Lock it when the factory can build it.' : 'Someone who can lock designs has to lock it.')
@@ -721,7 +725,7 @@ export default function HotelCatalogCollectionPage() {
                   ) : canApprove && lockedId && (
                     <button className="boe-btn boe-btn-ghost" disabled={busy !== null} onClick={() => void setLock(lockedId)}><Download />Make the 4K picture</button>
                   )}
-                  {canApprove && !(business && isBed) && (
+                  {canApprove && !(copied && isBed) && (
                     <button className="boe-btn boe-btn-ghost" disabled={busy !== null} onClick={() => void setLock(null)}><Unlock />Unlock</button>
                   )}
                 </div>
@@ -748,7 +752,7 @@ export default function HotelCatalogCollectionPage() {
                 <h3>The bed page of this catalog</h3>
                 <p>
                   Shows this bed with the locked wall-hung bedside instead of the bedside tables on the floor. Lock the new
-                  picture to use it on the bed page. The room pictures are still made from the bed as it came from the Resort edition.
+                  picture to use it on the bed page. The room pictures are still made from the bed as it was before.
                 </p>
                 <button className={`boe-btn boe-btn-ghost ${styles.wide}`} disabled={busy !== null || !lockedKeys.has('bedside_wall')} onClick={() => void generate('make', { mode: 'hung_bed' })}>
                   {busy === 'make' ? 'Making the picture...' : 'Show the bed with the wall-hung bedside'}
@@ -816,7 +820,7 @@ export default function HotelCatalogCollectionPage() {
                 <h3>{EDITION_LABELS[edition]} edition</h3>
                 <p>
                   Send this catalog to: {EDITION_HINTS[edition]}
-                  {business && ' This bed comes from the Resort edition; change it there.'}
+                  {copied && ' This bed comes from the Resort edition; change it there.'}
                 </p>
                 {!business && !partnerId && canGenerate && (bedLockedId ? (
                   <button className={`boe-btn boe-btn-ghost ${styles.wide}`} disabled={busy !== null} onClick={() => void makeBusiness()}>Make the Business hotel edition</button>

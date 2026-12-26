@@ -160,9 +160,9 @@ export async function PATCH(req: Request, ctx: Context) {
 
   // The king bed's lock is on the collection: the room pieces are made from it.
   if (piece === BED_PIECE) {
-    // A Business bed is never unlocked. It is locked on its copy of the Resort bed or on that copy shown with the wall-hung
+    // A bed copied from a Resort collection is never unlocked. It is locked on that copy or on the copy shown with the wall-hung
     // bedsides (the only bed pictures it can have); locking the same picture again makes a 4K picture that is missing.
-    if (collection.edition === 'business' && !pictureId) return fail(409, BUSINESS_BED)
+    if (collection.pair_of && !pictureId) return fail(409, BUSINESS_BED)
     const { error } = await svc.from('hotel_catalog_collections').update(
       pictureId
         ? { locked_picture_id: pictureId, locked_by: auth.userId, locked_at: now }
@@ -172,9 +172,9 @@ export async function PATCH(req: Request, ctx: Context) {
       console.error('[hotel-catalog] lock failed:', error.message)
       return fail(500, 'That could not be saved. Please try again.')
     }
-    // Not when the same bed is locked again for its 4K picture: a line corrected by hand stays. A Business bed is a copy,
-    // and its brief takes the line of its Resort edition.
-    return answer(!!pictureId && pictureId !== collection.locked_picture_id && collection.edition === 'resort')
+    // Not when the same bed is locked again for its 4K picture: a line corrected by hand stays. A bed copied from a
+    // Resort collection is not read: its brief takes the line of its Resort edition.
+    return answer(!!pictureId && pictureId !== collection.locked_picture_id && !collection.pair_of)
   }
 
   // A room piece's lock is on its picture, one per piece (a unique index holds that): the old one is released first.
