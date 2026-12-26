@@ -22,6 +22,12 @@ export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: R
   return <span className={`${styles.badge} ${styles[`tone-${tone}`]}`}>{children}</span>
 }
 
+/** A leaver is Inactive; an open account left out of Attendance & Payroll is Not tracked. */
+export function EmployeeStatusBadge({ emp }: { emp: { is_active: boolean; payroll_active?: boolean | null } }) {
+  if (!emp.is_active) return <Badge>Inactive</Badge>
+  return emp.payroll_active === false ? <Badge>Not tracked</Badge> : <Badge tone="good">Active</Badge>
+}
+
 /**
  * Compact filters over the list beneath them. Real buttons with aria-pressed
  * (they are not page navigation), one tab stop each, visible focus.

@@ -211,8 +211,8 @@ test('source pins: punches.ts writes only minop_punches; the migrations never to
 test('the Machine ID stays out of every browser-readable path', () => {
   assert.doesNotMatch(readFileSync('src/lib/users/safeColumns.ts', 'utf8'), /minop_user_id/)
   const list = readFileSync('src/app/api/employee-list/route.ts', 'utf8')
-  assert.match(list, /const ADMIN_COLUMNS = FULL_COLUMNS \+ ', monthly_salary, minop_user_id'/)
-  assert.doesNotMatch(list.match(/const FULL_COLUMNS[^\n]*/)?.[0] ?? '', /minop_user_id/)
+  assert.match(list, /const ADMIN_COLUMNS = FULL_COLUMNS \+ ', monthly_salary, minop_user_id, payroll_notes'/)
+  assert.doesNotMatch(list.match(/const FULL_COLUMNS[^\n]*/)?.[0] ?? '', /minop_user_id|payroll_notes|monthly_salary/)
 })
 
 test('the unlinked-IDs route is admin-only', () => {

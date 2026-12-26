@@ -23,6 +23,7 @@ import { isWeeklyOff, workingDaysBefore } from '../attendance/monthCalendar'
 import { toClock, type HalfSession, type RequestType } from '../attendance/requests'
 import { computeWorkedDuration } from '../attendance/workedDuration'
 import { istDayEndUtc, istDayStartUtc, istMinutesOfDay, istToday } from '../istDate'
+import { participatesInPayroll } from '../payroll/participation'
 import type { PayrollSettings } from '../payroll/settings'
 import { fetchActiveSettings } from '../payroll/settingsStore'
 import { fetchAllRows, unwrapPagedRows } from '../supabasePaging'
@@ -502,7 +503,10 @@ export async function readMachineDay(svc: Service, date: string, now: Date = new
   const allPeople = unwrapPagedRows('Employees', people)
   const realPunches = unwrapPagedRows('Minop punches', punches)
     .filter(p => machineDateOf(p.punch_local) === date && isPlausiblePunchTime(p.punch_at, p.first_seen_at))
-  const listed = allPeople.filter(p => p.is_active && !p.is_deleted && (p.minop_user_id || p.payroll_active))
+  const current = allPeople.filter(p => p.is_active && !p.is_deleted)
+  const listed = current.filter(participatesInPayroll)
+  // Someone deliberately not tracked is neither listed nor reported as a stray punch.
+  const untrackedIds = new Set(current.filter(p => !participatesInPayroll(p)).map(p => p.minop_user_id))
 
   const entries = buildMachineDayEntries({
     date,
@@ -517,7 +521,7 @@ export async function readMachineDay(svc: Service, date: string, now: Date = new
   })
 
   const listedIds = new Set(entries.flatMap(e => (e.machineId ? [e.machineId] : [])))
-  const strays = findStrayPunches(realPunches, listedIds, allPeople)
+  const strays = findStrayPunches(realPunches.filter(p => !untrackedIds.has(p.minop_user_id)), listedIds, allPeople)
   const boeIds = new Set(allPeople.flatMap(p => (p.minop_user_id ? [p.minop_user_id] : [])))
 
   const pastPunches = unwrapPagedRows('Minop punches', weekPunches)

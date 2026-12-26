@@ -13,7 +13,7 @@ import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { Pencil } from 'lucide-react'
 import { useRefresh } from '@/contexts/RefreshContext'
-import { Badge, Notice, StateBlock, StatusFilter, ui } from '@/components/attendancePayroll/ui'
+import { Badge, EmployeeStatusBadge, Notice, StateBlock, StatusFilter, ui } from '@/components/attendancePayroll/ui'
 import { HeaderActions } from '@/components/attendancePayroll/HeaderActions'
 import styles from './employees.module.css'
 
@@ -38,6 +38,7 @@ type EmployeeRow = Pick<
 >
 
 type EditState = {
+  is_active: boolean
   employee_code: string
   fingerprint_employee_code: string
   minop_user_id: string
@@ -242,6 +243,7 @@ function EditModal({
   onSaved: (updated: Partial<EmployeeRow>) => void
 }) {
   const [form, setForm] = useState<EditState>({
+    is_active:                 emp.is_active,
     employee_code:             emp.employee_code             ?? '',
     fingerprint_employee_code: emp.fingerprint_employee_code ?? '',
     minop_user_id:             emp.minop_user_id             ?? '',
@@ -295,7 +297,6 @@ function EditModal({
       })
       const json = await res.json()
       if (!res.ok) { setError(json.error ?? 'Update failed'); setSaving(false); return }
-      setSuccess(true)
       onSaved({
         employee_code:             form.employee_code             || null,
         fingerprint_employee_code: form.fingerprint_employee_code || null,
@@ -309,6 +310,22 @@ function EditModal({
         performance_tracking_enabled: form.performance_tracking_enabled,
         ...(noteTouched ? { performance_tracking_note: form.performance_tracking_note || null } : {}),
       })
+      // The account status has its own route, which protects the last administrator.
+      if (form.is_active !== emp.is_active) {
+        const statusRes = await fetch('/api/toggle-active', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({ userId: emp.id, is_active: form.is_active }),
+        })
+        if (!statusRes.ok) {
+          const statusJson = await statusRes.json().catch(() => null)
+          setError(`The other details were saved, but the account status was not changed: ${statusJson?.error ?? 'please retry.'}`)
+          setSaving(false)
+          return
+        }
+        onSaved({ is_active: form.is_active })
+      }
+      setSuccess(true)
       setTimeout(onClose, 900)
     } catch {
       setError('Network error, please retry.')
@@ -330,6 +347,22 @@ function EditModal({
         </>
       }
     >
+      <div className={ui.field}>
+        <label className={styles.check} htmlFor="account_active_toggle">
+          <input
+            id="account_active_toggle"
+            type="checkbox"
+            checked={form.is_active}
+            onChange={e => setForm(f => ({ ...f, is_active: e.target.checked }))}
+          />
+          Account active
+        </label>
+        <div className={ui.hint}>
+          Untick when this person has left BOE. They move to Inactive and are no longer counted
+          in attendance or performance. Past records stay.
+        </div>
+      </div>
+
       <div className={ui.field}>
         <label className={ui.label} htmlFor="edit-code">Employee code</label>
         <input id="edit-code" className={ui.input} value={form.employee_code} onChange={set('employee_code')} placeholder="e.g. BOE-001" />
@@ -387,8 +420,11 @@ function EditModal({
             checked={form.payroll_active}
             onChange={e => setForm(f => ({ ...f, payroll_active: e.target.checked }))}
           />
-          Payroll active
+          Payroll and attendance active
         </label>
+        <div className={ui.hint}>
+          Untick to leave this person out of salary and attendance. Their account keeps working.
+        </div>
 
         <div className={ui.field}>
           <label className={ui.label} htmlFor="edit-notes">Payroll notes</label>
@@ -731,7 +767,7 @@ export default function EmployeeMasterPage() {
                           <td className={ui.nowrap}>{fmtDate(emp.joining_date)}</td>
                           <td className={ui.num}>{fmtSalary(emp.monthly_salary)}</td>
                           <td>
-                            <Badge tone={emp.is_active ? 'good' : 'neutral'}>{emp.is_active ? 'Active' : 'Inactive'}</Badge>
+                            <EmployeeStatusBadge emp={emp} />
                           </td>
                           <td>
                             <div className={styles.rowActions}>
@@ -757,7 +793,7 @@ export default function EmployeeMasterPage() {
                         <Link href={`/attendance/employees/${emp.id}`} className={styles.cardLink} aria-label={`View ${emp.full_name}`}>
                           {emp.full_name}
                         </Link>
-                        <Badge tone={emp.is_active ? 'good' : 'neutral'}>{emp.is_active ? 'Active' : 'Inactive'}</Badge>
+                        <EmployeeStatusBadge emp={emp} />
                       </div>
                       <div className={styles.empLine}>
                         <span className={styles.code}>{fmt(emp.employee_code)}</span>

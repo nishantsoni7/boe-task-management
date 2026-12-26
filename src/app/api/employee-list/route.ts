@@ -17,9 +17,11 @@ const BASE_COLUMNS = 'id, full_name, team, position, is_active'
 // from a browser do not apply here — the route itself is the boundary, and it
 // was returning every employee's salary to any authenticated caller. It is now
 // added only for an admin, verified server-side below.
-const FULL_COLUMNS  = BASE_COLUMNS + ', employee_code, joining_date, office_timing, fingerprint_employee_code, performance_tracking_enabled'
-// minop_user_id (20270510000100) is admin-only for the same reason.
-const ADMIN_COLUMNS = FULL_COLUMNS + ', monthly_salary, minop_user_id'
+const FULL_COLUMNS  = BASE_COLUMNS + ', employee_code, joining_date, office_timing, fingerprint_employee_code, performance_tracking_enabled, payroll_active, employment_type'
+// minop_user_id (20270510000100) and payroll_notes are admin-only for the same reason.
+// Every field the Edit window saves must be in this list: a field left out opens
+// at its default there, and Save writes that default over the real value.
+const ADMIN_COLUMNS = FULL_COLUMNS + ', monthly_salary, minop_user_id, payroll_notes'
 
 export async function GET(req: NextRequest) {
   const authHeader  = req.headers.get('authorization') ?? ''
