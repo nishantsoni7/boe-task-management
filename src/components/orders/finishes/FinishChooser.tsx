@@ -11,7 +11,7 @@ import { imageUrl, toJpeg } from '@/lib/inventory/images'
 import { FabricPicker } from '@/components/quotations/FabricPicker'
 import { StockPicker } from '@/components/quotations/StockPicker'
 import { StockMetres } from '@/components/quotations/ChoicesPanel'
-import { FINISH_TYPES, FINISH_TYPE_HINT, FINISH_TYPE_LABEL, MATERIAL_LABEL, SOURCE_LABEL, type FinishOption, type FinishType, type Material } from '@/lib/orders/finishApprovals'
+import { FINISH_TYPES, FINISH_TYPE_HINT, FINISH_TYPE_LABEL, MATERIAL_LABEL, SOURCE_LABEL, hasChair, type FinishOption, type FinishType, type Material } from '@/lib/orders/finishApprovals'
 import { STANDARD_BUCKET, readStandards, standardsKey, storeFinishFile, type StandardFinish } from '@/lib/orders/finishApprovalsApi'
 import { ChairPreview } from './ChairPreview'
 import { cx, Dialog, letterOf, Shade, TickBadge } from './parts'
@@ -136,7 +136,7 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
                       <span style={{ display: 'block' }}>Code <span className={s.code}>{x.code}</span></span>
                       {x.finish_type && <span className={s.mut} style={{ display: 'block' }}>{FINISH_TYPE_LABEL[x.finish_type]} finish</span>}
                     </button>
-                    {material === 'metal' && <button type="button" className={s.link} aria-label={`See ${x.name} on a chair`} onClick={() => setChair(x)}>See on a chair</button>}</div>
+                    {hasChair(material) && <button type="button" className={s.link} aria-label={`See ${x.name} on a chair`} onClick={() => setChair(x)}>See on a chair</button>}</div>
                   )
                 })}
               </div>}
@@ -155,7 +155,7 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
       {chair && <Dialog narrow title={chair.name} sub={[chair.code, chair.finish_type && `${FINISH_TYPE_LABEL[chair.finish_type]} finish`].filter(Boolean).join(' · ')} onClose={() => setChair(null)} foot={<>
         <button type="button" className={s.btn} onClick={() => setChair(null)}>Close</button>
         {!options.some(o => o.source === 'standard' && same(o, chair)) && <button type="button" className={cx(s.btn, s.pri)} disabled={!!busy} onClick={() => { pickStandard(chair); setChair(null) }}>Choose this shade</button>}</>}>
-        <div className={s.main}><ChairPreview src={imageUrl(supabase, chair.image_path, STANDARD_BUCKET)} name={chair.name} type={chair.finish_type} /></div></Dialog>}
+        <div className={s.main}><ChairPreview src={imageUrl(supabase, chair.image_path, STANDARD_BUCKET)} name={chair.name} material={chair.material} type={chair.finish_type} /></div></Dialog>}
       {picking === 'library' && <FabricPicker forWhat={forWhat} note="The client sees the name, code and photo, never the rate." upload={upload} onClose={() => setPicking(null)}
         onPick={p => { setPicking(null); add({ source: 'library', name: p.name, image_path: p.photo, ...(p.code ? { code: p.code } : {}) }) }} />}
       {picking === 'stock' && <StockPicker forWhat={forWhat} pieces={pieces} metres={metres} upload={upload} onClose={() => setPicking(null)}

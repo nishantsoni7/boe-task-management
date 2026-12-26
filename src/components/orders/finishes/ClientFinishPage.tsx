@@ -10,7 +10,7 @@ import { Check, ChevronLeft } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { toJpeg } from '@/lib/inventory/images'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
-import { FINISH_TYPE_LABEL, LETTERS, MATERIAL_LABEL, byFinish, day, dayTime, many, onChair, optionCodes, optionFinish, optionNames, pieces, sameShade, shownOption, where, type ClientItem, type FinishOption } from '@/lib/orders/finishApprovals'
+import { FINISH_TYPE_LABEL, LETTERS, MATERIAL_LABEL, byFinish, day, dayTime, many, onChair, optionCodes, optionFinish, optionNames, pieces, sameShade, shownOption, where, type ClientItem, type FinishOption, type Material } from '@/lib/orders/finishApprovals'
 import { ChairPreview } from './ChairPreview'
 import { DocumentPage, LOGO, type DocProps } from './FinishDocument'
 import { cx } from './parts'
@@ -57,7 +57,7 @@ export function ClientFinishPage() {
   const [signing, setSigning] = useState(false)
   const [signedNow, setSignedNow] = useState<number | null>(null)
   const [ask, setAsk] = useState<{ kind: Ask; items: ClientItem[] } | null>(null)
-  const [big, setBig] = useState<{ url: string; o: FinishOption; chair: boolean } | null>(null)
+  const [big, setBig] = useState<{ url: string; o: FinishOption; chair: Material | null } | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   useEffect(() => { window.scrollTo(0, 0) }, [step, signing, signedNow])
@@ -88,7 +88,7 @@ export function ClientFinishPage() {
 
   const card = (i: ClientItem, group: ClientItem[] = [i]) => (
     <Card key={i.id} i={i} group={group} where={group.length > 1 || by === 'finish' ? group.map(nameOf).join(', ') : null} urls={urls} busy={busy} readOnly={staff}
-      onAct={act} onAsk={kind => setAsk({ kind, items: kind === 'change' ? group : [i] })} onBig={(url, o) => setBig({ url, o, chair: onChair(i.material, o) })} />
+      onAct={act} onAsk={kind => setAsk({ kind, items: kind === 'change' ? group : [i] })} onBig={(url, o) => setBig({ url, o, chair: onChair(i.material, o) ? i.material : null })} />
   )
   const section = (p: (typeof products)[number]) => {
     const mine = items.filter(i => i.seq === p.seq && !(phone && step >= 0 && open.length > 0 && i.state === 'approved')).sort((a, b) => Number(b.state === 'with_client') - Number(a.state === 'with_client')), simple = mine.filter(i => i.state === 'with_client' && !i.client_ok && i.options.length === 1)
@@ -103,7 +103,7 @@ export function ClientFinishPage() {
   const dialogs = <>
     {ask && <AskSheet {...ask} same={ask.kind === 'change' ? sameShade(items, ask.items) : []} nameOf={nameOf} urls={urls} busy={busy} err={err} token={token} onClose={() => { setAsk(null); setErr('') }} onSend={async a => { if (await act(a)) setAsk(null) }} />}
     {big && <Over label={big.o.name} onClose={() => setBig(null)}>
-      {big.chair ? <><ChairPreview src={big.url} name={big.o.name} type={big.o.finish ?? null} />
+      {big.chair ? <><ChairPreview src={big.url} name={big.o.name} material={big.chair} type={big.o.finish ?? null} />
         <div className={s.li} style={{ padding: 0, border: 0 }}><div><b>{big.o.name}</b><br />{[big.o.code, big.o.finish && `${FINISH_TYPE_LABEL[big.o.finish]} finish`].filter(Boolean).join(' · ')}</div></div></>
         : <img className={s.big} src={big.url} alt={big.o.name} />}</Over>}
   </>

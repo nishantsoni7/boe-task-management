@@ -10,7 +10,7 @@ import { InventoryLayout } from '@/components/layout/InventoryLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useInventory } from '@/hooks/useInventory'
 import { discardUploads, imageUrl, uploadImage } from '@/lib/inventory/images'
-import { FINISH_TYPES, FINISH_TYPE_LABEL, MATERIAL_LABEL, many, type FinishType } from '@/lib/orders/finishApprovals'
+import { FINISH_TYPES, FINISH_TYPE_LABEL, MATERIAL_LABEL, hasChair, many, type FinishType } from '@/lib/orders/finishApprovals'
 import { STANDARD_BUCKET, readStandards, saveStandard, standardsKey, type StandardFinish } from '@/lib/orders/finishApprovalsApi'
 import { nameFromFile } from '@/lib/orders/standardFinishNames'
 import { ChairPreview } from '@/components/orders/finishes/ChairPreview'
@@ -111,11 +111,11 @@ function EditSheet({ item, picture, save, onClose }: { item: StandardFinish; pic
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   return (
-    <Sheet wide={x.material === 'metal'} title="Edit shade" subtitle="What clients already approved does not change" onClose={onClose} busy={busy} footer={<>
+    <Sheet wide={hasChair(x.material)} title="Edit shade" subtitle="What clients already approved does not change" onClose={onClose} busy={busy} footer={<>
       <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Cancel</button>
       <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || !x.name.trim() || !x.code.trim()} onClick={() => { setBusy(true); setErr(''); save(x, file).catch((e: Error) => { setErr(e.message); setBusy(false) }) }}>{busy ? 'Saving…' : 'Save'}</button></>}>
       {err && <Notice kind="err">{err}</Notice>}
-      {x.material === 'metal' && <ChairPreview src={picture} name={x.name} type={x.finish_type} />}
+      {hasChair(x.material) && <ChairPreview src={picture} name={x.name} material={x.material} type={x.finish_type} />}
       <label className={s.field}><span className={s.label}>Name</span><input className={s.input} maxLength={120} value={x.name} onChange={e => setX({ ...x, name: e.target.value })} /></label>
       <label className={s.field}><span className={s.label}>Code</span><input className={s.input} maxLength={40} value={x.code} onChange={e => setX({ ...x, code: e.target.value })} /></label>
       {x.material === 'metal' && <TypeField label="Finish type" value={x.finish_type} onChange={finish_type => setX({ ...x, finish_type })} />}

@@ -87,8 +87,9 @@ export const optionFinish = (i: { options: FinishOption[]; picked: number | null
   const kinds = [...new Set((i.options.length > 1 && i.picked === null ? i.options : [shownOption(i)]).flatMap(o => (o?.finish ? [FINISH_TYPE_LABEL[o.finish]] : [])))]
   return kinds.length ? `${kinds.join(' or ')} finish` : ''
 }
-/** The metal shades that can be shown on the chair: BOE's own, whose picture is only the colour. */
-export const onChair = (material: Material, o: FinishOption | undefined): boolean => material === 'metal' && o?.source === 'standard' && !!o.image_path
+/** The shades that can be shown on a chair: BOE's own metal and rope, whose picture is only the shade. */
+export const hasChair = (material: Material): boolean => material === 'metal' || material === 'rope'
+export const onChair = (material: Material, o: FinishOption | undefined): boolean => hasChair(material) && o?.source === 'standard' && !!o.image_path
 
 /** More pieces than the client approved for, on a fabric that can run out: Operations looks again. */
 export const needsStockCheck = (i: FinishItem, qty: number | null): boolean =>
