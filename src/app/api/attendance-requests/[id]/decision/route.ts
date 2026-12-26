@@ -1,7 +1,8 @@
 // POST /api/attendance-requests/[id]/decision     admin approves or rejects
 //
-// Approval records PERMISSION only; it changes no punch, correction, deduction
-// or salary. An admin cannot decide their own request. Rules:
+// Approving a late arrival or early exit may also say how many minutes are not
+// deducted (pay_effect, pay_minutes); without that, and for every other type, it
+// records PERMISSION only. An admin cannot decide their own request. Rules:
 // src/lib/attendance/requestHandlers.ts.
 
 import { NextRequest, NextResponse } from 'next/server'

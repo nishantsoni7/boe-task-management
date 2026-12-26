@@ -111,7 +111,11 @@ export async function notifyEmployeeOfDecision(svc: ServiceClient, row: Attendan
       user_id:   row.employee_id,
       type:      'attendance_request_decided',
       title:     `Your ${what} request for ${row.start_date} was ${REQUEST_STATUS_LABEL[row.status].toLowerCase()}`,
-      body:      row.decision_note?.trim() || 'Open My Attendance to see the decision.',
+      body:      [
+        row.pay_effect === 'full' ? 'The time you asked for is not deducted.'
+          : row.pay_effect === 'part' ? `${row.pay_minutes} minutes are not deducted. The rest is deducted.` : '',
+        row.decision_note?.trim(),
+      ].filter(Boolean).join(' ') || 'Open My Attendance to see the decision.',
       entity_id: row.id,
     })
     if (error) console.error('[attendance-requests] decision notification not delivered:', error.message)

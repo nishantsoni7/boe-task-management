@@ -9,6 +9,8 @@
 // Kept free of Supabase and React so both the API routes and the screens agree
 // on what a valid objection is without either owning the definition.
 
+import { approvalText, issueAskText } from './attendance/issues'
+
 export const OBJECTION_STATUSES = ['pending', 'approved', 'rejected'] as const
 export type ObjectionStatus = (typeof OBJECTION_STATUSES)[number]
 
@@ -30,6 +32,18 @@ export type ObjectionRow = {
   reviewed_at: string | null
   review_note: string | null
   created_at: string
+  // ── Attendance issues only (20271071000000). Null on older ones. The words and
+  // rules for these live in src/lib/attendance/issues.ts.
+  issue_kind?: string | null
+  reason_code?: string | null
+  asked_minutes?: number | null
+  claimed_in?: string | null
+  claimed_out?: string | null
+  decision_effect?: string | null
+  approved_minutes?: number | null
+  approved_in?: string | null
+  approved_out?: string | null
+  applied_correction_id?: string | null
 }
 
 // ─── Where an admin reviews one ──────────────────────────────────────────────
@@ -335,7 +349,7 @@ export function buildIssueHistory(
       at:       o.created_at,
       actor:    employeeLabel,
       title:    attempt === 1 ? 'Issue raised' : `Issue raised again (attempt ${attempt})`,
-      body:     o.reason,
+      body:     [issueAskText(o), o.reason].filter(Boolean).join('\n'),
       snapshot: o.subject_snapshot,
       attempt,
     })
@@ -347,8 +361,8 @@ export function buildIssueHistory(
       kind:     o.status,
       at:       o.reviewed_at ?? o.created_at,
       actor:    reviewerLabel,
-      title:    o.status === 'approved' ? 'Resolved by admin' : 'Rejected by admin',
-      body:     o.review_note,
+      title:    o.status === 'rejected' ? 'Rejected by admin' : o.decision_effect ? 'Approved by admin' : 'Resolved by admin',
+      body:     [approvalText(o), o.review_note].filter(Boolean).join('\n') || null,
       snapshot: null,
       attempt,
     })
@@ -370,15 +384,14 @@ export function isReviewableStatus(v: unknown): v is ReviewableStatus {
 /**
  * The status in the employee's own terms.
  *
- * "Approved" is deliberately shown as "Resolved": from where the employee
- * stands the useful fact is that an admin has dealt with it, and "approved"
- * invites the reading that a specific amount was agreed — which reviewing an
- * objection never decides.
+ * A payroll issue reads "Resolved": an admin has dealt with it, and no amount
+ * was agreed. An attendance issue that was decided with a salary effect reads
+ * "Approved", because that is exactly what was agreed (approvalText says how much).
  */
-export function employeeStatusLabel(status: ObjectionStatus): string {
+export function employeeStatusLabel(status: ObjectionStatus, decisionEffect?: string | null): string {
   switch (status) {
     case 'pending':  return 'Issue Pending'
-    case 'approved': return 'Resolved'
+    case 'approved': return decisionEffect ? 'Approved' : 'Resolved'
     case 'rejected': return 'Rejected'
   }
 }

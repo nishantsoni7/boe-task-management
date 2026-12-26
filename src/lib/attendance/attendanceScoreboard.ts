@@ -86,7 +86,7 @@ export async function readScoreContext(
     fetchAllRows<StoredCorrection>((pageFrom, pageTo) => {
       const query = svc
         .from('attendance_day_corrections')
-        .select('user_id, attendance_date, corrected_check_in_at, corrected_check_out_at, day_treatment, waive_late_arrival, waive_early_checkout, waive_missing_punch')
+        .select('user_id, attendance_date, corrected_check_in_at, corrected_check_out_at, day_treatment, waive_late_arrival, waive_early_checkout, waive_missing_punch, excused_late_minutes, excused_early_minutes, uses_machine_punches')
         .eq('is_current', true)
         .gte('attendance_date', from)
         .lte('attendance_date', to)

@@ -236,12 +236,14 @@ export function useAttentionSummary({ userId, ordersAllowed, showAttendance, lat
   const requests = leaveOn
     ? approvals.rows.filter(r => shown(itemKeys.request(r.id)))
     : []
+  const issuesKey = leaveOn && approvals.issues ? itemKeys.attendanceIssues(approvals.issues.count, approvals.issues.oldest) : null
+  const issuesCount = issuesKey && shown(issuesKey) ? 1 : 0
 
   // Waiting on the viewer: accepting, handing on, deciding. Not their own
   // "Waiting for" cards: that is somebody else's move.
-  const actCount = returned.length + toAccept.length + (held?.canHandOver ? 1 : 0) + requests.length + workCount + (machine ? 1 : 0)
+  const actCount = returned.length + toAccept.length + (held?.canHandOver ? 1 : 0) + requests.length + issuesCount + workCount + (machine ? 1 : 0)
   const itemCount = (announcement ? 1 : 0) + (machine ? 1 : 0) + returned.length + toAccept.length + handedOut.length
-    + (held ? 1 : 0) + workCount + pending.length + requests.length
+    + (held ? 1 : 0) + workCount + pending.length + requests.length + issuesCount
   const visibleKeys = [
     ...(announcement ? [itemKeys.announcement(announcement.id)] : []),
     ...(machine ? [itemKeys.machineStopped(machine.today)] : []),
@@ -252,10 +254,11 @@ export function useAttentionSummary({ userId, ordersAllowed, showAttendance, lat
     ...work.flatMap(group => group.cards.map(c => c.key)),
     ...pending.map(c => c.key),
     ...requests.map(r => itemKeys.request(r.id)),
+    ...(issuesKey ? [issuesKey] : []),
   ]
 
   return {
-    announcement, machine, returned, toAccept, handedOut, held, work, pending, requests,
+    announcement, machine, returned, toAccept, handedOut, held, work, pending, requests, issuesCount,
     viewerIsCustodian: unclosed.data?.viewerIsCustodian ?? false,
     machineError: machineOn && machineHealth.isError,
     returnedError: returnedOn && returnedPis.isError,
@@ -395,7 +398,7 @@ export function AttentionPanel(props: AttentionSources) {
         )}
         {s.pending.map(c => <PendingFromCard key={c.key} card={c} financeAllowed={financeAllowed} />)}
 
-        {(s.requests.length > 0 || s.approvalsError) && userId && (
+        {(s.requests.length > 0 || s.issuesCount > 0 || s.approvalsError) && userId && (
           <PendingApprovals userId={userId} shown={key => s.shown(key)} />
         )}
       </ul>

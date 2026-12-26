@@ -34,6 +34,8 @@ import { attendanceRedemptionEligibility, type AttendanceRedemptionCosts, type R
 import { fetchActiveCreditSettings, getCreditBalance } from '@/lib/boeCredits/service'
 import { DEFAULT_BOE_CREDIT_SETTINGS } from '@/lib/boeCredits/settings'
 import { istToday } from '@/lib/istDate'
+import { monthAttendanceDecisions } from '@/lib/attendance/issueDecisionService'
+import type { AttendanceDecisionLine } from '@/lib/attendance/issues'
 import { toSignedAdjustment, type StoredAdjustment } from '@/lib/payroll/adjustments'
 import {
   computeSettlement,
@@ -444,6 +446,7 @@ async function buildDayView(
     corrections:     [],
     correctable_dates: [],
     redeemable_dates: [] as RedeemableDate[],
+    attendance_decisions: [] as AttendanceDecisionLine[],
     stale: false,
     day_view_error: null as string | null,
   }
@@ -515,7 +518,28 @@ async function buildDayView(
         })
       : []
 
+    // What was reported this month and what it did to the salary, for both
+    // readers. Display only: the payslip opens even when it cannot be read.
+    const workedDates = new Set(outcome.day_results.map(d => d.date))
+    const mm = String(month).padStart(2, '0')
+    const decisions = await monthAttendanceDecisions(svc, employeeId, `${year}-${mm}-01`, `${year}-${mm}-${new Date(Date.UTC(year, month, 0)).getUTCDate()}`, date => {
+      if (!workedDates.has(date)) return null
+      const holiday = holidays.find(h => h.holiday_date === date)
+      return {
+        date,
+        record: rawByDate.get(date),
+        current: corrections.find(c => c.attendance_date === date),
+        monthlySalary: Number(emp.monthly_salary ?? 0),
+        settings,
+        halfDaySession: holiday?.holiday_type === 'half_day' ? holiday.half_session ?? undefined : undefined,
+      }
+    }).catch((e: unknown) => {
+      console.error('[payroll/detail] attendance decisions unavailable:', e)
+      return [] as AttendanceDecisionLine[]
+    })
+
     return {
+      attendance_decisions: decisions,
       deduction_days:  toDeductionDays(outcome.day_results),
       considered_days: toConsideredDays(outcome.day_results),
       correctable_dates: outcome.day_results.filter(isCorrectableDay).map(d => d.date),
@@ -525,8 +549,8 @@ async function buildDayView(
         remark:          c.remark,
         day_treatment:   c.day_treatment,
         corrected_at:    c.corrected_at,
-        corrected_check_in_at:  c.corrected_check_in_at,
-        corrected_check_out_at: c.corrected_check_out_at,
+        corrected_check_in_at:  c.uses_machine_punches ? rawByDate.get(c.attendance_date)?.check_in_at  ?? null : c.corrected_check_in_at,
+        corrected_check_out_at: c.uses_machine_punches ? rawByDate.get(c.attendance_date)?.check_out_at ?? null : c.corrected_check_out_at,
         waive_late_arrival:   c.waive_late_arrival,
         waive_early_checkout: c.waive_early_checkout,
         waive_missing_punch:  c.waive_missing_punch,

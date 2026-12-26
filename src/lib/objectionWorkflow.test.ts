@@ -290,7 +290,9 @@ describe('a decision reaches the employee who raised it', () => {
     // Everything that can fail returns above this point, so a notification
     // cannot exist for a review that did not happen.
     const errorBranch = route.indexOf('if (error) {')
-    const notify      = route.indexOf('await notifyEmployeeOfDecision')
+    const notify      = route.lastIndexOf('await notifyEmployeeOfDecision')
+    // An attendance issue is decided elsewhere; it is told only when that saved.
+    assert.ok(route.includes('if (r.decided) await notifyEmployeeOfDecision(auth.svc, r.decided)'))
     assert.ok(errorBranch !== -1 && notify !== -1)
     assert.ok(errorBranch < notify, 'the error branch must return before the notify')
     assert.ok(route.indexOf('return NextResponse.json({ error: error.message }') < notify)
@@ -302,7 +304,7 @@ describe('a decision reaches the employee who raised it', () => {
     assert.ok(route.includes('OBJECTION_ALREADY_REVIEWED'))
     assert.ok(route.includes('{ status: 409 }'))
     const already = route.indexOf('OBJECTION_ALREADY_REVIEWED')
-    assert.ok(already < route.indexOf('await notifyEmployeeOfDecision'))
+    assert.ok(already < route.lastIndexOf('await notifyEmployeeOfDecision'))
     // And one insert, not one per admin — this half has a single recipient.
     const fn = route.slice(route.indexOf('async function notifyEmployeeOfDecision'))
     assert.equal((fn.match(/\.insert\(/g) ?? []).length, 1)
@@ -319,9 +321,10 @@ describe('a decision reaches the employee who raised it', () => {
 
   test('the outcome is in the title, and the admin note is the body', () => {
     const fn = route.slice(route.indexOf('async function notifyEmployeeOfDecision'))
-    assert.ok(fn.includes("row.status === 'approved' ? 'resolved' : 'rejected'"))
+    assert.ok(fn.includes("row.decision_effect ? 'approved' : row.status === 'approved' ? 'resolved' : 'rejected'"))
     assert.ok(fn.includes('was ${outcome}'.replace(/\$/g, '$')) || /was \$\{outcome\}/.test(fn))
-    assert.ok(fn.includes('row.review_note'))
+    assert.ok(fn.includes('decisionMessage(row)'), 'what was allowed, then the admin note')
+    assert.ok(read('src/lib/attendance/issueDecisionService.ts').includes('row.review_note?.trim()'))
   })
 
   test('a notification failure cannot fail the review', () => {

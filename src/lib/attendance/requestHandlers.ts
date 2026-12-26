@@ -26,8 +26,12 @@ import {
   isRecentTwin,
   canEmployeeCancel,
   canEmployeeCorrect,
+  requestedMinutes,
+  REQUEST_TYPE_LABEL,
   type AttendanceRequestRow,
 } from './requests'
+import { MAX_MINUTES } from './issues'
+import { applyDayDecision } from './issueDecisionService'
 import {
   buildReconciliation,
   validateReviewInput,
@@ -113,20 +117,32 @@ export async function listRequests(caller: Caller, scope: string | null, status:
         .select('user_id, attendance_date, check_in_at, check_out_at')
         .in('user_id', ids).gte('attendance_date', dates[0]).lte('attendance_date', dates[dates.length - 1]),
       caller.svc.from('attendance_day_corrections')
-        .select('user_id, attendance_date, corrected_check_in_at, corrected_check_out_at')
+        .select('user_id, attendance_date, corrected_check_in_at, corrected_check_out_at, uses_machine_punches')
         .eq('is_current', true)
         .in('user_id', ids).gte('attendance_date', dates[0]).lte('attendance_date', dates[dates.length - 1]),
     ])
     for (const a of (att.data ?? []) as { user_id: string; attendance_date: string; check_in_at: string | null; check_out_at: string | null }[])
       punches[`${a.user_id}|${a.attendance_date}`] = { check_in_at: a.check_in_at, check_out_at: a.check_out_at, corrected: false }
-    for (const c of (corr.data ?? []) as { user_id: string; attendance_date: string; corrected_check_in_at: string | null; corrected_check_out_at: string | null }[])
-      punches[`${c.user_id}|${c.attendance_date}`] = { check_in_at: c.corrected_check_in_at, check_out_at: c.corrected_check_out_at, corrected: true }
+    for (const c of (corr.data ?? []) as { user_id: string; attendance_date: string; corrected_check_in_at: string | null; corrected_check_out_at: string | null; uses_machine_punches?: boolean }[])
+      if (!c.uses_machine_punches) punches[`${c.user_id}|${c.attendance_date}`] = { check_in_at: c.corrected_check_in_at, check_out_at: c.corrected_check_out_at, corrected: true }
   }
 
   const shift = await currentShiftWindow(caller.svc)
   // Day Close: which of these were sent while work was pending (only the reviewer may approve them).
   const locks = await leaveLocksFor(caller.svc, rows.map(r => r.id))
-  return ok({ requests: rows, punches, shift, viewer_id: caller.id, work_pending: Object.fromEntries(locks) })
+  // Reported issues wait on an admin too, and had nowhere to show it but a
+  // notification. Counted here so the launcher needs no request of its own.
+  const issues = filter === 'pending'
+    ? await caller.svc.from('employee_record_objections').select('id, attendance_date, employee_id, created_at').eq('status', 'pending')
+    : null
+  if (issues?.error) console.error('[attendance-requests] pending issues not counted:', issues.error.message)
+  const issuesWaiting = ((issues?.data ?? []) as { attendance_date: string | null; employee_id: string; created_at: string }[])
+    .filter(o => o.attendance_date && o.employee_id !== caller.id)
+    .map(o => o.created_at).sort()
+  return ok({
+    requests: rows, punches, shift, viewer_id: caller.id, work_pending: Object.fromEntries(locks),
+    issues_waiting: { count: issuesWaiting.length, oldest: issuesWaiting[0] ?? null },
+  })
 }
 
 export async function submitRequest(caller: Caller, body: Record<string, unknown> | null, now: string): Promise<HandlerResult> {
@@ -158,6 +174,9 @@ export async function submitRequest(caller: Caller, body: Record<string, unknown
       return ok({ request: replacement, duplicate: true })
 
     if (!canEmployeeCorrect(original, now)) return fail(409, 'This request can no longer be corrected. Ask an admin.')
+    // The new version needs its own approval, so the old one stops counting.
+    const withdrawn = await withdrawRequestPay(caller, original, now)
+    if (withdrawn) return withdrawn
   }
 
   // Duplicates and overlaps against the employee's own live requests.
@@ -237,6 +256,8 @@ export async function cancelRequest(caller: Caller, id: string, body: Record<str
   const row = data as unknown as AttendanceRequestRow
 
   if (!canEmployeeCancel(row, now)) return fail(409, 'This request can no longer be cancelled. Ask an admin.')
+  const withdrawn = await withdrawRequestPay(caller, row, now)
+  if (withdrawn) return withdrawn
 
   const { data: updated, error } = await caller.svc.from('attendance_requests')
     .update({
@@ -256,6 +277,58 @@ export async function cancelRequest(caller: Caller, id: string, body: Record<str
   }
   if (!updated) return fail(409, 'This request changed a moment ago. Reload and try again.')
   return ok({ request: updated })
+}
+
+/** What an admin's decision on a late / early request does to the salary. */
+async function requestPay(
+  caller: Caller, row: AttendanceRequestRow, status: 'approved' | 'rejected', body: Record<string, unknown>, now: string,
+): Promise<{ ok: true; columns: Record<string, unknown> } | { ok: false; status: number; error: string }> {
+  if (status === 'rejected') {
+    const withdrawn = await withdrawRequestPay(caller, row, now)
+    return withdrawn
+      ? { ok: false, status: withdrawn.status, error: String(withdrawn.body.error) }
+      : { ok: true, columns: row.pay_effect ? { pay_effect: null, pay_minutes: null } : {} }
+  }
+  if (body.pay_effect == null) return { ok: true, columns: {} }
+  if (row.request_type !== 'late_arrival' && row.request_type !== 'early_departure')
+    return { ok: false, status: 400, error: 'Only a late arrival or an early exit can be approved in minutes.' }
+  const minutes = body.pay_effect === 'full'
+    ? requestedMinutes(row, await currentShiftWindow(caller.svc))
+    : body.pay_effect === 'part' ? Number(body.pay_minutes) : NaN
+  if (minutes === null) return { ok: false, status: 400, error: 'This request does not say how long. Enter the minutes you approve.' }
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_MINUTES)
+    return { ok: false, status: 400, error: 'Enter the minutes you approve, from 1 to 720.' }
+  const applied = await applyRequestMinutes(caller, row, minutes, now)
+  if (!applied.ok) return applied
+  return { ok: true, columns: { pay_effect: body.pay_effect, pay_minutes: body.pay_effect === 'part' ? minutes : null } }
+}
+
+/**
+ * The approved minutes go on the day as "excused", never as a full waiver: the
+ * day may not have happened yet, and somebody allowed 30 minutes who comes two
+ * hours late is still charged for the rest.
+ */
+function applyRequestMinutes(caller: Caller, row: AttendanceRequestRow, minutes: number | null, now: string) {
+  const kind = row.request_type as 'late_arrival' | 'early_departure'
+  return applyDayDecision(caller.svc, {
+    employeeId: row.employee_id,
+    date: row.start_date,
+    decision: { kind, effect: minutes ? 'part' : 'none', minutes, in_time: null, out_time: null },
+    source: 'request',
+    advance: true,
+    remark: minutes
+      ? `Approved request: ${REQUEST_TYPE_LABEL[kind].toLowerCase()}, ${minutes} minutes not deducted`
+      : `${REQUEST_TYPE_LABEL[kind]} request no longer approved`,
+    actorId: caller.id,
+    today: istToday(new Date(now)),
+  })
+}
+
+/** Take back the minutes an approval gave. Null when there was nothing to take back. */
+async function withdrawRequestPay(caller: Caller, row: AttendanceRequestRow, now: string): Promise<HandlerResult | null> {
+  if (row.status !== 'approved' || !row.pay_effect) return null
+  const undone = await applyRequestMinutes(caller, row, null, now)
+  return undone.ok ? null : fail(undone.status, undone.error)
 }
 
 export async function decideRequest(caller: Caller, id: string, body: Record<string, unknown>, now: string): Promise<HandlerResult> {
@@ -279,6 +352,9 @@ export async function decideRequest(caller: Caller, id: string, body: Record<str
   }
   if (gate) return fail(gate.status, gate.error, { work_pending: true })
 
+  const pay = await requestPay(caller, current, v.value.status, body, now)
+  if (!pay.ok) return fail(pay.status, pay.error)
+
   const { data: updated, error } = await caller.svc.from('attendance_requests')
     .update({
       status: v.value.status,
@@ -286,11 +362,15 @@ export async function decideRequest(caller: Caller, id: string, body: Record<str
       decided_at: now,
       decision_note: v.value.note,
       updated_by: caller.id,
+      ...pay.columns,
     })
     .eq('id', id)
     .eq('status', current.status)
     .select(REQUEST_COLUMNS)
     .maybeSingle()
+
+  // Not approved after all: the minutes must not stay on the day.
+  if ((error || !updated) && pay.columns.pay_effect) await applyRequestMinutes(caller, current, null, now)
 
   if (error) {
     const mapped = requestDbError(error.message)
@@ -379,7 +459,7 @@ export async function loadReconciliation(svc: ServiceClient, year: number, month
         .gte('attendance_date', start).lte('attendance_date', end), 'user_id')
         .order('attendance_date').order('user_id').range(from, to)),
     scope(svc.from('attendance_day_corrections')
-      .select('id, user_id, attendance_date, corrected_check_in_at, corrected_check_out_at, day_treatment, waive_late_arrival, waive_early_checkout, waive_missing_punch, remark')
+      .select('id, user_id, attendance_date, corrected_check_in_at, corrected_check_out_at, day_treatment, waive_late_arrival, waive_early_checkout, waive_missing_punch, excused_late_minutes, excused_early_minutes, uses_machine_punches, decision_source, remark')
       .eq('is_current', true).gte('attendance_date', start).lte('attendance_date', end), 'user_id'),
   ])
 

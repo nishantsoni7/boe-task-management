@@ -23,7 +23,7 @@ import {
   SUBMISSION_TIMING_LABEL,
 } from '@/lib/attendance/requests'
 import { formatMinutesOfDay } from '@/lib/istDate'
-import { RequestReviewDrawer, actualPunchText, type Punch, type QueueRow, type Shift } from './RequestReviewDrawer'
+import { RequestReviewDrawer, actualPunchText, type Punch, type QueueRow, type Shift, type RequestPay } from './RequestReviewDrawer'
 import { formatIstDateTime, statusTone } from './format'
 import { StatusFilter, StateBlock, Notice, ui } from '@/components/attendancePayroll/ui'
 import styles from './attendanceRequests.module.css'
@@ -86,14 +86,14 @@ export function RequestQueue({ getToken, focusId = null }: {
     void run()
   }, [filter, load])
 
-  const decide = async (status: 'approved' | 'rejected', note: string): Promise<string | null> => {
+  const decide = async (status: 'approved' | 'rejected', note: string, pay?: RequestPay): Promise<string | null> => {
     if (!reviewing) return null
     const target = reviewing
     const token = await getToken()
     const res = await fetch(`/api/attendance-requests/${target.id}/decision`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token ?? ''}` },
-      body: JSON.stringify({ status, note }),
+      body: JSON.stringify({ status, note, ...pay }),
     })
     const json = await res.json().catch(() => ({}))
     if (!res.ok) return json.error ?? 'Could not save the decision.'

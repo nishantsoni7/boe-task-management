@@ -28,6 +28,7 @@ import {
   RequestReviewDrawer,
   type Punch,
   type QueueRow,
+  type RequestPay,
   type Shift,
 } from '@/components/attendanceRequests/RequestReviewDrawer'
 import { actionableRequests, launcherRequests, PENDING_APPROVALS_SHOWN } from '@/lib/attendance/pendingApprovals'
@@ -40,6 +41,7 @@ type QueueResponse = {
   punches: Record<string, Punch>
   shift: Shift | null
   viewer_id: string | null
+  issues_waiting?: { count: number; oldest: string | null }
 }
 
 /** Shared with nothing else on purpose: the queue page keeps its own state. */
@@ -78,7 +80,8 @@ export function usePendingApprovalQueue(userId: string | null, enabled: boolean)
   const rows = query.data
     ? launcherRequests(actionableRequests(query.data.requests ?? [], query.data.viewer_id))
     : []
-  return { ...query, rows, getToken }
+  const issues = query.data?.issues_waiting?.count ? query.data.issues_waiting : null
+  return { ...query, rows, issues, getToken }
 }
 
 /**
@@ -92,15 +95,16 @@ export function PendingApprovals({ userId, shown: isShown }: { userId: string; s
   const queue = usePendingApprovalQueue(userId, true)
   const { data, isError, refetch, getToken } = queue
   const rows = queue.rows.filter(r => isShown(itemKeys.request(r.id)))
+  const issues = queue.issues && isShown(itemKeys.attendanceIssues(queue.issues.count, queue.issues.oldest)) ? queue.issues : null
 
-  const decide = async (status: 'approved' | 'rejected', note: string): Promise<string | null> => {
+  const decide = async (status: 'approved' | 'rejected', note: string, pay?: RequestPay): Promise<string | null> => {
     if (!reviewing) return null
     const target = reviewing
     const token = await getToken()
     const res = await fetch(`/api/attendance-requests/${target.id}/decision`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token ?? ''}` },
-      body: JSON.stringify({ status, note }),
+      body: JSON.stringify({ status, note, ...pay }),
     })
     const json = await res.json().catch(() => ({}))
     if (!res.ok) return json.error ?? 'Could not save the decision.'
@@ -127,7 +131,7 @@ export function PendingApprovals({ userId, shown: isShown }: { userId: string; s
 
   // Nothing waiting (or not loaded yet): no cards. A notice after the last
   // decision is still shown, so the decision is acknowledged.
-  if (rows.length === 0) {
+  if (rows.length === 0 && !issues) {
     return notice ? <li className={styles.approvalsNotice} role="status">{notice}</li> : null
   }
 
@@ -136,6 +140,17 @@ export function PendingApprovals({ userId, shown: isShown }: { userId: string; s
   return (
     <>
       {notice && <li className={styles.approvalsNotice} role="status">{notice}</li>}
+      {issues && (
+        <li className={styles.card}>
+          <span className={styles.cardLabel}>
+            <CalendarClock size={13} strokeWidth={2} aria-hidden="true" />
+            Attendance issues{issues.oldest ? ` · oldest ${timeAgo(issues.oldest)}` : ''}
+          </span>
+          <span className={styles.cardBrief}>{issues.count} waiting for your decision</span>
+          <span className={styles.cardDetail}>Late, early or missed punches your team reported</span>
+          <Link href="/attendance/correction-log" className={styles.button}>Review</Link>
+        </li>
+      )}
       {shown.map(r => {
         const name = r.employee?.full_name ?? 'Employee'
         const type = REQUEST_TYPE_LABEL[r.request_type]

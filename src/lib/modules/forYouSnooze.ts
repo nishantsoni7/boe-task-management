@@ -65,6 +65,8 @@ export const itemKeys = {
   handover: (id: string) => `handover:${id}`,
   holder: (holderId: string, amount: number, detail: string) => `cash:${holderId}:${amount}:${detail}`,
   request: (id: string) => `request:${id}`,
+  /** Reported attendance issues waiting; one more waiting is a new item. */
+  attendanceIssues: (count: number, oldest: string | null) => `attendance-issues:${count}:${oldest ?? ''}`,
   /** A PI returned to Sales; returned again later is a new item, shown at once. */
   returnedPi: (id: string, since: string | null) => `returned-pi:${id}:${since ?? ''}`,
   /** The attendance machine has stopped; still stopped tomorrow is a new item. */

@@ -7,14 +7,20 @@
 // name the thing, say what looks wrong, submit. The only difference is the
 // read-only summary at the top, which the caller supplies.
 //
-// There is nothing editable here but the reason. An employee reports; an admin
-// corrects. Built on PayrollModal so it inherits the BOE Form Modal Dismissal
+// An employee reports; an admin decides. For an attendance day the report also
+// says what happened, whose reason it was and how long (owner, 2026-12-26), so
+// company reasons and personal ones are never mixed up. Built on PayrollModal so it inherits the BOE Form Modal Dismissal
 // Rule rather than restating it.
 
 import { useState } from 'react'
 import { PayrollModal, PayrollModalActions, PayrollModalError } from '@/components/payroll/PayrollModal'
 import { colors } from '@/lib/tokens'
 import { REASON_MAX_LENGTH } from '@/lib/objections'
+import type { IssueKind, IssueReason } from '@/lib/attendance/issues'
+import { KindAndReason, MinutesField, TimesField } from './IssueFields'
+
+/** What /api/objections takes beside the reason for an attendance day. */
+export type IssueDetailsInput = Record<'issue_kind' | 'reason_code' | 'asked_minutes' | 'claimed_in' | 'claimed_out', string>
 
 export type RaiseIssueSubject = {
   /** "20 July, Mon" or "July 2026" — what the employee is objecting to. */
@@ -29,9 +35,11 @@ export type RaiseIssueSubject = {
 }
 
 export function RaiseIssueModal({
-  subject, targetPicker, targetChosen = true, onClose, onSubmit,
+  subject, attendance = false, targetPicker, targetChosen = true, onClose, onSubmit,
 }: {
   subject: RaiseIssueSubject
+  /** About an attendance day, so what happened and whose reason are asked too. */
+  attendance?: boolean
   /**
    * Controls for choosing WHICH record this is about.
    *
@@ -45,9 +53,14 @@ export function RaiseIssueModal({
   targetChosen?: boolean
   onClose: () => void
   /** Resolves to an error message, or null when the issue was filed. */
-  onSubmit: (reason: string) => Promise<string | null>
+  onSubmit: (reason: string, details?: IssueDetailsInput) => Promise<string | null>
 }) {
   const [reason, setReason]   = useState('')
+  const [kind, setKind]       = useState<IssueKind | ''>('')
+  const [why, setWhy]         = useState<IssueReason | ''>('')
+  const [minutes, setMinutes] = useState('')
+  const [inTime, setInTime]   = useState('')
+  const [outTime, setOutTime] = useState('')
   const [saving, setSaving]   = useState(false)
   const [error,  setError]    = useState<string | null>(null)
 
@@ -55,9 +68,18 @@ export function RaiseIssueModal({
 
   const submit = async () => {
     if (!trimmed || !targetChosen || saving) return
+    // The server checks all of this again; said here so the form answers at once.
+    const missing = !attendance ? null
+      : !kind || !why ? 'Choose what happened and whose reason it was.'
+      : (kind === 'late_arrival' || kind === 'early_departure') && !(Number(minutes) >= 1) ? 'Enter how many minutes.'
+      : kind === 'missed_punch' && !inTime && !outTime ? 'Enter the actual time of the punch that is missing.'
+      : null
+    if (missing) { setError(missing); return }
     setSaving(true)
     setError(null)
-    const message = await onSubmit(trimmed)
+    const message = await onSubmit(trimmed, attendance
+      ? { issue_kind: kind, reason_code: why, asked_minutes: minutes, claimed_in: inTime, claimed_out: outTime }
+      : undefined)
     if (message) { setError(message); setSaving(false); return }
     onClose()
   }
@@ -92,12 +114,24 @@ export function RaiseIssueModal({
         </div>
       )}
 
+      {attendance && (
+        <>
+          <KindAndReason kind={kind} reason={why} onKind={setKind} onReason={setWhy} />
+          {(kind === 'late_arrival' || kind === 'early_departure') && (
+            <MinutesField label={kind === 'late_arrival' ? 'Minutes late' : 'Minutes early'} value={minutes} onChange={setMinutes} />
+          )}
+          {(kind === 'missed_punch' || kind === 'marked_absent') && (
+            <TimesField inTime={inTime} outTime={outTime} onIn={setInTime} onOut={setOutTime} />
+          )}
+        </>
+      )}
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5, flexShrink: 0 }}>
         <label htmlFor="objection-reason" style={{
           fontSize: 12, fontWeight: 600, color: colors.muted,
           textTransform: 'uppercase', letterSpacing: '0.05em',
         }}>
-          What looks wrong? <span style={{ color: '#B42332' }}>*</span>
+          {attendance ? 'Explain what happened' : 'What looks wrong?'} <span style={{ color: '#B42332' }}>*</span>
         </label>
         <textarea
           id="objection-reason"
@@ -106,13 +140,17 @@ export function RaiseIssueModal({
           maxLength={REASON_MAX_LENGTH}
           rows={4}
           autoFocus
-          placeholder="For example: I was present but the machine did not record my punch-out."
+          placeholder={attendance
+            ? 'For example: the company vehicle reached the factory at 10:20.'
+            : 'For example: the deduction for 12 July looks wrong.'}
           className="boe-input"
           style={{ resize: 'vertical', fontSize: 13, lineHeight: 1.5, padding: '9px 11px' }}
         />
         <div style={{ fontSize: 12, color: colors.muted }}>
-          An admin will review this. Your attendance and salary are not changed by
-          raising an issue. {REASON_MAX_LENGTH - reason.length} characters left.
+          {attendance
+            ? 'An admin will approve or reject this. Your salary changes only if it is approved, and you will be told.'
+            : 'An admin will review this. Your salary is not changed by raising an issue.'}{' '}
+          {REASON_MAX_LENGTH - reason.length} characters left.
         </div>
       </div>
 

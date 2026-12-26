@@ -89,7 +89,7 @@ describe('who sees it, and what it may do', () => {
   })
 
   test('with nothing waiting, no card is drawn', () => {
-    assert.match(CARD, /if \(rows\.length === 0\) \{/)
+    assert.match(CARD, /if \(rows\.length === 0 && !issues\) \{/)
   })
 
   test('each request says how long it has waited and has a Review button', () => {

@@ -20,11 +20,14 @@ import {
   PERIOD_YEAR_PARAM,
   PERIOD_MONTH_PARAM,
 } from '@/lib/objections'
-import { istClockOf } from '@/lib/istDate'
+import { validateIssueDetails } from '@/lib/attendance/issues'
+import { istClockOf, istToday } from '@/lib/istDate'
 
 const OBJECTION_COLUMNS =
   'id, employee_id, attendance_date, payroll_result_id, reason, subject_snapshot, ' +
-  'status, reviewed_by, reviewed_at, review_note, created_at'
+  'status, reviewed_by, reviewed_at, review_note, created_at, ' +
+  'issue_kind, reason_code, asked_minutes, claimed_in, claimed_out, ' +
+  'decision_effect, approved_minutes, approved_in, approved_out, applied_correction_id'
 
 export async function GET(req: NextRequest) {
   const caller = await resolveCaller(req)
@@ -117,6 +120,12 @@ export async function POST(req: NextRequest) {
   let insert: Record<string, unknown>
 
   if (target.kind === 'attendance') {
+    const details = validateIssueDetails(body)
+    if (!details.ok) return NextResponse.json({ error: details.error }, { status: 400 })
+    if (target.attendanceDate > istToday()) {
+      return NextResponse.json({ error: 'That day has not happened yet. Ask in advance from Attendance requests.' }, { status: 400 })
+    }
+
     const { data: rec } = await svc
       .from('attendance_records')
       .select('attendance_date, check_in_at, check_out_at, status')
@@ -133,7 +142,7 @@ export async function POST(req: NextRequest) {
       effective_status: rec?.status ?? 'absent',
       clock:            istClockOf,
     })
-    insert = { employee_id: caller.id, attendance_date: target.attendanceDate, reason, subject_snapshot: snapshot }
+    insert = { employee_id: caller.id, attendance_date: target.attendanceDate, reason, subject_snapshot: snapshot, ...details.value }
   } else {
     // The month and year live on payroll_periods, not on the result — the
     // result only carries the period id. Embedding is what keeps the snapshot

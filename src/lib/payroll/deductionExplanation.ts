@@ -130,6 +130,11 @@ export function deductionTitle(line: ExplainableLine): string {
   return DEDUCTION_TITLES[line.deduction_type] ?? line.deduction_type
 }
 
+/** A line where an admin approved some of the minutes: only the rest is charged. */
+function approvedSentence(what: string, approved: number, hoursCharged: number): string {
+  return `${what}. ${minutes(approved)} approved and not deducted; the remaining ${minutes(Math.round(hoursCharged * 60))} is deducted.`
+}
+
 // ─── The rule sentence ────────────────────────────────────────────────────────
 
 function ruleSentence(line: ExplainableLine, e: DeductionExplanation | undefined): string {
@@ -138,6 +143,7 @@ function ruleSentence(line: ExplainableLine, e: DeductionExplanation | undefined
       if (!e?.minutes_beyond || e.actual_minutes == null) {
         return `Arrived after the grace period. Charged ${duration(line.hours_deducted)}.`
       }
+      if (e.approved_minutes) return approvedSentence(`${minutes(e.minutes_beyond)} past ${clockLabel(e.scheduled_minutes ?? SCHEDULED_IN_MINUTES)}`, e.approved_minutes, line.hours_deducted)
       const grace = (e.grace_end_minutes ?? GRACE_END_MINUTES) - (e.scheduled_minutes ?? SCHEDULED_IN_MINUTES)
       return `${minutes(e.minutes_beyond)} past ${clockLabel(e.scheduled_minutes ?? SCHEDULED_IN_MINUTES)}. `
         + `The first ${grace} minutes are free; the rest rounds up to ${duration(line.hours_deducted)}.`
@@ -146,6 +152,7 @@ function ruleSentence(line: ExplainableLine, e: DeductionExplanation | undefined
       if (!e?.minutes_beyond || e.actual_minutes == null) {
         return `Left before the end of the working day. Charged ${duration(line.hours_deducted)}.`
       }
+      if (e.approved_minutes) return approvedSentence(`${minutes(e.minutes_beyond)} before ${clockLabel(e.scheduled_minutes!)}`, e.approved_minutes, line.hours_deducted)
       return `${minutes(e.minutes_beyond)} before ${clockLabel(e.scheduled_minutes!)}. `
         + `Rounded up to ${duration(line.hours_deducted)}.`
     }

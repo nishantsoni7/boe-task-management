@@ -35,6 +35,15 @@ export type AttendanceDayCorrection = {
   waive_late_arrival: boolean
   waive_early_checkout: boolean
   waive_missing_punch: boolean
+  /** Minutes of lateness the admin approved without waiving all of it. */
+  excused_late_minutes?: number
+  /** Minutes of an early exit the admin approved without waiving all of it. */
+  excused_early_minutes?: number
+  /**
+   * True when the correction says nothing about the punches: payroll keeps
+   * reading the machine's row, so a later upload still counts for the day.
+   */
+  uses_machine_punches?: boolean
 }
 
 export type RawAttendance = {
@@ -80,7 +89,7 @@ export function resolveEffectiveAttendance(
   raw: RawAttendance | undefined,
   correction: AttendanceDayCorrection | undefined,
 ): EffectiveAttendance {
-  if (correction) {
+  if (correction && !correction.uses_machine_punches) {
     return {
       check_in_at:  correction.corrected_check_in_at,
       check_out_at: correction.corrected_check_out_at,
@@ -115,6 +124,12 @@ export function waivedDeductionTypes(
     waived.add('missing_punch_out')
   }
   return waived
+}
+
+/** Approved minutes on one side of the day. Like the waivers, only under 'auto'. */
+export function excusedMinutes(correction: AttendanceDayCorrection | undefined, side: 'late' | 'early'): number {
+  if (!correction || correction.day_treatment !== 'auto') return 0
+  return (side === 'late' ? correction.excused_late_minutes : correction.excused_early_minutes) ?? 0
 }
 
 // A day carries the "Corrected" indicator whenever a current correction exists
