@@ -298,6 +298,10 @@ textarea.t3 { min-height: 86px; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .event { display: flex; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--boe-surface-sunken); font-size: 12.5px; }
 .event:last-child { border-bottom: 0; }
+.undoRedo { display: inline-flex; gap: 6px; flex-shrink: 0; }
+.pdel { display: flex; gap: 14px; align-items: center; }
+.pdel img { width: 84px; height: 84px; object-fit: contain; border: 1px solid var(--boe-border); border-radius: var(--boe-radius-control); flex-shrink: 0; }
+.pdel b { display: block; margin: 4px 0; overflow-wrap: anywhere; }
 .dirty { color: var(--boe-waiting-fg); font-weight: 600; font-size: 12.5px; }
 /* "Saved" / "Unsaved changes" in the page header: one line, never squeezed by the buttons beside it */
 .saveState { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }

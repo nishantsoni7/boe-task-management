@@ -48,6 +48,8 @@ import { SavingCover } from './SavingCover'
 import { SAVE_LIMIT_MS, slowSaveNote, withLimit } from '@/lib/quotations/saveGuard'
 import { useSalesAccess } from '@/hooks/useSalesAccess'
 import { ProductRow } from './ProductLine'
+import { DeleteProductDialog, UndoRedo } from './DeleteProduct'
+import { NO_STEPS, nextRedo, redoRemove, removeLine, undoRemove, type RemovedSteps } from '@/lib/quotations/removedLines'
 import { DocumentsRow } from './Files'
 import { addDocument, fetchDocuments, openQuoteFile, removeDocument, uploadQuoteFile, type QuoteFile } from '@/lib/quotations/files'
 import { NEW_AREA, useRowActions } from './rowActions'
@@ -103,6 +105,9 @@ export default function BuilderScreen() {
   const [h, setH] = useState<Header | null>(null)
   const [areas, setAreas] = useState<QuoteArea[]>([])
   const [lines, setLines] = useState<QuoteLine[]>([])
+  // The product being asked about before it is deleted, and the deletes that Undo and Redo go through (removedLines.ts).
+  const [removing, setRemoving] = useState<string | null>(null)
+  const [steps, setSteps] = useState<RemovedSteps>(NO_STEPS)
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<Msg>(null)
@@ -203,11 +208,11 @@ export default function BuilderScreen() {
       const now = server.current ?? q
       if (dKey) clearDraft(dKey)
       setDirty(false); dirtyRef.current = false
-      setBase(now); setH(now.header); setAreas(now.areas); setLines(now.lines); setMsg(null)
+      setBase(now); setH(now.header); setAreas(now.areas); setLines(now.lines); setSteps(NO_STEPS); setMsg(null)
     }
     // An 'ok' message leaves at the next change, and "Discard it" with it: it is offered only before anything more is typed.
     const bringBack = () => {
-      setH(d.header); setAreas(d.areas); setLines(d.lines); setDirty(true); dirtyRef.current = true
+      setH(d.header); setAreas(d.areas); setLines(d.lines); setSteps(NO_STEPS); setDirty(true); dirtyRef.current = true
       kept.current = { h: d.header, areas: d.areas, lines: d.lines }
       setMsg({ tone: 'ok', text: `Your unsaved work from ${draftWhen(d.at)} is back on screen. Press Save to keep it.`, undo: discard, undoLabel: 'Discard it' })
     }
@@ -360,7 +365,7 @@ export default function BuilderScreen() {
 
   // What the product rows ask of the builder. They are above the early returns because the hook below must be, and the rows are memoized
   // (typing in one product used to redraw them all): `rowActions` is one object that never changes, and each call goes to the
-  // newest of these, so `removeLine` still keeps the lines of the render it was called in, for its Undo.
+  // newest of these, so an action always sees the products as they are now.
   const upload = async (key: string, file: File | undefined) => {
     if (!file || !profile) return
     setMsg({ tone: 'warn', text: 'Uploading the picture…' })
@@ -378,10 +383,11 @@ export default function BuilderScreen() {
       setMsg({ tone: 'warn', text: 'File added. Save to keep it.' })
     } finally { setFilesComing(n => n - 1) }
   }
-  const removeLine = (key: string) => {
-    const before = lines
-    setLines(p => p.filter(l => l.key !== key)); touch()
-    setMsg({ tone: 'warn', text: 'Product removed.', undo: () => { setLines(before); setMsg(null) } })
+  const step = (r: ReturnType<typeof undoRemove>, show = false) => {
+    if (!r) return
+    setLines(r.lines); setSteps(r.steps); touch()
+    // The page may be scrolled far from the product that came back.
+    if (show) setTimeout(() => document.getElementById(`line-${r.line.key}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0)
   }
   const moveLine = (key: string, dir: -1 | 1) => {
     setLines(p => {
@@ -404,7 +410,7 @@ export default function BuilderScreen() {
   }
   const openChoices = (key: string, open: boolean) => setChOpen(p => { const n = new Set(p); if (open) n.add(key); else n.delete(key); return n })
   const rowActions = useRowActions({
-    change: updLine, upload, addFile, improve: setStudioFor, view: setViewing, remove: removeLine, move: moveLine, duplicate: duplicateLine, moveToArea,
+    change: updLine, upload, addFile, improve: setStudioFor, view: setViewing, remove: setRemoving, move: moveLine, duplicate: duplicateLine, moveToArea,
     choicesOpen: openChoices, copyChoice: (key, choice) => setCopying({ from: key, key: choice }), teach: (key, note) => setTeachFor({ key, note }), editTaught: (key, caseId) => setTeachFor({ key, note: '', caseId }),
   })
   const uploadSwatch = useCallback((f: File) => (profile ? uploadPicture(supabase, profile.id, f) : Promise.reject(new Error('Sign in again to add a picture'))), [supabase, profile])
@@ -496,8 +502,11 @@ export default function BuilderScreen() {
   const fileCount = docs.length + lines.reduce((n, l) => n + (l.files?.length ?? 0), 0)
   const reloadDocs = () => qc.invalidateQueries({ queryKey: ['quotations', 'documents', id] })
   const putDocument = async (f: QuoteFile) => { await addDocument(supabase, id, f); await reloadDocs() }
+  const removingLine = removing ? lines.find(l => l.key === removing) : undefined
   const actions = (
     <>
+      {editable && <UndoRedo undo={steps.undo.at(-1)?.line ?? null} redo={nextRedo(lines, steps)} count={steps.undo.length} disabled={saving}
+        onUndo={() => step(undoRemove(lines, areas, steps), true)} onRedo={() => step(redoRemove(lines, areas, steps))} />}
       {fileCount > 0 && <a href="#q-docs" className={`${s.chip} ${s.fileCount}`}><Paperclip size={13} aria-hidden /> {fileCount} {fileCount === 1 ? 'file' : 'files'}</a>}
       {dirty ? <span className={`${s.dirty} ${s.saveState}`}>Unsaved changes</span> : <span className={`${s.small} ${s.muted} ${s.saveState} ${s.hideOnPhone}`}><Check size={13} aria-hidden /> Saved</span>}
       {editable && <button className={`${s.btn} ${s.btnPrimary}`} onClick={save} disabled={!dirty || saving}><Save size={15} aria-hidden /> {saving ? 'Saving…' : 'Save'}</button>}
@@ -751,6 +760,10 @@ export default function BuilderScreen() {
       })()}
       {viewing && viewerAt >= 0 && (
         <PictureViewer items={viewerItems} index={viewerAt} url={picSrc} onIndex={i => setViewing(viewerItems[i]?.key ?? null)} onClose={() => setViewing(null)} />
+      )}
+      {removingLine && (
+        <DeleteProductDialog line={removingLine} n={lineNo.get(removingLine.key) ?? 1} url={picSrc} onClose={() => setRemoving(null)}
+          onDelete={() => { setRemoving(null); step(removeLine(lines, areas, steps, removingLine.key)) }} />
       )}
       {saving && <SavingCover />}
     </div>

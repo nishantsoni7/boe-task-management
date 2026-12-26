@@ -896,3 +896,10 @@ This replaces the columns and "Pending from" of section 28, and the list's part 
 
 - On the print page, beside Download PDF: only the products, with the columns the person ticks (dossier 01, same heading). Rooms are heading rows; quantity is for all rooms; the code is split off the name; Customization holds the fabric, finish, remarks and note, as on the PI. Internal notes are never on it. It is for the team: customization pictures include the line references, which the client copy leaves out.
 - `savePdf` now lives in `src/lib/savePdf.ts`.
+
+## Deleting a product asks first; Undo and Redo (2026-12-26, owner; no SQL)
+
+- The bin on a product opens a question (`DeleteProductDialog`, "Keep it" has the focus); only its "Delete product" deletes.
+- **Undo delete / Redo** in the page's top bar, shown once something was deleted, and Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z. The keys do nothing while the person is in a box (the typing keeps its own undo) or a window is open. Deleted products only: price and text changes are not steps.
+- `src/lib/quotations/removedLines.ts` (pure): one step moves ONE product, so later work on the others stays (the old Undo put back the whole old list). It still works after a Save, where every key changes: the area is found again by name, and Redo switches itself off instead of guessing the product.
+- The steps live while the page is open; a refresh, "Discard it" or "Bring it back" empties them. Tests: `deleteProduct.dom.test.tsx`.
