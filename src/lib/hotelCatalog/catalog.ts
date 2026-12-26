@@ -241,6 +241,9 @@ export function hungBedPrompt(sizes: Sizes): string {
   ].join(' ')
 }
 
+/** Shown as the "change asked for" of a mirrored picture. */
+export const MIRROR_INSTRUCTION = 'Mirrored to face the other way'
+
 /** Shown as the "change asked for" of a bed picture whose bedside tables were made again from the brief. */
 export const BEDSIDES_INSTRUCTION = 'New bedside tables from the design brief'
 

@@ -777,3 +777,17 @@ Before this, `view` opened all three sections together and `create` paid for pic
 **Tests.** `src/app/image-editor/catalog/categories.dom.test.tsx` drives the real dialogs. Both migrations were run twice on an in-memory Postgres.
 
 **Not verified.** No Business hotel collection has been made from photographs with paid pictures. Nothing here was tried signed in.
+
+## 40. Hotel Catalog: every bed faces one way, and a free mirror (branch `feat/hotel-catalog-one-angle`, 2026-12-26, no SQL)
+
+**Rule.** Owner, 26 Dec 2026: on the collections page every bed and bedside faces one way, the foot towards the left and the headboard at the back right. It is what `BED_CAMERA` draws, but the picture model sometimes answers with the opposite side or a front view.
+
+**Mirror.** `POST .../generate { mode: 'mirror', pictureId }` (needs "Make and change pictures") saves the picture flopped left to right as a new version (`src/lib/hotelCatalog/mirror.ts`). It is refused on a locked bed or piece and on a room picture, whose layout is fixed. No model, no credits. An existing 4K picture is mirrored with it, so locking does not pay for it again. A part on one side only (the switch panel of Travis) moves to the other side.
+
+**A front view cannot be mirrored.** Three were made again once from the approved picture plus the grey size guide (2 credits each): the Saga king bed and the twin beds of Amber and Fern. All three turned at the first try. The words are on each picture (View large and prompt); the app has no button for this.
+
+**Live data, 26 Dec.** 11 pictures mirrored and, where the old one was locked, the lock moved to the mirrored one: king beds of Amber, Arabica, Breeze, Evoque, Travis and Veranda (Veranda was not locked and still is not), twin beds of Breeze and Veranda, bedsides of Breeze, Evoque and Travis. Every old version is still there. Room pictures were not changed.
+
+**Tests.** `mirror.test.ts` (pixels, 4K, the first version untouched, no file left when the row fails).
+
+**Not verified.** The button was not pressed signed in.
