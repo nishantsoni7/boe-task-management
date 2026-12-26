@@ -17,7 +17,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { BookOpen, Download, FileText, Lock, Unlock, Upload, X } from 'lucide-react'
+import { BookOpen, Download, FileText, FlipHorizontal2, Lock, Unlock, Upload, X } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { ImageEditorLayout } from '@/components/layout/ImageEditorLayout'
@@ -42,7 +42,7 @@ import { ClientDetailsModal } from './ClientDetailsModal'
 import { errorOf, useCatalogSession } from '../useCatalogSession'
 import styles from './collection.module.css'
 
-type Busy = 'photo' | 'theme' | 'make' | 'all' | 'change' | 'lock' | 'unlock' | 'pdf' | 'edition' | null
+type Busy = 'photo' | 'theme' | 'make' | 'all' | 'change' | 'mirror' | 'lock' | 'unlock' | 'pdf' | 'edition' | null
 
 // The line under the logo of the full-screen wait. Every action covers the page (owner, 4 Dec 2026:
 // with the page open behind a half-minute wait, people thought it had hung and kept pressing).
@@ -52,6 +52,7 @@ const WAIT: Record<Exclude<Busy, null>, string> = {
   make: 'Making the picture. This takes about half a minute.',
   all: 'Making the room pieces one after another. About half a minute each.',
   change: 'Making the change. This takes about half a minute.',
+  mirror: 'Mirroring the picture...',
   lock: 'Locking and making the 4K picture. This takes about half a minute.',
   unlock: 'Unlocking...',
   pdf: 'Making the catalog...',
@@ -238,7 +239,7 @@ export default function HotelCatalogCollectionPage() {
   // none gets it written first, by itself. A failure stops there with its message.
   const briefReady = async () => isBrief(collection?.designTheme ?? null) || await saveTheme()
 
-  const generate = async (kind: 'make' | 'change', body: Record<string, unknown>) => {
+  const generate = async (kind: 'make' | 'change' | 'mirror', body: Record<string, unknown>) => {
     const answer = await run(kind, `${base}/generate`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     }, 'The picture could not be made. Please try again.')
@@ -787,6 +788,20 @@ export default function HotelCatalogCollectionPage() {
                   Everything else stays the same, and this picture is kept as an older version.
                   {!isBed && !room && ' Say a small change with a size, or it can come back looking the same.'}
                 </p>
+                {!room && (
+                  <div className={styles.extra}>
+                    <button
+                      type="button" className={`boe-btn boe-btn-ghost ${styles.wide}`} disabled={busy !== null} aria-busy={busy === 'mirror'}
+                      onClick={() => void generate('mirror', { mode: 'mirror', pictureId: selected.id })}
+                    >
+                      <FlipHorizontal2 />{busy === 'mirror' ? 'Mirroring...' : 'Mirror this picture · free'}
+                    </button>
+                    <p className={styles.under}>
+                      Turns it to face the other way.{(isBed || piece.key === TWIN_PIECE) && ' Every bed in the catalog has its foot towards the left.'}{' '}
+                      Anything on one side only, such as a switch, moves to the other side.
+                    </p>
+                  </div>
+                )}
                 {isBed && !business && briefLine(collection.designTheme ?? null, 'bedside') && (
                   <div className={styles.extra}>
                     <button

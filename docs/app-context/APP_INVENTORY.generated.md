@@ -139,7 +139,7 @@
 - `src/lib/finance` — 61 source, 79 test
 - `src/lib/followUps` — 2 source, 1 test
 - `src/lib/hiring` — 7 source, 1 test
-- `src/lib/hotelCatalog` — 17 source, 6 test
+- `src/lib/hotelCatalog` — 18 source, 7 test
 - `src/lib/imageCredits` — 7 source, 2 test
 - `src/lib/imageEditor` — 17 source, 15 test
 - `src/lib/incentive` — 31 source, 18 test
@@ -193,7 +193,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `EXPENSE_BRANCH_SCOPE_GUARD` (1 reads)
 - `FABRIC_COLOUR_MODEL` (1 reads)
 - `FAL_BILLING_KEY` (1 reads)
-- `FAL_KEY` (9 reads)
+- `FAL_KEY` (11 reads)
 - `HIRING_RESUME_MODEL` (1 reads)
 - `IMAGE_EDITOR_REFERENCE_BUCKET` (1 reads)
 - `LOCALAPPDATA` (1 reads)

@@ -442,7 +442,7 @@ test('every action on a collection covers the page with the BOE One wait, and ea
   const src = read('src/app/image-editor/catalog/[id]/page.tsx')
   assert.match(src, /\{busy && <LoadingScreen message=\{busy === 'all' && progress \? progress : WAIT\[busy\]\} \/>\}/)
   const kinds = /type Busy = ([^\r\n]+) \| null/.exec(src)![1].split(' | ').map(k => k.replace(/'/g, ''))
-  assert.equal(kinds.length, 9)
+  assert.equal(kinds.length, 10)
   for (const kind of kinds) assert.match(src, new RegExp(`\\n  ${kind}: '[^']{8,}',`), kind)
 })
 

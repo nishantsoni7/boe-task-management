@@ -3,6 +3,7 @@
 //   { mode: 'piece', piece, headboard? }                a room piece (pieces.ts), made from the LOCKED bed
 //   { mode: 'room', room, bed?: 'king' | 'twin' }       a room picture (rooms.ts), built from the LOCKED pieces
 //   { mode: 'change', pictureId, instruction }          the same picture with one change, typed in plain words
+//   { mode: 'mirror', pictureId }                       the same piece facing the other way: no picture model, no credits
 //   { mode: 'hung_bed' }                                Business hotel edition: its bed with the locked wall-hung bedside
 //
 // Hotel Catalog. Needs Use. A fresh bed and a bed change are refused while the bed is locked; a room piece and a
@@ -25,6 +26,7 @@ import {
   BED_PIECE, bedPrompt, BEDSIDES_INSTRUCTION, bedsidesPrompt, CATALOG_BUCKET, changePrompt, HUNG_BED_INSTRUCTION, hungBedPrompt, instructionProblem, picturePath, plainBedId, UUID,
 } from '@/lib/hotelCatalog/catalog'
 import { briefFabric, briefLine, isBrief, SEATING } from '@/lib/hotelCatalog/library'
+import { mirrorPicture, type MirrorSource } from '@/lib/hotelCatalog/mirror'
 import { cameraOf, pieceOf, piecePrompt, piecesFor, ROOM_PIECES, takesPhoto, twinHeadboard } from '@/lib/hotelCatalog/pieces'
 import { roomChangePrompt, roomOf, roomPieces, roomProblem, roomPrompt, roomsFor, type RoomBed } from '@/lib/hotelCatalog/rooms'
 import { bedCamera, bedKingBoxes, guideSvg, HEADBOARDS, type Headboard } from '@/lib/hotelCatalog/sizeGuide'
@@ -63,7 +65,7 @@ export async function POST(req: Request, ctx: Context) {
   let body: Record<string, unknown>
   try { body = (await req.json()) as Record<string, unknown> } catch { return fail(400, 'The request could not be read.') }
   const mode = body.mode
-  if (mode !== 'bed' && mode !== 'piece' && mode !== 'room' && mode !== 'change' && mode !== 'hung_bed' && mode !== 'bedsides') return fail(400, 'The request could not be read.')
+  if (mode !== 'bed' && mode !== 'piece' && mode !== 'room' && mode !== 'change' && mode !== 'hung_bed' && mode !== 'bedsides' && mode !== 'mirror') return fail(400, 'The request could not be read.')
   // The room key comes from the browser too: only a key from the list is ever used.
   const room = mode === 'room' ? roomOf(body.room) : undefined
   if (mode === 'room' && !room) return fail(400, 'Choose the room to make.')
@@ -72,10 +74,29 @@ export async function POST(req: Request, ctx: Context) {
   const piece = mode === 'piece' ? ROOM_PIECES.find(p => p.key === body.piece) : undefined
   if (mode === 'piece' && !piece) return fail(400, 'Choose the piece to make.')
   if ((mode === 'bed' || piece?.bedSet) && !HEADBOARDS.includes(body.headboard as Headboard)) return fail(400, 'Choose how wide the headboard is.')
-  if (mode === 'change' || mode === 'bedsides') {
+  if (mode === 'change' || mode === 'bedsides' || mode === 'mirror') {
     const problem = mode === 'change' ? instructionProblem(body.instruction) : null
     if (problem) return fail(400, problem)
     if (typeof body.pictureId !== 'string' || !UUID.test(body.pictureId)) return fail(400, 'Choose the picture to change.')
+  }
+
+  if (mode === 'mirror') {
+    const [collection, { data: source }, { sizes: today }] = await Promise.all([
+      readCollection(svc, id),
+      svc.from('hotel_catalog_pictures').select('id, piece, storage_path, sizes')
+        .eq('id', body.pictureId as string).eq('collection_id', id).eq('kind', 'generated').maybeSingle(),
+      readSizes(svc),
+    ])
+    if (!collection) return fail(404, 'That collection no longer exists.')
+    if (!source) return fail(404, 'That picture no longer exists.')
+    // The room's layout is fixed: its door and window sides are not a matter of taste.
+    if (roomOf(source.piece)) return fail(400, 'A room picture cannot be mirrored.')
+    const isBed = source.piece === BED_PIECE
+    if (isBed ? collection.locked_picture_id : await pieceIsLocked(svc, id, source.piece as string)) return fail(409, isBed ? LOCKED : PIECE_LOCKED)
+    const row = await mirrorPicture(svc, id, source as MirrorSource, userId)
+    if (!row) return fail(500, 'The picture could not be mirrored. Please try again.')
+    const urls = await signPaths(svc, [row.storage_path])
+    return NextResponse.json({ picture: toPicture(row, urls.get(row.storage_path) ?? null, null, today) })
   }
 
   const apiKey = process.env.FAL_KEY
