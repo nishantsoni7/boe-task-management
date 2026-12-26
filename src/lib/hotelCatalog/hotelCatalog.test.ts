@@ -14,7 +14,7 @@ import {
 } from './catalog'
 import { approvedNote, NAME_THE_COLOUR, briefInstruction, briefText, businessBriefInstruction, BUSINESS_THREAD, cleanBrief, DEFAULT_BUSINESS_RANGE } from './theme'
 import {
-  BEDSIDE_TOP, BRIEF_LABELS, BUDGET, briefFabric, briefSummary, cleanFabric, withFabric, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
+  BEDSIDE_BACK, BEDSIDE_TOP, BRIEF_LABELS, BUDGET, briefFabric, briefSummary, cleanFabric, withFabric, COMMON_THREAD, CRAFT, MOTIF_IN_WOOD, NOT_THE_MOTIF, OWN_DETAILS_ONLY, briefCode, briefLine, briefLook, briefProblems, DEFAULT_FAMILY, DEFAULT_RANGE, familiesFree, familiesUsed, isBrief,
   FAMILY_PIECES, LIBRARY, NEW_DESIGN, SEATING, TABLE_FAMILY_PIECES, WALL_HUNG, type Family, type FamilyKey, type SeatingKey,
 } from './library'
 import { BEDSIDE_COPY, cameraOf, pieceOf, piecePrompt, PIECES, piecesFor, ROOM_PIECES, sizeText, takesPhoto, twinHeadboard } from './pieces'
@@ -1245,6 +1245,12 @@ test('the twin beds copy the bedside table of the king bed, and a bedside top is
   assert.match(piecePrompt(pieceOf('bedside')!, 'wide', false, D, BRIEF), /never covered in fabric or leather/)
   assert.ok(bedPrompt(1, 'wide', D, BRIEF).includes(BEDSIDE_TOP))
   assert.ok(bedsidesPrompt(D, briefLine(BRIEF, 'bedside')!).includes(BEDSIDE_TOP))
+  // Owner, 26 Dec 2026: the open shelf has no wooden back. A bedside hung on the wall is fixed through its back.
+  assert.ok(bedPrompt(1, 'wide', D, BRIEF).includes(BEDSIDE_BACK))
+  assert.match(BEDSIDE_BACK, /Where the headboard runs on behind the bedside table, .* that same headboard.* never a bright wall; where the headboard is only as wide as the bed, it is the plain wall/)
+  assert.ok(bedsidesPrompt(D, briefLine(BRIEF, 'bedside')!).includes(BEDSIDE_BACK))
+  assert.ok(!bedsidesPrompt(D, 'hangs on the wall: a teak box with one drawer over an open niche').includes(BEDSIDE_BACK))
+  assert.match(read('src/lib/hotelCatalog/theme.ts'), /no back panel behind the open niche or shelf .* unless it hangs on the wall/)
   assert.match(read('src/lib/hotelCatalog/theme.ts'), /a top in the main wood or in stone, never fabric or leather, with its material and colour named in its line/)
 })
 

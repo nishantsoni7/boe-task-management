@@ -805,3 +805,15 @@ The twin beds of Lagoon and Atelier were then made again so their one bedside ma
 **Tried on paid pictures, 26 Dec.** Two pieces made fresh with the rule in the prompt: the Saffron TV unit from its old brief (no cane strip in the open bay any more) and the Atlantis study table (no cane at all). The brief writer was not run with the rule yet.
 
 **Tests.** `hotelCatalog.test.ts` holds the words of the rule and that `CRAFT` reaches the writer and the pictures.
+
+## 42. Hotel Catalog: the open shelf of a bedside has no wooden back (branch `feat/hotel-catalog-open-back`, 2026-12-26, no SQL)
+
+**Rule.** Owner, 26 Dec 2026: the open niche or shelf under a bedside drawer has no back panel, to save wood. Its sides may stay closed. One slim rail on the shelf at the back keeps the table from racking, and the drawer keeps its own back. A bedside hung on the wall (and the wall-hung one of the Business hotel edition) is fixed through its back, so the rule leaves it out.
+
+**Where it lives.** `BEDSIDE_BACK` (`library.ts`), in the bed picture and in "New bedside tables from the brief" (`catalog.ts`), and one clause for the brief writer (`theme.ts`). A bedside shown alone copies the bed picture, so it needs no words of its own.
+
+**Live data, 26 Dec.** New versions with the open back: 15 bedsides (all except Atlantis and Fern, already open, Urban, wall-hung, and Evoque, being made again that day) and 13 king beds (the same without Alcove and Breeze, which show two drawers there). Owner, the same day: where the headboard runs behind the bedside it is seen through the open shelf, and only a headboard as wide as the bed leaves the wall there. Four of these beds have such a headboard (Arabica, Curio, Travis and the green marble Atelier); the model drew a bright wall there, so the opening was retouched by hand with the real headboard (no prompt on those versions). The briefs of Amber, Atelier (cane), Cabana and Lagoon named a back and were corrected.
+
+**Not done.** Room pictures still show the closed back.
+
+**Tests.** `hotelCatalog.test.ts`: the words reach the bed picture, the new bedside tables and the writer, and not a wall-hung bedside.
