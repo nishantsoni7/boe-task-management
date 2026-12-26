@@ -26,7 +26,7 @@ export type RowActions = {
 /**
  * The same actions as ONE object that never changes, so a memoized product row is not drawn again just because the builder was
  * (typing in one product used to redraw all of them). Each call goes to the newest `actions`, read when the event happens, never
- * to the ones of an old render: `remove` keeps the lines it saw, for its Undo.
+ * to the ones of an old render.
  */
 export function useRowActions(actions: RowActions): RowActions {
   const live = useRef(actions)
