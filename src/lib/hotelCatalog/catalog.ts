@@ -17,7 +17,8 @@ export const BED_PIECE = 'bed_king'
 /**
  * Owner, 5 Dec 2026: every bed is offered twice, each with its own catalog. A Business hotel edition (panel furniture
  * fixed to the walls, installed on site) is a collection made from a Resort collection (loose furniture) and starts
- * with a copy of its locked bed, which cannot be changed there.
+ * with a copy of its locked bed, which cannot be changed there. Since 26 Dec 2026 it can also stand alone, with a bed of
+ * its own made from photographs (pairOf is then null).
  */
 export type Edition = 'resort' | 'business'
 export const EDITION_LABELS: Record<Edition, string> = { resort: 'Resort', business: 'Business hotel' }
@@ -64,7 +65,7 @@ export type CatalogCollection = {
   /** What the bedside tables and the room pieces are designed from; null = the plain words of before 4 Dec 2026. */
   designTheme: string | null
   edition: Edition
-  /** A Business hotel edition: the Resort collection it was made from. */
+  /** A Business hotel edition: the Resort collection it was made from; null when it stands alone. */
   pairOf: string | null
   /** What the client reads about it, once somebody has filled it in. */
   catalogue: CatalogueSheet | null
@@ -76,9 +77,26 @@ export type CatalogCollectionCard = CatalogCollection & {
   pending: string[]
   /** Room pictures locked (rooms.ts). */
   rooms: number
+  /** The categories of its bed: the two editions of one bed share them. */
+  categoryIds: string[]
+}
+
+/** Owner, 26 Dec 2026: the team's own names to sort the beds by (Cane, Upholstery, Wood). A bed can be in several. */
+export type CatalogCategory = { id: string; name: string }
+export const MAX_CATEGORIES = 30
+export const MAX_CATEGORY_NAME = 40
+export const cleanCategoryName = (value: string) => value.trim().replace(/\s+/g, ' ')
+export function categoryNameProblem(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return 'Give the category a name.'
+  if (cleanCategoryName(value).length > MAX_CATEGORY_NAME) return `Keep the name under ${MAX_CATEGORY_NAME} characters.`
+  return null
 }
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** A list of ids from the browser, without repeats; null when it is not one or is too long. */
+export const idList = (value: unknown, max: number): string[] | null =>
+  Array.isArray(value) && value.length <= max && value.every(v => typeof v === 'string' && UUID.test(v)) ? [...new Set(value as string[])] : null
 
 export const picturePath = (collectionId: string, pictureId: string) => `${collectionId}/${pictureId}.jpg`
 
@@ -191,6 +209,18 @@ export function asSentence(instruction: string): string {
 
 /** Shown as the "change asked for" of a Business bed picture with the wall-hung bedsides. */
 export const HUNG_BED_INSTRUCTION = 'Shown with the wall-hung bedsides of the Business hotel edition'
+
+/**
+ * The bed picture a Business collection's pieces and rooms are made from: the locked one, or, when that shows the wall-hung
+ * bedsides (or was changed from one that does), the bed as it was before them.
+ */
+export function plainBedId(beds: readonly { id: string; parent_id: string | null; instruction: string | null }[], lockedId: string): string {
+  const byId = new Map(beds.map(b => [b.id, b]))
+  for (let bed = byId.get(lockedId); bed?.parent_id; bed = byId.get(bed.parent_id)) {
+    if (bed.instruction === HUNG_BED_INSTRUCTION) return bed.parent_id
+  }
+  return lockedId
+}
 
 /**
  * Owner, 5 Dec 2026: the Business hotel edition keeps the Resort bed, but its catalog page must not show bedside tables

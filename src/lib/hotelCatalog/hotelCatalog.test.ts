@@ -827,13 +827,13 @@ test('the Business hotel edition copies the locked bed, keeps it, and refuses pi
   assert.match(create, /eq\('pair_of', sourceId\)/, 'a second press answers the edition already made')
   assert.ok(create.indexOf('store.copy(') < create.indexOf(".insert({ id, name: source.name"), 'pictures are copied before the collection exists')
   const one = read('src/app/api/image-editor/catalog/collections/[id]/route.ts')
-  assert.match(one, /collection\.edition === 'business' && !pictureId\) return fail\(409, BUSINESS_BED\)/, 'never unlocked')
+  assert.match(one, /collection\.pair_of && !pictureId\) return fail\(409, BUSINESS_BED\)/, 'a copied bed is never unlocked')
   assert.match(one, /partnerId: row\.pair_of \?\?/)
   const gen = read('src/app/api/image-editor/catalog/collections/[id]/generate/route.ts')
   assert.ok(gen.indexOf('piecesFor(collection.edition)') < gen.indexOf('spendCredits(userId'), 'refused before any credit is taken')
   const page = read('src/app/image-editor/catalog/[id]/page.tsx')
   assert.match(page, /businessOf: id/)
-  assert.match(page, /!\(business && isBed\)/, 'no Unlock on the copied bed')
+  assert.match(page, /!\(copied && isBed\)/, 'no Unlock on the copied bed')
   assert.match(read('src/app/image-editor/catalog/page.tsx'), /total = \(c: CatalogCollectionCard\) => piecesFor\(c\.edition\)\.length/)
 })
 
@@ -1017,7 +1017,7 @@ test('the Business bed can be shown and locked with the wall-hung bedside; its r
   const gen = read('src/app/api/image-editor/catalog/collections/[id]/generate/route.ts')
   assert.match(gen, /mode === 'hung_bed' && collection\.edition !== 'business'\) return fail\(400/)
   assert.match(gen, /eq\('piece', 'bedside_wall'\)\.not\('locked_at', 'is', null\)/, 'needs the locked wall-hung bedside')
-  assert.match(gen, /\.is\('parent_id', null\)/, 'the copied bed is the one with no parent')
+  assert.match(gen, /workBedId = plainBedId\(beds \?\? \[\], workBedId\)/, 'the bed as it was before the wall-hung bedsides (categories.dom.test.tsx)')
   assert.match(gen, /filter\(r => r\.piece !== BED_PIECE \|\| r\.id === workBedId\)/, 'rooms are made from the copied bed')
   assert.ok(gen.indexOf("mode === 'hung_bed' && collection.edition") < gen.indexOf('spendCredits(userId'), 'refused before any credit is taken')
   assert.ok(gen.includes('instruction = HUNG_BED_INSTRUCTION') && HUNG_BED_INSTRUCTION.length < 80)
@@ -1216,8 +1216,8 @@ test('the fabric of the bed becomes the FABRIC line of the brief, whatever the b
   assert.equal(cleanFabric('word '.repeat(80)), null)
 })
 
-test('locking a new king bed writes its fabric; locking the same one again, or a Business bed, does not; a new brief keeps it', () => {
-  assert.match(ONE, /return answer\(!!pictureId && pictureId !== collection\.locked_picture_id && collection\.edition === 'resort'\)/)
+test('locking a new king bed writes its fabric; locking the same one again, or a bed copied from a Resort collection, does not; a new brief keeps it', () => {
+  assert.match(ONE, /return answer\(!!pictureId && pictureId !== collection\.locked_picture_id && !collection\.pair_of\)/)
   assert.ok(ONE.indexOf("update(\n      pictureId") < ONE.indexOf("return answer(!!pictureId"), 'the lock is saved first')
   assert.match(THEME, /if \(now\?\.locked_picture_id\) \{\s+let fabric = briefFabric\(now\.design_theme\) \?\? briefFabric\(partner\)/)
 })

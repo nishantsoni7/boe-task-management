@@ -9,6 +9,10 @@
 .editions > [aria-current] { background: var(--boe-brand-tint, #F8EAE4); color: #963B27; font-weight: 600; }
 .editions > a:hover { background: var(--boe-surface-sunken); }
 .editions > .notYet { opacity: 0.6; }
+.editions > button { border: 0; background: none; font-family: inherit; color: #963B27; font-weight: 600; cursor: pointer; }
+.editions > button:hover:not(:disabled) { background: var(--boe-surface-sunken); }
+.editions > button:disabled { color: var(--boe-text-muted); font-weight: 400; cursor: not-allowed; opacity: 0.6; }
+.editions > button:focus-visible { outline: 2px solid var(--boe-brand); outline-offset: -2px; }
 .progress { font-size: 12px; color: var(--boe-text-muted); display: flex; flex-direction: column; gap: 5px; margin: 0 8px; white-space: nowrap; }
 .progress b { color: var(--boe-text); }
 .progress progress { appearance: none; width: 140px; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--boe-surface-sunken); }

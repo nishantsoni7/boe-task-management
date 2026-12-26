@@ -5,9 +5,9 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 262   API routes (`route.ts`): 273
-- Migrations: 614 (first `20260530_create_positions.sql`, latest `20271071000000_attendance_issue_decisions.sql`)
-- Tables ever created: 330 (dropped at some point: 8)   SQL functions: 1324   Enums: 0
+- Pages (`page.tsx`): 262   API routes (`route.ts`): 274
+- Migrations: 616 (first `20260530_create_positions.sql`, latest `20271073000000_hotel_catalog_business_from_photos.sql`)
+- Tables ever created: 332 (dropped at some point: 8)   SQL functions: 1324   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
 ## Pages by top-level area
@@ -88,7 +88,7 @@
 - **finishes** (2): `/[token] [GET,POST]`, `/[token]/photo [POST]`
 - **hiring** (1): `/read-resume [POST]`
 - **image-credits** (4): `/allowance [POST]`, `/me [GET]`, `/report [GET]`, `/settings [POST]`
-- **image-editor** (17): `/catalog/collections [GET,POST]`, `/catalog/collections/[id] [DELETE,GET,PATCH]`, `/catalog/collections/[id]/details [PUT]`, `/catalog/collections/[id]/generate [POST]`, `/catalog/collections/[id]/pdf [POST]`, `/catalog/collections/[id]/references [DELETE,POST]`, `/catalog/collections/[id]/theme [POST,PUT]`, `/catalog/master [GET,PUT]`, `/catalog/master/pages [POST]`, `/catalog/master/pdf [POST]`, `/catalog/master/photos [DELETE,POST]`, `/catalog/sizes [GET,PUT]`, `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
+- **image-editor** (18): `/catalog/categories [DELETE,PATCH,POST,PUT]`, `/catalog/collections [GET,POST]`, `/catalog/collections/[id] [DELETE,GET,PATCH]`, `/catalog/collections/[id]/details [PUT]`, `/catalog/collections/[id]/generate [POST]`, `/catalog/collections/[id]/pdf [POST]`, `/catalog/collections/[id]/references [DELETE,POST]`, `/catalog/collections/[id]/theme [POST,PUT]`, `/catalog/master [GET,PUT]`, `/catalog/master/pages [POST]`, `/catalog/master/pdf [POST]`, `/catalog/master/photos [DELETE,POST]`, `/catalog/sizes [GET,PUT]`, `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
 - **impersonation** (3): `/end [POST]`, `/members [GET]`, `/start [POST]`
 - **incentives** (25): `/approvals [GET]`, `/approvals/approve-clean [POST]`, `/help [GET]`, `/me [GET]`, `/month [GET]`, `/my-offer [GET]`, `/my-offer/accept [POST]`, `/my-offer/versions/[id] [GET]`, `/orders/[orderId]/decision [POST]`, `/orders/[orderId]/help [POST]`, `/orders/[orderId]/note [POST]`, `/orders/[orderId]/preview [POST]`, `/owner/docs [GET]`, `/owner/docs/[key] [GET]`, `/owner/docs/[key]/figures [POST]`, `/owner/docs/[key]/offer [GET,POST]`, `/owner/docs/[key]/share [POST]`, `/owner/people [GET]`, `/pod [GET]`, `/pod/[userId] [GET]`, `/team [GET]`, `/team/pods [GET,POST]`, `/team/profile [POST]`, `/team/target [POST]`, `/waiting [GET]`
 - **integrations** (7): `/meta/review [GET]`, `/meta/sync [GET]`, `/minop/partner/punches [GET]`, `/minop/webhook [POST]`, `/minop/webhook/[token] [POST]`, `/seo/decisions [GET]`, `/seo/ingest [POST]`
@@ -360,6 +360,8 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `hiring_private_notes` — 20271037000000
 - `hiring_roles` — 20271034000000
 - `hiring_scorecards` — 20271037000000
+- `hotel_catalog_categories` — 20271072000000
+- `hotel_catalog_collection_categories` — 20271072000000
 - `hotel_catalog_collections` — 20270907000000
 - `hotel_catalog_master` — 20271066000000
 - `hotel_catalog_pictures` — 20270907000000
@@ -567,8 +569,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271042000000_quotation_choices_stock_other.sql`
-- `20271043000000_order_submission_fabric_finish_sources.sql`
 - `20271044000000_incentive_owner_tools.sql`
 - `20271045000000_incentive_owner_figures.sql`
 - `20271046000000_incentive_owner_share.sql`
@@ -597,6 +597,8 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271069000000_finish_type.sql`
 - `20271070000000_order_finish_rounds.sql`
 - `20271071000000_attendance_issue_decisions.sql`
+- `20271072000000_hotel_catalog_categories.sql`
+- `20271073000000_hotel_catalog_business_from_photos.sql`
 
 ## All SQL function names
 
