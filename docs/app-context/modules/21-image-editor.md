@@ -800,4 +800,8 @@ Before this, `view` opened all three sections together and `create` paid for pic
 
 **Live data, 26 Dec.** Seven new versions made with "Change this" wording: king bed and bedside of Lagoon and of Atelier (the cane one; cane moved from the niche back to the drawer front), king bed of Cabana (paper-cord niche back now walnut), TV unit of Saffron (cane strip inside the open bay removed), study table of Atlantis (cane ends removed). The briefs of Lagoon, Atelier, Cabana and Saffron were corrected to match; the brief of Atlantis never asked for the cane.
 
+The twin beds of Lagoon and Atelier were then made again so their one bedside matches (cane drawer).
+
+**Tried on paid pictures, 26 Dec.** Two pieces made fresh with the rule in the prompt: the Saffron TV unit from its old brief (no cane strip in the open bay any more) and the Atlantis study table (no cane at all). The brief writer was not run with the rule yet.
+
 **Tests.** `hotelCatalog.test.ts` holds the words of the rule and that `CRAFT` reaches the writer and the pictures.
