@@ -160,7 +160,7 @@ describe('a scoped queue states an empty run; an unscoped one still hides', () =
   })
 
   test('the request is rebuilt when the run changes', () => {
-    assert.ok(queue.includes('}, [token, subject, scopeQuery])'),
+    assert.ok(queue.includes('}, [token, scopeQuery])'),
       'switching month must refetch, or the previous month issues stay on screen')
   })
 

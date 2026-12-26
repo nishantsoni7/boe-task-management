@@ -1,0 +1,8 @@
+/* The page's two jobs: reported issues, and what the Excel uploads changed. */
+.tabs { display: flex; gap: 26px; margin-bottom: 16px; border-bottom: 1px solid #E4DED7; }
+.tabs button {
+  min-height: 44px; padding: 0; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  background: none; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: #686D6C;
+}
+.tabs button[aria-selected='true'] { color: #963B27; border-bottom-color: #B9472E; }
+.tabs button:focus-visible { outline: 2px solid #B9472E; outline-offset: -2px; }

@@ -207,9 +207,9 @@ describe('the admin meets the issue where the record is', () => {
     assert.ok(panel.includes("review('approved')") && panel.includes("review('rejected')"))
   })
 
-  test('the attendance side keeps the existing queue rather than a new module', () => {
+  test('the attendance side keeps its page rather than a new module', () => {
     const src = read('src/app/attendance/correction-log/page.tsx')
-    assert.ok(src.includes('ObjectionQueue'), 'attendance issues stay in the correction workflow')
+    assert.ok(src.includes('<AttendanceIssuesBoard token={token} />'), 'attendance issues stay on this route')
   })
 
   test('reviewing goes through the controlled API, never a direct write', () => {

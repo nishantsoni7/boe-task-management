@@ -1,25 +1,22 @@
 'use client'
 
-// The admin side of "Raise Issue": what employees have reported, and the two
-// things an admin can do about the report itself.
+// The admin side of "Raise Issue" on a PAYSLIP: what employees have reported, and
+// the two things an admin can do about the report itself. Attendance issues have
+// their own screen, AttendanceIssuesBoard.
 //
 // Deliberately NOT a module. It is a panel dropped into the admin screens that
-// already exist — attendance objections on the correction log, payroll
-// objections on the period results — because an objection is only ever read
+// already exist — the period results and Monthly Preview — because an objection is only ever read
 // alongside the record it disputes.
 //
-// A PAYROLL issue: resolving or rejecting changes the objection and nothing else.
-//
-// An ATTENDANCE issue (owner, 2026-12-26) opens IssueDecisionModal, where the
-// approval says what is not deducted and the salary follows. The waiting ones are
-// listed by whose reason it was, company first, oldest first; one waiting more
-// than two days is marked.
+// Resolving or rejecting changes the OBJECTION and nothing else. If the
+// employee was right, the admin still makes the correction through the existing
+// correction workflow on the same screen, which keeps its own audit trail. That
+// separation is enforced in the database: review_employee_record_objection()
+// touches four columns of one row and cannot reach attendance or payroll.
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { colors } from '@/lib/tokens'
 import { IssueHistoryModal } from '@/components/objections/IssueHistoryModal'
-import { IssueDecisionModal } from '@/components/objections/IssueDecisionModal'
-import { approvalText, issueAskText, issueSide } from '@/lib/attendance/issues'
 import styles from './objectionQueue.module.css'
 import {
   employeeStatusLabel,
@@ -31,28 +28,11 @@ import {
   type PayrollPeriodScope,
 } from '@/lib/objections'
 
-type Subject = 'attendance' | 'payroll'
-
-const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000
-
-/** Waiting issues by whose reason it was, oldest first, then the decided ones. */
-function groupRows(rows: Row[], subject: Subject): { title: string | null; rows: Row[] }[] {
-  if (subject !== 'attendance') return [{ title: null, rows }]
-  const waiting = rows.filter(r => r.status === 'pending').sort((a, b) => a.created_at.localeCompare(b.created_at))
-  return [
-    { title: 'Company reasons',     rows: waiting.filter(r => issueSide(r.reason_code) === 'company') },
-    { title: 'Personal reasons',    rows: waiting.filter(r => issueSide(r.reason_code) === 'personal') },
-    { title: 'Reason not given',    rows: waiting.filter(r => issueSide(r.reason_code) === null) },
-    { title: 'Already decided',     rows: rows.filter(r => r.status !== 'pending') },
-  ].filter(g => g.rows.length > 0)
-}
-
 type Row = ObjectionRow & { employee?: { full_name?: string | null; employee_code?: string | null } | null }
 
 export function ObjectionQueue({
-  subject, token, title, emptyLabel, period,
+  token, title, emptyLabel, period,
 }: {
-  subject: Subject
   /** Bearer token of the signed-in admin. */
   token: string
   title: string
@@ -66,8 +46,7 @@ export function ObjectionQueue({
    * "we did not ask about August" are different statements and only one of them
    * is safe to make silently.
    *
-   * Omitted (the attendance correction log, which is keyed by date and not by a
-   * run), the behaviour is unchanged: the whole list, hidden when empty.
+   * Omitted: the whole list, hidden when empty.
    */
   period?: PayrollPeriodScope
 }) {
@@ -76,17 +55,14 @@ export function ObjectionQueue({
   const [busyId,  setBusyId]  = useState<string | null>(null)
   const [error,   setError]   = useState<string | null>(null)
   const [historyKey, setHistoryKey] = useState<string | null>(null)
-  const [deciding, setDeciding] = useState<Row | null>(null)
-  // Read once when the panel mounts: "more than two days" does not need a clock.
-  const [openedAt] = useState(() => Date.now())
   // Phone only: the queue is one row ("Reported issues · 2 awaiting") until
   // opened, so the page it sits on starts on the first screen.
   const [phoneOpen, setPhoneOpen] = useState(false)
   const phoneFold = phoneOpen ? '' : ` ${styles.folded}`
-  const panelId = `objection-queue-${subject}`
+  const panelId = 'objection-queue-payroll'
 
   // A period turns the request into "this run's issues"; without one the
-  // endpoint answers with everything, as the attendance queue needs.
+  // endpoint answers with everything.
   const scopeQuery = period ? payrollPeriodScopeQuery(period) : ''
 
   const load = useCallback(async () => {
@@ -98,9 +74,9 @@ export function ObjectionQueue({
     if (!res.ok) { setError(json.error ?? 'Could not load reported issues'); setLoading(false); return }
 
     const all: Row[] = json.objections ?? []
-    setRows(all.filter(o => (subject === 'attendance' ? o.attendance_date : o.payroll_result_id)))
+    setRows(all.filter(o => o.payroll_result_id))
     setLoading(false)
-  }, [token, subject, scopeQuery])
+  }, [token, scopeQuery])
 
   // Deferred to a microtask: load() sets state (loading) as its first
   // statement, before its first await, which would otherwise run
@@ -129,9 +105,6 @@ export function ObjectionQueue({
   }
 
   const pending = rows.filter(r => r.status === 'pending')
-  const groups = useMemo(() => groupRows(rows, subject), [rows, subject])
-  const overdue = (r: Row) => subject === 'attendance' && r.status === 'pending'
-    && openedAt - new Date(r.created_at).getTime() > TWO_DAYS_MS
 
   // An employee may raise the same matter again after a decision, so a row in
   // this queue can be the second or third attempt at one record. The admin
@@ -144,16 +117,7 @@ export function ObjectionQueue({
   /** Resolve / Reject while pending, and History always. Same on both layouts. */
   const actions = (r: Row) => (
     <>
-      {subject === 'attendance' && r.status !== 'rejected' && (
-        <button
-          onClick={() => setDeciding(r)}
-          className={`boe-btn ${r.status === 'pending' ? 'boe-btn-primary' : 'boe-btn-ghost'} ${styles.action}`}
-          style={{ padding: '3px 12px', fontSize: 12 }}
-        >
-          {r.status === 'pending' ? 'Decide' : r.decision_effect ? 'Change' : 'Apply to salary'}
-        </button>
-      )}
-      {subject === 'payroll' && r.status === 'pending' && (
+      {r.status === 'pending' && (
         <>
           <button
             onClick={() => void review(r.id, 'approved')}
@@ -189,15 +153,8 @@ export function ObjectionQueue({
       fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
       background: statusTone(r.status).bg, color: statusTone(r.status).fg,
     }}>
-      {employeeStatusLabel(r.status, r.decision_effect)}
+      {employeeStatusLabel(r.status)}
     </span>
-  )
-
-  /** What was asked, what was allowed, and a mark when it has waited too long. */
-  const asked = (r: Row) => issueAskText(r) && <div style={{ fontWeight: 600, color: '#303536' }}>{issueAskText(r)}</div>
-  const allowed = (r: Row) => approvalText(r) && <div style={{ fontSize: 12, color: '#276247', marginTop: 3 }}>{approvalText(r)}</div>
-  const late = (r: Row) => overdue(r) && (
-    <div style={{ fontSize: 12, fontWeight: 600, color: '#B42332', whiteSpace: 'nowrap' }}>Waiting more than 2 days</div>
   )
 
   if (loading) return null
@@ -258,7 +215,7 @@ export function ObjectionQueue({
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
             <thead>
               <tr style={{ borderBottom: `1px solid ${colors.border}` }}>
-                {['Employee', subject === 'attendance' ? 'Date' : 'Period', 'Issue', 'Submitted', 'Status', ''].map((h, i) => (
+                {['Employee', 'Period', 'Issue', 'Submitted', 'Status', ''].map((h, i) => (
                   <th key={h || `a${i}`} style={{
                     textAlign: 'left', padding: '9px 16px', fontSize: 12, fontWeight: 600,
                     color: colors.muted, textTransform: 'uppercase', letterSpacing: '0.05em',
@@ -270,16 +227,7 @@ export function ObjectionQueue({
               </tr>
             </thead>
             <tbody>
-              {groups.map(g => (
-              <Fragment key={g.title ?? 'all'}>
-              {g.title && (
-                <tr style={{ borderTop: `1px solid ${colors.border}`, background: colors.raised }}>
-                  <th colSpan={6} scope="colgroup" style={{ textAlign: 'left', padding: '8px 16px', fontSize: 12.5, fontWeight: 700, color: '#303536' }}>
-                    {g.title} · {g.rows.length}
-                  </th>
-                </tr>
-              )}
-              {g.rows.map(r => (
+              {rows.map(r => (
                 <tr key={r.id} style={{ borderTop: `1px solid ${colors.border}` }}>
                   <td style={{ padding: '10px 16px', fontSize: 12.5, color: '#303536', whiteSpace: 'nowrap' }}>
                     {r.employee?.full_name ?? '—'}
@@ -293,12 +241,10 @@ export function ObjectionQueue({
                     {r.attendance_date ?? r.subject_snapshot.split(' · ')[0]}
                   </td>
                   <td style={{ padding: '10px 16px', fontSize: 12.5, color: '#4C5352', minWidth: 220 }}>
-                    {asked(r)}
                     {r.reason}
                     <div style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>
                       As recorded: {r.subject_snapshot}
                     </div>
-                    {allowed(r)}
                     {r.review_note && (
                       <div style={{ fontSize: 12, color: '#335A86', marginTop: 3 }}>
                         Reply: {r.review_note}
@@ -307,15 +253,12 @@ export function ObjectionQueue({
                   </td>
                   <td style={{ padding: '10px 16px', fontSize: 12, color: colors.muted, whiteSpace: 'nowrap' }}>
                     {new Date(r.created_at).toLocaleDateString('en-IN')}
-                    {late(r)}
                   </td>
                   <td style={{ padding: '10px 16px' }}>{statusBadge(r)}</td>
                   <td style={{ padding: '10px 16px', whiteSpace: 'nowrap' }}>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{actions(r)}</div>
                   </td>
                 </tr>
-              ))}
-              </Fragment>
               ))}
             </tbody>
           </table>
@@ -324,10 +267,7 @@ export function ObjectionQueue({
         {/* Phone: one card per issue — who and when, what they said, then
             Resolve / Reject / History at full touch size. No sideways scroll. */}
         <ul id={panelId} className={`${styles.cards}${phoneFold}`} aria-label={title}>
-          {groups.map(g => (
-          <Fragment key={g.title ?? 'all'}>
-          {g.title && <li className={styles.groupTitle}>{g.title} · {g.rows.length}</li>}
-          {g.rows.map(r => (
+          {rows.map(r => (
             <li key={r.id} className={styles.card}>
               <div className={styles.cardHead}>
                 <span className={styles.who}>
@@ -340,28 +280,14 @@ export function ObjectionQueue({
                 {r.attendance_date ?? r.subject_snapshot.split(' · ')[0]}
                 {' · raised '}{new Date(r.created_at).toLocaleDateString('en-IN')}
               </div>
-              {late(r)}
-              <div className={styles.reason}>{asked(r)}{r.reason}</div>
+              <div className={styles.reason}>{r.reason}</div>
               <div className={styles.meta}>As recorded: {r.subject_snapshot}</div>
-              {allowed(r)}
               {r.review_note && <div className={styles.reply}>Reply: {r.review_note}</div>}
               <div className={styles.actions}>{actions(r)}</div>
             </li>
           ))}
-          </Fragment>
-          ))}
         </ul>
         </>
-      )}
-
-      {deciding && (
-        <IssueDecisionModal
-          issue={deciding}
-          employeeName={deciding.employee?.full_name ?? 'Employee'}
-          token={token}
-          onClose={() => setDeciding(null)}
-          onDecided={() => { setDeciding(null); void load() }}
-        />
       )}
 
       {historyChain && (

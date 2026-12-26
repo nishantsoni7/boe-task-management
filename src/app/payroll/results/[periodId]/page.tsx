@@ -427,7 +427,6 @@ export default function PayrollResultsPage() {
             salaries. Earlier runs keep their issues; they are read on Payroll
             Monthly Preview for the month they belong to. */}
         <ObjectionQueue
-          subject="payroll"
           token={token}
           period={{ periodId }}
           title="Reported payroll issues"

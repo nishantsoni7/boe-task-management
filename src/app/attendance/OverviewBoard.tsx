@@ -219,7 +219,7 @@ const PAGE_LINKS: ReadonlyArray<{ title: string; links: ReadonlyArray<{ label: s
       { label: 'Today',           href: '/attendance/today' },
       { label: 'Attendance Sync', href: '/attendance/minop' },
       // Nothing in the sidebar reaches this page, so this link has to stay.
-      { label: 'Correction Log',  href: '/attendance/correction-log' },
+      { label: 'Attendance issues', href: '/attendance/correction-log' },
     ],
   },
   {
