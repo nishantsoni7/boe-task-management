@@ -1,0 +1,89 @@
+/* Attendance issues: one fold per month, one short row per issue. The same
+ * markup is a grid row on a desktop and a small card under 768px. */
+
+.bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.reasonFilter { width: auto; }
+.search { width: 250px; margin-left: auto; }
+
+.reminder {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 44px; padding: 0 6px 0 14px; margin-bottom: 14px;
+  background: #FAF0DA; color: #6B4C0B; border-radius: 8px; font-size: 13.5px;
+}
+.reminder button, .link {
+  min-height: 40px; padding: 0 8px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-weight: 600; color: inherit; text-decoration: underline;
+}
+.link { padding: 0; color: #963B27; }
+
+.month { background: #fff; border: 1px solid #E4DED7; border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+.monthTitle { margin: 0; font: inherit; }
+.monthHead {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 18px;
+  border: 0; background: none; cursor: pointer; text-align: left; font: inherit; font-size: 14px; color: #303536;
+}
+.monthHead:hover { background: #FBFAF8; }
+.monthHead svg { flex: none; width: 16px; height: 16px; fill: none; stroke: #686D6C; stroke-width: 2; transition: transform 0.15s; }
+.monthHead[aria-expanded='true'] svg { transform: rotate(90deg); }
+.monthName { min-width: 140px; font-family: var(--font-display); font-size: 15.5px; font-weight: 700; }
+.waitingCount { font-weight: 600; color: #805B0D; }
+.decidedCount { color: #686D6C; }
+.salary { margin-left: auto; font-size: 13px; color: #686D6C; }
+.urgent { font-weight: 600; color: #963B27; }
+
+.columns, .row {
+  display: grid; align-items: center; gap: 16px; padding: 0 18px 0 46px;
+  grid-template-columns: 180px 96px minmax(200px, 1.5fr) minmax(150px, 1fr) 126px 136px;
+}
+.columns {
+  min-height: 32px; border-top: 1px solid #E4DED7; background: #FBFAF8;
+  font-size: 12.5px; font-weight: 600; color: #686D6C;
+}
+.list { list-style: none; margin: 0; padding: 0; }
+.item { border-top: 1px solid #EFEBE5; }
+.row { min-height: 54px; padding-top: 6px; padding-bottom: 6px; font-size: 14px; color: #303536; }
+.row:hover { background: #FBFAF8; }
+.who { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.code { font-size: 12.5px; font-weight: 400; color: #686D6C; }
+.date { white-space: nowrap; }
+.said { min-width: 0; min-height: 40px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+.said:hover .reason { text-decoration: underline; }
+.reason, .ask { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask { font-size: 12.5px; color: #4C5352; }
+.record { color: #4C5352; }
+.state { color: #686D6C; }
+.late { font-weight: 600; color: #B42332; }
+.approved { font-weight: 600; color: #276247; }
+.notApplied { font-weight: 600; color: #805B0D; }
+.phoneWord { display: none; }
+.action { min-height: 40px; padding: 0 16px; font-size: 13.5px; justify-self: end; white-space: nowrap; }
+.decide { border-color: #B9472E; color: #963B27; }
+
+.more { padding: 10px 18px 8px 46px; background: #FBFAF8; border-top: 1px dashed #E4DED7; font-size: 14px; line-height: 1.5; color: #4C5352; }
+.more p { margin: 0 0 4px; overflow-wrap: anywhere; }
+
+.monthHead:focus-visible, .said:focus-visible, .link:focus-visible, .reminder button:focus-visible { outline: 2px solid #B9472E; outline-offset: -2px; }
+
+@media (min-width: 768px) and (max-width: 1180px) {
+  .columns, .row { gap: 12px; padding-left: 18px; grid-template-columns: 130px 84px minmax(120px, 1.4fr) minmax(110px, 1fr) 84px 128px; }
+}
+
+@media (max-width: 767px) {
+  .bar button { min-height: 44px; }
+  .reasonFilter, .search { flex: 1 1 140px; width: auto; min-width: 0; margin: 0; }
+  .monthHead { flex-wrap: wrap; gap: 2px 10px; padding: 9px 14px; }
+  .monthName { min-width: 0; }
+  .salary { width: 100%; margin-left: 26px; }
+  .columns { display: none; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 14px; }
+  .said { grid-column: 1 / -1; min-height: 44px; }
+  .reason, .ask { white-space: normal; overflow-wrap: anywhere; }
+  .record, .state { grid-column: 1; }
+  .state { font-size: 13px; }
+  .phoneWord { display: inline; }
+  .action { grid-column: 2; grid-row: 3 / 5; min-height: 44px; }
+  .link, .reminder button { min-height: 44px; }
+  .more { padding: 10px 14px 6px; }
+  .fullText { display: none; } /* the row above already shows all of it */
+}
+@media (prefers-reduced-motion: reduce) { .monthHead svg { transition: none; } }

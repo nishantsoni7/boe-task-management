@@ -8,8 +8,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { UserProfile } from '@/lib/types'
 import { AttendancePayrollLayout } from '@/components/layout/AttendancePayrollLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
-import { ObjectionQueue } from '@/components/objections/ObjectionQueue'
+import { AttendanceIssuesBoard } from '@/components/objections/AttendanceIssuesBoard'
 import { Badge, Notice, StateBlock, ui, type Tone } from '@/components/attendancePayroll/ui'
+import styles from './attendanceIssues.module.css'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -82,22 +83,73 @@ function monthOptions(): { value: string; label: string }[] {
 
 const PAGE_SIZE = 50
 
-export default function CorrectionLogPage() {
-  const [profile,  setProfile]  = useState<UserProfile | null>(null)
-  const [loading,  setLoading]  = useState(true)
+export default function AttendanceIssuesPage() {
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [token,   setToken]   = useState('')
+  const [tab,     setTab]     = useState<'issues' | 'uploads'>('issues')
+
+  const router   = useRouter()
+  const supabase = useMemo(() => createClient(), [])
+  const qc = useQueryClient()
+
+  useEffect(() => {
+    const init = async () => {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) { router.push('/login'); return }
+
+      const { data: prof } = await callerProfile(qc, session.user.id).then(data => ({ data }))
+
+      // Module access is decided once, by the route guard in
+      // src/app/{attendance,payroll}/layout.tsx, through
+      // src/lib/moduleAccess.ts. A second 'is this an admin?' here is what let
+      // the launcher and the route disagree; admin-only ACTIONS on this page
+      // are gated where they are rendered, and again in their API routes.
+      if (!prof) { router.push('/coming-soon'); return }
+      setProfile(prof as UserProfile)
+      setToken(session.access_token)
+    }
+    init()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut()
+    router.replace('/login')
+  }
+
+  if (!token) return <LoadingScreen />
+
+  return (
+    <AttendancePayrollLayout
+      profile={profile}
+      title="Attendance issues"
+      subtitle="What employees have reported about a day, and what you decided"
+      onSignOut={handleSignOut}
+    >
+      <div className={styles.tabs} role="tablist" aria-label="Attendance issues">
+        {([['issues', 'Reported issues'], ['uploads', 'Changes from uploads']] as const).map(([key, label]) => (
+          <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={tab === key} aria-controls="attendance-issues-panel" onClick={() => setTab(key)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id="attendance-issues-panel" aria-labelledby={`tab-${tab}`}>
+        {tab === 'issues' ? <AttendanceIssuesBoard token={token} /> : <UploadChanges token={token} />}
+      </div>
+    </AttendancePayrollLayout>
+  )
+}
+
+/** The audit trail of what attendance imports created or changed. Read only. */
+function UploadChanges({ token }: { token: string }) {
   const [fetching, setFetching] = useState(false)
   const [loaded,   setLoaded]   = useState(false)
   const [rows,     setRows]     = useState<CorrectionRow[]>([])
   const [total,    setTotal]    = useState(0)
   const [page,     setPage]     = useState(1)
   const [month,    setMonth]    = useState('')
-  const [token,    setToken]    = useState('')
   const [error,    setError]    = useState('')
-
-  const router   = useRouter()
-  const supabase = useMemo(() => createClient(), [])
-  const qc = useQueryClient()
-  const months   = useMemo(() => monthOptions(), [])
+  const months = useMemo(() => monthOptions(), [])
 
   const loadLog = async (tok: string, pg: number, mo: string) => {
     setFetching(true)
@@ -122,25 +174,9 @@ export default function CorrectionLogPage() {
     setFetching(false)
   }
 
+  // Loads when the tab is opened, once.
   useEffect(() => {
-    const init = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) { router.push('/login'); return }
-
-      const { data: prof } = await callerProfile(qc, session.user.id).then(data => ({ data }))
-
-      // Module access is decided once, by the route guard in
-      // src/app/{attendance,payroll}/layout.tsx, through
-      // src/lib/moduleAccess.ts. A second 'is this an admin?' here is what let
-      // the launcher and the route disagree; admin-only ACTIONS on this page
-      // are gated where they are rendered, and again in their API routes.
-      if (!prof) { router.push('/coming-soon'); return }
-      setProfile(prof as UserProfile)
-      setToken(session.access_token)
-      setLoading(false)
-      await loadLog(session.access_token, 1, '')
-    }
-    init()
+    queueMicrotask(() => { void loadLog(token, 1, '') })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -155,34 +191,10 @@ export default function CorrectionLogPage() {
     await loadLog(token, pg, month)
   }
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut()
-    router.replace('/login')
-  }
-
-  if (loading) return <LoadingScreen />
-
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   return (
-    <AttendancePayrollLayout
-      profile={profile}
-      title="Correction log"
-      subtitle="Attendance records created or changed by imports, and issues employees have reported"
-      onSignOut={handleSignOut}
-    >
       <div className={ui.stack}>
-
-        {/* Employee-reported issues sit above the import audit trail: this is
-            the screen an admin is already on when investigating a disputed
-            day, and resolving one usually means making a correction. The
-            correction itself is still a separate, deliberate action. */}
-        <ObjectionQueue
-          subject="attendance"
-          token={token}
-          title="Reported attendance issues"
-          emptyLabel="No employee has reported an attendance issue."
-        />
 
         {/* Filter bar */}
         <div className={`${ui.toolbar} ap4-log-toolbar`} style={{ marginBottom: 0 }}>
@@ -334,6 +346,5 @@ export default function CorrectionLogPage() {
         </details>
 
       </div>
-    </AttendancePayrollLayout>
   )
 }

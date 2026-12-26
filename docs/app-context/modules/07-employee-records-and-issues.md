@@ -24,7 +24,7 @@ Verified against checkout `852e0493`. Two related halves of Attendance & Payroll
 
 ## 3. Pages and API routes
 
-- Pages: `/my-issues` (any employee; own list, status, History, `?issue=<id>` deep link as a FILTER over rows the caller already owns), `/my-issues/notifications`; `/attendance/correction-log` (admin queue "Reported attendance issues" above the import audit trail); `/payroll/results/[periodId]/[employeeId]` (admin review panel on the disputed payslip); `/payroll?issue=<objection id>` (notification landing: resolves to the payslip); `/attendance/notifications` and `/payroll/notifications` (two admin doors onto the SAME `attendance_payroll` feed); `/attendance/employees`, `/attendance/employees/[id]` (admin).
+- Pages: `/my-issues` (any employee; own list, status, History, `?issue=<id>` deep link as a FILTER over rows the caller already owns), `/my-issues/notifications`; `/attendance/correction-log` (admin page "Attendance issues", two tabs: Reported issues, and Changes from uploads = the import audit trail; section 6b); `/payroll/results/[periodId]/[employeeId]` (admin review panel on the disputed payslip); `/payroll?issue=<objection id>` (notification landing: resolves to the payslip); `/attendance/notifications` and `/payroll/notifications` (two admin doors onto the SAME `attendance_payroll` feed); `/attendance/employees`, `/attendance/employees/[id]` (admin).
 - API:
   | Route | Verbs | Auth / behaviour |
   |---|---|---|
@@ -75,13 +75,21 @@ Verified against checkout `852e0493`. Two related halves of Attendance & Payroll
 ## 6a. Deciding an attendance issue (owner, 2026-12-26)
 
 - **Report** (`RaiseIssueModal` with `attendance`): what happened (late, early, missed punch, marked absent, other), the reason from two separate lists (company: vehicle late, punch machine, no electricity, company work, other; personal: medical, traffic, family, personal, other), minutes for late/early, the actual time for a missed punch. Rules and words: `src/lib/attendance/issues.ts`. Future dates are refused.
-- **Decision** (`IssueDecisionModal`, from `ObjectionQueue` on `/attendance/correction-log`): waiting issues are grouped Company / Personal / Reason not given, oldest first; more than 2 days is marked. Effects: `full` (nothing deducted), `part` (only the approved minutes are not deducted), `times` (count the day with these times), `full_day`, `none` (accept, salary unchanged). The deduction before and after is shown first, from the salary engine.
+- **Decision** (`IssueDecisionModal`, from `AttendanceIssuesBoard` on `/attendance/correction-log`). Effects: `full` (nothing deducted), `part` (only the approved minutes are not deducted), `times` (count the day with these times), `full_day`, `none` (accept, salary unchanged). The deduction before and after is shown first, from the salary engine.
 - **RULE (part approval):** 30 minutes late, 15 approved = exactly the other 15 minutes are deducted. The free 15 minutes and the round-up to half an hour do NOT apply again to the rest, and it never costs more than the normal rule.
 - An approval is possible from the day AFTER the date; a rejection any time and needs a reason. Nobody decides their own issue.
 - **Salary:** locked month refused (except `none`); a person who already has a result is recalculated at once (`applyAttendanceCorrection`); otherwise the correction is saved with no period and used at generation (`saveCorrectionBeforePayroll`). The salary is saved FIRST, then `decide_attendance_issue()` (SECURITY DEFINER, active admin) records the decision and refuses one whose correction is missing.
 - A day an admin set by hand (full / half / absent) is never overwritten, and an approval that would deduct more than now is refused.
 - **Seen by both:** the payslip card "Attendance issues and approvals" lists every issue of the month and every request approved with minutes: reason, asked, allowed, note, and the day's deduction by the machine record against what is counted (before paid leave and BOE Credits).
 - **Who must act:** the launcher's For you panel shows "Attendance issues, N waiting" to an admin with the leave and late cards (same request).
+
+## 6b. The Attendance issues page (owner, 2026-12-26)
+
+- `AttendanceIssuesBoard` with its rules in `src/lib/attendance/issueBoard.ts`. One fold per month, newest open, so the page does not grow with time. Filters: Waiting (the default) / Decided / All, company or personal reason, employee name or code. A filter opens every month that matches.
+- In a month: the longest waiting first, more than 2 days in red. A row's message opens the full text, the decision, the reply and the history.
+- Each month says whether its salary is generated, from `GET /api/objections?with=salary_months` (admins only). Not generated + something waiting reads "Decide before you generate the salary".
+- A line on top counts issues resolved before approvals changed salary, for months whose salary is still to be generated.
+- `ObjectionQueue` is payroll issues only again.
 
 ## 7. Key components & lib files
 - `src/lib/objections.ts` (statuses, `canRaiseIssue`, `payrollObjectionHref`, scope query helpers, `validateObjectionInput`, snapshot builders, `buildIssueHistory`), `src/components/objections/{RaiseIssueModal,IssueHistoryModal,ObjectionQueue,ObjectionReviewPanel,useObjections}.ts(x)`.

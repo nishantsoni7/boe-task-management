@@ -98,6 +98,19 @@ export async function GET(req: NextRequest) {
   const { data, error } = await query
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
+  // The Attendance issues page says, per month, whether the salary is still to
+  // be generated. Admins only: an employee has no use for the company's runs.
+  if (caller.isAdmin && req.nextUrl.searchParams.get('with') === 'salary_months') {
+    const { data: periods, error: periodsErr } = await caller.svc
+      .from('payroll_periods').select('payroll_year, payroll_month, status')
+    // The list still loads without it; the page then says nothing about salary.
+    if (!periodsErr) {
+      const salaryMonths = Object.fromEntries((periods ?? []).map(p =>
+        [`${p.payroll_year}-${String(p.payroll_month).padStart(2, '0')}`, p.status]))
+      return NextResponse.json({ objections: data ?? [], salary_months: salaryMonths })
+    }
+  }
+
   return NextResponse.json({ objections: data ?? [] })
 }
 

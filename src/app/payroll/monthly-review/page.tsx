@@ -524,7 +524,6 @@ function PayrollMonthlyPreview({ initial }: { initial: { year: number; month: nu
                 which the panel states rather than hides. */}
             {shown && (
               <ObjectionQueue
-                subject="payroll"
                 token={token}
                 period={{ year: shown.year, month: shown.month }}
                 title={`Reported payroll issues — ${MONTH_NAMES[shown.month - 1]} ${shown.year}`}

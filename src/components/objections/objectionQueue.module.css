@@ -10,7 +10,6 @@
   .cards { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; }
   .card { display: flex; flex-direction: column; gap: 3px; padding: 10px 14px 12px; border-top: 1px solid #E4DED7; }
   .card:first-child { border-top: 0; }
-  .groupTitle { padding: 9px 14px; font-size: 13px; font-weight: 700; color: #303536; background: #F7F5F1; border-top: 1px solid #E4DED7; }
   .cardHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .who { min-width: 0; font-size: 14px; font-weight: 600; color: #303536; overflow-wrap: anywhere; }
   .muted { color: #686D6C; font-weight: 400; }
