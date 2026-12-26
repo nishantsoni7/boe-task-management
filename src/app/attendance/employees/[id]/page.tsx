@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { UserProfile } from '@/lib/types'
 import { AttendancePayrollLayout } from '@/components/layout/AttendancePayrollLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
-import { Badge, Notice, StateBlock, ui, type Tone } from '@/components/attendancePayroll/ui'
+import { Badge, EmployeeStatusBadge, Notice, StateBlock, ui, type Tone } from '@/components/attendancePayroll/ui'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { PhoneFilterSheet } from '@/components/ui/PhoneFilters'
 import { QuickRangeSelect } from '@/components/ui/QuickRangeSelect'
@@ -204,7 +204,7 @@ export default function EmployeeDetailPage() {
               emp.team ? <span key="t" className={styles.cap}>{emp.team}</span> : null,
               emp.monthly_salary != null ? '₹' + Number(emp.monthly_salary).toLocaleString('en-IN') : null,
             ].filter(Boolean).map((part, i) => <span key={i}>{i > 0 && ' · '}{part}</span>)}
-            {' '}<Badge tone={emp.is_active ? 'good' : 'neutral'}>{emp.is_active ? 'Active' : 'Inactive'}</Badge>
+            {' '}<EmployeeStatusBadge emp={emp} />
           </p>
           <button
             type="button"
@@ -224,7 +224,7 @@ export default function EmployeeDetailPage() {
             <div className={ui.surfaceBody}>
               <dl className={ui.facts}>
                 <dt>Name</dt><dd>{emp.full_name}</dd>
-                <dt>Status</dt><dd><Badge tone={emp.is_active ? 'good' : 'neutral'}>{emp.is_active ? 'Active' : 'Inactive'}</Badge></dd>
+                <dt>Status</dt><dd><EmployeeStatusBadge emp={emp} /></dd>
                 <dt>Team</dt><dd className={styles.cap}>{fmt(emp.team)}</dd>
                 <dt>Position</dt><dd>{fmt(emp.position)}</dd>
                 <dt>Role</dt><dd className={styles.cap}>{fmt(emp.role)}</dd>

@@ -335,7 +335,8 @@ const seeded = (rows: Record<string, Record<string, unknown>[]> = {}) => new Mem
     { id: 'a', full_name: 'Aarav', minop_user_id: '1', is_active: true, is_deleted: false, payroll_active: true, joining_date: null, exit_date: null },
     { id: 'b', full_name: 'Neha', minop_user_id: null, is_active: true, is_deleted: false, payroll_active: true, joining_date: null, exit_date: null },
     { id: 'c', full_name: 'Rohan', minop_user_id: '12', is_active: false, is_deleted: false, payroll_active: true, joining_date: null, exit_date: null },
-    { id: 'd', full_name: 'Founder', minop_user_id: '2', is_active: true, is_deleted: false, payroll_active: false, joining_date: null, exit_date: null },
+    { id: 'd', full_name: 'Kiran', minop_user_id: '2', is_active: true, is_deleted: false, payroll_active: true, joining_date: null, exit_date: null },
+    { id: 'f', full_name: 'Founder', minop_user_id: '3', is_active: true, is_deleted: false, payroll_active: false, joining_date: null, exit_date: null },
     { id: 'e', full_name: 'Test user', minop_user_id: null, is_active: true, is_deleted: false, payroll_active: false, joining_date: null, exit_date: null },
   ],
   minop_punches: [
@@ -343,6 +344,8 @@ const seeded = (rows: Record<string, Record<string, unknown>[]> = {}) => new Mem
     { id: 2, ...punch('12', TUESDAY, '09:47') },
     // Minop's sample message, stored with today's arrival time.
     { id: 3, minop_user_id: '1000', punch_local: '2018-05-11 09:30:00', punch_at: '2018-05-11T04:00:00.000Z', first_seen_at: ist(TUESDAY, '09:00').toISOString() },
+    // A person deliberately not tracked: no row, no stray warning.
+    { id: 7, ...punch('3', TUESDAY, '10:05') },
     // Yesterday's punch must not appear on today's list.
     { id: 4, ...punch('2', MONDAY, '18:00') },
   ],
@@ -356,7 +359,7 @@ test('the day reads the real tables: who is listed, who is not, and the strays',
   assert.equal(view.health.state, 'sending')
 
   const byName = Object.fromEntries(view.entries.map(e => [e.name, e.status]))
-  assert.deepEqual(byName, { Aarav: 'in_office', Founder: 'no_punch_yet', Neha: 'no_machine_id' })
+  assert.deepEqual(byName, { Aarav: 'in_office', Kiran: 'no_punch_yet', Neha: 'no_machine_id' })
   assert.deepEqual(view.strays.map(s => s.machineId), ['12'])
   assert.equal(view.strays[0].ownerName, 'Rohan')
   assert.deepEqual(view.counts, { all: 3, in_office: 1, left: 0, no_punch: 1, on_leave: 0, needs_look: 1 })
@@ -387,7 +390,7 @@ test('only an approved request covering the date counts', async () => {
     ],
   })
   const view = await readMachineDay(db as never, TUESDAY, ist(TUESDAY, '11:20'))
-  assert.equal(view.entries.find(e => e.name === 'Founder')?.status, 'no_punch_yet')
+  assert.equal(view.entries.find(e => e.name === 'Kiran')?.status, 'no_punch_yet')
   assert.equal(view.entries.find(e => e.name === 'Aarav')?.note, null)
 })
 
@@ -398,7 +401,7 @@ test('a leave spanning several days covers the day in the middle', async () => {
     ],
   })
   const view = await readMachineDay(db as never, TUESDAY, ist(TUESDAY, '11:20'))
-  assert.equal(view.entries.find(e => e.name === 'Founder')?.status, 'on_leave')
+  assert.equal(view.entries.find(e => e.name === 'Kiran')?.status, 'on_leave')
 })
 
 test('a stopped machine reaches every no-punch row', async () => {
@@ -412,5 +415,5 @@ test('a past day keeps its own rows while the strip stays live', async () => {
   const view = await readMachineDay(seeded() as never, MONDAY, ist(TUESDAY, '11:20'))
   assert.equal(view.date, MONDAY)
   assert.equal(view.health.state, 'sending')
-  assert.equal(view.entries.find(e => e.name === 'Founder')?.status, 'morning_missing')
+  assert.equal(view.entries.find(e => e.name === 'Kiran')?.status, 'morning_missing')
 })
