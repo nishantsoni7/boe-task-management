@@ -714,6 +714,7 @@ test('every room piece takes a family; hard-to-build families are never offered;
   assert.ok(text.includes(CRAFT) && text.includes(BUDGET))
   assert.match(CRAFT, /no CNC, no bending press and no moulded foam/)
   assert.match(CRAFT, /Never bent or curved doors and drawer fronts/)
+  assert.match(CRAFT, /CANE ONLY WHERE A GUEST SEES IT: .* Never on the back panel of a niche, open bay or desk, never on the ends or sides/)
   assert.ok(!text.includes('[D] sculpted wood frame') && !text.includes('[N24] wall-hung capsule') && text.includes('[W4] cane panel doors'))
   for (const label of ['Study table [family code or NEW]:', 'Wardrobe [family code or NEW]:', 'Luggage rack [family code or NEW]:', 'Pantry unit [family code or NEW]:']) assert.ok(text.includes(label), label)
   for (const key of TABLE_FAMILY_PIECES) {
