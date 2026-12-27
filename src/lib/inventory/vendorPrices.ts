@@ -9,7 +9,9 @@ type Supabase = ReturnType<typeof createClient>
 
 export type VendorRules = { add_pct: number; reduce_pct: number; round_to: 25 | 50; always_up: boolean }
 export type VendorLink = { catalog_id: string; catalog: string; /** null = the whole catalog */ codes: string[] | null }
-export type VendorPrice = {
+/** One fabric priced on its own (20271076000000): a percentage or a selling price, never both. null = the main percentages. */
+export type OwnPricing = { own_add_pct: number | null; own_sell: number | null; own_reduce_pct: number | null }
+export type VendorPrice = OwnPricing & {
   id: string; vendor: string; item: string; spec: string | null; roll_rate: number; cut_rate: number
   colours: number | null; list_date: string; links: VendorLink[]
 }
@@ -20,9 +22,16 @@ export function vendorRates(cut: number, r: VendorRules): { sell: number; lowest
   const num = cut * (10_000 + Math.round(r.add_pct * 100)), den = 10_000 * r.round_to
   let sell = (r.always_up ? Math.ceil(num / den) : Math.floor((2 * num + den) / (2 * den))) * r.round_to
   if (sell < cut) sell = Math.ceil(cut / r.round_to) * r.round_to
-  const lowest = Math.ceil(sell * (10_000 - Math.round(r.reduce_pct * 100)) / 250_000) * 25
-  return { sell, lowest: Math.min(sell, lowest) }
+  return { sell, lowest: lowestOf(sell, r.reduce_pct) }
 }
+
+/** The rates of one fabric, its own pricing first. Twin of fabric_vendor_price_rates() in SQL. */
+export function priceRates(p: OwnPricing & { cut_rate: number }, main: VendorRules): { sell: number; lowest: number } {
+  const r = { ...main, add_pct: p.own_add_pct ?? main.add_pct, reduce_pct: p.own_reduce_pct ?? main.reduce_pct }
+  return p.own_sell === null ? vendorRates(p.cut_rate, r) : { sell: p.own_sell, lowest: lowestOf(p.own_sell, r.reduce_pct) }
+}
+
+const lowestOf = (sell: number, reducePct: number) => Math.min(sell, Math.ceil(sell * (10_000 - Math.round(reducePct * 100)) / 250_000) * 25)
 
 // Never in the device's saved cache: persistedCache keeps listed families only.
 export const vendorBookKey = ['inventory', 'vendor-prices', 'book'] as const
@@ -32,6 +41,8 @@ export const fetchIsOwner = (s: Supabase) => call<boolean>(() => s.rpc('is_order
 export const fetchVendorBook = (s: Supabase) => call<VendorBook>(() => s.rpc('fabric_vendor_book'))
 export const saveVendorRules = (s: Supabase, r: VendorRules) =>
   call<number>(() => s.rpc('fabric_vendor_save_rules', { p_add: r.add_pct, p_reduce: r.reduce_pct, p_round: r.round_to, p_up: r.always_up }))
+export const saveOwnPricing = (s: Supabase, priceId: string, o: OwnPricing) =>
+  call<number>(() => s.rpc('fabric_vendor_save_own', { p_price_id: priceId, p_add: o.own_add_pct, p_sell: o.own_sell, p_reduce: o.own_reduce_pct }))
 /** shadeIds null = the whole catalog. */
 export const connectVendorPrice = (s: Supabase, priceId: string, catalogId: string, shadeIds: string[] | null) =>
   call<null>(() => s.rpc('fabric_vendor_connect', { p_price_id: priceId, p_catalog_id: catalogId, p_shade_ids: shadeIds }))

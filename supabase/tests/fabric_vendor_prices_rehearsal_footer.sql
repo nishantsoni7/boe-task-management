@@ -1,5 +1,5 @@
--- Executed rehearsal of 20271075000000_fabric_vendor_prices.sql, inside begin ... rollback:
---   node scripts/dev/rehearse-migration.mjs supabase/migrations/20271075000000_fabric_vendor_prices.sql supabase/tests/fabric_vendor_prices_rehearsal_footer.sql <out.sql>
+-- Executed rehearsal of the latest vendor price migration, 20271076000000 (on top of 20271075000000), inside begin ... rollback:
+--   node scripts/dev/rehearse-migration.mjs supabase/migrations/20271076000000_fabric_vendor_own_pricing.sql supabase/tests/fabric_vendor_prices_rehearsal_footer.sql <out.sql>
 --   supabase db query --linked --file <out.sql>
 -- Every price and percentage is made up. The last row must say REHEARSAL OK.
 create temp table zz on commit drop as
@@ -28,6 +28,8 @@ grant execute on function public.zz_expect(text, text), public.zz_is(text, text,
 do $$ begin
   if (select owner is null or manager is null or sales is null from zz) then raise exception 'REHEARSAL: a test person is missing'; end if;
 end $$;
+-- start as on the first day, before any percentage was saved (undone by the rollback)
+delete from public.fabric_vendor_rules;
 insert into public.fabric_vendor_prices (id, vendor, item, roll_rate, cut_rate, list_date)
 select p1, 'ZZ Vendor', 'ZZ ONE', 900, 1000, date '2026-01-01' from zz union all select p2, 'ZZ Vendor', 'ZZ TWO', 2000, 2010, date '2026-01-01' from zz;
 insert into public.fabric_catalogs (id, name, rate, shown_to_sales, created_by, updated_by)
@@ -56,6 +58,22 @@ begin
   perform public.zz_expect(format('select public.fabric_set_rates(%L, null, ''set'', 5)', z.c1), 'changed only by the owner');
   perform public.fabric_vendor_save_rules(20, 5, 25, true);
   perform public.zz_is((select own_rate || '/' || own_lowest_rate from public.fabric_shades where id = z.s2), '2425/2325', 'new rounding');
+  -- one fabric on its own
+  perform public.fabric_vendor_save_own(z.p1, 42, null, null);
+  perform public.zz_is((select rate || '/' || lowest_rate from public.fabric_catalogs where id = z.c1), '1425/1375', 'own percentage');
+  perform public.zz_is((select own_rate || '/' || own_lowest_rate from public.fabric_shades where id = z.s2), '2425/2325', 'the other fabric is untouched');
+  perform public.fabric_vendor_save_own(z.p1, null, 1333, 0);
+  perform public.fabric_vendor_save_rules(30, 5, 50, false);
+  perform public.zz_is((select rate || '/' || lowest_rate from public.fabric_catalogs where id = z.c1), '1333/1333', 'own price survives new main percentages');
+  perform public.zz_is((select x ->> 'own_sell' from jsonb_array_elements(public.fabric_vendor_book() -> 'prices') x where x ->> 'id' = z.p1::text), '1333', 'the list carries it');
+  perform public.zz_expect(format('select public.fabric_vendor_save_own(%L, 10, 1200, null)', z.p1), 'a percentage of 0 to 500 or a selling price');
+  perform public.zz_expect(format('select public.fabric_vendor_save_own(%L, null, 990, 0)', z.p1), 'less than you pay');
+  perform public.zz_expect(format('select public.fabric_vendor_save_own(%L, null, 1050, 20)', z.p1), 'less than you pay');
+  perform public.zz_expect(format('select public.fabric_vendor_save_own(%L, null, null, null)', z.c1), 'no longer exists');
+  perform public.zz_expect(format('select public.fabric_set_rates(%L, null, ''set'', 5)', z.c1), 'changed only by the owner');
+  perform public.fabric_vendor_save_own(z.p1, null, null, null);
+  perform public.fabric_vendor_save_rules(20, 5, 50, false);
+  perform public.zz_is((select rate || '/' || lowest_rate from public.fabric_catalogs where id = z.c1), '1200/1150', 'back to the main percentages');
   -- the tables stay closed even to the owner
   perform public.zz_expect('select * from public.fabric_vendor_prices', 'permission denied');
 end $$;
@@ -79,6 +97,7 @@ begin
     perform public.zz_expect(format('select public.fabric_vendor_disconnect(%L, %L)', z.p1, z.c1), 'FABRIC_FORBIDDEN');
     perform public.zz_expect('select public.fabric_vendor_rates(1000, 1, 1, 50, true)', 'permission denied');
     perform public.zz_expect('select public.fabric_vendor_publish(null)', 'permission denied');
+    perform public.zz_expect(format('select public.fabric_vendor_save_own(%L, 1, null, null)', z.p1), 'FABRIC_FORBIDDEN');
     perform public.zz_expect('select public.fabric_vendor_owner()', 'permission denied');
     perform public.zz_is((select rate || '/' || lowest_rate from public.fabric_catalogs where id = z.c1), '1200/1150', label || ' reads the selling and lowest rate');
     reset role;
@@ -89,7 +108,7 @@ begin
   perform public.zz_expect(format('select public.fabric_set_rates(%L, null, ''percent'', 10)', z.c1), 'changed only by the owner');
   perform public.zz_expect(format('select public.fabric_set_rates(%L, array[%L]::uuid[], ''set'', 700)', z.c1, z.s1), 'changed only by the owner');
   perform public.zz_expect(format('select public.fabric_set_rates(%L, array[%L]::uuid[], ''clear'', null)', z.c2, z.s2), 'changed only by the owner');
-  perform public.zz_is(coalesce((select string_agg(detail::text, ' ') from public.fabric_events where catalog_id in (z.c1, z.c2) and detail::text ~ '(1000|2010|add_pct|reduce)'), 'clean'), 'clean', 'the history managers read');
+  perform public.zz_is(coalesce((select string_agg(detail::text, ' ') from public.fabric_events where catalog_id in (z.c1, z.c2) and detail::text ~ '(1000|2010|add_pct|reduce|own_)'), 'clean'), 'clean', 'the history managers read');
   -- what a manager may still do
   perform public.fabric_save_catalog(z.c1, '{"name":"ZZ whole 2","use_for":"indoor","rate":1200,"shown_to_sales":true}');
   perform public.fabric_change_shades(z.c1, array[z.s1], 'hide');
@@ -103,6 +122,7 @@ begin
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   set local role anon;
   perform public.zz_expect('select public.fabric_vendor_book()', 'permission denied');
+  perform public.zz_expect(format('select public.fabric_vendor_save_own(%L, 1, null, null)', z.p1), 'permission denied');
   perform public.zz_expect('select * from public.fabric_vendor_prices', 'permission denied');
   perform public.zz_expect('select lowest_rate from public.fabric_catalogs', 'permission denied');
   reset role;

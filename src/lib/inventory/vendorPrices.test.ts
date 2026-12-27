@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { ratesText, shadeLowest } from './fabrics'
-import { codesText, readPct, vendorRates, type VendorRules } from './vendorPrices'
+import { codesText, priceRates, readPct, vendorRates, type VendorRules } from './vendorPrices'
 
 const rules = (x: Partial<VendorRules> = {}): VendorRules => ({ add_pct: 20, reduce_pct: 5, round_to: 50, always_up: false, ...x })
 
@@ -32,6 +32,19 @@ describe('vendorRates', () => {
   })
   it('two costs with one selling rate give Sales the same two numbers', () => {
     assert.deepEqual(vendorRates(1000, rules()), vendorRates(1015, rules()))
+  })
+})
+
+describe('priceRates: one fabric priced on its own', () => {
+  const p = { cut_rate: 1000, own_add_pct: null, own_sell: null, own_reduce_pct: null }
+  it('nothing of its own follows the main percentages', () => assert.deepEqual(priceRates(p, rules()), vendorRates(1000, rules())))
+  it('its own percentage is rounded like the rest; 0 is a real value', () => {
+    assert.deepEqual(priceRates({ ...p, own_add_pct: 42 }, rules()), { sell: 1400, lowest: 1350 }) // 1420, 1330
+    assert.equal(priceRates({ ...p, own_add_pct: 0 }, rules()).sell, 1000)
+  })
+  it('its own price is used as typed, with the main or its own limit for Sales', () => {
+    assert.deepEqual(priceRates({ ...p, own_sell: 1333 }, rules()), { sell: 1333, lowest: 1275 }) // 1266.35
+    assert.deepEqual(priceRates({ ...p, own_sell: 1333, own_reduce_pct: 0 }, rules()), { sell: 1333, lowest: 1333 })
   })
 })
 
@@ -61,6 +74,11 @@ describe('nothing private leaves the owner', () => {
       assert.match(body, /^\s*(declare v_uid uuid := public\.fabric_vendor_owner\(\)|begin\s+perform public\.fabric_vendor_owner\(\))/, fn)
     }
     assert.doesNotMatch(sql, /create policy|insert into public\.fabric_vendor_prices/)
+    const own = readFileSync('supabase/migrations/20271076000000_fabric_vendor_own_pricing.sql', 'utf8')
+    for (const fn of ['fabric_vendor_save_rules', 'fabric_vendor_save_own']) {
+      assert.match(own.slice(own.indexOf(`function public.${fn}(`)).split('$$')[1], /^\s*declare v_uid uuid := public\.fabric_vendor_owner\(\)/, fn)
+    }
+    assert.doesNotMatch(own, /create policy|insert into public\.fabric_vendor_prices/)
   })
   it('the history written for managers never carries the percentage or the vendor price', () => {
     const publish = sql.slice(sql.indexOf('function public.fabric_vendor_publish')).split('$$')[1]
