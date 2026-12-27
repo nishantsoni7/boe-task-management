@@ -1655,6 +1655,8 @@ describe('the applied migrations are frozen', () => {
       '20271076000000_fabric_vendor_own_pricing.sql',
       // Inventory is shown as Stock & Materials: two name rows. No finance or order object.
       '20271077000000_rename_inventory_module.sql',
+      // The Finishes photo bucket stops being public: one storage flag. No finance or order object.
+      '20271079000000_finish_pictures_private.sql',
     ])
   })
 
@@ -2474,6 +2476,8 @@ describe('the applied migrations are frozen', () => {
       '20271076000000_fabric_vendor_own_pricing.sql',
       // Inventory is shown as Stock & Materials: two name rows. No finance or order object.
       '20271077000000_rename_inventory_module.sql',
+      // The Finishes photo bucket stops being public: one storage flag. No finance or order object.
+      '20271079000000_finish_pictures_private.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
