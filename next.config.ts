@@ -52,6 +52,9 @@ const nextConfig: NextConfig = {
   // glibc only. Vercel's Node runtime is Amazon Linux; if it ever moves to
   // musl, add `sharp-libvips-linuxmusl-x64` alongside.
   outputFileTracingIncludes: {
+    // Finish pictures are shrunk, watermarked and painted onto the chair with sharp; the chair photos are read from disk.
+    '/api/finishes/standard/\\[id\\]': ['./node_modules/@img/sharp-libvips-linux-x64/**/*', './assets/finishes/**', './assets/hotel-catalogue/OpenSans-Semibold.ttf'],
+    '/api/finishes/\\[token\\]/chair': ['./node_modules/@img/sharp-libvips-linux-x64/**/*', './assets/finishes/**', './assets/hotel-catalogue/OpenSans-Semibold.ttf'],
     '/api/image-editor/studio': [
       './assets/image-editor/**',
       './node_modules/@img/sharp-libvips-linux-x64/**/*',

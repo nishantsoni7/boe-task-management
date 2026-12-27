@@ -5,8 +5,8 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 263   API routes (`route.ts`): 274
-- Migrations: 621 (first `20260530_create_positions.sql`, latest `20271078000000_fabric_stock_prices.sql`)
+- Pages (`page.tsx`): 263   API routes (`route.ts`): 276
+- Migrations: 622 (first `20260530_create_positions.sql`, latest `20271079000000_finish_pictures_private.sql`)
 - Tables ever created: 336 (dropped at some point: 8)   SQL functions: 1335   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -85,7 +85,7 @@
 - **eod-logs** (1): `/team [GET]`
 - **exhibition-leads** (1): `/scan [POST]`
 - **finance** (4): `/bank/parse [POST]`, `/handovers/remind [GET]`, `/notify [POST]`, `/payments/delete [POST]`
-- **finishes** (2): `/[token] [GET,POST]`, `/[token]/photo [POST]`
+- **finishes** (4): `/[token] [GET,POST]`, `/[token]/chair [GET]`, `/[token]/photo [POST]`, `/standard/[id] [GET]`
 - **hiring** (1): `/read-resume [POST]`
 - **image-credits** (4): `/allowance [POST]`, `/me [GET]`, `/report [GET]`, `/settings [POST]`
 - **image-editor** (18): `/catalog/categories [DELETE,PATCH,POST,PUT]`, `/catalog/collections [GET,POST]`, `/catalog/collections/[id] [DELETE,GET,PATCH]`, `/catalog/collections/[id]/details [PUT]`, `/catalog/collections/[id]/generate [POST]`, `/catalog/collections/[id]/pdf [POST]`, `/catalog/collections/[id]/references [DELETE,POST]`, `/catalog/collections/[id]/theme [POST,PUT]`, `/catalog/master [GET,PUT]`, `/catalog/master/pages [POST]`, `/catalog/master/pdf [POST]`, `/catalog/master/photos [DELETE,POST]`, `/catalog/sizes [GET,PUT]`, `/cleanup [GET]`, `/convert [POST]`, `/results [GET]`, `/results/[id] [DELETE,PATCH]`, `/studio [POST]`
@@ -137,6 +137,7 @@
 - `src/lib/exhibitionLeads` — 19 source, 9 test
 - `src/lib/fabricCatalog` — 15 source, 5 test
 - `src/lib/finance` — 61 source, 79 test
+- `src/lib/finishes` — 2 source, 1 test
 - `src/lib/followUps` — 2 source, 1 test
 - `src/lib/hiring` — 7 source, 1 test
 - `src/lib/hotelCatalog` — 18 source, 7 test
@@ -573,7 +574,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271049000000_quotation_images_no_client_delete.sql`
 - `20271050000000_hiring_assessment.sql`
 - `20271051000000_incentives_module_rename.sql`
 - `20271052000000_sales_negotiation_value_only.sql`
@@ -603,6 +603,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271076000000_fabric_vendor_own_pricing.sql`
 - `20271077000000_rename_inventory_module.sql`
 - `20271078000000_fabric_stock_prices.sql`
+- `20271079000000_finish_pictures_private.sql`
 
 ## All SQL function names
 
