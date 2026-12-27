@@ -39,7 +39,7 @@ export default function StandardFinishesScreen() {
   const shown = ofKind.filter(x => (!type || x.finish_type === type) && `${x.name} ${x.code}`.toLowerCase().includes(needle))
   if (loading) return <LoadingScreen />
   return (
-    <InventoryLayout profile={profile} access={access} pending={pending} onSignOut={signOut} title="Standard finishes" subtitle={list.isSuccess ? many(all.filter(x => x.is_active).length, 'shade') : undefined}
+    <InventoryLayout profile={profile} access={access} pending={pending} onSignOut={signOut} title="Finishes" subtitle={list.isSuccess ? many(all.filter(x => x.is_active).length, 'shade') : undefined}
       actions={manage ? <button type="button" className={`${s.btn} ${s.btnPrimary} ${s.btnSm}`} onClick={() => files.current?.click()}><Plus size={16} /> Add {MATERIAL_LABEL[kind].toLowerCase()} photos</button> : undefined}>
       <div className={s.wrap}>
         <p className={s.hint} style={{ margin: 0 }}>Add a shade once, and every salesperson can offer it to a client. Fabrics stay in the Fabric Library.</p>

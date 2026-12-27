@@ -391,7 +391,7 @@ export function getNotificationMeta(n: Notification): NotificationMeta {
     const toApprover = type === 'inventory_booking_requested'
     return {
       category: 'other',
-      heading: 'Inventory',
+      heading: 'Stock & Materials',
       headingIsActor: false,
       badge: TYPE_BADGES[type] ?? NEUTRAL_BADGE,
       href: n.entity_id ? `/inventory/requests?request=${n.entity_id}` : '/inventory/requests',

@@ -171,11 +171,11 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
   inventory: {
     blurb: 'Furniture stock for sale, the Fabric Library and the fabric rolls in stock.',
     sections: [
-      { key: 'use_stock', label: 'Stock', meaning: 'See every product, request a booking and follow their own requests', ticks: ['create', 'edit', 'approve', 'delete'] },
+      { key: 'use_stock', label: 'Ready Stock', meaning: 'See every product, request a booking and follow their own requests', ticks: ['create', 'edit', 'approve', 'delete'] },
       { key: 'use_fabric_library', label: 'Fabric Library', meaning: 'See the fabric catalogs shown to sales, with shades and rates', ticks: ['manage_fabrics'] },
       { key: 'use_fabric_stock', label: 'Fabric Stock', meaning: 'See the fabric rolls in stock, copied from the ERP every night', ticks: [] },
     ],
-    open: 'Open Inventory',
+    open: 'Open Stock & Materials',
     ticks: {
       create: { label: 'Add products', meaning: 'Add a product to stock.' },
       edit: { label: 'Edit products', meaning: 'Change a product, its stage and its condition.' },
@@ -219,7 +219,7 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     blurb: 'Quotations by room type, priced, printed and shared with the client.',
     sections: [
       { key: 'use_quotations', label: 'Quotations', meaning: 'Read their own quotations and requests', ticks: ['create', 'edit', 'view_all', 'view_reports'] },
-      { key: 'use_fabric_stock', label: 'Fabric Stock', meaning: 'See the fabric rolls in stock, the same list as in Inventory', ticks: [] },
+      { key: 'use_fabric_stock', label: 'Fabric Stock', meaning: 'See the fabric rolls in stock, the same list as in Stock & Materials', ticks: [] },
     ],
     open: 'Open Quotations',
     ticks: {

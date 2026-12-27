@@ -95,7 +95,7 @@ export function FabricPicker({ forWhat, note, upload, onPick, onClose }: {
             <span className={p.step}>1 · Catalog</span>
             {loading && <span className={p.small}>Loading…</span>}
             {failed && <span className={p.small} role="alert">{errorMessage(failed)}</span>}
-            {!loading && !failed && cats.length === 0 && <span className={p.small}>No BOE Standard fabrics yet. They are added in Inventory › Fabric Library.</span>}
+            {!loading && !failed && cats.length === 0 && <span className={p.small}>No BOE Standard fabrics yet. They are added in Stock & Materials › Fabric Library.</span>}
             {cats.length > 0 && listed.length === 0 && <span className={p.small}>No {where} catalog yet.</span>}
             {listed.map(c => {
               const first = byCat.get(c.id)?.[0]

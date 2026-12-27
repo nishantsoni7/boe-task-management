@@ -47,7 +47,7 @@ export default function StockScreen() {
   return (
     <InventoryLayout
       profile={profile} access={access} pending={pending} onSignOut={signOut}
-      title="Stock" subtitle={itemsQ.isSuccess ? `${totals.products} product${totals.products === 1 ? '' : 's'}` : undefined}
+      title="Ready Stock" subtitle={itemsQ.isSuccess ? `${totals.products} product${totals.products === 1 ? '' : 's'}` : undefined}
       showAddBar={access.create}
       actions={access.create ? <Link href="/inventory/new" className={`${s.btn} ${s.btnPrimary} ${s.btnSm} ${s.hideOnPhone}`}><Plus size={16} /> Add Product</Link> : undefined}
     >

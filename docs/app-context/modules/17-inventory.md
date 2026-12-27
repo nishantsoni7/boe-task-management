@@ -1,4 +1,6 @@
-# 17. Inventory (stock for sale)
+# 17. Stock & Materials (module key `inventory`)
+
+**2026-12-27 (branch `feat/stock-and-materials`, migration `20271077000000` NOT APPLIED):** shown as "Stock & Materials"; the key `inventory` and the `/inventory` links are unchanged. Menu: **Furniture for sale** (Ready Stock, Booking Requests), **Materials** (Fabric Library, Finishes, Fabric Stock), **Owner only** (Fabric Pricing, was Vendor prices). Add Product is a button on Ready Stock, not a menu entry. Sections below that say Inventory, Standard finishes or Vendor prices mean these.
 
 Verified against checkout `852e0493`. Newest module group member (PR #305 `03a2c60a` + #306 `2dde76a4`, both 2026-10-13).
 
