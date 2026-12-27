@@ -903,3 +903,5 @@ This replaces the columns and "Pending from" of section 28, and the list's part 
 - **Undo delete / Redo** in the page's top bar, shown once something was deleted, and Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z. The keys do nothing while the person is in a box (the typing keeps its own undo) or a window is open. Deleted products only: price and text changes are not steps.
 - `src/lib/quotations/removedLines.ts` (pure): one step moves ONE product, so later work on the others stays (the old Undo put back the whole old list). It still works after a Save, where every key changes: the area is found again by name, and Redo switches itself off instead of guessing the product.
 - The steps live while the page is open; a refresh, "Discard it" or "Bring it back" empties them. Tests: `deleteProduct.dom.test.tsx`.
+
+**Lowest fabric rate (27 Dec 2026, branch `feat/fabric-vendor-prices`).** Step 3 of the FabricPicker shows staff the lowest rate they may give, when the owner has set one (`shadeLowest`). Only the selling rate goes into the quotation. A lower typed rate is not blocked. See the Inventory dossier, Vendor prices.

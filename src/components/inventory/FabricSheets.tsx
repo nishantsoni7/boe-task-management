@@ -111,8 +111,8 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
         <span className={s.hint}>One instruction on each line.</span></label>
       <label className={s.field}><span className={s.label}>Rate per metre<span className={s.req}>*</span></span>
         <span className={s.adorn}><span className={s.adornLead}>₹</span>
-          <input className={`${s.input}${rate && r === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" value={rate} onChange={e => setRate(e.target.value)} placeholder="650" /></span>
-        <span className={s.hint}>For the client, before GST. Every shade takes this rate unless you give it its own.</span></label>
+          <input className={`${s.input}${rate && r === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" value={rate} disabled={catalog?.lowest_rate != null} onChange={e => setRate(e.target.value)} placeholder="650" /></span>
+        <span className={s.hint}>{catalog?.lowest_rate != null ? 'Set by the owner. It cannot be changed here.' : 'For the client, before GST. Every shade takes this rate unless you give it its own.'}</span></label>
       <label className={s.field}><span className={s.label}>Details</span>
         <textarea className={s.textarea} value={details} maxLength={500} onChange={e => setDetails(e.target.value)} placeholder="Anything else sales should know" /></label>
       <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
@@ -429,6 +429,7 @@ export function ShadeSheet({ supabase, userId, catalog, shade, onClose, onDone }
   const [err, setErr] = useState('')
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.preview) }, [photo])
   const r = rate.trim() === '' ? null : wholeRupees(rate)
+  const priced = catalog.lowest_rate !== null || shade.own_lowest_rate !== null
   const ok = CODE_RE.test(code.trim()) && (rate.trim() === '' || r !== null)
 
   const run = async (job: () => Promise<unknown>, msg: string) => {
@@ -469,8 +470,8 @@ export function ShadeSheet({ supabase, userId, catalog, shade, onClose, onDone }
       </div>
       <label className={s.field}><span className={s.label}>Own rate per metre</span>
         <span className={s.adorn}><span className={s.adornLead}>₹</span>
-          <input className={`${s.input}${rate && r === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" value={rate} onChange={e => setRate(e.target.value)} placeholder={`${catalog.rate} (catalog rate)`} /></span>
-        <span className={s.hint}>Leave empty to take the catalog rate.</span></label>
+          <input className={`${s.input}${rate && r === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" value={rate} disabled={priced} onChange={e => setRate(e.target.value)} placeholder={`${catalog.rate} (catalog rate)`} /></span>
+        <span className={s.hint}>{priced ? 'Set by the owner. It cannot be changed here.' : 'Leave empty to take the catalog rate.'}</span></label>
     </Sheet>
   )
 }

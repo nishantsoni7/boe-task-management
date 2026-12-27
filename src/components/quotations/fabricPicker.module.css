@@ -40,3 +40,6 @@
 .stockTile { display: block; width: 100%; aspect-ratio: 1 / 1; background: var(--boe-surface-sunken); }
 .free { font-size: 12px; font-weight: 600; color: #276247; }
 .shade:disabled { cursor: wait; opacity: .7; }
+/* The lowest rate Sales may give (20271075000000), staff only. */
+.lowest { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--boe-completed-bg, #E8F2EC); color: var(--boe-completed-fg, #276247); border-radius: 8px; font-variant-numeric: tabular-nums; }
+.lowest .small { color: inherit; }
