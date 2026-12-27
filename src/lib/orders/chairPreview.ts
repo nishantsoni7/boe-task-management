@@ -67,39 +67,74 @@ export function paintChair({ background, light }: ChairLayers, { data, size }: S
   return out
 }
 
-// ── Rope (owner, 26 Dec 2026) ─────────────────────────────────────────────────
-// A second chair, woven. Its picture is four in one: what is not rope, light that touched the rope once, light that touched it twice (each as
-// sqrt(value / 2)), and where a two-colour rope shows its second colour. BOE's swatches are all drawn in one weave, so /finishes/rope-weave.png
-// says which of their pixels are which colour. A photo in another weave gives its average colour for both.
-export const WEAVE = 200
-/** The light on BOE's drawn weave: shine, once, twice. */
-const LIT = [0.013, 0.74, 0.13] as const
-const ropeSoft = (x: number) => (x < 0.75 ? x : 0.75 + 0.25 * (1 - Math.exp((0.75 - x) / 0.25)))
-const ropeHard = (y: number) => (y < 0.75 ? y : 0.75 - 0.25 * Math.log(Math.max(0.001, 1 - (y - 0.75) / 0.25)))
+// ── Rope (owner, 27 Dec 2026) ─────────────────────────────────────────────────
+// A second chair, woven in 8 mm rope. Its picture is four in one: the chair without its rope colour, the light on the rope (sqrt(value / 2)),
+// where the rope is, and where it is in focus. A plain rope takes one colour from its swatch; a two-shade rope wears the swatch itself, turned
+// so its plaits run along the rope.
+export const ROPE_TILE = 178
+/** Two yarns, by its name: "Dark Brown - Ivory", "Lt. Jute/Silver", "Olive SF Black". shortcut: a name, not a field; add one if a two-shade rope is named otherwise. */
+export const isTwoShade = (name: string) => / [-–] |\/|\S\s.*black$/i.test(name.trim())
+const ropeSoft = (x: number) => (x < 0.7 ? 1 : (0.7 + 0.3 * (1 - Math.exp((0.7 - x) / 0.3))) / x)
+const luma = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 
-/** The rope's two colours in linear light, first and second for red, green and blue; the same twice for a plain rope. */
-export function ropeColours(swatch: Uint8ClampedArray, weave: Uint8ClampedArray): [number, number][] {
-  return [0, 1, 2].map(c => {
-    const sum = [0, 0], n = [0, 0]
-    for (let i = 0; i < swatch.length; i += 4) {
-      if (weave[i] > 12 && weave[i] < 243) continue // the edge between the two
-      const k = weave[i] < 128 ? 0 : 1
-      sum[k] += ropeHard(toLinear[swatch[i + c]]); n[k]++
-    }
-    const [x, y] = [sum[0] / n[0], sum[1] / n[1]]
-    let a = x, b = y
-    for (let k = 0; k < 8; k++) { const lit = LIT[1] + (LIT[2] * (a + b)) / 2; a = Math.min(1, Math.max(0, (x - LIT[0]) / lit)); b = Math.min(1, Math.max(0, (y - LIT[0]) / lit)) }
-    return [a, b]
-  })
+/** The colour of a plain rope in linear light: its lit plaits, without the dark gaps and the fluff. */
+export function ropeColour(swatch: Uint8ClampedArray): [number, number, number] {
+  const px = Array.from({ length: swatch.length / 4 }, (_, i) => [toLinear[swatch[i * 4]], toLinear[swatch[i * 4 + 1]], toLinear[swatch[i * 4 + 2]]] as const)
+    .sort((a, b) => luma(...a) - luma(...b))
+  const lit = px.slice(Math.floor(px.length * 0.45), Math.max(1, Math.ceil(px.length * 0.93)))
+  const [r, g, b] = [0, 1, 2].map(c => (0.9 * lit.reduce((sum, p) => sum + p[c], 0)) / lit.length)
+  // A pure red glows on a screen (owner, 27 Dec 2026: "still bright"); True Red BR is matched to his card in the shade.
+  const calm = r > 10 * Math.max(g, b) ? 0.84 : 1
+  return [r * calm, g * calm, b * calm]
 }
 
-export function paintRopeChair(sheet: Uint8ClampedArray, colours: readonly (readonly [number, number])[], w = CHAIR_W, h = CHAIR_H): Uint8ClampedArray<ArrayBuffer> {
+/** The swatch as a repeating pattern of yarn colours, in and out of focus. The gaps between plaits are lifted: the chair has its own shadows. */
+function ropePattern(swatch: Uint8ClampedArray, n: number) {
+  const seam = Math.floor(n / 8), rows = n - seam, sharp = new Float32Array(n * rows * 3)
+  const at = (x: number, y: number, c: number) => toLinear[swatch[(x * n + n - 1 - y) * 4 + c]] // a quarter turn
+  const lumas = Float32Array.from({ length: n * n }, (_, i) => luma(toLinear[swatch[i * 4]], toLinear[swatch[i * 4 + 1]], toLinear[swatch[i * 4 + 2]])).sort()
+  const dark = lumas[Math.floor(lumas.length * 0.3)], mean = swatchColour(swatch)
+  for (let y = 0; y < rows; y++) for (let x = 0; x < n; x++) {
+    const k = y < seam ? y / seam : 1, p = [0, 1, 2].map(c => at(x, y, c) * k + (k < 1 ? at(x, y + rows, c) * (1 - k) : 0))
+    const lift = Math.max(1, dark / Math.max(1e-4, luma(p[0], p[1], p[2]))) ** 0.8
+    for (let c = 0; c < 3; c++) sharp[(y * n + x) * 3 + c] = 1.12 * (0.82 * p[c] * lift + 0.18 * mean[c])
+  }
+  const blurred = new Float32Array(sharp.length), r = 3
+  for (let y = 0; y < rows; y++) for (let x = 0; x < n; x++) for (let c = 0; c < 3; c++) {
+    let sum = 0
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) sum += sharp[(((y + j + rows) % rows) * n + Math.min(n - 1, Math.abs(x + i))) * 3 + c]
+    blurred[(y * n + x) * 3 + c] = sum / (2 * r + 1) ** 2
+  }
+  return { sharp, blurred, rows }
+}
+
+export function paintRopeChair(sheet: Uint8ClampedArray, { data, size }: Swatch, twoShade: boolean, w = CHAIR_W, h = CHAIR_H): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(w * h * 4)
+  const plain = ropeColour(data), pattern = twoShade ? ropePattern(data, size) : null
+  // A dark rope keeps the relief of its plaits, a pale one loses some.
+  const l = luma(...plain), power = twoShade ? 1.05 : l < 0.1 ? 0.8 + (0.2 * Math.max(0, l - 0.01)) / 0.09 : l < 0.5 ? 1 - (0.1 * (l - 0.1)) / 0.4 : Math.max(0.7, 0.9 - (0.2 * (l - 0.5)) / 0.35)
+  const light = toLight.map(v => Math.max(v, 1e-4) ** power), cos = Math.cos(0.14), sin = Math.sin(0.14)
+  const rgb = [0, 0, 0]
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = (y * w + x) * 4, at = (y * w * 2 + x) * 4, once = at + w * 4, twice = at + w * 2 * h * 4, second = sheet[twice + w * 4] / 255
+    const i = (y * w + x) * 4, at = (y * w * 2 + x) * 4, below = at + w * 2 * h * 4, rope = sheet[below] / 255
+    if (rope > 0.02) {
+      const v = sheet[at + w * 4], focus = sheet[below + w * 4] / 255
+      if (pattern) {
+        const { sharp, blurred, rows } = pattern, u = x * cos - y * sin, t = x * sin + y * cos, u0 = Math.floor(u), t0 = Math.floor(t)
+        rgb.fill(0)
+        for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
+          const m = (((u0 + a) % (2 * size)) + 2 * size) % (2 * size), p = ((((t0 + b) % rows) + rows) % rows * size + (m < size ? m : 2 * size - 1 - m)) * 3
+          const weight = (a ? u - u0 : 1 - u + u0) * (b ? t - t0 : 1 - t + t0)
+          for (let c = 0; c < 3; c++) rgb[c] += weight * (sharp[p + c] * focus + blurred[p + c] * (1 - focus))
+        }
+      } else for (let c = 0; c < 3; c++) rgb[c] = plain[c]
+      for (let c = 0; c < 3; c++) rgb[c] = rgb[c] * light[v] + 0.003 * toLight[v]
+      const keep = ropeSoft(Math.max(rgb[0], rgb[1], rgb[2])) // one factor for all three, so a bright spot keeps its hue
+      for (let c = 0; c < 3; c++) rgb[c] *= keep
+    }
     for (let c = 0; c < 3; c++) {
-      const [a, b] = colours[c], v = toLight[sheet[at + c]] + (a + (b - a) * second) * (toLight[sheet[once + c]] + (toLight[sheet[twice + c]] * (a + b)) / 2)
-      out[i + c] = toByte[Math.min(4096, Math.round(ropeSoft(v) * 4096))]
+      const v = rope > 0.02 ? toLinear[sheet[at + c]] * (1 - rope) + rgb[c] * rope : toLinear[sheet[at + c]]
+      out[i + c] = toByte[Math.min(4096, Math.round(v * 4096))]
     }
     out[i + 3] = 255
   }

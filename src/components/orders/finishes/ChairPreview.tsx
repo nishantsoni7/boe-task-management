@@ -3,7 +3,7 @@
 // One powder coat shade or rope, large, beside a real-looking chair in it. Drawn in the browser from the shade's own picture.
 
 import { useEffect, useRef, useState } from 'react'
-import { CHAIR_H, CHAIR_W, WEAVE, paintChair, paintRopeChair, ropeColours, swatchSize, type ChairLayers } from '@/lib/orders/chairPreview'
+import { CHAIR_H, CHAIR_W, ROPE_TILE, isTwoShade, paintChair, paintRopeChair, swatchSize, type ChairLayers } from '@/lib/orders/chairPreview'
 import type { FinishType, Material } from '@/lib/orders/finishApprovals'
 import s from './ChairPreview.module.css'
 
@@ -21,14 +21,14 @@ let layers: Promise<ChairLayers> | null = null
 const readLayers = () => (layers ??= Promise.all([pixels('/finishes/chair.jpg', CHAIR_W, CHAIR_H), pixels('/finishes/chair-light.jpg', CHAIR_W * 2, CHAIR_H * 2)])
   .then(([background, light]) => ({ background, light })).catch(e => { layers = null; throw e }))
 
-let woven: Promise<[Uint8ClampedArray, Uint8ClampedArray]> | null = null
-const readWoven = () => (woven ??= Promise.all([pixels('/finishes/rope-chair.jpg', CHAIR_W * 2, CHAIR_H * 2), pixels('/finishes/rope-weave.png', WEAVE, WEAVE)])
+let woven: Promise<Uint8ClampedArray> | null = null
+const readWoven = () => (woven ??= pixels('/finishes/rope-chair.jpg', CHAIR_W * 2, CHAIR_H * 2)
   .catch(e => { woven = null; throw e }))
 
-async function paint(src: string, material: Material, type: FinishType | null) {
+async function paint(src: string, name: string, material: Material, type: FinishType | null) {
   if (material === 'rope') {
-    const [[sheet, weave], swatch] = await Promise.all([readWoven(), pixels(src, WEAVE, WEAVE)])
-    return paintRopeChair(sheet, ropeColours(swatch, weave))
+    const [sheet, data] = await Promise.all([readWoven(), pixels(src, ROPE_TILE, ROPE_TILE)])
+    return paintRopeChair(sheet, { data, size: ROPE_TILE }, isTwoShade(name))
   }
   const size = swatchSize(type), [l, data] = await Promise.all([readLayers(), pixels(src, size, size)])
   return paintChair(l, { data, size }, type)
@@ -39,13 +39,13 @@ export function ChairPreview({ src, name, material, type }: { src: string; name:
   const [state, setState] = useState<'wait' | 'ok' | 'error'>('wait')
   useEffect(() => {
     let live = true
-    paint(src, material, type).then(picture => {
+    paint(src, name, material, type).then(picture => {
       if (!live) return
       canvas.current?.getContext('2d')?.putImageData(new ImageData(picture, CHAIR_W, CHAIR_H), 0, 0)
       setState('ok')
     }).catch(() => { if (live) setState('error') })
     return () => { live = false }
-  }, [src, material, type])
+  }, [src, name, material, type])
   return (
     <div className={s.pair}>
       <figure className={s.fig}>
