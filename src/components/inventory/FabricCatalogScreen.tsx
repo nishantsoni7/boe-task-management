@@ -188,39 +188,53 @@ export default function FabricCatalogScreen() {
         if (!sh) return null
         const url = toUrl(sh.photo_path)
         return (
-          <Sheet wide title={`${cat.name} · ${sh.code}`} subtitle={[sh.colour, shown.length > 1 && at >= 0 ? `${at + 1} of ${shown.length}` : ''].filter(Boolean).join(' · ') || undefined} onClose={() => setOpen(null)}
+          <Sheet wide="extra" title={`${cat.name} · ${sh.code}`} subtitle={[sh.colour, shown.length > 1 && at >= 0 ? `${at + 1} of ${shown.length}` : ''].filter(Boolean).join(' · ') || undefined} onClose={() => setOpen(null)}
             footer={manage ? <button type="button" className={s.btn} onClick={() => setOpen({ shade: sh.id })}><Pencil size={16} /> Edit</button> : undefined}>
-            <div className={f.viewWrap}
-              onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
-              onTouchEnd={e => {
-                const t = touch.current; touch.current = null
-                if (!t) return
-                const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y
-                // same rule as the Inventory Lightbox: a clear sideways move, not a scroll
-                const to = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 ? (dx < 0 ? nextId : prevId) : null
-                if (to) setOpen({ view: to })
-              }}>
-              <a className={f.viewPhoto} href={url} target="_blank" rel="noreferrer" aria-label={`Open the ${sh.code} photo full size`}>
-                {/* key: never show the last shade's photo beside this shade's details */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img key={sh.id} src={url} alt={`${sh.code} ${sh.colour ?? ''} fabric`} />
-              </a>
-              {at >= 0 && shown.length > 1 && (
-                <>
-                  <button type="button" className={`${f.viewNav} ${f.viewPrev}`} aria-label="Previous shade" disabled={!prevId} onClick={() => prevId && setOpen({ view: prevId })}><ChevronLeft size={22} /></button>
-                  <button type="button" className={`${f.viewNav} ${f.viewNext}`} aria-label="Next shade" disabled={!nextId} onClick={() => nextId && setOpen({ view: nextId })}><ChevronRight size={22} /></button>
-                </>
-              )}
+            <div className={f.viewGrid}>
+              <div className={f.viewWrap}
+                onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
+                onTouchEnd={e => {
+                  const t = touch.current; touch.current = null
+                  if (!t) return
+                  const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y
+                  // same rule as the Inventory Lightbox: a clear sideways move, not a scroll
+                  const to = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 ? (dx < 0 ? nextId : prevId) : null
+                  if (to) setOpen({ view: to })
+                }}>
+                <a className={f.viewPhoto} href={url} target="_blank" rel="noreferrer" aria-label={`Open the ${sh.code} photo full size`}>
+                  {/* key: never show the last shade's photo beside this shade's details */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img key={sh.id} src={url} alt={`${sh.code} ${sh.colour ?? ''} fabric`} />
+                </a>
+                {at >= 0 && shown.length > 1 && (
+                  <>
+                    <button type="button" className={`${f.viewNav} ${f.viewPrev}`} aria-label="Previous shade" disabled={!prevId} onClick={() => prevId && setOpen({ view: prevId })}><ChevronLeft size={22} /></button>
+                    <button type="button" className={`${f.viewNav} ${f.viewNext}`} aria-label="Next shade" disabled={!nextId} onClick={() => nextId && setOpen({ view: nextId })}><ChevronRight size={22} /></button>
+                  </>
+                )}
+              </div>
+              <div>
+                <h3 className={f.viewHead}>Specifications</h3>
+                <dl className={s.specs}>
+                  {([
+                    ['Martindale rub count', cat.martindale || 'Not given'],
+                    ['Weight', cat.gsm],
+                    ['Width', cat.width],
+                    ['Weave', cat.weave],
+                    ['Material', cat.fabric_type],
+                    ['Used for', fabricUseLabel(cat.use_for)],
+                    ['Catalog', cat.supplier ? `${cat.name} (${cat.supplier})` : cat.name],
+                    ['Code and colour', [sh.code, sh.colour].filter(Boolean).join(' · ')],
+                    ['Rate per metre', rupees(shadeRate(sh, cat)) + (sh.own_rate !== null ? ' (own rate)' : '')],
+                    ['Sales', sh.shown_to_sales ? null : 'Hidden from sales'],
+                  ] as const).map(([k, v]) => v ? <div key={k} className={s.spec}><dt>{k}</dt><dd>{v}</dd></div> : null)}
+                </dl>
+                <section className={f.care}>
+                  <h3 className={f.viewHead}>Care and maintenance</h3>
+                  {cat.care ? <ul>{cat.care.split('\n').filter(l => l.trim()).map((l, i) => <li key={i}>{l}</li>)}</ul> : <p>Not given</p>}
+                </section>
+              </div>
             </div>
-            <dl className={s.specs}>
-              <div className={s.spec}><dt>Code</dt><dd>{sh.code}</dd></div>
-              {sh.colour && <div className={s.spec}><dt>Colour</dt><dd>{sh.colour}</dd></div>}
-              <div className={s.spec}><dt>Catalog</dt><dd>{cat.name}</dd></div>
-              <div className={s.spec}><dt>Used for</dt><dd>{fabricUseLabel(cat.use_for)}</dd></div>
-              {cat.fabric_type && <div className={s.spec}><dt>Fabric type</dt><dd>{cat.fabric_type}</dd></div>}
-              <div className={s.spec}><dt>Rate per metre</dt><dd>{rupees(shadeRate(sh, cat))}{sh.own_rate !== null ? ' (own rate)' : ''}</dd></div>
-              {!sh.shown_to_sales && <div className={s.spec}><dt>Sales</dt><dd>Hidden from sales</dd></div>}
-            </dl>
           </Sheet>
         )
       })()}

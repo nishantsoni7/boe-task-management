@@ -29,6 +29,11 @@ export type FabricCatalog = {
   fabric_type: string | null
   supplier: string | null
   details: string | null
+  martindale: string | null
+  gsm: string | null
+  width: string | null
+  weave: string | null
+  care: string | null
   /** Whole rupees per metre, for the client, before GST. */
   rate: number
   shown_to_sales: boolean
@@ -64,7 +69,7 @@ async function call<T>(run: () => PromiseLike<RpcResult<T>>): Promise<T> {
   return res.data as T
 }
 
-const CATALOG_COLUMNS = 'id, name, use_for, fabric_type, supplier, details, rate, shown_to_sales, updated_at'
+const CATALOG_COLUMNS = 'id, name, use_for, fabric_type, supplier, details, martindale, gsm, width, weave, care, rate, shown_to_sales, updated_at'
 const SHADE_COLUMNS = 'id, catalog_id, code, colour, photo_path, own_rate, shown_to_sales'
 
 export const fetchCatalogs = (s: Supabase) =>
@@ -96,7 +101,7 @@ export const fetchFabricEvents = (s: Supabase, catalogId: string) =>
     return { data: rows.map(r => ({ ...r, actor_name: names.get(r.actor) ?? null })), error: null }
   })
 
-export type CatalogInput = { name: string; use_for: FabricUse; fabric_type: string; supplier: string; details: string; rate: number; shown_to_sales: boolean }
+export type CatalogInput = { name: string; use_for: FabricUse; fabric_type: string; supplier: string; details: string; martindale: string; gsm: string; width: string; weave: string; care: string; rate: number; shown_to_sales: boolean }
 export const saveCatalog = (s: Supabase, id: string | null, data: CatalogInput) =>
   call<string>(() => s.rpc('fabric_save_catalog', { p_id: id, p_data: data }))
 export const removeCatalog = (s: Supabase, id: string) => call<null>(() => s.rpc('fabric_remove_catalog', { p_id: id }))
