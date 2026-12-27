@@ -56,9 +56,7 @@
 .tick:focus-visible span { outline: 3px solid #303536; outline-offset: 2px; }
 .viewGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 @media (min-width: 760px) { .viewGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
-  .viewGrid > .viewWrap { position: sticky; top: 0; }
-  /* two columns need more than the shared wide sheet's 640px */
-  :global(.boe-sheet-overlay) > div:has(.viewGrid) { max-width: 1000px; } }
+  .viewGrid > .viewWrap { position: sticky; top: 0; } }
 .viewGrid .viewPhoto img { width: 100%; object-fit: contain; }
 .viewHead { margin: 0 0 2px; font-size: 12.5px; font-weight: 800; color: #686D6C; }
 .care { margin-top: 14px; padding: 12px 14px; background: #FBFAF8; border: 1px solid #E4DED7; border-radius: 12px; font-size: 13.5px; line-height: 1.55; }

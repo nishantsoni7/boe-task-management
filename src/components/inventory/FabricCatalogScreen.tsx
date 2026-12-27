@@ -188,7 +188,7 @@ export default function FabricCatalogScreen() {
         if (!sh) return null
         const url = toUrl(sh.photo_path)
         return (
-          <Sheet wide title={`${cat.name} · ${sh.code}`} subtitle={[sh.colour, shown.length > 1 && at >= 0 ? `${at + 1} of ${shown.length}` : ''].filter(Boolean).join(' · ') || undefined} onClose={() => setOpen(null)}
+          <Sheet wide="extra" title={`${cat.name} · ${sh.code}`} subtitle={[sh.colour, shown.length > 1 && at >= 0 ? `${at + 1} of ${shown.length}` : ''].filter(Boolean).join(' · ') || undefined} onClose={() => setOpen(null)}
             footer={manage ? <button type="button" className={s.btn} onClick={() => setOpen({ shade: sh.id })}><Pencil size={16} /> Edit</button> : undefined}>
             <div className={f.viewGrid}>
               <div className={f.viewWrap}
