@@ -11,8 +11,8 @@ import { useVendorPricesOwner } from '@/hooks/useVendorPricesOwner'
 import { errorMessage } from '@/lib/inventory/errors'
 import { FABRIC_KEY, catalogsKey, fetchCatalogs, fetchShades, rupees, shadesKey } from '@/lib/inventory/fabrics'
 import {
-  codesText, connectVendorPrice, disconnectVendorPrice, fetchVendorBook, readPct, saveVendorRules, vendorBookKey, vendorRates,
-  type VendorBook, type VendorPrice, type VendorRules,
+  codesText, connectVendorPrice, disconnectVendorPrice, fetchVendorBook, priceRates, readPct, saveOwnPricing, saveVendorRules, vendorBookKey,
+  type OwnPricing, type VendorBook, type VendorPrice, type VendorRules,
 } from '@/lib/inventory/vendorPrices'
 import { Notice, Sheet } from './parts'
 import s from './inventory.module.css'
@@ -50,6 +50,7 @@ function Book({ supabase, book }: { supabase: Supabase; book: VendorBook }) {
   const [show, setShow] = useState<Show>('app')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<VendorPrice | null>(null)
+  const [pricing, setPricing] = useState<VendorPrice | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
@@ -57,18 +58,18 @@ function Book({ supabase, book }: { supabase: Supabase; book: VendorBook }) {
   const a = readPct(add, 500), r = readPct(reduce, 90)
   const rules: VendorRules | null = a !== null && r !== null ? { add_pct: a, reduce_pct: r, round_to: roundTo, always_up: up } : null
   const changed = !!rules && (!saved || (Object.keys(rules) as (keyof VendorRules)[]).some(k => rules[k] !== saved[k]))
-  const below = rules ? book.prices.filter(p => vendorRates(p.cut_rate, rules).lowest < p.cut_rate).length : 0
+  const below = rules ? book.prices.filter(p => priceRates(p, rules).lowest < p.cut_rate).length : 0
   const inApp = book.prices.filter(p => p.links.length).length
   const words = q.trim().toLowerCase()
   const list = book.prices.filter(p => (show === 'all' || (show === 'app') === p.links.length > 0)
     && (!words || [p.item, p.spec, ...p.links.map(l => l.catalog)].some(x => (x ?? '').toLowerCase().includes(words))))
-  const added = rules && list.length ? list.map(p => (vendorRates(p.cut_rate, rules).sell / p.cut_rate - 1) * 100) : null
+  const added = rules && list.length ? list.map(p => (priceRates(p, rules).sell / p.cut_rate - 1) * 100) : null
   const vendors = [...new Map(book.prices.map(p => [p.vendor, p.list_date])).entries()]
 
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: vendorBookKey }), qc.invalidateQueries({ queryKey: FABRIC_KEY })])
   const save = async () => {
     if (!rules || !changed || below || busy) return
-    if (!window.confirm('Update the selling prices of every connected fabric? Quotations already made keep their prices.')) return
+    if (!window.confirm('Update the selling prices of every connected fabric? Fabrics with their own price or percentage keep it. Quotations already made keep their prices.')) return
     setBusy(true); setErr(''); setMsg('')
     try { await saveVendorRules(supabase, rules); await refresh(); setMsg('Saved. The selling prices are updated.') } catch (e) { setErr(errorMessage(e)) } finally { setBusy(false) }
   }
@@ -109,14 +110,18 @@ function Book({ supabase, book }: { supabase: Supabase; book: VendorBook }) {
 
       <div className={v.scroll}>
         <table className={v.table}>
-          <thead><tr><th>Fabric</th><th className={v.n}>Roll</th><th className={v.n}>Cut</th><th className={v.n}>Selling</th><th className={v.n}>Lowest</th><th className={v.n}>You keep at lowest</th><th>In the app as</th></tr></thead>
+          <thead><tr><th>Fabric</th><th className={v.n}>Roll</th><th className={v.n}>Cut</th><th>Priced by</th><th className={v.n}>Selling</th><th className={v.n}>Lowest</th><th className={v.n}>You keep at lowest</th><th>In the app as</th></tr></thead>
           <tbody>
             {list.map(p => {
-              const x = rules && vendorRates(p.cut_rate, rules)
+              const x = rules && priceRates(p, rules)
               return (
                 <tr key={p.id}>
                   <td><b>{p.item}</b><span className={v.spec}>{p.spec}</span></td>
                   <td className={v.n}>{rupees(p.roll_rate)}</td><td className={v.n}>{rupees(p.cut_rate)}</td>
+                  <td>
+                    <span className={v.link}>{p.own_sell !== null ? <b>Own price</b> : p.own_add_pct !== null ? <b>Own {p.own_add_pct}%</b> : a !== null ? `Main ${a}%` : '-'}{p.own_reduce_pct !== null && <span className={v.spec}>Sales reduce up to {p.own_reduce_pct}%</span>}</span>
+                    <button type="button" className={s.linkBtn} aria-label={`Change the price of ${p.item}`} disabled={!saved} title={saved ? undefined : 'Save the main percentages first'} onClick={() => setPricing(p)}>Change price</button>
+                  </td>
                   <td className={v.n}><b>{x ? rupees(x.sell) : '-'}</b></td><td className={v.n}>{x ? rupees(x.lowest) : '-'}</td>
                   <td className={`${v.n}${x && x.lowest < p.cut_rate ? ` ${v.bad}` : ''}`}>{x ? `${x.lowest < p.cut_rate ? '-' : ''}${rupees(Math.abs(x.lowest - p.cut_rate))}` : '-'}</td>
                   <td>
@@ -131,15 +136,16 @@ function Book({ supabase, book }: { supabase: Supabase; book: VendorBook }) {
         {!list.length && <p className={v.none}>Nothing matches.</p>}
       </div>
       <p className={s.hint} style={{ margin: 0 }}>₹ per metre, before GST. Selling prices are worked out from the cut rate. {vendors.map(([name, date]) => `${name}, list of ${new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`).join(' · ')}.</p>
+      {pricing && saved && <PriceSheet supabase={supabase} price={pricing} main={saved} onClose={() => setPricing(null)} onDone={async m => { await refresh(); setPricing(null); setErr(''); setMsg(m) }} />}
       {open && <ConnectSheet supabase={supabase} price={open} onClose={() => setOpen(null)} onDone={async m => { await refresh(); setOpen(null); setMsg(m) }} />}
     </>
   )
 }
 
-function Percent({ label, value, bad, onChange }: { label: string; value: string; bad: boolean; onChange: (v: string) => void }) {
+function Percent({ label, value, bad, placeholder, onChange }: { label: string; value: string; bad: boolean; placeholder?: string; onChange: (v: string) => void }) {
   return (
     <label className={s.field}><span className={s.label}>{label}</span>
-      <span className={v.pct}><input className={`${s.input}${bad ? ` ${s.invalid}` : ''}`} inputMode="decimal" autoComplete="off" value={value} aria-invalid={bad} onChange={e => onChange(e.target.value)} /> %</span>
+      <span className={v.pct}><input className={`${s.input}${bad ? ` ${s.invalid}` : ''}`} inputMode="decimal" autoComplete="off" placeholder={placeholder} value={value} aria-invalid={bad} onChange={e => onChange(e.target.value)} /> %</span>
     </label>
   )
 }
@@ -151,6 +157,56 @@ function Choice<T extends string | number | boolean>({ label, value, options, on
         {options.map(([o, text]) => <button key={text} type="button" className={`${s.segBtn} ${v.segPad}${o === value ? ` ${s.segOn}` : ''}`} aria-pressed={o === value} onClick={() => onChange(o)}>{text}</button>)}
       </div>
     </div>
+  )
+}
+
+type Way = 'main' | 'pct' | 'price'
+
+/** One fabric priced on its own. Works from the SAVED main percentages, which are what Sales see now. */
+function PriceSheet({ supabase, price, main, onClose, onDone }: { supabase: Supabase; price: VendorPrice; main: VendorRules; onClose: () => void; onDone: (msg: string) => Promise<void> }) {
+  const [way, setWay] = useState<Way>(price.own_sell !== null ? 'price' : price.own_add_pct !== null ? 'pct' : 'main')
+  const [pct, setPct] = useState(String(price.own_add_pct ?? ''))
+  const [sell, setSell] = useState(String(price.own_sell ?? ''))
+  const [reduce, setReduce] = useState(String(price.own_reduce_pct ?? ''))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  const addN = readPct(pct, 500), reduceN = readPct(reduce, 90)
+  const sellN = /^\d{1,7}$/.test(sell.trim()) && Number(sell) >= 1 && Number(sell) <= 1_000_000 ? Number(sell) : null
+  const own: OwnPricing | null = (way === 'pct' && addN === null) || (way === 'price' && sellN === null) || (reduce.trim() !== '' && reduceN === null) ? null
+    : { own_add_pct: way === 'pct' ? addN : null, own_sell: way === 'price' ? sellN : null, own_reduce_pct: reduceN }
+  const x = own && priceRates({ ...own, cut_rate: price.cut_rate }, main)
+  const below = !!x && x.lowest < price.cut_rate
+  const same = !!own && (Object.keys(own) as (keyof OwnPricing)[]).every(k => own[k] === price[k])
+  const save = async () => {
+    if (!own || below || same || busy) return
+    setBusy(true); setErr('')
+    try { await saveOwnPricing(supabase, price.id, own); await onDone(`${price.item}: price saved.`) } catch (e) { setErr(errorMessage(e)); setBusy(false) }
+  }
+  return (
+    <Sheet title={`Price of ${price.item}`} subtitle={`You pay ${rupees(price.cut_rate)} a metre (cut)`} onClose={onClose} busy={busy}
+      footer={<>
+        <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Close</button>
+        <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={!own || below || same || busy} onClick={save}>{busy ? 'Saving…' : 'Save price'}</button>
+      </>}>
+      {err && <Notice kind="err">{err}</Notice>}
+      <Choice label="Selling price from" value={way} onChange={setWay} options={[['main', `Main ${main.add_pct}%`], ['pct', 'Own percentage'], ['price', 'Own price']]} />
+      {way === 'pct' && <Percent label="Add to vendor price" value={pct} bad={pct !== '' && addN === null} onChange={setPct} />}
+      {way === 'price' && (
+        <label className={s.field}><span className={s.label}>Selling price, ₹ a metre</span>
+          <span className={v.pct}>₹ <input className={`${s.input}${sell !== '' && sellN === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" autoComplete="off" value={sell} aria-invalid={sell !== '' && sellN === null} onChange={e => setSell(e.target.value)} /></span>
+          <span className={s.hint}>Used exactly as you type it, without rounding.</span></label>
+      )}
+      <Percent label="Sales may reduce up to" value={reduce} placeholder={String(main.reduce_pct)} bad={reduce.trim() !== '' && reduceN === null} onChange={setReduce} />
+      <span className={s.hint}>Leave it empty to use the main {main.reduce_pct}%.</span>
+      <div className={v.sum} aria-live="polite">
+        <span>Selling<b>{x ? rupees(x.sell) : '-'}</b></span>
+        <span>Added<b>{x ? `${((x.sell / price.cut_rate - 1) * 100).toFixed(1)}%` : '-'}</b></span>
+        <span>Lowest<b>{x ? rupees(x.lowest) : '-'}</b></span>
+        <span className={below ? v.bad : undefined}>{below ? 'You lose at lowest' : 'You keep at lowest'}<b>{x ? rupees(Math.abs(x.lowest - price.cut_rate)) : '-'}</b></span>
+      </div>
+      {below && <Notice kind="err">At the lowest price you would sell for less than you pay. Raise the price, or let Sales reduce less.</Notice>}
+    </Sheet>
   )
 }
 
