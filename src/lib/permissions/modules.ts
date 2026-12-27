@@ -525,8 +525,8 @@ registerModule({
 
 registerModule({
   moduleKey: 'inventory',
-  displayName: 'Inventory',
-  description: 'Furniture stock for sale: stage, condition, availability and booking requests.',
+  displayName: 'Stock & Materials',
+  description: 'Furniture stock for sale, booking requests, and the fabrics and finishes BOE offers.',
   actions: [
     // view: open the module, see every product, ask to book stock and follow their own requests.
     { actionKey: 'view', displayName: 'View' },

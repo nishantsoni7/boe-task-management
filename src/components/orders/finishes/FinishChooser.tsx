@@ -122,7 +122,7 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
         </div>{type && <div className={s.mut}>{FINISH_TYPE_HINT[type]}</div>}</div>}
         {standardsQ.isError ? <div role="alert" className={s.err}>The standard shades could not be read. <button type="button" className={s.link} onClick={() => void standardsQ.refetch()}>Try again</button></div>
           : standardsQ.isLoading ? <p className={s.mut} role="status">Loading the shades…</p>
-            : standards.length === 0 ? <p className={s.mut}>{needle ? 'No shade matches.' : `No standard ${MATERIAL_LABEL[material].toLowerCase()} shades yet. They are added in Inventory, Standard finishes. You can use Custom meanwhile.`}</p>
+            : standards.length === 0 ? <p className={s.mut}>{needle ? 'No shade matches.' : `No standard ${MATERIAL_LABEL[material].toLowerCase()} shades yet. They are added in Stock & Materials, Finishes. You can use Custom meanwhile.`}</p>
               : <div className={s.shades}>
                 {standards.map(x => {
                   const on = options.some(o => o.source === 'standard' && same(o, x))

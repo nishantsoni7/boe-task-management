@@ -672,9 +672,9 @@ export default function BoeOsHomePage() {
     }] : []),
     ...(canOpenModule('inventory') ? [{
       key: 'inventory',
-      title: 'Inventory',
+      title: 'Stock & Materials',
       // The registered module description, verbatim.
-      description: 'Furniture stock for sale: stage, condition, availability and booking requests.',
+      description: 'Furniture stock for sale, booking requests, and the fabrics and finishes BOE offers.',
       href: '/inventory',
       icon: <Armchair size={26} strokeWidth={1.8} />,
       notificationCount: inventoryCount.count,

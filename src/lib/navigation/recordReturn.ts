@@ -64,7 +64,7 @@ export function returnLabelFor(path: string): string {
     '/sales':                 'Sales',
     '/meetings':              'Meetings',
     '/vendors':               'Vendors',
-    '/inventory':             'Inventory',
+    '/inventory':             'Ready Stock',
     '/marketing':             'Marketing',
     '/seo':                   'SEO',
   }

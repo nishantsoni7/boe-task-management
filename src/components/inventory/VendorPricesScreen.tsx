@@ -29,7 +29,7 @@ export default function VendorPricesScreen() {
   const bookQ = useQuery({ queryKey: vendorBookKey, queryFn: () => fetchVendorBook(supabase), enabled: owner, staleTime: 30_000 })
   if (loading || !checked) return <LoadingScreen />
   return (
-    <InventoryLayout profile={profile} access={access} pending={pending} onSignOut={signOut} title="Vendor prices" subtitle={owner ? 'Only you can see this page' : undefined}>
+    <InventoryLayout profile={profile} access={access} pending={pending} onSignOut={signOut} title="Fabric Pricing" subtitle={owner ? 'Only you can see this page' : undefined}>
       <div className={s.wrap}>
         {!owner && <Notice kind="warn">This page is not available.</Notice>}
         {owner && bookQ.isError && <Notice kind="err">{errorMessage(bookQ.error)} <button type="button" className={s.linkBtn} onClick={() => void bookQ.refetch()}>Try again</button></Notice>}

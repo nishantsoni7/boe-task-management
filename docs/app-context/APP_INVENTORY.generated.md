@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 263   API routes (`route.ts`): 274
-- Migrations: 619 (first `20260530_create_positions.sql`, latest `20271076000000_fabric_vendor_own_pricing.sql`)
+- Migrations: 620 (first `20260530_create_positions.sql`, latest `20271077000000_rename_inventory_module.sql`)
 - Tables ever created: 335 (dropped at some point: 8)   SQL functions: 1334   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -572,7 +572,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271047000000_for_you_bundle_hiring_dispatch.sql`
 - `20271048000000_quotation_pictures_unused.sql`
 - `20271049000000_quotation_images_no_client_delete.sql`
 - `20271050000000_hiring_assessment.sql`
@@ -602,6 +601,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271074000000_fabric_catalog_specs.sql`
 - `20271075000000_fabric_vendor_prices.sql`
 - `20271076000000_fabric_vendor_own_pricing.sql`
+- `20271077000000_rename_inventory_module.sql`
 
 ## All SQL function names
 

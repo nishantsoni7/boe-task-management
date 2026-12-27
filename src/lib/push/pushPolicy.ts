@@ -52,7 +52,7 @@ export const PUSH_CATEGORY_LABELS: Record<NotificationCategory, string> = {
   asset: 'Assets & Access',
   attendance_payroll: 'Attendance & Payroll',
   review: 'Review Workflow',
-  inventory: 'Inventory',
+  inventory: 'Stock & Materials',
   sales: 'Sales',
   incentive: 'My Role & Pay',
 }
@@ -78,7 +78,7 @@ const HEADLINE: Record<NotificationCategory, string> = {
   asset: 'Assets & Access update',
   attendance_payroll: 'Attendance & Payroll update',
   review: 'Review update',
-  inventory: 'Inventory update',
+  inventory: 'Stock & Materials update',
   sales: 'Sales update',
   incentive: 'Incentive update',
 }
