@@ -21,6 +21,7 @@ export const MODULE_PAGES: Readonly<Record<string, readonly ModulePage[]>> = {
     { href: '/inventory', needs: ['use_stock'] },
     { href: '/inventory/fabrics', needs: ['use_fabric_library'] },
     { href: '/inventory/finishes', needs: ['use_fabric_library'] },
+    { href: '/inventory/vendor-prices', needs: [] }, // the owner only; the page and the database check for themselves
     { href: '/inventory/fabric-stock', needs: ['use_fabric_stock'] },
   ],
   quotations: [

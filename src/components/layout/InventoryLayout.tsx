@@ -4,7 +4,7 @@ import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { usePathname, useRouter } from 'next/navigation'
-import { ClipboardList, Home, LayoutGrid, PackageSearch, Palette, SwatchBook, Plus } from 'lucide-react'
+import { ClipboardList, Home, LayoutGrid, Lock, PackageSearch, Palette, SwatchBook, Plus } from 'lucide-react'
 import type { UserProfile } from '@/lib/types'
 import type { InventoryAccess } from '@/lib/inventory/constants'
 import { BoeBrandIcon } from './BoeBrandIcon'
@@ -14,6 +14,7 @@ import { ViewModeBanner, ViewModeSidebarSection } from '@/components/layout/Admi
 import s from '@/components/inventory/inventory.module.css'
 import { SidebarPinButton, railShellClass, useSidebarPinned } from './RailControls'
 import { useModulePages } from '@/hooks/queries/useModulePages'
+import { useVendorPricesOwner } from '@/hooks/useVendorPricesOwner'
 
 // The Inventory module shell — the BOE Module Layout Standard: two columns, a module header with Home →
 // /modules, module-only navigation, and the shared user area at the bottom.
@@ -44,6 +45,7 @@ export function InventoryLayout({ profile, access, pending, title, subtitle, act
   const unread = useUnreadInventoryNotifications()
 
   const { mayOpen } = useModulePages('inventory')
+  const { owner } = useVendorPricesOwner(profile?.role)
   const items = [
     { href: BASE, label: 'Stock', icon: LayoutGrid, exact: true, badge: 0 },
     ...(access.create ? [{ href: `${BASE}/new`, label: 'Add Product', icon: Plus, exact: true, badge: 0, primary: true }] : []),
@@ -54,6 +56,8 @@ export function InventoryLayout({ profile, access, pending, title, subtitle, act
     { href: `${BASE}/finishes`, label: 'Standard finishes', icon: SwatchBook, exact: false, badge: 0 },
     // Fabric Stock (20271024000000): the stock fabrics copied from the ERP once a night.
     { href: `${BASE}/fabric-stock`, label: 'Fabric Stock', icon: PackageSearch, exact: false, badge: 0 },
+    // Vendor prices (20271075000000): what BOE pays, for the owner's own account only.
+    ...(owner ? [{ href: `${BASE}/vendor-prices`, label: 'Vendor prices', icon: Lock, exact: false, badge: 0 }] : []),
   ].filter(item => mayOpen(item.href))
 
   return (

@@ -1649,6 +1649,8 @@ describe('the applied migrations are frozen', () => {
       '20271073000000_hotel_catalog_business_from_photos.sql',
       // Fabric Library: rub count, weight, width, weave and care per catalog (five columns, fabric_save_catalog restated). APPLIED 27 Dec 2026 after a verified backup.
       '20271074000000_fabric_catalog_specs.sql',
+      // Fabric vendor prices: three owner-only tables, two lowest-rate columns, a rate guard. No finance or order object.
+      '20271075000000_fabric_vendor_prices.sql',
     ])
   })
 
@@ -2462,6 +2464,8 @@ describe('the applied migrations are frozen', () => {
       '20271073000000_hotel_catalog_business_from_photos.sql',
       // Fabric Library: rub count, weight, width, weave and care per catalog (five columns, fabric_save_catalog restated). APPLIED 27 Dec 2026 after a verified backup.
       '20271074000000_fabric_catalog_specs.sql',
+      // Fabric vendor prices: three owner-only tables, two lowest-rate columns, a rate guard. No finance or order object.
+      '20271075000000_fabric_vendor_prices.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

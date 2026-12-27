@@ -11,7 +11,7 @@ import { useInventory } from '@/hooks/useInventory'
 import { errorMessage } from '@/lib/inventory/errors'
 import { imageUrl } from '@/lib/inventory/images'
 import {
-  FABRIC_BUCKET, catalogsKey, fetchCatalogs, fetchShades, fitsUse, rupees, shadesKey, fabricUseLabel, type FabricCatalog, type FabricShade, type UseFilterValue,
+  FABRIC_BUCKET, catalogsKey, fetchCatalogs, fetchShades, fitsUse, ratesText, shadesKey, fabricUseLabel, type FabricCatalog, type FabricShade, type UseFilterValue,
 } from '@/lib/inventory/fabrics'
 import { Notice } from './parts'
 import { CatalogSheet } from './FabricSheets'
@@ -125,7 +125,7 @@ function CatalogCard({ c, shades, hits, toUrl }: { c: FabricCatalog; shades: Fab
           <span className={`${f.pill} ${c.shown_to_sales ? f.pillLive : f.pillHidden}`}>{c.shown_to_sales ? 'Shown to sales' : 'Hidden from sales'}</span>
         </div>
         <div className={f.rateRow}>
-          <span className={f.rate}>{rupees(c.rate)}</span><span className={f.perM}>/ metre</span>
+          <span className={f.rate}>{ratesText(c, shades)}</span><span className={f.perM}>/ metre</span>
           <span className={f.catMeta} style={{ marginLeft: 'auto' }}>{shades.length} shade{shades.length === 1 ? '' : 's'}</span>
         </div>
         {own > 0 && <span className={f.ownNote}>{own} shade{own === 1 ? ' has its' : 's have their'} own rate</span>}

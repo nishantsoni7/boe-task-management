@@ -36,6 +36,8 @@ export type FabricCatalog = {
   care: string | null
   /** Whole rupees per metre, for the client, before GST. */
   rate: number
+  /** The lowest rate Sales may give (20271075000000); null = none set. Never for the client. */
+  lowest_rate: number | null
   shown_to_sales: boolean
   updated_at: string
 }
@@ -48,6 +50,8 @@ export type FabricShade = {
   photo_path: string
   /** NULL = the catalog rate. */
   own_rate: number | null
+  /** Goes with own_rate; null = none set. */
+  own_lowest_rate: number | null
   shown_to_sales: boolean
 }
 
@@ -58,7 +62,7 @@ export const catalogsKey = [...FABRIC_KEY, 'catalogs'] as const
 export const shadesKey = (catalogId: string | 'all') => [...FABRIC_KEY, 'shades', catalogId] as const
 export const fabricEventsKey = (catalogId: string) => [...FABRIC_KEY, 'events', catalogId] as const
 
-async function call<T>(run: () => PromiseLike<RpcResult<T>>): Promise<T> {
+export async function call<T>(run: () => PromiseLike<RpcResult<T>>): Promise<T> {
   let res: RpcResult<T>
   try {
     res = await run()
@@ -69,8 +73,8 @@ async function call<T>(run: () => PromiseLike<RpcResult<T>>): Promise<T> {
   return res.data as T
 }
 
-const CATALOG_COLUMNS = 'id, name, use_for, fabric_type, supplier, details, martindale, gsm, width, weave, care, rate, shown_to_sales, updated_at'
-const SHADE_COLUMNS = 'id, catalog_id, code, colour, photo_path, own_rate, shown_to_sales'
+const CATALOG_COLUMNS = 'id, name, use_for, fabric_type, supplier, details, martindale, gsm, width, weave, care, rate, lowest_rate, shown_to_sales, updated_at'
+const SHADE_COLUMNS = 'id, catalog_id, code, colour, photo_path, own_rate, own_lowest_rate, shown_to_sales'
 
 export const fetchCatalogs = (s: Supabase) =>
   call<FabricCatalog[]>(async () => {
@@ -123,6 +127,18 @@ export const setRates = (s: Supabase, catalogId: string, c: RateChange) =>
 
 /** The rate a shade is sold at: its own, else its catalog's. */
 export const shadeRate = (sh: Pick<FabricShade, 'own_rate'>, cat: Pick<FabricCatalog, 'rate'>): number => sh.own_rate ?? cat.rate
+
+/** The lowest rate Sales may give for a shade, or null when none is set. */
+export const shadeLowest = (sh: Pick<FabricShade, 'own_rate' | 'own_lowest_rate'>, cat: Pick<FabricCatalog, 'lowest_rate'>): number | null =>
+  sh.own_rate === null ? cat.lowest_rate : sh.own_lowest_rate
+
+/** A catalog's rate in words: one rate, or "₹450 to ₹900" when its shades differ. */
+export function ratesText(cat: Pick<FabricCatalog, 'rate'>, shades: readonly Pick<FabricShade, 'own_rate'>[]): string {
+  const all = (shades.length ? shades.map(sh => shadeRate(sh, cat)) : [cat.rate]).filter(n => n > 0)
+  if (!all.length) return 'No rate yet'
+  const lo = Math.min(...all), hi = Math.max(...all)
+  return lo === hi ? rupees(lo) : `${rupees(lo)} to ${rupees(hi)}`
+}
 
 const MAX_RATE = 1_000_000
 const pct = (rate: number, p: number) => Math.min(MAX_RATE, Math.round(rate * (1 + p / 100)))

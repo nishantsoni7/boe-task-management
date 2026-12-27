@@ -11,12 +11,19 @@ import { useInventory } from '@/hooks/useInventory'
 import { errorMessage } from '@/lib/inventory/errors'
 import { imageUrl } from '@/lib/inventory/images'
 import {
-  FABRIC_BUCKET, FABRIC_KEY, catalogsKey, changeShades, fetchCatalogs, fetchShades, rupees, setRates, shadeRate, shadesKey, fabricUseLabel,
+  FABRIC_BUCKET, FABRIC_KEY, catalogsKey, changeShades, fetchCatalogs, fetchShades, ratesText, rupees, setRates, shadeLowest, shadeRate, shadesKey, fabricUseLabel,
+  type FabricCatalog, type FabricShade,
 } from '@/lib/inventory/fabrics'
 import { Notice, Sheet } from './parts'
 import { AddShadesSheet, CatalogSheet, RateSheet, ShadeSheet } from './FabricSheets'
 import s from './inventory.module.css'
 import f from './fabrics.module.css'
+
+/** "₹875 (up to ₹75 less)", or null when no lowest rate is set. */
+function lowestText(sh: FabricShade, cat: FabricCatalog): string | null {
+  const low = shadeLowest(sh, cat)
+  return low === null ? null : `${rupees(low)} (up to ${rupees(shadeRate(sh, cat) - low)} less)`
+}
 
 type Open = null | 'details' | 'rate' | 'add' | { shade: string } | { view: string }
 
@@ -70,6 +77,9 @@ export default function FabricCatalogScreen() {
   const ids = [...picked]
   const allHidden = pickedList.length > 0 && pickedList.every(x => !x.shown_to_sales)
   const own = shades.filter(x => x.own_rate !== null).length
+  // Priced from the owner's list: the database refuses a change by hand, so the buttons are not offered.
+  const wholePriced = cat?.lowest_rate != null
+  const pickedPriced = wholePriced || pickedList.some(x => x.own_lowest_rate !== null)
 
   return (
     <InventoryLayout profile={profile} access={access} pending={pending} onSignOut={signOut}
@@ -92,14 +102,15 @@ export default function FabricCatalogScreen() {
               {cat.details && <span className={f.catMeta}>{cat.details}</span>}
             </div>
             <div className={f.headRate}>
-              <span className={s.hint}>Catalog rate</span>
-              <span><span className={f.rate} style={{ fontSize: 22 }}>{rupees(cat.rate)}</span> <span className={f.perM}>/ metre</span></span>
+              <span className={s.hint}>{cat.rate > 0 ? 'Catalog rate' : 'Rate'}</span>
+              <span><span className={f.rate} style={{ fontSize: 22 }}>{cat.rate > 0 ? rupees(cat.rate) : ratesText(cat, shades)}</span> <span className={f.perM}>/ metre</span></span>
               {own > 0 && <span className={f.ownNote}>{own} shade{own === 1 ? ' has its' : 's have their'} own rate</span>}
+              {cat.lowest_rate !== null && <span className={s.hint}>Lowest for a client {rupees(cat.lowest_rate)}</span>}
             </div>
             {manage && (
               <div className={f.headActions}>
                 <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => setOpen('details')}><Pencil size={15} /> Details</button>
-                <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => { setPicked(new Set()); setOpen('rate') }}>Change rate</button>
+                {!wholePriced && <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => { setPicked(new Set()); setOpen('rate') }}>Change rate</button>}
                 <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnPrimary}`} onClick={() => setOpen('add')}><Upload size={15} /> Add shades</button>
               </div>
             )}
@@ -160,8 +171,8 @@ export default function FabricCatalogScreen() {
             <span className={f.barCodes}>{pickedList.map(x => x.code).join(', ')}</span>
             <span style={{ flex: 1 }} />
             {picked.size === 1 && <button type="button" className={f.barBtn} onClick={() => setOpen({ shade: ids[0] })} disabled={busy}>Edit</button>}
-            <button type="button" className={f.barBtn} onClick={() => setOpen('rate')} disabled={busy}>Change their rate</button>
-            {pickedList.some(x => x.own_rate !== null) && (
+            {!pickedPriced && <button type="button" className={f.barBtn} onClick={() => setOpen('rate')} disabled={busy}>Change their rate</button>}
+            {!pickedPriced && pickedList.some(x => x.own_rate !== null) && (
               <button type="button" className={f.barBtn} disabled={busy}
                 onClick={() => bulk(() => setRates(supabase, cat.id, { shadeIds: ids, mode: 'clear', value: 0, includeOwn: false }), 'Back to the catalog rate.')}>Catalog rate</button>
             )}
@@ -226,6 +237,7 @@ export default function FabricCatalogScreen() {
                     ['Catalog', cat.supplier ? `${cat.name} (${cat.supplier})` : cat.name],
                     ['Code and colour', [sh.code, sh.colour].filter(Boolean).join(' · ')],
                     ['Rate per metre', rupees(shadeRate(sh, cat)) + (sh.own_rate !== null ? ' (own rate)' : '')],
+                    ['Lowest for a client', lowestText(sh, cat)],
                     ['Sales', sh.shown_to_sales ? null : 'Hidden from sales'],
                   ] as const).map(([k, v]) => v ? <div key={k} className={s.spec}><dt>{k}</dt><dd>{v}</dd></div> : null)}
                 </dl>
