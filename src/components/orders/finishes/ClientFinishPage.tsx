@@ -11,7 +11,7 @@ import { LoadingScreen } from '@/components/ui/atoms'
 import { toJpeg } from '@/lib/inventory/images'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
 import { FINISH_TYPE_LABEL, LETTERS, MATERIAL_LABEL, byFinish, day, dayTime, many, onChair, optionCodes, optionFinish, optionNames, pieces, sameShade, shownOption, where, type ClientItem, type FinishOption, type Material } from '@/lib/orders/finishApprovals'
-import { ChairPreview } from './ChairPreview'
+import { ChairPreview, noSave } from './ChairPreview'
 import { DocumentPage, LOGO, type DocProps } from './FinishDocument'
 import { cx } from './parts'
 import s from './client.module.css'
@@ -57,7 +57,7 @@ export function ClientFinishPage() {
   const [signing, setSigning] = useState(false)
   const [signedNow, setSignedNow] = useState<number | null>(null)
   const [ask, setAsk] = useState<{ kind: Ask; items: ClientItem[] } | null>(null)
-  const [big, setBig] = useState<{ url: string; o: FinishOption; chair: Material | null } | null>(null)
+  const [big, setBig] = useState<{ url: string; o: FinishOption; chair: { material: Material; src: string } | null } | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   useEffect(() => { window.scrollTo(0, 0) }, [step, signing, signedNow])
@@ -88,7 +88,7 @@ export function ClientFinishPage() {
 
   const card = (i: ClientItem, group: ClientItem[] = [i]) => (
     <Card key={i.id} i={i} group={group} where={group.length > 1 || by === 'finish' ? group.map(nameOf).join(', ') : null} urls={urls} busy={busy} readOnly={staff}
-      onAct={act} onAsk={kind => setAsk({ kind, items: kind === 'change' ? group : [i] })} onBig={(url, o) => setBig({ url, o, chair: onChair(i.material, o) ? i.material : null })} />
+      onAct={act} onAsk={kind => setAsk({ kind, items: kind === 'change' ? group : [i] })} onBig={(url, o) => setBig({ url, o, chair: onChair(i.material, o) ? { material: i.material, src: `/api/finishes/${token}/chair?item=${i.id}&n=${i.options.indexOf(o)}` } : null })} />
   )
   const section = (p: (typeof products)[number]) => {
     const mine = items.filter(i => i.seq === p.seq && !(phone && step >= 0 && open.length > 0 && i.state === 'approved')).sort((a, b) => Number(b.state === 'with_client') - Number(a.state === 'with_client')), simple = mine.filter(i => i.state === 'with_client' && !i.client_ok && i.options.length === 1)
@@ -103,9 +103,9 @@ export function ClientFinishPage() {
   const dialogs = <>
     {ask && <AskSheet {...ask} same={ask.kind === 'change' ? sameShade(items, ask.items) : []} nameOf={nameOf} urls={urls} busy={busy} err={err} token={token} onClose={() => { setAsk(null); setErr('') }} onSend={async a => { if (await act(a)) setAsk(null) }} />}
     {big && <Over label={big.o.name} onClose={() => setBig(null)}>
-      {big.chair ? <><ChairPreview src={big.url} name={big.o.name} material={big.chair} type={big.o.finish ?? null} />
+      {big.chair ? <><ChairPreview swatch={big.url} chair={big.chair.src} name={big.o.name} material={big.chair.material} />
         <div className={s.li} style={{ padding: 0, border: 0 }}><div><b>{big.o.name}</b><br />{[big.o.code, big.o.finish && `${FINISH_TYPE_LABEL[big.o.finish]} finish`].filter(Boolean).join(' · ')}</div></div></>
-        : <img className={s.big} src={big.url} alt={big.o.name} />}</Over>}
+        : <img className={s.big} src={big.url} alt={big.o.name} {...noSave} />}</Over>}
   </>
   const pdf = (copy = false) => <a className={s.btn} href={`/f/${token}/pdf?${[staff && 'staff=1', copy && 'copy=approved'].filter(Boolean).join('&')}`}>{copy ? 'Download the signed copy' : 'Download as PDF'}</a>
   /** One line of a list: what is with us (it can still be corrected) or approved (a change can be asked). */
@@ -193,7 +193,7 @@ function Card({ i, group, where: used, urls, busy, readOnly, onAct, onAsk, onBig
   const later = i.state === 'with_client' && !ok, before = later && i.previous?.image_path ? urls[i.previous.image_path] : null
   return (
     <article className={s.card}>
-      <div className={s.shots}>{shots.map((o, k) => o?.image_path && urls[o.image_path] ? <button key={k} type="button" className={s.shot} style={{ padding: 0 }} aria-label={onChair(i.material, o) ? `See ${o.name} on a chair` : `See ${o.name} larger`} onClick={() => onBig(urls[o.image_path!], o)}><img className={s.shot} src={urls[o.image_path]} alt={o.name} />{onChair(i.material, o) && <span className={s.onChair}>See on a chair</span>}</button> : <div key={k} className={s.shot} />)}</div>
+      <div className={s.shots}>{shots.map((o, k) => o?.image_path && urls[o.image_path] ? <button key={k} type="button" className={s.shot} style={{ padding: 0 }} aria-label={onChair(i.material, o) ? `See ${o.name} on a chair` : `See ${o.name} larger`} onClick={() => onBig(urls[o.image_path!], o)}><img className={s.shot} src={urls[o.image_path]} alt={o.name} {...noSave} />{onChair(i.material, o) && <span className={s.onChair}>See on a chair</span>}</button> : <div key={k} className={s.shot} />)}</div>
       <div className={s.body}>
         <div><div className={s.lab}>{MATERIAL_LABEL[i.material]}{used ? '' : ` · ${i.part}`}{later && (i.round ?? 0) > 1 ? ` · choice ${i.round}` : ''}</div><h3>{choose ? `Pick ${i.options.map((_, k) => LETTERS[k]).join(' or ')}` : optionNames(i)}</h3>{!choose && optionCodes(i) && <div className={cx(s.mut, s.code)}>Code <b>{optionCodes(i)}</b></div>}{!choose && optionFinish(i) && <div className={s.mut}>{optionFinish(i)}</div>}{used && <div style={{ marginTop: 4 }}>For {used}</div>}</div>
         {(before || (later && i.asked)) && <div className={s.li} style={{ padding: 0, border: 0 }}>{before && <img src={before} alt="" style={{ opacity: .75 }} />}<div style={{ minWidth: 0 }}>{before && <span className={s.mut}>Before: {i.previous!.name}</span>}{before && i.asked && <br />}{i.asked && <>You said: “{i.asked}”</>}</div></div>}
