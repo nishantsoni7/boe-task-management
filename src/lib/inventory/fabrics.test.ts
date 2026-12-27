@@ -109,3 +109,14 @@ describe('Indoor / Outdoor (20271020000000)', () => {
     assert.match(sql, /use_for = v_use/)
   })
 })
+
+it('rub count and care are mandatory on a catalog, in the form and in the database (owner, 27 Dec 2026)', () => {
+  const sql = readFileSync('supabase/migrations/20271074000000_fabric_catalog_specs.sql', 'utf8')
+  assert.match(sql, /p_data \? 'martindale' and v_martindale is null\) or \(p_data \? 'care' and v_care is null\)/)
+  // a page opened before the change sends neither key and must not wipe them
+  assert.match(sql, /care = case when p_data \? 'care' then v_care else care end/)
+  const form = readFileSync('src/components/inventory/FabricSheets.tsx', 'utf8')
+  assert.match(form, /martindale\.trim\(\) !== '' && care\.trim\(\) !== ''/)
+  const view = readFileSync('src/components/inventory/FabricCatalogScreen.tsx', 'utf8')
+  assert.match(view, /Care and maintenance/)
+})

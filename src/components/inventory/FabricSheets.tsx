@@ -44,17 +44,22 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
   const [supplier, setSupplier] = useState(catalog?.supplier ?? '')
   const [details, setDetails] = useState(catalog?.details ?? '')
   const [rate, setRate] = useState(catalog ? String(catalog.rate) : '')
+  const [martindale, setMartindale] = useState(catalog?.martindale ?? '')
+  const [gsm, setGsm] = useState(catalog?.gsm ?? '')
+  const [width, setWidth] = useState(catalog?.width ?? '')
+  const [weave, setWeave] = useState(catalog?.weave ?? '')
+  const [care, setCare] = useState(catalog?.care ?? '')
   const [shown, setShown] = useState(catalog?.shown_to_sales ?? false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const r = wholeRupees(rate)
-  const ok = name.trim().length > 0 && r !== null && useFor !== null
+  const ok = name.trim().length > 0 && r !== null && useFor !== null && martindale.trim() !== '' && care.trim() !== ''
 
   const save = async () => {
     if (!ok || busy) return
     setBusy(true); setErr('')
     try {
-      const id = await saveCatalog(supabase, catalog?.id ?? null, { name: name.trim(), use_for: useFor!, fabric_type: type, supplier, details, rate: r!, shown_to_sales: shown })
+      const id = await saveCatalog(supabase, catalog?.id ?? null, { name: name.trim(), use_for: useFor!, fabric_type: type, supplier, details, martindale, gsm, width, weave, care, rate: r!, shown_to_sales: shown })
       await refresh()
       onSaved(id)
     } catch (e) { setErr(errorMessage(e)); setBusy(false) }
@@ -91,12 +96,25 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
         <label className={s.field}><span className={s.label}>Supplier</span>
           <input className={s.input} value={supplier} maxLength={120} onChange={e => setSupplier(e.target.value)} /></label>
       </div>
+      <div className={s.grid2}>
+        <label className={s.field}><span className={s.label}>Martindale rub count<span className={s.req}>*</span></span>
+          <input className={s.input} value={martindale} maxLength={40} onChange={e => setMartindale(e.target.value)} placeholder="Over 75,000 rubs" /></label>
+        <label className={s.field}><span className={s.label}>Weight</span>
+          <input className={s.input} value={gsm} maxLength={40} onChange={e => setGsm(e.target.value)} placeholder="400 GSM" /></label>
+        <label className={s.field}><span className={s.label}>Width</span>
+          <input className={s.input} value={width} maxLength={40} onChange={e => setWidth(e.target.value)} placeholder="54 in (137 cm)" /></label>
+        <label className={s.field}><span className={s.label}>Weave</span>
+          <input className={s.input} value={weave} maxLength={60} onChange={e => setWeave(e.target.value)} placeholder="Herringbone" /></label>
+      </div>
+      <label className={s.field}><span className={s.label}>Care and maintenance<span className={s.req}>*</span></span>
+        <textarea className={s.textarea} value={care} maxLength={1000} rows={5} onChange={e => setCare(e.target.value)} />
+        <span className={s.hint}>One instruction on each line.</span></label>
       <label className={s.field}><span className={s.label}>Rate per metre<span className={s.req}>*</span></span>
         <span className={s.adorn}><span className={s.adornLead}>₹</span>
           <input className={`${s.input}${rate && r === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" value={rate} onChange={e => setRate(e.target.value)} placeholder="650" /></span>
         <span className={s.hint}>For the client, before GST. Every shade takes this rate unless you give it its own.</span></label>
       <label className={s.field}><span className={s.label}>Details</span>
-        <textarea className={s.textarea} value={details} maxLength={500} onChange={e => setDetails(e.target.value)} placeholder="Width, rubs, care, anything sales should know" /></label>
+        <textarea className={s.textarea} value={details} maxLength={500} onChange={e => setDetails(e.target.value)} placeholder="Anything else sales should know" /></label>
       <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
         <input type="checkbox" checked={shown} onChange={e => setShown(e.target.checked)} style={{ marginTop: 3 }} />
         <span><b>Show to sales</b><br /><span className={s.hint}>Leave off while you are still adding shades.</span></span>

@@ -1647,6 +1647,8 @@ describe('the applied migrations are frozen', () => {
       // Hotel Catalog categories (two new tables) and a Business hotel collection with no Resort one. No finance object.
       '20271072000000_hotel_catalog_categories.sql',
       '20271073000000_hotel_catalog_business_from_photos.sql',
+      // Fabric Library: rub count, weight, width, weave and care per catalog (five columns, fabric_save_catalog restated). APPLIED 27 Dec 2026 after a verified backup.
+      '20271074000000_fabric_catalog_specs.sql',
     ])
   })
 
@@ -2458,6 +2460,8 @@ describe('the applied migrations are frozen', () => {
       // Hotel Catalog categories (two new tables) and a Business hotel collection with no Resort one. No finance object.
       '20271072000000_hotel_catalog_categories.sql',
       '20271073000000_hotel_catalog_business_from_photos.sql',
+      // Fabric Library: rub count, weight, width, weave and care per catalog (five columns, fabric_save_catalog restated). APPLIED 27 Dec 2026 after a verified backup.
+      '20271074000000_fabric_catalog_specs.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
