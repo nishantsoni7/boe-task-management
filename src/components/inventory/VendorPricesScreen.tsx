@@ -1,8 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Search } from 'lucide-react'
+import { ChevronRight, Eye, EyeOff, Search } from 'lucide-react'
 import type { createClient } from '@/lib/supabase/client'
 import { InventoryLayout } from '@/components/layout/InventoryLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
@@ -27,30 +27,39 @@ export default function VendorPricesScreen() {
   const { supabase, profile, loading, signOut, access, pending } = useInventory()
   const { owner, checked } = useVendorPricesOwner(profile?.role)
   const bookQ = useQuery({ queryKey: vendorBookKey, queryFn: () => fetchVendorBook(supabase), enabled: owner, staleTime: 30_000 })
+  // What BOE pays is hidden until asked for, is never remembered, and hides again when the tab is left.
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const hide = () => { if (document.hidden) setShown(false) }
+    document.addEventListener('visibilitychange', hide)
+    return () => document.removeEventListener('visibilitychange', hide)
+  }, [])
   if (loading || !checked) return <LoadingScreen />
   return (
-    <InventoryLayout profile={profile} access={access} pending={pending} onSignOut={signOut} title="Fabric Pricing" subtitle={owner ? 'Only you can see this page' : undefined}>
+    <InventoryLayout profile={profile} access={access} pending={pending} onSignOut={signOut} title="Fabric Pricing" subtitle={owner ? 'Only you can see this page' : undefined}
+      actions={owner ? <button type="button" className={s.btn} onClick={() => setShown(x => !x)}>{shown ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}{shown ? 'Hide costs' : 'Show costs'}</button> : undefined}>
       <div className={s.wrap}>
         {!owner && <Notice kind="warn">This page is not available.</Notice>}
         {owner && bookQ.isError && <Notice kind="err">{errorMessage(bookQ.error)} <button type="button" className={s.linkBtn} onClick={() => void bookQ.refetch()}>Try again</button></Notice>}
         {owner && bookQ.isLoading && <p className={s.hint}>Loading…</p>}
-        {owner && bookQ.data && <Book supabase={supabase} book={bookQ.data} />}
+        {owner && bookQ.data && <Book supabase={supabase} book={bookQ.data} shown={shown} onShow={() => setShown(true)} />}
       </div>
     </InventoryLayout>
   )
 }
 
-function Book({ supabase, book }: { supabase: Supabase; book: VendorBook }) {
+function Book({ supabase, book, shown, onShow }: { supabase: Supabase; book: VendorBook; shown: boolean; onShow: () => void }) {
   const qc = useQueryClient()
   const saved = book.rules
   const [add, setAdd] = useState(saved ? String(saved.add_pct) : '')
   const [reduce, setReduce] = useState(saved ? String(saved.reduce_pct) : '')
   const [roundTo, setRoundTo] = useState<25 | 50>(saved?.round_to ?? 50)
   const [up, setUp] = useState(saved?.always_up ?? false)
+  const [editRules, setEditRules] = useState(false)
   const [show, setShow] = useState<Show>('app')
   const [q, setQ] = useState('')
-  const [open, setOpen] = useState<VendorPrice | null>(null)
-  const [pricing, setPricing] = useState<VendorPrice | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [connecting, setConnecting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
@@ -59,19 +68,24 @@ function Book({ supabase, book }: { supabase: Supabase; book: VendorBook }) {
   const rules: VendorRules | null = a !== null && r !== null ? { add_pct: a, reduce_pct: r, round_to: roundTo, always_up: up } : null
   const changed = !!rules && (!saved || (Object.keys(rules) as (keyof VendorRules)[]).some(k => rules[k] !== saved[k]))
   const below = rules ? book.prices.filter(p => priceRates(p, rules).lowest < p.cut_rate).length : 0
+  const editing = shown && (editRules || !saved)
+  // Unsaved percentages preview in the list only while their editor is on screen.
+  const live = editing ? rules : saved
   const inApp = book.prices.filter(p => p.links.length).length
   const words = q.trim().toLowerCase()
   const list = book.prices.filter(p => (show === 'all' || (show === 'app') === p.links.length > 0)
     && (!words || [p.item, p.spec, ...p.links.map(l => l.catalog)].some(x => (x ?? '').toLowerCase().includes(words))))
   const added = rules && list.length ? list.map(p => (priceRates(p, rules).sell / p.cut_rate - 1) * 100) : null
   const vendors = [...new Map(book.prices.map(p => [p.vendor, p.list_date])).entries()]
+  const open = book.prices.find(p => p.id === openId) ?? null
+  const nextId = list[list.findIndex(p => p.id === openId) + 1]?.id ?? null
 
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: vendorBookKey }), qc.invalidateQueries({ queryKey: FABRIC_KEY })])
   const save = async () => {
     if (!rules || !changed || below || busy) return
     if (!window.confirm('Update the selling prices of every connected fabric? Fabrics with their own price or percentage keep it. Quotations already made keep their prices.')) return
     setBusy(true); setErr(''); setMsg('')
-    try { await saveVendorRules(supabase, rules); await refresh(); setMsg('Saved. The selling prices are updated.') } catch (e) { setErr(errorMessage(e)) } finally { setBusy(false) }
+    try { await saveVendorRules(supabase, rules); await refresh(); setEditRules(false); setMsg('Saved. The selling prices are updated.') } catch (e) { setErr(errorMessage(e)) } finally { setBusy(false) }
   }
 
   if (!book.prices.length) return <Notice kind="warn">No vendor price list has been loaded yet.</Notice>
@@ -79,21 +93,31 @@ function Book({ supabase, book }: { supabase: Supabase; book: VendorBook }) {
     <>
       {msg && <Notice>{msg}</Notice>}
       {err && <Notice kind="err">{err}</Notice>}
-      <section className={v.card} aria-label="How selling prices are worked out">
-        <div className={v.controls}>
-          <Percent label="Add to vendor price" value={add} bad={add !== '' && a === null} onChange={setAdd} />
-          <Choice label="Round to" value={roundTo} onChange={setRoundTo} options={[[50, '₹50'], [25, '₹25']]} />
-          <Choice label="Rounding" value={up} onChange={setUp} options={[[false, 'Nearest'], [true, 'Always up']]} />
-          <Percent label="Sales may reduce up to" value={reduce} bad={reduce !== '' && r === null} onChange={setReduce} />
-          <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={save} disabled={!changed || below > 0 || busy}>{busy ? 'Saving…' : 'Save and update prices'}</button>
+      <section className={v.card} aria-label="How customer prices are worked out">
+        <div className={v.bar}>
+          <span>{!shown ? 'Customer prices are worked out from the cut rate. Your costs are hidden.'
+            : saved ? <>Customer price = <b>cut rate + {saved.add_pct}%</b>, rounded {saved.always_up ? 'up' : 'to the nearest'} {saved.always_up ? 'to ' : ''}₹{saved.round_to}. Sales may reduce up to <b>{saved.reduce_pct}%</b>.</>
+            : 'Set the main percentages to get customer prices.'}</span>
+          {shown && saved && <button type="button" className={s.btn} aria-expanded={editRules} onClick={() => { setEditRules(x => !x); setAdd(String(saved.add_pct)); setReduce(String(saved.reduce_pct)); setRoundTo(saved.round_to); setUp(saved.always_up) }}>{editRules ? 'Cancel' : 'Edit rules'}</button>}
         </div>
-        <div className={v.sum} aria-live="polite">
-          {!rules && <span>Type both percentages to see the selling prices.</span>}
-          {added && <span>Average added after rounding<b>{(added.reduce((x, y) => x + y, 0) / added.length).toFixed(1)}%</b></span>}
-          {added && <span>Smallest to largest<b>{Math.min(...added).toFixed(0)}% to {Math.max(...added).toFixed(0)}%</b></span>}
-          {changed && !below && <span>Not saved yet<b>Sales still see the old prices</b></span>}
-          {below > 0 && <span className={v.bad}>At the lowest price, {below} of {book.prices.length} fabrics would sell for less than you pay.<b>Add more, or let Sales reduce less</b></span>}
-        </div>
+        {editing && (
+          <>
+            <div className={`${v.controls} ${v.editor}`}>
+              <Percent label="Add to vendor price" value={add} bad={add !== '' && a === null} onChange={setAdd} />
+              <Choice label="Round to" value={roundTo} onChange={setRoundTo} options={[[50, '₹50'], [25, '₹25']]} />
+              <Choice label="Rounding" value={up} onChange={setUp} options={[[false, 'Nearest'], [true, 'Always up']]} />
+              <Percent label="Sales may reduce up to" value={reduce} bad={reduce !== '' && r === null} onChange={setReduce} />
+              <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={save} disabled={!changed || below > 0 || busy}>{busy ? 'Saving…' : 'Save and update prices'}</button>
+            </div>
+            <div className={v.sum} aria-live="polite">
+              {!rules && <span>Type both percentages to see the customer prices.</span>}
+              {added && <span>Average added after rounding<b>{(added.reduce((x, y) => x + y, 0) / added.length).toFixed(1)}%</b></span>}
+              {added && <span>Smallest to largest<b>{Math.min(...added).toFixed(0)}% to {Math.max(...added).toFixed(0)}%</b></span>}
+              {changed && !below && <span>Not saved yet<b>Sales still see the old prices</b></span>}
+              {below > 0 && <span className={v.bad}>At the lowest price, {below} of {book.prices.length} fabrics would sell for less than you pay.<b>Add more, or let Sales reduce less</b></span>}
+            </div>
+          </>
+        )}
       </section>
 
       <div className={v.tools}>
@@ -109,25 +133,25 @@ function Book({ supabase, book }: { supabase: Supabase; book: VendorBook }) {
       </div>
 
       <div className={v.scroll}>
-        <table className={v.table}>
-          <thead><tr><th>Fabric</th><th className={v.n}>Roll</th><th className={v.n}>Cut</th><th>Priced by</th><th className={v.n}>Selling</th><th className={v.n}>Lowest</th><th className={v.n}>You keep at lowest</th><th>In the app as</th></tr></thead>
+        <table className={`${v.table}${shown ? ` ${v.wide}` : ''}`}>
+          <thead><tr><th>Fabric</th><th className={v.n}>Customer price / m</th><th className={v.n}>Lowest Sales can give</th>
+            {shown && <><th className={`${v.n} ${v.cost}`}>You pay (cut)</th><th className={`${v.n} ${v.cost}`}>You keep</th><th className={`${v.n} ${v.cost}`}>At lowest</th></>}
+            <th>In the app as</th><th aria-label="Open" /></tr></thead>
           <tbody>
             {list.map(p => {
-              const x = rules && priceRates(p, rules)
+              const x = live && priceRates(p, live)
               return (
-                <tr key={p.id}>
+                <tr key={p.id} className={`${v.click}${p.id === openId ? ` ${v.sel}` : ''}`} onClick={() => setOpenId(p.id)}>
                   <td><b>{p.item}</b><span className={v.spec}>{p.spec}</span></td>
-                  <td className={v.n}>{rupees(p.roll_rate)}</td><td className={v.n}>{rupees(p.cut_rate)}</td>
-                  <td>
-                    <span className={v.link}>{p.own_sell !== null ? <b>Own price</b> : p.own_add_pct !== null ? <b>Own {p.own_add_pct}%</b> : a !== null ? `Main ${a}%` : '-'}{p.own_reduce_pct !== null && <span className={v.spec}>Sales reduce up to {p.own_reduce_pct}%</span>}</span>
-                    <button type="button" className={s.linkBtn} aria-label={`Change the price of ${p.item}`} disabled={!saved} title={saved ? undefined : 'Save the main percentages first'} onClick={() => setPricing(p)}>Change price</button>
-                  </td>
-                  <td className={v.n}><b>{x ? rupees(x.sell) : '-'}</b></td><td className={v.n}>{x ? rupees(x.lowest) : '-'}</td>
-                  <td className={`${v.n}${x && x.lowest < p.cut_rate ? ` ${v.bad}` : ''}`}>{x ? `${x.lowest < p.cut_rate ? '-' : ''}${rupees(Math.abs(x.lowest - p.cut_rate))}` : '-'}</td>
-                  <td>
-                    {p.links.map(l => <span key={l.catalog_id} className={v.link}>{l.catalog}{l.codes ? ` · ${codesText(l.codes)}` : ''}</span>)}
-                    <button type="button" className={s.linkBtn} aria-label={`${p.links.length ? 'Change where' : 'Connect'} ${p.item}${p.links.length ? ' is used' : ''}`} onClick={() => setOpen(p)}>{p.links.length ? 'Change' : 'Connect'}</button>
-                  </td>
+                  <td className={v.n}><b className={v.price}>{x ? rupees(x.sell) : '-'}</b>{(p.own_sell !== null || p.own_add_pct !== null || p.own_reduce_pct !== null) && <span className={v.tag}>Own rule</span>}</td>
+                  <td className={v.n}>{x ? rupees(x.lowest) : '-'}</td>
+                  {shown && <>
+                    <td className={`${v.n} ${v.cost}`}><b>{rupees(p.cut_rate)}</b><span className={v.spec}>roll {rupees(p.roll_rate)}</span></td>
+                    <td className={`${v.n} ${v.cost}`}>{x ? rupees(x.sell - p.cut_rate) : '-'}{x && <span className={v.spec}>{((x.sell / p.cut_rate - 1) * 100).toFixed(0)}%</span>}</td>
+                    <td className={`${v.n} ${v.cost}${x && x.lowest < p.cut_rate ? ` ${v.bad}` : ''}`}>{x ? `${x.lowest < p.cut_rate ? '-' : ''}${rupees(Math.abs(x.lowest - p.cut_rate))}` : '-'}</td>
+                  </>}
+                  <td>{p.links.length ? p.links.map(l => <span key={l.catalog_id} className={v.link}>{l.catalog}<span className={v.spec}>{l.codes ? `Shades ${codesText(l.codes)}` : 'All shades'}</span></span>) : <span className={v.spec}>Not in the app</span>}</td>
+                  <td className={v.go}><button type="button" className={s.iconBtn} aria-label={`Open ${p.item}`}><ChevronRight size={18} aria-hidden="true" /></button></td>
                 </tr>
               )
             })}
@@ -135,9 +159,11 @@ function Book({ supabase, book }: { supabase: Supabase; book: VendorBook }) {
         </table>
         {!list.length && <p className={v.none}>Nothing matches.</p>}
       </div>
-      <p className={s.hint} style={{ margin: 0 }}>₹ per metre, before GST. Selling prices are worked out from the cut rate. {vendors.map(([name, date]) => `${name}, list of ${new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`).join(' · ')}.</p>
-      {pricing && saved && <PriceSheet supabase={supabase} price={pricing} main={saved} onClose={() => setPricing(null)} onDone={async m => { await refresh(); setPricing(null); setErr(''); setMsg(m) }} />}
-      {open && <ConnectSheet supabase={supabase} price={open} onClose={() => setOpen(null)} onDone={async m => { await refresh(); setOpen(null); setMsg(m) }} />}
+      <p className={s.hint} style={{ margin: 0 }}>₹ per metre, before GST. Click a fabric to change its price or where it is used. {vendors.map(([name, date]) => `${name}, list of ${new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`).join(' · ')}.</p>
+      {open && !connecting && <PriceSheet key={open.id} supabase={supabase} price={open} main={saved} shown={shown} onShow={onShow} hasNext={!!nextId}
+        onConnect={() => setConnecting(true)} onClose={() => setOpenId(null)}
+        onDone={async (m, next) => { if (m) { await refresh(); setErr(''); setMsg(m) } setOpenId(next ? nextId : null) }} />}
+      {open && connecting && <ConnectSheet supabase={supabase} price={open} onClose={() => setConnecting(false)} onDone={async m => { await refresh(); setConnecting(false); setMsg(m) }} />}
     </>
   )
 }
@@ -162,8 +188,11 @@ function Choice<T extends string | number | boolean>({ label, value, options, on
 
 type Way = 'main' | 'pct' | 'price'
 
-/** One fabric priced on its own. Works from the SAVED main percentages, which are what Sales see now. */
-function PriceSheet({ supabase, price, main, onClose, onDone }: { supabase: Supabase; price: VendorPrice; main: VendorRules; onClose: () => void; onDone: (msg: string) => Promise<void> }) {
+/** One fabric: its price (from the SAVED main percentages, which are what Sales see now) and where it is used. */
+function PriceSheet({ supabase, price, main, shown, hasNext, onShow, onConnect, onClose, onDone }: {
+  supabase: Supabase; price: VendorPrice; main: VendorRules | null; shown: boolean; hasNext: boolean
+  onShow: () => void; onConnect: () => void; onClose: () => void; onDone: (msg: string, next: boolean) => Promise<void>
+}) {
   const [way, setWay] = useState<Way>(price.own_sell !== null ? 'price' : price.own_add_pct !== null ? 'pct' : 'main')
   const [pct, setPct] = useState(String(price.own_add_pct ?? ''))
   const [sell, setSell] = useState(String(price.own_sell ?? ''))
@@ -175,37 +204,62 @@ function PriceSheet({ supabase, price, main, onClose, onDone }: { supabase: Supa
   const sellN = /^\d{1,7}$/.test(sell.trim()) && Number(sell) >= 1 && Number(sell) <= 1_000_000 ? Number(sell) : null
   const own: OwnPricing | null = (way === 'pct' && addN === null) || (way === 'price' && sellN === null) || (reduce.trim() !== '' && reduceN === null) ? null
     : { own_add_pct: way === 'pct' ? addN : null, own_sell: way === 'price' ? sellN : null, own_reduce_pct: reduceN }
-  const x = own && priceRates({ ...own, cut_rate: price.cut_rate }, main)
+  const x = main && own && priceRates({ ...own, cut_rate: price.cut_rate }, main)
+  const now = main && priceRates(price, main)
   const below = !!x && x.lowest < price.cut_rate
   const same = !!own && (Object.keys(own) as (keyof OwnPricing)[]).every(k => own[k] === price[k])
-  const save = async () => {
-    if (!own || below || same || busy) return
+  const save = async (next: boolean) => {
+    if (busy) return
+    if (same) return onDone('', next)
+    if (!own || below) return
     setBusy(true); setErr('')
-    try { await saveOwnPricing(supabase, price.id, own); await onDone(`${price.item}: price saved.`) } catch (e) { setErr(errorMessage(e)); setBusy(false) }
+    try { await saveOwnPricing(supabase, price.id, own); await onDone(`${price.item}: price saved.`, next) } catch (e) { setErr(errorMessage(e)); setBusy(false) }
   }
+  const can = shown && !!main
+  const blocked = busy || !own || below
   return (
-    <Sheet title={`Price of ${price.item}`} subtitle={`You pay ${rupees(price.cut_rate)} a metre (cut)`} onClose={onClose} busy={busy}
+    <Sheet title={price.item} subtitle={shown ? `${price.spec ? `${price.spec} · ` : ''}you pay ${rupees(price.cut_rate)} a metre (cut)` : price.spec ?? undefined} side onClose={onClose} busy={busy}
       footer={<>
         <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Close</button>
-        <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={!own || below || same || busy} onClick={save}>{busy ? 'Saving…' : 'Save price'}</button>
+        {can && <button type="button" className={hasNext ? s.btn : `${s.btn} ${s.btnPrimary}`} disabled={blocked || same} onClick={() => save(false)}>{busy ? 'Saving…' : 'Save'}</button>}
+        {can && hasNext && <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={blocked} onClick={() => save(true)}>{same ? 'Next' : 'Save and next'}</button>}
       </>}>
       {err && <Notice kind="err">{err}</Notice>}
-      <Choice label="Selling price from" value={way} onChange={setWay} options={[['main', `Main ${main.add_pct}%`], ['pct', 'Own percentage'], ['price', 'Own price']]} />
-      {way === 'pct' && <Percent label="Add to vendor price" value={pct} bad={pct !== '' && addN === null} onChange={setPct} />}
-      {way === 'price' && (
-        <label className={s.field}><span className={s.label}>Selling price, ₹ a metre</span>
-          <span className={v.pct}>₹ <input className={`${s.input}${sell !== '' && sellN === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" autoComplete="off" value={sell} aria-invalid={sell !== '' && sellN === null} onChange={e => setSell(e.target.value)} /></span>
-          <span className={s.hint}>Used exactly as you type it, without rounding.</span></label>
+      {!can ? (
+        <>
+          <div className={v.sum}>
+            <span>Customer price<b>{now ? rupees(now.sell) : '-'}</b></span>
+            <span>Lowest Sales can give<b>{now ? rupees(now.lowest) : '-'}</b></span>
+          </div>
+          {!shown && <button type="button" className={s.btn} onClick={onShow}><Eye size={18} aria-hidden="true" />Show costs to change the price</button>}
+          {shown && <Notice kind="warn">Save the main percentages first.</Notice>}
+        </>
+      ) : (
+        <>
+          <Choice label="Price it by" value={way} onChange={setWay} options={[['main', `Main ${main.add_pct}%`], ['pct', 'Own %'], ['price', 'Own price']]} />
+          {way === 'pct' && <Percent label="Add to vendor price" value={pct} bad={pct !== '' && addN === null} onChange={setPct} />}
+          {way === 'price' && (
+            <label className={s.field}><span className={s.label}>Customer price, ₹ a metre</span>
+              <span className={v.pct}>₹ <input className={`${s.input}${sell !== '' && sellN === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" autoComplete="off" value={sell} aria-invalid={sell !== '' && sellN === null} onChange={e => setSell(e.target.value)} /></span>
+              <span className={s.hint}>Used exactly as you type it, without rounding.</span></label>
+          )}
+          <Percent label="Sales may reduce up to" value={reduce} placeholder={String(main.reduce_pct)} bad={reduce.trim() !== '' && reduceN === null} onChange={setReduce} />
+          <span className={s.hint}>Leave it empty to use the main {main.reduce_pct}%.</span>
+          <div className={v.sum} aria-live="polite">
+            <span>Customer price<b>{x ? rupees(x.sell) : '-'}</b></span>
+            <span>Added<b>{x ? `${((x.sell / price.cut_rate - 1) * 100).toFixed(1)}%` : '-'}</b></span>
+            <span>Lowest<b>{x ? rupees(x.lowest) : '-'}</b></span>
+            <span className={below ? v.bad : undefined}>{below ? 'You lose at lowest' : 'You keep at lowest'}<b>{x ? rupees(Math.abs(x.lowest - price.cut_rate)) : '-'}</b></span>
+          </div>
+          {below && <Notice kind="err">At the lowest price you would sell for less than you pay. Raise the price, or let Sales reduce less.</Notice>}
+        </>
       )}
-      <Percent label="Sales may reduce up to" value={reduce} placeholder={String(main.reduce_pct)} bad={reduce.trim() !== '' && reduceN === null} onChange={setReduce} />
-      <span className={s.hint}>Leave it empty to use the main {main.reduce_pct}%.</span>
-      <div className={v.sum} aria-live="polite">
-        <span>Selling<b>{x ? rupees(x.sell) : '-'}</b></span>
-        <span>Added<b>{x ? `${((x.sell / price.cut_rate - 1) * 100).toFixed(1)}%` : '-'}</b></span>
-        <span>Lowest<b>{x ? rupees(x.lowest) : '-'}</b></span>
-        <span className={below ? v.bad : undefined}>{below ? 'You lose at lowest' : 'You keep at lowest'}<b>{x ? rupees(Math.abs(x.lowest - price.cut_rate)) : '-'}</b></span>
+      <div className={s.field}><span className={s.label}>Used in the app as</span>
+        <div className={v.row}>
+          <span>{price.links.length ? price.links.map(l => <span key={l.catalog_id} className={v.link}><b>{l.catalog}</b> · {l.codes ? codesText(l.codes) : 'all shades'}</span>) : 'Not in the app yet'}</span>
+          <button type="button" className={`${s.btn} ${s.btnSm}`} disabled={busy} onClick={onConnect}>{price.links.length ? 'Change' : 'Connect'}</button>
+        </div>
       </div>
-      {below && <Notice kind="err">At the lowest price you would sell for less than you pay. Raise the price, or let Sales reduce less.</Notice>}
     </Sheet>
   )
 }
@@ -225,9 +279,9 @@ function ConnectSheet({ supabase, price, onClose, onDone }: { supabase: Supabase
   }
   const toggle = (id: string) => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
   return (
-    <Sheet title={`Connect ${price.item}`} subtitle="Which fabric in the app is this?" onClose={onClose} busy={busy}
+    <Sheet title={`Connect ${price.item}`} subtitle="Which fabric in the app is this?" side onClose={onClose} busy={busy}
       footer={<>
-        <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Close</button>
+        <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Back</button>
         <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || !catId || (!whole && !picked.size)}
           onClick={() => run(() => connectVendorPrice(supabase, price.id, catId, whole ? null : [...picked]), `${price.item} is connected.`)}>{busy ? 'Saving…' : 'Connect'}</button>
       </>}>
