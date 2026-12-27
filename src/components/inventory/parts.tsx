@@ -57,7 +57,7 @@ export function Notice({ kind = 'info', children }: { kind?: 'info' | 'warn' | '
 
 export function Sheet({
   title, subtitle, onClose, children, footer, wide = false, busy = false,
-}: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean; busy?: boolean }) {
+}: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean | 'extra'; busy?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const closeRef = useRef(onClose)
   useEffect(() => { closeRef.current = onClose }, [onClose])
@@ -88,7 +88,7 @@ export function Sheet({
 
   return (
     <div className={`${s.sheetOverlay} boe-sheet-overlay`} onMouseDown={e => { if (e.target === e.currentTarget && !busy) onClose() }}>
-      <div ref={ref} className={`${s.sheet}${wide ? ` ${s.sheetWide}` : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={ref} className={`${s.sheet}${wide ? ` ${wide === 'extra' ? s.sheetExtra : s.sheetWide}` : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className={s.sheetHead}>
           <div style={{ minWidth: 0 }}>
             <h2 className={s.sheetTitle}>{title}</h2>
