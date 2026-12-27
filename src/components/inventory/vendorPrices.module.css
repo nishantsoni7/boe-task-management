@@ -4,14 +4,23 @@
 .pct { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .pct input { width: 104px; font-size: 18px; font-weight: 600; }
 .segPad { padding: 0 14px; white-space: nowrap; }
+.bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; color: #4C5352; }
+.editor { margin-top: 14px; padding-top: 14px; border-top: 1px solid #E4DED7; }
 .sum { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #E4DED7; font-size: 13.5px; color: #4C5352; }
 .sum b { display: block; font-size: 16px; color: #303536; }
 .bad, .sum .bad b { color: #B42332; }
 .tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
 .scroll { overflow: auto; max-height: 68dvh; background: #fff; border: 1px solid #E4DED7; border-radius: 12px; }
-.table { width: 100%; min-width: 940px; border-collapse: collapse; font-size: 14px; }
+.table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.table.wide { min-width: 940px; }
 .table th { position: sticky; top: 0; z-index: 1; background: #fff; text-align: left; font-size: 12.5px; font-weight: 600; color: #686D6C; padding: 10px 12px; box-shadow: inset 0 -1px #E4DED7; white-space: nowrap; }
-.table td { padding: 9px 12px; border-bottom: 1px solid #EFEAE4; vertical-align: top; }
+.table td { padding: 10px 12px; border-bottom: 1px solid #EFEAE4; vertical-align: middle; }
+.table .cost { background: #FBF7F0; }
+.click { cursor: pointer; }
+.click:hover td, .sel td { background: #FBEFEB; }
+.price { font-size: 19px; }
+.tag { display: block; font-size: 11.5px; font-weight: 600; color: #80500C; }
+.go { width: 56px; text-align: right; }
 .table .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .spec { display: block; font-size: 12px; color: #686D6C; }
 .link { display: block; }

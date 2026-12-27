@@ -93,3 +93,10 @@ describe('nothing private leaves the owner', () => {
     assert.match(read('src/components/quotations/FabricPicker.tsx'), /onPick\(\{ name: [^\n]*rate: shadeRate\(picked, pickedCat\) \}\)/)
   })
 })
+
+it('the owner screen starts with what BOE pays hidden, and hides it again when the tab is left', () => {
+  const screen = readFileSync('src/components/inventory/VendorPricesScreen.tsx', 'utf8')
+  assert.match(screen, /const \[shown, setShown\] = useState\(false\)/)
+  assert.match(screen, /document\.hidden\) setShown\(false\)/)
+  assert.doesNotMatch(screen, /localStorage|sessionStorage/)
+})
