@@ -12,6 +12,7 @@ import {
 } from '@/lib/inventory/fabricStock'
 import { catalogsKey, fetchCatalogs, fetchShades, rupees, shadesKey } from '@/lib/inventory/fabrics'
 import { Notice } from './parts'
+import { StockDetail } from './StockDetail'
 import s from './inventory.module.css'
 import f from './fabrics.module.css'
 
@@ -43,6 +44,7 @@ export function FabricStock({ supabase, manage, frame }: { supabase: ReturnType<
   const [family, setFamily] = useState<string | null>(null)
   const [pieces, setPieces] = useState('')
   const [perPiece, setPerPiece] = useState('')
+  const [openKey, setOpenKey] = useState<string | null>(null)
   const [said, setSaid] = useState<{ kind: 'info' | 'warn' | 'err'; text: string } | null>(null)
 
   const itemsQ = useQuery({ queryKey: stockKey, queryFn: () => fetchStock(supabase), staleTime: 60_000 })
@@ -74,6 +76,7 @@ export function FabricStock({ supabase, manage, frame }: { supabase: ReturnType<
   const filtered = !!(q || material !== 'all' || stock !== 'all' || family || need)
   const clear = () => { setQ(''); setMaterial('all'); setStock('all'); setCatalogue(null); setFamily(null); setPieces(''); setPerPiece('') }
 
+  const open = fabrics.find(g => g.key === openKey)
   const connected = (itemsQ.data ?? []).length > 0 || syncQ.data?.status === 'ok'
 
   return (
@@ -169,12 +172,13 @@ export function FabricStock({ supabase, manage, frame }: { supabase: ReturnType<
                   {filtered && <button type="button" className={s.linkBtn} onClick={clear}>Clear filters</button>}
                 </div>
                 <div className={f.shades}>
-                  {shown.map(g => <StockCard key={g.key} g={g} need={need} pieces={pieces} rate={rateFor(g, rates)} near={near.has(g.key)} />)}
+                  {shown.map(g => <StockCard key={g.key} g={g} need={need} pieces={pieces} rate={rateFor(g, rates)} near={near.has(g.key)} onOpen={() => setOpenKey(g.key)} />)}
                 </div>
               </>
             )}
           </>
         )}
+        {open && <StockDetail key={open.key} supabase={supabase} g={open} manage={manage} catalogs={catsQ.data ?? []} shades={shadesQ.data ?? []} onClose={() => setOpenKey(null)} />}
       </div>
       ),
     })
@@ -194,15 +198,15 @@ function Seg<T extends string>({ label, value, onChange, options }: { label: str
   )
 }
 
-function StockCard({ g, need, pieces, rate, near }: { g: StockFabric; need: number; pieces: string; rate: number | null; near: boolean }) {
+function StockCard({ g, need, pieces, rate, near, onOpen }: { g: StockFabric; need: number; pieces: string; rate: number | null; near: boolean; onOpen: () => void }) {
   const sub = g.regular ? [g.colour, g.material].filter(Boolean).join(' · ') : [g.material, `roll ${g.rolls[0]?.code?.split('-')[0] ?? ''}`].filter(Boolean).join(' · ')
   const split = g.rolls.length > 1 ? `${g.rolls.length} rolls: ${g.rolls.map(r => `${metresText(r.metres)} m`).join(' + ')}` : `1 roll${g.rolls[0]?.code ? ` · ${g.rolls[0].code}` : ''}`
   return (
-    <div className={f.shade} style={{ cursor: 'default' }}>
-      <div className={f.swatch} style={g.hex ? { background: g.hex } : undefined}>
+    <button type="button" className={f.shade} onClick={onOpen}>
+      <span className={f.swatch} style={g.hex ? { background: g.hex } : undefined}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {g.photo_url && <img src={g.photo_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
-      </div>
+      </span>
       <span className={f.shadeBody}>
         <span className={`${f.pill} ${g.regular ? f.pillLive : f.pillHidden} ${f.stockKind}`}>{g.regular ? 'Regular catalogue' : 'Other catalogue'}</span>
         <span className={f.code}>{g.title}</span>
@@ -213,6 +217,6 @@ function StockCard({ g, need, pieces, rate, near }: { g: StockFabric; need: numb
         {rate !== null && <span className={f.shadeRate}>Library rate {rupees(rate)} / m</span>}
         {need > 0 && <span className={f.stockFit}>Enough for {pieces.trim()} · {metresText(g.metres - need)} m spare</span>}
       </span>
-    </div>
+    </button>
   )
 }

@@ -186,3 +186,9 @@ The owner asked for a place to upload BOE Standard fabric catalogs (catalog name
 - **View and Edit are separate (27 Dec 2026, branch `feat/shade-view`, no SQL).** Clicking a shade only shows it, for everyone who can open the page. Edit is its own button on the card and in the view, for `manage_fabrics` only. Both windows (`ShadeLayout`, `Sheet wide="extra"`) put the pictures left and the details right, sized by the height of the screen so nothing scrolls on a laptop; on a phone the details come first.
 - Needs `use_fabric_library` to open and `manage_fabrics` to add. Many photos at once: a file named `WD-01 Java 25.jpg` fills the code and the name.
 - Full story: Orders dossier, last section.
+
+## Fabric Stock detail view, MRP and discount (27 Dec 2026)
+
+- `src/components/inventory/StockDetail.tsx` opens from a Fabric Stock card, in Inventory and in Quotations (the price form only in Inventory, for `manage_fabrics`).
+- `fabric_stock_prices` (`ref` = `stockRef`, `mrp`, `discount_pct`; migration `20271078000000`, applied 27 Dec 2026): read with Inventory or Quotations, written only by `fabric_stock_set_price()`. Staff only: keep it out of anything a client sees.
+- Specifications come from the Fabric Library by catalogue name and swatch code (`libraryMatch`).

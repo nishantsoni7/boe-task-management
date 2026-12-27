@@ -46,7 +46,7 @@
 .shadeOpen:focus-visible { outline: 3px solid #303536; outline-offset: -3px; }
 .shadeOn { border: 2px solid #B9472E; box-shadow: 0 0 0 3px #F8EAE4; }
 .shadeHidden img { opacity: 0.45; }
-.swatch { aspect-ratio: 1 / 1; background: #F1EEE9; }
+.swatch { display: block; aspect-ratio: 1 / 1; background: #F1EEE9; }
 .swatch img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* 44px touch area around a 26px circle */
 .tick { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
@@ -62,6 +62,8 @@
 .care { margin-top: 14px; padding: 12px 14px; background: #FBFAF8; border: 1px solid #E4DED7; border-radius: 12px; font-size: 13.5px; line-height: 1.55; }
 .care ul { margin: 6px 0 0; padding-left: 17px; list-style: disc; }
 .care p { margin: 6px 0 0; }
+.priceForm { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 10px; }
+.priceForm label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 110px; font-weight: 600; }
 .viewPhoto { display: block; background: #F1EEE9; border-radius: 12px; overflow: hidden; }
 .viewPhoto img { display: block; margin: 0 auto; max-width: 100%; max-height: 62dvh; }
 .viewWrap { position: relative; touch-action: pan-y; }
