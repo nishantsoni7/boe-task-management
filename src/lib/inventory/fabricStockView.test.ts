@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { colourDistance, filterStock, groupStock, libraryRates, metresByRef, needMetres, rateFor, stockCatalogues, stockRef, type StockFilter, type StockItem } from './fabricStock'
+import { colourDistance, filterStock, groupStock, libraryMatch, libraryRates, lowestPrice, priceInput, metresByRef, needMetres, rateFor, stockCatalogues, stockRef, type StockFilter, type StockItem } from './fabricStock'
 
 let n = 0
 const roll = (o: Partial<StockItem>): StockItem => ({
@@ -106,6 +106,23 @@ describe('library rate', () => {
     assert.equal(rateFor(sula, rates), 650)
     assert.equal(rateFor({ ...sula, swatch_code: '107' }, rates), 700)
     assert.equal(rateFor(groupStock(ROLLS.slice(3, 4))[0], rates), null)
+  })
+})
+
+describe('the fabric detail view', () => {
+  it('takes its specifications from the library shade of the same catalogue and code', () => {
+    const cats = [{ id: 'c1', name: 'Sula ' }], shades = [{ catalog_id: 'c1', code: '114' }]
+    const [sula] = groupStock(ROLLS.slice(0, 1))
+    assert.equal(libraryMatch(sula, cats, shades)?.shade, shades[0])
+    assert.equal(libraryMatch({ ...sula, swatch_code: '999' }, cats, shades), null)
+    assert.equal(libraryMatch(groupStock(ROLLS.slice(3, 4))[0], cats, shades), null)
+  })
+  it('works out the lowest price and refuses a wrong MRP or discount', () => {
+    assert.equal(lowestPrice({ mrp: 1000, discount_pct: 20 }), 800)
+    assert.equal(lowestPrice({ mrp: 1000, discount_pct: null }), null)
+    assert.deepEqual(priceInput('₹1,250', '10%'), { mrp: 1250, discount: 10 })
+    assert.deepEqual(priceInput('', ''), { mrp: null, discount: null })
+    for (const [m, d] of [['', '10'], ['0', ''], ['12.5', ''], ['100', '91'], ['100', 'x']]) assert.ok('error' in priceInput(m, d), m + '/' + d)
   })
 })
 
