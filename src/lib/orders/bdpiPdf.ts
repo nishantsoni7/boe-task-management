@@ -19,7 +19,7 @@ export const BDPI_PDF_TOOL = {
   input_schema: {
     type: 'object',
     properties: {
-      order_number: str,
+      order_number: { ...str, description: 'The order number; some PIs label it "Project"' },
       client_name: { ...str, description: 'Bill-to name' },
       terms_note: str,
       items: {
@@ -30,6 +30,7 @@ export const BDPI_PDF_TOOL = {
           properties: {
             product_name: str, dimensions: str, material: str, customization: str,
             quantity: num,
+            fabric_metres_per_piece: num, fabric_price_per_metre: num, packing_cost_per_piece: num,
             rate: { ...num, description: 'Price of one piece' },
             line_total: num,
           },
@@ -42,7 +43,10 @@ export const BDPI_PDF_TOOL = {
       fabric_cost: num, fabric_cost_text: { ...str, description: 'Words printed instead of a fabric amount' },
       packing_cost: num, packing_cost_text: str,
       transportation_amount: num, transportation_text: str,
-      total_before_gst: num, gst_amount: num, grand_total: num,
+      total_before_gst: { ...num, description: 'Products + fabric + packing + transport, less discount, without GST. Some PIs label this "Grand Total". Not a "Billing Amount".' },
+      gst_amount: num,
+      grand_total: { ...num, description: 'The total including GST (may be labelled "Total Billing Amount")' },
+      cash_amount: { ...num, description: 'An amount printed as payable in cash, outside the GST bill' },
     },
     required: ['items', 'total_before_gst', 'grand_total'],
   },
@@ -89,7 +93,8 @@ export function bdpiFromPdfReading(
     items.push({
       item_sequence: `R${i + 1}`, product_name: name, quantity, rate, line_total: lineTotal,
       dimensions: text(l.dimensions), material: text(l.material), customization: text(l.customization, 2000),
-      fabric_metres_per_piece: null, fabric_price_per_metre: null, packing_cost_per_piece: null, packing_type: null, finish_specs: [],
+      fabric_metres_per_piece: money(l.fabric_metres_per_piece), fabric_price_per_metre: money(l.fabric_price_per_metre),
+      packing_cost_per_piece: money(l.packing_cost_per_piece), packing_type: null, finish_specs: [],
     })
   }
 
@@ -101,11 +106,14 @@ export function bdpiFromPdfReading(
   const transport = money(r.transportation_amount)
   const beforeGst = money(r.total_before_gst)
   const gst = money(r.gst_amount)
-  const grand = money(r.grand_total)
+  let grand = money(r.grand_total)
+  const cash = money(r.cash_amount) ?? 0
   if (!beforeGst) return no('The total before GST could not be read from the PDF.')
   if (grand === null) return no('The grand total could not be read from the PDF.')
 
   const net = subtotal ?? (gross ?? sum) - discount
+  // A part-billed PI prints its GST total without the cash part; what the client owes includes it.
+  if (cash > 0 && !off(grand + cash, beforeGst + (gst ?? 0))) grand = Math.round((grand + cash) * 100) / 100
   const bad =
     (gross !== null && off(sum, gross)) ? 'the product lines do not add up to the product total'
     : off((gross ?? sum) - discount, net) ? 'the total less discount is not the subtotal'
