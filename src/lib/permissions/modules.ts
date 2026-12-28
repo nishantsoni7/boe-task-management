@@ -524,6 +524,18 @@ registerModule({
 })
 
 registerModule({
+  moduleKey: 'portfolio',
+  displayName: 'Portfolio',
+  description: 'Past and running projects with their city, category and photos.',
+  actions: [
+    // Registered by 20271080000000; off for everybody until an administrator grants it to a person.
+    { actionKey: 'view', displayName: 'View' },
+    { actionKey: 'create', displayName: 'Create' },
+    { actionKey: 'edit', displayName: 'Edit' },
+  ],
+})
+
+registerModule({
   moduleKey: 'inventory',
   displayName: 'Stock & Materials',
   description: 'Furniture stock for sale, booking requests, and the fabrics and finishes BOE offers.',

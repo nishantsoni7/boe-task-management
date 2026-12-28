@@ -148,6 +148,12 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
   // writes. The hiring-files bucket's policies read the same access. Entry: src/app/hiring/layout.tsx via ModuleGuard.
   // Interviewers (piece 4a) need no Hiring access: /my-interviews is sign-in only and its functions return only the
   // rounds the caller sits on (interview tables are closed to the browser).
+  // Table and storage RLS call portfolio_can() and module_entry_open('portfolio'). Entry: src/app/portfolio/layout.tsx.
+  portfolio: {
+    state: 'enforced',
+    detail: 'View, Create and Edit are enforced by the table and photo storage policies. A project is hidden, never deleted.',
+  },
+
   hiring: {
     state: 'enforced',
     detail: 'View, Create, Edit and Approve (departments and roles) are enforced in the database functions and in the resume storage policies. The history is append-only (trigger).',

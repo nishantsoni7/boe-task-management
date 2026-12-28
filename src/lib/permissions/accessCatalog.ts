@@ -246,6 +246,14 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
       approve: { label: 'Manage departments and roles', meaning: 'Add, rename and switch off the departments and roles people are hired for.' },
     },
   },
+  portfolio: {
+    blurb: 'Past and running projects with their city, category and photos.',
+    open: 'See every project and its photos',
+    ticks: {
+      create: { label: 'Add projects', meaning: 'Add a project and its photos.' },
+      edit: { label: 'Change projects', meaning: 'Change or remove a project, and add or remove photos.' },
+    },
+  },
   assets_access: {
     blurb: 'Assigned devices and the access register.',
     defaultOn: true,
