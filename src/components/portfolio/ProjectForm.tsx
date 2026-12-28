@@ -50,7 +50,8 @@ export default function ProjectForm({ project, submitLabel, onSave, onCancel }: 
           {CLIENT_ALLOWS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </label>
-      <label className={styles.check}><input type="checkbox" name="showcase" defaultChecked={project?.showcase} /> Showcase (one of our best)</label>
+      <label className={styles.check}><input type="checkbox" name="showcase" defaultChecked={project?.showcase} /> ★ Important project</label>
+      <label className={styles.check}><input type="checkbox" name="on_website" defaultChecked={project?.on_website} /> Added to website</label>
       <label>Notes<textarea className="boe-input" name="notes" maxLength={2000} rows={3} defaultValue={project?.notes ?? ''} /></label>
       {error && <div className={styles.error} role="alert">{error}</div>}
       <div className={styles.actions}>

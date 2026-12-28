@@ -7,10 +7,11 @@ One central place for BOE's projects and their photos, filtered by city and cate
 photos and project names were scattered across people, with no process). One named person should own it (not yet named).
 
 ## 2. Status
-Step 1 built, **not merged; migration `20271080000000` not applied**. Steps 2 and 3 not built.
+Step 1 live 2026-12-28 (#1431, `20271080000000` applied). "Added to website" built the same day (branch
+`feat/portfolio-website-flag`, `20271082000000` not applied). Steps 2 and 3 not built.
 
 ## 3. Pages
-- `/portfolio`: cards, search, city / category / year / Showcase filters (in the URL), Add project.
+- `/portfolio`: cards, search, city / category / year / Important-only and website filters (in the URL), Add project.
 - `/portfolio/[id]`: site photos, factory and product photos, details form, Remove from portfolio.
 - No API routes: the browser reads and writes under row-level security.
 
@@ -26,6 +27,9 @@ Step 1 built, **not merged; migration `20271080000000` not applied**. Steps 2 an
 - A project is never deleted: Remove sets `removed_at` (no screen to restore yet).
 - A photo removal is permanent (the confirm says so).
 - Order number is free text; it is not linked to `orders` in step 1.
+
+- **Important project** (star) is the `showcase` column. **Added to website** (`on_website`, `20271082000000`) is a
+  hand-ticked record; nothing checks the website itself.
 
 ## 7. Notifications
 None.

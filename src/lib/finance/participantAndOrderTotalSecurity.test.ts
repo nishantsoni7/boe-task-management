@@ -1661,6 +1661,8 @@ describe('the applied migrations are frozen', () => {
       '20271079000000_finish_pictures_private.sql',
       // NOT APPLIED. Portfolio step 1: two new tables and a private bucket.
       '20271080000000_portfolio_projects.sql',
+      // NOT APPLIED. Portfolio: one column, added to website.
+      '20271082000000_portfolio_on_website.sql',
     ])
   })
 
@@ -2486,6 +2488,8 @@ describe('the applied migrations are frozen', () => {
       '20271079000000_finish_pictures_private.sql',
       // NOT APPLIED. Portfolio step 1: two new tables and a private bucket.
       '20271080000000_portfolio_projects.sql',
+      // NOT APPLIED. Portfolio: one column, added to website.
+      '20271082000000_portfolio_on_website.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
