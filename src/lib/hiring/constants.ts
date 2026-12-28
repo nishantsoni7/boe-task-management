@@ -67,6 +67,8 @@ export type Stage = (typeof STAGES)[number]['value']
 export const NOT_SUITABLE_REASONS = [
   { value: 'salary_too_high', label: 'Salary too high' },
   { value: 'too_little_experience', label: 'Too little experience' },
+  { value: 'over_experienced', label: 'Over experienced' },
+  { value: 'age_limit', label: 'Age limit' },
   { value: 'wrong_location', label: 'Wrong location' },
   { value: 'no_furniture_experience', label: 'No furniture experience' },
   { value: 'poor_communication', label: 'Poor communication' },
@@ -139,6 +141,7 @@ export type CandidateSummary = {
   roles: { id: string; name: string; department_id: string }[]
   stage: Stage
   stage_reason: NotSuitableReason | null
+  stage_note: string | null
   last_activity_at: string
 }
 

@@ -1661,6 +1661,8 @@ describe('the applied migrations are frozen', () => {
       '20271079000000_finish_pictures_private.sql',
       // NOT APPLIED. Portfolio step 1: two new tables and a private bucket.
       '20271080000000_portfolio_projects.sql',
+      // NOT APPLIED. Hiring: two more reject reasons, the note on the list, old Other notes re-filed.
+      '20271081000000_hiring_reject_reasons.sql',
       // NOT APPLIED. Portfolio: one column, added to website.
       '20271082000000_portfolio_on_website.sql',
     ])
@@ -2488,6 +2490,8 @@ describe('the applied migrations are frozen', () => {
       '20271079000000_finish_pictures_private.sql',
       // NOT APPLIED. Portfolio step 1: two new tables and a private bucket.
       '20271080000000_portfolio_projects.sql',
+      // NOT APPLIED. Hiring: two more reject reasons, the note on the list, old Other notes re-filed.
+      '20271081000000_hiring_reject_reasons.sql',
       // NOT APPLIED. Portfolio: one column, added to website.
       '20271082000000_portfolio_on_website.sql',
     ])

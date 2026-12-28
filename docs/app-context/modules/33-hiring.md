@@ -153,3 +153,9 @@ Stages (piece 2, §3a; the delete after 24 months is not), openings (piece 3, §
 - `hiring_candidates.strengths` and `.weaknesses` (each up to 1000 characters). `save_hiring_assessment(candidate, p)` needs `edit`, replaces both, and logs `edited` with the box names only. The edit form never touches them.
 - Candidate page: "Strengths and weaknesses" heads the right-hand column (`Assessment` in `CandidateOpeningsAndScreening.tsx`).
 - The search box reads both (`hiring_candidate_list`). It still does not read scorecard remarks, the Not suitable reason list, leaving reason or private remarks.
+
+## Reject reasons (`20271081000000`, owner 28 Dec 2026)
+
+- Not suitable reasons also include `over_experienced` and `age_limit` (11 in all); this replaces the count of 9 in §3a. The latest CHECK and `set_hiring_stage` are in this migration, as is the latest `hiring_candidate_list`.
+- List rows carry `stage_note`; a Not suitable row shows it as "Why: …".
+- The migration re-filed old `other` rows by their note (age, too much experience, other city/state, fresher). The history keeps the original `other`.
