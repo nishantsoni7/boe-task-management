@@ -19,13 +19,22 @@ describe('table base rules (owner, 28 Dec 2026)', () => {
   })
   test('two pedestals are joined by what the original stands on: metal plate, or wooden bar', () => {
     const t = tableSize('Table', '60 × 30', 'in')!
-    assert.deepEqual(tableChoices(t), ['same', 'round', 'square', 'wood'])
+    assert.deepEqual(tableChoices(t), ['same', 'round', 'square', 'wood', 'iron'])
     const metal = tableInstruction(t, 'round'), square = tableInstruction(t, 'square'), wood = tableInstruction(t, 'wood')
     assert.match(tableGuidePrompt(metal), /ONE flat metal plate.*capsule/)
     assert.match(tableGuidePrompt(square), /ONE flat metal plate.*never rounded ends/)
     assert.notEqual(tableGuideSvg(metal), tableGuideSvg(square))
     assert.match(tableGuidePrompt(wood), /NO metal.*wooden rail/)
     assert.notEqual(tableGuideSvg(metal), tableGuideSvg(wood))
+  })
+  test('cast iron bases are never joined, and are the only two-pedestal choice for a cast iron line', () => {
+    const t = tableSize('Table', '60 × 42 × 30', 'in', 'Marble Top & Cast Iron Base')!
+    assert.deepEqual(tableChoices(t), ['same', 'iron'])
+    const words = tableInstruction(t, 'iron')
+    assert.ok(words.length <= MAX_INSTRUCTION)
+    assert.doesNotMatch(words, /Join them/)
+    assert.match(tableGuidePrompt(words), /NOTHING joins them/)
+    assert.ok(tableGuideSvg(words))
   })
   test('one up to 36, a choice up to 42, two above', () => {
     assert.deepEqual(bases('36 × 24'), [1])

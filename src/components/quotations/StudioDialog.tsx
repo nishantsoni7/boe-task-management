@@ -144,9 +144,9 @@ export function StudioDialog({ supabase, userId, path, url, name, details: lineD
   const resize = table && (
     <div className={s.studioDetails} data-resize>
       <div className={s.studioDetailsHead}><span>Resize table to {table.length} × {table.width} in</span></div>
-      <div className={`${s.small} ${s.muted}`}>{table.bases.length > 1 ? 'Pedestal table: choose one pedestal or two.' : table.bases[0] === 2 ? 'Pedestal table: above 42 in it needs two, joined at the bottom.' : 'Pick what the picture shows.'}</div>
+      <div className={`${s.small} ${s.muted}`}>{table.bases.length > 1 ? 'Pedestal table: choose one pedestal or two.' : table.bases[0] === 2 ? `Pedestal table: above 42 in it needs two${table.castIron ? '. Cast iron bases are not joined.' : ', joined at the bottom.'}` : 'Pick what the picture shows.'}</div>
       <div className={s.studioIdeas}>{tableChoices(table).map(n => <button key={n} type="button" className={s.studioIdea} disabled={busy}
-        onClick={() => { setInstruction(tableInstruction(table, n)); setTab('change'); setErr('') }}>{n === 'same' ? 'Keep legs or frame' : n === 1 ? 'One centre pedestal' : n === 'round' ? 'Two pedestals, metal base with round ends' : n === 'square' ? 'Two pedestals, metal base with square corners' : 'Two pedestals, wooden base'}</button>)}</div>
+        onClick={() => { setInstruction(tableInstruction(table, n)); setTab('change'); setErr('') }}>{n === 'same' ? 'Keep legs or frame' : n === 1 ? 'One centre pedestal' : n === 'round' ? 'Two pedestals, metal base with round ends' : n === 'square' ? 'Two pedestals, metal base with square corners' : n === 'wood' ? 'Two pedestals, wooden base' : 'Two pedestals, separate cast iron bases'}</button>)}</div>
     </div>
   )
   const tool = (t: Tab, label: string, Icon: typeof Sparkles) => (
