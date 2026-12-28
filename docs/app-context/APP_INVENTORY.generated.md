@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 265   API routes (`route.ts`): 276
-- Migrations: 623 (first `20260530_create_positions.sql`, latest `20271080000000_portfolio_projects.sql`)
+- Migrations: 624 (first `20260530_create_positions.sql`, latest `20271081000000_hiring_reject_reasons.sql`)
 - Tables ever created: 338 (dropped at some point: 8)   SQL functions: 1336   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -578,7 +578,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271051000000_incentives_module_rename.sql`
 - `20271052000000_sales_negotiation_value_only.sql`
 - `20271053000000_picture_credit_press_detail.sql`
 - `20271054000000_quotation_files.sql`
@@ -608,6 +607,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271078000000_fabric_stock_prices.sql`
 - `20271079000000_finish_pictures_private.sql`
 - `20271080000000_portfolio_projects.sql`
+- `20271081000000_hiring_reject_reasons.sql`
 
 ## All SQL function names
 
