@@ -16,6 +16,8 @@
 // calculation keeps paise.
 
 import {
+  computePaymentPlan,
+  inputFromData,
   rupees,
   type PlanData,
   type PlanResult,
@@ -44,6 +46,7 @@ export type PaymentPlanSheet = {
   lineColumns: SheetColumn[]
   lineRows: SheetCell[][]
   lineTotals: SheetCell[]
+  payTitle: string
   calcColumns: string[]
   calcRows: CalcRow[]
   payColumns: PayColumn[]
@@ -193,6 +196,7 @@ export function buildPaymentPlanSheet(
     lineRows,
     lineTotals: ['', 'This lot', null, null, null, null, null, rupees(result.lot.items), null, rupees(result.lot.packing),
       null, fabricMetres, null, rupees(result.lot.fabric), rupees(result.lot.items + result.lot.packing + result.lot.fabric)],
+    payTitle: 'To pay before this dispatch',
     calcColumns: ['Sent earlier', 'This lot', 'Still to come', 'Whole order'],
     calcRows: planCalcRows(result),
     payColumns: pay.columns,
@@ -201,7 +205,59 @@ export function buildPaymentPlanSheet(
   }
 }
 
-export function paymentPlanFileName(displayNumber: string, ext: 'xlsx' | 'pdf'): string {
+/**
+ * THE PAYMENT SUMMARY (owner, 2026-12-28): the whole order and what to pay now, for a client, with no lot or truck split.
+ * The money is the plan's own with nothing planned in this lot: goods already sent + the advance on the rest - received.
+ */
+export function buildPaymentSummarySheet(data: PlanData, generatedOn: string): PaymentPlanSheet {
+  const input = (d: PlanData, planned: Record<string, number>) => computePaymentPlan(inputFromData(d, {
+    planned, pendingPercent: d.pendingPercent, billingPercentOverride: d.billingPercentOverride,
+    advanceAccountOverride: d.advanceAccountOverride, advanceCashOverride: d.advanceCashOverride,
+  }))
+  const now = input(data, {})
+  const base = buildPaymentPlanSheet(data, now, { lotLines: {}, generatedOn, plannedOn: null })
+  // The product table is the whole order: every piece priced as if it were one lot with nothing sent before.
+  const whole = input({ ...data, lots: [] }, Object.fromEntries(data.items.map(i => [i.itemSequence, i.quantity])))
+  const anySent = now.lines.some(l => l.previouslyDispatched > 0)
+  // The plan table's columns to keep: 3 sent earlier, 4 the quantity this table prices (all), 5 still to come.
+  const keep = base.lineColumns.map((_, i) => i).filter(i => i !== 4 && (anySent || (i !== 3 && i !== 5)))
+  const rows = buildPaymentPlanSheet({ ...data, lots: [] }, whole, { lotLines: {}, generatedOn, plannedOn: null })
+  const full = rows.lineRows.map((r, n) => r.map((c, i) =>
+    i === 3 ? now.lines[n].previouslyDispatched : i === 5 ? Math.max(0, now.lines[n].remaining) : c))
+  const totals = rows.lineTotals.map((c, i) => (i === 1 ? 'Whole order' : c))
+  const calcKeep = anySent ? [0, 2, 3] : [3]
+  // GST is collected when goods are sent. A client must see how much that will be, not a 0.
+  const gstLater = Math.round(now.pending.billed * now.gstRate)
+  const gstWords = `${wholeRupees(gstLater)} when sent`
+  const calcRows = base.calcRows.map(r => {
+    if (gstLater <= 0 || !r.label.startsWith('GST ')) return r
+    const cells = [...r.cells]
+    cells[2] = gstWords
+    if (!anySent) cells[3] = gstWords
+    return { ...r, cells }
+  })
+  return {
+    ...base,
+    title: base.title.replace('Payment plan', 'Payment summary'),
+    subtitle: base.subtitle.replace(/ · Lot \d+/, ''),
+    lineColumns: keep.map(i => (i === 2 ? { label: 'Qty', kind: 'qty' as const } : base.lineColumns[i])),
+    lineRows: full.map(r => keep.map(i => r[i])),
+    lineTotals: keep.map(i => totals[i]),
+    payTitle: 'To pay now',
+    calcColumns: calcKeep.map(i => base.calcColumns[i]),
+    calcRows: calcRows.map(r => ({
+      ...r,
+      label: r.label === 'Needed before this dispatch' ? 'Needed now' : r.label,
+      // With nothing sent there is one column, and what is needed is the advance on it.
+      cells: !anySent && r.kind === 'needed' ? [r.cells[2]]
+        : !anySent && r.carried ? [r.cells[2]]
+        : calcKeep.map(i => r.cells[i]),
+    })),
+    payColumns: base.payColumns.map(c => (c.title === 'Goods sent' ? { ...c, sub: 'already sent, with GST' } : c)),
+  }
+}
+
+export function paymentPlanFileName(displayNumber: string, ext: 'xlsx' | 'pdf', kind: 'plan' | 'summary' = 'plan'): string {
   const safe = displayNumber.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'order'
-  return `Payment-plan-${safe}.${ext}`
+  return `Payment-${kind}-${safe}.${ext}`
 }

@@ -16,7 +16,7 @@ import { paymentPlanPdfResponse } from '@/lib/orders/paymentPlanPdfResponse'
 
 export const runtime = 'nodejs'
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: orderId } = await params
   if (!isUuid(orderId)) {
     return NextResponse.json({ error: 'BAD_REQUEST', message: 'A valid Order is required.' }, { status: 400 })
@@ -25,5 +25,5 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { data: { user } } = await authClient.auth.getUser()
   if (!user) return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Please sign in again.' }, { status: 401 })
 
-  return paymentPlanPdfResponse(await authClient.rpc('order_payment_plan_read', { p_order_id: orderId }))
+  return paymentPlanPdfResponse(await authClient.rpc('order_payment_plan_read', { p_order_id: orderId }), req.nextUrl.searchParams.get('view'))
 }

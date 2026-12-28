@@ -28,7 +28,7 @@ export const BDPI_PDF_TOOL = {
         items: {
           type: 'object',
           properties: {
-            product_name: str, dimensions: str, material: str, customization: str,
+            product_code: str, product_name: str, dimensions: str, material: str, customization: str,
             quantity: num,
             fabric_metres_per_piece: num, fabric_price_per_metre: num, packing_cost_per_piece: num,
             rate: { ...num, description: 'Price of one piece' },
@@ -79,6 +79,7 @@ export function bdpiFromPdfReading(
   const lines = Array.isArray(r.items) ? r.items as Record<string, unknown>[] : []
   if (lines.length === 0) return no('No product lines could be read from the PDF.')
   const items = []
+  const used = new Set<string>()
   let sum = 0
   for (const [i, l] of lines.entries()) {
     const quantity = money(l?.quantity)
@@ -90,8 +91,11 @@ export function bdpiFromPdfReading(
       return no(`Line ${i + 1} (${name}): ${quantity} × ${rate} is not the printed ${lineTotal}. Upload the Excel instead.`)
     }
     sum += lineTotal ?? quantity * rate
+    const code = text(l.product_code, 50)
+    const sequence = code && !used.has(code) ? code : `R${i + 1}`
+    used.add(sequence)
     items.push({
-      item_sequence: `R${i + 1}`, product_name: name, quantity, rate, line_total: lineTotal,
+      item_sequence: sequence, product_name: name, quantity, rate, line_total: lineTotal,
       dimensions: text(l.dimensions), material: text(l.material), customization: text(l.customization, 2000),
       fabric_metres_per_piece: money(l.fabric_metres_per_piece), fabric_price_per_metre: money(l.fabric_price_per_metre),
       packing_cost_per_piece: money(l.packing_cost_per_piece), packing_type: null, finish_specs: [],
