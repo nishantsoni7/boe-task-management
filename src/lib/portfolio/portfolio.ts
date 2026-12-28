@@ -19,12 +19,13 @@ export type Project = {
   year: number | null
   order_number: string | null
   client_allows: (typeof CLIENT_ALLOWS)[number][0]
-  showcase: boolean
+  showcase: boolean // shown as "Important project"
+  on_website: boolean
   notes: string | null
   portfolio_photos: Photo[]
 }
 
-export type Filters = { q: string; city: string; category: string; year: string; showcase: string }
+export type Filters = { q: string; city: string; category: string; year: string; showcase: string; website: string }
 
 export const labelOf = (list: readonly (readonly [string, string])[], key: string | null) =>
   list.find(([k]) => k === key)?.[1] ?? ''
@@ -47,7 +48,8 @@ export function filterProjects(projects: Project[], f: Filters): Project[] {
     (!f.city || p.city?.toLowerCase() === f.city.toLowerCase()) &&
     (!f.category || p.category === f.category) &&
     (!f.year || String(p.year) === f.year) &&
-    (!f.showcase || p.showcase))
+    (!f.showcase || p.showcase) &&
+    (!f.website || p.on_website === (f.website === 'yes')))
 }
 
 /** The card's picture: the first site photo, else the first factory photo. */
@@ -67,6 +69,7 @@ export function toRow(form: FormData) {
     order_number: text('order_number'),
     client_allows: text('client_allows') ?? 'not_asked',
     showcase: form.get('showcase') === 'on',
+    on_website: form.get('on_website') === 'on',
     notes: text('notes'),
   }
 }

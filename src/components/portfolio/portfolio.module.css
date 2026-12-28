@@ -15,6 +15,7 @@
 .name { font-family: var(--boe-font-heading); font-weight: 700; font-size: 15px; }
 .meta { color: var(--boe-text-muted); font-size: 13px; }
 .badge { display: inline-block; margin-top: 8px; border-radius: var(--boe-radius-badge); padding: 2px 8px; font-size: 12px; font-weight: 600; }
+.web { margin-left: 6px; background: var(--boe-working-bg); color: var(--boe-working-fg); }
 .yes { background: var(--boe-completed-bg); color: var(--boe-completed-fg); }
 .no { background: var(--boe-blocked-bg); color: var(--boe-blocked-fg); }
 .not_asked { background: var(--boe-waiting-bg); color: var(--boe-waiting-fg); }

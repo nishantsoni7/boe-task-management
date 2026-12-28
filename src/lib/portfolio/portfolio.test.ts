@@ -5,13 +5,13 @@ import { cityOptions, coverOf, filterProjects, metaLine, toRow, type Project } f
 
 const project = (over: Partial<Project>): Project => ({
   id: 'x', name: 'A', city: null, category: null, year: null, order_number: null,
-  client_allows: 'not_asked', showcase: false, notes: null, portfolio_photos: [], ...over,
+  client_allows: 'not_asked', showcase: false, on_website: false, notes: null, portfolio_photos: [], ...over,
 })
-const none = { q: '', city: '', category: '', year: '', showcase: '' }
+const none = { q: '', city: '', category: '', year: '', showcase: '', website: '' }
 
 describe('portfolio filters', () => {
   const list = [
-    project({ name: 'Orchid', city: 'Mysore', category: 'hotel', year: 2025, showcase: true }),
+    project({ name: 'Orchid', city: 'Mysore', category: 'hotel', year: 2025, showcase: true, on_website: true }),
     project({ name: 'Darza', city: 'mysore', category: 'resort', order_number: 'S-101' }),
   ]
 
@@ -22,6 +22,8 @@ describe('portfolio filters', () => {
     assert.equal(filterProjects(list, { ...none, city: 'Mysore', category: 'resort' })[0].name, 'Darza')
     assert.equal(filterProjects(list, { ...none, q: 's-101' })[0].name, 'Darza')
     assert.equal(filterProjects(list, { ...none, year: '2025', showcase: '1' })[0].name, 'Orchid')
+    assert.equal(filterProjects(list, { ...none, website: 'yes' })[0].name, 'Orchid')
+    assert.equal(filterProjects(list, { ...none, website: 'no' })[0].name, 'Darza')
   })
 
   test('the cover is the first site photo, and blanks become null', () => {
@@ -34,7 +36,7 @@ describe('portfolio filters', () => {
     form.set('city', ' ')
     assert.deepEqual(toRow(form), {
       name: 'Cafe', city: null, category: null, year: null, order_number: null,
-      client_allows: 'not_asked', showcase: false, notes: null,
+      client_allows: 'not_asked', showcase: false, on_website: false, notes: null,
     })
   })
 })

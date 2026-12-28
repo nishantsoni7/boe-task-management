@@ -13,7 +13,7 @@ import ProjectForm from './ProjectForm'
 import { usePortfolio, useProjects, useRefresh } from './data'
 import styles from './portfolio.module.css'
 
-const PARAMS = { q: textParam(), city: textParam(), category: textParam(), year: textParam(), showcase: textParam() }
+const PARAMS = { q: textParam(), city: textParam(), category: textParam(), year: textParam(), showcase: textParam(), website: textParam() }
 
 export default function ProjectList() {
   const { supabase, profile, canCreate, signOut } = usePortfolio()
@@ -49,8 +49,13 @@ export default function ProjectList() {
         </select>
         <label className={styles.check}>
           <input type="checkbox" checked={!!filters.showcase} onChange={e => setState({ showcase: e.target.checked ? '1' : '' })} />
-          Showcase only
+          Important only
         </label>
+        <select className="boe-input" aria-label="Website" value={filters.website} onChange={e => setState({ website: e.target.value })}>
+          <option value="">Website: all</option>
+          <option value="yes">On website</option>
+          <option value="no">Not on website</option>
+        </select>
         {data && <span className={styles.count} aria-live="polite">{shown.length} of {all.length} projects</span>}
       </div>
 
@@ -70,12 +75,13 @@ export default function ProjectList() {
                   // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link, not an optimiser host
                   ? <img src={data.urls[cover.path]} alt={p.name} loading="lazy" />
                   : 'No photo yet'}
-                {p.showcase && <span className={styles.star}>★ Showcase</span>}
+                {p.showcase && <span className={styles.star}>★ Important</span>}
               </div>
               <div className={styles.body}>
                 <div className={styles.name}>{p.name}</div>
                 <div className={styles.meta}>{metaLine(p)}</div>
                 <span className={`${styles.badge} ${styles[p.client_allows]}`}>{labelOf(CLIENT_ALLOWS, p.client_allows)}</span>
+                {p.on_website && <span className={`${styles.badge} ${styles.web}`}>On website</span>}
               </div>
             </AppLink>
           )
