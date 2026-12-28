@@ -112,3 +112,14 @@ describe('the Access page delegates to the same rule', () => {
     assert.equal(read('src/components/controlCenter/AccessScreen.tsx').includes('hasExistingOverride'), false, 'the rule lives in one place')
   })
 })
+
+test('a saved change shows at once, as an employee override', async () => {
+  const { applyChanges } = await import('./accessControlChanges')
+  const before = [
+    { actionKey: 'view', allowed: false, source: 'system_default' as const },
+    { actionKey: 'edit', allowed: true, source: 'role' as const },
+  ]
+  assert.deepEqual(applyChanges(before, [{ moduleKey: 'orders', actionKey: 'view', allowed: true }]), [
+    { actionKey: 'view', allowed: true, source: 'employee_override' }, before[1],
+  ])
+})
