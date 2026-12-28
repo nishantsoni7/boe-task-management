@@ -85,7 +85,7 @@ describe('the picture route', () => {
     assert.match(route, /rpc\('quotation_my_access'\)/)
     assert.doesNotMatch(route, /adminClient|service_role|SERVICE_ROLE/)
     assert.equal(route.match(/callFal\(/g)?.length, 1)
-    assert.match(route, /output_format: 'jpeg'/)
+    assert.match(route, /\.jpeg\(\{ quality/)
     assert.match(route, /process\.env\.FAL_KEY/)
     assert.match(route, /\$\{user\.id\}\/\$\{crypto\.randomUUID\(\)\}\.jpg/)
     // refused before paying: the checks come before the provider call

@@ -144,7 +144,7 @@ export function PiImageRegenerate({
     setWorking('regenerate'); setError(null)
     try {
       const { ok, body } = await post('/api/orders/pi-edits/regenerate-image', {
-        submissionId, itemId, sourcePath: startFrom, instruction: understood.instruction, references,
+        submissionId, itemId, sourcePath: startFrom, instruction: understood.instruction, references, productName,
         attemptId: understood.attemptId,
       })
       if (!ok) { setError(body.message ?? 'The picture could not be regenerated. Please try again.'); return }

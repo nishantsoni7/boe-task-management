@@ -45,7 +45,7 @@ const refused = (code: SpendCode): Spend => ({ ok: false, code, ...SPEND_REFUSAL
 /** What the press was for, kept on the ledger row for the tracking page. */
 export type PressDetail = { action: 'new' | 'edit'; subject: string }
 
-export async function spendCredits(userId: string, tool: CreditTool, client?: SupabaseClient, detail?: PressDetail): Promise<Spend> {
+export async function spendCredits(userId: string, tool: CreditTool, client?: SupabaseClient, detail?: PressDetail, billedUsd?: number): Promise<Spend> {
   let svc = client
   if (!svc) {
     const admin = adminClient()
@@ -54,7 +54,8 @@ export async function spendCredits(userId: string, tool: CreditTool, client?: Su
   }
   const db = svc
 
-  const { credits, usd } = COST[tool]
+  const { credits } = COST[tool]
+  const usd = billedUsd ?? COST[tool].usd
   const { data, error } = await db.rpc('image_credit_spend', { p_user: userId, p_tool: tool, p_credits: credits, p_usd: usd })
   const answer = data as { ok?: boolean; ledger_id?: unknown; code?: unknown } | null
 

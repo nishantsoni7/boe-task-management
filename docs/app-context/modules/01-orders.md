@@ -1058,3 +1058,5 @@ Replaces the 16 Dec month band and row tags above. Changelog `changelog/2026-12-
 - **Access.** It draws only the rows and signed pictures the page already holds: no new read, route or permission.
 - **Traps.** The print rules hide everything that does not hold `.sheet` (`:has`); `@page` is written inside the dialog so the direction follows the ticks, with margin 0: the print window can drop an `@page` margin (Margins = None did, on Order 542), so the margins are in the sheet, as side padding and the table's repeated heading band and foot (branch `fix/product-list-design`). A class named after a column key also styles its cells, so do not reuse those names.
 - **Tests.** `productListPdf.dom.test.tsx`. Printed to real PDFs from sample rows; not yet seen on a signed-in order.
+
+- 28 Dec 2026: Edit PI "Customize image" picks its model by product (`pictureModel`: table = Seedream 4.5, else FLUX.3 Klein). See dossier 29.

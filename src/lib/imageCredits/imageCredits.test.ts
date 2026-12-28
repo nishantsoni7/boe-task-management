@@ -42,7 +42,7 @@ test('a press that passes the wallet carries its ledger row and sends the cost t
   const { client, calls } = fakeClient({ data: { ok: true, ledger_id: 'L1' } })
   const spend = await spendCredits('U1', 'quotation_clean', client)
   assert.equal(spend.ok, true)
-  assert.deepEqual(calls[0], { fn: 'image_credit_spend', args: { p_user: 'U1', p_tool: 'quotation_clean', p_credits: 2, p_usd: 0.08 } })
+  assert.deepEqual(calls[0], { fn: 'image_credit_spend', args: { p_user: 'U1', p_tool: 'quotation_clean', p_credits: 2, p_usd: 0.009 } })
 })
 
 test('a refusal from the wallet becomes its status and a plain message; nothing is charged', async () => {

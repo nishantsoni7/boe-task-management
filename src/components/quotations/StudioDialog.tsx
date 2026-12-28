@@ -21,6 +21,7 @@ import { CropBox, WHOLE, renderCrop, type Box } from './CropBox'
 import s from './quotations.module.css'
 import { useDialogFocus } from '@/components/salesLeads/useDialogFocus'
 import { CreditNote } from '@/components/imageCredits/CreditNote'
+import { tableInstruction, type TableSize } from '@/lib/quotations/tableResize'
 
 type Supabase = ReturnType<typeof createClient>
 type Tab = 'clean' | 'change' | 'crop'
@@ -31,12 +32,14 @@ const addIdea = (text: string, idea: string) => (text.trim() ? `${text.trim().re
 
 const blobToDataUrl = (b: Blob) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = bad; r.readAsDataURL(b) })
 
-export function StudioDialog({ supabase, userId, path, url, name, details: lineDetails, wants, swatch, onClose, onUse }: {
+export function StudioDialog({ supabase, userId, path, url, name, details: lineDetails, table, wants, swatch, onClose, onUse }: {
   supabase: Supabase; userId: string; path: string; url: (p: string) => string
   /** The product line's name, shown beside the title. */
   name?: string
   /** The product line's name, size and material, worded for the picture maker (lineDetails): the box starts with it. */
   details?: string
+  /** The line's table size, when it is a table: above 36 in long it offers Resize table (one or two bases). */
+  table?: TableSize | null
   /** What the client wants different from this reference picture (read from the client's file): opens "Change it" filled in. */
   wants?: string
   /** The client's swatch for it (a stored path), used as the reference picture. */
@@ -137,6 +140,15 @@ export function StudioDialog({ supabase, userId, path, url, name, details: lineD
       <div className={`${s.small} ${s.muted}`}>Keeps the size right. Never written on the picture.</div>
     </div>
   )
+  // Resize table fills Change it's box with the base rule's words; they can be edited, and nothing is paid until the button.
+  const resize = table && table.length > 36 && (
+    <div className={s.studioDetails} data-resize>
+      <div className={s.studioDetailsHead}><span>Resize table to {table.length} × {table.width} in</span></div>
+      <div className={`${s.small} ${s.muted}`}>{table.bases.length > 1 ? 'At this length, choose one base or two.' : 'Above 42 in it needs two bases, joined at the bottom.'}</div>
+      <div className={s.studioIdeas}>{table.bases.map(n => <button key={n} type="button" className={s.studioIdea} disabled={busy}
+        onClick={() => { setInstruction(tableInstruction(table, n)); setTab('change'); setErr('') }}>{n === 1 ? 'One base' : 'Two bases, joined'}</button>)}</div>
+    </div>
+  )
   const tool = (t: Tab, label: string, Icon: typeof Sparkles) => (
     <button type="button" role="tab" className={s.studioTool} aria-selected={tab === t} onClick={() => { setTab(t); setErr('') }} disabled={busy}><Icon size={18} aria-hidden />{label}</button>
   )
@@ -174,6 +186,7 @@ export function StudioDialog({ supabase, userId, path, url, name, details: lineD
           <li><Check size={16} aria-hidden />45° front corner view, most of the product shows</li>
           <li><Check size={16} aria-hidden />Clean white background, studio light</li>
         </ul>
+        {resize}
         {detailsBox}
         <div className={s.studioGoWrap}><CreditNote cost={2} refreshKey={busy} />{primary('Clean up picture', Sparkles, false, () => void run())}</div>
       </div>
@@ -181,6 +194,7 @@ export function StudioDialog({ supabase, userId, path, url, name, details: lineD
   } else if (tab === 'change') {
     panel = (
       <div className={s.studioPanelBody}>
+        {resize}
         <label className={s.field}><span>What should change?</span>
           <textarea id="studio-change" className={s.input} style={{ height: 'auto', padding: '8px 10px', resize: 'vertical' }} rows={2} value={instruction} maxLength={MAX_INSTRUCTION}
             onChange={e => setInstruction(e.target.value)} disabled={busy} placeholder="Walnut finish, add arms, fabric in mustard velvet…" /></label>

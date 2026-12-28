@@ -2,8 +2,8 @@
 // (details: the product's name, size and material from the quotation line, up to 300 characters, a guide for the prompt)
 //
 // Image studio for a quotation product picture (phase 4, owner approved 2026-11-12). Reads the CLEAN original from
-// the private quotation-originals bucket (18 Nov 2026: the public copy carries the logo mark), sends it to the same
-// image model Edit PI uses, and stores the result as a NEW picture in the caller's own folder, clean in the originals
+// the private quotation-originals bucket (18 Nov 2026: the public copy carries the logo mark), sends it to the
+// image model pictureModel picks, and stores the result as a NEW picture in the caller's own folder, clean in the originals
 // bucket and marked in the public one. Nothing on the quotation changes here: the builder shows the result beside
 // the original and the person chooses "Use this picture" (then Save).
 //
@@ -16,7 +16,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import sharp from 'sharp'
 import { createClient } from '@/lib/supabase/server'
 import { callFal, NO_RETRY_FAILURES, toDataUrl } from '@/lib/imageEditor/falRequest'
-import { PI_IMAGE_EDIT_MODEL } from '@/lib/orders/customizationImage'
+import { TABLE_GUIDE_PROMPT, tableGuideSvg } from '@/lib/quotations/tableResize'
+import { pictureModel } from '@/lib/orders/customizationImage'
 import { sniffImageFormat } from '@/lib/xlsxMediaOptimizer'
 import { markPicture } from '@/lib/quotations/pictureMark'
 import { ORIGINALS_BUCKET } from '@/lib/quotations/pictureStore'
@@ -75,7 +76,12 @@ export async function POST(req: NextRequest) {
   if (sniffImageFormat(new Uint8Array(source)) !== 'jpeg') return fail(422, 'SOURCE_UNREADABLE', 'That picture could not be read. Upload it again.')
   // Clean up sends a second picture, a grey block seen from the wanted camera: words alone did not turn the product
   // (paid tests, 6 Dec 2026). It is drawn before paying, so an unreadable source is refused for free.
+  // A two-base table resize sends one too (tableGuideSvg).
   let guide: Buffer | null = null
+  const tableGuide = mode === 'change' ? tableGuideSvg(instruction) : null
+  if (tableGuide) {
+    try { guide = await sharp(Buffer.from(tableGuide)).png().toBuffer() } catch { return fail(422, 'SOURCE_UNREADABLE', 'That picture could not be read. Upload it again.') }
+  }
   if (mode === 'clean') {
     try {
       const { width, height } = await sharp(source).metadata()
@@ -84,26 +90,25 @@ export async function POST(req: NextRequest) {
     } catch { return fail(422, 'SOURCE_UNREADABLE', 'That picture could not be read. Upload it again.') }
   }
 
+  const model = pictureModel(`${details} ${instruction}`)
   // Picture credits, taken just before the paying call (see src/lib/imageCredits/spend.ts).
   const spend = await spendCredits(user.id, mode === 'clean' ? 'quotation_clean' : 'quotation_change', undefined,
-    { action: mode === 'clean' ? 'new' : 'edit', subject: `quote:${sourcePath}` })
+    { action: mode === 'clean' ? 'new' : 'edit', subject: `quote:${sourcePath}` }, model.usd)
   if (!spend.ok) return fail(spend.status, spend.code, spend.message, { noRetry: true })
 
   const result = await callFal({
-    modelId: PI_IMAGE_EDIT_MODEL,
+    modelId: model.modelId,
     apiKey,
     timeoutMs: PROVIDER_TIMEOUT_MS,
     deadlineAt: startedAt + ROUTE_BUDGET_MS,
     expect: 1,
     body: {
-      prompt: studioPrompt(mode, instruction, !!reference, details),
+      // The table guide is IMAGE 2, so a reference picture does not go along with it.
+      prompt: tableGuide ? `${studioPrompt(mode, instruction, false, details)} ${TABLE_GUIDE_PROMPT}` : studioPrompt(mode, instruction, !!reference, details),
       // Clean up: the camera guide is IMAGE 2 and no reference goes along. Change it: the person's reference, if any.
       image_urls: [toDataUrl(source, 'image/jpeg'), ...(guide ? [toDataUrl(guide, 'image/png')] : reference ? [`data:${reference.mime};base64,${reference.base64}`] : [])],
       num_images: 1,
-      aspect_ratio: 'auto',
-      resolution: '1K',
-      output_format: 'jpeg', // the bucket takes JPEG only, so no conversion is needed here
-      limit_generations: true,
+      ...model.extra,
     },
   })
   if (!result.ok) {
@@ -115,7 +120,9 @@ export async function POST(req: NextRequest) {
     return fail(status, result.reason, result.message, { noRetry: NO_RETRY_FAILURES.has(result.reason) })
   }
 
-  const out = new Uint8Array(result.images[0].bytes)
+  // The bucket takes JPEG only, and FLUX answers in PNG.
+  let out: Uint8Array = new Uint8Array(result.images[0].bytes)
+  if (sniffImageFormat(out) !== 'jpeg') out = new Uint8Array(await sharp(out).flatten({ background: '#fff' }).jpeg({ quality: 92 }).toBuffer().catch(() => Buffer.alloc(0)))
   if (sniffImageFormat(out) !== 'jpeg' || out.length > MAX_STORED_BYTES) {
     return fail(422, 'empty_result', 'The image service did not return a usable picture. Please try again.')
   }
