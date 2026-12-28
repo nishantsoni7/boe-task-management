@@ -98,6 +98,44 @@ describe('reading a BOQ grid', () => {
   })
 })
 
+describe('L | W | H headings', () => {
+  const head = ['S/O', 'Item', 'L', 'W', 'H', 'Image', 'QTY', 'UNIT']
+  test('three numbers make one size', () => {
+    const { rows } = readGrid([head, [1, 'Table', 1350, 900, 750, null, 14, 'PCS']])
+    assert.deepEqual(rows.map(r => [r.name, r.size, r.material, r.qty]), [['Table', '1350 x 900 x 750', '', 14]])
+  })
+  test('a whole size typed under L and a description under H are told apart', () => {
+    const { rows } = readGrid([head, [1, '桌子', '圆900* 1050', null, '桌面油漆颜色按样 ，斜边\n底脚铁艺黑色 单柱*1', null, 4, 'PCS']])
+    assert.deepEqual(rows.map(r => [r.size, r.material]), [['圆900* 1050', '桌面油漆颜色按样 ，斜边 底脚铁艺黑色 单柱*1']])
+  })
+})
+
+describe('an old .xls file with pictures', () => {
+  // The smallest workbook that holds one: records written by hand, as no library here writes .xls pictures.
+  const le = (n: number, size: number) => Array.from({ length: size }, (_, i) => (n >>> (8 * i)) & 255)
+  const record = (id: number, data: number[]) => [...le(id, 2), ...le(data.length, 2), ...data]
+  const shape = (type: number, body: number[], head = 0) => [...le(head, 2), ...le(type, 2), ...le(body.length, 4), ...body]
+  const png = [0x89, 0x50, 0x4e, 0x47, 1, 2, 3]
+  const blip = shape(0xf01e, [...Array(17).fill(0), ...png], 0x6e0 << 4)
+  const group = shape(0xf007, [...Array(36).fill(0), ...blip], 2)
+  // Top edge low in row index 1: the picture belongs to the next one (sheet row 3).
+  const placed = shape(0xf004, [...shape(0xf00b, [...le(0x4104, 2), ...le(1, 4)], 0x13), ...shape(0xf010, [0, 0, 1, 0, 0, 0, 1, 0, 200, 0, 2, 0, 0, 0, 3, 0, 0, 0])], 15)
+
+  test('each picture comes out whole, on the row it sits on', async () => {
+    const XLSX = await import('xlsx')
+    const { xlsPicturesBySheet } = await import('./xlsPictures')
+    const bof = record(0x809, [0, 6, 5, 0])
+    const globals = (at: number) => [...bof, ...record(0x85, [...le(at, 4), 0, 0, 1, 0, 65]), ...record(0xeb, group), ...record(0x0a, [])]
+    const book = [...globals(globals(0).length), ...bof, ...record(0xec, placed), ...record(0x0a, [])]
+    const { CFB } = (XLSX as unknown as { default?: typeof XLSX }).default ?? XLSX
+    const cfb = CFB.utils.cfb_new()
+    CFB.utils.cfb_add(cfb, '/Workbook', Uint8Array.from(book))
+    const found = xlsPicturesBySheet(XLSX, new Uint8Array(CFB.write(cfb, { type: 'array' }) as ArrayLike<number>), ['A']).get('A') ?? []
+    assert.deepEqual(found.map(p => [p.row, p.col, p.blob.type]), [[3, 1, 'image/png']])
+    assert.deepEqual([...new Uint8Array(await found[0].blob.arrayBuffer())], png)
+  })
+})
+
 describe('an .xlsx file with pictures', () => {
   test('rows and the picture anchored on a row come through together', async () => {
     const mod = await import('exceljs')
