@@ -258,6 +258,9 @@ export default function CandidateListScreen() {
   )
 }
 
+/** The words typed when marking Not suitable. */
+const why = (c: CandidateSummary) => (c.stage === 'not_suitable' && c.stage_note) || undefined
+
 function ListRow({ c, q, supabase, canSort }: {
   c: CandidateSummary; q: string; supabase: ReturnType<typeof useHiring>['supabase']; canSort: boolean
 }) {
@@ -275,6 +278,7 @@ function ListRow({ c, q, supabase, canSort }: {
           </Link>{' '}
           <Stars value={c.rating} />
           {line && <div className={h.meta} title={line}><Highlight text={line} q={q} /></div>}
+          {why(c) && <div className={h.meta} title={why(c)}>Why: {why(c)}</div>}
           {!c.phone && <span className={`${v.tag} ${h.needs}`}>Needs details</span>}
         </div>
       </div>
@@ -314,6 +318,7 @@ export function CandidateRow({ c, q }: { c: CandidateSummary; q: string }) {
       <span>
         <span className={h.candName}><Highlight text={c.full_name} q={q} /><span className={h.candNo}>#{c.candidate_no}</span></span>
         {line && <div className={h.candLine}><Highlight text={line} q={q} /></div>}
+        {why(c) && <div className={h.candLine}>Why: {why(c)}</div>}
         {c.skills.length > 0 && <div className={h.candLine}><Highlight text={c.skills.slice(0, 6).join(', ')} q={q} /></div>}
       </span>
       <span className={h.candTags}>
