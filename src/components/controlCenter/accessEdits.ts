@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/client'
 import type { AccessMatrixEmployee, MatrixAction } from '@/hooks/queries/useControlCenterData'
-import { changesBetween, choicesForDesired, initialChoices } from '@/lib/permissions/accessControlChanges'
+import { changesBetween, choicesForDesired, initialChoices, type OverrideChange } from '@/lib/permissions/accessControlChanges'
 import { isAdminEditableAction } from '@/lib/permissions/orderApproval'
 
 /** What the resolver says a person holds in one module, as a plain map. */
@@ -19,11 +19,11 @@ export function sameAccess(a: Readonly<Record<string, boolean>>, b: Readonly<Rec
  * An Administrator's authority is users.role, so for them only the per-person actions (ADMIN_EDITABLE_ACTIONS) are
  * sent: nothing else an override could carry would decide anything.
  */
-export async function saveAccess(employee: AccessMatrixEmployee, moduleKey: string, desired: Readonly<Record<string, boolean>>): Promise<void> {
+export async function saveAccess(employee: AccessMatrixEmployee, moduleKey: string, desired: Readonly<Record<string, boolean>>): Promise<OverrideChange[]> {
   const actions = employee.modules[moduleKey] ?? []
   let changes = changesBetween(moduleKey, actions, initialChoices(actions), choicesForDesired(actions, desired))
   if (employee.role === 'admin') changes = changes.filter(c => isAdminEditableAction(moduleKey, c.actionKey))
-  if (changes.length === 0) return
+  if (changes.length === 0) return changes
   const { data: { session } } = await createClient().auth.getSession()
   if (!session) throw new Error('Your session has expired. Sign in again.')
   const res = await fetch(`/api/control-center/permissions/employees/${employee.id}`, {
@@ -33,6 +33,7 @@ export async function saveAccess(employee: AccessMatrixEmployee, moduleKey: stri
   }).catch(() => null)
   if (!res) throw new Error('Not saved. Check your connection and try again.')
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? 'Not saved. Please try again.')
+  return changes
 }
 
 const DATE_FMT = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })

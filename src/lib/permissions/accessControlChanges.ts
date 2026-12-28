@@ -99,6 +99,14 @@ export function changesBetween(
   return out
 }
 
+/** What the resolver will say for one module once these rows are written: shown until the matrix is read again. */
+export function applyChanges<T extends ResolvedAction>(actions: readonly T[], changes: readonly OverrideChange[]): T[] {
+  return actions.map(a => {
+    const allowed = changes.find(c => c.actionKey === a.actionKey)?.allowed
+    return typeof allowed === 'boolean' ? { ...a, allowed, source: 'employee_override' } : a
+  })
+}
+
 export function levelOf(actions: readonly ResolvedAction[], effective: Record<string, boolean>): AccessLevel {
   return detectAccessLevel(actions.map(a => a.actionKey), effective)
 }
