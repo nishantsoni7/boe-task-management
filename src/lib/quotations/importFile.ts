@@ -4,6 +4,7 @@
 
 import type { createClient } from '@/lib/supabase/client'
 import { classifyRouteError } from '@/lib/errors/routeError'
+import { xlsPicturesBySheet } from './xlsPictures'
 import { gridFromText, readGrid, type Cell, type ImportRow } from './importBoq'
 import { SCAN_ACCEPT, scanKind, type ScanPage } from './scanPages'
 import type { ScanProgress } from './scanRun'
@@ -74,14 +75,17 @@ export function readPastedText(input: string): ImportResult {
  */
 export const pricedRows = (rows: readonly ImportRow[]) => rows.filter(r => r.price !== null && !r.doubtful.includes('price')).length
 
-/** Every sheet is tried; the one with the most priced products wins, then the one with the most products. Pictures come from .xlsx files only. */
+/** Every sheet is tried; the one with the most priced products wins, then the one with the most products. Pictures come from Excel files, not CSV. */
 export async function readSpreadsheet(file: File): Promise<ImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const XLSX = await import('xlsx')
   let wb
   try { wb = XLSX.read(bytes, { type: 'array', cellDates: false }) } catch { throw new ImportError('This file could not be opened as a spreadsheet.') }
 
-  const pics = file.name.toLowerCase().endsWith('.xlsx') ? await picturesBySheet(bytes) : new Map<string, { row: number; blob: Blob }[]>()
+  // By content, not by name: a file starting D0 CF is the old .xls format whatever it is called.
+  const pics = bytes[0] === 0xd0 && bytes[1] === 0xcf ? xlsPicturesBySheet(XLSX, bytes, wb.SheetNames)
+    : bytes[0] === 0x50 && bytes[1] === 0x4b ? await picturesBySheet(bytes) // "PK": a zip, so .xlsx
+    : new Map<string, { row: number; blob: Blob }[]>()
   let best: { rows: ImportRow[]; pictures: Blob[]; sheet: string; headerRow: number | null } | null = null
   for (const name of wb.SheetNames) {
     const grid = XLSX.utils.sheet_to_json<Cell[]>(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: true })

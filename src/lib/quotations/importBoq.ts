@@ -104,6 +104,29 @@ function headerCols(row: Cell[]): Partial<Record<Col, number>> {
   return found
 }
 
+/**
+ * Three headings "L | W | H" (or Length, Width, Height) side by side, in a sheet with no Size column. Numbers in them are one
+ * size; some clients instead type the whole size under L and a description under H, so each cell is sorted by what it holds.
+ */
+function lwhColumn(head: Cell[]): number {
+  const n = head.map(norm)
+  return n.findIndex((c, i) => /^(l|length)$/.test(c) && /^(w|width)$/.test(n[i + 1] ?? '') && /^(h|ht|height)$/.test(n[i + 2] ?? ''))
+}
+
+function splitLwh(cells: Cell[]): { size: string; material: string; rest: string } {
+  const sizes: string[] = [], words: string[] = []
+  for (const c of cells) {
+    const t = text(c)
+    if (!t) continue
+    // A measure, or a size with a shape word ("圆900*750"); anything else is a description.
+    if (/^\d+(\.\d+)?\s*(mm|cm|m|ft|in|inch|inches|'|")?$/i.test(t) || (t.length <= 40 && /\d\s*["']?\s*[x×*]\s*\d/i.test(t))) sizes.push(t)
+    else words.push(t)
+  }
+  const material = words.join('; ')
+  // Material is cut at 120 characters on the way in: a longer description goes to Remarks whole.
+  return { size: sizes.join(' x '), ...(material.length > 120 ? { material: '', rest: material } : { material, rest: '' }) }
+}
+
 const NAME_WORDS = HEADERS.find(([c]) => c === 'name')![1]
 
 // One measure (4', 6'6", 18", 1'6"H, 450 mm); a piece line is "[LABEL:] measure x measure [x measure] [-] material".
@@ -178,9 +201,11 @@ export type GridResult = { rows: ImportRow[]; headerRow: number | null }
 export function readGrid(grid: Cell[][], pictureRows: ReadonlyMap<number, number> = new Map()): GridResult {
   let headerRow: number | null = null
   let cols: Partial<Record<Col, number>> = {}
+  let lwh = -1
   for (let r = 0; r < Math.min(grid.length, 40); r++) {
     const c = headerCols(grid[r] ?? [])
-    if (c.name !== undefined && (c.qty !== undefined || c.size !== undefined)) { headerRow = r; cols = c; break }
+    const at = c.size === undefined ? lwhColumn(grid[r] ?? []) : -1
+    if (c.name !== undefined && (c.qty !== undefined || c.size !== undefined || at >= 0)) { headerRow = r; cols = c; lwh = at; break }
   }
 
   // Columns with no heading right after Customization / Remarks hold side notes. shortcut: a heading merged across two
@@ -203,7 +228,7 @@ export function readGrid(grid: Cell[][], pictureRows: ReadonlyMap<number, number
     let name: string, qtyCell: Cell, size: string
     let fromDesc = { size: '', material: '', rest: '' }
     if (headerRow !== null) {
-      fromDesc = splitDescription(at('desc'))
+      fromDesc = lwh >= 0 ? splitLwh(row.slice(lwh, lwh + 3)) : splitDescription(at('desc'))
       name = text(at('name')); qtyCell = at('qty'); size = text(at('size')) || fromDesc.size
     } else {
       const cells = row.map(text)
