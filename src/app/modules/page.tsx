@@ -27,7 +27,7 @@ import { buildQuickActions, QuickActionList } from '@/components/layout/QuickAct
 import { useCanUseFollowUps } from '@/hooks/useCanUseFollowUps'
 import { exhibitionsQuery, readCachedExhibitions } from '@/lib/exhibitionLeads/queries'
 import { intakeState, showQuickLink } from '@/lib/exhibitionLeads/intake'
-import { Armchair, ArrowUpRight, Briefcase, ChartNoAxesCombined, ChevronRight, Coins, ContactRound, Factory, FileText, Image as ImageIcon, Megaphone, Search, Star, Tag } from 'lucide-react'
+import { Armchair, ArrowUpRight, Briefcase, ChartNoAxesCombined, ChevronRight, Coins, ContactRound, Factory, FileText, Image as ImageIcon, Images, Megaphone, Search, Star, Tag } from 'lucide-react'
 import {
   TaskIcon, BoxIcon, CalIcon, AssetIcon, MembersIcon, ControlCenterIcon, FinanceIcon,
   OrdersIcon, ReviewOutreachIcon, MeetingsIcon, ShowroomIcon,
@@ -668,6 +668,15 @@ export default function BoeOsHomePage() {
       description: 'Resume bank: every job applicant, sorted by department and role, searchable for years.',
       href: '/hiring',
       icon: <Briefcase size={26} strokeWidth={1.8} />,
+      notificationCount: null,
+    }] : []),
+    ...(canOpenModule('portfolio') ? [{
+      key: 'portfolio',
+      title: 'Portfolio',
+      // The registered module description, verbatim.
+      description: 'Past and running projects with their city, category and photos.',
+      href: '/portfolio',
+      icon: <Images size={26} strokeWidth={1.8} />,
       notificationCount: null,
     }] : []),
     ...(canOpenModule('inventory') ? [{
