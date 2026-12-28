@@ -36,3 +36,16 @@ test('a figure that does not add up refuses the PDF', () => {
   ]) assert.equal(bdpiFromPdfReading(reading(over), {}).ok, false, JSON.stringify(over))
   assert.equal(bdpiFromPdfReading(null, {}).ok, false)
 })
+
+// The "Before Dispatch Proforma Invoice" layout (old order 477): part of the money is cash, outside the GST bill.
+test('a part-billed PI is accepted and the grand total includes the cash part', () => {
+  const r = bdpiFromPdfReading(reading({
+    items: [{ product_name: 'Bed', quantity: 1, rate: 2540500, line_total: null, packing_cost_per_piece: 1100 }],
+    gross_product_amount: 2540500, fabric_cost: 39000, packing_cost: 57300, transportation_amount: null,
+    total_before_gst: 2636800, gst_amount: 474520, grand_total: 3110742, cash_amount: 578,
+  }), {})
+  assert.ok(r.ok)
+  if (!r.ok) return
+  assert.equal(r.payload.commercial.grand_total, 3111320)
+  assert.equal(r.payload.items[0].packing_cost_per_piece, 1100)
+})
