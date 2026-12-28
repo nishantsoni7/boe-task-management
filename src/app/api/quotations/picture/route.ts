@@ -16,7 +16,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import sharp from 'sharp'
 import { createClient } from '@/lib/supabase/server'
 import { callFal, NO_RETRY_FAILURES, toDataUrl } from '@/lib/imageEditor/falRequest'
-import { TABLE_GUIDE_PROMPT, tableGuideSvg } from '@/lib/quotations/tableResize'
+import { tableGuidePrompt, tableGuideSvg } from '@/lib/quotations/tableResize'
 import { pictureModel } from '@/lib/orders/customizationImage'
 import { sniffImageFormat } from '@/lib/xlsxMediaOptimizer'
 import { markPicture } from '@/lib/quotations/pictureMark'
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
     expect: 1,
     body: {
       // The table guide is IMAGE 2, so a reference picture does not go along with it.
-      prompt: tableGuide ? `${studioPrompt(mode, instruction, false, details)} ${TABLE_GUIDE_PROMPT}` : studioPrompt(mode, instruction, !!reference, details),
+      prompt: tableGuide ? `${studioPrompt(mode, instruction, false, details)} ${tableGuidePrompt(instruction)}` : studioPrompt(mode, instruction, !!reference, details),
       // Clean up: the camera guide is IMAGE 2 and no reference goes along. Change it: the person's reference, if any.
       image_urls: [toDataUrl(source, 'image/jpeg'), ...(guide ? [toDataUrl(guide, 'image/png')] : reference ? [`data:${reference.mime};base64,${reference.base64}`] : [])],
       num_images: 1,

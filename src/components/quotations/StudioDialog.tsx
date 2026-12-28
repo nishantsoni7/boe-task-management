@@ -21,7 +21,7 @@ import { CropBox, WHOLE, renderCrop, type Box } from './CropBox'
 import s from './quotations.module.css'
 import { useDialogFocus } from '@/components/salesLeads/useDialogFocus'
 import { CreditNote } from '@/components/imageCredits/CreditNote'
-import { tableInstruction, type TableSize } from '@/lib/quotations/tableResize'
+import { tableChoices, tableInstruction, type TableSize } from '@/lib/quotations/tableResize'
 
 type Supabase = ReturnType<typeof createClient>
 type Tab = 'clean' | 'change' | 'crop'
@@ -38,7 +38,7 @@ export function StudioDialog({ supabase, userId, path, url, name, details: lineD
   name?: string
   /** The product line's name, size and material, worded for the picture maker (lineDetails): the box starts with it. */
   details?: string
-  /** The line's table size, when it is a table: above 36 in long it offers Resize table (one or two bases). */
+  /** The line's table size, when it is a table: it offers Resize table, bigger or smaller (above 36 in long, one or two bases). */
   table?: TableSize | null
   /** What the client wants different from this reference picture (read from the client's file): opens "Change it" filled in. */
   wants?: string
@@ -141,12 +141,12 @@ export function StudioDialog({ supabase, userId, path, url, name, details: lineD
     </div>
   )
   // Resize table fills Change it's box with the base rule's words; they can be edited, and nothing is paid until the button.
-  const resize = table && table.length > 36 && (
+  const resize = table && (
     <div className={s.studioDetails} data-resize>
       <div className={s.studioDetailsHead}><span>Resize table to {table.length} × {table.width} in</span></div>
-      <div className={`${s.small} ${s.muted}`}>{table.bases.length > 1 ? 'At this length, choose one base or two.' : 'Above 42 in it needs two bases, joined at the bottom.'}</div>
-      <div className={s.studioIdeas}>{table.bases.map(n => <button key={n} type="button" className={s.studioIdea} disabled={busy}
-        onClick={() => { setInstruction(tableInstruction(table, n)); setTab('change'); setErr('') }}>{n === 1 ? 'One base' : 'Two bases, joined'}</button>)}</div>
+      <div className={`${s.small} ${s.muted}`}>{table.bases.length > 1 ? 'Pedestal table: choose one pedestal or two.' : table.bases[0] === 2 ? 'Pedestal table: above 42 in it needs two, joined at the bottom.' : 'Pick what the picture shows.'}</div>
+      <div className={s.studioIdeas}>{tableChoices(table).map(n => <button key={n} type="button" className={s.studioIdea} disabled={busy}
+        onClick={() => { setInstruction(tableInstruction(table, n)); setTab('change'); setErr('') }}>{n === 'same' ? 'Keep legs or frame' : n === 1 ? 'One centre pedestal' : n === 'round' ? 'Two pedestals, metal base with round ends' : n === 'square' ? 'Two pedestals, metal base with square corners' : 'Two pedestals, wooden base'}</button>)}</div>
     </div>
   )
   const tool = (t: Tab, label: string, Icon: typeof Sparkles) => (
