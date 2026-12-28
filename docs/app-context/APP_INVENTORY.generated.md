@@ -152,7 +152,7 @@
 - `src/lib/modules` — 7 source, 8 test
 - `src/lib/navigation` — 7 source, 10 test
 - `src/lib/notifications` — 9 source, 26 test
-- `src/lib/orders` — 137 source, 193 test
+- `src/lib/orders` — 139 source, 194 test
 - `src/lib/payroll` — 38 source, 40 test
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 21 source, 34 test
@@ -179,7 +179,7 @@
 
 Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_BACKUP_AND_RECOVERY.md`.
 
-- `ANTHROPIC_API_KEY` (29 reads)
+- `ANTHROPIC_API_KEY` (30 reads)
 - `BACKUP_RETRY_WAIT_MS` (1 reads)
 - `BOE_BACKUP_COPY_TO` (1 reads)
 - `BOE_BACKUP_PASSPHRASE` (2 reads)

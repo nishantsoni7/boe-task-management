@@ -174,7 +174,7 @@ test('the routes ask the database as the person before the service role touches 
   // ...and nothing is stored under bdpi/<id>/ until the database has created the BDPI.
   const store = read('src/lib/orders/bdpiStore.ts')
   assert.ok(upload.includes('createBdpi(authClient, storage'), 'created as the person')
-  assert.ok(store.indexOf("rpc('create_bdpi'") < store.indexOf('bdpiWorkbookPath(id)'))
+  assert.ok(store.indexOf("rpc('create_bdpi'") < store.indexOf('bdpiWorkbookPath(id,'))
   assert.ok(store.indexOf("rpc('create_bdpi'") < store.indexOf('bdpiPicturePath(id'))
   const pics = read('src/app/api/orders/bdpi/[id]/pictures/route.ts')
   assert.ok(pics.indexOf("rpc('bdpi_payment_plan_read'") < pics.indexOf('adminClient()'))
@@ -182,7 +182,7 @@ test('the routes ask the database as the person before the service role touches 
   assert.ok(del.indexOf("rpc('delete_bdpi'") < del.indexOf('adminClient()'))
 })
 
-test('an upload key leads only to the asking person\'s own folder, one .xlsx per key', () => {
+test('an upload key leads only to the asking person\'s own folder, one .xlsx or .pdf per key', () => {
   const me = '7f0c6a52-1f55-4c4e-9d0e-3c2f8d1b9a10'
   const them = '0b2f1d44-6a77-4c1b-8e0a-5d9c7e3f2b21'
   const key = 'c1a4d2e8-93b6-4f60-8a51-2e7b9d0c4f13'
@@ -190,6 +190,7 @@ test('an upload key leads only to the asking person\'s own folder, one .xlsx per
   assert.equal(isBdpiUploadPath(me, `bdpi-uploads/${me}/${key}.xlsx`), true)
   assert.equal(isBdpiUploadPath(me, `bdpi-uploads/${them}/${key}.xlsx`), false, 'not another person\'s file')
   assert.equal(isBdpiUploadPath(me, `bdpi-uploads/${me}/../${them}/${key}.xlsx`), false, 'no way out of the folder')
+  assert.equal(isBdpiUploadPath(me, `bdpi-uploads/${me}/${key}.pdf`), true)
   assert.equal(isBdpiUploadPath(me, `bdpi-uploads/${me}/${key}.png`), false)
   assert.equal(isBdpiUploadPath(me, `bdpi/${key}/workbook.xlsx`), false, 'a stored BDPI is not an upload')
   assert.equal(isBdpiUploadPath(me, `bdpi-uploads/${me}/${key}.xlsx/extra`), false)
@@ -202,7 +203,7 @@ test('the PI goes to storage, not through the request body (a serverless body is
   assert.match(route, /createSignedUploadUrl\(/)
   assert.match(route, /isBdpiUploadPath\(user\.id, uploadedPath\)/, 'only the asking person\'s own upload is read')
   // The temporary file is removed whatever happens after the download.
-  assert.match(route, /finally \{\n\s+await storage\.remove\(\[uploadedPath\]\)/)
+  assert.match(route, /finally \{\n\s+if \(!keep\) await storage\.remove\(\[uploadedPath\]\)/)
 
   const page = read('src/app/orders/bdpi/page.tsx')
   assert.doesNotMatch(page, /new FormData\(\)/, 'the page does not post the file')

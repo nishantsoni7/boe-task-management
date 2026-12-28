@@ -1,7 +1,7 @@
 'use client'
 
 // OLD ORDERS (BDPI) — owner, 2026-10-29. Orders that were never uploaded into
-// the app get the same Payment plan: upload the old PI's workbook here, and it
+// the app get the same Payment plan: upload the old PI (workbook or PDF) here, and it
 // is kept as BDPI-0001, BDPI-0002, … with its lines, pictures and details.
 //
 // Who may see / upload is the database's answer (bdpi_list, create_bdpi:
@@ -33,6 +33,18 @@ type Row = {
   has_planned: boolean
 }
 
+type PdfCheck = {
+  path: string
+  fileName: string
+  reading: unknown
+  preview: {
+    old_order_no: string
+    client_name: string
+    commercial: { total_before_gst: number | null; gst_amount: number | null; grand_total: number | null }
+    items: { item_sequence: string; product_name: string | null; quantity: number; rate: number; line_total: number | null }[]
+  }
+}
+
 const money = (v: number | null) => (v === null ? '—' : formatPaise(Math.round(Number(v) * 100)))
 
 export default function BdpiListPage() {
@@ -48,6 +60,7 @@ export default function BdpiListPage() {
   const [oldNo, setOldNo] = useState('')
   const [client, setClient] = useState('')
   const [busy, setBusy] = useState(false)
+  const [check, setCheck] = useState<PdfCheck | null>(null)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string; openId?: string } | null>(null)
   // ON A PHONE (owner, 2026-11-05) the list comes first and "New BDPI" opens
   // from the header's + as a sheet from the bottom of the screen. On a desktop
@@ -97,38 +110,70 @@ export default function BdpiListPage() {
     })
     const json = await res.json().catch(() => ({})) as {
       id?: string; bdpiNo?: string; notes?: string[]; message?: string; path?: string; token?: string
+      reading?: unknown; preview?: PdfCheck['preview']
     }
     return { ok: res.ok, json }
   }
 
+  const saved = async (json: { id?: string; bdpiNo?: string; notes?: string[] }) => {
+    const notes = (json.notes ?? []).join(' ')
+    setMessage({ kind: 'ok', text: `${json.bdpiNo} saved.${notes ? ` ${notes}` : ''}`, openId: json.id })
+    setCheck(null); setFile(null); setOldNo(''); setClient('')
+    await load()
+  }
+
+  const confirmPdf = async () => {
+    if (!check) return
+    setBusy(true); setMessage(null)
+    try {
+      const done = await callImport({ path: check.path, file_name: check.fileName, old_order_no: oldNo, client_name: client, reading: check.reading })
+      if (!done.ok || !done.json.id) {
+        setMessage({ kind: 'error', text: done.json.message ?? 'The BDPI could not be saved. Please try again.' })
+        return
+      }
+      await saved(done.json)
+    } catch {
+      setMessage({ kind: 'error', text: 'The BDPI could not be saved. Please check the connection and try again.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const cancelPdf = () => {
+    if (check) void callImport({ path: check.path, discard: true }).catch(() => undefined)
+    setCheck(null); setMessage(null)
+  }
+
   const upload = async () => {
     if (!file) { setMessage({ kind: 'error', text: 'Choose the PI file first.' }); return }
-    if (!/\.xlsx$/i.test(file.name)) { setMessage({ kind: 'error', text: 'Upload the PI as an .xlsx workbook.' }); return }
+    if (!/\.(xlsx|pdf)$/i.test(file.name)) { setMessage({ kind: 'error', text: 'Upload the PI as an .xlsx workbook or a PDF.' }); return }
+    const isPdf = /\.pdf$/i.test(file.name)
     if (file.size === 0) { setMessage({ kind: 'error', text: 'The file is empty.' }); return }
     if (file.size > PI_MAX_WORKBOOK_BYTES) { setMessage({ kind: 'error', text: 'The file is larger than 10 MB.' }); return }
     setBusy(true); setMessage(null)
     try {
-      const prepared = await callImport({})
+      const prepared = await callImport(isPdf ? { kind: 'pdf' } : {})
       if (!prepared.ok || !prepared.json.path || !prepared.json.token) {
         setMessage({ kind: 'error', text: prepared.json.message ?? 'The PI could not be uploaded. Please try again.' })
         return
       }
       const sent = await supabase.storage.from(ORDER_FILES_BUCKET).uploadToSignedUrl(prepared.json.path, prepared.json.token, file, {
-        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        contentType: isPdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       })
       if (sent.error) {
         setMessage({ kind: 'error', text: 'The PI could not be uploaded. Please check the connection and try again.' })
         return
       }
       const done = await callImport({ path: prepared.json.path, file_name: file.name, old_order_no: oldNo, client_name: client })
+      if (done.ok && done.json.preview) {
+        setCheck({ path: prepared.json.path, fileName: file.name, reading: done.json.reading, preview: done.json.preview })
+        return
+      }
       if (!done.ok || !done.json.id) {
         setMessage({ kind: 'error', text: done.json.message ?? 'The PI could not be uploaded. Please try again.' })
         return
       }
-      const notes = (done.json.notes ?? []).join(' ')
-      setMessage({ kind: 'ok', text: `${done.json.bdpiNo} saved.${notes ? ` ${notes}` : ''}`, openId: done.json.id })
-      setFile(null); setOldNo(''); setClient('')
-      await load()
+      await saved(done.json)
     } catch {
       setMessage({ kind: 'error', text: 'The PI could not be uploaded. Please check the connection and try again.' })
     } finally {
@@ -174,24 +219,59 @@ export default function BdpiListPage() {
                 </div>
                 <div className="opp-inputs">
                   <label className="opp-field">
-                    <span>PI file (.xlsx)</span>
-                    <input type="file" accept=".xlsx" disabled={busy} onChange={e => { setMessage(null); setFile(e.target.files?.[0] ?? null) }} />
+                    <span>PI file (.xlsx or .pdf)</span>
+                    <input type="file" accept=".xlsx,.pdf" disabled={busy || !!check} onChange={e => { setMessage(null); setFile(e.target.files?.[0] ?? null) }} />
                   </label>
                   <label className="opp-field">
                     <span>Old order number <em>blank = taken from the PI</em></span>
-                    <input className="boe-input" value={oldNo} maxLength={60} disabled={busy} onChange={e => setOldNo(e.target.value)} />
+                    <input className="boe-input" value={oldNo} maxLength={60} disabled={busy || !!check} onChange={e => setOldNo(e.target.value)} />
                   </label>
                   <label className="opp-field">
                     <span>Client <em>blank = Bill-to name on the PI</em></span>
-                    <input className="boe-input" value={client} maxLength={200} disabled={busy} onChange={e => setClient(e.target.value)} />
+                    <input className="boe-input" value={client} maxLength={200} disabled={busy || !!check} onChange={e => setClient(e.target.value)} />
                   </label>
                 </div>
-                <div className="opp-actions">
+                {check && (
+                  <>
+                    <p className="opp-note" role="status">
+                      Read from the PDF. Check it against the PI before saving: <strong>{check.preview.old_order_no}</strong>, {check.preview.client_name}.
+                    </p>
+                    <div className="opp-scroll">
+                      <table className="opp-table">
+                        <thead>
+                          <tr><th>Product</th><th className="opp-num">Qty</th><th className="opp-num">Price</th><th className="opp-num">Amount</th></tr>
+                        </thead>
+                        <tbody>
+                          {check.preview.items.map(i => (
+                            <tr key={i.item_sequence}>
+                              <td>{i.product_name}</td>
+                              <td className="opp-num">{i.quantity}</td>
+                              <td className="opp-num">{money(i.rate)}</td>
+                              <td className="opp-num">{money(i.line_total)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr><td colSpan={3}>Total before GST</td><td className="opp-num">{money(check.preview.commercial.total_before_gst)}</td></tr>
+                          <tr><td colSpan={3}>GST</td><td className="opp-num">{money(check.preview.commercial.gst_amount)}</td></tr>
+                          <tr><td colSpan={3}>Grand total</td><td className="opp-num">{money(check.preview.commercial.grand_total)}</td></tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                    <div className="opp-actions">
+                      <button type="button" className="boe-btn boe-btn-primary" disabled={busy} onClick={() => void confirmPdf()}>
+                        {busy ? 'Saving…' : 'Confirm and create BDPI'}
+                      </button>
+                      <button type="button" className="opp-link" disabled={busy} onClick={cancelPdf}>Cancel</button>
+                    </div>
+                  </>
+                )}
+                {!check && <div className="opp-actions">
                   <button type="button" className="boe-btn boe-btn-primary" disabled={busy || !file} onClick={() => void upload()}>
-                    {busy ? 'Uploading…' : 'Upload and create BDPI'}
+                    {busy ? 'Reading…' : /\.pdf$/i.test(file?.name ?? '') ? 'Upload and check' : 'Upload and create BDPI'}
                   </button>
                   <span className="opp-hint">Payments recorded in Finance against this old order number are picked up automatically.</span>
-                </div>
+                </div>}
                 {message && (
                   <p className={message.kind === 'ok' ? 'opp-note' : 'opp-warn'} role={message.kind === 'ok' ? 'status' : 'alert'}>
                     {message.text}{' '}
