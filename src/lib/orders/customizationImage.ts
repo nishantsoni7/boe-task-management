@@ -22,7 +22,23 @@
  * Shared by Edit PI's Customize image and the quotation image studio (Clean up and Change it).
  * Nano Banana 2 (was Nano Banana Pro, 18 Nov 2026): about US$0.08 a picture against US$0.15, same request fields.
  */
+/** Hotel Catalog only (owner, 28 Dec 2026: "retain the model"). Quotations and PI use pictureModel. */
 export const PI_IMAGE_EDIT_MODEL = 'fal-ai/nano-banana-2/edit'
+
+/**
+ * Quotation and PI pictures, picked by the owner from a blind test (28 Dec 2026): a table goes to Seedream 4.5,
+ * everything else to FLUX.3 Klein. `about` is the product's own words. Send only prompt, image_urls and num_images:
+ * that is what was tested. A Resize table press (its words start "Resize the table to") stays on Nano Banana 2: Seedream
+ * kept drawing narrow tops (owner, 28 Dec 2026). `extra` is what that model was tested with.
+ */
+export function pictureModel(about: string): { modelId: string; usd: number; extra?: Record<string, unknown> } {
+  if (/\bResize the table to \d/.test(about)) {
+    return { modelId: PI_IMAGE_EDIT_MODEL, usd: 0.08, extra: { aspect_ratio: 'auto', resolution: '1K', output_format: 'jpeg', limit_generations: true } }
+  }
+  return /\btables?\b/i.test(about)
+    ? { modelId: 'fal-ai/bytedance/seedream/v4.5/edit', usd: 0.04 }
+    : { modelId: 'blackforestlabs/flux-3/klein/edit-image', usd: 0.009 }
+}
 
 /** The model that turns sales wording into exact instructions. */
 export const PI_INTERPRET_MODEL = 'claude-opus-5-5'

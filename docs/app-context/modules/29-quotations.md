@@ -905,3 +905,11 @@ This replaces the columns and "Pending from" of section 28, and the list's part 
 - The steps live while the page is open; a refresh, "Discard it" or "Bring it back" empties them. Tests: `deleteProduct.dom.test.tsx`.
 
 **Lowest fabric rate (27 Dec 2026, branch `feat/fabric-vendor-prices`).** Step 3 of the FabricPicker shows staff the lowest rate they may give, when the owner has set one (`shadeLowest`). Only the selling rate goes into the quotation. A lower typed rate is not blocked. See the Inventory dossier, Vendor prices.
+
+## Resize table, and the picture model by product (owner, 28 Dec 2026; branch `feat/table-resize-pictures`; NO SQL)
+
+- **Resize table** (Improve picture): a line whose name says table and is above 36 in long. Above 36 up to 42 the person picks one base or two; above 42 only two. Rules and words: `src/lib/quotations/tableResize.ts`. The button fills Change it's box; the words can be edited before paying. Round tops are left alone.
+- **Owner rules:** always TWO pillars, never four unless typed; joined at the bottom; the original's turned shape, a little thicker only above 36 in deep (his "pillar thickness is too much" replaced the earlier "thicker above 48 in").
+- **A two-base resize** goes to Nano Banana 2 with a grey guide drawing as IMAGE 2 (`tableGuideSvg`, `TABLE_GUIDE_PROMPT`); a reference picture is not sent with it. Words alone kept shooting 60 in from the end; with the guide 6 of 6 paid tries had two pillars. Some are shot at an angle; the owner chose not to force straight-on. Do not reword without new paid pictures.
+- **Model by product** (`pictureModel` in `customizationImage.ts`, owner's pick from a blind test of 4 models on 10 requests): quotation and Edit PI pictures use Seedream 4.5 ($0.04) for a table and FLUX.3 Klein (about $0.009) for everything else; a resize press stays on Nano Banana 2 ($0.08). **Hotel Catalog stays on Nano Banana 2: do not change it.** Staff credits stay 2 a press; the tracking page records the model's price.
+- **Known from the test:** Seedream tilted the table on two table Clean ups; FLUX changed a cushion shape on two chairs.
