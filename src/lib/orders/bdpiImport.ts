@@ -258,13 +258,13 @@ export function bdpiPicturePath(bdpiId: string, itemSequence: string, image: Pic
   return `bdpi/${bdpiId}/items/${safe}.${ext}`
 }
 
-export const bdpiWorkbookPath = (bdpiId: string) => `bdpi/${bdpiId}/workbook.xlsx`
+export const bdpiWorkbookPath = (bdpiId: string, ext: 'xlsx' | 'pdf' = 'xlsx') => `bdpi/${bdpiId}/workbook.${ext}`
 
 /** Where the browser leaves a workbook for the server to read: one folder per person, so nobody reads another's. */
 export const bdpiUploadFolder = (userId: string) => `bdpi-uploads/${userId}/`
 export function isBdpiUploadPath(userId: string, path: string): boolean {
   const folder = bdpiUploadFolder(userId)
-  return path.startsWith(folder) && /^[0-9a-f-]{36}\.xlsx$/.test(path.slice(folder.length))
+  return path.startsWith(folder) && /^[0-9a-f-]{36}\.(xlsx|pdf)$/.test(path.slice(folder.length))
 }
 
 /** Plain words for the database's refusals at upload. */
