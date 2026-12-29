@@ -3,7 +3,7 @@
 //
 // Image studio for a quotation product picture (phase 4, owner approved 2026-11-12). Reads the CLEAN original from
 // the private quotation-originals bucket (18 Nov 2026: the public copy carries the logo mark), sends it to the
-// image model pictureModel picks, and stores the result as a NEW picture in the caller's own folder, clean in the originals
+// image model quotationPictureModel picks, and stores the result as a NEW picture in the caller's own folder, clean in the originals
 // bucket and marked in the public one. Nothing on the quotation changes here: the builder shows the result beside
 // the original and the person chooses "Use this picture" (then Save).
 //
@@ -17,11 +17,10 @@ import sharp from 'sharp'
 import { createClient } from '@/lib/supabase/server'
 import { callFal, NO_RETRY_FAILURES, toDataUrl } from '@/lib/imageEditor/falRequest'
 import { tableGuidePrompt, tableGuideSvg } from '@/lib/quotations/tableResize'
-import { pictureModel } from '@/lib/orders/customizationImage'
 import { sniffImageFormat } from '@/lib/xlsxMediaOptimizer'
 import { markPicture } from '@/lib/quotations/pictureMark'
 import { ORIGINALS_BUCKET } from '@/lib/quotations/pictureStore'
-import { MAX_DETAILS, cleanUpGuideSvg, readDetails, readReference, studioProblem, studioPrompt, type StudioMode } from '@/lib/quotations/pictureStudio'
+import { MAX_DETAILS, cleanUpGuideSvg, isTablePicture, quotationPictureModel, tableViewGuideSvg, readDetails, readReference, studioProblem, studioPrompt, type StudioMode } from '@/lib/quotations/pictureStudio'
 import { spendCredits } from '@/lib/imageCredits/spend'
 
 export const runtime = 'nodejs'
@@ -82,15 +81,17 @@ export async function POST(req: NextRequest) {
   if (tableGuide) {
     try { guide = await sharp(Buffer.from(tableGuide)).png().toBuffer() } catch { return fail(422, 'SOURCE_UNREADABLE', 'That picture could not be read. Upload it again.') }
   }
-  if (mode === 'clean') {
+  // Tables share one camera (owner, 29 Dec 2026): its grey block goes with every table picture without its own model.
+  const table = isTablePicture(instruction, details)
+  if (mode === 'clean' || (table && !tableGuide)) {
     try {
       const { width, height } = await sharp(source).metadata()
       if (!width || !height) throw new Error('no size')
-      guide = await sharp(Buffer.from(cleanUpGuideSvg(width, height))).png().toBuffer()
+      guide = await sharp(Buffer.from((table ? tableViewGuideSvg : cleanUpGuideSvg)(width, height))).png().toBuffer()
     } catch { return fail(422, 'SOURCE_UNREADABLE', 'That picture could not be read. Upload it again.') }
   }
 
-  const model = pictureModel(`${details} ${instruction}`)
+  const model = quotationPictureModel(`${details} ${instruction}`, table)
   // Picture credits, taken just before the paying call (see src/lib/imageCredits/spend.ts).
   const spend = await spendCredits(user.id, mode === 'clean' ? 'quotation_clean' : 'quotation_change', undefined,
     { action: mode === 'clean' ? 'new' : 'edit', subject: `quote:${sourcePath}` }, model.usd)
@@ -105,8 +106,8 @@ export async function POST(req: NextRequest) {
     body: {
       // The table guide is IMAGE 2, so a reference picture does not go along with it.
       prompt: tableGuide ? `${studioPrompt(mode, instruction, false, details)} ${tableGuidePrompt(instruction)}` : studioPrompt(mode, instruction, !!reference, details),
-      // Clean up: the camera guide is IMAGE 2 and no reference goes along. Change it: the person's reference, if any.
-      image_urls: [toDataUrl(source, 'image/jpeg'), ...(guide ? [toDataUrl(guide, 'image/png')] : reference ? [`data:${reference.mime};base64,${reference.base64}`] : [])],
+      // Change it: the person's reference, if any, comes second. A camera guide, if any, is always last.
+      image_urls: [toDataUrl(source, 'image/jpeg'), ...(reference && mode === 'change' && !tableGuide ? [`data:${reference.mime};base64,${reference.base64}`] : []), ...(guide ? [toDataUrl(guide, 'image/png')] : [])],
       num_images: 1,
       ...model.extra,
     },

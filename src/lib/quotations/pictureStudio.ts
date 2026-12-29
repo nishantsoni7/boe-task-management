@@ -4,8 +4,9 @@
 // "Change it" applies a typed change, reusing Edit PI's tested prompt. Pure, so the route's rules are pinned by tests.
 
 import { guideSvg, pieceCamera, type Box } from '@/lib/hotelCatalog/sizeGuide'
-import { buildEditPrompt } from '@/lib/orders/customizationImage'
+import { buildEditPrompt, PI_IMAGE_EDIT_MODEL, pictureModel } from '@/lib/orders/customizationImage'
 import { sizeWithUnit, type DimensionUnit } from './math'
+import { tableCameraSvg, tableGuideSvg } from './tableResize'
 
 export type StudioMode = 'clean' | 'change'
 
@@ -40,6 +41,36 @@ export function cleanUpGuideSvg(width: number, height: number): string {
   return guideSvg(GUIDE_BLOCK, { ...pieceCamera(GUIDE_BLOCK), pitch: CLEAN_UP_GUIDE_PITCH }, Math.round(width * k), Math.round(height * k))
 }
 
+// ONE STUDIO, ONE TABLE CAMERA (owner, 29 Dec 2026): every picture stands in the same white studio whatever the
+// product, and every table is photographed from the same three-quarter view. Change only with new paid pictures.
+export const STUDIO_ROOM = 'THE STUDIO, the same for every picture, replacing whatever background IMAGE 1 has: a professional photo studio with a seamless sweep in pure bright white (#FFFFFF), floor and wall one continuous white with no horizon line, no grey, no floor colour or texture, soft even light from the upper left and one faint contact shadow under the product. No room, no props.'
+
+const TABLE_CAMERA = 'THE CAMERA, the same for every table: a three-quarter view. The long front side of the table faces the camera, turned about 20 degrees so that the LEFT short end is nearer and also seen, and the right end is a little further away. The camera is a little above the table and looks down about 16 degrees, so the top is seen as a flattened shape, and the legs or bases stand upright with no wide-angle distortion.'
+
+/** Clean up of a table: the tested Clean up words, with the table camera in place of the 45 degree one. */
+export const TABLE_CLEAN_UP_PROMPT = CLEAN_UP_PROMPT
+  .replace(/THE CAMERA, always the same.*?(?= Keep the design exactly)/, () => TABLE_CAMERA)
+  .replace('The camera is low: the top of the block is seen as a thin strip, so a seat or a table top is seen as a thin flattened shape too, and the legs stand upright. ', '')
+
+const tableView = 'THE VIEW of this table, even where IMAGE 1 shows another one (unless the required change asks for a particular view): ' + TABLE_CAMERA + ' The LAST picture is a plain grey block seen from exactly that camera: copy its camera only, never its shape or colour, and never show a grey block.'
+
+/** A line whose details name a table, or a Resize table press. */
+export const isTablePicture = (instruction: string, details: string): boolean =>
+  /\btables?\b/i.test(details) || /\bResize the table to \d/.test(instruction)
+
+const TABLE_BLOCK: readonly Box[] = [[0, 0, 0, 60, 36, 30]]
+
+/** The grey picture of the table camera, in the shape of the source picture. */
+export function tableViewGuideSvg(width: number, height: number): string {
+  const k = 1024 / Math.max(width, height)
+  return tableCameraSvg(TABLE_BLOCK, Math.round(width * k), Math.round(height * k))
+}
+
+/** Tables always go to Nano Banana 2: Seedream ignored the camera guide (paid test, 29 Dec 2026). */
+export function quotationPictureModel(about: string, table: boolean): ReturnType<typeof pictureModel> {
+  return table ? { modelId: PI_IMAGE_EDIT_MODEL, usd: 0.08, extra: { aspect_ratio: 'auto', resolution: '1K', output_format: 'jpeg', limit_generations: true } } : pictureModel(about)
+}
+
 /** The product's details (name, size, material) from the quotation line, as the studio box starts out (owner, 23 Nov 2026). */
 export const MAX_DETAILS = 300
 
@@ -60,7 +91,12 @@ function detailsSentence(mode: StudioMode, details: string): string {
 }
 
 export function studioPrompt(mode: StudioMode, instruction: string, hasReference: boolean, details = ''): string {
-  return [mode === 'clean' ? CLEAN_UP_PROMPT : buildEditPrompt(instruction, hasReference ? 1 : 0), detailsSentence(mode, details)].filter(Boolean).join(' ')
+  const table = isTablePicture(instruction, details)
+  const base = mode === 'clean' ? (table ? TABLE_CLEAN_UP_PROMPT : CLEAN_UP_PROMPT)
+    : buildEditPrompt(instruction, hasReference ? 1 : 0).replace('materials, colours, camera angle, lighting and plain studio background.', table ? 'materials and colours.' : 'materials, colours and camera angle.')
+  // A two-base resize has its own grey model and words for the camera (tableGuidePrompt).
+  const view = mode === 'change' && table && !tableGuideSvg(instruction) ? tableView : ''
+  return [base, detailsSentence(mode, details), STUDIO_ROOM, view].filter(Boolean).join(' ')
 }
 
 /** The details a request carries: '' for none, false when unusable (not text, or over MAX_DETAILS). Checked before paying. */
