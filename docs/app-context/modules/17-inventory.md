@@ -201,3 +201,7 @@ The owner asked for a place to upload BOE Standard fabric catalogs (catalog name
 - `fabric_verify_catalog(id)` (owner; refuses a catalog with no shades or a fabric at rate 0) and `fabric_set_via_claude(id, on)` (owner).
 - `via_claude` is a label, not proof: Claude works under the owner's login, so whoever loads a catalog for the owner must mark it on the catalog page.
 - Screens: To verify / Verified tabs and "Added by" for managers; Sales see only what is shown, as before.
+
+## Edit catalog window (owner, 29 Dec 2026)
+
+Wide sheet, fields in four rows (`.editForm` in `fabrics.module.css`), no vertical scroll on a desktop. Keep new fields inside those rows.

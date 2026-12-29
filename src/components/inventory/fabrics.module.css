@@ -143,3 +143,18 @@
 .pillVerify { background: #FBF0DA; color: #8A5A00; }
 .addedBy { border-top: 1px solid #ECEBE8; padding-top: 8px; margin-top: 4px; }
 .verify { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; padding: 14px 18px; border: 1px solid #EBD9AE; background: #FDF7E8; border-radius: 14px; }
+
+/* Edit catalog: one column on a phone; on a desktop related fields sit side by side so nothing scrolls. */
+.editForm { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 768px) { .editForm { gap: 8px; margin-bottom: -8px; } }
+.editRow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 768px) {
+  .editTop { grid-template-columns: 2fr 1fr 1fr; }
+  .editUse { grid-template-columns: 2fr 1fr; }
+  .editSpec { grid-template-columns: 1fr 1.4fr 1.4fr 0.8fr; }
+  .editText { grid-template-columns: 1fr 1fr; }
+  .editForm input { min-height: 40px; height: 40px; }
+  .editForm [role="group"] button { min-height: 32px; }
+  .editForm textarea { height: clamp(84px, 100dvh - 520px, 150px); min-height: 0; resize: none; font-size: 14px; }
+  button.catRemove { margin-right: auto; }
+}
