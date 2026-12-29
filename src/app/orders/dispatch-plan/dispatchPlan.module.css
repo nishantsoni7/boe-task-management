@@ -1,5 +1,5 @@
 /* Dispatch plan (owner, 16 Dec 2026; mockup version 4 approved). One month per
-   page, Not planned beside it, the buffer at the foot of each month. */
+   page, Not planned beside it. */
 
 .screen { display: flex; flex-direction: column; gap: 10px; min-width: 0; color: #303536; }
 .screen * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #CFC8BF transparent; }
@@ -41,7 +41,6 @@
 .list { flex: 1; min-height: 0; overflow-y: auto; }
 .zone { display: flex; flex-direction: column; min-height: 0; }
 .pz { flex: 1; }
-.bz { flex-shrink: 0; max-height: 46%; background: #FBF7EC; border-top: 2px solid #E6D2A0; }
 .sideHead { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px 14px; white-space: nowrap; font-size: 12.5px; }
 .sideHead h2 { font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; margin: 0; }
 .mh { padding: 8px 8px 10px 14px; border-bottom: 1px solid #E4DED7; flex-shrink: 0; }
@@ -57,7 +56,6 @@
 
 .c { position: relative; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #F1EEE9; padding: 4px 6px 4px 4px; min-height: 46px; user-select: none; background: #fff; }
 .c:hover { background: #FBFAF8; }
-.bz .c { background: none; border-color: #EFE4C8; }
 .side .c { margin: 0 8px 4px; border: 0; border-radius: 8px; padding: 6px 8px; gap: 8px; min-height: 50px; }
 .side .c .open { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 18px; }
 .side .c .sub { font-size: 12.5px; line-height: 16px; white-space: normal; }
@@ -131,7 +129,6 @@
 .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 .pill { border-radius: 99px; padding: 0 9px; font-size: 12px; font-weight: 500; line-height: 22px; }
 .fv { font: 800 26px/1.15 Manrope, system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.hatch { background: repeating-linear-gradient(135deg, #F2E3BC 0 6px, #FBF7EC 6px 12px); }
 /* One toolbar row and one summary line (owner, 19 Dec 2026, mockup v5): the orders start right below. */
 .bar0 .vr { width: 1px; height: 22px; background: #E4DED7; }
 .sheetBtn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1px solid #E4DED7; border-radius: 8px; background: #fff; font-size: 12.5px; color: #595D5B !important; white-space: nowrap; }
@@ -192,7 +189,6 @@ label.dnone:hover { border-color: #686D6C; color: #303536; }
 .pr { position: relative; min-height: 50px; padding-top: 5px; padding-bottom: 5px; border-bottom: 1px solid #F1EEE9; background: #fff; user-select: none; }
 .pr:hover { background: #FBFAF8; }
 .pr.sel { background: #F4F7FB; }
-.bz .pr { background: none; border-color: #EFE4C8; }
 .pr .amt { font-size: 14px; }
 .main .pr .tx { display: block; }
 .main .pr .open { display: block; }
@@ -218,7 +214,6 @@ label.dnone:hover { border-color: #686D6C; color: #303536; }
 .overz .amt { color: #A12438; }
 .room { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px; padding: 10px 14px; border: 1.5px dashed #9CC3AE; border-radius: 10px; background: #E9F3EE; color: #276247; }
 .room b { font-size: 16px; }
-.dropHint { margin: 4px 12px 12px; padding: 10px; border: 1.5px dashed #E6D2A0; border-radius: 10px; text-align: center; font-size: 13px; color: #805B0D; }
 .cmp { border: 1px solid #E4DED7; border-radius: 12px; overflow: hidden; }
 .cmpHead { display: flex; align-items: baseline; gap: 6px 10px; flex-wrap: wrap; padding: 10px 14px; background: #FBFAF8; border-bottom: 1px solid #E4DED7; }
 .cmpHead .fv { font-size: 22px; }
@@ -279,7 +274,6 @@ label.dnone:hover { border-color: #686D6C; color: #303536; }
   .hidePh { display: none !important; }
   .lanes { display: block; height: auto; min-height: 0; }
   .lane, .list, .zone { overflow: visible; }
-  .bz { max-height: none; }
   .main .tx { display: block; }
   .main .sub { font-size: 13px; }
   .main .sub > span:first-child { width: auto; }

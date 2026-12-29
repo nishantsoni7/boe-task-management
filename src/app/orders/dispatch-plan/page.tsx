@@ -2,8 +2,8 @@
 
 // DISPATCH PLAN (owner, 16 Dec 2026; mockup version 4 approved). Which orders
 // the factory packs this month and next, in order, from Operations' pending
-// sheet. One month per page; Not planned beside it; each month's buffer at the
-// foot of its list (and in the next month's plan). Rules: lib/orders/dispatchPlan/model.
+// sheet. One month per page; Not planned beside it. The buffer was taken off the
+// screen (owner, 29 Dec 2026); the model still counts one. Rules: lib/orders/dispatchPlan/model.
 //
 // Who may plan, and who may see the shared plan, upload the sheet and print the
 // factory sheet, is the database's answer (dispatch_plan_* functions:
@@ -332,7 +332,6 @@ export default function DispatchPlanPage() {
     // Small coloured words after the salesperson; urgency is the red box on the number.
     const notes: { t: string; c: string }[] = []
     if (from) notes.push({ t: `from ${from}`, c: '#805B0D' })
-    if (w === 'p' && cm === 1 && sumsOf(view, ms, o, 0).b > 0) notes.push({ t: `also in ${monthShort(ms[0])} buffer`, c: '#335A86' })
     if (o.added) notes.push({ t: 'not on the sheet', c: '#805B0D' })
     const rd = readinessOf(view, ms, o, cm, w), making = rd.items - rd.ready - rd.notAligned
     const words = readinessWords(rd, !!o.added)
@@ -347,19 +346,8 @@ export default function DispatchPlanPage() {
       dateOrder(d.months[mk])
       return describe(d, ms, id, lane)
     }, id)
-    const menuItems = () => w === 'b'
-      ? [
-          { t: `Do it in ${monthName(mk)}`, go: () => go(id, lane, `${cm}p` as Lane) },
-          { t: `Out of buffer, keep in ${monthName(ms[cm + 1])}`, go: () => act(d => {
-            const a = d.months[mk].alloc[id]; if (a) d.months[mk].alloc[id] = { p: { ...a.p }, b: {} }
-            sync(d, cat, ms)
-            return `${id} is only in ${monthName(ms[cm + 1])} now`
-          }, id) },
-          { t: `Remove from ${monthName(mk)} buffer`, go: () => act(d => { move(d, cat, ms, id, lane, 'w'); return sumsOf(d, ms, o, cm).rest > 0 ? `${id} is back in Not planned` : `${id} removed; nothing is left to pack` }, id) },
-        ]
-      : [
+    const menuItems = () => [
           { t: `${c.done > 0 ? 'Move what is left to ' : 'Move to '}${monthName(ms[nx])}`, go: () => go(id, lane, `${nx}p` as Lane) },
-          { t: `Move to ${monthName(mk)} buffer`, go: () => go(id, lane, `${cm}b` as Lane) },
           // A dated order's place comes from its date; these move only orders with no date.
           ...(date ? [] : [
             { t: 'Move to top', go: shift(() => 0) },
@@ -473,7 +461,6 @@ export default function DispatchPlanPage() {
         </div>
         <span className={`${s.n} ${s.amt} ${s.cv}`}>{money(value)}</span>
         <button type="button" className={`${s.ic} ${s.up} ${s.cmore}`} data-up aria-label={`More for ${id}`} onClick={e => openMenu(e, [
-          { t: `Add to ${monthName(mk)} buffer`, go: () => go(id, 'w', `${cm}b` as Lane, codes) },
           ...(o.added ? [removeItem(id)] : []),
         ])}>
           <MoreHorizontal size={16} />
@@ -493,7 +480,7 @@ export default function DispatchPlanPage() {
     ...(canPlan ? [{ t: 'Suggest orders', go: openSuggest }] : []),
     { t: 'Factory sheet', go: () => { setMenu(null); setDlg({ kind: 'paper' }) } },
     ...(canPlan ? [
-      { t: 'Target and buffer', go: () => { setMenu(null); setDlg({ kind: 'target' }) } },
+      { t: 'Target', go: () => { setMenu(null); setDlg({ kind: 'target' }) } },
       { t: 'Changes since sharing', go: () => { setMenu(null); setDlg({ kind: 'changes' }) } },
     ] : []),
   ])
@@ -506,7 +493,6 @@ export default function DispatchPlanPage() {
     : canPlan ? { t: 'Draft, not shared', c: 'a' } : null
   const zoneOver = (w: 'p' | 'b') => over.startsWith(`${cm}${w}:`) && !drag.startsWith(`${cm}${w}`) ? s.over : ''
   const prRows = P.pr.filter(hit)
-  const buRows = P.bu.filter(hit)
 
   // The month band: what is ready to pack now, what is not aligned, and where the list passes the target.
   const ready = P.pr.reduce((a, id) => {
@@ -515,7 +501,7 @@ export default function DispatchPlanPage() {
     const r = readinessOf(view, ms, o, cm, 'p')
     return { value: a.value + r.readyValue, na: a.na + r.notAligned, done: a.done + sumsOf(view, ms, o, cm).done }
   }, { value: 0, na: 0, done: 0 })
-  const scale = Math.max(totals.planned, P.target + P.buffer, 1) * 1.04
+  const scale = Math.max(totals.planned, P.target, 1) * 1.04
   const pc = (v: number) => `${Math.max(0, Math.min(100, (v / scale) * 100))}%`
   const isOver = totals.planned > P.target
   // Where the target is reached, in list order (not while searching): the order that crosses it, and the rupees before it.
@@ -529,8 +515,8 @@ export default function DispatchPlanPage() {
   }
   const below = cutAt >= 0 ? P.pr.slice(cutAt + 1) : []
   const moveBelow = () => act(d => {
-    below.forEach(id => move(d, cat, ms, id, `${cm}p` as Lane, cm === 0 ? '1p' : '1b'))
-    return `${many(below.length, 'order')} moved to ${cm === 0 ? monthName(ms[1]) : `${monthName(mk)} buffer`}`
+    below.forEach(id => move(d, cat, ms, id, '0p', '1p'))
+    return `${many(below.length, 'order')} moved to ${monthName(ms[1])}`
   })
 
   const noSheet = !plan.sheet
@@ -620,13 +606,12 @@ export default function DispatchPlanPage() {
           <span className={s.sep} aria-hidden="true" />
           <span className={s.sv}><b style={{ color: ready.na ? '#805B0D' : undefined }}>{ready.na}</b>{ready.na === 1 ? 'item' : 'items'} not aligned</span>
           <div className={s.meter} role="img"
-            title={`Green: ${cm === 0 ? 'packed or ready to pack' : 'ready to pack'}. Dark: planned, not ready yet.${isOver ? ' Red: over the target.' : ''} Hatched: buffer ${money(P.buffer)} for ${monthName(ms[cm + 1])}. The line is the target, ${money(P.target)}.`}
-            aria-label={`${money(totals.planned)} planned of ${money(P.target)}; ${money(ready.done + ready.value)} packed or ready to pack${isOver ? `; ${money(-room)} over the target` : ''}; buffer ${money(P.buffer)} for ${monthName(ms[cm + 1])}`}>
+            title={`Green: ${cm === 0 ? 'packed or ready to pack' : 'ready to pack'}. Dark: planned, not ready yet.${isOver ? ' Red: over the target.' : ''} The line is the target, ${money(P.target)}.`}
+            aria-label={`${money(totals.planned)} planned of ${money(P.target)}; ${money(ready.done + ready.value)} packed or ready to pack${isOver ? `; ${money(-room)} over the target` : ''}`}>
             <div className={s.meterRail}>
               <span style={{ left: 0, width: pc(Math.min(totals.planned, P.target)), background: '#303536' }} />
               <span style={{ left: 0, width: pc(Math.min(totals.planned, ready.done + ready.value)), background: '#276247' }} />
               {isOver && <span style={{ left: pc(P.target), width: pc(totals.planned - P.target), background: '#A12438' }} />}
-              <span className={s.hatch} style={{ left: pc(Math.max(totals.planned, P.target)), width: pc(isOver ? Math.max(0, P.target + P.buffer - totals.planned) : P.buffer) }} />
             </div>
             <span className={s.tick} style={{ left: pc(P.target) }} />
           </div>
@@ -682,7 +667,7 @@ export default function DispatchPlanPage() {
                   {P.pr.slice(0, cutAt).map(id => row(id, 'p'))}
                   <div className={s.cut} role="note">
                     <span>Target {money(P.target)} is reached {money(P.target - beforeCut)} into {P.pr[cutAt]}. Below this line is {money(-room)} over the target.</span>
-                    {canPlan && below.length > 0 && <button type="button" className={`${s.btn} ${s.sm}`} onClick={moveBelow}>Move the {many(below.length, 'order')} below to {cm === 0 ? monthName(ms[1]) : 'the buffer'}</button>}
+                    {canPlan && cm === 0 && below.length > 0 && <button type="button" className={`${s.btn} ${s.sm}`} onClick={moveBelow}>Move the {many(below.length, 'order')} below to {monthName(ms[1])}</button>}
                   </div>
                   <div className={s.overz}>{P.pr.slice(cutAt).map(id => row(id, 'p'))}</div>
                 </>)}
@@ -699,18 +684,6 @@ export default function DispatchPlanPage() {
                     <button type="button" className={`${s.btn} ${s.sm}`} onClick={openSuggest}>Suggest orders to fill it</button>
                   </div>
                 )}
-              </div>
-            </div>
-            <div className={`${s.zone} ${s.bz} ${zoneOver('b')}`} data-lane={`${cm}b`}>
-              <div className={s.bh}>
-                <b>Buffer</b>
-                <span className={s.mut}>if {monthName(mk)} finishes early, otherwise {monthName(ms[cm + 1])}</span>
-                <span className={s.grow} />
-                <span style={{ color: totals.buffer > P.buffer ? '#A12438' : '#303536' }}>{money(totals.buffer)} of {money(P.buffer)}</span>
-              </div>
-              <div className={s.list} data-scroll>
-                {buRows.map(id => row(id, 'b'))}
-                {!buRows.length && <div className={s.dropHint}>{canPlan ? 'Drag orders here to do them if there is time.' : 'No buffer orders.'}</div>}
               </div>
             </div>
           </>)}
@@ -751,8 +724,8 @@ export default function DispatchPlanPage() {
               return { ...p, month: monthName(mk), target: P.target, changes: p.changes.map(x => ({ ...x, client: (next.get(x.id) ?? cat.get(x.id))?.client ?? '' })) }
             } : undefined} />}
 
-          {dlg.kind === 'target' && <TargetDialog month={monthName(mk)} target={P.target} buffer={P.buffer} onClose={() => setDlg(null)}
-            onSave={(t, b, later) => { setDlg(null); act(d => { d.months[mk].target = t; d.months[mk].buffer = b; if (later) d.defaults = { target: t, buffer: b }; return `${monthName(mk)}: target ${money(t)}, buffer ${money(b)}` }) }} />}
+          {dlg.kind === 'target' && <TargetDialog month={monthName(mk)} target={P.target} onClose={() => setDlg(null)}
+            onSave={(t, later) => { setDlg(null); act(d => { d.months[mk].target = t; if (later) d.defaults = { ...d.defaults, target: t }; return `${monthName(mk)}: target ${money(t)}` }) }} />}
 
           {dlg.kind === 'suggest' && (<>
             <h3>Suggested for {monthName(mk)}</h3>
@@ -885,24 +858,20 @@ function OrderPanel({ id, view, cat, ms, cm, canPlan, onClose, onSave }: {
   )
 }
 
-function TargetDialog({ month, target, buffer, onClose, onSave }: {
-  month: string; target: number; buffer: number; onClose: () => void; onSave: (t: number, b: number, later: boolean) => void
+function TargetDialog({ month, target, onClose, onSave }: {
+  month: string; target: number; onClose: () => void; onSave: (t: number, later: boolean) => void
 }) {
   const [t, setT] = useState(String(target / 1e5))
-  const [b, setB] = useState(String(buffer / 1e5))
   const [later, setLater] = useState(false)
-  const tv = Math.round(Number(t) * 1e5), bv = Math.round(Number(b) * 1e5)
-  const ok = Number.isFinite(tv) && Number.isFinite(bv) && tv > 0 && bv >= 0
+  const tv = Math.round(Number(t) * 1e5)
+  const ok = Number.isFinite(tv) && tv > 0
   return (<>
-    <h3>Target and buffer for {month}</h3>
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-      <label className={s.lab}>Target, ₹ lakh<input className={s.f} inputMode="decimal" value={t} onChange={e => setT(e.target.value)} /></label>
-      <label className={s.lab}>Buffer, ₹ lakh<input className={s.f} inputMode="decimal" value={b} onChange={e => setB(e.target.value)} /></label>
-    </div>
-    <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" className={s.ck} checked={later} onChange={e => setLater(e.target.checked)} /> Use these for later months too</label>
+    <h3>Target for {month}</h3>
+    <label className={s.lab}>Target, ₹ lakh<input className={s.f} inputMode="decimal" value={t} onChange={e => setT(e.target.value)} /></label>
+    <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" className={s.ck} checked={later} onChange={e => setLater(e.target.checked)} /> Use this for later months too</label>
     <div className={s.dlgFoot}>
       <button type="button" className={s.btn} onClick={onClose}>Cancel</button>
-      <button type="button" className={`${s.btn} ${s.pri}`} disabled={!ok} onClick={() => onSave(tv, bv, later)}>Save</button>
+      <button type="button" className={`${s.btn} ${s.pri}`} disabled={!ok} onClick={() => onSave(tv, later)}>Save</button>
     </div>
   </>)
 }
@@ -1210,7 +1179,7 @@ function CloseDialog({ doc, cat, ms, ended, onCancel, onClose }: {
         })}
       </div>
     ) : <span>Every order in {name}’s list is packed.</span>}
-    <span className={`${s.s13} ${s.mut}`}>This cannot be undone. {name}’s buffer is already in {next}’s plan and stays there.</span>
+    <span className={`${s.s13} ${s.mut}`}>This cannot be undone.</span>
     <div className={s.dlgFoot}>
       <button type="button" className={s.btn} onClick={onCancel}>Cancel</button>
       <button type="button" className={`${s.btn} ${s.pri}`} onClick={() => onClose(Object.fromEntries(on.map(x => [x.id, picks[x.id].why])))}>
