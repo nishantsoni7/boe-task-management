@@ -2,7 +2,8 @@
 rem Daily BOE backup + owner reminders. Covers everything merged that day; the two pending-backups lines leave the record of it in the log. Copies to the external drive too when it is plugged in.
 rem The exit code is the backup's own (then verify's), never the reminder pop-up's, so Task Scheduler's Last Run Result means something. The start and finish lines in the log carry both codes.
 set "LOG=%~dp0..\daily-backup.log"
-if exist D:\BOE-Backups set BOE_BACKUP_COPY_TO=D:\BOE-Backups
+rem The external drive takes whatever letter Windows gives it: use the one that holds BOE-Backups.
+for %%d in (D E F H I J K) do if exist %%d:\BOE-Backups set BOE_BACKUP_COPY_TO=%%d:\BOE-Backups
 echo === %DATE% %TIME% BOE backup started >> "%LOG%"
 node "%~dp0pending-backups.mjs" >> "%LOG%" 2>&1
 node "%~dp0backup-all.mjs" >> "%LOG%" 2>&1

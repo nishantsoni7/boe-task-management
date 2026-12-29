@@ -24,7 +24,7 @@ const ageDays = (iso) => (iso ? (Date.now() - Date.parse(iso)) / DAY : Infinity)
 // kind: 'manual' (owner does it, then runs `done`) | 'auto' (measured by this script) | 'date' (fixed deadline)
 const TASKS = [
   { id: 'external-drive', kind: 'auto', everyDays: 7, title: 'Plug in the external drive and copy the backup',
-    how: 'Plug in the hard disk (D:), then ask Claude "run the backup", or run: BOE_BACKUP_COPY_TO=D:\\BOE-Backups node ~/BOE-Development/backups/tools/backup-all.mjs',
+    how: 'Plug in the hard disk, then ask Claude "run the backup", or run (with its drive letter): BOE_BACKUP_COPY_TO=E:\\BOE-Backups node ~/BOE-Development/backups/tools/backup-all.mjs',
     last: () => readStatus('second-copy')?.at },
   { id: 'daily-backup-health', kind: 'auto', everyDays: 2, title: 'The daily 9:30 pm backup has not run successfully',
     how: 'Ask Claude to run the backup now: one run covers every merge still waiting (pending-backups.mjs lists them). Leave the laptop on at 9:30 pm; if this keeps coming back, ask Claude to check the "BOE Backup" Task Scheduler entry and the log at BOE-Development/backups/daily-backup.log.',
