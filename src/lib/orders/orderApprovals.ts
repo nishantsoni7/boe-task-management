@@ -100,8 +100,6 @@ export const EVIDENCE_FIELD_LABEL = 'ERP approval screenshot'
 export const EVIDENCE_NOT_VERIFIED_NOTE =
   'The file is stored and attributed to you. It is not checked against the ERP — whoever reviews this approval opens it and judges it.'
 
-/** What the compact history calls itself. */
-export const APPROVAL_HISTORY_LABEL = 'Earlier changes'
 
 /** What the bucket accepts. Stated once so the picker, the check and the
  *  migration's allowed_mime_types cannot drift apart. */

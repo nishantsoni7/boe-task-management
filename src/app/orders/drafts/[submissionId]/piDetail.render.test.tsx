@@ -18,6 +18,7 @@
  *   npx tsx --test "src/app/orders/drafts/*\/piDetail.render.test.tsx"
  */
 
+import '@/lib/testing/cssModuleStub'
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

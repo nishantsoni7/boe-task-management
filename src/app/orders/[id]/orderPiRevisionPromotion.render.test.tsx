@@ -6,12 +6,13 @@
  *   npx tsx --test "src/app/orders/**\/orderPiRevisionPromotion.render.test.tsx"
  */
 
+import '@/lib/testing/cssModuleStub'
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { OrderDocumentsPanel } from './OrderStatusWorkspace'
 import { RevisionOperationsReviewModal } from './RevisionOperationsReviewModal'
-import { clientPoDocument, designFilesDocument } from '@/lib/orders/orderDocumentsPanel'
+import { OrderPiChangesCard, type WaitingPi } from './OrderPiChangesCard'
 import { mainPiCard } from '@/lib/orders/orderMainPi'
 import { describePiVersionHistory, type PersistedPiVersion, type RevisionDifferences } from '@/lib/orders/orderPiVersions'
 
@@ -31,81 +32,40 @@ const history = describePiVersionHistory([
   row({}),
 ], NAMES, when)
 
-const panel = (onReview?: () => void, admin?: { onApprove: () => void; onReject: () => void }) => renderToStaticMarkup(
-  <OrderDocumentsPanel
-    mainPi={mainPiCard(history)}
-    design={designFilesDocument({ kind: 'ready', counts: { representative: 1, customization: 0 } }, 1)}
-    clientPo={clientPoDocument()}
-    onView={noop} onDownload={noop} onHistory={noop} onManageDesign={noop}
-    viewing={false} downloading={false}
-    onReviewRevision={onReview} onOpenProposal={noop}
-    onApproveRevision={admin?.onApprove} onRejectRevision={admin?.onReject}
-  />,
+const waiting = (h = history, over: Partial<WaitingPi> = {}) => renderToStaticMarkup(
+  <OrderPiChangesCard standing={null} notice={null} waiting={{ version: h.pending!, warning: null, approverInactive: false, ...over }} />,
 )
 
 describe('V1 stays the current PI; V2 is a change, shown apart', () => {
-  test('V1 is the current row; V2 is in the changes panel with its stage and owner', () => {
-    const html = panel()
-    const changes = text(html.slice(html.indexOf('class="order-doc-changes'), html.indexOf('class="order-docs-main"')))
-    const rows = text(html.slice(html.indexOf('class="order-docs-main"')))
-    assert.ok(rows.includes('PI · V1 Current'), 'the PI column names the version in force')
-    assert.equal(rows.includes('V2'), false, 'a proposed PI never looks like the current one')
-    assert.ok(changes.includes('New PI · V2 Waiting for Operations'))
-    assert.ok(changes.includes('What changed: “client changed qty”'))
-    assert.ok(changes.includes('With: Operations — Kavya · Next: Operations to accept or reject'))
-    assert.ok(changes.includes('V1 stays current until Operations accepts V2.'))
-    assert.match(html, /title="Open PI V2"/)
+  test('the Files row holds V1 alone; V2 is in the PI changes card, with whom it waits for', () => {
+    const files = text(renderToStaticMarkup(<OrderDocumentsPanel mainPi={mainPiCard(history)} onDownload={noop} downloading={false} />))
+    assert.ok(files.includes('PI V1') && !files.includes('V2'), 'a proposed PI never looks like the current one')
+    const t = text(waiting())
+    for (const s of ['V2', 'client changed qty', 'Waiting for Operations']) assert.ok(t.includes(s), s)
   })
   test('the review control is drawn only when the page offers it (the reviewer)', () => {
-    assert.equal(panel().includes('Review PI V2 — Accept or Reject'), false)
-    assert.ok(panel(noop).includes('Review PI V2 — Accept or Reject'))
-    assert.ok(text(panel(noop)).includes('Needs your action'))
-    assert.ok(text(panel()).includes('Document changes'), 'Sales sees where it stands, not an action')
-  })
-  test('Admin reviews a V2 still pending Admin from the panel (one Review changes door) — and only then', () => {
-    const pending = describePiVersionHistory([
-      row({ id: 'v2', version_number: 2, status: 'pending', workbook_path: 'k2', decided_by: null, decided_at: null, revision_reason: 'qty' }),
-      row({}),
-    ], NAMES, when)
-    const html = renderToStaticMarkup(
-      <OrderDocumentsPanel mainPi={mainPiCard(pending)}
-        design={designFilesDocument({ kind: 'ready', counts: { representative: 1, customization: 0 } }, 1)}
-        onView={noop} onDownload={noop} onHistory={noop} onManageDesign={noop} viewing={false} downloading={false}
-        onApproveRevision={noop} onRejectRevision={noop} />)
-    assert.ok(text(html).includes('Waiting for Admin'))
-    assert.ok(text(html).includes('Review changes'))
-    assert.ok(!text(html).includes('Approve revision') && !text(html).includes('Reject revision'))
-    // Once staged for Operations, the admin decision is over.
-    assert.equal(text(panel(undefined, { onApprove: noop, onReject: noop })).includes('Review changes'), false)
+    assert.equal(waiting().includes('Review PI V2 — Accept or Reject'), false)
+    assert.ok(waiting(history, { onOperationsReview: noop }).includes('Review PI V2 — Accept or Reject'))
   })
 })
 
 describe('the approving admin is no longer active (§6b)', () => {
-  const reapprovePanel = (confirming: boolean, error: string | null = null) => renderToStaticMarkup(
-    <OrderDocumentsPanel
-      mainPi={mainPiCard(history)}
-      design={designFilesDocument({ kind: 'ready', counts: { representative: 1, customization: 0 } }, 1)}
-      clientPo={clientPoDocument()}
-      onView={noop} onDownload={noop} onHistory={noop} onManageDesign={noop}
-      viewing={false} downloading={false} onOpenProposal={noop}
-      revisionApproverInactive
-      reapprove={{ confirming, busy: false, error, onStart: noop, onConfirm: noop, onCancel: noop }}
-    />,
-  )
-  test('the stage says why it waits, and the admin is offered Re-approve', () => {
-    const t = text(reapprovePanel(false))
-    assert.ok(t.includes('With: Admin — the approving administrator is no longer active · Next: An active admin to re-approve it, or Operations to reject it'))
+  const reapprove = (confirming: boolean, error: string | null = null) => text(waiting(history, {
+    approverInactive: true, reapprove: { confirming, busy: false, error, onStart: noop, onConfirm: noop, onCancel: noop } }))
+  test('the row says why it waits, and the admin is offered Re-approve', () => {
+    const t = reapprove(false)
+    assert.ok(t.includes('the approving administrator is no longer active'), t)
     assert.ok(t.includes('Re-approve PI V2'))
     assert.equal(t.includes('Confirm re-approval'), false, 'one press only opens the confirmation')
   })
   test('confirming says exactly what re-approval does, and a refusal is shown', () => {
-    const t = text(reapprovePanel(true, 'PI V2 was approved by an administrator who is still active'))
+    const t = reapprove(true, 'PI V2 was approved by an administrator who is still active')
     assert.ok(t.includes('Re-approving records your approval of the same file; nothing in force changes until Operations accepts it.'))
     assert.ok(t.includes('Confirm re-approval') && t.includes('Cancel'))
     assert.ok(t.includes('still active'))
   })
   test('without the page offering it, no control is drawn', () => {
-    assert.equal(text(panel()).includes('Re-approve'), false)
+    assert.equal(text(waiting()).includes('Re-approve'), false)
   })
 })
 
@@ -162,25 +122,3 @@ describe('the PI history names the operations decision', () => {
   })
 })
 
-describe('a PENDING revision says it is in force at the Admin approval (20270116000000)', () => {
-  test('not "until Operations accepts" — that was #205\'s staging', () => {
-    const pending = describePiVersionHistory([
-      row({ id: 'v2', version_number: 2, status: 'pending', workbook_path: 'k2', revision_reason: 'client changed qty',
-            decided_by: null, decided_at: null }),
-      row({}),
-    ], NAMES, when)
-    const html = renderToStaticMarkup(
-      <OrderDocumentsPanel
-        mainPi={mainPiCard(pending)}
-        design={designFilesDocument({ kind: 'ready', counts: { representative: 1, customization: 0 } }, 1)}
-        clientPo={clientPoDocument()}
-        onView={noop} onDownload={noop} onHistory={noop} onManageDesign={noop}
-        viewing={false} downloading={false}
-        onReviewRevision={undefined} onOpenProposal={noop}
-      />,
-    )
-    const changes = text(html.slice(html.indexOf('class="order-doc-changes'), html.indexOf('class="order-docs-main"')))
-    assert.ok(changes.includes('V1 stays current until an Admin approves V2. Once approved, V2 is in force at once; Operations then reviews it for production.'), changes)
-    assert.equal(changes.includes('until Operations accepts'), false)
-  })
-})

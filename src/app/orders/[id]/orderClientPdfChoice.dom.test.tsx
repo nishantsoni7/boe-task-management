@@ -7,6 +7,7 @@
  *   npm run test:file -- "src/app/orders/?id?/orderClientPdfChoice.dom.test.tsx"
  */
 
+import '@/lib/testing/cssModuleStub'
 import { mount } from '@/lib/testing/domHarness'
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -29,7 +30,7 @@ const handoff = (over: Partial<PersistedOperationsHandoff>) => over as Persisted
 function panel(live: PersistedOperationsHandoff['status'], opened: [string, boolean][]) {
   return mount(createElement(OrderDocumentsPanel, {
     mainPi: mainPiCard(describePiVersionHistory([V2, V1], new Map(), when)),
-    onDownload: noop, onHistory: noop, downloading: false,
+    onDownload: noop, downloading: false,
     onOpenPdf: (id: string, download: boolean) => { opened.push([id, download]) },
     handoffs: {
       live: handoff({ pi_version_id: 'v2', version_number: 2, status: live, superseded_at: null }),
@@ -65,7 +66,7 @@ describe('the PDF button', () => {
     const staged: PersistedPiVersion = { ...V2, status: 'admin_approved', operations_reviewer: 'ops' }
     const ui = mount(createElement(OrderDocumentsPanel, {
       mainPi: mainPiCard(describePiVersionHistory([staged, inForce], new Map(), when)),
-      onDownload: noop, onHistory: noop, downloading: false,
+      onDownload: noop, downloading: false,
       onOpenPdf: (id: string, download: boolean) => { opened.push([id, download]) },
       handoffs: { live: handoff({ pi_version_id: 'v1', version_number: 1, status: 'accepted', superseded_at: null }), history: [] },
     }))

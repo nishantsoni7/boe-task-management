@@ -13,7 +13,6 @@ export const PENDENCY_MAX_LENGTH = 200
 export const PENDENCY_MAX_PER_CALL = 20
 
 export const PENDENCIES_TITLE = 'Pending from client'
-export const PENDENCIES_EMPTY = 'Nothing pending from the client.'
 
 export type PersistedPendency = {
   id: string

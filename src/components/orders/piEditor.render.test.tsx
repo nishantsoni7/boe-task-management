@@ -9,6 +9,7 @@
  *   npx tsx --test src/components/orders/piEditor.render.test.tsx
  */
 
+import '@/lib/testing/cssModuleStub'
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -218,11 +219,11 @@ describe('PI history — the versions popup that replaced the standalone strip',
     assert.ok(isOpenRevision('pending') && isOpenRevision('admin_approved'))
     assert.ok(!isOpenRevision('approved') && !isOpenRevision('rejected') && !isOpenRevision('superseded'))
   })
-  test('the Order page opens it from Documents; the standalone PI versions strip is gone', () => {
+  test('the Order page opens it from the PI changes card; the standalone PI versions strip is gone', () => {
     const page = readFileSync('src/app/orders/[id]/page.tsx', 'utf8')
     assert.ok(!page.includes('<PiVersionsPanel'))
     assert.ok(page.includes('<PiVersionHistory'))
-    assert.ok(page.includes('piVersions={piVersionsSource ? {'))
+    assert.ok(page.includes('history={piVersionsSource ? { count: piVersions.length, onOpen: () => setPiVersionsOpen(true) } : undefined}'))
     const workspace = readFileSync('src/app/orders/[id]/OrderStatusWorkspace.tsx', 'utf8')
     assert.ok(!workspace.includes('section[aria-label="PI versions"]'), 'nothing scrolls to a section that no longer exists')
   })

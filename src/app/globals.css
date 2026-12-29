@@ -2902,25 +2902,6 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
 /* ORDER NUMBER AND STATUS ON ONE LINE. They wrap together and never apart:
    the pill is the status OF the number beside it, and a pill that has dropped
    to its own line reads as a section heading instead. */
-.order-command-identity {
-  min-width: 0;
-  flex: 1 1 320px;
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-}
-
-.order-command-title {
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #303536;
-  line-height: 1.05;
-  margin: 0;
-  text-transform: uppercase;
-}
 
 .order-status-pill {
   display: inline-flex;
@@ -2965,126 +2946,6 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
 .order-back:hover { color: #303536; background: #F1EEE9; }
 .order-back:focus-visible { outline: 2px solid #B9472E; outline-offset: 2px; }
 
-/* ── The Order Summary panel ──
-   SIX FACTS, ONE SURFACE. Who the Order is for, where it goes, its three dates
-   and what the products come to. One band rather than the identity band plus a
-   separate Important Dates band, which between them spread these across two
-   surfaces and mixed them with facts nobody was asking for at that moment. */
-.order-facts {
-  background: #FFFFFF;
-  border: 1px solid #E4DED7;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-/* ── The three groups ──
-   THREE QUESTIONS SIDE BY SIDE: who the client is and what the order is worth,
-   who owns the sale and whether production is aligned, and the dates. Equal
-   tracks, because three groups whose widths depend on how much text each
-   happens to hold read as three different kinds of thing.
-
-   THE RULES BETWEEN THEM ARE THE SEPARATION, not gaps and not three cards: the
-   panel is one surface and the groups are its parts. */
-.order-sum-groups {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.order-sum-group {
-  min-width: 0;
-  padding: 14px 18px 16px;
-  border-left: 1px solid #E4DED7;
-}
-.order-sum-group:first-child { border-left: none; }
-
-.order-sum-group-head {
-  margin: 0 0 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #E4DED7;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0;
-  color: #303536;
-}
-
-/* ── One field, one line ──
-   LABEL LEFT, VALUE RIGHT. The pair used to stack — a small uppercase caption
-   with its value underneath — which cost two lines per field and left every
-   value on a ragged left edge. The grid gives the labels one column and ends
-   every value on ONE right edge, so a group is scanned down its values rather
-   than read.
-
-   THE VALUE TRACK IS `1fr`, NOT A FIXED WIDTH: these groups hold a client
-   name, a location and a timestamp, whose lengths have nothing in common, and
-   a fixed track would either truncate the longest or waste the row on the
-   shortest. `minmax(0, ...)` on BOTH tracks is what lets a long value WRAP
-   inside its own cell instead of widening the panel — without it a grid item
-   refuses to shrink below its content and the page gains a horizontal scroll. */
-.order-sum-rows { margin: 0; display: flex; flex-direction: column; gap: 0; }
-.order-sum-row {
-  display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: 14px;
-  min-width: 0;
-  padding: 6px 0;
-}
-.order-sum-row + .order-sum-row {
-  border-top: 1px solid #E4DED7;
-}
-.order-sum-label {
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 700;
-  color: #4C5352;
-  overflow-wrap: anywhere;
-}
-.order-sum-value {
-  margin: 0;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 3px 7px;
-  flex-wrap: wrap;
-  text-align: right;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.4;
-  color: #303536;
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-/* A FLEX ITEM WILL NOT SHRINK BELOW ITS CONTENT unless it is told it may, so a
-   long client location or a timestamp overflowed the group rather than
-   wrapping inside it. Both rules are needed: the first allows the shrink, the
-   second decides where the break goes. */
-.order-sum-value > span { min-width: 0; overflow-wrap: anywhere; }
-/* `Not available` is a statement, not a warning: one weight down and muted. */
-.order-sum-row--missing .order-sum-value {
-  font-size: 14px; font-style: normal; color: #686D6C;
-}
-/* THE ONE ROW THAT CARRIES MORE WEIGHT — the total product value, which lost
-   its tinted panel when the group became a plain column of rows. A half-step
-   in weight, not a second heading. */
-.order-sum-row--strong .order-sum-value {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.order-sum-row--strong.order-sum-row--missing .order-sum-value {
-  font-size: 14px; font-weight: 400;
-}
-/* A qualifier — `Overdue`, or who aligned production and when — sits under the
-   value it qualifies, on its own line and on the same right edge. */
-.order-sum-detail {
-  flex-basis: 100%; text-align: right; font-size: 13px; font-weight: 600;
-}
-/* A gap on an open Order is marked by its rule as well as by its words. An
-   inset shadow rather than a border, so the rule cannot disturb the two-column
-   grid the row is built on. */
-.order-sum-row--amber { box-shadow: inset 3px 0 0 -0.5px #C48A1A; padding-left: 8px; }
-.order-sum-row--red   { box-shadow: inset 3px 0 0 -0.5px #B42332; padding-left: 8px; }
-
 /* Production: a badge as the row's value and, only when the Order is aligned,
    the line that says who aligned it and when. */
 .order-sum-badge {
@@ -3106,138 +2967,12 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
   color: #4C5352;
   overflow-wrap: anywhere;
 }
-
-/* ── Fabric & Finish, then Documents ──
-   BOTH FULL WIDTH, STACKED, ONE GAP. They used to share a two-thirds / one-third
-   row, which gave Fabric & Finish a short card beside a tall one and left the
-   Documents card a 40/60 split of its own with an empty Main PI column.
-
-   ALIGNED TO THE TOP, NOT STRETCHED — nothing here is given a height; each
-   block ends where its content ends. */
-.order-docs-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-}
-
-/* ── Fabric & Finish: one strip ──
-   The title, the two statuses, and the one action on the right. The status is
-   WORDS with a small dot: "Not Approved" is where every Order starts, and two
-   large red pills made the calmest state on the page its loudest. */
-.order-ff {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  padding: 10px 16px;
-  background: #FFFFFF;
-  border: 1px solid #E4DED7;
-  border-radius: 8px;
-  min-width: 0;
-}
-.order-ff-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #303536;
-}
-.order-ff-items {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 32px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.order-ff-item {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-.order-ff-label {
-  font-size: 14px; font-weight: 700; color: #4C5352; min-width: 40px;
-}
-.order-ff-value {
-  margin: 0;
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  min-width: 0;
-}
-.order-ff-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #303536;
-}
-.order-ff-dot { width: 7px; height: 7px; border-radius: 50%; background: #CFC8BF; flex: 0 0 auto; }
-.order-ff-status--green .order-ff-dot { background: #276247; }
-.order-ff-status--amber .order-ff-dot { background: #D9A441; }
-.order-ff-status--red   .order-ff-dot { background: #D97A7A; }
-.order-ff-value .order-approval-history { margin-top: 0; }
-.order-ff-end { margin-left: auto; min-width: 0; }
-.order-ff-end .order-status-note { max-width: 340px; text-align: right; }
-
-/* ── The Documents card ──
-   A HEADER (title, History, Update documents), a CHANGES PANEL only when
-   something is pending or rejected, then ONE ROW PER CURRENT DOCUMENT. */
-.order-docs {
-  background: #FFFFFF;
-  border: 1px solid #E4DED7;
-  border-radius: 8px;
-  min-width: 0;
-  /* The card's own width, not the window's, decides the two-column layout:
-     the sidebar takes a different share at every desktop size. */
-  container-type: inline-size;
-}
 /* MAIN PI | DESIGN FILES over CLIENT PO. Stacked, in that order, by default;
    side by side (about 60 / 40) once the card is wide enough for both. */
-.order-docs-main, .order-docs-side { min-width: 0; }
-.order-docs-side { border-top: 1px solid #F1EEE9; }
-.order-docs-link.order-doc-pi-history { margin-left: auto; padding: 2px 0; }
-.order-docs-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  padding: 10px 16px;
-  border-bottom: 1px solid #ECE7E0;
-  min-width: 0;
-}
-.order-docs-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #303536;
-}
 .order-docs-head-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 /* A QUIET LINK, not a fourth button: History, and the PI product pictures. */
-.order-docs-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 0;
-  background: none;
-  border: 0;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  color: #963B27;
-  cursor: pointer;
-}
-.order-docs-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .order-docs-link--small { font-size: 12px; font-weight: 500; }
-.order-docs-link:focus-visible, .order-doc-file:focus-visible {
+.order-doc-file:focus-visible {
   outline: 2px solid #B9472E;
   outline-offset: 2px;
   border-radius: 6px;
@@ -3246,71 +2981,12 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
 /* ONE ROW PER DOCUMENT, THE SAME THREE COLUMNS FOR ALL THREE: what is on file,
    when, and the one action. The date and action columns are fixed, so the
    rows line up and the card is scanned rather than read. */
-/* The actions column fits its buttons (the Main PI row carries the PI PDF,
-   the uploaded workbook and a menu since 20270116000000) and is never
-   narrower than the 170px the other rows were drawn for. */
-.order-doc-section {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 330px) minmax(170px, auto);
-  align-items: center;
-  gap: 6px 20px;
-  padding: 11px 14px;
-  min-width: 0;
-}
-.order-doc-section + .order-doc-section { border-top: 1px solid #F1EEE9; }
-.order-doc-row-main, .order-doc-row-meta { min-width: 0; }
-.order-doc-row-head {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  min-width: 0;
-}
-.order-doc-row-title {
-  font-size: 15px; font-weight: 700; color: #303536;
-}
 /* The Main PI leads: the document the Order runs on. */
-.order-doc-section--primary .order-doc-row-title {
-  font-size: 16px; letter-spacing: -0.01em;
-}
-.order-doc-row-value {
-  margin: 3px 0 0; font-size: 14px; font-weight: 400; color: #303536;
-}
 .order-doc-row-file { margin-top: 2px; }
-.order-doc-count {
-  font-size: 13px; font-weight: 500; color: #4C5352;
-}
-.order-doc-row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  min-width: 0;
-}
 .order-doc-action {
   padding: 6px 12px; font-size: 13px; white-space: nowrap;
 }
 .order-doc-action--icon { padding: 5px 8px; }
-
-/* THE TWO DATES: a small label above each value, side by side, never one
-   crowded line. */
-.order-doc-dates { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 22px; }
-.order-doc-dates-item { min-width: 0; }
-.order-doc-dates dt {
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #4C5352;
-}
-.order-doc-dates dd {
-  margin: 1px 0 0;
-  font-size: 14px;
-  color: #303536;
-  font-variant-numeric: tabular-nums;
-}
 
 /* A FILE NAME IS THE LINK THAT OPENS IT. It wraps rather than widening the
    page; past three names the rest fold behind "N more". */
@@ -3342,7 +3018,6 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
 .order-doc-file svg { flex: 0 0 auto; }
 .order-doc-file:hover .order-doc-file-name { text-decoration: underline; }
 .order-doc-file-name { overflow-wrap: anywhere; min-width: 0; }
-.order-doc-files-more > summary { margin-top: 2px; font-size: 12px; color: #686D6C; cursor: pointer; }
 
 .order-doc-note {
   margin: 4px 0 0;
@@ -3363,52 +3038,6 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
   margin: 3px 0 0; font-size: 14px; color: #686D6C;
 }
 .order-doc-unavailable { margin: 3px 0 0; font-size: 13px; font-weight: 600; color: #B42332; }
-.order-docs-error { padding: 0 14px 12px; }
-
-/* ── What is changing ──
-   DRAWN ONLY WHEN SOMETHING IS, above the current rows and never mixed into
-   them. A left rule marks it when the reader is the one who has to act. */
-.order-doc-changes {
-  margin: 12px 14px 2px;
-  padding: 8px 12px;
-  background: #FFFBF2;
-  border: 1px solid rgba(196,138,26,0.32);
-  border-radius: 8px;
-  min-width: 0;
-}
-.order-doc-changes--you { border-color: rgba(196,138,26,0.55); box-shadow: inset 3px 0 0 #C48A1A; }
-.order-doc-changes-title {
-  margin: 2px 0 2px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #805B0D;
-}
-.order-doc-change-list { list-style: none; margin: 0; padding: 0; }
-.order-doc-change {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 6px 16px;
-  padding: 8px 0;
-  min-width: 0;
-}
-.order-doc-change + .order-doc-change { border-top: 1px solid rgba(196,138,26,0.2); }
-.order-doc-change-main { min-width: 0; }
-.order-doc-change-head { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
-.order-doc-change-title { font-size: 13px; font-weight: 700; color: #303536; }
-.order-doc-change-line {
-  margin: 3px 0 0;
-  font-size: 12px;
-  line-height: 1.45;
-  color: #4C5352;
-  overflow-wrap: anywhere;
-}
-.order-doc-change-line strong { font-weight: 600; color: #303536; }
-.order-doc-change-muted { color: #686D6C; }
-.order-doc-change-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.order-doc-change-confirm { grid-column: 1 / -1; }
 
 /* ── The dialogs' file lists and controls (submit, review, history) ── */
 .order-docsub-files { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -3435,29 +3064,11 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
 
 /* TABLET: the date column moves under what it dates; the action keeps the
    right-hand side. */
-@media (max-width: 900px) {
-  .order-doc-section { grid-template-columns: minmax(0, 1fr) auto; }
-  .order-doc-row-meta { grid-column: 1; grid-row: 2; }
-  .order-doc-row-actions { grid-column: 2; grid-row: 1 / span 2; }
-}
 
 /* PHONE: everything stacks in reading order, empty cells take no room, and
    the primary actions are full-width and easy to tap. */
 @media (max-width: 560px) {
-  .order-ff { gap: 8px 16px; }
-  .order-ff-items { flex-basis: 100%; flex-direction: column; gap: 6px; }
-  .order-ff-end { margin-left: 0; flex-basis: 100%; }
-  .order-ff-end .order-status-note { text-align: left; max-width: none; }
-  .order-ff-end .order-status-action { width: 100%; justify-content: center; }
-  .order-doc-section { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .order-doc-row-meta, .order-doc-row-actions { grid-column: auto; grid-row: auto; }
-  .order-doc-row-meta:empty, .order-doc-row-actions:empty { display: none; }
-  .order-doc-row-actions { justify-content: flex-start; }
   .order-doc-action--main { flex: 1 1 auto; justify-content: center; min-height: 40px; }
-  .order-doc-changes { margin: 10px 10px 2px; }
-  .order-doc-change { grid-template-columns: minmax(0, 1fr); }
-  .order-doc-change-actions { justify-content: stretch; }
-  .order-doc-change-actions .order-doc-action { flex: 1 1 auto; justify-content: center; min-height: 40px; }
 }
 
 /* TWO COLUMNS once the Documents card is wide enough. Inside them every row
@@ -3465,40 +3076,10 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
    columns of its own. Declared after the viewport rules above so it wins in a
    wide card whatever the window width. */
 /* MAIN PI: stacked in a narrow card — what it is, its dates, then its actions. */
-.order-docs-main .order-doc-section { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.order-docs-main .order-doc-row-meta,
-.order-docs-main .order-doc-row-actions { grid-column: auto; grid-row: auto; }
-.order-docs-main .order-doc-row-actions { justify-content: flex-start; }
 @container (min-width: 760px) {
-  /* MAIN PI across the full width: what it is beside its dates, actions below. */
-  .order-docs-main .order-doc-section { padding: 14px 18px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
-  .order-docs-main .order-doc-row-actions { grid-column: 1 / -1; }
-  /* DESIGN FILES | CLIENT PO, side by side, each stacking what, when and files. */
-  .order-docs-side {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .order-docs-side .order-doc-section { grid-template-columns: minmax(0, 1fr); gap: 6px; align-items: start; padding: 13px 18px 14px; }
-  .order-docs-side .order-doc-section + .order-doc-section { border-top: 0; border-left: 1px solid #F1EEE9; }
-  .order-docs-side .order-doc-row-meta,
-  .order-docs-side .order-doc-row-actions { grid-column: auto; grid-row: auto; }
-  .order-docs-side .order-doc-row-meta:empty,
-  .order-docs-side .order-doc-row-actions:empty { display: none; }
-  .order-docs-side .order-doc-row-actions { justify-content: flex-start; }
 }
 
 /* THE PI'S PRODUCT PICTURES, a quiet strip under the Main PI they belong to. */
-.order-doc-pictures {
-  display: flex;
-  align-items: center;
-  gap: 10px 12px;
-  flex-wrap: wrap;
-  margin: 0 18px 14px;
-  padding: 9px 12px;
-  border: 1px solid #F1EEE9;
-  border-radius: 8px;
-  background: #FBFAF8;
-}
 .order-doc-pictures-icon { color: #686D6C; flex: 0 0 auto; }
 .order-doc-pictures-main { flex: 1 1 220px; min-width: 0; }
 .order-doc-pictures-title {
@@ -3507,35 +3088,14 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
 .order-doc-pictures-line {
   margin: 1px 0 0; font-size: 13.5px; color: #4C5352;
 }
-.order-doc-pictures-line--warn { color: #B42332; }
 .order-doc-pictures-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
 /* A file: its name opens it; the icon beside it saves it. */
-.order-doc-file-row { display: flex; align-items: center; gap: 4px; }
-.order-doc-file-download {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  flex: 0 0 auto;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #686D6C;
-  cursor: pointer;
-}
-.order-doc-file-download:hover { background: #F1EEE9; color: #303536; }
-.order-doc-file-download:focus-visible { outline: 2px solid #C3D3E6; outline-offset: 1px; }
 
 @container (min-width: 1100px) {
-  /* Wide enough for all three side by side: what | when | how to open it. */
-  .order-docs-main .order-doc-section { grid-template-columns: minmax(0, 1fr) minmax(0, 320px) auto; }
-  .order-docs-main .order-doc-row-actions { grid-column: auto; justify-content: flex-end; }
 }
 
 @media (max-width: 560px) {
-  .order-doc-pictures { margin: 0 14px 12px; }
   .order-doc-pictures-actions { flex: 1 1 100%; }
   .order-doc-pictures-actions .order-doc-action { flex: 1 1 auto; justify-content: center; min-height: 40px; }
 }
@@ -3944,19 +3504,6 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-
-.order-status-approval-at {
-  font-size: 12px;
-  color: #686D6C;
-  font-variant-numeric: tabular-nums;
-}
-
-.order-status-note {
-  margin: 0;
-  font-size: 12px;
-  color: #686D6C;
-  line-height: 1.5;
-}
 /* The Operations review card's two warnings: an earlier version was accepted,
    or production was aligned before this version. Words carry the message; the
    tint only agrees with them. */
@@ -4004,74 +3551,6 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
   white-space: nowrap;
 }
 
-/* Who recorded the current status. Quieter than the date beside it: the
-   status is the message, the moment qualifies it, and the name qualifies
-   the moment. */
-.order-status-approval-by {
-  font-size: 12px;
-  color: #686D6C;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
-/* ── The permanent trail, compact ──
-   A native <details>, so it opens with a keyboard and is announced without
-   a line of script. Closed by default: where the two approvals stand NOW is
-   the question, and superseded states are the answer to a different one. */
-.order-approval-history { margin-top: 6px; }
-.order-approval-history-summary {
-  font-size: 12px;
-  font-weight: 600;
-  color: #686D6C;
-  cursor: pointer;
-  list-style: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 0;
-}
-.order-approval-history-summary::-webkit-details-marker { display: none; }
-.order-approval-history-summary::before {
-  content: "\25B8";
-  font-size: 12px;
-  transition: transform 0.12s ease;
-}
-.order-approval-history[open] > .order-approval-history-summary::before {
-  transform: rotate(90deg);
-}
-.order-approval-history-summary:focus-visible {
-  outline: 2px solid #B9472E;
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-.order-approval-history-list {
-  list-style: none;
-  margin: 5px 0 0;
-  padding: 0 0 0 11px;
-  border-left: 2px solid #F1EEE9;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.order-approval-history-row {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 3px 7px;
-  min-width: 0;
-}
-.order-approval-history-status {
-  font-size: 12px;
-  font-weight: 600;
-  color: #4C5352;
-}
-.order-approval-history-meta {
-  font-size: 12px;
-  color: #686D6C;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
 /* The sentence under a file input that says what the system does NOT do. */
 .order-approval-hint {
   margin: 5px 0 0;
@@ -4079,22 +3558,6 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
   color: #686D6C;
   line-height: 1.5;
 }
-
-/* A proof, opened on the press. Quiet: it sits beside a status, not above
-   it, and a card full of buttons would bury the statuses they belong to. */
-.order-status-proof {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: #335A86;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.order-status-proof:disabled { color: #686D6C; cursor: default; text-decoration: none; }
-.order-status-proof:focus-visible { outline: 2px solid #B9472E; outline-offset: 2px; border-radius: 6px; }
 
 /* ── The Fabric & Finish update dialog ── */
 .order-approval-form {
@@ -4344,14 +3807,6 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
   max-height: calc(100vh - 92px);
   overflow-y: auto;
 }
-
-.order-commercial {
-  background: #FFFFFF;
-  border: 1px solid #E4DED7;
-  border-radius: 8px;
-  padding: 11px 16px 13px;
-  min-width: 0;
-}
 /* ── The commercial breakdown ──
    A CALCULATION, NOT A LIST OF FIGURES. Two money columns: every factor sits
    inset in the first, every running total and the final value sit in the
@@ -4472,12 +3927,6 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
   border: 0;
 }
 
-@media (max-width: 1400px) {
-  /* The groups keep their three columns; only their breathing room goes. */
-  .order-sum-group { padding: 9px 12px 10px; }
-  .order-sum-row { column-gap: 10px; }
-}
-
 @media (max-width: 1100px) {
   /* The money goes UNDER the record rather than beside it: at this width a
      280px column would squeeze both. */
@@ -4487,49 +3936,9 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
     max-height: none;
     overflow-y: visible;
   }
-  .order-commercial { max-width: 520px; }
-}
-
-@media (max-width: 768px) {
-  /* TABLET: two groups abreast and the dates on their own full-width row
-     underneath, which is the one group that reads perfectly well wide. */
-  .order-sum-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .order-sum-group:nth-child(3) {
-    grid-column: 1 / -1;
-    border-left: none;
-    border-top: 1px solid #E4DED7;
-  }
-  /* THE DATES STACK LIKE EVERY OTHER GROUP NOW. They used to lie across the
-     row as stacked label-over-value pairs; a horizontal row of label/value
-     rows would put three different right edges on one line, which is exactly
-     the alignment the rows exist to give. */
 }
 
 @media (max-width: 560px) {
-  /* PHONE: the three groups stack whole, in the same order, each separated by
-     a rule rather than by a gap — one surface, three parts, no horizontal
-     scroll and nothing behind a hover.
-
-     THIS BREAKPOINT AND NOT 767: the two-column tablet arrangement lives at
-     768, and a phone rule written below it in a LATER block would win at every
-     width under 768 and leave the tablet layout unreachable. */
-  .order-sum-groups { grid-template-columns: minmax(0, 1fr); }
-  .order-sum-group {
-    border-left: none;
-    border-top: 1px solid #E4DED7;
-    padding: 11px 14px 12px;
-  }
-  .order-sum-group:first-child { border-top: none; }
-  /* THE ROW SURVIVES THE NARROW SCREEN. The label column shrinks to its own
-     content and the value keeps the rest, so a long date wraps under its own
-     label rather than overlapping it or pushing the page sideways. */
-  .order-sum-row { column-gap: 10px; padding: 5px 0; }
-  /* THE VALUE STAYS FOUND at phone width: it keeps its extra weight. */
-  .order-sum-row--strong .order-sum-value { font-size: 15px; }
-  /* THE TWO STATUS BUTTONS STACK. Side by side at 280px each they would hold a
-     wrapped two-line label above a wrapped figure. */
-  .order-pay-metrics { grid-template-columns: minmax(0, 1fr); }
-  .order-pay-percent { font-size: 26px; }
   /* A NARROWER VALUE COLUMN at phone width, but still a FIXED one: a long
      label wraps onto a second line and its value stays on the same right edge
      as every other, which is the whole point of the column. `auto` would size
@@ -4687,156 +4096,6 @@ html[data-boe-nav-pending] .boe-loader.boe-nav-loader { display: flex; }
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #686D6C;
-}
-
-/* ── The payment section ──
-   FOUR THINGS AND NOTHING ELSE: the headline percentage, the two clickable
-   parts of what has been received, the shared three-share track, and the
-   balance.
-
-   WHAT WENT. A legend naming the same two shares the buttons beside it name; a
-   grid of three captioned figures restating the order value, the sum of the two
-   buttons and the balance; and an always-open table of every payment. The
-   per-payment rows are behind the buttons now — see .order-pay-list.
-
-   The PI's card is the loudest thing on the PI screen and is meant to be. This
-   one is a section among several, so the same structure is drawn in tinted
-   rather than filled blocks and with the subdued track palette. */
-.order-pay-headline {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.order-pay-percent {
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.order-pay-word {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #686D6C;
-}
-.order-pay-of {
-  margin-top: 3px;
-  font-size: 12px;
-  color: #686D6C;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-/* The two parts of what has been received — and the two doors to the payments
-   behind them. Tinted, hairlined blocks: the PI's metric shape without its fill.
-
-   THEY ARE BUTTONS, AND THEY LOOK LIKE CONTROLS. A block that opens something
-   must say so before it is clicked: a pointer, a hover that lifts the tint, and
-   a focus ring a keyboard can see. They keep their block shape rather than
-   becoming links, because the FIGURE is still the thing being read. */
-.order-pay-metrics {
-  margin-top: 11px;
-  /* The track sits directly under these two, and a bar flush against the
-     bottom of a button reads as part of it. */
-  margin-bottom: 11px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.order-pay-metric {
-  min-width: 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid #E4DED7;
-  background: #FBFAF8;
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
-}
-button.order-pay-metric:hover { border-color: #CFC8BF; }
-button.order-pay-metric:focus-visible { outline: 2px solid #B9472E; outline-offset: 2px; }
-button.order-pay-metric--verified:hover { background: rgba(39,98,71,0.12); }
-button.order-pay-metric--awaiting:hover { background: rgba(196,138,26,0.12); }
-.order-pay-metric--verified { background: rgba(39,98,71,0.06); border-color: rgba(39,98,71,0.20); }
-.order-pay-metric--awaiting { background: rgba(196,138,26,0.06); border-color: rgba(196,138,26,0.20); }
-.order-pay-metric-label {
-  display: block;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #686D6C;
-  margin-bottom: 3px;
-}
-.order-pay-metric-value {
-  display: block;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.order-pay-metric-meta {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  color: #686D6C;
-  line-height: 1.4;
-}
-
-/* ── The balance ──
-   THE ONE FIGURE THAT IS NOT THE TOTAL OF ANYTHING SHOWN ABOVE, so it keeps a
-   line of its own: label, figure, and the qualifier that says what it is
-   measured against. It sat in a grid of three captioned figures, two of which
-   restated money the headline and the buttons had already stated. */
-.order-pay-balance {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid #F1EEE9;
-}
-.order-pay-balance-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #686D6C;
-}
-.order-pay-balance-value {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-  margin-left: auto;
-}
-.order-pay-balance-hint {
-  flex-basis: 100%;
-  text-align: right;
-  font-size: 12px;
-  color: #686D6C;
-}
-
-/* What Finance just recorded. A quiet blue note, not a success banner: the
-   money has been REPORTED, and whether it arrived is still Finance’s call. */
-.order-pay-notice {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(51,90,134,0.07);
-  border: 1px solid rgba(51,90,134,0.18);
-  font-size: 12px;
-  line-height: 1.5;
-  color: #4C5352;
 }
 
 /* ── The payments behind a figure, in a dialog ──
@@ -5023,81 +4282,12 @@ button.order-pay-metric--awaiting:hover { background: rgba(196,138,26,0.12); }
 .order-menu-item:focus-visible { outline: 2px solid #B9472E; outline-offset: -2px; }
 .order-menu-item:disabled { cursor: not-allowed; opacity: 0.5; }
 
-.order-inline-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  align-self: flex-start;
-  padding: 4px 0;
-  border: none;
-  background: none;
-  color: #963B27;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  border-radius: 6px;
-}
-.order-inline-link:hover { text-decoration: underline; }
-.order-inline-link:focus-visible { outline: 2px solid #B9472E; outline-offset: 2px; }
-
-/* ── The activity trail ── */
-.order-activity {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-.order-activity-item {
-  display: flex;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid #E4DED7;
-}
-.order-activity-item:last-child {
-  padding-bottom: 0;
-}
-.order-activity-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex-shrink: 0;
-  width: 16px;
-}
-.order-activity-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  margin-top: 5px;
-}
-.order-activity-line {
-  display: none;
-}
-
 /* ── New since this reader's last visit ──
    A quiet tint and a small word. NOT a modal, not an animation, and not a
    thing anybody has to dismiss: the trail is where the change history already
    is, so the unseen entries are marked where they already sit. */
-.order-activity-item--new {
-  margin: 0;
-}
-.order-activity-new {
-  display: inline-block;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: rgba(51,90,134,0.10);
-  color: #335A86;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  line-height: 1.5;
-  white-space: nowrap;
-}
 
 @media (max-width: 767px) {
-  .order-command-title { font-size: 24px; }
   .order-status-pill { font-size: 12px; padding: 3px 10px; }
   .order-command-actions { width: 100%; justify-content: stretch; padding-top: 0; }
   .order-command-actions > * { flex: 1 1 auto; }
@@ -10852,22 +10042,7 @@ select.boe-req-control {
   min-width: 0;
 }
 .order-sum-status-label { font-size: 14px; font-weight: 700; color: #4C5352; }
-
-.order-activity-body { flex: 1; min-width: 0; }
-.order-activity-title { font-size: 14px; font-weight: 600; line-height: 1.4; color: #303536; overflow-wrap: anywhere; }
-.order-activity-detail { margin-top: 1px; font-size: 13.5px; line-height: 1.45; color: #4C5352; overflow-wrap: anywhere; }
-.order-activity-lines { margin: 3px 0 0; padding-left: 16px; font-size: 13px; line-height: 1.6; color: #4C5352; }
 .order-activity-meta { margin-top: 2px; font-size: 12.5px; color: #686D6C; }
-.order-activity-pi { margin-left: 6px; font-size: 12px; font-weight: 700; color: #686D6C; }
-.order-activity-unread {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-left: 8px;
-  border-radius: 50%;
-  background: #335A86;
-  vertical-align: 2px;
-}
 .order-sr-only {
   position: absolute;
   width: 1px;
@@ -11140,7 +10315,6 @@ select.boe-req-control {
     grid-template-areas: 'id action' 'when when' 'detail detail';
   }
 }
-.order-activity-item:first-child { border-top: 0; padding-top: 0; }
 
 /* ══ FINANCE LISTS — the Notion-style list (Concept A, 2026-10) ═══════════════
    Payment Requests, Confirmed Payments and Payments to Verify share these.
@@ -11393,11 +10567,10 @@ button.fin-stat[aria-pressed="true"] { border-color: #303536; }
 .order-detail-page { width: 100%; max-width: 1440px; margin: 0 auto; gap: 16px; }
 
 /* Title: the order number as a page title, not a shout. */
-.order-command-title { font-size: 28px; text-transform: none; letter-spacing: -0.015em; }
 .order-status-pill { font-size: 12.5px; font-weight: 600; letter-spacing: 0.01em; text-transform: none; padding: 3px 11px; }
 
 /* Every surface: white, a hairline, 12px corners — one family of cards. */
-.order-facts, .order-docs, .order-ff, .order-commercial, .order-notes, .order-activity {
+.order-notes {
   border-color: #ECE7E0;
   border-radius: 12px;
 }
@@ -11406,49 +10579,11 @@ button.fin-stat[aria-pressed="true"] { border-color: #303536; }
   border-color: #ECE7E0 !important;
 }
 
-/* The property panel: small grey group captions, muted labels on the left,
-   values on the right, hairline rows — a Notion property list in three
-   columns. */
-.order-sum-group { padding: 14px 20px 14px; border-left-color: #F1EEE9; }
-.order-sum-group-head {
-  margin: 0 0 6px; padding-bottom: 0; border-bottom: 0;
-  font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #8F9392;
-}
-.order-sum-row { padding: 7px 0; }
-.order-sum-row + .order-sum-row { border-top-color: #F3F0EB; }
-.order-sum-label { font-size: 13px; font-weight: 500; color: #686D6C; }
-.order-sum-value { font-size: 14px; color: #303536; }
-
 /* ── Documents with a rail ──
    Documents take the wide column; Fabric & Finish and Notes stack in the rail
    beside it, where two short statuses and a paragraph belong. */
-.order-docs-row {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
-  /* The rail: Fabric & Finish, Notes, then Payment (owner, 2026-10-19). */
-  grid-template-areas: 'docs ff' 'docs notes' 'docs pay' 'docs .';
-  grid-template-rows: auto auto auto 1fr;
-  gap: 16px;
-}
-.order-docs-row > .order-docs { grid-area: docs; }
-.order-docs-row > .order-ff { grid-area: ff; }
-.order-docs-row > .order-notes { grid-area: notes; }
-.order-docs-row > .order-docs-pay { grid-area: pay; min-width: 0; }
-.order-docs-row > :not(.order-docs):not(.order-ff):not(.order-notes):not(.order-docs-pay) { grid-column: 1 / -1; }
-.order-docs-pay > div[style] { border-radius: 12px !important; border-color: #ECE7E0 !important; }
-
-/* Fabric & Finish as a rail card: title, one status per line, the action. */
-.order-docs-row > .order-ff { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 16px; }
-.order-docs-row .order-ff-title { font-size: 14px; font-weight: 600; }
-.order-docs-row .order-ff-items { flex-direction: column; gap: 10px; }
-.order-docs-row .order-ff-item { justify-content: space-between; gap: 12px; }
-.order-docs-row .order-ff-label { font-size: 13px; font-weight: 500; color: #686D6C; }
-.order-docs-row .order-ff-value { justify-content: flex-end; text-align: right; }
-.order-docs-row .order-ff-end { margin-left: 0; padding-top: 10px; border-top: 1px solid #F3F0EB; }
-.order-docs-row .order-ff-end .order-status-note { max-width: none; text-align: left; }
-.order-docs-row .order-ff-end .order-status-action { width: 100%; justify-content: center; }
 
 /* Notes as a rail card. */
-.order-docs-row > .order-notes { padding: 14px 16px; }
 .order-notes-head { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #8F9392; margin-bottom: 6px; }
 .order-notes-body { font-size: 13px; color: #303536; line-height: 1.6; }
 
@@ -11459,14 +10594,8 @@ button.fin-stat[aria-pressed="true"] { border-color: #303536; }
   position: static; max-height: none; overflow: visible;
   display: flex; flex-direction: column; gap: 16px;
 }
-.order-commercial { padding: 14px 16px; }
 
 @media (max-width: 1100px) {
-  .order-docs-row {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'ff' 'pay' 'notes' 'docs';
-    grid-template-rows: auto;
-  }
   .order-lower { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -11535,18 +10664,6 @@ textarea.pi-form-input { height: auto; }
   padding-left: 20px;
 }
 .order-attention-icon { color: var(--boe-waiting-fg); }
-.order-doc-changes {
-  background: #FFFFFF;
-  border-color: var(--boe-warning-border);
-  box-shadow: inset 4px 0 0 #C48A1A;
-  padding-left: 16px;
-}
-.order-doc-change + .order-doc-change { border-top-color: var(--boe-warning-border); }
-.order-pay-notice {
-  background: var(--boe-working-bg);
-  border-color: var(--boe-info-border);
-  color: #3F4A55;
-}
 .order-approval-changed { background: var(--boe-waiting-bg); }
 .order-custom {
   background: var(--boe-blocked-bg);
@@ -11557,16 +10674,8 @@ textarea.pi-form-input { height: auto; }
    Title + status with the quiet links on the right; a property list (muted
    label, value; two columns once the card is wide); the actions underneath,
    one primary. Three classes so it beats the older container-query grids. */
-.order-docs-main .order-doc-section.order-pi {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-  padding: 16px 20px 18px;
-}
 .order-pi-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
 .order-pi-links { display: flex; align-items: center; gap: 10px; }
-.order-pi-links .order-docs-link.order-doc-pi-history { margin-left: 0; }
 .order-pi-props { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 32px; min-width: 0; }
 .order-pi-prop {
   display: grid;
@@ -11584,7 +10693,6 @@ textarea.pi-form-input { height: auto; }
   .order-pi-props { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
-  .order-docs-main .order-doc-section.order-pi { padding: 14px 14px 16px; }
   .order-pi-prop { grid-template-columns: 120px minmax(0, 1fr); }
   .order-pi-actions .order-doc-action { flex: 1 1 auto; justify-content: center; min-height: 40px; }
 }
@@ -11612,24 +10720,6 @@ textarea.pi-form-input { height: auto; }
    narrow label column: only "Uploaded" and "Approved" are left. */
 .order-pi-props--dates .order-pi-prop { grid-template-columns: 76px minmax(0, 1fr); }
 @container (min-width: 760px) {
-  .order-docs-main {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-  }
-  .order-docs-main > .order-doc-pictures {
-    flex-direction: column;
-    align-items: flex-start;
-    flex-wrap: nowrap;
-    gap: 8px;
-    margin: 16px 20px 16px 0;
-    padding: 14px 16px;
-    min-width: 220px;
-    max-width: 320px;
-  }
-  .order-docs-main > .order-doc-pictures .order-doc-pictures-main { flex: 0 0 auto; }
-  /* Stacked, the icon would sit alone above the title. */
-  .order-docs-main > .order-doc-pictures .order-doc-pictures-icon { display: none; }
 }
 
 /* ── Confirmed Orders: markers beside the Project code (owner, 2026-10-19) ──
@@ -11739,7 +10829,6 @@ textarea.pi-form-input { height: auto; }
 .pi-sample-type-select { max-width: 320px; }
 .pi-sample-type-value { margin: 0; font-size: 14px; color: #303536; }
 .pi-sample-type-hint { font-size: 12px; color: #686D6C; }
-.order-sample-select { height: 34px; max-width: 280px; font-size: 13.5px; }
 .order-pi-prop--sample dd { display: flex; flex-direction: column; gap: 4px; }
 
 /* ── Sidebar foot: a quiet Resources block above the account (2026-10-19) ──
@@ -11816,33 +10905,6 @@ textarea.pi-form-input { height: auto; }
 }
 
 /* Pending from client — inside the Fabric & Finish card. */
-.order-ff-pend {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid #F3F0EB;
-}
-.order-ff-pend-title {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #303536;
-}
-.order-ff-pend-count {
-  min-width: 18px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: #FBE9EC;
-  color: #A12438;
-  font-size: 11px;
-  font-weight: 700;
-  text-align: center;
-}
-.order-ff-pend-empty { margin: 0; font-size: 12.5px; color: #8F9392; }
 .order-ff-pend-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .order-ff-pend-item {
   display: flex;
@@ -11861,110 +10923,19 @@ textarea.pi-form-input { height: auto; }
   transform: translateY(-1px);
 }
 .order-ff-pend-label { min-width: 0; flex: 1; overflow-wrap: anywhere; }
-.order-ff-pend-actions { display: inline-flex; gap: 10px; flex: none; }
-.order-ff-pend-btn {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  color: #335A86;
-  cursor: pointer;
-}
-.order-ff-pend-btn--quiet { color: #8F9392; font-weight: 500; }
-.order-ff-pend-btn:disabled { cursor: default; opacity: 0.55; }
 .order-ff-pend-list--cleared .order-ff-pend-label { color: #8F9392; text-decoration: line-through; }
-.order-ff-pend-add { display: flex; gap: 8px; }
-.order-ff-pend-input { flex: 1; min-width: 0; }
-.order-ff-pend-problem { margin: 0; font-size: 12px; color: #A12438; }
 
 /* ── DOCUMENTS CARD: COMPACT DOWNLOAD TOOLBAR (owner, 2026-10-20) ──
    Appended last on purpose: it overrides the earlier Main PI | pictures grid.
    The Main PI is a title, a status and a Details popup (the two dates); one
    Download row — Excel and ERP coloured, the pictures ZIP next, the PDF last
    and quiet; the product pictures a slim row under it. */
-.order-docs-main { display: block; }
-.order-docs .order-dl { display: flex; flex-direction: column; gap: 6px; }
-.order-docs .order-dl-label { font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: #8F9392; }
-.order-docs .order-dl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.order-docs .order-dl-spacer { flex: 1 1 0; }
-.order-docs .order-dl-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  height: 28px; min-height: 28px; padding: 0 10px;
-  font-size: 12px; border-radius: 6px;
-}
-.order-docs .order-dl-btn--key { background: #EAF1FB; color: #1F4E8C; border-color: #C3D3E6; }
-.order-docs .order-dl-btn--key:hover:not(:disabled) { background: #DCE8F7; }
-.order-docs .order-dl-btn--quiet { background: transparent; border-color: transparent; color: #686D6C; }
-.order-docs .order-dl-btn--quiet:hover { background: #F1EEE9; color: #303536; }
-@media (max-width: 560px) {
-  .order-docs .order-dl-btn { height: 36px; min-height: 36px; }
-  .order-docs .order-dl-spacer { display: none; }
-}
-
-.order-docs-main > .order-doc-pictures {
-  flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 12px;
-  margin: 0; padding: 10px 20px; min-width: 0; max-width: none;
-  border: 0; border-top: 1px solid #F1EEE9; border-radius: 0; background: transparent;
-}
-.order-docs-main > .order-doc-pictures .order-doc-pictures-icon { display: none; }
-.order-docs-main > .order-doc-pictures .order-doc-pictures-main {
-  flex: 1 1 auto; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px;
-}
-.order-docs-main > .order-doc-pictures .order-doc-pictures-title { font-size: 13px; font-weight: 500; color: #686D6C; }
-.order-docs-main > .order-doc-pictures .order-doc-pictures-line { margin: 0; font-size: 13px; color: #303536; }
-.order-docs-main > .order-doc-pictures .order-doc-pictures-line--warn { color: #B42332; }
-.order-docs-main > .order-doc-pictures .order-doc-note { flex-basis: 100%; margin: 0; }
-
-.order-pi-details { position: relative; display: inline-block; }
-.order-pi-details-trigger {
-  list-style: none; cursor: pointer; display: inline-flex; align-items: center;
-  padding: 2px 6px; border-radius: 6px; font-size: 12px; color: #686D6C;
-}
-.order-pi-details-trigger::-webkit-details-marker { display: none; }
-.order-pi-details-trigger::after {
-  content: ''; width: 5px; height: 5px; margin: -2px 0 0 6px;
-  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg);
-}
-.order-pi-details-trigger:hover, .order-pi-details[open] > .order-pi-details-trigger { background: #F1EEE9; color: #303536; }
-.order-pi-details-pop {
-  position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; margin: 0; min-width: 230px;
-  background: #FFFFFF; border: 1px solid #E4DED7; border-radius: 10px; padding: 8px 14px;
-  box-shadow: 0 8px 24px rgba(48, 53, 54, 0.12);
-}
-.order-pi-details-pop > div { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; font-size: 12.5px; }
-.order-pi-details-pop dt { color: #686D6C; }
-.order-pi-details-pop dd { margin: 0; color: #303536; text-align: right; }
-
-.order-docs-main > .order-doc-pictures .order-doc-pictures-actions { margin-left: auto; }
-.order-docs-side .order-doc-section { padding: 18px 20px 16px; gap: 8px; }
-.order-docs-side .order-doc-section .order-doc-row-title { margin-bottom: 2px; }
 
 /* ── ORDER SUMMARY: due-date rule + addresses link (owner, 2026-10-21) ──
    The NOTION PASS above resets `.order-sum-row { padding: 7px 0 }`, which came
    later than the amber/red rows' own `padding-left` and cancelled it — so the
    inset rule was drawn on top of the label ("Due date"). Restated here, last,
    so the label always clears the rule. */
-.order-sum-row--amber,
-.order-sum-row--red { padding-left: 12px; }
-
-.order-sum-link {
-  display: inline-block;
-  margin-top: 10px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  color: #335A86;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.order-sum-link:hover { color: #264466; }
-.order-sum-link:focus-visible { outline: 2px solid #335A86; outline-offset: 3px; border-radius: 2px; }
 
 .order-addr-block + .order-addr-block { margin-top: 18px; padding-top: 16px; border-top: 1px solid #ECE7E0; }
 .order-addr-head { margin: 0 0 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #8F9392; }
@@ -12570,186 +11541,30 @@ label.bank-match-row { cursor: pointer; }
 .bank-facts dd { margin: 0; font-weight: 600; text-align: right; }
 
 /* ── Confirmed Order redesign: number + client, status strip, dates timeline ── */
-.order-command-heading { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 4px 0; min-width: 0; }
-.order-command-eyebrow { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #6B7573; margin-bottom: 4px; }
-.order-command-number { font-family: var(--font-display); font-size: 44px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; margin: 0; color: #303536; text-transform: none; }
-.order-command-client { font-size: 20px; font-weight: 600; color: #4a4f50; margin: 0 0 3px 16px; padding-left: 16px; border-left: 2px solid #ECE7E0; min-width: 0; overflow-wrap: anywhere; }
-.order-stages { display: flex; gap: 10px; flex-wrap: wrap; }
-.order-stage { flex: 1 1 220px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; border: 1px solid #ECE7E0; border-radius: 12px; padding: 10px 16px; min-width: 0; }
-.order-stage-label { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6B7573; }
-.order-stage-badge { display: inline-flex; align-items: center; border: 1px solid transparent; border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 700; }
-.order-stage-line { font-size: 12.5px; color: #6B7573; flex-basis: 100%; }
 .order-stage-full { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #4a4f50; }
-.order-stage--sample { background: #FFF0EE; border-color: #F2C2BC; }
 .order-stage-sample { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; color: #B42318; text-transform: uppercase; letter-spacing: 0.04em; }
 .order-sample-dot { width: 10px; height: 10px; border-radius: 50%; background: #D92D20; animation: order-sample-pulse 1.2s ease-in-out infinite; }
 @keyframes order-sample-pulse { 0% { box-shadow: 0 0 0 0 rgba(217,45,32,.55); opacity: 1; } 70% { box-shadow: 0 0 0 9px rgba(217,45,32,0); opacity: .55; } 100% { box-shadow: 0 0 0 0 rgba(217,45,32,0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .order-sample-dot { animation: none; } }
-.order-timeline { list-style: none; margin: 4px 0 0; padding: 0 0 0 20px; position: relative; }
-.order-timeline::before { content: ""; position: absolute; left: 5px; top: 10px; bottom: 14px; width: 2px; background: #ECE7E0; }
-.order-timeline-stop { position: relative; padding: 4px 0 10px; }
-.order-timeline-stop::before { content: ""; position: absolute; left: -20px; top: 9px; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid #B9AEA5; box-sizing: border-box; }
-.order-timeline-stop--done::before { background: #15803D; border-color: #15803D; }
-.order-timeline-stop--flag::before { background: #D92D20; border-color: #D92D20; }
-.order-timeline-stop--next::before { border-color: #C2410C; }
-.order-timeline-date { font-weight: 600; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.order-timeline-stop--waiting .order-timeline-date { color: #6B7573; font-weight: 500; }
-.order-timeline-label { font-size: 12px; color: #6B7573; }
 .order-timeline-flag { background: #FFF0EE; color: #B42318; border: 1px solid #F2C2BC; border-radius: 6px; padding: 1px 8px; font-size: 12px; font-weight: 700; }
 .order-timeline-bar { height: 8px; border-radius: 999px; background: #F0E9E3; overflow: hidden; margin: 6px 0 5px; }
 .order-timeline-bar i { display: block; height: 100%; background: #C2410C; border-radius: 999px; }
-.order-timeline-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: #6B7573; }
-.order-timeline-foot strong { color: #303536; }
-.order-timeline-foot strong.is-late { color: #B42318; }
-@media (max-width: 640px) { .order-command-number { font-size: 36px; } .order-command-client { font-size: 17px; margin-left: 12px; padding-left: 12px; } }
 
 /* ── Bottom band: internal details, general terms, fabric note ── */
-.order-info-card { background: #fff; border: 1px solid #ECE7E0; border-radius: 12px; padding: 16px 18px; }
-.order-info-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; font-weight: 700; color: #303536; }
 .order-info-card-tag { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6B7573; }
-.order-info-rows { margin: 0; }
-.order-info-row { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid #F3EEE9; font-size: 13.5px; }
-.order-info-row:last-child { border-bottom: 0; }
-.order-info-row dt { color: #6B7573; flex: 0 0 auto; }
-.order-info-row dd { margin: 0; font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
-.order-info-row dd.is-muted { color: #6B7573; font-weight: 500; }
-.order-info-terms { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; color: #4a4f50; }
-.order-info-empty { margin: 0; font-size: 13px; color: #6B7573; }
 .order-breakdown-line:not(.order-breakdown-line--final) .order-breakdown-note { background: transparent; border-radius: 0; padding: 0; color: #C26A62; font-size: 11px; font-style: normal; font-weight: 500; }
-
-/* ── Notification banners: one per item, tinted by kind ──
-   Side by side, sharing the row equally (owner, 2026-10-31): one fills it, two
-   take half each, and a narrower window drops them onto the next line. Inside
-   a banner the actions wrap below the words when the width runs out. */
-.order-notices { display: flex; flex-wrap: wrap; gap: 8px; }
-.order-notice { flex: 1 1 360px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-radius: 12px; padding: 12px 16px; border: 1px solid; border-left-width: 5px; font-weight: 500; min-width: 0; }
-.order-notice-icon { display: inline-flex; flex: 0 0 auto; }
-.order-notice-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 220px; }
-.order-notice-title { font-size: 15px; font-weight: 600; }
-/* pre-line: a reply or a reason keeps the writer's own line breaks (owner, 14 Nov 2026). */
-.order-notice-detail { font-size: 13px; font-weight: 400; opacity: .85; white-space: pre-line; }
-/* The approver's "sent back to the salesperson": its own green-edged line under Operations' reason (2026-11-12). */
-.order-notice-sent { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(21, 128, 61, 0.35); color: #14532D; }
-.order-notice-sent-head { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
-.order-notice-sent-head svg { color: #15803D; flex: 0 0 auto; }
-.order-notice-sent-comment { font-size: 13px; font-weight: 400; overflow-wrap: anywhere; white-space: pre-line; }
 /* Operations' decision while the PI is with Sales: a plain note where the buttons were (2026-11-12). */
-.order-notice-locked { max-width: 320px; font-size: 13px; font-weight: 600; line-height: 1.4; }
-.order-notice-actions { margin-left: auto; flex: 0 0 auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.order-notice--amber { background: #FFF7E6; border-color: #F6D9A0; border-left-color: #E08A00; color: #7A3E05; }
-.order-notice--blue { background: #EEF4FF; border-color: #C9DBFF; border-left-color: #2F6BFF; color: #173B9C; }
-.order-notice--red { background: #FFF0EE; border-color: #F7C5BE; border-left-color: #D92D20; color: #8A1A11; }
-@media (max-width: 640px) { .order-notice { flex-basis: 100%; } .order-notice-actions { margin-left: 0; width: 100%; justify-content: stretch; } }
 
 /* ── Top band: three separate cards (client + sale | dates | payment), equal height ── */
-.order-facts { background: transparent; border: 0; border-radius: 0; overflow: visible; }
-.order-sum-groups { gap: 14px; align-items: stretch; }
-.order-sum-group { background: #fff; border: 1px solid #ECE7E0; border-radius: 12px; padding: 18px 20px; }
-.order-sum-group:first-child { border-left: 1px solid #ECE7E0; }
-.order-sum-divider { border: 0; border-top: 1px solid #ECE7E0; margin: 14px 0 6px; }
-.order-sum-groups > .order-docs-pay { min-width: 0; display: flex; }
-.order-sum-groups > .order-docs-pay > div { flex: 1 1 auto; }
-@media (max-width: 1100px) { .order-sum-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } .order-sum-groups > .order-docs-pay { grid-column: 1 / -1; } }
-@media (max-width: 640px) { .order-sum-groups { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── Documents and Fabric & Finish: two cards of the same height, small uppercase titles ── */
-.order-docs-row { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); grid-template-areas: 'docs ff' 'notes notes'; grid-template-rows: auto; align-items: stretch; }
-.order-docs-row > .order-docs, .order-docs-row > .order-ff { height: 100%; box-sizing: border-box; }
-.order-docs-row > .order-notes { grid-area: notes; }
-.order-docs-row .order-ff-title, .order-docs .order-docs-title, .order-docs-row .order-docs-head-title { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #6B7573; }
-@media (max-width: 1100px) { .order-docs-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'docs' 'ff' 'notes'; } }
-
-.order-info-card-head { font-size: 17px; }
-.order-info-sub { margin-top: 12px; padding-top: 14px; border-top: 1px solid #ECE7E0; }
-.order-info-sub .order-info-card-head { margin-bottom: 8px; }
 
 /* ── Activity: full width, what / by / when, with a key-events navigation ── */
-.order-activity-card { background: #fff; border: 1px solid #ECE7E0; border-radius: 12px; padding: 18px 20px; min-width: 0; }
-.order-activity-card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
-.order-activity-card-title { margin: 0; font-size: 17px; font-weight: 700; color: #303536; }
-.order-activity-card-count { display: inline-flex; align-items: center; gap: 10px; font-size: 12.5px; color: #6B7573; white-space: nowrap; }
-.order-activity-empty { color: #6B7573; font-size: 13px; }
-.order-activity-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-.order-activity-layout--nav { grid-template-columns: minmax(0, 1fr) 240px; }
-.order-activity-main { min-width: 0; }
-.order-activity-cols, .order-activity-card .order-activity-item { display: grid; grid-template-columns: 16px minmax(0, 1fr) 170px 150px; column-gap: 14px; align-items: start; }
-.order-activity-cols { padding: 0 0 6px; border-bottom: 1px solid #ECE7E0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #8F9392; }
-.order-activity-cols span:first-child { grid-column: 2; }
-.order-activity-cols span:nth-child(2) { grid-column: 3; }
-.order-activity-cols span:nth-child(3) { grid-column: 4; }
-.order-activity-card .order-activity-item { padding: 12px 8px; margin: 0 -8px; border-top: 0; border-bottom: 1px solid #F3EEE9; border-radius: 8px; transition: background-color .4s; }
-.order-activity-card .order-activity-item:first-child { padding-top: 12px; }
-.order-activity-card .order-activity-item:last-child { padding-bottom: 12px; border-bottom: 0; }
-.order-activity-card .order-activity-item.is-flash { background: #FFF3E8; }
-.order-activity-card .order-activity-item--key .order-activity-title { color: #9A3412; }
-.order-activity-card .order-activity-lines { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; }
-.order-activity-card .order-activity-lines li { background: #FAF7F4; border: 1px solid #F0EAE4; border-radius: 6px; padding: 4px 10px; font-size: 12.5px; width: fit-content; max-width: 100%; overflow-wrap: anywhere; }
-.order-activity-by { font-size: 13.5px; font-weight: 600; color: #303536; overflow-wrap: anywhere; }
-.order-activity-when { font-size: 13px; color: #6B7573; }
-.order-activity-nav { position: sticky; top: 76px; align-self: start; border-left: 1px solid #ECE7E0; padding-left: 18px; }
-.order-activity-nav-title { margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #8F9392; }
-.order-activity-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.order-activity-nav-link { display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 7px 8px; cursor: pointer; font: inherit; color: inherit; }
-.order-activity-nav-link:hover, .order-activity-nav-link:focus-visible { background: #FAF7F4; }
-.order-activity-nav-label { font-size: 13px; font-weight: 600; color: #303536; }
-.order-activity-nav-when { font-size: 12px; color: #6B7573; }
-@media (max-width: 980px) {
-  .order-activity-layout--nav { grid-template-columns: minmax(0, 1fr); }
-  .order-activity-nav { position: static; border-left: 0; border-top: 1px solid #ECE7E0; padding: 12px 0 0; order: -1; }
-}
-@media (max-width: 640px) {
-  .order-activity-cols { display: none; }
-  .order-activity-card .order-activity-item { grid-template-columns: 16px minmax(0, 1fr); row-gap: 4px; }
-  .order-activity-card .order-activity-by, .order-activity-card .order-activity-when { grid-column: 2; }
-}
 
 /* ── Documents card as designed (owner, 2026-10-26): chips, property rows, two tiles ── */
-.order-docs .order-dl-label, .order-docs .order-dl-spacer { display: none; }
-.order-docs .order-dl-btn, .order-docs .order-dl-btn--key, .order-docs .order-dl-btn--quiet {
-  height: 38px; min-height: 38px; padding: 0 16px; font-size: 14px; font-weight: 500; border-radius: 10px;
-  background: #fff; color: #303536; border: 1px solid #ECE7E0;
-}
-.order-docs .order-dl-btn--key:hover:not(:disabled), .order-docs .order-dl-btn:hover:not(:disabled) { background: #FAF7F4; }
-.order-docs .order-dl-row { gap: 10px; }
-.order-doc-prop { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 11px 0; border-bottom: 1px solid #F3EEE9; font-size: 14px; }
-.order-doc-prop-label { color: #6B7573; }
-.order-doc-prop-value { font-weight: 600; text-align: right; }
-.order-doc-prop-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: #303536; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-.order-doc-prop-link:hover { color: #C2410C; }
-.order-doc-prop-note { flex-basis: 100%; margin: 0; }
-.order-docs-main .order-doc-pictures.order-doc-prop { margin: 0; border: 0; border-bottom: 1px solid #F3EEE9; border-radius: 0; background: transparent; padding: 11px 0; }
-.order-docs-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; border-top: 0; margin-top: 14px; }
-.order-docs-side .order-doc-section, .order-docs-side .order-doc-section + .order-doc-section { background: #FAF7F4; border: 0; border-radius: 12px; padding: 14px 16px; }
-@media (max-width: 640px) { .order-docs-side { grid-template-columns: minmax(0, 1fr); } }
-.order-info-row--sample dd { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.order-docs .order-docs-main .order-doc-pictures.order-doc-prop { margin: 0 20px; padding: 11px 0; border: 0; border-bottom: 1px solid #F3EEE9; background: transparent; }
-.order-docs .order-docs-side { margin: 14px 20px 20px; }
-.order-docs .order-docs-side .order-doc-section { display: block; }
-.order-docs .order-docs-side .order-doc-section .order-doc-row-head { margin: 0 0 4px; }
-.order-docs .order-doc-prop { border-bottom: 1px solid #F3EEE9; }
-.order-docs .order-doc-section--primary .order-doc-prop:last-child { border-bottom: 1px solid #F3EEE9; }
-
-/* ── Pendencies is the top band's third column; Payment sits beside Documents ── */
-.order-sum-groups > .order-ff { flex-direction: column; align-items: stretch; gap: 12px; padding: 18px 20px; border-color: #ECE7E0; border-radius: 12px; box-sizing: border-box; min-width: 0; }
-.order-sum-groups .order-ff-title { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #6B7573; }
-.order-sum-groups .order-ff-items { flex-direction: column; gap: 10px; }
-.order-sum-groups .order-ff-item { justify-content: space-between; gap: 12px; }
-.order-sum-groups .order-ff-label { font-size: 13px; font-weight: 500; color: #686D6C; }
-.order-sum-groups .order-ff-value { justify-content: flex-end; text-align: right; }
-.order-sum-groups .order-ff-end { margin-left: 0; padding-top: 10px; border-top: 1px solid #F3F0EB; }
-.order-sum-groups .order-ff-end .order-status-note { max-width: none; text-align: left; }
-.order-sum-groups .order-ff-end .order-status-action { width: 100%; justify-content: center; }
-/* A stacked card never wraps into side-by-side columns. The phone strip rule (max-width 560px) gives the
-   items and the action row flex-basis 100%, which in a column resolves against the stretched grid height,
-   so each filled a whole column and Pending from client slid off the right edge, hidden by overflow: clip. */
-.order-sum-groups > .order-ff, .order-docs-row > .order-ff { flex-wrap: nowrap; }
-.order-sum-groups .order-ff-items, .order-sum-groups .order-ff-end, .order-docs-row .order-ff-items, .order-docs-row .order-ff-end { flex-basis: auto; }
-.order-docs-row > .order-docs-pay { grid-area: ff; display: flex; min-width: 0; }
-.order-docs-row > .order-docs-pay > div { flex: 1 1 auto; }
 /* The commercial breakdown is about 20% wider (360px -> 432px); the left side gives it up. */
 .order-lower { grid-template-columns: minmax(0, 1fr) minmax(360px, 432px); }
 @media (max-width: 1100px) { .order-lower { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 1100px) { .order-sum-groups > .order-ff { grid-column: 1 / -1; } }
 
 /* ══ Order popups, BOE One theme (owner, 2026-10-26) ══════════════════════════
    One shell for PI history, the payment lists and the address dialog: a title
@@ -12791,26 +11606,11 @@ label.bank-match-row { cursor: pointer; }
 .pih-note { margin: 10px 0 0; font-size: 12.5px; color: #335A86; background: #EAF0F8; border-radius: 8px; padding: 8px 10px; }
 @media (max-width: 560px) { .pih-meta { grid-template-columns: 1fr; } .pih-view { margin-left: 0; } }
 
-/* ── Main PI details popover: icon, label, one-line date, a pointer to its button ── */
-.order-pi-details-pop { min-width: 270px; padding: 6px; border-radius: 12px; box-shadow: 0 12px 32px rgba(48,53,54,0.18); }
-.order-pi-details-pop::before { content: ""; position: absolute; top: -7px; left: 22px; width: 12px; height: 12px; background: #fff; border-left: 1px solid #E4DED7; border-top: 1px solid #E4DED7; transform: rotate(45deg); }
-.order-pi-details-pop > div { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 10px 12px; font-size: 14px; }
-.order-pi-details-pop > div + div { border-top: 1px solid #F1EDE7; }
-.order-pi-pop-ic { grid-row: 1 / span 2; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: #F1EDE7; color: #4C5352; }
-.order-pi-pop-ic--done { background: #E8F2EC; color: #276247; }
-.order-pi-details-pop dt { grid-column: 2; font-size: 12px; color: #686D6C; }
-.order-pi-details-pop dd { grid-column: 2; margin: 0; text-align: left; font-weight: 600; color: #303536; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.order-pi-details-pop > div { row-gap: 0; }
-
 /* PHONE. The popover hangs off the Details button (left: 0, 270px), which on a 375px column ran past the
    card and was clipped; it now spans the Main PI row instead, so its pointer goes. The Pending from client
    buttons (12px text, no padding) become 44px tap targets. Wider screens are untouched. */
 @media (max-width: 560px) {
   .order-pi-head { position: relative; }
-  .order-pi-details { position: static; }
-  .order-pi-details-pop { left: 0; right: 0; min-width: 0; }
-  .order-pi-details-pop::before { display: none; }
-  .order-ff-pend-btn { min-height: 44px; padding: 0 8px; }
 }
 
 /* ── Payment lists: a headline, then one card per payment ── */
@@ -12859,18 +11659,6 @@ label.bank-match-row { cursor: pointer; }
 .order-addr-missing, .order-addr-none { color: #686D6C; margin: 0; }
 @media (max-width: 620px) { .order-addr-grid { grid-template-columns: minmax(0, 1fr); } }
 .order-addr-head { min-height: 28px; }
-
-/* ── Payment card: supporting facts under the Balance line, so the card has no empty space ── */
-.order-pay-facts { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #F1EDE7; display: flex; flex-direction: column; }
-.order-pay-fact { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid #F3EEE9; font-size: 13.5px; flex-wrap: wrap; }
-.order-pay-fact:last-child { border-bottom: 0; }
-.order-pay-fact dt { color: #686D6C; flex: 0 0 auto; }
-.order-pay-fact dd { margin: 0; display: flex; flex-direction: column; align-items: flex-end; text-align: right; min-width: 0; gap: 1px; }
-.order-pay-fact-value { font-weight: 600; color: #303536; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.order-pay-fact-detail { font-size: 12px; color: #686D6C; }
-.order-pay-fact-detail--green { color: #276247; font-weight: 600; }
-.order-pay-fact-detail--amber { color: #805B0D; font-weight: 600; }
-.order-activity-minor { margin-top: 12px; }
 
 /* == HOVER RAIL SIDEBAR (opt-in per module shell) ==============================
    A shell opts in with className="boe-app-shell boe-rail". On a desktop with a
@@ -13863,7 +12651,6 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
   border-bottom: 1px solid #E4DED7;
 }
 /* The Order page's timeline drawn inside a card of its own heading (its Dates group). */
-.order-timeline-bare { min-width: 0; }
 .pi-band + .pi-detail-dates { padding: 8px 18px 12px; border-top: 1px solid #E4DED7; }
 
 /* The newest three events, a full-width card at the bottom of the page. */
@@ -14137,10 +12924,6 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
 .od-dcard:first-child { border-top: 0; }
 .od-dcard-top { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
 .od-dcard-top b { margin-left: auto; font-weight: 700; }
-.order-stage--dispatch { font: inherit; text-align: left; color: #303536; cursor: pointer; }
-.order-stage--dispatch:hover { border-color: #CFC8BF; }
-.order-stage--dispatch .od-bar { flex: 1 1 40px; min-width: 40px; }
-.order-stage--dispatch svg { width: 16px; height: 16px; flex: none; color: #686D6C; }
 
 /* The Record dispatch screen. */
 .odr-page { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1440px; margin: 0 auto; }
@@ -14636,110 +13419,17 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
    This block sits ABOVE the phone phases on purpose: four phone tests scan from a phone marker to the end of the
    file and demand only phone rules after it.
    ═════════════════════════════════════════════════════════════════════════ */
-.order-sections { container-type: inline-size; margin: 0; background: #fff; border: 1px solid #E4DED7; border-radius: 14px; }
 
 /* THE FOOT OF THE PRODUCTS CARD (owner, 25 Nov 2026: "part of the product section only, with some minimal separation through
    color or line"): Internal details and terms beside the Commercial breakdown sit directly under the product list, in the same
    outline: the products card loses its bottom corners, the band loses its gap and its own top edge (the one line is the products
    card's bottom edge) and takes a faint warm tint. The products card is an inline-styled div, hence !important. */
 .order-products--joined > div:first-child { border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; }
-.order-sections--attached { margin-top: -1px; border-color: #ECE7E0; border-radius: 0 0 12px 12px; background: #FBFAF8; }
-
-/* the page's own cards drop their chrome and their own headings: the section says what it is */
-.order-sections .order-facts, .order-sections .order-sum-group, .order-sections .order-ff, .order-sections .order-info-card,
-.order-sections .order-activity-card, .order-sections .order-commercial {
-  background: transparent; border: 0; box-shadow: none; padding: 0; border-radius: 0;
-}
-.order-sections .order-sum-group-head, .order-sections .order-ff-title, .order-sections .order-activity-card-title,
-.order-sections .order-commercial .order-record-title { display: none; }
-
-/* bands ruled by single lines; two columns ruled by a light vertical line */
-.order-sections-band { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 0; padding: 22px 20px 26px; }
-.order-sections-band + .order-sections-band { border-top: 1px solid #ECE7E0; }
-.order-sections-band--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.order-sections-band--one { grid-template-columns: minmax(0, 1fr); }
-.order-sections-band--two > :first-child { padding-right: 36px; }
-.order-sections-band--two > :last-child { padding-left: 36px; border-left: 1px solid #ECE7E0; }
-
-/* every section, and the stack of two, is a column that fills its cell: that is what makes the heights match */
-.order-section, .order-sections-stack { min-width: 0; display: flex; flex-direction: column; }
-.order-section-head { display: flex; align-items: center; gap: 9px; height: 32px; margin: 0 0 14px; color: #8F9392; }
-.order-section-title { margin: 0; font-family: var(--boe-font-heading); font-size: 15px; font-weight: 700; color: #303536; }
-.order-section-actions { display: flex; align-items: center; gap: 16px; margin-left: auto; }
-.order-section-link { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--boe-brand); white-space: nowrap; cursor: pointer; }
-.order-section-link:hover { text-decoration: underline; }
-.order-section-link:focus-visible { outline: 2px solid #B9472E; outline-offset: 3px; border-radius: 3px; }
-.order-section-btn { height: 32px; min-height: 32px; padding: 0 12px; font-size: 12.5px; flex-shrink: 0; }
-
-/* Dates over Client and sale: one column as tall as Payment, the two sections spread to fill it */
-.order-sections-stack { justify-content: space-between; gap: 26px; }
-.order-sections-stack > .order-section + .order-section { padding-top: 22px; border-top: 1px solid #F1EEE9; }
-
-/* ── INTERNAL DETAILS AND TERMS, Pendencies at the foot: the foot sticks to the bottom of the cell ── */
-.order-sections .order-info-card > .order-info-card-head:first-child { display: none; }
-.order-sections .order-info-card { margin-bottom: 22px; }
-.order-sections .order-info-sub { margin: 20px 0 0; padding: 0; border: 0; }
-.order-sections .order-info-sub .order-info-card-head { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: #686D6C; }
-.order-section-foot { margin-top: auto; padding-top: 20px; border-top: 1px solid #F1EEE9; }
-.order-sections .order-ff { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'items end' 'pend pend'; align-items: center; gap: 14px 16px; }
-.order-sections .order-ff-items { grid-area: items; }
-.order-sections .order-ff-end { grid-area: end; margin: 0; padding: 0; }
-.order-sections .order-ff-pend { grid-area: pend; }
-
-/* ── COMMERCIAL BREAKDOWN: a ledger, hairlines only; the Order value is the one strong line and sits on the bottom edge ── */
-.order-section--commercial > .order-commercial, .order-sections .order-breakdown { flex: 1 1 auto; display: flex; flex-direction: column; }
-.order-sections .order-breakdown-lines { flex: 1 1 auto; display: flex; flex-direction: column; border: 0; border-radius: 0; overflow: visible; background: transparent; }
-.order-sections .order-breakdown-lines > .order-breakdown-line { grid-template-columns: minmax(0, 1fr) auto; background: transparent; border-top: 1px solid #F1EEE9; }
-.order-sections .order-breakdown-lines > .order-breakdown-line:nth-child(even) { background: transparent; }
-.order-sections .order-breakdown-lines > .order-breakdown-line > .order-breakdown-label { padding: 8px 0; border-right: 0; font-size: 14px; color: #4C5352; }
-.order-sections .order-breakdown-lines > .order-breakdown-line > .order-breakdown-value { padding: 8px 0; font-size: 14px; }
-.order-sections .order-breakdown-lines > .order-breakdown-line--running > .order-breakdown-label,
-.order-sections .order-breakdown-lines > .order-breakdown-line--base > .order-breakdown-label { color: #303536; font-weight: 600; }
-.order-sections .order-breakdown-lines > .order-breakdown-line:nth-last-child(2) { margin-bottom: 14px; }
-.order-sections .order-breakdown-lines > .order-breakdown-line.order-breakdown-line--final { margin: auto 0 0; padding: 0 16px; background: #F6F1EA; border: 0; border-radius: 10px; }
-.order-sections .order-breakdown-lines > .order-breakdown-line.order-breakdown-line--final > .order-breakdown-label,
-.order-sections .order-breakdown-lines > .order-breakdown-line.order-breakdown-line--final > .order-breakdown-value { padding-top: 14px; padding-bottom: 14px; }
-.order-sections .order-breakdown-lines > .order-breakdown-line.order-breakdown-line--final > .order-breakdown-label { font-size: 15px; font-weight: 700; color: #303536; }
-.order-sections .order-breakdown-lines > .order-breakdown-line.order-breakdown-line--final > .order-breakdown-value { font-size: 22px; font-weight: 700; color: #303536; }
-
-/* ── PAYMENT: the two amounts are plain figures with a dot, not tiles; the advance note is a quiet note on the bottom edge ── */
-.order-section--payment > .order-docs-pay { flex: 1 1 auto; display: flex; flex-direction: column; }
-.order-sections .order-pay-metrics { display: flex; flex-wrap: wrap; gap: 10px 40px; margin: 14px 0 12px; }
-.order-sections .order-pay-metric { flex: 0 1 auto; padding: 0; border: 0; border-radius: 0; background: transparent; }
-.order-sections .order-pay-metric-label::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
-.order-sections .order-pay-metric--verified .order-pay-metric-label { color: #276247; }
-.order-sections .order-pay-metric--awaiting .order-pay-metric-label { color: #9A6A12; }
-.order-sections .order-pay-metric-value { font-size: 20px; color: #303536; white-space: nowrap; }
-.order-sections section[aria-label='Advance'] { margin-top: auto !important; padding: 14px 0 0 !important; border: 0 !important; border-top: 1px solid #F1EEE9 !important; border-radius: 0 !important; background: transparent !important; }
-.order-sections .order-pay-facts { margin-bottom: 16px; }
-.order-sections .order-pay-fact dd { margin-left: auto; }
-
-/* ── DATES: the four stops as a 2 x 2 grid, so Dates and Client and sale together are no taller than Payment ── */
-.order-section--dates .order-timeline { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 28px; margin: 0; padding: 0; }
-.order-section--dates .order-timeline::before { display: none; }
-.order-section--dates .order-timeline-stop { padding: 6px 0 10px 20px; }
-.order-section--dates .order-timeline-stop::before { left: 0; top: 11px; }
-
-/* ── CLIENT AND SALE: one column of label / value rows ── */
-.order-sections .order-sum-groups { display: block; }
-.order-sections .order-sum-group { display: flex; flex-direction: column; }
-.order-sections .order-sum-group > .order-sum-divider { display: none; }
-.order-sections .order-sum-link { order: 3; align-self: flex-start; margin-top: 10px; }
 
 /* narrower card: the two columns stack, and the rule between them becomes a line across */
 @container (max-width: 820px) {
-  .order-sections-band, .order-sections-band--two { grid-template-columns: minmax(0, 1fr); padding: 18px 16px 20px; }
-  .order-sections-band--two > :first-child { padding-right: 0; }
-  .order-sections-band--two > :last-child { padding-left: 0; margin-top: 24px; padding-top: 24px; border-left: 0; border-top: 1px solid #ECE7E0; }
-  .order-sections-stack { gap: 0; }
-  .order-sections-stack > .order-section + .order-section { margin-top: 22px; }
 }
 @container (max-width: 560px) {
-  .order-section--dates .order-timeline { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 640px) {
-  .order-section-btn { height: 44px; min-height: 44px; }
-  .order-section-link { min-height: 44px; display: inline-flex; align-items: center; }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
@@ -14752,227 +13442,32 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
    columns of text. Hairlines between the bands, no box inside the card, no tint except the "Needs your action"
    band. This block comes last on purpose: it overrides the earlier Order-page rules by cascade order and leaves
    them as they are (tests read those by first occurrence). ═════════════════════════════════════════════════ */
-
-/* ── The facts line ── */
-.order-stages--bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -2px 0 0; padding: 0;
-  background: transparent; border: 0; border-radius: 0; overflow: visible;
-}
-.order-stages--bar > .order-stage-gap { display: none; }
 /* Each fact is a chip of one height (owner, 10 Dec 2026: the top card mockup); tint only where it means something. */
-.order-stages--bar > .order-stage {
-  flex: none; display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px;
-  min-width: 0; min-height: 32px; padding: 0 12px; background: #fff; border: 1px solid #E4DED7; border-radius: 999px;
-  font: inherit; font-size: 13px; color: #303536; text-align: left; cursor: default;
-}
-.order-stages--bar > .order-stage--sample { background: #FBE9EC; border-color: #E9B9C1; color: #B42332; }
-.order-stages--bar > .order-stage:has(.order-bar-chip--green) { background: #E8F2EC; border-color: #BCD8C8; }
-.order-stages--bar > .order-stage:has(.order-bar-chip--red) { background: #FBE9EC; border-color: #E9B9C1; }
-.order-stages--bar .order-stage-label { font-size: 13px; font-weight: 400; letter-spacing: 0; line-height: 1.4; text-transform: none; white-space: nowrap; color: #686D6C; }
-.order-stages--bar .order-stage-line { display: none; }
-.order-stages--bar .order-stage-badge--plain { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 14px; font-weight: 600; line-height: 1.4; color: #303536; }
-.order-stage-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; }
-.order-stages--bar .order-stage-full, .order-stages--bar .order-stage-sample { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; line-height: 1.4; }
-.order-stages--bar .order-stage-full svg { display: none; }
-.order-stage-duevalue { display: inline-flex; align-items: baseline; flex-wrap: nowrap; gap: 0 6px; white-space: nowrap; font-size: 14px; font-weight: 600; line-height: 1.4; }
-.order-stage-duevalue small { font-size: 13px; font-weight: 400; color: #686D6C; }
-.order-stage--due.is-late .order-stage-duevalue small { color: #B42332; font-weight: 600; }
-.order-stages--bar > .order-stage--gate { cursor: pointer; }
-.order-stages--bar > .order-stage--gate:hover { border-color: #CFC8BF; }
-.order-stages--bar > .order-stage--gate:hover .order-stage-gatevalue > span:first-child { text-decoration: underline; text-decoration-color: #C9C2B9; text-underline-offset: 3px; }
-.order-stages--bar > .order-stage--gate:focus-visible { outline: 2px solid #B9472E; outline-offset: 3px; border-radius: 4px; }
-.order-stage-gatevalue { display: inline-flex; align-items: baseline; flex-wrap: nowrap; gap: 0 6px; white-space: nowrap; font-size: 14px; font-weight: 600; line-height: 1.4; }
-.order-bar-chip { display: inline; min-height: 0; padding: 0; border-radius: 0; background: transparent; font-size: 13px; font-weight: 400; line-height: 1.4; color: #686D6C; }
-.order-bar-chip::before { content: none; }
-.order-bar-chip--neutral { color: #686D6C; }
-.order-bar-chip--green { color: #276247; }
-.order-bar-chip--amber { color: #9A6408; }
-.order-bar-chip--red { color: #B42332; font-weight: 600; }
-.order-bar-chip--blue { color: #335A86; }
-@media (max-width: 560px) {
-  .order-stages--bar { gap: 8px; }
-}
-
-/* ── The Documents row holds the one card ── */
-.order-docs-row { gap: 0; }
-.order-docs-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'docs'; grid-template-rows: auto; }
-.order-docs-row > .order-docs { height: auto; }
-
-/* ── THE CARD ── */
-.order-top { min-width: 0; background: #fff; border: 1px solid #E4DED7; border-radius: 14px; }
-/* No overflow clip on the card itself: the PI Details popover opens from inside it. */
-.order-top .order-docs { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-.order-top .order-docs .order-docs-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; border: 0; }
 
 /* Band 1, the notices: a tinted strip across the card per tone, the icon in a white circle; no frame, no thick
    edge (owner, 10 Dec 2026, the top card mockup; was quiet rows with a dot). */
-.order-top > .order-notices { display: block; overflow: hidden; border-bottom: 1px solid #E6D2A0; border-radius: 13px 13px 0 0; }
-.order-top .order-notice {
-  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0;
-  padding: 12px 20px; background: #FAF0DA; border: 0; border-radius: 0; color: #303536; font-weight: 500;
-}
-.order-top .order-notice--blue { background: #EAF0F8; }
-.order-top .order-notice--red { background: #FBE9EC; }
-.order-top .order-notice + .order-notice { border-top: 1px solid rgba(48, 53, 54, 0.08); }
-.order-top .order-notice-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid #E6D2A0; border-radius: 50%; background: #fff; color: #805B0D; }
-.order-top .order-notice-icon svg { display: block; }
-.order-top .order-notice--blue .order-notice-icon { border-color: #C3D3E6; color: #335A86; }
-.order-top .order-notice--red .order-notice-icon { border-color: #E9B9C1; color: #A12438; }
-.order-top .order-notice-text { flex: 1 1 260px; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 1px 12px; }
-.order-top .order-notice-title { font-family: var(--boe-font-heading); font-size: 15px; font-weight: 700; line-height: 20px; }
-.order-top .order-notice--red .order-notice-title { color: #A12438; }
-.order-top .order-notice-detail { font-size: 13.5px; font-weight: 400; line-height: 20px; color: #4C5352; opacity: 1; }
-.order-top .order-notice-sent { flex: 1 1 100%; margin-top: 3px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #4C5352; }
-.order-top .order-notice-actions { align-self: center; margin-left: auto; }
-.order-top .order-notice-actions .boe-btn { min-height: 36px; padding: 0 14px; border: 1px solid #CFC8BF; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; color: #303536; }
-.order-top .order-notice-actions .boe-btn-primary { border-color: #B9472E; background: #B9472E; color: #fff; }
-.order-top .order-notice-actions .boe-btn:hover:not(:disabled) { background: #FBFAF8; }
-.order-top .order-notice-actions .boe-btn-primary:hover:not(:disabled) { background: #9E3B25; }
-
-/* "Needs your action": a flat tinted band across the card, not a bordered card with a thick edge */
-.order-top .order-docs .order-doc-changes,
-.order-top .order-docs .order-doc-changes--you { margin: 0; padding: 12px 20px 13px; background: #FFFBF2; border: 0; border-bottom: 1px solid #ECE7E0; border-radius: 0; box-shadow: none; }
 
 /* Band 2, the PI card: no heading row; four columns, the PI one a little wider, every label in one small-caps
    style, files and empties as boxes of one height (owner, 10 Dec 2026, the top card mockup). */
-.order-top .order-docs .order-pic { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; }
-.order-top .order-docs .order-pic > .order-doc-section { margin: 0; padding: 14px 20px 0; background: transparent; border: 0; border-radius: 0; }
-.order-top .order-docs .order-pic .order-pic-strip {
-  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr) minmax(0, 4fr); gap: 0; margin: 0; padding: 18px 20px 20px;
-  background: transparent; border: 0; border-radius: 0; overflow: visible;
-}
-.order-top .order-docs .order-pic .order-pic-strip--short { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr); }
-.order-top .order-docs .order-pic .order-pic-strip > .order-doc-prop,
-.order-top .order-docs .order-pic .order-pic-strip > .order-doc-section {
-  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px;
-  min-width: 0; margin: 0; padding: 0 20px; background: transparent; border: 0; border-radius: 0;
-}
-.order-top .order-docs .order-pic .order-pic-strip > :first-child { padding-left: 0; }
-.order-top .order-docs .order-pic .order-pic-strip > :last-child { padding-right: 0; }
-.order-top .order-docs .order-pic .order-pic-strip > :not(:first-child) { border-left: 1px solid #ECE7E0; }
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-prop-label,
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-row-title,
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-pictures-title {
-  margin: 0; font-family: var(--boe-font-body); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; line-height: 24px; text-transform: uppercase; color: #686D6C;
-}
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-row-head { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 0; font-size: 12px; line-height: 24px; }
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-row-main { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-row-meta,
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-row-actions,
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-pictures-icon,
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-pictures-actions { display: none; }
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-count { margin-left: auto; padding: 0 8px; border-radius: 6px; background: #F1EEE9; font-size: 12px; font-weight: 500; letter-spacing: 0; line-height: 20px; text-transform: none; color: #686D6C; }
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-empty {
-  display: flex; align-items: center; min-height: 40px; margin: 0; padding: 0 12px; border: 1px dashed #CFC8BF; border-radius: 8px;
-  font-size: 13px; line-height: 20px; color: #686D6C; font-weight: 400;
-}
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-files { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-/* A file is ONE box: open on the name, download inside the same box behind a hairline. */
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-file-row { display: flex; align-items: stretch; gap: 0; min-width: 0; max-width: 100%; min-height: 40px; border: 1px solid #E4DED7; border-radius: 8px; background: #FBFAF8; overflow: hidden; }
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-file { flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 38px; padding: 0 12px; gap: 8px; border: 0; border-radius: 0; background: transparent; font-size: 13px; font-weight: 500; }
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-file:hover { background: #ECE7E0; }
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-file svg { color: #B9472E; }
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-file-download { flex: none; width: 40px; height: auto; border: 0; border-left: 1px solid #E4DED7; border-radius: 0; }
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: none; }
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-pictures { align-items: flex-start; }
-.order-top .order-docs .order-pic .order-pic-strip .order-doc-note { margin: 0; font-size: 12.5px; }
-
-/* The PI column's label row: PI · V1, its status, PI history, Details */
-.order-pic-cell, .order-pic-pi { min-width: 0; }
-.order-pic-lbl { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; min-height: 24px; }
-.order-pic-links { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 16px; margin-top: 2px; }
-.order-pic-links .order-pi-details { display: inline-block; line-height: 20px; }
-.order-pic-state { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 6px; background: #F1EEE9; font-size: 12px; font-weight: 600; line-height: 22px; color: #276247; }
-.order-pic-state-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; }
-.order-pic-historylink, .order-pic-links .order-pi-details-trigger {
-  display: inline; padding: 0; border: 0; border-radius: 0; background: transparent; font: inherit; font-size: 12.5px; font-weight: 400; line-height: 20px; color: #686D6C;
-  text-decoration: underline; text-decoration-color: #C9C2B9; text-underline-offset: 3px; cursor: pointer;
-}
-.order-pic-historylink:hover, .order-pic-links .order-pi-details-trigger:hover, .order-pic-links .order-pi-details[open] > .order-pi-details-trigger { background: transparent; color: #303536; }
-.order-pic-links .order-pi-details-trigger::after { content: none; }
 
 /* The buttons of the PI and Product pictures columns: white, hairline-bordered, icon in the muted colour */
-.order-top .order-docs .order-pic .order-pic-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
-.order-top .order-docs .order-pic .order-pic-btns .order-dl-btn,
-.order-top .order-docs .order-pic .order-pic-btns .order-dl-btn--key {
-  height: 36px; min-height: 36px; padding: 0 12px; gap: 6px; border: 1px solid #CFC8BF; border-radius: 8px; background: #fff;
-  font-size: 13px; font-weight: 600; color: #303536;
-}
-.order-top .order-docs .order-pic .order-pic-btns .order-dl-btn svg { color: #686D6C; }
-.order-top .order-docs .order-pic .order-pic-btns .order-dl-btn:hover:not(:disabled) { background: #FAF7F4; border-color: #D5CFC7; }
 
 /* Band 3, the footer: the Sales highlight and the Notes as plain text; nothing at all when neither exists */
-.order-top .order-docs .order-pic .order-pic-footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; padding: 16px 20px 18px; border-top: 1px solid #ECE7E0; border-radius: 0 0 13px 13px; background: #FBFAF8; }
-.order-top .order-docs .order-pic .order-pic-footer:empty { display: none; }
-.order-top .order-docs .order-pic .order-pic-footer > * { min-width: 0; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
-.order-top .order-docs .order-pic .order-pic-footer > :only-child { grid-column: 1 / -1; }
-.order-top .order-notes-head,
 .order-highlight--bare > div {
   display: flex; align-items: center; gap: 8px; min-height: 20px; margin: 0 0 4px; font-size: 13px; font-weight: 500; letter-spacing: 0; line-height: 1.2; text-transform: none; color: #686D6C;
 }
 .order-highlight-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #C98A12; }
 /* In the card the highlight reads as a note: an amber edge instead of the dot, the label in the heading face. */
-.order-top .order-docs .order-pic .order-pic-footer > .order-highlight--bare { padding-left: 14px; border-left: 3px solid #C48A12; }
-.order-top .order-highlight--bare .order-highlight-dot { display: none; }
-.order-top .order-highlight--bare > div { font-family: var(--boe-font-heading); font-size: 14px; font-weight: 700; color: #303536; }
-.order-top .order-notes-body, .order-highlight--bare > p { margin: 0; font-size: 14px; line-height: 1.55; color: #303536; overflow-wrap: anywhere; }
+.order-highlight--bare > p { margin: 0; font-size: 14px; line-height: 1.55; color: #303536; overflow-wrap: anywhere; }
 .order-highlight--bare > p { white-space: pre-wrap; }
 
 /* A narrower card: two columns, then one with a hairline between the cells */
 @container (max-width: 1000px) {
-  .order-top .order-docs .order-pic .order-pic-strip,
-  .order-top .order-docs .order-pic .order-pic-strip--short { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
-  .order-top .order-docs .order-pic .order-pic-strip > .order-doc-prop,
-  .order-top .order-docs .order-pic .order-pic-strip > .order-doc-section { padding-top: 0; padding-bottom: 14px; }
-  .order-top .order-docs .order-pic .order-pic-strip > :nth-child(odd) { padding-left: 0; border-left: 0; }
-  .order-top .order-docs .order-pic .order-pic-strip > :nth-child(even) { padding-right: 0; border-left: 1px solid #ECE7E0; }
-  .order-top .order-docs .order-pic .order-pic-strip > :nth-child(n + 3) { padding-top: 14px; padding-bottom: 0; border-top: 1px solid #ECE7E0; }
 }
 @container (max-width: 640px) {
-  .order-top .order-docs .order-pic .order-pic-strip,
-  .order-top .order-docs .order-pic .order-pic-strip--short { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 16px; }
-  .order-top .order-docs .order-pic .order-pic-strip > .order-doc-prop,
-  .order-top .order-docs .order-pic .order-pic-strip > .order-doc-section { padding: 14px 0; border-left: 0; border-top: 1px solid #ECE7E0; }
-  .order-top .order-docs .order-pic .order-pic-strip > :first-child { border-top: 0; }
-  .order-top .order-docs .order-pic .order-pic-btns .order-dl-btn { flex: 1 1 auto; height: auto; min-height: 44px; white-space: nowrap; }
-  .order-top .order-docs .order-pic .order-pic-footer { grid-template-columns: minmax(0, 1fr); gap: 16px 0; padding: 14px 16px 16px; }
-  .order-top .order-docs .order-doc-changes, .order-top .order-docs .order-doc-changes--you { padding-left: 16px; padding-right: 16px; }
-}
-@media (max-width: 640px) {
-  .order-top .order-notice { padding: 10px 16px; }
-  .order-top .order-notice-actions { width: 100%; margin-left: 0; justify-content: stretch; }
-  .order-top .order-notice-actions .boe-btn { flex: 1 1 0; min-height: 44px; }
 }
 
 /* The revised PI's notice: a tinted title row with the buttons, then the reason and the changes on white (owner, 25 Dec 2026). */
-.order-top .order-notice--review { padding: 0; gap: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) fit-content(58%); }
-.order-top .order-notice--review > .order-notice-icon { align-self: start; margin: 14px 0 12px 20px; }
-.order-top .order-notice--review > .order-notice-text { padding: 12px 16px 12px 14px; flex-direction: column; flex-wrap: nowrap; }
-.order-top .order-notice--review .order-notice-sent { flex: none; }
-.order-top .order-notice--review > .order-notice-actions { padding: 12px 20px 12px 0; }
-.pi-rev { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); background: #fff; border-top: 1px solid #E4DED7; font-weight: 400; color: #303536; }
-.pi-rev h3 { margin: 0; font-family: var(--boe-font-body); font-size: 13px; font-weight: 600; line-height: 20px; color: #686D6C; }
-.pi-rev p { margin: 0; }
-.pi-rev-side { display: grid; align-content: start; gap: 16px; padding: 16px 20px; border-right: 1px solid #ECE7E0; }
-.pi-rev .pi-rev-reason { margin-top: 4px; font-size: 14px; line-height: 21px; white-space: pre-line; overflow-wrap: anywhere; }
-.pi-rev .pi-rev-by { margin-top: 4px; font-size: 13px; line-height: 19px; color: #686D6C; }
-.pi-rev .pi-rev-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-top: 4px; font-size: 14px; color: #686D6C; font-variant-numeric: tabular-nums; }
-.pi-rev-value strong { font-size: 18px; font-weight: 600; color: #303536; }
-.pi-rev-main { min-width: 0; padding: 16px 20px 10px; }
-.pi-rev-bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
-.pi-rev .pi-rev-bar h3 { font-size: 14px; color: #303536; }
-.pi-rev-open { padding: 0; border: 0; background: none; font-size: 13px; font-weight: 600; line-height: 20px; color: #335A86; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.pi-rev-open:focus-visible { outline: 2px solid #B9472E; outline-offset: 3px; border-radius: 4px; }
-.pi-rev-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; line-height: 20px; }
-.pi-rev-table th, .pi-rev-table td { padding: 8px 16px 8px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-.pi-rev-table thead th { padding: 6px 16px 6px 0; font-size: 12px; font-weight: 500; color: #686D6C; }
-.pi-rev-table thead th:nth-child(1) { width: 20%; }
-.pi-rev-table thead th:nth-child(2) { width: 15%; }
-.pi-rev-table tbody { border-top: 1px solid #E4DED7; }
-.pi-rev-table tbody th { font-weight: 600; }
-.pi-rev-table tbody tr + tr td { border-top: 1px solid #F1EDE7; }
-.pi-rev-table td { color: #4C5352; }
-.pi-rev-table td:last-child { font-weight: 600; color: #303536; }
 .pi-rev-photo { display: block; width: 104px; height: 78px; padding: 3px; border: 1px solid #D9D2C9; border-radius: 8px; background: #fff; cursor: zoom-in; }
 .pi-rev-photo img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 5px; }
 .pi-rev-photos { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -14981,26 +13476,7 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
 .pi-rev-pic strong[data-mark="Removed"] { color: #A12438; }
 .pi-rev-photo:hover { border-color: #B9472E; }
 .pi-rev-photo:focus-visible { outline: 2px solid #B9472E; outline-offset: 2px; }
-@media (max-width: 1100px) {
-  .order-top .order-notice--review { grid-template-columns: auto minmax(0, 1fr); }
-  .order-top .order-notice--review > .order-notice-actions { grid-column: 1 / -1; margin: 0; padding: 0 20px 12px; justify-content: flex-start; }
-  .pi-rev { grid-template-columns: minmax(0, 1fr); }
-  .pi-rev-side { grid-template-columns: minmax(0, 1fr) auto; gap: 12px 32px; border-right: 0; border-bottom: 1px solid #ECE7E0; }
-}
 @media (max-width: 640px) {
-  .order-top .order-notice--review > .order-notice-icon { margin-left: 16px; }
-  .order-top .order-notice--review > .order-notice-actions { padding: 0 16px 12px; }
-  .order-top .order-notice--review > .order-notice-actions .boe-btn { flex: 1 1 auto; }
-  .pi-rev-side { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
-  .pi-rev-main { padding: 14px 16px 6px; }
-  .pi-rev-table, .pi-rev-table tbody, .pi-rev-table tr, .pi-rev-table tbody th, .pi-rev-table td { display: block; }
-  .pi-rev-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .pi-rev-table tbody { padding: 10px 0; }
-  .pi-rev-table tbody th, .pi-rev-table td { padding: 0; }
-  .pi-rev-table tbody tr { padding: 6px 0; }
-  .pi-rev-table tbody tr + tr td { border-top: 0; }
-  .pi-rev-table td:nth-last-child(3) { font-size: 13px; color: #686D6C; }
-  .pi-rev-table td[data-label]::before { content: attr(data-label) ': '; font-weight: 400; color: #686D6C; }
   .pi-rev-photos { margin: 4px 0 6px; }
 }
 
@@ -15427,11 +13903,6 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
     font-size: 0; color: #4C5352; border-radius: 10px;
   }
   .order-detail-page > .order-back svg { width: 20px; height: 20px; }
-  .order-detail-page .order-command-identity { padding-left: 40px; min-height: 44px; align-items: center; }
-  .order-detail-page .order-command-heading { flex-direction: column; align-items: flex-start; gap: 1px; }
-  .order-detail-page .order-command-eyebrow { display: none; }
-  .order-detail-page .order-command-number { font-size: 24px; line-height: 1.15; }
-  .order-detail-page .order-command-client { margin: 0; padding: 0; border: 0; font-size: 14px; line-height: 1.3; }
   .order-detail-page .order-command-header { gap: 10px; }
 
   /* ── A PI draft: the back link and the notices above the record as one tight strip ── */

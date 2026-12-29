@@ -30,7 +30,8 @@ import { flaggedRow } from './adminDashboard'
 import { SALES_REPLIED_ROW_LABEL, readFlaggedPis, type FlaggedPi } from './flaggedPis'
 import { orderAttentionItems } from './orderWorkspace'
 import { buildReviewThread } from './piReviewThread'
-import { OrderAttentionBar } from '@/app/orders/[id]/OrderWorkspace'
+import '@/lib/testing/cssModuleStub'
+import { OrderPiChangesCard } from '@/app/orders/[id]/OrderPiChangesCard'
 import { PiReviewThreadLink } from '@/app/orders/[id]/PiReviewThread'
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8').replace(/\r\n/g, '\n')
@@ -334,7 +335,7 @@ describe('where the Order page uses it', () => {
     assert.match(page, /const forwardOffered = operationsReviewOpen && canForwardToOperations\(\{[\s\S]*?mayForward: actingAsAdmin \|\| mayDecidePiAsAdmin,/)
     assert.match(page, /supabase\.rpc\('forward_order_handoff_to_operations', \{\s+p_handoff_id: live\.id,\s+p_note: note,/)
     assert.match(page, /<ForwardToOperationsModal[\s\S]*?onConfirm=\{note => forwardToOperations\(note\)\}/)
-    assert.match(page, /reviewThread=\{\s+<PiReviewThreadLink\s+entries=\{reviewThread\.entries\}/)
+    assert.match(page, /thread: \(\s+<PiReviewThreadLink\s+entries=\{reviewThread\.entries\}/)
     assert.equal(/<PiReviewThread\s/.test(page), false, 'no separate thread card above the status strip')
     assert.match(page, /const salesReturn = salesReturnStage\(\{\s+live: operationsSplit\.live,\s+holder: chainHolder,/)
   })
@@ -351,32 +352,30 @@ describe('the operations notice (owner, 14 Nov: keep the formatting, the thread 
     ev('operations_handoff_sent_to_sales', '2026-11-12T16:27:00Z', { version_number: 1, comment: 'Check and resubmit' }),
     ev('operations_handoff_clarification_answered', '2026-11-14T07:14:00Z', { version_number: 1, response: 'Line one\nLine two' }),
   ])
-  const bar = (withThread: boolean) => renderToStaticMarkup(createElement(OrderAttentionBar, {
-    items: [
-      { key: 'operations_review', label: 'PI V1', title: 'PI V1 flagged by operations', tone: 'red', detail: 'Ashok replied: “Line one\nLine two”',
-        sent: { head: 'Sent back to Ashok', comment: 'First\nSecond' } },
-      { key: 'overdue', label: 'Overdue', tone: 'red' },
-    ],
-    reviewThread: withThread ? createElement(PiReviewThreadLink, {
-      entries: thread.entries, rounds: thread.rounds, holder: 'coordinator', holderSince: '14 Nov 2026, 12:44 pm',
-      formatWhen: (iso: string) => iso, orderNumber: '0547',
-    }) : undefined,
+  const card = (withThread: boolean) => renderToStaticMarkup(createElement(OrderPiChangesCard, {
+    standing: null, notice: null,
+    live: {
+      versionNumber: 1, reason: null, changedLine: null, detail: 'Ashok replied: “Line one\nLine two”',
+      sent: { head: 'Sent back to Ashok', comment: 'First\nSecond' },
+      pill: { label: 'Flagged by Operations', tone: 'red' }, actions: null,
+      thread: withThread ? createElement(PiReviewThreadLink, {
+        entries: thread.entries, rounds: thread.rounds, holder: 'coordinator', holderSince: '14 Nov 2026, 12:44 pm',
+        formatWhen: (iso: string) => iso, orderNumber: '0547',
+      }) : null,
+    },
   }))
 
   test('the reply and the comment keep their line breaks', () => {
-    const html = bar(false)
-    assert.match(html, /class="order-notice-detail">Ashok replied: “Line one\nLine two”/)
-    assert.match(html, /class="order-notice-sent-comment">“First\nSecond”/)
-    const css = read('src/app/globals.css')
-    assert.match(css, /\.order-notice-detail \{[^}]*white-space: pre-line;/)
-    assert.match(css, /\.order-notice-sent-comment \{[^}]*white-space: pre-line;/)
+    // The styles that draw them are asserted in orderPage.render.test.tsx.
+    const html = card(false)
+    assert.match(html, /<small[^>]*>[^<]*Ashok replied: “Line one\nLine two”/)
+    assert.match(html, /“First\nSecond”/)
   })
 
-  test('the thread is one link inside the operations notice, never in another notice, and says who holds it', () => {
-    const html = bar(true)
-    const notices = html.split('class="order-notice order-notice--')
-    assert.equal(notices.filter(s => s.includes('data-review-thread')).length, 1)
-    assert.match(notices[1], /data-review-thread="true"/, 'inside the operations notice')
+  test('the thread is one link on the version\'s own row, and says who holds it', () => {
+    const html = card(true)
+    assert.equal(html.split('data-review-thread').length - 1, 1)
+    assert.ok(html.indexOf('data-review-thread') > html.indexOf('data-pi-live'), 'inside the row')
     assert.match(html, /PI review thread<\/span><span[^>]*> · With the approver since 14 Nov 2026, 12:44 pm · 3 steps/)
     assert.equal(/<ol/.test(html), false, 'the steps are in the popup, not on the page')
   })
