@@ -25,7 +25,8 @@ update public.fabric_catalogs
  where shown_to_sales;
 
 create or replace function public.fabric_catalog_verify_guard()
-returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+returns trigger language plpgsql security definer set search_path = public, pg_temp
+as $$
 begin
   if tg_op = 'INSERT' then
     new.verified_at := null;
@@ -50,7 +51,8 @@ create trigger fabric_catalogs_verify_guard before insert or update on public.fa
   for each row execute function public.fabric_catalog_verify_guard();
 
 create or replace function public.fabric_shade_verify_guard()
-returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+returns trigger language plpgsql security definer set search_path = public, pg_temp
+as $$
 begin
   if tg_op = 'INSERT' then
     new.needs_verify := exists (select 1 from public.fabric_catalogs c where c.id = new.catalog_id and c.verified_at is not null);
@@ -74,7 +76,8 @@ create trigger fabric_shades_verify_guard before insert or update on public.fabr
 
 -- The owner's approval: a draft catalog becomes visible to sales; on a verified one, the waiting shades do.
 create or replace function public.fabric_verify_catalog(p_id uuid)
-returns void language plpgsql security definer set search_path = public, pg_temp as $$
+returns void language plpgsql security definer set search_path = public, pg_temp
+as $$
 declare
   v_uid uuid := auth.uid();
   v_cat public.fabric_catalogs;
@@ -110,7 +113,8 @@ grant execute on function public.fabric_verify_catalog(uuid) to authenticated;
 
 -- Claude works under the owner's login, so the app cannot tell: the owner (or Claude for them) marks it.
 create or replace function public.fabric_set_via_claude(p_id uuid, p_on boolean)
-returns void language plpgsql security definer set search_path = public, pg_temp as $$
+returns void language plpgsql security definer set search_path = public, pg_temp
+as $$
 begin
   if not coalesce(public.is_orders_owner(), false) then
     raise exception 'FABRIC_FORBIDDEN: Only the owner can change this' using errcode = '42501';
