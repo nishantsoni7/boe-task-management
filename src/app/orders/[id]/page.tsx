@@ -300,9 +300,9 @@ import { clientContactText } from '@/app/orders/drafts/[submissionId]/piDetailVi
 // One payment, its allocations and every gate belong to
 // record_payment_with_allocations(); this page supplies a door and a seed.
 import { RecordSplitPaymentModal } from '@/app/finance/received/RecordSplitPaymentModal'
-import { EDIT_PI_BLOCKED_NOTE, PiRevisionReview, PiVersionHistory, isOpenRevision } from '@/components/orders/PiVersionsPanel'
+import { ADD_CHANGES_LABEL, EDIT_PI_BLOCKED_NOTE, PiRevisionReview, PiVersionHistory, isOpenRevision } from '@/components/orders/PiVersionsPanel'
 import { PiRevisionChanges } from '@/components/orders/PiRevisionChanges'
-import { canWithdrawRevision, describeWithdrawFailure, WITHDRAW_REQUEST_LABEL, WITHDRAW_TO_SALES_LABEL, type WithdrawMode } from '@/lib/orders/piRevisionWithdraw'
+import { canWithdrawRevision, describeWithdrawFailure, withdrawBlockedNote, WITHDRAW_REQUEST_LABEL, WITHDRAW_TO_SALES_LABEL, type WithdrawMode } from '@/lib/orders/piRevisionWithdraw'
 import {
   EDIT_PI_OUTCOME_NOTICE,
   EDIT_PI_OUTCOME_PARAM,
@@ -2000,7 +2000,7 @@ export default function OrderDetailPage() {
       if (error) { setHandoffError(describeWithdrawFailure(error.message)); return }
       setPiNotice(withdrawMode === 'to_sales'
         ? `PI V${live.version_number} was withdrawn and sent back to the salesperson. The previous PI is in force again.`
-        : `PI V${live.version_number} was withdrawn. The previous PI is in force again; PI V${live.version_number} waits for your decision.`)
+        : `PI V${live.version_number} was withdrawn. The previous PI is in force again; PI V${addToVersion ?? live.version_number} waits for your decision${addToVersion !== null ? ' and carries its changes' : ''}.`)
       setWithdrawMode(null)
       await loadOrder()
     } finally {
@@ -2891,9 +2891,13 @@ export default function OrderDetailPage() {
   // gate and blocked state: it opens the full-page editor, an edit becomes a
   // pending version, and while a revision waits for a decision it is shown
   // disabled with the reason, so an unavailable action never looks available.
+  // An in-app revision that still waits for the approver can be added to
+  // (20271088000000): the same page opens on its changes.
+  const addToVersion = piHistory.pending?.status === 'pending' && piHistory.pending.editedInApp ? piHistory.pending.versionNumber : null
   const editPiAction = piVersionsSource && mayEditPi ? {
     onEdit: () => { setPiNotice(null); router.push(editPiPageHref(order.id)) },
-    blockedNote: piRevisionOpen ? EDIT_PI_BLOCKED_NOTE : null,
+    label: addToVersion !== null ? ADD_CHANGES_LABEL(addToVersion) : 'Edit PI',
+    blockedNote: piRevisionOpen && addToVersion === null ? EDIT_PI_BLOCKED_NOTE : null,
   } : null
 
   /**
@@ -3264,6 +3268,9 @@ export default function OrderDetailPage() {
   })
   // What was asked of Operations: the version the live one replaced, and who changed the PI when.
   const liveVersionRow = liveHandoff ? piVersions.find(v => v.id === liveHandoff.pi_version_id) ?? null : null
+  const withdrawBlocked = (mode: WithdrawMode) => withdrawBlockedNote(mode,
+    { version: liveHandoff?.version_number ?? 0, edited: liveVersionRow?.source_kind === 'edit' },
+    piHistory.pending ? { version: piHistory.pending.versionNumber, mergeable: addToVersion !== null } : null)
   const replacedVersionRow = liveHandoff && liveHandoff.version_number > 1
     ? piVersions.find(v => v.status === 'superseded' && v.version_number < liveHandoff.version_number) ?? null
     : null
@@ -3637,7 +3644,7 @@ export default function OrderDetailPage() {
                 title={editPiAction.blockedNote ?? undefined}
                 className="boe-record-action"
               >
-                Edit PI
+                {editPiAction.label}
               </button>
             )}
             {actions.secondary.filter(key => key !== 'amend').map(key => (
@@ -3758,11 +3765,11 @@ export default function OrderDetailPage() {
               )}
               {withdrawOffered && (
                 <>
-                  <button type="button" className="boe-btn" disabled={handoffBusy} data-withdraw="request"
+                  <button type="button" className="boe-btn" disabled={handoffBusy || withdrawBlocked('withdraw') !== null} title={withdrawBlocked('withdraw') ?? undefined} data-withdraw="request"
                     onClick={() => { setHandoffError(null); setWithdrawMode('withdraw') }}>
                     {WITHDRAW_REQUEST_LABEL}
                   </button>
-                  <button type="button" className="boe-btn" disabled={handoffBusy} data-withdraw="to-sales"
+                  <button type="button" className="boe-btn" disabled={handoffBusy || withdrawBlocked('to_sales') !== null} title={withdrawBlocked('to_sales') ?? undefined} data-withdraw="to-sales"
                     onClick={() => { setHandoffError(null); setWithdrawMode('to_sales') }}>
                     {WITHDRAW_TO_SALES_LABEL}
                   </button>
@@ -4420,6 +4427,7 @@ export default function OrderDetailPage() {
           orderNumber={order.display_number}
           versionNumber={liveHandoff.version_number}
           previousNumber={replacedVersionRow.version_number}
+          waitingNumber={addToVersion}
           saving={handoffBusy}
           failure={handoffError}
           onClose={() => { if (!handoffBusy) setWithdrawMode(null) }}

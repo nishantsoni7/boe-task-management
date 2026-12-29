@@ -654,12 +654,14 @@ export function ProductionRecoveryModal({ orderNumber, versionLabel, saving, fai
  * salesperson. withdraw_order_pi_revision() re-derives every rule.
  */
 export function WithdrawRevisionModal({
-  mode, orderNumber, versionNumber, previousNumber, saving, failure, onClose, onConfirm,
+  mode, orderNumber, versionNumber, previousNumber, waitingNumber = null, saving, failure, onClose, onConfirm,
 }: {
   mode: WithdrawMode
   orderNumber: string
   versionNumber: number
   previousNumber: number
+  /** A later revision that waits and carries this one's changes. */
+  waitingNumber?: number | null
   saving: boolean
   failure: string | null
   onClose: () => void
@@ -671,7 +673,7 @@ export function WithdrawRevisionModal({
   const missing = mode === 'to_sales' && comment === ''
   return (
     <OrderModal title={withdrawDialogTitle(mode, versionNumber)} subtitle={`Order ${orderNumber}`} onClose={onClose}>
-      <OrderModalNotice tone="warning">{withdrawNote(mode, versionNumber, previousNumber)}</OrderModalNotice>
+      <OrderModalNotice tone="warning">{withdrawNote(mode, versionNumber, previousNumber, waitingNumber)}</OrderModalNotice>
       {mode === 'to_sales' && (
         <OrderField label={WITHDRAW_COMMENT_LABEL} error={touched && missing ? 'Say what Sales should change.' : undefined}>
           <textarea

@@ -14,14 +14,28 @@ export type WithdrawMode = 'withdraw' | 'to_sales'
 
 export const WITHDRAW_REQUEST_LABEL = 'Withdraw request'
 export const WITHDRAW_TO_SALES_LABEL = 'Withdraw and send to sales'
+/**
+ * A LATER REVISION WAITS (owner, 29 Dec 2026; 20271089000000). Edited in the
+ * app on top of this one, it carries its changes: "Withdraw request" closes
+ * this version as merged into it. Everything else is refused
+ * (ORDER_PI_WITHDRAW_OTHER_OPEN); null = the button works.
+ */
+export function withdrawBlockedNote(
+  mode: WithdrawMode, live: { version: number; edited: boolean }, waiting: { version: number; mergeable: boolean } | null,
+): string | null {
+  if (!waiting) return null
+  if (!live.edited || !waiting.mergeable) return `PI V${waiting.version} is waiting for a decision. Decide it first.`
+  return mode === 'to_sales' ? `PI V${waiting.version} already carries V${live.version}'s changes. Send V${waiting.version} back to Sales instead.` : null
+}
 export const WITHDRAW_COMMENT_LABEL = 'What should Sales change?'
 export const WITHDRAW_COMMENT_MAX_LENGTH = 1000
 
 export const withdrawDialogTitle = (mode: WithdrawMode, version: number) =>
   mode === 'withdraw' ? `Withdraw PI V${version}?` : `Withdraw PI V${version} and send it to Sales?`
 
-export function withdrawNote(mode: WithdrawMode, version: number, previous: number): string {
+export function withdrawNote(mode: WithdrawMode, version: number, previous: number, waiting: number | null = null): string {
   const back = `PI V${previous} becomes the PI in force again, exactly as it was. Operations' request for PI V${version} and its notifications are removed; the Order's activity keeps a record. The ERP and production status do not change.`
+  if (waiting !== null) return `${back} PI V${waiting} still waits for your decision and carries PI V${version}'s changes too, so they go to Operations together.`
   return mode === 'withdraw'
     ? `${back} PI V${version} waits for your decision again.`
     : `${back} PI V${version} goes back to the salesperson with your comment.`

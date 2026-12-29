@@ -20,6 +20,7 @@
 // values (20270116000000); Operations is then sent it for review. Every version
 // opens its own PDF, rendered from its own content.
 
+import { MERGED_LABEL, mergedIntoVersion } from '@/lib/orders/orderPiVersions'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { colors } from '@/lib/tokens'
@@ -90,6 +91,12 @@ export const VERSION_STATUS_LABEL: Record<PiVersionRow['status'], string> = {
   superseded: 'Replaced',
 }
 
+/** The version's state in words: a revision Sales added to reads "Merged into V6", never "Rejected". */
+export const versionStatusLabel = (v: Pick<PiVersionRow, 'status' | 'decision_reason'>): string => {
+  const into = mergedIntoVersion(v)
+  return into !== null ? MERGED_LABEL(into) : VERSION_STATUS_LABEL[v.status]
+}
+
 /** What a version changed, as separate short lines (each is a chip on its card). Empty for the original PI. */
 export function versionChanges(v: PiVersionRow): string[] {
   if (v.version_number === 1) return []
@@ -121,6 +128,8 @@ export type PiHistoryCard = {
   version: PiVersionRow
   status: PiVersionRow['status']
   statusLabel: string
+  /** Its changes went on in a later version; it was not refused. */
+  merged: boolean
   isCurrent: boolean
   chips: PiChangeChip[]
   /** Why the version was made; only for V2 onwards. */
@@ -159,11 +168,12 @@ export function piHistoryCards(versions: readonly PiVersionRow[], names: Record<
         versionNumber: v.version_number,
         version: v,
         status: v.status,
-        statusLabel: VERSION_STATUS_LABEL[v.status],
+        statusLabel: versionStatusLabel(v),
+        merged: mergedIntoVersion(v) !== null,
         isCurrent: v.status === 'approved',
         chips: (priced ? [...priced.change_summary, ...priceChangeLines(priced.price_changes).map(l => `Price set at approval: ${l}`)] : versionChanges(v)).map(changeChip),
         reason: v.version_number > 1 && v.revision_reason ? v.revision_reason : null,
-        rejection: v.status === 'rejected' ? (v.operations_reason ?? v.decision_reason ?? null) : null,
+        rejection: v.status === 'rejected' && mergedIntoVersion(v) === null ? (v.operations_reason ?? v.decision_reason ?? null) : null,
         editedNote: v.source_kind === 'edit' && v.status === 'approved' ? PI_EDITED_VERSION_WORKBOOK_NOTE(v.version_number) : null,
         uploaded: { by: nameOf(v.uploaded_by), when: when(v.uploaded_at) },
         decided: decided ? { by: nameOf(v.decided_by), when: when(v.decided_at) } : null,
@@ -205,7 +215,7 @@ export function PiHistoryTimeline({ cards, isAdmin, onView }: {
         <li key={c.id} aria-label={`PI V${c.versionNumber}`} className={c.isCurrent ? 'pih-card pih-card--current' : 'pih-card'}>
           <div className="pih-head">
             <span className="pih-no">V{c.versionNumber}</span>
-            <span className={`pih-badge ${BADGE_CLASS[c.status]}`}>{c.statusLabel}</span>
+            <span className={`pih-badge ${BADGE_CLASS[c.merged ? 'superseded' : c.status]}`}>{c.statusLabel}</span>
             <button type="button" className="boe-btn boe-btn-secondary pih-view" onClick={() => onView(c.version)}>
               {isAdmin && c.status === 'pending' ? 'Review changes' : `View V${c.versionNumber}`}
             </button>
@@ -231,7 +241,7 @@ export function PiHistoryTimeline({ cards, isAdmin, onView }: {
               <dd>{c.uploaded.by ? `${c.uploaded.by} · ` : ''}{c.uploaded.when}</dd>
             </div>
             <div>
-              <dt>{c.decided ? 'Decided by' : 'Decision'}</dt>
+              <dt>{c.merged ? 'Merged by' : c.decided ? 'Decided by' : 'Decision'}</dt>
               <dd>{c.decided ? `${c.decided.by ? `${c.decided.by} · ` : ''}${c.decided.when}` : 'Not decided yet'}</dd>
             </div>
             {c.operations && (
@@ -276,6 +286,9 @@ export const PI_HISTORY_EMPTY = 'No PI versions are recorded for this Order yet.
 export const PI_HISTORY_READ_FAILED = 'The PI versions could not be read just now. Close this and try again.'
 export const EDIT_PI_BLOCKED_NOTE =
   'A revised PI is waiting for a decision; Edit PI is available again once it is decided.'
+
+/** Sales adds to a revision that still waits, instead of waiting for its decision (20271088000000). */
+export const ADD_CHANGES_LABEL = (version: number) => `Add changes to V${version}`
 
 /** A version that still waits for a decision blocks a second proposal. */
 export const isOpenRevision = (status: string) => status === 'pending' || status === 'admin_approved'
@@ -557,7 +570,7 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
     <div className="boe-modal-overlay" role="dialog" aria-modal="true" aria-label={`PI V${version.version_number}`}>
       <div className="boe-modal-sheet" style={{ maxWidth: '1120px' }}>
         <div className="boe-modal-header" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <strong style={{ flex: 1, fontSize: '15px' }}>{version.status === 'pending' ? `Review revised PI V${version.version_number}` : `PI V${version.version_number} · ${VERSION_STATUS_LABEL[version.status]}`}</strong>
+          <strong style={{ flex: 1, fontSize: '15px' }}>{version.status === 'pending' ? `Review revised PI V${version.version_number}` : `PI V${version.version_number} · ${versionStatusLabel(version)}`}</strong>
           {/* THIS version's own PDF, rendered from its own content (20270116000000). */}
           {content && !unavailable && workbookPreview !== 'ready' && (
             <>
