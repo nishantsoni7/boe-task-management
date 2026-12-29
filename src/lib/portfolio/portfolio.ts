@@ -73,3 +73,24 @@ export function toRow(form: FormData) {
     notes: text('notes'),
   }
 }
+
+/**
+ * A pasted list, one project per line: "Name", "Name, City" or two cells copied from a sheet.
+ * Names already in the portfolio (same city, or no city to tell them apart) and repeats are skipped.
+ */
+export function parseNames(text: string, have: Pick<Project, 'name' | 'city'>[]) {
+  const key = (s: string | null) => (s ?? '').trim().toLowerCase()
+  const known = [...have]
+  const rows: { name: string; city: string | null }[] = []
+  let skipped = 0
+  for (const line of text.split('\n')) {
+    const cut = line.includes('\t') ? line.indexOf('\t') : line.lastIndexOf(',')
+    const name = (cut < 0 ? line : line.slice(0, cut)).trim().slice(0, 160)
+    const city = (cut < 0 ? '' : line.slice(cut + 1)).trim().slice(0, 80) || null
+    if (!name) continue
+    if (known.some(p => key(p.name) === key(name) && (!city || !p.city || key(p.city) === key(city)))) { skipped++; continue }
+    known.push({ name, city })
+    rows.push({ name, city })
+  }
+  return { rows, skipped }
+}

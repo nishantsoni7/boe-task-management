@@ -29,12 +29,26 @@
 .add { border: 1.5px dashed var(--boe-border-strong); background: var(--boe-surface-quiet); cursor: pointer; }
 .add:focus-within { box-shadow: var(--boe-focus-ring); }
 .add input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.over { border-color: var(--boe-brand); background: var(--boe-brand-tint); }
+.form label.drop { display: grid; place-items: center; min-height: 72px; padding: 12px; border-radius: var(--boe-radius-control); text-align: center; color: var(--boe-text-muted); font-weight: 400; }
+.thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.thumbs .pic { border-radius: var(--boe-radius-control); overflow: hidden; }
+.thumbs button { position: absolute; top: 4px; right: 4px; min-height: 26px; padding: 0 8px; }
+.tick { position: absolute; inset: 0; cursor: pointer; border-radius: inherit; }
+.tick input { position: absolute; top: 10px; left: 10px; width: 22px; height: 22px; accent-color: var(--boe-brand); }
+.selected { box-shadow: inset 0 0 0 3px var(--boe-brand); border-radius: var(--boe-radius-control); }
+.bulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; font-size: 13.5px; }
+.bulk > select, .bulk > input { width: auto; }
+.pickable { position: relative; }
+.pickable .tick { z-index: 1; border-radius: var(--boe-radius-panel); }
+.pickable .tick.selected { border-radius: var(--boe-radius-panel); }
+.pickable .star { left: auto; right: 10px; }
 
 .form { display: flex; flex-direction: column; gap: 10px; }
 .form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
 .form label.check { flex-direction: row; font-weight: 400; }
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-.dialog { border: 0; border-radius: var(--boe-radius-panel); padding: 20px; width: min(460px, 92vw); margin: auto; box-shadow: var(--boe-shadow-dialog); }
+.dialog { max-height: 90vh; overflow-y: auto; border: 0; border-radius: var(--boe-radius-panel); padding: 20px; width: min(460px, 92vw); margin: auto; box-shadow: var(--boe-shadow-dialog); }
 .dialog::backdrop { background: rgba(48, 53, 54, 0.4); }
 .error { color: var(--boe-error); font-size: 13px; margin-bottom: 8px; }
 

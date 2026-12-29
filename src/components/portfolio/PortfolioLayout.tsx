@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Home, Images } from 'lucide-react'
 import type { UserProfile } from '@/lib/types'
@@ -24,6 +24,14 @@ export function PortfolioLayout({ profile, title, subtitle, actions, onSignOut, 
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [railPinned, toggleRailPinned] = useSidebarPinned()
   const router = useRouter()
+
+  // A photo dropped beside the box must not make the browser open it and leave the page.
+  useEffect(() => {
+    const keep = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault() }
+    window.addEventListener('dragover', keep)
+    window.addEventListener('drop', keep)
+    return () => { window.removeEventListener('dragover', keep); window.removeEventListener('drop', keep) }
+  }, [])
 
   return (
     <div className={railShellClass(railPinned)}>

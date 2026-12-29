@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { cityOptions, coverOf, filterProjects, metaLine, toRow, type Project } from './portfolio'
+import { cityOptions, coverOf, filterProjects, metaLine, parseNames, toRow, type Project } from './portfolio'
 
 const project = (over: Partial<Project>): Project => ({
   id: 'x', name: 'A', city: null, category: null, year: null, order_number: null,
@@ -38,6 +38,17 @@ describe('portfolio filters', () => {
       name: 'Cafe', city: null, category: null, year: null, order_number: null,
       client_allows: 'not_asked', showcase: false, on_website: false, notes: null,
     })
+  })
+})
+
+describe('a pasted list', () => {
+  test('reads name and city, and skips what is already there', () => {
+    const have = [{ name: 'Orchid', city: 'Mysore' }]
+    const { rows, skipped } = parseNames('orchid\nOrchid, Tezpur\r\n\nLoki\tBangalore\nloki, bangalore\nSalt, Pepper, Goa', have)
+    assert.deepEqual(rows, [
+      { name: 'Orchid', city: 'Tezpur' }, { name: 'Loki', city: 'Bangalore' }, { name: 'Salt, Pepper', city: 'Goa' },
+    ])
+    assert.equal(skipped, 2)
   })
 })
 

@@ -46,7 +46,7 @@ export function usePortfolio() {
   return { supabase, profile, canCreate: false, canEdit: false, ...access.data, signOut }
 }
 
-type Supabase = ReturnType<typeof createClient>
+export type Supabase = ReturnType<typeof createClient>
 
 /** Short-lived links for private photos, by path. */
 async function signed(supabase: Supabase, paths: string[]): Promise<Record<string, string>> {
@@ -58,13 +58,16 @@ async function signed(supabase: Supabase, paths: string[]): Promise<Record<strin
 
 const COLUMNS = 'id,name,city,category,year,order_number,client_allows,showcase,on_website,notes,portfolio_photos(id,kind,path,created_at)'
 
-export function useProjects(supabase: Supabase) {
+export function useProjects(supabase: Supabase, removed = false) {
   return useQuery({
-    queryKey: [KEY, 'list'],
+    queryKey: [KEY, 'list', removed],
     staleTime: 60_000,
     queryFn: async () => {
-      const result = await fetchAllRows<Project>((from, to) => supabase.from('portfolio_projects')
-        .select(COLUMNS).is('removed_at', null).order('created_at', { ascending: false }).order('id').range(from, to))
+      const result = await fetchAllRows<Project>((from, to) => {
+        const query = supabase.from('portfolio_projects').select(COLUMNS)
+        return (removed ? query.not('removed_at', 'is', null) : query.is('removed_at', null))
+          .order('created_at', { ascending: false }).order('id').range(from, to)
+      })
       if (!result.ok) throw new Error(result.error)
       const urls = await signed(supabase, result.rows.map(p => coverOf(p)?.path).filter((x): x is string => !!x))
       return { projects: result.rows, urls }
@@ -106,9 +109,30 @@ export async function addPhoto(supabase: Supabase, projectId: string, kind: Phot
   }
 }
 
-export async function removePhoto(supabase: Supabase, photo: Photo) {
-  // The row first: a leftover object is invisible, a row without its object is a broken picture.
-  const { error } = await supabase.from('portfolio_photos').delete().eq('id', photo.id)
+/** One after another, so a bad file does not stop the rest. Returns what failed. */
+export async function addPhotos(
+  supabase: Supabase, projectId: string, kind: Photo['kind'], files: File[], onProgress: (text: string) => void,
+): Promise<string[]> {
+  const failed: string[] = []
+  for (const [i, file] of files.entries()) {
+    onProgress(`Uploading ${i + 1} of ${files.length}…`)
+    await addPhoto(supabase, projectId, kind, file).catch((err: Error) => failed.push(err.message))
+  }
+  return failed
+}
+
+export async function removePhotos(supabase: Supabase, photos: Photo[]) {
+  // The rows first: a leftover object is invisible, a row without its object is a broken picture.
+  const { error } = await supabase.from('portfolio_photos').delete().in('id', photos.map(p => p.id))
   if (error) throw new Error(error.message)
-  await supabase.storage.from(PORTFOLIO_BUCKET).remove([photo.path])
+  await supabase.storage.from(PORTFOLIO_BUCKET).remove(photos.map(p => p.path))
+}
+
+/** The same change on many projects. Row-level security decides whether it is allowed. */
+export async function updateProjects(supabase: Supabase, ids: string[], patch: Record<string, unknown>) {
+  // 100 at a time: the ids travel in the address of the request.
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await supabase.from('portfolio_projects').update(patch).in('id', ids.slice(i, i + 100))
+    if (error) throw new Error(error.message)
+  }
 }

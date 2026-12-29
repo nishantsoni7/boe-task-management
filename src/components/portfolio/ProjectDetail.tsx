@@ -6,7 +6,8 @@ import { AppLink } from '@/components/ui/AppLink'
 import { metaLine, type Photo } from '@/lib/portfolio/portfolio'
 import { PortfolioLayout } from './PortfolioLayout'
 import ProjectForm from './ProjectForm'
-import { addPhoto, removePhoto, usePortfolio, useProject, useRefresh } from './data'
+import { DropZone } from './photos'
+import { addPhotos, removePhotos, usePortfolio, useProject, useRefresh } from './data'
 import styles from './portfolio.module.css'
 
 const KINDS = [['site', 'Site photos'], ['factory', 'Factory and product photos']] as const
@@ -19,7 +20,11 @@ export default function ProjectDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState('')
   const [problem, setProblem] = useState('')
   const [saved, setSaved] = useState(false)
+  const [picked, setPicked] = useState<Set<string> | null>(null) // null: not selecting
+  const [progress, setProgress] = useState('')
   const project = data?.project
+
+  const chosen = project?.portfolio_photos.filter(p => picked?.has(p.id)) ?? []
 
   async function run(label: string, work: () => Promise<void>) {
     setBusy(label)
@@ -33,7 +38,14 @@ export default function ProjectDetail({ id }: { id: string }) {
   }
 
   const upload = (kind: Photo['kind'], files: File[]) => run(kind, async () => {
-    for (const file of files) await addPhoto(supabase, id, kind, file)
+    const failed = await addPhotos(supabase, id, kind, files, setProgress)
+    if (failed.length) setProblem(failed.join(' '))
+  })
+
+  const toggle = (photoId: string) => setPicked(was => {
+    const next = new Set(was)
+    if (!next.delete(photoId)) next.add(photoId)
+    return next
   })
 
   return (
@@ -47,6 +59,24 @@ export default function ProjectDetail({ id }: { id: string }) {
       {project && (
         <div className={styles.detail}>
           <div className={styles.panel}>
+            {canEdit && !!project.portfolio_photos.length && (
+              <div className={styles.bulk}>
+                {!picked
+                  ? <button className="boe-btn boe-btn-secondary" onClick={() => setPicked(new Set())}>Select photos</button>
+                  : <>
+                      <strong>{chosen.length} selected</strong>
+                      <button className="boe-btn boe-btn-secondary" onClick={() => setPicked(new Set(project.portfolio_photos.map(x => x.id)))}>Select all</button>
+                      <button className="boe-btn boe-btn-secondary" disabled={!!busy || !chosen.length}
+                        onClick={() => {
+                          if (!window.confirm(`Remove ${chosen.length} photos? It cannot be undone.`)) return
+                          run('remove', async () => { await removePhotos(supabase, chosen); setPicked(null) })
+                        }}>
+                        Remove selected
+                      </button>
+                      <button className="boe-btn boe-btn-text" onClick={() => setPicked(null)}>Done</button>
+                    </>}
+              </div>
+            )}
             {KINDS.map(([kind, title]) => (
               <section key={kind}>
                 <h2 className={styles.heading}>{title}</h2>
@@ -57,20 +87,20 @@ export default function ProjectDetail({ id }: { id: string }) {
                       <div key={photo.id} className={styles.pic}>
                         {/* eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link */}
                         <img src={data!.urls[photo.path]} alt={`${title}: ${project.name}`} loading="lazy" />
-                        {canEdit && (
-                          <button className="boe-btn boe-btn-secondary" disabled={!!busy}
-                            onClick={() => { if (window.confirm('Remove this photo? It cannot be undone.')) run('remove', () => removePhoto(supabase, photo)) }}>
-                            Remove
-                          </button>
+                        {canEdit && (picked
+                          ? <label className={`${styles.tick} ${picked.has(photo.id) ? styles.selected : ''}`}>
+                              <input type="checkbox" aria-label="Select photo" checked={picked.has(photo.id)} onChange={() => toggle(photo.id)} />
+                            </label>
+                          : <button className="boe-btn boe-btn-secondary" disabled={!!busy}
+                              onClick={() => { if (window.confirm('Remove this photo? It cannot be undone.')) run('remove', () => removePhotos(supabase, [photo])) }}>
+                              Remove
+                            </button>
                         )}
                       </div>
                     ))}
                   {(canCreate || canEdit) && (
-                    <label className={`${styles.pic} ${styles.add}`}>
-                      {busy === kind ? 'Uploading…' : '+ Add photos'}
-                      <input type="file" accept="image/*" multiple disabled={!!busy}
-                        onChange={e => { const files = [...e.target.files ?? []]; e.target.value = ''; upload(kind, files) }} />
-                    </label>
+                    <DropZone className={styles.pic} disabled={!!busy} onFiles={files => upload(kind, files)}
+                      label={busy === kind ? progress || 'Uploading…' : '+ Drag photos here, or click'} />
                   )}
                 </div>
               </section>
