@@ -53,7 +53,7 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const r = wholeRupees(rate)
-  const ok = name.trim().length > 0 && r !== null && useFor !== null && martindale.trim() !== '' && care.trim() !== ''
+  const ok = name.trim().length > 0 && r !== null && useFor !== null
 
   const save = async () => {
     if (!ok || busy) return
@@ -97,7 +97,7 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
           <input className={s.input} value={supplier} maxLength={120} onChange={e => setSupplier(e.target.value)} /></label>
       </div>
       <div className={s.grid2}>
-        <label className={s.field}><span className={s.label}>Martindale rub count<span className={s.req}>*</span></span>
+        <label className={s.field}><span className={s.label}>Martindale rub count</span>
           <input className={s.input} value={martindale} maxLength={40} onChange={e => setMartindale(e.target.value)} placeholder="Over 75,000 rubs" /></label>
         <label className={s.field}><span className={s.label}>Weight</span>
           <input className={s.input} value={gsm} maxLength={40} onChange={e => setGsm(e.target.value)} placeholder="400 GSM" /></label>
@@ -106,7 +106,7 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
         <label className={s.field}><span className={s.label}>Weave</span>
           <input className={s.input} value={weave} maxLength={60} onChange={e => setWeave(e.target.value)} placeholder="Herringbone" /></label>
       </div>
-      <label className={s.field}><span className={s.label}>Care and maintenance<span className={s.req}>*</span></span>
+      <label className={s.field}><span className={s.label}>Care and maintenance</span>
         <textarea className={s.textarea} value={care} maxLength={1000} rows={5} onChange={e => setCare(e.target.value)} />
         <span className={s.hint}>One instruction on each line.</span></label>
       <label className={s.field}><span className={s.label}>Rate per metre<span className={s.req}>*</span></span>
