@@ -8,6 +8,7 @@
  *   npm run test:file -- src/components/orders/piAddChanges.dom.test.tsx
  */
 
+import '@/lib/testing/cssModuleStub'
 import { mount } from '@/lib/testing/domHarness'
 import { afterEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -15,10 +16,8 @@ import { createElement } from 'react'
 import { AppRouterContext, type AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildEditProposal, initialEditState, priceEdit, type PiContent } from '@/lib/orders/piEdit'
-import { describePiVersionHistory, type PersistedPiVersion } from '@/lib/orders/orderPiVersions'
-import { mainPiCard } from '@/lib/orders/orderMainPi'
-import type { PersistedOperationsHandoff } from '@/lib/orders/operationsHandoff'
-import { OrderDocumentsPanel } from '@/app/orders/[id]/OrderStatusWorkspace'
+import { type PersistedPiVersion } from '@/lib/orders/orderPiVersions'
+import { unansweredVersionWarning, type PersistedOperationsHandoff } from '@/lib/orders/operationsHandoff'
 import { PiEditor } from './PiEditor'
 import { piHistoryCards, type PiVersionRow } from './PiVersionsPanel'
 
@@ -102,17 +101,11 @@ const row = (over: Partial<PersistedPiVersion>): PersistedPiVersion => ({ id: 'v
   decision_reason: null, superseded_at: null, source_kind: 'edit', ...over })
 
 describe('what the Order says', () => {
-  const box = (status: string) => {
-    const ui = mount(createElement(OrderDocumentsPanel, {
-      mainPi: mainPiCard(describePiVersionHistory([row({ id: 'v5', version_number: 5, status: 'pending', decided_by: null, decided_at: null }), row({})], new Map(), d => d ?? '')),
-      onDownload: () => {}, onHistory: () => {}, onOpenPdf: () => {}, downloading: false,
-      handoffs: { live: { pi_version_id: 'v4', version_number: 4, status, superseded_at: null } as PersistedOperationsHandoff, history: [] },
-    }))
-    const t = ui.text(); ui.unmount(); return t
-  }
   test('V4 unanswered: V5 says both sets of changes go together; V4 accepted: nothing extra', () => {
-    assert.match(box('awaiting'), /Operations has not answered V4 yet\. Passing V5 closes V4: Operations then reviews V5 only, with the changes of V4 included\./)
-    assert.doesNotMatch(box('accepted'), /Passing V5 closes/)
+    const live = (status: string) => ({ pi_version_id: 'v4', version_number: 4, status, superseded_at: null }) as PersistedOperationsHandoff
+    assert.equal(unansweredVersionWarning(live('awaiting'), 5), 'Operations has not answered V4 yet. Passing V5 closes V4: Operations then reviews V5 only, with the changes of V4 included.')
+    assert.equal(unansweredVersionWarning(live('accepted'), 5), null)
+    // The PI changes card draws it: orderPage.render.test.tsx.
   })
   test('PI history says V5 was merged, not rejected', () => {
     const v = { ...row({ id: 'v5', version_number: 5, status: 'rejected', decision_reason: 'Merged into PI V6' }), operations_reason: null, proposal: null } as unknown as PiVersionRow

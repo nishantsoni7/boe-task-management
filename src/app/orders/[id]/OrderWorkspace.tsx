@@ -16,12 +16,12 @@
 
 import { PaymentCashLine } from '@/components/finance/PaymentCashLine'
 import { isTrackedPaymentMode } from '@/lib/finance/cashJourney'
-import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ChevronDown, CircleCheck, CircleMinus, MapPin, Pencil, Phone } from 'lucide-react'
+import { useState } from 'react'
+import { AlertTriangle, MapPin, Phone } from 'lucide-react'
 import { colors } from '@/lib/tokens'
 import { formatMoney, formatPercent } from '@/lib/finance/piPaymentView'
 import { type OrderFinancePosition } from '@/lib/finance/orderFinancePosition'
-import { EDIT_PAYMENT_LABEL, PAYMENT_BAR_COLORS_SUBDUED, PiPaymentProgress } from '@/components/orders/PiPaymentCard'
+import { EDIT_PAYMENT_LABEL } from '@/components/orders/PiPaymentCard'
 import { PAYMENT_MODE_LABEL, customerDisplayName } from '@/lib/finance/paymentEntry'
 import { isCorrectablePayment, piPaymentStatusLabel } from '@/lib/finance/piPaymentView'
 import {
@@ -39,7 +39,10 @@ import {
   type OrderPaymentListKind,
   type OrderPaymentListRow,
 } from '@/lib/orders/orderPaymentLists'
-import type { PaymentFact } from '@/lib/orders/orderPaymentFacts'
+import type { BarGate } from '@/lib/orders/orderBarGates'
+import { percentText, type AdvanceReadiness } from '@/lib/orders/advanceReadiness'
+import { activityDays, activityLines, activityTime, headerNeeds, paymentBar, withoutZeroPaise, type ActivityTone } from '@/lib/orders/orderPageLayout'
+import styles from './orderPage.module.css'
 import { commonPayer, paymentListSummary } from '@/lib/orders/orderPaymentListSummary'
 import { addressForCopy, sameAddress, splitAddress } from '@/lib/orders/addressLines'
 import { NOT_PROVIDED, type ClientDetails } from '@/app/orders/drafts/[submissionId]/piDetailView'
@@ -51,10 +54,7 @@ import {
   activityWindow,
   attentionAriaLabel,
   ORDER_ADDRESSES_LINK,
-  SUMMARY_GROUP_TITLE,
   type OrderAttentionItem,
-  type OrderFactRow,
-  type OrderSummaryView,
   type WorkspaceTone,
 } from '@/lib/orders/orderWorkspace'
 
@@ -63,148 +63,25 @@ import {
 /** The compact header every section on this page uses: one line, no slack. */
 export const SECTION_HEADER_STYLE: React.CSSProperties = { padding: '9px 16px' }
 
-// ── Tones ─────────────────────────────────────────────────────────────────────
+// ── The header's "Needs attention" line ───────────────────────────────────────
 
-const TONE: Record<WorkspaceTone, { dot: string; text: string }> = {
-  neutral: { dot: colors.muted, text: colors.primary },
-  blue:    { dot: colors.blue,  text: colors.primary },
-  green:   { dot: colors.green, text: '#276247' },
-  amber:   { dot: colors.amber, text: '#805B0D' },
-  red:     { dot: colors.red,   text: '#B42332' },
-}
-
-// ── The attention bar ─────────────────────────────────────────────────────────
-
-/**
- * WHAT NEEDS SOMEBODY'S ATTENTION, as one banner per item, directly under the
- * order number. Each banner is tinted by its kind — amber for work waiting on
- * somebody, blue for a changed PI, red for a flagged PI, an overdue order or a
- * date that looks wrong — with a title, one sentence of reason and, where there
- * is one, the action on the right. The words carry the meaning; the tint only
- * agrees. Rendered only when there is something to say.
- *
- * ACTIONS, WHEN GIVEN, SIT ON THE RIGHT OF THE OPERATIONS-REVIEW BANNER (the
- * reviewer's decision on the PI version it names), or of the first banner when
- * that one is not showing. `id` lets the notification and action-queue links
- * land here.
- */
-export function OrderAttentionBar({ items, actions, reviewThread, revision, id }: {
+/** Every missing detail in one sentence, then any other problem, under the facts line. Nothing to say: nothing drawn. */
+export function OrderNeedsLine({ items, held, actions }: {
   items: readonly OrderAttentionItem[]
+  /** Production is on hold for the advance: said here as well as in Payment. */
+  held: boolean
+  /** Aligning production again, when that is what the Order waits for. */
   actions?: React.ReactNode
-  /** The PI review thread's link, drawn inside the operations-review notice (owner, 14 Nov 2026). */
-  reviewThread?: React.ReactNode
-  /** What was asked of Operations — who changed the PI, why, every change — full width under the same notice's title row (owner, 14 and 25 Dec 2026). */
-  revision?: React.ReactNode
-  id?: string
 }) {
-  if (items.length === 0) return null
-  const actionHost = items.some(i => i.key === 'operations_review') ? 'operations_review' : items[0].key
-  const icon = (tone: OrderAttentionItem['tone']) =>
-    tone === 'blue' ? <Pencil size={16} strokeWidth={2.2} aria-hidden="true" />
-      : tone === 'red' ? <CircleMinus size={16} strokeWidth={2.2} aria-hidden="true" />
-      : <AlertTriangle size={16} strokeWidth={2.2} aria-hidden="true" />
+  const lines = headerNeeds(items, held)
+  if (lines.length === 0 && !actions) return null
   return (
-    <section id={id} className="order-notices" aria-label={attentionAriaLabel(items)}>
-      {items.map(item => (
-        <div key={item.key} className={`order-notice order-notice--${item.tone}${item.key === 'operations_review' && revision ? ' order-notice--review' : ''}`}>
-          <span className="order-notice-icon">{icon(item.tone)}</span>
-          <div className="order-notice-text">
-            <strong className="order-notice-title">{item.title ?? item.label}</strong>
-            {item.detail && <span className="order-notice-detail">{item.detail}</span>}
-            {item.sent && (
-              <span className="order-notice-sent" data-sent-back="true">
-                <strong className="order-notice-sent-head">
-                  <CircleCheck size={14} strokeWidth={2.4} aria-hidden="true" />
-                  {item.sent.head}
-                </strong>
-                <span className="order-notice-sent-comment">“{item.sent.comment}”</span>
-              </span>
-            )}
-            {item.key === 'operations_review' && reviewThread}
-          </div>
-          {actions && item.key === actionHost && <div className="order-notice-actions">{actions}</div>}
-          {item.key === 'operations_review' && revision}
-        </div>
-      ))}
+    <section className={styles.needs} aria-label={attentionAriaLabel(items)}>
+      <AlertTriangle size={16} strokeWidth={1.9} aria-hidden="true" />
+      <b>Needs attention</b>
+      <p>{lines.map(l => <span key={l.key}>{l.text}</span>)}</p>
+      {actions}
     </section>
-  )
-}
-
-// ── The Order Summary panel ───────────────────────────────────────────────────
-
-/**
- * THREE GROUPS, READ LEFT TO RIGHT, IN THE ORDER A READER ASKS THEM.
- *
- *   1  who the client is, and what the order is worth
- *   2  who owns the sale, and whether production has been aligned
- *   3  the dates
- *
- * WHAT IT REPLACED. A flat row of six equal fact cells, plus a separate Record
- * information block below the payment section holding the salesperson, the lead
- * source and production. The two together meant a reader told "Production not
- * aligned" by the attention strip had to scroll past the money to find the
- * field that said so. The three operational facts are now in group 2, beside
- * the sale they belong to, and the block below the payment is gone.
- *
- * EVERY FIELD IS ONE ROW: the label on the left, the value on the right, and
- * the values of a group ending on one edge that can be scanned. The client's
- * name used to be an oversized paragraph and the total product value a tinted
- * panel of its own, which made one group three different kinds of thing and the
- * panel half again as tall as the facts in it need. Both are rows now; the
- * value keeps a half-step of extra weight and nothing more.
- *
- * THE HEADINGS CARRY THE HIERARCHY, and they are the only thing that does. A
- * section heading is dark, semibold and ruled off; a row label is small and
- * muted. Before, both were the same 10px uppercase grey, so a group title and
- * a field caption were indistinguishable at a glance.
- *
- * PRODUCTION IS A BADGE — the one value in the panel that is a STATUS rather
- * than a name — and its supporting line is drawn ONLY when the Order is
- * aligned. orderSummaryView has already made that line null otherwise, so there
- * is no empty "aligned on" row to read past.
- *
- * A MISSING VALUE IS DRAWN QUIETLY AND NEVER SUBSTITUTED. The two builders
- * behind this have already turned a null into `Not available` or `Not set`;
- * this only mutes it. The one field that raises its voice is a due date that
- * has passed, which is the page's existing overdue rule and not a new one.
- *
- * DESKTOP IS THREE COLUMNS, tablet two and mobile one — the groups stack whole,
- * and every value wraps inside its own cell rather than widening the page.
- */
-export const ORDER_SUMMARY_TITLE = 'Order summary'
-
-/**
- * ONE FIELD: THE LABEL ON THE LEFT, THE VALUE ON THE RIGHT, ONE LINE EACH.
- *
- * The pair used to stack — a small uppercase caption with its value underneath
- * — which cost two lines per field and left the values on a ragged left edge
- * that could not be scanned. They are a two-column row now: the labels form one
- * column, the values end on one right edge, and a group of four fields is four
- * lines rather than eight.
- *
- * THE VALUE COLUMN IS FLEXIBLE, NOT FIXED. A long client name or location wraps
- * inside its own cell and pushes the row taller; it never widens the panel and
- * never introduces a horizontal scroll. `min-width: 0` on both cells is what
- * lets that happen — see the rule in globals.css.
- */
-function SummaryRow({ row }: { row: OrderFactRow }) {
-  const tone = TONE[row.tone]
-  const warning = row.tone === 'amber' || row.tone === 'red'
-  return (
-    <div className={[
-      'order-sum-row',
-      row.missing ? 'order-sum-row--missing' : '',
-      row.emphasis ? 'order-sum-row--strong' : '',
-      warning ? `order-sum-row--${row.tone}` : '',
-    ].filter(Boolean).join(' ')}>
-      <dt className="order-sum-label">{row.label}</dt>
-      <dd className="order-sum-value">
-        <span style={{ color: row.missing ? colors.muted : tone.text, fontWeight: warning ? 700 : undefined }}>
-          {row.value}
-        </span>
-        {row.detail && <span className="order-sum-detail" style={{ color: tone.text }}>{row.detail}</span>}
-      </dd>
-    </div>
   )
 }
 
@@ -292,66 +169,6 @@ export function OrderAddressesDialog({ client, onClose }: {
   )
 }
 
-export function OrderSummaryPanel({ view, client = null, datesSlot = null, pendenciesSlot = null, groups = 'all' }: {
-  view: OrderSummaryView
-  /**
-   * Which groups to draw. The Order page now draws only the client-and-sale group,
-   * inside its folded "Client and sale" row (the dates and Pendencies have rows of
-   * their own); every other caller keeps all three.
-   */
-  groups?: 'all' | 'client'
-  /** The approved PI's client, or null while it has not been read. */
-  client?: ClientDetails | null
-  /** The dates group drawn as a timeline; the plain rows are the fallback. */
-  datesSlot?: React.ReactNode
-  /** The Pendencies card (Fabric / Finish approvals and Pending from client), drawn as the third column. */
-  pendenciesSlot?: React.ReactNode
-}) {
-  const [addressesOpen, setAddressesOpen] = useState(false)
-  return (
-    <section className="order-facts" aria-label={ORDER_SUMMARY_TITLE}>
-      <div className="order-sum-groups">
-
-        {/* ── 1. Client and value ──
-            FOUR ROWS AND NOTHING ELSE: the client, the contact, the location
-            and what the products come to. The name was an oversized paragraph
-            and the value a tinted panel, which between them made one group look
-            like three different kinds of thing and made this card the tallest
-            of the three for no reason a reader benefits from. */}
-        <section className="order-sum-group" aria-label={SUMMARY_GROUP_TITLE.client}>
-          <h3 className="order-sum-group-head">{SUMMARY_GROUP_TITLE.client}</h3>
-          <dl className="order-sum-rows">
-            {view.client.rows.map(row => <SummaryRow key={row.key} row={row} />)}
-          </dl>
-          <button type="button" className="order-sum-link" onClick={() => setAddressesOpen(true)}>
-            {ORDER_ADDRESSES_LINK}
-          </button>
-          {addressesOpen && <OrderAddressesDialog client={client} onClose={() => setAddressesOpen(false)} />}
-          {/* THE SALE, UNDER THE CLIENT (owner, 2026-10-26): who owns it and where it came from. */}
-          <hr className="order-sum-divider" />
-          <dl className="order-sum-rows" aria-label={SUMMARY_GROUP_TITLE.sales}>
-            {view.sales.rows.map(row => <SummaryRow key={row.key} row={row} />)}
-          </dl>
-        </section>
-
-        {/* ── 3. Important dates ── */}
-        {groups === 'all' && (datesSlot ?? (
-          <section className="order-sum-group" aria-label={SUMMARY_GROUP_TITLE.dates}>
-            <h3 className="order-sum-group-head">{SUMMARY_GROUP_TITLE.dates}</h3>
-            <dl className="order-sum-rows">
-              {view.dates.map(row => <SummaryRow key={row.key} row={row} />)}
-            </dl>
-          </section>
-        ))}
-
-        {groups === 'all' && pendenciesSlot}
-
-      </div>
-    </section>
-  )
-}
-
-
 // ── The status pill ───────────────────────────────────────────────────────────
 
 /**
@@ -395,187 +212,91 @@ export const ADD_PAYMENT_ACTION_LABEL = 'Add payment'
 /** Money already in the bank, put on this Order (20271025000000). */
 export const ALREADY_IN_BANK_ACTION_LABEL = 'Already in the bank'
 
+const wholeRupees = (v: Parameters<typeof formatMoney>[0]) => withoutZeroPaise(formatMoney(v))
+
 /**
- * THE ONLY PAYMENT FIGURES ON THE PAGE, and now the only payment surface too.
+ * THE ONLY PAYMENT FIGURES ON THE PAGE (owner-approved mock-up, 29 Dec 2026): received on the left, what is left to
+ * collect on the right, and one bar measured on the whole Order value, so its empty part IS the balance. The 40%
+ * rule is still a share of the Total before GST; the bar only marks where that amount falls.
  *
- * WHAT A READER CAME FOR, IN FIVE LINES. How much is verified, how much is
- * awaiting Finance, how much remains, and what percentage of the Order that
- * verified money covers. The section used to answer those four questions with a
- * headline, two metric blocks, a bar, a three-item legend naming the same
- * shares the metric blocks had just named, a second grid of three captioned
- * figures restating the order value and adding verified to awaiting under the
- * caption `Received`, and a permanently open table of every payment underneath.
- * The same rupees appeared up to three times, and the section was taller than
- * the product list.
- *
- * THE TWO METRICS ARE BUTTONS NOW. A figure that is the total of a set of real
- * payments should open that set; the alternative -- printing the whole set under
- * the figure, forever, on a page that also carries products, activity and a
- * commercial breakdown -- is what made this section the tallest on the screen.
- * The dialog is the same rows the table drew, with the columns nobody read
- * removed.
- *
- * NOTHING WAS DROPPED. Order value is stated in the line under the headline
- * ("X verified of Y order value"); `Received` was verified plus awaiting, and
- * both of its parts are named and clickable above it; the legend named the
- * three shares of a bar whose two coloured shares are the two buttons beside
- * it. Balance keeps its own line, because it is the one figure that is not the
- * total of anything shown.
- *
- * EVERY FIGURE IS buildOrderFinancePosition'S. Nothing here adds, subtracts or
- * percentages money, and no amount, percentage or status rule changed in this
- * pass.
+ * EVERY FIGURE IS buildOrderFinancePosition'S or the advance readiness's. Nothing here adds money up, and the
+ * payments behind each figure are one click away, for an empty set too when something was recorded.
  */
-export function PaymentSummaryFigures({ finance, loaded, onOpenList, facts = [] }: {
+export function PaymentSummaryFigures({ finance, loaded, onOpenList, advance, gate, terms = null, children }: {
   finance: OrderFinancePosition
-  /** Supporting facts under the Balance line (lib/orders/orderPaymentFacts); none: nothing is drawn. */
-  facts?: readonly PaymentFact[]
   /** False while the payment reads are still in flight. */
   loaded: boolean
-  /**
-   * Open the payments behind one of the two figures. Always offered, including
-   * for an empty set: a figure of zero that cannot be opened leaves a reader
-   * unable to tell a broken control from an empty list.
-   */
   onOpenList: (kind: OrderPaymentListKind) => void
+  advance: AdvanceReadiness | null
+  /** How the advance stands, worded once for the facts line and this card (orderBarGates). */
+  gate: BarGate
+  /** The payment terms the PI states, or null. */
+  terms?: string | null
+  /** The shortfall strip (AdvanceGatePanel), between the bar and the rows. */
+  children?: React.ReactNode
 }) {
   if (!loaded) {
     return (
-      <div role="status" aria-label="Loading payment summary">
-        <SkeletonBlock w={152} h={28} />
-        <div style={{ marginTop: 8 }}><SkeletonBlock w={240} h={12} /></div>
-        <div className="order-pay-metrics" style={{ marginTop: 12 }}>
-          {[0, 1].map(i => (
-            <div key={i} className="order-pay-metric">
-              <SkeletonBlock w={92} h={10} />
-              <div style={{ marginTop: 7 }}><SkeletonBlock w={104} h={16} /></div>
-            </div>
-          ))}
-        </div>
+      <div role="status" aria-label="Loading payment summary" style={{ marginTop: 14 }}>
+        <SkeletonBlock w="60%" h={28} />
+        <div style={{ margin: '12px 0' }}><SkeletonBlock w="100%" h={10} /></div>
+        <SkeletonBlock w="100%" h={76} />
       </div>
     )
   }
-
-  /** The two parts of what has been received -- each one a door to its rows. */
-  const metrics: {
-    kind: OrderPaymentListKind; label: string; amount: string; meta: string; tone: WorkspaceTone
-  }[] = [
-    {
-      kind: 'verified',
-      label: 'Verified',
-      amount: formatMoney(finance.verified),
-      meta: finance.counts.verified > 0
-        ? `${finance.counts.verified} payment${finance.counts.verified === 1 ? '' : 's'}`
-        : 'no payments',
-      tone: 'green',
-    },
-    {
-      kind: 'awaiting',
-      label: 'Waiting for Finance',
-      amount: formatMoney(finance.awaitingVerification),
-      meta: finance.counts.awaiting > 0
-        ? `${finance.counts.awaiting} payment${finance.counts.awaiting === 1 ? '' : 's'}`
-        : 'no payments',
-      tone: finance.counts.awaiting > 0 ? 'amber' : 'neutral',
-    },
-  ]
-
+  const { counts, fullyPaid } = finance
+  const required = advance && advance.value_known !== false ? advance.required : null
+  const bar = paymentBar({ orderValue: finance.orderValue, verified: finance.verified, awaiting: finance.awaitingVerification, required: fullyPaid ? null : required })
+  const threshold = advance ? percentText(advance.threshold_percent) : ''
+  const list = (kind: OrderPaymentListKind, count: number, word: string) => (
+    <button type="button" className={`${styles.link}${kind === 'awaiting' ? ` ${styles.linkAmber}` : ''}`} onClick={() => onOpenList(kind)} aria-label={`${count} ${word}. Show the payments.`}>
+      {count} {word}
+    </button>
+  )
   return (
     <>
-      {/* THE HEADLINE -- the one percentage a reader came for, and the word it
-          qualifies. The figure is buildOrderFinancePosition's and is
-          deliberately not capped, so an overpaid Order reads over 100%. */}
-      <div className="order-pay-headline">
-        <span
-          className="order-pay-percent"
-          style={{ color: finance.fullyPaid ? TONE.green.text : colors.primary }}
-        >
-          {formatPercent(finance.verifiedPercent)}
-        </span>
-        <span className="order-pay-word">verified</span>
+      <div className={styles.money}>
+        <div data-tone={fullyPaid ? 'green' : undefined}><span>Received and verified</span><strong>{wholeRupees(finance.verified)}</strong></div>
+        {counts.awaiting > 0 && <div data-tone="amber"><span>Waiting for Finance</span><strong>{wholeRupees(finance.awaitingVerification)}</strong></div>}
+        <div data-tone={fullyPaid ? 'green' : undefined}>
+          <span>{fullyPaid ? 'Balance' : 'Balance to collect'}</span>
+          <strong>{fullyPaid ? 'Fully paid' : wholeRupees(finance.pendingBalance)}</strong>
+        </div>
       </div>
-      {/* THE BASE IS STATED HERE, and nowhere else in this section: the
-          percentage above is a share of the Total before GST, the same base
-          the 40% advance requirement is taken of. Where the Order has none
-          derivable it says so rather than measuring against the GST-inclusive
-          Order value. */}
-      <div className="order-pay-of">
-        {finance.advanceBase === null
-          ? 'Total before GST not available'
-          : `${formatMoney(finance.verified)} verified of ${formatMoney(finance.advanceBase)} Total before GST`}
-      </div>
-
-      <div className="order-pay-metrics">
-        {metrics.map(metric => (
-          <button
-            key={metric.kind}
-            type="button"
-            className={`order-pay-metric order-pay-metric--${metric.kind}`}
-            onClick={() => onOpenList(metric.kind)}
-            aria-label={`${metric.label}: ${metric.amount}, ${metric.meta}. Show the payments.`}
-          >
-            <span className="order-pay-metric-label">{metric.label}</span>
-            <span className="order-pay-metric-value" style={{ color: TONE[metric.tone].text }}>
-              {metric.amount}
-            </span>
-            <span className="order-pay-metric-meta">{metric.meta}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* THE SHARED TRACK, the Draft PI's own component -- green for money
-          Finance verified, amber for the rest of what was received, the
-          remainder for what has not arrived. Percentages in, pixels out: it
-          computes no money. The Order shows no advance marker here, so it is
-          passed none rather than being given an invented one.
-
-          NO LEGEND. The two buttons above it name the two coloured shares, in
-          the same words and the same order, and the bar's accessible label
-          names all three -- a legend repeating them was a third statement of
-          figures already made twice. */}
-      {finance.verifiedPercent !== null && (
-        <PiPaymentProgress
-          confirmedPercent={Number(finance.verifiedPercent)}
-          receivedPercent={Number(finance.receivedPercent ?? finance.verifiedPercent)}
-          thresholdPercent={null}
-          height={10}
-          palette={PAYMENT_BAR_COLORS_SUBDUED}
-          label={`Verified: ${formatPercent(finance.verifiedPercent)} of the Total before GST -- ${formatMoney(finance.verified)} verified, ${formatMoney(finance.awaitingVerification)} waiting for Finance, ${formatMoney(finance.pendingBalance)} not received`}
-        />
+      {bar && (
+        <>
+          <div className={styles.bar} role="img" aria-label={`${wholeRupees(finance.verified)} verified and ${wholeRupees(finance.awaitingVerification)} waiting for Finance, of the Order value ${wholeRupees(finance.orderValue)}`}>
+            <i style={{ width: `${bar.verified}%` }} />
+            {bar.awaiting > 0 && <i data-part="awaiting" style={{ left: `${bar.verified}%`, width: `${bar.awaiting}%` }} />}
+            {bar.advance !== null && <u style={{ left: `${bar.advance}%` }} />}
+          </div>
+          <div className={styles.under}>
+            {/* Under its mark, but never cut off at the left edge or running into the Order value. */}
+            {bar.advance !== null && <span style={{ left: `min(${bar.advance}%, 100% - 260px)`, transform: bar.advance > 15 ? 'translateX(-50%)' : undefined }}>{threshold} advance: {wholeRupees(required)}</span>}
+            Order value {wholeRupees(finance.orderValue)}
+          </div>
+        </>
       )}
-
-      {/* THE ONE FIGURE THAT IS NOT THE TOTAL OF ANYTHING ABOVE: what is still
-          owed, measured against VERIFIED money -- the business's own reading,
-          unchanged, and the reason it keeps a line of its own. */}
-      <div className="order-pay-balance">
-        <span className="order-pay-balance-label">Balance</span>
-        <span
-          className="order-pay-balance-value"
-          style={{
-            color: finance.pendingBalance && finance.pendingBalance !== '0.00' && !finance.fullyPaid
-              ? TONE.amber.text
-              : colors.primary,
-          }}
-        >
-          {formatMoney(finance.pendingBalance)}
-        </span>
-        <span className="order-pay-balance-hint">against verified</span>
-      </div>
-
-      {/* THE FACTS A READER ASKS NEXT, all from rows and readiness the page already holds. */}
-      {facts.length > 0 && (
-        <dl className="order-pay-facts">
-          {facts.map(fact => (
-            <div key={fact.key} className="order-pay-fact">
-              <dt>{fact.label}</dt>
-              <dd>
-                <span className={`order-pay-fact-value order-pay-fact-value--${fact.tone}`}>{fact.value}</span>
-                {fact.detail && <span className={`order-pay-fact-detail order-pay-fact-detail--${fact.tone}`}>{fact.detail}</span>}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {children}
+      <dl className={styles.rows}>
+        {!fullyPaid && (
+          <div className={styles.row}>
+            <dt>Advance</dt>
+            <dd>
+              {finance.advanceBase === null ? 'Total before GST not available' : `${formatPercent(finance.verifiedPercent)} of ${wholeRupees(finance.advanceBase)} before GST`}
+              {gate.chip && <span className={styles.pill} data-tone={gate.chip.tone}>{gate.chip.text}</span>}
+            </dd>
+          </div>
+        )}
+        <div className={styles.row}>
+          <dt>Payments</dt>
+          <dd>
+            {counts.verified > 0 ? list('verified', counts.verified, 'verified') : 'None verified'},{' '}
+            {counts.awaiting > 0 ? list('awaiting', counts.awaiting, 'waiting') : 'none waiting'}
+          </dd>
+        </div>
+        {terms && <div className={styles.row}><dt>Terms on the PI</dt><dd>{terms}</dd></div>}
+      </dl>
     </>
   )
 }
@@ -875,8 +596,7 @@ export function OrderPaymentListDialog({
 
 // ── The activity trail ────────────────────────────────────────────────────────
 
-/** One event, already worded by the page: the label maps, the amendment lines
- *  and the date formatting all stay where they were. */
+/** One event, already worded by the page: the label maps and the amendment lines stay where they were. */
 export type OrderActivityItem = {
   key: string
   label: string
@@ -884,26 +604,13 @@ export type OrderActivityItem = {
   /** An amendment's before/after pairs; empty for every other event. */
   lines: readonly string[]
   actor: string | null
-  when: string
-  /** The page's own marker for this event, already coloured by its kind. */
-  dot: React.ReactNode
-  /** Written by the source PI's trail rather than the Order's own. */
-  fromPi: boolean
-  /**
-   * This entry happened after the reader's last visit — see NEW_SINCE_LABEL.
-   * False for every entry when the reader had nothing unread, which is the
-   * ordinary case.
-   */
+  atIso: string | null
+  tone: ActivityTone
+  /** Happened after the reader's last visit. */
   isNew?: boolean
-  /**
-   * A milestone worth jumping to (created, approved, amended, status, payment
-   * decisions …). Listed in the navigation beside the trail.
-   */
+  /** A decision or a change: it names the line when one action wrote several records. */
   important?: boolean
-  /**
-   * Bookkeeping rather than a decision or a change (an order number reserved,
-   * product codes assigned …): left out of the list unless the reader asks.
-   */
+  /** Bookkeeping (an order number reserved, product codes assigned …): left out unless the reader asks. */
   minor?: boolean
   /** Approvals, Payments or PI edits (owner, 2026-10-27); absent or 'other' appears under All only. */
   category?: ActivityCategory
@@ -912,18 +619,9 @@ export type OrderActivityItem = {
 export const ACTIVITY_TITLE = 'Activity'
 export const ACTIVITY_SHOW_MINOR = (count: number) => `Show ${count} minor event${count === 1 ? '' : 's'}`
 export const ACTIVITY_HIDE_MINOR = 'Hide minor events'
-export const ACTIVITY_NAV_TITLE = 'Key events'
 export const ACTIVITY_EMPTY = 'No activity recorded yet.'
 
-/**
- * WHAT CHANGED WHILE THEY WERE AWAY, marked in place.
- *
- * NOT A MODAL. Opening an Order is Product Orders → click → Order Detail, with
- * nothing in between: an "OK" somebody has to dismiss before they can read the
- * page is a toll on the most common action in the module. The trail already
- * holds the change history, so the unseen entries are simply marked where they
- * already are, and a reader who does not care scrolls past them.
- */
+/** Unseen entries are marked where they are; nothing has to be dismissed before the page can be read. */
 export const NEW_SINCE_LABEL = 'New since your last visit'
 
 /**
@@ -938,177 +636,87 @@ export function activityTitle(label: string): string {
 }
 
 /**
- * The complete trail, newest first, FULL WIDTH: what happened, who did it and
- * when, in three clear places on every row, with a navigation of the key events
- * on the right. Every entry, timestamp and actor is exactly what the page
- * handed over; this only decides how many are on screen at once and how they
- * are laid out. The latest five show until the reader asks for the rest; a key
- * event further back opens the rest and scrolls to itself.
+ * The complete trail, newest first, under its days (owner-approved mock-up, 29 Dec 2026: no right-hand bar). One
+ * action is one line; the records it wrote are behind "N records", so nothing is dropped. Every entry, moment and
+ * actor is exactly what the page handed over. The latest five lines show until the reader asks for the rest.
  */
 export function OrderActivityList({ items: allItems }: { items: readonly OrderActivityItem[] }) {
   const [expanded, setExpanded] = useState(false)
-  // ONLY THE MAIN ACTIVITY by default (owner, 2026-10-27); the rest is one click away.
   const [showMinor, setShowMinor] = useState(false)
-  // WHICH KIND OF EVENT (owner, 2026-10-27): Approvals, Payments and PI edits are
-  // listed apart. A chosen category shows ALL of its events, minor ones included.
+  // A chosen category shows ALL of its events, minor ones included (owner, 2026-10-27).
   const [filter, setFilter] = useState<(typeof ACTIVITY_FILTERS)[number]['key']>('all')
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const minorCount = allItems.filter(i => i.minor).length
-  const items = filter !== 'all'
+  const lines = activityLines(filter !== 'all'
     ? allItems.filter(i => i.category === filter)
-    : showMinor ? allItems : allItems.filter(i => !i.minor)
-  // A key event further back than the window opens the rest first, then scrolls.
-  const pendingRef = useRef<string | null>(null)
-  const { shown, hidden } = activityWindow(items.length, expanded)
-  const visible = items.slice(0, shown)
-  const collapsible = items.length > shown || expanded
-  // Counted over the WHOLE trail, not the visible window: a reader with six
-  // unseen entries and five on screen must not be told there are five.
-  const newCount = items.filter(i => i.isNew).length
-  const keyEvents = items.filter(i => i.important)
-
-  const scrollToEntry = (key: string) => {
-    const el = document.getElementById(`activity-${key}`)
-    if (!el) return
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    el.classList.add('is-flash')
-    window.setTimeout(() => el.classList.remove('is-flash'), 1800)
-  }
-
-  const goTo = (key: string) => {
-    if (items.findIndex(i => i.key === key) >= shown) {
-      pendingRef.current = key
-      setExpanded(true)
-      return
-    }
-    scrollToEntry(key)
-  }
-
-  useEffect(() => {
-    if (!expanded || !pendingRef.current) return
-    const key = pendingRef.current
-    pendingRef.current = null
-    scrollToEntry(key)
-  }, [expanded])
+    : showMinor ? allItems : allItems.filter(i => !i.minor))
+  const { shown } = activityWindow(lines.length, expanded)
+  // Counted over the WHOLE trail, not the visible window.
+  const newCount = lines.filter(l => l.isNew).length
+  const toggle = (key: string) => setOpened(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
+  const detail = (i: OrderActivityItem) => [i.detail, ...i.lines].filter(Boolean).join('. ')
+  const filterLabel = ACTIVITY_FILTERS.find(f => f.key === filter)?.label ?? ''
 
   return (
-    <section className="order-activity-card" aria-label={ACTIVITY_TITLE}>
-      <div className="order-activity-card-head">
-        <h3 className="order-activity-card-title">{ACTIVITY_TITLE}</h3>
-        {items.length > 0 && (
-          <span className="order-activity-card-count">
-            {newCount > 0 && (
-              <span className="order-activity-new">
-                {newCount} {NEW_SINCE_LABEL.toLowerCase()}
-              </span>
-            )}
-            <span>
-              {hidden > 0 ? `Latest ${shown} of ${items.length}` : `${items.length} event${items.length === 1 ? '' : 's'}`}
-            </span>
-          </span>
-        )}
-      </div>
-      <div role="group" aria-label="Activity category" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '0 0 10px' }}>
-        {ACTIVITY_FILTERS.map(f => (
-          <button key={f.key} type="button" aria-pressed={filter === f.key}
-            className={filter === f.key ? 'boe-btn boe-btn-primary' : 'boe-btn boe-btn-ghost'}
-            style={{ padding: '4px 12px', fontSize: '12px' }}
-            onClick={() => { setFilter(f.key); setExpanded(false) }}>
-            {f.label}
-          </button>
-        ))}
-      </div>
-      {items.length === 0 ? (
-        <div className="order-activity-empty">
-          {filter !== 'all' ? `No ${ACTIVITY_FILTERS.find(f => f.key === filter)?.label.toLowerCase()} activity yet.`
-            : minorCount > 0 ? 'No main activity yet.' : ACTIVITY_EMPTY}
+    <section className={`${styles.card} ${styles.pad}`} id="order-sec-act" aria-label={ACTIVITY_TITLE}>
+      <div className={styles.head}>
+        <h2 className={styles.title}>{ACTIVITY_TITLE}</h2>
+        {newCount > 0 && <span className={styles.pill} data-tone="blue">{newCount} {NEW_SINCE_LABEL.toLowerCase()}</span>}
+        <div className={`${styles.right} ${styles.tabs}`} role="group" aria-label="Activity category">
+          {ACTIVITY_FILTERS.map(f => (
+            <button key={f.key} type="button" className={styles.tab} aria-pressed={filter === f.key} onClick={() => { setFilter(f.key); setExpanded(false) }}>{f.label}</button>
+          ))}
         </div>
+      </div>
+      {lines.length === 0 ? (
+        <p className={styles.quiet} style={{ marginTop: 11 }}>
+          {filter !== 'all' ? `No ${filterLabel.toLowerCase()} activity yet.` : minorCount > 0 ? 'No main activity yet.' : ACTIVITY_EMPTY}
+        </p>
       ) : (
-        <div className={keyEvents.length > 0 ? 'order-activity-layout order-activity-layout--nav' : 'order-activity-layout'}>
-          <div className="order-activity-main">
-            <div className="order-activity-cols" aria-hidden="true">
-              <span>What happened</span><span>By</span><span>When</span>
-            </div>
-            <ol id="order-activity-list" className="order-activity">
-              {visible.map((entry, idx) => (
-                <li
-                  key={entry.key}
-                  className={[
-                    'order-activity-item',
-                    entry.isNew ? 'order-activity-item--new' : '',
-                    entry.important ? 'order-activity-item--key' : '',
-                  ].filter(Boolean).join(' ')}
-                  id={`activity-${entry.key}`}
-                >
-                  <div className="order-activity-rail">
-                    {entry.dot}
-                    {idx < visible.length - 1 && <span className="order-activity-line" aria-hidden="true" />}
-                  </div>
-                  <div className="order-activity-body">
-                    {/* WHAT HAPPENED: the title, the sentence under it, and every before / after line. */}
-                    <div className="order-activity-title">
-                      {activityTitle(entry.label)}
-                      {entry.fromPi && <span className="order-activity-pi" title="From the source PI's trail">PI</span>}
-                      {/* UNREAD IS A SMALL MARK AND A WORD FOR A SCREEN READER, not a
-                          badge on every row: the count in the header says how many. */}
-                      {entry.isNew && (
-                        <>
-                          <span className="order-activity-unread" aria-hidden="true" title={NEW_SINCE_LABEL} />
-                          <span className="order-sr-only">{NEW_SINCE_LABEL}</span>
-                        </>
+        <div id="order-activity-list">
+          {activityDays(lines.slice(0, shown)).map(({ day, lines: ofDay }) => (
+            <div key={day}>
+              <h3 className={styles.day}>{day}</h3>
+              <ol>
+                {ofDay.map(({ key, head, records, isNew }) => (
+                  <li key={key} className={styles.event} data-tone={head.tone}>
+                    <time dateTime={head.atIso ?? undefined}>{activityTime(head.atIso)}</time>
+                    <div className={styles.told}>
+                      <b>{activityTitle(head.label)}</b>
+                      {isNew && <span className={styles.pill} data-tone="blue">New</span>}
+                      {records.length > 1 && (
+                        <button type="button" className={styles.link} aria-expanded={opened.has(key)} onClick={() => toggle(key)}>
+                          {opened.has(key) ? 'Hide records' : `${records.length} records`}
+                        </button>
+                      )}
+                      {detail(head) && <p>{detail(head)}</p>}
+                      {opened.has(key) && (
+                        <ul className={styles.records}>
+                          {records.map(r => <li key={r.key}>{[activityTitle(r.label), detail(r)].filter(Boolean).join(': ')}</li>)}
+                        </ul>
                       )}
                     </div>
-                    {entry.detail && <div className="order-activity-detail">{entry.detail}</div>}
-                    {entry.lines.length > 0 && (
-                      <ul className="order-activity-lines">
-                        {entry.lines.map(line => <li key={line}>{line}</li>)}
-                      </ul>
-                    )}
-                  </div>
-                  <div className="order-activity-by">{entry.actor ?? '—'}</div>
-                  <div className="order-activity-when">{entry.when}</div>
-                </li>
-              ))}
-            </ol>
-            {collapsible && (
-              <button
-                type="button"
-                onClick={() => setExpanded(e => !e)}
-                aria-expanded={expanded}
-                aria-controls="order-activity-list"
-                className="order-inline-link"
-                style={{ marginTop: '8px' }}
-              >
-                {activityToggleLabel(items.length, expanded)}
-                <ChevronDown
-                  size={13}
-                  strokeWidth={2.2}
-                  aria-hidden="true"
-                  style={{ transform: expanded ? 'rotate(180deg)' : 'none' }}
-                />
-              </button>
-            )}
-          </div>
-          {keyEvents.length > 0 && (
-            <nav className="order-activity-nav" aria-label={ACTIVITY_NAV_TITLE}>
-              <h4 className="order-activity-nav-title">{ACTIVITY_NAV_TITLE}</h4>
-              <ul>
-                {keyEvents.map(e => (
-                  <li key={e.key}>
-                    <button type="button" className="order-activity-nav-link" onClick={() => goTo(e.key)}>
-                      <span className="order-activity-nav-label">{activityTitle(e.label)}</span>
-                      <span className="order-activity-nav-when">{e.when}</span>
-                    </button>
+                    <span className={styles.who}>{head.actor ?? '—'}</span>
                   </li>
                 ))}
-              </ul>
-            </nav>
-          )}
+              </ol>
+            </div>
+          ))}
         </div>
       )}
-      {minorCount > 0 && filter === 'all' && (
-        <button type="button" className="order-inline-link order-activity-minor" aria-pressed={showMinor} onClick={() => setShowMinor(v => !v)}>
-          {showMinor ? ACTIVITY_HIDE_MINOR : ACTIVITY_SHOW_MINOR(minorCount)}
-        </button>
+      {(lines.length > 0 || minorCount > 0) && (
+        <div className={styles.foot}>
+          {lines.length > shown || expanded ? (
+            <button type="button" className={styles.link} onClick={() => setExpanded(e => !e)} aria-expanded={expanded} aria-controls="order-activity-list">
+              {activityToggleLabel(lines.length, expanded)}
+            </button>
+          ) : lines.length > 0 && <span>{lines.length} {filter === 'all' ? '' : `${filterLabel.toLowerCase()} `}event{lines.length === 1 ? '' : 's'}</span>}
+          {minorCount > 0 && filter === 'all' && (
+            <button type="button" className={`${styles.link} ${styles.linkQuiet}`} aria-pressed={showMinor} onClick={() => setShowMinor(v => !v)}>
+              {showMinor ? ACTIVITY_HIDE_MINOR : ACTIVITY_SHOW_MINOR(minorCount)}
+            </button>
+          )}
+        </div>
       )}
     </section>
   )
@@ -1188,70 +796,20 @@ export function OrderDetailSkeleton() {
         </div>
       </div>
 
-      {/* THE FACTS LINE and ONE CARD, as the page draws them, so nothing jumps (owner, 25 Nov 2026). */}
-      <section className="order-stages order-stages--bar">
-        {[96, 72, 80, 118, 140].map((w, i) => (
-          <div key={i} className="order-stage">
-            <SkeletonBlock w={52} h={12} />
-            <SkeletonBlock w={w} h={14} radius={4} />
-          </div>
+      {/* The page's own order and shapes, so nothing jumps when the data lands. */}
+      <section className={styles.facts}>
+        {[72, 72, 130, 110, 80].map((w, i) => (
+          <div key={i} className={styles.fact}><SkeletonBlock w={52} h={11} /><div style={{ marginTop: 6 }}><SkeletonBlock w={w} h={14} /></div></div>
         ))}
       </section>
-
-      <div className="order-top">
-        <div className="order-docs-row">
-          <section className="order-docs">
-            <div className="order-docs-head">
-              <SkeletonBlock w={88} h={11} />
-            </div>
-            <div className="order-docs-main">
-              <div className="order-pic">
-                <div className="order-docs-side order-pic-strip">
-                  {[0, 1].map(i => (
-                    <div key={i} className="order-doc-prop">
-                      <SkeletonBlock w={i === 0 ? 150 : 110} h={12} />
-                      <SkeletonBlock w={i === 0 ? 280 : 250} h={32} radius={9} />
-                    </div>
-                  ))}
-                  {[2, 3].map(i => (
-                    <div key={i} className="order-doc-section">
-                      <SkeletonBlock w={84} h={12} />
-                      <SkeletonBlock w={110} h={14} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
+      <div className={`${styles.card} ${styles.piHead}`}><SkeletonBlock w={240} h={16} /></div>
+      <div className={`${styles.card} ${styles.fileRow}`}>
+        {[180, 190, 160, 140].map((w, i) => <div key={i} className={styles.cell}><SkeletonBlock w={w} h={20} /></div>)}
       </div>
-
-      {/* The products with the terms and money joined to their foot, then the details card (two columns, then
-          Activity): the page's own shapes, so nothing jumps when the data lands. */}
-      {[[5], [6, 1]].map((bands, card) => {
-        const sections = (
-          <section key={card} className={card === 0 ? 'order-sections order-sections--attached' : 'order-sections'}>
-            {bands.map((lines, band) => (
-              <div key={band} className={`order-sections-band ${card === 1 && band === 1 ? 'order-sections-band--one' : 'order-sections-band--two'}`}>
-                {(card === 1 && band === 1 ? [0] : [0, 1]).map(col => (
-                  <div key={col} className="order-section">
-                    <div className="order-section-head"><SkeletonBlock w={150} h={14} /></div>
-                    {Array.from({ length: lines }, (_, i) => (
-                      <div key={i} style={{ marginBottom: 12 }}><SkeletonBlock w={`${92 - (i % 3) * 14}%`} h={14} /></div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            ))}
-          </section>
-        )
-        return card === 0 ? (
-          <div key={card} className="order-products order-products--joined">
-            <SectionSkeleton rows={4} label="Loading products" />
-            {sections}
-          </div>
-        ) : sections
-      })}
+      <SectionSkeleton rows={4} label="Loading products" />
+      <div className={styles.two}>
+        {[0, 1].map(i => <div key={i} className={`${styles.card} ${styles.pad}`}><SkeletonBlock w={150} h={16} /><div style={{ marginTop: 16 }}><SkeletonBlock w="100%" h={150} /></div></div>)}
+      </div>
     </div>
   )
 }

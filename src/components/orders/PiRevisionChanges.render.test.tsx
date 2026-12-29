@@ -1,10 +1,9 @@
-// The revised PI's notice (owner, 25 Dec 2026): the buttons in the title row, then
-// the reason and the Order value on the left, the changes on the right.
+// Every change not settled yet, as one list in the PI changes card (owner, 25 and 29 Dec 2026).
+import '@/lib/testing/cssModuleStub'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PiRevisionView } from './PiRevisionChanges'
-import { OrderAttentionBar } from '@/app/orders/[id]/OrderWorkspace'
 import type { NormalizedLine, NormalizedPi } from '@/lib/orders/piEdit'
 
 const line = (over: Partial<NormalizedLine>): NormalizedLine => ({
@@ -14,15 +13,15 @@ const line = (over: Partial<NormalizedLine>): NormalizedLine => ({
 const before: NormalizedPi = { fields: {}, lines: [line({}), line({ id: 'b' })], grandTotal: 2192145 }
 const after: NormalizedPi = { fields: {}, lines: [line({ customization: '', rate: 26800, photo: 'two' }), line({ id: 'b', rate: 100 })], grandTotal: 2147305 }
 const view = (over: Partial<Parameters<typeof PiRevisionView>[0]> = {}) => (
-  <PiRevisionView pair={{ before, after }} previous={2} current={4} changedLine="Saksham · 25 Dec 2026" reason="New top." onOpenFull={() => {}} {...over} />
+  <PiRevisionView pair={{ before, after }} previous={2} current={4} onOpenFull={() => {}} {...over} />
 )
 
 test('each product line is named once, even when two lines share a name', () => {
   const html = renderToStaticMarkup(view())
   assert.deepEqual([...html.matchAll(/<th scope="rowgroup" rowSpan="(\d)">Outdoor Table/g)].map(m => m[1]), ['3', '1'])
-  assert.match(html, /4 changes from PI V2/)
-  assert.match(html, /New top\.<\/p><p class="pi-rev-by">Saksham · 25 Dec 2026/)
-  assert.match(html, /₹21,92,145.*₹21,47,305.*−₹44,840 from PI V2/)
+  assert.match(html, /All changes since V2/)
+  // The Order value follows from the lines, so it is the last row, with the difference.
+  assert.match(html, /Order value<\/td>[^₹]*₹21,92,145[^₹]*₹21,47,305<small> \(−₹44,840\)<\/small>/)
   assert.match(html, /Open full PI V4 with photos/)
 })
 
@@ -52,21 +51,25 @@ test('customization pictures are drawn old and new; the ones that came or went s
   assert.match(notes, /No note<\/span>.*Darker<\/span>/)
 })
 
-test('while reading, and when it fails, the reason still shows and no value is invented', () => {
+test('while reading, and when it fails, that is said and no value is invented', () => {
   for (const pair of ['loading', 'failed'] as const) {
-    const html = renderToStaticMarkup(view({ pair, reason: null }))
-    assert.match(html, /No reason was given\./)
+    const html = renderToStaticMarkup(view({ pair }))
+    assert.match(html, pair === 'loading' ? /Reading the changes…/ : /could not be read just now/)
     assert.doesNotMatch(html, /Order value|<table/)
   }
 })
 
-test('the notice draws the buttons in its title row, the changes under it, and only on the review notice', () => {
-  const html = renderToStaticMarkup(
-    <OrderAttentionBar revision={view()} actions={<button type="button">Withdraw request</button>} items={[
-      { key: 'operations_review', label: 'PI V4', tone: 'amber' }, { key: 'overdue', label: 'Overdue', tone: 'red' },
-    ]} />,
-  )
-  assert.ok(html.indexOf('Withdraw request') < html.indexOf('class="pi-rev"'))
-  assert.equal(html.split('order-notice--review').length, 2)
-  assert.doesNotMatch(renderToStaticMarkup(<OrderAttentionBar items={[{ key: 'operations_review', label: 'PI V1', tone: 'amber' }]} />), /order-notice--review/)
+test('with V5 waiting on top of V4, one list from V2, and each change says which version it came in with', () => {
+  const live = after
+  const next: NormalizedPi = { fields: {}, lines: [after.lines[0], line({ id: 'b', rate: 100, customization: 'Umbrella hole' })], grandTotal: 2147305 }
+  const html = renderToStaticMarkup(view({ pair: { before, after: next, live }, waiting: 5 }))
+  const came = [...html.matchAll(/<td class="what">([^<]+)<\/td>.*?<td class="cameIn">V(\d)<\/td>/g)].map(m => m[1] + ' V' + m[2])
+  assert.ok(came.includes('Customization V4') && came.includes('Customization V5') && came.includes('Order value V4'), came.join(', '))
+})
+
+test('a waiting version that cannot be read is said; the changes of the one in force stay', () => {
+  const html = renderToStaticMarkup(view({ pair: { before, after, unread: true }, waiting: 5 }))
+  assert.match(html, /The changes of V5 could not be read just now\. These are V4’s only\./)
+  assert.match(html, /<table/)
+  assert.doesNotMatch(html, />V5</)
 })

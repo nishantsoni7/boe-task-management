@@ -1,6 +1,6 @@
 'use client'
 
-// ── PENDING FROM CLIENT, inside the Fabric & Finish card ─────────────────────
+// ── PENDING FROM CLIENT, inside the Approvals and pending card ────────────────────
 //
 // Self-loading on purpose: the Order page's startup reads are counted and
 // pinned (orderStartupShape.test.ts), and this is a small list nobody needs for
@@ -16,9 +16,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import styles from './orderPage.module.css'
 import { ChosenFileThumb, ViewLargeButton } from '@/components/ui/ChosenFilePreview'
 import {
-  ORDER_PENDENCY_SELECT, PENDENCIES_EMPTY, PENDENCIES_TITLE, PENDENCY_MAX_LENGTH, PENDENCY_NO_PROOF_NOTE,
+  ORDER_PENDENCY_SELECT, PENDENCIES_TITLE, PENDENCY_MAX_LENGTH, PENDENCY_NO_PROOF_NOTE,
   addPendencyDraft, checkPendencyScreenshot, describePendencyError, pendencyEvidencePath, splitPendencies,
   type PersistedPendency,
 } from '@/lib/orders/orderPendencies'
@@ -29,7 +30,12 @@ import {
 const approvedOn = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 
-export default function OrderPendencies({ orderId, canManage }: { orderId: string; canManage: boolean }) {
+export default function OrderPendencies({ orderId, canManage, onCount }: {
+  orderId: string
+  canManage: boolean
+  /** How many are open, for the card's heading. Must be stable (a state setter). */
+  onCount?: (open: number) => void
+}) {
   const supabase = useMemo(() => createClient(), [])
   const [rows, setRows] = useState<PersistedPendency[] | null>(null)
   const [unreadable, setUnreadable] = useState(false)
@@ -50,17 +56,17 @@ export default function OrderPendencies({ orderId, canManage }: { orderId: strin
     return error ? null : ((data ?? []) as unknown as PersistedPendency[])
   }, [supabase, orderId])
 
-  const apply = (next: PersistedPendency[] | null) => {
+  const apply = useCallback((next: PersistedPendency[] | null) => {
     setUnreadable(next === null)
-    if (next !== null) setRows(next)
-  }
+    if (next !== null) { setRows(next); onCount?.(splitPendencies(next).open.length) }
+  }, [onCount])
   const load = async () => apply(await fetchRows())
 
   useEffect(() => {
     let live = true
     void fetchRows().then(next => { if (live) apply(next) })
     return () => { live = false }
-  }, [fetchRows])
+  }, [fetchRows, apply])
 
   const run = async (call: () => PromiseLike<{ error: { message: string } | null }>) => {
     setBusy(true); setProblem(null)
@@ -118,50 +124,47 @@ export default function OrderPendencies({ orderId, canManage }: { orderId: strin
   if (open.length === 0 && cleared.length === 0 && !canManage) return null
 
   return (
-    <div className="order-ff-pend" role="group" aria-label={PENDENCIES_TITLE} id="order-pendencies">
-      <p className="order-ff-pend-title">{PENDENCIES_TITLE}{open.length > 0 && <span className="order-ff-pend-count">{open.length}</span>}</p>
-      {open.length === 0 ? (
-        <p className="order-ff-pend-empty">{PENDENCIES_EMPTY}</p>
-      ) : (
-        <ul className="order-ff-pend-list">
+    <div className={styles.pend} role="group" aria-label={PENDENCIES_TITLE} id="order-pendencies">
+      <div className={styles.pendHead}>
+        <b>{PENDENCIES_TITLE}</b>
+        {open.length === 0 && <span className={styles.quiet}>None</span>}
+      </div>
+      {open.length > 0 && (
+        <ul className={styles.pendList}>
           {open.map(p => (
-            <li key={p.id} className="order-ff-pend-item">
-              <span className="order-ff-pend-dot" aria-hidden="true" />
-              <span className="order-ff-pend-label">{p.label}</span>
-              {canManage && (
-                <span className="order-ff-pend-actions">
-                  <button type="button" className="order-ff-pend-btn" disabled={busy}
-                    onClick={() => { setProblem(null); setFile(null); setApproving(approving === p.id ? null : p.id) }}>
-                    Approve
-                  </button>
-                  <button type="button" className="order-ff-pend-btn order-ff-pend-btn--quiet" disabled={busy}
-                    aria-label={`Remove ${p.label}`}
-                    onClick={() => void run(() => supabase.rpc('remove_order_pendency', { p_pendency_id: p.id }))}>
-                    Remove
-                  </button>
-                </span>
-              )}
-              {canManage && approving === p.id && (
-                <div className="order-ff-pend-approve" style={{ flexBasis: '100%' }}>
-                  <label className="order-approval-label" htmlFor={`pend-proof-${p.id}`}>{EVIDENCE_FIELD_LABEL}</label>
-                  <input id={`pend-proof-${p.id}`} type="file" accept={EVIDENCE_ACCEPT} disabled={busy}
-                    onChange={e => { setProblem(null); setFile(e.target.files?.[0] ?? null) }} />
-                  {file && (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
-                      <ChosenFileThumb file={file} fallback={null} size={48} />
-                      <ViewLargeButton file={file} />
-                    </span>
-                  )}
-                  <p className="order-ff-pend-empty">{EVIDENCE_NOT_VERIFIED_NOTE}</p>
-                  <span className="order-ff-pend-actions">
-                    <button type="button" className="boe-btn boe-btn-primary order-status-action" disabled={busy || !file}
-                      onClick={() => void approve(p.id)}>
-                      {busy ? 'Approving…' : 'Approved'}
-                    </button>
-                    <button type="button" className="order-ff-pend-btn order-ff-pend-btn--quiet" disabled={busy} onClick={closeApproval}>
-                      Cancel
+            <li key={p.id}>
+              <div className={styles.pendItem}>
+                <span>{p.label}</span>
+                {canManage && (
+                  <span>
+                    {approving !== p.id && (
+                      <button type="button" className={styles.link} disabled={busy} aria-label={`Approve ${p.label}`}
+                        onClick={() => { setProblem(null); setFile(null); setApproving(p.id) }}>
+                        Approve
+                      </button>
+                    )}
+                    <button type="button" className={`${styles.link} ${styles.linkQuiet}`} disabled={busy} aria-label={`Remove ${p.label}`}
+                      onClick={() => void run(() => supabase.rpc('remove_order_pendency', { p_pendency_id: p.id }))}>
+                      Remove
                     </button>
                   </span>
+                )}
+              </div>
+              {canManage && approving === p.id && (
+                <div className={styles.proof}>
+                  <label htmlFor={`pend-proof-${p.id}`}>{EVIDENCE_FIELD_LABEL}</label>
+                  <div>
+                    <input id={`pend-proof-${p.id}`} type="file" accept={EVIDENCE_ACCEPT} disabled={busy}
+                      onChange={e => { setProblem(null); setFile(e.target.files?.[0] ?? null) }} />
+                    {file && <><ChosenFileThumb file={file} fallback={null} size={48} /><ViewLargeButton file={file} /></>}
+                  </div>
+                  <p className={styles.quiet}>{EVIDENCE_NOT_VERIFIED_NOTE}</p>
+                  <div>
+                    <button type="button" className="boe-btn boe-btn-primary" disabled={busy || !file} onClick={() => void approve(p.id)}>
+                      {busy ? 'Approving…' : 'Approved'}
+                    </button>
+                    <button type="button" className="boe-btn boe-btn-ghost" disabled={busy} onClick={closeApproval}>Cancel</button>
+                  </div>
                 </div>
               )}
             </li>
@@ -169,35 +172,29 @@ export default function OrderPendencies({ orderId, canManage }: { orderId: strin
         </ul>
       )}
       {canManage && (
-        <form className="order-ff-pend-add" onSubmit={e => { e.preventDefault(); void add() }}>
-          <input className="boe-input order-ff-pend-input" value={text} maxLength={PENDENCY_MAX_LENGTH}
-            placeholder="Add a pendency, e.g. Fabric swatch from client" disabled={busy}
-            aria-label="Add a pendency" onChange={e => setText(e.target.value)} />
-          <button type="submit" className="boe-btn boe-btn-ghost order-status-action" disabled={busy || text.trim() === ''}>Add</button>
+        <form className={styles.add} onSubmit={e => { e.preventDefault(); void add() }}>
+          <input className="boe-input" value={text} maxLength={PENDENCY_MAX_LENGTH} placeholder="For example: fabric swatch from client" disabled={busy}
+            aria-label="Add a pending item" onChange={e => setText(e.target.value)} />
+          <button type="submit" className="boe-btn boe-btn-ghost" disabled={busy || text.trim() === ''}>Add</button>
         </form>
       )}
-      {problem && <p className="order-ff-pend-problem" role="alert">{problem}</p>}
+      {problem && <p className={styles.problem} role="alert" style={{ marginTop: 6 }}>{problem}</p>}
       {cleared.length > 0 && (
-        <details className="order-approval-history">
-          <summary className="order-approval-history-summary">Approved ({cleared.length})</summary>
-          <ul className="order-ff-pend-list order-ff-pend-list--cleared">
+        <details className={styles.done}>
+          <summary>{cleared.length} approved earlier</summary>
+          <ul className={styles.pendList}>
             {cleared.map(p => (
-              <li key={p.id} className="order-ff-pend-item">
-                <span className="order-ff-pend-label">
+              <li key={p.id} className={styles.pendItem}>
+                <span>
                   {p.label}
-                  <span className="order-ff-pend-empty">
-                    {' '}· {p.approver?.full_name ?? 'Unknown user'}, {approvedOn(p.cleared_at)}
-                    {p.evidence_path ? '' : ` · ${PENDENCY_NO_PROOF_NOTE}`}
+                  <span className={styles.quiet}>
+                    {' '}{p.approver?.full_name ?? 'Unknown user'}, {approvedOn(p.cleared_at)}{p.evidence_path ? '' : `. ${PENDENCY_NO_PROOF_NOTE}`}
                   </span>
                 </span>
-                <span className="order-ff-pend-actions">
-                  {p.evidence_path && (
-                    <button type="button" className="order-ff-pend-btn" onClick={() => void viewProof(p.evidence_path as string)}>
-                      {EVIDENCE_VIEW_LABEL}
-                    </button>
-                  )}
+                <span>
+                  {p.evidence_path && <button type="button" className={styles.link} onClick={() => void viewProof(p.evidence_path as string)}>{EVIDENCE_VIEW_LABEL}</button>}
                   {canManage && (
-                    <button type="button" className="order-ff-pend-btn order-ff-pend-btn--quiet" disabled={busy}
+                    <button type="button" className={`${styles.link} ${styles.linkQuiet}`} disabled={busy}
                       onClick={() => void run(() => supabase.rpc('reopen_order_pendency', { p_pendency_id: p.id }))}>
                       Reopen
                     </button>

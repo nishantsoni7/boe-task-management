@@ -13,7 +13,6 @@ import { orderDetailsAbsent, orderDetailsReview, type OrderDetailsRow } from './
 import { describeMiddlemanParts } from './piInternalDetails'
 import { formatBillingPercentage, readBillingPercentage } from './billingPercentage'
 
-export const ORDER_INTERNAL_DETAILS_TITLE = 'Internal Order Details'
 export const ORDER_INTERNAL_DETAILS_NOTE = 'BOE only'
 
 export type OrderInternalDetailRow = {

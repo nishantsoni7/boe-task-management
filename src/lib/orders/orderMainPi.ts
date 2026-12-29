@@ -34,8 +34,6 @@ export const MAIN_PI_DOWNLOAD_LABEL = 'Download'
 export const MAIN_PI_ORIGINAL_EXCEL_LABEL = 'Download original Excel'
 export const MAIN_PI_HISTORY_LABEL = 'View history'
 
-export const MAIN_PI_UPLOADED_LABEL = 'Uploaded'
-export const MAIN_PI_APPROVED_LABEL = 'Approved'
 
 /**
  * WHAT AN ORDER WITH NO APPROVED PI SAYS.

@@ -127,7 +127,7 @@ describe('where the remark is read and written', () => {
     const page = read(ORDER_PAGE)
     assert.match(page, /<OrderHighlightRemark\s+supabase=\{supabase\}\s+submissionId=\{order\.source_order_submission_id \?\? null\}/)
     assert.ok(page.indexOf('<OrderHighlightRemark') > page.indexOf('</header>'), 'under the Order number and status')
-    assert.ok(page.indexOf('<OrderHighlightRemark') < page.indexOf('<OrderSummaryPanel'), 'above everything else')
+    assert.ok(page.indexOf('<OrderHighlightRemark') < page.indexOf('<OrderDetailSections'), 'above the products and the details')
   })
 
   test('neither page adds the column to its main read, so an unapplied migration cannot break either', () => {
