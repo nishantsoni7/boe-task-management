@@ -11,8 +11,12 @@ Step 1 live 2026-12-28 (#1431, `20271080000000` applied). "Added to website" bui
 `feat/portfolio-website-flag`, `20271082000000` not applied). Steps 2 and 3 not built.
 
 ## 3. Pages
-- `/portfolio`: cards, search, city / category / year / Important-only and website filters (in the URL), Add project.
-- `/portfolio/[id]`: site photos, factory and product photos, details form, Remove from portfolio.
+- `/portfolio`: cards, search, city / category / year / Important-only and website filters (in the URL), Add project
+  (with drag-and-drop photos, "Save and add another"), Add many (a pasted list, one `name, city` per line).
+- Select mode (`edit`): set city / category / year / client permission / Important / website, or Remove, on every
+  ticked project. Only projects on screen are changed. "Show removed" lists removed projects and restores them.
+- `/portfolio/[id]`: site photos, factory and product photos (drag-and-drop, multiple remove), details form,
+  Remove from portfolio.
 - No API routes: the browser reads and writes under row-level security.
 
 ## 4. Database (`20271080000000_portfolio_projects.sql`)
@@ -24,7 +28,7 @@ Step 1 live 2026-12-28 (#1431, `20271080000000` applied). "Added to website" bui
 `view`, `create`, `edit`. Nobody by default except the Admin role; granted per person on the Access page.
 
 ## 6. Rules
-- A project is never deleted: Remove sets `removed_at` (no screen to restore yet).
+- A project is never deleted: Remove sets `removed_at`; "Show removed" restores it.
 - A photo removal is permanent (the confirm says so).
 - Order number is free text; it is not linked to `orders` in step 1.
 
@@ -47,8 +51,9 @@ None.
 (2026-12-28); that does not prove the real schema.
 
 ## 11. Open items
-Owner of the portfolio; signed-in try-out; bulk list import of old projects (a 13 Nov ClickUp running-orders backup is a
-possible source).
+Owner of the portfolio; signed-in try-out. Old projects were loaded on 2026-12-29 from the owner's sheet (residential,
+sample, repeat and person-name-only orders left out; client-name-only entries await the owner). The list is kept outside
+git (public repo): `BOE-Development/temporary/portfolio-import/`.
 
 ## 12. Recheck before changing
 `20271080000000`, `src/components/portfolio/`, `src/lib/portfolio/`.
