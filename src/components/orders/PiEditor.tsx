@@ -45,6 +45,9 @@ import {
   editProductFigures,
   piSaveFailureText,
   priceEdit,
+  withTypedCosts,
+  withFabricResponsibility,
+  type TypedCosts,
   summarizeChanges,
   validateEdit,
   type PiContent,
@@ -191,6 +194,15 @@ export function PiEditor({
       // The sheet, a resumable edit and the picture links do not depend on each other: asked together, not one after another.
       const paths = content.images.map(i => i.storage_path)
       await Promise.all([
+        // Costs the version in force typed over the sheet stay typed.
+        mode === 'propose' && orderId && !preloaded
+          ? supabase.from('order_pi_versions').select('typed:proposal->typed_costs').eq('order_id', orderId).eq('status', 'approved').maybeSingle().then(({ data }) => {
+            const typed = (data as { typed?: TypedCosts | null } | null)?.typed
+            if (!live || !typed) return
+            setState(s => s && withTypedCosts(s, typed))
+            setSavedSnapshot(JSON.stringify({ edit: withTypedCosts(initialEditState(content), typed), reason: '' }))
+          })
+          : null,
         supabase.rpc('order_submission_fabric_finish_read', { p_submission_id: submissionId }).then(sheet => {
           if (live) setSheetLines(sheet.error ? [] : (parseFabricFinishData(sheet.data)?.lines ?? []))
         }),
@@ -538,7 +550,10 @@ export function PiEditor({
               <label className="pi-edit-field">
                 <span>Fabric *</span>
                 <select value={state.terms.fabric_responsibility} className="boe-input"
-                  onChange={e => { const v = e.target.value as PiEditState['terms']['fabric_responsibility']; set(s => ({ ...s, terms: { ...s.terms, fabric_responsibility: v } })) }}>
+                  onChange={e => { const v = e.target.value as PiEditState['terms']['fabric_responsibility']
+                    set(s => mode === 'propose' && current
+                      ? withFabricResponsibility(s, v, initialEditState(current))
+                      : { ...s, terms: { ...s.terms, fabric_responsibility: v } }) }}>
                   <option value="">Choose…</option>
                   {FABRIC_RESPONSIBILITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
@@ -696,9 +711,28 @@ export function PiEditor({
             <div className="pi-edit-grid">
               {([['discount_amount', 'Discount (₹)'], ['fabric_cost', 'Fabric cost (₹)'], ['packing_cost', 'Packing cost (₹)'],
                  ['transportation_amount', 'Transportation (₹)'], ['gst_percent', 'GST %']] as const).map(([key, label]) => {
-                // A figure the Fabric & Finish sheet gives is THE figure: shown, not typed.
+                // A figure the Fabric & Finish sheet gives is THE figure on a PI draft.
+                // On a confirmed Order it can be typed over, and goes for approval.
                 const fromSheet = key === 'fabric_cost' ? (sheetCosts?.fabric ?? null)
                   : key === 'packing_cost' ? (sheetCosts?.packing ?? null) : null
+                const flag = key === 'fabric_cost' ? 'fabric_cost_typed' as const : key === 'packing_cost' ? 'packing_cost_typed' as const : null
+                const typed = !!flag && !!state.commercial[flag]
+                if (mode === 'propose' && flag && fromSheet !== null) {
+                  return (
+                    <label key={key} className="pi-edit-field">
+                      <span>{label}</span>
+                      <input inputMode="decimal" value={typed ? state.commercial[key] : String(fromSheet)} className="boe-input" aria-describedby={`pi-edit-${key}-sheet`}
+                        onChange={e => { const v = e.target.value; set(s => ({ ...s, commercial: { ...s.commercial, [key]: v, [flag]: true } })) }} />
+                      <small id={`pi-edit-${key}-sheet`} className="pi-edit-hint">
+                        {typed ? <>Fabric &amp; Finish sheet: {formatInr(fromSheet)}.{' '}
+                          <button type="button" className="boe-btn boe-btn-ghost"
+                            onClick={() => set(s => ({ ...s, commercial: { ...s.commercial, [key]: String(fromSheet), [flag]: false } }))}>
+                            Use sheet figure
+                          </button></> : 'From the Fabric & Finish sheet. You can type over it.'}
+                      </small>
+                    </label>
+                  )
+                }
                 return (
                 <label key={key} className="pi-edit-field">
                   <span>{label}</span>

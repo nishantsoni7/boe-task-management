@@ -168,6 +168,9 @@ export type PiEditState = {
     packing_cost: string
     transportation_amount: string
     gst_percent: string
+    /** Typed over the Fabric & Finish sheet's figure: the typed number is the figure. */
+    fabric_cost_typed?: boolean
+    packing_cost_typed?: boolean
   }
   items: PiEditItem[]
 }
@@ -444,8 +447,9 @@ export function priceEdit(current: PiContent, state: PiEditState, sheet: SheetCo
 
   const c = state.commercial
   const fromState = (v: string) => parseAmount(v)
-  const sheetFabric = sheet?.fabric ?? null
-  const sheetPacking = sheet?.packing ?? null
+  // A figure typed over the sheet wins (owner, 2026-12-29); blank falls back to the sheet.
+  const sheetFabric = c.fabric_cost_typed && c.fabric_cost.trim() !== '' ? null : sheet?.fabric ?? null
+  const sheetPacking = c.packing_cost_typed && c.packing_cost.trim() !== '' ? null : sheet?.packing ?? null
   const commercialChanged =
     fromState(c.discount_amount) !== (num(s.discount_amount) ?? null)
     || (sheetFabric !== null ? sheetFabric !== num(s.fabric_cost) || (str(s.fabric_cost_meaning) || 'numeric') !== 'numeric'
@@ -465,8 +469,8 @@ export function priceEdit(current: PiContent, state: PiEditState, sheet: SheetCo
   const cost = (typed: string, amount: unknown, meaning: unknown, text: unknown) => typed.trim() === ''
     ? { amount: num(amount), meaning: str(meaning) || 'numeric', text: str(text) || null }
     : { amount: fromState(typed), meaning: 'numeric', text: null }
-  // The Fabric & Finish sheet, when it has figures, IS the fabric and packing
-  // cost: the two lines follow it, whatever was typed here.
+  // Otherwise the Fabric & Finish sheet, when it has figures, IS the fabric and
+  // packing cost: the two lines follow it.
   const fabric = sheetFabric !== null
     ? { amount: sheetFabric, meaning: 'numeric', text: null }
     : cost(c.fabric_cost, s.fabric_cost, s.fabric_cost_meaning, s.fabric_cost_text)
@@ -534,6 +538,30 @@ export type PiEditProposal = {
   terms: Record<string, unknown>
   change_summary: string[]
   base_version_id: string | null
+  /** Which costs were typed over the sheet, so the next edit keeps them. */
+  typed_costs?: TypedCosts
+}
+
+export type TypedCosts = { fabric: boolean; packing: boolean }
+
+/** The last approved edit's typed costs, put back on a fresh editor. */
+export function withTypedCosts(state: PiEditState, typed: TypedCosts | null | undefined): PiEditState {
+  if (!typed?.fabric && !typed?.packing) return state
+  return { ...state, commercial: { ...state.commercial, fabric_cost_typed: !!typed.fabric, packing_cost_typed: !!typed.packing } }
+}
+
+/**
+ * A new answer to "who supplies the fabric". On a confirmed Order "the client"
+ * sets the fabric cost to 0 (still editable); going back restores what was there.
+ */
+export function withFabricResponsibility(
+  state: PiEditState, value: PiEditState['terms']['fabric_responsibility'], initial: PiEditState,
+): PiEditState {
+  const terms = { ...state.terms, fabric_responsibility: value }
+  if (value === 'client') return { ...state, terms, commercial: { ...state.commercial, fabric_cost: '0', fabric_cost_typed: true } }
+  if (state.terms.fabric_responsibility !== 'client') return { ...state, terms }
+  return { ...state, terms, commercial: {
+    ...state.commercial, fabric_cost: initial.commercial.fabric_cost, fabric_cost_typed: initial.commercial.fabric_cost_typed } }
 }
 
 const blankToNull = (v: string): string | null => (v.trim() === '' ? null : v.trim())
@@ -702,7 +730,9 @@ export function buildEditProposal(input: {
   const payload = { ...body, fingerprint: input.fingerprint(JSON.stringify(body)) }
 
   const summary = summarizeChanges(diffPi(normalizePi(current), normalizeProposal({ payload, terms })))
-  return { payload, terms, change_summary: summary, base_version_id: input.baseVersionId }
+  const typed = { fabric: !!state.commercial.fabric_cost_typed, packing: !!state.commercial.packing_cost_typed }
+  return { payload, terms, change_summary: summary, base_version_id: input.baseVersionId,
+    ...(typed.fabric || typed.packing ? { typed_costs: typed } : {}) }
 }
 
 // ── One shape for any version, and the comparison between two ────────────────
