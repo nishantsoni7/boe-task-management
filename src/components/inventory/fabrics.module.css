@@ -138,3 +138,8 @@
 .catPillOn { background: #303536; border-color: #303536; color: #fff; }
 .catPill:focus-visible { outline: 3px solid #303536; outline-offset: 2px; }
 .nearTag { align-self: flex-start; font-size: 12px; font-weight: 600; color: #805B0D; background: #FAF0DA; border-radius: 6px; padding: 1px 6px; }
+
+/* Verification (owner, 29 Dec 2026) */
+.pillVerify { background: #FBF0DA; color: #8A5A00; }
+.addedBy { border-top: 1px solid #ECEBE8; padding-top: 8px; margin-top: 4px; }
+.verify { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; padding: 14px 18px; border: 1px solid #EBD9AE; background: #FDF7E8; border-radius: 14px; }

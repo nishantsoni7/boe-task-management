@@ -11,7 +11,7 @@ import { useInventory } from '@/hooks/useInventory'
 import { errorMessage } from '@/lib/inventory/errors'
 import { imageUrl } from '@/lib/inventory/images'
 import {
-  FABRIC_BUCKET, FABRIC_KEY, catalogsKey, changeShades, fetchCatalogs, fetchShades, ratesText, rupees, setRates, shadeLowest, shadeRate, shadesKey, fabricUseLabel,
+  FABRIC_BUCKET, FABRIC_KEY, addedByText, needsVerify, setViaClaude, verifiedText, verifyCatalog, fetchIsOwner, catalogsKey, changeShades, fetchCatalogs, fetchShades, ratesText, rupees, setRates, shadeLowest, shadeRate, shadesKey, fabricUseLabel,
   type FabricCatalog, type FabricShade,
 } from '@/lib/inventory/fabrics'
 import { Notice, Sheet } from './parts'
@@ -44,6 +44,7 @@ export default function FabricCatalogScreen() {
 
   const catsQ = useQuery({ queryKey: catalogsKey, queryFn: () => fetchCatalogs(supabase), enabled: !loading, staleTime: 30_000 })
   const shadesQ = useQuery({ queryKey: shadesKey(id), queryFn: () => fetchShades(supabase, id), enabled: !loading, staleTime: 30_000 })
+  const ownerQ = useQuery({ queryKey: ['is-owner'], queryFn: () => fetchIsOwner(supabase), enabled: !loading && manage, staleTime: 300_000 })
   const toUrl = useCallback((p: string) => imageUrl(supabase, p, FABRIC_BUCKET), [supabase])
   const cat = catsQ.data?.find(c => c.id === id)
   const shades = useMemo(() => shadesQ.data ?? [], [shadesQ.data])
@@ -90,6 +91,26 @@ export default function FabricCatalogScreen() {
         {catsQ.isSuccess && !cat && <Notice kind="warn">This catalog is not available. It may have been removed or hidden from sales. <Link href="/inventory/fabrics">Back to the library</Link></Notice>}
         {msg && <Notice>{msg}</Notice>}
         {err && <Notice kind="err">{err}</Notice>}
+
+        {cat && manage && shadesQ.isSuccess && (needsVerify(cat, shades) ? (
+          <section className={f.verify}>
+            <div>
+              <b>{cat.verified_at ? `${shades.filter(x => x.needs_verify).length} new shades are not visible to sales yet` : 'Not visible to sales yet'}</b>
+              <div className={f.catMeta}>{addedByText(cat)}. {ownerQ.data ? 'Check the shades, then verify. Every fabric needs a rate.' : 'Waiting for the owner to verify.'}</div>
+            </div>
+            {ownerQ.data && (
+              <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || shades.length === 0}
+                onClick={() => bulk(() => verifyCatalog(supabase, cat.id), 'Verified and shown to sales.')}>Verify and show to sales</button>
+            )}
+          </section>
+        ) : (
+          <div className={s.hint}>{addedByText(cat)} · {verifiedText(cat.verified_at!)}</div>
+        ))}
+        {cat && ownerQ.data && (
+          <button type="button" className={s.linkBtn} style={{ alignSelf: 'flex-start' }} disabled={busy}
+            onClick={() => bulk(() => setViaClaude(supabase, cat.id, !cat.via_claude), 'Saved.')}>
+            {cat.via_claude ? 'Not added through Claude' : 'Mark as added through Claude'}</button>
+        )}
 
         {cat && (
           <section className={f.head}>
@@ -151,7 +172,7 @@ export default function FabricCatalogScreen() {
                       <span className={f.code}>{x.code}</span>
                       {x.colour && <span className={f.colour}>{x.colour}</span>}
                       {x.own_rate !== null ? <span className={f.shadeRateOwn}>{rupees(x.own_rate)} own rate</span> : <span className={f.shadeRate}>{rupees(cat.rate)}</span>}
-                      {!x.shown_to_sales && <span className={`${f.pill} ${f.pillHidden}`} style={{ alignSelf: 'flex-start', marginTop: 4 }}>Hidden</span>}
+                      {!x.shown_to_sales && <span className={`${f.pill} ${x.needs_verify ? f.pillVerify : f.pillHidden}`} style={{ alignSelf: 'flex-start', marginTop: 4 }}>{x.needs_verify ? 'To verify' : 'Hidden'}</span>}
                     </span>
                   </button>
                   {manage && (

@@ -115,10 +115,12 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
         <span className={s.hint}>{catalog?.lowest_rate != null ? 'Set by the owner. It cannot be changed here.' : 'For the client, before GST. Every shade takes this rate unless you give it its own.'}</span></label>
       <label className={s.field}><span className={s.label}>Details</span>
         <textarea className={s.textarea} value={details} maxLength={500} onChange={e => setDetails(e.target.value)} placeholder="Anything else sales should know" /></label>
-      <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
-        <input type="checkbox" checked={shown} onChange={e => setShown(e.target.checked)} style={{ marginTop: 3 }} />
-        <span><b>Show to sales</b><br /><span className={s.hint}>Leave off while you are still adding shades.</span></span>
-      </label>
+      {catalog?.verified_at ? (
+        <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
+          <input type="checkbox" checked={shown} onChange={e => setShown(e.target.checked)} style={{ marginTop: 3 }} />
+          <span><b>Show to sales</b><br /><span className={s.hint}>Untick to hide this catalog from sales.</span></span>
+        </label>
+      ) : <span className={s.hint}>Sales cannot see this catalog until the owner verifies it.</span>}
     </Sheet>
   )
 }

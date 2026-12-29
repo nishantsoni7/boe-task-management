@@ -193,3 +193,10 @@ The owner asked for a place to upload BOE Standard fabric catalogs (catalog name
 - `src/components/inventory/StockDetail.tsx` opens from a Fabric Stock card, in Inventory and in Quotations (the price form only in Inventory, for `manage_fabrics`).
 - `fabric_stock_prices` (`ref` = `stockRef`, `mrp`, `discount_pct`; migration `20271078000000`, applied 27 Dec 2026): read with Inventory or Quotations, written only by `fabric_stock_set_price()`. Staff only: keep it out of anything a client sees.
 - Specifications come from the Fabric Library by catalogue name and swatch code (`libraryMatch`).
+
+## Fabric Library verification (owner, 29 Dec 2026; branch `feat/fabric-verify`; migration `20271083000000`)
+
+- `fabric_catalogs.verified_at/verified_by/via_claude`, `fabric_shades.needs_verify`. Triggers hold the rule in the database: a new catalog cannot be shown to sales, only `is_orders_owner()` sets verified, a shade added to a verified catalog is hidden until the owner verifies.
+- `fabric_verify_catalog(id)` (owner; refuses a catalog with no shades or a fabric at rate 0) and `fabric_set_via_claude(id, on)` (owner).
+- `via_claude` is a label, not proof: Claude works under the owner's login, so whoever loads a catalog for the owner must mark it on the catalog page.
+- Screens: To verify / Verified tabs and "Added by" for managers; Sales see only what is shown, as before.
