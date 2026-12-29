@@ -990,6 +990,10 @@ Replaces the 16 Dec month band and row tags above. Changelog `changelog/2026-12-
 - **Type.** Inter only inside the page (15 / 14 / 12.5 px; 400 / 500 / 600); dialogs and the shared header unchanged.
 - **Tests.** `model.test.ts` 25, `excel.test.ts` 2. Seen in a local harness (real page, stand-in data from the owner's screenshot) at 1514 px (125%), 1280, 1024 and a 390 px frame; not opened signed in.
 
+## Dispatch plan: buffer taken off the screen (2026-12-29, owner: "unnecessary clutter")
+
+No buffer area, buffer menu moves, buffer target, meter hatch or "Buffer for" figure in the Excel. Nothing can be put in a buffer now; the model, stored `bu`/`buffer` fields and the parts that show an existing buffer (Track, factory sheet, Excel rows) stay. Every stored buffer was empty on the day.
+
 ## Dispatch plan: Remove takes the whole order out (2026-12-19, owner's report after #1320; branch `fix/dispatch-plan-remove-whole`; no SQL)
 
 - `move(…, src '0p', 'w')` now takes packed pieces out of the open month too (`n = p[0]` when the destination is Not planned); they count in Track's `outside`. Moving on to a later month still keeps them in the open month.
