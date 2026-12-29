@@ -3,7 +3,7 @@
 //
 // Image studio for a quotation product picture (phase 4, owner approved 2026-11-12). Reads the CLEAN original from
 // the private quotation-originals bucket (18 Nov 2026: the public copy carries the logo mark), sends it to the
-// image model quotationPictureModel picks, and stores the result as a NEW picture in the caller's own folder, clean in the originals
+// image model (QUOTATION_PICTURE_MODEL), and stores the result as a NEW picture in the caller's own folder, clean in the originals
 // bucket and marked in the public one. Nothing on the quotation changes here: the builder shows the result beside
 // the original and the person chooses "Use this picture" (then Save).
 //
@@ -20,7 +20,7 @@ import { tableGuidePrompt, tableGuideSvg } from '@/lib/quotations/tableResize'
 import { sniffImageFormat } from '@/lib/xlsxMediaOptimizer'
 import { markPicture } from '@/lib/quotations/pictureMark'
 import { ORIGINALS_BUCKET } from '@/lib/quotations/pictureStore'
-import { MAX_DETAILS, cleanUpGuideSvg, isTablePicture, quotationPictureModel, tableViewGuideSvg, readDetails, readReference, studioProblem, studioPrompt, type StudioMode } from '@/lib/quotations/pictureStudio'
+import { MAX_DETAILS, cleanUpGuideSvg, isTablePicture, QUOTATION_PICTURE_MODEL, tableViewGuideSvg, readDetails, readReference, studioProblem, studioPrompt, type StudioMode } from '@/lib/quotations/pictureStudio'
 import { spendCredits } from '@/lib/imageCredits/spend'
 
 export const runtime = 'nodejs'
@@ -87,11 +87,11 @@ export async function POST(req: NextRequest) {
     try {
       const { width, height } = await sharp(source).metadata()
       if (!width || !height) throw new Error('no size')
-      guide = await sharp(Buffer.from((table ? tableViewGuideSvg : cleanUpGuideSvg)(width, height))).png().toBuffer()
+      guide = await sharp(Buffer.from(table ? tableViewGuideSvg(width, height, details) : cleanUpGuideSvg(width, height))).png().toBuffer()
     } catch { return fail(422, 'SOURCE_UNREADABLE', 'That picture could not be read. Upload it again.') }
   }
 
-  const model = quotationPictureModel(`${details} ${instruction}`, table)
+  const model = QUOTATION_PICTURE_MODEL
   // Picture credits, taken just before the paying call (see src/lib/imageCredits/spend.ts).
   const spend = await spendCredits(user.id, mode === 'clean' ? 'quotation_clean' : 'quotation_change', undefined,
     { action: mode === 'clean' ? 'new' : 'edit', subject: `quote:${sourcePath}` }, model.usd)
