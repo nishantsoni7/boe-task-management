@@ -324,6 +324,10 @@ const reference = (over: Partial<Parameters<typeof OrderReferenceCard>[0]> & { l
 }
 
 describe('price, dates, terms and client', () => {
+  test('a long note under a price wraps, and its amount stays whole', () => {
+    assert.match(css, /\.row dt:has\(small\) \{ flex: 0 1 auto; min-width: 0; \}/)
+    assert.match(css, /\.row dt:has\(small\) \+ dd \{ flex: none; white-space: nowrap; \}/)
+  })
   test('exactly the price lines given, in order, ending large on the Order value; none is added', () => {
     const html = reference()
     const price = text(html.slice(html.indexOf('aria-label="Price breakdown"'), html.indexOf('aria-label="Dates and terms"')))

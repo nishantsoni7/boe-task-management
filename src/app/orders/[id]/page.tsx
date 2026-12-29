@@ -2819,6 +2819,10 @@ export default function OrderDetailPage() {
   const fabricSentence = piTerms.fabric === 'boe' || piTerms.fabric === 'client'
     ? fabricStatement(piTerms.fabric, clientFabric?.in_force, clientFabric?.products ?? [])
     : null
+  // The Terms row says the same once the client sends some of it.
+  const partlyClientFabric = fabricSentence !== null && fabricSentence !== fabricStatement(piTerms.fabric, null, [])
+  const internalRows = piInternalRows.map(r =>
+    r.key === 'fabric_responsibility' && partlyClientFabric ? { ...r, value: fabricSentence } : r)
   const commercialLines = commercialLinesBase.map(line =>
     line.key === 'fabric' && fabricSentence ? { ...line, note: fabricSentence } : line)
 
@@ -3919,7 +3923,7 @@ export default function OrderDetailPage() {
               }}
               timeline={datesTimeline}
               overdue={!!isOverdue}
-              terms={orderTermRows(piInternalRows)}
+              terms={orderTermRows(internalRows)}
               view={summaryView}
               client={piHandoff.kind === 'ready' ? piHandoff.client : null}
               generalTerms={commercialTermsPoints(piTerms.terms)}

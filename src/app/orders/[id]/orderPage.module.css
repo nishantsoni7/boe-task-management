@@ -166,6 +166,9 @@ button.fact:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .again { margin-top: 15px; }
 .row[data-role="subtotal"] dt, .row[data-role="subtotal"] dd { font-weight: 650; color: #303536; }
 .row dt small { display: block; font-size: 12.5px; }
+/* The note wraps; the amount beside it never does. */
+.row dt:has(small) { flex: 0 1 auto; min-width: 0; }
+.row dt:has(small) + dd { flex: none; white-space: nowrap; }
 .sum { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 9px; border-top: 2px solid #303536; font-weight: 650; }
 .sum strong { font-family: var(--boe-font-heading); font-size: 20px; font-weight: 700; white-space: nowrap; }
 .dates { margin-top: 9px; }

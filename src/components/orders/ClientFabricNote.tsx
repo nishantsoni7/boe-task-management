@@ -25,10 +25,14 @@ export function useClientFabric(submissionId: string | null) {
   }).data ?? null
 }
 
-export function ClientFabricNote({ submissionId, orderId, canUpdate }: { submissionId: string; orderId: string; canUpdate: boolean }) {
+export function ClientFabricNote({ submissionId, orderId, canUpdate, seq }: {
+  submissionId: string; orderId: string; canUpdate: boolean
+  /** In one product's own panel: only while that product is among them. The button still settles them all in one PI. */
+  seq?: string
+}) {
   const gaps = fabricPriceGaps(useClientFabric(submissionId))
   const lines = fabricGapLines(gaps, formatInr)
-  if (lines.length === 0) return null
+  if (lines.length === 0 || (seq && ![...gaps.remove, ...gaps.restore].some(g => g.seq === seq))) return null
   return (
     <div className="client-fabric-note" role="status">
       <div><strong>Fabric price not updated yet</strong>{lines.map(l => <p key={l}>{l}</p>)}</div>
