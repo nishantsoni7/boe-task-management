@@ -1064,3 +1064,12 @@ No buffer area, buffer menu moves, buffer target, meter hatch or "Buffer for" fi
 - **Tests.** `productListPdf.dom.test.tsx`. Printed to real PDFs from sample rows; not yet seen on a signed-in order.
 
 - 28 Dec 2026: Edit PI "Customize image" picks its model by product (`pictureModel`: table = Seedream 4.5, else FLUX.3 Klein). See dossier 29.
+
+## Packaging per product (2026-12-29, owner; mockup agreed first; branch `feat/order-packaging`; migration `20271086000000_order_packaging.sql`, APPLIED 29 Dec 2026 about 17:45 IST after a rolled-back rehearsal on live and a verified backup at 17:38)
+- **Two kinds only:** `bcf` (bubble + foam + corrugate) and `carton`. A carton also records whether its cost was charged to the client (yes / no / not answered). Wooden pallets for marble are standard practice and are never recorded. No row = not decided.
+- **Nothing blocks:** submission, approval and dispatch ignore it; no money is written. "Carton, not charged" warns only. The app cannot work this out itself (the PI has one packing total), so the salesperson answers.
+- **Data:** `order_packaging_lines` keyed `(submission_id, line_key)` like the fabric and finish sheet (item_sequence, else item id), so a re-read workbook keeps choices; a revision that puts a different product on the same number keeps the old choice. RPC only: `order_packaging_read` / `_set` / `_list`.
+- **Who:** the fabric and finish sheet's rules (`can_view_/can_edit_order_submission_fabric_finish`), no new permission. So managers can edit, Operations staff without that role cannot. The list is every Order not dispatched or cancelled that the reader may open (`can_read_order_detail`) and that has PI product lines.
+- **Screens:** `PackagingCard` on the PI draft and the Confirmed Order; `/orders/packaging` (list: Fully BCF / Fully Carton / Part and part / Not filled, Excel of what is shown), `/orders/packaging/[submissionId]` (cartons first), `.../fill`. PDF `GET /api/orders/packaging/[submissionId]/pdf` (read as the caller; pictures shrunk with sharp). No money on the list, the order view, the PDF or the Excel file; quoted prices show on the fill screen only.
+- **Trap:** PI sizes are free text, often in millimetres: never label them inches.
+- **Tests:** `src/lib/orders/packaging.test.ts`. **Open:** not tried on a PI draft or a phone; the Excel file not opened.

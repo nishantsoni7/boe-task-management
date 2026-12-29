@@ -59,6 +59,8 @@ const nextConfig: NextConfig = {
       './assets/image-editor/**',
       './node_modules/@img/sharp-libvips-linux-x64/**/*',
     ],
+    // Product pictures shrunk for the packing list PDF.
+    '/api/orders/packaging/\\[submissionId\\]/pdf': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     '/api/image-editor/convert': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     '/api/orders/\\[id\\]/documents': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     '/api/showroom/quotation/\\[id\\]': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],

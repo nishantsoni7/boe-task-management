@@ -94,6 +94,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { EDIT_PI_LABEL } from '@/components/orders/PiEditor'
 import { useProductCosts } from '@/components/orders/useProductCosts'
+import { PackagingCard } from '@/components/orders/packaging/PackagingCard'
 import { ProductFilesLink, QuotationFilesCard, filesByProduct, useQuotationFiles } from '@/components/orders/QuotationFiles'
 import {
   ProductViewBody,
@@ -2784,6 +2785,8 @@ function PiDraftDetailPageInner() {
             Check the PI, Order details, Payment, Submit: four steps in order,
             one of them "Next" and holding the page's one solid button. Each
             button runs a door this page already has; Submit is the last step. */}
+        <PackagingCard submissionId={submissionId} />
+
         {actions.canSubmit && (
           <PiNextSteps
             steps={nextSteps}
