@@ -40,7 +40,7 @@ import { orderDatesTimeline } from '@/lib/orders/orderDatesTimeline'
 import { firstPiMilestones } from '@/lib/orders/orderPiMilestones'
 import { isKeyActivityEvent, isMainActivityEvent } from '@/lib/orders/orderActivityImportance'
 import { activityCategory } from '@/lib/orders/orderActivityCategory'
-import { commercialTermsPoints, fabricResponsibilityStatement } from '@/lib/orders/piTerms'
+import { commercialTermsPoints } from '@/lib/orders/piTerms'
 import { PiPaymentEditDialog } from '@/components/orders/PiPaymentEditDialog'
 import {
   PAYMENT_DETAIL_COLUMNS,
@@ -162,6 +162,8 @@ import {
   PiHistoryModal,
 } from './OrderStatusWorkspace'
 import { useProductCosts } from '@/components/orders/useProductCosts'
+import { ClientFabricNote, useClientFabric } from '@/components/orders/ClientFabricNote'
+import { fabricStatement } from '@/lib/orders/clientFabric'
 import { QuotationFilesCard, filesByProduct, useQuotationFiles } from '@/components/orders/QuotationFiles'
 import type { OrderProductView } from '@/components/orders/ProductViews'
 import { buildDispatchLedger } from '@/lib/orders/dispatch'
@@ -1022,6 +1024,7 @@ export default function OrderDetailPage() {
   const pictureNotes = usePictureNotes(costSubmissionId)
   const quotationFiles = useQuotationFiles(costSubmissionId)
   const productCosts = useProductCosts(costSubmissionId ?? '', costSheetSaves, costSubmissionId !== null && (productView === 'cost' || productView === 'approvals'))
+  const clientFabric = useClientFabric(costSubmissionId)
   // The client's fabric and finish approvals (20271067000000), read when their tab is first opened.
   const finishes = useQuery({
     queryKey: finishKey(costSubmissionId ?? ''),
@@ -2813,11 +2816,11 @@ export default function OrderDetailPage() {
 
   // WHO PROVIDES THE FABRIC, said once under the fabric cost, in the PI's own sentence
   // (and only when the PI answered boe or client — no answer says nothing).
-  const fabricStatement = piTerms.fabric === 'boe' || piTerms.fabric === 'client'
-    ? fabricResponsibilityStatement(piTerms.fabric)
+  const fabricSentence = piTerms.fabric === 'boe' || piTerms.fabric === 'client'
+    ? fabricStatement(piTerms.fabric, clientFabric?.in_force, clientFabric?.products ?? [])
     : null
   const commercialLines = commercialLinesBase.map(line =>
-    line.key === 'fabric' && fabricStatement ? { ...line, note: fabricStatement } : line)
+    line.key === 'fabric' && fabricSentence ? { ...line, note: fabricSentence } : line)
 
   /**
    * THE THREE THAT ARE NOT THE HEADLINE.
@@ -3398,6 +3401,7 @@ export default function OrderDetailPage() {
     }}
     onViewEvidence={path => { void viewEvidence(path) }}
     busyEvidence={proofBusy}
+    note={costSubmissionId && order.status !== 'cancelled' ? <ClientFabricNote submissionId={costSubmissionId} orderId={order.id} canUpdate={mayRecordApproval} /> : null}
     pendencies={{
       orderId: order.id,
       canManage: (mayRecordApproval || mayDecidePiAsAdmin) && order.status !== 'cancelled',

@@ -34,6 +34,7 @@ import {
 } from '@/lib/orders/fabricFinishCost'
 import {
   APPROVALS_LABEL,
+  CLIENT_SENDS_FABRIC,
   NO_FABRIC_TEXT,
   approvalsText,
   comparisonText,
@@ -203,14 +204,16 @@ function costCells(line: FabricFinishLine | null) {
   if (!line) return null
   const f = lineFigures(line)
   const hasFabric = f.metres !== null && f.metres > 0
+  // The client sends it: the metres stay (they are still needed), BOE's rate does not apply.
+  const left = line.clientFabricLeft ?? null
   const packingType = effective(line, 'packingType')
   const typed = (['fabricMetresPerPiece', 'fabricPricePerMetre', 'packingCostPerPiece', 'packingType'] as const)
     .some(key => effective(line, key).source === 'typed')
   return {
     metresPerPiece: hasFabric ? effective(line, 'fabricMetresPerPiece').value : null,
     metres: hasFabric ? metresText(f.metres as number) : '—',
-    rate: hasFabric ? money(effective(line, 'fabricPricePerMetre').value) : '—',
-    fabric: !hasFabric ? NO_FABRIC_TEXT : f.fabricAmount === null ? 'Rate not given' : formatInr(f.fabricAmount),
+    rate: left !== null ? '—' : hasFabric ? money(effective(line, 'fabricPricePerMetre').value) : '—',
+    fabric: left !== null ? left > 0 ? `${formatInr(left)}, client sends the rest` : CLIENT_SENDS_FABRIC : !hasFabric ? NO_FABRIC_TEXT : f.fabricAmount === null ? 'Rate not given' : formatInr(f.fabricAmount),
     hasFabricFigure: hasFabric && f.fabricAmount !== null,
     packingPerPiece: money(effective(line, 'packingCostPerPiece').value),
     packing: f.packingAmount === null ? 'Not given' : formatInr(f.packingAmount),

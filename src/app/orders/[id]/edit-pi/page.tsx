@@ -51,6 +51,13 @@ function filesLine(row: ReturnType<typeof supportingRow>): string {
   return names.length <= 2 ? names.join(', ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
 }
 
+/** "B002,B005" from the address: the products the Approvals tab asks to be ticked. */
+const askedFabric = () => {
+  const q = new URLSearchParams(window.location.search)
+  const list = (key: string) => (q.get(key) ?? '').split(',').map(s => s.trim()).filter(Boolean)
+  return { client: list('clientFabric'), boe: list('boeFabric') }
+}
+
 export default function EditOrderPiPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
@@ -133,6 +140,7 @@ export default function EditOrderPiPage() {
           orderNumber={ready.order.display_number}
           waiting={ready.waiting}
           savesStraight={ready.savesStraight}
+          fabricFrom={askedFabric()}
           backHref={orderHref}
           context={[`Order ${displayOrderNumber(ready.order.display_number)}`.trim(), ready.order.client_name].filter(Boolean).join(' · ')}
           onDone={outcome => {

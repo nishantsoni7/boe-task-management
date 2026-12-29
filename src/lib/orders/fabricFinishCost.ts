@@ -26,6 +26,8 @@
 // Money here is in rupees with paise (numbers), the way the PI stores it; the
 // only rounding is the workbook's own, on the two totals.
 
+import { parseClientFabric } from './clientFabric'
+
 export const FABRIC_FINISH_TITLE = 'Fabric & Finish cost'
 export const AS_APPLICABLE_TEXT = 'As applicable'
 export const NO_FINISH_TEXT = 'No Fabric and Finish approval done'
@@ -76,6 +78,8 @@ export type FabricFinishLine = {
   typed: LineValues | null
   typedByName: string | null
   typedAt: string | null
+  /** The client sends this product's fabric: what BOE still charges for it (0: nothing). Absent or null: BOE supplies it. */
+  clientFabricLeft?: number | null
 }
 
 export type PiCostFigure = {
@@ -152,6 +156,7 @@ export function parseFabricFinishData(raw: unknown): FabricFinishData | null {
   const items = Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : []
   const rawLines = Array.isArray(o.lines) ? (o.lines as Record<string, unknown>[]) : []
   const byKey = new Map(rawLines.map(l => [String(l.item_sequence ?? ''), l]))
+  const clientFabric = parseClientFabric(o.client_fabric)
   const lines: FabricFinishLine[] = items.map((it, index) => {
     const key = String(it.item_sequence ?? '')
     const l = byKey.get(key)
@@ -166,6 +171,7 @@ export function parseFabricFinishData(raw: unknown): FabricFinishData | null {
       typed: l ? parseValues(l.typed) : null,
       typedByName: l ? str(l.typed_by_name) : null,
       typedAt: l ? str(l.typed_at) : null,
+      clientFabricLeft: clientFabric[key]?.left ?? null,
     }
   })
   return {
@@ -235,7 +241,7 @@ export function lineFigures(line: FabricFinishLine): LineFigures {
   const metres = metresPerPiece === null ? null : round2(metresPerPiece * line.quantity)
   // No metres means no fabric money, whatever the price says; metres without a
   // price is a cost not yet known.
-  const fabricAmount = metres === null ? null : metres === 0 ? 0 : price === null ? null : round2(metres * price)
+  const fabricAmount = line.clientFabricLeft ?? (metres === null ? null : metres === 0 ? 0 : price === null ? null : round2(metres * price))
   const packingAmount = packing === null ? null : round2(packing * line.quantity)
   const finish = effectiveFinish(line)
   return {
@@ -403,17 +409,22 @@ export function totalText(sheet: SheetTotal, format: (n: number) => string): str
 export function sheetCostsForEdit(
   lines: readonly FabricFinishLine[],
   quantities: ReadonlyMap<string, number>,
-): { fabric: number | null; packing: number | null; hasSheet: boolean } {
+  /** Products whose fabric the client sends, and what BOE still charges for each: the edit's own answer, never the PI in force's. */
+  clientLeft: ReadonlyMap<string, number> = new Map(),
+): { fabric: number | null; packing: number | null; hasSheet: boolean; boeFabric: ReadonlyMap<string, number> } {
   const live = lines
     .filter(l => quantities.has(l.itemSequence))
-    .map(l => ({ ...l, quantity: quantities.get(l.itemSequence) as number }))
+    .map(l => ({ ...l, quantity: quantities.get(l.itemSequence) as number, clientFabricLeft: clientLeft.get(l.itemSequence) ?? null }))
+  // What each product's fabric costs when BOE supplies it.
+  const boeFabric = new Map(live.flatMap(l => { const n = lineFigures({ ...l, clientFabricLeft: null }).fabricAmount; return n === null ? [] : [[l.itemSequence, n] as const] }))
   const hasSheet = live.some(l => !lineFigures(l).blank)
-  if (!hasSheet) return { fabric: null, packing: null, hasSheet: false }
+  if (!hasSheet) return { fabric: null, packing: null, hasSheet: false, boeFabric }
   const t = sheetTotals(live)
   return {
     fabric: t.fabric.counted === 0 && t.fabric.unknown === 0 ? null : (t.fabric.rounded ?? 0),
     packing: t.packing.counted === 0 ? null : (t.packing.rounded ?? 0),
     hasSheet: true,
+    boeFabric,
   }
 }
 

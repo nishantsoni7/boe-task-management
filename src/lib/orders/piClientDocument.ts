@@ -13,7 +13,8 @@ import { splitCode } from '@/lib/quotations/documentPlan'
 import type { PersistedItem } from './draftsView'
 import type { PersistedOperationsHandoff } from './operationsHandoff'
 import { round2 } from './piEdit'
-import { commercialTermsNote, fabricResponsibilityStatement, isStandardCommercialTerms } from './piTerms'
+import { fabricStatement, type ClientFabric } from './clientFabric'
+import { commercialTermsNote, isStandardCommercialTerms } from './piTerms'
 
 type Row = Record<string, unknown>
 
@@ -43,6 +44,8 @@ function cost(s: Row, key: 'fabric_cost' | 'packing_cost', label: string): { amo
 export function piClientDocument(input: {
   submission: Row
   items: readonly PersistedItem[]
+  /** The products whose fabric the client sends, on this version. */
+  clientFabric?: ClientFabric
   /** Item id → its representative picture's storage key. */
   pictureByItem: ReadonlyMap<string, string>
   /** Item id → its Order Product Code ("551-BE0001"). */
@@ -85,7 +88,7 @@ export function piClientDocument(input: {
   }
 
   const terms = commercialTermsNote(text(s.commercial_terms_note))
-  const notes = [fabric.note, packing.note, fabricResponsibilityStatement(text(s.fabric_responsibility)),
+  const notes = [fabric.note, packing.note, fabricStatement(text(s.fabric_responsibility), input.clientFabric, input.items.map(i => ({ seq: i.item_sequence, name: i.product_name }))),
     // BOE's standard wording is the quotation's own Terms pages already; only a PI's own terms are added.
     terms && !isStandardCommercialTerms(terms) ? terms : null].filter(Boolean).join('\n')
 

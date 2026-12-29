@@ -1679,6 +1679,8 @@ describe('the applied migrations are frozen', () => {
       '20271088000000_order_pi_add_changes_to_waiting_revision.sql',
       // 20271089000000 (withdraw a revised PI while a later one waits) re-emits withdraw_order_pi_revision() only.
       '20271089000000_order_submission_pi_withdraw_while_later_waits.sql',
+      // 20271090000000 (fabric the client sends): one new read function; three read functions also answer it.
+      '20271090000000_order_client_fabric.sql',
     ])
   })
 
@@ -2522,6 +2524,8 @@ describe('the applied migrations are frozen', () => {
       '20271088000000_order_pi_add_changes_to_waiting_revision.sql',
       // 20271089000000 (withdraw a revised PI while a later one waits) re-emits withdraw_order_pi_revision() only.
       '20271089000000_order_submission_pi_withdraw_while_later_waits.sql',
+      // 20271090000000 (fabric the client sends): one new read function; three read functions also answer it.
+      '20271090000000_order_client_fabric.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
