@@ -32,12 +32,11 @@ const read = (file: string) => readFileSync(join(SRC, file), 'utf8')
 const NO_RULE_NEEDED: Record<string, readonly string[]> = {
   'the element carries its styling inline; the name only labels it': [
     'available-money', 'available-money-row', 'boe-destination-card',
-    'order-ff-pend-approve', 'order-highlight', 'payment-track', 'payment-track-step',
+    'order-highlight', 'payment-track', 'payment-track-step',
     'pi-amounts-toggle-label', 'pi-detail-quote', 'pi-detail-workflow-body', 'pi-note-money',
   ],
   'the shared base class is the whole look; the second name only labels this use': [
-    'boe-cj-age', 'boe-row-icon--edit', 'order-doc-change--rejected', 'order-doc-pi-notice',
-    'pi-pay-details-activity',
+    'boe-cj-age', 'boe-row-icon--edit', 'pi-pay-details-activity',
   ],
   'a table cell or wrapper that takes the default look': [
     'od-strip-label', 'pv-editor',
