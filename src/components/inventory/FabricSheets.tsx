@@ -167,7 +167,7 @@ export function RateSheet({ supabase, catalog, shades, selected, onClose, onDone
   }
 
   return (
-    <Sheet title="Change rate" subtitle={`${catalog.name} · now ${rupees(catalog.rate)} / metre`} onClose={onClose} busy={busy}
+    <Sheet title="Change selling price" subtitle={`${catalog.name} · now ${rupees(catalog.rate)} / metre`} onClose={onClose} busy={busy}
       footer={<>
         <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Cancel</button>
         <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={apply} disabled={num === null || busy || !plan?.changed && scope === 'picked'}>
@@ -189,12 +189,12 @@ export function RateSheet({ supabase, catalog, shades, selected, onClose, onDone
         )}
       </fieldset>
       <div className={s.seg} role="group" aria-label="How">
-        <button type="button" className={`${s.segBtn}${mode === 'set' ? ` ${s.segOn}` : ''}`} aria-pressed={mode === 'set'} onClick={() => setMode('set')}>Set a rate</button>
+        <button type="button" className={`${s.segBtn}${mode === 'set' ? ` ${s.segOn}` : ''}`} aria-pressed={mode === 'set'} onClick={() => setMode('set')}>Set a price</button>
         <button type="button" className={`${s.segBtn}${mode === 'percent' ? ` ${s.segOn}` : ''}`} aria-pressed={mode === 'percent'} onClick={() => setMode('percent')}>By %</button>
         <button type="button" className={`${s.segBtn}${mode === 'clear' ? ` ${s.segOn}` : ''}`} aria-pressed={mode === 'clear'} onClick={() => setMode('clear')}>Catalog rate</button>
       </div>
       {mode === 'set' && (
-        <label className={s.field}><span className={s.label}>New rate per metre</span>
+        <label className={s.field}><span className={s.label}>New selling price per metre</span>
           <span className={s.adorn}><span className={s.adornLead}>₹</span>
             <input className={s.input} inputMode="numeric" value={value} onChange={e => setValue(e.target.value)} placeholder={String(catalog.rate)} autoFocus /></span></label>
       )}
@@ -222,7 +222,7 @@ export function RateSheet({ supabase, catalog, shades, selected, onClose, onDone
         </div>
       )}
       <div className={f.history}>
-        <b style={{ color: '#303536' }}>Rate history</b>
+        <b style={{ color: '#303536' }}>Selling price history</b>
         {history.isLoading && <span>Loading…</span>}
         {(history.data ?? []).flatMap(e => { const t = eventText(e); return t ? [{ e, t }] : [] }).slice(0, 8).map(({ e, t }) => (
           <span key={e.id}>{new Date(e.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })} · {e.actor_name ?? 'Someone'} · {t}</span>
@@ -470,7 +470,7 @@ export function ShadeSheet({ supabase, userId, catalog, shade, onClose, onDone }
         <label className={s.field}><span className={s.label}>Colour</span>
           <input className={s.input} value={colour} maxLength={60} onChange={e => setColour(e.target.value)} /></label>
       </div>
-      <label className={s.field}><span className={s.label}>Own rate per metre</span>
+      <label className={s.field}><span className={s.label}>Own selling price per metre</span>
         <span className={s.adorn}><span className={s.adornLead}>₹</span>
           <input className={`${s.input}${rate && r === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" value={rate} disabled={priced} onChange={e => setRate(e.target.value)} placeholder={`${catalog.rate} (catalog rate)`} /></span>
         <span className={s.hint}>{priced ? 'Set by the owner. It cannot be changed here.' : 'Leave empty to take the catalog rate.'}</span></label>

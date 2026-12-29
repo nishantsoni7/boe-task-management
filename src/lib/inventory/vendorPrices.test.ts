@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { ratesText, shadeLowest } from './fabrics'
-import { codesText, priceRates, readPct, vendorRates, type VendorRules } from './vendorPrices'
+import { codesText, margin, priceRates, readPct, vendorRates, type VendorRules } from './vendorPrices'
 
 const rules = (x: Partial<VendorRules> = {}): VendorRules => ({ add_pct: 20, reduce_pct: 5, round_to: 50, always_up: false, ...x })
 
@@ -46,6 +46,18 @@ describe('priceRates: one fabric priced on its own', () => {
     assert.deepEqual(priceRates({ ...p, own_sell: 1333 }, rules()), { sell: 1333, lowest: 1275 }) // 1266.35
     assert.deepEqual(priceRates({ ...p, own_sell: 1333, own_reduce_pct: 0 }, rules()), { sell: 1333, lowest: 1333 })
   })
+})
+
+it('margin is over the purchase price, and a loss is negative', () => {
+  assert.deepEqual(margin(800, 1000), { rupees: 200, pct: 25 })
+  assert.equal(margin(1000, 900).rupees, -100)
+})
+
+it('a typed purchase price is the owner only, and never clears a shade price', () => {
+  const sql = readFileSync('supabase/migrations/20271084000000_fabric_catalog_purchase_price.sql', 'utf8')
+  assert.match(sql.split('$$')[1], /^\s*declare v_uid uuid := public\.fabric_vendor_owner\(\)/)
+  assert.match(sql, /revoke all on function public\.fabric_vendor_save_catalog_price\([^)]*\) from public, anon;/)
+  assert.match(sql, /own_rate is not null\) then\s+raise exception/)
 })
 
 it('readPct takes up to two decimals inside the limit', () => {
