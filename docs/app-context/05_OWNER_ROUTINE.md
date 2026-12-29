@@ -10,7 +10,7 @@ The owner is **not expected to remember any of this**. Three things remember for
 
 | What | How often | Measured how | What the owner does |
 |---|---|---|---|
-| Plug in the external drive and copy the backup | every 7 days | automatic (date of last copy to the drive) | Plug in the hard disk (D:), say "run the backup" |
+| Plug in the external drive and copy the backup | every 7 days | automatic (date of last copy to the drive) | Plug in the hard disk (any drive letter), say "run the backup" |
 | Daily 9:30 pm backup is healthy | every 2 days | automatic (last complete backup) | Leave the laptop on at 9:30 pm; if it keeps failing, say "check the backup task" |
 | Supabase still takes daily backups | monthly | owner says "done supabase-backups" | Supabase > Database > Backups > confirm a backup from the last 2 days |
 | Password manager still holds every key | every 6 months | "done password-manager" | Check passphrase, Supabase secret key, CRON_SECRET, FAL_KEY, ANTHROPIC_API_KEY, Minop token, GitHub + Vercel recovery codes |
