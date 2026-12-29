@@ -7,8 +7,6 @@ export const CATEGORIES = [
   ['cafe', 'Cafe'], ['brewery', 'Brewery'], ['other', 'Other'],
 ] as const
 
-export const CLIENT_ALLOWS = [['not_asked', 'Client not asked yet'], ['yes', 'OK to show clients'], ['no', 'Do not show clients']] as const
-
 export type Photo = { id: string; kind: 'site' | 'factory'; path: string; created_at: string }
 
 export type Project = {
@@ -16,23 +14,21 @@ export type Project = {
   name: string
   city: string | null
   category: (typeof CATEGORIES)[number][0] | null
-  year: number | null
   order_number: string | null
-  client_allows: (typeof CLIENT_ALLOWS)[number][0]
   showcase: boolean // shown as "Important project"
   on_website: boolean
   notes: string | null
   portfolio_photos: Photo[]
 }
 
-export type Filters = { q: string; city: string; category: string; year: string; showcase: string; website: string }
+export type Filters = { q: string; city: string; category: string; showcase: string; website: string }
 
 export const labelOf = (list: readonly (readonly [string, string])[], key: string | null) =>
   list.find(([k]) => k === key)?.[1] ?? ''
 
-/** "Mysore · Hotel · 2025", leaving out what is not filled. */
-export const metaLine = (p: Pick<Project, 'city' | 'category' | 'year'>) =>
-  [p.city, labelOf(CATEGORIES, p.category), p.year].filter(Boolean).join(' · ')
+/** "Mysore · Hotel", leaving out what is not filled. */
+export const metaLine = (p: Pick<Project, 'city' | 'category'>) =>
+  [p.city, labelOf(CATEGORIES, p.category)].filter(Boolean).join(' · ')
 
 /** One entry per city whatever its capitals: "jaipur" and "Jaipur" are one city. */
 export function cityOptions(projects: Pick<Project, 'city'>[]): string[] {
@@ -47,7 +43,6 @@ export function filterProjects(projects: Project[], f: Filters): Project[] {
     (!q || [p.name, p.city, p.order_number].some(v => v?.toLowerCase().includes(q))) &&
     (!f.city || p.city?.toLowerCase() === f.city.toLowerCase()) &&
     (!f.category || p.category === f.category) &&
-    (!f.year || String(p.year) === f.year) &&
     (!f.showcase || p.showcase) &&
     (!f.website || p.on_website === (f.website === 'yes')))
 }
@@ -65,9 +60,7 @@ export function toRow(form: FormData) {
     name: text('name'),
     city: text('city'),
     category: text('category'),
-    year: text('year') ? Number(text('year')) : null,
     order_number: text('order_number'),
-    client_allows: text('client_allows') ?? 'not_asked',
     showcase: form.get('showcase') === 'on',
     on_website: form.get('on_website') === 'on',
     notes: text('notes'),

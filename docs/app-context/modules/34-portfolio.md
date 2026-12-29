@@ -11,9 +11,9 @@ Step 1 live 2026-12-28 (#1431, `20271080000000` applied). "Added to website" liv
 `20271082000000` applied). Drag-and-drop and bulk actions: #1453. Steps 2 and 3 not built.
 
 ## 3. Pages
-- `/portfolio`: cards, search, city / category / year / Important-only and website filters (in the URL), Add project
+- `/portfolio`: cards, search, city / category / Important-only and website filters (in the URL), Add project
   (with drag-and-drop photos, "Save and add another"), Add many (a pasted list, one `name, city` per line).
-- Select mode (`edit`): set city / category / year / client permission / Important / website, or Remove, on every
+- Select mode (`edit`): set city / category / Important / website, or Remove, on every
   ticked project. Only projects on screen are changed. "Show removed" lists removed projects and restores them.
 - `/portfolio/[id]`: site photos, factory and product photos (drag-and-drop, multiple remove), details form,
   Remove from portfolio.
@@ -28,6 +28,8 @@ Step 1 live 2026-12-28 (#1431, `20271080000000` applied). "Added to website" liv
 `view`, `create`, `edit`. Nobody by default except the Admin role; granted per person on the Access page.
 
 ## 6. Rules
+- Year and client permission are off every screen (owner, 29 Dec 2026). The `year` and `client_allows` columns stay;
+  the app no longer reads or writes them.
 - A project is never deleted: Remove sets `removed_at`; "Show removed" restores it.
 - A photo removal is permanent (the confirm says so).
 - Order number is free text; it is not linked to `orders` in step 1.

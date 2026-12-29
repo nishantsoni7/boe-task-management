@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CATEGORIES, CLIENT_ALLOWS } from '@/lib/portfolio/portfolio'
+import { CATEGORIES } from '@/lib/portfolio/portfolio'
 import { updateProjects, useRefresh, type Supabase } from './data'
 import styles from './portfolio.module.css'
 
@@ -10,8 +10,6 @@ const YES_NO = [['true', 'Yes'], ['false', 'No']] as const
 const FIELDS = {
   city: ['City', null],
   category: ['Category', CATEGORIES],
-  year: ['Year', null],
-  client_allows: ['Client permission', CLIENT_ALLOWS],
   showcase: ['Important', YES_NO],
   on_website: ['Added to website', YES_NO],
 } as const
@@ -50,9 +48,8 @@ export function BulkBar({ supabase, ids, shown, removed, onAll, onClear, onDone 
 
   function apply() {
     const next = value.trim()
-    if (field === 'year' && !/^20\d\d$|^2100$/.test(next)) { setError('Enter a year, for example 2025.'); return }
     change(
-      { [field]: field === 'year' ? Number(next) : choices === YES_NO ? next === 'true' : next },
+      { [field]: choices === YES_NO ? next === 'true' : next },
       `Set ${label.toLowerCase()} on ${count}?`,
     )
   }
