@@ -41,6 +41,7 @@ import {
   type PiContentItem,
   type StoredProposal,
 } from '@/lib/orders/piEdit'
+import { parseClientFabric } from '@/lib/orders/clientFabric'
 import { loadPiContentAsViewer } from './PiEditor'
 import { badPrice, PiFullReview } from './PiFullReview'
 import { PiLineReview, requestPiRevisionApproval, type PiLineReviewData } from './PiLineReview'
@@ -259,14 +260,14 @@ export function PiHistoryTimeline({ cards, isAdmin, onView }: {
 }
 
 /** Whatever a version detail returned, in the comparison's one shape. */
-export function normalizeVersionContent(detail: { source: string; content: Record<string, unknown> | null } | null): NormalizedPi | null {
+export function normalizeVersionContent(detail: { source: string; content: Record<string, unknown> | null; client_fabric?: unknown } | null): NormalizedPi | null {
   if (!detail || !detail.content) return null
   const c = detail.content
   if (detail.source === 'proposal') return normalizeProposal(c as { payload: Record<string, unknown>; terms?: Record<string, unknown> })
   if (detail.source === 'staged') return normalizeProposal(c as { payload: Record<string, unknown> })
   if (detail.source === 'captured') {
     return normalizePi({ submission: (c.submission ?? {}) as Record<string, unknown>,
-      items: (c.items ?? []) as PiContentItem[], images: (c.images ?? []) as PiContentImage[] })
+      items: (c.items ?? []) as PiContentItem[], images: (c.images ?? []) as PiContentImage[], clientFabric: parseClientFabric(detail.client_fabric) })
   }
   if (detail.source === 'snapshot') {
     const order = (c.order ?? {}) as Record<string, unknown>

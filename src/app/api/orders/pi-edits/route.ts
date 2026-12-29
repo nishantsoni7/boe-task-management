@@ -154,7 +154,7 @@ async function saveSteps(req: NextRequest, mark: (step: string) => void) {
   // The PI's Fabric & Finish sheet (20270431000000): when it carries figures,
   // the Fabric cost and Packing cost lines are ITS totals for the quantities
   // this edit proposes — the owner's rule that the two must match (2026-10-29).
-  const priced = priceEdit(content, edit, await loadSheetCostsForEdit(service, submissionId, edit))
+  const priced = priceEdit(content, edit, await loadSheetCostsForEdit(service, submissionId, edit, content))
   mark('costs')
   const orderId = typeof row.order_id === 'string' ? row.order_id : null
 

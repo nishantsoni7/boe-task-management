@@ -25,6 +25,7 @@
 //
 // No React, no network: every rule is a function a test can pin.
 
+import { parseClientFabric, type ClientFabric } from './clientFabric'
 import { formatBoeItemCode, piLineNumber } from './orderProductCodes'
 
 // ── The PI as it stands (the version in force, read from its rows) ───────────
@@ -64,6 +65,8 @@ export type PiContent = {
   submission: PiContentSubmission
   items: PiContentItem[]
   images: PiContentImage[]
+  /** The products whose fabric the client sends, on the version this content is (20271090000000). */
+  clientFabric?: ClientFabric
 }
 
 /** The PI columns an edit reads and may change, plus what identifies the PI.
@@ -152,6 +155,11 @@ export type PiEditItem = {
    * saved before pictures could be edited: absent means "keep the stored ones".
    */
   pictures?: PiEditPicture[]
+  /**
+   * The client sends this product's fabric; `left` is what BOE still charges for it, as typed (blank: nothing).
+   * null: BOE supplies it. Absent (an edit saved before this existed): as the PI in force says.
+   */
+  client_fabric?: { left: string } | null
 }
 
 export type PiEditState = {
@@ -226,6 +234,16 @@ export function itemPictures(current: PiContent | null, item: PiEditItem): PiEdi
   return item.id && current ? storedPictures(current.images, item.id) : []
 }
 
+/** What the client sends of a line's fabric on this content, as the editor holds it. */
+const storedClientFabric = (current: PiContent | null, seq: string): { left: string } | null => {
+  const c = current?.clientFabric?.[seq.trim()]
+  return c ? { left: c.left > 0 ? String(c.left) : '' } : null
+}
+
+/** The line's answer: the editor's, or the PI in force's for an edit saved before it could be given. */
+export const itemClientFabric = (current: PiContent | null, item: PiEditItem): { left: string } | null =>
+  item.client_fabric !== undefined ? item.client_fabric : storedClientFabric(current, item.item_sequence)
+
 export function initialEditState(current: PiContent): PiEditState {
   const s = current.submission
   const header = Object.fromEntries(PI_EDIT_HEADER_FIELDS.map(f => [f.key, str(s[f.key])])) as Record<PiEditHeaderKey, string>
@@ -265,6 +283,7 @@ export function initialEditState(current: PiContent): PiEditState {
         cost_per_piece: amountText(i.cost_per_piece),
         photo: { kind: 'keep' },
         pictures: storedPictures(current.images, i.id),
+        client_fabric: storedClientFabric(current, str(i.item_sequence)),
       })),
   }
 }
@@ -283,7 +302,7 @@ export function editStateFromProposal(
   const inForce = new Set(current.items.map(i => i.id))
   const state = initialEditState({
     submission: { ...(p.header as object), ...(p.commercial as object), ...(proposal.terms ?? {}) },
-    items: (p.items ?? []) as PiContentItem[], images,
+    items: (p.items ?? []) as PiContentItem[], images, clientFabric: parseClientFabric(proposal.client_fabric),
   })
   const kept = new Set(state.items.map(i => i.key))
   const items = state.items.map((item): PiEditItem => {
@@ -353,6 +372,10 @@ export function validateEdit(state: PiEditState): PiEditProblem[] {
     const r = parseAmount(item.cost_per_piece)
     // The database's own rule (order_submission_items): a price is more than 0.
     if (r === null || Number.isNaN(r) || r <= 0) problems.push({ where: at, message: `${at}: price must be more than 0.` })
+    if (item.client_fabric) {
+      const left = parseAmount(str(item.client_fabric.left))
+      if (left !== null && (Number.isNaN(left) || left < 0)) problems.push({ where: at, message: `${at}: the fabric cost BOE still charges must be a number, or blank for none.` })
+    }
     const pictures = item.pictures ?? []
     if (pictures.length > PI_EDIT_MAX_PICTURES) {
       problems.push({ where: at, message: `${at}: at most ${PI_EDIT_MAX_PICTURES} customization pictures.` })
@@ -430,6 +453,8 @@ export type PricedEdit = {
     gst_amount: number | null
     grand_total: number | null
   }
+  /** The products whose fabric the client sends, as this edit leaves them. */
+  client_fabric: ClientFabric
 }
 
 /**
@@ -439,7 +464,11 @@ export type PricedEdit = {
  * lines must match it (owner, 2026-10-29). Null = the sheet has nothing for
  * that line, so the PI keeps whatever it states or the editor typed.
  */
-export type SheetCosts = { fabric: number | null; packing: number | null }
+export type SheetCosts = {
+  fabric: number | null; packing: number | null
+  /** Each product's fabric when BOE supplies it, by item number. */
+  boeFabric?: ReadonlyMap<string, number>
+}
 
 /**
  * The quantities an edit proposes, by the line's identity on the Fabric &
@@ -455,6 +484,15 @@ export function editQuantities(state: PiEditState): Map<string, number> {
     if (key !== '' && quantity !== null && !Number.isNaN(quantity) && quantity > 0) out.set(key, quantity)
   }
   return out
+}
+
+/** The products whose fabric the client sends in this edit, and what BOE still charges for each. */
+export function clientFabricLeft(current: PiContent | null, state: PiEditState): Map<string, number> {
+  return new Map(state.items.flatMap(item => {
+    const client = item.removed ? null : itemClientFabric(current, item)
+    const key = item.item_sequence.trim()
+    return client && key ? [[key, parseAmount(client.left) ?? 0] as const] : []
+  }))
 }
 
 /** Assumes validateEdit(state) returned nothing. */
@@ -474,6 +512,9 @@ export function priceEdit(current: PiContent, state: PiEditState, sheet: SheetCo
       moneyChanged: !same,
     }
   })
+
+  const client_fabric: ClientFabric = Object.fromEntries([...clientFabricLeft(current, state)]
+    .map(([seq, left]) => [seq, { was: sheet?.boeFabric?.get(seq) ?? null, left }]))
 
   const c = state.commercial
   const fromState = (v: string) => parseAmount(v)
@@ -513,7 +554,7 @@ export function priceEdit(current: PiContent, state: PiEditState, sheet: SheetCo
 
   if (!moneyChanged) {
     return {
-      lines, moneyChanged,
+      lines, moneyChanged, client_fabric,
       commercial: {
         gross_product_amount: num(s.gross_product_amount) ?? round2(lines.reduce((a, l) => a + l.total_amount, 0)),
         discount_amount: num(s.discount_amount) ?? 0,
@@ -532,7 +573,7 @@ export function priceEdit(current: PiContent, state: PiEditState, sheet: SheetCo
   const tbg = round2(subtotal + (fabric.amount ?? 0) + (packing.amount ?? 0) + (transport.amount ?? 0))
   const gst = round2(tbg * (fromState(c.gst_percent) as number) / 100)
   return {
-    lines, moneyChanged,
+    lines, moneyChanged, client_fabric,
     commercial: {
       gross_product_amount: gross, discount_amount: discount, subtotal_after_discount: subtotal,
       fabric_cost: fabric.amount, fabric_cost_meaning: fabric.meaning, fabric_cost_text: fabric.text,
@@ -570,6 +611,8 @@ export type PiEditProposal = {
   base_version_id: string | null
   /** Which costs were typed over the sheet, so the next edit keeps them. */
   typed_costs?: TypedCosts
+  /** The products whose fabric the client sends; absent when there is none. */
+  client_fabric?: ClientFabric
 }
 
 export type TypedCosts = { fabric: boolean; packing: boolean }
@@ -581,17 +624,37 @@ export function withTypedCosts(state: PiEditState, typed: TypedCosts | null | un
 }
 
 /**
+ * The client sends one product's fabric (left: what BOE still charges for it), or BOE supplies it again (null).
+ * The cost follows the Fabric & Finish sheet again, so a figure typed over it gives way. `withFabric`: the products
+ * the sheet charges fabric for; once the client sends all of it, the PI says so.
+ */
+export function withClientFabric(state: PiEditState, key: string, client: { left: string } | null, withFabric: readonly string[]): PiEditState {
+  const items = state.items.map(i => (i.key === key ? { ...i, client_fabric: client } : i))
+  const all = items.filter(i => !i.removed && withFabric.includes(i.key))
+  const everything = all.length > 0 && all.every(i => i.client_fabric && (parseAmount(i.client_fabric.left) ?? 0) === 0)
+  const said = state.terms.fabric_responsibility
+  return {
+    ...state, items,
+    terms: { ...state.terms, fabric_responsibility: everything ? 'client' : said === 'client' ? 'boe' : said },
+    commercial: { ...state.commercial, fabric_cost_typed: false },
+  }
+}
+
+/**
  * A new answer to "who supplies the fabric". On a confirmed Order "the client"
  * sets the fabric cost to 0 (still editable); going back restores what was there.
  */
 export function withFabricResponsibility(
   state: PiEditState, value: PiEditState['terms']['fabric_responsibility'], initial: PiEditState,
+  /** The products the sheet charges fabric for: each is marked too, so its own cost goes with the total. */
+  withFabric: readonly string[] = [],
 ): PiEditState {
   const terms = { ...state.terms, fabric_responsibility: value }
-  if (value === 'client') return { ...state, terms, commercial: { ...state.commercial, fabric_cost: '0', fabric_cost_typed: true } }
+  if (value === 'client') return { ...state, terms, items: state.items.map(i => (withFabric.includes(i.key) ? { ...i, client_fabric: { left: '' } } : i)), commercial: { ...state.commercial, fabric_cost: '0', fabric_cost_typed: true } }
   if (state.terms.fabric_responsibility !== 'client') return { ...state, terms }
-  return { ...state, terms, commercial: {
-    ...state.commercial, fabric_cost: initial.commercial.fabric_cost, fabric_cost_typed: initial.commercial.fabric_cost_typed } }
+  return { ...state, terms, items: state.items.map(i => ({ ...i, client_fabric: value === 'boe' ? null : initial.items.find(x => x.key === i.key)?.client_fabric ?? null })), commercial: {
+    ...state.commercial, fabric_cost: initial.commercial.fabric_cost,
+    fabric_cost_typed: initial.terms.fabric_responsibility === 'client' ? false : initial.commercial.fabric_cost_typed } }
 }
 
 const blankToNull = (v: string): string | null => (v.trim() === '' ? null : v.trim())
@@ -759,10 +822,12 @@ export function buildEditProposal(input: {
   }
   const payload = { ...body, fingerprint: input.fingerprint(JSON.stringify(body)) }
 
-  const summary = summarizeChanges(diffPi(normalizePi(current), normalizeProposal({ payload, terms })))
+  const client_fabric = priced.client_fabric
+  const summary = summarizeChanges(diffPi(normalizePi(current), normalizeProposal({ payload, terms, client_fabric })))
   const typed = { fabric: !!state.commercial.fabric_cost_typed, packing: !!state.commercial.packing_cost_typed }
   return { payload, terms, change_summary: summary, base_version_id: input.baseVersionId,
-    ...(typed.fabric || typed.packing ? { typed_costs: typed } : {}) }
+    ...(typed.fabric || typed.packing ? { typed_costs: typed } : {}),
+    ...(Object.keys(client_fabric).length > 0 ? { client_fabric } : {}) }
 }
 
 // ── One shape for any version, and the comparison between two ────────────────
@@ -783,6 +848,8 @@ export type NormalizedLine = {
   pictures: string[]
   /** Their notes, in the same order ('' for none). */
   pictureNotes: string[]
+  /** The client sends this product's fabric. */
+  clientFabric?: ClientFabric[string]
 }
 
 export type NormalizedPi = {
@@ -841,12 +908,13 @@ export function normalizePi(content: PiContent): NormalizedPi {
         quantity: num(i.quantity), rate: num(i.cost_per_piece), total: num(i.total_amount), photo: photo.get(i.id) ?? null,
         pictures: pictures.get(i.id) ?? [],
         pictureNotes: pictureNotes.get(i.id) ?? [],
+        ...(content.clientFabric?.[str(i.item_sequence).trim()] ? { clientFabric: content.clientFabric[str(i.item_sequence).trim()] } : {}),
       })),
   }
 }
 
 /** A stored proposal (or a staged workbook parse) read into the same shape. */
-export function normalizeProposal(proposal: { payload: Record<string, unknown>; terms?: Record<string, unknown> | null }): NormalizedPi {
+export function normalizeProposal(proposal: { payload: Record<string, unknown>; terms?: Record<string, unknown> | null; client_fabric?: unknown }): NormalizedPi {
   const p = proposal.payload
   const header = (p.header ?? {}) as Record<string, unknown>
   const commercial = (p.commercial ?? {}) as Record<string, unknown>
@@ -854,7 +922,7 @@ export function normalizeProposal(proposal: { payload: Record<string, unknown>; 
   const images = (p.item_images ?? []) as PiContentImage[]
   return normalizePi({
     submission: { ...header, ...commercial, ...(proposal.terms ?? {}) },
-    items, images,
+    items, images, clientFabric: parseClientFabric(proposal.client_fabric),
   })
 }
 
@@ -904,6 +972,13 @@ export function diffPi(before: NormalizedPi, after: NormalizedPi): PiDiff {
     cmp('Quantity', b.quantity, a.quantity)
     cmp('Price', b.rate, a.rate)
     cmp('Line total', b.total, a.total)
+    // Who sends the fabric, with the cost that goes or comes back. A new quantity moves the cost, not the answer.
+    if (b.clientFabric?.left !== a.clientFabric?.left) {
+      const said = (own: ClientFabric[string] | undefined, other: ClientFabric[string] | undefined) => own
+        ? own.left > 0 ? `Client sends part, BOE charges ${formatRupees(own.left)}` : 'Client sends it, ₹0'
+        : `BOE supplies it${other?.was != null ? `, ${formatRupees(other.was)}` : ''}`
+      changes.push({ label: 'Fabric', before: said(b.clientFabric, a.clientFabric), after: said(a.clientFabric, b.clientFabric) })
+    }
     if (b.pictures.join('|') !== a.pictures.join('|')) {
       changes.push({ label: 'Customization pictures', before: String(b.pictures.length), after: String(a.pictures.length) })
     } else if (JSON.stringify(b.pictureNotes) !== JSON.stringify(a.pictureNotes)) {
@@ -956,6 +1031,7 @@ export type StoredProposal = {
   payload: Record<string, unknown>
   terms?: Record<string, unknown> | null
   change_summary?: string[]
+  client_fabric?: unknown
 }
 
 /**

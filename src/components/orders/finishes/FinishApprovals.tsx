@@ -16,6 +16,7 @@ import {
   type FinishItem, type FinishOption, type FinishRead, type Material, type ProductStage,
 } from '@/lib/orders/finishApprovals'
 import { acceptFinishes, finishWorkKey, linkAction, salesAction, saveFinishes, signFinishPictures, supplyFinishes } from '@/lib/orders/finishApprovalsApi'
+import { ClientFabricNote, clientFabricKey } from '../ClientFabricNote'
 import type { ProductViewRow } from '../ProductViews'
 import { FinishEditor } from './FinishEditor'
 import { FinishList, StageStrip } from './FinishList'
@@ -66,7 +67,7 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
   const lineOf = (seq: string) => piData?.lines.find(l => l.itemSequence === seq)
   const productOf = (i: FinishItem) => read.products.find(p => p.seq === i.item_sequence)
   const proof = (path: string) => void signFinishPictures(supabase, [path]).then(u => { if (u[path]) window.open(u[path], '_blank', 'noopener') })
-  const refresh = async () => { await query.refetch(); void qc.invalidateQueries({ queryKey: finishWorkKey }); onChanged?.() }
+  const refresh = async () => { await query.refetch(); void qc.invalidateQueries({ queryKey: finishWorkKey }); void qc.invalidateQueries({ queryKey: clientFabricKey(submissionId) }); onChanged?.() }
   const run = async (f: () => Promise<unknown>) => { setBusy(true); setErr(''); try { await f() } catch (e) { setErr(e instanceof Error ? e.message : 'That did not work. Please try again.') } finally { await refresh(); setBusy(false) } }
 
   const sheet = read.sheet, c = countsOf(read), sales = read.can_sales
@@ -117,6 +118,7 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
   return (
     <div className={s.wrap}>
       {err && <div role="alert" className={s.err}>{err}</div>}
+      {read.order.id && <ClientFabricNote submissionId={submissionId} orderId={read.order.id} canUpdate={sales} />}
 
       {read.complete ? (
         <div className={s.final}>

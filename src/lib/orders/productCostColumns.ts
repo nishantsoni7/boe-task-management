@@ -20,6 +20,7 @@ import {
 
 export const APPROVALS_LABEL = 'Fabric & finish'
 export const NO_FABRIC_TEXT = 'No fabric'
+export const CLIENT_SENDS_FABRIC = 'Client sends it, ₹0'
 
 /** The figures in the card's header while F&P Cost or Approvals is open. */
 export type ProductCostSummary = {

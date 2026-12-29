@@ -324,13 +324,15 @@ export const APPROVALS_TITLE = 'Approvals and pending'
  * THE CONTROLS ARE A COURTESY, NOT THE SECURITY: record_order_approval_event() and the pendency RPCs re-derive
  * who may, under a row lock.
  */
-export function OrderFabricFinishCard({ standing, canUpdate, updateLabel = FABRIC_FINISH_UPDATE_LABEL, onUpdate, onViewEvidence, busyEvidence, pendencies, sample }: {
+export function OrderFabricFinishCard({ standing, canUpdate, updateLabel = FABRIC_FINISH_UPDATE_LABEL, onUpdate, onViewEvidence, busyEvidence, pendencies, sample, note }: {
   standing: ApprovalStanding
   canUpdate: boolean
   /** "Open approvals" where the finishes themselves are approved in the Approvals tab. */
   updateLabel?: string
   /** The Order's "Pending from client" list; omitted = not drawn. */
   pendencies?: { orderId: string; canManage: boolean }
+  /** What the approvals and the PI's price disagree about, under the kinds. */
+  note?: React.ReactNode
   onUpdate: () => void
   onViewEvidence: (path: string) => void
   /** Which proof is being signed, if any. */
@@ -374,6 +376,7 @@ export function OrderFabricFinishCard({ standing, canUpdate, updateLabel = FABRI
         ))}
       </dl>
       {!canUpdate && <p className={styles.quiet} style={{ marginTop: 8, fontSize: 13 }}>{standing.readOnlyNote}</p>}
+      {note}
       {pendencies && <OrderPendencies orderId={pendencies.orderId} canManage={pendencies.canManage} onCount={setPending} />}
       {sample && (
         <div className={styles.sample}>

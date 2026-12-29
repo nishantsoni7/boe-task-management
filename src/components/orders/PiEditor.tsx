@@ -28,6 +28,7 @@ import { FileSpreadsheet, ImagePlus, Paperclip, Plus, RefreshCw, RotateCcw, Tras
 import { askBeforeLeaving } from '@/lib/navigation/leaveGuard'
 import { colors } from '@/lib/tokens'
 import { formatInr } from '@/lib/pi/previewView'
+import { parseClientFabric } from '@/lib/orders/clientFabric'
 import { FABRIC_RESPONSIBILITY_OPTIONS, fabricResponsibilityLabel } from '@/lib/orders/piTerms'
 import {
   PI_EDIT_HEADER_FIELDS,
@@ -35,6 +36,7 @@ import {
   PI_EDIT_ITEM_COLUMNS,
   PI_EDIT_SUBMISSION_COLUMNS,
   PI_EDIT_TERMS_FIELDS,
+  clientFabricLeft,
   diffPi,
   editStateFromProposal,
   editChangesSomething,
@@ -46,6 +48,7 @@ import {
   editProductFigures,
   piSaveFailureText,
   priceEdit,
+  withClientFabric,
   withTypedCosts,
   withFabricResponsibility,
   type TypedCosts,
@@ -68,6 +71,7 @@ import { formatBoeItemCode, formatOrderOperationalNumber, formatPiLineCode, piLi
 import { PiImageRegenerate } from './PiImageRegenerate'
 
 export const EDIT_PI_LABEL = 'Edit PI'
+export const CLIENT_FABRIC_LABEL = 'The client sends the fabric for this product'
 export const EDIT_PI_PROPOSE_NOTE =
   'This PI is approved and in force. Your changes become a new version: the current PI stays in force until an Admin approves the new one. Approval puts it in force and amends the Order to its values; Operations is then sent it for review.'
 /** Adding to a revision that still waits for a decision (20271088000000). */
@@ -89,16 +93,18 @@ const DATE_KEYS = ['creation_date', 'order_confirmation_date', 'due_date', 'disp
 
 /** Reads the PI as it stands, under the viewer's own access. */
 export async function loadPiContentAsViewer(supabase: SupabaseClient, submissionId: string): Promise<PiContent | null> {
-  const [sub, items, images] = await Promise.all([
+  const [sub, items, images, inForce] = await Promise.all([
     supabase.from('order_submissions').select(PI_EDIT_SUBMISSION_COLUMNS).eq('id', submissionId).maybeSingle(),
     supabase.from('order_submission_items').select(PI_EDIT_ITEM_COLUMNS).eq('submission_id', submissionId),
     supabase.from('order_submission_item_images').select(PI_EDIT_IMAGE_COLUMNS).eq('submission_id', submissionId),
+    supabase.from('order_pi_versions').select('client_fabric:proposal->client_fabric').eq('submission_id', submissionId).eq('status', 'approved').maybeSingle(),
   ])
-  if (sub.error || items.error || images.error || !sub.data) return null
+  if (sub.error || items.error || images.error || inForce.error || !sub.data) return null
   return {
     submission: sub.data as unknown as Record<string, unknown>,
     items: (items.data ?? []) as unknown as PiContentItem[],
     images: (images.data ?? []) as unknown as PiContentImage[],
+    clientFabric: parseClientFabric((inForce.data as { client_fabric?: unknown } | null)?.client_fabric),
   }
 }
 
@@ -132,7 +138,7 @@ function Section({ id, title, summary, children, aside }: {
 }
 
 export function PiEditor({
-  supabase, mode, submissionId, orderId, orderNumber = null, backHref, context, onDone, attachments, preloaded = null, waiting = null, savesStraight = false,
+  supabase, mode, submissionId, orderId, orderNumber = null, backHref, context, onDone, attachments, preloaded = null, waiting = null, savesStraight = false, fabricFrom = null,
 }: {
   supabase: SupabaseClient
   mode: Mode
@@ -169,6 +175,8 @@ export function PiEditor({
   waiting?: WaitingRevision | null
   /** The reader may approve a revised PI, so theirs is in force as soon as it is saved. */
   savesStraight?: boolean
+  /** Propose mode: item numbers to open with the client (or BOE again) sending the fabric, as the approvals say. */
+  fabricFrom?: { client: readonly string[]; boe: readonly string[] } | null
 }) {
   const [first] = useState(() => (preloaded ? initialEditState(preloaded) : null))
   const [current, setCurrent] = useState<PiContent | null>(preloaded)
@@ -191,6 +199,8 @@ export function PiEditor({
   // the Fabric cost and Packing cost lines follow it — in this preview and on
   // the server, which reads the same rows and prices with the same function.
   const [sheetLines, setSheetLines] = useState<readonly FabricFinishLine[] | null>(null)
+  /** Every read the form starts from is in: the typed costs above all, which would otherwise land on top of a tick. */
+  const [allRead, setAllRead] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -233,6 +243,7 @@ export function PiEditor({
           })
           : null,
       ])
+      if (live) setAllRead(true)
     })()
     return () => { live = false }
   }, [supabase, submissionId, orderId, mode, preloaded, waiting])
@@ -256,9 +267,11 @@ export function PiEditor({
   const problems = useMemo(() => (state ? validateEdit(state) : []), [state])
   const sheetCosts = useMemo(() => {
     if (!state || !sheetLines || sheetLines.length === 0) return null
-    const costs = sheetCostsForEdit(sheetLines, editQuantities(state))
-    return costs.hasSheet ? { fabric: costs.fabric, packing: costs.packing } : null
-  }, [state, sheetLines])
+    const costs = sheetCostsForEdit(sheetLines, editQuantities(state), clientFabricLeft(current, state))
+    return costs.hasSheet ? { fabric: costs.fabric, packing: costs.packing, boeFabric: costs.boeFabric } : null
+  }, [current, state, sheetLines])
+  // The products the sheet charges fabric for, when BOE supplies it.
+  const withFabric = useMemo(() => (state?.items ?? []).filter(i => (sheetCosts?.boeFabric.get(i.item_sequence.trim()) ?? 0) > 0).map(i => i.key), [state, sheetCosts])
   const priced = useMemo(() => (current && state && problems.length === 0 ? priceEdit(current, state, sheetCosts) : null), [current, state, problems, sheetCosts])
   const diff = useMemo(() => {
     if (!current || !state || !priced) return null
@@ -284,13 +297,24 @@ export function PiEditor({
     return diffPi(normalizePi(current), normalizePi({
       submission: { ...current.submission, ...state.header, ...state.terms, ...priced.commercial,
         client_city: state.header.client_city },
-      items: lines as PiContentItem[], images: [...images, ...pictureRows],
+      items: lines as PiContentItem[], images: [...images, ...pictureRows], clientFabric: priced.client_fabric,
     }))
   }, [current, state, priced])
 
   const set = useCallback((fn: (s: PiEditState) => PiEditState) => setState(s => (s ? fn(structuredClone(s)) : s)), [])
   const setItem = (key: string, patch: Partial<PiEditItem>) =>
     set(s => ({ ...s, items: s.items.map(i => (i.key === key ? { ...i, ...patch } : i)) }))
+
+  // What the approvals say about the fabric, ticked once the sheet is here: a change like any other, not saved yet.
+  const [asked, setAsked] = useState(fabricFrom)
+  if (asked && state && allRead) {
+    setAsked(null)
+    setState(state.items.reduce((s, i) => {
+      const seq = i.item_sequence.trim()
+      return asked.client.includes(seq) && !i.client_fabric ? withClientFabric(s, i.key, { left: '' }, withFabric)
+        : asked.boe.includes(seq) && i.client_fabric ? withClientFabric(s, i.key, null, withFabric) : s
+    }, state))
+  }
 
   // ── UNSAVED WORK IS NOT LOST TO A NAVIGATION ──
   // Dirty = what is on screen differs from what was last saved or loaded. The
@@ -568,7 +592,7 @@ export function PiEditor({
                 <select value={state.terms.fabric_responsibility} className="boe-input"
                   onChange={e => { const v = e.target.value as PiEditState['terms']['fabric_responsibility']
                     set(s => mode === 'propose' && current
-                      ? withFabricResponsibility(s, v, initialEditState(current))
+                      ? withFabricResponsibility(s, v, initialEditState(current), withFabric)
                       : { ...s, terms: { ...s.terms, fabric_responsibility: v } }) }}>
                   <option value="">Choose…</option>
                   {FABRIC_RESPONSIBILITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -704,6 +728,23 @@ export function PiEditor({
                             <textarea rows={2} value={item.material} maxLength={1000} className="boe-input" onChange={e => setItem(item.key, { material: e.target.value })} /></label>
                           <label className="pi-edit-field pi-edit-field--wide"><span>Customization / Remarks</span>
                             <textarea rows={2} value={item.customization} maxLength={2000} className="boe-input" onChange={e => setItem(item.key, { customization: e.target.value })} /></label>
+                          {mode === 'propose' && (withFabric.includes(item.key) || item.client_fabric) && (() => {
+                            const boeCost = sheetCosts?.boeFabric.get(item.item_sequence.trim()) ?? null
+                            const client = item.client_fabric ?? null
+                            const change = (next: { left: string } | null) => set(s => withClientFabric(s, item.key, next, withFabric))
+                            return (
+                              <div className="pi-edit-field--wide pi-edit-client-fabric">
+                                <label><input type="checkbox" checked={client !== null} onChange={e => change(e.target.checked ? { left: '' } : null)} /> <span>{CLIENT_FABRIC_LABEL}</span></label>
+                                <small className="pi-edit-hint">{client
+                                  ? boeCost === null ? 'No fabric cost is recorded for this product. Check the Fabric cost below.' : `${formatInr(boeCost)} comes off the fabric cost.`
+                                  : `BOE supplies it: ${formatInr(boeCost ?? 0)} in the fabric cost.`}</small>
+                                {client && (
+                                  <label className="pi-edit-field"><span>If BOE still supplies part of it, its cost (₹)</span>
+                                    <input inputMode="decimal" value={client.left} placeholder="0" className="boe-input" onChange={e => change({ left: e.target.value })} /></label>
+                                )}
+                              </div>
+                            )
+                          })()}
                           <div className="pi-edit-field--wide">
                             <PiPictureStrip productLabel={`Product ${n + 1}`} pictures={itemPictures(current, item)} urls={photoUrls}
                               uploading={uploadingPics[item.key] ?? 0} disabled={busy !== null}
