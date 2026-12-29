@@ -1671,6 +1671,8 @@ describe('the applied migrations are frozen', () => {
       '20271084000000_fabric_catalog_purchase_price.sql',
       // APPLIED 29 Dec 2026. Fabric Library: Martindale and care no longer mandatory (fabric_save_catalog restated; function only).
       '20271085000000_fabric_specs_optional.sql',
+      // APPLIED 29 Dec 2026. Orders: packaging per product (BCF or carton).
+      '20271086000000_order_packaging.sql',
     ])
   })
 
@@ -2506,6 +2508,8 @@ describe('the applied migrations are frozen', () => {
       '20271084000000_fabric_catalog_purchase_price.sql',
       // APPLIED 29 Dec 2026. Fabric Library: Martindale and care no longer mandatory (fabric_save_catalog restated; function only).
       '20271085000000_fabric_specs_optional.sql',
+      // APPLIED 29 Dec 2026. Orders: packaging per product (BCF or carton).
+      '20271086000000_order_packaging.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

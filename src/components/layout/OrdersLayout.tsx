@@ -3,7 +3,7 @@
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState, useCallback } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
-import { ArrowLeftRight, LayoutDashboard, List, FileText, Bell, GraduationCap, Archive, ClipboardList, SwatchBook, Truck, ChartPie, Users } from 'lucide-react'
+import { ArrowLeftRight, LayoutDashboard, List, FileText, Bell, GraduationCap, Archive, ClipboardList, SwatchBook, Truck, ChartPie, Users, Package } from 'lucide-react'
 import { LEARNING_PATH } from '@/lib/orders/customizationLearning'
 import { mayOpenPage } from '@/lib/permissions/sections'
 import type { UserProfile } from '@/lib/types'
@@ -172,6 +172,10 @@ export function OrdersLayout({
       : []),
     ...(mayOpen('/orders/dispatch-plan')
       ? [{ label: 'Dispatch plan', path: '/orders/dispatch-plan', icon: <Truck size={15} strokeWidth={1.8} />, key: 'dispatch_plan' as const }]
+      : []),
+    // How each open Order is packed (20271086000000). The database returns only Orders this person may open.
+    ...(canSeeOrders
+      ? [{ label: 'Packaging', path: '/orders/packaging', icon: <Package size={15} strokeWidth={1.8} />, key: 'packaging' as const }]
       : []),
     // Finishes for Operations (20271067000000). The configured reviewer outside Operations comes from For you; the page asks the database.
     ...(canSeeOrders && (role === 'admin' || sessionProfile?.team === 'operations')

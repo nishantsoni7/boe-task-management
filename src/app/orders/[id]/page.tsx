@@ -32,6 +32,7 @@ import {
   type OrderActivityItem,
 } from './OrderWorkspace'
 import { OrderDatesTimelineCard, OrderInternalDetailsCard, OrderStatusStrip } from './OrderRedesign'
+import { PackagingCard } from '@/components/orders/packaging/PackagingCard'
 import { OrderDetailSections, OrderTermsAndMoney, type SectionKey, type SectionRequest } from './OrderDetailSections'
 import { orderBarGates } from '@/lib/orders/orderBarGates'
 import { orderDatesTimeline } from '@/lib/orders/orderDatesTimeline'
@@ -4008,6 +4009,8 @@ export default function OrderDetailPage() {
             Every body is the page's own card, mounted from the start, so no read moved and the cards that
             load themselves still load once. Each fact is stated in full in its section; the facts line is a
             view of the same values. */}
+        {sourcePiId && <PackagingCard submissionId={sourcePiId} />}
+
         {!productsShown && termsAndMoney}
         <OrderDetailSections
           request={sectionRequest}
