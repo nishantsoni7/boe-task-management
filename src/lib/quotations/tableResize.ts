@@ -5,6 +5,12 @@
 import { guideSvg, pieceCamera, type Box } from '@/lib/hotelCatalog/sizeGuide'
 import { sizeToInches, type DimensionUnit } from './math'
 
+/** The one camera of every table picture (owner, 29 Dec 2026). Mirrored, so the LEFT end of the table is the one seen. */
+export function tableCameraSvg(boxes: readonly Box[], width = 1024, height = 768): string {
+  return guideSvg(boxes, { ...pieceCamera(boxes), yaw: 20, pitch: 16 }, width, height)
+    .replace(/(<svg[^>]*>)([\s\S]*)<\/svg>/, (_, open: string, body: string) => `${open}<g transform="translate(${width} 0) scale(-1 1)">${body}</g></svg>`)
+}
+
 export type TableSize = { length: number; width: number; height: number | null; bases: readonly (1 | 2)[]; castIron: boolean }
 
 /** The table's size in inches and the base counts allowed for it; null when this is not a table with a length and a width. */
@@ -55,9 +61,12 @@ const isIron = (instruction: string) => /separate cast iron bases/i.test(instruc
 const isWood = (instruction: string) => /wooden floor rail/i.test(instruction)
 const isRound = (instruction: string) => /round-ended metal plate/i.test(instruction)
 
+// Without this a straight-front original stayed straight-front (paid test, 29 Dec 2026).
+const TURN = 'TURN THE TABLE: this is a new photograph from the camera of IMAGE 2, never the view of IMAGE 1. Even if IMAGE 1 is seen straight from the front, the finished picture is a three-quarter view: the LEFT short end is nearer and visible, the front long edge climbs towards the right, and the left base stands lower in the picture than the right base.'
+
 /** Goes with the grey model below, so only on two pedestals: the owner's base rules (28 Dec 2026) do not fit in the box. */
 export const tableGuidePrompt = (instruction: string): string =>
-  `${GUIDE} ${isIron(instruction) ? IRON : isWood(instruction) ? WOOD : `${METAL} ${isRound(instruction) ? ROUND : SQUARE}`} Take material and colour from IMAGE 1 only, and never show grey blocks.`
+  `${GUIDE} ${isIron(instruction) ? IRON : isWood(instruction) ? WOOD : `${METAL} ${isRound(instruction) ? ROUND : SQUARE}`} Take material and colour from IMAGE 1 only, and never show grey blocks. ${TURN}`
 
 /**
  * IMAGE 2 of a two-base resize: words alone kept photographing a 60 in table from its end (owner, 28 Dec 2026), so the
@@ -79,5 +88,5 @@ export function tableGuideSvg(instruction: string): string | null {
       ? [[l * 0.1, (w - d) / 2, 0, d, d, 1.5, true], [l * 0.1 + d / 2, (w - d) / 2, 0, l * 0.8 - d, d, 1.5], [l * 0.9 - d, (w - d) / 2, 0, d, d, 1.5, true]]
       : [[l * 0.1, (w - d) / 2, 0, l * 0.8, d, 1.5]]
   const boxes: Box[] = [...floor, column(0.18), column(0.82), [0, 0, h - 2, l, w, 2]]
-  return guideSvg(boxes, { ...pieceCamera(boxes), yaw: 25, pitch: 16 })
+  return tableCameraSvg(boxes)
 }

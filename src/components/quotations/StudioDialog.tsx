@@ -183,7 +183,7 @@ export function StudioDialog({ supabase, userId, path, url, name, details: lineD
         <div className={s.studioWhat}>Turns a client&apos;s unclear photo (WhatsApp, screenshot, blurred PDF) into a sharp catalogue picture.</div>
         <ul className={s.studioTicks}>
           <li><Check size={16} aria-hidden />Same design, materials and colours</li>
-          <li><Check size={16} aria-hidden />45° front corner view, most of the product shows</li>
+          <li><Check size={16} aria-hidden />Same angle for every table; other products turned to a front corner</li>
           <li><Check size={16} aria-hidden />Clean white background, studio light</li>
         </ul>
         {resize}
