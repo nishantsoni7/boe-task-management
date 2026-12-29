@@ -1,5 +1,6 @@
 import type { createClient } from '@/lib/supabase/client'
 import { classifyInventoryError, InventoryRequestError } from './errors'
+import { fetchAllRows } from '../supabasePaging'
 
 // The Fabric Library (owner, 14 Dec 2026; migration 20271019000000): BOE Standard catalogs, each shade with its code,
 // photo and the rate per metre the CLIENT is charged. Managed in Inventory, picked in Quotations. Reads go straight to
@@ -85,11 +86,14 @@ export const fetchCatalogs = (s: Supabase) =>
 /** One catalog's shades, or every shade the reader may see ('all', for the library cards and the picker's search). */
 export const fetchShades = (s: Supabase, catalogId: string | 'all') =>
   call<FabricShade[]>(async () => {
-    let q = s.from('fabric_shades').select(SHADE_COLUMNS)
-    if (catalogId !== 'all') q = q.eq('catalog_id', catalogId)
-    // shortcut: one page of 5000 shades; page with fetchAllRows when a library grows past that.
-    const { data, error } = await q.order('code').range(0, 4999)
-    return { data: data as FabricShade[] | null, error }
+    // Paged: the server answers at most 1000 rows whatever range is asked. `id` makes the order unique for paging.
+    const all = await fetchAllRows<FabricShade>(async (from, to) => {
+      let q = s.from('fabric_shades').select(SHADE_COLUMNS)
+      if (catalogId !== 'all') q = q.eq('catalog_id', catalogId)
+      const { data, error } = await q.order('code').order('id').range(from, to)
+      return { data: data as FabricShade[] | null, error }
+    })
+    return all.ok ? { data: all.rows, error: null } : { data: null, error: { message: all.error } }
   })
 
 export const fetchFabricEvents = (s: Supabase, catalogId: string) =>
