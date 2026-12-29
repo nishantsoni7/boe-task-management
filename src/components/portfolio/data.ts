@@ -56,7 +56,7 @@ async function signed(supabase: Supabase, paths: string[]): Promise<Record<strin
   return Object.fromEntries(data.map((d: { path: string | null; signedUrl: string }) => [d.path, d.signedUrl]))
 }
 
-const COLUMNS = 'id,name,city,category,year,order_number,client_allows,showcase,on_website,notes,portfolio_photos(id,kind,path,created_at)'
+const COLUMNS = 'id,name,city,category,order_number,showcase,on_website,notes,portfolio_photos(id,kind,path,created_at)'
 
 export function useProjects(supabase: Supabase, removed = false) {
   return useQuery({

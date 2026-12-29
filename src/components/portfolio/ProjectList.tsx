@@ -6,7 +6,7 @@ import { AppLink } from '@/components/ui/AppLink'
 import { useListUrlState } from '@/hooks/useListUrlState'
 import { textParam } from '@/lib/listState'
 import {
-  CATEGORIES, CLIENT_ALLOWS, cityOptions, coverOf, filterProjects, labelOf, metaLine,
+  CATEGORIES, cityOptions, coverOf, filterProjects, metaLine,
   type Project,
 } from '@/lib/portfolio/portfolio'
 import { PortfolioLayout } from './PortfolioLayout'
@@ -16,7 +16,7 @@ import { BulkBar } from './BulkBar'
 import { addPhotos, usePortfolio, useProjects, useRefresh } from './data'
 import styles from './portfolio.module.css'
 
-const PARAMS = { q: textParam(), city: textParam(), category: textParam(), year: textParam(), showcase: textParam(), website: textParam(), removed: textParam() }
+const PARAMS = { q: textParam(), city: textParam(), category: textParam(), showcase: textParam(), website: textParam(), removed: textParam() }
 
 export default function ProjectList() {
   const { supabase, profile, canCreate, canEdit, signOut } = usePortfolio()
@@ -32,7 +32,6 @@ export default function ProjectList() {
 
   const all = data?.projects ?? []
   const shown = filterProjects(all, filters)
-  const years = [...new Set(all.map(p => p.year).filter(Boolean))].sort((a, b) => b! - a!)
   // Only what is on screen is ever changed: a filter never leaves a hidden project selected.
   const chosen = shown.filter(p => picked?.has(p.id)).map(p => p.id)
   const toggle = (id: string) => setPicked(was => {
@@ -55,7 +54,6 @@ export default function ProjectList() {
         <div className={styles.body}>
           <div className={styles.name}>{p.name}</div>
           <div className={styles.meta}>{metaLine(p)}</div>
-          <span className={`${styles.badge} ${styles[p.client_allows]}`}>{labelOf(CLIENT_ALLOWS, p.client_allows)}</span>
           {p.on_website && <span className={`${styles.badge} ${styles.web}`}>On website</span>}
         </div>
       </>
@@ -80,10 +78,6 @@ export default function ProjectList() {
         <select className="boe-input" aria-label="Category" value={filters.category} onChange={e => setState({ category: e.target.value })}>
           <option value="">All categories</option>
           {CATEGORIES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        <select className="boe-input" aria-label="Year" value={filters.year} onChange={e => setState({ year: e.target.value })}>
-          <option value="">All years</option>
-          {years.map(y => <option key={y} value={String(y)}>{y}</option>)}
         </select>
         <label className={styles.check}>
           <input type="checkbox" checked={!!filters.showcase} onChange={e => setState({ showcase: e.target.checked ? '1' : '' })} />
