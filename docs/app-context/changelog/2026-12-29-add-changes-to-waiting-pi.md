@@ -11,6 +11,6 @@ Not covered: a revised PI uploaded as an Excel workbook is decided first, as bef
 
 Migration `20271088000000_order_pi_add_changes_to_waiting_revision.sql`: one new function, `merge_order_pi_edit_revision()`, service role only; no table, data or existing function changes. APPLIED 29 Dec 2026 19:00 IST, before the merge, after a rolled-back rehearsal on the live database (on the real waiting V5).
 
-Migration `20271089000000_order_submission_pi_withdraw_while_later_waits.sql`: `withdraw_order_pi_revision()` re-emitted with that one rule; no table or data changes. NOT APPLIED when written: until then the button shows the old refusal. Rehearsed on the live database on Order 556 and rolled back: V4 withdrawn, V2 in force, V5 passed as one list, ERP status unmoved.
+Migration `20271089000000_order_submission_pi_withdraw_while_later_waits.sql`: `withdraw_order_pi_revision()` re-emitted with that one rule; no table or data changes. APPLIED 29 Dec 2026 19:11 IST, before the merge. Rehearsed on the live database on Order 556 and rolled back: V4 withdrawn, V2 in force, V5 passed as one list, ERP status unmoved.
 
 Checked: `supabase/tests/pi_add_changes_pglite.mjs` (9 checks, the real functions on an in-memory Postgres), `piAddChanges.dom.test.tsx`, `piEdit.test.ts`, `orderPiVersions.test.ts`, type-check, lint. Not checked: signed in, on a real Order.
