@@ -126,6 +126,7 @@
 .check input { width: 18px; height: 18px; accent-color: #B9472E; margin: 0; flex: none; }
 .btn:focus-visible, .cell:focus-visible, .add:focus-visible, .strip button:focus-visible, .seg button:focus-visible, .pick button:focus-visible, .link:focus-visible, .need:focus-visible, .sw:focus-visible, .tab:focus-visible, .in:focus-visible { outline: 3px solid #303536; outline-offset: 2px; } .strip button:focus-visible, .seg button:focus-visible { outline-offset: -3px; }
 
+.used { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
 @media (max-width: 1300px) { .table td, .table thead th, .table tbody th { padding-left: 8px; padding-right: 8px; } .colWho { width: 200px; } .colTick { width: 38px; } .cell { grid-template-columns: 34px minmax(0, 1fr); gap: 7px; } .cell .pic { width: 34px; height: 34px; } .adds { gap: 4px; flex-wrap: wrap; } .add { flex: 1 0 auto; padding: 0 6px; font-size: 12.5px; } .add i { margin-right: 2px; } .state { gap: 4px; font-size: 12px; } }
 
 @media (max-width: 767px) {

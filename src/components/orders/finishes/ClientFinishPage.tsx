@@ -86,8 +86,9 @@ export function ClientFinishPage() {
   }
   const act = (a: Act) => send(a)
 
+  const prod = (seq: string) => productUrls[seq] && <img className={s.lp} src={productUrls[seq]} alt="" />
   const card = (i: ClientItem, group: ClientItem[] = [i]) => (
-    <Card key={i.id} i={i} group={group} where={group.length > 1 || by === 'finish' ? group.map(nameOf).join(', ') : null} urls={urls} busy={busy} readOnly={staff}
+    <Card key={i.id} i={i} group={group} pictures={by === 'finish' ? [...new Set(group.flatMap(x => productUrls[x.seq] ?? []))] : []} where={group.length > 1 || by === 'finish' ? group.map(nameOf).join(', ') : null} urls={urls} busy={busy} readOnly={staff}
       onAct={act} onAsk={kind => setAsk({ kind, items: kind === 'change' ? group : [i] })} onBig={(url, o) => setBig({ url, o, chair: onChair(i.material, o) ? { material: i.material, src: `/api/finishes/${token}/chair?item=${i.id}&n=${i.options.indexOf(o)}` } : null })} />
   )
   const section = (p: (typeof products)[number]) => {
@@ -110,7 +111,7 @@ export function ClientFinishPage() {
   const pdf = (copy = false) => <a className={s.btn} href={`/f/${token}/pdf?${[staff && 'staff=1', copy && 'copy=approved'].filter(Boolean).join('&')}`}>{copy ? 'Download the signed copy' : 'Download as PDF'}</a>
   /** One line of a list: what is with us (it can still be corrected) or approved (a change can be asked). */
   const line = (i: ClientItem) => { const u = url(shownOption(i)?.image_path), mine = i.state === 'with_boe'; return (
-    <div key={i.id} className={s.li}>{u && <img src={u} alt="" />}<div style={{ flex: 1, minWidth: 0 }}><b>{nameOf(i)}</b><br />
+    <div key={i.id} className={s.li}>{prod(i.seq)}{u && <img src={u} alt="" />}<div style={{ flex: 1, minWidth: 0 }}><b>{nameOf(i)}</b><br />
       {mine ? i.can_edit ? <><span className={s.wait}>{i.sample ? 'You asked for a real sample' : 'You asked for another'}</span>{i.client_note && <><br />“{i.client_note}”</>}</> : 'We are preparing the next step.'
         : <>{optionNames(i)} <span className={s.nb}>{optionCodes(i)}</span>{i.wish ? <><br /><span className={s.wait}>You asked to change it: “{i.wish}”</span></> : i.wish_answer ? <><br />Our answer: {i.wish_answer}</> : null}</>}</div>
       {!staff && (mine ? i.can_edit && <button type="button" className={s.link} aria-label={`Edit your request for ${nameOf(i)}`} onClick={() => setAsk({ kind: 'change', items: [i] })}>Edit</button>
@@ -136,7 +137,7 @@ export function ClientFinishPage() {
   )
 
   if (signing) return (
-    <div className={s.page}><Sign agreed={agreed} left={left.length} nameOf={nameOf} urls={urls} busy={busy} err={err} onBack={() => { setSigning(false); setErr('') }}
+    <div className={s.page}><Sign prod={prod} agreed={agreed} left={left.length} nameOf={nameOf} urls={urls} busy={busy} err={err} onBack={() => { setSigning(false); setErr('') }}
       onSign={async name => { const n = agreed.length; if (await send({ action: 'sign', items: agreed.map(i => i.id), name })) { setSigning(false); setSignedNow(n) } }} /></div>
   )
 
@@ -155,7 +156,7 @@ export function ClientFinishPage() {
 
   if (phone && step < 0 && by === 'product' && again) return <div className={s.page}>{head}{preview}
     <div className={s.narrow} style={{ gap: 16, paddingTop: 18 }}>{error}
-      <div><div className={s.lab} style={{ marginBottom: 6 }}>{left.length ? 'New for you' : 'Ready to sign'}</div><div className={s.list}>{(left.length ? left : agreed).map(i => { const u = url(shownOption(i)?.image_path); return <div key={i.id} className={s.li}>{u && <img src={u} alt="" />}<div style={{ minWidth: 0 }}><b>{nameOf(i)}</b><br />{optionNames(i)}{i.asked && <><br /><span className={s.mut}>You asked: “{i.asked}”</span></>}{i.answer && <><br /><span className={s.wait}>We answered your question</span></>}</div></div> })}</div></div>
+      <div><div className={s.lab} style={{ marginBottom: 6 }}>{left.length ? 'New for you' : 'Ready to sign'}</div><div className={s.list}>{(left.length ? left : agreed).map(i => { const u = url(shownOption(i)?.image_path); return <div key={i.id} className={s.li}>{prod(i.seq)}{u && <img src={u} alt="" />}<div style={{ minWidth: 0 }}><b>{nameOf(i)}</b><br />{optionNames(i)}{i.asked && <><br /><span className={s.mut}>You asked: “{i.asked}”</span></>}{i.answer && <><br /><span className={s.wait}>We answered your question</span></>}</div></div> })}</div></div>
       {part('With Best of Exports', withBoe)}{part('Approved', approved)}</div>
     <div className={s.foot}>{left.length === 0 && signBtn}<button type="button" className={cx(s.btn, left.length > 0 && s.pri)} onClick={() => setStep(0)}>{left.length ? 'Check now' : 'Look again'}</button><div className={s.mut}>What you approved stays approved.</div></div>{dialogs}</div>
   if (phone && step < 0 && by === 'product') {
@@ -182,8 +183,8 @@ export function ClientFinishPage() {
     {phone && <div className={s.foot}>{signBtn}</div>}{dialogs}</div>
 }
 
-function Card({ i, group, where: used, urls, busy, readOnly, onAct, onAsk, onBig }: {
-  i: ClientItem; group: ClientItem[]; where: string | null; urls: Readonly<Record<string, string>>; busy: boolean; readOnly: boolean
+function Card({ i, group, pictures, where: used, urls, busy, readOnly, onAct, onAsk, onBig }: {
+  i: ClientItem; group: ClientItem[]; pictures: readonly string[]; where: string | null; urls: Readonly<Record<string, string>>; busy: boolean; readOnly: boolean
   onAct: (a: Act) => Promise<boolean>; onAsk: (kind: Ask) => void; onBig: (url: string, o: FinishOption) => void
 }) {
   const [pick, setPick] = useState<number | null>(null)
@@ -195,7 +196,7 @@ function Card({ i, group, where: used, urls, busy, readOnly, onAct, onAsk, onBig
     <article className={s.card}>
       <div className={s.shots}>{shots.map((o, k) => o?.image_path && urls[o.image_path] ? <button key={k} type="button" className={s.shot} style={{ padding: 0 }} aria-label={onChair(i.material, o) ? `See ${o.name} on a chair` : `See ${o.name} larger`} onClick={() => onBig(urls[o.image_path!], o)}><img className={s.shot} src={urls[o.image_path]} alt={o.name} {...noSave} />{onChair(i.material, o) && <span className={s.onChair}>See on a chair</span>}</button> : <div key={k} className={s.shot} />)}</div>
       <div className={s.body}>
-        <div><div className={s.lab}>{MATERIAL_LABEL[i.material]}{used ? '' : ` · ${i.part}`}{later && (i.round ?? 0) > 1 ? ` · choice ${i.round}` : ''}</div><h3>{choose ? `Pick ${i.options.map((_, k) => LETTERS[k]).join(' or ')}` : optionNames(i)}</h3>{!choose && optionCodes(i) && <div className={cx(s.mut, s.code)}>Code <b>{optionCodes(i)}</b></div>}{!choose && optionFinish(i) && <div className={s.mut}>{optionFinish(i)}</div>}{used && <div style={{ marginTop: 4 }}>For {used}</div>}</div>
+        <div><div className={s.lab}>{MATERIAL_LABEL[i.material]}{used ? '' : ` · ${i.part}`}{later && (i.round ?? 0) > 1 ? ` · choice ${i.round}` : ''}</div><h3>{choose ? `Pick ${i.options.map((_, k) => LETTERS[k]).join(' or ')}` : optionNames(i)}</h3>{!choose && optionCodes(i) && <div className={cx(s.mut, s.code)}>Code <b>{optionCodes(i)}</b></div>}{!choose && optionFinish(i) && <div className={s.mut}>{optionFinish(i)}</div>}{used && <div style={{ marginTop: 4 }}>For {used}</div>}{pictures.length > 0 && <div className={s.used}>{pictures.map(u => <img key={u} src={u} alt="" />)}</div>}</div>
         {(before || (later && i.asked)) && <div className={s.li} style={{ padding: 0, border: 0 }}>{before && <img src={before} alt="" style={{ opacity: .75 }} />}<div style={{ minWidth: 0 }}>{before && <span className={s.mut}>Before: {i.previous!.name}</span>}{before && i.asked && <br />}{i.asked && <>You said: “{i.asked}”</>}</div></div>}
         {(i.note || i.terms) && <div className={s.note}>{[i.note, i.terms].filter(Boolean).map(x => <div key={x}>{x}</div>)}</div>}
         {later && i.question && <div className={s.said}><div>You asked: “{i.question}”</div><b>{i.answer ? `Our answer: ${i.answer}` : 'We will answer here. You can still approve.'}</b></div>}
@@ -263,13 +264,13 @@ function AskSheet({ kind, items, same, nameOf, urls, busy, err, token, onSend, o
   )
 }
 
-function Sign({ agreed, left, nameOf, urls, busy, err, onSign, onBack }: { agreed: ClientItem[]; left: number; nameOf: (i: ClientItem) => string; urls: Readonly<Record<string, string>>; busy: boolean; err: string; onSign: (name: string) => Promise<void>; onBack: () => void }) {
+function Sign({ prod, agreed, left, nameOf, urls, busy, err, onSign, onBack }: { prod: (seq: string) => ReactNode; agreed: ClientItem[]; left: number; nameOf: (i: ClientItem) => string; urls: Readonly<Record<string, string>>; busy: boolean; err: string; onSign: (name: string) => Promise<void>; onBack: () => void }) {
   const [name, setName] = useState('')
   const [sure, setSure] = useState(false)
   return (
     <form className={s.narrow} onSubmit={e => { e.preventDefault(); void onSign(name.trim()) }}>
       <div><button type="button" className={s.link} style={{ padding: 0 }} onClick={onBack}>Back</button><h1>Check once, then sign</h1></div>
-      <div className={s.list}>{agreed.map(i => { const o = shownOption(i); return <div key={i.id} className={s.li}>{o?.image_path && urls[o.image_path] && <img src={urls[o.image_path]} alt="" />}<div style={{ flex: 1, minWidth: 0 }}><b>{o?.name}</b> {o?.code}<br /><span className={s.mut}>{nameOf(i)}, {MATERIAL_LABEL[i.material].toLowerCase()}</span></div><Check size={18} color="#1F5239" aria-label="Approved" /></div> })}</div>
+      <div className={s.list}>{agreed.map(i => { const o = shownOption(i); return <div key={i.id} className={s.li}>{prod(i.seq)}{o?.image_path && urls[o.image_path] && <img src={urls[o.image_path]} alt="" />}<div style={{ flex: 1, minWidth: 0 }}><b>{o?.name}</b> {o?.code}<br /><span className={s.mut}>{nameOf(i)}, {MATERIAL_LABEL[i.material].toLowerCase()}</span></div><Check size={18} color="#1F5239" aria-label="Approved" /></div> })}</div>
       {left > 0 && <div className={s.note}>{many(left, 'choice is', 'choices are')} not answered yet. You can sign these now and answer the rest later, from the same link.</div>}
       <label className={s.field}>Your full name<input autoComplete="name" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
       <label className={s.check}><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} />I approve these fabrics and finishes. I know that natural materials vary a little, and that a change after production starts may affect the price and the delivery date.</label>

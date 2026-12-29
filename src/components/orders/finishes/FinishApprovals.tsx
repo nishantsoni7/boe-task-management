@@ -12,7 +12,7 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
 import { effective, type FabricFinishData } from '@/lib/orders/fabricFinishCost'
 import {
-  ALL_APPROVED, MATERIAL_LABEL, asksSales, byFinish, countsOf, day, dayTime, draftsFromPi, draftsOf, many, optionCodes, optionNames, piSays, piWords, picturePaths, pieces, roundNo, shownOption, where,
+  ALL_APPROVED, MATERIAL_LABEL, asksSales, byFinish, countsOf, day, dayTime, draftsFromPi, draftsOf, many, optionCodes, optionNames, piSays, piWords, picturePaths, pieces, roundNo, rowForSeq, shownOption, where,
   type FinishItem, type FinishOption, type FinishRead, type Material, type ProductStage,
 } from '@/lib/orders/finishApprovals'
 import { acceptFinishes, finishWorkKey, linkAction, salesAction, saveFinishes, signFinishPictures } from '@/lib/orders/finishApprovalsApi'
@@ -61,7 +61,7 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
   if (query.isError) return <div className={s.wrap}><div role="alert" className={s.err}>{query.error.message} <button type="button" className={s.link} onClick={() => void query.refetch()}>Try again</button></div></div>
   if (!read) return <p className="pv-note" role="status">Reading the approvals…</p>
 
-  const rowOf = (seq: string) => rows.find(r => (r.itemSequence?.trim() || r.id) === seq)
+  const rowOf = (seq: string) => rowForSeq(rows, seq)
   const lineOf = (seq: string) => piData?.lines.find(l => l.itemSequence === seq)
   const productOf = (i: FinishItem) => read.products.find(p => p.seq === i.item_sequence)
   const proof = (path: string) => void signFinishPictures(supabase, [path]).then(u => { if (u[path]) window.open(u[path], '_blank', 'noopener') })
@@ -174,7 +174,7 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
       {sheet && view === 'finish' && <div className={s.cards}>
         {byFinish(read.items).map(g => <article key={g[0].id} className={s.card}><Shade option={shownOption(g[0])} urls={urls} /><div className={s.cardText}>
           <span className={matClass(g[0].material)}>{MATERIAL_LABEL[g[0].material]}</span><div className={s.name}>{optionNames(g[0])}</div>{optionCodes(g[0]) && <div>Code <span className={s.code}>{optionCodes(g[0])}</span></div>}
-          <div>{g.map(i => where(productOf(i)?.name, i.part)).join(' · ')}</div><div className={s.mut}>{many(g.filter(i => i.state === 'approved').length, 'approved', 'approved')} of {g.length}</div></div></article>)}
+          <div>{g.map(i => where(productOf(i)?.name, i.part)).join(' · ')}</div><div className={s.used}>{[...new Set(g.map(i => i.item_sequence))].map(seq => <span key={seq}>{rowOf(seq)?.image(true)}</span>)}</div><div className={s.mut}>{many(g.filter(i => i.state === 'approved').length, 'approved', 'approved')} of {g.length}</div></div></article>)}
       </div>}
 
       {read.can_ops && c.done > 0 && <details><summary className={s.link} style={{ display: 'inline' }}>Operations: raise a problem with an approved choice</summary>
