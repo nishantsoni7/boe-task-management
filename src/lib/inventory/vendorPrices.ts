@@ -31,6 +31,9 @@ export function priceRates(p: OwnPricing & { cut_rate: number }, main: VendorRul
   return p.own_sell === null ? vendorRates(p.cut_rate, r) : { sell: p.own_sell, lowest: lowestOf(p.own_sell, r.reduce_pct) }
 }
 
+/** What is kept on one metre: rupees, and percent over the purchase price. */
+export const margin = (cost: number, sell: number) => ({ rupees: sell - cost, pct: (sell - cost) / cost * 100 })
+
 const lowestOf = (sell: number, reducePct: number) => Math.min(sell, Math.ceil(sell * (10_000 - Math.round(reducePct * 100)) / 250_000) * 25)
 
 // Never in the device's saved cache: persistedCache keeps listed families only.
@@ -43,6 +46,9 @@ export const saveVendorRules = (s: Supabase, r: VendorRules) =>
   call<number>(() => s.rpc('fabric_vendor_save_rules', { p_add: r.add_pct, p_reduce: r.reduce_pct, p_round: r.round_to, p_up: r.always_up }))
 export const saveOwnPricing = (s: Supabase, priceId: string, o: OwnPricing) =>
   call<number>(() => s.rpc('fabric_vendor_save_own', { p_price_id: priceId, p_add: o.own_add_pct, p_sell: o.own_sell, p_reduce: o.own_reduce_pct }))
+/** A purchase price typed on the catalog page (20271084000000), with its selling price. */
+export const saveCatalogPrice = (s: Supabase, catalogId: string, cost: number, sell: number) =>
+  call<null>(() => s.rpc('fabric_vendor_save_catalog_price', { p_catalog_id: catalogId, p_cost: cost, p_sell: sell }))
 /** shadeIds null = the whole catalog. */
 export const connectVendorPrice = (s: Supabase, priceId: string, catalogId: string, shadeIds: string[] | null) =>
   call<null>(() => s.rpc('fabric_vendor_connect', { p_price_id: priceId, p_catalog_id: catalogId, p_shade_ids: shadeIds }))

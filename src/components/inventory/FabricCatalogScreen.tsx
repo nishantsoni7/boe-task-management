@@ -8,12 +8,14 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { InventoryLayout } from '@/components/layout/InventoryLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useInventory } from '@/hooks/useInventory'
+import { useVendorPricesOwner } from '@/hooks/useVendorPricesOwner'
 import { errorMessage } from '@/lib/inventory/errors'
 import { imageUrl } from '@/lib/inventory/images'
 import {
   FABRIC_BUCKET, FABRIC_KEY, addedByText, needsVerify, setViaClaude, verifiedText, verifyCatalog, fetchIsOwner, catalogsKey, changeShades, fetchCatalogs, fetchShades, ratesText, rupees, setRates, shadeLowest, shadeRate, shadesKey, fabricUseLabel,
   type FabricCatalog, type FabricShade,
 } from '@/lib/inventory/fabrics'
+import { CatalogPriceBox } from './CatalogPriceBox'
 import { Notice, Sheet } from './parts'
 import { AddShadesSheet, CatalogSheet, RateSheet, ShadeSheet } from './FabricSheets'
 import s from './inventory.module.css'
@@ -34,6 +36,8 @@ export default function FabricCatalogScreen() {
   const qc = useQueryClient()
   const { supabase, profile, loading, signOut, access, pending } = useInventory()
   const manage = !!access.manage_fabrics
+  // The owner, with View As off: purchase price and margin.
+  const { owner } = useVendorPricesOwner(profile?.role)
   const [q, setQ] = useState('')
   const [ownOnly, setOwnOnly] = useState(false)
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set())
@@ -123,7 +127,7 @@ export default function FabricCatalogScreen() {
               {cat.details && <span className={f.catMeta}>{cat.details}</span>}
             </div>
             <div className={f.headRate}>
-              <span className={s.hint}>{cat.rate > 0 ? 'Catalog rate' : 'Rate'}</span>
+              <span className={s.hint}>Selling price</span>
               <span><span className={f.rate} style={{ fontSize: 22 }}>{cat.rate > 0 ? rupees(cat.rate) : ratesText(cat, shades)}</span> <span className={f.perM}>/ metre</span></span>
               {own > 0 && <span className={f.ownNote}>{own} shade{own === 1 ? ' has its' : 's have their'} own rate</span>}
               {cat.lowest_rate !== null && <span className={s.hint}>Lowest for a client {rupees(cat.lowest_rate)}</span>}
@@ -131,12 +135,14 @@ export default function FabricCatalogScreen() {
             {manage && (
               <div className={f.headActions}>
                 <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => setOpen('details')}><Pencil size={15} /> Details</button>
-                {!wholePriced && <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => { setPicked(new Set()); setOpen('rate') }}>Change rate</button>}
+                {!wholePriced && <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => { setPicked(new Set()); setOpen('rate') }}>Change selling price</button>}
                 <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnPrimary}`} onClick={() => setOpen('add')}><Upload size={15} /> Add shades</button>
               </div>
             )}
           </section>
         )}
+
+        {cat && owner && shadesQ.isSuccess && <CatalogPriceBox supabase={supabase} catalog={cat} shades={shades} />}
 
         {cat && shades.length > 0 && (
           <div className={s.searchRow} style={{ flexWrap: 'wrap', alignItems: 'center' }}>
@@ -192,7 +198,7 @@ export default function FabricCatalogScreen() {
             <span className={f.barCodes}>{pickedList.map(x => x.code).join(', ')}</span>
             <span style={{ flex: 1 }} />
             {picked.size === 1 && <button type="button" className={f.barBtn} onClick={() => setOpen({ shade: ids[0] })} disabled={busy}>Edit</button>}
-            {!pickedPriced && <button type="button" className={f.barBtn} onClick={() => setOpen('rate')} disabled={busy}>Change their rate</button>}
+            {!pickedPriced && <button type="button" className={f.barBtn} onClick={() => setOpen('rate')} disabled={busy}>Change their selling price</button>}
             {!pickedPriced && pickedList.some(x => x.own_rate !== null) && (
               <button type="button" className={f.barBtn} disabled={busy}
                 onClick={() => bulk(() => setRates(supabase, cat.id, { shadeIds: ids, mode: 'clear', value: 0, includeOwn: false }), 'Back to the catalog rate.')}>Catalog rate</button>
@@ -257,7 +263,7 @@ export default function FabricCatalogScreen() {
                     ['Used for', fabricUseLabel(cat.use_for)],
                     ['Catalog', cat.supplier ? `${cat.name} (${cat.supplier})` : cat.name],
                     ['Code and colour', [sh.code, sh.colour].filter(Boolean).join(' · ')],
-                    ['Rate per metre', rupees(shadeRate(sh, cat)) + (sh.own_rate !== null ? ' (own rate)' : '')],
+                    ['Selling price per metre', rupees(shadeRate(sh, cat)) + (sh.own_rate !== null ? ' (own rate)' : '')],
                     ['Lowest for a client', lowestText(sh, cat)],
                     ['Sales', sh.shown_to_sales ? null : 'Hidden from sales'],
                   ] as const).map(([k, v]) => v ? <div key={k} className={s.spec}><dt>{k}</dt><dd>{v}</dd></div> : null)}
