@@ -26,6 +26,7 @@ export const salesAction = (s: Supabase, itemId: string, action: 'use_suggestion
 export type OpsAct = { action: 'can_make' | 'problem' | 'received' | 'allow_change' | 'refuse_change' | 'stock_ok'; note?: string; option?: FinishOption | null; metres?: number }
 export const opsAction = (s: Supabase, itemId: string, a: OpsAct) =>
   call<void>(s.rpc('order_finish_ops', { p_item: itemId, p_action: a.action, p_note: a.note ?? null, p_option: a.option ?? null, p_metres: a.metres ?? null }))
+export const supplyFinishes = (s: Supabase, ids: string[], on: boolean) => call<void>(s.rpc('order_finish_supply', { p_items: ids, p_on: on }))
 export const acceptFinishes = (s: Supabase, submissionId: string) => call<void>(s.rpc('order_finish_accept', { p_submission: submissionId }))
 export const recordApproval = (s: Supabase, submissionId: string, picks: Record<string, number>, name: string, proof: string) =>
   call<void>(s.rpc('order_finish_record', { p_submission: submissionId, p_picks: picks, p_name: name, p_proof: proof }))

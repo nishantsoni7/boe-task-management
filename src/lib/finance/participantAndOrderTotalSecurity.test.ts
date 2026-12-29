@@ -1673,6 +1673,8 @@ describe('the applied migrations are frozen', () => {
       '20271085000000_fabric_specs_optional.sql',
       // APPLIED 29 Dec 2026. Orders: packaging per product (BCF or carton).
       '20271086000000_order_packaging.sql',
+      // APPLIED 29 Dec 2026. Orders: the client sends a material themselves.
+      '20271087000000_order_finish_client_supplies.sql',
     ])
   })
 
@@ -2510,6 +2512,8 @@ describe('the applied migrations are frozen', () => {
       '20271085000000_fabric_specs_optional.sql',
       // APPLIED 29 Dec 2026. Orders: packaging per product (BCF or carton).
       '20271086000000_order_packaging.sql',
+      // APPLIED 29 Dec 2026. Orders: the client sends a material themselves.
+      '20271087000000_order_finish_client_supplies.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

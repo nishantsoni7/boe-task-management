@@ -45,7 +45,7 @@ export function FinishList({ read, urls, edit, stage, q, ticked, onTick, picture
         <Shade small option={shownOption(i)} urls={urls} />
         <span><b>{optionNames(i)}</b>{n > 1 && <i className={s.round}>Round {n}</i>}
           <span className={s.cellMut}>{[i.part, optionCodes(i), optionFinish(i)].filter(Boolean).map((x, k) => <span key={k}>{k > 0 && ' · '}<span className={s.nb}>{x}</span></span>)}</span>
-          <span className={cx(s.state, s[`t_${asksSales(i) ? 'sales' : turnOf(i)}`])} title={stateText(i)}>{shortState(i)}</span></span>
+          <span className={cx(s.state, s[`t_${asksSales(i) ? 'sales' : turnOf(i)}`])} title={stateText(i)}>{shortState(i)}</span>{i.client_supplies_at && <i className={s.round}>{i.received_at ? 'Received from client' : 'Client sends it'}</i>}</span>
       </button>
     )
   }

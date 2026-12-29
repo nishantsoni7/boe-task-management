@@ -17,6 +17,8 @@ export type FinishItem = {
   ops_note: string | null; ops_option: FinishOption | null; previous: FinishOption | null
   approved_at: string | null; approved_name: string | null; proof_path: string | null; approved_qty: number | null
   received_at: string | null; received_metres: number | null; updated_at: string
+  /** 20271087000000: the client buys and sends this material themselves. */
+  client_supplies_at?: string | null
   /** 20271070000000: a client's question and its answer; a change asked after signing (and Sales' no); what the choice does to price or delivery. */
   question: string | null; answer: string | null; wish: string | null; wish_photo: string | null; wish_answer: string | null; terms: string | null
 }
@@ -39,6 +41,8 @@ export type FinishRead = {
 
 export const MATERIALS: readonly Material[] = ['wood', 'metal', 'fabric', 'marble', 'rope', 'wicker']
 export const MATERIAL_LABEL: Record<Material, string> = { wood: 'Wood finish', metal: 'Metal finish', fabric: 'Fabric', marble: 'Marble', rope: 'Rope', wicker: 'Wicker' }
+export const CLIENT_SENDS = 'Client is sending this'
+export const YOU_SEND = 'You are sending this material'
 export const SOURCE_LABEL: Record<OptionSource, string> = {
   standard: 'BOE standard', library: 'BOE standard', stock: 'BOE fabric stock', custom: 'Custom', client: 'Client’s own fabric',
 }
@@ -94,7 +98,7 @@ export const onChair = (material: Material, o: FinishOption | undefined): boolea
 
 /** More pieces than the client approved for, on a fabric that can run out: Operations looks again. */
 export const needsStockCheck = (i: FinishItem, qty: number | null): boolean =>
-  i.state === 'approved' && i.approved_qty !== null && (qty ?? 0) > i.approved_qty && ['stock', 'client'].includes(shownOption(i)?.source ?? '')
+  i.state === 'approved' && i.approved_qty !== null && (qty ?? 0) > i.approved_qty && (i.client_supplies_at ? ['client'] : ['stock', 'client']).includes(shownOption(i)?.source ?? '')
 
 /** The client waits for Sales' words on it: a question, or a change asked after signing. */
 export const asksSales = (i: Pick<FinishItem, 'state' | 'question' | 'answer' | 'wish'>): boolean => (i.state === 'with_client' && !!i.question && !i.answer) || (i.state === 'approved' && !!i.wish)
@@ -239,6 +243,7 @@ export type ClientItem = {
   /** Their request can still be corrected; how many times they were shown it; their words before this choice. */
   can_edit?: boolean; sample?: boolean; round?: number; asked?: string | null; terms?: string | null
   question?: string | null; answer?: string | null; wish?: string | null; wish_answer?: string | null
+  client_supplies?: boolean
 }
 export type ClientSheet = {
   submission_id: string; issue: number; reply_by: string | null; sent_at: string | null; number: string | null; client: string | null; salesperson: string | null
@@ -251,7 +256,7 @@ export function clientSheetOf(r: FinishRead, submissionId: string): ClientSheet 
     salesperson: r.order.salesperson, complete: r.complete, signed: r.signatures[0] ? { name: r.signatures[0].name, at: r.signatures[0].at } : null, products: r.products,
     items: r.products.flatMap(p => r.items.filter(i => i.item_sequence === p.seq && i.options.length)).map(i => ({
       id: i.id, seq: i.item_sequence, material: i.material, part: i.part, picked: i.picked, client_ok: i.client_ok, note: null, client_note: null, approved_at: i.approved_at,
-      previous: null, options: i.options, state: i.state === 'approved' || i.state === 'reopen' ? 'approved' : i.state === 'with_client' ? 'with_client' : 'with_boe',
+      previous: null, options: i.options, client_supplies: !!i.client_supplies_at, state: i.state === 'approved' || i.state === 'reopen' ? 'approved' : i.state === 'with_client' ? 'with_client' : 'with_boe',
     })),
   }
 }
@@ -337,3 +342,7 @@ export function clientMessage(o: { number: string; client: string | null; link: 
 export function rowForSeq<R extends { id: string; itemSequence: string | null }>(rows: readonly R[], seq: string): R | undefined {
   return rows.find(r => r.id === seq) ?? rows.find(r => r.itemSequence?.trim() === formatPiLineCode(seq))
 }
+
+/** Other products' finishes of the same shade that do not carry this mark yet, or all carry it: one answer can cover them. */
+export const sameSupply = (items: readonly FinishItem[], item: FinishItem): FinishItem[] =>
+  items.filter(i => i.id !== item.id && i.material === item.material && i.options.length > 0 && !!i.client_supplies_at === !!item.client_supplies_at && !i.received_at && optionNames(i) === optionNames(item) && optionCodes(i) === optionCodes(item))

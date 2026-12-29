@@ -12,21 +12,22 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
 import { effective, type FabricFinishData } from '@/lib/orders/fabricFinishCost'
 import {
-  ALL_APPROVED, MATERIAL_LABEL, asksSales, byFinish, countsOf, day, dayTime, draftsFromPi, draftsOf, many, optionCodes, optionNames, piSays, piWords, picturePaths, pieces, roundNo, rowForSeq, shownOption, where,
+  ALL_APPROVED, CLIENT_SENDS, MATERIAL_LABEL, asksSales, byFinish, countsOf, day, dayTime, draftsFromPi, draftsOf, many, optionCodes, optionNames, piSays, piWords, picturePaths, pieces, roundNo, rowForSeq, sameSupply, shownOption, where,
   type FinishItem, type FinishOption, type FinishRead, type Material, type ProductStage,
 } from '@/lib/orders/finishApprovals'
-import { acceptFinishes, finishWorkKey, linkAction, salesAction, saveFinishes, signFinishPictures } from '@/lib/orders/finishApprovalsApi'
+import { acceptFinishes, finishWorkKey, linkAction, salesAction, saveFinishes, signFinishPictures, supplyFinishes } from '@/lib/orders/finishApprovalsApi'
 import type { ProductViewRow } from '../ProductViews'
 import { FinishEditor } from './FinishEditor'
 import { FinishList, StageStrip } from './FinishList'
 import { FinishMany, type ManyStart } from './FinishMany'
 import { FinishRounds } from './FinishRounds'
+import { FinishSupply } from './FinishSupply'
 import { RecordDialog, SendDialog } from './FinishSend'
 import { OpsActions, opsLine, opsMustAnswer, toReceive } from './OpsActions'
 import { cx, matClass, SayDialog, Shade } from './parts'
 import s from './finishes.module.css'
 
-type Open = { kind: 'edit'; seq: string; itemId?: string; material?: Material } | ({ kind: 'many' } & ManyStart) | { kind: 'send' | 'remind' | 'record' } | { kind: 'rounds'; id: string } | { kind: Say; item: FinishItem } | null
+type Open = { kind: 'edit'; seq: string; itemId?: string; material?: Material } | ({ kind: 'many' } & ManyStart) | { kind: 'send' | 'remind' | 'record' } | { kind: 'rounds' | 'supply'; id: string } | { kind: Say; item: FinishItem } | null
 
 /** The things Sales writes in a few words. */
 type Say = 'answer' | 'reply' | 'wish_no' | 'client_said' | 'sample_sent' | 'ask_ops'
@@ -196,8 +197,12 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
           ...(['ready', 'change'].includes(i.state) && i.options.length ? [b('Ask Operations', 'ask_ops')] : []),
           ...(['with_client', 'change', 'sample'].includes(i.state) || (i.state === 'approved' && openSales && !i.wish) ? [b('The client told me by phone', 'client_said')] : []),
           ...(main.length === 0 || asksSales(i) ? [<button key="open" type="button" className={s.btn} onClick={() => edit(i)}>{i.state === 'approved' && sheet?.accepted_at ? 'Ask to change it' : 'Choose another'}</button>] : [])]
+        // The client can send our shade themselves; the approval stays.
+        if (sales && i.options.length > 0 && !i.received_at) more.push(<button key="supply" type="button" className={s.btn} disabled={busy} onClick={() => (sameSupply(read.items, i).length ? setOpen({ kind: 'supply', id: i.id }) : void run(() => supplyFinishes(supabase, [i.id], !i.client_supplies_at)))}>{i.client_supplies_at ? 'BOE is supplying it' : CLIENT_SENDS}</button>)
         return <FinishRounds item={i} read={read} urls={urls} picture={rowOf(i.item_sequence)?.image(true)} busy={busy} onClose={() => setOpen(null)} actions={main.length + more.length > 0 ? <div className={s.panelActs}>{main}{more}</div> : undefined}
           onAgain={openSales && i.state !== 'approved' ? options => again(i, options) : undefined} onProof={proof} /> })()}
+      {open?.kind === 'supply' && (() => { const i = read.items.find(x => x.id === open.id); if (!i) return null
+        return <FinishSupply item={i} others={sameSupply(read.items, i)} name={x => where(productOf(x)?.name, x.part)} onClose={() => setOpen({ kind: 'rounds', id: i.id })} onSave={async ids => { await supplyFinishes(supabase, ids, !i.client_supplies_at); await refresh() }} /> })()}
       {open?.kind === 'edit' && <FinishEditor key={`${open.seq}:${open.itemId}`} submissionId={submissionId} read={read} start={open} urls={urls} onUrl={(p, u) => setAdded(x => ({ ...x, [p]: u }))} picture={(seq, small) => rowOf(seq)?.image(small)}
         piWords={seq => piWords(lineOf(seq))} metres={seq => { const l = lineOf(seq); return l ? effective(l, 'fabricMetresPerPiece').value : null }} onChanged={refresh} onClose={() => setOpen(null)} onSend={() => setOpen({ kind: 'send' })} onMany={finish => setOpen({ kind: 'many', finish })} />}
       {open?.kind === 'many' && <FinishMany submissionId={submissionId} read={read} start={open} urls={urls} onUrl={(p, u) => setAdded(x => ({ ...x, [p]: u }))} onChanged={() => { setTicked([]); return refresh() }} onClose={() => setOpen(null)} />}

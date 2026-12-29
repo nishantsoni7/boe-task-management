@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { approvedPages, withOrderCodes, byFinish, countsOf, docPages, draftsFromPi, finishError, headingMeans, isProduct, needsStockCheck, onChair, rowForSeq, optionFinish, productStages, roundNo, roundsOf, sameShade, shortState, asksSales, where, type ClientItem, type FinishEvent, type FinishItem, type FinishOption } from './finishApprovals'
+import { approvedPages, withOrderCodes, byFinish, countsOf, docPages, draftsFromPi, finishError, headingMeans, isProduct, needsStockCheck, onChair, rowForSeq, optionFinish, productStages, roundNo, roundsOf, sameShade, sameSupply, shortState, asksSales, where, type ClientItem, type FinishEvent, type FinishItem, type FinishOption } from './finishApprovals'
 import { nameFromFile } from './standardFinishNames'
 
 const line = (finish: { heading: string; value: string; imagePath?: string | null; source?: string | null }[]) => ({
@@ -132,4 +132,11 @@ test('the approved copy: a block to a product, materials in one order, room kept
 test('a product carries the code its Order gave it, not the PI line number', () => {
   const products = ['B001', 'B002'].map(seq => ({ seq, name: null, code: seq, qty: 1 }))
   assert.deepEqual(withOrderCodes({ number: '0556', products }, { B001: 7 }).products.map(p => p.code), ['556-BE0007', 'BE0002'])
+})
+
+test('one "client sends it" answer can cover the same shade on other products', () => {
+  const walnut = { source: 'standard' as const, name: 'Walnut', code: 'WD-3' }
+  const a = item({ id: 'a', options: [walnut] }), b = item({ id: 'b', options: [walnut] })
+  const sent = item({ id: 'c', options: [walnut], client_supplies_at: '2026-12-29T00:00:00Z' })
+  assert.deepEqual(sameSupply([a, b, sent], a).map(i => i.id), ['b'])
 })

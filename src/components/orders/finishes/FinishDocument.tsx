@@ -8,7 +8,7 @@ import { useSearchParams } from 'next/navigation'
 import { ArrowLeft, Check, Download } from 'lucide-react'
 import { savePdf } from '@/components/quotations/DocumentScreens'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
-import { FULL, LETTERS, MATERIAL_LABEL, SOURCE_LABEL, approvedPages, blockHeight, byFinish, chunk, day, dayTime, docPages, optionCodes, optionFinish, optionNames, pieces, shownOption, where, type ClientSheet } from '@/lib/orders/finishApprovals'
+import { CLIENT_SENDS, FULL, LETTERS, MATERIAL_LABEL, SOURCE_LABEL, approvedPages, blockHeight, byFinish, chunk, day, dayTime, docPages, optionCodes, optionFinish, optionNames, pieces, shownOption, where, type ClientSheet } from '@/lib/orders/finishApprovals'
 import { cx } from './parts'
 import s from './client.module.css'
 
@@ -34,7 +34,7 @@ export function FinishDocument({ sheet, urls, productUrls, approved }: DocProps 
           <div className={s.ahead}><div style={{ minWidth: 0 }}><h2 className={s.clip1}>{b.product.code ?? b.product.name}</h2><b className={s.clip1}>{b.product.name}{b.more ? ', continued' : ''}</b></div><span>{pieces(b.product.qty)}</span></div>
           {b.items.map(i => { const o = shownOption(i), u = o?.image_path ? urls[o.image_path] : undefined; return <div key={i.id} className={s.arow}>
             {u ? <img src={u} alt="" /> : <i />}
-            <div style={{ flex: 1, minWidth: 0 }}><div className={cx(s.lab, s.clip1)}>{MATERIAL_LABEL[i.material]}{i.part === FULL ? '' : ` · ${i.part}`}</div><h3 className={s.clip1}>{o?.name}</h3><div className={s.clip1}>{o?.code && <>Code <b>{o.code}</b></>}{o?.code && optionFinish(i) && ' · '}{optionFinish(i)}</div></div>
+            <div style={{ flex: 1, minWidth: 0 }}><div className={cx(s.lab, s.clip1)}>{MATERIAL_LABEL[i.material]}{i.part === FULL ? '' : ` · ${i.part}`}</div><h3 className={s.clip1}>{o?.name}</h3><div className={s.clip1}>{o?.code && <>Code <b>{o.code}</b></>}{o?.code && optionFinish(i) && ' · '}{optionFinish(i)}{i.client_supplies && <b>{o?.code || optionFinish(i) ? ' · ' : ''}{CLIENT_SENDS}</b>}</div></div>
             <div className={s.aok}><span><Check size={13} strokeWidth={3} aria-hidden />Approved</span>{day(i.approved_at).replace(/ \d{4}$/, '')}</div>
           </div> })}
         </div>
@@ -68,7 +68,7 @@ export function FinishDocument({ sheet, urls, productUrls, approved }: DocProps 
         <div className={s.ph}>{productUrls[b.product.seq] && <img src={productUrls[b.product.seq]} alt="" />}<div style={{ flex: 1, minWidth: 0 }}><h2 className={s.clip2}>{b.product.name}{b.more ? ', continued' : ''}</h2><div style={{ fontSize: 13, color: 'var(--muted)' }}>{b.product.code}</div></div><b>{pieces(b.product.qty)}</b></div>
         {b.items.map(i => { const choose = i.options.length > 1 && i.picked === null; return <div key={i.id} className={s.pr}>
           <div className={s.prs}>{(choose ? i.options : [shownOption(i)]).map((o, k) => o?.image_path && urls[o.image_path] ? <img key={k} src={urls[o.image_path]} alt="" /> : <span key={k}>No photo</span>)}</div>
-          <div style={{ flex: 1, minWidth: 0 }}><div className={cx(s.lab, s.clip1)}>{MATERIAL_LABEL[i.material]} · {i.part}</div><h2 className={s.clip1}>{optionNames(i)}</h2><div className={s.clip1}>{optionCodes(i) && <>Code <b style={{ fontWeight: 500, color: 'var(--deep)' }}>{optionCodes(i)}</b> · </>}{optionFinish(i) && `${optionFinish(i)} · `}{SOURCE_LABEL[i.options[0].source] ?? ''}</div></div>
+          <div style={{ flex: 1, minWidth: 0 }}><div className={cx(s.lab, s.clip1)}>{MATERIAL_LABEL[i.material]} · {i.part}</div><h2 className={s.clip1}>{optionNames(i)}</h2><div className={s.clip1}>{optionCodes(i) && <>Code <b style={{ fontWeight: 500, color: 'var(--deep)' }}>{optionCodes(i)}</b> · </>}{optionFinish(i) && `${optionFinish(i)} · `}{i.client_supplies ? CLIENT_SENDS : SOURCE_LABEL[i.options[0].source] ?? ''}</div></div>
           <div className={s.pt}>{i.state === 'approved' ? <span style={{ color: '#1F5239' }}><Check size={16} strokeWidth={3} aria-hidden />Approved {day(i.approved_at).replace(/ \d{4}$/, '')}</span> : <>
             <span>{choose ? i.options.map((_, k) => <span key={k} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><i className={s.bx} />{LETTERS[k]}</span>) : <><i className={s.bx} />Approve</>}</span><span><i className={s.bx} />Change to</span><div className={s.wl} /></>}</div>
         </div> })}
