@@ -7,7 +7,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { codeFromFileName, fitsUse, planRates, rateSummary, shadeRate } from './fabrics'
+import { codeFromFileName, fetchShades, fitsUse, planRates, rateSummary, shadeRate } from './fabrics'
 import { classifyInventoryError } from './errors'
 
 const cat = { rate: 650 }
@@ -119,4 +119,12 @@ it('rub count and care are mandatory on a catalog, in the form and in the databa
   assert.match(form, /martindale\.trim\(\) !== '' && care\.trim\(\) !== ''/)
   const view = readFileSync('src/components/inventory/FabricCatalogScreen.tsx', 'utf8')
   assert.match(view, /Care and maintenance/)
+})
+
+describe('fetchShades', () => {
+  it('reads past the server limit of 1000 rows', async () => {
+    const rows = Array.from({ length: 1039 }, (_, i) => ({ id: String(i) }))
+    const q = { select: () => q, eq: () => q, order: () => q, range: async (a: number, b: number) => ({ data: rows.slice(a, Math.min(b + 1, a + 1000)), error: null }) }
+    assert.equal((await fetchShades({ from: () => q } as never, 'all')).length, 1039)
+  })
 })
