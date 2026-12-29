@@ -14,6 +14,8 @@ export type WithdrawMode = 'withdraw' | 'to_sales'
 
 export const WITHDRAW_REQUEST_LABEL = 'Withdraw request'
 export const WITHDRAW_TO_SALES_LABEL = 'Withdraw and send to sales'
+/** withdraw_order_pi_revision() refuses while a later revision waits (ORDER_PI_WITHDRAW_OTHER_OPEN). */
+export const withdrawBlockedNote = (waiting: number) => `PI V${waiting} is waiting for a decision. Decide it first.`
 export const WITHDRAW_COMMENT_LABEL = 'What should Sales change?'
 export const WITHDRAW_COMMENT_MAX_LENGTH = 1000
 

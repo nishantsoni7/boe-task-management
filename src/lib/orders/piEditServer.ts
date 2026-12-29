@@ -59,6 +59,8 @@ export function describePiEditFailure(
   const rules: [RegExp, number, string, string][] = [
     [/ORDER_PI_REVISION_PENDING/, 409, 'ORDER_PI_REVISION_PENDING',
       'A revised PI is already waiting for a decision on this Order. It must be approved or rejected before another is proposed.'],
+    [/ORDER_PI_MERGE_NOT_WAITING/, 409, 'MERGE_NOT_WAITING',
+      'The revised PI you are adding to was just decided or changed by someone else. Nothing was saved. Open the Order again to see where it stands.'],
     [/ORDER_PI_REVISION_REASON_REQUIRED/, 400, 'REASON_REQUIRED', 'Say why the PI is being revised.'],
     [/ORDER_PI_REVISION_REASON_TOO_LONG/, 400, 'REASON_TOO_LONG', 'The reason may be at most 500 characters.'],
     [/ORDER_PI_REVISION_NOT_OWNER|permission/i, 403, 'FORBIDDEN', 'Only the person who owns this PI, or an administrator, may revise it.'],

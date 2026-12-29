@@ -6,8 +6,10 @@
 // when the edit is submitted: can_propose_order_pi_edit(order). The page only
 // declines early and politely; the pi-edits route decides again.
 //
-// While a proposed version is still open, the editor is not offered: one
-// proposal at a time, exactly the rule the Order page's Edit PI button follows.
+// One proposal at a time. While an in-app revision still waits for a decision,
+// the editor opens on ITS changes and saving replaces it (20271088000000). A
+// revised workbook that waits, or a revision already with Operations, is
+// decided first — the rule the Order page's button follows.
 
 import { displayOrderNumber } from '@/lib/orderNumbering'
 import { useEffect, useMemo, useState } from 'react'
@@ -15,14 +17,15 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { useQueryClient } from '@tanstack/react-query'
-import { callerProfile } from '@/hooks/queries/usePermissionContext'
+import { callerModulePermissions, callerProfile } from '@/hooks/queries/usePermissionContext'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
-import { EDIT_PI_LABEL, PiEditor } from '@/components/orders/PiEditor'
-import { EDIT_PI_BLOCKED_NOTE, isOpenRevision } from '@/components/orders/PiVersionsPanel'
+import { EDIT_PI_LABEL, PiEditor, type WaitingRevision } from '@/components/orders/PiEditor'
+import { ADD_CHANGES_LABEL, EDIT_PI_BLOCKED_NOTE } from '@/components/orders/PiVersionsPanel'
 import { useOrderDocumentSubmissions } from '../OrderDocumentSubmissions'
 import { absenceLine, supportingRow } from '@/lib/orders/orderDocumentSubmissions'
 import { editPiReturnHref } from '@/lib/orders/editPiPage'
 import { notifyPiSubmission } from '@/lib/notify'
+import { deriveOrdersCapabilities } from '@/lib/permissions/orders'
 import type { UserProfile } from '@/lib/types'
 
 type OrderRow = {
@@ -37,7 +40,7 @@ type Access =
   | { kind: 'loading' }
   | { kind: 'missing' }
   | { kind: 'denied'; reason: string }
-  | { kind: 'ready'; order: OrderRow; submissionId: string }
+  | { kind: 'ready'; order: OrderRow; submissionId: string; waiting: WaitingRevision | null; savesStraight: boolean }
 
 /** One line per category for the Attachments section: names, or "None on file". */
 function filesLine(row: ReturnType<typeof supportingRow>): string {
@@ -63,10 +66,11 @@ export default function EditOrderPiPage() {
       if (!session) { router.replace('/login'); return }
       // Profile and Orders permissions come from what the Orders guard just read when under 30 s old
       // (callerProfile / callerModulePermissions, 2026-11-15): one request fewer beside this page's own.
-      const [me, orderRes, may] = await Promise.all([
+      const [me, orderRes, may, permissions] = await Promise.all([
         callerProfile(qc, session.user.id).then(data => ({ data })),
         supabase.from('orders').select('id, display_number, client_name, status, source_order_submission_id').eq('id', id).maybeSingle(),
         supabase.rpc('can_propose_order_pi_edit', { p_order_id: id }),
+        callerModulePermissions(qc, supabase, session.user.id, 'orders'),
       ])
       if (!live) return
       if (me.data) setProfile(me.data as UserProfile)
@@ -78,12 +82,20 @@ export default function EditOrderPiPage() {
       if (may.error || may.data !== true) {
         setAccess({ kind: 'denied', reason: 'You cannot edit this PI. Its owner or an Admin can.' }); return
       }
-      const versions = await supabase.from('order_pi_versions').select('status').eq('order_id', order.id)
+      const { data: open, error: openError } = await supabase.from('order_pi_versions')
+        .select('id, version_number, status, source_kind, revision_reason, proposal')
+        .eq('order_id', order.id).in('status', ['pending', 'admin_approved']).maybeSingle()
       if (!live) return
-      if (((versions.data ?? []) as { status: string }[]).some(v => isOpenRevision(v.status))) {
-        setAccess({ kind: 'denied', reason: EDIT_PI_BLOCKED_NOTE }); return
-      }
-      setAccess({ kind: 'ready', order, submissionId: order.source_order_submission_id })
+      // Unknown is not "nothing waits": the editor would open without the waiting version's changes.
+      if (openError) { setAccess({ kind: 'denied', reason: 'This PI could not be read just now. Reload the page and try again.' }); return }
+      const v = open as { id: string; version_number: number; status: string; source_kind: string | null; revision_reason: string | null; proposal: WaitingRevision['proposal'] | null } | null
+      const waiting = v && v.status === 'pending' && v.source_kind === 'edit' && v.proposal?.payload
+        ? { id: v.id, version: v.version_number, reason: v.revision_reason ?? '', proposal: v.proposal } : null
+      if (v && !waiting) { setAccess({ kind: 'denied', reason: EDIT_PI_BLOCKED_NOTE }); return }
+      setAccess({
+        kind: 'ready', order, submissionId: order.source_order_submission_id, waiting,
+        savesStraight: deriveOrdersCapabilities(me.data?.role, permissions).canApproveOrderSubmission,
+      })
     })()
     return () => { live = false }
   }, [supabase, qc, id, router])
@@ -97,7 +109,7 @@ export default function EditOrderPiPage() {
     router.replace('/login')
   }
 
-  const title = ready ? `${EDIT_PI_LABEL} · Order ${displayOrderNumber(ready.order.display_number)}`.trim() : EDIT_PI_LABEL
+  const title = ready ? `${ready.waiting ? ADD_CHANGES_LABEL(ready.waiting.version) : EDIT_PI_LABEL} · Order ${displayOrderNumber(ready.order.display_number)}`.trim() : EDIT_PI_LABEL
 
   return (
     <OrdersLayout profile={profile} title={title} onSignOut={handleSignOut} showRefresh={false}>
@@ -119,6 +131,8 @@ export default function EditOrderPiPage() {
           submissionId={ready.submissionId}
           orderId={ready.order.id}
           orderNumber={ready.order.display_number}
+          waiting={ready.waiting}
+          savesStraight={ready.savesStraight}
           backHref={orderHref}
           context={[`Order ${displayOrderNumber(ready.order.display_number)}`.trim(), ready.order.client_name].filter(Boolean).join(' · ')}
           onDone={outcome => {
@@ -133,7 +147,8 @@ export default function EditOrderPiPage() {
             designFiles: filesLine(supportingRow(docs, 'design_files', absenceLine(docs.absence, 'design_files', () => null, () => ''))),
             clientPo: filesLine(supportingRow(docs, 'client_po', absenceLine(docs.absence, 'client_po', () => null, () => ''))),
             uploadDocumentsHref: `${orderHref}?upload=documents`,
-            uploadWorkbookHref: `${orderHref}?upload=pi`,
+            // A workbook is a revision of its own: not while another one waits.
+            uploadWorkbookHref: ready.waiting ? null : `${orderHref}?upload=pi`,
             note: null,
           }}
         />

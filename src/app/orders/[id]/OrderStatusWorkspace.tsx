@@ -50,6 +50,7 @@ import {
   ACCEPT_FOR_PRODUCTION_LABEL,
   CANNOT_ACCEPT_LABEL,
   RECOVER_ALIGNMENT_LABEL,
+  unansweredVersionWarning,
   type OperationsHandoffView,
   type PersistedOperationsHandoff,
 } from '@/lib/orders/operationsHandoff'
@@ -457,6 +458,10 @@ export function OrderDocumentsPanel({
                         ? `stays current until an Admin approves ${version}. Once approved, ${version} is in force at once; Operations then reviews it for production.`
                         : `stays current until Operations accepts ${version}.`}
                     </p>
+                    {/* Operations has not answered the version in force: say that both sets of changes travel together. */}
+                    {p.status === 'pending' && unansweredVersionWarning(handoffs?.live, p.versionNumber) && (
+                      <p className="order-doc-change-line"><strong>{unansweredVersionWarning(handoffs?.live, p.versionNumber)}</strong></p>
+                    )}
                     {p.editedInApp && (
                       <p className="order-doc-change-line order-doc-change-muted">
                         Edited in the app — compare it with the current PI in PI history.

@@ -9,6 +9,9 @@
 //                   current changes: a PENDING version is recorded
 //                   (propose_order_pi_edit_revision); an Admin's approval puts
 //                   it in force and amends the Order (20270116000000).
+//                   With replacesVersionId, the edit was opened on a revision
+//                   that still waits: that version closes and this one, which
+//                   carries its changes, waits instead (20271088000000).
 //   mode 'apply'    the PI has not become an Order (draft, returned, or — for
 //                   an admin, with a reason — under review). The edit is
 //                   written through the same parse writer a workbook upload
@@ -29,6 +32,7 @@ import {
   retiredSequenceProblems,
   validateEdit,
   type PiEditState,
+  type StoredProposal,
 } from '@/lib/orders/piEdit'
 import { describePiEditFailure, loadPiContent } from '@/lib/orders/piEditServer'
 import { loadSheetCostsForEdit } from '@/lib/orders/fabricFinishServer'
@@ -41,7 +45,7 @@ const PHOTO_NOT_THIS_PI = 'A product photo does not belong to this PI.'
 const fail = (status: number, code: string, message: string, extra: Record<string, unknown> = {}) =>
   NextResponse.json({ error: code, message, ...extra }, { status })
 
-type Body = { mode?: unknown; submissionId?: unknown; edit?: unknown; reason?: unknown }
+type Body = { mode?: unknown; submissionId?: unknown; edit?: unknown; reason?: unknown; replacesVersionId?: unknown }
 
 function looksLikeEdit(v: unknown): v is PiEditState {
   const e = v as PiEditState
@@ -101,6 +105,10 @@ async function saveSteps(req: NextRequest, mark: (step: string) => void) {
     return fail(400, 'BAD_REQUEST', 'The edit could not be read.')
   }
   const edit = body.edit
+  const replacesVersionId = body.replacesVersionId ?? null
+  if (replacesVersionId !== null && (mode !== 'propose' || typeof replacesVersionId !== 'string' || !isUuid(replacesVersionId))) {
+    return fail(400, 'BAD_REQUEST', 'The edit could not be read.')
+  }
 
   const problems = validateEdit(edit)
   if (problems.length > 0) return fail(400, 'EDIT_INVALID', problems[0].message, { problems })
@@ -178,7 +186,30 @@ async function saveSteps(req: NextRequest, mark: (step: string) => void) {
       fingerprint: json => sha256Hex(new TextEncoder().encode(json)),
     })
     const diff = diffPi(normalizePi(content), normalizeProposal(proposal))
-    if (!editChangesSomething(diff)) return fail(400, 'NO_CHANGES', 'Nothing has been changed yet.')
+    if (!editChangesSomething(diff)) {
+      return fail(400, 'NO_CHANGES', replacesVersionId
+        ? 'With these changes the PI is the same as the one in force, so there is nothing to approve.'
+        : 'Nothing has been changed yet.')
+    }
+
+    // ADDING TO A WAITING REVISION: something must differ from it too. The
+    // database decides again, under the Order's lock, whether it still waits.
+    if (replacesVersionId) {
+      const waiting = await service.from('order_pi_versions')
+        .select('proposal').eq('id', replacesVersionId).eq('order_id', orderId).eq('status', 'pending').eq('source_kind', 'edit').maybeSingle()
+      if (waiting.error) {
+        console.error('[orders/pi-edits] waiting revision read failed', { code: waiting.error.code, message: waiting.error.message })
+        return fail(500, 'LOOKUP_FAILED', 'This PI could not be read. Please try again.')
+      }
+      const before = (waiting.data as { proposal: StoredProposal | null } | null)?.proposal
+      if (!before?.payload) {
+        const f = describePiEditFailure({ message: 'ORDER_PI_MERGE_NOT_WAITING' }, 'merge_order_pi_edit_revision')
+        return fail(f.status, f.code, f.message)
+      }
+      if (!editChangesSomething(diffPi(normalizeProposal(before), normalizeProposal(proposal)))) {
+        return fail(400, 'NO_CHANGES', 'Nothing has been added yet.')
+      }
+    }
 
     // ONLY THE TWO DATES CHANGED (20270122000000). No client document prints
     // them, so this is not a new PI version: amend them in place, AS THE
@@ -186,7 +217,8 @@ async function saveSteps(req: NextRequest, mark: (step: string) => void) {
     // (an active admin, with a reason), moves the Order's dates, records both
     // histories, and supersedes nothing. A new version would have reset
     // production alignment and asked Operations to accept the PI again.
-    if (isDatesOnlyEdit(diff)) {
+    // Never while adding to a waiting revision: that one would be left open.
+    if (!replacesVersionId && isDatesOnlyEdit(diff)) {
       const header = (proposal.payload as { header?: Record<string, unknown> }).header ?? {}
       const fields: Record<string, string | null> = {}
       for (const f of diff.fields) {
@@ -218,12 +250,13 @@ async function saveSteps(req: NextRequest, mark: (step: string) => void) {
       return fail(400, 'EDIT_INVALID', PHOTO_NOT_THIS_PI)
     }
 
-    const { data, error } = await service.rpc('propose_order_pi_edit_revision', {
-      p_order_id: orderId, p_actor_id: user.id, p_proposal: proposal, p_reason: reason,
-    })
+    const args = { p_order_id: orderId, p_actor_id: user.id, p_proposal: proposal, p_reason: reason }
+    const { data, error } = replacesVersionId
+      ? await service.rpc('merge_order_pi_edit_revision', { ...args, p_replaces_version_id: replacesVersionId })
+      : await service.rpc('propose_order_pi_edit_revision', args)
     mark('propose')
     if (error) {
-      const f = describePiEditFailure(error, 'propose_order_pi_edit_revision')
+      const f = describePiEditFailure(error, replacesVersionId ? 'merge_order_pi_edit_revision' : 'propose_order_pi_edit_revision')
       return fail(f.status, f.code, f.message)
     }
 

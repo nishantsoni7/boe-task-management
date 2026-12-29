@@ -15,6 +15,7 @@
 
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   ORDER_PI_VERSION_COLUMNS,
   PI_VERSION_STATUS_LABEL,
@@ -221,5 +222,20 @@ describe('validation and words', () => {
     }
     assert.ok(describePiRevisionFailure({ error: 'PROCESSING_BUSY' }, 'approve').includes('already being processed'))
     assert.ok(describePiRevisionFailure(new Error('boom'), 'approve').includes('Nothing on this Order was changed'))
+  })
+})
+
+describe('a revision Sales added to (20271088000000)', () => {
+  test('reads "Merged into V6", never as a refusal; the migration writes the text it is read from', () => {
+    const row = { id: 'v5', order_id: 'o', submission_id: 's', version_number: 5, status: 'rejected', workbook_path: null, workbook_name: null,
+      uploaded_by: 'u', uploaded_at: '2026-12-29', revision_reason: 'hole', decided_by: 'u', decided_at: '2026-12-29',
+      decision_reason: 'Merged into PI V6', superseded_at: null } as PersistedPiVersion
+    const view = (r: PersistedPiVersion) => describePiVersionHistory([r], new Map([['u', 'Saksham']]), d => d ?? '').history[0]
+    assert.equal(view(row).statusLabel, 'Merged into V6')
+    assert.equal(view(row).tone, 'neutral')
+    assert.equal(view(row).decisionLine, 'Merged into V6 by Saksham · 2026-12-29')
+    assert.equal(view({ ...row, decision_reason: 'Price too low' }).statusLabel, 'Rejected')
+    const sql = readFileSync('supabase/migrations/20271088000000_order_pi_add_changes_to_waiting_revision.sql', 'utf8')
+    assert.ok(sql.includes("format('Merged into PI V%s', v_next)"))
   })
 })

@@ -137,10 +137,11 @@ describe('the Documents card', () => {
     const page = readFileSync('src/app/orders/[id]/page.tsx', 'utf8')
     // The header carries it, with the same handler and the same gate as before.
     assert.ok(page.includes('onEdit: () => { setPiNotice(null); router.push(editPiPageHref(order.id)) }'), 'it opens the Edit PI page')
-    assert.ok(page.includes('blockedNote: piRevisionOpen ? EDIT_PI_BLOCKED_NOTE : null'), 'and is held, with the reason, while a revision is open')
+    assert.ok(page.includes("label: addToVersion !== null ? ADD_CHANGES_LABEL(addToVersion) : 'Edit PI'"), 'while an in-app revision waits it adds to that one (20271088000000)')
+    assert.ok(page.includes('blockedNote: piRevisionOpen && addToVersion === null ? EDIT_PI_BLOCKED_NOTE : null'), 'and is held, with the reason, while any other revision is open')
     const header = page.slice(page.indexOf('<div className="order-command-actions">'), page.indexOf('actions.secondary.map'))
-    assert.match(header, /editPiAction && \(\s*<button[\s\S]*?disabled=\{!!editPiAction\.blockedNote\}[\s\S]*?Edit PI\s*<\/button>/)
-    assert.equal((page.match(/>\s*Edit PI\s*</g) ?? []).length, 1, 'one Edit PI on the page')
+    assert.match(header, /editPiAction && \(\s*<button[\s\S]*?disabled=\{!!editPiAction\.blockedNote\}[\s\S]*?\{editPiAction\.label\}\s*<\/button>/)
+    assert.equal((page.match(/\{editPiAction\.label\}/g) ?? []).length, 1, 'one Edit PI on the page')
 
     // The outcome of the last proposal is said on the row.
     assert.ok(text(withVersions('PI V2 sent to an Admin.')).includes('PI V2 sent to an Admin.'))

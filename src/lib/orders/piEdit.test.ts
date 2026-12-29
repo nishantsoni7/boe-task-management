@@ -20,6 +20,7 @@ import {
   diffPi,
   editChangesSomething,
   editProductFigures,
+  editStateFromProposal,
   initialEditState,
   newEditItem,
   normalizePi,
@@ -441,8 +442,8 @@ describe('the Edit PI route logs what it cannot explain', () => {
 
   test('every database refusal passes the name of the function that raised it', () => {
     const calls = route.match(/describePiEditFailure\([^)]*\)/g) ?? []
-    assert.equal(calls.length, 4)
-    for (const call of calls) assert.match(call, /, '[a-z_]+'\)$/, `${call} names its database function`)
+    assert.equal(calls.length, 5)
+    for (const call of calls) assert.match(call, /'[a-z_]+'\)$/, `${call} names its database function`)
   })
 
   test('the other 500 exits are logged too', () => {
@@ -605,5 +606,52 @@ describe('costs typed over the Fabric & Finish sheet', () => {
     assert.equal(priceEdit(c, next, sheet).commercial.fabric_cost, 0)
     assert.equal(priceEdit(c, next, sheet).moneyChanged, false)
     assert.equal(withFabricResponsibility(client, 'boe', first).commercial.fabric_cost, '48000')
+  })
+})
+
+describe('the editor opens on a revised PI that still waits (20271088000000)', () => {
+  const NEW = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+  const photo = (id: string, sha: string) => ({ kind: 'new' as const, sha256: sha, mime_type: 'image/png',
+    storage_path: `submissions/${SUB}/images/${id}/representative/0-${sha}.png` })
+  // V5: the chair's material and photo change, the table goes, a bench with a photo comes, the city and discount change.
+  const waiting = () => {
+    const s = initialEditState(current())
+    s.header.client_city = 'Chennai'
+    s.commercial.discount_amount = '1000'
+    s.commercial.fabric_cost = '700'
+    s.commercial.fabric_cost_typed = true
+    s.items[0] = { ...s.items[0], material: 'Marble', photo: photo(A, 'd'.repeat(64)) }
+    s.items[1] = { ...s.items[1], removed: true }
+    s.items.push({ key: NEW, id: null, removed: false, source_product_code: '', item_sequence: '', product_name: 'Bench', dimensions: '',
+      material: '', customization: '', quantity: '2', cost_per_piece: '1500', photo: photo(NEW, 'e'.repeat(64)), pictures: [] })
+    return build(s)
+  }
+
+  test('saved as it is, it proposes exactly the waiting version again', () => {
+    const v5 = waiting()
+    const state = editStateFromProposal(current(), v5)
+    assert.deepEqual(validateEdit(state), [])
+    const again = build(state)
+    assert.deepEqual(again.payload, v5.payload)
+    assert.deepEqual(again.terms, v5.terms)
+    assert.deepEqual(again.typed_costs, v5.typed_costs)
+  })
+  test('a further change carries the waiting ones, all measured from the PI in force', () => {
+    const state = editStateFromProposal(current(), waiting())
+    state.items[0].customization = 'Umbrella hole'
+    const diff = diffPi(normalizePi(current()), normalizeProposal(build(state)))
+    assert.deepEqual(diff.added.map(l => l.name), ['Bench'])
+    assert.deepEqual(diff.removed.map(l => l.name), ['Coffee table'])
+    assert.deepEqual(diff.changed[0].changes.map(c => c.label), ['Material', 'Customization', 'Photo'])
+    assert.ok(diff.fields.some(f => f.key === 'client_city') && diff.fields.some(f => f.key === 'discount_amount'))
+  })
+  test('a product the waiting version removed can be put back, a photo it removed stays removed', () => {
+    const s = initialEditState(current())
+    s.items[0].photo = { kind: 'remove' }
+    s.items[1].removed = true
+    const state = editStateFromProposal(current(), build(s))
+    assert.deepEqual(state.items.map(i => [i.id, i.removed, i.photo.kind]), [[A, false, 'remove'], [B, true, 'keep']])
+    state.items[1].removed = false
+    assert.deepEqual(diffPi(normalizePi(current()), normalizeProposal(build(state))).removed, [])
   })
 })

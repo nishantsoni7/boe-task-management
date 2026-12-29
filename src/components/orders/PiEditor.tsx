@@ -36,6 +36,7 @@ import {
   PI_EDIT_SUBMISSION_COLUMNS,
   PI_EDIT_TERMS_FIELDS,
   diffPi,
+  editStateFromProposal,
   editChangesSomething,
   editQuantities,
   initialEditState,
@@ -56,6 +57,7 @@ import {
   type PiEditItem,
   type PiEditPicture,
   type PiEditState,
+  type StoredProposal,
   PI_EDIT_MAX_PICTURES,
 } from '@/lib/orders/piEdit'
 import { toJpeg } from '@/lib/inventory/images'
@@ -68,6 +70,10 @@ import { PiImageRegenerate } from './PiImageRegenerate'
 export const EDIT_PI_LABEL = 'Edit PI'
 export const EDIT_PI_PROPOSE_NOTE =
   'This PI is approved and in force. Your changes become a new version: the current PI stays in force until an Admin approves the new one. Approval puts it in force and amends the Order to its values; Operations is then sent it for review.'
+/** Adding to a revision that still waits for a decision (20271088000000). */
+export const addChangesNote = (version: number, savesStraight: boolean) =>
+  `PI V${version} is waiting for a decision. Its changes are already filled in below: add the new ones and save. One new version with all of them replaces V${version}${
+    savesStraight ? '. You may approve PIs, so it is in force at once and goes to Operations.' : ' and waits for approval. The PI in force does not change until then.'}`
 export const EDIT_PI_WORKBOOK_NOTE =
   "The uploaded workbook stays V1's file and is never changed. An edited version has no workbook of its own: it is these details, and its PDF is generated from them."
 export const EDIT_PI_UNSAVED_PROMPT = 'You have changes that are not saved. Leave this page and lose them?'
@@ -75,6 +81,9 @@ export const EDIT_PI_UNSAVED_PROMPT = 'You have changes that are not saved. Leav
 export const SHEET_COST_NOTE = 'From the Fabric & Finish sheet: per-product values × the quantities above, rounded to ₹10. Change it on the sheet.'
 
 type Mode = 'propose' | 'apply'
+
+/** The revised PI the edit adds to: an in-app revision that still waits for a decision. */
+export type WaitingRevision = { id: string; version: number; reason: string; proposal: StoredProposal & { typed_costs?: TypedCosts } }
 
 const DATE_KEYS = ['creation_date', 'order_confirmation_date', 'due_date', 'dispatch_commitment']
 
@@ -123,7 +132,7 @@ function Section({ id, title, summary, children, aside }: {
 }
 
 export function PiEditor({
-  supabase, mode, submissionId, orderId, orderNumber = null, backHref, context, onDone, attachments, preloaded = null,
+  supabase, mode, submissionId, orderId, orderNumber = null, backHref, context, onDone, attachments, preloaded = null, waiting = null, savesStraight = false,
 }: {
   supabase: SupabaseClient
   mode: Mode
@@ -156,6 +165,10 @@ export function PiEditor({
   }
   /** The PI as the page already read it (loadPiContentAsViewer), so the form draws at once instead of reading it again. */
   preloaded?: PiContent | null
+  /** Propose mode only: open on this revision's changes and replace it on saving. */
+  waiting?: WaitingRevision | null
+  /** The reader may approve a revised PI, so theirs is in force as soon as it is saved. */
+  savesStraight?: boolean
 }) {
   const [first] = useState(() => (preloaded ? initialEditState(preloaded) : null))
   const [current, setCurrent] = useState<PiContent | null>(preloaded)
@@ -186,16 +199,17 @@ export function PiEditor({
       if (!live) return
       if (!content) { setLoadError('This PI could not be opened for editing. Reload the page and try again.'); return }
       if (!preloaded) {
-        const initial = initialEditState(content)
+        const initial = waiting ? editStateFromProposal(content, waiting.proposal) : initialEditState(content)
         setCurrent(content)
         setState(initial)
-        setSavedSnapshot(JSON.stringify({ edit: initial, reason: '' }))
+        setReason(waiting?.reason ?? '')
+        setSavedSnapshot(JSON.stringify({ edit: initial, reason: waiting?.reason ?? '' }))
       }
       // The sheet, a resumable edit and the picture links do not depend on each other: asked together, not one after another.
       const paths = content.images.map(i => i.storage_path)
       await Promise.all([
         // Costs the version in force typed over the sheet stay typed.
-        mode === 'propose' && orderId && !preloaded
+        mode === 'propose' && orderId && !preloaded && !waiting
           ? supabase.from('order_pi_versions').select('typed:proposal->typed_costs').eq('order_id', orderId).eq('status', 'approved').maybeSingle().then(({ data }) => {
             const typed = (data as { typed?: TypedCosts | null } | null)?.typed
             if (!live || !typed) return
@@ -206,7 +220,8 @@ export function PiEditor({
         supabase.rpc('order_submission_fabric_finish_read', { p_submission_id: submissionId }).then(sheet => {
           if (live) setSheetLines(sheet.error ? [] : (parseFabricFinishData(sheet.data)?.lines ?? []))
         }),
-        mode === 'propose' && orderId
+        // An unsent edit was made on the PI in force: continuing it here would drop the waiting version's changes.
+        mode === 'propose' && orderId && !waiting
           ? supabase.from('order_pi_edit_drafts').select('edit, reason, updated_at').eq('order_id', orderId).maybeSingle().then(({ data }) => {
             if (live && data) setResumable({ edit: data.edit as PiEditState, reason: data.reason ?? '', at: data.updated_at })
           })
@@ -220,7 +235,7 @@ export function PiEditor({
       ])
     })()
     return () => { live = false }
-  }, [supabase, submissionId, orderId, mode, preloaded])
+  }, [supabase, submissionId, orderId, mode, preloaded, waiting])
 
   // A resumed edit can carry photos uploaded in an earlier session: sign them
   // too, so the preview shows what will be submitted rather than "No photo".
@@ -432,7 +447,7 @@ export function PiEditor({
       const startedAt = performance.now()
       const res = await fetch('/api/orders/pi-edits', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mode, submissionId, edit: state, reason }),
+        body: JSON.stringify({ mode, submissionId, edit: state, reason, ...(waiting ? { replacesVersionId: waiting.id } : {}) }),
       })
       const body = await res.json().catch(() => ({}))
       // Save timing (2026-12-15): the whole wait, beside the server's own steps.
@@ -448,7 +463,7 @@ export function PiEditor({
 
   /** Leaves for an upload door, saving the edit first so nothing is lost. */
   const leaveFor = async (href: string) => {
-    if (dirty && mode === 'propose') {
+    if (dirty && mode === 'propose' && !waiting) {
       const ok = await saveDraft()
       if (!ok) return
     } else if (dirty && !window.confirm(EDIT_PI_UNSAVED_PROMPT)) {
@@ -464,7 +479,8 @@ export function PiEditor({
   const reasonRequired = mode === 'propose' || underReview
   const changed = diff ? editChangesSomething(diff) : false
   // The Reason box sits in the review, so the review opens without it; only the send waits for it.
-  const canReview = !!state && problems.length === 0 && changed && busy === null
+  // Adding to a waiting version: its own changes alone are nothing new to send.
+  const canReview = !!state && problems.length === 0 && changed && busy === null && (!waiting || dirty)
   const reasonMissing = reasonRequired && reason.trim() === ''
   const canSubmit = canReview && !reasonMissing
 
@@ -497,7 +513,7 @@ export function PiEditor({
       <div className="pi-edit-intro">
         <div className="pi-edit-intro-text">
           <p className="pi-edit-context">{context}</p>
-          <p className={mode === 'propose' ? 'pi-edit-note pi-edit-note--propose' : 'pi-edit-note'}>{mode === 'propose' ? EDIT_PI_PROPOSE_NOTE : 'Changes are saved to this PI draft.'}</p>
+          <p className={mode === 'propose' ? 'pi-edit-note pi-edit-note--propose' : 'pi-edit-note'}>{waiting ? addChangesNote(waiting.version, savesStraight) : mode === 'propose' ? EDIT_PI_PROPOSE_NOTE : 'Changes are saved to this PI draft.'}</p>
         </div>
       </div>
 
@@ -841,10 +857,11 @@ export function PiEditor({
               : reviewing && reasonMissing ? 'Say why the PI is changing, in Reason, to save it'
               : dirty ? 'Unsaved changes'
               : savedAt ? `Saved ${savedAt}`
+              : waiting ? `Nothing added to V${waiting.version} yet`
               : changed ? 'Changes ready to review' : 'No changes'}
           </span>
           <Link href={backHref} className="boe-btn boe-btn-ghost" aria-disabled={busy === 'submit'}>Cancel</Link>
-          {mode === 'propose' && (
+          {mode === 'propose' && !waiting && (
             <button type="button" className="boe-btn boe-btn-ghost" onClick={() => void saveDraft()} disabled={busy !== null || !dirty}>
               {busy === 'save' ? 'Saving…' : 'Save and continue later'}
             </button>
@@ -862,7 +879,7 @@ export function PiEditor({
             </button>
           ) : (
             <button type="button" className="boe-btn boe-btn-primary" disabled={!canSubmit} onClick={() => void submit()}>
-              {busy === 'submit' ? 'Sending…' : mode === 'propose' ? 'Submit for approval' : 'Save PI'}
+              {busy === 'submit' ? 'Sending…' : waiting && savesStraight ? 'Save and send to Operations' : mode === 'propose' ? 'Submit for approval' : 'Save PI'}
             </button>
           )}
         </div>

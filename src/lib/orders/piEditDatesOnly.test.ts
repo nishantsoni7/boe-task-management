@@ -31,10 +31,11 @@ describe('the Edit PI route diverts a dates-only edit before proposing a version
   const route = readFileSync(join(process.cwd(), 'src/app/api/orders/pi-edits/route.ts'), 'utf8').replace(/\r/g, '')
 
   test('it amends through the schedule editor, as the person', () => {
-    const at = route.indexOf('if (isDatesOnlyEdit(diff))')
+    // Adding to a waiting revision never takes this path: it would leave that one open (20271088000000).
+    const at = route.indexOf('if (!replacesVersionId && isDatesOnlyEdit(diff))')
     assert.ok(at > 0, 'the route checks for a dates-only edit')
     assert.ok(at < route.indexOf("service.rpc('propose_order_pi_edit_revision'"), '…before it proposes a version')
-    const branch = route.slice(at, route.indexOf("service.rpc('propose_order_pi_edit_revision'"))
+    const branch = route.slice(at, route.indexOf('const args = {', at))
     assert.match(branch, /authClient\.rpc\('update_order_submission_schedule_terms'/,
       'as the signed-in person, so the database decides the authority')
     assert.doesNotMatch(branch, /service\.rpc/, 'never as the service role')

@@ -269,6 +269,36 @@ export function initialEditState(current: PiContent): PiEditState {
   }
 }
 
+/**
+ * THE EDITOR OPENED ON A REVISED PI THAT STILL WAITS (20271088000000): the
+ * waiting version's content, held as edits to the PI in force, so what is saved
+ * carries its changes and every comparison is still with the PI in force.
+ */
+export function editStateFromProposal(
+  current: PiContent, proposal: StoredProposal & { typed_costs?: TypedCosts },
+): PiEditState {
+  const p = proposal.payload
+  const images = (p.item_images ?? []) as PiContentImage[]
+  const photoOf = (all: readonly PiContentImage[], id: string) => all.find(m => m.item_id === id && m.role === 'representative')
+  const inForce = new Set(current.items.map(i => i.id))
+  const state = initialEditState({
+    submission: { ...(p.header as object), ...(p.commercial as object), ...(proposal.terms ?? {}) },
+    items: (p.items ?? []) as PiContentItem[], images,
+  })
+  const kept = new Set(state.items.map(i => i.key))
+  const items = state.items.map((item): PiEditItem => {
+    const now = photoOf(images, item.key)
+    const before = photoOf(current.images, item.key)
+    const photo: PiEditPhoto = now?.storage_path === before?.storage_path ? { kind: 'keep' }
+      : now ? { kind: 'new', storage_path: now.storage_path, sha256: str(now.sha256), mime_type: str(now.mime_type) }
+        : { kind: 'remove' }
+    // A line the waiting version added is still an added line; its key is the id it keeps.
+    return { ...item, id: inForce.has(item.key) ? item.key : null, photo }
+  })
+  const removed = initialEditState(current).items.filter(i => !kept.has(i.key)).map(i => ({ ...i, removed: true }))
+  return withTypedCosts({ ...state, items: [...items, ...removed] }, proposal.typed_costs)
+}
+
 export function newEditItem(key: string): PiEditItem {
   return {
     key, id: null, removed: false,
