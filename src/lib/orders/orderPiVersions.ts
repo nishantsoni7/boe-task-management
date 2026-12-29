@@ -79,7 +79,8 @@ export const PI_VERSION_STATUS_LABEL: Record<PiVersionStatus, string> = {
 /**
  * The version a waiting revision's changes went into, when Sales added to it
  * instead of having it decided. merge_order_pi_edit_revision() (20271088000000)
- * writes exactly this decision reason on the version it closes.
+ * and withdraw_order_pi_revision() (20271089000000) write exactly this decision
+ * reason on the version they close.
  */
 export function mergedIntoVersion(v: { status: string; decision_reason: string | null }): number | null {
   const m = v.status === 'rejected' ? /^Merged into PI V(\d+)$/.exec(v.decision_reason ?? '') : null

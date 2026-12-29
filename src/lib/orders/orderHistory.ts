@@ -153,7 +153,8 @@ export function describeOrderEvent(row: OrderActivityRow): string | null {
       const v = typeof p.version_number === 'number' ? `PI V${p.version_number} withdrawn` : null
       const back = typeof p.restored_version_number === 'number' ? `PI V${p.restored_version_number} is current again` : null
       const to = p.sent_to_sales === true ? 'sent back to Sales' : null
-      return [v, back, to, text(p.comment)].filter(Boolean).join(' · ') || null
+      const into = typeof p.merged_into_version_number === 'number' ? `its changes are in PI V${p.merged_into_version_number}` : null
+      return [v, back, into, to, text(p.comment)].filter(Boolean).join(' · ') || null
     }
     case 'production_alignment_changed': {
       const from = p.from === 'aligned' ? 'Aligned' : 'Not Aligned'

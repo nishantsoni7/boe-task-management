@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 268   API routes (`route.ts`): 277
-- Migrations: 631 (first `20260530_create_positions.sql`, latest `20271088000000_order_pi_add_changes_to_waiting_revision.sql`)
+- Migrations: 632 (first `20260530_create_positions.sql`, latest `20271089000000_order_submission_pi_withdraw_while_later_waits.sql`)
 - Tables ever created: 339 (dropped at some point: 8)   SQL functions: 1346   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -579,7 +579,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271059000000_incentive_offer_notification_types.sql`
 - `20271060000000_incentive_final_offer.sql`
 - `20271061000000_image_editor_sections.sql`
 - `20271062000000_inventory_quotations_sections.sql`
@@ -609,6 +608,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271086000000_order_packaging.sql`
 - `20271087000000_order_finish_client_supplies.sql`
 - `20271088000000_order_pi_add_changes_to_waiting_revision.sql`
+- `20271089000000_order_submission_pi_withdraw_while_later_waits.sql`
 
 ## All SQL function names
 

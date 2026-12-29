@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { NormalizedLine, PiDiff } from './piEdit'
 import {
-  canWithdrawRevision, describeWithdrawFailure, revisionChangeRows, revisionValue, withdrawNote,
+  canWithdrawRevision, describeWithdrawFailure, revisionChangeRows, revisionValue, withdrawBlockedNote, withdrawNote,
 } from './piRevisionWithdraw'
 
 const SQL = readFileSync(join(process.cwd(), 'supabase', 'migrations', '20271017000000_order_submission_pi_withdraw.sql'), 'utf8')
@@ -53,6 +53,16 @@ describe('who is offered the two buttons', () => {
   test('the dialog says what happens to each side', () => {
     assert.match(withdrawNote('withdraw', 2, 1), /PI V1 becomes the PI in force again.*ERP and production status do not change.*waits for your decision/)
     assert.match(withdrawNote('to_sales', 2, 1), /goes back to the salesperson/)
+  })
+  test('while a later in-app revision waits, only "Withdraw request" works (owner, 29 Dec 2026)', () => {
+    const v4 = { version: 4, edited: true }
+    assert.equal(withdrawBlockedNote('withdraw', v4, null), null)
+    assert.equal(withdrawBlockedNote('withdraw', v4, { version: 5, mergeable: true }), null)
+    assert.match(withdrawBlockedNote('to_sales', v4, { version: 5, mergeable: true }) ?? '', /Send V5 back to Sales instead/)
+    assert.match(withdrawBlockedNote('withdraw', v4, { version: 5, mergeable: false }) ?? '', /Decide it first/)
+    assert.match(withdrawBlockedNote('withdraw', { version: 4, edited: false }, { version: 5, mergeable: true }) ?? '', /Decide it first/)
+    assert.match(withdrawNote('withdraw', 4, 2, 5), /PI V2 becomes the PI in force again.*PI V5 still waits for your decision and carries PI V4's changes too/)
+    assert.doesNotMatch(withdrawNote('withdraw', 4, 2, 5), /V4 waits/)
   })
   test("the database's refusal is read in words", () => {
     assert.equal(describeWithdrawFailure('ORDER_PI_WITHDRAW_ALREADY_ACCEPTED: operations has already accepted PI V2; it can no longer be withdrawn'),

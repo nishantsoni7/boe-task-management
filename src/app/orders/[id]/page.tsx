@@ -2000,7 +2000,7 @@ export default function OrderDetailPage() {
       if (error) { setHandoffError(describeWithdrawFailure(error.message)); return }
       setPiNotice(withdrawMode === 'to_sales'
         ? `PI V${live.version_number} was withdrawn and sent back to the salesperson. The previous PI is in force again.`
-        : `PI V${live.version_number} was withdrawn. The previous PI is in force again; PI V${live.version_number} waits for your decision.`)
+        : `PI V${live.version_number} was withdrawn. The previous PI is in force again; PI V${addToVersion ?? live.version_number} waits for your decision${addToVersion !== null ? ' and carries its changes' : ''}.`)
       setWithdrawMode(null)
       await loadOrder()
     } finally {
@@ -3266,9 +3266,11 @@ export default function OrderDetailPage() {
     liveVersionNumber: liveHandoff?.version_number ?? null,
     liveHandoffStatus: liveHandoff?.status ?? null,
   })
-  const withdrawBlocked = piHistory.pending ? withdrawBlockedNote(piHistory.pending.versionNumber) : null
   // What was asked of Operations: the version the live one replaced, and who changed the PI when.
   const liveVersionRow = liveHandoff ? piVersions.find(v => v.id === liveHandoff.pi_version_id) ?? null : null
+  const withdrawBlocked = (mode: WithdrawMode) => withdrawBlockedNote(mode,
+    { version: liveHandoff?.version_number ?? 0, edited: liveVersionRow?.source_kind === 'edit' },
+    piHistory.pending ? { version: piHistory.pending.versionNumber, mergeable: addToVersion !== null } : null)
   const replacedVersionRow = liveHandoff && liveHandoff.version_number > 1
     ? piVersions.find(v => v.status === 'superseded' && v.version_number < liveHandoff.version_number) ?? null
     : null
@@ -3763,11 +3765,11 @@ export default function OrderDetailPage() {
               )}
               {withdrawOffered && (
                 <>
-                  <button type="button" className="boe-btn" disabled={handoffBusy || withdrawBlocked !== null} title={withdrawBlocked ?? undefined} data-withdraw="request"
+                  <button type="button" className="boe-btn" disabled={handoffBusy || withdrawBlocked('withdraw') !== null} title={withdrawBlocked('withdraw') ?? undefined} data-withdraw="request"
                     onClick={() => { setHandoffError(null); setWithdrawMode('withdraw') }}>
                     {WITHDRAW_REQUEST_LABEL}
                   </button>
-                  <button type="button" className="boe-btn" disabled={handoffBusy || withdrawBlocked !== null} title={withdrawBlocked ?? undefined} data-withdraw="to-sales"
+                  <button type="button" className="boe-btn" disabled={handoffBusy || withdrawBlocked('to_sales') !== null} title={withdrawBlocked('to_sales') ?? undefined} data-withdraw="to-sales"
                     onClick={() => { setHandoffError(null); setWithdrawMode('to_sales') }}>
                     {WITHDRAW_TO_SALES_LABEL}
                   </button>
@@ -4425,6 +4427,7 @@ export default function OrderDetailPage() {
           orderNumber={order.display_number}
           versionNumber={liveHandoff.version_number}
           previousNumber={replacedVersionRow.version_number}
+          waitingNumber={addToVersion}
           saving={handoffBusy}
           failure={handoffError}
           onClose={() => { if (!handoffBusy) setWithdrawMode(null) }}
