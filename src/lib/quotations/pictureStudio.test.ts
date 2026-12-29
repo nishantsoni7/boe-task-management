@@ -4,7 +4,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CLEAN_UP_GUIDE_PITCH, CLEAN_UP_PROMPT, MAX_DETAILS, cleanUpGuideSvg, lineDetails, readDetails, readReference, studioProblem, studioPrompt, STUDIO_ROOM, TABLE_CLEAN_UP_PROMPT, tableViewGuideSvg, quotationPictureModel } from './pictureStudio'
+import { CLEAN_UP_GUIDE_PITCH, CLEAN_UP_PROMPT, MAX_DETAILS, cleanUpGuideSvg, lineDetails, readDetails, readReference, studioProblem, studioPrompt, STUDIO_ROOM, TABLE_CLEAN_UP_PROMPT, tableViewGuideSvg, QUOTATION_PICTURE_MODEL } from './pictureStudio'
 import { tableInstruction, tableSize } from './tableResize'
 
 const PATH = '00000000-0000-0000-0000-0000000000b2/0f8fad5b-d9cb-469f-a165-70867728950e.jpg'
@@ -62,9 +62,9 @@ describe('the product details sent with a picture (owner, 23 Nov 2026)', () => {
     assert.match(clean, /Never write these words or numbers on the picture/)
     assert.doesNotMatch(clean, /required change/)
     // Clean up: sizes only, materials from the picture (owner, 6 Dec 2026: a leather cushion came back as wood).
-    assert.match(clean, /only as a guide to the true proportions; the materials and colours come from IMAGE 1/)
+    assert.match(clean, /in exactly these proportions to each other, even where IMAGE 1 looks different\. The materials and colours come from IMAGE 1/)
     assert.doesNotMatch(clean, /proportions and materials/)
-    assert.match(change, /only as a guide to the true proportions and materials/)
+    assert.match(change, /in exactly these proportions/)
     assert.match(change, /Required change: walnut finish/)
     assert.match(change, /Material: Ash wood/)
     assert.match(change, /If they differ from the required change, follow the change/)
@@ -97,8 +97,8 @@ describe('one studio and one table camera (owner, 29 Dec 2026)', () => {
     assert.doesNotMatch(studioPrompt('change', resize, false, table), /The LAST picture/, 'a two-base resize brings its own grey model')
     assert.doesNotMatch(studioPrompt('change', 'walnut finish', false, table), /camera angle, lighting/)
     assert.match(studioPrompt('change', 'walnut finish', false, chair), /materials, colours and camera angle\./)
-    assert.equal(quotationPictureModel(table, true).modelId, 'fal-ai/nano-banana-2/edit')
-    assert.match(quotationPictureModel(chair, false).modelId, /flux/)
+    assert.equal(QUOTATION_PICTURE_MODEL.modelId, 'fal-ai/nano-banana-2/edit')
+    assert.notEqual(tableViewGuideSvg(800, 600, 'Product: Table. Size: 96 × 30 × 30 in'), tableViewGuideSvg(800, 600), 'the guide takes the line\'s proportions')
     assert.match(tableViewGuideSvg(800, 600), /scale\(-1 1\)/)
     assert.match(tableViewGuideSvg(2000, 1000), /width="1024" height="512"/)
     assert.notEqual(tableViewGuideSvg(800, 600), cleanUpGuideSvg(800, 600))

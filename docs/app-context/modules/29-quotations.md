@@ -925,3 +925,11 @@ This replaces the columns and "Pending from" of section 28, and the list's part 
 - **Model:** quotation table pictures always use Nano Banana 2 (`quotationPictureModel`, $0.08, credits unchanged): Seedream ignored the guide and cropped the table. Other products and Edit PI keep `pictureModel`.
 - **Paid tests (13 pictures, about $0.85, on his yes):** wood and marble tables (clean, finish change, two-base resize) and one chair passed. Not tested: "Keep legs or frame", "One centre pedestal", a round table. Background is near-white, not guaranteed pixel-pure. Do not reword without new paid pictures.
 - Pictures already made do not change; make them again.
+
+## Right on the first try (owner, 29 Dec 2026; branch `feat/picture-first-try-quality`; NO SQL)
+
+- **Asked:** pictures made since the 28 Dec model swap looked worse than earlier ones; size, look and angle should be right on the first press so little is redone.
+- **Model:** every quotation picture is Nano Banana 2 (`QUOTATION_PICTURE_MODEL`, $0.08, still 2 credits). This replaces the Seedream/FLUX choice for quotations only; Edit PI keeps `pictureModel`, Hotel Catalog unchanged.
+- **Look:** `STUDIO_ROOM` now asks for a bright neutral near-white studio with a natural soft shadow (his three examples), not flat pure white.
+- **Size:** the line's sizes are stated as real measurements to keep in proportion; a table's grey guide block is drawn to the line's length, width and height.
+- **Paid tests (7 pictures, about $0.56):** bed, three chairs and a 96 in table passed. Seen once: the bed's two beige pillows came back green. A line with no size gets no size help. Do not reword without new paid pictures.
