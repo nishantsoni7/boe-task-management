@@ -14,13 +14,13 @@ const REASONS = ['Not enough stock', 'Cannot match the shade', 'Not right for ou
 
 /** Something here waits for Operations' answer. */
 export const opsMustAnswer = (i: FinishItem, qty: number | null) => i.state === 'ops_check' || i.state === 'reopen' || needsStockCheck(i, qty)
-export const toReceive = (i: FinishItem) => !i.received_at && i.options.some(o => o.source === 'client') && (i.state === 'approved' || i.state === 'ops_check')
+export const toReceive = (i: FinishItem) => !i.received_at && (!!i.client_supplies_at || i.options.some(o => o.source === 'client')) && (i.state === 'approved' || i.state === 'ops_check')
 
 export function opsLine(i: FinishItem, qty: number | null): string {
   if (i.state === 'reopen') return `Sales asks to change it: ${i.client_note ?? ''}`
   if (i.state === 'ops_problem') return `You said: ${i.ops_note ?? ''}`
   if (needsStockCheck(i, qty)) return `Approved for ${i.approved_qty} pieces, the order now has ${qty}. Is there enough?`
-  if (toReceive(i)) return `Client’s own fabric, not received yet${i.state === 'ops_check' ? '. Can we make it?' : ''}`
+  if (toReceive(i)) return `${i.client_supplies_at ? 'Client is sending the material' : 'Client’s own fabric'}, not received yet${i.state === 'ops_check' ? '. Can we make it?' : ''}`
   return i.state === 'ops_check' ? 'Can we make this?' : ''
 }
 
@@ -35,27 +35,31 @@ export function OpsActions({ item, product, qty, submissionId, onDone }: { item:
   return (
     <div className={s.acts}>
       {err && <span role="alert" className={s.err}>{err}</span>}
-      {toReceive(item) && b('Fabric received', () => setDialog('received'))}
+      {toReceive(item) && b('Material received', () => setDialog('received'))}
       {item.state === 'ops_check' && [b('Cannot make', () => setDialog('problem')), b('Can make', () => void tap({ action: 'can_make' }), true)]}
       {item.state === 'reopen' && [b('Too late', () => setDialog('refuse')), b('Allow the change', () => void tap({ action: 'allow_change' }), true)]}
       {item.state === 'approved' && b('Raise a problem', () => setDialog('problem'))}
       {needsStockCheck(item, qty) && b('Enough stock', () => void tap({ action: 'stock_ok' }), true)}
       {dialog === 'refuse' && <SayDialog title="Too late to change" label="Why, for Sales" chips={['Material is already ordered', 'Production has started']} action="Tell Sales" onClose={() => setDialog(null)} onSubmit={note => act({ action: 'refuse_change', note })} />}
-      {dialog === 'received' && <ReceivedDialog onClose={() => setDialog(null)} onSubmit={metres => act({ action: 'received', metres })} />}
+      {dialog === 'received' && <ReceivedDialog material={item.material} onClose={() => setDialog(null)} onSubmit={(metres, unit) => act({ action: 'received', metres, note: unit })} />}
       {dialog === 'problem' && <ProblemDialog item={item} product={product} qty={qty} submissionId={submissionId} onClose={() => setDialog(null)} onSubmit={(note, option) => act({ action: 'problem', note, option })} />}
     </div>
   )
 }
 
-function ReceivedDialog({ onSubmit, onClose }: { onSubmit: (m: number) => Promise<void>; onClose: () => void }) {
+const UNITS = [['m', 'Metres'], ['sq ft', 'Square feet'], ['pieces', 'Pieces']] as const
+
+function ReceivedDialog({ material, onSubmit, onClose }: { material: FinishItem['material']; onSubmit: (m: number, unit: string) => Promise<void>; onClose: () => void }) {
   const [m, setM] = useState('')
+  const [unit, setUnit] = useState<string>(material === 'fabric' || material === 'rope' ? 'm' : material === 'marble' ? 'sq ft' : 'pieces')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const n = Number(m)
   return (
-    <Dialog narrow title="The client’s fabric arrived" onClose={onClose} busy={busy} foot={<><span className={s.grow} />{err && <span role="alert" className={s.err}>{err}</span>}
-      <button type="button" className={cx(s.btn, s.pri)} disabled={busy || !(n > 0)} onClick={() => { setBusy(true); onSubmit(n).then(onClose, (e: Error) => { setErr(e.message); setBusy(false) }) }}>Save</button></>}>
-      <div className={s.main}><label className={s.field}>Metres received<input className={s.in} inputMode="decimal" value={m} onChange={e => setM(e.target.value)} /></label></div>
+    <Dialog narrow title="The client’s material arrived" onClose={onClose} busy={busy} foot={<><span className={s.grow} />{err && <span role="alert" className={s.err}>{err}</span>}
+      <button type="button" className={cx(s.btn, s.pri)} disabled={busy || !(n > 0)} onClick={() => { setBusy(true); onSubmit(n, unit).then(onClose, (e: Error) => { setErr(e.message); setBusy(false) }) }}>Save</button></>}>
+      <div className={s.main}><label className={s.field}>Quantity received<input className={s.in} inputMode="decimal" value={m} onChange={e => setM(e.target.value)} /></label>
+        <label className={s.field}>In<select className={s.in} value={unit} onChange={e => setUnit(e.target.value)}>{UNITS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label></div>
     </Dialog>
   )
 }

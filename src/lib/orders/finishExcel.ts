@@ -1,5 +1,5 @@
 // The approvals as an Excel file: one row per finish, with its picture. Loaded only when Excel is pressed.
-import { ALL_APPROVED, MATERIAL_LABEL, SOURCE_LABEL, day, optionCodes, optionFinish, optionNames, shownOption, stateText, type FinishRead } from './finishApprovals'
+import { ALL_APPROVED, CLIENT_SENDS, MATERIAL_LABEL, SOURCE_LABEL, day, optionCodes, optionFinish, optionNames, shownOption, stateText, type FinishRead } from './finishApprovals'
 
 export type FinishRow = { product: string; code: string; qty: number | null; material: string; part: string; finish: string; finishCode: string; type: string; from: string; status: string; on: string; by: string; path: string | null }
 export function finishRows(r: Pick<FinishRead, 'products' | 'items' | 'sheet'>): FinishRow[] {
@@ -7,7 +7,7 @@ export function finishRows(r: Pick<FinishRead, 'products' | 'items' | 'sheet'>):
     const base = { product: p.name ?? '', code: p.code ?? '', qty: p.qty }
     const items = r.items.filter(i => i.item_sequence === p.seq)
     if (!items.length) return [{ ...base, material: '', part: '', finish: '', finishCode: '', type: '', from: '', status: r.sheet?.no_finish.includes(p.seq) ? 'No fabric or finish needed' : 'Not chosen yet', on: '', by: '', path: null }]
-    return items.map(i => ({ ...base, material: MATERIAL_LABEL[i.material], part: i.part, finish: optionNames(i), finishCode: optionCodes(i), type: optionFinish(i).replace(/ finish$/, ''), from: shownOption(i) ? SOURCE_LABEL[shownOption(i)!.source] : '',
+    return items.map(i => ({ ...base, material: MATERIAL_LABEL[i.material], part: i.part, finish: optionNames(i), finishCode: optionCodes(i), type: optionFinish(i).replace(/ finish$/, ''), from: [shownOption(i) ? SOURCE_LABEL[shownOption(i)!.source] : '', i.client_supplies_at ? CLIENT_SENDS : ''].filter(Boolean).join('. '),
       status: stateText(i), on: i.state === 'approved' ? day(i.approved_at) : '', by: i.state === 'approved' ? i.approved_name ?? '' : '', path: shownOption(i)?.image_path ?? null }))
   })
 }

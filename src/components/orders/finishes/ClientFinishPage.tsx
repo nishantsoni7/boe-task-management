@@ -10,7 +10,7 @@ import { Check, ChevronLeft } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { toJpeg } from '@/lib/inventory/images'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
-import { FINISH_TYPE_LABEL, LETTERS, MATERIAL_LABEL, byFinish, day, dayTime, many, onChair, optionCodes, optionFinish, optionNames, pieces, sameShade, shownOption, where, type ClientItem, type FinishOption, type Material } from '@/lib/orders/finishApprovals'
+import { FINISH_TYPE_LABEL, LETTERS, MATERIAL_LABEL, YOU_SEND, byFinish, day, dayTime, many, onChair, optionCodes, optionFinish, optionNames, pieces, sameShade, shownOption, where, type ClientItem, type FinishOption, type Material } from '@/lib/orders/finishApprovals'
 import { ChairPreview, noSave } from './ChairPreview'
 import { DocumentPage, LOGO, type DocProps } from './FinishDocument'
 import { cx } from './parts'
@@ -113,7 +113,7 @@ export function ClientFinishPage() {
   const line = (i: ClientItem) => { const u = url(shownOption(i)?.image_path), mine = i.state === 'with_boe'; return (
     <div key={i.id} className={s.li}>{prod(i.seq)}{u && <img src={u} alt="" />}<div style={{ flex: 1, minWidth: 0 }}><b>{nameOf(i)}</b><br />
       {mine ? i.can_edit ? <><span className={s.wait}>{i.sample ? 'You asked for a real sample' : 'You asked for another'}</span>{i.client_note && <><br />“{i.client_note}”</>}</> : 'We are preparing the next step.'
-        : <>{optionNames(i)} <span className={s.nb}>{optionCodes(i)}</span>{i.wish ? <><br /><span className={s.wait}>You asked to change it: “{i.wish}”</span></> : i.wish_answer ? <><br />Our answer: {i.wish_answer}</> : null}</>}</div>
+        : <>{optionNames(i)} <span className={s.nb}>{optionCodes(i)}</span>{i.client_supplies && <><br /><span className={s.wait}>{YOU_SEND}</span></>}{i.wish ? <><br /><span className={s.wait}>You asked to change it: “{i.wish}”</span></> : i.wish_answer ? <><br />Our answer: {i.wish_answer}</> : null}</>}</div>
       {!staff && (mine ? i.can_edit && <button type="button" className={s.link} aria-label={`Edit your request for ${nameOf(i)}`} onClick={() => setAsk({ kind: 'change', items: [i] })}>Edit</button>
         : <button type="button" className={s.link} aria-label={`${i.wish ? 'Take back your request' : 'Ask to change'} for ${nameOf(i)}`} disabled={busy} onClick={() => (i.wish ? void act({ action: 'unwish', items: [i.id] }) : setAsk({ kind: 'wish', items: [i] }))}>{i.wish ? 'Take it back' : 'Ask to change'}</button>)}</div>) }
   const part = (title: string, xs: ClientItem[]) => xs.length > 0 && <div><div className={s.lab} style={{ marginBottom: 6 }}>{title}</div><div className={s.list}>{xs.map(line)}</div></div>
@@ -198,6 +198,7 @@ function Card({ i, group, pictures, where: used, urls, busy, readOnly, onAct, on
       <div className={s.body}>
         <div><div className={s.lab}>{MATERIAL_LABEL[i.material]}{used ? '' : ` · ${i.part}`}{later && (i.round ?? 0) > 1 ? ` · choice ${i.round}` : ''}</div><h3>{choose ? `Pick ${i.options.map((_, k) => LETTERS[k]).join(' or ')}` : optionNames(i)}</h3>{!choose && optionCodes(i) && <div className={cx(s.mut, s.code)}>Code <b>{optionCodes(i)}</b></div>}{!choose && optionFinish(i) && <div className={s.mut}>{optionFinish(i)}</div>}{used && <div style={{ marginTop: 4 }}>For {used}</div>}{pictures.length > 0 && <div className={s.used}>{pictures.map(u => <img key={u} src={u} alt="" />)}</div>}</div>
         {(before || (later && i.asked)) && <div className={s.li} style={{ padding: 0, border: 0 }}>{before && <img src={before} alt="" style={{ opacity: .75 }} />}<div style={{ minWidth: 0 }}>{before && <span className={s.mut}>Before: {i.previous!.name}</span>}{before && i.asked && <br />}{i.asked && <>You said: “{i.asked}”</>}</div></div>}
+        {i.client_supplies && <div className={s.note}>{YOU_SEND}.</div>}
         {(i.note || i.terms) && <div className={s.note}>{[i.note, i.terms].filter(Boolean).map(x => <div key={x}>{x}</div>)}</div>}
         {later && i.question && <div className={s.said}><div>You asked: “{i.question}”</div><b>{i.answer ? `Our answer: ${i.answer}` : 'We will answer here. You can still approve.'}</b></div>}
         {i.state === 'with_boe' ? <div className={s.note}><b style={{ fontWeight: 500 }}>With us now.</b> {i.sample ? 'You asked for a real sample. ' : ''}{i.client_note ? `You asked: “${i.client_note}”` : i.sample ? '' : 'We will send you the next step.'}{i.can_edit && !readOnly && <button type="button" className={s.link} style={{ display: 'block', padding: 0 }} disabled={busy} onClick={() => onAsk('change')}>Edit your request</button>}</div>
