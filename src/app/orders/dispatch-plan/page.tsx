@@ -18,7 +18,7 @@ import { OrdersLayout } from '@/components/layout/OrdersLayout'
 import { istDateOf, istToday } from '@/lib/istDate'
 import { addSheet, findOrders, readPlan, readSales, readSheetFile, savePlan, type PlanRead } from '@/lib/orders/dispatchPlan/api'
 import type { SheetRead } from '@/lib/orders/dispatchPlan/sheet'
-import { workState } from '@/lib/orders/dispatchPlan/sheet'
+import { keepMissing, workState } from '@/lib/orders/dispatchPlan/sheet'
 import {
   absorb, addedLinesOf, buildCatalogue, CLOSE_REASONS, closeMonth, dateOrder, decideList, describe, draftOf, leftOf, logChanges, money, monthEnded, monthName,
   monthShort, monthTotals, move, normalise, piecesOf, readinessOf, readinessWords, removeAdded, reorder, scopeOf, setPieces, sharedView, shareMonth, sheetPreview, suggest, sumsOf, sync,
@@ -743,7 +743,8 @@ export default function DispatchPlanPage() {
     {dlg && (
       <div className={`${s.veil} ${s.mid}`} onClick={() => setDlg(null)}>
         <div className={s.dlg} style={{ maxWidth: dlg.kind === 'paper' ? 880 : 520 }} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
-          {dlg.kind === 'upload' && <UploadDialog current={plan.sheet ? { at: plan.sheet.generatedAt ?? plan.sheet.uploadedAt, orders: plan.sheet.data.orders.length } : null} onClose={() => setDlg(null)} onSaved={async () => { setDlg(null); await load(); setToast({ t: 'Sheet saved. The plan now uses it.' }) }} save={(f, r) => addSheet(supabase, f, r.generatedAt, r.data)}
+          {dlg.kind === 'upload' && <UploadDialog current={plan.sheet ? { at: plan.sheet.generatedAt ?? plan.sheet.uploadedAt, data: plan.sheet.data } : null}
+            planned={new Set(Object.values(doc.months).flatMap(m => [...m.pr, ...m.bu]))} onClose={() => setDlg(null)} onSaved={async () => { setDlg(null); await load(); setToast({ t: 'Sheet saved. The plan now uses it.' }) }} save={(f, r) => addSheet(supabase, f, r.generatedAt, r.data)}
             preview={canPlan ? r => {
               const next = buildCatalogue(r.data, plan.gone, plan.startPacked, doc.added)
               const p = sheetPreview(doc, cat, next, ms, cm, new Date().toISOString())
@@ -906,11 +907,13 @@ function TargetDialog({ month, target, buffer, onClose, onSave }: {
   </>)
 }
 
-// ── Upload: one Excel file, dropped, pasted or chosen; a later file replaces the earlier one ──
+// ── Upload: one Excel file, dropped, pasted or chosen; it updates the orders it lists and keeps the rest ──
 type Preview = { month: string; target: number; before: number; after: number; changes: { id: string; client: string; before: number; after: number }[] }
 
-function UploadDialog({ current, onClose, onSaved, save, preview }: {
-  current: { at: string; orders: number } | null
+function UploadDialog({ current, planned, onClose, onSaved, save, preview }: {
+  current: { at: string; data: SheetRead['data'] } | null
+  /** Orders in any month's list or buffer. */
+  planned: ReadonlySet<string>
   onClose: () => void; onSaved: () => Promise<void>; save: (fileName: string, r: SheetRead) => Promise<{ ok: true } | { ok: false; error: string }>
   /** Planners: what the file would do to the month on screen, worked out before saving. */
   preview?: (r: SheetRead) => Preview
@@ -922,6 +925,9 @@ function UploadDialog({ current, onClose, onSaved, save, preview }: {
   const [err, setErr] = useState<string | null>(null)
   const [hover, setHover] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  // Orders not on the chosen file: those ticked as fully packed, and the "I have checked" of the stop.
+  const [packed, setPacked] = useState<ReadonlySet<string>>(new Set())
+  const [checked, setChecked] = useState(false)
   // A file read later wins over one still being read.
   const turn = useRef(0)
 
@@ -932,7 +938,7 @@ function UploadDialog({ current, onClose, onSaved, save, preview }: {
     const f = list[0]
     if (!/\.xlsx$/i.test(f.name)) { setErr(`“${f.name}” is not an Excel (.xlsx) file.`); return }
     const n = ++turn.current
-    setFile(f); setRead(null); setErr(null); setBusy(true)
+    setFile(f); setRead(null); setErr(null); setBusy(true); setPacked(new Set()); setChecked(false)
     try {
       const r = await readSheetFile(f)
       if (n === turn.current) setRead(r)
@@ -966,9 +972,14 @@ function UploadDialog({ current, onClose, onSaved, save, preview }: {
     }
   }, [take])
 
-  const clear = () => { turn.current++; setFile(null); setRead(null); setBusy(false); setErr(null) }
+  const clear = () => { turn.current++; setFile(null); setRead(null); setBusy(false); setErr(null); setPacked(new Set()); setChecked(false) }
   const value = read ? read.data.lines.reduce((t, l) => t + l.toPack * l.rate, 0) : 0
-  const pv = read && preview ? preview(read) : null
+  const listed = new Set(read?.data.orders.map(o => o.no))
+  const missing = read && current ? current.data.orders.filter(o => !listed.has(o.no)).sort((a, b) => Number(planned.has(b.no)) - Number(planned.has(a.no))) : []
+  const missingPlanned = missing.filter(o => planned.has(o.no)).length
+  // What is saved: the new sheet, plus the earlier figures of every order it does not list.
+  const merged = read ? { ...read, data: keepMissing(current?.data ?? null, read.data, packed) } : null
+  const pv = merged && preview ? preview(merged) : null
   const pvRoom = pv ? pv.target - pv.after : 0
   return (<>
     <h3>Upload the pending sheet</h3>
@@ -1022,18 +1033,40 @@ function UploadDialog({ current, onClose, onSaved, save, preview }: {
         </> : <div className={`${s.cmpRow} ${s.mut}`} style={{ display: 'block' }}>No order in {pv.month} changes.</div>}
       </div>
     )}
+    {missing.length > 0 && (<>
+      <div className={`${s.notice} ${missingPlanned ? s.bad : ''}`} role="alert">
+        <b className={s.s13}>{missingPlanned ? `${many(missingPlanned, 'planned order')} ${missingPlanned === 1 ? 'is' : 'are'} not on this sheet` : `${many(missing.length, 'order')} not on this sheet`}</b>
+        <div className={s.s13}>They stay as they are. Tick an order only if it is fully packed.</div>
+      </div>
+      <div className={s.box} style={{ maxHeight: 240, flexShrink: 0 }}>
+        {missing.map(o => (
+          <label key={o.no} className={s.pick}>
+            <input type="checkbox" className={s.ck} aria-label={`${o.no} is fully packed`} checked={packed.has(o.no)}
+              onChange={e => { const n = new Set(packed); if (e.target.checked) n.add(o.no); else n.delete(o.no); setPacked(n) }} />
+            <b>{o.no}</b><span className={s.el}>{o.client} <span className={s.mut}>{o.agent}{planned.has(o.no) ? ' · planned' : ''}</span></span>
+            <span className={`${s.s13} ${s.mut}`}>{packed.has(o.no) ? 'fully packed' : 'keep'}</span>
+          </label>
+        ))}
+      </div>
+      {missingPlanned > 0 && (
+        <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <input type="checkbox" className={s.ck} checked={checked} onChange={e => setChecked(e.target.checked)} />
+          <span>I have checked this list</span>
+        </label>
+      )}
+    </>)}
     {err && <div className={`${s.notice} ${s.bad}`} role="alert">{err}</div>}
-    {current && <span className={`${s.s13} ${s.mut}`}>Saving replaces the sheet of {when(current.at)} ({many(current.orders, 'order')}). The plan then works from the new one.</span>}
+    {current && <span className={`${s.s13} ${s.mut}`}>Saving updates the orders on this sheet. Others keep their figures from the sheet of {when(current.at)}.</span>}
     <div className={s.dlgFoot}>
       <button type="button" className={s.btn} onClick={onClose}>Cancel</button>
-      <button type="button" className={`${s.btn} ${s.pri}`} disabled={!read || busy || saving || !file} onClick={async () => {
-        if (!read || !file) return
+      <button type="button" className={`${s.btn} ${s.pri}`} disabled={!merged || busy || saving || !file || (missingPlanned > 0 && !checked)} onClick={async () => {
+        if (!merged || !file) return
         setSaving(true); setErr(null)
-        const r = await save(file.name, read)
+        const r = await save(file.name, merged)
         setSaving(false)
         if (!r.ok) { setErr(r.error); return }
         await onSaved()
-      }}>{saving ? 'Saving…' : current ? 'Save and replace' : 'Save sheet'}</button>
+      }}>{saving ? 'Saving…' : 'Save sheet'}</button>
     </div>
   </>)
 }
