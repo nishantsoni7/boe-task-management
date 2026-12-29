@@ -30,6 +30,8 @@ import {
   retiredSequenceProblems,
   summarizeChanges,
   validateEdit,
+  withFabricResponsibility,
+  withTypedCosts,
   type PiContent,
   type PiEditState,
 } from './piEdit'
@@ -566,5 +568,42 @@ describe('notes on customization pictures', () => {
     assert.match(validateEdit(s)[0].message, /at most 200 characters/)
     s.items[0].pictures = [pic(A, 0, 'x'.repeat(200))]
     assert.deepEqual(validateEdit(s), [])
+  })
+})
+
+describe('costs typed over the Fabric & Finish sheet', () => {
+  const sheet = { fabric: 48000, packing: 5000 }
+  const boe = () => {
+    const c = current()
+    Object.assign(c.submission, { fabric_responsibility: 'boe', fabric_cost: 48000, fabric_cost_meaning: 'numeric' })
+    return c
+  }
+
+  test('the sheet wins until a figure is typed over it', () => {
+    const c = boe()
+    const s = initialEditState(c)
+    s.commercial.fabric_cost = '100'
+    assert.equal(priceEdit(c, s, sheet).commercial.fabric_cost, 48000)
+    s.commercial.fabric_cost_typed = true
+    const priced = priceEdit(c, s, sheet)
+    assert.equal(priced.commercial.fabric_cost, 100)
+    assert.equal(priced.commercial.packing_cost, 5000)
+    assert.equal(priced.moneyChanged, true)
+  })
+
+  test('client sends the fabric: cost 0, kept by the next edit, restored on going back', () => {
+    const c = boe()
+    const first = initialEditState(c)
+    const client = withFabricResponsibility(first, 'client', first)
+    const priced = priceEdit(c, client, sheet)
+    assert.equal(priced.commercial.fabric_cost, 0)
+    const proposal = buildEditProposal({ current: c, state: client, priced, baseVersionId: 'v1',
+      newId: () => A, fingerprint: () => 'fp' })
+    assert.deepEqual(proposal.typed_costs, { fabric: true, packing: false })
+    Object.assign(c.submission, { fabric_responsibility: 'client', fabric_cost: 0 })
+    const next = withTypedCosts(initialEditState(c), proposal.typed_costs)
+    assert.equal(priceEdit(c, next, sheet).commercial.fabric_cost, 0)
+    assert.equal(priceEdit(c, next, sheet).moneyChanged, false)
+    assert.equal(withFabricResponsibility(client, 'boe', first).commercial.fabric_cost, '48000')
   })
 })
