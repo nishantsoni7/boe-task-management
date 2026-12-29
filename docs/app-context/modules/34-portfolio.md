@@ -7,8 +7,8 @@ One central place for BOE's projects and their photos, filtered by city and cate
 photos and project names were scattered across people, with no process). One named person should own it (not yet named).
 
 ## 2. Status
-Step 1 live 2026-12-28 (#1431, `20271080000000` applied). "Added to website" built the same day (branch
-`feat/portfolio-website-flag`, `20271082000000` not applied). Steps 2 and 3 not built.
+Step 1 live 2026-12-28 (#1431, `20271080000000` applied). "Added to website" live the same day (#1433,
+`20271082000000` applied). Drag-and-drop and bulk actions: #1453. Steps 2 and 3 not built.
 
 ## 3. Pages
 - `/portfolio`: cards, search, city / category / year / Important-only and website filters (in the URL), Add project
