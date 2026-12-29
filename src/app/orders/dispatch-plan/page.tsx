@@ -925,9 +925,9 @@ function UploadDialog({ current, planned, onClose, onSaved, save, preview }: {
   const [err, setErr] = useState<string | null>(null)
   const [hover, setHover] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
-  // Orders not on the chosen file: those ticked as fully packed, and the "I have checked" of the stop.
+  // Orders not on the chosen file that the person ticked as fully packed; the list stays folded unless asked for.
   const [packed, setPacked] = useState<ReadonlySet<string>>(new Set())
-  const [checked, setChecked] = useState(false)
+  const [showMissing, setShowMissing] = useState(false)
   // A file read later wins over one still being read.
   const turn = useRef(0)
 
@@ -938,7 +938,7 @@ function UploadDialog({ current, planned, onClose, onSaved, save, preview }: {
     const f = list[0]
     if (!/\.xlsx$/i.test(f.name)) { setErr(`“${f.name}” is not an Excel (.xlsx) file.`); return }
     const n = ++turn.current
-    setFile(f); setRead(null); setErr(null); setBusy(true); setPacked(new Set()); setChecked(false)
+    setFile(f); setRead(null); setErr(null); setBusy(true); setPacked(new Set()); setShowMissing(false)
     try {
       const r = await readSheetFile(f)
       if (n === turn.current) setRead(r)
@@ -972,7 +972,7 @@ function UploadDialog({ current, planned, onClose, onSaved, save, preview }: {
     }
   }, [take])
 
-  const clear = () => { turn.current++; setFile(null); setRead(null); setBusy(false); setErr(null); setPacked(new Set()); setChecked(false) }
+  const clear = () => { turn.current++; setFile(null); setRead(null); setBusy(false); setErr(null); setPacked(new Set()); setShowMissing(false) }
   const value = read ? read.data.lines.reduce((t, l) => t + l.toPack * l.rate, 0) : 0
   const listed = new Set(read?.data.orders.map(o => o.no))
   const missing = read && current ? current.data.orders.filter(o => !listed.has(o.no)).sort((a, b) => Number(planned.has(b.no)) - Number(planned.has(a.no))) : []
@@ -1034,32 +1034,28 @@ function UploadDialog({ current, planned, onClose, onSaved, save, preview }: {
       </div>
     )}
     {missing.length > 0 && (<>
-      <div className={`${s.notice} ${missingPlanned ? s.bad : ''}`} role="alert">
-        <b className={s.s13}>{missingPlanned ? `${many(missingPlanned, 'planned order')} ${missingPlanned === 1 ? 'is' : 'are'} not on this sheet` : `${many(missing.length, 'order')} not on this sheet`}</b>
-        <div className={s.s13}>They stay as they are. Tick an order only if it is fully packed.</div>
+      <div className={s.s13}>
+        {many(missing.length, 'order')} {missing.length === 1 ? 'is' : 'are'} not in this file{missingPlanned ? ` (${missingPlanned} planned)` : ''}. Their figures stay the same.{' '}
+        <button type="button" className={s.link} aria-expanded={showMissing} onClick={() => setShowMissing(v => !v)}>Any of these fully packed?</button>
       </div>
-      <div className={s.box} style={{ maxHeight: 240, flexShrink: 0 }}>
-        {missing.map(o => (
-          <label key={o.no} className={s.pick}>
-            <input type="checkbox" className={s.ck} aria-label={`${o.no} is fully packed`} checked={packed.has(o.no)}
-              onChange={e => { const n = new Set(packed); if (e.target.checked) n.add(o.no); else n.delete(o.no); setPacked(n) }} />
-            <b>{o.no}</b><span className={s.el}>{o.client} <span className={s.mut}>{o.agent}{planned.has(o.no) ? ' · planned' : ''}</span></span>
-            <span className={`${s.s13} ${s.mut}`}>{packed.has(o.no) ? 'fully packed' : 'keep'}</span>
-          </label>
-        ))}
-      </div>
-      {missingPlanned > 0 && (
-        <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <input type="checkbox" className={s.ck} checked={checked} onChange={e => setChecked(e.target.checked)} />
-          <span>I have checked this list</span>
-        </label>
+      {showMissing && (
+        <div className={s.box} style={{ maxHeight: 240 }}>
+          {missing.map(o => (
+            <label key={o.no} className={s.pick}>
+              <input type="checkbox" className={s.ck} aria-label={`${o.no} is fully packed`} checked={packed.has(o.no)}
+                onChange={e => { const n = new Set(packed); if (e.target.checked) n.add(o.no); else n.delete(o.no); setPacked(n) }} />
+              <b>{o.no}</b><span className={s.el}>{o.client} <span className={s.mut}>{o.agent}{planned.has(o.no) ? ' · planned' : ''}</span></span>
+              <span className={`${s.s13} ${s.mut}`}>{packed.has(o.no) ? 'packed' : ''}</span>
+            </label>
+          ))}
+        </div>
       )}
     </>)}
     {err && <div className={`${s.notice} ${s.bad}`} role="alert">{err}</div>}
     {current && <span className={`${s.s13} ${s.mut}`}>Saving updates the orders on this sheet. Others keep their figures from the sheet of {when(current.at)}.</span>}
     <div className={s.dlgFoot}>
       <button type="button" className={s.btn} onClick={onClose}>Cancel</button>
-      <button type="button" className={`${s.btn} ${s.pri}`} disabled={!merged || busy || saving || !file || (missingPlanned > 0 && !checked)} onClick={async () => {
+      <button type="button" className={`${s.btn} ${s.pri}`} disabled={!merged || busy || saving || !file} onClick={async () => {
         if (!merged || !file) return
         setSaving(true); setErr(null)
         const r = await save(file.name, merged)
