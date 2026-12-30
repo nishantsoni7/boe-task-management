@@ -4,7 +4,8 @@
 // POST /api/image-editor/catalog/collections  { businessOf }  make the Business hotel edition of a Resort collection
 //                                             with a locked bed (needs Use); answers the one already made if there is one
 //
-// Hotel Catalog, step 1. Shared with everyone who can open the Image Editor. Makes no provider call.
+// Hotel Catalog, step 1. Shared with everyone who holds the Hotel Catalog section (in the Catalog Manager since
+// 30 Dec 2026; the route keeps its address). Makes no provider call.
 
 import { NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'

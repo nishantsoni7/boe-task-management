@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Download, FilePlus2, FileText, GripVertical, Images, Plus, Trash2, Undo2, X } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
-import { ImageEditorLayout } from '@/components/layout/ImageEditorLayout'
+import { HotelCatalogLayout } from '@/components/catalogManager/CatalogLayout'
 import { BOE_PAGES, BOE_PHOTOS, boePageOf, linksToContents, type BoePage, type BoePhotoNow } from '@/lib/hotelCatalog/boePages'
 import { MAX_NAME } from '@/lib/hotelCatalog/catalog'
 import {
@@ -254,7 +254,7 @@ export default function CreateCataloguePage() {
   )
 
   return (
-    <ImageEditorLayout profile={profile} title="Create catalogue" subtitle="Arrange the pages, then make one PDF" onSignOut={signOut}>
+    <HotelCatalogLayout profile={profile} title="Create catalogue" subtitle="Arrange the pages, then make one PDF" onSignOut={signOut}>
       {busy && <LoadingScreen message={busy} />}
       {photosOf && <PhotosModal page={photosOf} photos={data?.photos ?? []} call={call} onClose={() => setPhotosOf(null)} onChanged={async () => { setMade(null); await load() }} />}
       {error && <div className="boe-alert-red" role="alert" style={{ marginBottom: 12, fontSize: 13 }}>{error}</div>}
@@ -282,7 +282,7 @@ export default function CreateCataloguePage() {
                             <b>{c.title}</b>
                             <span>{EDITION_LINE[c.edition]}, {plural(c.pieces, 'piece')}, {plural(c.sheets, 'page')}</span>
                             {c.pending.length > 0 && <span className={styles.warn}>{plural(c.pending.length, 'pending piece')} left out: {c.pending.join(', ')}</span>}
-                            {!c.detailed && <span>The client reads the name above, and no finishes. {canApprove && <Link href={`/image-editor/catalog/${c.id}?details=1`}>Add client details</Link>}</span>}
+                            {!c.detailed && <span>The client reads the name above, and no finishes. {canApprove && <Link href={`/catalog-manager/hotel/${c.id}?details=1`}>Add client details</Link>}</span>}
                           </> : <>{pageName(page!)}<span>{inIt(id) ? 'Your own page' : 'Your own page, left out'}</span></>}
                         </div>
                         <div className={styles.buttons}>
@@ -297,7 +297,7 @@ export default function CreateCataloguePage() {
                   )
                 })}
               </ol>
-              {rest > 0 && <Link className="boe-btn boe-btn-ghost" href={`/image-editor/catalog?ids=${order.join(',')}&set=1`}><Plus />Add more collections</Link>}
+              {rest > 0 && <Link className="boe-btn boe-btn-ghost" href={`/catalog-manager/hotel?ids=${order.join(',')}&set=1`}><Plus />Add more collections</Link>}
             </section>
 
             {ownPages('end', '3. End pages', 'Any you add, then Project enquiries, always the last page.', 'Add end pages')}
@@ -345,6 +345,6 @@ export default function CreateCataloguePage() {
           {made && <iframe className={styles.preview} src={made.url} title="Preview of the catalogue" />}
         </div>
       )}
-    </ImageEditorLayout>
+    </HotelCatalogLayout>
   )
 }

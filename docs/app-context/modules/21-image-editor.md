@@ -805,3 +805,12 @@ The twin beds of Lagoon and Atelier were then made again so their one bedside ma
 **Tried on paid pictures, 26 Dec.** Two pieces made fresh with the rule in the prompt: the Saffron TV unit from its old brief (no cane strip in the open bay any more) and the Atlantis study table (no cane at all). The brief writer was not run with the rule yet.
 
 **Tests.** `hotelCatalog.test.ts` holds the words of the rule and that `CRAFT` reaches the writer and the pictures.
+
+## 42. The Hotel Catalog moved to the Catalog Manager (branch `feat/hotel-catalog-in-catalog-manager`, 2026-12-30; migration `20271092000000`, apply before the merge)
+
+Owner, 30 Dec 2026: every catalogue is managed from the Catalog Manager. The Image Editor keeps Studio Image, Fabric Catalog Images and Picture credits. Sections 14 to 41 still describe how the Hotel Catalog works; read them with these changes:
+
+- Pages are at `/catalog-manager/hotel/**` (`src/app/catalog-manager/hotel/`); `/image-editor/catalog/**` redirects. The routes keep `/api/image-editor/catalog/**`.
+- Access is the Catalog Manager's: `view`, `use_hotel_catalog`, then `make_catalog_pictures` or `approve` (`src/lib/permissions/catalogManager.ts`, dossier 35 section 5a). `IMAGE_EDITOR_SECTIONS`, `IMAGE_EDITOR_NEEDS` and `deriveImageEditorCapabilities` no longer know the Hotel Catalog; the three actions are retired in this module (rows stay, nothing reads them).
+- `holdsImageEditor` and `authorizeHistoryCaller` take the module as a last argument (default: this module); the Hotel Catalog passes the Catalog Manager.
+- Fabric Catalog Images still borrows `useCatalogSession` (now under `src/app/catalog-manager/hotel/`) for the profile and sign-out only.

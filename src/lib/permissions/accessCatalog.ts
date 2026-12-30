@@ -255,11 +255,17 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     },
   },
   catalog_manager: {
-    blurb: 'Product catalogues: products, photos, grouping and the print-ready PDF.',
-    open: 'See every product and photo, and save the catalogue PDF',
+    blurb: 'Product catalogues and the Hotel Catalog.',
+    sections: [
+      { key: 'use_product_catalogues', label: 'Product catalogues', meaning: 'See every product and photo, and save the catalogue PDF', ticks: ['create', 'edit'] },
+      { key: 'use_hotel_catalog', label: 'Hotel Catalog', meaning: 'See every collection and its pictures', ticks: ['make_catalog_pictures', 'approve'] },
+    ],
+    open: 'Open the Catalog Manager',
     ticks: {
       create: { label: 'Add products', meaning: 'Add a product and its photos.' },
       edit: { label: 'Change the catalogue', meaning: 'Change, hide or remove products, replace photos, arrange sections and families, and change the settings.' },
+      approve: { label: 'Lock designs and delete a collection', meaning: 'Lock and unlock a design, change the standard sizes and delete a collection.' },
+      make_catalog_pictures: { label: 'Make and change pictures', meaning: 'Start a collection, add photographs, make and change its pictures.', tag: 'Uses credits' },
     },
   },
   assets_access: {
@@ -306,17 +312,14 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     note: 'Administrators hold this module through role rows, not the usual Admin short-circuit: a team “Blocked” rule would close it for an Admin in that team.',
   },
   image_editor: {
-    blurb: 'Studio pictures, the Hotel Catalog and fabric catalog pictures.',
+    blurb: 'Studio pictures and fabric catalog pictures.',
     sections: [
       { key: 'use_studio', label: 'Studio Image', meaning: 'Turn a factory photo into a studio picture', ticks: ['create'] },
-      { key: 'use_hotel_catalog', label: 'Hotel Catalog', meaning: 'See every collection and its pictures', ticks: ['make_catalog_pictures', 'approve'] },
       { key: 'use_fabric_images', label: 'Fabric Catalog Images', meaning: 'Turn swatch photos into catalog pictures. Free to use', ticks: [] },
     ],
     open: 'Open the Image Editor',
     ticks: {
       create: { label: 'Make pictures', meaning: 'Generate studio pictures.', tag: 'Uses credits' },
-      approve: { label: 'Lock designs and delete a collection', meaning: 'Lock and unlock a design, change the standard sizes and delete a collection.' },
-      make_catalog_pictures: { label: 'Make and change pictures', meaning: 'Start a collection, add photographs, make and change its pictures.', tag: 'Uses credits' },
     },
   },
   incentives: {

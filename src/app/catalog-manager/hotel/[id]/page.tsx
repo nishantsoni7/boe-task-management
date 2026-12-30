@@ -20,7 +20,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { BookOpen, Download, FileText, FlipHorizontal2, Lock, Unlock, Upload, X } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
-import { ImageEditorLayout } from '@/components/layout/ImageEditorLayout'
+import { HotelCatalogLayout } from '@/components/catalogManager/CatalogLayout'
 import { CreditNote } from '@/components/imageCredits/CreditNote'
 import { FinanceModal } from '@/app/finance/components/FinanceModalShell'
 import { colors } from '@/lib/tokens'
@@ -315,7 +315,7 @@ export default function HotelCatalogCollectionPage() {
     const answer = await run('edition', '/api/image-editor/catalog/collections', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ businessOf: id }),
     }, 'The Business hotel edition could not be made. Please try again.')
-    if (answer?.collection) router.push(`/image-editor/catalog/${answer.collection.id}`)
+    if (answer?.collection) router.push(`/catalog-manager/hotel/${answer.collection.id}`)
   }
 
   const title = (pdfTitle ?? collection?.name ?? '').trim()
@@ -406,7 +406,7 @@ export default function HotelCatalogCollectionPage() {
       <h3>{versions.length ? 'Make a fresh one' : isBed ? 'Make the bed picture' : room ? 'Make the room picture' : `Make the ${name}`}</h3>
       {!room && sizes && (
         <p>
-          Size in inches: {sizeText(piece, sizes)}{piece.note ? `. ${piece.note}` : ''} (<Link href="/image-editor/catalog/sizes" style={{ color: colors.brandInk }}>standard sizes</Link>).
+          Size in inches: {sizeText(piece, sizes)}{piece.note ? `. ${piece.note}` : ''} (<Link href="/catalog-manager/hotel/sizes" style={{ color: colors.brandInk }}>standard sizes</Link>).
           {!isBed && (piece.key === 'bedside' && collection.designTheme
             ? ' It is copied from the bedside table in the locked king bed picture, so the two always match.'
             : ` It is made from the locked king bed, in the same wood, finish and upholstery${collection.designTheme ? ', and the design brief' : ''}.`)}
@@ -468,7 +468,7 @@ export default function HotelCatalogCollectionPage() {
   )
 
   return (
-    <ImageEditorLayout
+    <HotelCatalogLayout
       profile={profile}
       title={collection?.name ?? 'Hotel Catalog'}
       subtitle="The king bed first, then the room pieces in the same look"
@@ -480,7 +480,7 @@ export default function HotelCatalogCollectionPage() {
             {(['resort', 'business'] as const).map(e => e === edition ? (
               <span key={e} aria-current="page" title={EDITION_HINTS[e]}>{EDITION_LABELS[e]}</span>
             ) : partnerId ? (
-              <Link key={e} href={`/image-editor/catalog/${partnerId}`} title={EDITION_HINTS[e]}>{EDITION_LABELS[e]}</Link>
+              <Link key={e} href={`/catalog-manager/hotel/${partnerId}`} title={EDITION_HINTS[e]}>{EDITION_LABELS[e]}</Link>
             ) : e === 'business' && canGenerate ? (
               <button key={e} type="button" disabled={busy !== null || !bedLockedId} title={bedLockedId ? 'Make the Business hotel edition with a copy of this bed' : 'Lock the king bed first'} onClick={() => void makeBusiness()}>+ {EDITION_LABELS[e]}</button>
             ) : (
@@ -584,7 +584,7 @@ export default function HotelCatalogCollectionPage() {
                 })}
               </div>
             ))}
-            <Link href="/image-editor/catalog/sizes" className={styles.sizesLink}>Standard sizes</Link>
+            <Link href="/catalog-manager/hotel/sizes" className={styles.sizesLink}>Standard sizes</Link>
           </nav>
 
           <section className={`boe-card ${styles.middle}`} aria-label={tab === 'picture' ? subjectLabel : 'Design brief'}>
@@ -851,6 +851,6 @@ export default function HotelCatalogCollectionPage() {
           </div>
         </div>
       )}
-    </ImageEditorLayout>
+    </HotelCatalogLayout>
   )
 }

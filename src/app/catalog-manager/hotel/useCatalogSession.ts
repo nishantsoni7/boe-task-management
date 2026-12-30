@@ -10,16 +10,16 @@ import { createClient } from '@/lib/supabase/client'
 import { profileQueryOptions } from '@/hooks/queries/useProfile'
 import type { UserProfile } from '@/lib/types'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
-import { deriveImageEditorCapabilities, IMAGE_EDITOR_MODULE_KEY } from '@/lib/permissions/imageEditor'
+import { CATALOG_MANAGER_MODULE_KEY, deriveHotelCatalogCapabilities } from '@/lib/permissions/catalogManager'
 
 export function useCatalogSession() {
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const queryClient = useQueryClient()
   const permissionContext = usePermissionContext()
-  const { canMakeCatalog: canGenerate, canApprove } = deriveImageEditorCapabilities(
+  const { canMakeCatalog: canGenerate, canApprove } = deriveHotelCatalogCapabilities(
     permissionContext.role,
-    permissionContext.permissionsByModule.get(IMAGE_EDITOR_MODULE_KEY) ?? [],
+    permissionContext.permissionsByModule.get(CATALOG_MANAGER_MODULE_KEY) ?? [],
   )
   const [profile, setProfile] = useState<UserProfile | null>(null)
 

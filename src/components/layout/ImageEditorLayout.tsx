@@ -3,7 +3,7 @@
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { BarChart3, BedDouble, Home, Scissors, Wand2 } from 'lucide-react'
+import { BarChart3, Home, Scissors, Wand2 } from 'lucide-react'
 import type { UserProfile } from '@/lib/types'
 import { isAdminRole } from '@/lib/permissions/moduleVisibility'
 import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
@@ -23,7 +23,7 @@ import { SidebarPinButton, railShellClass, useSidebarPinned } from './RailContro
 //
 // The menu lists the sections this person may open (src/lib/permissions/imageEditor.ts). Administrators also get
 // "Picture credits" (the founders' spend tracking page); nobody else is shown it.
-const SECTION_ICON = { use_studio: Wand2, use_hotel_catalog: BedDouble, use_fabric_images: Scissors }
+const SECTION_ICON = { use_studio: Wand2, use_fabric_images: Scissors }
 
 type ImageEditorLayoutProps = {
   profile: UserProfile | null

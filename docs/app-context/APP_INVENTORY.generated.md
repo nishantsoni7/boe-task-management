@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 273   API routes (`route.ts`): 277
-- Migrations: 634 (first `20260530_create_positions.sql`, latest `20271091000000_catalog_manager.sql`)
+- Migrations: 635 (first `20260530_create_positions.sql`, latest `20271092000000_hotel_catalog_in_catalog_manager.sql`)
 - Tables ever created: 344 (dropped at some point: 8)   SQL functions: 1348   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -18,7 +18,7 @@
 - **announcements** (2): `/announcements`, `/announcements/[id]`
 - **assets-access** (3): `/assets-access`, `/assets-access/[id]`, `/assets-access/notifications`
 - **attendance** (15): `/attendance`, `/attendance/correction-log`, `/attendance/employees`, `/attendance/employees/[id]`, `/attendance/holidays`, `/attendance/minop`, `/attendance/minop/incoming`, `/attendance/month`, `/attendance/monthly-review`, `/attendance/monthly-review/[userId]`, `/attendance/notifications`, `/attendance/records`, `/attendance/requests`, `/attendance/today`, `/attendance/upload`
-- **catalog-manager** (5): `/catalog-manager`, `/catalog-manager/arrange`, `/catalog-manager/photos`, `/catalog-manager/preview`, `/catalog-manager/settings`
+- **catalog-manager** (9): `/catalog-manager`, `/catalog-manager/arrange`, `/catalog-manager/hotel`, `/catalog-manager/hotel/[id]`, `/catalog-manager/hotel/master`, `/catalog-manager/hotel/sizes`, `/catalog-manager/photos`, `/catalog-manager/preview`, `/catalog-manager/settings`
 - **coming-soon** (1): `/coming-soon`
 - **customer-reviews** (11): `/customer-reviews`, `/customer-reviews/[id]`, `/customer-reviews/batches`, `/customer-reviews/custom`, `/customer-reviews/history`, `/customer-reviews/images`, `/customer-reviews/mine`, `/customer-reviews/notifications`, `/customer-reviews/progress`, `/customer-reviews/reports`, `/customer-reviews/reviews`
 - **dashboard** (1): `/dashboard`
@@ -28,7 +28,7 @@
 - **forgot-password** (1): `/forgot-password`
 - **handover** (1): `/handover/[id]`
 - **hiring** (10): `/hiring`, `/hiring/[id]`, `/hiring/[id]/edit`, `/hiring/new`, `/hiring/openings`, `/hiring/openings/[id]`, `/hiring/openings/[id]/edit`, `/hiring/openings/new`, `/hiring/settings`, `/hiring/upload`
-- **image-editor** (7): `/image-editor`, `/image-editor/catalog`, `/image-editor/catalog/[id]`, `/image-editor/catalog/master`, `/image-editor/catalog/sizes`, `/image-editor/fabric-catalog`, `/image-editor/usage`
+- **image-editor** (3): `/image-editor`, `/image-editor/fabric-catalog`, `/image-editor/usage`
 - **inventory** (11): `/inventory`, `/inventory/[id]`, `/inventory/[id]/edit`, `/inventory/fabric-stock`, `/inventory/fabrics`, `/inventory/fabrics/[id]`, `/inventory/finishes`, `/inventory/new`, `/inventory/notifications`, `/inventory/requests`, `/inventory/vendor-prices`
 - **login** (1): `/login`
 - **manager** (1): `/manager`
@@ -157,7 +157,7 @@
 - `src/lib/orders` — 142 source, 197 test
 - `src/lib/payroll` — 38 source, 40 test
 - `src/lib/performance` — 0 source, 1 test
-- `src/lib/permissions` — 21 source, 34 test
+- `src/lib/permissions` — 22 source, 35 test
 - `src/lib/pi` — 11 source, 8 test
 - `src/lib/portfolio` — 1 source, 1 test
 - `src/lib/pricing` — 37 source, 32 test
@@ -586,7 +586,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271062000000_inventory_quotations_sections.sql`
 - `20271063000000_incentive_offer_blocks_no_rules.sql`
 - `20271064000000_orders_sections.sql`
 - `20271065000000_finance_sections.sql`
@@ -616,6 +615,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271089000000_order_submission_pi_withdraw_while_later_waits.sql`
 - `20271090000000_order_client_fabric.sql`
 - `20271091000000_catalog_manager.sql`
+- `20271092000000_hotel_catalog_in_catalog_manager.sql`
 
 ## All SQL function names
 

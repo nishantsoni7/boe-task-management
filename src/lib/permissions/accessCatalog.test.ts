@@ -137,8 +137,9 @@ describe('ticks', () => {
   })
 
   test('a tick brings its own section', () => {
-    const image = of('image_editor')
-    assert.deepEqual(on(desiredWithTick(image.sections, image.keys, 'approve', true, {})), ['approve', 'use_hotel_catalog', 'view'])
+    const catalog = of('catalog_manager')
+    assert.deepEqual(on(desiredWithTick(catalog.sections, catalog.keys, 'approve', true, {})), ['approve', 'use_hotel_catalog', 'view'])
+    assert.deepEqual(on(desiredWithTick(catalog.sections, catalog.keys, 'edit', true, {})), ['edit', 'use_product_catalogues', 'view'])
   })
 
   test('"everything" gives every tick, in every module, with its needs met', () => {

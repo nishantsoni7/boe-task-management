@@ -2,12 +2,15 @@
 
 import { useEffect, useState, type ComponentType } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { BookOpen, Camera, FileText, Home, LayoutGrid, List, Settings as SettingsIcon } from 'lucide-react'
+import { BedDouble, BookOpen, Camera, FileText, Home, LayoutGrid, List, Ruler, Settings as SettingsIcon } from 'lucide-react'
 import { PageBackButton } from '@/components/layout/PageBackButton'
 import { BoeBrandIcon } from '@/components/layout/BoeBrandIcon'
 import { ViewModeBanner, ViewModeSidebarSection } from '@/components/layout/AdminViewModeControls'
 import { SidebarPinButton, railShellClass, useSidebarPinned } from '@/components/layout/RailControls'
 import form from '@/components/portfolio/portfolio.module.css'
+import { useModulePages } from '@/hooks/queries/useModulePages'
+import { CATALOG_MANAGER_MODULE_KEY } from '@/lib/permissions/catalogManager'
+import type { UserProfile } from '@/lib/types'
 import { createBook, useCatalog, useRefresh, type Catalog, type Loaded } from './data'
 import s from './catalogManager.module.css'
 
@@ -20,6 +23,18 @@ const NAV = [
   ['/catalog-manager/photos', 'Photos', Camera],
   ['/catalog-manager/settings', 'Settings', SettingsIcon],
   ['/catalog-manager/preview', 'Preview and PDF', FileText],
+] as const
+
+const HOTEL = '/catalog-manager/hotel'
+const HOTEL_NAV = [
+  [HOTEL, 'Collections', BedDouble],
+  [`${HOTEL}/master`, 'Master catalogue', BookOpen],
+  [`${HOTEL}/sizes`, 'Standard sizes', Ruler],
+] as const
+
+const GROUPS = [
+  { heading: 'Product catalogues', items: NAV },
+  { heading: 'Hotel Catalog', items: HOTEL_NAV },
 ] as const
 
 export type ScreenProps = { cat: Catalog; data: Loaded }
@@ -45,46 +60,7 @@ export function CatalogScreen({ title, subtitle, body: Body }: { title: string; 
     <div className={railShellClass(railPinned)}>
       <div className={`boe-sidebar-overlay${sidebarOpen ? ' open' : ''}`} onClick={() => setSidebarOpen(false)} />
 
-      <aside className={`boe-sidebar${sidebarOpen ? ' open' : ''}`}>
-        <div className="boe-sidebar-brand" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <BoeBrandIcon />
-            <div className="boe-rail-label">
-              <div className="boe-sidebar-brand-name">BOE One</div>
-              <div className="boe-sidebar-brand-sub">Catalog Manager</div>
-            </div>
-          </div>
-          <button
-            className="boe-rail-label"
-            onClick={() => router.push('/modules')}
-            title="BOE One Home"
-            aria-label="BOE One Home"
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              width: 28, height: 28, borderRadius: '8px',
-              background: 'var(--boe-brand-tint)', border: '1px solid var(--boe-brand-tint-2)',
-              color: 'var(--boe-brand)', cursor: 'pointer', flexShrink: 0,
-            }}
-          >
-            <Home size={14} strokeWidth={2} />
-          </button>
-        </div>
-
-        <div className="boe-sidebar-section">
-          {NAV.map(([href, label, Icon]) => (
-            <button key={href} className={`boe-nav-item${pathname === href ? ' active' : ''}`} aria-current={pathname === href ? 'page' : undefined}
-              onClick={() => { setSidebarOpen(false); router.push(href + query) }}>
-              <Icon size={15} strokeWidth={1.8} />
-              <span className="boe-rail-label">{label}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="boe-sidebar-foot">
-          <SidebarPinButton pinned={railPinned} onToggle={toggleRailPinned} />
-          <ViewModeSidebarSection profile={cat.profile} onSignOut={cat.signOut} accountSettingsHref="/account?returnTo=/catalog-manager" />
-        </div>
-      </aside>
+      <CatalogSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} pinned={railPinned} onTogglePinned={toggleRailPinned} profile={cat.profile} onSignOut={cat.signOut} query={query} />
 
       <div className="boe-main-content">
         <div className="boe-page-header">
@@ -110,6 +86,98 @@ export function CatalogScreen({ title, subtitle, body: Body }: { title: string; 
           {cat.books?.length === 0 && <FirstBook cat={cat} />}
           {/* keyed: another catalogue starts its screen afresh, with nothing typed for the last one */}
           {cat.data && <Body key={cat.data.book.id} cat={cat} data={cat.data} />}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** The module's menu, shared by the product catalogue screens and the Hotel Catalog screens. A group is listed only for a person who may open it. */
+function CatalogSidebar({ open, onClose, pinned, onTogglePinned, profile, onSignOut, query = '' }: {
+  open: boolean; onClose: () => void; pinned: boolean; onTogglePinned: () => void
+  profile: UserProfile | null; onSignOut: () => void; query?: string
+}) {
+  const router = useRouter()
+  const pathname = usePathname() ?? ''
+  const { mayOpen } = useModulePages(CATALOG_MANAGER_MODULE_KEY)
+
+  return (
+    <aside className={`boe-sidebar${open ? ' open' : ''}`}>
+      <div className="boe-sidebar-brand" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <BoeBrandIcon />
+          <div className="boe-rail-label">
+            <div className="boe-sidebar-brand-name">BOE One</div>
+            <div className="boe-sidebar-brand-sub">Catalog Manager</div>
+          </div>
+        </div>
+        <button
+          className="boe-rail-label"
+          onClick={() => router.push('/modules')}
+          title="BOE One Home"
+          aria-label="BOE One Home"
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            width: 28, height: 28, borderRadius: '8px',
+            background: 'var(--boe-brand-tint)', border: '1px solid var(--boe-brand-tint-2)',
+            color: 'var(--boe-brand)', cursor: 'pointer', flexShrink: 0,
+          }}
+        >
+          <Home size={14} strokeWidth={2} />
+        </button>
+      </div>
+
+      <div className="boe-sidebar-section">
+        {GROUPS.filter(group => mayOpen(group.items[0][0])).map(group => (
+          <div key={group.heading} role="group" aria-label={group.heading}>
+            <div className="boe-sidebar-label boe-rail-ghost" aria-hidden="true">{group.heading}</div>
+            {group.items.map(([href, label, Icon]) => {
+              // Collections also covers a collection's own page; the other entries are exactly their address.
+              const active = pathname === href || (href === HOTEL && pathname.startsWith(`${HOTEL}/`) && !HOTEL_NAV.some(([other]) => other !== HOTEL && pathname.startsWith(other)))
+              return (
+                <button key={href} className={`boe-nav-item${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined} title={label}
+                  onClick={() => { onClose(); router.push(group.items === NAV ? href + query : href) }}>
+                  <Icon size={15} strokeWidth={1.8} />
+                  <span className="boe-rail-label">{label}</span>
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+
+      <div className="boe-sidebar-foot">
+        <SidebarPinButton pinned={pinned} onToggle={onTogglePinned} />
+        <ViewModeSidebarSection profile={profile} onSignOut={onSignOut} accountSettingsHref="/account?returnTo=/catalog-manager" />
+      </div>
+    </aside>
+  )
+}
+
+/** The shell of the Hotel Catalog screens: the same menu, around a page that loads its own data. */
+export function HotelCatalogLayout({ profile, title, subtitle, actions, onSignOut, children }: {
+  profile: UserProfile | null; title: string; subtitle?: string; actions?: React.ReactNode; onSignOut: () => void; children: React.ReactNode
+}) {
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [railPinned, toggleRailPinned] = useSidebarPinned()
+
+  return (
+    <div className={railShellClass(railPinned)}>
+      <div className={`boe-sidebar-overlay${sidebarOpen ? ' open' : ''}`} onClick={() => setSidebarOpen(false)} />
+      <CatalogSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} pinned={railPinned} onTogglePinned={toggleRailPinned} profile={profile} onSignOut={onSignOut} />
+      <div className="boe-main-content">
+        <div className="boe-page-header">
+          <button className="boe-menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="Open menu">☰</button>
+          <PageBackButton />
+          <div className="boe-page-title-group">
+            <div className="boe-page-title">{title}</div>
+            {subtitle && <div className="boe-page-subtitle">{subtitle}</div>}
+          </div>
+          {actions && <div className="boe-header-actions" style={{ flexWrap: 'wrap', flexShrink: 1 }}>{actions}</div>}
+        </div>
+        <div className="boe-page-body">
+          <ViewModeBanner />
+          {children}
         </div>
       </div>
     </div>
