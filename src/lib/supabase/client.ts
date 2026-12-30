@@ -28,6 +28,16 @@ import { createBrowserClient } from '@supabase/ssr'
 // Two windows renewing the same session in the same moment is safe: the server accepts the old token for 10 s.
 const lockWithinThisWindow = <R>(_name: string, _timeout: number, run: () => Promise<R>): Promise<R> => run()
 
+// A SIGN-IN RENEWAL GIVES UP AFTER 8 SECONDS (30 Dec 2026). The session is renewed about once an hour and every read
+// waits for it, so one renewal lost on a dead connection would keep every page on its grey bars for ever. The library asks
+// again by itself after a timeout, and keeps the session. Every other request is passed on untouched: an upload or a
+// report may rightly take longer.
+const RENEWAL_TIMEOUT_MS = 8_000
+const fetchWithRenewalLimit: typeof fetch = (input, init) =>
+  String(input).includes('/auth/v1/token?grant_type=refresh_token')
+    ? fetch(input, { ...init, signal: AbortSignal.timeout(RENEWAL_TIMEOUT_MS) })
+    : fetch(input, init)
+
 let _client: ReturnType<typeof createBrowserClient> | null = null
 
 export function createClient() {
@@ -35,7 +45,7 @@ export function createClient() {
     _client = createBrowserClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { auth: { lock: lockWithinThisWindow } },
+      { auth: { lock: lockWithinThisWindow }, global: { fetch: fetchWithRenewalLimit } },
     )
   }
   return _client
