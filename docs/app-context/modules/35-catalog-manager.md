@@ -1,0 +1,88 @@
+# Module dossier 35: Catalog Manager
+
+Written 2026-12-30 with the first build (branch `feat/catalog-manager`). The code is the truth.
+
+## 1. Purpose and users
+The product catalogue (the 2026 metal chairs first) is kept in the app instead of a sheet and a design file (owner's
+request, 30 Dec 2026: add, change, remove and regroup products, replace photos and change any detail from an admin
+section, with the rules that keep every product looking alike). The catalogue is printed from the same data as a PDF
+in the "Signature" layout the owner approved the same day. Used by the owner and whoever he grants it to; desktop for
+arranging and the PDF, phone for looking things up.
+
+## 2. Status
+**Not merged. Migration `20271091000000` APPLIED 30 Dec 2026 (verified in the migration list).** Twelve reference chairs were loaded on 30 Dec 2026 (all sections and families created); the owner's designers add the rest with new photos.
+
+## 3. Pages
+- `/catalog-manager` (Products): search, family and status filters (in the URL), Add product, the product dialog
+  (every detail, the two photos and their framing), Select mode for many at once (move to family, highlight, shown or
+  hidden, Remove; "Show: Removed" restores).
+- `/catalog-manager/arrange`: sections, families and the print order. Drag a product, or tap it for Earlier / Later /
+  Move to family. Sections and families are added, renamed in place, moved up and down and deleted here; a section's
+  intro line, options band and opener photo too.
+- `/catalog-manager/photos`: the photo standard, how the app keeps products alike, and the list of photos to fix.
+- `/catalog-manager/settings`: draft switch, cover, contacts, About page, colours, order steps, trade terms; Add catalogue.
+- `/catalog-manager/preview`: every page as it prints, and Download PDF (the browser's Save as PDF, `lib/savePdf.ts`).
+  No module shell on this page, like the quotation's print page.
+- `?c=<catalogue id>` picks a catalogue when there is more than one; without it, the first.
+- No API routes: the browser reads and writes under row-level security.
+
+## 4. Database (`20271091000000_catalog_manager.sql`)
+- `catalog_books` (name, `settings` jsonb), `catalog_sections`, `catalog_groups` (families), `catalog_products`,
+  `catalog_photos` (one `front` and one `angle` per product, with `crop` per frame).
+- Private bucket `catalog-photos`, JPEG only, 8 MB. A product photo is two files: `<product id>/<uuid>.jpg`
+  (longer side 2400 px, for print) and `<same>-s.jpg` (800 px, for lists). Page photos: `book/<book id>/<uuid>.jpg`.
+- `catalog_manager_can(action)`; restrictive `module_entry_open('catalog_manager')` gate on all five tables.
+- `position` is `double precision`: a move writes one row, between its neighbours (`placeIn`). When neighbours share a
+  position (products moved together), the family is renumbered.
+
+## 5. Permissions
+`view`, `create` (add a product and its photos), `edit` (everything else). Nobody by default except the Admin role;
+granted per person on the Access page.
+
+## 6. Rules
+- A product is never deleted: Remove sets `removed_at`. A removed product frees its code; restoring it fails while
+  another product holds the code.
+- Printed = not removed, not hidden, placed in a family. A family or section with nothing to print is left out.
+- Deleting a family or a section leaves its products as "Not placed" (`group_id` null).
+- Page plan (`planBook`): cover, about, contents, visual index (24 a page), per section its opener, then per family
+  the highlight pages and the range pages (6 a page, never a page with one product), how to order, code index
+  (42 a page), back cover. Page numbers, contents and both indexes come from it.
+- Two frames: card 180 x 229 and highlight 470 x 794 page pixels. A `crop` is the part of the photo a frame shows, as
+  fractions of the photo; without one the middle is shown. Boxes of a slightly different shape (index tile, cover)
+  take the middle of the card crop (`fitCrop`), so no photo is stretched.
+- A photo under 150 dots per inch in its frame is flagged ("too small to print").
+- Draft: a strip on every page, and missing details print as [BRACKETS]. Final: both are left out.
+- No names, phone numbers or addresses in the code (public repository): they are typed on the Settings screen.
+
+## 7. Notifications
+None.
+
+## 8. Planned (not built)
+A real QR code on the order and back pages; fabric swatches; a stored PDF with a share link (server-made, the Hotel
+Catalog way); a link from a catalogue product to the Showroom product with the same code.
+
+## 9. Traps
+- `pages.tsx` is the approved artwork: its style strings are copied as drawn. Check a change against a printed PDF.
+- The page undoes the app's global rules inside `.pg` (`pages.module.css`): box sizing, heading letter spacing,
+  tabular numerals, and the screen-only `table th` rule (which is `!important`).
+- `@page` is set inline on the preview screen: another printed page's own `@page` rule may still be loaded.
+- The fonts are the quotation's (`components/quotations/fonts`): Poppins 400 and 500, Gilda Display. There is no 600,
+  so bold text in a page is 500.
+- The compact form, dialog and filter row are Portfolio's stylesheet (`portfolio.module.css`), imported as is.
+- Save as PDF waits at most 20 seconds for photos; on a slow line, scroll the preview to the end first.
+- Signed photo links are kept for 50 minutes (`data.ts`), so a save does not make every thumbnail load again.
+- HEIC photos cannot be decoded by most browsers; the upload says to use JPG or PNG.
+
+## 10. Tests
+`src/lib/catalogManager/catalog.test.ts` (order, crops, the page plan, the form, the migration's text).
+`supabase/tests/catalog_manager_pglite.mjs`: the real migration on an in-memory Postgres with stub tables, 13 checks
+(run 2026-12-30); that does not prove the real schema. The pages were printed from the 82 chairs' data and compared
+page by page with the approved draft PDF (2026-12-30): same 41 pages, same page numbers.
+
+## 11. Open items
+Signed-in try-out. The other 70 chairs of the old catalogue are NOT loaded, by the owner's choice (30 Dec): designers upload
+selected, edited photos instead (the old data stays outside git: `BOE-Development/temporary/catalog-2026/import/`). Missing product data (seat height, weight, stacking, ten sizes),
+trade terms, better photos (the ones cut from the old PDF are too small for highlight pages).
+
+## 12. Recheck before changing
+`20271091000000`, `src/components/catalogManager/`, `src/lib/catalogManager/`, `src/app/catalog-manager/`.

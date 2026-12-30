@@ -254,6 +254,14 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
       edit: { label: 'Change projects', meaning: 'Change or remove a project, and add or remove photos.' },
     },
   },
+  catalog_manager: {
+    blurb: 'Product catalogues: products, photos, grouping and the print-ready PDF.',
+    open: 'See every product and photo, and save the catalogue PDF',
+    ticks: {
+      create: { label: 'Add products', meaning: 'Add a product and its photos.' },
+      edit: { label: 'Change the catalogue', meaning: 'Change, hide or remove products, replace photos, arrange sections and families, and change the settings.' },
+    },
+  },
   assets_access: {
     blurb: 'Assigned devices and the access register.',
     defaultOn: true,

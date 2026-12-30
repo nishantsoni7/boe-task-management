@@ -1,3 +1,4 @@
+/* Also used by Catalog Manager (components/catalogManager): the filter row, the dialog and the compact form. */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
 .filters > input[type='search'] { flex: 1 1 220px; width: auto; }
 .filters > select { width: auto; }

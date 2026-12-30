@@ -1,0 +1,76 @@
+/* Catalog Manager's own pieces. The filter row, the dialog and the compact form are Portfolio's (portfolio.module.css). */
+
+.wide { width: min(980px, 96vw); }
+.note { color: var(--boe-text-muted); font-size: 13px; }
+.warn { color: var(--boe-waiting-fg); font-size: 12.5px; }
+.badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.plain { text-transform: none; }
+
+/* a product photo in its card frame, as the catalogue shows it */
+.thumb { position: relative; display: block; flex: none; overflow: hidden; aspect-ratio: 180 / 229; background: var(--boe-surface-sunken); border-radius: 4px; }
+
+/* ── product list ── */
+.rows { display: grid; border: 1px solid var(--boe-border); border-radius: var(--boe-radius-panel); background: var(--boe-surface); overflow: hidden; }
+.row { display: grid; grid-template-columns: auto 44px minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 8px 12px; border: 0; border-top: 1px solid var(--boe-border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.row:first-child { border-top: 0; }
+.row:hover { background: var(--boe-surface-hover); }
+.row input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--boe-brand); }
+.code { font-size: 12px; color: var(--boe-text-muted); }
+.name { font-family: var(--boe-font-heading); font-weight: 700; font-size: 14px; }
+.dim { opacity: .5; }
+
+/* ── arrange ── */
+.section { margin-bottom: 16px; padding: 14px; background: var(--boe-surface); border: 1px solid var(--boe-border); border-radius: var(--boe-radius-panel); }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.head :global(.boe-btn) { min-height: 30px; padding: 0 10px; font-size: 12.5px; }
+.num { font-family: var(--boe-font-heading); font-weight: 700; color: var(--boe-brand-ink); }
+/* a name is typed in place: it looks like text until it is pointed at */
+.inline { flex: 1 1 160px; min-width: 0; padding: 4px 6px; border: 1px solid transparent; border-radius: var(--boe-radius-control); background: transparent; color: var(--boe-text); font: 700 15px var(--boe-font-heading); }
+.inline:hover, .inline:focus { border-color: var(--boe-border-strong); background: var(--boe-surface); }
+.inline.small { font: 600 13.5px var(--boe-font-body); }
+.sectionFields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; margin: 8px 0 4px; }
+.group { margin-top: 10px; padding: 8px 10px 10px; border: 1px solid var(--boe-border); border-radius: var(--boe-radius-control); background: var(--boe-surface-quiet); }
+.tiles { display: flex; flex-wrap: wrap; gap: 8px; min-height: 48px; margin-top: 6px; padding: 4px; border-radius: var(--boe-radius-control); }
+.tiles.over { outline: 2px dashed var(--boe-brand); background: var(--boe-brand-tint); }
+.tile { width: 84px; padding: 4px; border: 1px solid var(--boe-border); border-radius: 6px; background: var(--boe-surface); color: inherit; font: inherit; text-align: left; cursor: grab; }
+.tile.picked { border-color: var(--boe-brand); box-shadow: 0 0 0 2px var(--boe-brand); }
+.tile .code, .tile .tname { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tile .tname { font-size: 12.5px; font-weight: 600; }
+.moveBar { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px; background: var(--boe-surface); border: 1px solid var(--boe-brand); border-radius: var(--boe-radius-panel); font-size: 13.5px; box-shadow: var(--boe-shadow-float); }
+.moveBar > select { width: auto; }
+
+/* ── a photo in its frame ── */
+.photoBlock { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--boe-border); }
+.frames { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin: 8px 0; }
+.frameBox { display: grid; gap: 6px; font-size: 12px; color: var(--boe-text-muted); }
+.frame { position: relative; width: 150px; overflow: hidden; background: var(--boe-surface-sunken); border-radius: 4px; cursor: grab; touch-action: none; user-select: none; }
+.frame:active { cursor: grabbing; }
+.frame img { pointer-events: none; }
+/* where every chair should sit: head under the top line, feet on the floor line, centred on the middle line */
+.frame::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: 8%; bottom: 8%; border-top: 1px dashed rgba(189, 75, 55, .8); border-bottom: 1px dashed rgba(189, 75, 55, .8); pointer-events: none; }
+.frame::after { content: ''; position: absolute; z-index: 1; top: 0; bottom: 0; left: 50%; border-left: 1px dashed rgba(189, 75, 55, .45); pointer-events: none; }
+.frameBox input[type='range'] { width: 150px; accent-color: var(--boe-brand); }
+.file { position: relative; overflow: hidden; }
+.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+/* ── settings ── */
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; font-weight: 500; color: var(--boe-text-muted); }
+.block { margin-bottom: 16px; padding: 16px; background: var(--boe-surface); border: 1px solid var(--boe-border); border-radius: var(--boe-radius-panel); }
+.pairs { display: grid; gap: 6px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 6px; align-items: center; }
+.pair.colour { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.pair input[type='color'] { width: 44px; height: 34px; padding: 2px; border: 1px solid var(--boe-border-strong); border-radius: var(--boe-radius-control); background: var(--boe-surface); }
+
+/* ── photo guide ── */
+.guide { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.guide th, .guide td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--boe-border); text-align: left; vertical-align: top; }
+.guide th { width: 170px; font-weight: 600; }
+.guideCols { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: start; }
+
+@media (max-width: 767px) {
+  .row { grid-template-columns: auto 44px minmax(0, 1fr); }
+  .row > .wideOnly { display: none; }
+  .sectionFields, .guideCols { grid-template-columns: minmax(0, 1fr); }
+  .head :global(.boe-btn) { min-height: var(--boe-touch); }
+  .tile { width: calc(33.33% - 6px); }
+}

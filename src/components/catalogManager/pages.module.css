@@ -1,0 +1,48 @@
+/* The printed catalogue: A4 landscape pages, 1123 x 794 px each, in the Signature layout the owner approved (30 Dec 2026).
+   A generated document keeps its own look (docs/BOE_VISUAL_IDENTITY.md): the catalogue's own type and colours, none of the
+   app's tokens. Sizes and positions are in pages.tsx, copied from the approved artwork. The fonts are the quotation's. */
+
+@font-face { font-family: 'BOE Doc Poppins'; font-style: normal; font-weight: 400; font-display: swap; src: url('../quotations/fonts/Poppins-400-latin.woff2') format('woff2'); }
+@font-face { font-family: 'BOE Doc Poppins'; font-style: normal; font-weight: 500; font-display: swap; src: url('../quotations/fonts/Poppins-500-latin.woff2') format('woff2'); }
+@font-face { font-family: 'BOE Doc Gilda'; font-style: normal; font-weight: 400; font-display: swap; src: url('../quotations/fonts/GildaDisplay-latin.woff2') format('woff2'); }
+
+.pg {
+  width: 1123px; height: 794px; box-sizing: border-box; position: relative; overflow: hidden; flex: none;
+  font: 400 16px/normal 'BOE Doc Poppins', Poppins, system-ui, sans-serif; letter-spacing: normal; text-align: left; color: #3D4244;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+/* the artwork was drawn on the browser's own defaults, so the app's resets are undone inside a page */
+.pg *, .pg *::before, .pg *::after { box-sizing: content-box; }
+.pg img { display: block; }
+.pg h1, .pg h2 { letter-spacing: normal; }
+.pg table, .pg th, .pg td { font-variant-numeric: normal; }
+.pg strong { font-weight: 500; }
+
+.sf { font-family: 'BOE Doc Gilda', Georgia, serif; font-weight: 400; }
+.lb { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; font-weight: 500; }
+.sp { border-collapse: separate; border-spacing: 0; overflow: clip; }
+.sp th, .sp td { padding: 6px 10px 6px 0; border-bottom: 1px solid #c9c1b6; font-size: 13px; line-height: 20px; text-align: left; font-weight: 400; }
+/* !important: the app's screen rule for every table heading is !important too, and the preview must match the paper */
+.pg .sp tbody th { letter-spacing: normal !important; }
+.pg .sp thead th { font-size: 12px; letter-spacing: .1em !important; text-transform: uppercase !important; color: #5F5A55; border-bottom: 2px solid #3D4244; }
+.sp tbody tr:last-child th, .sp tbody tr:last-child td { border-bottom: 0; }
+.dk th, .dk td { border-bottom-color: #565b5e; }
+.cx th, .cx td { padding: 4px 8px 4px 0; font-size: 12px; line-height: 18px; white-space: nowrap; }
+
+/* ── the preview screen around the pages ── */
+.screen { min-height: 100vh; background: #77736e; padding: 12px 12px 40px; }
+.bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; max-width: 1123px; margin: 0 auto 12px; padding: 10px 14px; background: var(--boe-surface); border: 1px solid var(--boe-border); border-radius: var(--boe-radius-panel); font-size: 13px; color: var(--boe-text); }
+.bar .grow { flex: 1 1 200px; min-width: 0; color: var(--boe-text-muted); }
+.sheets { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+/* a page is drawn at its real size and scaled to the window, so the preview is the print */
+.fit { flex: none; overflow: hidden; box-shadow: 0 6px 24px rgba(0, 0, 0, .3); }
+.note { max-width: 560px; margin: 12vh auto 0; padding: 24px; background: var(--boe-surface); border-radius: var(--boe-radius-panel); text-align: center; color: var(--boe-text); }
+
+@media print {
+  .screen { padding: 0; background: none; min-height: 0; }
+  .bar { display: none; }
+  .sheets { display: block; }
+  .fit { width: auto !important; height: auto !important; overflow: visible; box-shadow: none; break-after: page; break-inside: avoid; }
+  .fit:last-child { break-after: auto; }
+  .fit > div { transform: none !important; }
+}
