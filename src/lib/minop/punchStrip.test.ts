@@ -11,6 +11,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { MemorySupabase } from '../attendance/testing/memorySupabase'
 import { DEFAULT_PAYROLL_SETTINGS } from '../payroll/settings'
 import {
@@ -31,6 +32,7 @@ const linked: PunchStripPerson = {
   minop_user_id: '4',
   is_active: true,
   is_deleted: false,
+  payroll_active: true,
   joining_date: null,
   exit_date: null,
 }
@@ -154,6 +156,9 @@ test('silent when there is nobody to say it to', () => {
   assert.equal(judge({ at, person: { ...linked, minop_user_id: null } }).tone, null, 'no Machine ID')
   assert.equal(judge({ at, person: { ...linked, is_active: false } }).tone, null, 'inactive')
   assert.equal(judge({ at, person: { ...linked, is_deleted: true } }).tone, null, 'deleted')
+  assert.equal(judge({ at, person: { ...linked, payroll_active: false } }).tone, null, 'not tracked')
+  assert.equal(judge({ at: '10:10', person: { ...linked, payroll_active: false }, punches: [punch(TUESDAY, '10:04')] }).tone, null, 'not tracked, punched')
+  assert.equal(judge({ at, person: { ...linked, payroll_active: null } }).tone, 'missing', 'flag not set reads as tracked')
   assert.equal(judge({ at, person: { ...linked, joining_date: '2026-12-09' } }).tone, null, 'not yet joined')
   assert.equal(judge({ at, person: { ...linked, joining_date: TUESDAY } }).tone, 'missing', 'joined today')
   assert.equal(judge({ at, person: { ...linked, exit_date: TUESDAY } }).tone, null, 'left today')
@@ -225,6 +230,16 @@ test('a person with no Machine ID, an unknown id, and a read that fails', async 
   const broken = seeded()
   broken.failOn.set('minop_punches:select', 'boom')
   await assert.rejects(readPunchStrip(broken as never, 'a', ist(TUESDAY, '12:00')), /boom/)
+})
+
+test('a person switched out of Attendance & Payroll is told nothing, Machine ID or not', async () => {
+  // Only b's punch exists, so the machine is plainly sending and a tracked "a" would be red.
+  const users = [{ id: 'a', minop_user_id: '4', is_active: true, is_deleted: false, payroll_active: false, joining_date: null, exit_date: null }]
+  const db = seeded({ users, minop_punches: [{ id: 2, minop_user_id: '5', ...punch(TUESDAY, '10:01') }] })
+  assert.equal((await readPunchStrip(db as never, 'a', ist(TUESDAY, '11:30'))).tone, null)
+  // MemorySupabase returns whole rows, so the column list is pinned here: left out, everybody reads as tracked.
+  const source = readFileSync(new URL('./punchStrip.ts', import.meta.url), 'utf8')
+  assert.match(source, /\.select\('minop_user_id, is_active, is_deleted, payroll_active, /)
 })
 
 test('an approved request or a holiday on the day keeps the red strip away', async () => {
