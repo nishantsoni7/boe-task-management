@@ -536,6 +536,18 @@ registerModule({
 })
 
 registerModule({
+  moduleKey: 'catalog_manager',
+  displayName: 'Catalog Manager',
+  description: 'Product catalogues: products, photos, grouping and the print-ready PDF.',
+  actions: [
+    // Registered by 20271091000000; off for everybody until an administrator grants it to a person.
+    { actionKey: 'view', displayName: 'View' },
+    { actionKey: 'create', displayName: 'Create' },
+    { actionKey: 'edit', displayName: 'Edit' },
+  ],
+})
+
+registerModule({
   moduleKey: 'inventory',
   displayName: 'Stock & Materials',
   description: 'Furniture stock for sale, booking requests, and the fabrics and finishes BOE offers.',
