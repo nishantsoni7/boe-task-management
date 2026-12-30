@@ -75,7 +75,7 @@ Tables touched by the platform: `users` (never created by a migration - see belo
   - `client.ts` - browser singleton (`createBrowserClient`, anon key). Module-level `_client` so every page shares one
     GoTrue instance. It passes its own `lock` (2026-12-30): the library's default is a browser lock shared by every open
     window, and a phone window that is asleep keeps it, so the next window waited for ever on "Loading...". Never put the
-    default back. Guard: `client.dom.test.ts`.
+    default back. A sign-in renewal gives up after 8 s and is asked again (2026-12-30); no other request has a limit. Guard: `client.dom.test.ts`.
   - `server.ts` - cookie-based server client (`createServerClient`), used by routes that read the session cookie
     (e.g. `/api/view-as/subject`, notifications).
   - `admin.ts` - `adminClient()` returns `{ok:true, client}` or `{ok:false, missing:[names]}` (never throws) built from
