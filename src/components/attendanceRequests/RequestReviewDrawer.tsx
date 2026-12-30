@@ -15,22 +15,22 @@
 //     this panel shows.
 //
 // It follows the BOE Form Modal Dismissal Rule (src/lib/ui/modalDismissal.ts):
-// Escape, ✕ and Back close it; a click on the dimmed page does nothing; a
+// Escape and ✕ close it; a click on the dimmed page does nothing; a
 // failed save keeps it open with the remark intact; Tab cannot leave it and
 // focus returns to whatever opened it.
 
 import { useEffect, useId, useRef, useState } from 'react'
 import {
-  REQUEST_TYPE_LABEL,
   REQUEST_STATUS_LABEL,
   REASON_LABEL,
-  requestSummary,
-  submissionTiming,
-  SUBMISSION_TIMING_LABEL,
   requestedMinutes,
   type AttendanceRequestRow,
 } from '@/lib/attendance/requests'
-import { formatMinutesOfDay, istClockOf } from '@/lib/istDate'
+import {
+  askWords, awaySpan, clock12, durationWords, isOverdue, missedWords, noticeLabel, sentWords, weekdayDate, whenWords,
+} from '@/lib/attendance/requestWords'
+import { initialsOf } from '@/lib/attendance/pendingApprovals'
+import { istClockOf, istMinutesOfDay, istToday } from '@/lib/istDate'
 import { shouldCloseFormModal, resolveTrapTarget, FOCUSABLE_SELECTOR } from '@/lib/ui/modalDismissal'
 import { useScrollLock } from '@/hooks/useScrollLock'
 import { RequestHistoryList } from './RequestHistoryModal'
@@ -52,6 +52,16 @@ export function actualPunchText(p: Punch | undefined): string {
     : 'No punches recorded'
 }
 
+const punchClock = (at: string | null) => (at ? clock12(istMinutesOfDay(at)) : 'missing')
+
+/** The reason as the person gave it: their own words first, the category only when it adds something. */
+export function reasonWords(r: Pick<AttendanceRequestRow, 'reason_code' | 'reason_note'>): { main: string; more: string | null } {
+  if (!r.reason_note) return { main: REASON_LABEL[r.reason_code], more: null }
+  return r.reason_code === 'other'
+    ? { main: r.reason_note, more: null }
+    : { main: REASON_LABEL[r.reason_code], more: r.reason_note }
+}
+
 export function RequestReviewDrawer({
   row, punch, shift, own, getToken, onClose, onDecide,
 }: {
@@ -67,7 +77,10 @@ export function RequestReviewDrawer({
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  const [mode, setMode] = useState<'approved' | 'rejected' | null>(null)
+  // A pending request opens ready to approve: the salary choice is on the first
+  // screen, not behind a second one. Changing an earlier decision starts closed.
+  const pending = row.status === 'pending'
+  const [mode, setMode] = useState<'approved' | 'rejected' | null>(pending && !own ? 'approved' : null)
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -121,7 +134,11 @@ export function RequestReviewDrawer({
 
   const confirm = async () => {
     if (!mode || inFlight.current) return
-    if (choosesPay && !pay) { setPayError('Choose what happens to the salary.'); return }
+    if (choosesPay && !pay) {
+      setPayError('Choose one before you approve.')
+      document.getElementById('request-pay-first')?.focus()
+      return
+    }
     if (choosesPay && pay === 'part' && !(Number.isInteger(Number(minutes)) && Number(minutes) >= 1 && Number(minutes) <= 720)) {
       setPayError('Enter the minutes you approve, from 1 to 720.')
       return
@@ -149,9 +166,17 @@ export function RequestReviewDrawer({
   }
 
   const employee = row.employee
+  const name = employee?.full_name ?? 'Employee'
+  const today = istToday()
   const actionLabel = mode === 'approved'
     ? (revising ? 'Change to approved' : 'Approve')
-    : (revising ? 'Change to rejected' : 'Reject')
+    : (revising ? 'Change to rejected' : 'Reject request')
+  const reason = reasonWords(row)
+  const missed = missedWords(row, shift)
+  const away = shift && awaySpan(row, shift)
+  const when = whenWords(row, today)
+  const dated = weekdayDate(row.start_date)
+  const openMode = (next: 'approved' | 'rejected' | null) => { setMode(next); setError(null); setNoteMissing(false); setPayError(null) }
 
   return (
     <>
@@ -163,16 +188,20 @@ export function RequestReviewDrawer({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={styles.drawer}
+        className={`${styles.drawer} boe-review-drawer`}
       >
         <div className={styles.drawerHead}>
-          <div style={{ minWidth: 0 }}>
-            <h2 id={titleId} className={styles.drawerTitle}>{employee?.full_name ?? 'Employee'}</h2>
-            <div className={styles.cellSub} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <span>{REQUEST_TYPE_LABEL[row.request_type]}</span>
-              <span className={styles.badge} style={{ background: tone.bg, color: tone.fg }}>{REQUEST_STATUS_LABEL[row.status]}</span>
+          <span className={styles.avatar} aria-hidden="true">{initialsOf(employee?.full_name)}</span>
+          <div className={styles.drawerWho}>
+            <h2 id={titleId} className={styles.drawerTitle}>{name}</h2>
+            <div className={styles.cellSub}>
+              {employee?.employee_code && <>Employee {employee.employee_code}</>}
+              {employee && !employee.is_active && <span className={styles.bad}> · inactive</span>}
             </div>
           </div>
+          <span className={styles.badge} style={{ background: tone.bg, color: tone.fg }}>
+            {pending ? (own ? 'Another admin decides' : 'Waiting for you') : REQUEST_STATUS_LABEL[row.status]}
+          </span>
           <button
             type="button"
             className={styles.iconBtn}
@@ -184,81 +213,94 @@ export function RequestReviewDrawer({
         <div className={styles.drawerBody}>
           {error && <div role="alert" className={styles.alert}>{error}</div>}
 
+          {/* The one thing to read: what is asked, for when, and what it costs. */}
+          <div>
+            <p className={styles.ask}>{askWords(row, today)}</p>
+            <p className={styles.askWhen}>{when}</p>
+            <p className={styles.askCost}>
+              {[when.startsWith(dated) ? null : dated, missed && <>{when.startsWith(dated) ? 'Misses' : 'misses'} <b>{missed}</b></>]
+                .filter(Boolean).map((part, i) => <span key={i}>{i > 0 && ' · '}{part}</span>)}
+            </p>
+            {isOverdue(row, today) && <p className={`${styles.askCost} ${styles.bad}`}>This day has passed and nobody has decided it.</p>}
+          </div>
+
+          {shift && away && <ShiftBar shift={shift} away={away} />}
+
           <dl className={styles.facts}>
-            <dt>Employee</dt>
-            <dd>
-              {employee?.full_name ?? 'Employee'}
-              {employee?.employee_code && <span style={{ color: '#686D6C' }}> · {employee.employee_code}</span>}
-              {employee && !employee.is_active && <span style={{ color: '#B42332', fontWeight: 600 }}> · inactive</span>}
-            </dd>
-            <dt>Request</dt>
-            <dd>{REQUEST_TYPE_LABEL[row.request_type]}</dd>
-            <dt>When</dt>
-            <dd>{requestSummary(row)}</dd>
-            <dt>Reason</dt>
-            <dd>{REASON_LABEL[row.reason_code]}{row.reason_note ? ` — ${row.reason_note}` : ''}</dd>
-            <dt>Submitted</dt>
-            <dd>
-              {formatIstDateTime(row.submitted_at)}
-              {' · '}
-              <span style={{ color: submissionTiming(row) === 'before_shift' ? '#276247' : '#805B0D', fontWeight: 600 }}>
-                {SUBMISSION_TIMING_LABEL[submissionTiming(row)]}
-              </span>
-            </dd>
-            {shift && (
-              <>
-                <dt>Scheduled shift</dt>
-                <dd>{formatMinutesOfDay(shift.scheduled_in_minutes)}–{formatMinutesOfDay(shift.scheduled_out_minutes)} IST</dd>
-              </>
-            )}
-            <dt>Actual punches</dt>
-            <dd>{actualPunchText(punch)}</dd>
+            <div>
+              <dt>Reason</dt>
+              <dd><b>{reason.main}</b>{reason.more && <small>{reason.more}</small>}</dd>
+            </div>
+            <div>
+              <dt>Notice</dt>
+              <dd>
+                <NoticeBadge informed={row.informed_before_shift} />
+                <small>{sentWords(row)}</small>
+              </dd>
+            </div>
+            <div>
+              <dt>Punches</dt>
+              <dd>
+                {punch
+                  ? <>In {punchClock(punch.check_in_at)} · Out {punchClock(punch.check_out_at)}{punch.corrected ? ' (corrected)' : ''}</>
+                  : row.start_date > today ? 'The day has not come yet' : row.start_date === today ? 'None yet today' : 'None on this day'}
+              </dd>
+            </div>
             {row.decided_at && (row.status === 'approved' || row.status === 'rejected') && (
-              <>
+              <div>
                 <dt>Decision</dt>
                 <dd>
-                  {REQUEST_STATUS_LABEL[row.status]} by {row.decider?.full_name ?? 'Admin'} · {formatIstDateTime(row.decided_at)}
-                  {row.decision_note ? ` — ${row.decision_note}` : ''}
+                  <b>{REQUEST_STATUS_LABEL[row.status]}</b> by {row.decider?.full_name ?? 'Admin'}
+                  <small>{formatIstDateTime(row.decided_at)}{row.decision_note ? ` — ${row.decision_note}` : ''}</small>
                 </dd>
-              </>
+              </div>
             )}
           </dl>
 
-          {mode ? (
+          {mode && (
             <div>
               {choosesPay && (
-                <fieldset style={{ border: 0, margin: '0 0 14px', padding: 0 }}>
-                  <legend className={styles.label} style={{ padding: 0 }}>Salary for this time</legend>
+                <fieldset className={styles.pay}>
+                  <legend className={styles.question}>
+                    {asked ? `If you approve, what about the ${durationWords(asked)}?` : 'If you approve, what about the salary?'}
+                  </legend>
                   {([
-                    ...(asked ? [['full', `Do not deduct the ${asked} minutes asked`] as const] : []),
-                    ['part', 'Do not deduct only some minutes'] as const,
-                    ['normal', 'Allow it, but deduct as normal'] as const,
-                  ]).map(([value, label]) => (
-                    <label key={value} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 14, color: '#303536' }}>
-                      <input type="radio" name="request-pay" checked={pay === value} onChange={() => { setPay(value); setPayError(null) }} />
-                      {label}
-                    </label>
+                    ...(asked ? [['full', 'Do not deduct', `All ${durationWords(asked)} is paid`] as const] : []),
+                    ['part', 'Deduct only some', 'Enter the minutes that are paid'] as const,
+                    ['normal', 'Deduct as normal', 'Permission only, the time is not paid'] as const,
+                  ]).map(([value, label, hint], i) => (
+                    <div key={value} className={`${styles.option} ${pay === value ? styles.optionOn : ''}`}>
+                      <label className={styles.optionLabel}>
+                        <input
+                          type="radio" name="request-pay" id={i === 0 ? 'request-pay-first' : undefined}
+                          checked={pay === value} onChange={() => { setPay(value); setPayError(null) }}
+                        />
+                        <span>{label}<small>{hint}</small></span>
+                      </label>
+                      {value === 'part' && pay === 'part' && (
+                        <label className={styles.minutes}>
+                          <input
+                            type="number" inputMode="numeric" min={1} max={720} value={minutes} className={styles.input} aria-label="Minutes that are paid"
+                            onChange={e => { setMinutes(e.target.value); setPayError(null) }}
+                          />
+                          min
+                        </label>
+                      )}
+                    </div>
                   ))}
-                  {pay === 'part' && (
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: '#303536' }}>
-                      <input
-                        type="number" inputMode="numeric" min={1} max={720} value={minutes} className={styles.input}
-                        style={{ width: 110 }} onChange={e => { setMinutes(e.target.value); setPayError(null) }}
-                      />
-                      minutes not deducted
-                    </label>
-                  )}
-                  {payError && <div role="alert" style={{ color: '#B42332', fontSize: 12.5, marginTop: 6 }}>{payError}</div>}
+                  {payError && <div role="alert" style={{ color: '#B42332', fontSize: 13, marginTop: 6 }}>{payError}</div>}
                 </fieldset>
               )}
-              <label className={styles.label} htmlFor="review-note">
-                {noteRequired ? 'Reason (required)' : <>Note <span className={styles.optional}>(optional)</span></>}
+              <label className={noteRequired ? styles.question : styles.label} htmlFor="review-note">
+                {noteRequired
+                  ? (mode === 'rejected' ? 'Why are you rejecting it?' : 'Why are you changing the decision?')
+                  : <>Note to {name.split(' ')[0]} <span className={styles.optional}>(optional)</span></>}
               </label>
               <textarea
-                id="review-note" className={styles.input} rows={4} maxLength={500} value={note} autoFocus
+                id="review-note" className={styles.input} rows={noteRequired ? 3 : 1} maxLength={500} value={note} autoFocus={noteRequired}
                 aria-invalid={noteMissing || undefined}
                 aria-describedby={noteMissing ? 'review-note-error' : undefined}
-                onChange={e => { setNote(e.target.value); setNoteMissing(false) }} style={{ marginTop: 6 }}
+                onChange={e => { setNote(e.target.value); setNoteMissing(false) }} style={{ marginTop: 6, ...(noteRequired ? {} : { minHeight: 44 }) }}
               />
               {noteMissing && (
                 <div id="review-note-error" role="alert" style={{ color: '#B42332', fontSize: 12.5, marginTop: 6 }}>
@@ -266,17 +308,19 @@ export function RequestReviewDrawer({
                 </div>
               )}
               <p className={styles.footnote} style={{ margin: '8px 0 0' }}>
-                {choosesPay
-                  ? 'Any time beyond the approved minutes is deducted. The employee is told what you decide.'
-                  : 'This records permission only. Whether any missed time is paid is decided in the payroll review.'}
+                {mode === 'rejected'
+                  ? `${name.split(' ')[0]} will see this.`
+                  : choosesPay
+                    ? 'Any time beyond the approved minutes is deducted. The employee is told what you decide.'
+                    : 'This records permission only. Whether any missed time is paid is decided in the payroll review.'}
               </p>
             </div>
-          ) : (
-            <section>
-              <h3 className={styles.sectionTitle}>History</h3>
-              <RequestHistoryList requestId={row.id} getToken={getToken} />
-            </section>
           )}
+
+          <details className={styles.history} open={!pending || undefined}>
+            <summary>History</summary>
+            <RequestHistoryList requestId={row.id} getToken={getToken} />
+          </details>
 
           {own && row.status !== 'cancelled' && (
             <div className={styles.shiftNote} style={{ color: '#805B0D' }}>
@@ -288,15 +332,15 @@ export function RequestReviewDrawer({
         <div className={styles.drawerFoot}>
           {mode ? (
             <>
+              {/* Pending: Reject and Approve side by side. Inside a reason, the first button goes back. */}
               <button
-                type="button" className="boe-btn boe-btn-ghost" style={{ minHeight: 44, padding: '0 18px', fontSize: 14 }}
-                disabled={saving} onClick={() => { setMode(null); setError(null); setNoteMissing(false) }}
+                type="button" className={`boe-btn boe-btn-ghost ${styles.footBtn}`} disabled={saving}
+                onClick={() => openMode(pending ? (mode === 'approved' ? 'rejected' : 'approved') : null)}
               >
-                Back
+                {pending && mode === 'approved' ? 'Reject' : 'Back'}
               </button>
               <button
-                type="button" className="boe-btn boe-btn-primary" style={{ minHeight: 44, padding: '0 20px', fontSize: 14 }}
-                disabled={saving}
+                type="button" className={`boe-btn boe-btn-primary ${styles.footBtn}`} disabled={saving}
                 onClick={() => void confirm()}
               >
                 {saving ? 'Saving…' : actionLabel}
@@ -305,33 +349,46 @@ export function RequestReviewDrawer({
           ) : (
             <>
               {canReject && (
-                <button
-                  type="button" className="boe-btn boe-btn-ghost" style={{ minHeight: 44, padding: '0 18px', fontSize: 14 }}
-                  onClick={() => { setMode('rejected'); setError(null) }}
-                >
-                  {row.status === 'approved' ? 'Change to rejected' : 'Reject'}
+                <button type="button" className={`boe-btn boe-btn-ghost ${styles.footBtn}`} onClick={() => openMode('rejected')}>
+                  Change to rejected
                 </button>
               )}
               {canApprove && (
-                <button
-                  type="button" className="boe-btn boe-btn-primary" style={{ minHeight: 44, padding: '0 20px', fontSize: 14 }}
-                  onClick={() => { setMode('approved'); setError(null) }}
-                >
-                  {row.status === 'rejected' ? 'Change to approved' : 'Approve'}
+                <button type="button" className={`boe-btn boe-btn-primary ${styles.footBtn}`} onClick={() => openMode('approved')}>
+                  Change to approved
                 </button>
               )}
               {!canApprove && !canReject && (
-                <button
-                  type="button" className="boe-btn boe-btn-ghost" style={{ minHeight: 44, padding: '0 18px', fontSize: 14 }}
-                  onClick={onClose}
-                >
-                  Close
-                </button>
+                <button type="button" className={`boe-btn boe-btn-ghost ${styles.footBtn}`} onClick={onClose}>Close</button>
               )}
             </>
           )}
         </div>
       </div>
     </>
+  )
+}
+
+/** Informed or Uninformed. A marking only (owner, 2026-12-30): it changes no pay and no score. */
+export function NoticeBadge({ informed }: { informed: boolean }) {
+  return <span className={`${styles.notice} ${informed ? styles.informed : styles.uninformed}`}>{noticeLabel(informed)}</span>
+}
+
+/** The shift as a bar, with the part the person is away striped. */
+function ShiftBar({ shift, away }: { shift: Shift; away: { from: number; to: number } }) {
+  const start = shift.scheduled_in_minutes
+  const end = shift.scheduled_out_minutes
+  const pct = (m: number) => `${((m - start) / (end - start)) * 100}%`
+  return (
+    <div>
+      <div className={styles.shiftBar} role="img" aria-label={`Shift ${clock12(start)} to ${clock12(end)}, away ${clock12(away.from)} to ${clock12(away.to)}`}>
+        <span style={{ left: pct(away.from), width: `${((away.to - away.from) / (end - start)) * 100}%` }} />
+      </div>
+      <div className={styles.shiftEnds} aria-hidden="true">
+        <span>{clock12(start)}</span>
+        <b>Away {clock12(away.from)} to {clock12(away.to)}</b>
+        <span>{clock12(end)}</span>
+      </div>
+    </div>
   )
 }

@@ -29,7 +29,7 @@ import { isCanonicalPiImageKey } from '@/lib/orders/piImageKey'
 import { sniffImageFormat } from '@/lib/xlsxMediaOptimizer'
 import { callFal, NO_RETRY_FAILURES, toDataUrl, type FalFailure } from '@/lib/imageEditor/falRequest'
 import {
-  PI_IMAGE_EDIT_MODEL, buildEditPrompt, instructionProblem, INSTRUCTION_MESSAGES, parseReferences,
+  pictureModel, buildEditPrompt, instructionProblem, INSTRUCTION_MESSAGES, parseReferences,
 } from '@/lib/orders/customizationImage'
 import {
   SOURCE_MESSAGES, loadSourcePicture, makeRateLimiter, mayChangePiPhotos,
@@ -102,6 +102,7 @@ export async function POST(req: NextRequest) {
   if (!isUuid(submissionId) || !isUuid(itemId) || !isCanonicalPiImageKey(sourcePath, { submissionId }) || references === null) {
     return fail(400, 'BAD_REQUEST', 'The request could not be read.')
   }
+  const productName = typeof body.productName === 'string' ? body.productName.slice(0, 200) : ''
   const problem = instructionProblem(instruction)
   if (problem) return fail(400, 'INSTRUCTION', INSTRUCTION_MESSAGES[problem])
 
@@ -120,12 +121,13 @@ export async function POST(req: NextRequest) {
   const source = await loadSourcePicture(admin.client, sourcePath)
   if (!source.ok) return fail(source.code === 'SOURCE_MISSING' ? 404 : 422, source.code, SOURCE_MESSAGES[source.code])
 
+  const model = pictureModel(`${productName} ${instruction}`)
   // Picture credits, taken just before the paying call (see src/lib/imageCredits/spend.ts).
-  const spend = await spendCredits(user.id, 'pi_customize', admin.client, { action: 'new', subject: `pi:${itemId}` })
+  const spend = await spendCredits(user.id, 'pi_customize', admin.client, { action: 'new', subject: `pi:${itemId}` }, model.usd)
   if (!spend.ok) return fail(spend.status, spend.code, spend.message, { noRetry: true })
 
   const result = await callFal({
-    modelId: PI_IMAGE_EDIT_MODEL,
+    modelId: model.modelId,
     apiKey,
     timeoutMs: PROVIDER_TIMEOUT_MS,
     deadlineAt: startedAt + ROUTE_BUDGET_MS,
@@ -137,10 +139,7 @@ export async function POST(req: NextRequest) {
         ...references.map(r => `data:${r.mimeType};base64,${r.base64}`),
       ],
       num_images: 1,
-      aspect_ratio: 'auto',
-      resolution: '1K',
-      output_format: 'png',
-      limit_generations: true,
+      ...model.extra,
     },
   })
   if (!result.ok) {

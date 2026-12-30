@@ -135,7 +135,7 @@ describe('each version prints the Order number stored on it (20270201000000)', (
 describe('the print page prints the stored number, and refuses without one', () => {
   const page = readFileSync('src/app/orders/[id]/client-pdf/[versionId]/page.tsx', 'utf8').replace(/\r\n/g, '\n')
   test('the version is read, as the reader, with its stored number', () => {
-    assert.ok(page.includes(".from('order_pi_versions').select('id, order_id, submission_id, version_number, pdf_order_number')"))
+    assert.ok(page.includes(".from('order_pi_versions').select('id, order_id, submission_id, version_number, pdf_order_number, client_fabric:proposal->client_fabric')"))
     assert.ok(page.includes('const orderNumber = piVersionPdfOrderNumber(version.pdf_order_number)'))
   })
   test('the document and the filename use that one value', () => {

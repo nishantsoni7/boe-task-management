@@ -8,15 +8,24 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { InventoryLayout } from '@/components/layout/InventoryLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useInventory } from '@/hooks/useInventory'
+import { useVendorPricesOwner } from '@/hooks/useVendorPricesOwner'
 import { errorMessage } from '@/lib/inventory/errors'
 import { imageUrl } from '@/lib/inventory/images'
 import {
-  FABRIC_BUCKET, FABRIC_KEY, catalogsKey, changeShades, fetchCatalogs, fetchShades, rupees, setRates, shadeRate, shadesKey, fabricUseLabel,
+  FABRIC_BUCKET, FABRIC_KEY, addedByText, needsVerify, setViaClaude, verifiedText, verifyCatalog, fetchIsOwner, catalogsKey, changeShades, fetchCatalogs, fetchShades, ratesText, rupees, setRates, shadeLowest, shadeRate, shadesKey, fabricUseLabel,
+  type FabricCatalog, type FabricShade,
 } from '@/lib/inventory/fabrics'
+import { CatalogPriceBox } from './CatalogPriceBox'
 import { Notice, Sheet } from './parts'
 import { AddShadesSheet, CatalogSheet, RateSheet, ShadeSheet } from './FabricSheets'
 import s from './inventory.module.css'
 import f from './fabrics.module.css'
+
+/** "₹875 (up to ₹75 less)", or null when no lowest rate is set. */
+function lowestText(sh: FabricShade, cat: FabricCatalog): string | null {
+  const low = shadeLowest(sh, cat)
+  return low === null ? null : `${rupees(low)} (up to ${rupees(shadeRate(sh, cat) - low)} less)`
+}
 
 type Open = null | 'details' | 'rate' | 'add' | { shade: string } | { view: string }
 
@@ -27,6 +36,8 @@ export default function FabricCatalogScreen() {
   const qc = useQueryClient()
   const { supabase, profile, loading, signOut, access, pending } = useInventory()
   const manage = !!access.manage_fabrics
+  // The owner, with View As off: purchase price and margin.
+  const { owner } = useVendorPricesOwner(profile?.role)
   const [q, setQ] = useState('')
   const [ownOnly, setOwnOnly] = useState(false)
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set())
@@ -37,6 +48,7 @@ export default function FabricCatalogScreen() {
 
   const catsQ = useQuery({ queryKey: catalogsKey, queryFn: () => fetchCatalogs(supabase), enabled: !loading, staleTime: 30_000 })
   const shadesQ = useQuery({ queryKey: shadesKey(id), queryFn: () => fetchShades(supabase, id), enabled: !loading, staleTime: 30_000 })
+  const ownerQ = useQuery({ queryKey: ['is-owner'], queryFn: () => fetchIsOwner(supabase), enabled: !loading && manage, staleTime: 300_000 })
   const toUrl = useCallback((p: string) => imageUrl(supabase, p, FABRIC_BUCKET), [supabase])
   const cat = catsQ.data?.find(c => c.id === id)
   const shades = useMemo(() => shadesQ.data ?? [], [shadesQ.data])
@@ -70,6 +82,9 @@ export default function FabricCatalogScreen() {
   const ids = [...picked]
   const allHidden = pickedList.length > 0 && pickedList.every(x => !x.shown_to_sales)
   const own = shades.filter(x => x.own_rate !== null).length
+  // Priced from the owner's list: the database refuses a change by hand, so the buttons are not offered.
+  const wholePriced = cat?.lowest_rate != null
+  const pickedPriced = wholePriced || pickedList.some(x => x.own_lowest_rate !== null)
 
   return (
     <InventoryLayout profile={profile} access={access} pending={pending} onSignOut={signOut}
@@ -80,6 +95,26 @@ export default function FabricCatalogScreen() {
         {catsQ.isSuccess && !cat && <Notice kind="warn">This catalog is not available. It may have been removed or hidden from sales. <Link href="/inventory/fabrics">Back to the library</Link></Notice>}
         {msg && <Notice>{msg}</Notice>}
         {err && <Notice kind="err">{err}</Notice>}
+
+        {cat && manage && shadesQ.isSuccess && (needsVerify(cat, shades) ? (
+          <section className={f.verify}>
+            <div>
+              <b>{cat.verified_at ? `${shades.filter(x => x.needs_verify).length} new shades are not visible to sales yet` : 'Not visible to sales yet'}</b>
+              <div className={f.catMeta}>{addedByText(cat)}. {ownerQ.data ? 'Check the shades, then verify. Every fabric needs a rate.' : 'Waiting for the owner to verify.'}</div>
+            </div>
+            {ownerQ.data && (
+              <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || shades.length === 0}
+                onClick={() => bulk(() => verifyCatalog(supabase, cat.id), 'Verified and shown to sales.')}>Verify and show to sales</button>
+            )}
+          </section>
+        ) : (
+          <div className={s.hint}>{addedByText(cat)} · {verifiedText(cat.verified_at!)}</div>
+        ))}
+        {cat && ownerQ.data && (
+          <button type="button" className={s.linkBtn} style={{ alignSelf: 'flex-start' }} disabled={busy}
+            onClick={() => bulk(() => setViaClaude(supabase, cat.id, !cat.via_claude), 'Saved.')}>
+            {cat.via_claude ? 'Not added through Claude' : 'Mark as added through Claude'}</button>
+        )}
 
         {cat && (
           <section className={f.head}>
@@ -92,19 +127,22 @@ export default function FabricCatalogScreen() {
               {cat.details && <span className={f.catMeta}>{cat.details}</span>}
             </div>
             <div className={f.headRate}>
-              <span className={s.hint}>Catalog rate</span>
-              <span><span className={f.rate} style={{ fontSize: 22 }}>{rupees(cat.rate)}</span> <span className={f.perM}>/ metre</span></span>
+              <span className={s.hint}>Selling price</span>
+              <span><span className={f.rate} style={{ fontSize: 22 }}>{cat.rate > 0 ? rupees(cat.rate) : ratesText(cat, shades)}</span> <span className={f.perM}>/ metre</span></span>
               {own > 0 && <span className={f.ownNote}>{own} shade{own === 1 ? ' has its' : 's have their'} own rate</span>}
+              {cat.lowest_rate !== null && <span className={s.hint}>Lowest for a client {rupees(cat.lowest_rate)}</span>}
             </div>
             {manage && (
               <div className={f.headActions}>
                 <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => setOpen('details')}><Pencil size={15} /> Details</button>
-                <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => { setPicked(new Set()); setOpen('rate') }}>Change rate</button>
+                {!wholePriced && <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => { setPicked(new Set()); setOpen('rate') }}>Change selling price</button>}
                 <button type="button" className={`${s.btn} ${s.btnSm} ${s.btnPrimary}`} onClick={() => setOpen('add')}><Upload size={15} /> Add shades</button>
               </div>
             )}
           </section>
         )}
+
+        {cat && owner && shadesQ.isSuccess && <CatalogPriceBox supabase={supabase} catalog={cat} shades={shades} />}
 
         {cat && shades.length > 0 && (
           <div className={s.searchRow} style={{ flexWrap: 'wrap', alignItems: 'center' }}>
@@ -140,7 +178,7 @@ export default function FabricCatalogScreen() {
                       <span className={f.code}>{x.code}</span>
                       {x.colour && <span className={f.colour}>{x.colour}</span>}
                       {x.own_rate !== null ? <span className={f.shadeRateOwn}>{rupees(x.own_rate)} own rate</span> : <span className={f.shadeRate}>{rupees(cat.rate)}</span>}
-                      {!x.shown_to_sales && <span className={`${f.pill} ${f.pillHidden}`} style={{ alignSelf: 'flex-start', marginTop: 4 }}>Hidden</span>}
+                      {!x.shown_to_sales && <span className={`${f.pill} ${x.needs_verify ? f.pillVerify : f.pillHidden}`} style={{ alignSelf: 'flex-start', marginTop: 4 }}>{x.needs_verify ? 'To verify' : 'Hidden'}</span>}
                     </span>
                   </button>
                   {manage && (
@@ -160,8 +198,8 @@ export default function FabricCatalogScreen() {
             <span className={f.barCodes}>{pickedList.map(x => x.code).join(', ')}</span>
             <span style={{ flex: 1 }} />
             {picked.size === 1 && <button type="button" className={f.barBtn} onClick={() => setOpen({ shade: ids[0] })} disabled={busy}>Edit</button>}
-            <button type="button" className={f.barBtn} onClick={() => setOpen('rate')} disabled={busy}>Change their rate</button>
-            {pickedList.some(x => x.own_rate !== null) && (
+            {!pickedPriced && <button type="button" className={f.barBtn} onClick={() => setOpen('rate')} disabled={busy}>Change their selling price</button>}
+            {!pickedPriced && pickedList.some(x => x.own_rate !== null) && (
               <button type="button" className={f.barBtn} disabled={busy}
                 onClick={() => bulk(() => setRates(supabase, cat.id, { shadeIds: ids, mode: 'clear', value: 0, includeOwn: false }), 'Back to the catalog rate.')}>Catalog rate</button>
             )}
@@ -188,39 +226,54 @@ export default function FabricCatalogScreen() {
         if (!sh) return null
         const url = toUrl(sh.photo_path)
         return (
-          <Sheet wide title={`${cat.name} · ${sh.code}`} subtitle={[sh.colour, shown.length > 1 && at >= 0 ? `${at + 1} of ${shown.length}` : ''].filter(Boolean).join(' · ') || undefined} onClose={() => setOpen(null)}
+          <Sheet wide="extra" title={`${cat.name} · ${sh.code}`} subtitle={[sh.colour, shown.length > 1 && at >= 0 ? `${at + 1} of ${shown.length}` : ''].filter(Boolean).join(' · ') || undefined} onClose={() => setOpen(null)}
             footer={manage ? <button type="button" className={s.btn} onClick={() => setOpen({ shade: sh.id })}><Pencil size={16} /> Edit</button> : undefined}>
-            <div className={f.viewWrap}
-              onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
-              onTouchEnd={e => {
-                const t = touch.current; touch.current = null
-                if (!t) return
-                const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y
-                // same rule as the Inventory Lightbox: a clear sideways move, not a scroll
-                const to = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 ? (dx < 0 ? nextId : prevId) : null
-                if (to) setOpen({ view: to })
-              }}>
-              <a className={f.viewPhoto} href={url} target="_blank" rel="noreferrer" aria-label={`Open the ${sh.code} photo full size`}>
-                {/* key: never show the last shade's photo beside this shade's details */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img key={sh.id} src={url} alt={`${sh.code} ${sh.colour ?? ''} fabric`} />
-              </a>
-              {at >= 0 && shown.length > 1 && (
-                <>
-                  <button type="button" className={`${f.viewNav} ${f.viewPrev}`} aria-label="Previous shade" disabled={!prevId} onClick={() => prevId && setOpen({ view: prevId })}><ChevronLeft size={22} /></button>
-                  <button type="button" className={`${f.viewNav} ${f.viewNext}`} aria-label="Next shade" disabled={!nextId} onClick={() => nextId && setOpen({ view: nextId })}><ChevronRight size={22} /></button>
-                </>
-              )}
+            <div className={f.viewGrid}>
+              <div className={f.viewWrap}
+                onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
+                onTouchEnd={e => {
+                  const t = touch.current; touch.current = null
+                  if (!t) return
+                  const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y
+                  // same rule as the Inventory Lightbox: a clear sideways move, not a scroll
+                  const to = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 ? (dx < 0 ? nextId : prevId) : null
+                  if (to) setOpen({ view: to })
+                }}>
+                <a className={f.viewPhoto} href={url} target="_blank" rel="noreferrer" aria-label={`Open the ${sh.code} photo full size`}>
+                  {/* key: never show the last shade's photo beside this shade's details */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img key={sh.id} src={url} alt={`${sh.code} ${sh.colour ?? ''} fabric`} />
+                </a>
+                {at >= 0 && shown.length > 1 && (
+                  <>
+                    <button type="button" className={`${f.viewNav} ${f.viewPrev}`} aria-label="Previous shade" disabled={!prevId} onClick={() => prevId && setOpen({ view: prevId })}><ChevronLeft size={22} /></button>
+                    <button type="button" className={`${f.viewNav} ${f.viewNext}`} aria-label="Next shade" disabled={!nextId} onClick={() => nextId && setOpen({ view: nextId })}><ChevronRight size={22} /></button>
+                  </>
+                )}
+              </div>
+              <div>
+                <h3 className={f.viewHead}>Specifications</h3>
+                <dl className={s.specs}>
+                  {([
+                    ['Martindale rub count', cat.martindale || 'Not given'],
+                    ['Weight', cat.gsm],
+                    ['Width', cat.width],
+                    ['Weave', cat.weave],
+                    ['Material', cat.fabric_type],
+                    ['Used for', fabricUseLabel(cat.use_for)],
+                    ['Catalog', cat.supplier ? `${cat.name} (${cat.supplier})` : cat.name],
+                    ['Code and colour', [sh.code, sh.colour].filter(Boolean).join(' · ')],
+                    ['Selling price per metre', rupees(shadeRate(sh, cat)) + (sh.own_rate !== null ? ' (own rate)' : '')],
+                    ['Lowest for a client', lowestText(sh, cat)],
+                    ['Sales', sh.shown_to_sales ? null : 'Hidden from sales'],
+                  ] as const).map(([k, v]) => v ? <div key={k} className={s.spec}><dt>{k}</dt><dd>{v}</dd></div> : null)}
+                </dl>
+                <section className={f.care}>
+                  <h3 className={f.viewHead}>Care and maintenance</h3>
+                  {cat.care ? <ul>{cat.care.split('\n').filter(l => l.trim()).map((l, i) => <li key={i}>{l}</li>)}</ul> : <p>Not given</p>}
+                </section>
+              </div>
             </div>
-            <dl className={s.specs}>
-              <div className={s.spec}><dt>Code</dt><dd>{sh.code}</dd></div>
-              {sh.colour && <div className={s.spec}><dt>Colour</dt><dd>{sh.colour}</dd></div>}
-              <div className={s.spec}><dt>Catalog</dt><dd>{cat.name}</dd></div>
-              <div className={s.spec}><dt>Used for</dt><dd>{fabricUseLabel(cat.use_for)}</dd></div>
-              {cat.fabric_type && <div className={s.spec}><dt>Fabric type</dt><dd>{cat.fabric_type}</dd></div>}
-              <div className={s.spec}><dt>Rate per metre</dt><dd>{rupees(shadeRate(sh, cat))}{sh.own_rate !== null ? ' (own rate)' : ''}</dd></div>
-              {!sh.shown_to_sales && <div className={s.spec}><dt>Sales</dt><dd>Hidden from sales</dd></div>}
-            </dl>
           </Sheet>
         )
       })()}

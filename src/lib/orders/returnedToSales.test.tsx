@@ -90,12 +90,11 @@ describe('the two dashboards', () => {
 
 describe('Operations is locked out while the PI is with Sales', () => {
   const page = readFileSync(join(process.cwd(), 'src/app/orders/[id]/page.tsx'), 'utf8').replace(/\r\n/g, '\n')
-  const body = page.slice(page.indexOf('<OrdersLayout'))
 
   test('the reviewer\'s Accept / Cannot accept / Flag lines are not offered, and a note says why', () => {
     assert.match(page, /const operationsLockedForSales = operationsReviewOpen && !!salesReturn && operationsView\?\.kind === 'recorded'/)
     assert.match(page, /const operationsDecisionOffered = \(operationsReviewOpen && operationsView\?\.kind === 'recorded' && !salesReturn/)
-    assert.match(body, /\{operationsLockedForSales && \([\s\S]*?\{OPERATIONS_LOCKED_FOR_SALES\}/)
+    assert.match(page, /\{operationsLockedForSales && <span[^>]*data-locked-for-sales="true">\{OPERATIONS_LOCKED_FOR_SALES\}/)
     assert.equal(OPERATIONS_LOCKED_FOR_SALES, 'With Sales for changes. Operations reviews the revised PI once it is approved.')
   })
 

@@ -18,12 +18,13 @@ import {
 } from './monthAvailability'
 import { monthDates, nonWorkingReason, workingDatesInMonth } from './monthCalendar'
 import {
-  MIN_COUNTED_DAYS, NOTHING_APPROVED, attentionReason, clockLabel, countedDays, dayKind, emptyTally,
+  MIN_COUNTED_DAYS, NOTHING_APPROVED, attentionReason, clockLabel, countedDays, dayKind, dayNotices, emptyTally,
   greatReason, scoreBand, scoreOf, usualArrivalMinutes,
-  type ApprovedDay, type DayTally, type OverviewData, type OverviewPerson, type OverviewTotal,
+  type ApprovedDay, type DayNotice, type DayRequest, type DayTally, type OverviewData, type OverviewPerson, type OverviewTotal,
   type ScoreDayKind, type StripDay,
 } from './attendanceScore'
 import type { AttendanceDayCorrection } from './corrections'
+import { isInformedBeforeShift, shiftStartUtc } from './requests'
 import { istDateRange, istMinutesOfDay } from '../istDate'
 import { classifyDayForAttendance } from '../payroll/engine'
 import type { PayrollSettings } from '../payroll/settings'
@@ -60,6 +61,10 @@ export type ScoreRequest = {
   request_type: string
   start_date: string
   end_date: string
+  /** Only an approved one changes how a day scores; any but a cancelled one is notice given. */
+  status: string
+  submitted_at: string
+  informed_before_shift: boolean
 }
 
 /** Everything about a date range except the punches. */
@@ -71,7 +76,7 @@ export type ScoreContext = {
 }
 
 /**
- * Corrections, approved requests, holidays and the active settings for a range.
+ * Corrections, requests, holidays and the active settings for a range.
  * Throws on a failed read: a score worked out without someone's corrections looks
  * like an answer and is not one. Pass `userId` to read one person's only.
  */
@@ -97,8 +102,8 @@ export async function readScoreContext(
     fetchAllRows<ScoreRequest>((pageFrom, pageTo) => {
       const query = svc
         .from('attendance_requests')
-        .select('employee_id, request_type, start_date, end_date')
-        .eq('status', 'approved')
+        .select('employee_id, request_type, start_date, end_date, status, submitted_at, informed_before_shift')
+        .neq('status', 'cancelled')
         .lte('start_date', to)
         .gte('end_date', from)
       return (userId ? query.eq('employee_id', userId) : query)
@@ -130,6 +135,7 @@ export type ScoreIndex = {
   records: Map<string, ScoreRecord>
   corrections: Map<string, AttendanceDayCorrection>
   approved: Map<string, ApprovedDay>
+  requests: Map<string, DayRequest[]>
   halfDayHolidays: Map<string, HolidayHalfSession>
 }
 
@@ -137,9 +143,15 @@ const dayKey = (userId: string, date: string) => `${userId}|${date}`
 
 export function buildScoreIndex(records: readonly ScoreRecord[], context: ScoreContext): ScoreIndex {
   const approved = new Map<string, ApprovedDay>()
+  const requests = new Map<string, DayRequest[]>()
   for (const request of context.requests) {
     for (const date of istDateRange(request.start_date, request.end_date)) {
       const key = dayKey(request.employee_id, date)
+      // Leave told on its first morning is late for that day and in time for the next.
+      const informed = request.informed_before_shift
+        || (date > request.start_date && isInformedBeforeShift(request.submitted_at, shiftStartUtc(date, context.settings)))
+      requests.set(key, [...(requests.get(key) ?? []), { type: request.request_type, informed }])
+      if (request.status !== 'approved') continue
       const day = approved.get(key) ?? { ...NOTHING_APPROVED }
       if (request.request_type === 'full_day_leave') day.fullLeave = true
       if (request.request_type === 'half_day') day.halfLeave = true
@@ -153,6 +165,7 @@ export function buildScoreIndex(records: readonly ScoreRecord[], context: ScoreC
     records: new Map(records.map(r => [dayKey(r.user_id, r.attendance_date), r])),
     corrections: new Map(context.corrections.map(c => [dayKey(c.user_id, c.attendance_date), c])),
     approved,
+    requests,
     halfDayHolidays: new Map(
       context.holidays.flatMap(h => (h.holiday_type === 'half_day' && h.half_session
         ? [[h.holiday_date, h.half_session] as const]
@@ -168,6 +181,7 @@ export type ScoredDay = {
   checkOutAt: string | null
   /** After lunch. Zero on a day with no complete pair. */
   hours: number
+  notices: DayNotice[]
 }
 
 /** One working day of one person, as payroll reads it. */
@@ -182,13 +196,25 @@ export function scoreDay(index: ScoreIndex, userId: string, date: string): Score
     index.halfDayHolidays.get(date),
   )
   const lines = day.deduction_lines.map(line => line.deduction_type)
+  const late = lines.includes('late_arrival')
+  const early = lines.includes('early_checkout')
+  const kind = dayKind({
+    classification: day.classification,
+    late,
+    early,
+    missing: lines.includes('missing_punch_in') || lines.includes('missing_punch_out'),
+    approved: index.approved.get(key) ?? NOTHING_APPROVED,
+  })
   return {
-    kind: dayKind({
+    kind,
+    notices: dayNotices({
+      kind,
       classification: day.classification,
-      late: lines.includes('late_arrival'),
-      early: lines.includes('early_checkout'),
-      missing: lines.includes('missing_punch_in') || lines.includes('missing_punch_out'),
-      approved: index.approved.get(key) ?? NOTHING_APPROVED,
+      late,
+      early,
+      cameLate: !!day.check_in_at && istMinutesOfDay(day.check_in_at) > index.settings.grace_end_minutes,
+      leftEarly: !!day.check_out_at && istMinutesOfDay(day.check_out_at) < index.settings.scheduled_out_minutes,
+      requests: index.requests.get(key) ?? [],
     }),
     checkInAt: day.check_in_at,
     checkOutAt: day.check_out_at,
@@ -255,11 +281,11 @@ function scoreEmployeeMonth(
     if (!coverageThrough || date > coverageThrough) return { date, kind: 'pending' }
     if (unmeasured) return { date, kind: 'unknown' }
 
-    const { kind, checkInAt, checkOutAt, hours } = scoreDay(index, employee.id, date)
+    const { kind, checkInAt, checkOutAt, hours, notices } = scoreDay(index, employee.id, date)
     tally[kind]++
     if (kind === 'absent') absentDates.push(date)
     if (checkInAt && (kind === 'ok' || kind === 'late' || kind === 'early')) arrivals.push(istMinutesOfDay(checkInAt))
-    return { date, kind, checkInAt, checkOutAt, hours }
+    return { date, kind, checkInAt, checkOutAt, hours, ...(notices.length > 0 ? { notices } : {}) }
   })
 
   const { counted, points } = countedDays(tally)

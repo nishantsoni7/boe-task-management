@@ -324,7 +324,34 @@
   .sheetOverlay { align-items: center; padding: 24px; }
   .sheet { max-width: 520px; border-radius: 12px; max-height: 88dvh; }
   .sheetWide { max-width: 640px; }
+  /* A panel down the right edge, so the list stays in view behind it. */
+  .sideOverlay { justify-content: flex-end; padding: 0; }
+  .sheetSide { max-width: 440px; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .sheetSide .sheetBody { flex: 1; }
+  .sheetExtra { max-width: min(1080px, 84dvh + 420px); }
+  .sheetExtra .sheetFoot { justify-content: flex-end; }
+  .sheetExtra .sheetFoot .btn { flex: 0 0 auto; min-width: 140px; }
 }
+
+/* ── One standard shade: its pictures, with the details on the right ──── */
+.shade { display: flex; flex-direction: column; gap: 20px; }
+.shadePhoto { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 6px; }
+/* On a phone the details come first, so they are seen without scrolling. */
+.shadeSide { order: -1; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.shadeName { font-size: 24px; font-weight: 800; line-height: 1.2; color: #303536; margin: 0; overflow-wrap: anywhere; }
+.shadeFacts { margin: 0; }
+.shadeFacts > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid #E4DED7; font-size: 15px; }
+.shadeFacts dt { color: #686D6C; }
+.shadeFacts dd { margin: 0; font-weight: 700; color: #303536; text-align: right; overflow-wrap: anywhere; }
+@media (min-width: 900px) {
+  /* The pictures follow the height of the screen, so nothing needs scrolling. */
+  .shade { --fig-max: 41dvh; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; }
+  .shadeSide { order: 0; }
+  .shadePhoto { max-width: 56dvh; justify-self: center; }
+}
+.shadeOpen { display: flex; flex-direction: column; flex: 1; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.shadeOpen:focus-visible { outline: 3px solid #303536; outline-offset: -3px; border-radius: 12px; }
+.shadeEdit { position: absolute; right: 8px; top: 8px; }
 
 /* ── Form controls ────────────────────────────────────────────────────── */
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

@@ -21,11 +21,12 @@ export async function createBdpi(
   const { id, bdpi_no: bdpiNo } = created.data as { id: string; bdpi_no: string }
 
   const notes = [...built.notes]
-  let workbookPath: string | null = bdpiWorkbookPath(id)
+  const pdf = /\.pdf$/i.test(workbook.name)
+  let workbookPath: string | null = bdpiWorkbookPath(id, pdf ? 'pdf' : 'xlsx')
   const wb = await storage.upload(workbookPath, workbook.bytes, {
-    contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', upsert: true,
+    contentType: pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', upsert: true,
   })
-  if (wb.error) { workbookPath = null; notes.push('The workbook itself could not be stored.') }
+  if (wb.error) { workbookPath = null; notes.push('The PI file itself could not be stored.') }
 
   const images: { item_sequence: string; path: string }[] = []
   let failedPictures = 0

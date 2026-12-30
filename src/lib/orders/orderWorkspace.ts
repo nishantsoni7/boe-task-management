@@ -109,6 +109,8 @@ export type OrderAttentionInput = {
     versionNumber: number
     status: 'awaiting' | 'clarification_needed'
     unassigned: boolean
+    /** Why nobody can review it, when that is more than "nobody is assigned". */
+    reviewerLine?: string | null
     /**
      * Flagged: why Operations cannot accept, in words (clarificationLine).
      * Awaiting after a response: the remarks sent back to them.
@@ -218,7 +220,7 @@ export function orderAttentionItems(input: OrderAttentionInput): OrderAttentionI
   if (input.status !== 'cancelled' && input.operationsReview) {
     const r = input.operationsReview
     if (r.unassigned) {
-      items.push({ key: 'operations_unassigned', label: 'No operations reviewer assigned', tone: 'amber' })
+      items.push({ key: 'operations_unassigned', label: r.reviewerLine ?? 'No operations reviewer assigned', tone: 'amber' })
     }
     const round = r.round && r.round >= 2 ? ` · Round ${r.round}` : ''
     items.push({
@@ -528,12 +530,6 @@ export function orderRecordFacts(input: OrderRecordFactsInput): OrderRecordFact[
 // row to read past.
 
 export type OrderSummaryGroupKey = 'client' | 'sales' | 'dates'
-
-export const SUMMARY_GROUP_TITLE: Record<OrderSummaryGroupKey, string> = {
-  client: 'Client and value',
-  sales:  'Sales and production',
-  dates:  'Important dates',
-}
 
 /** The client's own number. The PI card's word for it, so one thing keeps one
  *  name across the two screens that print it. */

@@ -1,12 +1,13 @@
 /**
- * Order document submissions (20270112000000), rendered: the Documents card and
- * the separation between what is CURRENT (the rows) and what is only PROPOSED
- * (the changes panel, drawn only when something is pending or rejected).
+ * Order document submissions (20270112000000), rendered: the Files row and the
+ * separation between what is CURRENT (the row) and what is only PROPOSED (the
+ * lines above it, drawn only when something is pending or rejected).
  *
  * Run:
  *   npx tsx --test "src/app/orders/**\/orderDocumentSubmissions.render.test.tsx"
  */
 
+import '@/lib/testing/cssModuleStub'
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -15,7 +16,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { ProductPicturesState } from '@/lib/orders/productPictures'
 import { OrderDocumentsPanel } from './OrderStatusWorkspace'
 import { SubmissionHistoryList, uploadAvailability } from './OrderDocumentSubmissions'
-import { designFilesDocument } from '@/lib/orders/orderDocumentsPanel'
 import { mainPiCard } from '@/lib/orders/orderMainPi'
 import { describePiVersionHistory, type PersistedPiVersion } from '@/lib/orders/orderPiVersions'
 import { orderInternalDetailRows } from '@/lib/orders/orderInternalDetailsView'
@@ -53,200 +53,106 @@ const V1: PersistedPiVersion = {
   operations_reviewer: null, operations_decided_by: null, operations_decided_at: null, operations_reason: null,
 }
 
-/** The whole card, as the page composes it, for one viewer and one set of rows. */
-const card = (rows: PersistedDocumentSubmission[], v = viewer(), over: { absence?: string | null; updateMenu?: React.ReactNode; pictures?: ProductPicturesState | null } = {}) =>
-  renderToStaticMarkup(
+/** The whole row, as the page composes it, for one viewer and one set of rows. */
+const card = (rows: PersistedDocumentSubmission[], v = viewer(), over: Partial<React.ComponentProps<typeof OrderDocumentsPanel>> & { state?: ProductPicturesState } = {}) => {
+  const { state = { kind: 'ready', available: 2, unavailable: 0 }, ...props } = over
+  return renderToStaticMarkup(
     <OrderDocumentsPanel
       mainPi={mainPiCard(describePiVersionHistory([V1], NAMES, when))}
-      design={designFilesDocument({ kind: 'ready', counts: { representative: 2, customization: 0 } }, 2)}
-      onView={noop} onDownload={noop} onHistory={noop} onManageDesign={noop}
-      onOpenPdf={noop}
-      viewing={false} downloading={false}
-      updateMenu={over.updateMenu}
-      supporting={{
-        design: supportingRow(api(rows), 'design_files', null),
-        clientPo: supportingRow(api(rows), 'client_po', over.absence ?? null),
-        formatWhen: when,
-      }}
+      onDownload={noop} onOpenPdf={noop} downloading={false}
+      supporting={{ design: supportingRow(api(rows), 'design_files', null), clientPo: supportingRow(api(rows), 'client_po', null) }}
       changes={documentChanges(rows, v, nameOf, when)}
       onReviewChange={noop} onResubmitChange={noop} onOpenFile={noop} onDownloadFile={noop}
-      pictures={over.pictures === null ? undefined : {
-        state: over.pictures ?? { kind: 'ready', available: 2, unavailable: 0 },
-        onView: noop, onDownloadAll: noop, downloading: false, message: null,
-      }}
+      pictures={{ state, onView: noop, onDownloadAll: noop, downloading: false, message: null }}
+      {...props}
     />,
   )
-/** The strip under the Main PI row: PI history, Product pictures, Design Files, Client PO. */
-const STRIP = 'class="order-docs-side order-pic-strip"'
-/** Only the rows of CURRENT documents, below the changes panel. */
-const rowsOf = (html: string) => text(html.slice(html.indexOf('class="order-docs-main"')))
-/** Only the changes panel. */
-const changesOf = (html: string) => {
-  const at = html.indexOf('class="order-doc-changes')
-  return at < 0 ? '' : text(html.slice(at, html.indexOf('class="order-docs-main"')))
 }
+/** Only the row of CURRENT files. */
+const rowsOf = (html: string) => text(html.slice(html.indexOf('class="fileRow"')))
+/** Only what waits for a decision, above it. */
+const changesOf = (html: string) => text(html.slice(0, html.lastIndexOf('<', html.indexOf('class="fileRow"'))))
 
-describe('the Documents card', () => {
+describe('the Files row', () => {
   const accepted = sub({ id: 'a', status: 'accepted', admin_decided_by: 'admin', admin_decided_at: '2026-09-21T00:00:00Z', operations_decided_by: 'ops', operations_decided_at: '2026-09-22T00:00:00Z' })
 
-  test('the PI first, then Design Files above Client PO — in that reading order, with NO Main PI heading', () => {
+  test('one row: the PI downloads, Pictures, Design files, Client PO, each a labelled group', () => {
     const html = card([accepted])
     assert.ok(html.includes('id="documents"'), 'the anchor the queue links to')
-    const t = rowsOf(html)
-    assert.ok(t.indexOf('PI · V1') < t.indexOf('Design Files'))
-    assert.ok(t.indexOf('Design Files') < t.indexOf('Client PO'))
-    assert.equal((html.match(/class="order-doc-section[ "]/g) ?? []).length, 2, 'Design Files and Client PO; the PI is a column')
-    // REVISED (owner, 25 Nov 2026): the "Main PI" heading row is GONE. Everything is the four-column strip:
-    // PI (labelled "PI · V1", with its status, PI history and Details), Product pictures, Design Files, Client PO
-    // (an empty one is one muted word).
-    const main = html.slice(html.indexOf('class="order-docs-main"'), html.indexOf(STRIP))
-    const side = html.slice(html.indexOf(STRIP))
-    assert.ok(!main.includes('order-pi-head') && !main.includes('order-doc-row-title'), 'nothing between the card body and the strip: no heading row')
-    assert.equal(text(html).includes('Main PI'), false)
-    assert.ok(text(side.slice(side.indexOf('>') + 1)).trimStart().startsWith('PI '), 'the first cell is PI')
-    assert.ok(text(side).includes('Design Files') && text(side).includes('Client PO'))
-    const cells = text(side)
-    assert.ok(cells.indexOf('PI Excel') >= 0 || cells.indexOf('PI ') >= 0)
-    assert.ok(cells.indexOf('Product pictures') < cells.indexOf('Design Files') && cells.indexOf('Design Files') < cells.indexOf('Client PO'))
-    assert.equal(/order-docs-grid/.test(html), false)
+    assert.match(rowsOf(html), /PI V1 Excel PDF Pictures \(2\) View ZIP Design files None yet Client PO PO-771\.pdf/)
+    for (const name of ['Download', 'Design files', 'Client PO']) assert.ok(html.includes(`aria-label="${name}"`), name)
+    assert.equal(/PI history|Edit PI|Uploaded|Approved|Current/.test(rowsOf(html)), false, 'the versions and dates are said elsewhere')
   })
 
-  test('PI history sits under the PI downloads; Edit PI is in the page header (owner, 2026-10-19)', () => {
-    const withVersions = (notice: string | null = null) =>
-      renderToStaticMarkup(
-        <OrderDocumentsPanel
-          mainPi={mainPiCard(describePiVersionHistory([V1], NAMES, when))}
-          design={designFilesDocument({ kind: 'ready', counts: { representative: 2, customization: 0 } }, 2)}
-          onView={noop} onDownload={noop} onHistory={noop} onManageDesign={noop}
-          viewing={false} downloading={false}
-          piVersions={{ count: 2, onOpen: noop, notice }}
-        />,
-      )
-    const html = withVersions()
-    // UNDER THE DOWNLOADS (owner, 25 Nov 2026: the Main PI heading is gone, PI history comes inside the PI
-    // column): "PI · V1" and its status, then the three downloads, then PI history and Details as two links.
-    const cell = text(html.slice(html.indexOf(STRIP)))
-    assert.ok(cell.includes('PI · V1 Current'), cell.slice(0, 80))
-    assert.ok(cell.indexOf('PDF') < cell.indexOf('PI history') && cell.indexOf('PI history') < cell.indexOf('Details'), cell.slice(0, 140))
-    assert.match(html, /class="order-doc-prop-link order-pic-historylink"[^>]*aria-haspopup="dialog"/)
-    assert.equal(/Edit PI/.test(text(html)), false, 'no Edit PI anywhere in the Documents card')
-    const head = text(html.slice(0, html.indexOf('class="order-docs-main"')))
-    assert.ok(!head.includes('Document history') && !head.includes('PI history'),
-      'the card header is the title alone: no Document history link (owner, 2026-10-27)')
-
+  test('Edit PI is in the page header, once, with its reason when it is held', () => {
     const page = readFileSync('src/app/orders/[id]/page.tsx', 'utf8')
-    // The header carries it, with the same handler and the same gate as before.
     assert.ok(page.includes('onEdit: () => { setPiNotice(null); router.push(editPiPageHref(order.id)) }'), 'it opens the Edit PI page')
-    assert.ok(page.includes('blockedNote: piRevisionOpen ? EDIT_PI_BLOCKED_NOTE : null'), 'and is held, with the reason, while a revision is open')
-    const header = page.slice(page.indexOf('<div className="order-command-actions">'), page.indexOf('actions.secondary.map'))
-    assert.match(header, /editPiAction && \(\s*<button[\s\S]*?disabled=\{!!editPiAction\.blockedNote\}[\s\S]*?Edit PI\s*<\/button>/)
-    assert.equal((page.match(/>\s*Edit PI\s*</g) ?? []).length, 1, 'one Edit PI on the page')
-
-    // The outcome of the last proposal is said on the row.
-    assert.ok(text(withVersions('PI V2 sent to an Admin.')).includes('PI V2 sent to an Admin.'))
-
-    // An Order the page gives no versions to (legacy / still loading): no link.
-    assert.equal(/PI history/.test(text(card([accepted]))), false)
+    assert.ok(page.includes("label: addToVersion !== null ? ADD_CHANGES_LABEL(addToVersion) : 'Edit PI'"), 'while an in-app revision waits it adds to that one (20271088000000)')
+    assert.ok(page.includes('blockedNote: piRevisionOpen && addToVersion === null ? EDIT_PI_BLOCKED_NOTE : null'), 'and is held, with the reason, while any other revision is open')
+    const header = page.slice(page.indexOf('<div className="order-command-actions">'), page.indexOf('actions.secondary.filter'))
+    assert.match(header, /editPiAction && \(\s*<button[\s\S]*?disabled=\{!!editPiAction\.blockedNote\}[\s\S]*?\{editPiAction\.label\}\s*<\/button>/)
+    assert.equal((page.match(/\{editPiAction\.label\}/g) ?? []).length, 1, 'one Edit PI on the page')
   })
 
-  test('the PI column: one status, the two dates, the PI PDF and the uploaded workbook', () => {
-    const t = rowsOf(card([accepted]))
-    assert.ok(t.includes('PI · V1 Current'))
-    assert.ok(t.includes('Uploaded 2026-09-01') && t.includes('Approved 2026-09-02'))
-    // Each action says what it opens (20270116000000): the PI itself is the
-    // PDF generated from V1's details; the .xlsx is the file Sales uploaded.
-    assert.ok(t.includes('PDF'))
-    // THE ORIGINAL EXCEL: the workbook Sales uploaded, downloaded as a file.
-    assert.ok(t.includes('Excel'))
-    // ONE vocabulary: the current file is never labelled three ways at once.
-    assert.equal(/Accepted for production|Approved by Admin/.test(t), false)
+  test('Excel is the workbook Sales uploaded; a PI edited in the app has none', () => {
+    assert.match(card([accepted]), /title="Download original Excel: PI-771\.xlsx"/)
+    const edited = card([accepted], viewer(), { mainPi: mainPiCard(describePiVersionHistory([{ ...V1, source_kind: 'edit', workbook_path: null, workbook_name: null }], NAMES, when)) })
+    assert.ok(!text(edited).includes('Excel') && text(edited).includes('PDF'))
   })
 
-  test('a supporting row names the accepted file, which is the link that opens it', () => {
+  test('a file\'s name opens it and the icon saves it; the rest are behind "N more"', () => {
     const html = card([accepted])
-    const t = rowsOf(html)
-    assert.ok(t.includes('PO-771.pdf'))
-    assert.match(html, /<button type="button" class="order-doc-file"[^>]*title="View PO-771.pdf"/)
-    // …and saves under its own name from the icon beside it.
-    assert.match(html, /<button type="button" class="order-doc-file-download" aria-label="Download PO-771.pdf"/)
+    assert.match(html, /<button type="button"[^>]*title="View PO-771\.pdf"/)
+    assert.match(html, /<button type="button"[^>]*aria-label="Download PO-771\.pdf"/)
     assert.equal(/<a |href=|order-documents\//.test(html), false, 'no URL or storage key reaches the markup')
+    const three = sub({ ...accepted, files: [1, 2, 3].map(n => ({ ...accepted.files![0], id: `f${n}`, file_name: `PO-${n}.pdf` })) })
+    assert.match(card([three]), /<details><summary>2 more<\/summary>/)
   })
 
-  test('NOTHING PENDING: calm — no changes panel at all', () => {
+  test('nothing waiting: nothing above the row', () => assert.equal(changesOf(card([accepted])).trim(), ''))
+
+  test('a missing file is "None yet", and the recorded confirmation is not drawn', () => {
+    const html = card([], viewer(), { supporting: { design: supportingRow(api([]), 'design_files', null), clientPo: supportingRow(api([]), 'client_po', 'Not provided — Asha confirmed sending the PI without a client PO.') } })
+    assert.equal(rowsOf(html).split('None yet').length - 1, 2)
+    assert.equal(/Not provided|confirmed sending/.test(rowsOf(html)), false)
+  })
+
+  test('the PI\'s pictures are never among the Design files', () => {
     const html = card([accepted])
-    assert.equal(html.includes('order-doc-changes'), false)
-    assert.equal(/Needs your action|Document changes/.test(text(html)), false)
+    const design = text(html.slice(html.indexOf('aria-label="Design files"'), html.indexOf('aria-label="Client PO"')))
+    assert.equal(/picture|View|ZIP/i.test(design), false)
   })
 
-  test('an absent file says "No client PO", never implies one was accepted, and the Not provided line is not drawn (owner, 25 Nov 2026)', () => {
-    const t = rowsOf(card([], viewer(), { absence: 'Not provided — Asha confirmed sending the PI without a client PO on 2026-09-20.' }))
-    assert.ok(t.includes('No client PO'))
-    assert.ok(t.includes('No design files'))
-    assert.ok(!t.includes('on file'), 'compact: a short statement, not a sentence')
-    assert.equal(t.includes('Not provided'), false, 'the confirmation is recorded, not drawn')
-    assert.equal(t.includes('confirmed sending'), false)
+  test('the picture states cannot be confused, and only a usable set offers View and ZIP', () => {
+    const state = (s: ProductPicturesState) => rowsOf(card([accepted], viewer(), { state: s }))
+    assert.ok(state({ kind: 'loading' }).includes('Loading pictures'))
+    assert.ok(state({ kind: 'unreadable' }).includes('could not be read'))
+    assert.ok(state({ kind: 'none' }).includes('No product pictures on this PI.'))
+    assert.ok(state({ kind: 'missing', recorded: 16 }).includes('16 pictures recorded, but the files are no longer in storage.'))
+    assert.ok(state({ kind: 'ready', available: 12, unavailable: 4 }).includes('12 of 16 pictures available'))
+    for (const s of [{ kind: 'loading' }, { kind: 'unreadable' }, { kind: 'none' }, { kind: 'missing', recorded: 3 }] as ProductPicturesState[]) {
+      assert.equal(/ZIP|View/.test(state(s)), false, s.kind)
+    }
   })
 
-  test('the PI\'s product pictures sit with the Main PI — never among Design Files', () => {
-    const html = card([accepted])
-    // The pictures cell of the strip: Download ZIP and View all (the popup). Design Files (and Client PO)
-    // hold production references only: no picture is ever among them.
-    const strip = html.slice(html.indexOf(STRIP))
-    const cells = text(strip)
-    assert.ok(cells.includes('Product pictures') && cells.includes('Download ZIP') && cells.includes('View all (2)'))
-    const designCell = text(strip.slice(strip.indexOf('aria-label="Design Files"')))
-    assert.equal(/picture/i.test(designCell), false, 'Design Files holds production references only')
-  })
-
-  test('pictures whose files are gone are said plainly, with nothing to download', () => {
-    const html = card([accepted], viewer(), { pictures: { kind: 'missing', recorded: 16 } })
-    const t = rowsOf(html)
-    assert.ok(t.includes('16 pictures recorded, but the files are no longer in storage.'))
-    assert.equal(t.includes('Download ZIP'), false, 'no download that would produce an empty archive')
-    assert.equal(rowsOf(card([accepted], viewer(), { pictures: { kind: 'none' } })).includes('Download ZIP'), false)
-  })
-
-  test('no Update documents control on the card (owner, 2026-10-27), even when a page supplies one', () => {
-    assert.equal(text(card([accepted], viewer(), { updateMenu: <button type="button">Update documents</button> })).includes('Update documents'), false)
-    assert.equal(text(card([accepted], viewer({ canSubmit: false }))).includes('Update documents'), false)
-    // No per-row upload buttons.
-    assert.equal(/Upload Design Files|Upload Client PO|Upload New PI/.test(text(card([accepted]))), false)
-  })
-
-  test('stacked by default; Main PI across, Design Files beside Client PO once the CARD is wide', () => {
-    assert.match(css, /\.order-docs-row \{\n  display: grid;\n  grid-template-columns: minmax\(0, 1fr\);/)
-    assert.match(css, /\.order-docs \{[^}]*container-type: inline-size;/)
-    // The Main PI row: stacked in a narrow card; what | when beside each other at 760px; actions on the right at 1100px.
-    assert.ok(css.includes('.order-docs-main .order-doc-section { grid-template-columns: minmax(0, 1fr); gap: 8px; }'))
-    const wide = css.slice(css.indexOf('@container (min-width: 1100px) {'))
-    assert.ok(wide.includes('.order-docs-main .order-doc-section { grid-template-columns: minmax(0, 1fr) minmax(0, 320px) auto; }'))
-    // The two supporting categories side by side, each stacking what, when and its files.
-    assert.match(css, /@container \(min-width: 760px\) \{[\s\S]*?\.order-docs-side \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/)
-    assert.match(css, /\.order-docs-side \.order-doc-section \{ grid-template-columns: minmax\(0, 1fr\);/)
-    assert.match(css, /\.order-doc-section \{\n  display: grid;\n  grid-template-columns: minmax\(0, 1fr\) minmax\(0, 330px\) minmax\(170px, auto\);/)
-    assert.match(css, /@media \(max-width: 560px\) \{[\s\S]*?\.order-doc-section \{ grid-template-columns: minmax\(0, 1fr\);/)
+  test('no upload control on the row, for anybody', () => {
+    for (const v of [viewer(), viewer({ canSubmit: false })]) assert.equal(/Update documents|Upload/.test(text(card([accepted], v))), false)
   })
 })
 
 describe('proposed is never drawn as current', () => {
-  test('a pending upload is only in the changes panel, with its stage and owner', () => {
+  test('a pending upload is only above the row, with its stage', () => {
     const html = card([sub({ status: 'pending_admin' })])
-    assert.ok(rowsOf(html).includes('No client PO'))
-    assert.equal(rowsOf(html).includes('PO-771.pdf'), false, 'the proposed file is not a current row')
+    assert.ok(rowsOf(html).includes('Client PO None yet'))
+    assert.equal(rowsOf(html).includes('PO-771.pdf'), false, 'the proposed file is not a current one')
     const c = changesOf(html)
-    assert.ok(c.includes('New Client PO Waiting for Admin'))
-    assert.ok(c.includes('Would be the first client PO (1 file)'))
-    assert.ok(c.includes('With: Admin · Next: Admin to approve or reject'))
-    assert.ok(c.includes('PO-771.pdf'))
+    for (const s of ['New Client PO', 'Waiting for Admin', 'Would be the first client PO (1 file)', 'PO-771.pdf']) assert.ok(c.includes(s), s)
   })
 
-  test('awaiting Operations names the reviewer and is still not current', () => {
+  test('awaiting Operations says so and is still not current', () => {
     const html = card([sub({ status: 'awaiting_operations', admin_decided_by: 'admin', admin_decided_at: '2026-09-21T00:00:00Z', operations_reviewer: 'ops' })])
-    const c = changesOf(html)
-    assert.ok(c.includes('Waiting for Operations'))
-    assert.ok(c.includes('With: Operations — Ravi'))
-    assert.ok(c.includes('approved by Nishant, 2026-09-21'))
-    assert.ok(rowsOf(html).includes('No client PO'))
+    assert.ok(changesOf(html).includes('Waiting for Operations'))
+    assert.ok(rowsOf(html).includes('Client PO None yet'))
   })
 
   test('the accepted file stays current and usable while a newer proposal is reviewed', () => {
@@ -271,19 +177,19 @@ describe('who is offered what', () => {
   const pending = sub({ status: 'pending_admin' })
   const awaiting = sub({ status: 'awaiting_operations', admin_decided_at: 't', operations_reviewer: 'ops' })
 
-  test('Admin gets Review change on a submission awaiting Admin; Sales does not', () => {
-    assert.equal(changesOf(card([pending])).includes('Review change'), false, 'not for Sales')
-    assert.ok(changesOf(card([pending], viewer({ viewerId: 'admin', isAdmin: true }))).includes('Review change'))
-    assert.ok(changesOf(card([pending], viewer({ viewerId: 'admin', isAdmin: true }))).includes('Needs your action'))
-    assert.equal(changesOf(card([pending], viewer({ viewerId: 'admin', isAdmin: true, viewingAs: true }))).includes('Review change'), false, 'never under View As')
+  test('Admin gets Review files on a submission awaiting Admin; Sales does not', () => {
+    assert.equal(changesOf(card([pending])).includes('Review files'), false, 'not for Sales')
+    assert.ok(changesOf(card([pending], viewer({ viewerId: 'admin', isAdmin: true }))).includes('Review files'))
+    assert.ok(changesOf(card([pending], viewer({ viewerId: 'admin', isAdmin: true }))).includes('Waiting for you'))
+    assert.equal(changesOf(card([pending], viewer({ viewerId: 'admin', isAdmin: true, viewingAs: true }))).includes('Review files'), false, 'never under View As')
   })
 
-  test('only the assigned Operations reviewer gets Review change at the Operations stage', () => {
-    assert.ok(changesOf(card([awaiting], viewer({ viewerId: 'ops' }))).includes('Review change'))
-    assert.equal(changesOf(card([awaiting], viewer({ viewerId: 'admin', isAdmin: true }))).includes('Review change'), false, 'an admin is not the reviewer')
+  test('only the assigned Operations reviewer gets Review files at the Operations stage', () => {
+    assert.ok(changesOf(card([awaiting], viewer({ viewerId: 'ops' }))).includes('Review files'))
+    assert.equal(changesOf(card([awaiting], viewer({ viewerId: 'admin', isAdmin: true }))).includes('Review files'), false, 'an admin is not the reviewer')
     // Sales sees where it stands, headed as changes — not as their action.
     const s = changesOf(card([awaiting]))
-    assert.ok(s.includes('Document changes') && !s.includes('Needs your action'))
+    assert.ok(s.includes('Waiting for Operations') && !s.includes('Waiting for you'))
   })
 
   test('a rejection shows its reason and Correct and resubmit to Sales', () => {
@@ -291,12 +197,11 @@ describe('who is offered what', () => {
     assert.ok(t.includes('Rejected by Operations'))
     assert.ok(t.includes('Reason: Wrong revision of the PO — Ravi (Operations), 2026-09-22'))
     assert.ok(t.includes('Correct and resubmit'))
-    assert.ok(t.includes('Needs your action'))
   })
 
   test('a rejection is not shown to an unrelated reader, and a corrected one is gone', () => {
     const rejected = sub({ id: 'r', status: 'rejected_admin', admin_decided_by: 'admin', admin_decided_at: 't', admin_reason: 'unsigned' })
-    assert.equal(card([rejected], viewer({ viewerId: 'ops' })).includes('order-doc-changes'), false)
+    assert.equal(card([rejected], viewer({ viewerId: 'ops' })).includes('class="wait"'), false)
     const corrected = sub({ id: 'c', status: 'pending_admin', resubmission_of: 'r' })
     assert.equal(changesOf(card([corrected, rejected])).includes('unsigned'), false)
   })
@@ -309,43 +214,20 @@ describe('who is offered what', () => {
       ] })
     for (const v of [viewer(), viewer({ viewerId: 'ops' }), viewer({ viewerId: 'admin', isAdmin: true })]) {
       const html = card([initial], v)
-      assert.equal(html.includes('order-doc-changes'), false, 'no changes panel for the starting documents')
+      assert.equal(html.includes('class="wait"'), false, 'no changes panel for the starting documents')
       const rows = rowsOf(html)
       assert.ok(rows.includes('drawing.pdf') && rows.includes('Vitazzio PO.pdf'), 'each file in its own row')
-      assert.equal(/No design files|No client PO/.test(rows), false, 'never "none" beside files that were sent')
+      assert.equal(/None yet/.test(rows), false, 'never "none" beside files that were sent')
     }
     // A rejected initial set (PI returned) is not drawn as a change either.
-    assert.equal(card([sub({ stage: 'initial', status: 'rejected_operations', operations_reason: 'x' })], viewer({ viewerId: 'admin', isAdmin: true })).includes('order-doc-changes'), false)
+    assert.equal(card([sub({ stage: 'initial', status: 'rejected_operations', operations_reason: 'x' })], viewer({ viewerId: 'admin', isAdmin: true })).includes('class="wait"'), false)
     // An accepted amendment still wins over the starting set.
     const replaced = sub({ id: 'a', status: 'accepted', admin_decided_at: 't', operations_decided_at: '2026-09-22T00:00:00Z' })
     assert.ok(rowsOf(card([initial, replaced])).includes('PO-771.pdf'))
   })
 })
 
-describe('the Main PI as a property list, and Internal order details (owner, 2026-10-19)', () => {
-  const panel = (extra: Partial<React.ComponentProps<typeof OrderDocumentsPanel>>) => renderToStaticMarkup(
-    <OrderDocumentsPanel
-      mainPi={mainPiCard(describePiVersionHistory([V1], NAMES, when))}
-      onDownload={noop} onHistory={noop} downloading={false} onOpenPdf={noop}
-      {...extra}
-    />,
-  )
-
-  test('only the two dates are properties — no reviewer, no file name; one primary action', () => {
-    const html = panel({ mainPiOperations: { label: 'Waiting for Operations', tone: 'amber', line: null } })
-    const t = text(html)
-    assert.ok(t.includes('PI · V1 Waiting for Operations'))
-    assert.ok(t.includes('Uploaded 2026-09-01') && t.includes('Approved 2026-09-02'))
-    assert.equal(/Operations reviewer|File PI-771/.test(t), false, 'owner: not required')
-    // The two dates now live in the Details popup (a native <details>).
-    assert.equal((html.match(/<dt>/g) ?? []).length, 2)
-    // Main PI on the left, product pictures on the right, in one row once the card is wide.
-    assert.match(css, /@container \(min-width: 760px\) \{\n  \.order-docs-main \{\n    display: grid;\n    grid-template-columns: minmax\(0, 1fr\) auto;/)
-    assert.equal((html.match(/boe-btn-primary/g) ?? []).length, 0, 'no filled primary: the colour is on Excel and ERP')
-    assert.ok(html.includes('order-dl-btn--key') && html.includes('Excel'))
-    assert.equal(/has not accepted it yet/.test(t), false, 'no repeated sentence')
-  })
-
+describe('Internal order details (owner, 2026-10-19)', () => {
   test('Internal order details lists every value Sales filled, with commission kept restricted', () => {
     const rows = orderInternalDetailRows({
       fabric_responsibility: 'boe', billing_percentage: '65', billing_terms: null, payment_terms: '50% advance',
@@ -353,7 +235,7 @@ describe('the Main PI as a property list, and Internal order details (owner, 202
       middleman_commission_amount: '50000', commission_restricted: false,
     })
     // The four rows the owner asked for (2026-10-26), in that order; payment terms follow when stated.
-    // They are drawn by the Order page's own Internal Order Details card, NOT inside the Documents card.
+    // The Order page draws them under Terms (orderTermRows), with payment terms in the Payment card.
     const labels = ['Fabric responsibility', 'Bill / cash percentage', 'Middleman commission', 'Middleman name', 'Payment terms']
     assert.deepEqual(rows.map(x => x.label), labels, 'billing terms are absent when the PI states none')
     const byKey = (k: string) => rows.find(x => x.key === k)?.value
@@ -366,7 +248,6 @@ describe('the Main PI as a property list, and Internal order details (owner, 202
     const r = restricted.find(x => x.key === 'middleman_commission')
     assert.ok(r?.value === 'Restricted' && r.muted, 'never a value, never a false "No"')
     assert.equal(restricted.find(x => x.key === 'middleman_name')?.value, 'Restricted')
-    assert.equal(text(panel({})).includes('Internal Order Details'), false, 'the Documents card never draws it')
   })
 
   test('the page reads the commission in the existing load group, through the reader rule', () => {

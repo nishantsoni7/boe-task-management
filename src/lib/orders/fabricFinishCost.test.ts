@@ -220,16 +220,16 @@ describe('what Edit PI takes from the sheet', () => {
 
   test('recomputes both lines from the quantities the edit proposes', () => {
     const c = sheetCostsForEdit(lines, new Map([['B001', 30], ['B002', 4]]))
-    assert.deepEqual(c, { fabric: 14630, packing: 18300, hasSheet: true })
+    assert.deepEqual([c.fabric, c.packing, c.hasSheet], [14630, 18300, true])
   })
 
   test('a removed line drops out; a line without sheet data adds nothing', () => {
     const c = sheetCostsForEdit(lines, new Map([['B002', 4], ['B009', 3]]))
-    assert.deepEqual(c, { fabric: 0, packing: 1800, hasSheet: true })
+    assert.deepEqual([c.fabric, c.packing, c.hasSheet], [0, 1800, true])
   })
 
   test('with no sheet data at all the PI keeps what it states', () => {
-    assert.deepEqual(sheetCostsForEdit([line('B001', 1, null)], new Map([['B001', 1]])), { fabric: null, packing: null, hasSheet: false })
+    assert.deepEqual(sheetCostsForEdit([line('B001', 1, null)], new Map([['B001', 1]])), { fabric: null, packing: null, hasSheet: false, boeFabric: new Map() })
   })
 })
 

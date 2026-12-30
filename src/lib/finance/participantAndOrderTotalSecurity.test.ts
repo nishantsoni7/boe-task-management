@@ -1647,6 +1647,44 @@ describe('the applied migrations are frozen', () => {
       // Hotel Catalog categories (two new tables) and a Business hotel collection with no Resort one. No finance object.
       '20271072000000_hotel_catalog_categories.sql',
       '20271073000000_hotel_catalog_business_from_photos.sql',
+      // Fabric Library: rub count, weight, width, weave and care per catalog (five columns, fabric_save_catalog restated). APPLIED 27 Dec 2026 after a verified backup.
+      '20271074000000_fabric_catalog_specs.sql',
+      // Fabric vendor prices: three owner-only tables, two lowest-rate columns, a rate guard. No finance or order object.
+      '20271075000000_fabric_vendor_prices.sql',
+      // One fabric priced on its own: three columns on the private price table, one owner function. No finance or order object.
+      '20271076000000_fabric_vendor_own_pricing.sql',
+      // Inventory is shown as Stock & Materials: two name rows. No finance or order object.
+      '20271077000000_rename_inventory_module.sql',
+      // MRP and allowed discount of a stock fabric: one new table, one function. No finance or order object.
+      '20271078000000_fabric_stock_prices.sql',
+      // The Finishes photo bucket stops being public: one storage flag. No finance or order object.
+      '20271079000000_finish_pictures_private.sql',
+      // NOT APPLIED. Portfolio step 1: two new tables and a private bucket.
+      '20271080000000_portfolio_projects.sql',
+      // NOT APPLIED. Hiring: two more reject reasons, the note on the list, old Other notes re-filed.
+      '20271081000000_hiring_reject_reasons.sql',
+      // NOT APPLIED. Portfolio: one column, added to website.
+      '20271082000000_portfolio_on_website.sql',
+      // NOT APPLIED. Fabric Library: verification and who added each catalog.
+      '20271083000000_fabric_verification.sql',
+      // NOT APPLIED. Fabric Library: the owner types a purchase price on a catalog page.
+      '20271084000000_fabric_catalog_purchase_price.sql',
+      // APPLIED 29 Dec 2026. Fabric Library: Martindale and care no longer mandatory (fabric_save_catalog restated; function only).
+      '20271085000000_fabric_specs_optional.sql',
+      // APPLIED 29 Dec 2026. Orders: packaging per product (BCF or carton).
+      '20271086000000_order_packaging.sql',
+      // APPLIED 29 Dec 2026. Orders: the client sends a material themselves.
+      '20271087000000_order_finish_client_supplies.sql',
+      // APPLIED 29 Dec 2026. Orders: add changes to a revised PI that still waits (one new function).
+      '20271088000000_order_pi_add_changes_to_waiting_revision.sql',
+      // 20271089000000 (withdraw a revised PI while a later one waits) re-emits withdraw_order_pi_revision() only.
+      '20271089000000_order_submission_pi_withdraw_while_later_waits.sql',
+      // 20271090000000 (fabric the client sends): one new read function; three read functions also answer it.
+      '20271090000000_order_client_fabric.sql',
+      // 20271091000000 (Catalog Manager): five new tables and a private bucket. No finance or order object.
+      '20271091000000_catalog_manager.sql',
+      // 20271092000000 (Hotel Catalog into the Catalog Manager): permission rows and catalog_manager_can. No finance or order object.
+      '20271092000000_hotel_catalog_in_catalog_manager.sql',
     ])
   })
 
@@ -2458,6 +2496,44 @@ describe('the applied migrations are frozen', () => {
       // Hotel Catalog categories (two new tables) and a Business hotel collection with no Resort one. No finance object.
       '20271072000000_hotel_catalog_categories.sql',
       '20271073000000_hotel_catalog_business_from_photos.sql',
+      // Fabric Library: rub count, weight, width, weave and care per catalog (five columns, fabric_save_catalog restated). APPLIED 27 Dec 2026 after a verified backup.
+      '20271074000000_fabric_catalog_specs.sql',
+      // Fabric vendor prices: three owner-only tables, two lowest-rate columns, a rate guard. No finance or order object.
+      '20271075000000_fabric_vendor_prices.sql',
+      // One fabric priced on its own: three columns on the private price table, one owner function. No finance or order object.
+      '20271076000000_fabric_vendor_own_pricing.sql',
+      // Inventory is shown as Stock & Materials: two name rows. No finance or order object.
+      '20271077000000_rename_inventory_module.sql',
+      // MRP and allowed discount of a stock fabric: one new table, one function. No finance or order object.
+      '20271078000000_fabric_stock_prices.sql',
+      // The Finishes photo bucket stops being public: one storage flag. No finance or order object.
+      '20271079000000_finish_pictures_private.sql',
+      // NOT APPLIED. Portfolio step 1: two new tables and a private bucket.
+      '20271080000000_portfolio_projects.sql',
+      // NOT APPLIED. Hiring: two more reject reasons, the note on the list, old Other notes re-filed.
+      '20271081000000_hiring_reject_reasons.sql',
+      // NOT APPLIED. Portfolio: one column, added to website.
+      '20271082000000_portfolio_on_website.sql',
+      // NOT APPLIED. Fabric Library: verification and who added each catalog.
+      '20271083000000_fabric_verification.sql',
+      // NOT APPLIED. Fabric Library: the owner types a purchase price on a catalog page.
+      '20271084000000_fabric_catalog_purchase_price.sql',
+      // APPLIED 29 Dec 2026. Fabric Library: Martindale and care no longer mandatory (fabric_save_catalog restated; function only).
+      '20271085000000_fabric_specs_optional.sql',
+      // APPLIED 29 Dec 2026. Orders: packaging per product (BCF or carton).
+      '20271086000000_order_packaging.sql',
+      // APPLIED 29 Dec 2026. Orders: the client sends a material themselves.
+      '20271087000000_order_finish_client_supplies.sql',
+      // APPLIED 29 Dec 2026. Orders: add changes to a revised PI that still waits (one new function).
+      '20271088000000_order_pi_add_changes_to_waiting_revision.sql',
+      // 20271089000000 (withdraw a revised PI while a later one waits) re-emits withdraw_order_pi_revision() only.
+      '20271089000000_order_submission_pi_withdraw_while_later_waits.sql',
+      // 20271090000000 (fabric the client sends): one new read function; three read functions also answer it.
+      '20271090000000_order_client_fabric.sql',
+      // 20271091000000 (Catalog Manager): five new tables and a private bucket. No finance or order object.
+      '20271091000000_catalog_manager.sql',
+      // 20271092000000 (Hotel Catalog into the Catalog Manager): permission rows and catalog_manager_can. No finance or order object.
+      '20271092000000_hotel_catalog_in_catalog_manager.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

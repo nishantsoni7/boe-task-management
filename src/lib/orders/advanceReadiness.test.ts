@@ -9,6 +9,7 @@
  *   npx tsx --test src/lib/orders/advanceReadiness.test.ts
  */
 
+import '@/lib/testing/cssModuleStub'
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

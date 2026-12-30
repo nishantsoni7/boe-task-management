@@ -112,7 +112,9 @@ describe('stages (piece 2)', () => {
 
   test('the stage and reason lists are the table CHECK lists', () => {
     assert.deepEqual(STAGES.map(s => s.value).sort(), keys(/add column stage text not null default 'new' check \(stage in \(([^)]+)\)/))
-    assert.deepEqual(NOT_SUITABLE_REASONS.map(r => r.value).sort(), keys(/stage_reason in \(([^)]+)\)/))
+    const latest = readFileSync(join(process.cwd(), 'supabase/migrations/20271081000000_hiring_reject_reasons.sql'), 'utf8')
+    const reasons = /stage_reason in \(([^)]+)\)/.exec(latest)?.[1] ?? ''
+    assert.deepEqual(NOT_SUITABLE_REASONS.map(r => r.value).sort(), [...reasons.matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort())
   })
 
   test('Not suitable needs a reason, "other" needs words, and a note is at most 300 characters', () => {

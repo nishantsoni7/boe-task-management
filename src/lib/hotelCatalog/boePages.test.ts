@@ -93,6 +93,6 @@ test('every photo has its own frame and file, and only a key of the list ever be
 })
 
 test('no photo is in the public repository', () => {
-  const files = execFileSync('git', ['ls-files', 'assets/hotel-catalogue', 'src/lib/hotelCatalog', 'src/app/image-editor/catalog'], { encoding: 'utf8' })
+  const files = execFileSync('git', ['ls-files', 'assets/hotel-catalogue', 'src/lib/hotelCatalog', 'src/app/catalog-manager/hotel'], { encoding: 'utf8' })
   assert.doesNotMatch(files, /\.(jpe?g|webp)$/m)
 })

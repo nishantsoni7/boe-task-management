@@ -7,8 +7,8 @@ import { useParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { DocumentPage } from '@/components/orders/finishes/FinishDocument'
-import { clientSheetOf, picturePaths } from '@/lib/orders/finishApprovals'
-import { productPicturePaths, readFinishes, signFinishPictures } from '@/lib/orders/finishApprovalsApi'
+import { clientSheetOf, picturePaths, withOrderCodes } from '@/lib/orders/finishApprovals'
+import { productFacts, readFinishes, signFinishPictures } from '@/lib/orders/finishApprovalsApi'
 
 export default function FinishSheetPage() {
   const { submissionId } = useParams<{ submissionId: string }>()
@@ -16,8 +16,8 @@ export default function FinishSheetPage() {
   const q = useQuery({
     queryKey: ['order-finish-sheet', submissionId],
     queryFn: async () => {
-      const [read, products] = await Promise.all([readFinishes(supabase, submissionId), productPicturePaths(supabase, submissionId)])
-      const sheet = clientSheetOf(read, submissionId)
+      const [read, { pictures: products, boe }] = await Promise.all([readFinishes(supabase, submissionId), productFacts(supabase, submissionId)])
+      const sheet = withOrderCodes(clientSheetOf(read, submissionId), boe)
       const urls = await signFinishPictures(supabase, [...new Set([...picturePaths(sheet.items), ...Object.values(products)])])
       return { sheet, urls, orderId: read.order.id, productUrls: Object.fromEntries(Object.entries(products).flatMap(([seq, p]) => (urls[p] ? [[seq, urls[p]]] : []))) }
     },

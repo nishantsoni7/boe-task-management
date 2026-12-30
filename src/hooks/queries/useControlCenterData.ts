@@ -1,5 +1,6 @@
 'use client'
 
+import { applyChanges, type OverrideChange } from '@/lib/permissions/accessControlChanges'
 import { useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
@@ -269,6 +270,19 @@ export function useAccessMatrix() {
     queryFn: () => adminGetJson<AccessMatrix>('/api/control-center/permissions/matrix'),
     staleTime: CONTROL_CENTER_STALE_MS,
   })
+}
+
+/** Put a saved change on screen at once; the whole matrix is too slow to wait for. */
+export function useApplySavedAccess() {
+  const { userId } = useControlCenterSession()
+  const queryClient = useQueryClient()
+  return (employeeId: string, moduleKey: string, changes: readonly OverrideChange[]) =>
+    queryClient.setQueryData<AccessMatrix>(accessMatrixKey(userId), matrix => matrix && {
+      ...matrix,
+      employees: matrix.employees.map(e => e.id !== employeeId ? e : {
+        ...e, modules: { ...e.modules, [moduleKey]: applyChanges(e.modules[moduleKey] ?? [], changes) },
+      }),
+    })
 }
 
 /** After a save: the next read of the matrix is the resolver's fresh answer. */

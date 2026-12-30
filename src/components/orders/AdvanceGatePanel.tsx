@@ -10,7 +10,7 @@
 // (orders_alignment_requires_advance); this panel only says so first.
 
 import { useState } from 'react'
-import { colors } from '@/lib/tokens'
+import styles from '@/app/orders/[id]/orderPage.module.css'
 import { ADVANCE_EXCEPTION_ACTION, advanceGateView, describeAdvanceRefusal, type AdvanceReadiness } from '@/lib/orders/advanceReadiness'
 
 export function AdvanceGatePanel({ readiness, versionNumber, aligned, isAdmin, approverName, formatWhen, onApprove }: {
@@ -34,9 +34,8 @@ export function AdvanceGatePanel({ readiness, versionNumber, aligned, isAdmin, a
 
   if (view.kind === 'excepted') {
     return (
-      <section aria-label="Advance" style={{ border: `1px solid ${colors.border}`, borderRadius: '8px', padding: '10px 14px', background: colors.base }}>
-        <strong style={{ fontSize: '13px' }}>{view.headline}</strong>
-        <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: colors.secondary }}>{view.figures} {view.note}</p>
+      <section aria-label="Advance" className={styles.strip} data-tone="amber">
+        <div><b>{view.headline}</b><p>{view.note}</p></div>
       </section>
     )
   }
@@ -51,29 +50,23 @@ export function AdvanceGatePanel({ readiness, versionNumber, aligned, isAdmin, a
   }
 
   return (
-    <section aria-label="Advance" role="status" id="order-advance-blocked"
-      style={{ border: '1px solid rgba(180,35,50,0.45)', borderRadius: '8px', padding: '12px 14px', background: colors.redTint, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      <strong style={{ fontSize: '13.5px', color: '#A12438' }}>{view.headline}</strong>
-      {view.hold && <p data-advance-hold style={{ margin: 0, fontSize: '13px', color: colors.primary }}>{view.hold}</p>}
-      <p style={{ margin: 0, fontSize: '13px', color: colors.primary }}>
-        {view.figures} <strong>{view.shortfall}</strong>
-      </p>
-      {view.awaiting && <p style={{ margin: 0, fontSize: '12.5px', color: colors.secondary }}>{view.awaiting}</p>}
-      <p style={{ margin: 0, fontSize: '12.5px', color: colors.secondary }}>{view.action}</p>
-      {isAdmin && !open && (
-        <div>
-          <button type="button" className="boe-btn boe-btn-ghost" onClick={() => setOpen(true)}>{ADVANCE_EXCEPTION_ACTION}</button>
-        </div>
-      )}
+    <section aria-label="Advance" role="status" id="order-advance-blocked" className={styles.strip}>
+      <div>
+        <b>{view.headline}</b>
+        {view.hold && <p data-advance-hold>{view.hold}</p>}
+        <p>{view.shortfall} {view.action}</p>
+        {view.awaiting && <p>{view.awaiting}</p>}
+      </div>
+      {isAdmin && !open && <button type="button" className="boe-btn boe-btn-ghost" onClick={() => setOpen(true)}>{ADVANCE_EXCEPTION_ACTION}</button>}
       {isAdmin && open && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <label style={{ fontSize: '12.5px' }}>
+        <div className={styles.stripForm}>
+          <label>
             Why may production go ahead below 40% for this Order value and PI version?
             <textarea className="boe-input" rows={2} maxLength={1000} value={reason} disabled={busy}
               onChange={e => setReason(e.target.value)} style={{ width: '100%', marginTop: '4px' }} />
           </label>
-          {failure && <p role="alert" style={{ margin: 0, fontSize: '12px', color: colors.red }}>{failure}</p>}
-          <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+          {failure && <p role="alert" className={styles.problem}>{failure}</p>}
+          <div>
             <button type="button" className="boe-btn boe-btn-ghost" onClick={() => { setOpen(false); setFailure(null) }} disabled={busy}>Cancel</button>
             <button type="button" className="boe-btn boe-btn-primary" onClick={() => void approve()} disabled={busy || reason.trim().length < 10}>
               {busy ? 'Approving…' : 'Approve below 40%'}

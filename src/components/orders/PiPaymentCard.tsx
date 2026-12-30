@@ -85,18 +85,6 @@ export const PAYMENT_BAR_COLORS = {
   unpaid: colors.red,
 } as const
 
-/**
- * THE SAME THREE SHARES, ONE STEP QUIETER — for a screen where the payment
- * section is one of several and must not be the loudest thing on it. The
- * MEANING of each colour is unchanged and no caller may remap a share to a
- * different one; only the saturation differs.
- */
-export const PAYMENT_BAR_COLORS_SUBDUED = {
-  confirmed: 'rgba(39,98,71,0.72)',
-  awaiting: 'rgba(196,138,26,0.68)',
-  unpaid: 'rgba(0,0,0,0.09)',
-} as const
-
 export type PaymentBarPalette = {
   readonly confirmed: string
   readonly awaiting: string

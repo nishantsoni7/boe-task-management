@@ -27,34 +27,34 @@ describe('the advance gate', () => {
     assert.equal(g.chip, null)
   })
 
-  test('met: the percentage and a green Met, with the base said in words', () => {
+  test('met: the percentage and a green "40% met", with the base said in words', () => {
     const g = advanceGate(advance())
     assert.equal(g.value, '52.01%')
-    assert.deepEqual(g.chip, { text: 'Met', tone: 'green' })
+    assert.deepEqual(g.chip, { text: '40% met', tone: 'green' })
     assert.match(g.label, /of the Total before GST/)
     assert.match(g.label, /40% requirement is met/)
   })
 
   test('below: red, and the threshold is the database\'s, never a literal 40', () => {
     const g = advanceGate(advance({ percent: 25, below: true, ready: false, threshold_percent: 35 }))
-    assert.deepEqual(g.chip, { text: 'Below 35%', tone: 'red' })
+    assert.deepEqual(g.chip, { text: 'below 35%', tone: 'red' })
     assert.doesNotMatch(JSON.stringify(g), /40/)
   })
 
   test('approved below the threshold is amber, not red', () => {
     const g = advanceGate(advance({ percent: 30, below: true, ready: true, exception: { source: 'order', approved_by: 'u', approved_at: null } }))
-    assert.deepEqual(g.chip, { text: 'Approved below 40%', tone: 'amber' })
+    assert.deepEqual(g.chip, { text: 'approved below 40%', tone: 'amber' })
   })
 
   test('a hold is red and says so', () => {
     const g = advanceGate(advance({ percent: 20, below: true, ready: false, hold: { id: 'h', cause: 'payment_changed', held_at: null, order_value: 1, previous_order_value: 1, verified: 1, percent: 20, shortfall: 1 } }))
-    assert.deepEqual(g.chip, { text: 'On hold', tone: 'red' })
+    assert.deepEqual(g.chip, { text: 'on hold', tone: 'red' })
   })
 
   test('no Total before GST on record: says it cannot be measured instead of inventing a percentage', () => {
     const g = advanceGate(advance({ value_known: false, percent: null, below: true, ready: false }))
     assert.equal(g.value, '—')
-    assert.equal(g.chip?.text, 'Cannot measure')
+    assert.equal(g.chip?.text, 'cannot measure')
   })
 })
 

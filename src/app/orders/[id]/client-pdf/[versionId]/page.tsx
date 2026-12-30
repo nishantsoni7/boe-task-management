@@ -22,6 +22,7 @@ import { ORDER_FILES_BUCKET, PI_DRAFT_ITEM_COLUMNS } from '@/lib/orders/draftsVi
 import { ORDER_PI_HANDOFF_COLUMNS } from '@/lib/orders/orderPiHandoff'
 import { orderProductCodesByItemId, type OrderProductCodeRecord } from '@/lib/orders/orderProductCodes'
 import { piVersionPdfFilename, piVersionPdfOrderNumber, piVersionPdfSource, type PiVersionDetail } from '@/lib/orders/piVersionPdf'
+import { parseClientFabric } from '@/lib/orders/clientFabric'
 import { piClientDocument } from '@/lib/orders/piClientDocument'
 
 type State =
@@ -45,10 +46,10 @@ export default function OrderClientPdfPage() {
     void (async () => {
       const [orderRes, versionRes] = await Promise.all([
         supabase.from('orders').select('id, display_number, source_order_submission_id').eq('id', id).maybeSingle(),
-        supabase.from('order_pi_versions').select('id, order_id, submission_id, version_number, pdf_order_number').eq('id', versionId).maybeSingle(),
+        supabase.from('order_pi_versions').select('id, order_id, submission_id, version_number, pdf_order_number, client_fabric:proposal->client_fabric').eq('id', versionId).maybeSingle(),
       ])
       const order = orderRes.data as { display_number: string | null; source_order_submission_id: string | null } | null
-      const version = versionRes.data as { order_id: string; submission_id: string; version_number: number; pdf_order_number: string | null } | null
+      const version = versionRes.data as { order_id: string; submission_id: string; version_number: number; pdf_order_number: string | null; client_fabric?: unknown } | null
       const submissionId = order?.source_order_submission_id
       if (!order || !submissionId || !version || version.order_id !== id || version.submission_id !== submissionId) return fail(NOT_FOUND)
       // The Order reference stored on the version, as every PI PDF has printed it (20270201000000): never re-derived.
@@ -86,7 +87,7 @@ export default function OrderClientPdfPage() {
         kind: 'ready', urls, payment,
         fileName: piVersionPdfFilename(orderNumber, version.version_number).replace(/\.pdf$/, ''),
         doc: piClientDocument({
-          submission: src.submission as unknown as Record<string, unknown>, items: src.items,
+          submission: src.submission as unknown as Record<string, unknown>, items: src.items, clientFabric: parseClientFabric(version.client_fabric),
           // a picture that could not be signed is left out, never drawn as an empty frame
           pictureByItem: new Map([...src.pictureByItem].filter(([, path]) => urls[path])),
           productCodes: inForce ? liveCodes : src.productCodes,

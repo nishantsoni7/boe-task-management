@@ -38,9 +38,15 @@ describe('the admin list', () => {
     assert.match(queue, /const reviewing = picked \?\? focusRow/)
   })
 
-  test('submission timing uses the shared three-way wording', () => {
-    assert.match(queue, /SUBMISSION_TIMING_LABEL\[submissionTiming\(r\)\]/)
-    assert.match(drawer, /SUBMISSION_TIMING_LABEL\[submissionTiming\(row\)\]/)
+  test('the list and the panel mark a request Informed or Uninformed, and say when it was sent', () => {
+    assert.match(queue, /<NoticeBadge informed=\{r\.informed_before_shift\} \/>/)
+    assert.match(queue, /sentWords\(r\)/)
+    assert.match(drawer, /<NoticeBadge informed=\{row\.informed_before_shift\} \/>/)
+    assert.match(drawer, /sentWords\(row\)/)
+  })
+
+  test('a pending request whose day has passed says so', () => {
+    assert.match(queue, /isOverdue\(row, today\) && .*Day passed, still not decided/)
   })
 })
 
@@ -53,6 +59,11 @@ describe('the review drawer', () => {
   test('an admin cannot decide their own request, and cancelled ones are closed', () => {
     assert.match(drawer, /const canApprove = !own && row\.status !== 'cancelled' && row\.status !== 'approved'/)
     assert.match(drawer, /const canReject\s+= !own && row\.status !== 'cancelled' && row\.status !== 'rejected'/)
+  })
+
+  test('the login-as button cannot sit on top of Approve', () => {
+    assert.match(drawer, /boe-review-drawer/)
+    assert.match(read('src/app/globals.css'), /body:has\(\.boe-review-drawer\) \.boe-viewas:not\(\.is-acting\) \{ display: none; \}/)
   })
 
   test('repeat taps are ignored while saving, by a ref', () => {

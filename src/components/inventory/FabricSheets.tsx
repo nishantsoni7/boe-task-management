@@ -44,6 +44,11 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
   const [supplier, setSupplier] = useState(catalog?.supplier ?? '')
   const [details, setDetails] = useState(catalog?.details ?? '')
   const [rate, setRate] = useState(catalog ? String(catalog.rate) : '')
+  const [martindale, setMartindale] = useState(catalog?.martindale ?? '')
+  const [gsm, setGsm] = useState(catalog?.gsm ?? '')
+  const [width, setWidth] = useState(catalog?.width ?? '')
+  const [weave, setWeave] = useState(catalog?.weave ?? '')
+  const [care, setCare] = useState(catalog?.care ?? '')
   const [shown, setShown] = useState(catalog?.shown_to_sales ?? false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -54,7 +59,7 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
     if (!ok || busy) return
     setBusy(true); setErr('')
     try {
-      const id = await saveCatalog(supabase, catalog?.id ?? null, { name: name.trim(), use_for: useFor!, fabric_type: type, supplier, details, rate: r!, shown_to_sales: shown })
+      const id = await saveCatalog(supabase, catalog?.id ?? null, { name: name.trim(), use_for: useFor!, fabric_type: type, supplier, details, martindale, gsm, width, weave, care, rate: r!, shown_to_sales: shown })
       await refresh()
       onSaved(id)
     } catch (e) { setErr(errorMessage(e)); setBusy(false) }
@@ -66,41 +71,59 @@ export function CatalogSheet({ supabase, catalog, onClose, onSaved, onRemoved }:
   }
 
   return (
-    <Sheet title={catalog ? 'Edit catalog' : 'New catalog'} subtitle="BOE Standard fabric" onClose={onClose} busy={busy}
+    <Sheet title={catalog ? 'Edit catalog' : 'New catalog'} onClose={onClose} busy={busy} wide="extra"
       footer={<>
-        {catalog && <button type="button" className={`${s.btn} ${s.btnDanger}`} onClick={remove} disabled={busy}><Trash2 size={16} /> Remove</button>}
+        {catalog && <button type="button" className={`${s.btn} ${s.btnDanger} ${f.catRemove}`} onClick={remove} disabled={busy}><Trash2 size={16} /> Remove</button>}
         <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Cancel</button>
         <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={save} disabled={!ok || busy}>{busy ? 'Saving…' : catalog ? 'Save' : 'Create catalog'}</button>
       </>}>
       {err && <Notice kind="err">{err}</Notice>}
-      <label className={s.field}><span className={s.label}>Catalog name<span className={s.req}>*</span></span>
-        <input className={s.input} value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder="e.g. Berlin Velvet" /></label>
-      <div className={s.field}>
-        <span className={s.label} id="fabric-use-label">Used for<span className={s.req}>*</span></span>
-        <div className={s.seg} role="group" aria-labelledby="fabric-use-label">
-          {FABRIC_USES.map(u => (
-            <button key={u.value} type="button" className={`${s.segBtn}${useFor === u.value ? ` ${s.segOn}` : ''}`}
-              aria-pressed={useFor === u.value} onClick={() => setUseFor(u.value)}>{u.label}</button>
-          ))}
+      <div className={f.editForm}>
+        <div className={`${f.editRow} ${f.editTop}`}>
+          <label className={s.field}><span className={s.label}>Catalog name<span className={s.req}>*</span></span>
+            <input className={s.input} value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder="e.g. Berlin Velvet" /></label>
+          <label className={s.field}><span className={s.label}>Type</span>
+            <input className={s.input} value={type} maxLength={60} onChange={e => setType(e.target.value)} placeholder="Velvet, linen, bouclé…" /></label>
+          <label className={s.field}><span className={s.label}>Supplier</span>
+            <input className={s.input} value={supplier} maxLength={120} onChange={e => setSupplier(e.target.value)} /></label>
         </div>
-        <span className={s.hint}>Sales filter catalogs by this. Indoor &amp; outdoor shows under both.</span>
+        <div className={`${f.editRow} ${f.editUse}`}>
+          <div className={s.field}>
+            <span className={s.label} id="fabric-use-label">Used for<span className={s.req}>*</span></span>
+            <div className={s.seg} role="group" aria-labelledby="fabric-use-label">
+              {FABRIC_USES.map(u => (
+                <button key={u.value} type="button" className={`${s.segBtn}${useFor === u.value ? ` ${s.segOn}` : ''}`}
+                  aria-pressed={useFor === u.value} onClick={() => setUseFor(u.value)}>{u.label}</button>
+              ))}
+            </div>
+          </div>
+          <label className={s.field}><span className={s.label}>Rate per metre<span className={s.req}>*</span> <span className={s.hint}>{catalog?.lowest_rate != null ? '(set by the owner)' : '(before GST)'}</span></span>
+            <span className={s.adorn}><span className={s.adornLead}>₹</span>
+              <input className={`${s.input}${rate && r === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" value={rate} disabled={catalog?.lowest_rate != null} onChange={e => setRate(e.target.value)} placeholder="650" /></span></label>
+        </div>
+        <div className={`${f.editRow} ${f.editSpec}`}>
+          <label className={s.field}><span className={s.label}>Martindale rub count</span>
+            <input className={s.input} value={martindale} maxLength={40} onChange={e => setMartindale(e.target.value)} placeholder="Over 75,000 rubs" /></label>
+          <label className={s.field}><span className={s.label}>Weight</span>
+            <input className={s.input} value={gsm} maxLength={40} onChange={e => setGsm(e.target.value)} placeholder="400 GSM" /></label>
+          <label className={s.field}><span className={s.label}>Width</span>
+            <input className={s.input} value={width} maxLength={40} onChange={e => setWidth(e.target.value)} placeholder="54 in (137 cm)" /></label>
+          <label className={s.field}><span className={s.label}>Weave</span>
+            <input className={s.input} value={weave} maxLength={60} onChange={e => setWeave(e.target.value)} placeholder="Herringbone" /></label>
+        </div>
+        <div className={`${f.editRow} ${f.editText}`}>
+          <label className={s.field}><span className={s.label}>Care and maintenance <span className={s.hint}>(one per line)</span></span>
+            <textarea className={s.textarea} value={care} maxLength={1000} rows={5} onChange={e => setCare(e.target.value)} /></label>
+          <label className={s.field}><span className={s.label}>Details</span>
+            <textarea className={s.textarea} value={details} maxLength={500} onChange={e => setDetails(e.target.value)} placeholder="Anything else sales should know" /></label>
+        </div>
       </div>
-      <div className={s.grid2}>
-        <label className={s.field}><span className={s.label}>Type</span>
-          <input className={s.input} value={type} maxLength={60} onChange={e => setType(e.target.value)} placeholder="Velvet, linen, bouclé…" /></label>
-        <label className={s.field}><span className={s.label}>Supplier</span>
-          <input className={s.input} value={supplier} maxLength={120} onChange={e => setSupplier(e.target.value)} /></label>
-      </div>
-      <label className={s.field}><span className={s.label}>Rate per metre<span className={s.req}>*</span></span>
-        <span className={s.adorn}><span className={s.adornLead}>₹</span>
-          <input className={`${s.input}${rate && r === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" value={rate} onChange={e => setRate(e.target.value)} placeholder="650" /></span>
-        <span className={s.hint}>For the client, before GST. Every shade takes this rate unless you give it its own.</span></label>
-      <label className={s.field}><span className={s.label}>Details</span>
-        <textarea className={s.textarea} value={details} maxLength={500} onChange={e => setDetails(e.target.value)} placeholder="Width, rubs, care, anything sales should know" /></label>
-      <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
-        <input type="checkbox" checked={shown} onChange={e => setShown(e.target.checked)} style={{ marginTop: 3 }} />
-        <span><b>Show to sales</b><br /><span className={s.hint}>Leave off while you are still adding shades.</span></span>
-      </label>
+      {catalog?.verified_at ? (
+        <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
+          <input type="checkbox" checked={shown} onChange={e => setShown(e.target.checked)} style={{ marginTop: 3 }} />
+          <span><b>Show to sales</b><br /><span className={s.hint}>Untick to hide this catalog from sales.</span></span>
+        </label>
+      ) : <span className={s.hint}>Sales cannot see this catalog until the owner verifies it.</span>}
     </Sheet>
   )
 }
@@ -147,7 +170,7 @@ export function RateSheet({ supabase, catalog, shades, selected, onClose, onDone
   }
 
   return (
-    <Sheet title="Change rate" subtitle={`${catalog.name} · now ${rupees(catalog.rate)} / metre`} onClose={onClose} busy={busy}
+    <Sheet title="Change selling price" subtitle={`${catalog.name} · now ${rupees(catalog.rate)} / metre`} onClose={onClose} busy={busy}
       footer={<>
         <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Cancel</button>
         <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={apply} disabled={num === null || busy || !plan?.changed && scope === 'picked'}>
@@ -169,12 +192,12 @@ export function RateSheet({ supabase, catalog, shades, selected, onClose, onDone
         )}
       </fieldset>
       <div className={s.seg} role="group" aria-label="How">
-        <button type="button" className={`${s.segBtn}${mode === 'set' ? ` ${s.segOn}` : ''}`} aria-pressed={mode === 'set'} onClick={() => setMode('set')}>Set a rate</button>
+        <button type="button" className={`${s.segBtn}${mode === 'set' ? ` ${s.segOn}` : ''}`} aria-pressed={mode === 'set'} onClick={() => setMode('set')}>Set a price</button>
         <button type="button" className={`${s.segBtn}${mode === 'percent' ? ` ${s.segOn}` : ''}`} aria-pressed={mode === 'percent'} onClick={() => setMode('percent')}>By %</button>
         <button type="button" className={`${s.segBtn}${mode === 'clear' ? ` ${s.segOn}` : ''}`} aria-pressed={mode === 'clear'} onClick={() => setMode('clear')}>Catalog rate</button>
       </div>
       {mode === 'set' && (
-        <label className={s.field}><span className={s.label}>New rate per metre</span>
+        <label className={s.field}><span className={s.label}>New selling price per metre</span>
           <span className={s.adorn}><span className={s.adornLead}>₹</span>
             <input className={s.input} inputMode="numeric" value={value} onChange={e => setValue(e.target.value)} placeholder={String(catalog.rate)} autoFocus /></span></label>
       )}
@@ -202,7 +225,7 @@ export function RateSheet({ supabase, catalog, shades, selected, onClose, onDone
         </div>
       )}
       <div className={f.history}>
-        <b style={{ color: '#303536' }}>Rate history</b>
+        <b style={{ color: '#303536' }}>Selling price history</b>
         {history.isLoading && <span>Loading…</span>}
         {(history.data ?? []).flatMap(e => { const t = eventText(e); return t ? [{ e, t }] : [] }).slice(0, 8).map(({ e, t }) => (
           <span key={e.id}>{new Date(e.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })} · {e.actor_name ?? 'Someone'} · {t}</span>
@@ -411,6 +434,7 @@ export function ShadeSheet({ supabase, userId, catalog, shade, onClose, onDone }
   const [err, setErr] = useState('')
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.preview) }, [photo])
   const r = rate.trim() === '' ? null : wholeRupees(rate)
+  const priced = catalog.lowest_rate !== null || shade.own_lowest_rate !== null
   const ok = CODE_RE.test(code.trim()) && (rate.trim() === '' || r !== null)
 
   const run = async (job: () => Promise<unknown>, msg: string) => {
@@ -449,10 +473,10 @@ export function ShadeSheet({ supabase, userId, catalog, shade, onClose, onDone }
         <label className={s.field}><span className={s.label}>Colour</span>
           <input className={s.input} value={colour} maxLength={60} onChange={e => setColour(e.target.value)} /></label>
       </div>
-      <label className={s.field}><span className={s.label}>Own rate per metre</span>
+      <label className={s.field}><span className={s.label}>Own selling price per metre</span>
         <span className={s.adorn}><span className={s.adornLead}>₹</span>
-          <input className={`${s.input}${rate && r === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" value={rate} onChange={e => setRate(e.target.value)} placeholder={`${catalog.rate} (catalog rate)`} /></span>
-        <span className={s.hint}>Leave empty to take the catalog rate.</span></label>
+          <input className={`${s.input}${rate && r === null ? ` ${s.invalid}` : ''}`} inputMode="numeric" value={rate} disabled={priced} onChange={e => setRate(e.target.value)} placeholder={`${catalog.rate} (catalog rate)`} /></span>
+        <span className={s.hint}>{priced ? 'Set by the owner. It cannot be changed here.' : 'Leave empty to take the catalog rate.'}</span></label>
     </Sheet>
   )
 }

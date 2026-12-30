@@ -453,14 +453,11 @@ registerModule({
     // `view_all` means in Orders versus Finance.
     { actionKey: 'view', displayName: 'View' },
     { actionKey: 'create', displayName: 'Create' },
-    // Hotel Catalog: lock and unlock a design. Registered by 20270907000000; off for everybody except the admin
-    // role until an administrator ticks it for a person.
-    { actionKey: 'approve', displayName: 'Approve' },
-    // One switch per section, and the Hotel Catalog's own paid action (20271059000000). `view` stays the module door
-    // and `create` is Studio Image's paid action.
+    // One switch per section (20271059000000). `view` stays the module door and `create` is Studio Image's paid
+    // action. The Hotel Catalog moved to the Catalog Manager on 30 Dec 2026 (20271092000000): `approve`,
+    // `use_hotel_catalog` and `make_catalog_pictures` are retired here. Their grants stay in the database and
+    // nothing reads them.
     { actionKey: 'use_studio', displayName: 'Use Studio Image' },
-    { actionKey: 'use_hotel_catalog', displayName: 'Use Hotel Catalog' },
-    { actionKey: 'make_catalog_pictures', displayName: 'Make Hotel Catalog pictures' },
     { actionKey: 'use_fabric_images', displayName: 'Use Fabric Catalog Images' },
   ],
 })
@@ -524,9 +521,40 @@ registerModule({
 })
 
 registerModule({
+  moduleKey: 'portfolio',
+  displayName: 'Portfolio',
+  description: 'Past and running projects with their city, category and photos.',
+  actions: [
+    // Registered by 20271080000000; off for everybody until an administrator grants it to a person.
+    { actionKey: 'view', displayName: 'View' },
+    { actionKey: 'create', displayName: 'Create' },
+    { actionKey: 'edit', displayName: 'Edit' },
+  ],
+})
+
+registerModule({
+  moduleKey: 'catalog_manager',
+  displayName: 'Catalog Manager',
+  description: 'Product catalogues: products, photos, grouping and the print-ready PDF.',
+  actions: [
+    // Registered by 20271091000000; off for everybody until an administrator grants it to a person.
+    { actionKey: 'view', displayName: 'View' },
+    { actionKey: 'create', displayName: 'Create' },
+    { actionKey: 'edit', displayName: 'Edit' },
+    // One switch per section (20271092000000). `view` stays the module door; `create` and `edit` belong to
+    // Product catalogues. The Hotel Catalog came from the Image Editor with its paid action and `approve`
+    // (lock a design, change the standard sizes, delete a collection).
+    { actionKey: 'use_product_catalogues', displayName: 'Use Product Catalogues' },
+    { actionKey: 'use_hotel_catalog', displayName: 'Use Hotel Catalog' },
+    { actionKey: 'make_catalog_pictures', displayName: 'Make Hotel Catalog pictures' },
+    { actionKey: 'approve', displayName: 'Approve' },
+  ],
+})
+
+registerModule({
   moduleKey: 'inventory',
-  displayName: 'Inventory',
-  description: 'Furniture stock for sale: stage, condition, availability and booking requests.',
+  displayName: 'Stock & Materials',
+  description: 'Furniture stock for sale, booking requests, and the fabrics and finishes BOE offers.',
   actions: [
     // view: open the module, see every product, ask to book stock and follow their own requests.
     { actionKey: 'view', displayName: 'View' },

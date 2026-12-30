@@ -73,7 +73,7 @@ describe('the phone rules', () => {
   })
 
   test('the Confirmed Order: a number no bigger than 24px, the back arrow beside it', () => {
-    assert.match(rule('.order-detail-page .order-command-number'), /font-size: 24px/)
+    // The number's own size on a phone is in the page's CSS module: orderPage.render.test.tsx.
     const back = rule('.order-detail-page > .order-back')
     assert.match(back, /width: 44px; height: 44px/)
     assert.match(back, /font-size: 0/, 'the words stay the link’s name; only the arrow shows')

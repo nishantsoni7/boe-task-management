@@ -1,4 +1,5 @@
 import type { EffectivePermission } from './types'
+import { CATALOG_MANAGER_SECTIONS } from './catalogManager'
 import { IMAGE_EDITOR_SECTIONS } from './imageEditor'
 
 // Which section each page of a module belongs to, for the modules whose sections are given one by one (Access page).
@@ -17,10 +18,12 @@ export const MODULE_PAGES: Readonly<Record<string, readonly ModulePage[]>> = {
     ...IMAGE_EDITOR_SECTIONS.map(s => ({ href: s.href, needs: [s.key] })),
     { href: '/image-editor/usage', needs: [] }, // administrators only; the page checks for itself
   ],
+  catalog_manager: CATALOG_MANAGER_SECTIONS.map(s => ({ href: s.href, needs: [s.key] })),
   inventory: [
     { href: '/inventory', needs: ['use_stock'] },
     { href: '/inventory/fabrics', needs: ['use_fabric_library'] },
     { href: '/inventory/finishes', needs: ['use_fabric_library'] },
+    { href: '/inventory/vendor-prices', needs: [] }, // the owner only; the page and the database check for themselves
     { href: '/inventory/fabric-stock', needs: ['use_fabric_stock'] },
   ],
   quotations: [

@@ -7,13 +7,14 @@ import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ImagePlus, Search } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { imageUrl, toJpeg } from '@/lib/inventory/images'
+import { toJpeg } from '@/lib/inventory/images'
+import { standardPictureUrl } from '@/lib/finishes/pictureUrl'
 import { FabricPicker } from '@/components/quotations/FabricPicker'
 import { StockPicker } from '@/components/quotations/StockPicker'
 import { StockMetres } from '@/components/quotations/ChoicesPanel'
 import { FINISH_TYPES, FINISH_TYPE_HINT, FINISH_TYPE_LABEL, MATERIAL_LABEL, SOURCE_LABEL, hasChair, type FinishOption, type FinishType, type Material } from '@/lib/orders/finishApprovals'
-import { STANDARD_BUCKET, readStandards, standardsKey, storeFinishFile, type StandardFinish } from '@/lib/orders/finishApprovalsApi'
-import { ChairPreview } from './ChairPreview'
+import { readStandards, standardsKey, storeFinishFile, type StandardFinish } from '@/lib/orders/finishApprovalsApi'
+import { ChairPreview, noSave } from './ChairPreview'
 import { cx, Dialog, letterOf, Shade, TickBadge } from './parts'
 import s from './finishes.module.css'
 
@@ -66,7 +67,7 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
     if (at >= 0) { onChange(options.filter((_, n) => n !== at)); return }
     if (multi && options.length >= 3) { setErr('The client can choose from 3 options at most. Take one out first.'); return }
     void work(x.id, async () => {
-      const res = await fetch(imageUrl(supabase, x.image_path, STANDARD_BUCKET))
+      const res = await fetch(standardPictureUrl(x, 'copy'))
       if (!res.ok) throw new Error('The photo of this shade could not be read. Please try again.')
       add({ source: 'standard', name: x.name, code: x.code, image_path: await upload(await res.blob()), ...(x.finish_type ? { finish: x.finish_type } : {}) })
     })
@@ -122,14 +123,14 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
         </div>{type && <div className={s.mut}>{FINISH_TYPE_HINT[type]}</div>}</div>}
         {standardsQ.isError ? <div role="alert" className={s.err}>The standard shades could not be read. <button type="button" className={s.link} onClick={() => void standardsQ.refetch()}>Try again</button></div>
           : standardsQ.isLoading ? <p className={s.mut} role="status">Loading the shades…</p>
-            : standards.length === 0 ? <p className={s.mut}>{needle ? 'No shade matches.' : `No standard ${MATERIAL_LABEL[material].toLowerCase()} shades yet. They are added in Inventory, Standard finishes. You can use Custom meanwhile.`}</p>
+            : standards.length === 0 ? <p className={s.mut}>{needle ? 'No shade matches.' : `No standard ${MATERIAL_LABEL[material].toLowerCase()} shades yet. They are added in Stock & Materials, Finishes. You can use Custom meanwhile.`}</p>
               : <div className={s.shades}>
                 {standards.map(x => {
                   const on = options.some(o => o.source === 'standard' && same(o, x))
                   return (
                     <div key={x.id}><button type="button" style={{ width: '100%' }} aria-pressed={on} className={cx(s.sw, on && s.swOn)} disabled={!!busy} onClick={() => pickStandard(x)}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={imageUrl(supabase, x.image_path, STANDARD_BUCKET)} alt="" loading="lazy" />
+                      <img src={standardPictureUrl(x, 'thumb')} alt="" loading="lazy" {...noSave} />
                       {on && <TickBadge />}
                       <span className={s.name}>{x.name}</span>
                       {refused && same(refused, x) && <span style={{ display: 'block', color: '#A12438', fontWeight: 600 }}>Client said no</span>}
@@ -155,7 +156,7 @@ export function FinishChooser({ submissionId, seq, material, forWhat, pieces, me
       {chair && <Dialog narrow title={chair.name} sub={[chair.code, chair.finish_type && `${FINISH_TYPE_LABEL[chair.finish_type]} finish`].filter(Boolean).join(' · ')} onClose={() => setChair(null)} foot={<>
         <button type="button" className={s.btn} onClick={() => setChair(null)}>Close</button>
         {!options.some(o => o.source === 'standard' && same(o, chair)) && <button type="button" className={cx(s.btn, s.pri)} disabled={!!busy} onClick={() => { pickStandard(chair); setChair(null) }}>Choose this shade</button>}</>}>
-        <div className={s.main}><ChairPreview src={imageUrl(supabase, chair.image_path, STANDARD_BUCKET)} name={chair.name} material={chair.material} type={chair.finish_type} /></div></Dialog>}
+        <div className={s.main}><ChairPreview swatch={standardPictureUrl(chair, 'close')} chair={standardPictureUrl(chair, 'chair')} name={chair.name} material={chair.material} /></div></Dialog>}
       {picking === 'library' && <FabricPicker forWhat={forWhat} note="The client sees the name, code and photo, never the rate." upload={upload} onClose={() => setPicking(null)}
         onPick={p => { setPicking(null); add({ source: 'library', name: p.name, image_path: p.photo, ...(p.code ? { code: p.code } : {}) }) }} />}
       {picking === 'stock' && <StockPicker forWhat={forWhat} pieces={pieces} metres={metres} upload={upload} onClose={() => setPicking(null)}

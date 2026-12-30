@@ -76,6 +76,18 @@ export const PI_VERSION_STATUS_LABEL: Record<PiVersionStatus, string> = {
   superseded: 'Superseded',
 }
 
+/**
+ * The version a waiting revision's changes went into, when Sales added to it
+ * instead of having it decided. merge_order_pi_edit_revision() (20271088000000)
+ * and withdraw_order_pi_revision() (20271089000000) write exactly this decision
+ * reason on the version they close.
+ */
+export function mergedIntoVersion(v: { status: string; decision_reason: string | null }): number | null {
+  const m = v.status === 'rejected' ? /^Merged into PI V(\d+)$/.exec(v.decision_reason ?? '') : null
+  return m ? Number(m[1]) : null
+}
+export const MERGED_LABEL = (into: number) => `Merged into V${into}`
+
 export type PiVersionTone = 'green' | 'amber' | 'red' | 'neutral'
 
 export const PI_VERSION_STATUS_TONE: Record<PiVersionStatus, PiVersionTone> = {
@@ -211,8 +223,10 @@ export function describePiVersionHistory(
     .map(row => {
       const status = asStatus(row.status)
       if (status === null) return null
+      const merged = mergedIntoVersion(row)
       const decisionVerb =
-        status === 'admin_approved' ? 'Admin-approved'
+        merged !== null ? MERGED_LABEL(merged)
+        : status === 'admin_approved' ? 'Admin-approved'
         : status === 'approved' || status === 'superseded' ? 'Approved'
         : status === 'rejected' ? 'Rejected'
         : null
@@ -221,8 +235,8 @@ export function describePiVersionHistory(
         versionNumber: row.version_number,
         label: piVersionLabel(row.version_number),
         status,
-        statusLabel: PI_VERSION_STATUS_LABEL[status],
-        tone: PI_VERSION_STATUS_TONE[status],
+        statusLabel: merged !== null ? MERGED_LABEL(merged) : PI_VERSION_STATUS_LABEL[status],
+        tone: merged !== null ? 'neutral' : PI_VERSION_STATUS_TONE[status],
         workbookPath: row.source_kind === 'edit' ? null
           : row.workbook_path && row.workbook_path.trim() !== '' ? row.workbook_path : null,
         workbookName: row.source_kind === 'edit' ? null

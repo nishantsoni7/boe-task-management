@@ -408,12 +408,12 @@ describe('the Order page', () => {
     assert.match(PAGE, /alignAction: operationsSplit\.live \? null : production\?\.action/)
     assert.equal((PAGE.match(/rpc\('set_order_production_alignment'/g) ?? []).length, 1, 'the legacy door stays for the legacy Order')
   })
-  test('the decision is drawn once, on the attention strip, and there is no separate card', () => {
+  test('the decision is drawn once, in the PI changes card, and there is no separate card', () => {
     const body = PAGE.slice(PAGE.indexOf('<OrdersLayout'))
     assert.doesNotMatch(PAGE, /OrderOperationsReviewCard/)
-    assert.equal((body.match(/<OperationsReviewActions/g) ?? []).length, 1)
-    assert.ok(body.indexOf('<OrderAttentionBar') < body.indexOf('<OperationsReviewActions'))
-    assert.ok(body.indexOf('<OperationsReviewActions') < body.indexOf('<OrderDocumentsRow>'))
+    assert.equal((PAGE.match(/<OperationsReviewActions/g) ?? []).length, 1)
+    assert.match(body, /actions: livePiActions,/)
+    assert.ok(body.indexOf('<OrderPiChangesCard') < body.indexOf('<OrderDocumentsPanel'))
     assert.match(body, /id=\{operationsReviewOpen \? OPERATIONS_REVIEW_ANCHOR : undefined\}/, 'the notification links still land')
     assert.equal((body.match(/<OperationsHandoffDecisionModal/g) ?? []).length, 1)
   })

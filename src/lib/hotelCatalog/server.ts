@@ -8,12 +8,13 @@
 //   create   start a collection, add photographs, generate and change pictures (this spends picture credits;
 //            the stored action is make_catalog_pictures)
 //   approve  lock and unlock a design, delete a collection
-// Module entry and the section are the parent gate: create and approve are dormant without them, the same rule as
-// Studio Image (see src/lib/permissions/imageEditor.ts). authorizeHistoryCaller checks both first for every caller.
+// Module entry and the section are the parent gate: create and approve are dormant without them. Since 30 Dec 2026
+// the module is the Catalog Manager (src/lib/permissions/catalogManager.ts); authorizeHistoryCaller checks both first
+// for every caller.
 
 import { NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { IMAGE_EDITOR_NEEDS } from '@/lib/permissions/imageEditor'
+import { CATALOG_MANAGER_MODULE_KEY, HOTEL_CATALOG_NEEDS } from '@/lib/permissions/catalogManager'
 import { authorizeHistoryCaller, holdsImageEditor, type Authorized, type Unauthorized } from '@/lib/imageEditor/historyServer'
 import { CATALOG_BUCKET, type CatalogCollection, type CatalogPicture, type Edition } from './catalog'
 import type { CatalogueSheet } from './master'
@@ -22,6 +23,7 @@ import { completeSizes, madeAtOldSize, type Sizes } from './sizes'
 export const fail = (status: number, error: string, extra: Record<string, unknown> = {}) =>
   NextResponse.json({ error, ...extra }, { status })
 
+const NO_SECTION = 'You do not have access to the Hotel Catalog. Ask an administrator for "Hotel Catalog" in the Catalog Manager.'
 const REFUSED = {
   create: 'Your access can look at the Hotel Catalog but not make pictures. Ask an administrator for "Make and change pictures".',
   approve: 'Your access cannot lock or unlock a design, or delete a collection. Ask an administrator for "Lock designs and delete a collection".',
@@ -31,10 +33,12 @@ export async function authorizeCatalogCaller(
   req: Request,
   need: 'view' | 'create' | 'approve',
 ): Promise<Authorized | Unauthorized> {
-  const auth = await authorizeHistoryCaller(req, IMAGE_EDITOR_NEEDS.catalog)
+  const auth = await authorizeHistoryCaller(req, HOTEL_CATALOG_NEEDS.open, CATALOG_MANAGER_MODULE_KEY)
+  // The shared refusal names the Image Editor; say where the Hotel Catalog is now.
+  if (!auth.ok && auth.response.status === 403) return { ok: false, response: fail(403, NO_SECTION) }
   if (!auth.ok || need === 'view' || auth.isAdmin) return auth
-  const needs = need === 'create' ? IMAGE_EDITOR_NEEDS.catalogCreate : IMAGE_EDITOR_NEEDS.catalogApprove
-  if (await holdsImageEditor(auth.svc, auth.userId, needs)) return auth
+  const needs = need === 'create' ? HOTEL_CATALOG_NEEDS.make : HOTEL_CATALOG_NEEDS.approve
+  if (await holdsImageEditor(auth.svc, auth.userId, needs, CATALOG_MANAGER_MODULE_KEY)) return auth
   return { ok: false, response: fail(403, REFUSED[need]) }
 }
 

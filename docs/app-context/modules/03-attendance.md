@@ -58,6 +58,8 @@ Verified against checkout `852e0493` (origin/main, 2026-10-18). "Shipped" means 
 | `/api/attendance/machine-alert` | GET | Vercel Cron, `CRON_SECRET` (04) |
 | `/api/attendance-requests` | GET/POST | `resolveCaller`; employee own, admin `?scope=queue` |
 | `/api/attendance-requests/[id]/decision` | POST | admin, never own request. Approving a late arrival or early exit may carry `pay_effect` ('full' = the time asked, 'part' + `pay_minutes`): those minutes are excused on the day, never a full waiver, and are taken back when the request is rejected, cancelled or corrected (2026-12-26) |
+| `/api/attendance-requests/[id]/approve-from-alert` | POST | the Approve button on a phone alert: sign-in cookie + `x-boe-alert`, approve only, no `pay_effect`, then `decideRequest` (module 12, 8d) |
+| `/api/phone/attendance`, `/api/phone/request` | GET | the phone version (module 08): an admin gets the team's day or one request (`readRequestForReview`), anybody else only their own requests |
 | `/api/attendance-requests/[id]/cancel`, `/[id]/history` | POST / GET | owner or admin |
 | `/api/attendance-requests/reconciliation` | GET/POST | admin (month review; POST saves a decision) |
 
@@ -119,7 +121,7 @@ Shared helper: `src/lib/security/attendancePayrollApiAuth.ts` (`resolveCaller`, 
 - Manual employee mapping (`src/lib/attendance/employeeMapping.ts`, form field `manualMappings` JSON `[{excel_code,user_id}]`) is used by BOTH preview and import. Refused with 400: code not in file, overriding an auto-matched code, unknown user, duplicate code, two codes -> one employee. Picked employee must be live; the fingerprint map is deliberately NOT restricted to live users (departed staff history must import).
 - Import writes rows only for days with a punch (`--:--` skipped). Existing-row read is PAGED (PostgREST caps 1000 silently); a failed page REFUSES the import rather than classifying everything as new.
 - Import is refused if payroll is locked for the month.
-- Excluded members (`payroll_active = false`) still get rows imported (so re-including needs no re-upload) but are hidden from calculation, dashboards and counts (`src/lib/payroll/participation.ts`), and since 2026-12-26 from the machine day (Today, Month register) even with a Machine ID; their punches raise no stray warning.
+- Excluded members (`payroll_active = false`) still get rows imported (so re-including needs no re-upload) but are hidden from calculation, dashboards and counts (`src/lib/payroll/participation.ts`), and since 2026-12-26 from the machine day (Today, Month register) even with a Machine ID; their punches raise no stray warning. Since 2026-12-30 they see no punch-in strip on the Modules page either (04 section 6).
 - Employee directory status (2026-12-26): Inactive = `is_active` false (left BOE); Not tracked = open account with `payroll_active` false; otherwise Active. Edit has an Account active switch, saved through `/api/toggle-active`. Trap: every field Edit saves must be returned by `/api/employee-list`, or Save writes the form default over the real value (it did for `payroll_active`, `employment_type`, `payroll_notes`).
 
 ### Month coverage (`src/lib/attendance/monthAvailability.ts`)
@@ -229,6 +231,17 @@ Below 768px only; desktop and tablet unchanged. Shared pieces in `src/components
 
 - **The shell no longer reads it again (2026-11-12, branch `perf/context-reuses-profile`, no SQL).** These pages are not behind a ModuleGuard, so the page reads the profile first; the shell's permission context now reuses that row on its first resolve instead of reading it again (see dossier 08).
 - **One read of your own row (2026-11-12, #711 merged as `72c57977`, no SQL).** `/my-attendance` reads the profile through `profileQueryOptions`. The cached copy is the one the module shell already loaded through `usePermissionContext`. Before this, each screen read the signed-in person's `users` row again, mostly with `USER_PROFILE_COLUMNS`. No screen used a field outside the 8 shared columns.
+
+## 14. Request panel, and Informed / Uninformed (2026-12-30, owner; mockup approved; no SQL)
+
+- **The review panel** opens a pending request ready to approve: the ask and the day in the biggest words, what it costs ("misses 4 h 27 min of the shift") with a shift bar, then reason, notice, punches, the salary choice and both buttons on one screen. Reject swaps the choice for "Why are you rejecting it?". The rules are unchanged (own request, reason to reject or revise, salary choice required and never preselected). While it is open the Login-as-member button is hidden (`body:has(.boe-review-drawer)`), because it covered Approve; the "Acting as" pill stays.
+- **Words** live in `src/lib/attendance/requestWords.ts` (panel, list, launcher card, notification, phone alert). A stored notification uses `datedWhenWords`, never "Today".
+- **The list** says Decide on what waits for this admin and View on the rest. A pending request whose last day is over says "Day passed, still not decided".
+- **The marking.** Every late coming, early going, break and half day or leave is Informed or Uninformed. A MARKING ONLY: no pay, no score. Rules in `dayNotices` (`attendanceScore.ts`): informed = told before 10:00 on that day (`informed_before_shift`; leave of several days is judged per day), whatever the decision; a cancelled request is not notice; no request = uninformed. An approved, excused late day is still marked, read from the clock. A day off an administrator waived with no request has no mark.
+- **Where:** `/attendance/month`, view "Informed or not" (`&view=notice`), the day's box, and eight columns at the end of the Excel. `StripDay.notices` carries it, only when there is something to mark.
+- **Limit:** a break is known only from a request. Attendance keeps the first and last punch of a day, so an unrequested break cannot be seen.
+- **TRAP:** `readScoreContext` now reads every request except cancelled ones (it read only approved). Anything that must react to approval checks `status === 'approved'`, as `buildScoreIndex` does.
+- Tests: `requestWords.test.ts`, `reviewDrawer.render.test.tsx`, the last block of `attendanceScoreboard.test.ts`.
 
 ## 13. Month register (2026-12-14, owner; no SQL)
 

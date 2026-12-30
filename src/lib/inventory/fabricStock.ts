@@ -1,5 +1,5 @@
 import type { createClient } from '@/lib/supabase/client'
-import { FABRIC_KEY } from './fabrics'
+import { call, FABRIC_KEY } from './fabrics'
 
 // Inventory › Fabric Stock (owner, 16 Dec 2026; migration 20271024000000): the stock fabric rolls copied from Nitish's
 // ERP feed once a night. Read-only here; "Sync now" asks the server route to pull again.
@@ -231,6 +231,49 @@ export function libraryRates(catalogs: readonly { id: string; name: string; rate
 }
 export const rateFor = (g: StockFabric, rates: Map<string, number>) =>
   g.catalogue && g.swatch_code ? rates.get(`${g.catalogue.trim().toLowerCase()}|${g.swatch_code.trim().toLowerCase()}`) ?? null : null
+
+/** The Fabric Library shade of the same catalogue and code, for its specifications. */
+export function libraryMatch<C extends { id: string; name: string }, S extends { catalog_id: string; code: string }>(
+  g: StockFabric, catalogs: readonly C[], shades: readonly S[]): { cat: C; shade: S } | null {
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  if (!g.catalogue || !g.swatch_code) return null
+  for (const cat of catalogs) {
+    if (!same(cat.name, g.catalogue)) continue
+    const shade = shades.find(x => x.catalog_id === cat.id && same(x.code, g.swatch_code!))
+    if (shade) return { cat, shade }
+  }
+  return null
+}
+
+// ── MRP and allowed discount (owner, 27 Dec 2026; migration 20271078000000). For staff only, never for a client. ──
+
+export type StockPrice = { ref: string; mrp: number; discount_pct: number | null }
+export const stockPricesKey = [...FABRIC_KEY, 'stock-prices'] as const
+
+export const fetchStockPrices = (s: Supabase) =>
+  call<StockPrice[]>(async () => {
+    // shortcut: one page of 5000 priced fabrics; page it when the stock grows past that.
+    const { data, error } = await s.from('fabric_stock_prices').select('ref, mrp, discount_pct').range(0, 4999)
+    return { data: data as StockPrice[] | null, error }
+  })
+
+/** mrp null removes the price. */
+export const setStockPrice = (s: Supabase, ref: string, mrp: number | null, discount: number | null) =>
+  call<null>(() => s.rpc('fabric_stock_set_price', { p_ref: ref, p_mrp: mrp, p_discount: discount }))
+
+/** The lowest price the discount allows, or null when none is set. */
+export const lowestPrice = (p: Pick<StockPrice, 'mrp' | 'discount_pct'>): number | null =>
+  p.discount_pct === null ? null : Math.round(p.mrp * (1 - p.discount_pct / 100))
+
+/** What the two boxes say: whole rupees from 1, and 0 to 90 percent or empty. An empty MRP (with no discount) removes the price. */
+export function priceInput(mrp: string, discount: string): { mrp: number | null; discount: number | null } | { error: string } {
+  const m = mrp.replace(/[₹,\s]/g, ''), d = discount.replace(/[%\s]/g, '')
+  if (!m) return d ? { error: 'Give the MRP too.' } : { mrp: null, discount: null }
+  const mv = Number(m), dv = d ? Number(d) : null
+  if (!Number.isInteger(mv) || mv < 1 || mv > 1_000_000) return { error: 'The MRP is in whole rupees, for example 1250.' }
+  if (dv !== null && !(dv >= 0 && dv <= 90)) return { error: 'The discount is a percentage from 0 to 90.' }
+  return { mrp: mv, discount: dv }
+}
 
 export const metresText = (m: number) => (Math.round(m * 10) / 10).toLocaleString('en-IN')
 

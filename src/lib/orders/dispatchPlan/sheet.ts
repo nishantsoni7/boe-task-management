@@ -156,6 +156,19 @@ export function readPendingSheet(tabs: Record<string, Rows>, tabOrder: string[])
   return { data: { orders: kept, lines }, generatedAt, notes }
 }
 
+/**
+ * A new sheet only updates the orders it lists (owner, 29 Dec 2026): every other order of the sheet
+ * before it is carried over as it was, so a partial upload removes nothing. A fully packed order is
+ * never on a pending sheet, so the person names it in `packed` and it is left out (counted as packed).
+ */
+export function keepMissing(prev: SheetData | null, next: SheetData, packed: ReadonlySet<string> = new Set()): SheetData {
+  if (!prev) return next
+  const listed = new Set(next.orders.map(o => o.no))
+  const orders = prev.orders.filter(o => !listed.has(o.no) && !packed.has(o.no))
+  const kept = new Set(orders.map(o => o.no))
+  return { orders: [...next.orders, ...orders], lines: [...next.lines, ...prev.lines.filter(l => kept.has(l.no))] }
+}
+
 const MAX_ORDERS = 2000
 const MAX_LINES = 20000
 

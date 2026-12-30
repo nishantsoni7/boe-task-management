@@ -90,6 +90,18 @@ thead .tot { font-size: 10.5px; line-height: 1.25; }
 .sBad { color: #B42C3F; }
 .none { padding: 18px !important; text-align: left; color: #686D6C; }
 
+/* ── Informed or not ───────────────────────────────────────────────────── */
+
+.noticeGrid { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 13px; }
+.noticeGrid th, .noticeGrid td { padding: 11px 16px; text-align: left; border-bottom: 1px solid #F0ECE7; font-weight: 400; }
+.noticeGrid thead th { background: #FCFBF9; font-size: 12px; font-weight: 600; color: #686D6C; }
+.noticeGrid tbody tr:hover > * { background: #FCFAF7; }
+.notice { display: inline-block; margin: 1px 6px 1px 0; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.informed { background: #E8F2EC; color: #276247; }
+.uninformed { background: #FBE9EC; color: #A12438; }
+.popNotice { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 0; color: #4C5352; }
+.popNotice .notice { margin: 0; }
+
 /* ── Legend ────────────────────────────────────────────────────────────── */
 
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 12px 16px; border-top: 1px solid #EDE8E2; border-radius: 0 0 12px 12px; }

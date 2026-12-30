@@ -105,7 +105,7 @@ describe('no Order Request navigation remains', () => {
       // 2026-11-13, drawn only for an Administrator; Dispatch plan since 2026-12-16,
       // drawn for admins and plan_dispatch / view_dispatch_plan holders; Approvals to check
       // since 2026-12-25, drawn for admins and the Operations team.
-      ['Dashboard', 'Sales performance', 'Confirmed Orders', 'My pod', 'PI Drafts', 'Dispatch plan', 'Approvals to check', 'Sample BDPI', 'Old Orders ClickUp'],
+      ['Dashboard', 'Sales performance', 'Confirmed Orders', 'My pod', 'PI Drafts', 'Dispatch plan', 'Packaging', 'Approvals to check', 'Sample BDPI', 'Old Orders ClickUp'],
     )
   })
 

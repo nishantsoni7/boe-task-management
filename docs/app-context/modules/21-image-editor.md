@@ -806,7 +806,16 @@ The twin beds of Lagoon and Atelier were then made again so their one bedside ma
 
 **Tests.** `hotelCatalog.test.ts` holds the words of the rule and that `CRAFT` reaches the writer and the pictures.
 
-## 42. Hotel Catalog: the open shelf of a bedside has no wooden back (branch `feat/hotel-catalog-open-back`, 2026-12-26, no SQL)
+## 42. The Hotel Catalog moved to the Catalog Manager (#1467, merged and live 2026-12-30; migration `20271092000000` APPLIED 2026-12-30)
+
+Owner, 30 Dec 2026: every catalogue is managed from the Catalog Manager. The Image Editor keeps Studio Image, Fabric Catalog Images and Picture credits. Sections 14 to 41 and 43 still describe how the Hotel Catalog works; read them with these changes:
+
+- Pages are at `/catalog-manager/hotel/**` (`src/app/catalog-manager/hotel/`); `/image-editor/catalog/**` redirects. The routes keep `/api/image-editor/catalog/**`.
+- Access is the Catalog Manager's: `view`, `use_hotel_catalog`, then `make_catalog_pictures` or `approve` (`src/lib/permissions/catalogManager.ts`, dossier 35 section 5a). `IMAGE_EDITOR_SECTIONS`, `IMAGE_EDITOR_NEEDS` and `deriveImageEditorCapabilities` no longer know the Hotel Catalog; the three actions are retired in this module (rows stay, nothing reads them).
+- `holdsImageEditor` and `authorizeHistoryCaller` take the module as a last argument (default: this module); the Hotel Catalog passes the Catalog Manager.
+- Fabric Catalog Images still borrows `useCatalogSession` (now under `src/app/catalog-manager/hotel/`) for the profile and sign-out only.
+
+## 43. Hotel Catalog: the open shelf of a bedside has no wooden back (branch `feat/hotel-catalog-open-back`, 2026-12-26, no SQL)
 
 **Rule.** Owner, 26 Dec 2026: the open niche or shelf under a bedside drawer has no back panel, to save wood. Its sides may stay closed. One slim rail on the shelf at the back keeps the table from racking, and the drawer keeps its own back. A bedside hung on the wall (and the wall-hung one of the Business hotel edition) is fixed through its back, so the rule leaves it out.
 

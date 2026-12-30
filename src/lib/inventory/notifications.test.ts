@@ -41,10 +41,10 @@ describe('the category', () => {
 })
 
 describe('how a row is shown', () => {
-  it('opens the booking request, with its id, under Inventory', () => {
+  it('opens the booking request, with its id, under Stock & Materials', () => {
     for (const type of INVENTORY_NOTIFICATION_TYPES) {
       const m = getNotificationMeta(note({ type, entity_id: 'abc-123' }))
-      assert.equal(m.heading, 'Inventory')
+      assert.equal(m.heading, 'Stock & Materials')
       assert.equal(m.href, '/inventory/requests?request=abc-123')
       assert.notEqual(m.badge.label, 'Activity', `${type} must not fall back to the neutral badge`)
     }

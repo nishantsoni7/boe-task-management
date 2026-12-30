@@ -4,7 +4,8 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CLEAN_UP_GUIDE_PITCH, CLEAN_UP_PROMPT, MAX_DETAILS, cleanUpGuideSvg, lineDetails, readDetails, readReference, studioProblem, studioPrompt } from './pictureStudio'
+import { CLEAN_UP_GUIDE_PITCH, CLEAN_UP_PROMPT, MAX_DETAILS, cleanUpGuideSvg, lineDetails, readDetails, readReference, studioProblem, studioPrompt, STUDIO_ROOM, TABLE_CLEAN_UP_PROMPT, tableViewGuideSvg, QUOTATION_PICTURE_MODEL } from './pictureStudio'
+import { tableInstruction, tableSize } from './tableResize'
 
 const PATH = '00000000-0000-0000-0000-0000000000b2/0f8fad5b-d9cb-469f-a165-70867728950e.jpg'
 
@@ -38,7 +39,7 @@ describe('what the picture route accepts', () => {
     assert.match(CLEAN_UP_PROMPT, /never show a grey block\./)
     assert.match(CLEAN_UP_PROMPT, /from the catalogue hero angle described above\.$/, 'the view is named again last')
     assert.doesNotMatch(CLEAN_UP_PROMPT, /if the original allows it/)
-    assert.equal(studioPrompt('clean', 'ignored', false), CLEAN_UP_PROMPT)
+    assert.equal(studioPrompt('clean', 'ignored', false), `${CLEAN_UP_PROMPT} ${STUDIO_ROOM}`)
     assert.match(studioPrompt('change', 'walnut finish', true), /Required change: walnut finish/)
     assert.match(studioPrompt('change', 'walnut finish', true), /Image 2 is a reference picture/)
   })
@@ -52,8 +53,8 @@ describe('the product details sent with a picture (owner, 23 Nov 2026)', () => {
     assert.ok(lineDetails({ name: 'x'.repeat(500), size_text: '', material: '' }, 'in').length <= MAX_DETAILS)
   })
   test('they guide size and material but are never drawn; none leaves the prompt exactly as it was', () => {
-    assert.equal(studioPrompt('clean', '', false, ''), CLEAN_UP_PROMPT)
-    assert.equal(studioPrompt('clean', '', false), CLEAN_UP_PROMPT)
+    assert.equal(studioPrompt('clean', '', false, ''), `${CLEAN_UP_PROMPT} ${STUDIO_ROOM}`)
+    assert.equal(studioPrompt('clean', '', false), `${CLEAN_UP_PROMPT} ${STUDIO_ROOM}`)
     const clean = studioPrompt('clean', '', false, 'Product: Chair. Size: 47 × 52 × 80 in')
     const change = studioPrompt('change', 'walnut finish', false, 'Material: Ash wood')
     assert.ok(clean.startsWith(CLEAN_UP_PROMPT))
@@ -61,9 +62,9 @@ describe('the product details sent with a picture (owner, 23 Nov 2026)', () => {
     assert.match(clean, /Never write these words or numbers on the picture/)
     assert.doesNotMatch(clean, /required change/)
     // Clean up: sizes only, materials from the picture (owner, 6 Dec 2026: a leather cushion came back as wood).
-    assert.match(clean, /only as a guide to the true proportions; the materials and colours come from IMAGE 1/)
+    assert.match(clean, /in exactly these proportions to each other, even where IMAGE 1 looks different\. The materials and colours come from IMAGE 1/)
     assert.doesNotMatch(clean, /proportions and materials/)
-    assert.match(change, /only as a guide to the true proportions and materials/)
+    assert.match(change, /in exactly these proportions/)
     assert.match(change, /Required change: walnut finish/)
     assert.match(change, /Material: Ash wood/)
     assert.match(change, /If they differ from the required change, follow the change/)
@@ -79,13 +80,38 @@ describe('the product details sent with a picture (owner, 23 Nov 2026)', () => {
   })
 })
 
+describe('one studio and one table camera (owner, 29 Dec 2026)', () => {
+  const chair = 'Product: Dining chair'
+  const table = 'Product: 4 Seater Rectangular Table'
+  const resize = tableInstruction(tableSize('Table', '60 x 42 x 30', 'in')!, 'wood')
+  test('every picture, of any product, asks for the same white studio', () => {
+    for (const p of [studioPrompt('clean', '', false, chair), studioPrompt('clean', '', false, table), studioPrompt('change', 'walnut finish', false, chair), studioPrompt('change', resize, false, table)]) assert.ok(p.includes(STUDIO_ROOM))
+  })
+  test('every table picture has the table camera; other products keep theirs', () => {
+    assert.doesNotMatch(TABLE_CLEAN_UP_PROMPT, /45 degrees|85 mm|thin strip/)
+    assert.match(TABLE_CLEAN_UP_PROMPT, /the LEFT short end is nearer/)
+    assert.match(TABLE_CLEAN_UP_PROMPT, /Keep the design exactly/)
+    assert.ok(studioPrompt('clean', '', false, table).startsWith(TABLE_CLEAN_UP_PROMPT))
+    assert.match(studioPrompt('change', 'walnut finish', false, table), /The LAST picture is a plain grey block/)
+    assert.doesNotMatch(studioPrompt('change', 'walnut finish', false, chair), /grey block|LEFT short end/)
+    assert.doesNotMatch(studioPrompt('change', resize, false, table), /The LAST picture/, 'a two-base resize brings its own grey model')
+    assert.doesNotMatch(studioPrompt('change', 'walnut finish', false, table), /camera angle, lighting/)
+    assert.match(studioPrompt('change', 'walnut finish', false, chair), /materials, colours and camera angle\./)
+    assert.equal(QUOTATION_PICTURE_MODEL.modelId, 'fal-ai/nano-banana-2/edit')
+    assert.notEqual(tableViewGuideSvg(800, 600, 'Product: Table. Size: 96 × 30 × 30 in'), tableViewGuideSvg(800, 600), 'the guide takes the line\'s proportions')
+    assert.match(tableViewGuideSvg(800, 600), /scale\(-1 1\)/)
+    assert.match(tableViewGuideSvg(2000, 1000), /width="1024" height="512"/)
+    assert.notEqual(tableViewGuideSvg(800, 600), cleanUpGuideSvg(800, 600))
+  })
+})
+
 describe('the picture route', () => {
   const route = readFileSync('src/app/api/quotations/picture/route.ts', 'utf8')
   test('checks access as the caller, writes as the caller, makes one JPEG request with the server key', () => {
     assert.match(route, /rpc\('quotation_my_access'\)/)
     assert.doesNotMatch(route, /adminClient|service_role|SERVICE_ROLE/)
     assert.equal(route.match(/callFal\(/g)?.length, 1)
-    assert.match(route, /output_format: 'jpeg'/)
+    assert.match(route, /\.jpeg\(\{ quality/)
     assert.match(route, /process\.env\.FAL_KEY/)
     assert.match(route, /\$\{user\.id\}\/\$\{crypto\.randomUUID\(\)\}\.jpg/)
     // refused before paying: the checks come before the provider call
@@ -95,8 +121,8 @@ describe('the picture route', () => {
   })
   test('Clean up sends the camera guide as the second picture, drawn before paying; a reference goes only with a change', () => {
     assert.ok(route.indexOf('cleanUpGuideSvg(') < route.indexOf('spendCredits('), 'an unreadable source is refused for free')
-    assert.match(route, /if \(mode === 'clean'\) \{\s*try \{/)
-    assert.match(route, /\.\.\.\(guide \? \[toDataUrl\(guide, 'image\/png'\)\] : reference \? /)
+    assert.match(route, /if \(mode === 'clean' \|\| \(table && !tableGuide\)\) \{\s*try \{/)
+    assert.match(route, /\.\.\.\(guide \? \[toDataUrl\(guide, 'image\/png'\)\] : \[\]\)\],/, 'the guide is always the last picture')
   })
   test('the guide takes the shape of the source picture and looks down 12 degrees', () => {
     assert.equal(CLEAN_UP_GUIDE_PITCH, 12)

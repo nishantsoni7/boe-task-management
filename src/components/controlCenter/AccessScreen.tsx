@@ -20,7 +20,7 @@ import {
   moduleWords, openSections, resultSentence, sectionsFor, takenAway, ticksOf, type AccessSection,
 } from '@/lib/permissions/accessCatalog'
 import {
-  useAccessMatrix, useDepartments, NO_DEPARTMENTS, type AccessMatrixEmployee, type PermissionModuleRef,
+  useAccessMatrix, useApplySavedAccess, useDepartments, NO_DEPARTMENTS, type AccessMatrixEmployee, type PermissionModuleRef,
 } from '@/hooks/queries/useControlCenterData'
 import styles from '@/app/admin/control-center/permissions/permissions.module.css'
 
@@ -40,6 +40,7 @@ function AccessInner({ by }: { by: 'module' | 'person' }) {
   const param = by === 'module' ? 'module' : 'employee'
   const wanted = useSearchParams().get(param)
   const matrixQuery = useAccessMatrix()
+  const applySaved = useApplySavedAccess()
   const depts = useDepartments().data ?? NO_DEPARTMENTS
   const matrix = matrixQuery.data
 
@@ -104,8 +105,8 @@ function AccessInner({ by }: { by: 'module' | 'person' }) {
   const save = async (p: Pair) => {
     setSaving(true); setError('')
     try {
-      await saveAccess(p.emp, p.mod.moduleKey, draft)
-      await matrixQuery.refetch()
+      applySaved(p.emp.id, p.mod.moduleKey, await saveAccess(p.emp, p.mod.moduleKey, draft))
+      void matrixQuery.refetch() // not awaited: it only refreshes "Set by" and anything derived
       setSaid(`Saved. ${resultSentence(first(p.emp), p.mod.displayName, p.sections, p.keys, draft)}`)
       close()
     } catch (e) {

@@ -9,7 +9,7 @@ import {
   parsePlanData,
   plannedQuantities,
 } from './paymentPlan'
-import { buildPaymentPlanSheet, paymentPlanFileName } from './paymentPlanSheet'
+import { buildPaymentPlanSheet, buildPaymentSummarySheet, paymentPlanFileName } from './paymentPlanSheet'
 import { buildPaymentPlanWorkbook } from './paymentPlanXlsx'
 import { renderPaymentPlanPdf } from './paymentPlanPdf'
 
@@ -111,7 +111,7 @@ test('the Excel keeps numbers as numbers, in whole rupees', async () => {
 
 test('the PDF renders to a real PDF with the order number in its file name', async () => {
   const { sheet } = build()
-  const pdf = await renderPaymentPlanPdf(sheet, null)
+  const pdf = await renderPaymentPlanPdf(sheet)
   assert.equal(pdf.subarray(0, 5).toString('latin1'), '%PDF-')
   assert.ok(pdf.length > 1500)
   assert.equal(paymentPlanFileName('0539', 'pdf'), 'Payment-plan-0539.pdf')
@@ -151,4 +151,24 @@ test('the section talks only to its own five functions, and the PDF route runs a
   const route = read('src/app/api/orders/[id]/payment-plan/pdf/route.ts')
   assert.match(route, /rpc\('order_payment_plan_read'/)
   assert.doesNotMatch(route, /adminClient|service_role|SERVICE_ROLE/)
+})
+
+test('the payment summary shows the whole order and no lot, and its sum still reads across', async () => {
+  const sent = parsePlanData(raw)!
+  for (const data of [sent, { ...sent, lots: [] }]) {
+    const sheet = buildPaymentSummarySheet(data, '28-12-2026')
+    const labels = sheet.lineColumns.map(c => c.label)
+    assert.ok(!labels.includes('This lot'))
+    assert.match(sheet.title, /^Payment summary/)
+    const gst = sheet.calcRows.find(r => r.label.startsWith('GST '))!
+    assert.match(String(gst.cells.at(-1 - (data.lots.length > 0 ? 1 : 0))), / when sent$/)
+    assert.doesNotMatch(sheet.subtitle, /Lot \d/)
+    assert.equal(sheet.lineTotals[labels.indexOf('Line total')], 20000, 'every piece of the order is priced')
+    for (const r of sheet.lineRows) assert.equal(r.length, labels.length)
+    for (const r of sheet.calcRows) assert.equal(r.cells.length, sheet.calcColumns.length)
+    for (const r of sheet.payRows) assert.equal(r.cells[0] + r.cells[1] - r.cells[2], r.cells[3], r.label)
+    assert.equal(labels.includes('Sent earlier'), data.lots.length > 0)
+    assert.equal((await renderPaymentPlanPdf(sheet)).subarray(0, 5).toString('latin1'), '%PDF-')
+  }
+  assert.equal(paymentPlanFileName('0539', 'pdf', 'summary'), 'Payment-summary-0539.pdf')
 })

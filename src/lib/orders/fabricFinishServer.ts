@@ -6,7 +6,7 @@
 import type { AdminSupabaseClient } from '@/lib/supabase/admin'
 import type { PiCellPicture } from '@/lib/pi/drawingAnchors'
 import type { FabricFinishForProduct, FabricFinishMatch } from '@/lib/pi/fabricFinishSheets'
-import { editQuantities, type PiEditState, type SheetCosts } from './piEdit'
+import { clientFabricLeft, editQuantities, type PiContent, type PiEditState, type SheetCosts } from './piEdit'
 import { sheetCostsForEdit, type FabricFinishLine, type FinishEntry, type LineValues } from './fabricFinishCost'
 import { MAX_IMAGE_OBJECT_BYTES, sha256Hex } from './submissionPayload'
 
@@ -65,14 +65,15 @@ export async function loadSheetCostsForEdit(
   service: AdminSupabaseClient,
   submissionId: string,
   edit: PiEditState,
+  current: PiContent,
 ): Promise<SheetCosts | null> {
   const { data, error } = await service
     .from('order_submission_fabric_finish_lines')
     .select(FABRIC_FINISH_LINE_COLUMNS)
     .eq('submission_id', submissionId)
   if (error || !data || data.length === 0) return null
-  const costs = sheetCostsForEdit(linesFromRows(data as unknown as Row[]), editQuantities(edit))
-  return costs.hasSheet ? { fabric: costs.fabric, packing: costs.packing } : null
+  const costs = sheetCostsForEdit(linesFromRows(data as unknown as Row[]), editQuantities(edit), clientFabricLeft(current, edit))
+  return costs.hasSheet ? { fabric: costs.fabric, packing: costs.packing, boeFabric: costs.boeFabric } : null
 }
 
 // ── What a workbook's side sheets said ────────────────────────────────────────

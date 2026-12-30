@@ -410,6 +410,12 @@ export default function OrderPaymentPlan({
             href={downloadsOff ? undefined : bdpiId ? `/api/orders/bdpi/${bdpiId}/pdf` : `/api/orders/${orderId}/payment-plan/pdf`}>
             PDF
           </a>
+          <a className={`boe-btn boe-btn-ghost${downloadsOff ? ' opp-disabled' : ''}`}
+            aria-disabled={downloadsOff} aria-describedby={dirty ? saveHintId : undefined}
+            title="The whole order and what to pay now, with no lot split"
+            href={downloadsOff ? undefined : `${bdpiId ? `/api/orders/bdpi/${bdpiId}/pdf` : `/api/orders/${orderId}/payment-plan/pdf`}?view=summary`}>
+            Payment summary
+          </a>
         </div>
       </header>
 

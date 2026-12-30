@@ -45,26 +45,26 @@ export function advanceGate(advance: AdvanceReadiness | null): BarGate {
   if (advance.value_known === false) {
     return {
       value: DASH,
-      chip: { text: 'Cannot measure', tone: 'amber' },
+      chip: { text: 'cannot measure', tone: 'amber' },
       label: 'The advance cannot be measured: no Total before GST is on record',
     }
   }
   const value = advance.percent === null || advance.percent === undefined ? DASH : percentText(advance.percent)
   const base = 'of the Total before GST, verified by Finance'
   if (!advance.below) {
-    return { value, chip: { text: 'Met', tone: 'green' }, label: `${value} ${base}; the ${threshold} requirement is met` }
+    return { value, chip: { text: `${threshold} met`, tone: 'green' }, label: `${value} ${base}; the ${threshold} requirement is met` }
   }
   if (advance.ready && advance.exception) {
     return {
       value,
-      chip: { text: `Approved below ${threshold}`, tone: 'amber' },
+      chip: { text: `approved below ${threshold}`, tone: 'amber' },
       label: `${value} ${base}; production is approved below ${threshold}`,
     }
   }
   if (advance.hold) {
-    return { value, chip: { text: 'On hold', tone: 'red' }, label: `${value} ${base}; production is on hold, below ${threshold}` }
+    return { value, chip: { text: 'on hold', tone: 'red' }, label: `${value} ${base}; production is on hold, below ${threshold}` }
   }
-  return { value, chip: { text: `Below ${threshold}`, tone: 'red' }, label: `${value} ${base}; below the ${threshold} requirement` }
+  return { value, chip: { text: `below ${threshold}`, tone: 'red' }, label: `${value} ${base}; below the ${threshold} requirement` }
 }
 
 export function orderBarGates(input: {

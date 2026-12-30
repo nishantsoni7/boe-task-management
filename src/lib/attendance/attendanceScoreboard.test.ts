@@ -5,7 +5,7 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildOverview, buildScoreIndex, chooseDefaultMonth, scoreDay, shiftMonth,
-  type ScoreContext, type ScoreEmployee, type ScoreRecord,
+  type ScoreContext, type ScoreEmployee, type ScoreRecord, type ScoreRequest,
 } from './attendanceScoreboard'
 import { attentionReason, dayKind, emptyTally, greatReason, NOTHING_APPROVED, scoreBand, sparkLine, usualArrivalMinutes } from './attendanceScore'
 import { DEFAULT_PAYROLL_SETTINGS } from '../payroll/settings'
@@ -36,6 +36,11 @@ const punch = (user: string, date: string, inAt: string | null, outAt: string | 
   check_in_at: inAt ? `${date}T${inAt}:00+05:30` : null,
   check_out_at: outAt ? `${date}T${outAt}:00+05:30` : null,
   punch_direction_source: null,
+})
+
+const request = (over: Partial<ScoreRequest>): ScoreRequest => ({
+  employee_id: 'a', request_type: 'late_arrival', start_date: '2026-09-07', end_date: '2026-09-07',
+  status: 'approved', submitted_at: '2026-09-07T02:00:00Z', informed_before_shift: true, ...over,
 })
 
 const kindOf = (record: ScoreRecord | null, ctx: ScoreContext = context(), user = 'a', date = '2026-09-07') =>
@@ -103,28 +108,28 @@ describe('what an admin decided is honoured', () => {
   })
 
   test('approved leave is not an absence', () => {
-    const leave = { employee_id: 'a', request_type: 'full_day_leave', start_date: '2026-09-07', end_date: '2026-09-08' }
+    const leave = request({ employee_id: 'a', request_type: 'full_day_leave', start_date: '2026-09-07', end_date: '2026-09-08' })
     assert.equal(kindOf(null, context({ requests: [leave] })), 'leave')
     assert.equal(kindOf(null, context({ requests: [leave] }), 'a', '2026-09-08'), 'leave')
   })
 
   test('an approved late arrival does not count against the person', () => {
-    const late = { employee_id: 'a', request_type: 'late_arrival', start_date: '2026-09-07', end_date: '2026-09-07' }
+    const late = request({ employee_id: 'a', request_type: 'late_arrival', start_date: '2026-09-07', end_date: '2026-09-07' })
     assert.equal(kindOf(punch('a', '2026-09-07', '10:40', '18:45'), context({ requests: [late] })), 'ok')
   })
 
   test('an approved half day that was worked is left out of the score', () => {
-    const half = { employee_id: 'a', request_type: 'half_day', start_date: '2026-09-07', end_date: '2026-09-07' }
+    const half = request({ employee_id: 'a', request_type: 'half_day', start_date: '2026-09-07', end_date: '2026-09-07' })
     assert.equal(kindOf(punch('a', '2026-09-07', '10:00', '13:00'), context({ requests: [half] })), 'leave')
   })
 
   test('an approved half day with no attendance at all is still absent', () => {
-    const half = { employee_id: 'a', request_type: 'half_day', start_date: '2026-09-07', end_date: '2026-09-07' }
+    const half = request({ employee_id: 'a', request_type: 'half_day', start_date: '2026-09-07', end_date: '2026-09-07' })
     assert.equal(kindOf(null, context({ requests: [half] })), 'absent')
   })
 
   test('someone else\'s approval changes nothing', () => {
-    const leave = { employee_id: 'b', request_type: 'full_day_leave', start_date: '2026-09-07', end_date: '2026-09-07' }
+    const leave = request({ employee_id: 'b', request_type: 'full_day_leave', start_date: '2026-09-07', end_date: '2026-09-07' })
     assert.equal(kindOf(null, context({ requests: [leave] })), 'absent')
   })
 })
@@ -176,7 +181,7 @@ describe('the month', () => {
 
   test('approved leave leaves the day out rather than counting it', () => {
     const data = overview([person('a')], september('a', { '2026-09-07': null }), {
-      requests: [{ employee_id: 'a', request_type: 'full_day_leave', start_date: '2026-09-07', end_date: '2026-09-07' }],
+      requests: [request({ employee_id: 'a', request_type: 'full_day_leave', start_date: '2026-09-07', end_date: '2026-09-07' })],
     })
     assert.equal(data.people[0].score, 100)
     assert.equal(data.people[0].counted, 25)
@@ -358,5 +363,57 @@ describe('the reason lines', () => {
       usualArrival: 627, delta: -8, previousMonthName: 'October',
     })
     assert.equal(line, '5 absent days and 7 late, 8 points down on October')
+  })
+})
+
+describe('informed or uninformed: a marking only', () => {
+  const noticesOf = (record: ScoreRecord | null, requests: ScoreRequest[] = [], date = '2026-09-07') =>
+    scoreDay(buildScoreIndex(record ? [record] : [], context({ requests })), 'a', date).notices
+  const lateDay = () => punch('a', '2026-09-07', '10:40', '18:45')
+
+  test('a late day nobody was told about is uninformed; a normal day has no mark', () => {
+    assert.deepEqual(noticesOf(lateDay()), [{ what: 'late', informed: false }])
+    assert.deepEqual(noticesOf(punch('a', '2026-09-07', '10:00', '18:45')), [])
+  })
+
+  test('told before the shift is informed, whether approved, waiting or rejected', () => {
+    for (const status of ['approved', 'pending', 'rejected'])
+      assert.deepEqual(noticesOf(lateDay(), [request({ status })]), [{ what: 'late', informed: true }], status)
+    assert.deepEqual(noticesOf(lateDay(), [request({ informed_before_shift: false })]), [{ what: 'late', informed: false }])
+  })
+
+  test('only an approved request changes the score', () => {
+    assert.equal(kindOf(lateDay(), context({ requests: [request({ status: 'pending' })] })), 'late')
+    assert.equal(kindOf(lateDay(), context({ requests: [request({ status: 'rejected' })] })), 'late')
+    assert.equal(kindOf(lateDay(), context({ requests: [request({})] })), 'ok')
+  })
+
+  test('a request of another kind is not notice of this one', () => {
+    assert.deepEqual(noticesOf(lateDay(), [request({ request_type: 'early_departure' })]), [{ what: 'late', informed: false }])
+  })
+
+  test('an excused late day is still marked, by the clock', () => {
+    const excused = { user_id: 'a', attendance_date: '2026-09-07', day_treatment: 'auto', waive_late_arrival: true } as unknown as ScoreContext['corrections'][number]
+    const index = buildScoreIndex([lateDay()], context({ corrections: [{ ...excused, uses_machine_punches: true }], requests: [request({})] }))
+    assert.deepEqual(scoreDay(index, 'a', '2026-09-07').notices, [{ what: 'late', informed: true }])
+  })
+
+  test('leaving at two makes a half day, and saying so in time makes it informed', () => {
+    const half = punch('a', '2026-09-07', '10:00', '14:03')
+    assert.deepEqual(noticesOf(half), [{ what: 'off', informed: false }])
+    assert.deepEqual(noticesOf(half, [request({ request_type: 'early_departure' })]), [{ what: 'off', informed: true }])
+  })
+
+  test('leave told on its first morning is late for that day and in time for the next', () => {
+    const leave = request({
+      request_type: 'full_day_leave', end_date: '2026-09-08', submitted_at: '2026-09-07T06:00:00Z', informed_before_shift: false,
+    })
+    assert.deepEqual(noticesOf(null, [leave]), [{ what: 'off', informed: false }])
+    assert.deepEqual(noticesOf(null, [leave], '2026-09-08'), [{ what: 'off', informed: true }])
+  })
+
+  test('a break is marked from its request, beside anything else that day', () => {
+    assert.deepEqual(noticesOf(lateDay(), [request({ request_type: 'time_out', informed_before_shift: false })]),
+      [{ what: 'late', informed: false }, { what: 'break', informed: false }])
   })
 })

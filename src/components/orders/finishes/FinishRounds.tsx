@@ -9,8 +9,10 @@ import s from './finishes.module.css'
 
 const WHO = { sales: 'Sales', client: 'Client', operations: 'Operations' } as const
 
-export function FinishRounds({ item: i, read, urls, picture, busy, actions, onAgain, onProof, onClose }: {
+export function FinishRounds({ item: i, read, urls, picture, busy, note, actions, onAgain, onProof, onClose }: {
   item: FinishItem; read: FinishRead; urls: Readonly<Record<string, string>>; picture: ReactNode; busy: boolean
+  /** Something to settle about this choice, under its state. */
+  note?: ReactNode
   /** What this person may do now; empty when only reading. */
   actions: ReactNode
   /** Offers an earlier choice once more. */
@@ -36,6 +38,7 @@ export function FinishRounds({ item: i, read, urls, picture, busy, actions, onAg
           {i.state === 'approved' && <span>{i.approved_name}, {dayTime(i.approved_at)}{i.proof_path && <> · <button type="button" className={s.link} style={{ padding: 0, minHeight: 0 }} onClick={() => onProof(i.proof_path!)}>See the proof</button></>}</span>}
           {i.ops_note && ['ops_problem', 'approved'].includes(i.state) && (i.state === 'ops_problem' || i.wish) && <span>Operations said: {i.ops_note}</span>}
           {i.wish_answer && <span>You told the client: {i.wish_answer}</span>}</div>
+        {note}
         {unsent && <div className={s.roundBox}><h3>{sent ? 'Next choice, not sent yet' : 'Chosen, not sent yet'}</h3><Offer i={i} urls={urls} /></div>}
         {rounds.map(r => r.n === 0 ? r.said.length > 0 && <details key={0}><summary className={s.link} style={{ display: 'inline' }}>Before the first round</summary>{r.said.map(said)}</details> : (
           <div key={r.n} className={s.roundBox}>

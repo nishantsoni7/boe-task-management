@@ -193,6 +193,67 @@ export function sparkLine(
   }
 }
 
+// ─── Informed or Uninformed (owner, 2026-12-30) ──────────────────────────────
+//
+// A marking only: no pay, no points. Each late coming, early going, break and day
+// or half day off is marked by whether the person said so before the shift.
+// A break is known only from a request: attendance keeps the first and last
+// punch of a day, so a break nobody asked for cannot be seen.
+
+export type NoticeWhat = 'late' | 'early' | 'break' | 'off'
+export type DayNotice = { what: NoticeWhat; informed: boolean }
+
+export const NOTICE_WHAT_LABEL: Record<NoticeWhat, string> = {
+  late: 'Late coming',
+  early: 'Early going',
+  break: 'Break',
+  off: 'Half day or leave',
+}
+
+/** A request on a date, reduced to what the marking needs. */
+export type DayRequest = { type: string; informed: boolean }
+
+/**
+ * What needs marking on a day, and whether it was informed. `late` and `early`
+ * are payroll's; `cameLate` and `leftEarly` are the clock's, because an approval
+ * that excuses the minutes takes payroll's line away and the day was still late.
+ */
+export function dayNotices({ kind, classification, late, early, cameLate, leftEarly, requests }: {
+  kind: ScoreDayKind
+  classification: string
+  late: boolean
+  early: boolean
+  cameLate: boolean
+  leftEarly: boolean
+  requests: readonly DayRequest[]
+}): DayNotice[] {
+  const asked = (...types: string[]) => requests.filter(r => types.includes(r.type))
+  const informed = (...types: string[]) => asked(...types).some(r => r.informed)
+
+  if (classification === 'full_absent') return [{ what: 'off', informed: informed('full_day_leave') }]
+  const out: DayNotice[] = []
+  if (kind === 'half' || kind === 'leave') {
+    // Someone who said they would leave at two and so worked half a day did say so.
+    out.push({ what: 'off', informed: informed('half_day', 'full_day_leave', 'late_arrival', 'early_departure') })
+  } else {
+    if (late || (cameLate && asked('late_arrival').length > 0)) out.push({ what: 'late', informed: informed('late_arrival') })
+    if (early || (leftEarly && asked('early_departure').length > 0)) out.push({ what: 'early', informed: informed('early_departure') })
+  }
+  for (const r of asked('time_out')) out.push({ what: 'break', informed: r.informed })
+  return out
+}
+
+export type NoticeTally = Record<NoticeWhat, { informed: number; uninformed: number }>
+
+export function noticeTally(strip: readonly Pick<StripDay, 'notices'>[]): NoticeTally {
+  const tally: NoticeTally = {
+    late: { informed: 0, uninformed: 0 }, early: { informed: 0, uninformed: 0 },
+    break: { informed: 0, uninformed: 0 }, off: { informed: 0, uninformed: 0 },
+  }
+  for (const day of strip) for (const n of day.notices ?? []) tally[n.what][n.informed ? 'informed' : 'uninformed']++
+  return tally
+}
+
 // ─── What the Overview receives ───────────────────────────────────────────────
 
 export type StripDay = {
@@ -202,6 +263,8 @@ export type StripDay = {
   checkInAt?: string | null
   checkOutAt?: string | null
   hours?: number | null
+  /** What was informed and what was not. Left out when there is nothing to mark. */
+  notices?: DayNotice[]
 }
 
 export type OverviewPerson = {

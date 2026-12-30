@@ -219,3 +219,13 @@ describe('the register', () => {
     }
   })
 })
+
+test('Informed or not counts each person’s days, and the day grid makes way for it', () => {
+  const marked: StripDay[] = strip.map(d => d.kind === 'late'
+    ? { ...d, notices: [{ what: 'late', informed: false }, { what: 'break', informed: true }] }
+    : d.kind === 'absent' ? { ...d, notices: [{ what: 'off', informed: true }] } : d)
+  const html = renderToStaticMarkup(<MonthRegister data={data({ people: [person({ strip: marked })] })} today={null} view="notice" />).replace(/<!-- -->/g, '')
+  for (const words of ['Late coming', 'Early going', 'Break', 'Half day or leave', '1 uninformed', '1 informed']) assert.ok(html.includes(words), words)
+  assert.equal(html.split('1 informed').length - 1, 2)
+  assert.equal(html.includes('10:51'), false)
+})

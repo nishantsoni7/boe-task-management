@@ -2,6 +2,7 @@
 // each finish is, what the PI already says, the client's view and the A4 pages. The rules themselves are the database's (order_finish_*).
 
 import { effectiveFinish, finishFamily, finishIsDone, type FabricFinishLine } from './fabricFinishCost'
+import { formatOrderProductCode, formatPiLineCode } from './orderProductCodes'
 
 export type Material = 'wood' | 'metal' | 'fabric' | 'marble' | 'rope' | 'wicker'
 export type OptionSource = 'standard' | 'library' | 'stock' | 'custom' | 'client'
@@ -16,6 +17,8 @@ export type FinishItem = {
   ops_note: string | null; ops_option: FinishOption | null; previous: FinishOption | null
   approved_at: string | null; approved_name: string | null; proof_path: string | null; approved_qty: number | null
   received_at: string | null; received_metres: number | null; updated_at: string
+  /** 20271087000000: the client buys and sends this material themselves. */
+  client_supplies_at?: string | null
   /** 20271070000000: a client's question and its answer; a change asked after signing (and Sales' no); what the choice does to price or delivery. */
   question: string | null; answer: string | null; wish: string | null; wish_photo: string | null; wish_answer: string | null; terms: string | null
 }
@@ -38,6 +41,8 @@ export type FinishRead = {
 
 export const MATERIALS: readonly Material[] = ['wood', 'metal', 'fabric', 'marble', 'rope', 'wicker']
 export const MATERIAL_LABEL: Record<Material, string> = { wood: 'Wood finish', metal: 'Metal finish', fabric: 'Fabric', marble: 'Marble', rope: 'Rope', wicker: 'Wicker' }
+export const CLIENT_SENDS = 'Client is sending this'
+export const YOU_SEND = 'You are sending this material'
 export const SOURCE_LABEL: Record<OptionSource, string> = {
   standard: 'BOE standard', library: 'BOE standard', stock: 'BOE fabric stock', custom: 'Custom', client: 'Client’s own fabric',
 }
@@ -93,7 +98,7 @@ export const onChair = (material: Material, o: FinishOption | undefined): boolea
 
 /** More pieces than the client approved for, on a fabric that can run out: Operations looks again. */
 export const needsStockCheck = (i: FinishItem, qty: number | null): boolean =>
-  i.state === 'approved' && i.approved_qty !== null && (qty ?? 0) > i.approved_qty && ['stock', 'client'].includes(shownOption(i)?.source ?? '')
+  i.state === 'approved' && i.approved_qty !== null && (qty ?? 0) > i.approved_qty && (i.client_supplies_at ? ['client'] : ['stock', 'client']).includes(shownOption(i)?.source ?? '')
 
 /** The client waits for Sales' words on it: a question, or a change asked after signing. */
 export const asksSales = (i: Pick<FinishItem, 'state' | 'question' | 'answer' | 'wish'>): boolean => (i.state === 'with_client' && !!i.question && !i.answer) || (i.state === 'approved' && !!i.wish)
@@ -238,6 +243,7 @@ export type ClientItem = {
   /** Their request can still be corrected; how many times they were shown it; their words before this choice. */
   can_edit?: boolean; sample?: boolean; round?: number; asked?: string | null; terms?: string | null
   question?: string | null; answer?: string | null; wish?: string | null; wish_answer?: string | null
+  client_supplies?: boolean
 }
 export type ClientSheet = {
   submission_id: string; issue: number; reply_by: string | null; sent_at: string | null; number: string | null; client: string | null; salesperson: string | null
@@ -250,7 +256,7 @@ export function clientSheetOf(r: FinishRead, submissionId: string): ClientSheet 
     salesperson: r.order.salesperson, complete: r.complete, signed: r.signatures[0] ? { name: r.signatures[0].name, at: r.signatures[0].at } : null, products: r.products,
     items: r.products.flatMap(p => r.items.filter(i => i.item_sequence === p.seq && i.options.length)).map(i => ({
       id: i.id, seq: i.item_sequence, material: i.material, part: i.part, picked: i.picked, client_ok: i.client_ok, note: null, client_note: null, approved_at: i.approved_at,
-      previous: null, options: i.options, state: i.state === 'approved' || i.state === 'reopen' ? 'approved' : i.state === 'with_client' ? 'with_client' : 'with_boe',
+      previous: null, options: i.options, client_supplies: !!i.client_supplies_at, state: i.state === 'approved' || i.state === 'reopen' ? 'approved' : i.state === 'with_client' ? 'with_client' : 'with_boe',
     })),
   }
 }
@@ -287,6 +293,30 @@ export const chunk = <T,>(xs: readonly T[], first: number, then: number): T[][] 
   return out
 }
 
+/** The approved copy's order of materials, the same under every product. */
+const APPROVED_ORDER: Material[] = ['wood', 'metal', 'fabric', 'rope', 'marble', 'wicker']
+/** A product block's height on the approved copy, in the page's pixels. The sheet sets it, so the page sums below are exact. */
+export const blockHeight = (rows: number): number => Math.max(262, 82 + 86 * rows)
+/** Approved products onto A4 pages, each with its own approvals; the last page keeps room for the signature. */
+export function approvedPages(sheet: Pick<ClientSheet, 'products' | 'items'>): DocBlock[][] {
+  const pages: DocBlock[][] = [[]]
+  let left = 872 // under the title; a later page has 940
+  for (const product of sheet.products) {
+    const items = sheet.items.filter(i => i.seq === product.seq && i.state === 'approved').sort((a, b) => APPROVED_ORDER.indexOf(a.material) - APPROVED_ORDER.indexOf(b.material))
+    for (let n = 0; n < items.length; n += 8) {
+      const part = items.slice(n, n + 8), h = blockHeight(part.length) + 12
+      if (h > left) { pages.push([]); left = 940 }
+      pages[pages.length - 1].push({ product, items: part, more: n > 0 }); left -= h
+    }
+  }
+  if (left < 112) pages.push([])
+  return pages
+}
+
+/** Each product under the code the Order gave it (524-BE0001), which a revision can move away from the PI's line number. */
+export const withOrderCodes = <S extends Pick<ClientSheet, 'number' | 'products'>>(sheet: S, boe: Readonly<Record<string, number>>): S =>
+  ({ ...sheet, products: sheet.products.map(p => ({ ...p, code: (boe[p.seq] ? formatOrderProductCode(sheet.number, boe[p.seq]) : null) ?? formatPiLineCode(p.code) })) })
+
 const IST = 'Asia/Kolkata'
 export const day = (iso: string | null | undefined): string => iso ? new Date(iso.length === 10 ? `${iso}T06:00:00Z` : iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IST }) : ''
 export const dayTime = (iso: string | null | undefined): string => iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: IST }) : ''
@@ -307,3 +337,12 @@ export function clientMessage(o: { number: string; client: string | null; link: 
     'Best of Exports',
   ].join('\n\n')
 }
+
+/** The Order's own row for a finish product. The database keys it by the PI's line number as stored (B001); the row carries the formatted one (BE0001). */
+export function rowForSeq<R extends { id: string; itemSequence: string | null }>(rows: readonly R[], seq: string): R | undefined {
+  return rows.find(r => r.id === seq) ?? rows.find(r => r.itemSequence?.trim() === formatPiLineCode(seq))
+}
+
+/** Other products' finishes of the same shade that do not carry this mark yet, or all carry it: one answer can cover them. */
+export const sameSupply = (items: readonly FinishItem[], item: FinishItem): FinishItem[] =>
+  items.filter(i => i.id !== item.id && i.material === item.material && i.options.length > 0 && !!i.client_supplies_at === !!item.client_supplies_at && !i.received_at && optionNames(i) === optionNames(item) && optionCodes(i) === optionCodes(item))

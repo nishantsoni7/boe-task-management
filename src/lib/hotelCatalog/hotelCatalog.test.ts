@@ -362,9 +362,10 @@ test('each route asks for the grant its action needs, before anything else', () 
 
 test('a second grant is checked on top of View, and administrators bypass it as everywhere else', () => {
   const server = read('src/lib/hotelCatalog/server.ts')
-  assert.match(server, /const auth = await authorizeHistoryCaller\(req, IMAGE_EDITOR_NEEDS\.catalog\)/)
+  // Since 30 Dec 2026 the grants are the Catalog Manager's (the Hotel Catalog moved there from the Image Editor).
+  assert.match(server, /const auth = await authorizeHistoryCaller\(req, HOTEL_CATALOG_NEEDS\.open, CATALOG_MANAGER_MODULE_KEY\)/)
   assert.match(server, /if \(!auth\.ok \|\| need === 'view' \|\| auth\.isAdmin\) return auth/)
-  assert.match(server, /holdsImageEditor\(auth\.svc, auth\.userId, needs\)/)
+  assert.match(server, /holdsImageEditor\(auth\.svc, auth\.userId, needs, CATALOG_MANAGER_MODULE_KEY\)/)
 })
 
 test('a locked bed is refused before any credit is taken, and before a photograph is added or removed', () => {
@@ -424,13 +425,13 @@ test('the tables and the bucket are closed to browsers', () => {
 })
 
 test('scrolling over a size box never changes its number', () => {
-  const src = read('src/app/image-editor/catalog/sizes/page.tsx')
+  const src = read('src/app/catalog-manager/hotel/sizes/page.tsx')
   assert.equal(src.split('type="number"').length - 1, 1)
   assert.match(src, /type="number"[\s\S]{0,600}onWheel=\{e => e\.currentTarget\.blur\(\)\}/)
 })
 
 test('the screens use links that never prefetch, and say nothing about providers or money', () => {
-  for (const file of ['src/app/image-editor/catalog/page.tsx', 'src/app/image-editor/catalog/[id]/page.tsx', 'src/app/image-editor/catalog/sizes/page.tsx']) {
+  for (const file of ['src/app/catalog-manager/hotel/page.tsx', 'src/app/catalog-manager/hotel/[id]/page.tsx', 'src/app/catalog-manager/hotel/sizes/page.tsx']) {
     const src = read(file)
     assert.match(src, /import \{ AppLink as Link \} from '@\/components\/ui\/AppLink'/)
     assert.doesNotMatch(src, /router\.prefetch|from 'next\/link'/)
@@ -439,7 +440,7 @@ test('the screens use links that never prefetch, and say nothing about providers
 })
 
 test('every action on a collection covers the page with the BOE One wait, and each has its own line', () => {
-  const src = read('src/app/image-editor/catalog/[id]/page.tsx')
+  const src = read('src/app/catalog-manager/hotel/[id]/page.tsx')
   assert.match(src, /\{busy && <LoadingScreen message=\{busy === 'all' && progress \? progress : WAIT\[busy\]\} \/>\}/)
   const kinds = /type Busy = ([^\r\n]+) \| null/.exec(src)![1].split(' | ').map(k => k.replace(/'/g, ''))
   assert.equal(kinds.length, 10)
@@ -740,7 +741,7 @@ test('every room piece takes a family; hard-to-build families are never offered;
 
 // Owner, 5 Dec 2026: one bed photo should build the whole range without a click per piece.
 test('"Make the room pieces" makes every piece without a picture, one request after another, and stops at the first failure', () => {
-  const src = read('src/app/image-editor/catalog/[id]/page.tsx')
+  const src = read('src/app/catalog-manager/hotel/[id]/page.tsx')
   assert.match(src, /const toMake = PIECES\.filter\(p => p\.key !== BED_PIECE && !generated\.some\(g => g\.piece === p\.key\)\)/)
   const loop = /const makeAll = async \(\) => \{[\s\S]*?\r?\n {2}\}\r?\n/.exec(src)![0]
   assert.match(loop, /if \(runningRef\.current\) return/)
@@ -777,7 +778,7 @@ test('a common thread, not the motif on every piece; upholstery motifs are cut i
   for (const key of TABLE_FAMILY_PIECES) assert.ok(piecePrompt(pieceOf(key)!, 'wide', true, D, BRIEF).includes(OWN_DETAILS_ONLY), key)
   assert.ok(bedPrompt(1, 'wide', D, BRIEF.replace(/^Bedside table.*$/m, 'Bedside table [N2]: a walnut case with a channel-grooved drawer.')).includes(MOTIF_IN_WOOD), 'the bedside tables too')
   assert.ok(!bedPrompt(1, 'wide', D, THEME_TEXT).includes(MOTIF_IN_WOOD), 'a plain theme of before keeps its words')
-  const src = read('src/app/image-editor/catalog/[id]/page.tsx')
+  const src = read('src/app/catalog-manager/hotel/[id]/page.tsx')
   assert.match(src, /const ownLine = room \|\| isBed \? null : briefLine\(collection\?\.designTheme \?\? null, piece\.key\)/)
   assert.match(src, /setTab\('brief'\)/, 'the whole brief has its own tab')
   assert.equal(src.split('toLowerCase').length, 2, 'labels go through lower(), so the TV unit keeps its capitals')
@@ -791,7 +792,7 @@ test('the brief ends with one plain sentence for sales people, shown on every ta
   assert.equal(briefLook(withIt), briefLook(BRIEF), 'the look is unchanged')
   assert.ok(briefProblems(BRIEF, Object.fromEntries(FAMILY_PIECES.map(k => [k, familiesFree(k, [])]))  as Record<FamilyKey, readonly Family[]>).every(p => !/IN SHORT/.test(p)), 'not required')
   assert.equal(piecePrompt(pieceOf('wardrobe')!, 'wide', true, D, withIt), piecePrompt(pieceOf('wardrobe')!, 'wide', true, D, BRIEF), 'never in the picture words')
-  const src = readFileSync(join(process.cwd(), 'src/app/image-editor/catalog/[id]/page.tsx'), 'utf8')
+  const src = readFileSync(join(process.cwd(), 'src/app/catalog-manager/hotel/[id]/page.tsx'), 'utf8')
   assert.match(src, /This collection in short/)
 })
 
@@ -832,10 +833,10 @@ test('the Business hotel edition copies the locked bed, keeps it, and refuses pi
   assert.match(one, /partnerId: row\.pair_of \?\?/)
   const gen = read('src/app/api/image-editor/catalog/collections/[id]/generate/route.ts')
   assert.ok(gen.indexOf('piecesFor(collection.edition)') < gen.indexOf('spendCredits(userId'), 'refused before any credit is taken')
-  const page = read('src/app/image-editor/catalog/[id]/page.tsx')
+  const page = read('src/app/catalog-manager/hotel/[id]/page.tsx')
   assert.match(page, /businessOf: id/)
   assert.match(page, /!\(copied && isBed\)/, 'no Unlock on the copied bed')
-  assert.match(read('src/app/image-editor/catalog/page.tsx'), /total = \(c: CatalogCollectionCard\) => piecesFor\(c\.edition\)\.length/)
+  assert.match(read('src/app/catalog-manager/hotel/page.tsx'), /total = \(c: CatalogCollectionCard\) => piecesFor\(c\.edition\)\.length/)
 })
 
 // Owner, 5 Dec 2026 (plan step 2): the built-in pieces of the Business hotel edition.
@@ -1002,7 +1003,7 @@ test('the Business room: the same room and views, the built-in pieces where the 
   assert.equal(resort, roomPrompt(entranceRoom, roomPieces(entranceRoom, 'king', ALL_LOCKED, 'resort'), () => D, 'resort'))
   assert.match(resort, /the pantry unit and the mouth of the entry corridor/)
   assert.ok(read(`${API}/[id]/generate/route.ts`).includes('roomPrompt(room, placed, key => completeSizes(byKey.get(key)!.sizes), collection.edition)'))
-  assert.ok(read('src/app/image-editor/catalog/[id]/page.tsx').includes('placesFor(edition)[room.view]'))
+  assert.ok(read('src/app/catalog-manager/hotel/[id]/page.tsx').includes('placesFor(edition)[room.view]'))
 })
 
 // Owner, 5 Dec 2026: the Business catalog's bed page shows the wall-hung bedside, not bedside tables on the floor.
@@ -1022,7 +1023,7 @@ test('the Business bed can be shown and locked with the wall-hung bedside; its r
   assert.match(gen, /filter\(r => r\.piece !== BED_PIECE \|\| r\.id === workBedId\)/, 'rooms are made from the copied bed')
   assert.ok(gen.indexOf("mode === 'hung_bed' && collection.edition") < gen.indexOf('spendCredits(userId'), 'refused before any credit is taken')
   assert.ok(gen.includes('instruction = HUNG_BED_INSTRUCTION') && HUNG_BED_INSTRUCTION.length < 80)
-  const page = read('src/app/image-editor/catalog/[id]/page.tsx')
+  const page = read('src/app/catalog-manager/hotel/[id]/page.tsx')
   assert.match(page, /generate\('make', \{ mode: 'hung_bed' \}\)/)
   assert.match(page, /canApprove && \(!locked \|\| \(business && isBed && selected\.id !== lockedId\)\)/, 'a Business bed lock moves to another version')
 })
@@ -1055,7 +1056,7 @@ test('no bed or piece without a brief; the writer reads whole briefs and researc
   assert.match(THEME, /type: 'web_search_20260318', name: 'web_search', max_uses: 4/)
   assert.match(THEME, /if \(got\.status === 400\) got = await ask\(model, false\)/, 'still written when the account has no web search')
   assert.match(THEME, /export const maxDuration = 300/)
-  const page = read('src/app/image-editor/catalog/[id]/page.tsx')
+  const page = read('src/app/catalog-manager/hotel/[id]/page.tsx')
   assert.match(page, /const briefReady = async \(\) => isBrief\(collection\?\.designTheme \?\? null\) \|\| await saveTheme\(\)/)
   assert.match(page, /if \(runningRef\.current\) return\r?\n    if \(!\(await briefReady\(\)\)\) return/, 'Make the room pieces writes it first')
   assert.match(page, /if \(!room && !\(await briefReady\(\)\)\) return/, 'so does one bed or piece; a room picture needs none')
@@ -1140,7 +1141,7 @@ test('new bedside tables from the brief: only the bedside tables of the bed pict
   assert.ok(route.includes("if (mode === 'bedsides' && !bedsideLine) return fail(409, NO_BRIEF, { noRetry: true })"))
   assert.ok(route.includes("if (bedsideLine && !isBed) return fail(400, 'Choose the bed picture.', { noRetry: true })"))
   assert.ok(route.indexOf("mode === 'bedsides' && !bedsideLine") < route.indexOf('spendCredits(userId'), 'refused before credits are taken')
-  const page = read('src/app/image-editor/catalog/[id]/page.tsx')
+  const page = read('src/app/catalog-manager/hotel/[id]/page.tsx')
   assert.ok(page.includes("generate('change', { mode: 'bedsides', pictureId: selected.id })"))
   assert.ok(page.includes('New bedside tables from the brief'))
 })
@@ -1171,7 +1172,7 @@ test('nothing stands on the new bedside tables, and the writer names every mater
 })
 
 test('a brief saved after its answer was lost on the way back is shown, not reported as a failure', () => {
-  const page = read('src/app/image-editor/catalog/[id]/page.tsx')
+  const page = read('src/app/catalog-manager/hotel/[id]/page.tsx')
   assert.match(page, /const written = answer \? answer\.theme \?\? null : theme === undefined \? await savedBrief\(\) : null/)
   assert.match(page, /if \(!answer && \(!written \|\| written === before\)\) return false/)
   assert.match(page, /const savedBrief = async \(\) => \{\s+const res = await call\(base\)/)

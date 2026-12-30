@@ -123,7 +123,7 @@ export async function buildPlanWorkbook(input: PlanExcelInput): Promise<Uint8Arr
   ws.getCell('A3').value = [
     `Target ${indian(P.target)}`, `Planned ${indian(totals.planned)}`,
     over > 0 ? `Over the target ${indian(over)}` : `Room left ${indian(-over)}`,
-    `Ready to pack ${indian(ready)}`, `Buffer for ${monthName(ms[i + 1])} ${indian(P.buffer)}`,
+    `Ready to pack ${indian(ready)}`,
   ].join('     ')
   ws.getCell('A3').font = { bold: true }
   header(ws, 5, HEAD)

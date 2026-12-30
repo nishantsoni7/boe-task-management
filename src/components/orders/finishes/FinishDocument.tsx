@@ -8,7 +8,7 @@ import { useSearchParams } from 'next/navigation'
 import { ArrowLeft, Check, Download } from 'lucide-react'
 import { savePdf } from '@/components/quotations/DocumentScreens'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
-import { LETTERS, MATERIAL_LABEL, SOURCE_LABEL, byFinish, chunk, day, dayTime, docPages, optionCodes, optionFinish, optionNames, pieces, shownOption, where, type ClientSheet } from '@/lib/orders/finishApprovals'
+import { CLIENT_SENDS, FULL, LETTERS, MATERIAL_LABEL, SOURCE_LABEL, approvedPages, blockHeight, byFinish, chunk, day, dayTime, docPages, optionCodes, optionFinish, optionNames, pieces, shownOption, where, type ClientSheet } from '@/lib/orders/finishApprovals'
 import { cx } from './parts'
 import s from './client.module.css'
 
@@ -23,17 +23,33 @@ export function FinishDocument({ sheet, urls, productUrls, approved }: DocProps 
   const pages: ReactNode[] = []
 
   if (approved) {
-    const rows = sheet.products.flatMap(p => sheet.items.filter(i => i.seq === p.seq && i.state === 'approved'))
-    const parts = chunk(rows, 12, 17)
-    // The signature needs room: a full last page puts it on its own.
-    if (!parts.length || parts[parts.length - 1].length > (parts.length === 1 ? 11 : 13)) parts.push([])
-    parts.forEach((part, n) => pages.push(<>
-      {n === 0 ? <div className={s.dtop}><div><div className={s.kick} /><h1 style={{ fontSize: 37 }}>{sheet.complete ? 'All fabrics and finishes approved' : 'Approved so far'}</h1>
-        <div style={{ marginTop: 8 }}>{sheet.complete ? 'All fabric and finish approvals have been given by the client.' : 'Some choices are still open.'}{sheet.complete && <><br />Nothing is pending.</>}<br />Order {no}{sheet.client ? ` for ${sheet.client}` : ''}</div></div><img src={LOGO} alt="Best of Exports" /></div> : <div className={s.kick} />}
-      {part.length > 0 && <table className={s.tbl}><thead><tr>{[['Sample', 14], ['Where', 26], ['Choice', 28], ['Code', 15], ['Approved', 17]].map(([t, w]) => <th key={t} scope="col" style={{ width: `${w}%` }}>{t}</th>)}</tr></thead>
-        <tbody>{part.map(i => { const o = shownOption(i), u = o?.image_path ? urls[o.image_path] : undefined; return <tr key={i.id}><td>{u && <img src={u} alt="" />}</td><td><b className={s.clip1} style={{ display: 'block' }}>{name(i.seq)}</b><span className={s.clip1} style={{ display: 'block' }}>{i.part}, {MATERIAL_LABEL[i.material].toLowerCase()}</span></td><td><span className={s.clip2}>{o?.name}</span>{optionFinish(i) && <span className={s.clip1} style={{ display: 'block', color: 'var(--muted)' }}>{optionFinish(i)}</span>}</td><td><b className={s.clip2}>{o?.code ?? '-'}</b></td><td style={{ color: '#1F5239', fontWeight: 500 }}><Check size={14} strokeWidth={3} aria-hidden style={{ display: 'inline', verticalAlign: -2 }} /> {day(i.approved_at).replace(/ \d{4}$/, '')}</td></tr> })}</tbody></table>}
-      {n === parts.length - 1 && sheet.signed && <><div className={s.sigbox}><div><b>{sheet.signed.name}</b>Approved by the client</div><div><b style={{ fontSize: 19, lineHeight: 1.64 }}>{day(sheet.signed.at)}, {dayTime(sheet.signed.at).split(', ').at(-1)}</b>Latest signature</div></div>
-        <p style={{ fontSize: 12.5, color: 'var(--muted)' }}>Natural materials vary a little in colour and grain. After production starts, a change may affect the price and the delivery date.</p></>}
+    const parts = approvedPages(sheet)
+    const head = (title: string) => <div className={s.dtop} style={{ marginBottom: 18 }}><div><div className={s.kick} /><h2 style={{ fontSize: 27 }}>{title}</h2></div><img src={LOGO} alt="Best of Exports" style={{ height: 62 }} /></div>
+    parts.forEach((blocks, n) => pages.push(<>
+      {n === 0 ? <div className={s.atop}><div><div className={s.kick} /><h1>{sheet.complete ? <>Your approved<br />fabrics and finishes</> : 'Approved so far'}</h1>
+        <p className={s.clip1}>Order {no}{sheet.client ? ` for ${sheet.client}` : ''} · {sheet.complete ? 'all approvals given, nothing is pending.' : 'some choices are still open.'}</p></div><img src={LOGO} alt="Best of Exports" /></div> : head(blocks.length ? 'Your products, continued' : 'Signature')}
+      {blocks.map(b => <section key={`${b.product.seq}${b.items[0].id}`} className={s.ab} style={{ height: blockHeight(b.items.length) }}>
+        <div className={s.aphoto}>{productUrls[b.product.seq] ? <img src={productUrls[b.product.seq]} alt="" /> : 'No photo'}</div>
+        <div className={s.ainfo}>
+          <div className={s.ahead}><div style={{ minWidth: 0 }}><h2 className={s.clip1}>{b.product.code ?? b.product.name}</h2><b className={s.clip1}>{b.product.name}{b.more ? ', continued' : ''}</b></div><span>{pieces(b.product.qty)}</span></div>
+          {b.items.map(i => { const o = shownOption(i), u = o?.image_path ? urls[o.image_path] : undefined; return <div key={i.id} className={s.arow}>
+            {u ? <img src={u} alt="" /> : <i />}
+            <div style={{ flex: 1, minWidth: 0 }}><div className={cx(s.lab, s.clip1)}>{MATERIAL_LABEL[i.material]}{i.part === FULL ? '' : ` · ${i.part}`}</div><h3 className={s.clip1}>{o?.name}</h3><div className={s.clip1}>{o?.code && <>Code <b>{o.code}</b></>}{o?.code && optionFinish(i) && ' · '}{optionFinish(i)}{i.client_supplies && <b>{o?.code || optionFinish(i) ? ' · ' : ''}{CLIENT_SENDS}</b>}</div></div>
+            <div className={s.aok}><span><Check size={13} strokeWidth={3} aria-hidden />Approved</span>{day(i.approved_at).replace(/ \d{4}$/, '')}</div>
+          </div> })}
+        </div>
+      </section>)}
+      {n === parts.length - 1 && sheet.signed && <><div className={s.sigbox} style={{ marginTop: 0, padding: '12px 22px' }}><div><b style={{ fontSize: 19 }}>{sheet.signed.name}</b>Approved by the client</div><div><b style={{ fontSize: 19 }}>{day(sheet.signed.at)}, {dayTime(sheet.signed.at).split(', ').at(-1)}</b>Latest signature</div></div>
+        <p style={{ fontSize: 11, color: 'var(--muted)', margin: '8px 0 0' }}>Natural materials vary a little in colour and grain. After production starts, a change may affect the price and the delivery date.</p></>}
+    </>))
+    // The lookbook: every product beside what was approved for it. Six large or twelve smaller to a page.
+    const looks = sheet.products.flatMap(p => { const items = parts.flat().filter(b => b.product.seq === p.seq).flatMap(b => b.items); return items.length ? [{ p, items }] : [] })
+    chunk(looks, 12, 12).forEach(part => pages.push(<>
+      {head('Lookbook')}
+      <div className={cx(s.looks, looks.length > 6 && s.many)}>{part.map(({ p, items }) => <article key={p.seq}>
+        <div className={s.board}>{productUrls[p.seq] ? <img src={productUrls[p.seq]} alt="" /> : <span />}<div>{items.map(i => { const o = shownOption(i); return o?.image_path && urls[o.image_path] ? <img key={i.id} src={urls[o.image_path]} alt="" /> : null })}</div></div>
+        <p className={s.clip1}><b>{p.code}</b> {p.name}</p><div className={s.clip2}>{[...new Set(items.map(i => shownOption(i)?.name))].join(' · ')}</div>
+      </article>)}</div>
     </>))
   } else {
     const palette = byFinish(sheet.items.flatMap(i => (i.options.length > 1 && i.picked === null ? i.options.map((o, k) => ({ ...i, id: `${i.id}${k}`, options: [o] })) : [i])))
@@ -52,7 +68,7 @@ export function FinishDocument({ sheet, urls, productUrls, approved }: DocProps 
         <div className={s.ph}>{productUrls[b.product.seq] && <img src={productUrls[b.product.seq]} alt="" />}<div style={{ flex: 1, minWidth: 0 }}><h2 className={s.clip2}>{b.product.name}{b.more ? ', continued' : ''}</h2><div style={{ fontSize: 13, color: 'var(--muted)' }}>{b.product.code}</div></div><b>{pieces(b.product.qty)}</b></div>
         {b.items.map(i => { const choose = i.options.length > 1 && i.picked === null; return <div key={i.id} className={s.pr}>
           <div className={s.prs}>{(choose ? i.options : [shownOption(i)]).map((o, k) => o?.image_path && urls[o.image_path] ? <img key={k} src={urls[o.image_path]} alt="" /> : <span key={k}>No photo</span>)}</div>
-          <div style={{ flex: 1, minWidth: 0 }}><div className={cx(s.lab, s.clip1)}>{MATERIAL_LABEL[i.material]} · {i.part}</div><h2 className={s.clip1}>{optionNames(i)}</h2><div className={s.clip1}>{optionCodes(i) && <>Code <b style={{ fontWeight: 500, color: 'var(--deep)' }}>{optionCodes(i)}</b> · </>}{optionFinish(i) && `${optionFinish(i)} · `}{SOURCE_LABEL[i.options[0].source] ?? ''}</div></div>
+          <div style={{ flex: 1, minWidth: 0 }}><div className={cx(s.lab, s.clip1)}>{MATERIAL_LABEL[i.material]} · {i.part}</div><h2 className={s.clip1}>{optionNames(i)}</h2><div className={s.clip1}>{optionCodes(i) && <>Code <b style={{ fontWeight: 500, color: 'var(--deep)' }}>{optionCodes(i)}</b> · </>}{optionFinish(i) && `${optionFinish(i)} · `}{i.client_supplies ? CLIENT_SENDS : SOURCE_LABEL[i.options[0].source] ?? ''}</div></div>
           <div className={s.pt}>{i.state === 'approved' ? <span style={{ color: '#1F5239' }}><Check size={16} strokeWidth={3} aria-hidden />Approved {day(i.approved_at).replace(/ \d{4}$/, '')}</span> : <>
             <span>{choose ? i.options.map((_, k) => <span key={k} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><i className={s.bx} />{LETTERS[k]}</span>) : <><i className={s.bx} />Approve</>}</span><span><i className={s.bx} />Change to</span><div className={s.wl} /></>}</div>
         </div> })}

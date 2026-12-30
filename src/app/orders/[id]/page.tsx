@@ -18,28 +18,29 @@ import { PiCard, PiCardHeader } from '@/components/orders/piPreview'
 import {
   MoreActionsMenu,
   OrderActivityList,
-  OrderAttentionBar,
+  OrderNeedsLine,
   OrderDetailSkeleton,
   OrderPaymentListDialog,
-  OrderSummaryPanel,
   ADD_PAYMENT_ACTION_LABEL,
   ALREADY_IN_BANK_ACTION_LABEL,
   PaymentSummaryFigures,
   SECTION_HEADER_STYLE,
   SectionSkeleton,
-  SkeletonBlock,
   type MoreActionItem,
   type OrderActivityItem,
 } from './OrderWorkspace'
-import { OrderDatesTimelineCard, OrderInternalDetailsCard, OrderStatusStrip } from './OrderRedesign'
-import { OrderDetailSections, OrderTermsAndMoney, type SectionKey, type SectionRequest } from './OrderDetailSections'
+import { OrderReferenceCard, OrderStatusStrip } from './OrderRedesign'
+import { OrderPiChangesCard } from './OrderPiChangesCard'
+import styles from './orderPage.module.css'
+import { activityTone, heldByLabel, lastAcceptedVersion, orderTermRows } from '@/lib/orders/orderPageLayout'
+import { PackagingCard } from '@/components/orders/packaging/PackagingCard'
+import { OrderDetailSections, type SectionKey, type SectionRequest } from './OrderDetailSections'
 import { orderBarGates } from '@/lib/orders/orderBarGates'
 import { orderDatesTimeline } from '@/lib/orders/orderDatesTimeline'
 import { firstPiMilestones } from '@/lib/orders/orderPiMilestones'
 import { isKeyActivityEvent, isMainActivityEvent } from '@/lib/orders/orderActivityImportance'
 import { activityCategory } from '@/lib/orders/orderActivityCategory'
-import { commercialTermsPoints, fabricResponsibilityStatement } from '@/lib/orders/piTerms'
-import { ORDER_INTERNAL_DETAILS_TITLE } from '@/lib/orders/orderInternalDetailsView'
+import { commercialTermsPoints } from '@/lib/orders/piTerms'
 import { PiPaymentEditDialog } from '@/components/orders/PiPaymentEditDialog'
 import {
   PAYMENT_DETAIL_COLUMNS,
@@ -60,7 +61,6 @@ import {
   orderSummaryFields,
   PRODUCTION_NOT_STARTED,
   productionNotStarted,
-  SUMMARY_GROUP_TITLE,
   type OrderHeaderActionKey,
   type WorkspaceTone,
 } from '@/lib/orders/orderWorkspace'
@@ -149,7 +149,6 @@ import { PiImageViewer, type PiThumbnailProps } from '@/components/orders/piPrev
 import { noteLabeller, usePictureNotes } from '@/components/orders/PiProductGallery'
 import { PiClientDetailsModal } from '@/components/orders/piReviewModals'
 import {
-  OrderCommercialBreakdown,
   OrderPiNoSource,
   OrderPiProducts,
   OrderPiUnavailable,
@@ -157,13 +156,14 @@ import {
 import {
   OrderDesignFilesDialog,
   OrderDocumentsPanel,
-  OrderDocumentsRow,
   OrderEvidenceDialog,
   OrderFabricFinishCard,
   OperationsReviewActions,
   PiHistoryModal,
 } from './OrderStatusWorkspace'
 import { useProductCosts } from '@/components/orders/useProductCosts'
+import { ClientFabricNote, useClientFabric } from '@/components/orders/ClientFabricNote'
+import { fabricStatement } from '@/lib/orders/clientFabric'
 import { QuotationFilesCard, filesByProduct, useQuotationFiles } from '@/components/orders/QuotationFiles'
 import type { OrderProductView } from '@/components/orders/ProductViews'
 import { buildDispatchLedger } from '@/lib/orders/dispatch'
@@ -188,7 +188,6 @@ import {
 } from './OrderDocumentSubmissions'
 import type { DocumentCategory, DocumentViewer, PersistedDocumentSubmission } from '@/lib/orders/orderDocumentSubmissions'
 import {
-  UPDATE_DOCUMENTS_LABEL,
   UPLOAD_CLIENT_PO_LABEL,
   UPLOAD_DESIGN_FILES_LABEL,
   absenceLine,
@@ -252,6 +251,7 @@ import {
   describeOperationsHandoff,
   latestRealignment,
   splitOperationsHandoffs,
+  unansweredVersionWarning,
   type OperationsHandoffStatus,
   type PersistedOperationsHandoff,
 } from '@/lib/orders/operationsHandoff'
@@ -299,9 +299,9 @@ import { clientContactText } from '@/app/orders/drafts/[submissionId]/piDetailVi
 // One payment, its allocations and every gate belong to
 // record_payment_with_allocations(); this page supplies a door and a seed.
 import { RecordSplitPaymentModal } from '@/app/finance/received/RecordSplitPaymentModal'
-import { EDIT_PI_BLOCKED_NOTE, PiRevisionReview, PiVersionHistory, isOpenRevision } from '@/components/orders/PiVersionsPanel'
+import { ADD_CHANGES_LABEL, EDIT_PI_BLOCKED_NOTE, PiRevisionReview, PiVersionHistory, isOpenRevision } from '@/components/orders/PiVersionsPanel'
 import { PiRevisionChanges } from '@/components/orders/PiRevisionChanges'
-import { canWithdrawRevision, describeWithdrawFailure, WITHDRAW_REQUEST_LABEL, WITHDRAW_TO_SALES_LABEL, type WithdrawMode } from '@/lib/orders/piRevisionWithdraw'
+import { canWithdrawRevision, describeWithdrawFailure, withdrawBlockedNote, WITHDRAW_REQUEST_LABEL, WITHDRAW_TO_SALES_LABEL, type WithdrawMode } from '@/lib/orders/piRevisionWithdraw'
 import {
   EDIT_PI_OUTCOME_NOTICE,
   EDIT_PI_OUTCOME_PARAM,
@@ -315,7 +315,6 @@ import {
   productPicturesState,
   productPicturesZipName,
 } from '@/lib/orders/productPictures'
-import { orderPaymentFacts } from '@/lib/orders/orderPaymentFacts'
 import { buildErpLineItemsWorkbook, erpLineItemsFileName } from '@/lib/orders/erpLineItems'
 import { erpPictureUrlsByRow, loadErpImages, prepareErpImage } from '@/lib/orders/erpImages'
 
@@ -563,33 +562,6 @@ function fmtDateTime(iso: string) {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-
-function ActivityDot({ event_type }: { event_type: string }) {
-  const colorMap: Record<string, string> = {
-    created:          colors.green,
-    status_changed:   colors.blue,
-    payment_linked:   colors.green,
-    payment_unlinked: colors.amber,
-    note_added:       colors.muted,
-    order_created_from_request: colors.green,
-    // The same green: both are the Order-side record of an Order coming into
-    // existence, and the provenance it came from is not a difference in kind.
-    order_created_from_pi_submission: colors.green,
-    order_amended:    colors.amber,
-  }
-  const c = colorMap[event_type] ?? colors.muted
-  return <span className="order-activity-dot" style={{ background: c }} aria-hidden="true" />
-}
-
-/** The same marker for an event from the source PI's trail, by its tone. */
-function HistoryDot({ tone }: { tone: 'neutral' | 'blue' | 'amber' | 'green' | 'red' }) {
-  const c = tone === 'green' ? colors.green
-    : tone === 'amber' ? colors.amber
-    : tone === 'red' ? colors.red
-    : tone === 'blue' ? colors.blue
-    : colors.muted
-  return <span className="order-activity-dot" style={{ background: c }} aria-hidden="true" />
-}
 
 // An amendment is the one event whose detail is a LIST, not a sentence: it can
 // move seven fields at once and every before/after pair matters. Rendering it
@@ -1052,6 +1024,7 @@ export default function OrderDetailPage() {
   const pictureNotes = usePictureNotes(costSubmissionId)
   const quotationFiles = useQuotationFiles(costSubmissionId)
   const productCosts = useProductCosts(costSubmissionId ?? '', costSheetSaves, costSubmissionId !== null && (productView === 'cost' || productView === 'approvals'))
+  const clientFabric = useClientFabric(costSubmissionId)
   // The client's fabric and finish approvals (20271067000000), read when their tab is first opened.
   const finishes = useQuery({
     queryKey: finishKey(costSubmissionId ?? ''),
@@ -1999,7 +1972,7 @@ export default function OrderDetailPage() {
       if (error) { setHandoffError(describeWithdrawFailure(error.message)); return }
       setPiNotice(withdrawMode === 'to_sales'
         ? `PI V${live.version_number} was withdrawn and sent back to the salesperson. The previous PI is in force again.`
-        : `PI V${live.version_number} was withdrawn. The previous PI is in force again; PI V${live.version_number} waits for your decision.`)
+        : `PI V${live.version_number} was withdrawn. The previous PI is in force again; PI V${addToVersion ?? live.version_number} waits for your decision${addToVersion !== null ? ' and carries its changes' : ''}.`)
       setWithdrawMode(null)
       await loadOrder()
     } finally {
@@ -2843,11 +2816,15 @@ export default function OrderDetailPage() {
 
   // WHO PROVIDES THE FABRIC, said once under the fabric cost, in the PI's own sentence
   // (and only when the PI answered boe or client — no answer says nothing).
-  const fabricStatement = piTerms.fabric === 'boe' || piTerms.fabric === 'client'
-    ? fabricResponsibilityStatement(piTerms.fabric)
+  const fabricSentence = piTerms.fabric === 'boe' || piTerms.fabric === 'client'
+    ? fabricStatement(piTerms.fabric, clientFabric?.in_force, clientFabric?.products ?? [])
     : null
+  // The Terms row says the same once the client sends some of it.
+  const partlyClientFabric = fabricSentence !== null && fabricSentence !== fabricStatement(piTerms.fabric, null, [])
+  const internalRows = piInternalRows.map(r =>
+    r.key === 'fabric_responsibility' && partlyClientFabric ? { ...r, value: fabricSentence } : r)
   const commercialLines = commercialLinesBase.map(line =>
-    line.key === 'fabric' && fabricStatement ? { ...line, note: fabricStatement } : line)
+    line.key === 'fabric' && fabricSentence ? { ...line, note: fabricSentence } : line)
 
   /**
    * THE THREE THAT ARE NOT THE HEADLINE.
@@ -2890,9 +2867,13 @@ export default function OrderDetailPage() {
   // gate and blocked state: it opens the full-page editor, an edit becomes a
   // pending version, and while a revision waits for a decision it is shown
   // disabled with the reason, so an unavailable action never looks available.
+  // An in-app revision that still waits for the approver can be added to
+  // (20271088000000): the same page opens on its changes.
+  const addToVersion = piHistory.pending?.status === 'pending' && piHistory.pending.editedInApp ? piHistory.pending.versionNumber : null
   const editPiAction = piVersionsSource && mayEditPi ? {
     onEdit: () => { setPiNotice(null); router.push(editPiPageHref(order.id)) },
-    blockedNote: piRevisionOpen ? EDIT_PI_BLOCKED_NOTE : null,
+    label: addToVersion !== null ? ADD_CHANGES_LABEL(addToVersion) : 'Edit PI',
+    blockedNote: piRevisionOpen && addToVersion === null ? EDIT_PI_BLOCKED_NOTE : null,
   } : null
 
   /**
@@ -3017,21 +2998,6 @@ export default function OrderDetailPage() {
       .flatMap(r => (r.files ?? []).map(f => `${f.file_name} (${f.category === 'client_po' ? 'Client PO' : 'Design File'})`))
     return names.length > 0 ? names.join(', ') : null
   })()
-  const mainPiOperations = operationsView?.kind === 'recorded'
-    ? {
-        label: operationsView.status === 'awaiting' ? 'Waiting for Operations' : operationsView.statusLabel,
-        tone: operationsView.tone,
-        // While Operations has it, the pill says "Waiting for Operations" and
-        // the reviewer's name is not repeated (owner, 2026-10-19). Only a
-        // problem is said: nobody assigned, or the reviewer can no longer act.
-        line: operationsView.status === 'awaiting'
-          ? (operationsView.unassigned ? operationsView.reviewerLine : null)
-          : null,
-        // WHY OPERATIONS COULD NOT ACCEPT is said ONCE, in the notification at
-        // the top of the page (owner, 2026-10-27) — not on the Documents card.
-        flagged: operationsView.status === 'clarification_needed',
-      }
-    : null
   const operationsClarificationLine = operationsView?.kind === 'recorded'
     && operationsView.status === 'clarification_needed' && operationsView.decision
     ? clarificationLine(operationsView.versionLabel, operationsView.decision)
@@ -3203,7 +3169,7 @@ export default function OrderDetailPage() {
     // or flagged: one item, with who shared it and when (owner, 14 Dec 2026).
     operationsReview: operationsView?.kind === 'recorded' && operationsView.status !== 'accepted'
       ? {
-          versionNumber: operationsView.versionNumber, status: operationsView.status, unassigned: operationsView.unassigned,
+          versionNumber: operationsView.versionNumber, status: operationsView.status, unassigned: operationsView.unassigned, reviewerLine: operationsView.reviewerLine,
           reasonLine: operationsClarificationLine,
           sentBack: operationsChainBox,
           returned: salesReturn,
@@ -3263,6 +3229,9 @@ export default function OrderDetailPage() {
   })
   // What was asked of Operations: the version the live one replaced, and who changed the PI when.
   const liveVersionRow = liveHandoff ? piVersions.find(v => v.id === liveHandoff.pi_version_id) ?? null : null
+  const withdrawBlocked = (mode: WithdrawMode) => withdrawBlockedNote(mode,
+    { version: liveHandoff?.version_number ?? 0, edited: liveVersionRow?.source_kind === 'edit' },
+    piHistory.pending ? { version: piHistory.pending.versionNumber, mergeable: addToVersion !== null } : null)
   const replacedVersionRow = liveHandoff && liveHandoff.version_number > 1
     ? piVersions.find(v => v.status === 'superseded' && v.version_number < liveHandoff.version_number) ?? null
     : null
@@ -3423,11 +3392,12 @@ export default function OrderDetailPage() {
     daysToDue: datesTimeline.daysToDue,
   })
 
-  // PENDENCIES (the former Fabric & Finish card): at the foot of Internal details and terms (owner, 25 Nov 2026).
-  const pendenciesCard = (
+  // APPROVALS AND PENDING, beside Payment (owner-approved mock-up, 29 Dec 2026).
+  const approvalsCard = (
   <OrderFabricFinishCard
     standing={approvalView}
     canUpdate={mayRecordApproval}
+    updateLabel={costSubmissionId ? 'Open approvals' : undefined}
     onUpdate={() => {
       // With a PI behind the Order, the finishes themselves are approved, in the Approvals tab.
       if (costSubmissionId) { switchProductView('approvals'); document.getElementById('order-products')?.scrollIntoView({ block: 'start' }); return }
@@ -3435,9 +3405,17 @@ export default function OrderDetailPage() {
     }}
     onViewEvidence={path => { void viewEvidence(path) }}
     busyEvidence={proofBusy}
+    note={costSubmissionId && order.status !== 'cancelled' ? <ClientFabricNote submissionId={costSubmissionId} orderId={order.id} canUpdate={mayRecordApproval} /> : null}
     pendencies={{
       orderId: order.id,
       canManage: (mayRecordApproval || mayDecidePiAsAdmin) && order.status !== 'cancelled',
+    }}
+    sample={{
+      value: sampleType,
+      canEdit: mayRecordApproval && order.status !== 'cancelled',
+      saving: sampleSaving,
+      failure: sampleError,
+      onChange: next => { void changeSampleType(next) },
     }}
   />
   )
@@ -3447,13 +3425,11 @@ export default function OrderDetailPage() {
   // section's heading, the figures in its body, and the "Payment plan" link that used to be a row of its own
   // between the products and the details sits next to the heading (same gate, same page).
   const showPaymentPlanLink = !!order.source_order_submission_id && ordersCaps.canViewPaymentPlan && !viewAsUserId
+  const paymentPlanLink = showPaymentPlanLink && (
+    <button type="button" className={styles.link} onClick={() => router.push(`/orders/${order.id}/payment-plan`)}>Payment plan</button>
+  )
   const paymentActions = (
     <>
-      {showPaymentPlanLink && (
-        <button type="button" className="order-section-link" onClick={() => router.push(`/orders/${order.id}/payment-plan`)}>
-          Payment plan <span aria-hidden="true">→</span>
-        </button>
-      )}
       {/* ── Add payment ──
           A DOOR INTO FINANCE’S OWN ENTRY FORM, and nothing else. It opens record_payment_with_allocations’
           one flow, seeded with this Order, and this page contains no payment form, no validation and no
@@ -3463,20 +3439,20 @@ export default function OrderDetailPage() {
           module entry — plus the Order not being cancelled, which the RPC refuses anyway. A reader without
           it is offered no control at all, not a disabled one: the RPC would refuse them and a dead button
           only asks them to find that out. */}
-      {recordsReady && mayRecordPayment && (
-        <button type="button" onClick={() => setRecordingPayment(true)} className="boe-btn boe-btn-ghost order-section-btn">
-          {ADD_PAYMENT_ACTION_LABEL}
+      {recordsReady && mayFindBankMoney && (
+        <button type="button" onClick={() => setFindingBankMoney(true)} className="boe-btn boe-btn-ghost">
+          {ALREADY_IN_BANK_ACTION_LABEL}
         </button>
       )}
-      {recordsReady && mayFindBankMoney && (
-        <button type="button" onClick={() => setFindingBankMoney(true)} className="boe-btn boe-btn-ghost order-section-btn">
-          {ALREADY_IN_BANK_ACTION_LABEL}
+      {recordsReady && mayRecordPayment && (
+        <button type="button" onClick={() => setRecordingPayment(true)} className="boe-btn boe-btn-ghost">
+          {ADD_PAYMENT_ACTION_LABEL}
         </button>
       )}
     </>
   )
   const paymentBody = (
-    <div className="order-docs-pay">
+    <>
       {/* ══ PAYMENT ══
           THE ONLY PAYMENT SURFACE ON THE PAGE. A reader asks how much is verified (the headline, and the
           Verified button), how much is with Finance (the Awaiting verification button), how much remains
@@ -3489,79 +3465,115 @@ export default function OrderDetailPage() {
           that verification has not happened — recording money is not the same as its having arrived, and
           this page must not let the two read alike. */}
       {paymentNotice && (
-        <div className="order-pay-notice" role="status">
+        <div className={styles.said2} role="status">
           <span>{paymentNotice}</span>
-          <button
-            type="button"
-            onClick={() => setPaymentNotice(null)}
-            aria-label="Dismiss"
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer',
-              color: colors.muted, fontSize: '14px', lineHeight: 1, padding: 0,
-            }}
-          >
-            ×
-          </button>
+          <button type="button" className={styles.link} onClick={() => setPaymentNotice(null)}>Dismiss</button>
         </div>
       )}
       <PaymentSummaryFigures
         finance={finance}
         loaded={recordsReady}
         onOpenList={setPaymentList}
-        facts={orderPaymentFacts({
-          orderValue: finance.orderValue,
-          advance,
-          formatMoney,
-        })}
-      />
-      {/* THE 40% ADVANCE ON THE AMENDED VALUE (20270116000000): stated here, with the rest of the payment
-          position, and nowhere above. */}
-      <AdvanceGatePanel
-        readiness={advance}
-        versionNumber={mainPi.kind === 'ready' ? mainPi.version.versionNumber : null}
-        aligned={productionAligned}
-        isAdmin={mayApproveBelowAdvance}
-        approverName={advance?.exception?.approved_by ? piNames.get(advance.exception.approved_by) ?? null : null}
-        formatWhen={iso => (iso ? fmtDateTime(iso) : '—')}
-        onApprove={async reason => {
-          const { error } = await supabase.rpc('approve_order_advance_exception', { p_order_id: id, p_reason: reason })
-          if (!error) await reloadOrderRow()
-          return { error }
-        }}
-      />
-    </div>
+        advance={advance}
+        gate={barGates.advance}
+        terms={piInternalRows.find(r => r.key === 'payment_terms' && !r.muted)?.value ?? null}
+      >
+        <AdvanceGatePanel
+          readiness={advance}
+          versionNumber={mainPi.kind === 'ready' ? mainPi.version.versionNumber : null}
+          aligned={productionAligned}
+          isAdmin={mayApproveBelowAdvance}
+          approverName={advance?.exception?.approved_by ? piNames.get(advance.exception.approved_by) ?? null : null}
+          formatWhen={iso => (iso ? fmtDateTime(iso) : '—')}
+          onApprove={async reason => {
+            const { error } = await supabase.rpc('approve_order_advance_exception', { p_order_id: id, p_reason: reason })
+            if (!error) await reloadOrderRow()
+            return { error }
+          }}
+        />
+      </PaymentSummaryFigures>
+    </>
   )
 
-  // INTERNAL DETAILS AND TERMS (Pendencies at its foot) BESIDE THE COMMERCIAL BREAKDOWN: the foot of the Products card
-  // (owner, 25 Nov 2026). Drawn once, inside the products wrapper when there are products, else as a card of its own.
   const productsShown = !!piProductsCard || (!handoffReady && !!order.source_order_submission_id)
-  const termsAndMoney = (
-    <OrderTermsAndMoney
-      attached={productsShown}
-      terms={(handoffReady || !order.source_order_submission_id) ? (
-              <OrderInternalDetailsCard
-                title={ORDER_INTERNAL_DETAILS_TITLE}
-                rows={piInternalRows}
-                termsPoints={commercialTermsPoints(piTerms.terms)}
-                sample={{
-                  value: sampleType,
-                  canEdit: mayRecordApproval && order.status !== 'cancelled',
-                  saving: sampleSaving,
-                  failure: sampleError,
-                  onChange: next => { void changeSampleType(next) },
-                }}
-              />
-            ) : <SectionSkeleton rows={3} label="Loading internal details" />}
-      pendencies={pendenciesCard}
-      totals={(
-              <div className="order-commercial">
-                <OrderCommercialBreakdown lines={commercialLines} embedded />
-                {!handoffReady && order.source_order_submission_id && (
-                  <div style={{ marginTop: '10px' }}><SkeletonBlock w="100%" h={92} /></div>
-                )}
-              </div>
-            )}
+
+  // ══ THE PI CHANGES CARD ══ Who may do what was decided above; this only gathers it.
+  const operationsNotice = attention.find(item => item.key === 'operations_review') ?? null
+  const pendingPi = piHistory.pending
+  const acceptedVersion = lastAcceptedVersion(handoffs)
+  const versionInForce = piHistory.current?.versionNumber ?? null
+  const piStanding = versionInForce === null ? null
+    : operationsNotice || pendingPi ? (acceptedVersion === null ? null : `Operations last accepted V${acceptedVersion}`)
+    : acceptedVersion === versionInForce ? `V${versionInForce} in force, accepted by Operations` : `V${versionInForce} in force`
+  // THE WAITING VERSION'S CHANGES are listed with the live one's for whoever decides or adds to it. The operations
+  // reviewer judges the version in force alone, so their list stops there.
+  const waitingChanges = pendingPi?.editedInApp && (mayDecideRevision || mayEditPi)
+    ? { id: pendingPi.id, versionNumber: pendingPi.versionNumber } : null
+  const changesFrom = operationsNotice && replacedVersionRow
+    ? { id: replacedVersionRow.id as string | null, versionNumber: replacedVersionRow.version_number }
+    : waitingChanges && versionInForce !== null ? { id: null, versionNumber: versionInForce } : null
+  const lastTurn = reviewThread.entries[reviewThread.entries.length - 1]
+  // How long THIS version has been held: another version's events (one passed and withdrawn since) do not restart it.
+  const liveTurn = reviewThread.entries.filter(e => e.versionNumber === liveHandoff?.version_number).at(-1)
+  const productionAgainOffered = !operationsReviewOpen && operationsDecisionOffered
+  const operationsButtons = operationsDecisionOffered && (
+    <OperationsReviewActions
+      view={operationsView}
+      busy={handoffBusy}
+      onAccept={() => { setHandoffError(null); setHandoffDialog('accepted') }}
+      onCannotAccept={() => { setHandoffError(null); setHandoffDialog('clarification_needed') }}
+      onFlagLines={lineFlagsRead?.available && piProducts.length > 0
+        ? () => { setHandoffError(null); setLineReviewOpen(true) }
+        : undefined}
+      acceptBlockedReason={advanceAttentionLabel(advance)}
+      heldForAdvance={!!advance?.hold}
+      realignOffered={operationsRealignOffered}
+      recoverOffered={operationsRecoverOffered}
+      onRecover={() => { setHandoffError(null); setRecoverOpen(true) }}
     />
+  )
+  // SENDING IT BACK TO SALES has two forms; one offered is a button, both are one menu.
+  const openSendBack = (key: 'comment' | 'to_sales') => {
+    setHandoffError(null)
+    if (key === 'comment') setSendBackOpen(true)
+    else setWithdrawMode('to_sales')
+  }
+  const sendBackItems: MoreActionItem<'comment' | 'to_sales'>[] = [
+    ...(sendBackOffered ? [{ key: 'comment' as const, label: operationsSent && chainHolder === 'sales' ? SEND_BACK_AGAIN_LABEL : SEND_BACK_BUTTON_LABEL, disabled: handoffBusy }] : []),
+    ...(withdrawOffered ? [{ key: 'to_sales' as const, label: WITHDRAW_TO_SALES_LABEL, disabled: handoffBusy || withdrawBlocked('to_sales') !== null, title: withdrawBlocked('to_sales') ?? undefined }] : []),
+  ]
+  const livePiActions = (operationsDecisionOffered || respondOffered || sendBackOffered || forwardOffered || withdrawOffered || operationsLockedForSales) && (
+    <>
+      {operationsLockedForSales && <span className={styles.quiet} data-locked-for-sales="true">{OPERATIONS_LOCKED_FOR_SALES}</span>}
+      {operationsButtons}
+      {respondOffered && (
+        <button type="button" className="boe-btn boe-btn-primary" disabled={handoffBusy}
+          onClick={() => { setHandoffError(null); setRespondOpen(true) }}>
+          {RESPOND_BUTTON_LABEL}
+        </button>
+      )}
+      {forwardOffered && (
+        <button type="button" className={operationsReply ? 'boe-btn boe-btn-primary' : 'boe-btn boe-btn-ghost'} disabled={handoffBusy}
+          onClick={() => { setHandoffError(null); setForwardOpen(true) }}>
+          {operationsReply ? FORWARD_REPLY_BUTTON_LABEL : FORWARD_BUTTON_LABEL}
+        </button>
+      )}
+      {withdrawOffered && (
+        <button type="button" className="boe-btn boe-btn-ghost" disabled={handoffBusy || withdrawBlocked('withdraw') !== null} title={withdrawBlocked('withdraw') ?? undefined} data-withdraw="request"
+          onClick={() => { setHandoffError(null); setWithdrawMode('withdraw') }}>
+          {WITHDRAW_REQUEST_LABEL}
+        </button>
+      )}
+      {sendBackItems.length === 1 && (
+        <button type="button" className="boe-btn boe-btn-ghost" disabled={sendBackItems[0].disabled} title={sendBackItems[0].title}
+          onClick={() => openSendBack(sendBackItems[0].key)}>
+          {sendBackItems[0].label}
+        </button>
+      )}
+      {sendBackItems.length > 1 && (
+        <MoreActionsMenu label="Send back" triggerClassName="boe-btn boe-btn-ghost" items={sendBackItems} onSelect={openSendBack} />
+      )}
+    </>
   )
 
   return (
@@ -3578,25 +3590,11 @@ export default function OrderDetailPage() {
     >
       <div className="order-detail-page">
 
-        {/* ══ 1. THE COMMAND HEADER ══
-            ORDER NUMBER AND STATUS, ON ONE LINE, FIRST — "ORDER BOE-147  IN
-            PRODUCTION". Those two answer "which Order is this and where is
-            it", which is what every reader arrives asking, and the status used
-            to be the first of six equal facts in the band below. It is stated
-            HERE now and nowhere else.
-
-            Everything else is still exactly once, elsewhere: the customer, the
-            salesperson, the lead source and production in the identity band
-            below; every date in Important Dates under it. */}
+        {/* ══ 1. THE HEADER ══ which Order, for whom, and what can be done to it. */}
         <header className="order-command-header">
-          <div className="order-command-identity">
-            <div className="order-command-heading">
-              <div>
-                <span className="order-command-eyebrow">Order</span>
-                <h1 className="order-command-title order-command-number">{shownOrderNumber}</h1>
-              </div>
-              {order.client_name && <p className="order-command-client">{order.client_name}</p>}
-            </div>
+          <div className={styles.identity}>
+            <h1 className={styles.number}>Order {shownOrderNumber}</h1>
+            {order.client_name && <p className={styles.client}>{[order.client_name, clientLocation].filter(Boolean).join(', ')}</p>}
           </div>
 
           <div className="order-command-actions">
@@ -3636,7 +3634,7 @@ export default function OrderDetailPage() {
                 title={editPiAction.blockedNote ?? undefined}
                 className="boe-record-action"
               >
-                Edit PI
+                {editPiAction.label}
               </button>
             )}
             {actions.secondary.filter(key => key !== 'amend').map(key => (
@@ -3664,22 +3662,7 @@ export default function OrderDetailPage() {
           </div>
         </header>
 
-        {/* ══ 1a. NOTIFICATIONS, THEN THE TWO STAGES ══
-            The attention strip sits directly under the order number: it is the
-            first thing a reader needs ("PI awaiting review", "not aligned"), so
-            it is not buried under the client facts. Production and ERP status
-            moved out of the Sales group into the strip beneath it. */}
-        {/* ══ 4. THE ATTENTION STRIP ══ hidden entirely when nothing needs it.
-            THE OPERATIONS REVIEWER DECIDES HERE (20261229000000): while the
-            strip names the PI version in force as awaiting review or flagged,
-            the assigned reviewer's Cannot accept / Accept for production sit on
-            its right. They replaced the Operations review card, whose facts the
-            strip, the Production row and the Documents box already state. The
-            notification and action-queue links land on this strip. */}
-        {/* THE FACTS LINE (owner, 25 Nov 2026: "too many boxes and cards on top ... classy and professional"):
-            ERP, Production, Order type, Due and Advance are ONE line of plain text under the order number,
-            not cells. Under it, ONE card (.order-top) holds the notices as quiet rows and the PI card
-            (columns, then the Sales highlight and the Notes) ruled by single lines; nothing inside it is a card. */}
+        {/* THE FACTS THAT DECIDE WHETHER PRODUCTION CAN START, in one line; what is missing, in one more. */}
         <OrderStatusStrip
           erp={{ label: summaryView.sales.production.label, tone: summaryView.sales.production.tone, line: summaryView.sales.production.line }}
           production={productionNotStarted(order.status, productionAligned, handoffs.some(h => h.accepted_at !== null))
@@ -3690,201 +3673,122 @@ export default function OrderDetailPage() {
           fullNote={sampleType === 'sampling_needed' ? 'sampling first' : null}
           bar={{ ...barGates, onOpen: scrollToSection }}
         />
+        <OrderNeedsLine items={attention} held={!!advance?.hold} actions={productionAgainOffered ? operationsButtons : undefined} />
 
-        <div className="order-top">
-        <OrderAttentionBar
-          id={operationsReviewOpen ? OPERATIONS_REVIEW_ANCHOR : undefined}
-          items={attention}
-          // THE REVIEW THREAD (20270718000000): one line inside the operations notice, the full loop in a popup.
-          reviewThread={
-            <PiReviewThreadLink
-              entries={reviewThread.entries}
-              rounds={reviewThread.rounds}
-              holder={chainHolder}
-              holderSince={reviewThread.entries.length > 0 ? fmtDateTime(reviewThread.entries[reviewThread.entries.length - 1].atIso) : null}
-              formatWhen={fmtDateTime}
-              orderNumber={order.display_number}
-            />
-          }
-          // WHAT WAS ASKED OF OPERATIONS (owner, 14 Dec 2026): who changed the PI, why, and every change.
-          revision={operationsReviewOpen && liveHandoff && replacedVersionRow && order.source_order_submission_id ? (
-            <PiRevisionChanges
-              supabase={supabase}
-              submissionId={order.source_order_submission_id}
-              previous={{ id: replacedVersionRow.id, versionNumber: replacedVersionRow.version_number }}
-              current={liveHandoff.version_number}
-              changedLine={liveVersionRow
-                ? `${(liveVersionRow.uploaded_by ? piNames.get(liveVersionRow.uploaded_by) : null) ?? 'The salesperson'} · ${fmtDateTime(liveVersionRow.uploaded_at)}`
-                : null}
-              reason={liveVersionRow?.revision_reason ?? null}
-              onOpenFull={piHistory.current && piHistory.current.id === liveHandoff.pi_version_id
-                ? () => { const v = piHistory.current; if (v) { setRevisionError(null); setRevisionDialog({ kind: 'review', version: v }) } }
-                : undefined}
-            />
-          ) : undefined}
-          actions={operationsDecisionOffered || respondOffered || sendBackOffered || forwardOffered || withdrawOffered || operationsLockedForSales ? (
-            <>
-              {operationsLockedForSales && (
-                <span className="order-notice-locked" data-locked-for-sales="true">{OPERATIONS_LOCKED_FOR_SALES}</span>
-              )}
-              {operationsDecisionOffered && (
-                <OperationsReviewActions
-                  view={operationsView}
-                  busy={handoffBusy}
-                  onAccept={() => { setHandoffError(null); setHandoffDialog('accepted') }}
-                  onCannotAccept={() => { setHandoffError(null); setHandoffDialog('clarification_needed') }}
-                  onFlagLines={lineFlagsRead?.available && piProducts.length > 0
-                    ? () => { setHandoffError(null); setLineReviewOpen(true) }
-                    : undefined}
-                  acceptBlockedReason={advanceAttentionLabel(advance)}
-                  heldForAdvance={!!advance?.hold}
-                  realignOffered={operationsRealignOffered}
-                  recoverOffered={operationsRecoverOffered}
-                  onRecover={() => { setHandoffError(null); setRecoverOpen(true) }}
+        {/* ══ 2. PI CHANGES ══ what waits for a decision, what is with Operations, and one list of every change. The
+            notification and action-queue links land here while a version is with Operations. */}
+        {(piVersionsSource || operationsNotice) && (
+          <OrderPiChangesCard
+            id={operationsReviewOpen ? OPERATIONS_REVIEW_ANCHOR : undefined}
+            standing={piStanding}
+            history={piVersionsSource ? { count: piVersions.length, onOpen: () => setPiVersionsOpen(true) } : undefined}
+            notice={piNotice}
+            waiting={pendingPi && {
+              version: pendingPi,
+              warning: pendingPi.status === 'pending' ? unansweredVersionWarning(operationsSplit.live, pendingPi.versionNumber) : null,
+              approverInactive: revisionApproverInactive,
+              onReview: mayDecideRevision ? () => { setRevisionError(null); setRevisionDialog({ kind: 'review', version: pendingPi }) } : undefined,
+              onOperationsReview: mayReviewRevision ? () => { void openRevisionReview() } : undefined,
+              onOpenWorkbook: pendingPi.workbookPath ? () => { void openVersionFile(pendingPi, 'view') } : undefined,
+              reapprove: mayReapproveRevision ? {
+                confirming: reapproveConfirming,
+                busy: reapproveBusy,
+                error: reapproveError,
+                onStart: () => { setReapproveError(null); setReapproveConfirming(true) },
+                onConfirm: () => { void reapproveRevision() },
+                onCancel: () => setReapproveConfirming(false),
+              } : undefined,
+            }}
+            live={operationsNotice && liveHandoff && {
+              versionNumber: liveHandoff.version_number,
+              reason: liveVersionRow?.revision_reason ?? null,
+              changedLine: liveVersionRow && liveHandoff.version_number > 1
+                ? `${(liveVersionRow.uploaded_by ? piNames.get(liveVersionRow.uploaded_by) : null) ?? 'The salesperson'}, ${fmtDateTime(liveVersionRow.uploaded_at)}`
+                : null,
+              detail: operationsNotice.detail ?? null,
+              sent: operationsNotice.sent ?? null,
+              pill: liveHandoff.status === 'clarification_needed' && chainHolder !== 'sales' && !operationsReply
+                ? { label: 'Flagged by Operations', tone: 'red' }
+                : { label: heldByLabel(chainHolder, liveTurn?.atIso ?? liveHandoff.approved_at), tone: chainHolder === 'operations' ? 'neutral' : 'amber' },
+              // THE REVIEW THREAD (20270718000000): one line, the full loop in a popup.
+              thread: (
+                <PiReviewThreadLink
+                  entries={reviewThread.entries}
+                  rounds={reviewThread.rounds}
+                  holder={chainHolder}
+                  holderSince={lastTurn ? fmtDateTime(lastTurn.atIso) : null}
+                  formatWhen={fmtDateTime}
+                  orderNumber={order.display_number}
                 />
-              )}
-              {respondOffered && (
-                <button type="button" className="boe-btn boe-btn-primary" disabled={handoffBusy}
-                  onClick={() => { setHandoffError(null); setRespondOpen(true) }}>
-                  {RESPOND_BUTTON_LABEL}
-                </button>
-              )}
-              {forwardOffered && (
-                <button type="button" className={operationsReply ? 'boe-btn boe-btn-primary' : 'boe-btn'} disabled={handoffBusy}
-                  onClick={() => { setHandoffError(null); setForwardOpen(true) }}>
-                  {operationsReply ? FORWARD_REPLY_BUTTON_LABEL : FORWARD_BUTTON_LABEL}
-                </button>
-              )}
-              {withdrawOffered && (
-                <>
-                  <button type="button" className="boe-btn" disabled={handoffBusy} data-withdraw="request"
-                    onClick={() => { setHandoffError(null); setWithdrawMode('withdraw') }}>
-                    {WITHDRAW_REQUEST_LABEL}
-                  </button>
-                  <button type="button" className="boe-btn" disabled={handoffBusy} data-withdraw="to-sales"
-                    onClick={() => { setHandoffError(null); setWithdrawMode('to_sales') }}>
-                    {WITHDRAW_TO_SALES_LABEL}
-                  </button>
-                </>
-              )}
-              {sendBackOffered && (
-                <button type="button" className="boe-btn" disabled={handoffBusy}
-                  onClick={() => { setHandoffError(null); setSendBackOpen(true) }}>
-                  {operationsSent && chainHolder === 'sales' ? SEND_BACK_AGAIN_LABEL : SEND_BACK_BUTTON_LABEL}
-                </button>
+              ),
+              actions: livePiActions,
+            }}
+          >
+            {changesFrom && versionInForce !== null && order.source_order_submission_id && (
+              <PiRevisionChanges
+                supabase={supabase}
+                submissionId={order.source_order_submission_id}
+                previous={changesFrom}
+                current={versionInForce}
+                waiting={waitingChanges}
+                onOpenFull={operationsNotice && piHistory.current
+                  ? () => { const v = piHistory.current; if (v) { setRevisionError(null); setRevisionDialog({ kind: 'review', version: v }) } }
+                  : undefined}
+              />
+            )}
+          </OrderPiChangesCard>
+        )}
+
+        {/* ══ 3. FILES ══ one row. */}
+        <OrderDocumentsPanel
+          /* The internal remark Sales wrote on the PI (read from that PI row under this viewer's own RLS) and the
+             Order's notes. Nothing is drawn when both are empty. */
+          footer={(
+            <>
+              <OrderHighlightRemark
+                supabase={supabase}
+                submissionId={order.source_order_submission_id ?? null}
+                refreshKey={order.updated_at}
+                bare
+              />
+              {order.notes && (
+                <section className="order-notes" aria-label="Order notes">
+                  <div className="order-notes-head">Notes</div>
+                  <div className="order-notes-body">{order.notes}</div>
+                </section>
               )}
             </>
-          ) : undefined}
+          )}
+          mainPi={mainPi}
+          clientPo={clientPo}
+          onDownload={v => { void openVersionFile(v, 'download') }}
+          onOpenPdf={openVersionPdf}
+          handoffs={operationsSplit}
+          downloading={piFileBusy !== null}
+          pictures={{
+            state: productPicturesState({
+              loading: piImages.summary.kind === 'loading',
+              recorded: piImages.summary.kind === 'ready'
+                ? piImages.summary.counts.representative + piImages.summary.counts.customization
+                : piImages.summary.kind === 'no_source' ? 0 : null,
+              available: piImages.viewerItems.length,
+              unavailable: piImages.unresolved,
+            }),
+            onView: () => setDesignOpen(true),
+            onDownloadAll: () => { void downloadAllPictures() },
+            onDownloadErp: piProducts.length > 0 ? () => { void downloadErpSheet() } : undefined,
+            erpBusy,
+            downloading: picturesZipBusy,
+            message: picturesZipMessage,
+          }}
+          onDownloadFile={downloadDocFile}
+          supporting={docSupporting}
+          changes={docChanges}
+          onReviewChange={s => setDocReview(s)}
+          onResubmitChange={s => setDocUpload({ category: s.includes_design_files ? 'design_files' : 'client_po', resubmission: s })}
+          onOpenFile={openDocFile}
+          fileError={piDownloadError ?? docError}
         />
-
-        {/* ══ 2. THE CLIENT, THE DATES AND PENDENCIES have rows of their own below the products
-            (Nitish, 24 Nov 2026); the Order bar above carries what Operations needs of them. ══ */}
-
-        {/* ══ 3. FABRIC & FINISH, THEN DOCUMENTS ══
-            BOTH FULL WIDTH, STACKED. They used to share a two-thirds / one-third
-            row: Fabric & Finish was a short card beside a tall one, and the
-            Documents card split again 40/60 with an empty Main PI column under
-            its buttons. Now the approvals are a one-line strip and the paperwork
-            is rows that use the whole width.
-
-            THE DOCUMENTS CARD ANSWERS TWO QUESTIONS, IN THIS ORDER: is anything
-            changing (a panel drawn only when something is pending or rejected,
-            each submission once, with its owner and this reader's one control),
-            and what is current (PI · V1 with its two dates and View PI, then
-            the accepted Design Files and Client PO, which open on a click).
-
-            EVERY FORMER ACTION STILL HAS A ROUTE: Download PI and PI history in
-            the Main PI row's ⋯ menu; every PI version and every supporting-file
-            submission behind History; New PI, Design Files and Client PO in the
-            one Update documents menu; the reviews in the existing dialogs.
-
-            ADVANCE RECEIVED IS STILL GONE, and did not move: every figure it drew
-            is in the Payment section below the products. */}
-        <OrderDocumentsRow>
-          <OrderDocumentsPanel
-            /* THE FOOTER OF THE PI CARD (Nitish / Operations, 24 Nov 2026): the internal remark Sales
-               wrote on the PI (read from that PI row under this viewer's own RLS, in its own
-               failure-tolerant query; labelled internal, never on a client document; nothing is drawn
-               when there is none) and the Order's notes (operational content: somebody typed it about
-               this Order for somebody else to read). They were two more cards above and below it. */
-            footer={(
-              <>
-                <OrderHighlightRemark
-                  supabase={supabase}
-                  submissionId={order.source_order_submission_id ?? null}
-                  refreshKey={order.updated_at}
-                  bare
-                />
-                {order.notes && (
-                  <section className="order-notes" aria-label="Order notes">
-                    <div className="order-notes-head">Notes</div>
-                    <div className="order-notes-body">{order.notes}</div>
-                  </section>
-                )}
-              </>
-            )}
-            mainPi={mainPi}
-            clientPo={clientPo}
-            onDownload={v => { void openVersionFile(v, 'download') }}
-            onOpenPdf={openVersionPdf}
-            handoffs={operationsSplit}
-            onHistory={() => { setRevisionError(null); setHistoryOpen(true) }}
-            downloading={piFileBusy !== null}
-            pictures={{
-              state: productPicturesState({
-                loading: piImages.summary.kind === 'loading',
-                recorded: piImages.summary.kind === 'ready'
-                  ? piImages.summary.counts.representative + piImages.summary.counts.customization
-                  : piImages.summary.kind === 'no_source' ? 0 : null,
-                available: piImages.viewerItems.length,
-                unavailable: piImages.unresolved,
-              }),
-              onView: () => setDesignOpen(true),
-              onDownloadAll: () => { void downloadAllPictures() },
-              onDownloadErp: piProducts.length > 0 ? () => { void downloadErpSheet() } : undefined,
-              erpBusy,
-              downloading: picturesZipBusy,
-              message: picturesZipMessage,
-            }}
-            onDownloadFile={downloadDocFile}
-            /* PI HISTORY (20270115000000), on the Main PI row; the versions
-               popup is PiVersionHistory's, below. Edit PI is in the header. */
-            piVersions={piVersionsSource ? {
-              count: piVersions.length,
-              onOpen: () => setPiVersionsOpen(true),
-              notice: piNotice,
-            } : undefined}
-            updateMenu={docUpdateItems.length > 0 ? (
-              <MoreActionsMenu<DocUpdateKey>
-                label={UPDATE_DOCUMENTS_LABEL}
-                triggerClassName="boe-btn boe-btn-ghost order-doc-action"
-                items={docUpdateItems}
-                onSelect={runDocUpdate}
-              />
-            ) : undefined}
-            mainPiOperations={mainPiOperations}
-            supporting={docSupporting}
-            changes={docChanges}
-            onReviewChange={s => setDocReview(s)}
-            onResubmitChange={s => setDocUpload({ category: s.includes_design_files ? 'design_files' : 'client_po', resubmission: s })}
-            onOpenFile={openDocFile}
-            fileError={piDownloadError ?? docError}
-            onReviewRevision={mayReviewRevision ? () => { void openRevisionReview() } : undefined}
-            onApproveRevision={mayDecideRevision ? version => { setRevisionError(null); setRevisionDialog({ kind: 'review', version }) } : undefined}
-            onRejectRevision={mayDecideRevision ? version => { setRevisionError(null); setRevisionDialog({ kind: 'review', version }) } : undefined}
-            onOpenProposal={v => { void openVersionFile(v, 'view') }}
-            revisionApproverInactive={revisionApproverInactive}
-            reapprove={mayReapproveRevision ? {
-              confirming: reapproveConfirming,
-              busy: reapproveBusy,
-              error: reapproveError,
-              onStart: () => { setReapproveError(null); setReapproveConfirming(true) },
-              onConfirm: () => { void reapproveRevision() },
-              onCancel: () => setReapproveConfirming(false),
-            } : undefined}
-          />
-        </OrderDocumentsRow>
-        </div>
         <QuotationFilesCard files={quotationFiles} />
         {pendingUploadSettled && (
           <RunOnce run={() => {
@@ -3920,12 +3824,11 @@ export default function OrderDetailPage() {
             columns need the whole width to show every permitted column without
             a horizontal scroll at ordinary desktop widths. */}
         {productsShown && (
-          <div className="order-products order-products--joined">
+          <div className="order-products">
             {!handoffReady && order.source_order_submission_id && (
               <SectionSkeleton rows={4} label="Loading products" />
             )}
             {piProductsCard}
-            {termsAndMoney}
           </div>
         )}
 
@@ -4000,37 +3903,33 @@ export default function OrderDetailPage() {
           </div>
         )}
 
-        {/* ══ ORDER DETAILS, ALL OPEN (owner, 25 Nov 2026; folded rows from 24 Nov) ══
-            Payment beside Dates over Client and sale, then Activity, in a card of their own below the
-            products, none folded. Internal details and terms (Pendencies at its foot) and the Commercial
-            breakdown are the FOOT OF THE PRODUCTS CARD above ("part of the product section only, with some
-            minimal separation"); only an Order with no products to join them to draws them here, as a card.
-            Every body is the page's own card, mounted from the start, so no read moved and the cards that
-            load themselves still load once. Each fact is stated in full in its section; the facts line is a
-            view of the same values. */}
-        {!productsShown && termsAndMoney}
+        {/* ══ 5 to 8. WHAT IS WORKED ON, THEN WHAT IS LOOKED UP, THEN THE TRAIL ══
+            Every body is mounted from the start, so the cards that load themselves still load once. */}
         <OrderDetailSections
           request={sectionRequest}
-          payment={{ actions: paymentActions, body: paymentBody }}
-          dates={(
-              <OrderDatesTimelineCard
-                title={SUMMARY_GROUP_TITLE.dates}
-                confirm={order.confirm_date ? fmtDate(order.confirm_date) : null}
-                upload={piFirstUploadedAtIso ? fmtDateTime(piFirstUploadedAtIso) : piUploadedAt}
-                approved={piApprovedAtIso ? fmtDateTime(piApprovedAtIso) : null}
-                due={order.due_date ? fmtDate(order.due_date) : null}
-                timeline={datesTimeline}
-                overdue={!!isOverdue}
-                bare
-              />
-            )}
-          client={(
-              <OrderSummaryPanel
-                view={summaryView}
-                client={piHandoff.kind === 'ready' ? piHandoff.client : null}
-                groups="client"
-              />
-            )}
+          payment={{ link: paymentPlanLink, actions: paymentActions, body: paymentBody }}
+          approvals={approvalsCard}
+          between={sourcePiId ? <PackagingCard submissionId={sourcePiId} /> : undefined}
+          reference={(
+            <OrderReferenceCard
+              lines={commercialLines}
+              dates={{
+                confirm: order.confirm_date ? fmtDate(order.confirm_date) : null,
+                upload: piFirstUploadedAtIso ? fmtDateTime(piFirstUploadedAtIso) : piUploadedAt,
+                approved: piApprovedAtIso ? fmtDateTime(piApprovedAtIso) : null,
+                due: order.due_date ? fmtDate(order.due_date) : null,
+                inForce: mainPi.kind === 'ready' && mainPi.version.versionNumber > 1 && mainPi.approvedAt
+                  ? { label: `PI V${mainPi.version.versionNumber}`, approvedAt: mainPi.approvedAt } : null,
+              }}
+              timeline={datesTimeline}
+              overdue={!!isOverdue}
+              terms={orderTermRows(internalRows)}
+              view={summaryView}
+              client={piHandoff.kind === 'ready' ? piHandoff.client : null}
+              generalTerms={commercialTermsPoints(piTerms.terms)}
+              loading={!handoffReady && !!order.source_order_submission_id}
+            />
+          )}
           activity={!recordsReady ? (
                   <SectionSkeleton rows={3} label="Loading activity" />
                 ) : (
@@ -4051,9 +3950,8 @@ export default function OrderDetailPage() {
                           minor: !isMainActivityEvent({ source: entry.source, label: entry.label, eventType: orderEntry?.event_type ?? null }),
                       category: activityCategory({ source: entry.source, label: entry.label, eventType: orderEntry?.event_type ?? null }),
                       actor: entry.actor,
-                      when: entry.createdAtIso ? fmtDateTime(entry.createdAtIso) : '—',
-                      dot: orderEntry ? <ActivityDot event_type={orderEntry.event_type} /> : <HistoryDot tone={entry.tone} />,
-                      fromPi: entry.source === 'pi',
+                      atIso: entry.createdAtIso,
+                      tone: activityTone(`${entry.label} ${orderEntry?.event_type ?? ''}`),
                       // NEW SINCE THIS READER'S LAST VISIT. `newSince` is the timestamp
                       // of their oldest unread update, captured on open before those
                       // rows were marked read, so everything at or after it is what
@@ -4417,6 +4315,7 @@ export default function OrderDetailPage() {
           orderNumber={order.display_number}
           versionNumber={liveHandoff.version_number}
           previousNumber={replacedVersionRow.version_number}
+          waitingNumber={addToVersion}
           saving={handoffBusy}
           failure={handoffError}
           onClose={() => { if (!handoffBusy) setWithdrawMode(null) }}

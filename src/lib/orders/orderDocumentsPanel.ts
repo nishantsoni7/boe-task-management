@@ -34,8 +34,7 @@ import {
 
 export const DOCUMENTS_TITLE = 'Documents'
 
-export const DOC_MAIN_PI_TITLE = 'Main PI'
-export const DOC_DESIGN_FILES_TITLE = 'Design Files'
+export const DOC_DESIGN_FILES_TITLE = 'Design files'
 export const DOC_CLIENT_PO_TITLE = 'Client PO'
 
 /**
@@ -57,8 +56,6 @@ export const DOCUMENTS_HISTORY_TITLE = 'Document history'
 export const PI_VERSIONS_HISTORY_LABEL = 'PI history'
 /** Document history's first section: the uploaded PI files, not the versions' decisions. */
 export const DOCUMENTS_HISTORY_PI_FILES_TITLE = 'Main PI files'
-/** When a supporting file became current (its Operations acceptance). */
-export const DOC_ACCEPTED_LABEL = 'Accepted'
 /** The approved PI's own product pictures — read-only, opened in a dialog. */
 export const DOC_PI_PICTURES_LABEL = (total: number) => `PI product pictures (${total})`
 

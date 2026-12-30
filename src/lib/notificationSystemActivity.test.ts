@@ -418,6 +418,8 @@ describe('the read side excludes system types too', () => {
     // withdraw_order_pi_revision, an approver's own press, which tells the salesperson when the revised PI goes back to
     // them. The one Orders type only; no trigger on notifications; nothing scheduled.
     const PI_WITHDRAW = '20271017000000_order_submission_pi_withdraw.sql'
+    // 20271089000000 (owner, 29 Dec 2026): withdraw_order_pi_revision restated to allow a later revision to wait. Same one notice.
+    const PI_WITHDRAW_WAITING = '20271089000000_order_submission_pi_withdraw_while_later_waits.sql'
     const DISPATCH_PLAN = '20271027000000_dispatch_plan.sql'
     // 20271039000000 (owner, 19 Dec 2026): the revision handoff trigger function restated from 20270401000000 with one
     // sentence added to the SAME reviewer notice (the version just replaced is closed). The same two inserts, the one
@@ -640,6 +642,13 @@ describe('the read side excludes system types too', () => {
       for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${INCENTIVE_NOTIFY} must not write ${t}`)
     }
     {
+      const sql = read(join(dir, PI_WITHDRAW_WAITING))
+      const types = [...sql.matchAll(/'(\w+)'::notification_type/g)].map(m => m[1])
+      assert.deepEqual(types, ['order_operations_review_decided'], `${PI_WITHDRAW_WAITING}: the send-back notice it already wrote`)
+      assert.ok(sql.includes('public.assert_order_submission_actor()'), `${PI_WITHDRAW_WAITING}: it acts as a signed-in person`)
+      assert.equal(/create\s+(or\s+replace\s+)?(constraint\s+)?trigger|cron\.schedule|pg_net|http_post/i.test(sql), false, `${PI_WITHDRAW_WAITING}: one function, nothing scheduled`)
+    }
+    {
       const sql = read(join(dir, PI_WITHDRAW))
       const types = [...sql.matchAll(/'(\w+)'::notification_type/g)].map(m => m[1])
       assert.deepEqual(types, ['order_operations_review_decided', 'order_operations_review_decided'], `${PI_WITHDRAW}: the decision notice and the send-back notice`)
@@ -676,7 +685,7 @@ describe('the read side excludes system types too', () => {
       assert.equal(/cron\.schedule|pg_net|http_post/i.test(sql), false, `${FINAL_OFFER}: nothing is scheduled`)
       for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${FINAL_OFFER} must not write ${t}`)
     }
-    for (const f of inserters.filter(name => name !== FINAL_OFFER && name !== PI_CHANGE_CHAIN && name !== DISPATCH_PLAN && name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD && name !== PI_WITHDRAW)) {
+    for (const f of inserters.filter(name => name !== FINAL_OFFER && name !== PI_CHANGE_CHAIN && name !== DISPATCH_PLAN && name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD && name !== PI_WITHDRAW && name !== PI_WITHDRAW_WAITING)) {
       const rpc = read(join(dir, f))
       assert.ok(rpc.includes('v_uid        uuid := auth.uid()'), `${f}: it acts as a signed-in person`)
       assert.ok(rpc.includes('transition_task_review'), `${f}: and it is that one function`)

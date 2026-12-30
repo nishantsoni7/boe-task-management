@@ -26,6 +26,7 @@ export const salesAction = (s: Supabase, itemId: string, action: 'use_suggestion
 export type OpsAct = { action: 'can_make' | 'problem' | 'received' | 'allow_change' | 'refuse_change' | 'stock_ok'; note?: string; option?: FinishOption | null; metres?: number }
 export const opsAction = (s: Supabase, itemId: string, a: OpsAct) =>
   call<void>(s.rpc('order_finish_ops', { p_item: itemId, p_action: a.action, p_note: a.note ?? null, p_option: a.option ?? null, p_metres: a.metres ?? null }))
+export const supplyFinishes = (s: Supabase, ids: string[], on: boolean) => call<void>(s.rpc('order_finish_supply', { p_items: ids, p_on: on }))
 export const acceptFinishes = (s: Supabase, submissionId: string) => call<void>(s.rpc('order_finish_accept', { p_submission: submissionId }))
 export const recordApproval = (s: Supabase, submissionId: string, picks: Record<string, number>, name: string, proof: string) =>
   call<void>(s.rpc('order_finish_record', { p_submission: submissionId, p_picks: picks, p_name: name, p_proof: proof }))
@@ -55,16 +56,21 @@ export async function signFinishPictures(s: Supabase, paths: string[]): Promise<
   return Object.fromEntries(((data ?? []) as { path: string | null; signedUrl: string }[]).flatMap(x => (x.path && x.signedUrl ? [[x.path, x.signedUrl]] : [])))
 }
 
-/** Each product's first picture, by its key on the sheet. */
-export async function productPicturePaths(s: Pick<Supabase, 'from'>, submissionId: string): Promise<Record<string, string>> {
+/** Each product's first picture and its Order code number, by its key on the sheet. No code before the Order is confirmed. */
+export async function productFacts(s: Pick<Supabase, 'from'>, submissionId: string): Promise<{ pictures: Record<string, string>; boe: Record<string, number> }> {
   const [items, images] = await Promise.all([
     s.from('order_submission_items').select('id, item_sequence').eq('submission_id', submissionId),
     s.from('order_submission_item_images').select('item_id, position, storage_path').eq('submission_id', submissionId).eq('role', 'representative').order('position'),
   ])
-  const out: Record<string, string> = {}
-  for (const i of (items.data ?? []) as { id: string; item_sequence: string | null }[]) {
+  const rows = (items.data ?? []) as { id: string; item_sequence: string | null }[]
+  const codes = await s.from('order_product_codes').select('submission_item_id, boe_sequence').in('submission_item_id', rows.map(i => i.id))
+  const pictures: Record<string, string> = {}, boe: Record<string, number> = {}
+  for (const i of rows) {
+    const key = i.item_sequence?.trim() || i.id
     const pic = ((images.data ?? []) as { item_id: string; storage_path: string }[]).find(x => x.item_id === i.id)
-    if (pic) out[i.item_sequence?.trim() || i.id] = pic.storage_path
+    const code = ((codes.data ?? []) as { submission_item_id: string; boe_sequence: number }[]).find(x => x.submission_item_id === i.id)
+    if (pic) pictures[key] = pic.storage_path
+    if (code) boe[key] = code.boe_sequence
   }
-  return out
+  return { pictures, boe }
 }

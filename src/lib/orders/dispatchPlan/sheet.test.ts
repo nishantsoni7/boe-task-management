@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { checkSheetData, readPendingSheet, sheetGeneratedAt, workState } from './sheet'
+import { checkSheetData, keepMissing, readPendingSheet, sheetGeneratedAt, workState } from './sheet'
 
 // The real sheet's layout (Pending project.xlsx of 4 Dec 2026), cut down.
 const SUMMARY = [
@@ -67,5 +67,23 @@ describe('Pending projects sheet', () => {
     assert.deepEqual(workState('Inhouse aligned, 0 of 49 made'), { state: 'making', say: '0 of 49 made' })
     assert.deepEqual(workState('Jagannath (PO-0342): received 3 of 71'), { state: 'making', say: '3 of 71 received' })
     assert.equal(workState('Not aligned').state, 'not_aligned')
+  })
+})
+
+describe('a new sheet only updates the orders it lists', () => {
+  const order = (no: string) => ({ no, client: '', agent: '', urgent: false, packing: '' })
+  const line = (no: string, n: number, toPack: number) => ({ code: `${no}-BE000${n}`, no, item: '', ordered: 10, packed: 10 - toPack, toPack, rate: 1, urgent: false, wood: '', metal: '' })
+  const prev = { orders: [order('1'), order('2'), order('3')], lines: [line('1', 1, 5), line('1', 2, 5), line('2', 1, 5), line('3', 1, 5)] }
+  const next = { orders: [order('1')], lines: [line('1', 1, 2)] }
+
+  it('keeps every order it does not list, and takes its own items for those it does', () => {
+    const r = keepMissing(prev, next)
+    assert.deepEqual(r.orders.map(o => o.no), ['1', '2', '3'])
+    assert.deepEqual(r.lines.map(l => [l.code, l.toPack]), [['1-BE0001', 2], ['2-BE0001', 5], ['3-BE0001', 5]])
+  })
+
+  it('leaves out an order named as fully packed; a first sheet is taken as it is', () => {
+    assert.deepEqual(keepMissing(prev, next, new Set(['2'])).orders.map(o => o.no), ['1', '3'])
+    assert.deepEqual(keepMissing(null, next), next)
   })
 })

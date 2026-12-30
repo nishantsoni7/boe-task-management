@@ -27,7 +27,7 @@ import { buildQuickActions, QuickActionList } from '@/components/layout/QuickAct
 import { useCanUseFollowUps } from '@/hooks/useCanUseFollowUps'
 import { exhibitionsQuery, readCachedExhibitions } from '@/lib/exhibitionLeads/queries'
 import { intakeState, showQuickLink } from '@/lib/exhibitionLeads/intake'
-import { Armchair, ArrowUpRight, Briefcase, ChartNoAxesCombined, ChevronRight, Coins, ContactRound, Factory, FileText, Image as ImageIcon, Megaphone, Search, Star, Tag } from 'lucide-react'
+import { Armchair, ArrowUpRight, BookOpen, Briefcase, ChartNoAxesCombined, ChevronRight, Coins, ContactRound, Factory, FileText, Image as ImageIcon, Images, Megaphone, Search, Star, Tag } from 'lucide-react'
 import {
   TaskIcon, BoxIcon, CalIcon, AssetIcon, MembersIcon, ControlCenterIcon, FinanceIcon,
   OrdersIcon, ReviewOutreachIcon, MeetingsIcon, ShowroomIcon,
@@ -60,6 +60,7 @@ import { AnnouncementBell } from '@/components/announcements/AnnouncementBell'
 import { participatesInPayroll } from '@/lib/payroll/participation'
 import { AttentionPanel, AttentionStrip, type AttentionSources } from './AttentionPanel'
 import { PunchStrip } from './PunchStrip'
+import { PhoneVersionLink } from '@/components/phone/PhoneVersionLink'
 import { DayStrip } from './DayStrip'
 import { ScoreCard } from '@/components/scoreboard/ScoreCard'
 import { VoteCard } from '@/components/scoreboard/VoteCard'
@@ -670,11 +671,29 @@ export default function BoeOsHomePage() {
       icon: <Briefcase size={26} strokeWidth={1.8} />,
       notificationCount: null,
     }] : []),
+    ...(canOpenModule('portfolio') ? [{
+      key: 'portfolio',
+      title: 'Portfolio',
+      // The registered module description, verbatim.
+      description: 'Past and running projects with their city, category and photos.',
+      href: '/portfolio',
+      icon: <Images size={26} strokeWidth={1.8} />,
+      notificationCount: null,
+    }] : []),
+    ...(canOpenModule('catalog_manager') ? [{
+      key: 'catalog_manager',
+      title: 'Catalog Manager',
+      // The registered module description, verbatim.
+      description: 'Product catalogues: products, photos, grouping and the print-ready PDF.',
+      href: '/catalog-manager',
+      icon: <BookOpen size={26} strokeWidth={1.8} />,
+      notificationCount: null,
+    }] : []),
     ...(canOpenModule('inventory') ? [{
       key: 'inventory',
-      title: 'Inventory',
+      title: 'Stock & Materials',
       // The registered module description, verbatim.
-      description: 'Furniture stock for sale: stage, condition, availability and booking requests.',
+      description: 'Furniture stock for sale, booking requests, and the fabrics and finishes BOE offers.',
       href: '/inventory',
       icon: <Armchair size={26} strokeWidth={1.8} />,
       notificationCount: inventoryCount.count,
@@ -1147,6 +1166,7 @@ export default function BoeOsHomePage() {
               count means the person cannot open that module. */}
           {!editingOrder && <AttentionPanel {...attentionSources} />}
           </div>
+          <PhoneVersionLink />
 
           {/* The save confirmation. The launcher's existing toast, in the place
               every other one in the app appears. */}

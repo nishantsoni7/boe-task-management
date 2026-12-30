@@ -172,7 +172,7 @@ describe('notification → decision → employee', () => {
 
     const adminNote = notificationsOf('attendance_request_submitted').find(n => n.user_id === NISHANT)!
     assert.ok(adminNote, 'Nishant is notified through the ordinary admin recipients — no hard-coded identity')
-    assert.match(String(adminNote.title), /Asha submitted a late arrival request/)
+    assert.match(String(adminNote.title), /^Asha wants to come late$/)
     const adminMeta = getNotificationMeta(adminNote as unknown as Notification)
     assert.equal(adminMeta.href, `/attendance/requests?request=${id}`)
 

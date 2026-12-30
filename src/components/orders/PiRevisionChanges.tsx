@@ -1,13 +1,11 @@
 'use client'
 
-// ── WHAT WAS ASKED OF OPERATIONS (owner, 14 Dec 2026) ────────────────────────
+// ── EVERY CHANGE THAT IS NOT SETTLED YET (owner, 14 Dec 2026; one list, 29 Dec 2026) ──
 //
-// Drawn under the title row of the one "PI Vn awaiting operations review" notice
-// (layout: owner, 25 Dec 2026): on the left the salesperson's reason, who changed
-// the PI and when, and the Order value; on the right every change against the
-// version it replaced, each product named once. Read under the
-// viewer's own access: the version in force from the live PI rows, the one it
-// replaced from its captured copy (order_pi_version_detail).
+// Drawn inside the Order page's PI changes card: every change against the version Operations
+// last had, whether it came in with the version they are reading or with the one still waiting
+// for the approver, each product named once. Read under the viewer's own access: the version in
+// force from the live PI rows, the others from order_pi_version_detail.
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -17,9 +15,11 @@ import { loadPiContentAsViewer } from '@/components/orders/PiEditor'
 import { normalizeVersionContent } from '@/components/orders/PiVersionsPanel'
 import { PiImageViewer } from '@/components/orders/piPreview'
 import { viewerNav, type PiViewerItem } from '@/lib/pi/previewView'
+import styles from '@/app/orders/[id]/orderPage.module.css'
 import { revisionChangeRows, revisionValue, type RevisionChangeRow } from '@/lib/orders/piRevisionWithdraw'
 
-type Pair = { before: NormalizedPi; after: NormalizedPi } | 'loading' | 'failed'
+/** `live`: the version in force, when a later one is waiting on top of it ("Came in" is told from it). */
+type Pair = { before: NormalizedPi; after: NormalizedPi; live?: NormalizedPi; unread?: boolean } | 'loading' | 'failed'
 
 type Picture = { path: string; title: string; note: string; mark: 'New' | 'Removed' | null }
 type Sides = Record<'was' | 'now', Picture[]>
@@ -54,52 +54,57 @@ function changedPictures(before: NormalizedPi, after: NormalizedPi): Map<string,
   return found
 }
 
-export function PiRevisionChanges({ supabase, submissionId, previous, current, changedLine, reason, onOpenFull }: {
+export function PiRevisionChanges({ supabase, submissionId, previous, current, waiting = null, onOpenFull }: {
   supabase: SupabaseClient
   submissionId: string
-  /** The version this one replaced. */
-  previous: { id: string; versionNumber: number }
+  /** The version the changes are counted from; id null: the version in force. */
+  previous: { id: string | null; versionNumber: number }
+  /** The version in force. */
   current: number
-  /** "X · when", who changed the PI, or null when unknown. */
-  changedLine: string | null
-  /** The salesperson's reason for the change. */
-  reason: string | null
-  /** Opens the full revised PI with its photos. */
+  /** A later version, edited in the app, that waits for the approver on top of it. */
+  waiting?: { id: string; versionNumber: number } | null
+  /** Opens the full PI in force with its photos. */
   onOpenFull?: () => void
 }) {
   const [pair, setPair] = useState<Pair>('loading')
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
+  const waitingId = waiting?.id ?? null
   useEffect(() => {
-    let live = true
+    let alive = true
+    const version = async (id: string | null) => {
+      if (!id) return null
+      const { data, error } = await supabase.rpc('order_pi_version_detail', { p_version_id: id })
+      return error ? null : normalizeVersionContent(data as { source: string; content: Record<string, unknown> | null })
+    }
     void (async () => {
-      const [now, before] = await Promise.all([
-        loadPiContentAsViewer(supabase, submissionId),
-        supabase.rpc('order_pi_version_detail', { p_version_id: previous.id }),
-      ])
-      if (!live) return
-      const b = before.error ? null : normalizeVersionContent(before.data as { source: string; content: Record<string, unknown> | null })
-      if (!now || !b) { setPair('failed'); return }
-      const after = normalizePi(now)
-      setPair({ before: b, after })
-      const paths = [...new Set([...changedPictures(b, after).values()].flatMap(s => [...s.was, ...s.now]).map(p => p.path))]
+      const [content, old, next] = await Promise.all([loadPiContentAsViewer(supabase, submissionId), version(previous.id), version(waitingId)])
+      if (!alive) return
+      const live = content ? normalizePi(content) : null
+      const before = previous.id ? old : live
+      // A waiting version that cannot be read must not pass for "no change": the version in force's own changes
+      // stay, and the missing ones are said.
+      const unread = !!waitingId && !next
+      if (!before || !live || (unread && !previous.id)) { setPair('failed'); return }
+      const after = next ?? live
+      setPair({ before, after, live: next ? live : undefined, unread })
+      const paths = [...new Set([...changedPictures(before, after).values()].flatMap(s => [...s.was, ...s.now]).map(p => p.path))]
       if (paths.length === 0) return
       // A picture that cannot be signed keeps its words ("Previous photo").
       const { data } = await supabase.storage.from('order-files').createSignedUrls(paths, 3600)
-      if (live && data) setPhotoUrls(Object.fromEntries(data.filter(x => x.signedUrl && x.path).map(x => [x.path as string, x.signedUrl as string])))
+      if (alive && data) setPhotoUrls(Object.fromEntries(data.filter(x => x.signedUrl && x.path).map(x => [x.path as string, x.signedUrl as string])))
     })()
-    return () => { live = false }
-  }, [supabase, submissionId, previous.id])
+    return () => { alive = false }
+  }, [supabase, submissionId, previous.id, waitingId])
 
-  return <PiRevisionView pair={pair} previous={previous.versionNumber} current={current} changedLine={changedLine} reason={reason} onOpenFull={onOpenFull} photoUrls={photoUrls} />
+  return <PiRevisionView pair={pair} previous={previous.versionNumber} current={current} waiting={waiting?.versionNumber ?? null} onOpenFull={onOpenFull} photoUrls={photoUrls} />
 }
 
 /** The drawing, apart from the reading. */
-export function PiRevisionView({ pair, previous, current, changedLine, reason, onOpenFull, photoUrls = {} }: {
+export function PiRevisionView({ pair, previous, current, waiting: asked = null, onOpenFull, photoUrls = {} }: {
   pair: Pair
   previous: number
   current: number
-  changedLine: string | null
-  reason: string | null
+  waiting?: number | null
   onOpenFull?: () => void
   /** Signed addresses of the changed pictures, by stored path. */
   photoUrls?: Record<string, string>
@@ -107,8 +112,19 @@ export function PiRevisionView({ pair, previous, current, changedLine, reason, o
   const [viewing, setViewing] = useState<string | null>(null)
   const openedFrom = useRef<HTMLElement | null>(null)
   const read = typeof pair === 'object' ? pair : null
-  const rows = read ? revisionChangeRows(diffPi(read.before, read.after), previous) : []
+  const waiting = read?.unread ? null : asked
+  const latest = waiting ?? current
   const value = read ? revisionValue(read.before.grandTotal, read.after.grandTotal) : null
+  const rows = read ? revisionChangeRows(diffPi(read.before, read.after), previous) : []
+  // The Order value follows from the lines; it is said once, last, when it moved.
+  if (value?.delta) rows.push({ id: 'value', group: 'pi', product: 'Whole PI', what: 'Order value', was: value.was, now: value.now })
+  // A change came in with the version in force when that version already says the same.
+  const inForce = new Map<string, string>()
+  if (read?.live && waiting !== null && previous !== current) {
+    for (const r of revisionChangeRows(diffPi(read.before, read.live), previous)) inForce.set(r.id, r.now)
+    inForce.set('value', revisionValue(read.before.grandTotal, read.live.grandTotal)?.now ?? '')
+  }
+  const livePictures = read?.live && inForce.size > 0 ? changedPictures(read.before, read.live) : null
   const groups: RevisionChangeRow[][] = []
   for (const r of rows) {
     const last = groups[groups.length - 1]
@@ -117,10 +133,14 @@ export function PiRevisionView({ pair, previous, current, changedLine, reason, o
   }
   // The changed pictures, old then new, row by row: the order the full-size viewer steps through.
   const pictures = read ? changedPictures(read.before, read.after) : new Map<string, Sides>()
+  const cameIn = (r: RevisionChangeRow) => {
+    const paths = (m: Map<string, Sides> | null) => (m?.get(r.id)?.now ?? []).map(p => p.path + p.note).join('|')
+    return waiting === null || (inForce.get(r.id) === r.now && paths(livePictures) === paths(pictures)) ? current : waiting
+  }
   const keyOf = (r: RevisionChangeRow, side: 'was' | 'now', i: number) => `${r.id}:${side}:${i}`
   const items: PiViewerItem[] = rows.flatMap((r, row) => (['was', 'now'] as const).flatMap(side => (pictures.get(r.id)?.[side] ?? []).flatMap((p, i) => {
     const url = photoUrls[p.path]
-    const roleLabel = `${p.title} (PI V${side === 'was' ? previous : current})`
+    const roleLabel = `${p.title} (PI V${side === 'was' ? previous : latest})`
     return url ? [{ key: keyOf(r, side, i), row, role: r.what === 'Photo' ? 'representative' as const : 'customization' as const, roleLabel, sequence: '—',
       name: p.note ? `${r.product}: ${p.note}` : r.product, url, label: `View ${roleLabel} of ${r.product}` }] : []
   })))
@@ -152,59 +172,65 @@ export function PiRevisionView({ pair, previous, current, changedLine, reason, o
       </span>
     )
   }
+  /** A changed product photo sits under the product's name, old beside new, once both can be shown. */
+  const lifted = (group: RevisionChangeRow[]) => {
+    const photo = group.find(r => r.what === 'Photo')
+    const sides = photo && pictures.get(photo.id)
+    return photo && group.length > 1 && sides && [...sides.was, ...sides.now].length === 2
+      && [...sides.was, ...sides.now].every(p => photoUrls[p.path]) ? photo : null
+  }
   return (
-    <div className="pi-rev" data-pi-revision-changes="true">
-      <div className="pi-rev-side">
-        <div>
-          <h3>Reason for the change</h3>
-          <p className="pi-rev-reason">{reason ?? 'No reason was given.'}</p>
-          {changedLine && <p className="pi-rev-by">{changedLine}</p>}
-        </div>
-        {value && (
-          <div>
-            <h3>Order value</h3>
-            <p className="pi-rev-value">
-              {value.delta && <><span>{value.was}</span><span aria-label="changed to">→</span></>}
-              <strong>{value.now}</strong>
-            </p>
-            <p className="pi-rev-by">{value.delta ? `${value.delta} from PI V${previous}` : `Same as PI V${previous}`}</p>
-          </div>
-        )}
-      </div>
-      <div className="pi-rev-main">
-        <div className="pi-rev-bar">
-          <h3>{rows.length > 0 ? `${rows.length} change${rows.length === 1 ? '' : 's'} from PI V${previous}` : `Changes from PI V${previous}`}</h3>
-          {onOpenFull && <button type="button" className="pi-rev-open" onClick={onOpenFull}>Open full PI V{current} with photos</button>}
-        </div>
-        {pair === 'loading' && <p className="pi-rev-by">Reading the changes…</p>}
-        {pair === 'failed' && <p className="pi-rev-by">The list of changes could not be read just now. Open the full PI to see them.</p>}
-        {read && rows.length === 0 && <p className="pi-rev-by">No change to the products or figures was found.</p>}
-        {rows.length > 0 && (
-          <table className="pi-rev-table">
-            <thead>
-              <tr>
-                <th scope="col">Product</th>
-                <th scope="col">What changed</th>
-                <th scope="col">Was (PI V{previous})</th>
-                <th scope="col">Change to (PI V{current})</th>
-              </tr>
-            </thead>
-            {groups.map(group => (
+    <div className={styles.diff} data-pi-revision-changes="true">
+      {pair === 'loading' && <p className={styles.quiet}>Reading the changes…</p>}
+      {pair === 'failed' && <p className={styles.quiet}>The list of changes could not be read just now. Open the full PI to see them.</p>}
+      {read?.unread && <p className={styles.quiet}>The changes of V{asked} could not be read just now. These are V{current}’s only.</p>}
+      {read && rows.length === 0 && <p className={styles.quiet}>No change to the products or figures was found.</p>}
+      {rows.length > 0 && (
+        <table className={styles.diffTable}>
+          <thead>
+            <tr>
+              <th scope="col">All changes since V{previous}</th>
+              <th scope="col">What</th>
+              <th scope="col">Was</th>
+              <th scope="col">Now</th>
+              <th scope="col" className={styles.cameIn}>Came in</th>
+            </tr>
+          </thead>
+          {groups.map(group => {
+            const photo = lifted(group)
+            const shown = group.filter(r => r !== photo)
+            return (
               <tbody key={group[0].id}>
-                {group.map((r, i) => (
+                {shown.map((r, i) => (
                   <tr key={r.id}>
-                    {i === 0 && <th scope="rowgroup" rowSpan={group.length}>{r.product}</th>}
-                    <td>{r.what}</td>
-                    <td data-label="Was">{cell(r, 'was')}</td>
-                    <td data-label="Now">{cell(r, 'now')}</td>
+                    {i === 0 && (
+                      <th scope="rowgroup" rowSpan={shown.length + (photo ? 1 : 0)}>
+                        {r.product}
+                        {photo && (
+                          <div className={styles.pair}>
+                            <figure>{cell(photo, 'was')}V{previous}</figure>
+                            <span aria-hidden="true">→</span>
+                            <figure>{cell(photo, 'now')}V{cameIn(photo)}</figure>
+                          </div>
+                        )}
+                      </th>
+                    )}
+                    <td className={styles.what}>{r.what}</td>
+                    <td className={styles.was} data-label="Was">{cell(r, 'was')}</td>
+                    <td className={styles.now} data-label="Now">
+                      {cell(r, 'now')}{r.id === 'value' && value?.delta && <small> ({value.delta})</small>}
+                    </td>
+                    <td className={styles.cameIn}>V{cameIn(r)}</td>
                   </tr>
                 ))}
+                {photo && <tr aria-hidden="true"><td colSpan={4} className={styles.fill} /></tr>}
               </tbody>
-            ))}
-          </table>
-        )}
-      </div>
-      {/* On the body: the notice clips what it holds. */}
+            )
+          })}
+        </table>
+      )}
+      {onOpenFull && <button type="button" className={styles.link} style={{ margin: '6px 0' }} onClick={onOpenFull}>Open full PI V{current} with photos</button>}
+      {/* On the body: the card clips what it holds. */}
       {at >= 0 && createPortal(
         <PiImageViewer item={items[at]} nav={nav} onClose={closeViewer}
           onPrev={() => step(nav.prevIndex)} onNext={() => step(nav.nextIndex)} />,

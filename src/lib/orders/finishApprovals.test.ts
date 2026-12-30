@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { byFinish, countsOf, docPages, draftsFromPi, finishError, headingMeans, isProduct, needsStockCheck, onChair, optionFinish, productStages, roundNo, roundsOf, sameShade, shortState, asksSales, where, type ClientItem, type FinishEvent, type FinishItem, type FinishOption } from './finishApprovals'
+import { approvedPages, withOrderCodes, byFinish, countsOf, docPages, draftsFromPi, finishError, headingMeans, isProduct, needsStockCheck, onChair, rowForSeq, optionFinish, productStages, roundNo, roundsOf, sameShade, sameSupply, shortState, asksSales, where, type ClientItem, type FinishEvent, type FinishItem, type FinishOption } from './finishApprovals'
 import { nameFromFile } from './standardFinishNames'
 
 const line = (finish: { heading: string; value: string; imagePath?: string | null; source?: string | null }[]) => ({
@@ -112,4 +112,31 @@ test('the same shade elsewhere can go with one request', () => {
   const of = (id: string, name: string, state = 'with_client', client_ok = false) => ({ id, seq: id, material: 'fabric', part: 'Seat', state, client_ok, picked: null, options: [{ source: 'standard', name }] }) as unknown as ClientItem
   const all = [of('a', 'Sand'), of('b', 'Sand'), of('c', 'Clay'), of('d', 'Sand', 'approved'), of('e', 'Sand', 'with_client', true)]
   assert.deepEqual(sameShade(all, [all[0]]).map(i => i.id), ['b'])
+})
+
+test('a finish product finds its Order row, and so its picture, whatever the line number looks like', () => {
+  const rows = [{ id: 'u1', itemSequence: 'BE0001' }, { id: 'u2', itemSequence: 'A-7' }, { id: 'u3', itemSequence: null }]
+  assert.deepEqual(['B001', 'A-7', 'u3', 'B002'].map(s => rowForSeq(rows, s)?.id), ['u1', 'u2', 'u3', undefined])
+})
+
+test('the approved copy: a block to a product, materials in one order, room kept for the signature', () => {
+  const item = (seq: string, material: ClientItem['material'], state: ClientItem['state'] = 'approved') => ({ id: seq + material, seq, material, state }) as ClientItem
+  const products = ['1', '2', '3', '4', '5', '6'].map(seq => ({ seq, name: seq, code: null, qty: 1 }))
+  const pages = approvedPages({ products, items: [...products.flatMap(p => [item(p.seq, 'marble'), item(p.seq, 'wood')]), item('1', 'rope', 'with_client')] })
+  assert.deepEqual(pages.map(p => p.map(b => b.product.seq)), [['1', '2', '3'], ['4', '5', '6']])
+  assert.deepEqual(pages[0][0].items.map(i => i.material), ['wood', 'marble'])
+  // A full last page sends the signature to its own.
+  assert.deepEqual(approvedPages({ products: products.slice(0, 1), items: Array.from({ length: 8 }, (_, n) => ({ ...item('1', 'wood'), id: String(n) })) }).map(p => p.length), [1, 0])
+})
+
+test('a product carries the code its Order gave it, not the PI line number', () => {
+  const products = ['B001', 'B002'].map(seq => ({ seq, name: null, code: seq, qty: 1 }))
+  assert.deepEqual(withOrderCodes({ number: '0556', products }, { B001: 7 }).products.map(p => p.code), ['556-BE0007', 'BE0002'])
+})
+
+test('one "client sends it" answer can cover the same shade on other products', () => {
+  const walnut = { source: 'standard' as const, name: 'Walnut', code: 'WD-3' }
+  const a = item({ id: 'a', options: [walnut] }), b = item({ id: 'b', options: [walnut] })
+  const sent = item({ id: 'c', options: [walnut], client_supplies_at: '2026-12-29T00:00:00Z' })
+  assert.deepEqual(sameSupply([a, b, sent], a).map(i => i.id), ['b'])
 })

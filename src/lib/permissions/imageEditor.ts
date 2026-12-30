@@ -7,9 +7,11 @@ export const IMAGE_EDITOR_MODULE_KEY = 'image_editor'
 //
 //   view                    the module's door: its launcher card and /image-editor.
 //   use_studio              Studio Image. `create` = make its pictures (two paid requests a press).
-//   use_hotel_catalog       Hotel Catalog. `make_catalog_pictures` = make and change its pictures (paid);
-//                           `approve` = lock a design, change the standard sizes, delete a collection.
 //   use_fabric_images       Fabric Catalog Images (runs on the person's own computer, free).
+//
+// The Hotel Catalog left for the Catalog Manager on 30 Dec 2026 (src/lib/permissions/catalogManager.ts). Its three
+// actions here (use_hotel_catalog, make_catalog_pictures, approve) are retired: the rows stay in the database and
+// nothing reads them.
 //
 // THE RULE THIS FILE EXISTS TO STATE: a stored action is dormant until everything above it is on. Control Center
 // writes parent and child together, but a stored child without its parent is reachable (an older grant, a script),
@@ -18,12 +20,11 @@ export const IMAGE_EDITOR_MODULE_KEY = 'image_editor'
 //
 // Admins bypass the engine entirely, matching every other cut-over module.
 
-export type ImageEditorSectionKey = 'use_studio' | 'use_hotel_catalog' | 'use_fabric_images'
+export type ImageEditorSectionKey = 'use_studio' | 'use_fabric_images'
 
 /** The sections in menu order. The first one a person holds is where /image-editor opens for them. */
 export const IMAGE_EDITOR_SECTIONS: readonly { key: ImageEditorSectionKey; label: string; href: string }[] = [
   { key: 'use_studio', label: 'Studio Image', href: '/image-editor' },
-  { key: 'use_hotel_catalog', label: 'Hotel Catalog', href: '/image-editor/catalog' },
   { key: 'use_fabric_images', label: 'Fabric Catalog Images', href: '/image-editor/fabric-catalog' },
 ]
 
@@ -37,9 +38,6 @@ export function imageEditorSectionAt(pathname: string): ImageEditorSectionKey | 
 export const IMAGE_EDITOR_NEEDS = {
   studio: ['view', 'use_studio'],
   studioCreate: ['view', 'use_studio', 'create'],
-  catalog: ['view', 'use_hotel_catalog'],
-  catalogCreate: ['view', 'use_hotel_catalog', 'make_catalog_pictures'],
-  catalogApprove: ['view', 'use_hotel_catalog', 'approve'],
   fabric: ['view', 'use_fabric_images'],
 } as const
 
@@ -50,14 +48,10 @@ export type ImageEditorCapabilities = {
   sections: ImageEditorSectionKey[]
   /** Studio Image: may start a generation. */
   canGenerate: boolean
-  /** Hotel Catalog: may start a collection and make or change pictures. */
-  canMakeCatalog: boolean
-  /** Hotel Catalog: may lock and unlock a design, change the standard sizes and delete a collection. */
-  canApprove: boolean
 }
 
 export const NO_IMAGE_EDITOR_CAPABILITIES: ImageEditorCapabilities = {
-  canOpen: false, sections: [], canGenerate: false, canMakeCatalog: false, canApprove: false,
+  canOpen: false, sections: [], canGenerate: false,
 }
 
 export function deriveImageEditorCapabilities(
@@ -75,7 +69,5 @@ export function deriveImageEditorCapabilities(
     canOpen: holds(['view']),
     sections: IMAGE_EDITOR_SECTIONS.map(s => s.key).filter(key => holds(['view', key])),
     canGenerate: holds(IMAGE_EDITOR_NEEDS.studioCreate),
-    canMakeCatalog: holds(IMAGE_EDITOR_NEEDS.catalogCreate),
-    canApprove: holds(IMAGE_EDITOR_NEEDS.catalogApprove),
   }
 }

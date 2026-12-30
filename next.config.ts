@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { imageRemotePatterns, PREVIEW_QUALITY, THUMB_QUALITY } from "./src/lib/imageHosts";
 import { LEGACY_TAB_REDIRECTS, MAIN_PATH } from "./src/lib/controlCenter/navModel";
+import { PHONE_REDIRECTS } from "./src/lib/phone/fullVersion";
 
 const nextConfig: NextConfig = {
   turbopack: {
@@ -52,10 +53,15 @@ const nextConfig: NextConfig = {
   // glibc only. Vercel's Node runtime is Amazon Linux; if it ever moves to
   // musl, add `sharp-libvips-linuxmusl-x64` alongside.
   outputFileTracingIncludes: {
+    // Finish pictures are shrunk, watermarked and painted onto the chair with sharp; the chair photos are read from disk.
+    '/api/finishes/standard/\\[id\\]': ['./node_modules/@img/sharp-libvips-linux-x64/**/*', './assets/finishes/**', './assets/hotel-catalogue/OpenSans-Semibold.ttf'],
+    '/api/finishes/\\[token\\]/chair': ['./node_modules/@img/sharp-libvips-linux-x64/**/*', './assets/finishes/**', './assets/hotel-catalogue/OpenSans-Semibold.ttf'],
     '/api/image-editor/studio': [
       './assets/image-editor/**',
       './node_modules/@img/sharp-libvips-linux-x64/**/*',
     ],
+    // Product pictures shrunk for the packing list PDF.
+    '/api/orders/packaging/\\[submissionId\\]/pdf': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     '/api/image-editor/convert': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     '/api/orders/\\[id\\]/documents': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
     '/api/showroom/quotation/\\[id\\]': ['./node_modules/@img/sharp-libvips-linux-x64/**/*'],
@@ -155,12 +161,18 @@ const nextConfig: NextConfig = {
   // nothing.
   async redirects() {
     return [
+      // A phone opens the phone version (owner, 2026-12-30). A computer, a tablet, and a phone that chose the full
+      // version are not touched.
+      ...PHONE_REDIRECTS,
       // PERFORMANCE IS RETIRED (owner, 2026-11-13): the BOE Scoreboard replaced it. Old links and bookmarks land
       // where the same information now lives: a person's own score on Modules, the team's day on Team Today.
       // Temporary on purpose, like the rule below; the destinations check access themselves.
       { source: '/performance/team', destination: '/tasks/team-today', permanent: false },
       { source: '/performance', destination: '/modules', permanent: false },
       { source: '/performance/:rest*', destination: '/modules', permanent: false },
+      // The Hotel Catalog moved into the Catalog Manager (owner, 30 Dec 2026). Old links and bookmarks still arrive;
+      // the destination checks access itself.
+      { source: '/image-editor/catalog/:path*', destination: '/catalog-manager/hotel/:path*', permanent: false },
       {
         source: '/attendance/requests',
         has: [{ type: 'query', key: 'tab', value: 'review' }],

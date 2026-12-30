@@ -67,10 +67,6 @@ import { ProductListPdf } from '@/components/orders/ProductListPdf'
 import { orderListRows } from '@/lib/productList'
 import { PiGalleryToggle, PiProductGallery, type PiPictureNotes, type PiProductsMode } from '@/components/orders/PiProductGallery'
 import { colors } from '@/lib/tokens'
-import {
-  ORDER_COMMERCIAL_TITLE,
-  type CommercialLine,
-} from '@/lib/orders/orderCommercial'
 import { formatCustomization, formatInr, orDash } from '@/lib/pi/previewView'
 import { SECTION_HEADER_STYLE } from './OrderWorkspace'
 import type { PersistedProduct } from '@/lib/orders/draftsView'
@@ -445,112 +441,6 @@ export function OrderCustomizationCell({ text, thumbnails, compact, label }: {
         </div>
       )}
     </div>
-  )
-}
-
-// ── The commercial breakdown, as the Order shows it ───────────────────────────
-
-/**
- * THE ONLY COMMERCIAL PRESENTATION ON THE PAGE, and a calculation rather than a
- * list of captioned figures.
- *
- * WHAT IT REPLACED. A `Product value` / `Order value` totals block sat directly
- * above this, restating the breakdown's own first and last lines under
- * different captions — the same rupees twice, four lines apart, which is how a
- * reader starts wondering whether they are two different numbers. That block is
- * gone and this section carries both figures, at the two ends of the working
- * that connects them.
- *
- * HOW IT READS. ONE LABEL COLUMN AND ONE VALUE COLUMN, and EVERY value ends on
- * the same right edge — the opening product value, each factor that moves it,
- * every running total, the tax, the final Order value, and a worded cell such
- * as `Not applicable`. A reader checks a column of figures by running an eye down
- * its right-hand edge, and that only works if the edge is straight.
- *
- * FACTORS USED TO SIT IN A SECOND, INSET MONEY COLUMN so that the outer edge
- * held totals alone. It cost more than it bought: `Not applicable` against the
- * fabric line stopped short of the Subtotal above it and read as a different
- * kind of value, and the final row — which set its own grid — ended on a third
- * edge again. What a line IS is now carried by its WEIGHT, its colour and its
- * sign, none of which needs a column of its own.
- *
- * THE FINAL ORDER VALUE IS THE LAST AND STRONGEST ROW, and nothing follows it.
- *
- * A `Net effect on product value` line used to. It was removed deliberately:
- * the section already opens on the product value and closes on the Order value,
- * so the difference between its first row and its last restated what the rows
- * had just shown.
- *
- * NO FIGURE HERE IS COMPUTED, and now none is derived either. Every amount is
- * the string the shared PI row builder produced; the roles and the signs are
- * orderCommercial's. See that module for what was removed and what was left
- * exactly as it was.
- */
-export function OrderCommercialBreakdown({ lines, embedded = false }: {
-  lines: readonly CommercialLine[]
-  /** Drawn INSIDE the commercial column: a titled block with no card of its
-   *  own, because that column is already one surface. */
-  embedded?: boolean
-}) {
-  const body = (
-    <div className="order-breakdown-lines">
-      {lines.map(line => {
-        const total = line.role === 'final'
-        return (
-          <div
-            key={line.key}
-            className={[
-              'order-breakdown-line',
-              `order-breakdown-line--${line.role}`,
-              line.groupStart && !total ? 'order-breakdown-line--group' : '',
-            ].filter(Boolean).join(' ')}
-          >
-            <div className="order-breakdown-label">
-              {line.label}
-              {line.note && <span className="order-breakdown-note">{line.note}</span>}
-            </div>
-            <div
-              className="order-breakdown-value"
-              style={{
-                // A worded cell — `Included`, `Not applicable`, the text a
-                // workbook typed where a number belongs — is not an amount and
-                // is not dressed as one.
-                whiteSpace: line.kind === 'text' ? 'normal' : 'nowrap',
-                color: line.kind === 'text' || line.kind === 'missing' ? colors.secondary : undefined,
-                fontStyle: line.kind === 'amount' || line.kind === 'missing' ? 'normal' : 'italic',
-              }}
-            >
-              {line.sign && <span className="order-breakdown-sign" aria-hidden="true">{line.sign}</span>}
-              {/* The sign is announced in words for a reader who is not seeing
-                  the glyph beside the figure. */}
-              {line.sign && (
-                <span className="order-sr-only">
-                  {line.sign === '−' ? 'less ' : 'plus '}
-                </span>
-              )}
-              {line.value}
-            </div>
-          </div>
-        )
-      })}
-
-    </div>
-  )
-
-  if (embedded) {
-    return (
-      <section className="order-breakdown" aria-label={ORDER_COMMERCIAL_TITLE}>
-        <h3 className="order-record-title">{ORDER_COMMERCIAL_TITLE}</h3>
-        {body}
-      </section>
-    )
-  }
-
-  return (
-    <PiCard style={{ height: '100%' }}>
-      <PiCardHeader title={ORDER_COMMERCIAL_TITLE} style={SECTION_HEADER_STYLE} />
-      <div style={{ padding: '4px 16px 10px' }}>{body}</div>
-    </PiCard>
   )
 }
 

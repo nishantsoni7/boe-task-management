@@ -12,13 +12,13 @@
  *   npx tsx --test "src/app/orders/**\/orderOperationsReview.render.test.tsx"
  */
 
+import '@/lib/testing/cssModuleStub'
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { OperationsReviewActions } from './OrderStatusWorkspace'
-import { OrderAttentionBar } from './OrderWorkspace'
 import { OperationsHandoffDecisionModal, ProductionRecoveryModal } from './OrderRevisionModals'
 import {
   describeOperationsHandoff,
@@ -57,11 +57,7 @@ const view = (live: PersistedOperationsHandoff | null, viewerId: string | null, 
     productionAligned: false, productionAlignedAt: null, ...extra,
   })
 
-/**
- * The attention strip exactly as the page composes it: the items from
- * orderAttentionItems, the anchor while the review is open, and the decision
- * only while the strip names the review AND view.actions offers it.
- */
+/** What the page decides from: the attention items, and the buttons it hands the PI changes card. */
 const strip = (v: ReturnType<typeof view>, extra: Partial<Parameters<typeof orderAttentionItems>[0]> = {}) => {
   const items = orderAttentionItems({
     status: 'running', productionAligned: v.kind === 'recorded' && v.alignment.aligned,
@@ -74,26 +70,16 @@ const strip = (v: ReturnType<typeof view>, extra: Partial<Parameters<typeof orde
     ...extra,
   })
   const open = items.some(i => i.key === 'operations_review')
-  const offered = open && v.kind === 'recorded' && (v.actions.accept || v.actions.cannotAccept)
-  return renderToStaticMarkup(
-    <OrderAttentionBar
-      id={open ? 'operations-review' : undefined}
-      items={items}
-      actions={offered ? <OperationsReviewActions view={v} busy={false} onAccept={noop} onCannotAccept={noop} /> : undefined}
-    />,
-  )
+  return items.map(i => `${i.key}: ${i.label}\n`).join('')
+    + (open ? renderToStaticMarkup(<OperationsReviewActions view={v} busy={false} onAccept={noop} onCannotAccept={noop} />) : '')
 }
 
 const accepted = () => handoff({ status: 'accepted', accepted_by: NITISH, accepted_at: '2026-09-21T09:00:00Z' })
 
-describe('the attention strip carries the decision, state by state', () => {
-  test('awaiting, for the reviewer: the message on the left, BOTH controls on the right', () => {
+describe('the decision, state by state', () => {
+  test('awaiting, for the reviewer: the review is named, with BOTH controls', () => {
     const html = strip(view(handoff(), NITISH))
-    assert.match(html, /id="operations-review"/)
-    assert.doesNotMatch(html, /item needs attention/, 'one issue is its own title, not a count')
-    assert.match(html, /<div class="order-notice-text">.*PI V1 awaiting operations review.*<\/div><div class="order-notice-actions">/)
-    assert.match(html, /<div class="order-notice-actions"><button[^>]*>Cannot accept<\/button><button[^>]*>Accept for production<\/button><\/div>/)
-    assert.doesNotMatch(html, /Withdraw acceptance/)
+    assert.match(html, /^operations_review: PI V1 awaiting operations review\n<button[^>]*>Cannot accept<\/button><button[^>]*>Accept for production<\/button>$/)
   })
 
   test('the facts the card restated are NOT repeated on the strip', () => {
@@ -109,12 +95,10 @@ describe('the attention strip carries the decision, state by state', () => {
     const html = strip(view(handoff(), NISHANT))
     assert.match(html, /PI V1 awaiting operations review/)
     assert.doesNotMatch(html, /<button/)
-    assert.doesNotMatch(html, /order-notice-actions/)
   })
 
   test('unassigned: both items counted, nobody offered a control', () => {
     const html = strip(view(handoff({ assigned_to: null, assigned_at: null, unassigned_reason: 'no_reviewer' }), NISHANT))
-    assert.match(html, /2 items need attention/)
     assert.match(html, /No operations reviewer assigned/)
     assert.doesNotMatch(html, /<button/)
   })
@@ -138,16 +122,13 @@ describe('the attention strip carries the decision, state by state', () => {
 
   test('accepted beside other gaps: those items and their count are untouched, and no decision or anchor is drawn', () => {
     const html = strip(view(accepted(), NITISH, { productionAligned: true }), { hasDueDate: false, pendingChangeRequests: 2 })
-    assert.match(html, /2 items need attention/)
     assert.match(html, /Due date not set/)
     assert.match(html, /2 change requests awaiting review/)
     assert.doesNotMatch(html, /<button/)
-    assert.doesNotMatch(html, /id="operations-review"/)
   })
 
   test('the review beside other gaps: every item counted, the decision still on the right', () => {
     const html = strip(view(handoff(), NITISH), { hasDueDate: false })
-    assert.match(html, /2 items need attention/)
     assert.match(html, /Due date not set/)
     assert.match(html, /<button[^>]*>Accept for production/)
   })
@@ -179,8 +160,6 @@ describe('after dispatch, and after cancellation', () => {
 
   test('dispatched, awaiting: the reviewer keeps the item AND both decisions', () => {
     const { html } = at('dispatched', handoff(), NITISH)
-    assert.match(html, /id="operations-review"/)
-    assert.doesNotMatch(html, /item needs attention/, 'one issue is its own title, not a count')
     assert.match(html, /PI V1 awaiting operations review/)
     assert.match(html, /<button[^>]*>Cannot accept<\/button><button[^>]*>Accept for production<\/button>/)
   })
@@ -193,7 +172,6 @@ describe('after dispatch, and after cancellation', () => {
 
   test('dispatched: the open-Order gaps stay hidden, so the count is the review alone', () => {
     const { html } = at('dispatched', handoff(), NITISH, { hasDueDate: false, hasSalesperson: false, isOverdue: true })
-    assert.doesNotMatch(html, /item needs attention/, 'one issue is its own title, not a count')
     assert.doesNotMatch(html, /Due date|Salesperson/)
   })
 
@@ -227,7 +205,6 @@ describe('after dispatch, and after cancellation', () => {
 
   test('cancelled beside money: the other items and their count are untouched', () => {
     const { html } = at('cancelled', handoff(), NITISH, { awaitingVerificationCount: 1 })
-    assert.doesNotMatch(html, /item needs attention/, 'one issue is its own title, not a count')
     assert.match(html, /1 payment awaiting Finance verification/)
     assert.doesNotMatch(html, /operations review|<button/)
   })
@@ -303,7 +280,6 @@ describe('Order 0524: an approval from before handoffs, sent to operations later
 
   test('Nitish sees "PI V1 awaiting operations review" and BOTH decisions on the strip', () => {
     const html = strip(view(late, NITISH))
-    assert.doesNotMatch(html, /item needs attention/, 'one issue is its own title, not a count')
     assert.match(html, /PI V1 awaiting operations review/)
     assert.match(html, /<button[^>]*>Accept for production/)
     assert.match(html, /<button[^>]*>Cannot accept/)
@@ -337,24 +313,23 @@ describe('the page draws ONE production decision', () => {
   const page = read('src/app/orders/[id]/page.tsx')
   const body = page.slice(page.indexOf('<OrdersLayout'))
 
-  test('no Operations review card; the decision rides on the attention strip', () => {
+  test('no Operations review card; the decision is on the version\'s own row in the PI changes card', () => {
     assert.doesNotMatch(page, /OrderOperationsReviewCard/)
     assert.doesNotMatch(body, /Loading operations review/)
-    assert.equal((body.match(/<OperationsReviewActions/g) ?? []).length, 1)
-    assert.ok(body.indexOf('<OrderAttentionBar') < body.indexOf('<OperationsReviewActions'))
-    assert.ok(body.indexOf('<OperationsReviewActions') < body.indexOf('<OrderDocumentsRow>'))
+    assert.equal((page.match(/<OperationsReviewActions/g) ?? []).length, 1)
     assert.match(page, /const operationsReviewOpen = attention\.some\(item => item\.key === 'operations_review'\)/)
-    assert.match(body, /id=\{operationsReviewOpen \? OPERATIONS_REVIEW_ANCHOR : undefined\}/)
-    // The owner's "Respond and resubmit" rides on the same strip item (20270422000000).
-    // So does the approver's "Send back to salesperson" (20270619000000).
-    // And, while the PI is with Sales, the reviewer's note in place of the decision (owner, 2026-11-12).
-    // And the approver's Withdraw request / Withdraw and send to sales (owner, 14 Dec 2026).
-    assert.match(body, /actions=\{operationsDecisionOffered \|\| respondOffered \|\| sendBackOffered \|\| forwardOffered \|\| withdrawOffered \|\| operationsLockedForSales \?/)
+    assert.match(body, /<OrderPiChangesCard\s+id=\{operationsReviewOpen \? OPERATIONS_REVIEW_ANCHOR : undefined\}/)
+    assert.match(body, /actions: livePiActions,/)
+    // The answer, the send back, the forward, the withdrawal and the note while Sales holds it are on the same row.
+    assert.match(page, /const livePiActions = \(operationsDecisionOffered \|\| respondOffered \|\| sendBackOffered \|\| forwardOffered \|\| withdrawOffered \|\| operationsLockedForSales\) &&/)
+    // An accepted version on hold has no row there: aligning it again is asked for where the hold is said.
+    assert.match(page, /const productionAgainOffered = !operationsReviewOpen && operationsDecisionOffered/)
+    assert.match(body, /<OrderNeedsLine items=\{attention\} held=\{!!advance\?\.hold\} actions=\{productionAgainOffered \? operationsButtons : undefined\} \/>/)
   })
 
   test('the strip opens the SAME dialog the card did, clearing the last failure first', () => {
-    assert.match(body, /onAccept=\{\(\) => \{ setHandoffError\(null\); setHandoffDialog\('accepted'\) \}\}/)
-    assert.match(body, /onCannotAccept=\{\(\) => \{ setHandoffError\(null\); setHandoffDialog\('clarification_needed'\) \}\}/)
+    assert.match(page, /onAccept=\{\(\) => \{ setHandoffError\(null\); setHandoffDialog\('accepted'\) \}\}/)
+    assert.match(page, /onCannotAccept=\{\(\) => \{ setHandoffError\(null\); setHandoffDialog\('clarification_needed'\) \}\}/)
     assert.equal((body.match(/<OperationsHandoffDecisionModal/g) ?? []).length, 1)
   })
 

@@ -745,11 +745,6 @@ describe('the Order Activity trail names the PI event in English', () => {
     assert.ok(history.includes('?? ORDER_EVENT_LABEL[row.event_type] ?? row.event_type'))
   })
 
-  test('it takes the same green as the other Order-created event', () => {
-    const dot = page.slice(page.indexOf('function ActivityDot'))
-    assert.ok(dot.slice(0, 600).includes('order_created_from_pi_submission: colors.green'))
-  })
-
   test('the label matches the event the approval RPC actually writes', () => {
     assert.ok(migration(PHASE_C).includes("'order_created_from_pi_submission'"))
   })

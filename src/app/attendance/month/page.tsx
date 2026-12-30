@@ -2,7 +2,8 @@
 
 // Month: everyone's attendance for a month, one row each (MonthRegister). The
 // month is in the address (?year=&month=); with none it is the current IST month.
-// Each day shows its in and out times; `&view=codes` shows a code instead (owner, 17 Dec 2026).
+// Each day shows its in and out times; `&view=codes` shows a code instead (owner, 17 Dec 2026)
+// and `&view=notice` counts what was informed and what was not (owner, 30 Dec 2026).
 // It reads the same two routes as the Overview and changes nothing. Admins only:
 // AttendanceGuard sends everyone else to /my-attendance, and the routes check
 // requireAdmin themselves.
@@ -111,9 +112,10 @@ function MonthScreen() {
   if (!profile) return <LoadingScreen />
 
   const monthName = `${MONTH_NAMES[month - 1]} ${year}`
-  const view: MonthView = params.get('view') === 'codes' ? 'codes' : 'times'
+  const asked = params.get('view')
+  const view: MonthView = asked === 'codes' || asked === 'notice' ? asked : 'times'
   const go = (y: number, m: number, v: MonthView) =>
-    router.replace(`/attendance/month?year=${y}&month=${m}${v === 'codes' ? '&view=codes' : ''}`, { scroll: false })
+    router.replace(`/attendance/month?year=${y}&month=${m}${v === 'times' ? '' : `&view=${v}`}`, { scroll: false })
   const pick = (y: number, m: number) => go(y, m, view)
 
   return (

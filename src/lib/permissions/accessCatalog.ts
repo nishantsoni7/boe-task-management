@@ -171,11 +171,11 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
   inventory: {
     blurb: 'Furniture stock for sale, the Fabric Library and the fabric rolls in stock.',
     sections: [
-      { key: 'use_stock', label: 'Stock', meaning: 'See every product, request a booking and follow their own requests', ticks: ['create', 'edit', 'approve', 'delete'] },
+      { key: 'use_stock', label: 'Ready Stock', meaning: 'See every product, request a booking and follow their own requests', ticks: ['create', 'edit', 'approve', 'delete'] },
       { key: 'use_fabric_library', label: 'Fabric Library', meaning: 'See the fabric catalogs shown to sales, with shades and rates', ticks: ['manage_fabrics'] },
       { key: 'use_fabric_stock', label: 'Fabric Stock', meaning: 'See the fabric rolls in stock, copied from the ERP every night', ticks: [] },
     ],
-    open: 'Open Inventory',
+    open: 'Open Stock & Materials',
     ticks: {
       create: { label: 'Add products', meaning: 'Add a product to stock.' },
       edit: { label: 'Edit products', meaning: 'Change a product, its stage and its condition.' },
@@ -219,7 +219,7 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     blurb: 'Quotations by room type, priced, printed and shared with the client.',
     sections: [
       { key: 'use_quotations', label: 'Quotations', meaning: 'Read their own quotations and requests', ticks: ['create', 'edit', 'view_all', 'view_reports'] },
-      { key: 'use_fabric_stock', label: 'Fabric Stock', meaning: 'See the fabric rolls in stock, the same list as in Inventory', ticks: [] },
+      { key: 'use_fabric_stock', label: 'Fabric Stock', meaning: 'See the fabric rolls in stock, the same list as in Stock & Materials', ticks: [] },
     ],
     open: 'Open Quotations',
     ticks: {
@@ -244,6 +244,28 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
       create: { label: 'Add candidates', meaning: 'Add a candidate, upload resumes and import a job portal file.' },
       edit: { label: 'Correct a candidate', meaning: 'Change a candidate’s details.' },
       approve: { label: 'Manage departments and roles', meaning: 'Add, rename and switch off the departments and roles people are hired for.' },
+    },
+  },
+  portfolio: {
+    blurb: 'Past and running projects with their city, category and photos.',
+    open: 'See every project and its photos',
+    ticks: {
+      create: { label: 'Add projects', meaning: 'Add a project and its photos.' },
+      edit: { label: 'Change projects', meaning: 'Change or remove a project, and add or remove photos.' },
+    },
+  },
+  catalog_manager: {
+    blurb: 'Product catalogues and the Hotel Catalog.',
+    sections: [
+      { key: 'use_product_catalogues', label: 'Product catalogues', meaning: 'See every product and photo, and save the catalogue PDF', ticks: ['create', 'edit'] },
+      { key: 'use_hotel_catalog', label: 'Hotel Catalog', meaning: 'See every collection and its pictures', ticks: ['make_catalog_pictures', 'approve'] },
+    ],
+    open: 'Open the Catalog Manager',
+    ticks: {
+      create: { label: 'Add products', meaning: 'Add a product and its photos.' },
+      edit: { label: 'Change the catalogue', meaning: 'Change, hide or remove products, replace photos, arrange sections and families, and change the settings.' },
+      approve: { label: 'Lock designs and delete a collection', meaning: 'Lock and unlock a design, change the standard sizes and delete a collection.' },
+      make_catalog_pictures: { label: 'Make and change pictures', meaning: 'Start a collection, add photographs, make and change its pictures.', tag: 'Uses credits' },
     },
   },
   assets_access: {
@@ -290,17 +312,14 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
     note: 'Administrators hold this module through role rows, not the usual Admin short-circuit: a team “Blocked” rule would close it for an Admin in that team.',
   },
   image_editor: {
-    blurb: 'Studio pictures, the Hotel Catalog and fabric catalog pictures.',
+    blurb: 'Studio pictures and fabric catalog pictures.',
     sections: [
       { key: 'use_studio', label: 'Studio Image', meaning: 'Turn a factory photo into a studio picture', ticks: ['create'] },
-      { key: 'use_hotel_catalog', label: 'Hotel Catalog', meaning: 'See every collection and its pictures', ticks: ['make_catalog_pictures', 'approve'] },
       { key: 'use_fabric_images', label: 'Fabric Catalog Images', meaning: 'Turn swatch photos into catalog pictures. Free to use', ticks: [] },
     ],
     open: 'Open the Image Editor',
     ticks: {
       create: { label: 'Make pictures', meaning: 'Generate studio pictures.', tag: 'Uses credits' },
-      approve: { label: 'Lock designs and delete a collection', meaning: 'Lock and unlock a design, change the standard sizes and delete a collection.' },
-      make_catalog_pictures: { label: 'Make and change pictures', meaning: 'Start a collection, add photographs, make and change its pictures.', tag: 'Uses credits' },
     },
   },
   incentives: {

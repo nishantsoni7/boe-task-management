@@ -4,10 +4,10 @@
  *
  * Run: npx tsx --test src/lib/inventory/fabrics.test.ts
  */
-import { describe, it } from 'node:test'
+import { describe, it, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { codeFromFileName, fitsUse, planRates, rateSummary, shadeRate } from './fabrics'
+import { addedByText, codeFromFileName, fetchShades, needsVerify, fitsUse, planRates, rateSummary, shadeRate } from './fabrics'
 import { classifyInventoryError } from './errors'
 
 const cat = { rate: 650 }
@@ -108,4 +108,34 @@ describe('Indoor / Outdoor (20271020000000)', () => {
     assert.match(sql, /revoke all on function public\.fabric_save_catalog\(uuid, jsonb\) from public, anon;/)
     assert.match(sql, /use_for = v_use/)
   })
+})
+
+it('rub count and care are optional on a catalog, in the form and in the database (owner, 29 Dec 2026)', () => {
+  const sql = readFileSync('supabase/migrations/20271085000000_fabric_specs_optional.sql', 'utf8')
+  assert.doesNotMatch(sql, /v_martindale is null\) or|v_care is null\)/)
+  // a page opened before 20271074000000 sends neither key and must not wipe them
+  assert.match(sql, /care = case when p_data \? 'care' then v_care else care end/)
+  const form = readFileSync('src/components/inventory/FabricSheets.tsx', 'utf8')
+  assert.doesNotMatch(form, /martindale\.trim\(\)|care\.trim\(\)/)
+  const view = readFileSync('src/components/inventory/FabricCatalogScreen.tsx', 'utf8')
+  assert.match(view, /cat\.martindale \|\| 'Not given'/)
+})
+
+describe('fetchShades', () => {
+  it('reads past the server limit of 1000 rows', async () => {
+    const rows = Array.from({ length: 1039 }, (_, i) => ({ id: String(i) }))
+    const q = { select: () => q, eq: () => q, order: () => q, range: async (a: number, b: number) => ({ data: rows.slice(a, Math.min(b + 1, a + 1000)), error: null }) }
+    assert.equal((await fetchShades({ from: () => q } as never, 'all')).length, 1039)
+  })
+})
+
+test('verification: a draft or a new shade waits for the owner, and only the owner verifies', () => {
+  assert.equal(needsVerify({ verified_at: null }, []), true)
+  assert.equal(needsVerify({ verified_at: '2026-12-29T00:00:00Z' }, [{ needs_verify: false }]), false)
+  assert.equal(needsVerify({ verified_at: '2026-12-29T00:00:00Z' }, [{ needs_verify: true }]), true)
+  assert.equal(addedByText({ added_by_name: 'Asha', via_claude: true, created_at: '2026-12-27T20:00:00Z' }), 'Added by Asha via Claude · 28 Dec')
+  const sql = readFileSync('supabase/migrations/20271083000000_fabric_verification.sql', 'utf8')
+  assert.match(sql, /function public\.fabric_verify_catalog[\s\S]*?is_orders_owner\(\)[\s\S]*?FABRIC_FORBIDDEN/)
+  assert.match(sql, /A new catalog stays hidden until the owner verifies it/)
+  assert.match(sql, /create trigger fabric_shades_verify_guard before insert or update/)
 })

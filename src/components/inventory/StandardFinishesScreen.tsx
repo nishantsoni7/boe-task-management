@@ -3,17 +3,18 @@
 // Inventory, Standard finishes (20271067000000): BOE's own wood, metal, marble, rope and wicker shades. Whoever manages the Fabric Library
 // adds them once, and every salesperson can offer them to a client. Fabrics stay in the Fabric Library.
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Plus, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Plus, Search } from 'lucide-react'
 import { InventoryLayout } from '@/components/layout/InventoryLayout'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { useInventory } from '@/hooks/useInventory'
-import { discardUploads, imageUrl, uploadImage } from '@/lib/inventory/images'
+import { discardUploads, uploadImage } from '@/lib/inventory/images'
+import { standardPictureUrl } from '@/lib/finishes/pictureUrl'
 import { FINISH_TYPES, FINISH_TYPE_LABEL, MATERIAL_LABEL, hasChair, many, type FinishType } from '@/lib/orders/finishApprovals'
 import { STANDARD_BUCKET, readStandards, saveStandard, standardsKey, type StandardFinish } from '@/lib/orders/finishApprovalsApi'
 import { nameFromFile } from '@/lib/orders/standardFinishNames'
-import { ChairPreview } from '@/components/orders/finishes/ChairPreview'
+import { ChairPreview, noSave } from '@/components/orders/finishes/ChairPreview'
 import { Notice, Sheet } from './parts'
 import s from './inventory.module.css'
 
@@ -28,6 +29,7 @@ export default function StandardFinishesScreen() {
   const [q, setQ] = useState('')
   const [type, setType] = useState<FinishType | null>(null)
   const [adding, setAdding] = useState<Row[] | null>(null)
+  const [viewing, setViewing] = useState<StandardFinish | null>(null)
   const [editing, setEditing] = useState<StandardFinish | null>(null)
   const files = useRef<HTMLInputElement>(null)
   const list = useQuery({ queryKey: standardsKey, queryFn: () => readStandards(supabase), enabled: !loading, staleTime: 30_000 })
@@ -36,9 +38,12 @@ export default function StandardFinishesScreen() {
   const ofKind = all.filter(x => x.material === kind)
   const types = FINISH_TYPES.filter(t => ofKind.some(x => x.finish_type === t))
   const shown = ofKind.filter(x => (!type || x.finish_type === type) && `${x.name} ${x.code}`.toLowerCase().includes(needle))
+  // The shades on screen, in order: what the arrows in the details window step through.
+  const listed = shown.filter(x => manage || x.is_active)
+  const step = (by: number) => { const next = listed[listed.findIndex(x => x.id === viewing?.id) + by]; return next && (() => setViewing(next)) }
   if (loading) return <LoadingScreen />
   return (
-    <InventoryLayout profile={profile} access={access} pending={pending} onSignOut={signOut} title="Standard finishes" subtitle={list.isSuccess ? many(all.filter(x => x.is_active).length, 'shade') : undefined}
+    <InventoryLayout profile={profile} access={access} pending={pending} onSignOut={signOut} title="Finishes" subtitle={list.isSuccess ? many(all.filter(x => x.is_active).length, 'shade') : undefined}
       actions={manage ? <button type="button" className={`${s.btn} ${s.btnPrimary} ${s.btnSm}`} onClick={() => files.current?.click()}><Plus size={16} /> Add {MATERIAL_LABEL[kind].toLowerCase()} photos</button> : undefined}>
       <div className={s.wrap}>
         <p className={s.hint} style={{ margin: 0 }}>Add a shade once, and every salesperson can offer it to a client. Fabrics stay in the Fabric Library.</p>
@@ -52,10 +57,11 @@ export default function StandardFinishesScreen() {
         <div className={s.grid}>{shown.map(x => {
           const body = <><div className={s.cardImg}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={imageUrl(supabase, x.image_path, STANDARD_BUCKET)} alt={x.name} loading="lazy" /></div>
+            <img src={standardPictureUrl(x, 'thumb')} alt={x.name} loading="lazy" {...noSave} /></div>
             <div className={s.cardBody}><div className={s.cardName}>{x.name}</div><div className={s.cardCode}>{x.code}{x.finish_type ? ` · ${FINISH_TYPE_LABEL[x.finish_type]}` : ''}{x.is_active ? '' : ' · not offered now'}</div></div></>
-          return manage ? <button key={x.id} type="button" className={`${s.card} ${x.is_active ? '' : s.cardOut}`} style={{ padding: 0, textAlign: 'left', font: 'inherit', cursor: 'pointer' }} aria-label={`Edit ${x.name}, ${x.code}`} onClick={() => setEditing(x)}>{body}</button>
-            : x.is_active && <div key={x.id} className={s.card}>{body}</div>
+          return (manage || x.is_active) && <div key={x.id} className={`${s.card} ${x.is_active ? '' : s.cardOut}`}>
+            <button type="button" className={s.shadeOpen} aria-label={`View ${x.name}, ${x.code}`} onClick={() => setViewing(x)}>{body}</button>
+            {manage && <button type="button" className={`${s.btn} ${s.btnSm} ${s.shadeEdit}`} aria-label={`Edit ${x.name}, ${x.code}`} onClick={() => setEditing(x)}><Pencil size={14} aria-hidden /> Edit</button>}</div>
         })}</div>
       </div>
       <input ref={files} hidden type="file" multiple accept="image/*" onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) setAdding(fs.map(file => ({ file, url: URL.createObjectURL(file), ...nameFromFile(file.name) }))) }} />
@@ -63,7 +69,8 @@ export default function StandardFinishesScreen() {
         const path = await uploadImage(supabase, profile!.id, r.file, STANDARD_BUCKET)
         try { await saveStandard(supabase, null, { material: kind, name: r.name.trim(), code: r.code.trim(), image_path: path, is_active: true, finish_type }) } catch (e) { void discardUploads(supabase, [path], STANDARD_BUCKET); throw e }
       }} done={async () => { await list.refetch(); setAdding(null) }} refresh={() => list.refetch()} />}
-      {editing && <EditSheet item={editing} picture={imageUrl(supabase, editing.image_path, STANDARD_BUCKET)} onClose={() => setEditing(null)} save={async (x, file) => {
+      {viewing && <ViewSheet item={viewing} onPrev={step(-1)} onNext={step(1)} onClose={() => setViewing(null)} onEdit={manage ? () => { setEditing(viewing); setViewing(null) } : undefined} />}
+      {editing && <EditSheet item={editing} onClose={() => setEditing(null)} save={async (x, file) => {
         const image_path = file ? await uploadImage(supabase, profile!.id, file, STANDARD_BUCKET) : x.image_path
         await saveStandard(supabase, x.id, { ...x, image_path }); await list.refetch(); setEditing(null)
       }} />}
@@ -105,22 +112,55 @@ function TypeField({ label, value, onChange }: { label: string; value: FinishTyp
   return <label className={s.field}><span className={s.label}>{label}</span><select className={s.input} value={value ?? ''} onChange={e => onChange((e.target.value || null) as FinishType | null)}><option value="">Choose</option>{FINISH_TYPES.map(t => <option key={t} value={t}>{FINISH_TYPE_LABEL[t]}</option>)}</select></label>
 }
 
-function EditSheet({ item, picture, save, onClose }: { item: StandardFinish; picture: string; save: (x: StandardFinish, file: File | null) => Promise<void>; onClose: () => void }) {
+/** The pictures on the left, the details on the right. */
+function ShadeLayout({ item: x, children }: { item: StandardFinish; children: React.ReactNode }) {
+  const picture = standardPictureUrl(x, 'close')
+  return <div className={s.shade}>
+    {hasChair(x.material) ? <ChairPreview swatch={picture} chair={standardPictureUrl(x, 'chair')} name={x.name} material={x.material} />
+      /* eslint-disable-next-line @next/next/no-img-element */
+      : <img className={s.shadePhoto} src={picture} alt={x.name} {...noSave} />}
+    <div className={s.shadeSide}>{children}</div>
+  </div>
+}
+
+function ViewSheet({ item: x, onPrev, onNext, onEdit, onClose }: { item: StandardFinish; onPrev?: () => void; onNext?: () => void; onEdit?: () => void; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') onPrev?.(); if (e.key === 'ArrowRight') onNext?.() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onPrev, onNext])
+  const facts = [['Code', x.code], ['Material', MATERIAL_LABEL[x.material]], ...(x.finish_type ? [['Finish type', FINISH_TYPE_LABEL[x.finish_type]]] : []), ['Offered to clients', x.is_active ? 'Yes' : 'No']]
+  return (
+    <Sheet wide="extra" title="Shade details" onClose={onClose} footer={<>
+      <button type="button" className={s.btn} onClick={onPrev} disabled={!onPrev} aria-label="Previous shade"><ChevronLeft size={18} aria-hidden /> Previous</button>
+      <button type="button" className={s.btn} onClick={onNext} disabled={!onNext} aria-label="Next shade">Next <ChevronRight size={18} aria-hidden /></button>
+      <button type="button" className={s.btn} onClick={onClose}>Close</button>
+      {onEdit && <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={onEdit}><Pencil size={16} aria-hidden /> Edit</button>}</>}>
+      <ShadeLayout item={x}>
+        <h3 className={s.shadeName}>{x.name}</h3>
+        <dl className={s.shadeFacts}>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      </ShadeLayout>
+    </Sheet>
+  )
+}
+
+function EditSheet({ item, save, onClose }: { item: StandardFinish; save: (x: StandardFinish, file: File | null) => Promise<void>; onClose: () => void }) {
   const [x, setX] = useState(item)
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   return (
-    <Sheet wide={hasChair(x.material)} title="Edit shade" subtitle="What clients already approved does not change" onClose={onClose} busy={busy} footer={<>
+    <Sheet wide="extra" title="Edit shade" subtitle="What clients already approved does not change" onClose={onClose} busy={busy} footer={<>
       <button type="button" className={s.btn} onClick={onClose} disabled={busy}>Cancel</button>
       <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={busy || !x.name.trim() || !x.code.trim()} onClick={() => { setBusy(true); setErr(''); save(x, file).catch((e: Error) => { setErr(e.message); setBusy(false) }) }}>{busy ? 'Saving…' : 'Save'}</button></>}>
+      <ShadeLayout item={x}>
       {err && <Notice kind="err">{err}</Notice>}
-      {hasChair(x.material) && <ChairPreview src={picture} name={x.name} material={x.material} type={x.finish_type} />}
       <label className={s.field}><span className={s.label}>Name</span><input className={s.input} maxLength={120} value={x.name} onChange={e => setX({ ...x, name: e.target.value })} /></label>
       <label className={s.field}><span className={s.label}>Code</span><input className={s.input} maxLength={40} value={x.code} onChange={e => setX({ ...x, code: e.target.value })} /></label>
       {x.material === 'metal' && <TypeField label="Finish type" value={x.finish_type} onChange={finish_type => setX({ ...x, finish_type })} />}
-      <label className={s.field}><span className={s.label}>New photo, if it changed</span><input type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
+      <label className={s.field}><span className={s.label}>New photo, if it changed</span><input className={s.input} type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
       <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" checked={x.is_active} onChange={e => setX({ ...x, is_active: e.target.checked })} />Offer this shade to clients</label>
+      </ShadeLayout>
     </Sheet>
   )
 }

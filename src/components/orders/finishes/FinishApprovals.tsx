@@ -12,21 +12,23 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
 import { effective, type FabricFinishData } from '@/lib/orders/fabricFinishCost'
 import {
-  ALL_APPROVED, MATERIAL_LABEL, asksSales, byFinish, countsOf, day, dayTime, draftsFromPi, draftsOf, many, optionCodes, optionNames, piSays, piWords, picturePaths, pieces, roundNo, shownOption, where,
+  ALL_APPROVED, CLIENT_SENDS, MATERIAL_LABEL, asksSales, byFinish, countsOf, day, dayTime, draftsFromPi, draftsOf, many, optionCodes, optionNames, piSays, piWords, picturePaths, pieces, roundNo, rowForSeq, sameSupply, shownOption, where,
   type FinishItem, type FinishOption, type FinishRead, type Material, type ProductStage,
 } from '@/lib/orders/finishApprovals'
-import { acceptFinishes, finishWorkKey, linkAction, salesAction, saveFinishes, signFinishPictures } from '@/lib/orders/finishApprovalsApi'
+import { acceptFinishes, finishWorkKey, linkAction, salesAction, saveFinishes, signFinishPictures, supplyFinishes } from '@/lib/orders/finishApprovalsApi'
+import { ClientFabricNote, clientFabricKey } from '../ClientFabricNote'
 import type { ProductViewRow } from '../ProductViews'
 import { FinishEditor } from './FinishEditor'
 import { FinishList, StageStrip } from './FinishList'
 import { FinishMany, type ManyStart } from './FinishMany'
 import { FinishRounds } from './FinishRounds'
+import { FinishSupply } from './FinishSupply'
 import { RecordDialog, SendDialog } from './FinishSend'
 import { OpsActions, opsLine, opsMustAnswer, toReceive } from './OpsActions'
 import { cx, matClass, SayDialog, Shade } from './parts'
 import s from './finishes.module.css'
 
-type Open = { kind: 'edit'; seq: string; itemId?: string; material?: Material } | ({ kind: 'many' } & ManyStart) | { kind: 'send' | 'remind' | 'record' } | { kind: 'rounds'; id: string } | { kind: Say; item: FinishItem } | null
+type Open = { kind: 'edit'; seq: string; itemId?: string; material?: Material } | ({ kind: 'many' } & ManyStart) | { kind: 'send' | 'remind' | 'record' } | { kind: 'rounds' | 'supply'; id: string } | { kind: Say; item: FinishItem } | null
 
 /** The things Sales writes in a few words. */
 type Say = 'answer' | 'reply' | 'wish_no' | 'client_said' | 'sample_sent' | 'ask_ops'
@@ -61,11 +63,11 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
   if (query.isError) return <div className={s.wrap}><div role="alert" className={s.err}>{query.error.message} <button type="button" className={s.link} onClick={() => void query.refetch()}>Try again</button></div></div>
   if (!read) return <p className="pv-note" role="status">Reading the approvals…</p>
 
-  const rowOf = (seq: string) => rows.find(r => (r.itemSequence?.trim() || r.id) === seq)
+  const rowOf = (seq: string) => rowForSeq(rows, seq)
   const lineOf = (seq: string) => piData?.lines.find(l => l.itemSequence === seq)
   const productOf = (i: FinishItem) => read.products.find(p => p.seq === i.item_sequence)
   const proof = (path: string) => void signFinishPictures(supabase, [path]).then(u => { if (u[path]) window.open(u[path], '_blank', 'noopener') })
-  const refresh = async () => { await query.refetch(); void qc.invalidateQueries({ queryKey: finishWorkKey }); onChanged?.() }
+  const refresh = async () => { await query.refetch(); void qc.invalidateQueries({ queryKey: finishWorkKey }); void qc.invalidateQueries({ queryKey: clientFabricKey(submissionId) }); onChanged?.() }
   const run = async (f: () => Promise<unknown>) => { setBusy(true); setErr(''); try { await f() } catch (e) { setErr(e instanceof Error ? e.message : 'That did not work. Please try again.') } finally { await refresh(); setBusy(false) } }
 
   const sheet = read.sheet, c = countsOf(read), sales = read.can_sales
@@ -116,6 +118,7 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
   return (
     <div className={s.wrap}>
       {err && <div role="alert" className={s.err}>{err}</div>}
+      {read.order.id && <ClientFabricNote submissionId={submissionId} orderId={read.order.id} canUpdate={sales} />}
 
       {read.complete ? (
         <div className={s.final}>
@@ -174,7 +177,7 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
       {sheet && view === 'finish' && <div className={s.cards}>
         {byFinish(read.items).map(g => <article key={g[0].id} className={s.card}><Shade option={shownOption(g[0])} urls={urls} /><div className={s.cardText}>
           <span className={matClass(g[0].material)}>{MATERIAL_LABEL[g[0].material]}</span><div className={s.name}>{optionNames(g[0])}</div>{optionCodes(g[0]) && <div>Code <span className={s.code}>{optionCodes(g[0])}</span></div>}
-          <div>{g.map(i => where(productOf(i)?.name, i.part)).join(' · ')}</div><div className={s.mut}>{many(g.filter(i => i.state === 'approved').length, 'approved', 'approved')} of {g.length}</div></div></article>)}
+          <div>{g.map(i => where(productOf(i)?.name, i.part)).join(' · ')}</div><div className={s.used}>{[...new Set(g.map(i => i.item_sequence))].map(seq => <span key={seq}>{rowOf(seq)?.image(true)}</span>)}</div><div className={s.mut}>{many(g.filter(i => i.state === 'approved').length, 'approved', 'approved')} of {g.length}</div></div></article>)}
       </div>}
 
       {read.can_ops && c.done > 0 && <details><summary className={s.link} style={{ display: 'inline' }}>Operations: raise a problem with an approved choice</summary>
@@ -196,8 +199,12 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
           ...(['ready', 'change'].includes(i.state) && i.options.length ? [b('Ask Operations', 'ask_ops')] : []),
           ...(['with_client', 'change', 'sample'].includes(i.state) || (i.state === 'approved' && openSales && !i.wish) ? [b('The client told me by phone', 'client_said')] : []),
           ...(main.length === 0 || asksSales(i) ? [<button key="open" type="button" className={s.btn} onClick={() => edit(i)}>{i.state === 'approved' && sheet?.accepted_at ? 'Ask to change it' : 'Choose another'}</button>] : [])]
-        return <FinishRounds item={i} read={read} urls={urls} picture={rowOf(i.item_sequence)?.image(true)} busy={busy} onClose={() => setOpen(null)} actions={main.length + more.length > 0 ? <div className={s.panelActs}>{main}{more}</div> : undefined}
+        // The client can send our shade themselves; the approval stays.
+        if (sales && i.options.length > 0 && !i.received_at) more.push(<button key="supply" type="button" className={s.btn} disabled={busy} onClick={() => (sameSupply(read.items, i).length ? setOpen({ kind: 'supply', id: i.id }) : void run(() => supplyFinishes(supabase, [i.id], !i.client_supplies_at)))}>{i.client_supplies_at ? 'BOE is supplying it' : CLIENT_SENDS}</button>)
+        return <FinishRounds item={i} read={read} urls={urls} picture={rowOf(i.item_sequence)?.image(true)} busy={busy} onClose={() => setOpen(null)} note={i.material === 'fabric' && read.order.id ? <ClientFabricNote submissionId={submissionId} orderId={read.order.id} canUpdate={sales} seq={i.item_sequence} /> : undefined} actions={main.length + more.length > 0 ? <div className={s.panelActs}>{main}{more}</div> : undefined}
           onAgain={openSales && i.state !== 'approved' ? options => again(i, options) : undefined} onProof={proof} /> })()}
+      {open?.kind === 'supply' && (() => { const i = read.items.find(x => x.id === open.id); if (!i) return null
+        return <FinishSupply item={i} others={sameSupply(read.items, i)} name={x => where(productOf(x)?.name, x.part)} onClose={() => setOpen({ kind: 'rounds', id: i.id })} onSave={async ids => { await supplyFinishes(supabase, ids, !i.client_supplies_at); await refresh() }} /> })()}
       {open?.kind === 'edit' && <FinishEditor key={`${open.seq}:${open.itemId}`} submissionId={submissionId} read={read} start={open} urls={urls} onUrl={(p, u) => setAdded(x => ({ ...x, [p]: u }))} picture={(seq, small) => rowOf(seq)?.image(small)}
         piWords={seq => piWords(lineOf(seq))} metres={seq => { const l = lineOf(seq); return l ? effective(l, 'fabricMetresPerPiece').value : null }} onChanged={refresh} onClose={() => setOpen(null)} onSend={() => setOpen({ kind: 'send' })} onMany={finish => setOpen({ kind: 'many', finish })} />}
       {open?.kind === 'many' && <FinishMany submissionId={submissionId} read={read} start={open} urls={urls} onUrl={(p, u) => setAdded(x => ({ ...x, [p]: u }))} onChanged={() => { setTicked([]); return refresh() }} onClose={() => setOpen(null)} />}

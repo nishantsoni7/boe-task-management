@@ -46,7 +46,7 @@
 .shadeOpen:focus-visible { outline: 3px solid #303536; outline-offset: -3px; }
 .shadeOn { border: 2px solid #B9472E; box-shadow: 0 0 0 3px #F8EAE4; }
 .shadeHidden img { opacity: 0.45; }
-.swatch { aspect-ratio: 1 / 1; background: #F1EEE9; }
+.swatch { display: block; aspect-ratio: 1 / 1; background: #F1EEE9; }
 .swatch img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* 44px touch area around a 26px circle */
 .tick { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
@@ -54,6 +54,16 @@
 .tickOn span { background: #B9472E; border-color: #B9472E; }
 .tick:focus-visible { outline: none; }
 .tick:focus-visible span { outline: 3px solid #303536; outline-offset: 2px; }
+.viewGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 760px) { .viewGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .viewGrid > .viewWrap { position: sticky; top: 0; } }
+.viewGrid .viewPhoto img { width: 100%; object-fit: contain; }
+.viewHead { margin: 0 0 2px; font-size: 12.5px; font-weight: 800; color: #686D6C; }
+.care { margin-top: 14px; padding: 12px 14px; background: #FBFAF8; border: 1px solid #E4DED7; border-radius: 12px; font-size: 13.5px; line-height: 1.55; }
+.care ul { margin: 6px 0 0; padding-left: 17px; list-style: disc; }
+.care p { margin: 6px 0 0; }
+.priceForm { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 10px; }
+.priceForm label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 110px; font-weight: 600; }
 .viewPhoto { display: block; background: #F1EEE9; border-radius: 12px; overflow: hidden; }
 .viewPhoto img { display: block; margin: 0 auto; max-width: 100%; max-height: 62dvh; }
 .viewWrap { position: relative; touch-action: pan-y; }
@@ -128,3 +138,23 @@
 .catPillOn { background: #303536; border-color: #303536; color: #fff; }
 .catPill:focus-visible { outline: 3px solid #303536; outline-offset: 2px; }
 .nearTag { align-self: flex-start; font-size: 12px; font-weight: 600; color: #805B0D; background: #FAF0DA; border-radius: 6px; padding: 1px 6px; }
+
+/* Verification (owner, 29 Dec 2026) */
+.pillVerify { background: #FBF0DA; color: #8A5A00; }
+.addedBy { border-top: 1px solid #ECEBE8; padding-top: 8px; margin-top: 4px; }
+.verify { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; padding: 14px 18px; border: 1px solid #EBD9AE; background: #FDF7E8; border-radius: 14px; }
+
+/* Edit catalog: one column on a phone; on a desktop related fields sit side by side so nothing scrolls. */
+.editForm { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 768px) { .editForm { gap: 8px; margin-bottom: -8px; } }
+.editRow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 768px) {
+  .editTop { grid-template-columns: 2fr 1fr 1fr; }
+  .editUse { grid-template-columns: 2fr 1fr; }
+  .editSpec { grid-template-columns: 1fr 1.4fr 1.4fr 0.8fr; }
+  .editText { grid-template-columns: 1fr 1fr; }
+  .editForm input { min-height: 40px; height: 40px; }
+  .editForm [role="group"] button { min-height: 32px; }
+  .editForm textarea { height: clamp(84px, 100dvh - 520px, 150px); min-height: 0; resize: none; font-size: 14px; }
+  button.catRemove { margin-right: auto; }
+}

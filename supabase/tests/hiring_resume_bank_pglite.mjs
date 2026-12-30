@@ -650,6 +650,20 @@ await assert.rejects(() => db.exec(mig('20271050000000_hiring_assessment.sql')),
   ok('strengths and weaknesses: saved by a Contributor, found by search, kept out of the history')
 }
 
+// ── Reject reasons (20271081000000) ───────────────────────────────────────
+{
+  const [a, b] = (await db.query(`select id from public.hiring_candidates order by created_at limit 2`)).rows.map(r => r.id)
+  await rpc(U.jasvi, 'set_hiring_stage', a, 'not_suitable', 'other', ' Age Limit ')
+  await rpc(U.jasvi, 'set_hiring_stage', b, 'not_suitable', 'other', 'Looking for a remote job')
+  await db.exec(mig('20271081000000_hiring_reject_reasons.sql'))
+  await assert.rejects(() => db.exec(mig('20271081000000_hiring_reject_reasons.sql')), /ALREADY APPLIED/)
+  const row = async id => (await rpc(U.viewer, 'hiring_candidate_list', {})).rows.find(r => r.id === id)
+  assert.deepEqual([(await row(a)).stage_reason, (await row(a)).stage_note], ['age_limit', 'Age Limit'])
+  assert.deepEqual([(await row(b)).stage_reason, (await row(b)).stage_note], ['other', 'Looking for a remote job'])
+  assert.equal((await rpc(U.jasvi, 'set_hiring_stage', b, 'not_suitable', 'over_experienced')).stage_reason, 'over_experienced')
+  ok('new reasons are accepted, old Other notes are re-filed, and the list carries the note')
+}
+
 // ── Grants ───────────────────────────────────────────────────────────────
 {
   const r = await db.query(`select p.oid::regprocedure::text fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace

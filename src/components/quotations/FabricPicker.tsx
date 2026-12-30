@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import { imageUrl } from '@/lib/inventory/images'
 import { errorMessage } from '@/lib/inventory/errors'
 import {
-  FABRIC_BUCKET, catalogsKey, fetchCatalogs, fetchShades, fitsUse, rupees, shadeRate, shadesKey, fabricUseLabel,
+  FABRIC_BUCKET, catalogsKey, fetchCatalogs, fetchShades, fitsUse, ratesText, rupees, shadeLowest, shadeRate, shadesKey, fabricUseLabel,
   type FabricCatalog, type FabricShade, type UseFilterValue,
 } from '@/lib/inventory/fabrics'
 import { UseFilter } from '@/components/inventory/FabricUseFilter'
@@ -59,6 +59,7 @@ export function FabricPicker({ forWhat, note, upload, onPick, onClose }: {
     : catId ? (byCat.get(catId) ?? []).map(sh => ({ sh, cat: catOf(catId)! })) : []
   const picked = (shadesQ.data ?? []).find(x => x.id === shadeId)
   const pickedCat = picked ? catOf(picked.catalog_id) : undefined
+  const lowest = picked && pickedCat ? shadeLowest(picked, pickedCat) : null
   const loading = catsQ.isLoading || shadesQ.isLoading
   const failed = catsQ.error ?? shadesQ.error
 
@@ -94,7 +95,7 @@ export function FabricPicker({ forWhat, note, upload, onPick, onClose }: {
             <span className={p.step}>1 · Catalog</span>
             {loading && <span className={p.small}>Loading…</span>}
             {failed && <span className={p.small} role="alert">{errorMessage(failed)}</span>}
-            {!loading && !failed && cats.length === 0 && <span className={p.small}>No BOE Standard fabrics yet. They are added in Inventory › Fabric Library.</span>}
+            {!loading && !failed && cats.length === 0 && <span className={p.small}>No BOE Standard fabrics yet. They are added in Stock & Materials › Fabric Library.</span>}
             {cats.length > 0 && listed.length === 0 && <span className={p.small}>No {where} catalog yet.</span>}
             {listed.map(c => {
               const first = byCat.get(c.id)?.[0]
@@ -102,7 +103,7 @@ export function FabricPicker({ forWhat, note, upload, onPick, onClose }: {
                 <button key={c.id} type="button" className={`${p.cat}${c.id === catId && !needle ? ` ${p.catOn}` : ''}`} onClick={() => { setQ(''); setCatId(c.id); setShadeId(null) }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {first ? <img className={p.catThumb} src={url(first.photo_path)} alt="" loading="lazy" /> : <span className={p.catThumb} />}
-                  <span className={p.catText}><b>{c.name}</b><span className={p.small}>{fabricUseLabel(c.use_for)} · {byCat.get(c.id)?.length ?? 0} shades · {rupees(c.rate)}/m</span></span>
+                  <span className={p.catText}><b>{c.name}</b><span className={p.small}>{fabricUseLabel(c.use_for)} · {byCat.get(c.id)?.length ?? 0} shades · {ratesText(c, byCat.get(c.id) ?? [])}/m</span></span>
                 </button>
               )
             })}
@@ -114,7 +115,7 @@ export function FabricPicker({ forWhat, note, upload, onPick, onClose }: {
                 <button type="button" className={s.iconBtn} onClick={() => { setCatId(null); setQ(''); setShadeId(null) }} aria-label="Back to catalogs"><ChevronLeft size={16} aria-hidden /></button>
                 <span className={p.step}>2 · Shade</span>
                 <b>{needle ? `Codes matching “${q.trim()}”` : catOf(catId!)?.name}</b>
-                {!needle && catId && <span className={p.small}>{[fabricUseLabel(catOf(catId)!.use_for), catOf(catId)?.fabric_type, `${rupees(catOf(catId)?.rate ?? 0)} / metre`].filter(Boolean).join(' · ')}</span>}
+                {!needle && catId && <span className={p.small}>{[fabricUseLabel(catOf(catId)!.use_for), catOf(catId)?.fabric_type, `${ratesText(catOf(catId)!, byCat.get(catId) ?? [])} / metre`].filter(Boolean).join(' · ')}</span>}
               </div>
             )}
             {!catId && !needle && <div className={p.empty}>Pick a catalog, or search a code across all of them.</div>}
@@ -143,6 +144,7 @@ export function FabricPicker({ forWhat, note, upload, onPick, onClose }: {
                   <b>{pickedCat.name} · {picked.code}</b>
                   {picked.colour && <span className={p.small}>{picked.colour}</span>}
                   <span className={`${p.rateBox} ${p.hidePhone}`}><b>{rupees(shadeRate(picked, pickedCat))}</b><span className={p.small}>/ metre · {picked.own_rate === null ? 'catalog rate' : 'own rate for this shade'}</span></span>
+                  {lowest !== null && <span className={p.lowest}><b>Lowest {rupees(lowest)}</b><span className={p.small}>You may reduce by up to {rupees(shadeRate(picked, pickedCat) - lowest)} a metre. Never shown to the client.</span></span>}
                   <span className={`${p.small} ${p.hidePhone}`}>{note ?? 'The name, code and photo go into this product’s Fabric. The rate goes to Fabric and packing, where you add the metres and can still change it.'}</span>
                 </div>
                 <button type="button" className={p.useBtn} onClick={use} disabled={busy}>{busy ? 'Adding…' : `Use ${picked.code}`}</button>

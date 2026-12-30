@@ -5,6 +5,7 @@
 // whatever a browser last saw. Server-only: imported by the pi-edits routes.
 
 import type { AdminSupabaseClient } from '@/lib/supabase/admin'
+import { parseClientFabric } from './clientFabric'
 import {
   PI_EDIT_IMAGE_COLUMNS,
   PI_EDIT_ITEM_COLUMNS,
@@ -19,17 +20,20 @@ export type LoadedPi =
   | { ok: false; status: number; code: string; message: string }
 
 export async function loadPiContent(service: AdminSupabaseClient, submissionId: string): Promise<LoadedPi> {
-  const [sub, items, images] = await Promise.all([
+  const [sub, items, images, inForce] = await Promise.all([
     service.from('order_submissions').select(PI_EDIT_SUBMISSION_COLUMNS).eq('id', submissionId).maybeSingle(),
     service.from('order_submission_items').select(PI_EDIT_ITEM_COLUMNS).eq('submission_id', submissionId),
     service.from('order_submission_item_images').select(PI_EDIT_IMAGE_COLUMNS).eq('submission_id', submissionId),
+    // Whose fabric the client sends is on the version in force; a PI that is not yet an Order has none.
+    service.from('order_pi_versions').select('client_fabric:proposal->client_fabric').eq('submission_id', submissionId).eq('status', 'approved').maybeSingle(),
   ])
-  if (sub.error || items.error || images.error) {
+  if (sub.error || items.error || images.error || inForce.error) {
     // The only record of WHICH read failed and why: the person is told "could not be read".
     console.error('[orders/pi-edits] PI read failed', {
       submission: sub.error ? { code: sub.error.code, message: sub.error.message } : null,
       items: items.error ? { code: items.error.code, message: items.error.message } : null,
       images: images.error ? { code: images.error.code, message: images.error.message } : null,
+      version: inForce.error ? { code: inForce.error.code, message: inForce.error.message } : null,
     })
     return { ok: false, status: 500, code: 'LOOKUP_FAILED', message: 'This PI could not be read. Please try again.' }
   }
@@ -42,6 +46,7 @@ export async function loadPiContent(service: AdminSupabaseClient, submissionId: 
       submission: row,
       items: (items.data ?? []) as unknown as PiContentItem[],
       images: (images.data ?? []) as unknown as PiContentImage[],
+      clientFabric: parseClientFabric((inForce.data as { client_fabric?: unknown } | null)?.client_fabric),
     },
   }
 }
@@ -59,6 +64,8 @@ export function describePiEditFailure(
   const rules: [RegExp, number, string, string][] = [
     [/ORDER_PI_REVISION_PENDING/, 409, 'ORDER_PI_REVISION_PENDING',
       'A revised PI is already waiting for a decision on this Order. It must be approved or rejected before another is proposed.'],
+    [/ORDER_PI_MERGE_NOT_WAITING/, 409, 'MERGE_NOT_WAITING',
+      'The revised PI you are adding to was just decided or changed by someone else. Nothing was saved. Open the Order again to see where it stands.'],
     [/ORDER_PI_REVISION_REASON_REQUIRED/, 400, 'REASON_REQUIRED', 'Say why the PI is being revised.'],
     [/ORDER_PI_REVISION_REASON_TOO_LONG/, 400, 'REASON_TOO_LONG', 'The reason may be at most 500 characters.'],
     [/ORDER_PI_REVISION_NOT_OWNER|permission/i, 403, 'FORBIDDEN', 'Only the person who owns this PI, or an administrator, may revise it.'],

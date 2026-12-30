@@ -3,8 +3,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { adminClient } from '@/lib/supabase/admin'
 import { isUuid } from '@/lib/orders/submissionPayload'
-import { finishError, picturePaths, type ClientSheet } from '@/lib/orders/finishApprovals'
-import { productPicturePaths } from '@/lib/orders/finishApprovalsApi'
+import { finishError, picturePaths, withOrderCodes, type ClientSheet } from '@/lib/orders/finishApprovals'
+import { productFacts } from '@/lib/orders/finishApprovalsApi'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -21,11 +21,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   const { data, error } = await admin.client.rpc('order_finish_public', { p_token: token, p_opened: req.nextUrl.searchParams.get('staff') !== '1' })
   if (error) return /FINISH_LINK_OFF/.test(error.message) ? off() : answer(500, { message: 'The page could not be read. Please try again.' })
   const { submission_id, ...sheet } = data as ClientSheet
-  const products = await productPicturePaths(admin.client as never, submission_id)
+  const { pictures: products, boe } = await productFacts(admin.client as never, submission_id)
   const paths = [...new Set([...picturePaths(sheet.items), ...Object.values(products)])]
   const signed = paths.length ? await admin.client.storage.from('order-files').createSignedUrls(paths, 6 * 3600) : null
   const urls: Record<string, string> = Object.fromEntries((signed?.data ?? []).flatMap(x => (x.path && x.signedUrl ? [[x.path, x.signedUrl]] : [])))
-  return answer(200, { sheet, urls, productUrls: Object.fromEntries(Object.entries(products).flatMap(([seq, p]) => (urls[p] ? [[seq, urls[p]]] : []))) })
+  return answer(200, { sheet: withOrderCodes(sheet, boe), urls, productUrls: Object.fromEntries(Object.entries(products).flatMap(([seq, p]) => (urls[p] ? [[seq, urls[p]]] : []))) })
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
