@@ -492,6 +492,35 @@ a:focus-visible, summary:focus-visible, [role="button"]:focus-visible, [role="ta
   }
 }
 
+/* ── Follow-up in the row (people with the Follow-ups grant) ──
+   It is one action more: five on an open task, six on a review decision. Five
+   wrap by themselves on a narrow card; on a phone the lead action takes the
+   full width and the other four share the line below. Long labels shorten
+   sooner, because each cell is narrower. */
+.boe-task-actions.boe-task-actions--compact:not(.boe-task-actions--review):has(> button:nth-of-type(5)) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+}
+@container (max-width: 560px) {
+  .boe-task-actions:has(> button:nth-of-type(5)) .boe-task-action-label-full  { display: none; }
+  .boe-task-actions:has(> button:nth-of-type(5)) .boe-task-action-label-short { display: inline; }
+}
+@container (max-width: 840px) {
+  .boe-task-actions:has(> button:nth-of-type(6)) .boe-task-action-label--long .boe-task-action-label-full  { display: none; }
+  .boe-task-actions:has(> button:nth-of-type(6)) .boe-task-action-label--long .boe-task-action-label-short { display: inline; }
+}
+@media (max-width: 560px) {
+  .boe-task-actions.boe-task-actions--compact:not(.boe-task-actions--review):has(> button:nth-of-type(5)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .boe-task-actions.boe-task-actions--compact:not(.boe-task-actions--review):has(> button:nth-of-type(5)) > .boe-task-action-primary,
+  .boe-task-actions.boe-task-actions--compact.boe-task-actions--review > button:nth-of-type(6) {
+    grid-column: 1 / -1;
+  }
+}
+/* No action for this viewer: no empty row and no divider. */
+.boe-task-actions:empty { display: none; }
+
 /* Interaction states for a filled primary action whose colour is supplied
    inline from the shared blue token (Submit for Approval). Colour lives with
    the button; only the hover/active feedback is shared here, matching the

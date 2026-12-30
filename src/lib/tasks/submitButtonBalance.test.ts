@@ -189,6 +189,20 @@ describe('7. nothing about how it behaves has moved', () => {
     assert.ok(PAGE.indexOf('{maySubmit && (') < rowEnd, 'still inside the same action row')
   })
 
+  test('7b2. open and closed tasks share the one action row', () => {
+    const rowStart = PAGE.indexOf('className={`boe-task-actions$')
+    const rowEnd = PAGE.indexOf('B. Current Status Card')
+    assert.ok(rowStart > 0 && rowEnd > rowStart)
+    const row = PAGE.slice(rowStart, rowEnd)
+    let at = 0
+    for (const button of ['title="Reopen Task"', 'title="Restore Task"', '<AddToFollowUp', '<AddToMeetingButton', 'title="Copy & Assign"', 'title="Cancel task"']) {
+      assert.equal(PAGE.split(button).length - 1, 1, `${button} is drawn once`)
+      assert.ok(row.indexOf(button) > at, `${button} is in the row, in order`)
+      at = row.indexOf(button)
+    }
+    assert.match(CSS, /\.boe-task-actions:empty \{ display: none; \}/, 'a viewer with no action sees no empty row')
+  })
+
   test('7c. the approval workflow itself is not referenced by this change', () => {
     // The restyle touches presentation only: no permission helper, no status
     // value, no notification call appears inside the button's JSX.

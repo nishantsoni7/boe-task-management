@@ -3,6 +3,7 @@
 // "Add to follow-up" on Task Detail and the task preview drawer. Draws nothing without the grant.
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { MessagesSquare } from 'lucide-react'
 import { useCanUseFollowUps } from '@/hooks/useCanUseFollowUps'
 import { addFollowUp, loadFollowUps, type FollowUpBook } from '@/lib/followUps/followUpsData'
 import { matchPeople, type PersonChoiceRow } from '@/lib/followUps/followUps'
@@ -12,7 +13,8 @@ import styles from './followUps.module.css'
 
 type TaskRef = { id: string; title: string; assigned_to?: string | null; created_by?: string | null }
 
-export function AddToFollowUp({ task, userId }: { task: TaskRef; userId: string | null | undefined }) {
+// `compact`: a cell of Task Detail's action row, icon above a short label (.boe-task-actions--compact sets its size).
+export function AddToFollowUp({ task, userId, compact = false }: { task: TaskRef; userId: string | null | undefined; compact?: boolean }) {
   const allowed = useCanUseFollowUps()
   const queryClient = useQueryClient()
   const [book, setBook] = useState<FollowUpBook | null>(null)
@@ -54,7 +56,11 @@ export function AddToFollowUp({ task, userId }: { task: TaskRef; userId: string 
 
   return (
     <>
-      <button type="button" className={styles.taskButton} onClick={() => void start()}>Add to follow-up</button>
+      <button type="button" className={styles.taskButton} onClick={() => void start()} aria-label="Add to follow-up" title="Add to follow-up">
+        {compact
+          ? <><MessagesSquare size={17} strokeWidth={2.2} style={{ flexShrink: 0 }} aria-hidden="true" /><span className="boe-task-action-label">Follow-up</span></>
+          : 'Add to follow-up'}
+      </button>
       {open && (
         <Sheet label="Add to follow-up" onClose={() => setOpen(false)}>
           <h2>Add to follow-up</h2>
