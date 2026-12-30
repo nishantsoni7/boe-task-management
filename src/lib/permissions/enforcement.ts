@@ -107,18 +107,16 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
   // instead. That is why 'create' is never checked on its own here — the
   // dormant-child state (view off, create on) must grant nothing.
   //
-  // Entry: src/app/image-editor/layout.tsx via ModuleGuard. Sections (use_studio, use_hotel_catalog,
-  // use_fabric_images; 20271059000000): ModuleSectionGuard in the same layout, and every route below.
+  // Entry: src/app/image-editor/layout.tsx via ModuleGuard. Sections (use_studio, use_fabric_images;
+  // 20271059000000): ModuleSectionGuard in the same layout, and every route below.
   // Fabric Catalog Images has no route of its own: it runs in the browser, so its page guard is the whole door.
   // Generation: POST /api/image-editor/studio, before the upload is read.
   // Download re-encode: POST /api/image-editor/convert, the section only — it
   // re-encodes an image the caller already holds and calls no provider.
-  // Hotel Catalog: /api/image-editor/catalog/collections/**, /api/image-editor/catalog/master/** and /api/image-editor/catalog/sizes via
-  // authorizeCatalogCaller (the section to read, make_catalog_pictures to make pictures, approve to lock a design,
-  // change the standard sizes, publish to the client's catalogue or delete a collection).
+  // The Hotel Catalog moved to the Catalog Manager on 30 Dec 2026; its routes keep their /api/image-editor/catalog address.
   image_editor: {
     state: 'enforced',
-    detail: 'Each section, its paid action and Lock designs are enforced in the screen and in the API. All of them require module entry and their own section.',
+    detail: 'Each section and its paid action are enforced in the screen and in the API. All of them require module entry and their own section.',
   },
 
   // Every read and write goes through a SECURITY DEFINER function that checks
@@ -148,10 +146,15 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
   // writes. The hiring-files bucket's policies read the same access. Entry: src/app/hiring/layout.tsx via ModuleGuard.
   // Interviewers (piece 4a) need no Hiring access: /my-interviews is sign-in only and its functions return only the
   // rounds the caller sits on (interview tables are closed to the browser).
-  // Table and storage RLS call catalog_manager_can() and module_entry_open('catalog_manager'). Entry: src/app/catalog-manager/layout.tsx.
+  // Entry: src/app/catalog-manager/layout.tsx via ModuleGuard, then ModuleSectionGuard for the section on screen.
+  // Product catalogues: table and storage RLS call catalog_manager_can() (view, the section, then the action;
+  // 20271092000000) and module_entry_open('catalog_manager').
+  // Hotel Catalog (from the Image Editor, 30 Dec 2026): /api/image-editor/catalog/collections/**, /master/** and /sizes
+  // via authorizeCatalogCaller (the section to read, make_catalog_pictures to make pictures, approve to lock a design,
+  // change the standard sizes, publish to the client's catalogue or delete a collection). Its tables are closed to the browser.
   catalog_manager: {
     state: 'enforced',
-    detail: 'View, Create and Edit are enforced by the table and photo storage policies. A product is removed from the list, never deleted.',
+    detail: 'Product catalogues: View, Create and Edit are enforced by the table and photo storage policies. Hotel Catalog: the section, its paid action and Lock designs are enforced in the screen and in the API.',
   },
 
   // Table and storage RLS call portfolio_can() and module_entry_open('portfolio'). Entry: src/app/portfolio/layout.tsx.

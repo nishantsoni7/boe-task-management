@@ -5,7 +5,7 @@
 
 import { LoadingScreen } from '@/components/ui/atoms'
 import { ImageEditorLayout } from '@/components/layout/ImageEditorLayout'
-import { useCatalogSession } from '../catalog/useCatalogSession'
+import { useCatalogSession } from '@/app/catalog-manager/hotel/useCatalogSession'
 import { FabricCatalogTool } from './FabricCatalogTool'
 
 export default function FabricCatalogPage() {

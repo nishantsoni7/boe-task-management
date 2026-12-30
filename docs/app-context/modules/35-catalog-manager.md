@@ -10,7 +10,7 @@ in the "Signature" layout the owner approved the same day. Used by the owner and
 arranging and the PDF, phone for looking things up.
 
 ## 2. Status
-**Live since 30 Dec 2026 (#1464). Migration `20271091000000` APPLIED 30 Dec 2026 (verified in the migration list).** Twelve reference chairs were loaded on 30 Dec 2026 (all sections and families created); the owner's designers add the rest with new photos.
+**Live since 30 Dec 2026 (#1464). Migration `20271091000000` APPLIED 30 Dec 2026 (verified in the migration list).** The Hotel Catalog moved in on branch `feat/hotel-catalog-in-catalog-manager` (30 Dec 2026): migration `20271092000000` NOT APPLIED when this was written; apply it, then merge straight away (section 5a). Twelve reference chairs were loaded on 30 Dec 2026 (all sections and families created); the owner's designers add the rest with new photos.
 
 ## 3. Pages
 - `/catalog-manager` (Products): search, family and status filters (in the URL), Add product, the product dialog
@@ -38,6 +38,29 @@ arranging and the PDF, phone for looking things up.
 ## 5. Permissions
 `view`, `create` (add a product and its photos), `edit` (everything else). Nobody by default except the Admin role;
 granted per person on the Access page.
+
+**Since the Hotel Catalog moved in (30 Dec 2026, `20271092000000`): one switch per section.** `view` is the module's
+door. `use_product_catalogues` opens the product catalogue (ticks `create`, `edit`); `catalog_manager_can(action)` now
+asks for the door, this section and the action, so `view` alone reads nothing. `use_hotel_catalog` opens the Hotel
+Catalog (ticks `make_catalog_pictures`, `approve`). Words: `accessCatalog.ts`; lists: `src/lib/permissions/catalogManager.ts`;
+pages: `sections.ts` (`ModuleSectionGuard` in the module's layout). The module opens on the first section a person holds.
+
+## 5a. Hotel Catalog (moved from the Image Editor, 30 Dec 2026)
+Owner: "Hotel catalog, chairs catalog, table catalog, we'll all be managing it from here only." The Hotel Catalog is
+the same tool as before (dossier 21, sections 14 to 41 describe how it works); only its place and its access moved.
+- Pages: `/catalog-manager/hotel` (collections), `/hotel/[id]`, `/hotel/master`, `/hotel/sizes`, in `src/app/catalog-manager/hotel/`.
+  `/image-editor/catalog/**` redirects there (`next.config.ts`).
+- Menu: one sidebar for the module (`CatalogSidebar` in `CatalogLayout.tsx`) with two groups, "Product catalogues" and
+  "Hotel Catalog"; a group is listed only for a person who may open it. The Hotel Catalog pages use `HotelCatalogLayout`.
+- Routes keep their address, `/api/image-editor/catalog/**` (nobody sees it; `next.config.ts` traces sharp by that path).
+  `authorizeCatalogCaller` asks the Catalog Manager: `HOTEL_CATALOG_NEEDS` with `CATALOG_MANAGER_MODULE_KEY`.
+- Unchanged: the `hotel_catalog_*` tables and bucket (closed to the browser), the 2 picture credits a picture costs
+  (wallet tool `hotel_catalog`), and the usage report under Image Editor, Picture credits.
+- Access was copied person by person by `20271092000000` (what each person held in the Image Editor, as their own
+  grants; a team rule is not carried as a team rule). The Image Editor's `use_hotel_catalog`, `make_catalog_pictures`
+  and `approve` rows stay in the database, retired: nothing reads them.
+- A second product catalogue (tables, for example) is started on Settings, "Add catalogue".
+- Rehearsal: `supabase/tests/hotel_catalog_in_catalog_manager_pglite.mjs` (8 checks). Tests: `catalogManager.test.ts`.
 
 ## 6. Rules
 - A product is never deleted: Remove sets `removed_at`. A removed product frees its code; restoring it fails while

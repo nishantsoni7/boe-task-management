@@ -59,9 +59,9 @@ export function serviceClient(): SupabaseClient {
   )
 }
 
-/** Whether this person holds every one of these Image Editor actions. The list comes from IMAGE_EDITOR_NEEDS. */
-export async function holdsImageEditor(svc: SupabaseClient, userId: string, needs: readonly string[]): Promise<boolean> {
-  const answers = await Promise.all(needs.map(key => hasPermission(svc, userId, IMAGE_EDITOR_MODULE_KEY, key)))
+/** Whether this person holds every one of these actions. The list comes from IMAGE_EDITOR_NEEDS (or, for the Hotel Catalog, HOTEL_CATALOG_NEEDS with its own module). */
+export async function holdsImageEditor(svc: SupabaseClient, userId: string, needs: readonly string[], moduleKey: string = IMAGE_EDITOR_MODULE_KEY): Promise<boolean> {
+  const answers = await Promise.all(needs.map(key => hasPermission(svc, userId, moduleKey, key)))
   return answers.every(Boolean)
 }
 
@@ -75,6 +75,7 @@ export async function holdsImageEditor(svc: SupabaseClient, userId: string, need
 export async function authorizeHistoryCaller(
   req: Request,
   needs: readonly string[] = IMAGE_EDITOR_NEEDS.studio,
+  moduleKey: string = IMAGE_EDITOR_MODULE_KEY,
 ): Promise<Authorized | Unauthorized> {
   const token = (req.headers.get('authorization') ?? '').replace('Bearer ', '').trim()
   if (!token) {
@@ -96,7 +97,7 @@ export async function authorizeHistoryCaller(
   const isAdmin = isAdminRole(profile.role)
   const allowed = isAdmin
     ? true
-    : Boolean(profile.role) && await holdsImageEditor(svc, user.id, needs)
+    : Boolean(profile.role) && await holdsImageEditor(svc, user.id, needs, moduleKey)
 
   if (!allowed) {
     return {

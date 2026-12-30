@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
-import { ImageEditorLayout } from '@/components/layout/ImageEditorLayout'
+import { HotelCatalogLayout } from '@/components/catalogManager/CatalogLayout'
 import { colors } from '@/lib/tokens'
 import { DEFAULT_SIZES, fieldLabel, MAX_INCHES, MIN_INCHES, SIZE_GROUPS, sizesProblem, type Sizes } from '@/lib/hotelCatalog/sizes'
 import { errorOf, useCatalogSession } from '../useCatalogSession'
@@ -68,7 +68,7 @@ export default function HotelCatalogSizesPage() {
   const atOwners = !!form && same(form, toForm(DEFAULT_SIZES))
 
   return (
-    <ImageEditorLayout
+    <HotelCatalogLayout
       profile={profile}
       title="Standard sizes"
       subtitle="The sizes every new catalog picture is made at"
@@ -76,7 +76,7 @@ export default function HotelCatalogSizesPage() {
     >
       <div style={{ maxWidth: 880 }}>
         <p style={{ margin: '0 0 12px', fontSize: 13 }}>
-          <Link href="/image-editor/catalog" style={{ color: colors.brandInk }}>All collections</Link>
+          <Link href="/catalog-manager/hotel" style={{ color: colors.brandInk }}>All collections</Link>
         </p>
 
         <div className="boe-card" style={{ padding: 14, marginBottom: 12, fontSize: 13, color: colors.secondary, lineHeight: 1.5 }}>
@@ -138,6 +138,6 @@ export default function HotelCatalogSizesPage() {
           </form>
         )}
       </div>
-    </ImageEditorLayout>
+    </HotelCatalogLayout>
   )
 }

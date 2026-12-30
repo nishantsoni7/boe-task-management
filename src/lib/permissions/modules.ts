@@ -453,14 +453,11 @@ registerModule({
     // `view_all` means in Orders versus Finance.
     { actionKey: 'view', displayName: 'View' },
     { actionKey: 'create', displayName: 'Create' },
-    // Hotel Catalog: lock and unlock a design. Registered by 20270907000000; off for everybody except the admin
-    // role until an administrator ticks it for a person.
-    { actionKey: 'approve', displayName: 'Approve' },
-    // One switch per section, and the Hotel Catalog's own paid action (20271059000000). `view` stays the module door
-    // and `create` is Studio Image's paid action.
+    // One switch per section (20271059000000). `view` stays the module door and `create` is Studio Image's paid
+    // action. The Hotel Catalog moved to the Catalog Manager on 30 Dec 2026 (20271092000000): `approve`,
+    // `use_hotel_catalog` and `make_catalog_pictures` are retired here. Their grants stay in the database and
+    // nothing reads them.
     { actionKey: 'use_studio', displayName: 'Use Studio Image' },
-    { actionKey: 'use_hotel_catalog', displayName: 'Use Hotel Catalog' },
-    { actionKey: 'make_catalog_pictures', displayName: 'Make Hotel Catalog pictures' },
     { actionKey: 'use_fabric_images', displayName: 'Use Fabric Catalog Images' },
   ],
 })
@@ -544,6 +541,13 @@ registerModule({
     { actionKey: 'view', displayName: 'View' },
     { actionKey: 'create', displayName: 'Create' },
     { actionKey: 'edit', displayName: 'Edit' },
+    // One switch per section (20271092000000). `view` stays the module door; `create` and `edit` belong to
+    // Product catalogues. The Hotel Catalog came from the Image Editor with its paid action and `approve`
+    // (lock a design, change the standard sizes, delete a collection).
+    { actionKey: 'use_product_catalogues', displayName: 'Use Product Catalogues' },
+    { actionKey: 'use_hotel_catalog', displayName: 'Use Hotel Catalog' },
+    { actionKey: 'make_catalog_pictures', displayName: 'Make Hotel Catalog pictures' },
+    { actionKey: 'approve', displayName: 'Approve' },
   ],
 })
 

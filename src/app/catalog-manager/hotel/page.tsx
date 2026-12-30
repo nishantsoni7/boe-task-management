@@ -14,7 +14,7 @@ import { useRouter } from 'next/navigation'
 import { BookOpen, Plus, Settings2, Tag, Trash2 } from 'lucide-react'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { AppLink as Link } from '@/components/ui/AppLink'
-import { ImageEditorLayout } from '@/components/layout/ImageEditorLayout'
+import { HotelCatalogLayout } from '@/components/catalogManager/CatalogLayout'
 import {
   EDITION_HINTS, EDITION_LABELS, type CatalogCategory, type CatalogCollectionCard, type Edition,
 } from '@/lib/hotelCatalog/catalog'
@@ -112,13 +112,13 @@ export default function HotelCatalogPage() {
   const left = ticked.reduce((n, c) => n + c.pending.length, 0)
   const master = (list: string[]) => {
     const kept = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('set') ? '&set=1' : ''
-    return `/image-editor/catalog/master?ids=${list.join(',')}${kept}`
+    return `/catalog-manager/hotel/master?ids=${list.join(',')}${kept}`
   }
 
   if (!profile) return <LoadingScreen message="Loading the Hotel Catalog..." />
 
   return (
-    <ImageEditorLayout
+    <HotelCatalogLayout
       profile={profile}
       title="Hotel Catalog"
       subtitle="One bed design, then the whole room set in the same look"
@@ -126,7 +126,7 @@ export default function HotelCatalogPage() {
       actions={canGenerate ? <>
         <button className="boe-btn boe-btn-ghost" disabled={collections === null} onClick={() => setAdding(true)}><Plus />New collection</button>
         {!!collections?.some(c => c.lockedPictureId) && (
-          <Link className="boe-btn boe-btn-primary" href="/image-editor/catalog/master" title="One PDF of every collection whose bed is locked"><BookOpen />Master catalogue</Link>
+          <Link className="boe-btn boe-btn-primary" href="/catalog-manager/hotel/master" title="One PDF of every collection whose bed is locked"><BookOpen />Master catalogue</Link>
         )}
       </> : undefined}
     >
@@ -162,7 +162,7 @@ export default function HotelCatalogPage() {
           {/* Owner, 5 Dec 2026: every bed has a Business hotel and a Resort edition, each with its own catalog. */}
           <p className={styles.hint}>
             {show === 'all' ? 'Not sure which edition a hotel needs? Send both. ' : `${EDITION_LABELS[show]}: ${EDITION_HINTS[show]} `}
-            <Link href="/image-editor/catalog/sizes">Standard sizes</Link>
+            <Link href="/catalog-manager/hotel/sizes">Standard sizes</Link>
           </p>
         </>}
 
@@ -189,7 +189,7 @@ export default function HotelCatalogPage() {
             const s = stateOf(c), on = ids.includes(c.id), names = namesOf(c)
             return (
               <article key={c.id} className={`boe-card ${styles.card}`} data-ticked={on}>
-                <Link href={`/image-editor/catalog/${c.id}`} className={styles.open}>
+                <Link href={`/catalog-manager/hotel/${c.id}`} className={styles.open}>
                   {c.coverUrl
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={c.coverUrl} alt="" loading="lazy" decoding="async" /> : <div className={styles.none}>No picture yet</div>}
@@ -246,7 +246,7 @@ export default function HotelCatalogPage() {
         {adding && collections && (
           <NewCollectionModal
             beds={collections.filter(c => c.edition === 'resort' && c.lockedPictureId && !collections.some(b => b.pairOf === c.id))}
-            call={call} onClose={() => setAdding(false)} onCreated={id => router.push(`/image-editor/catalog/${id}`)}
+            call={call} onClose={() => setAdding(false)} onCreated={id => router.push(`/catalog-manager/hotel/${id}`)}
           />
         )}
         {sorting && (
@@ -272,6 +272,6 @@ export default function HotelCatalogPage() {
           />
         )}
       </div>
-    </ImageEditorLayout>
+    </HotelCatalogLayout>
   )
 }
