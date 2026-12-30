@@ -46,36 +46,35 @@ const USE_WITHOUT_VIEW = grants({ view: false, use_studio: true, create: true })
 describe('the four states', () => {
   test('neither grant: cannot open, cannot generate', () => {
     assert.deepEqual(deriveImageEditorCapabilities('member', NEITHER), {
-      canOpen: false, sections: [], canGenerate: false, canMakeCatalog: false, canApprove: false,
+      canOpen: false, sections: [], canGenerate: false,
     })
   })
 
   test('View only: may open, may NOT generate', () => {
     assert.deepEqual(deriveImageEditorCapabilities('member', VIEW_ONLY), {
-      canOpen: true, sections: ['use_studio'], canGenerate: false, canMakeCatalog: false, canApprove: false,
+      canOpen: true, sections: ['use_studio'], canGenerate: false,
     })
   })
 
   test('View + Use: may open and generate', () => {
     assert.deepEqual(deriveImageEditorCapabilities('member', VIEW_AND_USE), {
-      canOpen: true, sections: ['use_studio'], canGenerate: true, canMakeCatalog: false, canApprove: false,
+      canOpen: true, sections: ['use_studio'], canGenerate: true,
     })
   })
 
-  test('Hotel Catalog: locking a design needs its own grant, and is dormant without View like Use is', () => {
-    assert.equal(deriveImageEditorCapabilities('member', grants({ view: true, use_hotel_catalog: true, approve: true })).canApprove, true)
-    assert.equal(deriveImageEditorCapabilities('member', grants({ view: false, use_hotel_catalog: true, approve: true })).canApprove, false)
-    assert.equal(deriveImageEditorCapabilities('member', grants({ view: true, approve: true })).canApprove, false)
+  test('the Hotel Catalog left for the Catalog Manager: its old grants here open nothing', () => {
+    const old = deriveImageEditorCapabilities('member', grants({ view: true, use_hotel_catalog: true, make_catalog_pictures: true, approve: true }))
+    assert.deepEqual(old, { canOpen: true, sections: [], canGenerate: false })
+    assert.equal(imageEditorSectionAt('/catalog-manager/hotel/abc'), null)
   })
 
   test('one section alone: only that section, and no paid action leaks across', () => {
     const only = deriveImageEditorCapabilities('member', grants({ view: true, use_fabric_images: true, create: true, make_catalog_pictures: true, approve: true }))
-    assert.deepEqual(only, { canOpen: true, sections: ['use_fabric_images'], canGenerate: false, canMakeCatalog: false, canApprove: false })
+    assert.deepEqual(only, { canOpen: true, sections: ['use_fabric_images'], canGenerate: false })
   })
 
   test('every page of the module belongs to its section, so a typed address is caught', () => {
     assert.equal(imageEditorSectionAt('/image-editor'), 'use_studio')
-    assert.equal(imageEditorSectionAt('/image-editor/catalog/abc'), 'use_hotel_catalog')
     assert.equal(imageEditorSectionAt('/image-editor/fabric-catalog'), 'use_fabric_images')
     assert.equal(imageEditorSectionAt('/image-editor/credits'), null)
     assert.ok(readFileSync(join(process.cwd(), 'src/app/image-editor/layout.tsx'), 'utf8').includes('<ModuleSectionGuard'))
@@ -84,7 +83,7 @@ describe('the four states', () => {
   test('Use stored WITHOUT View grants nothing at all', () => {
     // The whole point. `create` is true in the database and must stay dormant.
     assert.deepEqual(deriveImageEditorCapabilities('member', USE_WITHOUT_VIEW), {
-      canOpen: false, sections: [], canGenerate: false, canMakeCatalog: false, canApprove: false,
+      canOpen: false, sections: [], canGenerate: false,
     })
   })
 })
@@ -142,7 +141,7 @@ describe('failing closed', () => {
 
   test('no permissions at all grants nothing', () => {
     assert.deepEqual(deriveImageEditorCapabilities('member', []), {
-      canOpen: false, sections: [], canGenerate: false, canMakeCatalog: false, canApprove: false,
+      canOpen: false, sections: [], canGenerate: false,
     })
   })
 })
@@ -150,13 +149,13 @@ describe('failing closed', () => {
 describe('the administrator convention is preserved', () => {
   test('an admin holds both, with no grant rows', () => {
     assert.deepEqual(deriveImageEditorCapabilities('admin', []), {
-      canOpen: true, sections: ['use_studio', 'use_hotel_catalog', 'use_fabric_images'], canGenerate: true, canMakeCatalog: true, canApprove: true,
+      canOpen: true, sections: ['use_studio', 'use_fabric_images'], canGenerate: true,
     })
   })
 
   test('an admin is not affected by a withdrawn view', () => {
     assert.deepEqual(deriveImageEditorCapabilities('admin', USE_WITHOUT_VIEW), {
-      canOpen: true, sections: ['use_studio', 'use_hotel_catalog', 'use_fabric_images'], canGenerate: true, canMakeCatalog: true, canApprove: true,
+      canOpen: true, sections: ['use_studio', 'use_fabric_images'], canGenerate: true,
     })
   })
 
@@ -200,7 +199,7 @@ describe('the Control Center label', () => {
     // The internal key and the displayed word are different on purpose. This is
     // the code path the Control Center page renders from: the tree API resolves
     // every label, and page.tsx prints action.displayName verbatim.
-    assert.match(API, /image_editor: \{ create: 'Use', approve: 'Lock catalog designs' \}/)
+    assert.match(API, /image_editor: \{ create: 'Use' \}/)
     assert.match(API, /MODULE_SCOPED_ACTION_LABELS\[moduleKey\]\?\.\[action\.action_key\]/)
     assert.match(API, /actionDisplayLabel\(action, mod\.module_key\)/)
   })
@@ -213,7 +212,7 @@ describe('the Control Center label', () => {
     // other module reading permission_actions.display_name — 'Create'.
     // Two modules relabel `create`: this one ('Use') and Inventory ('Add products', 20270313000000).
     assert.equal((map.match(/create:/g) ?? []).length, 2)
-    assert.match(map, /image_editor: \{ create: 'Use', approve: 'Lock catalog designs' \}/)
+    assert.match(map, /image_editor: \{ create: 'Use' \}/)
     assert.match(API, /\?\? ACTION_DISPLAY_LABELS\[action\.action_key\]\s*\n?\s*\?\? action\.display_name/)
   })
 

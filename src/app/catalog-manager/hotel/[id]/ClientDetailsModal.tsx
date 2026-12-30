@@ -105,7 +105,7 @@ export function ClientDetailsModal({ collection, pictures, missingRooms, base, c
         <div className={styles.pair}>
           <button className="boe-btn boe-btn-primary" disabled={saving || !sheet.title.trim()} aria-busy={saving} onClick={() => void save()}>{saving ? 'Saving...' : 'Save'}</button>
         </div>
-        {collection.catalogue && <p><Link href={`/image-editor/catalog/master?ids=${collection.id}`}>Make the PDF of this collection</Link></p>}
+        {collection.catalogue && <p><Link href={`/catalog-manager/hotel/master?ids=${collection.id}`}>Make the PDF of this collection</Link></p>}
       </div>
     </FinanceModal>
   )

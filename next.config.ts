@@ -166,6 +166,9 @@ const nextConfig: NextConfig = {
       { source: '/performance/team', destination: '/tasks/team-today', permanent: false },
       { source: '/performance', destination: '/modules', permanent: false },
       { source: '/performance/:rest*', destination: '/modules', permanent: false },
+      // The Hotel Catalog moved into the Catalog Manager (owner, 30 Dec 2026). Old links and bookmarks still arrive;
+      // the destination checks access itself.
+      { source: '/image-editor/catalog/:path*', destination: '/catalog-manager/hotel/:path*', permanent: false },
       {
         source: '/attendance/requests',
         has: [{ type: 'query', key: 'tab', value: 'review' }],

@@ -1683,6 +1683,8 @@ describe('the applied migrations are frozen', () => {
       '20271090000000_order_client_fabric.sql',
       // 20271091000000 (Catalog Manager): five new tables and a private bucket. No finance or order object.
       '20271091000000_catalog_manager.sql',
+      // 20271092000000 (Hotel Catalog into the Catalog Manager): permission rows and catalog_manager_can. No finance or order object.
+      '20271092000000_hotel_catalog_in_catalog_manager.sql',
     ])
   })
 
@@ -2530,6 +2532,8 @@ describe('the applied migrations are frozen', () => {
       '20271090000000_order_client_fabric.sql',
       // 20271091000000 (Catalog Manager): five new tables and a private bucket. No finance or order object.
       '20271091000000_catalog_manager.sql',
+      // 20271092000000 (Hotel Catalog into the Catalog Manager): permission rows and catalog_manager_can. No finance or order object.
+      '20271092000000_hotel_catalog_in_catalog_manager.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

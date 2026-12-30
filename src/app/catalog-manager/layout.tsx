@@ -3,14 +3,15 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import ModuleGuard from '@/components/layout/ModuleGuard'
+import { ModuleSectionGuard } from '@/components/layout/ModuleSectionGuard'
 import { LoadingScreen } from '@/components/ui/atoms'
 import { createClient } from '@/lib/supabase/client'
+import { CATALOG_MANAGER_MODULE_KEY } from '@/lib/permissions/catalogManager'
 
-const CATALOG_MANAGER_MODULE_KEY = 'catalog_manager'
-
-// Two gates, in order: sign-in (with a safe way back to this exact page), then the module access check every
-// engine-gated module uses. The database refuses the data on its own as well: every table
-// carries its own policies and the module gate.
+// Three gates, in order: sign-in (with a safe way back to this exact page), the module access check every
+// engine-gated module uses, then the section on screen (Product catalogues or the Hotel Catalog). The database refuses the product
+// catalogue's data on its own as well (every table carries its own policies and the module gate), and the Hotel
+// Catalog's routes check each caller.
 export default function CatalogManagerRouteLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const [ready, setReady] = useState(false)
@@ -30,5 +31,9 @@ export default function CatalogManagerRouteLayout({ children }: { children: Reac
   }, [router])
 
   if (!ready) return <LoadingScreen />
-  return <ModuleGuard moduleKey={CATALOG_MANAGER_MODULE_KEY}>{children}</ModuleGuard>
+  return (
+    <ModuleGuard moduleKey={CATALOG_MANAGER_MODULE_KEY}>
+      <ModuleSectionGuard moduleKey={CATALOG_MANAGER_MODULE_KEY}>{children}</ModuleSectionGuard>
+    </ModuleGuard>
+  )
 }
