@@ -42,6 +42,7 @@ import {
   type StoredProposal,
 } from '@/lib/orders/piEdit'
 import { parseClientFabric } from '@/lib/orders/clientFabric'
+import { loadOrderProductCodes } from '@/lib/orders/orderProductCodes'
 import { loadPiContentAsViewer } from './PiEditor'
 import { badPrice, PiFullReview } from './PiFullReview'
 import { PiLineReview, requestPiRevisionApproval, type PiLineReviewData } from './PiLineReview'
@@ -306,11 +307,12 @@ export const isOpenRevision = (status: string) => status === 'pending' || status
  * open and comes back when it closes, so two dialogs never compete for Escape.
  */
 export function PiVersionHistory({
-  supabase, orderId, submissionId, isAdmin,
+  supabase, orderId, orderNumber, submissionId, isAdmin,
   open, onClose, notice, onNotice, onChanged, refreshKey, handoffs = [],
 }: {
   supabase: SupabaseClient
   orderId: string
+  orderNumber: string
   submissionId: string
   /** Retained so existing callers type-check: Edit PI now lives on the Main PI row. */
   mayEdit?: boolean
@@ -394,7 +396,7 @@ export function PiVersionHistory({
       )}
 
       {viewing && (
-        <PiVersionDialog supabase={supabase} version={viewing} orderId={orderId} submissionId={submissionId} isAdmin={isAdmin}
+        <PiVersionDialog supabase={supabase} version={viewing} orderId={orderId} orderNumber={orderNumber} submissionId={submissionId} isAdmin={isAdmin}
           liveHandoff={splitOperationsHandoffs(handoffs).live}
           onClose={() => setViewing(null)}
           onDecided={message => { setViewing(null); onNotice(message); refresh() }} />
@@ -408,10 +410,11 @@ export function PiVersionHistory({
 const scrollToIt = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' })
 
 /** The review door: opens one version's dialog from its id, without the history list. */
-export function PiRevisionReview({ supabase, versionId, orderId, submissionId, isAdmin, liveHandoff, onClose, onDecided }: {
+export function PiRevisionReview({ supabase, versionId, orderId, orderNumber, submissionId, isAdmin, liveHandoff, onClose, onDecided }: {
   supabase: SupabaseClient
   versionId: string
   orderId: string
+  orderNumber: string
   submissionId: string
   isAdmin: boolean
   liveHandoff?: PersistedOperationsHandoff | null
@@ -427,14 +430,15 @@ export function PiRevisionReview({ supabase, versionId, orderId, submissionId, i
     return () => { live = false }
   }, [supabase, versionId])
   if (!row) return null
-  return <PiVersionDialog supabase={supabase} version={row} orderId={orderId} submissionId={submissionId} isAdmin={isAdmin} liveHandoff={liveHandoff} onClose={onClose} onDecided={onDecided} />
+  return <PiVersionDialog supabase={supabase} version={row} orderId={orderId} orderNumber={orderNumber} submissionId={submissionId} isAdmin={isAdmin} liveHandoff={liveHandoff} onClose={onClose} onDecided={onDecided} />
 }
 
 /** One version: its products and figures, and — while proposed — how it differs from the one in force. */
-function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, liveHandoff, onClose, onDecided }: {
+function PiVersionDialog({ supabase, version, orderId, orderNumber, submissionId, isAdmin, liveHandoff, onClose, onDecided }: {
   supabase: SupabaseClient
   version: PiVersionRow
   orderId: string
+  orderNumber: string
   submissionId: string
   isAdmin: boolean
   /** The handoff of the version in force: a warning when Operations has not accepted it. */
@@ -444,6 +448,7 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
 }) {
   const [content, setContent] = useState<NormalizedPi | null>(null)
   const [current, setCurrent] = useState<NormalizedPi | null>(null)
+  const [codes, setCodes] = useState<ReadonlyMap<string, string> | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
@@ -461,10 +466,10 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
   useEffect(() => {
     let live = true
     void (async () => {
-      const live$ = await loadPiContentAsViewer(supabase, submissionId)
+      const [live$, orderCodes] = await Promise.all([loadPiContentAsViewer(supabase, submissionId), loadOrderProductCodes(supabase, orderId, orderNumber)])
       const cur = live$ ? normalizePi(live$) : null
       if (!live) return
-      setCurrent(cur)
+      setCurrent(cur); setCodes(orderCodes)
       if (version.status === 'approved') { setContent(cur); return }
       const { data, error } = await supabase.rpc('order_pi_version_detail', { p_version_id: version.id })
       if (!live) return
@@ -499,7 +504,7 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
       setUnavailable(true)
     })()
     return () => { live = false }
-  }, [supabase, submissionId, version])
+  }, [supabase, orderId, orderNumber, submissionId, version])
 
   // THE VERIFIED ADVANCE, so the Admin reads what approval does to the 40% position.
   useEffect(() => {
@@ -624,7 +629,7 @@ function PiVersionDialog({ supabase, version, orderId, submissionId, isAdmin, li
             <div style={{ fontSize: '12.5px' }}><strong>Sales says:</strong> “{version.revision_reason}”</div>
           )}
           {diff && current && content && shown && (
-            <PiFullReview current={current} revised={shown} diff={diff} revisedLabel={`V${version.version_number}`} photoUrls={photoUrls}
+            <PiFullReview current={current} revised={shown} diff={diff} codes={codes} revisedLabel={`V${version.version_number}`} photoUrls={photoUrls}
               pricing={priceable && !rejecting && !busy ? {
                 editing: typedPrices !== null, typed: typedPrices ?? {},
                 sent: Object.fromEntries(content.lines.map(l => [l.id, l.rate])),

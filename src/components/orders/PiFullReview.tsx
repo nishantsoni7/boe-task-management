@@ -17,6 +17,7 @@ import { useState } from 'react'
 import { colors } from '@/lib/tokens'
 import { formatInr } from '@/lib/pi/previewView'
 import { DIFF_FIELD_LABELS, parseAmount, type NormalizedLine, type NormalizedPi, type PiDiff } from '@/lib/orders/piEdit'
+import { changedProductCode } from '@/lib/orders/orderProductCodes'
 
 const GREEN = { bg: '#E6F4EC', fg: '#276247' }
 const RED = { bg: '#FBE9EC', fg: '#A12438' }
@@ -79,8 +80,10 @@ const TAG: Record<string, { text: string; bg: string }> = {
   changed: { text: 'CHANGED', bg: '#B8860B' }, added: { text: 'NEW', bg: '#276247' }, removed: { text: 'REMOVED', bg: '#A12438' },
 }
 
-function ProductCard({ line, other, kind, mode, photoUrls, pictureChanges = [], pricing }: {
+function ProductCard({ line, orderCode, other, kind, mode, photoUrls, pictureChanges = [], pricing }: {
   line: NormalizedLine
+  /** The Order's own code for it (556-BE0001), or why there is none. */
+  orderCode: string
   /** The same product in the other version, when it has one. */
   other: NormalizedLine | null
   kind: 'same' | 'changed' | 'added' | 'removed'
@@ -127,10 +130,11 @@ function ProductCard({ line, other, kind, mode, photoUrls, pictureChanges = [], 
         )}
       </div>
       <div style={{ minWidth: 0 }}>
+        <div className="order-product-code">{orderCode}</div>
         <div style={{ fontSize: 14, fontWeight: 700 }}>{val('Name', line.name)}{' '}
           {tag && <span style={{ fontSize: 10.5, fontWeight: 700, color: '#fff', background: tag.bg, borderRadius: 4, padding: '2px 7px' }}>{tag.text}</span>}
         </div>
-        {(line.code || differs('Code')) && <div style={{ fontSize: 12, color: colors.muted }}>{val('Code', line.code)}</div>}
+        {(line.code || differs('Code')) && <div style={{ fontSize: 12, color: colors.muted }}>Code in the PI: {val('Code', line.code)}</div>}
         <dl style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '2px 10px', margin: '8px 0 0', fontSize: 12.5 }}>
           {SPEC_ROWS.map(r => (
             <div key={r.label} style={{ display: 'contents' }}>
@@ -179,10 +183,12 @@ function HeaderFacts({ shown, other, mode }: { shown: NormalizedPi; other: Norma
   )
 }
 
-export function PiFullReview({ current, revised, diff, revisedLabel, photoUrls, pricing }: {
+export function PiFullReview({ current, revised, diff, codes, revisedLabel, photoUrls, pricing }: {
   current: NormalizedPi
   revised: NormalizedPi
   diff: PiDiff
+  /** The Order's product codes by line id; null when they could not be read. */
+  codes: ReadonlyMap<string, string> | null
   revisedLabel: string
   photoUrls: Record<string, string>
   pricing?: PiPricing
@@ -192,6 +198,7 @@ export function PiFullReview({ current, revised, diff, revisedLabel, photoUrls, 
   const newIds = new Set(diff.added.map(l => l.id))
   const changesById = new Map(diff.changed.map(c => [c.id, c.changes]))
   const kindOf = (l: NormalizedLine) => (newIds.has(l.id) ? 'added' : changesById.has(l.id) ? 'changed' : 'same') as 'added' | 'changed' | 'same'
+  const codeOf = (l: NormalizedLine) => changedProductCode(codes, l.id, newIds.has(l.id))
   const shown = mode === 'current' ? current : revised
   const other = mode === 'current' ? revised : current
   const seg = (m: PiReviewMode, text: string) => (
@@ -212,11 +219,11 @@ export function PiFullReview({ current, revised, diff, revisedLabel, photoUrls, 
       </div>
       <HeaderFacts shown={shown} other={other} mode={mode} />
       {mode === 'current'
-        ? current.lines.map(l => <ProductCard key={l.id} line={l} other={null} kind="same" mode={mode} photoUrls={photoUrls} />)
+        ? current.lines.map(l => <ProductCard key={l.id} line={l} orderCode={codeOf(l)} other={null} kind="same" mode={mode} photoUrls={photoUrls} />)
         : <>
-            {revised.lines.map(l => <ProductCard key={l.id} line={l} other={byId.get(l.id) ?? null} kind={kindOf(l)} mode={mode} photoUrls={photoUrls}
+            {revised.lines.map(l => <ProductCard key={l.id} line={l} orderCode={codeOf(l)} other={byId.get(l.id) ?? null} kind={kindOf(l)} mode={mode} photoUrls={photoUrls}
               pictureChanges={changesById.get(l.id)?.filter(c => c.label.startsWith('Customization picture'))} pricing={pricing} />)}
-            {mode === 'changes' && diff.removed.map(l => <ProductCard key={l.id} line={l} other={null} kind="removed" mode={mode} photoUrls={photoUrls} />)}
+            {mode === 'changes' && diff.removed.map(l => <ProductCard key={l.id} line={l} orderCode={codeOf(l)} other={null} kind="removed" mode={mode} photoUrls={photoUrls} />)}
           </>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 24, fontWeight: 700, padding: '12px 16px', borderTop: `1px solid ${colors.border}`, flexWrap: 'wrap' }}>
         <span>Current grand total {current.grandTotal === null ? 'not recorded' : formatInr(current.grandTotal)}</span>

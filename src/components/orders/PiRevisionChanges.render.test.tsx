@@ -12,17 +12,27 @@ const line = (over: Partial<NormalizedLine>): NormalizedLine => ({
 })
 const before: NormalizedPi = { fields: {}, lines: [line({}), line({ id: 'b' })], grandTotal: 2192145 }
 const after: NormalizedPi = { fields: {}, lines: [line({ customization: '', rate: 26800, photo: 'two' }), line({ id: 'b', rate: 100 })], grandTotal: 2147305 }
+const codes = new Map([['a', '556-BE0001'], ['b', '556-BE0002']])
 const view = (over: Partial<Parameters<typeof PiRevisionView>[0]> = {}) => (
-  <PiRevisionView pair={{ before, after }} previous={2} current={4} onOpenFull={() => {}} {...over} />
+  <PiRevisionView pair={{ before, after, codes }} previous={2} current={4} onOpenFull={() => {}} {...over} />
 )
 
 test('each product line is named once, even when two lines share a name', () => {
   const html = renderToStaticMarkup(view())
-  assert.deepEqual([...html.matchAll(/<th scope="rowgroup" rowSpan="(\d)">Outdoor Table/g)].map(m => m[1]), ['3', '1'])
+  assert.deepEqual([...html.matchAll(/<th scope="rowgroup" rowSpan="(\d)"><div class="order-product-code">[^<]+<\/div>Outdoor Table/g)].map(m => m[1]), ['3', '1'])
   assert.match(html, /All changes since V2/)
   // The Order value follows from the lines, so it is the last row, with the difference.
   assert.match(html, /Order value<\/td>[^₹]*₹21,92,145[^₹]*₹21,47,305<small> \(−₹44,840\)<\/small>/)
   assert.match(html, /Open full PI V4 with photos/)
+})
+
+test('every product carries its Order code; a missing one is said, and the whole PI has none', () => {
+  const shown = (html: string) => [...html.matchAll(/class="order-product-code">([^<]+)</g)].map(m => m[1])
+  assert.deepEqual(shown(renderToStaticMarkup(view())), ['556-BE0001', '556-BE0002'])
+  const moved = { before, after: { ...after, lines: [after.lines[0], line({ id: 'c', name: 'Bench' })] } }
+  assert.deepEqual(shown(renderToStaticMarkup(view({ pair: { ...moved, codes } }))), ['556-BE0001', 'Code given on approval', '556-BE0002'])
+  assert.deepEqual(shown(renderToStaticMarkup(view({ pair: { ...moved, codes: new Map() } }))), ['No code recorded', 'Code given on approval', 'No code recorded'])
+  assert.deepEqual(shown(renderToStaticMarkup(view({ pair: { ...moved, codes: null } }))), Array(3).fill('Code could not be read'))
 })
 
 test('a changed photo is drawn old and new once its address is known; until then, and if one is refused, the words stay', () => {
@@ -39,7 +49,7 @@ test('a changed photo is drawn old and new once its address is known; until then
 test('customization pictures are drawn old and new; the ones that came or went say so, a moved one does not', () => {
   const urls = Object.fromEntries(['p/0-aa.jpg', 'p/1-bb.jpg', 'p/0-bb.jpg', 'p/1-cc.jpg'].map(p => [p, `https://x/${p}`]))
   const pair = (was: Partial<NormalizedLine>, now: Partial<NormalizedLine>) => ({
-    before: { fields: {}, lines: [line(was)], grandTotal: 1 }, after: { fields: {}, lines: [line(now)], grandTotal: 1 } })
+    before: { fields: {}, lines: [line(was)], grandTotal: 1 }, after: { fields: {}, lines: [line(now)], grandTotal: 1 }, codes })
   const html = renderToStaticMarkup(view({ photoUrls: urls, pair: pair(
     { pictures: ['p/0-aa.jpg', 'p/1-bb.jpg'], pictureNotes: ['', 'Cane back'] }, { pictures: ['p/0-bb.jpg', 'p/1-cc.jpg'], pictureNotes: ['Cane back', ''] }) }))
   assert.equal(html.split('<img').length, 5)
@@ -62,13 +72,13 @@ test('while reading, and when it fails, that is said and no value is invented', 
 test('with V5 waiting on top of V4, one list from V2, and each change says which version it came in with', () => {
   const live = after
   const next: NormalizedPi = { fields: {}, lines: [after.lines[0], line({ id: 'b', rate: 100, customization: 'Umbrella hole' })], grandTotal: 2147305 }
-  const html = renderToStaticMarkup(view({ pair: { before, after: next, live }, waiting: 5 }))
+  const html = renderToStaticMarkup(view({ pair: { before, after: next, live, codes }, waiting: 5 }))
   const came = [...html.matchAll(/<td class="what">([^<]+)<\/td>.*?<td class="cameIn">V(\d)<\/td>/g)].map(m => m[1] + ' V' + m[2])
   assert.ok(came.includes('Customization V4') && came.includes('Customization V5') && came.includes('Order value V4'), came.join(', '))
 })
 
 test('a waiting version that cannot be read is said; the changes of the one in force stay', () => {
-  const html = renderToStaticMarkup(view({ pair: { before, after, unread: true }, waiting: 5 }))
+  const html = renderToStaticMarkup(view({ pair: { before, after, unread: true, codes }, waiting: 5 }))
   assert.match(html, /The changes of V5 could not be read just now\. These are V4’s only\./)
   assert.match(html, /<table/)
   assert.doesNotMatch(html, />V5</)

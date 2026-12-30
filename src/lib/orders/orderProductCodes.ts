@@ -1,3 +1,5 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+
 /**
  * BOE operational Order numbers and permanent item codes — the TS mirror of
  * order_operational_number(text) and the BE-code format assigned by
@@ -88,4 +90,18 @@ export function orderProductCodesByItemId(
     if (code !== null) byItem.set(row.submission_item_id, code)
   }
   return byItem
+}
+
+/** Every current line's Order code by line id, read as the viewer; null when it could not be read. */
+export async function loadOrderProductCodes(supabase: Pick<SupabaseClient, 'from'>, orderId: string, displayNumber: string): Promise<ReadonlyMap<string, string> | null> {
+  const { data, error } = await supabase.from('order_product_codes')
+    .select('submission_item_id, boe_sequence, source_product_code, source_item_sequence').eq('order_id', orderId)
+  return error ? null : orderProductCodesByItemId(displayNumber, (data ?? []) as OrderProductCodeRecord[])
+}
+
+/** The code shown on a product in a list of PI changes. A missing one is said, never left blank. */
+export function changedProductCode(codes: ReadonlyMap<string, string> | null, itemId: string, isNew: boolean): string {
+  if (!codes) return 'Code could not be read'
+  // The code is issued when the version is approved: a number shown before that could turn out to be another one.
+  return codes.get(itemId) ?? (isNew ? 'Code given on approval' : 'No code recorded')
 }

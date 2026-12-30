@@ -3727,6 +3727,8 @@ export default function OrderDetailPage() {
             {changesFrom && versionInForce !== null && order.source_order_submission_id && (
               <PiRevisionChanges
                 supabase={supabase}
+                orderId={order.id}
+                orderNumber={order.display_number}
                 submissionId={order.source_order_submission_id}
                 previous={changesFrom}
                 current={versionInForce}
@@ -3807,6 +3809,7 @@ export default function OrderDetailPage() {
           <PiVersionHistory
             supabase={supabase}
             orderId={order.id}
+            orderNumber={order.display_number}
             submissionId={piVersionsSource}
             isAdmin={mayDecidePiAsAdmin}
             open={piVersionsOpen}
@@ -4197,6 +4200,7 @@ export default function OrderDetailPage() {
           supabase={supabase}
           versionId={revisionDialog.version.id}
           orderId={order.id}
+          orderNumber={order.display_number}
           submissionId={order.source_order_submission_id}
           isAdmin={mayDecideRevision}
           liveHandoff={liveHandoff}

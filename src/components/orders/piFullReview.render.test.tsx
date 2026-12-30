@@ -22,9 +22,10 @@ const pi = (lines: NormalizedLine[], fields: Record<string, string> = {}): Norma
 const current = pi([line('a', 'Sofa', 2, 1000), line('b', 'Bed', 1, 500), line('c', 'Lamp', 1, 100)], { client_name: 'Old Co', due_date: '2027-01-20' })
 const revised = pi([line('a', 'Sofa', 3, 1000, { material: 'MS legs, powder coated' }), line('b', 'Bed', 1, 500), line('d', 'Chair', 4, 50)], { client_name: 'Old Co', due_date: '2027-01-28' })
 const diff = diffPi(current, revised)
+const codes = new Map([['a', '556-BE0001'], ['b', '556-BE0002'], ['c', '556-BE0003']])
 
 const render = () => renderToStaticMarkup(
-  <PiFullReview current={current} revised={revised} diff={diff} revisedLabel="V2" photoUrls={{}} />,
+  <PiFullReview current={current} revised={revised} diff={diff} codes={codes} revisedLabel="V2" photoUrls={{}} />,
 )
 
 test('the whole PI is on screen, unchanged products included, with the old and new material painted', () => {
@@ -52,7 +53,7 @@ test('every kind of product change is drawn on its card, since no list repeats i
   const cards = (after: NormalizedLine) => {
     const [a, b] = [pi([was]), pi([after])]
     const d = diffPi(a, b)
-    return { labels: d.changed[0].changes.map(c => c.label), html: renderToStaticMarkup(<PiFullReview current={a} revised={b} diff={d} revisedLabel="V2" photoUrls={{}} />) }
+    return { labels: d.changed[0].changes.map(c => c.label), html: renderToStaticMarkup(<PiFullReview current={a} revised={b} diff={d} codes={codes} revisedLabel="V2" photoUrls={{}} />) }
   }
   const all = cards(becomes)
   assert.deepEqual(all.labels, ['Name', 'Code', 'Size', 'Material', 'Customization', 'Quantity', 'Price', 'Line total', 'Customization pictures', 'Photo'])
@@ -73,7 +74,7 @@ test('the decision is pinned to the window, and waits only for the PI and a good
 
 test('Edit prices: a box per product on the revised PI only, what Sales sent kept in sight, a bad price said', () => {
   const show = (pricing?: PiPricing) => renderToStaticMarkup(
-    <PiFullReview current={current} revised={revised} diff={diff} revisedLabel="V2" photoUrls={{}} pricing={pricing} />)
+    <PiFullReview current={current} revised={revised} diff={diff} codes={codes} revisedLabel="V2" photoUrls={{}} pricing={pricing} />)
   const pricing: PiPricing = { editing: false, typed: {}, sent: { a: 1200, b: 500, d: 50 }, onStart: () => {}, onType: () => {}, onReset: () => {} }
   assert.doesNotMatch(show(), /Edit prices/, 'nobody but the approver is offered it')
   assert.match(show(pricing), /Edit prices/)
@@ -82,4 +83,12 @@ test('Edit prices: a box per product on the revised PI only, what Sales sent kep
   assert.match(html, /Sales sent ₹1,200/)
   assert.match(html, /Enter a price more than 0/)
   assert.deepEqual([undefined, '', 'abc', '0', '-1', '1,200.50'].map(badPrice), [false, true, true, true, true, false])
+})
+
+test('every product carries its Order code, removed ones included; a new one says when it gets its code', () => {
+  const shown = (html: string) => [...html.matchAll(/class="order-product-code">([^<]+)</g)].map(m => m[1])
+  assert.deepEqual(shown(render()), ['556-BE0001', '556-BE0002', 'Code given on approval', '556-BE0003'])
+  assert.match(render(), /Code in the PI: C-a/)
+  assert.deepEqual(shown(renderToStaticMarkup(<PiFullReview current={current} revised={current} diff={diffPi(current, current)} codes={null} revisedLabel="V2" photoUrls={{}} />)),
+    Array(3).fill('Code could not be read'))
 })
