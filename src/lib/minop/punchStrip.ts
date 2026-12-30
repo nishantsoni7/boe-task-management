@@ -10,6 +10,8 @@
 // honestly say "no punch". That is
 //
 //   no Machine ID (the machine cannot see them), inactive, not yet joined or gone
+//   switched out of Attendance & Payroll ("Not tracked", payroll_active false):
+//     an owner or partner has no attendance to be told about (owner, 2026-12-30)
 //   a Sunday, a holiday (a half-day holiday too: the working half is unknown),
 //     or an approved request of any kind that day
 //   the machine has stopped sending (machineHealth.ts), so the silence is its
@@ -31,6 +33,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isWeeklyOff } from '../attendance/monthCalendar'
 import { istDayEndUtc, istDayStartUtc, istMinutesOfDay, istToday } from '../istDate'
+import { participatesInPayroll } from '../payroll/participation'
 import type { PayrollSettings } from '../payroll/settings'
 import { fetchActiveSettings } from '../payroll/settingsStore'
 import { buildMachineDay, isMachineDate, machineDateOf, type MachineDayPunch } from './machineDay'
@@ -61,6 +64,7 @@ export type PunchStripPerson = {
   minop_user_id: string | null
   is_active: boolean | null
   is_deleted: boolean | null
+  payroll_active: boolean | null
   joining_date: string | null
   exit_date: string | null
 }
@@ -96,7 +100,8 @@ export function judgePunchStrip(input: PunchStripInput): PunchStrip {
   const today = istToday(now)
   const silent = silentStrip(today)
 
-  if (!person.minop_user_id || !person.is_active || person.is_deleted) return silent
+  // participatesInPayroll covers deleted too.
+  if (!person.minop_user_id || !person.is_active || !participatesInPayroll(person)) return silent
   if (!isMachineDate(today)) return silent
   if ((person.joining_date && today < person.joining_date) || (person.exit_date && today >= person.exit_date)) return silent
 
@@ -150,13 +155,14 @@ export async function readPunchStrip(svc: Service, userId: string, now: Date = n
   const today = istToday(now)
 
   const personRead = await svc.from('users')
-    .select('minop_user_id, is_active, is_deleted, joining_date, exit_date')
+    // payroll_active must be selected: a missing value reads as "takes part".
+    .select('minop_user_id, is_active, is_deleted, payroll_active, joining_date, exit_date')
     .eq('id', userId)
     .maybeSingle()
   if (personRead.error) throw new Error(personRead.error.message)
   const person = personRead.data as PunchStripPerson | null
   // Nobody to say anything to: skip the other reads.
-  if (!person?.minop_user_id || !person.is_active || person.is_deleted) return silentStrip(today)
+  if (!person?.minop_user_id || !person.is_active || !participatesInPayroll(person)) return silentStrip(today)
 
   const [active, holidays, requests, lastPunch, punches] = await Promise.all([
     fetchActiveSettings(svc),
