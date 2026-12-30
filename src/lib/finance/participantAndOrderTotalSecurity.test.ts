@@ -1685,6 +1685,8 @@ describe('the applied migrations are frozen', () => {
       '20271091000000_catalog_manager.sql',
       // 20271092000000 (Hotel Catalog into the Catalog Manager): permission rows and catalog_manager_can. No finance or order object.
       '20271092000000_hotel_catalog_in_catalog_manager.sql',
+      // 20271093000000 (fabric the client has not chosen yet): five finish-approval functions re-created. No finance or order object.
+      '20271093000000_order_finish_client_fabric_not_chosen.sql',
     ])
   })
 
@@ -2534,6 +2536,8 @@ describe('the applied migrations are frozen', () => {
       '20271091000000_catalog_manager.sql',
       // 20271092000000 (Hotel Catalog into the Catalog Manager): permission rows and catalog_manager_can. No finance or order object.
       '20271092000000_hotel_catalog_in_catalog_manager.sql',
+      // 20271093000000 (fabric the client has not chosen yet): five finish-approval functions re-created. No finance or order object.
+      '20271093000000_order_finish_client_fabric_not_chosen.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

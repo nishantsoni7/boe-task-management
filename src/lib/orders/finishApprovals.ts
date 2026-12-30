@@ -42,6 +42,10 @@ export type FinishRead = {
 export const MATERIALS: readonly Material[] = ['wood', 'metal', 'fabric', 'marble', 'rope', 'wicker']
 export const MATERIAL_LABEL: Record<Material, string> = { wood: 'Wood finish', metal: 'Metal finish', fabric: 'Fabric', marble: 'Marble', rope: 'Rope', wicker: 'Wicker' }
 export const CLIENT_SENDS = 'Client is sending this'
+/** The fabric is the client's to choose and send (20271093000000): it holds nothing up, and BOE neither buys nor charges for it. */
+export const CLIENT_CHOOSES = 'Client will choose and send it'
+export const clientChooses = (i: { material: Material; options: readonly FinishOption[]; client_supplies_at?: string | null; client_supplies?: boolean }): boolean =>
+  i.material === 'fabric' && i.options.length === 0 && !!(i.client_supplies_at || i.client_supplies)
 export const YOU_SEND = 'You are sending this material'
 export const SOURCE_LABEL: Record<OptionSource, string> = {
   standard: 'BOE standard', library: 'BOE standard', stock: 'BOE fabric stock', custom: 'Custom', client: 'Client’s own fabric',
@@ -63,9 +67,10 @@ export type Turn = 'sales' | 'client' | 'ops' | 'done'
 const TURN: Record<FinishState, Turn> = {
   draft: 'sales', ready: 'sales', change: 'sales', sample: 'sales', ops_problem: 'sales', ops_check: 'ops', reopen: 'ops', with_client: 'client', approved: 'done',
 }
-export const turnOf = (i: Pick<FinishItem, 'state'>): Turn => TURN[i.state]
+export const turnOf = (i: Pick<FinishItem, 'state' | 'material' | 'options' | 'client_supplies_at'>): Turn => clientChooses(i) ? 'done' : TURN[i.state]
 
-export function stateText(i: Pick<FinishItem, 'state' | 'options' | 'client_ok'>): string {
+export function stateText(i: Pick<FinishItem, 'state' | 'material' | 'options' | 'client_ok' | 'client_supplies_at'>): string {
+  if (clientChooses(i)) return CLIENT_CHOOSES
   switch (i.state) {
     case 'draft': return 'Not chosen yet'
     case 'ready': return 'Ready to send'
@@ -104,7 +109,8 @@ export const needsStockCheck = (i: FinishItem, qty: number | null): boolean =>
 export const asksSales = (i: Pick<FinishItem, 'state' | 'question' | 'answer' | 'wish'>): boolean => (i.state === 'with_client' && !!i.question && !i.answer) || (i.state === 'approved' && !!i.wish)
 
 /** The state in two or three words, for a narrow column. */
-export function shortState(i: Pick<FinishItem, 'state' | 'options' | 'client_ok' | 'question' | 'answer' | 'wish'>): string {
+export function shortState(i: Pick<FinishItem, 'state' | 'material' | 'options' | 'client_ok' | 'question' | 'answer' | 'wish' | 'client_supplies_at'>): string {
+  if (clientChooses(i)) return 'Client will choose'
   if (asksSales(i)) return i.state === 'approved' ? 'Asks to change' : 'Asks a question'
   switch (i.state) {
     case 'with_client': return i.client_ok ? 'Yes, not signed' : 'With client'
@@ -154,7 +160,7 @@ export function productStages(r: Pick<FinishRead, 'items' | 'sheet'>, seq: strin
   const items = r.items.filter(i => i.item_sequence === seq)
   if (!items.length) return [r.sheet?.no_finish.includes(seq) ? 'approved' : 'none']
   const waits = (t: Turn) => items.some(i => i.options.length > 0 && turnOf(i) === t)
-  return STAGES.filter(x => x === 'none' ? items.some(i => !i.options.length) : x === 'approved' ? items.every(i => i.state === 'approved') : waits(x) || (x === 'sales' && items.some(asksSales)))
+  return STAGES.filter(x => x === 'none' ? items.some(i => !i.options.length && !clientChooses(i)) : x === 'approved' ? items.every(i => turnOf(i) === 'done') : waits(x) || (x === 'sales' && items.some(asksSales)))
 }
 export const isProduct = (p: FinishProduct, q: string) => `${p.name ?? ''} ${p.code ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())
 
@@ -163,7 +169,7 @@ export const openCount = (r: FinishRead): number => { const c = countsOf(r); ret
 
 // ── Saving ────────────────────────────────────────────────────────────────────
 
-export type ItemDraft = { id?: string; material: Material; part: string; options: FinishOption[]; note: string }
+export type ItemDraft = { id?: string; material: Material; part: string; options: FinishOption[]; note: string; /** Only when it changes. */ client_sends?: boolean }
 export type ProductDraft = { seq: string; items: ItemDraft[]; no_finish?: boolean }
 export const draftsOf = (items: readonly FinishItem[], seq: string): ItemDraft[] =>
   items.filter(i => i.item_sequence === seq).map(i => ({ id: i.id, material: i.material, part: i.part, options: i.options, note: i.sales_note ?? '' }))
@@ -254,7 +260,7 @@ export function clientSheetOf(r: FinishRead, submissionId: string): ClientSheet 
   return {
     submission_id: submissionId, issue: r.sheet?.issue ?? 0, reply_by: r.sheet?.reply_by ?? null, sent_at: r.sheet?.sent_at ?? null, number: r.order.number, client: r.order.client,
     salesperson: r.order.salesperson, complete: r.complete, signed: r.signatures[0] ? { name: r.signatures[0].name, at: r.signatures[0].at } : null, products: r.products,
-    items: r.products.flatMap(p => r.items.filter(i => i.item_sequence === p.seq && i.options.length)).map(i => ({
+    items: r.products.flatMap(p => r.items.filter(i => i.item_sequence === p.seq && (i.options.length || clientChooses(i)))).map(i => ({
       id: i.id, seq: i.item_sequence, material: i.material, part: i.part, picked: i.picked, client_ok: i.client_ok, note: null, client_note: null, approved_at: i.approved_at,
       previous: null, options: i.options, client_supplies: !!i.client_supplies_at, state: i.state === 'approved' || i.state === 'reopen' ? 'approved' : i.state === 'with_client' ? 'with_client' : 'with_boe',
     })),
@@ -302,7 +308,7 @@ export function approvedPages(sheet: Pick<ClientSheet, 'products' | 'items'>): D
   const pages: DocBlock[][] = [[]]
   let left = 872 // under the title; a later page has 940
   for (const product of sheet.products) {
-    const items = sheet.items.filter(i => i.seq === product.seq && i.state === 'approved').sort((a, b) => APPROVED_ORDER.indexOf(a.material) - APPROVED_ORDER.indexOf(b.material))
+    const items = sheet.items.filter(i => i.seq === product.seq && (i.state === 'approved' || clientChooses(i))).sort((a, b) => APPROVED_ORDER.indexOf(a.material) - APPROVED_ORDER.indexOf(b.material))
     for (let n = 0; n < items.length; n += 8) {
       const part = items.slice(n, n + 8), h = blockHeight(part.length) + 12
       if (h > left) { pages.push([]); left = 940 }

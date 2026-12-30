@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { approvedPages, withOrderCodes, byFinish, countsOf, docPages, draftsFromPi, finishError, headingMeans, isProduct, needsStockCheck, onChair, rowForSeq, optionFinish, productStages, roundNo, roundsOf, sameShade, sameSupply, shortState, asksSales, where, type ClientItem, type FinishEvent, type FinishItem, type FinishOption } from './finishApprovals'
+import { approvedPages, withOrderCodes, byFinish, clientChooses, clientSheetOf, countsOf, docPages, draftsFromPi, finishError, headingMeans, isProduct, needsStockCheck, onChair, rowForSeq, optionFinish, productStages, roundNo, roundsOf, sameShade, sameSupply, openCount, shortState, stateText, asksSales, where, type ClientItem, type FinishEvent, type FinishItem, type FinishOption, type FinishRead } from './finishApprovals'
+import { finishRows } from './finishExcel'
 import { nameFromFile } from './standardFinishNames'
 
 const line = (finish: { heading: string; value: string; imagePath?: string | null; source?: string | null }[]) => ({
@@ -79,6 +80,22 @@ test('the finish type is said in words, and only a standard metal shade or rope 
   assert.equal(optionFinish({ options: [o('satin'), o('gloss')], picked: 1 }), 'Gloss finish')
   assert.equal(optionFinish({ options: [o()], picked: null }), '')
   assert.equal(onChair('metal', o()), true); assert.equal(onChair('rope', o()), true); assert.equal(onChair('wood', o()), false); assert.equal(onChair('metal', { ...o(), source: 'custom' }), false)
+})
+
+test('a fabric the client will choose and send holds nothing up, and is on the approved copy', () => {
+  const steel = item({ id: 'm', material: 'metal', state: 'approved', picked: 0, options: [{ source: 'standard', name: 'Black' }] })
+  const read = (fabric: Partial<FinishItem>) => ({
+    products: [{ seq: 'B1', name: 'Outdoor Chair', code: 'B003', qty: 20 }], sheet: { no_finish: [] }, order: {}, signatures: [], events: [], complete: true,
+    items: [steel, item({ id: 'f', material: 'fabric', ...fabric })],
+  }) as unknown as FinishRead
+  const sent = read({ client_supplies_at: '2026-12-30' }), open = read({})
+  assert.deepEqual([openCount(open), productStages(open, 'B1')], [1, ['none']])
+  assert.deepEqual([openCount(sent), productStages(sent, 'B1')], [0, ['approved']])
+  assert.equal(stateText(sent.items[1]), 'Client will choose and send it')
+  const on = (r: FinishRead) => approvedPages(clientSheetOf(r, 's')).flat().flatMap(b => b.items.map(i => i.id))
+  assert.deepEqual([on(open), on(sent)], [['m'], ['m', 'f']])
+  assert.equal(clientChooses(item({ material: 'marble', client_supplies_at: '2026-12-30' })), false)
+  assert.deepEqual(finishRows(sent)[1], { product: 'Outdoor Chair', code: 'B003', qty: 20, material: 'Fabric', part: 'Full product', finish: 'Not chosen yet', finishCode: '', type: '', from: 'Client is sending this', status: 'Client will choose and send it', on: '', by: '', path: null })
 })
 
 test('a product is found by name or code, and by what is still to do on it', () => {

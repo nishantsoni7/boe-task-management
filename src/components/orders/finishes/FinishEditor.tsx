@@ -53,6 +53,7 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
   const cur = items[at]
   const saved = read.items.find(i => i.id === cur?.id)
   const locked = !!read.sheet?.accepted_at && (saved?.state === 'approved' || saved?.state === 'reopen')
+  const sends = cur?.client_sends ?? !!saved?.client_supplies_at
   const patch = (p: Partial<ItemDraft>) => { setDirty(true); setErr(''); setItems(xs => xs.map((x, k) => (k === at ? { ...x, ...p } : x))) }
   const open = (to: string) => { const d = draftsOf(read.items, to); setSeq(to); setItems(d); setAt(0); setNone(!!read.sheet?.no_finish.includes(to)); setAdding(d.length === 0); setOther(null); setDirty(false); setErr('') }
   const add = (material: Material) => {
@@ -106,7 +107,7 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
             <button key={i.id ?? `new${k}`} type="button" aria-pressed={k === at && !adding} className={cx(s.need, k === at && !adding && s.needOn)} onClick={() => { setAt(k); setAdding(false); setOther(null) }}>
               <Shade small option={shownOption({ options: i.options, picked: null })} urls={urls} />
               <span className={s.grow} style={{ minWidth: 0 }}><span className={matClass(i.material)}>{MATERIAL_LABEL[i.material]}</span> · {i.part || 'which part?'}<br />
-                <span className={s.mut}>{i.options.length > 1 ? `${i.options.length} options for the client` : i.options[0]?.name ?? 'Not chosen yet'}</span></span>
+                <span className={s.mut}>{i.options.length > 1 ? `${i.options.length} options for the client` : i.options[0]?.name ?? 'Not chosen yet'}{(i.client_sends ?? !!read.items.find(x => x.id === i.id)?.client_supplies_at) && ' · Client sends it'}</span></span>
               {i.options.length > 0 && <Check size={17} color="#276247" aria-label="Chosen" />}
             </button>
           ))}
@@ -141,6 +142,10 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
               </div>
                 {(other !== null || ![FULL, ...PARTS[cur.material]].includes(cur.part)) && <label className={s.field}>Name of the part<input className={s.in} maxLength={80} value={cur.part} onChange={e => patch({ part: e.target.value })} /></label>}
               </div>
+              {cur.material === 'fabric' && <div className={s.pad}>
+                <label className={s.check}><input type="checkbox" checked={sends} disabled={!!saved?.received_at} onChange={e => patch({ client_sends: e.target.checked })} />The client sends this fabric</label>
+                {sends && !cur.options.length && <div className={s.info}>You can leave the fabric not chosen. It will not hold the order, and Operations sees that BOE does not buy it. To take its cost off, update the PI after saving. When the client decides, choose it here: they approve it, and Operations accepts the final list again.</div>}
+              </div>}
               <FinishChooser key={`${seq}:${cur.id ?? at}`} submissionId={submissionId} seq={seq} material={cur.material} forWhat={`${product?.name ?? 'Product'}, ${cur.part}`} pieces={product?.qty ?? 0}
                 metres={cur.part === FULL ? metres(seq) : null} options={cur.options} onChange={options => patch({ options })} urls={urls} onUrl={onUrl} refused={saved?.state === 'change' ? shownOption(saved) : saved?.previous} />
               <label className={s.field}>Message to the client, if any<textarea className={s.in} rows={2} maxLength={400} value={cur.note} onChange={e => patch({ note: e.target.value })} /></label>
