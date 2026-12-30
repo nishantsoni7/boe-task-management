@@ -12,7 +12,7 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
 import { effective, type FabricFinishData } from '@/lib/orders/fabricFinishCost'
 import {
-  ALL_APPROVED, CLIENT_SENDS, MATERIAL_LABEL, asksSales, byFinish, countsOf, day, dayTime, draftsFromPi, draftsOf, many, optionCodes, optionNames, piSays, piWords, picturePaths, pieces, roundNo, rowForSeq, sameSupply, shownOption, where,
+  ALL_APPROVED, CLIENT_CHOOSES, CLIENT_SENDS, MATERIAL_LABEL, asksSales, byFinish, clientChooses, countsOf, day, dayTime, draftsFromPi, draftsOf, many, optionCodes, optionNames, piSays, piWords, picturePaths, pieces, roundNo, rowForSeq, sameSupply, shownOption, where,
   type FinishItem, type FinishOption, type FinishRead, type Material, type ProductStage,
 } from '@/lib/orders/finishApprovals'
 import { acceptFinishes, finishWorkKey, linkAction, salesAction, saveFinishes, signFinishPictures, supplyFinishes } from '@/lib/orders/finishApprovalsApi'
@@ -123,8 +123,8 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
       {read.complete ? (
         <div className={s.final}>
           <span className={s.tick}><Check size={22} strokeWidth={3} aria-hidden /></span>
-          <div className={s.grow}><h3>{ALL_APPROVED}</h3>
-            <div>{read.items.some(i => i.wish) ? 'The client asks to change something, see below. ' : 'Nothing is pending. '}{sheet?.accepted_at ? `Operations accepted the final list on ${dayTime(sheet.accepted_at)}. A change now needs Operations’ yes first.` : 'Next: Operations accepts the final list.'}</div></div>
+          <div className={s.grow}><h3>{read.items.some(clientChooses) ? 'Ready for production' : ALL_APPROVED}</h3>
+            <div>{read.items.some(i => i.wish) ? 'The client asks to change something, see below. ' : read.items.some(clientChooses) ? `The client still chooses and sends the fabric for ${read.items.filter(clientChooses).map(i => where(productOf(i)?.name, i.part)).join('; ')}. Everything else is approved. ` : 'Nothing is pending. '}{sheet?.accepted_at ? `Operations accepted the final list on ${dayTime(sheet.accepted_at)}. A change now needs Operations’ yes first.` : 'Next: Operations accepts the final list.'}</div></div>
           {!sheet?.accepted_at && read.can_ops && <button type="button" className={cx(s.btn, s.pri)} disabled={busy || read.items.some(i => i.wish)} onClick={() => void run(() => acceptFinishes(supabase, submissionId))}>Accept the final list</button>}
           <Link className={s.btn} href={`${doc}?copy=approved`} target="_blank">Approved copy (PDF)</Link>
         </div>
@@ -177,10 +177,10 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
       {sheet && view === 'finish' && <div className={s.cards}>
         {byFinish(read.items).map(g => <article key={g[0].id} className={s.card}><Shade option={shownOption(g[0])} urls={urls} /><div className={s.cardText}>
           <span className={matClass(g[0].material)}>{MATERIAL_LABEL[g[0].material]}</span><div className={s.name}>{optionNames(g[0])}</div>{optionCodes(g[0]) && <div>Code <span className={s.code}>{optionCodes(g[0])}</span></div>}
-          <div>{g.map(i => where(productOf(i)?.name, i.part)).join(' · ')}</div><div className={s.used}>{[...new Set(g.map(i => i.item_sequence))].map(seq => <span key={seq}>{rowOf(seq)?.image(true)}</span>)}</div><div className={s.mut}>{many(g.filter(i => i.state === 'approved').length, 'approved', 'approved')} of {g.length}</div></div></article>)}
+          <div>{g.map(i => where(productOf(i)?.name, i.part)).join(' · ')}</div><div className={s.used}>{[...new Set(g.map(i => i.item_sequence))].map(seq => <span key={seq}>{rowOf(seq)?.image(true)}</span>)}</div><div className={s.mut}>{clientChooses(g[0]) ? CLIENT_CHOOSES : `${g.filter(i => i.state === 'approved').length} approved of ${g.length}`}</div></div></article>)}
       </div>}
 
-      {read.can_ops && c.done > 0 && <details><summary className={s.link} style={{ display: 'inline' }}>Operations: raise a problem with an approved choice</summary>
+      {read.can_ops && read.items.some(i => i.state === 'approved') && <details><summary className={s.link} style={{ display: 'inline' }}>Operations: raise a problem with an approved choice</summary>
         {read.items.filter(i => i.state === 'approved').map(i => <div key={i.id} className={s.todo}><Shade small option={shownOption(i)} urls={urls} /><div className={s.todoText}><b>{where(productOf(i)?.name, i.part)}</b><div>{optionNames(i)}</div></div>
           <OpsActions item={i} product={productOf(i)?.name ?? null} qty={productOf(i)?.qty ?? null} submissionId={submissionId} onDone={refresh} /></div>)}
       </details>}

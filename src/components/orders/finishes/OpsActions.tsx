@@ -4,7 +4,7 @@
 
 import { useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { MATERIAL_LABEL, needsStockCheck, shownOption, where, type FinishItem, type FinishOption } from '@/lib/orders/finishApprovals'
+import { CLIENT_CHOOSES, MATERIAL_LABEL, clientChooses, needsStockCheck, shownOption, where, type FinishItem, type FinishOption } from '@/lib/orders/finishApprovals'
 import { opsAction, type OpsAct } from '@/lib/orders/finishApprovalsApi'
 import { FinishChooser } from './FinishChooser'
 import { cx, Dialog, SayDialog } from './parts'
@@ -14,12 +14,13 @@ const REASONS = ['Not enough stock', 'Cannot match the shade', 'Not right for ou
 
 /** Something here waits for Operations' answer. */
 export const opsMustAnswer = (i: FinishItem, qty: number | null) => i.state === 'ops_check' || i.state === 'reopen' || needsStockCheck(i, qty)
-export const toReceive = (i: FinishItem) => !i.received_at && (!!i.client_supplies_at || i.options.some(o => o.source === 'client')) && (i.state === 'approved' || i.state === 'ops_check')
+export const toReceive = (i: FinishItem) => !i.received_at && (!!i.client_supplies_at || i.options.some(o => o.source === 'client')) && (i.state === 'approved' || i.state === 'ops_check' || clientChooses(i))
 
 export function opsLine(i: FinishItem, qty: number | null): string {
   if (i.state === 'reopen') return `Sales asks to change it: ${i.client_note ?? ''}`
   if (i.state === 'ops_problem') return `You said: ${i.ops_note ?? ''}`
   if (needsStockCheck(i, qty)) return `Approved for ${i.approved_qty} pieces, the order now has ${qty}. Is there enough?`
+  if (clientChooses(i)) return `${CLIENT_CHOOSES}. BOE does not buy this fabric${i.received_at ? '' : ', not received yet'}`
   if (toReceive(i)) return `${i.client_supplies_at ? 'Client is sending the material' : 'Client’s own fabric'}, not received yet${i.state === 'ops_check' ? '. Can we make it?' : ''}`
   return i.state === 'ops_check' ? 'Can we make this?' : ''
 }

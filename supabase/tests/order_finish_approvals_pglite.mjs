@@ -50,7 +50,18 @@ await db.exec(readFileSync(`${REPO}/supabase/migrations/20271067000000_order_fin
 await db.exec(readFileSync(`${REPO}/supabase/migrations/20271069000000_finish_type.sql`, 'utf8'))
 await db.exec(readFileSync(`${REPO}/supabase/migrations/20271070000000_order_finish_rounds.sql`, 'utf8'))
 await db.exec(readFileSync(`${REPO}/supabase/migrations/20271087000000_order_finish_client_supplies.sql`, 'utf8'))
-ok('the three migrations apply, self-checks included')
+// What order_client_fabric_read (20271090000000) reads, and the function itself as that migration left its grants.
+await db.exec(`
+alter table public.order_submissions add column fabric_responsibility text, add column fabric_cost numeric;
+create table public.order_pi_versions (submission_id uuid, version_number int, status text, proposal jsonb);
+create table public.order_submission_fabric_finish_lines (submission_id uuid, item_sequence text, typed_fabric_metres_per_piece numeric, sheet_fabric_metres_per_piece numeric,
+  typed_fabric_price_per_metre numeric, sheet_fabric_price_per_metre numeric);
+insert into public.order_submission_fabric_finish_lines values ('${PI}', 'B2', null, 1.25, null, 1250);
+create function public.order_client_fabric_read(p_submission_id uuid) returns jsonb language sql as $$ select null::jsonb $$;
+revoke all on function public.order_client_fabric_read(uuid) from public, anon; grant execute on function public.order_client_fabric_read(uuid) to authenticated;
+`)
+await db.exec(readFileSync(`${REPO}/supabase/migrations/20271093000000_order_finish_client_fabric_not_chosen.sql`, 'utf8'))
+ok('the migrations apply, self-checks included')
 
 const as = uid => db.query(`select set_config('test.uid', $1, false)`, [uid ?? ''])
 const q = async (sql, p = []) => (await db.query(sql, p)).rows
@@ -244,4 +255,28 @@ await as(SALES); r = await refresh(); assert.ok(r.events.some(e => e.text.endsWi
 await refused(() => supply([by[W].id], false), /FINISH_RECEIVED/, 'not undone once it has arrived')
 await q(`select public.order_finish_link($1, 'new_link')`, [PI]); await refresh()
 await as(null); assert.equal((await pub()).items.find(i => i.id === by[W].id).client_supplies, true); ok('the client page says so')
+// 20271093000000: the client sends a fabric they have not chosen yet
+await db.exec(`delete from public.order_finish_sheets`)
+await as(SALES)
+const F = 'B2/fabric/Full product', M = 'B2/wood/Full product', empty = { material: 'fabric', part: 'Full product', options: [] }
+const charged = async () => (await q('select public.order_client_fabric_read($1) as r', [PI]))[0].r.products.find(p => p.seq === 'B2')
+const approve = async k => { await q('select public.order_finish_record($1, $2, $3, $4)', [PI, JSON.stringify({ [by[k].id]: 0 }), 'Mr Client', pic('9', 'proof').replace('.jpg', '.pdf')]); return refresh() }
+await save([{ seq: 'B1', items: [], no_finish: true }, { seq: 'B3', items: [], no_finish: true }, { seq: 'B2', items: [{ material: 'wood', part: 'Full product', options: [wood] }, empty] }])
+await refresh(); r = await approve(M)
+assert.equal(r.complete, false); assert.deepEqual(await charged(), { seq: 'B2', name: 'Table', marked: false, has_fabric: false, cost: 15625 }); ok('a fabric nobody chose holds the order')
+await save([{ seq: 'B2', items: [line(M), { ...line(F), client_sends: true }] }]); r = await refresh()
+assert.equal(r.complete, true); assert.equal(by[F].state, 'draft'); assert.ok(by[F].client_supplies_at); assert.equal(await old(), 'fabric:fully_approved finish:fully_approved'); ok('marked as sent by the client, it does not')
+assert.deepEqual([(await charged()).marked, (await charged()).has_fabric], [true, true]); ok('the Order asks for its cost to come off the PI')
+await save([{ seq: 'B2', items: [line(M), line(F)] }]); r = await refresh(); assert.ok(by[F].client_supplies_at); ok('a save that does not speak of it keeps the mark')
+await as(OPS); w = (await q('select public.order_finish_my_work() as r'))[0].r
+assert.equal(w.ready.length, 1); assert.deepEqual(w.ops.map(i => i.id), [by[F].id]); ok('Operations can accept the list, and sees the fabric to receive')
+await q('select public.order_finish_accept($1)', [PI])
+await as(SALES); await save([{ seq: 'B2', items: [line(M), { ...line(F), client_sends: false }] }]); r = await refresh()
+assert.deepEqual([r.complete, r.sheet.accepted_at, by[F].client_supplies_at], [false, null, null]); ok('taking the mark off holds the order again')
+await save([{ seq: 'B2', items: [line(M), { ...line(F), client_sends: true }] }]); await refresh(); await as(OPS); await q('select public.order_finish_accept($1)', [PI])
+await as(SALES); await save([{ seq: 'B2', items: [line(M), { ...line(F), options: [olive] }] }]); r = await refresh()
+assert.deepEqual([by[F].state, r.complete, r.sheet.accepted_at, by[M].state], ['ready', false, null, 'approved']); assert.ok(by[F].client_supplies_at); ok('once chosen, the client approves it; what was approved stays')
+r = await approve(F); assert.equal(r.complete, true); ok('and the list is complete again')
+await save([{ seq: 'B2', items: [line(M), line(F), { material: 'marble', part: 'Top', options: [], client_sends: true }] }]); r = await refresh()
+assert.deepEqual([r.complete, by['B2/marble/Top'].client_supplies_at], [false, null]); ok('fabric only: any other material must still be chosen')
 console.log(`all ${checks} checks passed`)

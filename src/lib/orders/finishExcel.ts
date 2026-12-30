@@ -1,5 +1,5 @@
 // The approvals as an Excel file: one row per finish, with its picture. Loaded only when Excel is pressed.
-import { ALL_APPROVED, CLIENT_SENDS, MATERIAL_LABEL, SOURCE_LABEL, day, optionCodes, optionFinish, optionNames, shownOption, stateText, type FinishRead } from './finishApprovals'
+import { ALL_APPROVED, CLIENT_CHOOSES, CLIENT_SENDS, MATERIAL_LABEL, SOURCE_LABEL, clientChooses, day, optionCodes, optionFinish, optionNames, shownOption, stateText, turnOf, type FinishRead } from './finishApprovals'
 
 export type FinishRow = { product: string; code: string; qty: number | null; material: string; part: string; finish: string; finishCode: string; type: string; from: string; status: string; on: string; by: string; path: string | null }
 export function finishRows(r: Pick<FinishRead, 'products' | 'items' | 'sheet'>): FinishRow[] {
@@ -20,8 +20,8 @@ export async function finishWorkbook(r: FinishRead, urls: Readonly<Record<string
   ws.columns = heads.map(([, width]) => ({ width }))
   ws.addRow([`Order ${orderNumber}: fabric and finish approvals`]).font = { bold: true, size: 15 }
   ws.addRow([[r.order.client, r.sheet?.issue ? `Issue ${r.sheet.issue}` : ''].filter(Boolean).join(' · ')])
-  const open = r.items.filter(i => i.state !== 'approved').length
-  const say = ws.addRow([r.complete ? `${ALL_APPROVED}. Nothing is pending.` : `${open} of ${r.items.length} choices are not approved yet.`])
+  const open = r.items.filter(i => turnOf(i) !== 'done').length
+  const say = ws.addRow([r.complete ? r.items.some(clientChooses) ? `Ready to make. Fabric marked “${CLIENT_CHOOSES}” is still to come.` : `${ALL_APPROVED}. Nothing is pending.` : `${open} of ${r.items.length} choices are not approved yet.`])
   say.font = { bold: true, color: { argb: r.complete ? 'FF276247' : 'FF805B0D' } }
   for (const n of [1, 2, 3]) ws.mergeCells(n, 1, n, heads.length)
   const head = ws.addRow(heads.map(h => h[0]))
