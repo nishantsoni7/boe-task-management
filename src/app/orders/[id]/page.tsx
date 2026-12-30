@@ -4202,6 +4202,7 @@ export default function OrderDetailPage() {
           orderId={order.id}
           orderNumber={order.display_number}
           submissionId={order.source_order_submission_id}
+          currentVersion={versionInForce}
           isAdmin={mayDecideRevision}
           liveHandoff={liveHandoff}
           onClose={() => setRevisionDialog(null)}

@@ -1,27 +1,27 @@
 'use client'
 
-// ── THE REVISED PI, READ IN FULL, WITH EVERY CHANGE PAINTED ──────────────────
+// ── THE REVISED PI, READ IN FULL, EARLIER BESIDE CHANGED ─────────────────────
 //
 // What the approver reads before passing a revision to Operations. A late
-// change ("legs in MS") can be impossible once the design is seen, so the
-// whole PI is on screen — photo, size, material, customisation, price, header
-// facts — not only the lines that moved. A switch shows it three ways:
-//   Revised PI (V2)      the PI as proposed, nothing painted
-//   Changes highlighted  the proposed PI with each old → new value painted
-//   Current PI (V1)      the PI in force
-// There is no list of changes beside it, so EVERY change diffPi reports must be
-// drawn here (a tick list stood here until 25 Dec 2026).
-// Built from diffPi's own answer, so it cannot disagree with the history chips.
+// change ("legs in MS") can be impossible once the design is seen, so every
+// product is on screen, not only the ones that moved. A switch shows it three ways:
+//   Revised PI (V7)   the PI as proposed
+//   Changes           how the total changed, then each product; what changed in
+//                     two columns, earlier on the left and changed on the right
+//   Current PI (V2)   the PI in force
+// The client's details, dates and terms are not repeated here (owner, 30 Dec
+// 2026); one that this revision CHANGES is still shown, or it would be approved
+// unseen. There is no list of changes beside it, so EVERY change diffPi reports
+// must be drawn here: the rows are diffPi's own.
 
 import { useState } from 'react'
 import { colors } from '@/lib/tokens'
 import { formatInr } from '@/lib/pi/previewView'
-import { DIFF_FIELD_LABELS, parseAmount, type NormalizedLine, type NormalizedPi, type PiDiff } from '@/lib/orders/piEdit'
+import { DIFF_FIELD_LABELS, parseAmount, type NormalizedLine, type NormalizedPi, type PiCharge, type PiDiff } from '@/lib/orders/piEdit'
 import { changedProductCode } from '@/lib/orders/orderProductCodes'
+import styles from './PiFullReview.module.css'
 
-const GREEN = { bg: '#E6F4EC', fg: '#276247' }
-const RED = { bg: '#FBE9EC', fg: '#A12438' }
-const AMBER = { bg: '#FFF4D6', fg: '#805B0D' }
+const RED = { fg: '#A12438' }
 
 const money = (n: number | null) => (n === null ? '—' : formatInr(n))
 
@@ -30,10 +30,6 @@ export type PiReviewMode = 'revised' | 'changes' | 'current'
 const SPEC_ROWS: { label: 'Size' | 'Material' | 'Customization'; key: 'dimensions' | 'material' | 'customization' }[] = [
   { label: 'Size', key: 'dimensions' }, { label: 'Material', key: 'material' }, { label: 'Customization', key: 'customization' },
 ]
-
-const paint = (kind: 'old' | 'new'): React.CSSProperties => (kind === 'old'
-  ? { background: RED.bg, color: RED.fg, textDecoration: 'line-through', borderRadius: '4px', padding: '1px 5px' }
-  : { background: GREEN.bg, color: GREEN.fg, fontWeight: 700, borderRadius: '4px', padding: '1px 5px' })
 
 function Photo({ path, urls }: { path: string | null; urls: Record<string, string> }) {
   const src = path ? urls[path] : null
@@ -76,122 +72,140 @@ function RateInput({ line, pricing }: { line: NormalizedLine; pricing: PiPricing
   )
 }
 
-const TAG: Record<string, { text: string; bg: string }> = {
-  changed: { text: 'CHANGED', bg: '#B8860B' }, added: { text: 'NEW', bg: '#276247' }, removed: { text: 'REMOVED', bg: '#A12438' },
+const TAG = { changed: 'Changed', added: 'New', removed: 'Removed', same: 'No change' } as const
+
+type Change = PiDiff['changed'][number]['changes'][number]
+
+const CHANGE_LABELS: Record<string, string> = { Code: 'Code in the PI', Price: 'Price per piece' }
+const changeText = (label: string, v: string) => (v === '' ? '—' : label === 'Price' || label === 'Line total' ? formatInr(Number(v)) : v)
+
+/** Earlier on the left, changed on the right. */
+function ChangeTable({ title, rows, currentLabel, revisedLabel }: {
+  title: string
+  rows: { label: string; was: React.ReactNode; now: React.ReactNode }[]
+  currentLabel: string
+  revisedLabel: string
+}) {
+  return (
+    <table className={styles.table}>
+      <thead><tr><th scope="col" className={styles.label}>{title}</th><th scope="col">Earlier ({currentLabel})</th><th scope="col">Changed ({revisedLabel})</th></tr></thead>
+      <tbody>{rows.map(r => <tr key={r.label}><th scope="row">{r.label}</th><td>{r.was}</td><td className={styles.now}>{r.now}</td></tr>)}</tbody>
+    </table>
+  )
 }
 
-/** Changes the card paints in their own place. Any other one (the fabric, the pictures) gets its own line, so none is lost. */
-const PAINTED_IN_PLACE = new Set(['Name', 'Code', 'Size', 'Material', 'Customization', 'Quantity', 'Price', 'Line total', 'Photo'])
-
-function ProductCard({ line, orderCode, other, kind, mode, photoUrls, otherChanges = [], pricing }: {
+function ProductCard({ line, orderCode, other = null, kind, mode, photoUrls, changes = [], currentLabel, revisedLabel, pricing }: {
   line: NormalizedLine
   /** The Order's own code for it (556-BE0001), or why there is none. */
   orderCode: string
-  /** The same product in the other version, when it has one. */
-  other: NormalizedLine | null
+  /** The same product in the PI in force, when it has one. */
+  other?: NormalizedLine | null
   kind: 'same' | 'changed' | 'added' | 'removed'
   mode: PiReviewMode
   photoUrls: Record<string, string>
-  /** Who sends the fabric, and customisation pictures or their notes; the pictures themselves are in the PDF. */
-  otherChanges?: PiDiff['changed'][number]['changes']
+  changes?: Change[]
+  currentLabel: string
+  revisedLabel: string
   pricing?: PiPricing
 }) {
-  const marked = mode === 'changes' && kind === 'changed' && other
-  const differs = (label: string) => !!marked && ((): boolean => {
-    switch (label) {
-      case 'Size': return other.dimensions !== line.dimensions
-      case 'Material': return other.material !== line.material
-      case 'Customization': return other.customization !== line.customization
-      case 'Quantity': return other.quantity !== line.quantity
-      case 'Price': return other.rate !== line.rate
-      case 'Line total': return other.total !== line.total
-      case 'Name': return other.name !== line.name
-      case 'Code': return other.code !== line.code
-      default: return false
-    }
-  })()
-  const prev = (label: string) => {
-    if (!other) return ''
-    return ({ Size: other.dimensions, Material: other.material, Customization: other.customization, Quantity: other.quantity, Price: other.rate === null ? '' : formatInr(other.rate), 'Line total': other.total === null ? '' : formatInr(other.total), Name: other.name, Code: other.code } as Record<string, unknown>)[label] as string
-  }
-  const val = (label: string, shown: string) => differs(label)
-    ? <><span style={paint('old')}>{String(prev(label) || '—')}</span> → <span style={paint('new')}>{shown || '—'}</span></>
-    : <>{shown || '—'}</>
-  const tag = mode === 'changes' && kind !== 'same' ? TAG[kind] : null
-  const edge = mode === 'changes' ? ({ changed: '#B8860B', added: '#276247', removed: '#A12438', same: 'transparent' })[kind] : 'transparent'
-  const photoChanged = mode === 'changes' && kind === 'changed' && other && other.photo !== line.photo
+  const listed = mode === 'changes' ? changes : []
+  // A changed fact is said once, in the two columns; the rest of the card is what stays.
+  const stays = (label: string) => !listed.some(c => c.label === label)
+  const rows = [...listed].sort((a, b) => Number(b.label === 'Photo') - Number(a.label === 'Photo')).map(c => ({
+    label: CHANGE_LABELS[c.label] ?? c.label,
+    was: c.label === 'Photo' ? <Photo path={other?.photo ?? null} urls={photoUrls} /> : changeText(c.label, c.before),
+    now: c.label === 'Photo' ? <Photo path={line.photo} urls={photoUrls} /> : <>{changeText(c.label, c.after)}{c.before === c.after && ' (reworded or replaced)'}</>,
+  }))
   return (
-    <div data-card-kind={kind}
-      style={{ display: 'grid', gridTemplateColumns: '150px 1fr 190px', gap: 14, padding: '14px 16px', borderTop: `1px solid ${colors.border}`, borderLeft: `4px solid ${edge}`,
-        background: mode === 'changes' && kind === 'changed' ? '#FFFDF6' : mode === 'changes' && kind === 'added' ? '#F6FBF8' : mode === 'changes' && kind === 'removed' ? '#FDF6F7' : undefined }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <Photo path={line.photo} urls={photoUrls} />
-        {photoChanged && (
-          <div style={{ fontSize: 11, color: AMBER.fg }}>Photo changed. Before:
-            <div style={{ marginTop: 4, transform: 'scale(.6)', transformOrigin: 'top left', height: 66 }}><Photo path={other.photo} urls={photoUrls} /></div>
-          </div>
-        )}
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <div className="order-product-code">{orderCode}</div>
-        <div style={{ fontSize: 14, fontWeight: 700 }}>{val('Name', line.name)}{' '}
-          {tag && <span style={{ fontSize: 10.5, fontWeight: 700, color: '#fff', background: tag.bg, borderRadius: 4, padding: '2px 7px' }}>{tag.text}</span>}
+    <div data-card-kind={kind} className={styles.card}>
+      <div className={styles.cardTop}>
+        {stays('Photo') && <Photo path={line.photo} urls={photoUrls} />}
+        <div className={styles.facts}>
+          <div className="order-product-code">{orderCode}</div>
+          <div className={styles.name}>{line.name || '—'}{mode === 'changes' && <span className={styles.tag} data-kind={kind}>{TAG[kind]}</span>}</div>
+          {line.code && stays('Code') && <div className={styles.quiet}>Code in the PI: {line.code}</div>}
+          <dl>
+            {SPEC_ROWS.filter(r => stays(r.label)).map(r => <div key={r.label}><dt>{r.label}</dt><dd>{line[r.key] || '—'}</dd></div>)}
+          </dl>
         </div>
-        {(line.code || differs('Code')) && <div style={{ fontSize: 12, color: colors.muted }}>Code in the PI: {val('Code', line.code)}</div>}
-        <dl style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '2px 10px', margin: '8px 0 0', fontSize: 12.5 }}>
-          {SPEC_ROWS.map(r => (
-            <div key={r.label} style={{ display: 'contents' }}>
-              <dt style={{ color: colors.muted }}>{r.label}</dt>
-              <dd style={{ margin: 0, background: differs(r.label) ? AMBER.bg : undefined, borderRadius: 4, padding: differs(r.label) ? '0 4px' : 0 }}>{val(r.label, line[r.key])}</dd>
-            </div>
-          ))}
-          {mode === 'changes' && otherChanges.map(c => (
-            <div key={c.label} style={{ display: 'contents' }}>
-              <dt style={{ color: colors.muted }}>{c.label}</dt>
-              <dd style={{ margin: 0 }}>
-                <span style={paint('old')}>{c.before}</span> → <span style={paint('new')}>{c.after}</span>
-                {c.before === c.after && ' (reworded or replaced)'}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <div className={styles.money}>
+          {stays('Quantity') && <div>Qty {line.quantity ?? '—'}</div>}
+          {(pricing?.editing || stays('Price')) && <div>Rate {pricing?.editing ? <RateInput line={line} pricing={pricing} /> : money(line.rate)}</div>}
+          {stays('Line total') && <b>{money(line.total)}</b>}
+        </div>
       </div>
-      <div style={{ textAlign: 'right', fontSize: 12.5 }}>
-        Qty {val('Quantity', line.quantity === null ? '' : String(line.quantity))}<br />
-        Rate {pricing?.editing ? <RateInput line={line} pricing={pricing} /> : val('Price', line.rate === null ? '' : formatInr(line.rate))}<br />
-        <b style={{ fontSize: 14 }}>{val('Line total', line.total === null ? '' : formatInr(line.total))}</b>
-      </div>
+      {rows.length > 0 && <ChangeTable title="What changed" rows={rows} currentLabel={currentLabel} revisedLabel={revisedLabel} />}
     </div>
   )
 }
 
-/** Every header fact that has a value in either version; with the changed ones painted when asked. */
-function HeaderFacts({ shown, other, mode }: { shown: NormalizedPi; other: NormalizedPi; mode: PiReviewMode }) {
-  const keys = Object.keys(DIFF_FIELD_LABELS).filter(k => (shown.fields[k] ?? '') !== '' || (other.fields[k] ?? '') !== '')
+/** The figures of the calculation, top to bottom. `always`: said even when this revision leaves it alone. */
+const FIGURES: { label: string; always: boolean; read: (pi: NormalizedPi) => { amount: number | null; text?: string } }[] = [
+  { label: DIFF_FIELD_LABELS.gross_product_amount, always: true, read: pi => ({ amount: field(pi, 'gross_product_amount') }) },
+  // Taken off, so it counts as a minus: the differences add up to the last one.
+  { label: DIFF_FIELD_LABELS.discount_amount, always: false, read: pi => { const d = field(pi, 'discount_amount'); return { amount: d === null ? null : 0 - d } } },
+  { label: 'Fabric', always: true, read: pi => ({ amount: pi.charges?.fabric.amount ?? null, text: [pi.fields.fabric_responsibility, chargeText(pi.charges?.fabric)].filter(Boolean).join(', ') }) },
+  { label: 'Packing', always: false, read: pi => ({ amount: pi.charges?.packing.amount ?? null, text: chargeText(pi.charges?.packing) }) },
+  { label: 'Transportation', always: false, read: pi => ({ amount: pi.charges?.transportation.amount ?? null, text: chargeText(pi.charges?.transportation) }) },
+  { label: DIFF_FIELD_LABELS.total_before_gst, always: true, read: pi => ({ amount: field(pi, 'total_before_gst') }) },
+  { label: DIFF_FIELD_LABELS.gst_amount, always: true, read: pi => ({ amount: field(pi, 'gst_amount') }) },
+  { label: DIFF_FIELD_LABELS.grand_total, always: true, read: pi => ({ amount: pi.grandTotal }) },
+]
+const IN_FIGURES = new Set(['gross_product_amount', 'discount_amount', 'fabric_responsibility', 'total_before_gst', 'gst_amount', 'grand_total'])
+
+function field(pi: NormalizedPi, key: string): number | null {
+  const v = pi.fields[key] ?? ''
+  return v === '' || !Number.isFinite(Number(v)) ? null : Number(v)
+}
+function chargeText(c: PiCharge | undefined): string {
+  return !c ? '' : c.amount === null ? c.text : formatInr(c.amount)
+}
+
+/** How the total is reached; in the changes view, earlier beside changed with the difference. */
+function Figures({ current, revised, mode, currentLabel, revisedLabel }: {
+  current: NormalizedPi; revised: NormalizedPi; mode: PiReviewMode; currentLabel: string; revisedLabel: string
+}) {
+  const say = (v: { amount: number | null; text?: string }) => (v.text ?? (v.amount === null ? '' : formatInr(v.amount))) || '—'
+  const both = mode === 'changes'
+  const rows = FIGURES.map(f => {
+    const was = f.read(current), now = f.read(revised)
+    // A cost with no figure adds nothing to the total, so it counts as nothing here too.
+    const delta = was.amount === null && now.amount === null ? 0 : Math.round(((now.amount ?? 0) - (was.amount ?? 0)) * 100) / 100
+    return { ...f, was: say(was), now: say(now), delta }
+  }).filter(r => (both ? (r.always || r.was !== r.now) && (r.was !== '—' || r.now !== '—') : (mode === 'current' ? r.was : r.now) !== '—'))
+  if (rows.length === 0) return null
   return (
-    <div style={{ padding: '12px 16px' }}>
-      <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '4px 18px', margin: 0, fontSize: 12.5 }}>
-        {keys.map(k => {
-          const now = shown.fields[k] ?? ''; const was = other.fields[k] ?? ''
-          const hit = mode === 'changes' && now !== was
-          return (
-            <div key={k} style={{ display: 'flex', gap: 8 }}>
-              <dt style={{ color: colors.muted, flex: '0 0 130px' }}>{DIFF_FIELD_LABELS[k]}</dt>
-              <dd style={{ margin: 0, minWidth: 0 }}>{hit ? <><span style={paint('old')}>{was || '—'}</span> → <span style={paint('new')}>{now || '—'}</span></> : (now || '—')}</dd>
-            </div>
-          )
-        })}
-      </dl>
-    </div>
+    <table className={`${styles.table} ${styles.figures}`}>
+      <thead>
+        <tr>
+          <th scope="col">{both ? 'How the total changed' : 'How the total is made'}</th>
+          {both ? <><th scope="col">Earlier ({currentLabel})</th><th scope="col">Changed ({revisedLabel})</th><th scope="col" className={styles.delta}>Difference</th></>
+            : <th scope="col">{mode === 'current' ? currentLabel : revisedLabel}</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(r => (
+          <tr key={r.label}>
+            <th scope="row">{r.label}</th>
+            {both ? <>
+              <td>{r.was}</td><td className={r.was === r.now ? undefined : styles.now}>{r.now}</td>
+              <td className={styles.delta}>{r.delta === 0 ? '—' : `${r.delta > 0 ? '+' : '−'}${formatInr(Math.abs(r.delta))}`}</td>
+            </> : <td>{mode === 'current' ? r.was : r.now}</td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
-export function PiFullReview({ current, revised, diff, codes, revisedLabel, photoUrls, pricing }: {
+export function PiFullReview({ current, revised, diff, codes, currentLabel, revisedLabel, photoUrls, pricing }: {
   current: NormalizedPi
   revised: NormalizedPi
   diff: PiDiff
   /** The Order's product codes by line id; null when they could not be read. */
   codes: ReadonlyMap<string, string> | null
+  /** The PI in force: "V2", or "in force" when its number is not known. */
+  currentLabel: string
   revisedLabel: string
   photoUrls: Record<string, string>
   pricing?: PiPricing
@@ -202,8 +216,8 @@ export function PiFullReview({ current, revised, diff, codes, revisedLabel, phot
   const changesById = new Map(diff.changed.map(c => [c.id, c.changes]))
   const kindOf = (l: NormalizedLine) => (newIds.has(l.id) ? 'added' : changesById.has(l.id) ? 'changed' : 'same') as 'added' | 'changed' | 'same'
   const codeOf = (l: NormalizedLine) => changedProductCode(codes, l.id, newIds.has(l.id))
-  const shown = mode === 'current' ? current : revised
-  const other = mode === 'current' ? revised : current
+  const card = { mode, photoUrls, currentLabel, revisedLabel }
+  const details = diff.fields.filter(f => !IN_FIGURES.has(f.key))
   const seg = (m: PiReviewMode, text: string) => (
     <button type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className="boe-btn"
       style={{ border: 0, borderRadius: 0, background: mode === m ? '#1F4E8C' : '#fff', color: mode === m ? '#fff' : undefined, fontWeight: 600 }}>{text}</button>
@@ -213,27 +227,27 @@ export function PiFullReview({ current, revised, diff, codes, revisedLabel, phot
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '10px 16px', borderBottom: `1px solid ${colors.border}`, flexWrap: 'wrap' }}>
         <span style={{ color: colors.muted }}>Showing:</span>
         <span role="group" aria-label="View" style={{ display: 'inline-flex', border: `1px solid ${colors.border}`, borderRadius: 8, overflow: 'hidden' }}>
-          {seg('revised', `Revised PI (${revisedLabel})`)}{seg('changes', 'Changes highlighted')}{seg('current', 'Current PI (in force)')}
+          {seg('revised', `Revised PI (${revisedLabel})`)}{seg('changes', 'Changes')}{seg('current', `Current PI (${currentLabel})`)}
         </span>
         {pricing && mode !== 'current' && (
           <button type="button" className="boe-btn boe-btn-secondary" style={{ marginLeft: 'auto' }}
             onClick={pricing.editing ? pricing.onReset : pricing.onStart}>{pricing.editing ? 'Undo price changes' : 'Edit prices'}</button>
         )}
       </div>
-      <HeaderFacts shown={shown} other={other} mode={mode} />
-      {mode === 'current'
-        ? current.lines.map(l => <ProductCard key={l.id} line={l} orderCode={codeOf(l)} other={null} kind="same" mode={mode} photoUrls={photoUrls} />)
-        : <>
-            {revised.lines.map(l => <ProductCard key={l.id} line={l} orderCode={codeOf(l)} other={byId.get(l.id) ?? null} kind={kindOf(l)} mode={mode} photoUrls={photoUrls}
-              otherChanges={changesById.get(l.id)?.filter(c => !PAINTED_IN_PLACE.has(c.label))} pricing={pricing} />)}
-            {mode === 'changes' && diff.removed.map(l => <ProductCard key={l.id} line={l} orderCode={codeOf(l)} other={null} kind="removed" mode={mode} photoUrls={photoUrls} />)}
-          </>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 24, fontWeight: 700, padding: '12px 16px', borderTop: `1px solid ${colors.border}`, flexWrap: 'wrap' }}>
-        <span>Current grand total {current.grandTotal === null ? 'not recorded' : formatInr(current.grandTotal)}</span>
-        <span>{revisedLabel} grand total {revised.grandTotal === null ? 'not recorded' : formatInr(revised.grandTotal)}
-          {diff.grandTotalDelta !== null && <span style={{ marginLeft: 6, color: diff.grandTotalDelta > 0 ? GREEN.fg : RED.fg }}>({diff.grandTotalDelta > 0 ? '+' : '−'}{formatInr(Math.abs(diff.grandTotalDelta))})</span>}
-        </span>
+      <div className={styles.summary}>
+        <Figures current={current} revised={revised} mode={mode} currentLabel={currentLabel} revisedLabel={revisedLabel} />
+        {mode === 'changes' && details.length > 0 && (
+          <ChangeTable title="Other details changed" currentLabel={currentLabel} revisedLabel={revisedLabel}
+            rows={details.map(f => ({ label: f.label, was: f.before || '—', now: f.after || 'Removed' }))} />
+        )}
       </div>
+      {mode === 'current'
+        ? current.lines.map(l => <ProductCard key={l.id} {...card} line={l} orderCode={codeOf(l)} kind="same" />)
+        : <>
+            {revised.lines.map(l => <ProductCard key={l.id} {...card} line={l} orderCode={codeOf(l)} other={byId.get(l.id)} kind={kindOf(l)}
+              changes={changesById.get(l.id)} pricing={pricing} />)}
+            {mode === 'changes' && diff.removed.map(l => <ProductCard key={l.id} {...card} line={l} orderCode={codeOf(l)} kind="removed" />)}
+          </>}
     </div>
   )
 }
