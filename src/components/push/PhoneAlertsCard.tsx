@@ -136,6 +136,7 @@ export function PhoneAlertsCard() {
       <p style={note}>
         Get a notification on this device when something needs you, even when BOE One is closed.
         The banner is kept general (for example &ldquo;Finance update&rdquo;); open the app for the details.
+        An attendance request shows who asks and for when, never the reason.
       </p>
 
       {support === 'needs_home_screen' && (

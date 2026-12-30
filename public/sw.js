@@ -4,8 +4,8 @@
 // and open the right screen when it is tapped. There is deliberately NO fetch
 // handler and NO cache, so this file can never serve a stale copy of the app.
 //
-// The push text is generic by design (the lock screen is public); the screen the
-// tap opens is behind the normal sign-in.
+// What the banner says is decided by src/lib/push/pushPolicy.ts (the lock screen is
+// public); the screen the tap opens is behind the normal sign-in.
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
@@ -27,7 +27,8 @@ self.addEventListener('push', (event) => {
       tag: typeof data.tag === 'string' ? data.tag : undefined,
       renotify: true,
       icon: '/brand/icons/icon-192.png',
-      badge: '/brand/icons/icon-192.png',
+      // Android draws the badge from its transparency alone: a full square icon shows as a white block.
+      badge: '/brand/icons/badge-96.png',
       data: { url },
     }),
   )

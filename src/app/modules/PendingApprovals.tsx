@@ -23,7 +23,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { batchedGet } from '@/components/dayClose/batchedGet'
-import { REQUEST_TYPE_LABEL, requestSummary } from '@/lib/attendance/requests'
+import { REQUEST_TYPE_LABEL } from '@/lib/attendance/requests'
+import { whenWords } from '@/lib/attendance/requestWords'
+import { istToday } from '@/lib/istDate'
 import {
   RequestReviewDrawer,
   type Punch,
@@ -161,7 +163,7 @@ export function PendingApprovals({ userId, shown: isShown }: { userId: string; s
               {type}{r.submitted_at ? ` · ${timeAgo(r.submitted_at)}` : ''}
             </span>
             <span className={styles.cardBrief}>{name}</span>
-            <span className={styles.cardDetail}>{requestSummary(r)}</span>
+            <span className={styles.cardDetail}>{whenWords(r, istToday())}</span>
             <button
               type="button"
               className={styles.button}

@@ -10,9 +10,11 @@ import { fetchActiveSettings } from '@/lib/payroll/settingsStore'
 import type { ShiftWindow } from './requests'
 import {
   REQUEST_TYPE_LABEL, REQUEST_STATUS_LABEL, REQUEST_COLUMNS,
-  submissionTiming, SUBMISSION_TIMING_LABEL,
+  submissionTiming,
   type AttendanceRequestRow,
 } from './requests'
+import { askWords, datedWhenWords, noticeLabel, weekdayDate } from './requestWords'
+import { istToday } from '@/lib/istDate'
 
 /**
  * The company working day used for "informed before shift start". There are no
@@ -75,6 +77,9 @@ export function requestDbError(message: string): { status: number; error: string
  * sense that matters: a notification failure is logged and never fails the
  * submission, which has already been saved.
  *
+ * The title and body are ALSO the phone's lock screen (src/lib/push/pushPolicy.ts),
+ * so they say who, what and when, and never the reason: it can be medical.
+ *
  * REQUIRES 20270215000100 (the enum values).
  */
 export async function notifyAdminsOfRequest(
@@ -88,13 +93,12 @@ export async function notifyAdminsOfRequest(
     const recipients = (admins ?? []).map((a: { id: string }) => a.id).filter((id: string) => id !== row.employee_id)
     if (recipients.length === 0) return
     const who = employeeName?.trim() || 'An employee'
-    const what = REQUEST_TYPE_LABEL[row.request_type].toLowerCase()
-    const when = row.start_date === row.end_date ? row.start_date : `${row.start_date} to ${row.end_date}`
+    const ask = askWords(row, istToday())
     const { error } = await svc.from('notifications').insert(recipients.map((id: string) => ({
       user_id:   id,
       type:      'attendance_request_submitted',
-      title:     `${who} ${corrected ? 'corrected a' : 'submitted a'} ${what} request for ${when}`,
-      body:      `${SUBMISSION_TIMING_LABEL[submissionTiming(row)]}.`,
+      title:     `${who} ${ask[0].toLowerCase()}${ask.slice(1)}`,
+      body:      `${datedWhenWords(row)} · ${noticeLabel(row.informed_before_shift)}${submissionTiming(row) === 'after_date' ? ', sent after the date' : ''}${corrected ? ' · Changed request' : ''}`,
       entity_id: row.id,
     })))
     if (error) console.error('[attendance-requests] admin notification not delivered:', error.message)
@@ -110,7 +114,7 @@ export async function notifyEmployeeOfDecision(svc: ServiceClient, row: Attendan
     const { error } = await svc.from('notifications').insert({
       user_id:   row.employee_id,
       type:      'attendance_request_decided',
-      title:     `Your ${what} request for ${row.start_date} was ${REQUEST_STATUS_LABEL[row.status].toLowerCase()}`,
+      title:     `Your ${what} request for ${weekdayDate(row.start_date)} was ${REQUEST_STATUS_LABEL[row.status].toLowerCase()}`,
       body:      [
         row.pay_effect === 'full' ? 'The time you asked for is not deducted.'
           : row.pay_effect === 'part' ? `${row.pay_minutes} minutes are not deducted. The rest is deducted.` : '',

@@ -112,7 +112,7 @@ textarea.input { resize: vertical; line-height: 1.45; min-height: 84px; }
   top: 0;
   right: 0;
   bottom: 0;
-  width: 460px;
+  width: 480px;
   max-width: 100vw;
   z-index: 201;
   background: #fff;
@@ -124,13 +124,54 @@ textarea.input { resize: vertical; line-height: 1.45; min-height: 84px; }
 }
 .drawerHead {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 16px 18px 12px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
   border-bottom: 1px solid #E4DED7;
 }
-.drawerTitle { font-size: 16px; font-weight: 700; color: #303536; margin: 0; }
+.drawerTitle { font-size: 16px; font-weight: 700; color: #303536; margin: 0; overflow-wrap: anywhere; }
+.drawerWho { flex: 1; min-width: 0; }
+.avatar {
+  flex: none; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #F6E9E5; color: #963B27; font-size: 14px; font-weight: 600;
+}
+
+/* What is asked: the biggest words on the panel. */
+.ask { margin: 0; font-size: 14px; color: #4C5352; }
+.askWhen {
+  margin: 2px 0 0; font-family: var(--boe-font-heading); font-size: 26px; font-weight: 700;
+  line-height: 1.2; letter-spacing: -0.01em; color: #303536; overflow-wrap: anywhere;
+}
+.askCost { margin: 4px 0 0; font-size: 14.5px; color: #4C5352; }
+.askCost b { font-weight: 600; color: #303536; }
+.bad { color: #A12438 !important; font-weight: 600; }
+
+.shiftBar { position: relative; height: 12px; border-radius: 6px; overflow: hidden; background: #5B6261; }
+.shiftBar span { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #E3B44E 0 6px, #F1D08B 6px 12px); }
+.shiftEnds { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12.5px; color: #686D6C; font-variant-numeric: tabular-nums; }
+.shiftEnds b { font-weight: 600; color: #805B0D; }
+
+.notice { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.informed { background: #E8F2EC; color: #276247; }
+.uninformed { background: #FBE9EC; color: #A12438; }
+
+.question { display: block; padding: 0; margin-bottom: 8px; font-size: 14.5px; font-weight: 600; color: #303536; }
+.pay { border: 0; margin: 0 0 14px; padding: 0; }
+.option { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 12px; border: 1px solid #CFC8BF; border-radius: 8px; }
+.option + .option { margin-top: 8px; }
+.optionOn { border-color: #B9472E; background: #FBF3F0; }
+.optionLabel { flex: 1; display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; color: #303536; cursor: pointer; }
+.optionLabel input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #B9472E; }
+.optionLabel small { display: block; font-size: 12.5px; line-height: 1.35; color: #686D6C; }
+.optionOn .optionLabel small { color: #4C5352; }
+.minutes { flex: none; display: flex; align-items: center; gap: 6px; font-size: 13px; color: #4C5352; }
+.minutes .input { width: 84px; }
+
+.history summary { min-height: 32px; font-size: 13.5px; font-weight: 600; color: #4C5352; cursor: pointer; }
+.history[open] summary { margin-bottom: 6px; }
+.footBtn { flex: 1; min-height: 48px; padding: 0 18px; font-size: 15px; }
+.footBtn:last-child:not(:first-child) { flex: 1.6; }
 .drawerBody {
   flex: 1;
   overflow-y: auto;
@@ -149,21 +190,17 @@ textarea.input { resize: vertical; line-height: 1.45; min-height: 84px; }
   justify-content: flex-end;
   background: #fff;
 }
-.facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 13.5px; }
-.facts dt { color: #686D6C; }
+.facts { margin: 0; border: 1px solid #E4DED7; border-radius: 10px; font-size: 14px; }
+.facts > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 12px 14px; }
+.facts > div + div { border-top: 1px solid #E4DED7; }
+.facts dt { color: #686D6C; font-size: 13px; }
 .facts dd { margin: 0; color: #303536; overflow-wrap: anywhere; }
-.sectionTitle {
-  font-size: 12px;
-  font-weight: 700;
-  color: #4C5352;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin: 0 0 6px;
-}
+.facts b { font-weight: 600; }
+.facts small { display: block; margin-top: 2px; font-size: 12.5px; color: #686D6C; }
 .iconBtn {
   width: 44px;
   height: 44px;
-  margin: -8px -10px 0 0;
+  margin: -6px -10px -6px 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -184,7 +221,6 @@ textarea.input { resize: vertical; line-height: 1.45; min-height: 84px; }
   .cards { display: flex; }
   .shiftLabel { margin-left: 0; width: 100%; }
   .drawer { width: 100vw; border-left: 0; }
-  .facts { grid-template-columns: 96px minmax(0, 1fr); }
 }
 
 @media (max-width: 480px) {
@@ -209,7 +245,6 @@ textarea.input { resize: vertical; line-height: 1.45; min-height: 84px; }
   .cards { display: flex; }
   .shiftLabel { margin-left: 0; width: 100%; }
   .drawer { width: 100vw; border-left: 0; }
-  .facts { grid-template-columns: 96px minmax(0, 1fr); }
 }
 
 /* ── My requests on /my-attendance ─────────────────────────────────────────
