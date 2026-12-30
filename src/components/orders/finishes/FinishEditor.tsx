@@ -40,6 +40,8 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
   const [q, setQ] = useState('')
   const [left, setLeft] = useState(false)
   const [listOpen, setListOpen] = useState(false)
+  /** The choice whose message box was opened. */
+  const [msg, setMsg] = useState('')
   const here = useRef<HTMLLIElement>(null)
   useEffect(() => { here.current?.scrollIntoView({ block: 'nearest' }) }, [seq, listOpen, q, left])
   const n = read.products.findIndex(p => p.seq === seq)
@@ -54,6 +56,9 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
   const saved = read.items.find(i => i.id === cur?.id)
   const locked = !!read.sheet?.accepted_at && (saved?.state === 'approved' || saved?.state === 'reopen')
   const sends = cur?.client_sends ?? !!saved?.client_supplies_at
+  const named = cur ? [FULL, ...PARTS[cur.material]] : []
+  const isOther = !!cur && (other !== null || !named.includes(cur.part))
+  const curKey = `${seq}:${cur?.id ?? at}`
   const patch = (p: Partial<ItemDraft>) => { setDirty(true); setErr(''); setItems(xs => xs.map((x, k) => (k === at ? { ...x, ...p } : x))) }
   const open = (to: string) => { const d = draftsOf(read.items, to); setSeq(to); setItems(d); setAt(0); setNone(!!read.sheet?.no_finish.includes(to)); setAdding(d.length === 0); setOther(null); setDirty(false); setErr('') }
   const add = (material: Material) => {
@@ -108,7 +113,7 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
               <Shade small option={shownOption({ options: i.options, picked: null })} urls={urls} />
               <span className={s.grow} style={{ minWidth: 0 }}><span className={matClass(i.material)}>{MATERIAL_LABEL[i.material]}</span> · {i.part || 'which part?'}<br />
                 <span className={s.mut}>{i.options.length > 1 ? `${i.options.length} options for the client` : i.options[0]?.name ?? 'Not chosen yet'}{(i.client_sends ?? !!read.items.find(x => x.id === i.id)?.client_supplies_at) && ' · Client sends it'}</span></span>
-              {i.options.length > 0 && <Check size={17} color="#276247" aria-label="Chosen" />}
+              {(i.options.length > 0 || i.material === 'fabric' && (i.client_sends ?? !!read.items.find(x => x.id === i.id)?.client_supplies_at)) && <Check size={17} color="#276247" aria-label="Chosen" />}
             </button>
           ))}
           <button type="button" className={cx(s.btn, adding && s.on)} onClick={() => setAdding(true)}><Plus size={16} aria-hidden />Add another</button>
@@ -125,10 +130,7 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
             {saved?.client_note && saved.state !== 'approved' && <div className={s.say}><b>The client said:</b> {saved.client_note}</div>}
             {saved?.client_photo && saved.state !== 'approved' && urls[saved.client_photo] && <a href={urls[saved.client_photo]} target="_blank" rel="noreferrer" className={s.link}>See the client’s photo</a>}
             {saved?.ops_note && saved.state === 'ops_problem' && <div className={s.say}><b>Operations said:</b> {saved.ops_note}</div>}
-            <div className={s.bar}><h3 className={cx(s.h3, s.grow)}>{MATERIAL_LABEL[cur.material]}</h3>
-              {saved && ['ready', 'change'].includes(saved.state) && cur.options.length > 0 && !dirty && <button type="button" className={s.link} onClick={() => setAsk('ask_ops')}>Ask Operations a question</button>}
-              {!locked && <button type="button" className={s.link} onClick={() => { setItems(xs => xs.filter((_, k) => k !== at)); setAt(0); setDirty(true) }}>Remove this</button>}
-            </div>
+            <h3 className={s.h3}>{locked ? MATERIAL_LABEL[cur.material] : cur.material === 'fabric' ? 'Where is the fabric from?' : `Which ${MATERIAL_LABEL[cur.material].toLowerCase()}?`}</h3>
             {locked ? <>
               <div className={s.info}>{saved!.approved_name} approved this on {dayTime(saved!.approved_at)}, and Operations has the final list. A change needs Operations’ yes first.</div>
               <div className={s.card}><Shade option={shownOption(saved!)} urls={urls} /><div className={s.cardText}><div className={s.name}>{shownOption(saved!)?.name}</div>Code <span className={s.code}>{shownOption(saved!)?.code ?? '-'}</span></div></div>
@@ -136,19 +138,19 @@ export function FinishEditor({ submissionId, read, start, urls, onUrl, picture, 
             </> : <>
               {saved?.state === 'approved' && <div className={s.info}>{saved.approved_name} approved this on {dayTime(saved.approved_at)}. If you choose another, the client must approve again.</div>}
               {saved?.state === 'with_client' && <div className={s.info}>This is with the client now. If you choose another, it leaves their page until you send it again.</div>}
-              <div className={s.pad}><b>Which part is it for?</b><div className={s.bar}>
-                {[FULL, ...PARTS[cur.material]].map(p => <button key={p} type="button" aria-pressed={cur.part === p} className={cx(s.btn, cur.part === p && s.on)} onClick={() => { setOther(null); patch({ part: p }) }}>{p}</button>)}
-                <button type="button" className={cx(s.btn, (other !== null || ![FULL, ...PARTS[cur.material]].includes(cur.part)) && s.on)} onClick={() => { setOther(''); patch({ part: '' }) }}>Other part</button>
+              <FinishChooser key={curKey} submissionId={submissionId} seq={seq} material={cur.material} forWhat={`${product?.name ?? 'Product'}, ${cur.part}`} pieces={product?.qty ?? 0}
+                metres={cur.part === FULL ? metres(seq) : null} options={cur.options} sends={cur.material === 'fabric' ? sends : undefined} received={!!saved?.received_at}
+                onChange={(options, client_sends) => patch({ options, ...(client_sends === undefined ? {} : { client_sends }) })} urls={urls} onUrl={onUrl} refused={saved?.state === 'change' ? shownOption(saved) : saved?.previous} />
+              <div className={s.last}>
+                <label>Used on<select value={isOther ? '' : cur.part} onChange={e => { setOther(e.target.value ? null : ''); patch({ part: e.target.value }) }}>
+                  {named.map(p => <option key={p} value={p}>{p}</option>)}<option value="">Other part</option></select></label>
+                {isOther && <input className={s.in} style={{ width: 220 }} aria-label="Name of the part" placeholder="Name of the part" maxLength={80} value={cur.part} onChange={e => { setOther(''); patch({ part: e.target.value }) }} />}
+                {!cur.note && msg !== curKey && <button type="button" className={s.link} onClick={() => setMsg(curKey)}>Add a message to the client</button>}
+                {saved && ['ready', 'change'].includes(saved.state) && cur.options.length > 0 && !dirty && <button type="button" className={s.link} onClick={() => setAsk('ask_ops')}>Ask Operations a question</button>}
+                <span className={s.grow} />
+                <button type="button" className={cx(s.link, s.mut)} onClick={() => { setItems(xs => xs.filter((_, k) => k !== at)); setAt(0); setDirty(true) }}>Remove {MATERIAL_LABEL[cur.material].toLowerCase()}</button>
               </div>
-                {(other !== null || ![FULL, ...PARTS[cur.material]].includes(cur.part)) && <label className={s.field}>Name of the part<input className={s.in} maxLength={80} value={cur.part} onChange={e => patch({ part: e.target.value })} /></label>}
-              </div>
-              {cur.material === 'fabric' && <div className={s.pad}>
-                <label className={s.check}><input type="checkbox" checked={sends} disabled={!!saved?.received_at} onChange={e => patch({ client_sends: e.target.checked })} />The client sends this fabric</label>
-                {sends && !cur.options.length && <div className={s.info}>You can leave the fabric not chosen. It will not hold the order, and Operations sees that BOE does not buy it. To take its cost off, update the PI after saving. When the client decides, choose it here: they approve it, and Operations accepts the final list again.</div>}
-              </div>}
-              <FinishChooser key={`${seq}:${cur.id ?? at}`} submissionId={submissionId} seq={seq} material={cur.material} forWhat={`${product?.name ?? 'Product'}, ${cur.part}`} pieces={product?.qty ?? 0}
-                metres={cur.part === FULL ? metres(seq) : null} options={cur.options} onChange={options => patch({ options })} urls={urls} onUrl={onUrl} refused={saved?.state === 'change' ? shownOption(saved) : saved?.previous} />
-              <label className={s.field}>Message to the client, if any<textarea className={s.in} rows={2} maxLength={400} value={cur.note} onChange={e => patch({ note: e.target.value })} /></label>
+              {(cur.note || msg === curKey) && <label className={s.field}>Message to the client<textarea className={s.in} rows={2} maxLength={400} autoFocus={msg === curKey} value={cur.note} onChange={e => { setMsg(curKey); patch({ note: e.target.value }) }} /></label>}
             </>}
           </>}
         </div>

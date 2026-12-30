@@ -17,14 +17,8 @@ import p from './fabricPicker.module.css'
 
 export type FabricPick = { name: string; code: string; photo: string; rate: number }
 
-/**
- * Pick a BOE Standard fabric (owner, 14 Dec 2026): the catalog, then the shade by its photo, then "Use". The shade's photo
- * is copied into the quotation's own pictures through `upload` (the same path as a photo added by hand), so the PDF, the
- * client link and the marks work as before, and the rate is copied: a later rate change in the library never changes it.
- */
-export function FabricPicker({ forWhat, note, upload, onPick, onClose }: {
-  forWhat: string; /** What happens to the pick, where it is not a quotation. */ note?: string; upload: (f: File) => Promise<string>; onPick: (pick: FabricPick) => void; onClose: () => void
-}) {
+/** The catalogs and shades Sales may pick from, and the search over them. */
+export function useFabricLibrary() {
   const supabase = useMemo(() => createClient(), [])
   const catsQ = useQuery({ queryKey: catalogsKey, queryFn: () => fetchCatalogs(supabase), staleTime: 60_000 })
   const shadesQ = useQuery({ queryKey: shadesKey('all'), queryFn: () => fetchShades(supabase, 'all'), staleTime: 60_000 })
@@ -35,13 +29,27 @@ export function FabricPicker({ forWhat, note, upload, onPick, onClose }: {
     for (const sh of shadesQ.data ?? []) if (sh.shown_to_sales) m.set(sh.catalog_id, [...(m.get(sh.catalog_id) ?? []), sh])
     return m
   }, [shadesQ.data])
-  const [catId, setCatId] = useState<string | null>(null)
-  const [shadeId, setShadeId] = useState<string | null>(null)
+  const search = (needle: string, where: UseFilterValue): { sh: FabricShade; cat: FabricCatalog }[] => cats.filter(c => fitsUse(c.use_for, where)).flatMap(c => (byCat.get(c.id) ?? [])
+    .filter(sh => sh.code.toLowerCase().includes(needle) || (sh.colour ?? '').toLowerCase().includes(needle) || c.name.toLowerCase().includes(needle))
+    .map(sh => ({ sh, cat: c })))
+  return { cats, byCat, search, shades: shadesQ.data, loading: catsQ.isLoading || shadesQ.isLoading, failed: catsQ.error ?? shadesQ.error, url: (path: string) => imageUrl(supabase, path, FABRIC_BUCKET) }
+}
+
+/**
+ * Pick a BOE Standard fabric (owner, 14 Dec 2026): the catalog, then the shade by its photo, then "Use". The shade's photo
+ * is copied into the quotation's own pictures through `upload` (the same path as a photo added by hand), so the PDF, the
+ * client link and the marks work as before, and the rate is copied: a later rate change in the library never changes it.
+ */
+export function FabricPicker({ forWhat, note, start, upload, onPick, onClose }: {
+  forWhat: string; /** What happens to the pick, where it is not a quotation. */ note?: string; /** Open on this catalog, and this shade. */ start?: { catId: string; shadeId?: string }; upload: (f: File) => Promise<string>; onPick: (pick: FabricPick) => void; onClose: () => void
+}) {
+  const { cats, byCat, search, shades, loading, failed, url } = useFabricLibrary()
+  const [catId, setCatId] = useState<string | null>(start?.catId ?? null)
+  const [shadeId, setShadeId] = useState<string | null>(start?.shadeId ?? null)
   const [q, setQ] = useState('')
   const [where, setWhere] = useState<UseFilterValue>('all')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const url = (path: string) => imageUrl(supabase, path, FABRIC_BUCKET)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose() }
@@ -53,15 +61,11 @@ export function FabricPicker({ forWhat, note, upload, onPick, onClose }: {
   const catOf = (id: string) => cats.find(c => c.id === id)
   const listed = cats.filter(c => fitsUse(c.use_for, where))
   const list: { sh: FabricShade; cat: FabricCatalog }[] = needle
-    ? listed.flatMap(c => (byCat.get(c.id) ?? [])
-        .filter(sh => sh.code.toLowerCase().includes(needle) || (sh.colour ?? '').toLowerCase().includes(needle) || c.name.toLowerCase().includes(needle))
-        .map(sh => ({ sh, cat: c })))
+    ? search(needle, where)
     : catId ? (byCat.get(catId) ?? []).map(sh => ({ sh, cat: catOf(catId)! })) : []
-  const picked = (shadesQ.data ?? []).find(x => x.id === shadeId)
+  const picked = (shades ?? []).find(x => x.id === shadeId)
   const pickedCat = picked ? catOf(picked.catalog_id) : undefined
   const lowest = picked && pickedCat ? shadeLowest(picked, pickedCat) : null
-  const loading = catsQ.isLoading || shadesQ.isLoading
-  const failed = catsQ.error ?? shadesQ.error
 
   const use = async () => {
     if (!picked || !pickedCat || busy) return
