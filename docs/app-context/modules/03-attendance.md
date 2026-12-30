@@ -58,6 +58,8 @@ Verified against checkout `852e0493` (origin/main, 2026-10-18). "Shipped" means 
 | `/api/attendance/machine-alert` | GET | Vercel Cron, `CRON_SECRET` (04) |
 | `/api/attendance-requests` | GET/POST | `resolveCaller`; employee own, admin `?scope=queue` |
 | `/api/attendance-requests/[id]/decision` | POST | admin, never own request. Approving a late arrival or early exit may carry `pay_effect` ('full' = the time asked, 'part' + `pay_minutes`): those minutes are excused on the day, never a full waiver, and are taken back when the request is rejected, cancelled or corrected (2026-12-26) |
+| `/api/attendance-requests/[id]/approve-from-alert` | POST | the Approve button on a phone alert: sign-in cookie + `x-boe-alert`, approve only, no `pay_effect`, then `decideRequest` (module 12, 8d) |
+| `/api/phone/attendance`, `/api/phone/request` | GET | the phone version (module 08): an admin gets the team's day or one request (`readRequestForReview`), anybody else only their own requests |
 | `/api/attendance-requests/[id]/cancel`, `/[id]/history` | POST / GET | owner or admin |
 | `/api/attendance-requests/reconciliation` | GET/POST | admin (month review; POST saves a decision) |
 
