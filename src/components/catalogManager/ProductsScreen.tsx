@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useListUrlState } from '@/hooks/useListUrlState'
 import { textParam } from '@/lib/listState'
-import { STATUSES, filterProducts, missingDetails, photoIssues, positionFor, sizeText, type Product } from '@/lib/catalogManager/catalog'
+import { STATUSES, filterProducts, mainFrame, missingDetails, photoIssues, positionFor, sizeText, sizesText, type Product } from '@/lib/catalogManager/catalog'
 import form from '@/components/portfolio/portfolio.module.css'
 import { CatalogScreen, type ScreenProps } from './CatalogLayout'
 import { GroupOptions, ProductDialog } from './ProductDialog'
@@ -22,9 +22,10 @@ export function Products({ cat, data }: ScreenProps) {
   const [open, setOpen] = useState<string | null>(null) // a product id, or 'new'
   const [picked, setPicked] = useState<Set<string> | null>(null) // null: not selecting
   const removed = filters.status === 'removed'
+  const kind = data.settings.kind
 
   const live = data.products.filter(p => !p.removed_at)
-  const shown = filterProducts(data.products, filters)
+  const shown = filterProducts(data.products, filters, kind)
   // Only what is on screen is ever changed: a filter never leaves a hidden product selected.
   const chosen = shown.filter(p => picked?.has(p.id)).map(p => p.id)
   const toggle = (id: string) => setPicked(was => {
@@ -65,7 +66,9 @@ export function Products({ cat, data }: ScreenProps) {
       {shown.length > 0 && (
         <div className={s.rows}>
           {shown.map(p => {
-            const problems = [...photoIssues(p), ...(missingDetails(p).length ? [`Missing ${missingDetails(p).join(', ')}`] : [])]
+            const missing = missingDetails(p, kind)
+            const size = kind === 'tables' ? sizesText(p) : sizeText(p) && `${sizeText(p)} in`
+            const problems = [...photoIssues(p, kind), ...(missing.length ? [`Missing ${missing.join(', ')}`] : [])]
             return (
               // a removed product is only restored, so its row only selects
               <div key={p.id} role="button" tabIndex={0} className={`${s.row} ${p.visible ? '' : s.dim}`}
@@ -74,9 +77,9 @@ export function Products({ cat, data }: ScreenProps) {
                 {picked
                   ? <input type="checkbox" aria-label={`Select ${p.code}`} checked={picked.has(p.id)} onChange={() => toggle(p.id)} onClick={e => e.stopPropagation()} />
                   : <span />}
-                <Thumb product={p} url={data.url} />
+                <Thumb product={p} url={data.url} frame={mainFrame(kind)} />
                 <span><span className={s.code}>{p.code}</span><br /><span className={s.name}>{p.name}</span></span>
-                <span className={s.wideOnly}>{family(p)}<br /><span className={s.note}>{sizeText(p) ? `${sizeText(p)} in` : 'No size'}{p.material && ` · ${p.material}`}</span></span>
+                <span className={s.wideOnly}>{family(p)}<br /><span className={s.note}>{size || 'No size'}{p.material && ` · ${p.material}`}</span></span>
                 <span className={`${s.badges} ${s.wideOnly}`}>
                   {p.hero && <span className={`boe-badge boe-badge-working ${s.plain}`}>★ Highlight</span>}
                   {!p.visible && <span className={`boe-badge boe-badge-pending ${s.plain}`}>Hidden</span>}

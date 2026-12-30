@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { OPTIONS, between, byPosition, inGroup, planBook, stepPosition, type Group, type Product, type Section } from '@/lib/catalogManager/catalog'
+import { OPTIONS, between, byPosition, fullPage, inGroup, mainFrame, planBook, stepPosition, type Group, type Product, type Section } from '@/lib/catalogManager/catalog'
 import form from '@/components/portfolio/portfolio.module.css'
 import { CatalogScreen, type ScreenProps } from './CatalogLayout'
 import { GroupOptions, ProductDialog } from './ProductDialog'
@@ -21,7 +21,8 @@ export function Arrange({ cat, data }: ScreenProps) {
   const [over, setOver] = useState<string | null>(null) // the family a dragged product is over
   const can = cat.canEdit
   const { supabase } = cat
-  const plan = planBook(data.sections, data.groups, data.products)
+  const kind = data.settings.kind
+  const plan = planBook(data.sections, data.groups, data.products, data.settings)
   const unplaced = inGroup(data.products, null)
   const moving = data.products.find(p => p.id === picked && !p.removed_at)
   const move = (id: string, groupId: string | null, beforeId?: string) => run(() => moveProduct(supabase, data.products, id, groupId, beforeId))
@@ -56,9 +57,9 @@ export function Arrange({ cat, data }: ScreenProps) {
           onDrop={e => { e.preventDefault(); e.stopPropagation(); setOver(null); const id = e.dataTransfer.getData('text/plain'); if (id && id !== p.id) move(id, groupId, p.id) }}
           onClick={() => (can ? setPicked(picked === p.id ? null : p.id) : setOpen(p.id))}
         >
-          <Thumb product={p} url={data.url} width="100%" />
+          <Thumb product={p} url={data.url} width="100%" frame={mainFrame(kind)} />
           <span className={s.code}>{p.code}</span>
-          <span className={s.tname}>{p.hero && '★ '}{p.name}</span>
+          <span className={s.tname}>{fullPage(p, kind) && '★ '}{p.name}</span>
         </button>
       ))}
       {!items.length && <span className={s.note}>{can ? 'Drop a product here.' : 'Empty.'}</span>}
@@ -132,11 +133,14 @@ export function Arrange({ cat, data }: ScreenProps) {
                 <input className="boe-input" maxLength={300} defaultValue={sec.intro} key={sec.intro} disabled={!can}
                   onBlur={e => { if (e.target.value.trim() !== sec.intro) run(() => saveSection(supabase, sec.id, { intro: e.target.value.trim() })) }} />
               </label>
-              <label>Options band on its pages
-                <select className="boe-input" value={sec.options} disabled={!can || busy} onChange={e => run(() => saveSection(supabase, sec.id, { options: e.target.value as Section['options'] }))}>
-                  {OPTIONS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
-              </label>
+              {/* a table page has no options band: its tops are on the swatch pages */}
+              {kind === 'tables' ? <span /> : (
+                <label>Options band on its pages
+                  <select className="boe-input" value={sec.options} disabled={!can || busy} onChange={e => run(() => saveSection(supabase, sec.id, { options: e.target.value as Section['options'] }))}>
+                    {OPTIONS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                </label>
+              )}
               {can && (
                 <div className={s.head}>
                   <FileButton label={sec.photo_path ? 'Replace opener photo' : 'Add opener photo'} disabled={busy}
@@ -162,7 +166,7 @@ export function Arrange({ cat, data }: ScreenProps) {
                   <div className={s.head}>
                     <input className={`${s.inline} ${s.small}`} aria-label="Family name" maxLength={80} defaultValue={g.name} key={g.name} disabled={!can}
                       onBlur={rename(g.name, name => saveGroup(supabase, g.id, { name }))} />
-                    <span className={s.note}>{items.length} products{items.some(p => p.hero) && `, ${items.filter(p => p.hero).length} highlighted`}</span>
+                    <span className={s.note}>{items.length} products{items.some(p => fullPage(p, kind)) && `, ${items.filter(p => fullPage(p, kind)).length} ${kind === 'tables' ? 'on a page of their own' : 'highlighted'}`}</span>
                     {can && <>
                       {step(groups, j, -1, (id, patch) => saveGroup(supabase, id, patch))}
                       {step(groups, j, 1, (id, patch) => saveGroup(supabase, id, patch))}

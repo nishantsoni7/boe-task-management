@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 274   API routes (`route.ts`): 279
-- Migrations: 636 (first `20260530_create_positions.sql`, latest `20271093000000_order_finish_client_fabric_not_chosen.sql`)
+- Migrations: 637 (first `20260530_create_positions.sql`, latest `20271094000000_catalog_manager_tables.sql`)
 - Tables ever created: 344 (dropped at some point: 8)   SQL functions: 1348   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -589,7 +589,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271064000000_orders_sections.sql`
 - `20271065000000_finance_sections.sql`
 - `20271066000000_hotel_catalog_master_catalogue.sql`
 - `20271067000000_order_finish_approvals.sql`
@@ -619,6 +618,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271091000000_catalog_manager.sql`
 - `20271092000000_hotel_catalog_in_catalog_manager.sql`
 - `20271093000000_order_finish_client_fabric_not_chosen.sql`
+- `20271094000000_catalog_manager_tables.sql`
 
 ## All SQL function names
 

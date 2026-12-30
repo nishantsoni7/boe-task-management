@@ -11,6 +11,7 @@ arranging and the PDF, phone for looking things up.
 
 ## 2. Status
 **Live since 30 Dec 2026 (#1464). Migration `20271091000000` APPLIED 30 Dec 2026 (verified in the migration list).** The Hotel Catalog moved in on 30 Dec 2026 (#1467, live; migration `20271092000000` APPLIED 30 Dec 2026, verified in the migration list; section 5a). Twelve reference chairs were loaded on 30 Dec 2026 (all sections and families created); the owner's designers add the rest with new photos.
+**Tables catalogues (section 5b): built 30 Dec 2026, NOT merged; migration `20271094000000` NOT applied. Apply it before the merge: the new code reads and writes `catalog_products.sizes`.**
 
 ## 3. Pages
 - `/catalog-manager` (Products): search, family and status filters (in the URL), Add product, the product dialog
@@ -62,6 +63,35 @@ the same tool as before (dossier 21, sections 14 to 41 describe how it works); o
 - A second product catalogue (tables, for example) is started on Settings, "Add catalogue".
 - Rehearsal: `supabase/tests/hotel_catalog_in_catalog_manager_pglite.mjs` (8 checks). Tests: `catalogManager.test.ts`.
 
+## 5b. Tables catalogues (30 Dec 2026)
+A catalogue is of **chairs or tables**, chosen when it is created and kept in `catalog_books.settings.kind` (an older
+catalogue has none and is chairs). It cannot be changed afterwards. The kind sets the product form, the photo frame and
+the pages; the screens, access and data layer are the same. A chairs catalogue is unchanged.
+
+- **One product is one design, with a list of sizes** (`catalog_products.sizes`, jsonb): `{ id, shape, w, d, h, seats }`,
+  shape `rect`, `square`, `round` or `bench`, at most 12. `toSizes` cleans what the form sends; `h` is kept for a bench only.
+  A matching bench is a row of the same list.
+- **Columns reused for a table:** `material` is the Top, `frame` the Base, `height_in` the table height, `extra_spec` more
+  rows ("Also in: Oak, ash or teak"). The family's name is the line under the table's name.
+- **Photos:** one frame, `wide` 667 × 400 (5:3), for the main photo (`front`) and each size's own photo (role
+  `size-<the size's id>`; without one a size shows the main photo). At upload a table photo is put on the page colour and
+  padded to 5:3 (`data.ts onPage`), so a cut-out PNG stands on the page with no box and nothing is cut off. A size taken
+  off the list takes its photo with it.
+- **The paper is `PAGE_COLOUR` #ECE8DF, not the chairs' #ECE7DF:** a JPEG cannot hold #ECE7DF and returns #ECE8DF, which
+  showed as a faint box around every picture. Every light page of a tables catalogue uses it.
+- **Pages** (`planBook` with the catalogue's settings): cover, about, contents, seating guide, then per section an opener
+  and per family a page for every table that has more than one size, a bench or the Highlight tick (`fullPage`), then the
+  others six to a page; then Tops and finishes, how to order, the code index (code, model, sizes, page) and the back.
+  No visual index. The layout is the version 3 mock-up the owner approved on 30 Dec 2026 ("Build it"): a 272 px text
+  column and a 667 px picture column on every page, no bands or boxes, no swatches on a product page (his rule).
+- **Swatches** (`settings.finishes`): groups (Wood, Stone, Terrazzo) of `[name, photo path]`, added many at once on
+  Settings and stored at 600 px under `book/<book id>/`. Four to a row, nine rows to a page; a long group runs on
+  (`finishPages`). New swatches are saved at once; a removed swatch's file is deleted on Save settings.
+- **Base colours** are `settings.frame_colours`; the seating guide's three rules are `settings.guide_rules`. The guide's
+  drawings (`GUIDE` in `pages.tsx`) are fixed common sizes, drawn to one scale.
+- The opener differs from the mock-up: the table stands on a light half, the words on the dark half, because a stored
+  photo is on the page colour and cannot sit on a dark page.
+
 ## 6. Rules
 - A product is never deleted: Remove sets `removed_at`. A removed product frees its code; restoring it fails while
   another product holds the code.
@@ -95,17 +125,28 @@ Catalog way); a link from a catalogue product to the Showroom product with the s
 - Save as PDF waits at most 20 seconds for photos; on a slow line, scroll the preview to the end first.
 - Signed photo links are kept for 50 minutes (`data.ts`), so a save does not make every thumbnail load again.
 - HEIC photos cannot be decoded by most browsers; the upload says to use JPG or PNG.
+- A table photo is stored at zoom 1 exactly filling its frame, so it can be made larger and moved, never smaller:
+  photograph with clear space around the table.
+- `Thumb` and `FrameCrop` take the frame from the catalogue's kind (`mainFrame`); a new screen that shows a product
+  photo must pass it, or a table is cut to the chair's upright card.
 
 ## 10. Tests
 `src/lib/catalogManager/catalog.test.ts` (order, crops, the page plan, the form, the migration's text).
 `supabase/tests/catalog_manager_pglite.mjs`: the real migration on an in-memory Postgres with stub tables, 13 checks
 (run 2026-12-30); that does not prove the real schema. The pages were printed from the 82 chairs' data and compared
 page by page with the approved draft PDF (2026-12-30): same 41 pages, same page numbers.
+Tables: the same test file (sizes, the wide frame, what a table still needs, the swatch pages, the tables plan), 27 tests
+in all; `supabase/tests/catalog_manager_tables_pglite.mjs`, both migrations on PGlite, 7 checks (run 2026-12-30). The
+real `CatalogPage` was rendered outside the app with eight sample tables and 64 swatches, in draft and final, and the 15
+pages compared by eye with the mock-up (2026-12-30). No screen was opened signed in.
 
 ## 11. Open items
 Signed-in try-out. The other 70 chairs of the old catalogue are NOT loaded, by the owner's choice (30 Dec): designers upload
 selected, edited photos instead (the old data stays outside git: `BOE-Development/temporary/catalog-2026/import/`). Missing product data (seat height, weight, stacking, ten sizes),
 trade terms, better photos (the ones cut from the old PDF are too small for highlight pages).
+Tables: apply `20271094000000`, merge, then (on the owner's yes) create "Tables Catalog 2026" with about 12 reference
+tables and the swatches of the old catalogue. Not built: a photo of the bench on a table's page (it is a text entry), an
+editor for the seating guide's drawings, the same simpler look for the chairs catalogue.
 
 ## 12. Recheck before changing
-`20271091000000`, `src/components/catalogManager/`, `src/lib/catalogManager/`, `src/app/catalog-manager/`.
+`20271091000000`, `20271094000000`, `src/components/catalogManager/`, `src/lib/catalogManager/`, `src/app/catalog-manager/`.

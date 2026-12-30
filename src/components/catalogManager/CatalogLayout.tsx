@@ -10,6 +10,7 @@ import { SidebarPinButton, railShellClass, useSidebarPinned } from '@/components
 import form from '@/components/portfolio/portfolio.module.css'
 import { useModulePages } from '@/hooks/queries/useModulePages'
 import { CATALOG_MANAGER_MODULE_KEY } from '@/lib/permissions/catalogManager'
+import { KINDS, type Kind } from '@/lib/catalogManager/catalog'
 import type { UserProfile } from '@/lib/types'
 import { createBook, useCatalog, useRefresh, type Catalog, type Loaded } from './data'
 import s from './catalogManager.module.css'
@@ -194,12 +195,13 @@ export function NewBook({ cat, label }: { cat: Catalog; label: string }) {
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const name = String(new FormData(e.currentTarget).get('name') ?? '').trim()
+    const data = new FormData(e.currentTarget)
+    const name = String(data.get('name') ?? '').trim()
     if (!name) return
     setBusy(true)
     setError('')
     try {
-      const id = await createBook(cat.supabase, name)
+      const id = await createBook(cat.supabase, name, data.get('kind') as Kind)
       await refresh()
       router.push(`${pathname}?c=${id}`)
     } catch (err) {
@@ -211,6 +213,10 @@ export function NewBook({ cat, label }: { cat: Catalog; label: string }) {
   return (
     <form className={form.filters} onSubmit={submit}>
       <input className="boe-input" name="name" aria-label="Catalogue name" placeholder="Catalogue name, for example Metal Chairs 2026" maxLength={120} required style={{ flex: '1 1 260px', width: 'auto' }} />
+      {/* chosen once: the product form, the photo frames and the pages all follow it */}
+      <select className="boe-input" name="kind" aria-label="What the catalogue holds" defaultValue="chairs" style={{ width: 'auto' }}>
+        {KINDS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </select>
       <button className="boe-btn boe-btn-primary" disabled={busy}>{busy ? 'Saving…' : label}</button>
       {error && <span className={form.error} role="alert">{error}</span>}
     </form>

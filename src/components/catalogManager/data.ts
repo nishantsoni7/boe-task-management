@@ -8,8 +8,8 @@ import { profileQueryOptions } from '@/hooks/queries/useProfile'
 import { fetchAllRows } from '@/lib/supabasePaging'
 import { fitWithin, toJpeg } from '@/lib/inventory/images'
 import {
-  CATALOG_BUCKET, PRINT_EDGE, SMALL_EDGE, byPosition, photoOf, placeIn, positionFor, settingsOf, smallPath,
-  type Book, type Crop, type FrameKey, type Group, type Photo, type Product, type Section, type Settings,
+  CATALOG_BUCKET, FRAMES, PAGE_COLOUR, PRINT_EDGE, SMALL_EDGE, byPosition, photoOf, placeIn, positionFor, settingsOf, smallPath,
+  type Book, type Crop, type FrameKey, type Group, type Kind, type Photo, type Product, type Section, type Settings,
 } from '@/lib/catalogManager/catalog'
 import type { UserProfile } from '@/lib/types'
 
@@ -41,7 +41,7 @@ export type Loaded = {
   url: (path: string, big?: boolean) => string | undefined
 }
 
-const PRODUCT = 'id,group_id,position,code,name,hero,visible,width_in,depth_in,height_in,seat_height_in,weight_kg,stackable,frame,material,description,extra_spec,removed_at,catalog_photos(id,role,path,width,height,crop)'
+const PRODUCT = 'id,group_id,position,code,name,hero,visible,width_in,depth_in,height_in,seat_height_in,weight_kg,stackable,frame,material,description,extra_spec,sizes,removed_at,catalog_photos(id,role,path,width,height,crop)'
 
 /** The signed-in person, which buttons to show, the catalogues and the open one with everything in it. The database re-checks every write. */
 export function useCatalog() {
@@ -99,11 +99,13 @@ export function useCatalog() {
 
   // The links are a query of their own, so saving a product does not wait for them and never changes a link that is still good.
   const aboutPhoto = book && settingsOf(book).about.photo
+  const swatches = book?.settings.finishes
   const paths = useMemo(() => loaded.data ? [
     ...loaded.data.products.flatMap(p => p.catalog_photos.flatMap(x => [x.path, smallPath(x.path)])),
     ...loaded.data.sections.flatMap(s => (s.photo_path ? [s.photo_path] : [])),
     ...(aboutPhoto ? [aboutPhoto] : []),
-  ] : [], [loaded.data, aboutPhoto])
+    ...(swatches ?? []).flatMap(f => f.items.map(([, path]) => path)).filter(Boolean),
+  ] : [], [loaded.data, aboutPhoto, swatches])
   const urls = useQuery({
     queryKey: [KEY, 'links', paths],
     enabled: paths.length > 0,
@@ -145,8 +147,8 @@ function check({ error }: { error: { message: string; code?: string } | null }) 
 
 // ── catalogues ──
 
-export async function createBook(supabase: Supabase, name: string): Promise<string> {
-  const res = await supabase.from('catalog_books').insert({ name }).select('id').single()
+export async function createBook(supabase: Supabase, name: string, kind: Kind): Promise<string> {
+  const res = await supabase.from('catalog_books').insert({ name, settings: { kind } }).select('id').single()
   check(res)
   return res.data!.id
 }
@@ -199,11 +201,40 @@ async function upload(supabase: Supabase, path: string, file: Blob, quality: num
   if (error) throw new Error(error.message)
 }
 
-/** A product photo: a print file and a small file, then its row. Replacing keeps the row and drops the old files. */
-export async function setPhoto(supabase: Supabase, product: Product, role: Photo['role'], file: File) {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => {
-    throw new Error(`${file.name} could not be read. Use a JPG or PNG photo.`)
-  })
+/**
+ * A photo on the page colour, in the wide frame's shape. A cut-out with a clear background then stands on the page with
+ * no box around it, and the whole photo fits its frame whatever shape it was taken in.
+ * shortcut: the stored file is a JPEG, so a cut-out cannot sit on a dark page; store PNG or WebP when one must.
+ */
+async function onPage(file: Blob): Promise<Blob> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  try {
+    const ratio = FRAMES.wide.w / FRAMES.wide.h
+    const fit = fitWithin(bitmap.width, bitmap.height, PRINT_EDGE)
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(Math.max(fit.width, fit.height * ratio))
+    canvas.height = Math.round(Math.max(fit.height, fit.width / ratio))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('This browser cannot prepare the picture')
+    ctx.fillStyle = PAGE_COLOUR
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(bitmap, (canvas.width - fit.width) / 2, (canvas.height - fit.height) / 2, fit.width, fit.height)
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
+    if (!blob) throw new Error('The picture could not be prepared')
+    return blob
+  } finally {
+    bitmap.close()
+  }
+}
+
+/**
+ * A product photo: a print file and a small file, then its row. Replacing keeps the row and drops the old files.
+ * `wide`: a table's photo, stored on the page colour in the wide frame's shape.
+ */
+export async function setPhoto(supabase: Supabase, product: Product, role: Photo['role'], picked: File, wide = false) {
+  const unreadable = () => { throw new Error(`${picked.name} could not be read. Use a JPG or PNG photo.`) }
+  const file = wide ? await onPage(picked).catch(unreadable) : picked
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(unreadable)
   const { width, height } = fitWithin(bitmap.width, bitmap.height, PRINT_EDGE)
   bitmap.close()
   const path = `${product.id}/${crypto.randomUUID()}.jpg`
@@ -231,10 +262,10 @@ export async function removePhoto(supabase: Supabase, photo: Photo) {
   await bucket(supabase).remove([photo.path, smallPath(photo.path)])
 }
 
-/** A photo that fills its box (a section's opener, the workshop). Returns its path: save it, then drop the old file. */
-export async function addPagePhoto(supabase: Supabase, bookId: string, file: File): Promise<string> {
+/** A photo that fills its box (a section's opener, the workshop, a swatch). Returns its path: save it, then drop the old file. */
+export async function addPagePhoto(supabase: Supabase, bookId: string, file: File, edge = PRINT_EDGE): Promise<string> {
   const path = `book/${bookId}/${crypto.randomUUID()}.jpg`
-  await upload(supabase, path, file, 0.9, PRINT_EDGE)
+  await upload(supabase, path, file, 0.9, edge)
   return path
 }
 export const dropFiles = (supabase: Supabase, paths: (string | null | undefined)[]) =>
