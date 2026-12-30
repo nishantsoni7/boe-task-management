@@ -170,7 +170,7 @@
 - `src/lib/security` — 2 source, 7 test
 - `src/lib/seo` — 8 source, 5 test
 - `src/lib/showroom` — 12 source, 12 test
-- `src/lib/supabase` — 3 source, 1 test
+- `src/lib/supabase` — 3 source, 2 test
 - `src/lib/tasks` — 27 source, 45 test
 - `src/lib/testing` — 5 source, 2 test
 - `src/lib/ui` — 2 source, 2 test
@@ -213,8 +213,8 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `NEXT_PUBLIC_BOE_PERF_DEBUG` (1 reads)
 - `NEXT_PUBLIC_META_APP_ID` (1 reads)
 - `NEXT_PUBLIC_SHOWROOM_IMAGE_HOSTS` (2 reads)
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (25 reads)
-- `NEXT_PUBLIC_SUPABASE_URL` (172 reads)
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (26 reads)
+- `NEXT_PUBLIC_SUPABASE_URL` (173 reads)
 - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (2 reads)
 - `NEXT_PUBLIC_WA_SIGNUP_CONFIG_ID` (1 reads)
 - `PI_FORMAT_WORKBOOK` (1 reads)

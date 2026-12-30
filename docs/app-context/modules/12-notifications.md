@@ -128,7 +128,7 @@ Five types, all in `FINANCE_NOTIFICATION_TYPES` and written by the handover RPCs
 
 Cash journeys (20270413000000): `receive_cash_directly` notifies the holder with `finance_handover_accepted` and `entity_id` NULL (it has no handover), so the link falls back to `/finance`; any open handover it supersedes is cancelled with `finance_handover_cancelled` to both people.
 
-## 8d. Phone alerts - Web Push (20270425000000, APPLIED; not switched on as of 2026-12-30: 0 Vault secrets, 0 devices)
+## 8d. Phone alerts - Web Push (20270425000000, APPLIED; SWITCHED ON 2026-12-30, first alert reached an Android phone the same day)
 
 A second delivery of rows already in `notifications`; it creates no rows, adds no enum value, and changes who is notified of nothing.
 
@@ -141,6 +141,7 @@ A second delivery of rows already in `notifications`; it creates no rows, adds n
 - **Switching on (2026-12-30).** `node scripts/setup-phone-alerts.mjs` makes the keys and writes `vercel.env` and `vault.sql` to `BOE-Development/temporary/phone-alerts`; the owner imports the first in Vercel (Production), runs the second on the database, redeploys, and deletes both. The Android status-bar mark is `public/brand/icons/badge-96.png` (the ivory symbol, transparent).
 - **Owner steps to switch on, by hand.** (1) apply the migration; (2) generate a VAPID key pair and set Vercel env `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (a mailto: address), `PUSH_DISPATCH_SECRET`; (3) insert the two Vault secrets (URL = the production domain + `/api/push/dispatch`; secret = the same value as `PUSH_DISPATCH_SECRET`). Never commit any value.
 - **Traps.** The guard test `notificationSystemActivity.test.ts` allowlists exactly this migration for a trigger on notifications and an outbound call, and asserts it never inserts a notification. Both migration ledgers in `participantAndOrderTotalSecurity.test.ts` list it. A new notification type follows the `*_NOTIFICATION_TYPES` lists automatically; if the inbox hides it, also add it to the trigger's skip list and `shouldPushNotification`. iPhone needs iOS 16.4+ and the Home Screen app. Sample Tracking (own table) is NOT covered. Not seen on a real phone.
+- **A tapped alert stuck on "Loading..." (2026-12-30)** was not the alert: a sleeping BOE One window held the sign-in lock. Fixed in `src/lib/supabase/client.ts`, see module 08.
 - **Tests.** `src/lib/push/push.test.ts`.
 
 ## 8e. Action events register (2026-11-11, owner ask; the Orders slice is built, the rest is the to-do list)
