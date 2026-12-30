@@ -187,8 +187,12 @@ export function fitCrop(c: Crop, photo: Pick<Photo, 'width' | 'height'>, ratio: 
 export const cropStyle = (c: Crop) =>
   ({ position: 'absolute', maxWidth: 'none', width: `${100 / c.w}%`, height: `${100 / c.h}%`, left: `${(-c.x / c.w) * 100}%`, top: `${(-c.y / c.h) * 100}%` }) as const
 
-/** Dots per inch the photo gives across its frame on paper. */
-export const printDpi = (photo: Photo, frame: FrameKey) => Math.round((cropOf(photo, frame).w * photo.width) / (FRAMES[frame].w / 96))
+/** The page width, in px, a table size's own photo is printed at: small, beside the other sizes. */
+export const SIZE_PHOTO_WIDTH = 104
+
+/** Dots per inch the photo gives on paper: across its frame, or across the small width a size's own photo is printed at. */
+export const printDpi = (photo: Photo, frame: FrameKey) =>
+  Math.round((cropOf(photo, frame).w * photo.width) / ((photo.role.startsWith('size-') ? SIZE_PHOTO_WIDTH : FRAMES[frame].w) / 96))
 
 /** What is wrong with a product's photos for the pages it is printed on. Empty: nothing. */
 export function photoIssues(p: Product, kind: Kind = 'chairs'): string[] {
