@@ -67,21 +67,25 @@ button.fact:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .verActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .confirm { grid-column: 2 / -1; display: grid; gap: 8px; }
 .confirm > div { display: flex; flex-wrap: wrap; gap: 8px; }
-.diff { padding: 12px 18px 8px; border-top: 1px solid #E4DED7; }
+.diff { border-top: 1px solid #E4DED7; }
+.diff > :not(table) { margin: 10px 18px; }
 .diffTable { width: 100%; border-collapse: collapse; }
-.diffTable th, .diffTable td { padding: 7px 18px 7px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-.diffTable thead th { padding: 0 18px 6px 0; font-size: 12.5px; font-weight: 600; color: #686D6C; white-space: nowrap; }
-/* A product starts under a heavy line; the changes inside one product are only dotted apart (owner, 30 Dec 2026). */
-.diffTable tbody { border-top: 2px solid #686D6C; }
-.diffTable tbody th { width: 21%; min-width: 180px; font-weight: 600; }
-.diffTable tbody tr + tr td { border-top: 1px dotted #B9B2A9; }
-/* Takes the height the photos need, so the rows beside them stay their own height. */
-.diffTable .fill { height: 100%; padding: 0; border: 0; }
+.diffTable th, .diffTable td { padding: 5px 18px 5px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.diffTable thead th { padding-block: 8px; background: #F7F5F1; font-size: 12.5px; font-weight: 600; color: #686D6C; white-space: nowrap; }
+.diffTable th:where(:first-child) { padding-left: 18px; }
+/* The only line is where a product starts, edge to edge; the changes inside one product are spaced apart (owner, 30 Dec 2026). */
+.diffTable tbody { border-top: 1px solid #E4DED7; }
+.diffTable tbody th { width: 21%; min-width: 180px; padding-block: 14px; font-weight: 600; }
+.diffTable :where(tbody tr:first-child) td { padding-top: 14px; }
+.diffTable :where(tbody tr:last-child) td { padding-bottom: 14px; }
+/* Every row keeps its own height; the last, empty one takes what the photos need. */
+.diffTable :where(tbody tr:not([aria-hidden])) { height: 1px; }
+.diffTable .fill { padding: 0 0 9px; }
 .what { width: 14%; color: #686D6C; }
-.was { width: 27%; color: #4C5352; }
+.was { width: 24%; color: #4C5352; }
 .now { font-weight: 600; }
 .now small { font-size: inherit; font-weight: 400; color: #686D6C; }
-.diffTable .cameIn { width: 70px; padding-right: 0; text-align: right; color: #686D6C; white-space: nowrap; }
+.diffTable .cameIn { width: 88px; padding-right: 18px; text-align: right; color: #686D6C; white-space: nowrap; }
 .pair { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; font-weight: 400; color: #686D6C; }
 .pair figure { margin: 0; text-align: center; }
 
@@ -234,17 +238,16 @@ button.fact:hover b { text-decoration: underline; text-underline-offset: 3px; }
   .ver > * { grid-column: 2; }
   .ver > .verNo { grid-column: 1; }
   .ver > .pill { justify-self: start; }
-  .diff { padding: 12px 14px 6px; }
+  .diff > :not(table) { margin: 10px 14px; }
   .diffTable, .diffTable tbody, .diffTable tbody th { display: block; }
   .diffTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .diffTable tbody { padding: 9px 0; }
+  .diffTable tbody { padding: 9px 14px; }
   .diffTable tbody th { width: auto; padding: 0 0 4px; }
-  .diffTable tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 5px 0; }
+  .diffTable tr { display: grid; height: auto; grid-template-columns: minmax(0, 1fr) auto; padding: 5px 0; }
   .diffTable tbody th { grid-column: 1 / -1; }
   .diffTable td { width: auto; padding: 1px 0; }
-  .diffTable tbody tr + tr td { border-top: 0; }
-  .diffTable tbody tr + tr:not([aria-hidden]) { border-top: 1px dotted #B9B2A9; }
-  .diffTable .cameIn { width: auto; grid-column: 2; grid-row: auto; }
+  .diffTable tr[aria-hidden] { display: none; }
+  .diffTable .cameIn { width: auto; padding-right: 0; grid-column: 2; grid-row: auto; }
   .was, .now { grid-column: 1 / -1; }
   .diffTable td[data-label]::before { content: attr(data-label) ' '; font-weight: 400; color: #686D6C; }
   .diffTable tr { grid-auto-flow: dense; }
