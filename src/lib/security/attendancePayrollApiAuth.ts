@@ -65,12 +65,17 @@ export async function resolveCaller(req: NextRequest): Promise<Caller | null> {
   const { data: { user }, error } = await svc.auth.getUser(token)
   if (error || !user) return null
 
-  const { data: profile } = await svc.from('users').select('role, team').eq('id', user.id).single()
+  return callerById(user.id, svc)
+}
+
+/** The caller for an id the route has ALREADY verified from the session. Never pass one a client sent. */
+export async function callerById(id: string, svc: ServiceClient = serviceClient()): Promise<Caller | null> {
+  const { data: profile } = await svc.from('users').select('role, team').eq('id', id).single()
   if (!profile) return null
 
   const role = String(profile.role)
   const team = profile.team == null ? null : String(profile.team)
-  return { svc, id: user.id, role, team, isAdmin: role === 'admin' }
+  return { svc, id, role, team, isAdmin: role === 'admin' }
 }
 
 export const UNAUTHORIZED = () => NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

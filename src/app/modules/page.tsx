@@ -60,6 +60,7 @@ import { AnnouncementBell } from '@/components/announcements/AnnouncementBell'
 import { participatesInPayroll } from '@/lib/payroll/participation'
 import { AttentionPanel, AttentionStrip, type AttentionSources } from './AttentionPanel'
 import { PunchStrip } from './PunchStrip'
+import { PhoneVersionLink } from '@/components/phone/PhoneVersionLink'
 import { DayStrip } from './DayStrip'
 import { ScoreCard } from '@/components/scoreboard/ScoreCard'
 import { VoteCard } from '@/components/scoreboard/VoteCard'
@@ -1165,6 +1166,7 @@ export default function BoeOsHomePage() {
               count means the person cannot open that module. */}
           {!editingOrder && <AttentionPanel {...attentionSources} />}
           </div>
+          <PhoneVersionLink />
 
           {/* The save confirmation. The launcher's existing toast, in the place
               every other one in the app appears. */}

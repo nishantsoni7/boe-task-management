@@ -5,7 +5,7 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 273   API routes (`route.ts`): 277
+- Pages (`page.tsx`): 274   API routes (`route.ts`): 279
 - Migrations: 636 (first `20260530_create_positions.sql`, latest `20271093000000_order_finish_client_fabric_not_chosen.sql`)
 - Tables ever created: 344 (dropped at some point: 8)   SQL functions: 1348   Enums: 0
 - Next.js 16.2.6, React 19.2.4
@@ -46,6 +46,7 @@
 - **orders** (30): `/orders`, `/orders/[id]`, `/orders/[id]/client-pdf/[versionId]`, `/orders/[id]/dispatch/[lotId]`, `/orders/[id]/edit-pi`, `/orders/[id]/payment-plan`, `/orders/all`, `/orders/bdpi`, `/orders/bdpi/[id]`, `/orders/clickup`, `/orders/clickup/[id]`, `/orders/clickup/import`, `/orders/customize-learning`, `/orders/dispatch-plan`, `/orders/drafts`, `/orders/drafts/[submissionId]`, `/orders/drafts/[submissionId]/edit-pi`, `/orders/fabric-sheet/[submissionId]`, `/orders/finish-sheet/[submissionId]`, `/orders/finishes`, `/orders/import`, `/orders/notifications`, `/orders/packaging`, `/orders/packaging/[submissionId]`, `/orders/packaging/[submissionId]/fill`, `/orders/pod`, `/orders/pod/[id]`, `/orders/requests`, `/orders/requests/[id]`, `/orders/sales-performance`
 - **payroll** (10): `/payroll`, `/payroll/credits`, `/payroll/how-it-works`, `/payroll/monthly-review`, `/payroll/monthly-review/[userId]`, `/payroll/notifications`, `/payroll/results/[periodId]`, `/payroll/results/[periodId]/[employeeId]`, `/payroll/results/[periodId]/salary-report`, `/payroll/settings`
 - **performance** (2): `/performance`, `/performance/team`
+- **phone** (1): `/phone/[[...screen]]`
 - **portfolio** (2): `/portfolio`, `/portfolio/[id]`
 - **pricing** (8): `/pricing`, `/pricing/logic`, `/pricing/standards`, `/pricing/training`, `/pricing/training/[id]`, `/pricing/training/questions`, `/pricing/training/upload`, `/pricing/woods`
 - **q** (1): `/q/[token]`
@@ -71,7 +72,7 @@
 - **admin-tasks** (1): ` [GET]`
 - **assets** (2): `/notify [POST]`, `/warranty-sweep [POST]`
 - **attendance** (22): `/check-in [POST]`, `/check-out [POST]`, `/correction-log [GET]`, `/dashboard [GET]`, `/employee-monthly-detail [GET]`, `/employee-records [GET]`, `/holidays [DELETE,GET,PATCH,POST]`, `/import [POST]`, `/machine-alert [GET]`, `/machine-day [GET]`, `/machine-status [GET]`, `/minop-deliveries [GET]`, `/minop-incoming [GET]`, `/minop-incoming/[deliveryId] [GET]`, `/minop-incoming/export [GET]`, `/minop-sync [GET]`, `/minop-unmapped [GET]`, `/monthly-summary [GET]`, `/my-punch [GET]`, `/overview [GET]`, `/preview [POST]`, `/records [GET]`
-- **attendance-requests** (5): ` [GET,POST]`, `/[id]/cancel [POST]`, `/[id]/decision [POST]`, `/[id]/history [GET]`, `/reconciliation [GET,POST]`
+- **attendance-requests** (6): ` [GET,POST]`, `/[id]/approve-from-alert [POST]`, `/[id]/cancel [POST]`, `/[id]/decision [POST]`, `/[id]/history [GET]`, `/reconciliation [GET,POST]`
 - **boe-credits** (8): `/adjustments [POST]`, `/balances [GET]`, `/ledger [GET]`, `/payroll-applications [DELETE,POST]`, `/redemptions [POST]`, `/reversals [POST]`, `/review-months [GET,POST]`, `/settings [GET,PUT]`
 - **cancel-task** (1): ` [POST]`
 - **control-center** (8): `/departments [GET,POST]`, `/departments/[key] [DELETE,PATCH]`, `/modules [GET]`, `/modules/[key] [PATCH]`, `/permissions/employees/[id] [GET,PUT]`, `/permissions/matrix [GET]`, `/permissions/modules [GET]`, `/permissions/modules/[key]/departments [GET,PUT]`
@@ -105,6 +106,7 @@
 - **performance-audit** (1): ` [POST]`
 - **performance-metrics** (2): ` [GET]`, `/team [GET]`
 - **permanently-delete-user** (1): ` [POST]`
+- **phone** (1): `/[screen] [GET]`
 - **pricing** (4): `/photo-facts/read [POST]`, `/taught/rework [POST]`, `/training/draft [POST]`, `/training/read [POST]`
 - **push** (3): `/dispatch [POST]`, `/preferences [GET,PUT]`, `/subscription [DELETE,POST]`
 - **quotations** (6): `/delete [POST]`, `/make-pi [POST]`, `/picture [POST]`, `/picture-file [GET]`, `/picture-mark [POST]`, `/scan [POST]`
@@ -158,10 +160,11 @@
 - `src/lib/payroll` — 38 source, 40 test
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 22 source, 35 test
+- `src/lib/phone` — 3 source, 1 test
 - `src/lib/pi` — 11 source, 8 test
 - `src/lib/portfolio` — 1 source, 1 test
 - `src/lib/pricing` — 37 source, 32 test
-- `src/lib/push` — 3 source, 1 test
+- `src/lib/push` — 3 source, 2 test
 - `src/lib/queryPersist` — 1 source, 1 test
 - `src/lib/quotations` — 41 source, 38 test
 - `src/lib/salesLeads` — 17 source, 17 test
@@ -213,8 +216,8 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `NEXT_PUBLIC_BOE_PERF_DEBUG` (1 reads)
 - `NEXT_PUBLIC_META_APP_ID` (1 reads)
 - `NEXT_PUBLIC_SHOWROOM_IMAGE_HOSTS` (2 reads)
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (26 reads)
-- `NEXT_PUBLIC_SUPABASE_URL` (173 reads)
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (28 reads)
+- `NEXT_PUBLIC_SUPABASE_URL` (175 reads)
 - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (2 reads)
 - `NEXT_PUBLIC_WA_SIGNUP_CONFIG_ID` (1 reads)
 - `PI_FORMAT_WORKBOOK` (1 reads)

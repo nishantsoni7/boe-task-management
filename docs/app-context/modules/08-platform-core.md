@@ -32,7 +32,7 @@ System roles (`UserRole` in `src/lib/types.ts`): `'admin' | 'manager' | 'member'
 
 ## 3. Pages and API routes
 
-Pages (this module): `/` (server redirect to `/modules`), `/login`, `/forgot-password`, `/reset-password`, `/modules`,
+Pages (this module): `/phone` (+ `/attendance`, `/tasks`, `/money`, `/orders`, `/request`: the phone version, see the section "The phone version"), `/` (server redirect to `/modules`; a phone goes to `/phone`), `/login`, `/forgot-password`, `/reset-password`, `/modules`,
 `/dashboard`, `/account`, `/coming-soon` (shared "not available" landing for denied module entry), `/quick-start-guide`,
 `/settings` (+ `/settings/roles`, `/settings/positions`: no longer in any navigation, still routable; see module 10).
 
@@ -593,6 +593,16 @@ Run: `npx tsx --test src/lib/permissions/moduleParentGate.test.ts src/lib/viewAs
 then `npm run lint`, `npx tsc --noEmit`, `npm run build` (build catches Suspense/regex-flag issues tests miss).
 Query (read-only, linked project): `select module_key, visibility_type, allowed_user_ids from app_modules;` and
 `npx supabase migration list --linked` (needs a non-empty `remote` column to prove a migration is applied).
+
+## The phone version, /phone (2026-12-30, owner; mockup approved, "Build the phone version"; no SQL; PR pending)
+- **Why.** The owner: "mobile is just for glancing". A phone got the desktop pages, 3 to 4.5 s each, and up to 28 data calls.
+- **What.** Five buttons (Home, Attendance, Tasks, Money, Orders) plus one attendance request. Everybody gets it on a phone and sees only what they already may. Every other module is in the full version. The desktop pages are not changed.
+- **Getting there.** `PHONE_REDIRECTS` (`src/lib/phone/fullVersion.ts`, used by `next.config.ts`): a phone browser (Android with "Mobile", or iPhone) asking for `/`, `/modules` or `/attendance/requests?request=` is sent to `/phone` or `/phone/request`. "Open the full version" sets the cookie `boe_full_version=1`, which switches that off on that phone; Modules then shows "Back to the phone version". So on a phone any link to `/modules` is a link to the phone home.
+- **One page, one call per screen.** `src/app/phone/[[...screen]]/page.tsx` is static and holds every screen (`src/components/phone/`); moving between them is `history.pushState` (`PhoneLink`), so no page loads. Each screen asks `GET /api/phone/[screen]` once and gets rows already worded (`src/lib/phone/phoneServer.ts`, shapes in `types.ts`). To add something to a screen, add it to that answer, not a second request. Home also draws the existing `PunchStrip` and `DayStrip`, which ask for themselves.
+- **Who sees what.** Tasks, payments, expenses, orders, announcements and cash are read with the person's own token, so the database decides, as on the desktop. Attendance is on the service role: the team's day and a request are for an admin only, anybody else gets their own requests. `me.tabs` only decides which buttons show and refuses a closed module with 403.
+- **Rules.** Nothing loads for ever: 20 s, then a message and Try again. A part of Home that fails is named, never shown as empty. The key family `phone` is not on the saved-copy list (`persistedCache.ts`): attendance and money are never stored on the device. Screens re-read when the app is reopened, except Money (the owner's older Finance rule).
+- **Traps.** Never redirect `/phone` by screen width: a phone held sideways is wide, `/modules` would send it back, and it would loop. The `Login as member` tab is hidden on `/phone` (globals.css), except while acting.
+- **Tests.** `src/lib/phone/phone.test.ts`, `src/components/phone/phoneRequest.dom.test.tsx`.
 
 ## Phones: content first, Phase 1 (2026-11-05, owner; plan approved "yes to all"; no SQL; PR pending)
 - **Why.** An audit of all 182 pages at 390px (six reviewers, code-read estimates) scored most pages 4 to 6.5 of 10 on a phone: a 125 to 220px sticky header, number-card grids of 200 to 650px, filter rows of 2 or 3 lines, ~15 tables scrolling sideways, and many controls under 44px. The owner asked for 8.5 to 9 on every page, phones only, using the UI/UX Pro Max skill (now in `.claude/skills/ui-ux-pro-max`, MIT, from nextlevelbuilder/ui-ux-pro-max-skill).
