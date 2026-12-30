@@ -8,7 +8,7 @@
 
 import type { CSSProperties, ReactNode } from 'react'
 import {
-  FRAMES, PAGE_COLOUR, benchOf, cm, cropOf, cropStyle, dims, extraSpecs, fitCrop, pageNo, photoOf, sizePhoto, sizesText, tableSizes, topText,
+  FRAMES, PAGE_COLOUR, SIZE_PHOTO_WIDTH, benchOf, cm, cropOf, cropStyle, dims, extraSpecs, fitCrop, pageNo, photoOf, sizePhoto, sizesText, tableSizes, topText,
   type FrameKey, type PagePlan, type Pair, type Photo, type Plan, type Product, type SectionPlan, type Settings, type Size,
 } from '@/lib/catalogManager/catalog'
 import c from './pages.module.css'
@@ -442,7 +442,7 @@ export function CatalogPage({ page, number: i, ctx }: { page: PagePlan; number: 
       const cells = tops.length + (bench ? 1 : 0)
       // up to five sizes stand in one row; more make two rows of smaller pictures
       const small = cells > 5
-      const [thumb, name, gap] = small ? [54, 16, 6] : [104, 21, 16]
+      const [thumb, name, gap] = small ? [54, 16, 6] : [SIZE_PHOTO_WIDTH, 21, 16]
       const cell = (key: string, picture: ReactNode, a: string, b: ReactNode) => (
         <div key={key}>
           {picture}

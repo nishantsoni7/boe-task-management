@@ -220,6 +220,11 @@ describe('a tables catalogue', () => {
     assert.deepEqual(photoIssues({ ...kazan, catalog_photos: [] }, 'tables'), ['No main photo'])
     assert.deepEqual(photoIssues(kazan, 'tables'), []) // 2400 px across 667 page px
     assert.deepEqual(photoIssues({ ...kazan, catalog_photos: [photo({ width: 800, height: 480 })] }, 'tables'), ['A photo is too small to print'])
+    // a size's own photo is printed 104 px wide, so it needs far fewer pixels than the main photo
+    const sized = (width: number) => ({ ...kazan, catalog_photos: [photo(), photo({ id: 'own', role: 'size-aaaaaaa2', width, height: width * 0.6 })] })
+    assert.deepEqual(photoIssues(sized(300), 'tables'), [])
+    assert.deepEqual(photoIssues(sized(120), 'tables'), ['A photo is too small to print'])
+    assert.deepEqual([printDpi(photo({ width: 300, height: 180 }), 'wide'), printDpi(photo({ role: 'size-aaaaaaa2', width: 300, height: 180 }), 'wide')], [43, 277])
     assert.deepEqual(missingDetails(kazan, 'tables'), [])
     assert.deepEqual(missingDetails(product({ height_in: null }), 'tables'), ['sizes', 'height'])
     assert.deepEqual(missingDetails({ ...cafe, sizes: [size('ccccccc1', 'round', 30, 30, null)] }, 'tables'), ['seats'])

@@ -11,7 +11,7 @@ arranging and the PDF, phone for looking things up.
 
 ## 2. Status
 **Live since 30 Dec 2026 (#1464). Migration `20271091000000` APPLIED 30 Dec 2026 (verified in the migration list).** The Hotel Catalog moved in on 30 Dec 2026 (#1467, live; migration `20271092000000` APPLIED 30 Dec 2026, verified in the migration list; section 5a). Twelve reference chairs were loaded on 30 Dec 2026 (all sections and families created); the owner's designers add the rest with new photos.
-**Tables catalogues (section 5b): built 30 Dec 2026, NOT merged; migration `20271094000000` NOT applied. Apply it before the merge: the new code reads and writes `catalog_products.sizes`.**
+**Tables catalogues (section 5b): live since 30 Dec 2026 (#1478); migration `20271094000000` APPLIED 30 Dec 2026 (verified in the migration list).** "Tables Catalog 2026" was loaded on 30 Dec 2026 with twelve reference tables (29 sizes, 27 photos) and the old catalogue's 60 swatches; the owner's designers add the rest with new photos.
 
 ## 3. Pages
 - `/catalog-manager` (Products): search, family and status filters (in the URL), Add product, the product dialog
@@ -139,13 +139,16 @@ Tables: the same test file (sizes, the wide frame, what a table still needs, the
 in all; `supabase/tests/catalog_manager_tables_pglite.mjs`, both migrations on PGlite, 7 checks (run 2026-12-30). The
 real `CatalogPage` was rendered outside the app with eight sample tables and 64 swatches, in draft and final, and the 15
 pages compared by eye with the mock-up (2026-12-30). No screen was opened signed in.
+The sharpness check measures a size's own photo across the 104 px it is printed at (`SIZE_PHOTO_WIDTH`), not across the frame.
 
 ## 11. Open items
 Signed-in try-out. The other 70 chairs of the old catalogue are NOT loaded, by the owner's choice (30 Dec): designers upload
 selected, edited photos instead (the old data stays outside git: `BOE-Development/temporary/catalog-2026/import/`). Missing product data (seat height, weight, stacking, ten sizes),
 trade terms, better photos (the ones cut from the old PDF are too small for highlight pages).
-Tables: apply `20271094000000`, merge, then (on the owner's yes) create "Tables Catalog 2026" with about 12 reference
-tables and the swatches of the old catalogue. Not built: a photo of the bench on a table's page (it is a text entry), an
+Tables: the signed-in try-out. The other 57 designs of the old tables catalogue are NOT loaded: designers add them with
+new photos (the load's scripts and data stay outside git: `BOE-Development/temporary/catalog-2026/tables-import/`). In the
+reference data the seats, descriptions, section and family names and the "Pedestal 00N" names were written for the draft,
+not taken from the old catalogue; its photos are cut from the old PDF and most are too small to print. Not built: a photo of the bench on a table's page (it is a text entry), an
 editor for the seating guide's drawings, the same simpler look for the chairs catalogue.
 
 ## 12. Recheck before changing
