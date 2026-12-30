@@ -15,11 +15,19 @@ import { loadPiContentAsViewer } from '@/components/orders/PiEditor'
 import { normalizeVersionContent } from '@/components/orders/PiVersionsPanel'
 import { PiImageViewer } from '@/components/orders/piPreview'
 import { viewerNav, type PiViewerItem } from '@/lib/pi/previewView'
+import { changedProductCode, formatOrderProductCode, loadOrderProductCodes } from '@/lib/orders/orderProductCodes'
 import styles from '@/app/orders/[id]/orderPage.module.css'
 import { revisionChangeRows, revisionValue, type RevisionChangeRow } from '@/lib/orders/piRevisionWithdraw'
 
-/** `live`: the version in force, when a later one is waiting on top of it ("Came in" is told from it). */
-type Pair = { before: NormalizedPi; after: NormalizedPi; live?: NormalizedPi; unread?: boolean } | 'loading' | 'failed'
+/**
+ * `live`: the version in force, when a later one is waiting on top of it ("Came in" is told from it).
+ * `codes`: each line's permanent Order code (556-BE0001) by line id; null when they could not be read.
+ */
+type Pair = { before: NormalizedPi; after: NormalizedPi; codes: ReadonlyMap<string, string> | null; live?: NormalizedPi; unread?: boolean } | 'loading' | 'failed'
+
+/** The code of the product a row is about; null for the whole PI. */
+const rowCode = (group: string, codes: ReadonlyMap<string, string> | null): string | null =>
+  group === 'pi' ? null : changedProductCode(codes, group.slice(2), group.startsWith('a:'))
 
 type Picture = { path: string; title: string; note: string; mark: 'New' | 'Removed' | null }
 type Sides = Record<'was' | 'now', Picture[]>
@@ -54,8 +62,10 @@ function changedPictures(before: NormalizedPi, after: NormalizedPi): Map<string,
   return found
 }
 
-export function PiRevisionChanges({ supabase, submissionId, previous, current, waiting = null, onOpenFull }: {
+export function PiRevisionChanges({ supabase, orderId, orderNumber, submissionId, previous, current, waiting = null, onOpenFull }: {
   supabase: SupabaseClient
+  orderId: string
+  orderNumber: string
   submissionId: string
   /** The version the changes are counted from; id null: the version in force. */
   previous: { id: string | null; versionNumber: number }
@@ -74,11 +84,18 @@ export function PiRevisionChanges({ supabase, submissionId, previous, current, w
     const version = async (id: string | null) => {
       if (!id) return null
       const { data, error } = await supabase.rpc('order_pi_version_detail', { p_version_id: id })
-      return error ? null : normalizeVersionContent(data as { source: string; content: Record<string, unknown> | null })
+      if (error) return null
+      const detail = data as { source: string; content: Record<string, unknown> | null }
+      return { pi: normalizeVersionContent(detail), codes: (detail.content?.codes ?? {}) as Record<string, number> }
     }
     void (async () => {
-      const [content, old, next] = await Promise.all([loadPiContentAsViewer(supabase, submissionId), version(previous.id), version(waitingId)])
+      const [content, oldVersion, nextVersion, liveCodes] = await Promise.all([
+        loadPiContentAsViewer(supabase, submissionId), version(previous.id), version(waitingId),
+        loadOrderProductCodes(supabase, orderId, orderNumber),
+      ])
       if (!alive) return
+      const old = oldVersion?.pi ?? null
+      const next = nextVersion?.pi ?? null
       const live = content ? normalizePi(content) : null
       const before = previous.id ? old : live
       // A waiting version that cannot be read must not pass for "no change": the version in force's own changes
@@ -86,7 +103,15 @@ export function PiRevisionChanges({ supabase, submissionId, previous, current, w
       const unread = !!waitingId && !next
       if (!before || !live || (unread && !previous.id)) { setPair('failed'); return }
       const after = next ?? live
-      setPair({ before, after, live: next ? live : undefined, unread })
+      // A line already removed holds its code only in the version that had it.
+      const codes = liveCodes && new Map([
+        ...Object.entries(oldVersion?.codes ?? {}).flatMap(([id, n]) => {
+          const code = formatOrderProductCode(orderNumber, Number(n))
+          return code ? [[id, code] as const] : []
+        }),
+        ...liveCodes,
+      ])
+      setPair({ before, after, codes, live: next ? live : undefined, unread })
       const paths = [...new Set([...changedPictures(before, after).values()].flatMap(s => [...s.was, ...s.now]).map(p => p.path))]
       if (paths.length === 0) return
       // A picture that cannot be signed keeps its words ("Previous photo").
@@ -94,7 +119,7 @@ export function PiRevisionChanges({ supabase, submissionId, previous, current, w
       if (alive && data) setPhotoUrls(Object.fromEntries(data.filter(x => x.signedUrl && x.path).map(x => [x.path as string, x.signedUrl as string])))
     })()
     return () => { alive = false }
-  }, [supabase, submissionId, previous.id, waitingId])
+  }, [supabase, orderId, orderNumber, submissionId, previous.id, waitingId])
 
   return <PiRevisionView pair={pair} previous={previous.versionNumber} current={current} waiting={waiting?.versionNumber ?? null} onOpenFull={onOpenFull} photoUrls={photoUrls} />
 }
@@ -141,7 +166,7 @@ export function PiRevisionView({ pair, previous, current, waiting: asked = null,
   const items: PiViewerItem[] = rows.flatMap((r, row) => (['was', 'now'] as const).flatMap(side => (pictures.get(r.id)?.[side] ?? []).flatMap((p, i) => {
     const url = photoUrls[p.path]
     const roleLabel = `${p.title} (PI V${side === 'was' ? previous : latest})`
-    return url ? [{ key: keyOf(r, side, i), row, role: r.what === 'Photo' ? 'representative' as const : 'customization' as const, roleLabel, sequence: '—',
+    return url ? [{ key: keyOf(r, side, i), row, role: r.what === 'Photo' ? 'representative' as const : 'customization' as const, roleLabel, sequence: rowCode(r.group, read?.codes ?? null) ?? '—',
       name: p.note ? `${r.product}: ${p.note}` : r.product, url, label: `View ${roleLabel} of ${r.product}` }] : []
   })))
   const at = items.findIndex(i => i.key === viewing)
@@ -198,6 +223,7 @@ export function PiRevisionView({ pair, previous, current, waiting: asked = null,
           </thead>
           {groups.map(group => {
             const photo = lifted(group)
+            const code = rowCode(group[0].group, read?.codes ?? null)
             const shown = group.filter(r => r !== photo)
             return (
               <tbody key={group[0].id}>
@@ -205,6 +231,7 @@ export function PiRevisionView({ pair, previous, current, waiting: asked = null,
                   <tr key={r.id}>
                     {i === 0 && (
                       <th scope="rowgroup" rowSpan={shown.length + (photo ? 1 : 0)}>
+                        {code && <div className="order-product-code">{code}</div>}
                         {r.product}
                         {photo && (
                           <div className={styles.pair}>

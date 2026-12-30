@@ -127,7 +127,7 @@ describe('what the editor promises', () => {
 
 describe('PI history — the versions popup that replaced the standalone strip', () => {
   const base = {
-    supabase: {} as SupabaseClient, orderId: 'o1', submissionId: 's1', isAdmin: false,
+    supabase: {} as SupabaseClient, orderId: 'o1', orderNumber: '0556', submissionId: 's1', isAdmin: false,
     onClose: () => {},
     notice: null, onNotice: () => {}, onChanged: () => {},
   }
