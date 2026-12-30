@@ -30,12 +30,14 @@ export function FinishMany({ submissionId, read, start, urls, onUrl, onChanged, 
   const free = (seq: string) => { const i = has(seq); return !i || i.state !== 'approved' && i.state !== 'reopen' }
   const shown = read.products.filter(p => isProduct(p, q))
   const chosen = read.products.filter(p => ticked.includes(p.seq) && free(p.seq))
+  // The client's own fabric is always marked as sent by them, as in the product's own window.
+  const theirs = options.some(o => o.source === 'client') ? { client_sends: true } : {}
   const give = async () => {
     setBusy(true); setErr('')
     try {
       await saveFinishes(supabase, submissionId, chosen.map(p => {
         const items = draftsOf(read.items, p.seq), old = has(p.seq)
-        return { seq: p.seq, items: old ? items.map(i => (i.id === old.id ? { ...i, options } : i)) : [...items, { material, part: part.trim(), options, note: '' }] }
+        return { seq: p.seq, items: old ? items.map(i => (i.id === old.id ? { ...i, options, ...theirs } : i)) : [...items, { material, part: part.trim(), options, note: '', ...theirs }] }
       }))
       await onChanged(); onClose()
     } catch (e) { setErr(e instanceof Error ? e.message : 'That did not work. Please try again.'); setBusy(false) }
