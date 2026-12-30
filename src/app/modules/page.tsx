@@ -27,7 +27,7 @@ import { buildQuickActions, QuickActionList } from '@/components/layout/QuickAct
 import { useCanUseFollowUps } from '@/hooks/useCanUseFollowUps'
 import { exhibitionsQuery, readCachedExhibitions } from '@/lib/exhibitionLeads/queries'
 import { intakeState, showQuickLink } from '@/lib/exhibitionLeads/intake'
-import { Armchair, ArrowUpRight, Briefcase, ChartNoAxesCombined, ChevronRight, Coins, ContactRound, Factory, FileText, Image as ImageIcon, Images, Megaphone, Search, Star, Tag } from 'lucide-react'
+import { Armchair, ArrowUpRight, BookOpen, Briefcase, ChartNoAxesCombined, ChevronRight, Coins, ContactRound, Factory, FileText, Image as ImageIcon, Images, Megaphone, Search, Star, Tag } from 'lucide-react'
 import {
   TaskIcon, BoxIcon, CalIcon, AssetIcon, MembersIcon, ControlCenterIcon, FinanceIcon,
   OrdersIcon, ReviewOutreachIcon, MeetingsIcon, ShowroomIcon,
@@ -677,6 +677,15 @@ export default function BoeOsHomePage() {
       description: 'Past and running projects with their city, category and photos.',
       href: '/portfolio',
       icon: <Images size={26} strokeWidth={1.8} />,
+      notificationCount: null,
+    }] : []),
+    ...(canOpenModule('catalog_manager') ? [{
+      key: 'catalog_manager',
+      title: 'Catalog Manager',
+      // The registered module description, verbatim.
+      description: 'Product catalogues: products, photos, grouping and the print-ready PDF.',
+      href: '/catalog-manager',
+      icon: <BookOpen size={26} strokeWidth={1.8} />,
       notificationCount: null,
     }] : []),
     ...(canOpenModule('inventory') ? [{
