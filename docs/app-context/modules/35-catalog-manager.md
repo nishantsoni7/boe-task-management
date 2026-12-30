@@ -10,7 +10,7 @@ in the "Signature" layout the owner approved the same day. Used by the owner and
 arranging and the PDF, phone for looking things up.
 
 ## 2. Status
-**Not merged. Migration `20271091000000` APPLIED 30 Dec 2026 (verified in the migration list).** Twelve reference chairs were loaded on 30 Dec 2026 (all sections and families created); the owner's designers add the rest with new photos.
+**Live since 30 Dec 2026 (#1464). Migration `20271091000000` APPLIED 30 Dec 2026 (verified in the migration list).** Twelve reference chairs were loaded on 30 Dec 2026 (all sections and families created); the owner's designers add the rest with new photos.
 
 ## 3. Pages
 - `/catalog-manager` (Products): search, family and status filters (in the URL), Add product, the product dialog
