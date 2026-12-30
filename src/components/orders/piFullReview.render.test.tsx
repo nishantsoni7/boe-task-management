@@ -92,3 +92,10 @@ test('every product carries its Order code, removed ones included; a new one say
   assert.deepEqual(shown(renderToStaticMarkup(<PiFullReview current={current} revised={current} diff={diffPi(current, current)} codes={null} revisedLabel="V2" photoUrls={{}} />)),
     Array(3).fill('Code could not be read'))
 })
+
+test('a product whose only change is who sends the fabric says so on its card, with the cost', () => {
+  const after = pi([line('a', 'Sofa', 2, 1000, { clientFabric: { left: 0, was: 33250 } })])
+  const before = pi([line('a', 'Sofa', 2, 1000)])
+  const html = renderToStaticMarkup(<PiFullReview current={before} revised={after} diff={diffPi(before, after)} codes={codes} revisedLabel="V2" photoUrls={{}} />)
+  assert.match(html, />Fabric<\/dt>.*BOE supplies it, ₹33,250<\/span> → .*Client sends it, ₹0<\/span>/)
+})

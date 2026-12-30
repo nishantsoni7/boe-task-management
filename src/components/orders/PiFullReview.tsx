@@ -80,7 +80,10 @@ const TAG: Record<string, { text: string; bg: string }> = {
   changed: { text: 'CHANGED', bg: '#B8860B' }, added: { text: 'NEW', bg: '#276247' }, removed: { text: 'REMOVED', bg: '#A12438' },
 }
 
-function ProductCard({ line, orderCode, other, kind, mode, photoUrls, pictureChanges = [], pricing }: {
+/** Changes the card paints in their own place. Any other one (the fabric, the pictures) gets its own line, so none is lost. */
+const PAINTED_IN_PLACE = new Set(['Name', 'Code', 'Size', 'Material', 'Customization', 'Quantity', 'Price', 'Line total', 'Photo'])
+
+function ProductCard({ line, orderCode, other, kind, mode, photoUrls, otherChanges = [], pricing }: {
   line: NormalizedLine
   /** The Order's own code for it (556-BE0001), or why there is none. */
   orderCode: string
@@ -89,8 +92,8 @@ function ProductCard({ line, orderCode, other, kind, mode, photoUrls, pictureCha
   kind: 'same' | 'changed' | 'added' | 'removed'
   mode: PiReviewMode
   photoUrls: Record<string, string>
-  /** Customisation pictures or their notes that changed; the pictures themselves are in the PDF. */
-  pictureChanges?: PiDiff['changed'][number]['changes']
+  /** Who sends the fabric, and customisation pictures or their notes; the pictures themselves are in the PDF. */
+  otherChanges?: PiDiff['changed'][number]['changes']
   pricing?: PiPricing
 }) {
   const marked = mode === 'changes' && kind === 'changed' && other
@@ -142,7 +145,7 @@ function ProductCard({ line, orderCode, other, kind, mode, photoUrls, pictureCha
               <dd style={{ margin: 0, background: differs(r.label) ? AMBER.bg : undefined, borderRadius: 4, padding: differs(r.label) ? '0 4px' : 0 }}>{val(r.label, line[r.key])}</dd>
             </div>
           ))}
-          {mode === 'changes' && pictureChanges.map(c => (
+          {mode === 'changes' && otherChanges.map(c => (
             <div key={c.label} style={{ display: 'contents' }}>
               <dt style={{ color: colors.muted }}>{c.label}</dt>
               <dd style={{ margin: 0 }}>
@@ -222,7 +225,7 @@ export function PiFullReview({ current, revised, diff, codes, revisedLabel, phot
         ? current.lines.map(l => <ProductCard key={l.id} line={l} orderCode={codeOf(l)} other={null} kind="same" mode={mode} photoUrls={photoUrls} />)
         : <>
             {revised.lines.map(l => <ProductCard key={l.id} line={l} orderCode={codeOf(l)} other={byId.get(l.id) ?? null} kind={kindOf(l)} mode={mode} photoUrls={photoUrls}
-              pictureChanges={changesById.get(l.id)?.filter(c => c.label.startsWith('Customization picture'))} pricing={pricing} />)}
+              otherChanges={changesById.get(l.id)?.filter(c => !PAINTED_IN_PLACE.has(c.label))} pricing={pricing} />)}
             {mode === 'changes' && diff.removed.map(l => <ProductCard key={l.id} line={l} orderCode={codeOf(l)} other={null} kind="removed" mode={mode} photoUrls={photoUrls} />)}
           </>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 24, fontWeight: 700, padding: '12px 16px', borderTop: `1px solid ${colors.border}`, flexWrap: 'wrap' }}>
