@@ -256,7 +256,7 @@ export function PiRevisionView({ pair, previous, current, waiting: asked = null,
           })}
         </table>
       )}
-      {onOpenFull && <button type="button" className={styles.link} style={{ margin: '6px 0' }} onClick={onOpenFull}>Open full PI V{current} with photos</button>}
+      {onOpenFull && <button type="button" className={styles.link} onClick={onOpenFull}>Open full PI V{current} with photos</button>}
       {/* On the body: the card clips what it holds. */}
       {at >= 0 && createPortal(
         <PiImageViewer item={items[at]} nav={nav} onClose={closeViewer}
