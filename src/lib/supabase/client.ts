@@ -21,13 +21,21 @@ import { createBrowserClient } from '@supabase/ssr'
 // createBrowserClient, but it is not guaranteed and not documented as stable.
 // This explicit guard makes the behaviour certain regardless of package version.
 
+// NO LOCK SHARED BETWEEN WINDOWS (30 Dec 2026). By default the sign-in library takes one browser lock per
+// session read, shared by every open BOE One window. A phone puts background windows to sleep, and a sleeping
+// window never lets go: the next window (a tapped phone alert) stayed on "Loading..." for ever, through every
+// refresh, and only closing the app helped. Reads inside one window are still queued by the library itself.
+// Two windows renewing the same session in the same moment is safe: the server accepts the old token for 10 s.
+const lockWithinThisWindow = <R>(_name: string, _timeout: number, run: () => Promise<R>): Promise<R> => run()
+
 let _client: ReturnType<typeof createBrowserClient> | null = null
 
 export function createClient() {
   if (!_client) {
     _client = createBrowserClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { auth: { lock: lockWithinThisWindow } },
     )
   }
   return _client
