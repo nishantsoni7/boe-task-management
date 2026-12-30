@@ -278,8 +278,8 @@ describe('the reads scale with the meeting, not with the number of issues', () =
 describe('Task Detail gained one action and one dialog, and nothing else', () => {
   test('exactly one button component and one modal are used', () => {
     assert.equal((TASK_PAGE.match(/<AddToMeetingModal/g) ?? []).length, 1)
-    assert.equal((TASK_PAGE.match(/<AddToMeetingButton/g) ?? []).length, 2,
-      'the active row and the closed-state row, which is how Copy & Assign is placed too')
+    assert.equal((TASK_PAGE.match(/<AddToMeetingButton/g) ?? []).length, 1,
+      'one action row serves open and closed tasks')
   })
 
   test('the dialog changes nothing about the task', () => {
@@ -455,9 +455,9 @@ describe('the capture result says only what happened', () => {
 })
 
 describe('Task Detail offers Add to Meeting only to the people the database accepts', () => {
-  test('both rows use the one rule: creator, current assignee or admin, with Meetings access', () => {
+  test('the row uses the one rule: creator, current assignee or admin, with Meetings access', () => {
     assert.match(TASK_PAGE, /canOfferAddToMeeting\(\{\s*\n?\s*hasMeetingAccess: canAddToMeeting, isCreator, isAssignee, isAdmin, isQuotation,/)
-    assert.equal((TASK_PAGE.match(/\{offerAddToMeeting && /g) ?? []).length, 2)
+    assert.equal((TASK_PAGE.match(/\{offerAddToMeeting && /g) ?? []).length, 1)
     assert.ok(!/\{canAddToMeeting && /.test(TASK_PAGE), 'no row may draw the action on Meetings access alone')
   })
 })

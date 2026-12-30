@@ -38,7 +38,7 @@ import {
   canSubmitForApproval, canApproveTask, canReturnTask,
   RETURN_REASON_MAX_LENGTH,
 } from '@/lib/tasks/taskDetailAccess'
-import { Ban, CircleCheckBig, ClipboardCheck, SendHorizontal, Undo2, UserCheck, UserRound } from 'lucide-react'
+import { Ban, CircleCheckBig, ClipboardCheck, RotateCcw, SendHorizontal, Undo2, UserCheck, UserRound } from 'lucide-react'
 import { perfTrack } from '@/lib/perf'
 import { usePermissionContext, useSignedInUserId } from '@/hooks/queries/usePermissionContext'
 import { useProfile } from '@/hooks/queries/useProfile'
@@ -110,8 +110,8 @@ const ACTION_BUTTON_BASE: React.CSSProperties = {
   transition: 'background 0.15s, border-color 0.15s, box-shadow 0.15s, opacity 0.15s, filter 0.15s, transform 0.1s',
 }
 
-// The ordinary active-task row (Approval / Meeting / Copy & Assign / Cancel, or
-// Mark Complete in place of Approval) is one row of equal cells, icon above a
+// The task's action row (Approval, Mark Complete, Reopen or Restore, then
+// Follow-up / Meeting / Copy & Assign / Cancel) is one row of equal cells, icon above a
 // one-line label. Its geometry — height, padding, type size, the short labels on
 // a narrow row — lives in .boe-task-actions--compact, because it follows the
 // row's width; inline keeps only what that class does not set.
@@ -1378,7 +1378,6 @@ export default function TaskDetailPage() {
   const isAdmin          = profile?.role === 'admin'
   const showCancelButton = (isCreator || isAdmin) && task.status !== 'completed' && task.status !== 'cancelled'
   const isUnacknowledged = isAssignee && !isSelfTask && !task.acknowledged_at && task.status !== 'cancelled' && task.task_type !== 'quotation_request'
-  const isActiveTask     = task.status !== 'completed' && task.status !== 'cancelled'
   // The gates on who may close a task, kept where a test can reach them so no
   // screen edit can quietly widen one. The database re-derives every one of
   // them; these only decide what is drawn.
@@ -2289,219 +2288,170 @@ export default function TaskDetailPage() {
                 </div>
               )}
 
-              {/* Active task action row: Mark Complete + Cancel + (admin) Copy & Assign.
-                  One compact, aligned row on desktop; Mark Complete leads full-width on mobile.
+              {/* The task's one action row, open or closed: the lead action (Mark Complete,
+                  Approval, Reopen or Restore), then Follow-up, Meeting, Copy & Assign, Cancel.
+                  With no action to show it is empty, and .boe-task-actions:empty hides it.
                   While the creator holds an approval decision the same row becomes an even
                   2x2 grid (see .boe-task-actions--review) — four peer actions, not one lead. */}
-              {isActiveTask && (isAssignee || showCancelButton || canCopyAssign) && (
-                <div
-                  className={`boe-task-actions${isReviewDecision ? ' boe-task-actions--review' : ''}${compactActions ? ' boe-task-actions--compact' : ''}`}
-                  style={{
-                    marginTop: '14px', paddingTop: '12px',
-                    borderTop: `1px solid ${colors.border}`,
-                    justifyContent: isQuotation ? 'center' : 'flex-start',
-                  }}
-                >
-                  {mayMarkComplete && (
-                    <button
-                      className={isQuotation ? undefined : 'boe-task-action-primary'}
-                      onClick={async () => {
-                        const confirmed = window.confirm(
-                          isQuotation
-                            ? 'Mark this quotation as completed? The requester will be notified.'
-                            : 'Are you sure this task is completed? This will move it out of active work.'
-                        )
-                        if (!confirmed) return
-                        setMarkingComplete(true)
-                        await applyStatusChange('completed', null)
-                        setMarkingComplete(false)
-                      }}
-                      disabled={saving || markingComplete || statusUpdating}
-                      aria-label={compactActions ? (markingComplete ? 'Marking…' : 'Mark Complete') : undefined}
-                      title={compactActions ? 'Mark Complete' : undefined}
-                      style={{
-                        ...(compactActions ? COMPACT_ACTION_BUTTON_BASE : {
-                          ...(isQuotation ? { width: '240px' } : {}),
-                          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
-                          padding: '9px 14px', borderRadius: '8px',
-                          fontSize: '13px',
-                          fontFamily: font.body,
-                        }),
-                        border: `1.5px solid ${colors.green}`,
-                        background: colors.green, color: '#ffffff',
-                        fontWeight: 700,
-                        cursor: saving || markingComplete || statusUpdating ? 'not-allowed' : 'pointer',
-                        opacity: saving || markingComplete || statusUpdating ? 0.6 : 1,
-                        transition: 'all 0.15s',
-                        boxShadow: `0 2px 6px ${colors.green}38`,
-                      }}
-                    >
-                      <CircleCheckBig size={compactActions ? 17 : 15} strokeWidth={2.4} style={{ flexShrink: 0 }} aria-hidden="true" />
-                      {compactActions
-                        ? <ActionLabel full={markingComplete ? 'Marking…' : 'Mark Complete'} short={markingComplete ? 'Marking…' : 'Complete'} />
-                        : (markingComplete ? 'Marking…' : (isQuotation ? 'Mark Quotation Complete' : 'Mark Complete'))}
-                    </button>
-                  )}
-
-                  {/* Delegated ordinary task, assignee's side: the work is handed
-                      to the person who asked for it rather than closed here. */}
-                  {maySubmit && (
-                    <button
-                      // THE COLOUR AND THE WIDTH LIVE IN .boe-task-action-submit.
-                      //
-                      // It used to be a saturated solid-blue block with a blue
-                      // shadow, stretched across the row by the shared
-                      // `flex: 1 1 auto` on .boe-task-action-primary. Between
-                      // the fill, the shadow and the width it pulled the eye off
-                      // the task title, the status and the activity beneath it —
-                      // it read as the subject of the page rather than as the
-                      // next thing to do on it.
-                      //
-                      // It is still the lead action in this row, and still the
-                      // only one with a fill; it simply stopped shouting. The
-                      // class is used by this button and nothing else, so the
-                      // shared primary style — which Mark Complete and
-                      // Approve & Complete also wear — is untouched.
-                      className="boe-task-action-primary boe-task-action-submit"
-                      onClick={submitForApproval}
-                      disabled={saving || reviewBusyAny || statusUpdating}
-                      // Visible label "Approval" in the compact row; the full
-                      // action name is the accessible name and the tooltip.
-                      aria-label={reviewBusy === 'submit' ? 'Submitting…' : 'Submit for Approval'}
-                      title="Submit for Approval"
-                      style={{
-                        ...actionBase,
-                        fontWeight: 700,
-                        cursor: saving || reviewBusyAny || statusUpdating ? 'not-allowed' : 'pointer',
-                        opacity: saving || reviewBusyAny || statusUpdating ? 0.6 : 1,
-                      }}
-                    >
-                      <SendHorizontal size={17} strokeWidth={2.4} style={{ flexShrink: 0 }} aria-hidden="true" />
-                      <ActionLabel full={reviewBusy === 'submit' ? 'Submitting…' : 'Approval'} />
-                    </button>
-                  )}
-
-                  {/* Delegated ordinary task, creator's side: accept the work or
-                      send it back. One decision, two buttons, no second page. */}
-                  {mayApprove && (
-                    <button
-                      className="boe-task-action-primary"
-                      onClick={() => setApproveDialogOpen(true)}
-                      disabled={reviewBusyAny}
-                      // Visible label "Approve" on a narrow row; the full action
-                      // name is the accessible name and the tooltip.
-                      aria-label={reviewBusy === 'approve' ? 'Approving…' : 'Approve & Complete'}
-                      title="Approve & Complete"
-                      style={{
-                        ...COMPACT_ACTION_BUTTON_BASE,
-                        fontWeight: 700,
-                        border: `1.5px solid ${colors.green}`,
-                        background: colors.green, color: '#ffffff',
-                        cursor: reviewBusyAny ? 'not-allowed' : 'pointer',
-                        opacity: reviewBusyAny ? 0.6 : 1,
-                        boxShadow: `0 2px 6px ${colors.green}38`,
-                      }}
-                    >
-                      <CircleCheckBig size={17} strokeWidth={2.4} style={{ flexShrink: 0 }} aria-hidden="true" />
-                      <ActionLabel long full={reviewBusy === 'approve' ? 'Approving…' : 'Approve & Complete'} short={reviewBusy === 'approve' ? 'Approving…' : 'Approve'} />
-                    </button>
-                  )}
-                  {mayReturn && (
-                    <button
-                      className="boe-task-action-secondary"
-                      onClick={() => { setReturnReason(''); setReturnReasonError(null); setReturnModalOpen(true) }}
-                      disabled={reviewBusyAny}
-                      aria-label={reviewBusy === 'return' ? 'Returning…' : 'Return to Working'}
-                      title="Return to Working"
-                      style={{
-                        ...COMPACT_ACTION_BUTTON_BASE,
-                        border: `1.5px solid ${APPROVAL_GOLD}55`,
-                        background: '#ffffff', color: APPROVAL_GOLD,
-                        cursor: reviewBusyAny ? 'not-allowed' : 'pointer',
-                        opacity: reviewBusyAny ? 0.6 : 1,
-                      }}
-                      onMouseEnter={e => { if (!reviewBusyAny) e.currentTarget.style.background = APPROVAL_GOLD_TINT }}
-                      onMouseLeave={e => { e.currentTarget.style.background = '#ffffff' }}
-                    >
-                      <Undo2 size={17} strokeWidth={2.2} style={{ flexShrink: 0 }} aria-hidden="true" />
-                      <ActionLabel long full={reviewBusy === 'return' ? 'Returning…' : 'Return to Working'} short={reviewBusy === 'return' ? 'Returning…' : 'Return'} />
-                    </button>
-                  )}
-
-                  {/* Add to Meeting sits with the other secondary actions. It is
-                      not destructive and it changes nothing about the task, so it
-                      reads before Copy & Assign and Cancel. */}
-                  {offerAddToMeeting && (
-                    <AddToMeetingButton onClick={() => setAddToMeetingOpen(true)} compact={compactActions} />
-                  )}
-                  {/* Copy & Assign is placed before Cancel so the destructive action
-                      reads last — and, in the review grid, sits bottom-right. */}
-                  {canCopyAssign && (
-                    <button
-                      className="boe-task-action-secondary"
-                      onClick={openCopyModal}
-                      aria-label="Copy & Assign"
-                      title="Copy & Assign"
-                      style={{
-                        ...actionBase,
-                        border: `1.5px solid ${colors.brand}55`,
-                        background: '#ffffff', color: colors.brandInk,
-                        cursor: 'pointer',
-                      }}
-                      onMouseEnter={e => { e.currentTarget.style.background = colors.brandTint }}
-                      onMouseLeave={e => { e.currentTarget.style.background = '#ffffff' }}
-                    >
-                      <UserCheck size={compactActions ? 17 : 15} strokeWidth={2.2} style={{ flexShrink: 0 }} aria-hidden="true" />
-                      {compactActions ? <ActionLabel long={isReviewDecision} full="Copy & Assign" short="Copy" /> : <>Copy &amp; Assign</>}
-                    </button>
-                  )}
-                  {showCancelButton && !isQuotation && !isUnacknowledged && (
-                    <button
-                      className="boe-task-action-secondary"
-                      onClick={() => setCancelModalOpen(true)}
-                      aria-label="Cancel task"
-                      title="Cancel task"
-                      style={{
-                        ...actionBase,
-                        border: '1.5px solid #686D6C33',
-                        background: '#ffffff', color: '#686D6C',
-                        cursor: 'pointer',
-                      }}
-                      onMouseEnter={e => { e.currentTarget.style.background = '#F1EEE9' }}
-                      onMouseLeave={e => { e.currentTarget.style.background = '#ffffff' }}
-                    >
-                      <Ban size={compactActions ? 17 : 15} strokeWidth={2.2} style={{ flexShrink: 0 }} aria-hidden="true" />
-                      {compactActions ? <ActionLabel full="Cancel" /> : 'Cancel'}
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Completed: Reopen option */}
-              {task.status === 'completed' && (isCreator || isAssignee) && (
-                <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: `1px solid ${colors.green}28` }}>
+              <div
+                className={`boe-task-actions${isReviewDecision ? ' boe-task-actions--review' : ''}${compactActions ? ' boe-task-actions--compact' : ''}`}
+                style={{
+                  marginTop: '14px', paddingTop: '12px',
+                  borderTop: `1px solid ${colors.border}`,
+                  justifyContent: isQuotation ? 'center' : 'flex-start',
+                }}
+              >
+                {mayMarkComplete && (
                   <button
-                    onClick={() => { void handleReopen() }}
-                    disabled={reopening}
+                    className={isQuotation ? undefined : 'boe-task-action-primary'}
+                    onClick={async () => {
+                      const confirmed = window.confirm(
+                        isQuotation
+                          ? 'Mark this quotation as completed? The requester will be notified.'
+                          : 'Are you sure this task is completed? This will move it out of active work.'
+                      )
+                      if (!confirmed) return
+                      setMarkingComplete(true)
+                      await applyStatusChange('completed', null)
+                      setMarkingComplete(false)
+                    }}
+                    disabled={saving || markingComplete || statusUpdating}
+                    aria-label={compactActions ? (markingComplete ? 'Marking…' : 'Mark Complete') : undefined}
+                    title={compactActions ? 'Mark Complete' : undefined}
                     style={{
-                      width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                      padding: '8px 14px', borderRadius: '8px',
-                      border: `1.5px solid ${colors.amber}60`,
-                      background: colors.amberTint, color: colors.amber,
-                      fontSize: '12.5px', fontWeight: 600,
-                      cursor: reopening ? 'not-allowed' : 'pointer',
-                      fontFamily: font.body, opacity: reopening ? 0.6 : 1,
+                      ...(compactActions ? COMPACT_ACTION_BUTTON_BASE : {
+                        ...(isQuotation ? { width: '240px' } : {}),
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
+                        padding: '9px 14px', borderRadius: '8px',
+                        fontSize: '13px',
+                        fontFamily: font.body,
+                      }),
+                      border: `1.5px solid ${colors.green}`,
+                      background: colors.green, color: '#ffffff',
+                      fontWeight: 700,
+                      cursor: saving || markingComplete || statusUpdating ? 'not-allowed' : 'pointer',
+                      opacity: saving || markingComplete || statusUpdating ? 0.6 : 1,
+                      transition: 'all 0.15s',
+                      boxShadow: `0 2px 6px ${colors.green}38`,
                     }}
                   >
-                    {reopening ? 'Reopening…' : (isQuotation ? 'Reopen Quotation' : 'Reopen Task')}
+                    <CircleCheckBig size={compactActions ? 17 : 15} strokeWidth={2.4} style={{ flexShrink: 0 }} aria-hidden="true" />
+                    {compactActions
+                      ? <ActionLabel full={markingComplete ? 'Marking…' : 'Mark Complete'} short={markingComplete ? 'Marking…' : 'Complete'} />
+                      : (markingComplete ? 'Marking…' : (isQuotation ? 'Mark Quotation Complete' : 'Mark Complete'))}
                   </button>
-                </div>
-              )}
+                )}
 
-              {/* Cancelled: Restore option */}
-              {task.status === 'cancelled' && (isCreator || isAdmin) && (
-                <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #686D6C20' }}>
+                {/* Delegated ordinary task, assignee's side: the work is handed
+                    to the person who asked for it rather than closed here. */}
+                {maySubmit && (
                   <button
+                    // THE COLOUR AND THE WIDTH LIVE IN .boe-task-action-submit.
+                    //
+                    // It used to be a saturated solid-blue block with a blue
+                    // shadow, stretched across the row by the shared
+                    // `flex: 1 1 auto` on .boe-task-action-primary. Between
+                    // the fill, the shadow and the width it pulled the eye off
+                    // the task title, the status and the activity beneath it —
+                    // it read as the subject of the page rather than as the
+                    // next thing to do on it.
+                    //
+                    // It is still the lead action in this row, and still the
+                    // only one with a fill; it simply stopped shouting. The
+                    // class is used by this button and nothing else, so the
+                    // shared primary style — which Mark Complete and
+                    // Approve & Complete also wear — is untouched.
+                    className="boe-task-action-primary boe-task-action-submit"
+                    onClick={submitForApproval}
+                    disabled={saving || reviewBusyAny || statusUpdating}
+                    // Visible label "Approval" in the compact row; the full
+                    // action name is the accessible name and the tooltip.
+                    aria-label={reviewBusy === 'submit' ? 'Submitting…' : 'Submit for Approval'}
+                    title="Submit for Approval"
+                    style={{
+                      ...actionBase,
+                      fontWeight: 700,
+                      cursor: saving || reviewBusyAny || statusUpdating ? 'not-allowed' : 'pointer',
+                      opacity: saving || reviewBusyAny || statusUpdating ? 0.6 : 1,
+                    }}
+                  >
+                    <SendHorizontal size={17} strokeWidth={2.4} style={{ flexShrink: 0 }} aria-hidden="true" />
+                    <ActionLabel full={reviewBusy === 'submit' ? 'Submitting…' : 'Approval'} />
+                  </button>
+                )}
+
+                {/* Delegated ordinary task, creator's side: accept the work or
+                    send it back. One decision, two buttons, no second page. */}
+                {mayApprove && (
+                  <button
+                    className="boe-task-action-primary"
+                    onClick={() => setApproveDialogOpen(true)}
+                    disabled={reviewBusyAny}
+                    // Visible label "Approve" on a narrow row; the full action
+                    // name is the accessible name and the tooltip.
+                    aria-label={reviewBusy === 'approve' ? 'Approving…' : 'Approve & Complete'}
+                    title="Approve & Complete"
+                    style={{
+                      ...COMPACT_ACTION_BUTTON_BASE,
+                      fontWeight: 700,
+                      border: `1.5px solid ${colors.green}`,
+                      background: colors.green, color: '#ffffff',
+                      cursor: reviewBusyAny ? 'not-allowed' : 'pointer',
+                      opacity: reviewBusyAny ? 0.6 : 1,
+                      boxShadow: `0 2px 6px ${colors.green}38`,
+                    }}
+                  >
+                    <CircleCheckBig size={17} strokeWidth={2.4} style={{ flexShrink: 0 }} aria-hidden="true" />
+                    <ActionLabel long full={reviewBusy === 'approve' ? 'Approving…' : 'Approve & Complete'} short={reviewBusy === 'approve' ? 'Approving…' : 'Approve'} />
+                  </button>
+                )}
+                {mayReturn && (
+                  <button
+                    className="boe-task-action-secondary"
+                    onClick={() => { setReturnReason(''); setReturnReasonError(null); setReturnModalOpen(true) }}
+                    disabled={reviewBusyAny}
+                    aria-label={reviewBusy === 'return' ? 'Returning…' : 'Return to Working'}
+                    title="Return to Working"
+                    style={{
+                      ...COMPACT_ACTION_BUTTON_BASE,
+                      border: `1.5px solid ${APPROVAL_GOLD}55`,
+                      background: '#ffffff', color: APPROVAL_GOLD,
+                      cursor: reviewBusyAny ? 'not-allowed' : 'pointer',
+                      opacity: reviewBusyAny ? 0.6 : 1,
+                    }}
+                    onMouseEnter={e => { if (!reviewBusyAny) e.currentTarget.style.background = APPROVAL_GOLD_TINT }}
+                    onMouseLeave={e => { e.currentTarget.style.background = '#ffffff' }}
+                  >
+                    <Undo2 size={17} strokeWidth={2.2} style={{ flexShrink: 0 }} aria-hidden="true" />
+                    <ActionLabel long full={reviewBusy === 'return' ? 'Returning…' : 'Return to Working'} short={reviewBusy === 'return' ? 'Returning…' : 'Return'} />
+                  </button>
+                )}
+
+                {/* Completed: Reopen option */}
+                {task.status === 'completed' && (isCreator || isAssignee) && (
+                  <button
+                    className="boe-task-action-primary"
+                    onClick={() => { void handleReopen() }}
+                    disabled={reopening}
+                    aria-label={reopening ? 'Reopening…' : 'Reopen Task'}
+                    title="Reopen Task"
+                    style={{
+                      ...actionBase,
+                      border: `1.5px solid ${colors.amber}60`,
+                      background: colors.amberTint, color: colors.amber,
+                      cursor: reopening ? 'not-allowed' : 'pointer',
+                      opacity: reopening ? 0.6 : 1,
+                    }}
+                  >
+                    <RotateCcw size={compactActions ? 17 : 15} strokeWidth={2.2} style={{ flexShrink: 0 }} aria-hidden="true" />
+                    <ActionLabel full={reopening ? 'Reopening…' : 'Reopen Task'} short={reopening ? 'Reopening…' : 'Reopen'} />
+                  </button>
+                )}
+
+                {/* Cancelled: Restore option */}
+                {task.status === 'cancelled' && (isCreator || isAdmin) && (
+                  <button
+                    className="boe-task-action-primary"
                     onClick={async () => {
                       const confirmed = window.confirm(
                         'Restore this task? It will be returned to its previous status and the assignee will be notified.'
@@ -2528,55 +2478,71 @@ export default function TaskDetailPage() {
                       setReopening(false)
                     }}
                     disabled={reopening}
+                    aria-label={reopening ? 'Restoring…' : 'Restore Task'}
+                    title="Restore Task"
                     style={{
-                      width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                      padding: '8px 14px', borderRadius: '8px',
+                      ...actionBase,
                       border: `1.5px solid ${colors.amber}60`,
                       background: colors.amberTint, color: colors.amber,
-                      fontSize: '12.5px', fontWeight: 600,
                       cursor: reopening ? 'not-allowed' : 'pointer',
-                      fontFamily: font.body, opacity: reopening ? 0.6 : 1,
+                      opacity: reopening ? 0.6 : 1,
                     }}
                   >
-                    {reopening ? 'Restoring…' : 'Restore Task'}
+                    <RotateCcw size={compactActions ? 17 : 15} strokeWidth={2.2} style={{ flexShrink: 0 }} aria-hidden="true" />
+                    <ActionLabel full={reopening ? 'Restoring…' : 'Restore Task'} short={reopening ? 'Restoring…' : 'Restore'} />
                   </button>
-                </div>
-              )}
+                )}
 
-              {/* Follow-ups: draws nothing without the per-person grant. */}
-              {!isQuotation && <div style={{ marginTop: '10px', display: 'flex' }}><AddToFollowUp task={task} userId={signedInUserId} /></div>}
+                {/* Follow-ups: draws nothing without the per-person grant. */}
+                {!isQuotation && <AddToFollowUp task={task} userId={signedInUserId} compact />}
 
-              {/* Add to Meeting for a closed task. A completed task can still have an
-                  unresolved business issue behind it — that is precisely the case
-                  management needs on an agenda. */}
-              {offerAddToMeeting && !isActiveTask && (
-                <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: `1px solid ${colors.border}`, display: 'flex' }}>
-                  <AddToMeetingButton onClick={() => setAddToMeetingOpen(true)} />
-                </div>
-              )}
-
-              {/* Admin: Copy & Assign for completed/cancelled tasks — active tasks show it inline
-                  in the action row above, so this compact row only covers the closed states. */}
-              {canCopyAssign && !isActiveTask && (
-                <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: `1px solid ${colors.border}`, display: 'flex' }}>
+                {/* Add to Meeting sits with the other secondary actions. It is
+                    not destructive and it changes nothing about the task, so it
+                    reads before Copy & Assign and Cancel. */}
+                {offerAddToMeeting && (
+                  <AddToMeetingButton onClick={() => setAddToMeetingOpen(true)} compact={compactActions} />
+                )}
+                {/* Copy & Assign is placed before Cancel so the destructive action
+                    reads last — and, in the review grid, sits bottom-right. */}
+                {canCopyAssign && (
                   <button
+                    className="boe-task-action-secondary"
                     onClick={openCopyModal}
+                    aria-label="Copy & Assign"
+                    title="Copy & Assign"
                     style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px',
-                      padding: '8px 14px', borderRadius: '8px',
+                      ...actionBase,
                       border: `1.5px solid ${colors.brand}55`,
                       background: '#ffffff', color: colors.brandInk,
-                      fontSize: '12px', fontWeight: 600,
-                      cursor: 'pointer', fontFamily: font.body,
+                      cursor: 'pointer',
                     }}
                     onMouseEnter={e => { e.currentTarget.style.background = colors.brandTint }}
                     onMouseLeave={e => { e.currentTarget.style.background = '#ffffff' }}
                   >
-                    <UserCheck size={14} strokeWidth={2.2} style={{ flexShrink: 0 }} />
-                    Copy &amp; Assign
+                    <UserCheck size={compactActions ? 17 : 15} strokeWidth={2.2} style={{ flexShrink: 0 }} aria-hidden="true" />
+                    {compactActions ? <ActionLabel long={isReviewDecision} full="Copy & Assign" short="Copy" /> : <>Copy &amp; Assign</>}
                   </button>
-                </div>
-              )}
+                )}
+                {showCancelButton && !isQuotation && !isUnacknowledged && (
+                  <button
+                    className="boe-task-action-secondary"
+                    onClick={() => setCancelModalOpen(true)}
+                    aria-label="Cancel task"
+                    title="Cancel task"
+                    style={{
+                      ...actionBase,
+                      border: '1.5px solid #686D6C33',
+                      background: '#ffffff', color: '#686D6C',
+                      cursor: 'pointer',
+                    }}
+                    onMouseEnter={e => { e.currentTarget.style.background = '#F1EEE9' }}
+                    onMouseLeave={e => { e.currentTarget.style.background = '#ffffff' }}
+                  >
+                    <Ban size={compactActions ? 17 : 15} strokeWidth={2.2} style={{ flexShrink: 0 }} aria-hidden="true" />
+                    {compactActions ? <ActionLabel full="Cancel" /> : 'Cancel'}
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* ─ B. Current Status Card ─
