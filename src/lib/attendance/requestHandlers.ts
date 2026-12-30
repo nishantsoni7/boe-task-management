@@ -51,7 +51,8 @@ import { onlyParticipating } from '@/lib/payroll/participation'
 import { periodLockStateByMonth, isLocked } from '@/lib/payroll/lockGuard'
 import { applyAttendanceCorrection } from '@/lib/payroll/attendanceCorrectionService'
 import { fetchAllRows, unwrapPagedRows } from '@/lib/supabasePaging'
-import { istToday } from '@/lib/istDate'
+import { istMonthEnd, istMonthStart, istToday } from '@/lib/istDate'
+import { isValidUUID } from '@/lib/ui'
 import { leaveDecisionGate, leaveLocksFor, lockLeaveIfPending, releaseLeaveLock } from '@/lib/dayClose/server'
 
 export type HandlerResult = { status: number; body: Record<string, unknown> }
@@ -381,6 +382,33 @@ export async function decideRequest(caller: Caller, id: string, body: Record<str
   if (v.value.status === 'approved') await releaseLeaveLock(caller.svc, caller.id, id, now)
   await notifyEmployeeOfDecision(caller.svc, updated as unknown as AttendanceRequestRow)
   return ok({ request: updated })
+}
+
+/** One request with what is needed to decide it, for the phone's own page. */
+export async function readRequestForReview(caller: Caller, id: string): Promise<HandlerResult> {
+  if (!caller.isAdmin) return FORBIDDEN()
+  if (!isValidUUID(id)) return fail(404, 'Request not found.')
+  const { data, error } = await caller.svc.from('attendance_requests')
+    .select(`${WITH_DECIDER}, employee:users!attendance_requests_employee_id_fkey ( full_name, employee_code, is_active )`)
+    .eq('id', id).maybeSingle()
+  if (error) return fail(500, error.message)
+  if (!data) return fail(404, 'Request not found.')
+  const request = data as unknown as AttendanceRequestRow
+
+  const [shift, locks, month] = await Promise.all([
+    currentShiftWindow(caller.svc),
+    leaveLocksFor(caller.svc, [id]),
+    caller.svc.from('attendance_requests').select('informed_before_shift')
+      .eq('employee_id', request.employee_id).neq('status', 'cancelled')
+      .gte('start_date', istMonthStart(request.start_date)).lte('start_date', istMonthEnd(request.start_date)),
+  ])
+  if (month.error) return fail(500, month.error.message)
+  const marks = (month.data ?? []) as { informed_before_shift: boolean }[]
+  const informed = marks.filter(m => m.informed_before_shift).length
+  return ok({
+    request, shift, own: request.employee_id === caller.id, workPending: locks.get(id) ?? null,
+    month: { informed, uninformed: marks.length - informed },
+  })
 }
 
 const MAX_CHAIN = 20

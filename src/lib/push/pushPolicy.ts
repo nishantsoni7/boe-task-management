@@ -40,6 +40,8 @@ export type PushPayload = {
   url: string
   /** Collapses repeats of one category into one banner; an attendance request has its own. */
   tag: string
+  /** The attendance request this alert asks about: public/sw.js then draws Approve and Reject. */
+  request?: string
 }
 
 /** Every category a person can mute, in the order the settings card lists them. */
@@ -146,6 +148,7 @@ export function buildPushPayload(row: PushSourceRow): PushPayload {
       body: (row.type === 'attendance_request_submitted' && row.body) || GENERIC_BODY,
       url: href ?? INBOX_PATH.attendance_payroll,
       tag: `boe-attendance-${row.entity_id ?? row.id}`,
+      ...(row.type === 'attendance_request_submitted' && row.entity_id ? { request: row.entity_id } : {}),
     }
   }
   return {

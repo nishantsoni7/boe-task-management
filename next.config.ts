@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { imageRemotePatterns, PREVIEW_QUALITY, THUMB_QUALITY } from "./src/lib/imageHosts";
 import { LEGACY_TAB_REDIRECTS, MAIN_PATH } from "./src/lib/controlCenter/navModel";
+import { PHONE_REDIRECTS } from "./src/lib/phone/fullVersion";
 
 const nextConfig: NextConfig = {
   turbopack: {
@@ -160,6 +161,9 @@ const nextConfig: NextConfig = {
   // nothing.
   async redirects() {
     return [
+      // A phone opens the phone version (owner, 2026-12-30). A computer, a tablet, and a phone that chose the full
+      // version are not touched.
+      ...PHONE_REDIRECTS,
       // PERFORMANCE IS RETIRED (owner, 2026-11-13): the BOE Scoreboard replaced it. Old links and bookmarks land
       // where the same information now lives: a person's own score on Modules, the team's day on Team Today.
       // Temporary on purpose, like the rule below; the destinations check access themselves.
