@@ -53,6 +53,24 @@ test('the lock-screen text is generic: no title, body, amount or name leaks', ()
   assert.equal(payload.tag, 'boe-finance')
 })
 
+test('an attendance request says who and when, never the reason, one banner each', () => {
+  const asked = row({
+    type: 'attendance_request_submitted' as PushSourceRow['type'],
+    title: 'Ravi wants to leave early', body: 'Wed 30 Dec at 2:03 pm · Informed',
+  })
+  const p = buildPushPayload(asked)
+  assert.equal(p.title, 'Ravi wants to leave early')
+  assert.equal(p.body, 'Wed 30 Dec at 2:03 pm · Informed')
+  assert.equal(p.url, `/attendance/requests?request=${asked.entity_id}`)
+  assert.notEqual(p.tag, buildPushPayload({ ...asked, entity_id: '44444444-4444-4444-8444-444444444444' }).tag)
+
+  const decided = buildPushPayload(row({
+    type: 'attendance_request_decided' as PushSourceRow['type'],
+    title: 'Your early departure request for Wed 30 Dec was rejected', body: 'Too many this month',
+  }))
+  assert.doesNotMatch(JSON.stringify(decided), /Too many/)
+})
+
 test('the tap opens the same record the inbox row opens, same-origin only', () => {
   const payload = buildPushPayload(row({ type: 'finance_handover_requested' as PushSourceRow['type'] }))
   assert.match(payload.url, /^\/(?!\/)/)

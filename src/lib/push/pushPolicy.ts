@@ -7,7 +7,9 @@
 // THE LOCK SCREEN IS PUBLIC. Anyone holding a locked phone can read the banner,
 // so the text is generic per category - "Payment update", never a client name,
 // an amount or a task title. The row's own title/body stay in the inbox, one
-// tap away behind the sign-in. The deep link is the same one the inbox row uses
+// tap away behind the sign-in. ATTENDANCE REQUESTS ARE THE ONE EXCEPTION (owner,
+// 2026-12-30): who asks for what and when is shown, never the reason, and each
+// request is its own banner. The deep link is the same one the inbox row uses
 // (`getNotificationMeta`), so a tap lands on the exact record.
 
 import {
@@ -36,7 +38,7 @@ export type PushPayload = {
   body: string
   /** Same-origin path the tap opens. */
   url: string
-  /** Collapses repeats of one category into one banner per category. */
+  /** Collapses repeats of one category into one banner; an attendance request has its own. */
   tag: string
 }
 
@@ -137,6 +139,15 @@ export function safePushPath(href: string | null | undefined): string | null {
 export function buildPushPayload(row: PushSourceRow): PushPayload {
   const category = pushCategoryFor(row) ?? 'task'
   const href = safePushPath(getNotificationMeta(row as Notification).href)
+  if (row.type === 'attendance_request_submitted' || row.type === 'attendance_request_decided') {
+    return {
+      title: row.title,
+      // A decision's body carries the admin's remark, so it stays in the app.
+      body: (row.type === 'attendance_request_submitted' && row.body) || GENERIC_BODY,
+      url: href ?? INBOX_PATH.attendance_payroll,
+      tag: `boe-attendance-${row.entity_id ?? row.id}`,
+    }
+  }
   return {
     title: HEADLINE[category],
     body: GENERIC_BODY,

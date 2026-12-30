@@ -10,7 +10,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { Download, Search, X } from 'lucide-react'
 import { MONTH_NAMES, StatusFilter, ui } from '@/components/attendancePayroll/ui'
-import { clockLabel, type OverviewData, type OverviewPerson, type ScoreBand, type StripDay } from '@/lib/attendance/attendanceScore'
+import {
+  clockLabel, noticeTally, NOTICE_WHAT_LABEL,
+  type NoticeWhat, type OverviewData, type OverviewPerson, type ScoreBand, type StripDay,
+} from '@/lib/attendance/attendanceScore'
+import { noticeLabel } from '@/lib/attendance/requestWords'
 import { istMinutesOfDay } from '@/lib/istDate'
 import { todayLine } from '@/lib/attendance/overviewToday'
 import type { MachineDayEntry, MachineDayView } from '@/lib/minop/machineDayView'
@@ -95,8 +99,47 @@ const duration = (hours: number | null | undefined) => {
 const reviewPath = (p: OverviewPerson, data: OverviewData) =>
   `/attendance/monthly-review/${p.id}?year=${data.year}&month=${data.month}`
 
-/** Times: in over out (owner, 17 Dec 2026, the default). Codes: one letter code a day. */
-export type MonthView = 'codes' | 'times'
+/** Times: in over out (owner, 17 Dec 2026, the default). Codes: one letter code a day. Notice: informed or not, counted. */
+export type MonthView = 'codes' | 'times' | 'notice'
+
+const NOTICES = Object.keys(NOTICE_WHAT_LABEL) as NoticeWhat[]
+
+/** Each person's month as counts of informed and uninformed (owner, 30 Dec 2026). A marking: it changes nothing. */
+function NoticeTable({ people, data }: { people: readonly OverviewPerson[]; data: OverviewData }) {
+  return (
+    <div className={styles.scroll}>
+      <table className={styles.noticeGrid}>
+        <thead>
+          <tr>
+            <th scope="col">Employee</th>
+            {NOTICES.map(what => <th key={what} scope="col">{NOTICE_WHAT_LABEL[what]}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {people.map(p => {
+            const tally = noticeTally(p.strip)
+            return (
+              <tr key={p.id}>
+                <th scope="row"><Link href={reviewPath(p, data)} className={styles.name}>{p.name}</Link></th>
+                {NOTICES.map(what => {
+                  const { informed, uninformed } = tally[what]
+                  return (
+                    <td key={what}>
+                      {informed > 0 && <span className={`${styles.notice} ${styles.informed}`}>{informed} informed</span>}
+                      {uninformed > 0 && <span className={`${styles.notice} ${styles.uninformed}`}>{uninformed} uninformed</span>}
+                      {informed + uninformed === 0 && <span className={styles.zero}>–</span>}
+                    </td>
+                  )
+                })}
+              </tr>
+            )
+          })}
+          {people.length === 0 && <tr><td colSpan={NOTICES.length + 1} className={styles.none}>Nobody matches.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
 /** In over out, 24-hour IST. `—` is a missing punch, `now` still in the office. Warn = the side that needs a look. */
 export type TimeCell = { inAt: string; outAt: string; hours: string | null; inWarn: boolean; outWarn: boolean; now: boolean }
@@ -210,6 +253,12 @@ function DayPopover({ open, data, onClose }: { open: Open; data: OverviewData; o
       </div>
       <span className={`${styles.chip} ${TONE_CLASS[cell.tone]} ${styles.popChip}`} aria-hidden="true">{cell.code}</span>
       <span className={styles.popLabel}>{cell.label}</span>
+      {day.notices?.map((n, i) => (
+        <p key={i} className={styles.popNotice}>
+          {NOTICE_WHAT_LABEL[n.what]}
+          <span className={`${styles.notice} ${n.informed ? styles.informed : styles.uninformed}`}>{noticeLabel(n.informed)}</span>
+        </p>
+      ))}
       {punched && (
         <dl className={styles.popFacts}>
           <dt>In</dt><dd>{clock(checkIn)}</dd>
@@ -287,14 +336,16 @@ export function MonthRegister({ data, today, view = 'times', onViewChange }: {
     try {
       const XLSX = await import('xlsx')
       const head = ['Employee', 'Machine ID', ...dates.map(d => Number(d.slice(8))),
-        'On time', 'Late', 'Left early', 'Missing punch', 'Half day', 'Absent', 'Leave', 'Score']
+        'On time', 'Late', 'Left early', 'Missing punch', 'Half day', 'Absent', 'Leave', 'Score',
+        ...NOTICES.flatMap(what => [`${NOTICE_WHAT_LABEL[what]}, informed`, `${NOTICE_WHAT_LABEL[what]}, uninformed`])]
       const rows = shown.map(p => {
         const t = p.tally
         return [p.name, p.machineId ?? '', ...p.strip.map(d => {
           const time = times ? timeCell(d, entryFor(p, d)) : null
           return time ? `${time.inAt}-${time.outAt}${time.hours ? ` ${time.hours}` : ''}` : cellFor(p, d).code
         }),
-          t.ok, t.late, t.early, t.miss, t.half, t.absent, t.leave, p.score ?? '']
+          t.ok, t.late, t.early, t.miss, t.half, t.absent, t.leave, p.score ?? '',
+          ...NOTICES.flatMap(what => { const n = noticeTally(p.strip)[what]; return [n.informed, n.uninformed] })]
       })
       const book = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([head, ...rows]), monthName)
@@ -342,7 +393,7 @@ export function MonthRegister({ data, today, view = 'times', onViewChange }: {
             <StatusFilter
               label="Each day shows"
               value={view}
-              options={[{ key: 'times', label: 'In and out' }, { key: 'codes', label: 'Codes' }]}
+              options={[{ key: 'times', label: 'In and out' }, { key: 'codes', label: 'Codes' }, { key: 'notice', label: 'Informed or not' }]}
               onChange={onViewChange}
             />
           )}
@@ -363,6 +414,7 @@ export function MonthRegister({ data, today, view = 'times', onViewChange }: {
           </button>
         </div>
 
+        {view === 'notice' ? <NoticeTable people={shown} data={data} /> : (
         <div ref={scrollRef} className={styles.scroll}>
           <table className={`${styles.grid} ${times ? styles.timesMode : ''}`}>
             <thead>
@@ -444,7 +496,16 @@ export function MonthRegister({ data, today, view = 'times', onViewChange }: {
             </tbody>
           </table>
         </div>
+        )}
 
+        {view === 'notice' && (
+          <div className={styles.legend}>
+            <span className={styles.legendNote}>
+              Informed means told before the shift started. It changes no salary and no score. A break is counted only when it was requested.
+            </span>
+          </div>
+        )}
+        {view !== 'notice' && (
         <div className={styles.legend}>
           {times && (
             <>
@@ -464,6 +525,7 @@ export function MonthRegister({ data, today, view = 'times', onViewChange }: {
             Click a day for its punches and hours. Click a name for the month in Monthly Review.
           </span>
         </div>
+        )}
       </section>
 
       {open && <DayPopover open={open} data={data} onClose={() => setOpen(null)} />}

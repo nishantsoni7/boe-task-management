@@ -13188,6 +13188,8 @@ button.pi-step-jump:focus-visible { outline: 2px solid #B9472E; outline-offset: 
   display: flex; align-items: center; justify-content: center;
 }
 .boe-viewas-trigger:focus-visible { outline: 2px solid #B9472E; outline-offset: 2px; }
+/* It sat on top of Approve in the attendance review panel (owner, 2026-12-30). */
+body:has(.boe-review-drawer) .boe-viewas:not(.is-acting) { display: none; }
 @media (max-width: 767px) {
   .boe-viewas:not(.is-acting) { right: 0; }
   .boe-viewas:not(.is-acting) .boe-viewas-trigger {

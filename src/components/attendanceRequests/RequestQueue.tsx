@@ -17,14 +17,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   REQUEST_TYPE_LABEL,
   REQUEST_STATUS_LABEL,
-  REASON_LABEL,
-  requestSummary,
-  submissionTiming,
-  SUBMISSION_TIMING_LABEL,
 } from '@/lib/attendance/requests'
-import { formatMinutesOfDay } from '@/lib/istDate'
-import { RequestReviewDrawer, actualPunchText, type Punch, type QueueRow, type Shift, type RequestPay } from './RequestReviewDrawer'
-import { formatIstDateTime, statusTone } from './format'
+import { askWords, clock12, isOverdue, missedWords, sentWords, whenWords } from '@/lib/attendance/requestWords'
+import { istToday } from '@/lib/istDate'
+import { RequestReviewDrawer, NoticeBadge, reasonWords, type Punch, type QueueRow, type Shift, type RequestPay } from './RequestReviewDrawer'
+import { statusTone } from './format'
 import { StatusFilter, StateBlock, Notice, ui } from '@/components/attendancePayroll/ui'
 import styles from './attendanceRequests.module.css'
 
@@ -106,6 +103,7 @@ export function RequestQueue({ getToken, focusId = null }: {
   const current = FILTERS.find(f => f.key === filter)!
   const showEmpty = !loading && rows.length === 0 && !error
   const showRows = rows.length > 0
+  const today = istToday()
 
   const openReview = (r: QueueRow) => { setNotice(null); setPicked(r) }
   const closeReview = () => { setPicked(null); setFocusDone(true) }
@@ -134,7 +132,7 @@ export function RequestQueue({ getToken, focusId = null }: {
         />
         {shift && (
           <span className={styles.shiftLabel}>
-            Scheduled shift {formatMinutesOfDay(shift.scheduled_in_minutes)}–{formatMinutesOfDay(shift.scheduled_out_minutes)} IST
+            Shift {clock12(shift.scheduled_in_minutes)} to {clock12(shift.scheduled_out_minutes)}
           </span>
         )}
       </div>
@@ -169,9 +167,9 @@ export function RequestQueue({ getToken, focusId = null }: {
                 <thead>
                   <tr>
                     <th scope="col">Employee</th>
-                    <th scope="col">Request</th>
+                    <th scope="col">What they ask</th>
                     <th scope="col">Reason</th>
-                    <th scope="col">Submitted</th>
+                    <th scope="col">Notice</th>
                     <th scope="col">Status</th>
                     <th scope="col"><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Action</span></th>
                   </tr>
@@ -189,17 +187,14 @@ export function RequestQueue({ getToken, focusId = null }: {
                           </div>
                         </td>
                         <td>
-                          <div className={styles.cellName}>{REQUEST_TYPE_LABEL[r.request_type]}</div>
-                          <div className={styles.cellSub}>{requestSummary(r)}</div>
+                          <AskLines row={r} shift={shift} today={today} />
                         </td>
                         <td className={styles.cellReason}>
-                          <div className={styles.clamp}>{REASON_LABEL[r.reason_code]}{r.reason_note ? ` — ${r.reason_note}` : ''}</div>
+                          <ReasonLines row={r} />
                         </td>
                         <td>
-                          <div>{formatIstDateTime(r.submitted_at)}</div>
-                          <div className={styles.cellSub} style={{ color: submissionTiming(r) === 'before_shift' ? '#276247' : '#805B0D', fontWeight: 600 }}>
-                            {SUBMISSION_TIMING_LABEL[submissionTiming(r)]}
-                          </div>
+                          <NoticeBadge informed={r.informed_before_shift} />
+                          <div className={styles.cellSub}>{sentWords(r)}</div>
                         </td>
                         <td>
                           <span className={styles.badge} style={{ background: tone.bg, color: tone.fg }}>{REQUEST_STATUS_LABEL[r.status]}</span>
@@ -212,7 +207,7 @@ export function RequestQueue({ getToken, focusId = null }: {
                             aria-label={`Review ${REQUEST_TYPE_LABEL[r.request_type].toLowerCase()} request from ${r.employee?.full_name ?? 'employee'}`}
                             onClick={() => openReview(r)}
                           >
-                            Review
+                            {r.status === 'pending' && r.employee_id !== viewerId ? 'Decide' : 'View'}
                           </button>
                         </td>
                       </tr>
@@ -224,8 +219,7 @@ export function RequestQueue({ getToken, focusId = null }: {
           </div>
 
           {/* Phone: one card per request; the whole card opens the review.
-              Who and the status, what was asked, the reason on one line, then
-              submitted · timing · actual punches on one line. */}
+              Who and the status, what is asked, the reason, then the notice. */}
           <ul className={styles.cards}>
             {rows.map(r => {
               const tone = statusTone(r.status)
@@ -240,18 +234,12 @@ export function RequestQueue({ getToken, focusId = null }: {
                     <span className={styles.badge} style={{ background: tone.bg, color: tone.fg }}>{REQUEST_STATUS_LABEL[r.status]}</span>
                   </div>
                   {workPending[r.id] && <WorkPendingBadge words={workPending[r.id]} />}
-                  <div style={{ fontSize: 13.5 }}>
-                    <strong>{REQUEST_TYPE_LABEL[r.request_type]}</strong> · {requestSummary(r)}
-                  </div>
+                  <AskLines row={r} shift={shift} today={today} />
                   <div className={`${styles.cellSub} ${styles.oneLine}`}>
-                    {REASON_LABEL[r.reason_code]}{r.reason_note ? ` — ${r.reason_note}` : ''}
+                    {Object.values(reasonWords(r)).filter(Boolean).join(' · ')}
                   </div>
                   <div className={styles.cellSub}>
-                    {formatIstDateTime(r.submitted_at)} ·{' '}
-                    <span style={{ color: submissionTiming(r) === 'before_shift' ? '#276247' : '#805B0D', fontWeight: 600 }}>
-                      {SUBMISSION_TIMING_LABEL[submissionTiming(r)]}
-                    </span>
-                    {' · '}Actual {actualPunchText(punches[`${r.employee_id}|${r.start_date}`])}
+                    <NoticeBadge informed={r.informed_before_shift} /> {sentWords(r)}
                   </div>
                   <button
                     type="button"
@@ -281,6 +269,29 @@ export function RequestQueue({ getToken, focusId = null }: {
       )}
 
     </div>
+  )
+}
+
+/** What is asked and when, then what it costs. A request nobody decided in time says so. */
+function AskLines({ row, shift, today }: { row: QueueRow; shift: Shift | null; today: string }) {
+  const missed = missedWords(row, shift)
+  return (
+    <div>
+      <div className={styles.cellName}>{askWords(row, today)}</div>
+      <div>{whenWords(row, today)}</div>
+      {missed && <div className={styles.cellSub}>Misses {missed}</div>}
+      {isOverdue(row, today) && <div className={`${styles.cellSub} ${styles.bad}`}>Day passed, still not decided</div>}
+    </div>
+  )
+}
+
+function ReasonLines({ row }: { row: QueueRow }) {
+  const reason = reasonWords(row)
+  return (
+    <>
+      <div className={styles.clamp}>{reason.main}</div>
+      {reason.more && <div className={`${styles.cellSub} ${styles.clamp}`}>{reason.more}</div>}
+    </>
   )
 }
 

@@ -230,6 +230,17 @@ Below 768px only; desktop and tablet unchanged. Shared pieces in `src/components
 - **The shell no longer reads it again (2026-11-12, branch `perf/context-reuses-profile`, no SQL).** These pages are not behind a ModuleGuard, so the page reads the profile first; the shell's permission context now reuses that row on its first resolve instead of reading it again (see dossier 08).
 - **One read of your own row (2026-11-12, #711 merged as `72c57977`, no SQL).** `/my-attendance` reads the profile through `profileQueryOptions`. The cached copy is the one the module shell already loaded through `usePermissionContext`. Before this, each screen read the signed-in person's `users` row again, mostly with `USER_PROFILE_COLUMNS`. No screen used a field outside the 8 shared columns.
 
+## 14. Request panel, and Informed / Uninformed (2026-12-30, owner; mockup approved; no SQL)
+
+- **The review panel** opens a pending request ready to approve: the ask and the day in the biggest words, what it costs ("misses 4 h 27 min of the shift") with a shift bar, then reason, notice, punches, the salary choice and both buttons on one screen. Reject swaps the choice for "Why are you rejecting it?". The rules are unchanged (own request, reason to reject or revise, salary choice required and never preselected). While it is open the Login-as-member button is hidden (`body:has(.boe-review-drawer)`), because it covered Approve; the "Acting as" pill stays.
+- **Words** live in `src/lib/attendance/requestWords.ts` (panel, list, launcher card, notification, phone alert). A stored notification uses `datedWhenWords`, never "Today".
+- **The list** says Decide on what waits for this admin and View on the rest. A pending request whose last day is over says "Day passed, still not decided".
+- **The marking.** Every late coming, early going, break and half day or leave is Informed or Uninformed. A MARKING ONLY: no pay, no score. Rules in `dayNotices` (`attendanceScore.ts`): informed = told before 10:00 on that day (`informed_before_shift`; leave of several days is judged per day), whatever the decision; a cancelled request is not notice; no request = uninformed. An approved, excused late day is still marked, read from the clock. A day off an administrator waived with no request has no mark.
+- **Where:** `/attendance/month`, view "Informed or not" (`&view=notice`), the day's box, and eight columns at the end of the Excel. `StripDay.notices` carries it, only when there is something to mark.
+- **Limit:** a break is known only from a request. Attendance keeps the first and last punch of a day, so an unrequested break cannot be seen.
+- **TRAP:** `readScoreContext` now reads every request except cancelled ones (it read only approved). Anything that must react to approval checks `status === 'approved'`, as `buildScoreIndex` does.
+- Tests: `requestWords.test.ts`, `reviewDrawer.render.test.tsx`, the last block of `attendanceScoreboard.test.ts`.
+
 ## 13. Month register (2026-12-14, owner; no SQL)
 
 Owner, on the Today page: "This is really not the correct way to view attendance ... see the complete month attendance of each staff in a row format". Two mockups were shown (A: a code per day, modelled on greytHR Attendance Muster and Zoho People muster roll; B: arrival time and hours per day); the owner chose A.
