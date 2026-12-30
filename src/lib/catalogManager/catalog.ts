@@ -8,17 +8,34 @@ export const PRINT_EDGE = 2400
 export const SMALL_EDGE = 800
 export const smallPath = (path: string) => path.replace(/\.jpg$/, '-s.jpg')
 
-/** The two frames a product photo is shown in, in page pixels. The page is 1123 x 794: A4 landscape at 96 per inch. */
-export const FRAMES = { card: { w: 180, h: 229 }, tall: { w: 470, h: 794 } } as const
+/**
+ * The frames a product photo is shown in, in page pixels. The page is 1123 x 794: A4 landscape at 96 per inch.
+ * A chair uses card and tall; a table uses wide, on every page it appears on.
+ */
+export const FRAMES = { card: { w: 180, h: 229 }, tall: { w: 470, h: 794 }, wide: { w: 667, h: 400 } } as const
 export type FrameKey = keyof typeof FRAMES
+/** What a catalogue holds. It is chosen when the catalogue is created and decides the product form, the frames and the pages. */
+export const KINDS = [['chairs', 'Chairs'], ['tables', 'Tables']] as const
+export type Kind = (typeof KINDS)[number][0]
+/**
+ * The paper of a table page, and the colour a table photo is stored on, so a cut-out stands on the page with no box.
+ * It is the chairs' beige (#ECE7DF) moved by one step of green: a JPEG cannot hold #ECE7DF and gives back #ECE8DF, which
+ * would show as a faint box around every picture. #ECE8DF comes back from a JPEG unchanged.
+ */
+export const PAGE_COLOUR = '#ECE8DF'
+export const mainFrame = (kind: Kind, hero = false): FrameKey => (kind === 'tables' ? 'wide' : hero ? 'tall' : 'card')
 /** Under this many dots per inch a photo looks soft on paper. */
 export const PRINT_MIN_DPI = 150
 
 /** The part of a photo a frame shows, as fractions of the photo. */
 export type Crop = { x: number; y: number; w: number; h: number }
+/** One size a table is made in, in inches. A round or square top has d = w. A bench is listed with the sizes and has its own height. */
+export const SHAPES = [['rect', 'Rectangle'], ['square', 'Square'], ['round', 'Round'], ['bench', 'Bench']] as const
+export type Size = { id: string; shape: (typeof SHAPES)[number][0]; w: number; d: number; h: number | null; seats: number | null }
 export type Photo = {
   id: string
-  role: 'front' | 'angle'
+  /** front and angle, or a table size's own photo: 'size-<the size's id>' */
+  role: 'front' | 'angle' | `size-${string}`
   path: string
   width: number
   height: number
@@ -42,6 +59,7 @@ export type Product = {
   material: string
   description: string
   extra_spec: string // "Label: value; Label: value"
+  sizes: Size[] // a table's sizes; empty for a chair
   removed_at: string | null
   catalog_photos: Photo[]
 }
@@ -57,7 +75,10 @@ export type Section = {
 }
 
 export type Pair = [string, string]
+/** A group of swatches on the finishes pages (Wood, Stone, Terrazzo): each item is [name, stored photo]. */
+export type Finish = { title: string; note: string; items: Pair[] }
 export type Settings = {
+  kind: Kind
   draft: boolean
   year: string
   title: string
@@ -71,12 +92,14 @@ export type Settings = {
   weave_colours: Pair[]
   order_steps: Pair[] // [title, what happens]
   terms: Pair[] // [label, value]; an empty value prints as [TO CONFIRM] in a draft
+  finishes: Finish[] // tables: the top materials
+  guide_rules: Pair[] // tables: the rules of thumb on the seating guide, [what, how much]
 }
 export type Book = { id: string; name: string; settings: Partial<Settings> }
 
 // No names, phone numbers or addresses here: the repository is public. They are typed on the Settings screen.
 export const DEFAULT_SETTINGS: Settings = {
-  draft: true, year: '', title: '', tagline: '', cover_code: '', whatsapp: '', contacts: [], address: [],
+  kind: 'chairs', draft: true, year: '', title: '', tagline: '', cover_code: '', whatsapp: '', contacts: [], address: [],
   about: { photo: '', headline: [], paragraphs: [], stats: [], markets: '' },
   frame_colours: [['#1F1F1F', 'Matte Black'], ['#F4F3EF', 'White'], ['#B5472F', 'Terracotta'], ['#D6A21E', 'Mustard'], ['#7FB3D6', 'Sky Blue'], ['#C6A45A', 'Champagne Gold']],
   weave_colours: [['#CDB38F', 'Sand'], ['#E7E0D3', 'Ivory'], ['#8E8A84', 'Stone Grey'], ['#3A3A3A', 'Charcoal'], ['#2F4A3C', 'Forest']],
@@ -87,6 +110,8 @@ export const DEFAULT_SETTINGS: Settings = {
     ['Approve', 'Confirm finishes and production begins.'],
   ],
   terms: [['Minimum order', ''], ['Lead time', ''], ['Packing', ''], ['Warranty', ''], ['Delivery', '']],
+  finishes: [],
+  guide_rules: [['Per guest', '24 in of table edge'], ['To a wall', '36 in clear'], ['Dining height', '30 in · 76 cm']],
 }
 export const settingsOf = (book: Pick<Book, 'settings'>): Settings =>
   ({ ...DEFAULT_SETTINGS, ...book.settings, about: { ...DEFAULT_SETTINGS.about, ...book.settings.about } })
@@ -133,6 +158,8 @@ export const stepPosition = (list: { position: number }[], i: number, by: -1 | 1
 // ── photos ──
 
 export const photoOf = (p: Pick<Product, 'catalog_photos'>, role: Photo['role']) => p.catalog_photos.find(x => x.role === role)
+/** The photo a table page shows for one size: the size's own, or the main photo. */
+export const sizePhoto = (p: Pick<Product, 'catalog_photos'>, size: Size) => photoOf(p, `size-${size.id}`) ?? photoOf(p, 'front')
 
 /** zoom 1 = as much of the photo as fits the frame; at = where, 0 to 1 each way. */
 export function cropAt(photo: Pick<Photo, 'width' | 'height'>, frame: FrameKey, zoom = 1, at = { x: 0.5, y: 0.5 }): Crop {
@@ -164,8 +191,12 @@ export const cropStyle = (c: Crop) =>
 export const printDpi = (photo: Photo, frame: FrameKey) => Math.round((cropOf(photo, frame).w * photo.width) / (FRAMES[frame].w / 96))
 
 /** What is wrong with a product's photos for the pages it is printed on. Empty: nothing. */
-export function photoIssues(p: Product): string[] {
+export function photoIssues(p: Product, kind: Kind = 'chairs'): string[] {
   const front = photoOf(p, 'front')
+  if (kind === 'tables') {
+    if (!front) return ['No main photo']
+    return p.catalog_photos.some(x => printDpi(x, 'wide') < PRINT_MIN_DPI) ? ['A photo is too small to print'] : []
+  }
   const out: string[] = []
   if (!front) out.push('No front photo')
   else if (printDpi(front, p.hero ? 'tall' : 'card') < PRINT_MIN_DPI) out.push(p.hero ? 'Front photo too small for a highlight page' : 'Front photo too small to print')
@@ -174,7 +205,11 @@ export function photoIssues(p: Product): string[] {
 }
 
 /** The details a printed page shows as [BRACKETS] in a draft. */
-export function missingDetails(p: Product): string[] {
+export function missingDetails(p: Product, kind: Kind = 'chairs'): string[] {
+  if (kind === 'tables') {
+    const tops = tableSizes(p)
+    return [...(tops.length ? [] : ['sizes']), ...(tops.some(s => !s.seats) ? ['seats'] : []), ...(p.height_in ? [] : ['height'])]
+  }
   const out: string[] = []
   if (!dims(p)) out.push('size')
   if (p.hero) {
@@ -192,6 +227,39 @@ export const dims = (p: Pick<Product, 'width_in' | 'depth_in' | 'height_in'>): [
   p.width_in && p.depth_in && p.height_in ? [Number(p.width_in), Number(p.depth_in), Number(p.height_in)] : null
 export const cm = (inches: number) => Math.round(inches * 2.54)
 export const sizeText = (p: Product) => dims(p)?.join(' × ') ?? ''
+
+// ── tables: sizes ──
+
+export const tableSizes = (p: Pick<Product, 'sizes'>) => p.sizes.filter(s => s.shape !== 'bench')
+export const benchOf = (p: Pick<Product, 'sizes'>) => p.sizes.find(s => s.shape === 'bench')
+/** A table with more than one size, or a bench, needs a page of its own; so does any product marked Highlight. */
+export const fullPage = (p: Product, kind: Kind) => p.hero || (kind === 'tables' && p.sizes.length > 1)
+/** A top's size in inches and in centimetres: "72 × 36 in", "183 × 91 cm"; a round one as "Ø 36 in". */
+export const topText = (s: Size): [string, string] =>
+  s.shape === 'round' ? [`Ø ${s.w} in`, `Ø ${cm(s.w)} cm`] : [`${s.w} × ${s.d} in`, `${cm(s.w)} × ${cm(s.d)} cm`]
+/** A table's sizes in a few words, for a list: "72 × 36 in +4". */
+export function sizesText(p: Pick<Product, 'sizes'>): string {
+  const tops = tableSizes(p)
+  return tops.length ? `${topText(tops[0])[0]}${tops.length > 1 ? ` +${tops.length - 1}` : ''}` : ''
+}
+export const newSizeId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 8)
+/** The sizes typed in the product form, cleaned: a size needs a shape and a width; a round or square top is as deep as it is wide. */
+export function toSizes(json: string): Size[] {
+  let list: unknown
+  try { list = JSON.parse(json) } catch { return [] }
+  if (!Array.isArray(list)) return []
+  const num = (v: unknown) => (Number(v) > 0 ? Number(v) : null)
+  return list.flatMap((r: Partial<Record<keyof Size, unknown>> | null): Size[] => {
+    const shape = SHAPES.find(([k]) => k === r?.shape)?.[0]
+    const w = num(r?.w)
+    if (!r || !shape || !w || !/^[0-9a-f]{8}$/.test(String(r.id))) return []
+    const seats = num(r.seats)
+    return [{
+      id: String(r.id), shape, w, d: shape === 'round' || shape === 'square' ? w : num(r.d) ?? w,
+      h: shape === 'bench' ? num(r.h) : null, seats: seats && Math.round(seats),
+    }]
+  }).slice(0, 12)
+}
 export const pageNo = (n: number) => String(n).padStart(2, '0')
 /** "Arm height: 26 in; Seat depth: 19 in" as rows. */
 export const extraSpecs = (text: string): Pair[] =>
@@ -208,6 +276,7 @@ export function toRow(form: FormData) {
     seat_height_in: num('seat_height_in'), weight_kg: num('weight_kg'),
     stackable: text('stackable') ? text('stackable') === 'yes' : null,
     frame: text('frame'), material: text('material'), description: text('description'), extra_spec: text('extra_spec'),
+    sizes: toSizes(text('sizes') || '[]'),
   }
 }
 
@@ -217,7 +286,7 @@ export const STATUSES = [
 ] as const
 export type ListFilters = { q: string; group: string; status: string }
 
-export function filterProducts(products: Product[], f: ListFilters): Product[] {
+export function filterProducts(products: Product[], f: ListFilters, kind: Kind = 'chairs'): Product[] {
   const q = f.q.trim().toLowerCase()
   return products.filter(p =>
     !!p.removed_at === (f.status === 'removed') &&
@@ -226,8 +295,8 @@ export function filterProducts(products: Product[], f: ListFilters): Product[] {
     (f.status === 'hero' ? p.hero
       : f.status === 'hidden' ? !p.visible
       : f.status === 'unplaced' ? !p.group_id
-      : f.status === 'photos' ? photoIssues(p).length > 0
-      : f.status === 'details' ? missingDetails(p).length > 0
+      : f.status === 'photos' ? photoIssues(p, kind).length > 0
+      : f.status === 'details' ? missingDetails(p, kind).length > 0
       : true))
 }
 
@@ -243,8 +312,13 @@ export function chunks<T>(list: T[], cap = 6): T[][] {
 
 export type GroupPlan = Group & { items: Product[]; page: number }
 export type SectionPlan = Section & { num: string; count: number; page: number; last: number; groups: GroupPlan[] }
+/** One group of swatches as a finishes page shows it; `more`: it began on the page before. */
+export type FinishBlock = Finish & { more: boolean }
 export type PagePlan =
-  | { kind: 'cover' | 'about' | 'contents' | 'order' | 'back' }
+  | { kind: 'cover' | 'about' | 'contents' | 'order' | 'back' | 'guide' }
+  | { kind: 'design'; product: Product; section: SectionPlan; group: GroupPlan }
+  | { kind: 'tiles'; items: Product[]; section: SectionPlan; group: GroupPlan; n: number; of: number }
+  | { kind: 'finishes'; blocks: FinishBlock[]; n: number; of: number }
   | { kind: 'index'; items: Product[]; n: number; of: number }
   | { kind: 'opener'; section: SectionPlan }
   | { kind: 'hero'; product: Product; section: SectionPlan; group: GroupPlan }
@@ -261,14 +335,36 @@ export type Plan = {
   indexPage: number
   orderPage: number
   codesPage: number
+  guidePage: number
+  finishesPage: number
+}
+
+/** Four swatches to a row. A page holds nine rows, a group's heading counting as one; a long group runs on to the next page. */
+export function finishPages(finishes: Finish[], room = 9): FinishBlock[][] {
+  const pages: FinishBlock[][] = []
+  let free = 0
+  for (const f of finishes) {
+    for (let at = 0; at < f.items.length;) {
+      if (free < 2) { pages.push([]); free = room }
+      const items = f.items.slice(at, at + (free - 1) * 4)
+      pages.at(-1)!.push({ ...f, items, more: at > 0 })
+      free -= 1 + Math.ceil(items.length / 4)
+      at += items.length
+    }
+  }
+  return pages
 }
 
 /**
  * Cover, about, contents, visual index, then per section its opener and per family the highlight pages and the range
  * pages, then how to order, the code index and the back cover. Hidden, removed and unplaced products are left out,
  * and so is a family or a section with nothing to print.
+ *
+ * A tables catalogue has a seating guide where the visual index is, a design page for every table with more than one
+ * size (or marked Highlight), and its swatch pages before how to order.
  */
-export function planBook(sections: Section[], groups: Group[], products: Product[]): Plan {
+export function planBook(sections: Section[], groups: Group[], products: Product[], settings: Pick<Settings, 'kind' | 'finishes'> = DEFAULT_SETTINGS): Plan {
+  const tables = settings.kind === 'tables'
   const pages: PagePlan[] = [{ kind: 'cover' }, { kind: 'about' }, { kind: 'contents' }]
   const pageOf: Record<string, number> = {}
   const plans: SectionPlan[] = []
@@ -279,30 +375,33 @@ export function planBook(sections: Section[], groups: Group[], products: Product
     if (mine.length) plans.push({ ...s, num: pageNo(plans.length + 1), count: mine.reduce((n, g) => n + g.items.length, 0), page: 0, last: 0, groups: mine })
   }
   const ordered = plans.flatMap(s => s.groups.flatMap(g => g.items))
-  const index = chunks(ordered, 24)
+  const index = tables ? [] : chunks(ordered, 24)
   index.forEach((items, i) => pages.push({ kind: 'index', items, n: i + 1, of: index.length }))
+  if (tables) pages.push({ kind: 'guide' })
   for (const section of plans) {
     pages.push({ kind: 'opener', section })
     section.page = pages.length
     for (const group of section.groups) {
       group.page = pages.length + 1
-      for (const product of group.items.filter(p => p.hero)) {
-        pages.push({ kind: 'hero', product, section, group })
+      for (const product of group.items.filter(p => fullPage(p, settings.kind))) {
+        pages.push({ kind: tables ? 'design' : 'hero', product, section, group })
         pageOf[product.id] = pages.length
       }
-      const range = chunks(group.items.filter(p => !p.hero))
+      const range = chunks(group.items.filter(p => !fullPage(p, settings.kind)))
       range.forEach((items, i) => {
-        pages.push({ kind: 'range', items, section, group, n: i + 1, of: range.length })
+        pages.push({ kind: tables ? 'tiles' : 'range', items, section, group, n: i + 1, of: range.length })
         for (const p of items) pageOf[p.id] = pages.length
       })
     }
     section.last = pages.length
   }
+  const swatches = tables ? finishPages(settings.finishes) : []
+  swatches.forEach((blocks, i) => pages.push({ kind: 'finishes', blocks, n: i + 1, of: swatches.length }))
   pages.push({ kind: 'order' })
   const orderPage = pages.length
   const byCode = [...ordered].sort((a, b) => a.code.localeCompare(b.code))
   for (let i = 0; i < byCode.length; i += 42) pages.push({ kind: 'codes', items: byCode.slice(i, i + 42) })
   pages.push({ kind: 'back' })
   const first = (kind: PagePlan['kind']) => pages.findIndex(p => p.kind === kind) + 1
-  return { pages, sections: plans, ordered, pageOf, indexPage: first('index'), orderPage, codesPage: first('codes') }
+  return { pages, sections: plans, ordered, pageOf, indexPage: first('index'), orderPage, codesPage: first('codes'), guidePage: first('guide'), finishesPage: first('finishes') }
 }

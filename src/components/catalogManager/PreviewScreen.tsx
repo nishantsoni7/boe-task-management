@@ -31,7 +31,7 @@ export default function PreviewScreen() {
     return () => watch.disconnect()
   }, [data])
 
-  const plan = data && planBook(data.sections, data.groups, data.products)
+  const plan = data && planBook(data.sections, data.groups, data.products, data.settings)
   const fileName = data ? `Best of Exports ${data.settings.year} ${data.book.name}${data.settings.draft ? ' DRAFT' : ''}`.replace(/\s+/g, ' ') : ''
 
   return (

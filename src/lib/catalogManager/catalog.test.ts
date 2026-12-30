@@ -2,16 +2,17 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  FRAMES, between, chunks, cm, cropAt, cropOf, cropState, cropStyle, extraSpecs, filterProducts, fitCrop, inGroup, missingDetails,
-  photoIssues, placeIn, planBook, positionFor, printDpi, settingsOf, smallPath, stepPosition, toRow,
-  type Group, type Photo, type Product, type Section,
+  FRAMES, benchOf, between, chunks, cm, cropAt, cropOf, cropState, cropStyle, extraSpecs, filterProducts, finishPages, fitCrop, fullPage, inGroup,
+  mainFrame, missingDetails, photoIssues, placeIn, planBook, positionFor, printDpi, settingsOf, sizePhoto, sizesText, smallPath, stepPosition,
+  tableSizes, toRow, toSizes, topText,
+  type Finish, type Group, type Pair, type Photo, type Product, type Section, type Size,
 } from './catalog'
 
 const photo = (over: Partial<Photo> = {}): Photo => ({ id: 'ph', role: 'front', path: 'p/a.jpg', width: 2400, height: 1600, crop: {}, ...over })
 const product = (over: Partial<Product>): Product => ({
   id: 'x', group_id: 'g1', position: 1, code: 'C-1', name: 'A', hero: false, visible: true,
   width_in: 22, depth_in: 23, height_in: 31, seat_height_in: null, weight_kg: null, stackable: null,
-  frame: 'Mild steel', material: 'Rope', description: '', extra_spec: '', removed_at: null, catalog_photos: [photo()], ...over,
+  frame: 'Mild steel', material: 'Rope', description: '', extra_spec: '', sizes: [], removed_at: null, catalog_photos: [photo()], ...over,
 })
 
 describe('the order of products', () => {
@@ -89,7 +90,7 @@ describe('words and filters', () => {
     for (const [k, v] of Object.entries({ code: ' BOE-CM-083 ', name: 'Alina', width_in: '22.5', depth_in: '', stackable: 'no', hidden: 'on' })) form.set(k, v)
     assert.deepEqual(toRow(form), {
       code: 'BOE-CM-083', name: 'Alina', group_id: null, hero: false, visible: false,
-      width_in: 22.5, depth_in: null, height_in: null, seat_height_in: null, weight_kg: null, stackable: false,
+      width_in: 22.5, depth_in: null, height_in: null, seat_height_in: null, weight_kg: null, stackable: false, sizes: [],
       frame: '', material: '', description: '', extra_spec: '',
     })
   })
@@ -173,6 +174,99 @@ describe('the plan of the pages', () => {
     const empty = planBook([], [], [])
     assert.deepEqual(empty.pages.map(p => p.kind), ['cover', 'about', 'contents', 'order', 'back'])
     assert.deepEqual([empty.indexPage, empty.codesPage], [0, 0])
+  })
+})
+
+describe('a tables catalogue', () => {
+  const size = (id: string, shape: Size['shape'], w: number, d = w, seats: number | null = 4): Size => ({ id, shape, w, d, h: shape === 'bench' ? 18 : null, seats })
+  const kazan = product({ id: 'kazan', code: 'T-1', sizes: [size('aaaaaaa1', 'rect', 72, 36, 6), size('aaaaaaa2', 'round', 36)], height_in: 30 })
+  const aries = product({ id: 'aries', code: 'T-2', sizes: [size('bbbbbbb1', 'rect', 72, 36, 6), size('bbbbbbb2', 'bench', 66, 16, 3)] })
+  const cafe = product({ id: 'cafe', code: 'T-3', sizes: [size('ccccccc1', 'round', 30, 30, 2)] })
+
+  test('the form\'s sizes are cleaned: a size needs a shape and a width, and a round or square top is as deep as it is wide', () => {
+    const typed = [
+      { id: 'aaaaaaa1', shape: 'rect', w: '72', d: '36', h: '', seats: '6' }, { id: 'aaaaaaa2', shape: 'round', w: '36', d: '99', h: '30', seats: '4.4' },
+      { id: 'aaaaaaa3', shape: 'bench', w: '66', d: '16', h: '18', seats: '' }, { id: 'aaaaaaa4', shape: 'rect', w: '', d: '30' },
+      { id: 'not an id', shape: 'rect', w: '48' }, { id: 'aaaaaaa5', shape: 'oval', w: '48' }, null,
+    ]
+    assert.deepEqual(toSizes(JSON.stringify(typed)), [
+      { id: 'aaaaaaa1', shape: 'rect', w: 72, d: 36, h: null, seats: 6 }, { id: 'aaaaaaa2', shape: 'round', w: 36, d: 36, h: null, seats: 4 },
+      { id: 'aaaaaaa3', shape: 'bench', w: 66, d: 16, h: 18, seats: null },
+    ])
+    assert.deepEqual([toSizes('not json'), toSizes('{}'), toSizes('[]')], [[], [], []])
+    const form = new FormData()
+    for (const [k, v] of [['code', 'T-9'], ['name', 'Kazan'], ['sizes', JSON.stringify(typed)]]) form.set(k, v)
+    assert.equal(toRow(form).sizes.length, 3)
+    assert.deepEqual(toRow(new FormData()).sizes, []) // a chair's form has no sizes
+  })
+
+  test('a size in words, and a table\'s sizes in a few', () => {
+    assert.deepEqual(topText(kazan.sizes[0]), ['72 × 36 in', '183 × 91 cm'])
+    assert.deepEqual(topText(kazan.sizes[1]), ['Ø 36 in', 'Ø 91 cm'])
+    assert.deepEqual([sizesText(kazan), sizesText(cafe), sizesText(product({}))], ['72 × 36 in +1', 'Ø 30 in', ''])
+    assert.equal(tableSizes(aries).length, 1) // the bench is not a size of the table
+    assert.equal(benchOf(aries)?.w, 66)
+  })
+
+  test('a table uses the wide frame, and a size without its own photo shows the main one', () => {
+    assert.deepEqual([mainFrame('tables'), mainFrame('tables', true), mainFrame('chairs'), mainFrame('chairs', true)], ['wide', 'wide', 'card', 'tall'])
+    const own = photo({ id: 'own', role: 'size-aaaaaaa2' })
+    const p = { ...kazan, catalog_photos: [photo(), own] }
+    assert.equal(sizePhoto(p, p.sizes[1])?.id, 'own')
+    assert.equal(sizePhoto(p, p.sizes[0])?.id, 'ph')
+  })
+
+  test('what a table still needs: a main photo sharp enough for the wide frame, sizes, seats and a height', () => {
+    assert.deepEqual(photoIssues({ ...kazan, catalog_photos: [] }, 'tables'), ['No main photo'])
+    assert.deepEqual(photoIssues(kazan, 'tables'), []) // 2400 px across 667 page px
+    assert.deepEqual(photoIssues({ ...kazan, catalog_photos: [photo({ width: 800, height: 480 })] }, 'tables'), ['A photo is too small to print'])
+    assert.deepEqual(missingDetails(kazan, 'tables'), [])
+    assert.deepEqual(missingDetails(product({ height_in: null }), 'tables'), ['sizes', 'height'])
+    assert.deepEqual(missingDetails({ ...cafe, sizes: [size('ccccccc1', 'round', 30, 30, null)] }, 'tables'), ['seats'])
+    assert.deepEqual(filterProducts([kazan, product({ id: 'bare', code: 'T-8' })], { q: '', group: '', status: 'details' }, 'tables').map(p => p.id), ['bare'])
+  })
+
+  test('a table with more than one size, or a bench, gets a page of its own; so does a highlight', () => {
+    assert.deepEqual([kazan, aries, cafe, { ...cafe, hero: true }].map(p => fullPage(p, 'tables')), [true, true, false, true])
+    assert.equal(fullPage(product({}), 'chairs'), false)
+  })
+
+  const swatches = (n: number, from = 0): Pair[] => Array.from({ length: n }, (_, i) => [`S${from + i}`, `p/${from + i}.jpg`])
+  const finishes: Finish[] = [{ title: 'Wood', note: '', items: swatches(4) }, { title: 'Stone', note: '', items: swatches(8, 10) }, { title: 'Terrazzo', note: '', items: swatches(52, 100) }, { title: 'Empty', note: '', items: [] }]
+
+  test('swatches: four to a row, nine rows to a page with a heading as one, and a long group runs on', () => {
+    const pages = finishPages(finishes)
+    assert.deepEqual(pages.map(page => page.map(b => [b.title, b.items.length, b.more])), [
+      [['Wood', 4, false], ['Stone', 8, false], ['Terrazzo', 12, false]], // 2 + 3 + 4 rows
+      [['Terrazzo', 32, true]], // 1 + 8 rows
+      [['Terrazzo', 8, true]],
+    ])
+    assert.equal(pages.flat().reduce((n, b) => n + b.items.length, 0), 64) // none lost
+    assert.deepEqual(finishPages([]), [])
+  })
+
+  test('its pages: a seating guide, a design page per full-page table, six small ones to a page, then the swatches', () => {
+    const section: Section = { id: 's1', name: 'Metal', intro: '', options: 'frame', photo_path: null, position: 1 }
+    const group: Group = { id: 'g1', section_id: 's1', name: 'Slab legs', position: 1 }
+    const small = Array.from({ length: 7 }, (_, i) => ({ ...cafe, id: `c${i}`, code: `T-5${i}`, position: 10 + i }))
+    const plan = planBook([section], [group], [kazan, aries, ...small], { kind: 'tables', finishes })
+    assert.deepEqual(plan.pages.map(p => p.kind), [
+      'cover', 'about', 'contents', 'guide', 'opener', 'design', 'design', 'tiles', 'tiles', 'finishes', 'finishes', 'finishes', 'order', 'codes', 'back',
+    ])
+    assert.deepEqual([plan.indexPage, plan.guidePage, plan.finishesPage, plan.orderPage], [0, 4, 10, 13])
+    assert.deepEqual([plan.pageOf.kazan, plan.pageOf.aries, plan.pageOf.c0, plan.pageOf.c6], [6, 7, 8, 9])
+    // a chairs catalogue is planned as before
+    assert.deepEqual(planBook([section], [group], [kazan]).pages.map(p => p.kind), ['cover', 'about', 'contents', 'index', 'opener', 'range', 'order', 'codes', 'back'])
+  })
+
+  test('the migration adds the sizes, opens them to the people who write the other columns, and checks itself', () => {
+    const sql = readFileSync('supabase/migrations/20271094000000_catalog_manager_tables.sql', 'utf8')
+    assert.match(sql, /add column sizes jsonb not null default '\[\]'::jsonb/)
+    assert.match(sql, /grant insert \(sizes\) on public\.catalog_products to authenticated/)
+    assert.match(sql, /grant update \(sizes\) on public\.catalog_products to authenticated/)
+    assert.match(sql, /role in \('front','angle'\) or role ~ '\^size-\[0-9a-f\]\{8\}\$'/)
+    assert.equal((sql.match(/raise exception 'CHECK FAILED/g) ?? []).length, 3)
+    assert.doesNotMatch(sql, /drop table|delete from|truncate/i)
   })
 })
 
