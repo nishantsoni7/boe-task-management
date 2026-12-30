@@ -806,7 +806,7 @@ The twin beds of Lagoon and Atelier were then made again so their one bedside ma
 
 **Tests.** `hotelCatalog.test.ts` holds the words of the rule and that `CRAFT` reaches the writer and the pictures.
 
-## 42. The Hotel Catalog moved to the Catalog Manager (branch `feat/hotel-catalog-in-catalog-manager`, 2026-12-30; migration `20271092000000`, apply before the merge)
+## 42. The Hotel Catalog moved to the Catalog Manager (#1467, merged and live 2026-12-30; migration `20271092000000` APPLIED 2026-12-30)
 
 Owner, 30 Dec 2026: every catalogue is managed from the Catalog Manager. The Image Editor keeps Studio Image, Fabric Catalog Images and Picture credits. Sections 14 to 41 still describe how the Hotel Catalog works; read them with these changes:
 

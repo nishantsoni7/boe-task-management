@@ -10,8 +10,8 @@ Owner: "Hotel catalog, chairs catalog, table catalog, we'll all be managing it f
   collection). The Hotel Catalog leaves the Image Editor's list on the Access screen.
 - Migration `20271092000000_hotel_catalog_in_catalog_manager.sql`: registers the four actions under the Catalog Manager,
   copies what every person holds today (it aborts if anybody would gain or lose), and makes `catalog_manager_can` ask
-  for the product section. **NOT APPLIED when this was written.**
-- Order: apply the migration, then merge straight away. In between, somebody newly given the Catalog Manager on the old
+  for the product section. **Applied 30 Dec 2026.**
+- Order: apply the migration, then merge straight away (both done 30 Dec 2026, #1467). In between, somebody newly given the Catalog Manager on the old
   Access screen cannot read the product catalogue until "Product catalogues" is switched on for them after the merge.
 - Rollback: revert the pull request, then the block at the top of the migration.
 - Not done: the Image Editor's three old Hotel Catalog rows stay in the database (retired, nothing reads them); the
