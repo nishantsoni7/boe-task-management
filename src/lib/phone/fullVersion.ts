@@ -6,7 +6,7 @@
 export const FULL_VERSION_COOKIE = 'boe_full_version'
 
 /** A phone's browser. A tablet does not say "Mobile", and "Desktop site" in Chrome drops "Android", so both keep the full pages. */
-const PHONE_USER_AGENT = '.*(?:Android.*Mobile|iPhone).*'
+export const PHONE_USER_AGENT = '.*(?:Android.*Mobile|iPhone).*'
 
 const onPhone = {
   has: [{ type: 'header' as const, key: 'user-agent', value: PHONE_USER_AGENT }],

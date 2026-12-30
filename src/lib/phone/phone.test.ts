@@ -13,7 +13,7 @@ import type { QueueRow } from '@/components/attendanceRequests/RequestReviewDraw
 import type { MachineDayEntry } from '@/lib/minop/machineDayView'
 import { readRequestForReview } from '@/lib/attendance/requestHandlers'
 import { attendanceGroups, orderGroups, readPhoneScreen, requestRow, sumRupees, taskGroups, PhoneRefusal } from './phoneServer'
-import { PHONE_REDIRECTS, choseFullVersion } from './fullVersion'
+import { PHONE_REDIRECTS, PHONE_USER_AGENT, choseFullVersion } from './fullVersion'
 import { POST as approveFromAlert } from '@/app/api/attendance-requests/[id]/approve-from-alert/route'
 
 const TODAY = '2026-12-30'
@@ -66,13 +66,14 @@ test('orders that cannot be read are an error, never "nothing is late"', () => {
 })
 
 test('only a phone browser is sent to the phone version, and the full version switches it off', () => {
-  const phone = new RegExp(`^${PHONE_REDIRECTS[0].has[0].value}$`)
+  const phone = new RegExp(`^${PHONE_USER_AGENT}$`)
   assert.match('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36', phone)
   assert.match('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148', phone)
   assert.doesNotMatch('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/159.0.0.0 Safari/537.36', phone)
   assert.doesNotMatch('Mozilla/5.0 (Linux; Android 14; SM-X200) AppleWebKit/537.36 Chrome/159.0.0.0 Safari/537.36', phone)
   for (const rule of PHONE_REDIRECTS) {
     assert.equal(rule.permanent, false)
+    assert.deepEqual(rule.has[0], { type: 'header', key: 'user-agent', value: PHONE_USER_AGENT })
     assert.deepEqual(rule.missing, [{ type: 'cookie', key: 'boe_full_version', value: '1' }])
   }
   // Without a request named, the full list stays reachable on a phone.
