@@ -396,7 +396,8 @@ export function PiVersionHistory({
       )}
 
       {viewing && (
-        <PiVersionDialog supabase={supabase} version={viewing} orderId={orderId} orderNumber={orderNumber} submissionId={submissionId} isAdmin={isAdmin}
+        <PiVersionDialog supabase={supabase} version={viewing} orderId={orderId} orderNumber={orderNumber} submissionId={submissionId}
+          currentVersion={versions?.find(v => v.status === 'approved')?.version_number ?? null} isAdmin={isAdmin}
           liveHandoff={splitOperationsHandoffs(handoffs).live}
           onClose={() => setViewing(null)}
           onDecided={message => { setViewing(null); onNotice(message); refresh() }} />
@@ -410,12 +411,14 @@ export function PiVersionHistory({
 const scrollToIt = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' })
 
 /** The review door: opens one version's dialog from its id, without the history list. */
-export function PiRevisionReview({ supabase, versionId, orderId, orderNumber, submissionId, isAdmin, liveHandoff, onClose, onDecided }: {
+export function PiRevisionReview({ supabase, versionId, orderId, orderNumber, submissionId, currentVersion, isAdmin, liveHandoff, onClose, onDecided }: {
   supabase: SupabaseClient
   versionId: string
   orderId: string
   orderNumber: string
   submissionId: string
+  /** The version in force, which a waiting one is compared with. */
+  currentVersion: number | null
   isAdmin: boolean
   liveHandoff?: PersistedOperationsHandoff | null
   onClose: () => void
@@ -430,16 +433,18 @@ export function PiRevisionReview({ supabase, versionId, orderId, orderNumber, su
     return () => { live = false }
   }, [supabase, versionId])
   if (!row) return null
-  return <PiVersionDialog supabase={supabase} version={row} orderId={orderId} orderNumber={orderNumber} submissionId={submissionId} isAdmin={isAdmin} liveHandoff={liveHandoff} onClose={onClose} onDecided={onDecided} />
+  return <PiVersionDialog supabase={supabase} version={row} orderId={orderId} orderNumber={orderNumber} submissionId={submissionId} currentVersion={currentVersion} isAdmin={isAdmin} liveHandoff={liveHandoff} onClose={onClose} onDecided={onDecided} />
 }
 
 /** One version: its products and figures, and — while proposed — how it differs from the one in force. */
-function PiVersionDialog({ supabase, version, orderId, orderNumber, submissionId, isAdmin, liveHandoff, onClose, onDecided }: {
+function PiVersionDialog({ supabase, version, orderId, orderNumber, submissionId, currentVersion, isAdmin, liveHandoff, onClose, onDecided }: {
   supabase: SupabaseClient
   version: PiVersionRow
   orderId: string
   orderNumber: string
   submissionId: string
+  /** The version in force, which a waiting one is compared with. */
+  currentVersion: number | null
   isAdmin: boolean
   /** The handoff of the version in force: a warning when Operations has not accepted it. */
   liveHandoff?: PersistedOperationsHandoff | null
@@ -629,7 +634,7 @@ function PiVersionDialog({ supabase, version, orderId, orderNumber, submissionId
             <div style={{ fontSize: '12.5px' }}><strong>Sales says:</strong> “{version.revision_reason}”</div>
           )}
           {diff && current && content && shown && (
-            <PiFullReview current={current} revised={shown} diff={diff} codes={codes} revisedLabel={`V${version.version_number}`} photoUrls={photoUrls}
+            <PiFullReview current={current} revised={shown} diff={diff} codes={codes} currentLabel={currentVersion === null ? 'in force' : `V${currentVersion}`} revisedLabel={`V${version.version_number}`} photoUrls={photoUrls}
               pricing={priceable && !rejecting && !busy ? {
                 editing: typedPrices !== null, typed: typedPrices ?? {},
                 sent: Object.fromEntries(content.lines.map(l => [l.id, l.rate])),

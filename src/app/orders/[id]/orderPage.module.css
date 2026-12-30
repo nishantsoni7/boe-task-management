@@ -71,9 +71,10 @@ button.fact:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .diffTable { width: 100%; border-collapse: collapse; }
 .diffTable th, .diffTable td { padding: 7px 18px 7px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .diffTable thead th { padding: 0 18px 6px 0; font-size: 12.5px; font-weight: 600; color: #686D6C; white-space: nowrap; }
-.diffTable tbody { border-top: 1px solid #E4DED7; }
+/* A product starts under a heavy line; the changes inside one product are only dotted apart (owner, 30 Dec 2026). */
+.diffTable tbody { border-top: 2px solid #686D6C; }
 .diffTable tbody th { width: 21%; min-width: 180px; font-weight: 600; }
-.diffTable tbody tr + tr td { border-top: 1px solid #EFEAE4; }
+.diffTable tbody tr + tr td { border-top: 1px dotted #B9B2A9; }
 /* Takes the height the photos need, so the rows beside them stay their own height. */
 .diffTable .fill { height: 100%; padding: 0; border: 0; }
 .what { width: 14%; color: #686D6C; }
@@ -242,6 +243,7 @@ button.fact:hover b { text-decoration: underline; text-underline-offset: 3px; }
   .diffTable tbody th { grid-column: 1 / -1; }
   .diffTable td { width: auto; padding: 1px 0; }
   .diffTable tbody tr + tr td { border-top: 0; }
+  .diffTable tbody tr + tr:not([aria-hidden]) { border-top: 1px dotted #B9B2A9; }
   .diffTable .cameIn { width: auto; grid-column: 2; grid-row: auto; }
   .was, .now { grid-column: 1 / -1; }
   .diffTable td[data-label]::before { content: attr(data-label) ' '; font-weight: 400; color: #686D6C; }

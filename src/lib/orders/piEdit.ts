@@ -852,10 +852,15 @@ export type NormalizedLine = {
   clientFabric?: ClientFabric[string]
 }
 
+/** A cost added to the products: its figure, or the words the PI has instead ("as per actual"). */
+export type PiCharge = { amount: number | null; text: string }
+
 export type NormalizedPi = {
   fields: Record<string, string>
   lines: NormalizedLine[]
   grandTotal: number | null
+  /** What stands between the product value and the total before GST. Shown, never compared by diffPi. */
+  charges?: Record<'fabric' | 'packing' | 'transportation', PiCharge>
 }
 
 /** Every field the comparison reads, labelled once. */
@@ -897,9 +902,15 @@ export function normalizePi(content: PiContent): NormalizedPi {
   }
   const fields: Record<string, string> = {}
   for (const key of Object.keys(DIFF_FIELD_LABELS)) fields[key] = fieldText(key, content.submission[key])
+  const s = content.submission
   return {
     fields,
-    grandTotal: num(content.submission.grand_total),
+    grandTotal: num(s.grand_total),
+    charges: {
+      fabric: { amount: num(s.fabric_cost), text: str(s.fabric_cost_text).trim() },
+      packing: { amount: num(s.packing_cost), text: str(s.packing_cost_text).trim() },
+      transportation: { amount: num(s.transportation_amount), text: str(s.transportation_text).trim() },
+    },
     lines: [...content.items]
       .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
       .map(i => ({
