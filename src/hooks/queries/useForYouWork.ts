@@ -74,6 +74,17 @@ function useWorkRead<T>(item: WorkItemKey, userId: string | null | undefined, en
 
 const NAMES = 'submitted_by_user:users!submitted_by(full_name)'
 
+// Longest waiting first, like the approver's dashboard. Also the number on the Order Management tile (modules/page.tsx),
+// from the same cache entry, so the card and the tile cannot disagree. Clear all hides the card and never this total.
+export function usePisWaitingApproval(userId: string | null | undefined, enabled: boolean) {
+  return useWorkRead<PiApprovalRow>('pi_waiting_approval', userId, enabled, () => createClient()
+    .from('order_submissions')
+    .select(`id, client_name, bill_to_name, draft_reference, submitted_at, created_at, ${NAMES}`, { count: 'exact' })
+    .eq('status', 'submitted')
+    .order('submitted_at', { ascending: true })
+    .limit(FOR_YOU_READ_LIMIT) as unknown as PromiseLike<Answer>)
+}
+
 export type WorkGroup = {
   item: WorkItemKey
   /** Every card read, for Clear all to filter. */
@@ -124,13 +135,7 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
     .order('updated_at', { ascending: false })
     .limit(FOR_YOU_READ_LIMIT) as unknown as PromiseLike<Answer>)
 
-  // Longest waiting first, like the approver's dashboard.
-  const piApprovals = useWorkRead<PiApprovalRow>('pi_waiting_approval', userId, wanted('pi_waiting_approval'), () => createClient()
-    .from('order_submissions')
-    .select(`id, client_name, bill_to_name, draft_reference, submitted_at, created_at, ${NAMES}`, { count: 'exact' })
-    .eq('status', 'submitted')
-    .order('submitted_at', { ascending: true })
-    .limit(FOR_YOU_READ_LIMIT) as unknown as PromiseLike<Answer>)
+  const piApprovals = usePisWaitingApproval(userId, wanted('pi_waiting_approval'))
 
   // The reader's own PI drafts not submitted yet (owner, 2026-12-08), oldest first: the same read as the Orders dashboard strip.
   const piDrafts = useWorkRead<UnsentDraftRow>('pi_draft_unsent', userId, wanted('pi_draft_unsent'), () =>
