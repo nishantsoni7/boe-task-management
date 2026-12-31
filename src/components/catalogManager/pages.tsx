@@ -8,7 +8,8 @@
 //
 // A chairs catalogue's opener, highlight page and family page follow the "improved C" mock-up he approved after it
 // ("Build improved C"): three chairs to a page, tall photos, a code tag on each. The mock-up's dark band is left out: he
-// wants one colour on a page ("I'm not liking the dual colour"), so these pages are the light paper from edge to edge.
+// wants one colour on a page ("I'm not liking the dual colour"), so these pages are the light paper from edge to edge, and
+// since "make the cover and How to order one colour too" so are those two. A tables catalogue keeps its dark panels.
 
 import type { CSSProperties, ReactNode } from 'react'
 import {
@@ -248,23 +249,27 @@ export function CatalogPage({ page, number: i, ctx }: { page: PagePlan; number: 
   const tables = S.kind === 'tables'
   // a tables catalogue is on the paper its photos are stored on, so no picture shows a box
   const paper = tables ? PAGE_COLOUR : BEIGE
+  // the cover's and "How to order"'s words: on a dark panel in a tables catalogue, on the paper in a chairs catalogue
+  const panel = tables
+    ? { background: DARK, ink: IVORY, text: '#D8D1C7', label: '#B9B2A8', accent: '#E08A75', rule: '#565b5e', logo: 'light' }
+    : { background: paper, ink: INK, text: MUTE, label: MUTE, accent: TERRA_T, rule: '#c9c1b6', logo: 'dark' }
 
   switch (page.kind) {
     case 'cover': {
       const cover = plan.ordered.find(p => p.code === S.cover_code) ?? plan.ordered[0]
       const photo = cover && (photoOf(cover, 'angle') ?? photoOf(cover, 'front'))
-      return sheet(DARK, <>
-        <div style={st(`width: 517px; box-sizing: border-box; padding: 56px 48px 48px 56px; display: flex; flex-direction: column; color: ${IVORY}`)}>
-          <Img src="/catalog-manager/logo-light.svg" alt="Best of Exports" style={st('width: 190px; height: auto')} />
+      return sheet(panel.background, <>
+        <div style={st(`width: 517px; box-sizing: border-box; padding: 56px 48px 48px 56px; display: flex; flex-direction: column; color: ${panel.ink}`)}>
+          <Img src={`/catalog-manager/logo-${panel.logo}.svg`} alt="Best of Exports" style={st('width: 190px; height: auto')} />
           <div style={st('margin-top: auto')}>
-            <Lb css="color: #E08A75">{S.year} Product Catalogue</Lb>
+            <Lb css={`color: ${panel.accent}`}>{S.year} Product Catalogue</Lb>
             <h1 className={c.sf} style={st('margin: 18px 0 0; font-size: 66px; line-height: 1.05')}>{S.title || ph('TITLE')}</h1>
             <Rule css="width: 56px; margin: 26px 0 22px" />
-            <p style={st('margin: 0; font-size: 15px; line-height: 1.6; color: #D8D1C7; max-width: 350px')}>{S.tagline}</p>
+            <p style={st(`margin: 0; font-size: 15px; line-height: 1.6; color: ${panel.text}; max-width: 350px`)}>{S.tagline}</p>
           </div>
-          <div style={st('margin-top: 52px; display: flex; justify-content: space-between; border-top: 1px solid #565b5e; padding-top: 18px')}>
-            <div><Lb css="color: #B9B2A8">Range</Lb><div style={st('font-size: 14px; margin-top: 6px')}>{plan.ordered.length} designs · {plan.sections.length} collections</div></div>
-            <div><Lb css="color: #B9B2A8">Made in</Lb><div style={st('font-size: 14px; margin-top: 6px')}>Jodhpur, India</div></div>
+          <div style={st(`margin-top: 52px; display: flex; justify-content: space-between; border-top: 1px solid ${panel.rule}; padding-top: 18px`)}>
+            <div><Lb css={`color: ${panel.label}`}>Range</Lb><div style={st('font-size: 14px; margin-top: 6px')}>{plan.ordered.length} designs · {plan.sections.length} collections</div></div>
+            <div><Lb css={`color: ${panel.label}`}>Made in</Lb><div style={st('font-size: 14px; margin-top: 6px')}>Jodhpur, India</div></div>
           </div>
         </div>
         <div style={st(tables ? `flex: 1; position: relative; background: ${PAGE_COLOUR}; display: flex; align-items: center; padding: 0 40px` : 'flex: 1; position: relative')}>
@@ -617,22 +622,23 @@ export function CatalogPage({ page, number: i, ctx }: { page: PagePlan; number: 
             {group('04', 'Size', 'Project orders', <div style={st('font-size: 13px; line-height: 1.6; max-width: 400px')}>Custom sizes on request for project orders.</div>)}
           </>}
         </div>
-        <div style={st(`width: 440px; box-sizing: border-box; background: ${DARK}; color: ${IVORY}; padding: 56px 48px 48px; display: flex; flex-direction: column`)}>
-          <Lb css="color: #E08A75">How to order</Lb>
+        {!tables && <div style={st(`position: absolute; left: 683px; top: 56px; bottom: 92px; width: 1px; background: ${panel.rule}`)} />}
+        <div style={st(`width: 440px; box-sizing: border-box; background: ${panel.background}; color: ${panel.ink}; padding: ${tables ? '56px 48px 48px' : '56px 56px 92px 40px'}; display: flex; flex-direction: column`)}>
+          <Lb css={`color: ${panel.accent}`}>How to order</Lb>
           <h2 className={c.sf} style={st('margin: 14px 0 8px; font-size: 30px; line-height: 1.15')}>From shortlist to delivery.</h2>
           {S.order_steps.map(([title, text], j) => (
             <div key={j} style={st('display: flex; gap: 16px; align-items: baseline; margin-top: 12px')}>
-              <span className={c.sf} style={st('font-size: 22px; color: #E08A75; width: 18px')}>{j + 1}</span>
-              <div style={st('font-size: 13px; line-height: 1.5')}><strong>{title}.</strong> <span style={{ color: '#D8D1C7' }}>{text}</span></div>
+              <span className={c.sf} style={st(`font-size: 22px; color: ${panel.accent}; width: 18px`)}>{j + 1}</span>
+              <div style={st('font-size: 13px; line-height: 1.5')}><strong>{title}.</strong> <span style={{ color: panel.text }}>{text}</span></div>
             </div>
           ))}
-          <table className={`${c.sp} ${c.dk}`} style={st('width: 100%; margin-top: 26px')}><SpecRows pairs={terms} thWidth={46} label="#B9B2A8" /></table>
+          <table className={tables ? `${c.sp} ${c.dk}` : c.sp} style={st('width: 100%; margin-top: 26px')}><SpecRows pairs={terms} thWidth={46} label={panel.label} /></table>
           <div style={st('margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px')}>
-            <div style={st('font-size: 13px; line-height: 1.7')}><Lb css="color: #B9B2A8; margin-bottom: 6px">Sales enquiries</Lb>{contacts}</div>
+            <div style={st('font-size: 13px; line-height: 1.7')}><Lb css={`color: ${panel.label}; margin-bottom: 6px`}>Sales enquiries</Lb>{contacts}</div>
             <Qr ctx={ctx} />
           </div>
         </div>
-        <Footer section="How to order" page={i} right={496} />
+        <Footer section="How to order" page={i} right={tables ? 496 : 56} />
       </>, true)
     }
 
