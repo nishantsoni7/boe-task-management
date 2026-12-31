@@ -105,6 +105,14 @@ export const onChair = (material: Material, o: FinishOption | undefined): boolea
 export const needsStockCheck = (i: FinishItem, qty: number | null): boolean =>
   i.state === 'approved' && i.approved_qty !== null && (qty ?? 0) > i.approved_qty && (i.client_supplies_at ? ['client'] : ['stock', 'client']).includes(shownOption(i)?.source ?? '')
 
+/** Something here waits for Operations' answer. */
+export const opsMustAnswer = (i: FinishItem, qty: number | null): boolean => i.state === 'ops_check' || i.state === 'reopen' || needsStockCheck(i, qty)
+/** The client's own material, not at BOE yet. */
+export const toReceive = (i: FinishItem): boolean =>
+  !i.received_at && (!!i.client_supplies_at || i.options.some(o => o.source === 'client')) && (i.state === 'approved' || i.state === 'ops_check' || clientChooses(i))
+/** Nothing to answer, only the client's material still to arrive (owner, 31 Dec 2026): listed on its own, never counted as an approval. */
+export const onlyToReceive = (i: FinishItem, qty: number | null): boolean => toReceive(i) && !opsMustAnswer(i, qty)
+
 /** The client waits for Sales' words on it: a question, or a change asked after signing. */
 export const asksSales = (i: Pick<FinishItem, 'state' | 'question' | 'answer' | 'wish'>): boolean => (i.state === 'with_client' && !!i.question && !i.answer) || (i.state === 'approved' && !!i.wish)
 
