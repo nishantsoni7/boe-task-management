@@ -27,6 +27,7 @@
 
 import { parseClientFabric, type ClientFabric } from './clientFabric'
 import { formatBoeItemCode, piLineNumber } from './orderProductCodes'
+import { ownMoney, parseUsdRate, toDollars, toRupees } from '../pi/usdMoney'
 
 // ── The PI as it stands (the version in force, read from its rows) ───────────
 
@@ -80,7 +81,7 @@ export const PI_EDIT_SUBMISSION_COLUMNS = [
   'source_workbook_sha256', 'template_version',
   'gross_product_amount', 'discount_amount', 'subtotal_after_discount', 'fabric_cost', 'fabric_cost_meaning',
   'fabric_cost_text', 'packing_cost', 'packing_cost_meaning', 'packing_cost_text', 'transportation_amount',
-  'transportation_text', 'total_before_gst', 'gst_amount', 'grand_total', 'billing_percentage',
+  'transportation_text', 'total_before_gst', 'gst_amount', 'grand_total', 'usd_rate', 'billing_percentage',
   'fabric_responsibility', 'commercial_terms_note', 'payment_terms', 'billing_terms',
 ].join(', ')
 
@@ -88,6 +89,35 @@ export const PI_EDIT_ITEM_COLUMNS =
   'id, source_row, item_sequence, source_product_code, product_name, quantity, dimensions, material, customization, cost_per_piece, total_amount, sort_order'
 export const PI_EDIT_IMAGE_COLUMNS =
   'item_id, role, position, storage_path, mime_type, sha256, source_media_path, anchor_row, note'
+
+// ── An export PI is edited in dollars (20271095000000) ────────────────────────
+//
+// PiContent and a proposal's payload are always RUPEES, as the rows are. PiEditState,
+// PricedEdit and NormalizedPi are in the PI's OWN currency: dollars when it has a rate.
+// fromStored() is the one way out and storedAmounts() the one way back.
+
+const MONEY_COLUMNS = ['gross_product_amount', 'discount_amount', 'subtotal_after_discount', 'fabric_cost', 'packing_cost',
+  'transportation_amount', 'total_before_gst', 'gst_amount', 'grand_total', 'cost_per_piece', 'total_amount'] as const
+
+const converted = <T extends object>(row: T, by: (n: number) => number): T => {
+  const out = { ...row } as Record<string, unknown>
+  for (const key of MONEY_COLUMNS) { const n = num(out[key]); if (n !== null) out[key] = by(n) }
+  return out as T
+}
+
+/** The PI's rate, or null for a rupee PI. */
+export const contentUsdRate = (content: PiContent | null | undefined): number | null => parseUsdRate(content?.submission.usd_rate)
+
+/** The PI's content in its own currency; unchanged for a rupee PI. */
+export function fromStored(content: PiContent): PiContent {
+  const rate = contentUsdRate(content)
+  if (!rate) return content
+  const usd = (n: number) => toDollars(n, rate)
+  return { ...content, submission: converted(content.submission, usd), items: content.items.map(i => converted(i, usd)) }
+}
+
+/** Amounts in the PI's own currency, as the rows hold them (rupees). */
+export const storedAmounts = <T extends object>(row: T, rate: number | null): T => (rate ? converted(row, n => toRupees(n, rate)) : row)
 
 // ── The edit ──────────────────────────────────────────────────────────────────
 
@@ -176,6 +206,8 @@ export type PiEditState = {
     packing_cost: string
     transportation_amount: string
     gst_percent: string
+    /** Rupees per dollar of an export PI, whose every price here is then in dollars; absent on a rupee PI. */
+    usd_rate?: string
     /** Typed over the Fabric & Finish sheet's figure: the typed number is the figure. */
     fabric_cost_typed?: boolean
     packing_cost_typed?: boolean
@@ -200,7 +232,7 @@ export function piSaveFailureText(status: number, body: { message?: unknown; err
 
 /** "1,20,000.50" → 120000.5; "" → null; anything else → NaN. */
 export function parseAmount(raw: string): number | null {
-  const s = raw.replace(/[,\s₹]/g, '').trim()
+  const s = raw.replace(/[,\s₹$]/g, '').trim()
   if (s === '') return null
   return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : Number.NaN
 }
@@ -244,7 +276,9 @@ const storedClientFabric = (current: PiContent | null, seq: string): { left: str
 export const itemClientFabric = (current: PiContent | null, item: PiEditItem): { left: string } | null =>
   item.client_fabric !== undefined ? item.client_fabric : storedClientFabric(current, item.item_sequence)
 
-export function initialEditState(current: PiContent): PiEditState {
+export function initialEditState(stored: PiContent): PiEditState {
+  const current = fromStored(stored)
+  const usdRate = contentUsdRate(stored)
   const s = current.submission
   const header = Object.fromEntries(PI_EDIT_HEADER_FIELDS.map(f => [f.key, str(s[f.key])])) as Record<PiEditHeaderKey, string>
   const tbg = num(s.total_before_gst)
@@ -266,6 +300,7 @@ export function initialEditState(current: PiContent): PiEditState {
       packing_cost: s.packing_cost_meaning === 'numeric' || s.packing_cost_meaning == null ? amountText(s.packing_cost) : '',
       transportation_amount: amountText(s.transportation_amount),
       gst_percent: String(gstPercent),
+      ...(usdRate ? { usd_rate: String(usdRate) } : {}),
     },
     items: [...current.items]
       .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.source_row - b.source_row)
@@ -356,6 +391,9 @@ export function validateEdit(state: PiEditState): PiEditProblem[] {
     ['packing_cost', 'Packing cost'], ['transportation_amount', 'Transportation']] as const) {
     const v = parseAmount(state.commercial[key])
     if (v !== null && (Number.isNaN(v) || v < 0)) problems.push({ where: label, message: `${label} must be a number of at least 0.` })
+  }
+  if (state.commercial.usd_rate !== undefined && parseUsdRate(state.commercial.usd_rate) === null) {
+    problems.push({ where: 'Rupees per dollar', message: 'Rupees per dollar must be a number between 1 and 1,000.' })
   }
   const gst = parseAmount(state.commercial.gst_percent)
   if (gst === null || Number.isNaN(gst) || gst < 0 || gst > 28) {
@@ -495,8 +533,15 @@ export function clientFabricLeft(current: PiContent | null, state: PiEditState):
   }))
 }
 
+/** The rate this edit is saved at. Only a PI that has a rate keeps one; a new rate re-values the same dollars. */
+export const editUsdRate = (current: PiContent | null, state: PiEditState | null): number | null =>
+  contentUsdRate(current) ? parseUsdRate(state?.commercial.usd_rate) ?? contentUsdRate(current) : null
+
 /** Assumes validateEdit(state) returned nothing. */
-export function priceEdit(current: PiContent, state: PiEditState, sheet: SheetCosts | null = null): PricedEdit {
+export function priceEdit(stored: PiContent, state: PiEditState, sheetCosts: SheetCosts | null = null): PricedEdit {
+  const current = fromStored(stored)
+  // The Fabric & Finish sheet is in rupees, and an export PI's FOB price already includes fabric and packing.
+  const sheet = contentUsdRate(stored) ? null : sheetCosts
   const s = current.submission
   const byId = new Map(current.items.map(i => [i.id, i]))
   const removedAny = state.items.some(i => i.removed && i.id !== null)
@@ -682,6 +727,7 @@ export function buildEditProposal(input: {
   renumber?: boolean
 }): PiEditProposal {
   const { current, state, priced } = input
+  const usdRate = editUsdRate(current, state)
   const s = current.submission
   const byId = new Map(current.items.map(i => [i.id, i]))
   let nextRow = Math.max(0, ...current.items.map(i => i.source_row)) + 1
@@ -759,8 +805,7 @@ export function buildEditProposal(input: {
       dimensions: blankToNull(line.item.dimensions),
       material: blankToNull(line.item.material),
       customization: blankToNull(line.item.customization),
-      cost_per_piece: line.cost_per_piece,
-      total_amount: line.total_amount,
+      ...storedAmounts({ cost_per_piece: line.cost_per_piece, total_amount: line.total_amount }, usdRate),
       image_storage_path: representative ? representative.storage_path : null,
       image_mime_type: representative ? representative.mime_type : null,
       image_sha256: representative ? representative.sha256 : null,
@@ -800,7 +845,7 @@ export function buildEditProposal(input: {
 
   const body = {
     header,
-    commercial: priced.commercial,
+    commercial: { ...storedAmounts(priced.commercial, usdRate), ...(usdRate ? { usd_rate: usdRate } : {}) },
     // The ORIGINAL uploaded workbook stays the source of record: an edit makes
     // no new file, and the old file is never relabelled as the revised PI.
     source: {
@@ -859,6 +904,8 @@ export type NormalizedPi = {
   fields: Record<string, string>
   lines: NormalizedLine[]
   grandTotal: number | null
+  /** Rupees per dollar when every amount here is in dollars; absent on a rupee PI. */
+  usdRate?: number
   /** What stands between the product value and the total before GST. Shown, never compared by diffPi. */
   charges?: Record<'fabric' | 'packing' | 'transportation', PiCharge>
 }
@@ -875,6 +922,7 @@ export const DIFF_FIELD_LABELS: Record<string, string> = {
   total_before_gst: 'Total before GST',
   gst_amount: 'GST',
   grand_total: 'Grand total',
+  usd_rate: 'Rupees per dollar',
 }
 
 const FABRIC_WORDS: Record<string, string> = {
@@ -892,7 +940,9 @@ const fieldText = (key: string, v: unknown): string => {
 const describe = (i: { dimensions?: unknown; material?: unknown; customization?: unknown }) =>
   [i.dimensions, i.material, i.customization].map(str).map(x => x.trim()).filter(Boolean).join(' · ')
 
-export function normalizePi(content: PiContent): NormalizedPi {
+export function normalizePi(stored: PiContent): NormalizedPi {
+  const content = fromStored(stored)
+  const usdRate = contentUsdRate(stored)
   const photo = new Map(content.images.filter(m => m.role === 'representative').map(m => [m.item_id, m.storage_path]))
   const pictures = new Map<string, string[]>()
   const pictureNotes = new Map<string, string[]>()
@@ -906,6 +956,7 @@ export function normalizePi(content: PiContent): NormalizedPi {
   return {
     fields,
     grandTotal: num(s.grand_total),
+    ...(usdRate ? { usdRate } : {}),
     charges: {
       fabric: { amount: num(s.fabric_cost), text: str(s.fabric_cost_text).trim() },
       packing: { amount: num(s.packing_cost), text: str(s.packing_cost_text).trim() },
@@ -953,6 +1004,8 @@ export type PiDiff = {
   removed: NormalizedLine[]
   changed: LineChange[]
   grandTotalDelta: number | null
+  /** As NormalizedPi.usdRate: the amounts compared are dollars. */
+  usdRate?: number
 }
 
 export function diffPi(before: NormalizedPi, after: NormalizedPi): PiDiff {
@@ -1008,7 +1061,8 @@ export function diffPi(before: NormalizedPi, after: NormalizedPi): PiDiff {
   }
   const grandTotalDelta = before.grandTotal === null || after.grandTotal === null || before.grandTotal === after.grandTotal
     ? null : round2(after.grandTotal - before.grandTotal)
-  return { fields, added, removed, changed, grandTotalDelta }
+  const usdRate = after.usdRate ?? before.usdRate
+  return { fields, added, removed, changed, grandTotalDelta, ...(usdRate ? { usdRate } : {}) }
 }
 
 /** Rupees the way every BOE screen writes them: ₹1,20,000 (paise only when there are any). */
@@ -1016,7 +1070,7 @@ export const formatRupees = (n: number): string =>
   `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 
 /** The concise lines the version history shows ("2 products changed · Grand total +₹12,000"). */
-export function summarizeChanges(diff: PiDiff, formatMoney: (n: number) => string = formatRupees): string[] {
+export function summarizeChanges(diff: PiDiff, formatMoney: (n: number) => string = diff.usdRate ? ownMoney(diff.usdRate) : formatRupees): string[] {
   const out: string[] = []
   if (diff.fields.length > 0) {
     const names = diff.fields.map(f => f.label)
@@ -1051,7 +1105,8 @@ export type StoredProposal = {
  * is kept here, beside what Sales sent.
  */
 export const PI_PRICES_CHANGED_EVENT = 'pi_revision_prices_changed'
-export type PiPricesChanged = { version_id: string; version_number: number; price_changes: PiPriceChange[]; grand_total: number; change_summary: string[] }
+/** `usd_rate`: an export PI, whose prices and grand total here are dollars. */
+export type PiPricesChanged = { version_id: string; version_number: number; price_changes: PiPriceChange[]; grand_total: number; change_summary: string[]; usd_rate?: number }
 
 /** The prices a version was approved with, when the approver set them. An event from before its last decision (approved, withdrawn, approved again) is history. */
 export function pricesSetAtApproval(version: { id: string; decided_at: string | null }, events: readonly { payload: unknown; created_at: string }[]): PiPricesChanged | null {
@@ -1075,6 +1130,9 @@ export function repriceProposal<T extends StoredProposal>(proposal: T, rates: Re
     submission: { ...(p.header as object), ...(p.commercial as object), ...(proposal.terms ?? {}) },
     items: rows, images: [],
   }
+  // The rates typed are in the PI's own currency, like every price on screen; the payload stays in rupees.
+  const usdRate = contentUsdRate(content)
+  const own = new Map(fromStored(content).items.map(i => [i.id, num(i.cost_per_piece)]))
   const wanted = new Map(Object.entries(rates).map(([id, rate]) => [id, round2(rate)]))
   for (const [id, rate] of wanted) {
     if (!Number.isFinite(rate) || rate <= 0) throw new RangeError('A price must be more than 0.')
@@ -1082,8 +1140,8 @@ export function repriceProposal<T extends StoredProposal>(proposal: T, rates: Re
   }
   const changes = rows.flatMap(i => {
     const to = wanted.get(i.id)
-    return to === undefined || to === num(i.cost_per_piece) ? []
-      : [{ item_id: i.id, name: str(i.product_name), from: num(i.cost_per_piece), to }]
+    return to === undefined || to === own.get(i.id) ? []
+      : [{ item_id: i.id, name: str(i.product_name), from: own.get(i.id) ?? null, to }]
   })
   if (changes.length === 0) return { proposal, changes }
 
@@ -1094,13 +1152,16 @@ export function repriceProposal<T extends StoredProposal>(proposal: T, rates: Re
   }
   const priced = priceEdit(content, state)
   const byId = new Map(priced.lines.map(l => [l.item.key, l]))
-  const items = rows.map(i => ({ ...i, cost_per_piece: byId.get(i.id)!.cost_per_piece, total_amount: byId.get(i.id)!.total_amount }))
-  return { proposal: { ...proposal, payload: { ...p, commercial: priced.commercial, items } }, changes }
+  const items = rows.map(i => ({ ...i, ...storedAmounts({ cost_per_piece: byId.get(i.id)!.cost_per_piece, total_amount: byId.get(i.id)!.total_amount }, usdRate) }))
+  const commercial = { ...storedAmounts(priced.commercial, usdRate), ...(usdRate ? { usd_rate: usdRate } : {}) }
+  return { proposal: { ...proposal, payload: { ...p, commercial, items } }, changes }
 }
 
 /** "Outdoor Table ₹30,600 → ₹29,000", one per product. */
-export const priceChangeLines = (changes: readonly PiPriceChange[]): string[] =>
-  changes.map(c => `${c.name || 'Product'} ${c.from === null ? '—' : formatRupees(c.from)} → ${formatRupees(c.to)}`)
+export const priceChangeLines = (changes: readonly PiPriceChange[], usdRate?: number | null): string[] => {
+  const money = usdRate ? ownMoney(usdRate) : formatRupees
+  return changes.map(c => `${c.name || 'Product'} ${c.from === null ? '—' : money(c.from)} → ${money(c.to)}`)
+}
 
 /** Whether an edit changes anything at all — an empty proposal is refused. */
 export function editChangesSomething(diff: PiDiff): boolean {

@@ -124,6 +124,9 @@ export async function readPriceTable(bytes: Uint8Array): Promise<PriceTable | nu
         if (found[key] === undefined && COLUMNS[key].test(head)) found[key] = col
       }
     }
+    // An export sheet has two prices; the FOB one is the final price (owner, 31 Dec 2026).
+    const fob = (key: 'rate' | 'total') => heads.find(([, h]) => COLUMNS[key].test(h) && /\bfob\b/.test(h))?.[0]
+    if (fob('rate') !== undefined && fob('total') !== undefined) { found.rate = fob('rate'); found.total = fob('total') }
     if (found.name === undefined || found.quantity === undefined || found.rate === undefined) continue
     headerRow = r
     Object.assign(cols, found)
@@ -155,9 +158,12 @@ export async function readPriceTable(bytes: Uint8Array): Promise<PriceTable | nu
       })
       continue
     }
+    // Beside a FOB subtotal, the ex-factory one is not a total of this sheet.
+    const fobRow = cells.some(c => /^sub ?total.*\bfob\b/.test(normalizeLabel(textOf(c) ?? '')))
     for (const c of cells) {
       if (c.type !== 'string') continue
       const label = textOf(c)
+      if (fobRow && !/\bfob\b/i.test(label ?? '')) continue
       if (label === null) continue
       const footer = FOOTERS.find(([, re]) => re.test(normalizeLabel(label).replace(/^\([a-z]\) ?/, '')))
       if (!footer) continue

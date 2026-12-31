@@ -12,7 +12,8 @@ import type { QuoteLine, Totals } from '@/lib/quotations/math'
 import { splitCode } from '@/lib/quotations/documentPlan'
 import type { PersistedItem } from './draftsView'
 import type { PersistedOperationsHandoff } from './operationsHandoff'
-import { round2 } from './piEdit'
+import { fromStored, round2, type PiContentItem } from './piEdit'
+import { parseUsdRate, rupeesBeside } from '@/lib/pi/usdMoney'
 import { fabricStatement, type ClientFabric } from './clientFabric'
 import { commercialTermsNote, isStandardCommercialTerms } from './piTerms'
 
@@ -56,11 +57,13 @@ export function piClientDocument(input: {
   issuedAt: string
   validDays: number
 }): DocData {
-  const s = input.submission
+  const usdRate = parseUsdRate(input.submission.usd_rate)
+  const own = fromStored({ submission: input.submission, items: input.items as unknown as PiContentItem[], images: [] })
+  const s = own.submission
   const lineQty: Record<string, number> = {}
   const lineTotal: Record<string, number> = {}
   let pieces = 0
-  const lines: QuoteLine[] = input.items.map(i => {
+  const lines: QuoteLine[] = own.items.map(i => {
     const qty = num(i.quantity)
     const rate = num(i.cost_per_piece)
     lineQty[i.id] = qty ?? 0
@@ -105,6 +108,7 @@ export function piClientDocument(input: {
     gst_mode: 'igst', discount_pct: 0, fabric_amount: fabric.amount, packing_amount: packing.amount,
     transport_amount: transport, transport_note: text(s.transportation_text) || null, notes: notes || null,
     areas: [], lines, totals,
+    ...(usdRate ? { usd: { rupees: rupeesBeside(num(input.submission.grand_total), usdRate) ?? '' } } : {}),
   }
 }
 

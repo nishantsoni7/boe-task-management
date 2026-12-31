@@ -995,3 +995,11 @@ describe('storable image formats', () => {
     assert.equal(built.counts.representativeImages, 0)
   })
 })
+
+describe('an export PI', () => {
+  test('the rate is saved beside the rupee amounts, and a rupee PI has no such key', () => {
+    const base = { submissionId: SUBMISSION, workbook: workbook([product()]), warnings: [], blockingIssues: [], source }
+    assert.equal(commercialOf(buildSubmissionPlan({ ...base, usdRate: 93 })).usd_rate, 93)
+    assert.equal('usd_rate' in commercialOf(buildSubmissionPlan(base)), false)
+  })
+})

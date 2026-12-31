@@ -93,14 +93,20 @@ describe('nothing parsed in the browser is trusted', () => {
   })
 
   test('the server runs the parser itself', () => {
-    assert.ok(route.includes('parseBoePiWorkbook(bytes)'))
+    assert.ok(route.includes('parseBoePiWorkbook(bytes, { exportSheet: true })'))
     assert.ok(route.includes("from '@/lib/pi/masterSheetParser'"))
   })
 
   test('the payload comes from the server parse, through the pure builder', () => {
     assert.ok(route.includes('buildSubmissionPlan({'))
-    assert.ok(route.includes('workbook: parsed.data'))
+    assert.ok(route.includes('workbook: usdRate ? piInRupees(parsed.data, usdRate) : parsed.data'))
     assert.ok(route.includes('warnings: parsed.warnings'))
+  })
+
+  test('an export sheet is saved only with a rate, typed now or already on the PI', () => {
+    const at = route.indexOf("if (parsed.data.currency === 'USD')")
+    assert.ok(at > route.indexOf('parseBoePiWorkbook(bytes') && at < route.indexOf('buildSubmissionPlan({'))
+    assert.ok(route.slice(at, at + 900).includes("return fail(422, 'USD_RATE_REQUIRED'"))
   })
 
   test('the client sends no parse result', () => {

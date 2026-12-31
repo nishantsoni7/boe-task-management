@@ -67,7 +67,8 @@ import { ProductListPdf } from '@/components/orders/ProductListPdf'
 import { orderListRows } from '@/lib/productList'
 import { PiGalleryToggle, PiProductGallery, type PiPictureNotes, type PiProductsMode } from '@/components/orders/PiProductGallery'
 import { colors } from '@/lib/tokens'
-import { formatCustomization, formatInr, orDash } from '@/lib/pi/previewView'
+import { formatCustomization, orDash } from '@/lib/pi/previewView'
+import { usePiMoney } from '@/components/orders/PiMoney'
 import { SECTION_HEADER_STYLE } from './OrderWorkspace'
 import type { PersistedProduct } from '@/lib/orders/draftsView'
 import type { FabricFinishData } from '@/lib/orders/fabricFinishCost'
@@ -537,6 +538,7 @@ export function OrderPiProducts({
     }
   }
 }) {
+  const money = usePiMoney()
   const [openLot, setOpenLot] = useState<string | null>(null)
   const [mode, setMode] = useState<PiProductsMode>('list')
   const sheetView = views && (views.view === 'cost' || views.view === 'approvals') ? views.view : null
@@ -683,7 +685,7 @@ export function OrderPiProducts({
                   </MultilineText>
                   <ProductFilesLink count={quotationFiles?.get(p.id)} product={p.productName} />
                   <div style={{ fontSize: '12px', color: colors.secondary }}>
-                    {p.quantity ?? '—'} × {formatInr(p.costPerPiece)}
+                    {p.quantity ?? '—'} × {money(p.costPerPiece)}
                   </div>
                 </div>
               </div>
@@ -706,7 +708,7 @@ export function OrderPiProducts({
               }}>
                 <span style={{ fontSize: '12px', color: colors.muted }}>Line total</span>
                 <span style={{ fontSize: '13px', fontWeight: 600, color: colors.primary }}>
-                  {formatInr(p.lineTotal)}
+                  {money(p.lineTotal)}
                 </span>
               </div>
               {lineFlags?.get(p.id) && <LineFlagBand flag={lineFlags.get(p.id)!} />}
@@ -774,10 +776,10 @@ export function OrderPiProducts({
                     />
                   </td>
                   <td className="pv-swap" style={{ whiteSpace: 'nowrap', textAlign: 'right', color: colors.secondary, fontVariantNumeric: 'tabular-nums' }}>
-                    {formatInr(p.costPerPiece)}
+                    {money(p.costPerPiece)}
                   </td>
                   <td className="pv-swap" style={{ whiteSpace: 'nowrap', textAlign: 'right', fontWeight: 600, color: colors.primary, fontVariantNumeric: 'tabular-nums' }}>
-                    {formatInr(p.lineTotal)}
+                    {money(p.lineTotal)}
                   </td>
                 </tr>
                 {flag && (

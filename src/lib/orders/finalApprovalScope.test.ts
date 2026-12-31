@@ -100,6 +100,39 @@ function withoutIssuesFirstReadyCard(card: string): string {
   ], 'ready card')
 }
 
+/**
+ * EXPORT SHEETS (owner, 2026-12-31): the workbook is read with the export option, a dollar sheet asks for its rupees per
+ * dollar on the ready card, and the save sends that rate. Taken out by exact text; any OTHER drift still fails.
+ */
+function withoutExportSheets(src: string): string {
+  const box = "                  {/* An export sheet: its FOB prices"
+  const start = src.indexOf(box)
+  const end = src.indexOf("                  <div style={{ marginTop: '10px' }}>\n                    <button\n", start)
+  assert.ok(start !== -1 && end > start, 'the rate box is where it was left')
+  return undoAll(src, [
+    [src.slice(start, end), ''],
+    ["  /** Rupees per dollar, typed for an export sheet. */\n  const [rateText, setRateText] = useState('')\n", ''],
+    ["    setRateText('')\n", ''],
+    ['parseBoePiWorkbook(bytes, { exportSheet: true })', 'parseBoePiWorkbook(bytes)'],
+    ["    const usdRate = stage.preview.data.currency === 'USD' ? parseUsdRate(rateText) : null\n    if (stage.preview.data.currency === 'USD' && usdRate === null) return\n", ''],
+    ['            ...(usdRate ? { usdRate } : {}),\n', ''],
+    ['discardDraft, rateText])', 'discardDraft])'],
+    ['replaceBlocked || (isExport && typedRate === null) || !canSaveDraft', 'replaceBlocked || !canSaveDraft'],
+  ], 'export sheets')
+}
+
+/** The shared builders write in the formatter they are given (₹ by default): the export PI's dollars, and nothing else. */
+const withoutMoneyFormat = (src: string) => undoAll(src, [
+  ['value: PiAmountOrText | null | undefined, money: typeof formatInr = formatInr)', 'value: PiAmountOrText | null | undefined)'],
+  ['display: money(value.amount)', 'display: formatInr(value.amount)'],
+  ['commercial: PiCommercialSummary, money: typeof formatInr = formatInr)', 'commercial: PiCommercialSummary)'],
+  ['value: money(commercial.grossProductAmount)', 'value: formatInr(commercial.grossProductAmount)'],
+  ['value: money(commercial.discount)', 'value: formatInr(commercial.discount)'],
+  ['formatPiValue(cell.value, money)', 'formatPiValue(cell.value)'],
+  ['formatPiValue(commercial.grandTotal, money)', 'formatPiValue(commercial.grandTotal)'],
+  ["'—' : money(advance)", "'—' : formatInr(advance)"],
+], 'previewView money format')
+
 // ── The product table ─────────────────────────────────────────────────────────
 
 describe('the PI product table is byte-for-byte what it was', () => {
@@ -117,7 +150,7 @@ describe('the PI product table is byte-for-byte what it was', () => {
     // one, formatted, never computed, and the shared pieces it is drawn with are
     // piPreview's, which stay byte-for-byte below.
     const card = region(now(DETAIL_PAGE), ...MARKERS, 'current')
-    for (const figure of ['formatInr(p.costPerPiece)', 'formatInr(p.lineTotal)', "{p.quantity ?? '—'}"]) {
+    for (const figure of ['money(p.costPerPiece)', 'money(p.lineTotal)', "{p.quantity ?? '—'}"]) {
       assert.ok(card.includes(figure), `${figure} is still drawn as stored`)
     }
     for (const shared of ['<PiProductThumbnail', '<PiCustomizationCell', 'PI_THUMBNAIL_SIZE.representativeCompact', '<PiFieldRow']) {
@@ -534,7 +567,7 @@ describe('the import preview and the parser are untouched', () => {
     const base = atBase(IMPORT_PAGE)
     if (base === null) return
     const current = withoutUploadTimestamp(
-      withoutUsabilityPass(withoutUnsavedDraftDiscard(now(IMPORT_PAGE))))
+      withoutUsabilityPass(withoutUnsavedDraftDiscard(withoutExportSheets(now(IMPORT_PAGE)))))
 
     // The ready card itself — the verdict, the Save Draft button, the saving
     // and failure states — is byte-for-byte the base's, WHEREVER it now sits.
@@ -695,7 +728,7 @@ describe('the import preview and the parser are untouched', () => {
       ].join('\n'), '  return computeAdvanceAmount(total.amount, PI_ADVANCE_PERCENT)'],
       ['  const advance = computeRequiredAdvance(commercial.totalBeforeGst)', '  const advance = computeRequiredAdvance(commercial.grandTotal)'],
     ], 'previewView advance base')
-    const undone = advanceBaseChange(issuesFirst((source.slice(0, from) + source.slice(to)).replace(RENAMED, WAS)))
+    const undone = withoutMoneyFormat(advanceBaseChange(issuesFirst((source.slice(0, from) + source.slice(to)).replace(RENAMED, WAS))))
     assert.equal(undone, base, 'nothing else in previewView.ts changed')
   })
 

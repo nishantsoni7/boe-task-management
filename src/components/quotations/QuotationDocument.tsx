@@ -2,6 +2,7 @@
 
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import { formatINR } from '@/lib/currency'
+import { formatUsd } from '@/lib/pi/usdMoney'
 import { istDateOf } from '@/lib/istDate'
 import type { DimensionUnit, GstMode, QuoteArea, QuoteLine, Totals } from '@/lib/quotations/math'
 import { computeTotals, formatDateIN, sizeInInches, sizeWithUnit, toDimensionUnit, validUntil } from '@/lib/quotations/math'
@@ -61,6 +62,8 @@ export type DocData = {
   totals?: Totals
   /** The PI's transport charge, a row of its own in the totals. A quotation has only the transport note. */
   transport_amount?: number
+  /** An export Order's PI: every amount here is in dollars, and this is its total in rupees with the rate. A quotation has none. */
+  usd?: { rupees: string }
 }
 
 // The inches line is only for sizes written with their own unit in an inches quotation (6'0" × 6'6" → 72 × 78 in).
@@ -149,6 +152,7 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
     return () => window.removeEventListener('beforeprint', all)
   }, [])
   const t = doc.totals ?? computeTotals(doc, doc.areas, doc.lines)
+  const money = doc.usd ? formatUsd : formatINR
   const transport = doc.transport_amount ?? 0
   const unit = toDimensionUnit(doc.dimension_unit)
   const issued = istDateOf(doc.issued_at)
@@ -184,9 +188,9 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
   if (countsSeats(type) && doc.seats) stats.push({ value: doc.seats.toLocaleString('en-IN'), label: 'Seats' })
   else if (rooms > 1) stats.push({ value: rooms.toLocaleString('en-IN'), label: capitalised(unitWord) })
   stats.push({ value: t.pieces.toLocaleString('en-IN'), label: 'Pieces' }, { value: String(productCount), label: productCount === 1 ? 'Product' : 'Products' })
-  const total = compactAmount(finalTotal)
-  const gstWords = withGst ? 'including GST' : 'before GST'
-  if (prices) stats.push({ value: total.unit === 'Rupees' ? formatINR(finalTotal) : `₹${total.value}`, label: total.unit === 'Rupees' ? capitalised(gstWords) : `${total.unit}, ${gstWords}` })
+  const total = doc.usd ? { value: '', unit: 'Rupees' } : compactAmount(finalTotal)
+  const gstWords = doc.usd && t.gstTotal === 0 ? 'total' : withGst ? 'including GST' : 'before GST'
+  if (prices) stats.push({ value: total.unit === 'Rupees' ? money(finalTotal) : `₹${total.value}`, label: total.unit === 'Rupees' ? capitalised(gstWords) : `${total.unit}, ${gstWords}` })
   const headline = countsSeats(type) && doc.seats ? `Seating for ${doc.seats.toLocaleString('en-IN')} guests, made in our own Jodhpur workshop.`
     : rooms > 1 ? `${capitalised(numberInWords(rooms))} ${unitWord}, made in our own Jodhpur workshop.`
     : `${t.pieces.toLocaleString('en-IN')} ${t.pieces === 1 ? 'piece' : 'pieces'}, made in our own Jodhpur workshop.`
@@ -200,7 +204,7 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
   if (doc.fabric_amount > 0) included.push('Fabric, in the total')
   if (doc.transport_note) included.push(`Transport: ${doc.transport_note}`)
   else if (transport > 0) included.push('Transport, in the total')
-  if (prices) included.push(withGst ? 'GST shown separately' : 'GST @18% extra')
+  if (prices && !(doc.usd && t.gstTotal === 0)) included.push(withGst ? 'GST shown separately' : 'GST @18% extra')
   const weeks = doc.lead_time_weeks && doc.lead_time_weeks > 0 ? doc.lead_time_weeks : null
 
   const tableRow = (r: TableRow) => {
@@ -208,7 +212,7 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
       return (
         <tr key={`g${r.area.key}${r.continued ? 'c' : ''}`} className={d.grp}>
           <td colSpan={4}>{areaTitle(r.area)}{r.continued ? <span className={d.cont}> · continued</span> : null}</td>
-          {prices ? <td className={d.r}>{r.continued ? '' : formatINR(t.areaTotal[r.area.key] ?? 0)}</td> : null}
+          {prices ? <td className={d.r}>{r.continued ? '' : money(t.areaTotal[r.area.key] ?? 0)}</td> : null}
         </tr>
       )
     }
@@ -216,7 +220,7 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
     const per = l.qty_mode === 'per_unit' && r.area && r.area.multiplier > 1 ? `${l.qty} per ${singular(r.area.unit_label)} × ${r.area.multiplier} ${r.area.unit_label}` : ''
     const size = l.size_text ? sizeWithUnit(l.size_text, unit) : ''
     const inch = l.size_text ? inches(l.size_text, unit) : ''
-    const amount = l.unit_price === null ? '—' : formatINR(t.lineTotal[l.key] ?? 0)
+    const amount = l.unit_price === null ? '—' : money(t.lineTotal[l.key] ?? 0)
     const { code, name } = splitCode(l.name)
     const items = specItems(l.spec)
     const body = !!(size || l.material || per || items.length || l.client_note || l.is_optional)
@@ -226,7 +230,7 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
         <td className={d.thumb}>{l.image_path ? <div className={d.tb}><Pic src={pictureUrl(l.image_path)} alt={l.name} lazy /></div> : null}</td>
         <td className={d.ptitle}>{code ? <span className={d.pcode}>{code}</span> : null}<b className={d.pname}>{name}</b></td>
         <td className={d.r}>{q.toLocaleString('en-IN')}</td>
-        {prices ? <td className={d.r}>{l.unit_price === null ? '—' : formatINR(l.unit_price)}</td> : null}
+        {prices ? <td className={d.r}>{l.unit_price === null ? '—' : money(l.unit_price)}</td> : null}
         {prices ? <td className={`${d.r} ${d.amt}`}>{l.is_optional && l.unit_price !== null ? `(${amount})` : amount}</td> : null}
         {body ? (
           <td className={d.pbody}>
@@ -331,17 +335,17 @@ export function QuotationDocument({ doc, pictureUrl, payment, options }: { doc: 
               {priceNote ? <p className={d.priceNote}>{priceNote}</p> : null}
               {prices ? <><table className={`${d.tbl} ${d.sum}`}><tbody>
                 {/* with a discount: Products total, Discount, then Sub total, the products after it (owner, 15 Dec 2026) */}
-                <tr className={d.subr}><td colSpan={3}>{t.discount > 0 ? 'Products total' : 'Subtotal'}</td><td className={d.r}>{formatINR(t.subtotal)}</td></tr>
-                {t.discount > 0 && <tr className={d.subr}><td colSpan={3}>{doc.discount_amount == null && doc.discount_pct > 0 ? <>Discount {doc.discount_pct}%</> : 'Discount'}</td><td className={d.r}>− {formatINR(t.discount)}</td></tr>}
-                {t.discount > 0 && <tr className={`${d.subr} ${d.subTotal}`}><td colSpan={3}>Sub total</td><td className={d.r}>{formatINR(Math.round((t.subtotal - t.discount) * 100) / 100)}</td></tr>}
-                {doc.fabric_amount > 0 && <tr className={d.subr}><td colSpan={3}>Fabric{worked}</td><td className={d.r}>{formatINR(doc.fabric_amount)}</td></tr>}
-                {doc.packing_amount > 0 && <tr className={d.subr}><td colSpan={3}>Packing{worked}</td><td className={d.r}>{formatINR(doc.packing_amount)}</td></tr>}
-                {transport > 0 && <tr className={d.subr}><td colSpan={3}>Transport</td><td className={d.r}>{formatINR(transport)}</td></tr>}
-                {withGst && (t.discount > 0 || doc.fabric_amount > 0 || doc.packing_amount > 0 || transport > 0) && <tr className={d.subr}><td colSpan={3}>Taxable value</td><td className={d.r}>{formatINR(t.taxable)}</td></tr>}
-                {withGst && t.gst.map(r => <tr key={r.rate} className={d.subr}><td colSpan={3}>GST @{r.rate}%</td><td className={d.r}>{formatINR(r.gst)}</td></tr>)}
-                <tr className={d.tot}><td colSpan={3}>{withGst ? 'Grand total' : 'Total before GST'}</td><td className={d.r}>{formatINR(finalTotal)}</td></tr>
+                <tr className={d.subr}><td colSpan={3}>{t.discount > 0 ? 'Products total' : 'Subtotal'}</td><td className={d.r}>{money(t.subtotal)}</td></tr>
+                {t.discount > 0 && <tr className={d.subr}><td colSpan={3}>{doc.discount_amount == null && doc.discount_pct > 0 ? <>Discount {doc.discount_pct}%</> : 'Discount'}</td><td className={d.r}>− {money(t.discount)}</td></tr>}
+                {t.discount > 0 && <tr className={`${d.subr} ${d.subTotal}`}><td colSpan={3}>Sub total</td><td className={d.r}>{money(Math.round((t.subtotal - t.discount) * 100) / 100)}</td></tr>}
+                {doc.fabric_amount > 0 && <tr className={d.subr}><td colSpan={3}>Fabric{worked}</td><td className={d.r}>{money(doc.fabric_amount)}</td></tr>}
+                {doc.packing_amount > 0 && <tr className={d.subr}><td colSpan={3}>Packing{worked}</td><td className={d.r}>{money(doc.packing_amount)}</td></tr>}
+                {transport > 0 && <tr className={d.subr}><td colSpan={3}>Transport</td><td className={d.r}>{money(transport)}</td></tr>}
+                {withGst && (t.discount > 0 || doc.fabric_amount > 0 || doc.packing_amount > 0 || transport > 0) && <tr className={d.subr}><td colSpan={3}>Taxable value</td><td className={d.r}>{money(t.taxable)}</td></tr>}
+                {withGst && t.gst.map(r => <tr key={r.rate} className={d.subr}><td colSpan={3}>GST @{r.rate}%</td><td className={d.r}>{money(r.gst)}</td></tr>)}
+                <tr className={d.tot}><td colSpan={3}>{withGst ? 'Grand total' : 'Total before GST'}</td><td className={d.r}>{money(finalTotal)}</td></tr>
               </tbody></table>
-              <p className={d.words}>{rupeesInWords(finalTotal)}</p>
+              <p className={d.words}>{doc.usd ? `US dollars. In rupees: ${doc.usd.rupees}` : rupeesInWords(finalTotal)}</p>
               {withGst ? null : <p className={d.words}>GST @18% extra, as applicable</p>}</> : null}
               {hasNotes ? notesBox : null}
               <div className={d.sched}><div className={d.a}><b>{ADVANCE_PCT}%</b>Advance, on confirmation of the order</div><div className={d.b}><b>{100 - ADVANCE_PCT}%</b>Before dispatch</div></div>

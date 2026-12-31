@@ -235,6 +235,8 @@ export function paymentActivityLabel(
       const when = shortDate(p.submitted_at)
       return `${id ? `Duplicate request ${id}` : 'A duplicate request'}${who ? ` from ${who}` : ''}${when ? ` (${when})` : ''} merged into this payment`
     }
+    case 'payment_usd_rate_set':
+      return p.to_rate == null ? 'Dollar rate removed' : `Dollar rate set to ₹${Number(p.to_rate)} per dollar${p.from_rate == null ? '' : ` (was ₹${Number(p.from_rate)})`}`
     case 'request_merged':
       return `Merged into ${str(p.into_human_id) || 'a payment already confirmed'} as a duplicate. Not rejected`
     case 'allocation_moved': {

@@ -221,7 +221,7 @@ describe('the Order screen reads, and never writes, the payment tables', () => {
   })
 
   test('the legacy link read is untouched, so a converted Order Request is unaffected', () => {
-    assert.ok(page.includes(".select('id, client_name, amount, payment_date, payment_mode, order_number, status')"))
+    assert.ok(page.includes(".select('id, client_name, amount, payment_date, payment_mode, order_number, status, usd_rate')"))
     assert.ok(page.includes(".eq('order_id', id)"))
     assert.ok(page.includes('finance_payment_allocations_payment_fk'),
       'the embed names the foreign key, so it cannot become ambiguous')
@@ -241,7 +241,7 @@ describe('the Order screen reads, and never writes, the payment tables', () => {
     // Order was approved from. See orderFinancePosition.ts.
     assert.ok(page.includes('withExactAmounts('),
       'the exact `numeric` strings must be re-read from the source rows')
-    assert.ok(page.includes('buildOrderFinancePosition(payments, order.total_value, order.total_before_gst)'),
+    assert.ok(/buildOrderFinancePosition\(usdRate\s*\? payments\.map\([^\n]*countedOnPi\([^\n]*\)\s*: payments, order\.total_value, order\.total_before_gst\)/.test(page),
       'every figure comes from the one shared builder')
   })
 

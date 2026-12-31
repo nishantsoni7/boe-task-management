@@ -655,3 +655,46 @@ describe('the editor opens on a revised PI that still waits (20271088000000)', (
     assert.deepEqual(diffPi(normalizePi(current()), normalizeProposal(build(state))).removed, [])
   })
 })
+
+describe('an export PI is edited in dollars and stored in rupees', () => {
+  const RATE = 93
+  const usdPi = (): PiContent => {
+    const pi = current()
+    Object.assign(pi.submission, { usd_rate: RATE, gross_product_amount: 200 * RATE, discount_amount: 0, subtotal_after_discount: 200 * RATE,
+      packing_cost: null, packing_cost_meaning: 'notApplicable', total_before_gst: 200 * RATE, gst_amount: 0, grand_total: 200 * RATE })
+    Object.assign(pi.items[0], { cost_per_piece: 10 * RATE, total_amount: 100 * RATE })
+    Object.assign(pi.items[1], { cost_per_piece: 20 * RATE, total_amount: 100 * RATE })
+    return pi
+  }
+  const save = (change: (s: PiEditState) => void) => {
+    const pi = usdPi()
+    const state = initialEditState(pi)
+    change(state)
+    assert.deepEqual(validateEdit(state), [])
+    return build(state, pi)
+  }
+
+  test('the editor shows $10, and an untouched save changes nothing', () => {
+    const state = initialEditState(usdPi())
+    assert.equal(state.items[0].cost_per_piece, '10')
+    assert.equal(state.commercial.usd_rate, '93')
+    assert.equal(editChangesSomething(diffPi(normalizePi(usdPi()), normalizeProposal(save(() => {})))), false)
+  })
+
+  test('a new dollar price is stored in rupees and read back in dollars', () => {
+    const p = save(s => { s.items[0].cost_per_piece = '12.50' })
+    const c = p.payload.commercial as Record<string, unknown>
+    assert.equal(c.grand_total, 225 * RATE)
+    assert.equal(c.usd_rate, RATE)
+    assert.equal(normalizeProposal(p).grandTotal, 225)
+  })
+
+  test('a new rate re-values the rupees; the dollars stay', () => {
+    const p = save(s => { s.commercial.usd_rate = '90' })
+    assert.equal((p.payload.commercial as Record<string, unknown>).grand_total, 200 * 90)
+    assert.equal(normalizeProposal(p).grandTotal, 200)
+    const bad = initialEditState(usdPi())
+    bad.commercial.usd_rate = '0'
+    assert.ok(validateEdit(bad).some(x => x.where === 'Rupees per dollar'))
+  })
+})

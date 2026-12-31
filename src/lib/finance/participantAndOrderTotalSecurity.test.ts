@@ -1689,6 +1689,8 @@ describe('the applied migrations are frozen', () => {
       '20271093000000_order_finish_client_fabric_not_chosen.sql',
       // 20271094000000 (Catalog Manager, tables): one new column on catalog_products and a wider check on catalog_photos. No finance or order object.
       '20271094000000_catalog_manager_tables.sql',
+      // 20271095000000 (export orders in dollars): two rate columns; a payment on a dollar PI counts at its dollars. order_linked_payment_total keeps its reader check.
+      '20271095000000_order_submission_usd_rate.sql',
     ])
   })
 
@@ -2542,6 +2544,8 @@ describe('the applied migrations are frozen', () => {
       '20271093000000_order_finish_client_fabric_not_chosen.sql',
       // 20271094000000 (Catalog Manager, tables): one new column on catalog_products and a wider check on catalog_photos. No finance or order object.
       '20271094000000_catalog_manager_tables.sql',
+      // 20271095000000 (export orders in dollars): two rate columns; a payment on a dollar PI counts at its dollars. order_linked_payment_total keeps its reader check.
+      '20271095000000_order_submission_usd_rate.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

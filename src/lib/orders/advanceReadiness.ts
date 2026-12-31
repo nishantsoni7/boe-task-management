@@ -11,6 +11,8 @@
 // record is never ready on payment. This file only puts that position into
 // words; order_advance_readiness() is what the screen reads.
 
+import { parseUsdRate, storedMoney } from '@/lib/pi/usdMoney'
+
 export type AdvanceHoldCause = 'value_changed' | 'pi_revision' | 'payment_changed'
 
 export type AdvanceHold = {
@@ -30,6 +32,8 @@ export type AdvanceReadiness = {
   advance_base?: number | string | null
   /** False for NULL, zero or NaN: nothing to measure the advance against. */
   value_known?: boolean
+  /** An export Order's PI rate: the figures are then said in dollars. */
+  usd_rate?: number | string | null
   verified: number | string
   awaiting: number | string
   required: number | string | null
@@ -125,10 +129,12 @@ export function advanceHoldSentence(h: AdvanceHold | null | undefined, formatWhe
 export function advanceGateView(r: AdvanceReadiness | null, input: { versionNumber: number | null; approverName?: string | null; formatWhen?: (iso: string | null) => string; /** The Order is on the ERP (aligned): the shortfall is then a warning only (owner, 14 Dec 2026). */ aligned?: boolean }): AdvanceGateView {
   if (!r || !r.below) return { kind: 'none' }
   const threshold = percentText(r.threshold_percent)
+  const usdRate = parseUsdRate(r.usd_rate)
+  const money = usdRate ? (v: unknown) => storedMoney(usdRate)(num(v)) : rupees
   const valueKnown = r.value_known !== false
   const figures = valueKnown
-    ? `${percentText(r.percent)} verified — ${rupees(r.verified)} of the Total before GST ${rupees(r.advance_base ?? null)}.`
-    : `No Total before GST is on record, so the advance cannot be measured (${rupees(r.verified)} verified).`
+    ? `${percentText(r.percent)} verified — ${money(r.verified)} of the Total before GST ${money(r.advance_base ?? null)}.`
+    : `No Total before GST is on record, so the advance cannot be measured (${money(r.verified)} verified).`
   if (r.ready && r.exception) {
     const who = input.approverName ?? 'an administrator'
     const when = input.formatWhen && r.exception.approved_at ? ` on ${input.formatWhen(r.exception.approved_at)}` : ''
@@ -153,9 +159,9 @@ export function advanceGateView(r: AdvanceReadiness | null, input: { versionNumb
     hold: advanceHoldSentence(r.hold, input.formatWhen),
     figures,
     shortfall: valueKnown
-      ? `${rupees(r.shortfall)} more verified payment is needed.`
+      ? `${money(r.shortfall)} more verified payment is needed.`
       : `An administrator's below-${threshold} approval is needed.`,
-    awaiting: num(r.awaiting) > 0 ? `${rupees(r.awaiting)} is awaiting Finance verification and does not count yet.` : null,
+    awaiting: num(r.awaiting) > 0 ? `${money(r.awaiting)} is awaiting Finance verification and does not count yet.` : null,
     action: held
       ? `Operations can align production again against ${version} once Finance verifies the payment, or an administrator approves production below ${threshold}.`
       : input.aligned

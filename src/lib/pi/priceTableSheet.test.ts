@@ -159,3 +159,16 @@ describe('which Excel of an order is saved', () => {
     assert.equal((saved.p_sheet as { file_id: string }).file_id, 'pi.xlsx')
   })
 })
+
+describe('an export sheet with two prices', () => {
+  test('only the FOB columns and the FOB subtotal are read', async () => {
+    const t = await read([
+      ['Code', 'Name', 'Quantity', 'Details', 'Cost Per Piece Ex-Factory (USD)', 'Total Cost Ex-Factory (USD)', 'Cost Per Piece FOB (USD)', 'Total Cost FOB (USD)'],
+      ['X-1', 'Invented Bench', 2, 'Teak', 50, 100, 60, 120],
+      ['Sub Total Ex-Factory', null, null, null, null, 100, 'Sub Total FOB', 120],
+    ], 'Master')
+    assert.equal(t.lines[0].rate, 60)
+    assert.equal(tableSubtotal(t).subtotal ?? piSheetViewOfTable(t, new Map()).totals[0].value, '$120.00')
+    assert.equal(piSheetViewOfTable(t, new Map()).totals.length, 1)
+  })
+})

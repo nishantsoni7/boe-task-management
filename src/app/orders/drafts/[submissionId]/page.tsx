@@ -207,6 +207,7 @@ import { deriveOrdersCapabilities } from '@/lib/permissions/orders'
 import { isPermanentOrderApprover } from '@/lib/permissions/orderApproval'
 import { deriveFinanceCapabilities } from '@/lib/permissions/finance'
 import { AddPiPaymentModal, PiPaymentDetailsModal } from '@/components/orders/PiPaymentCard'
+import { savePaymentUsdRate } from '@/components/orders/PaymentUsdRate'
 import { PiPaymentEditDialog } from '@/components/orders/PiPaymentEditDialog'
 import { PaymentRequestActivity } from '@/components/PaymentRequestActivity'
 import { decidePayment, loadOwnPaymentIds, NO_OWN_PAYMENTS, type PaymentDecision } from '@/lib/finance/paymentDecision'
@@ -273,10 +274,8 @@ import {
   readApprovalOutcome,
 } from '@/lib/orders/finalApproval'
 import {
-  buildCommercialRows,
   buildHeaderRows,
   buildImageViewerItems,
-  formatInr,
   formatPiDate,
   isRetiredWarning,
   orDash,
@@ -285,6 +284,7 @@ import {
   type PiViewerItem,
   type PiViewerNav,
 } from '@/lib/pi/previewView'
+import { parseUsdRate, piCommercialRows, storedMoney } from '@/lib/pi/usdMoney'
 import {
   ORDER_FILES_BUCKET,
   PI_DRAFT_DETAIL_COLUMNS,
@@ -1200,6 +1200,7 @@ function PiDraftDetailPageInner() {
     form: PiPaymentFormState,
     proof: File | null,
     handTo: string | null = null,
+    bankRate: number | null = null,
   ): Promise<string | null> => {
     setPaymentSaving(true)
     try {
@@ -1223,6 +1224,8 @@ function PiDraftDetailPageInner() {
       }
 
       const paymentId = result.paymentRequestId
+      // Before completePaymentEntry, while the payment still waits and its recorder may set it.
+      const rateFailed = bankRate && paymentId ? await savePaymentUsdRate(paymentId, bankRate) : null
 
       if (proof && paymentId) {
         // The payment is already recorded and committed. A proof failure is
@@ -1246,6 +1249,7 @@ function PiDraftDetailPageInner() {
       const completion = await completePaymentEntry(supabase, paymentId)
       attempt.settle()
       setPaymentNotice(completion.verified ? PAYMENT_RECORDED_AND_VERIFIED_BODY : PI_PAYMENT_RECORDED_BODY)
+      if (rateFailed) setPaymentNotice('Payment recorded, but its dollar rate was not saved. Open the payments and set the bank’s rate.')
       // HANDED TO SOMEONE (20270413000000): offer the handover now that the
       // payment exists. A failure never undoes the payment; it stays "with you".
       if (handTo && paymentId) {
@@ -2152,7 +2156,10 @@ function PiDraftDetailPageInner() {
   // tested — this page simply has nothing left to ask it.
 
   const clientLabel = orDash(submission.client_name ?? submission.bill_to_name)
-  const grandTotalLabel = formatInr(grandTotalValue)
+  // An export PI's money is read in dollars; the rows are rupees (20271095000000).
+  const usdRate = parseUsdRate(submission.usd_rate)
+  const money = storedMoney(usdRate)
+  const grandTotalLabel = money(grandTotalValue)
 
   // THE INTERNAL DETAILS (20270122000000) and the deduction row's wording.
   // Editable exactly where can_edit_order_submission says the record is; the
@@ -2172,7 +2179,7 @@ function PiDraftDetailPageInner() {
   const discountWording = classifyDiscountWording({
     amount: toNumber(submission.discount_amount),
     label: submission.discount_label ?? null,
-    formatAmount: n => formatInr(n),
+    formatAmount: n => money(n),
   })
 
   // ── What the page SAYS, from the page's own view module ──
@@ -2199,7 +2206,7 @@ function PiDraftDetailPageInner() {
    */
   const verifiedPaymentLabel = payments === null
     ? null
-    : `${formatMoney(payments.verified_amount)} · ${formatPercent(payments.verified_percent)}`
+    : `${usdRate ? money(toNumber(payments.verified_amount)) : formatMoney(payments.verified_amount)} · ${formatPercent(payments.verified_percent)}`
 
   /**
    * The context row's second cell: WHO this PI is from, and where it stands.
@@ -2377,7 +2384,7 @@ function PiDraftDetailPageInner() {
    * string, so the two cannot drift apart. The payment card no longer repeats
    * any of them (owner, 2026-10-30).
    */
-  const commercialRows = commercialBreakdownRows(buildCommercialRows(persistedCommercial(submission)))
+  const commercialRows = commercialBreakdownRows(piCommercialRows(persistedCommercial(submission), usdRate))
 
   /**
    * The billing declaration, and what it comes to.
@@ -2391,6 +2398,7 @@ function PiDraftDetailPageInner() {
   const billingSummary = buildBillingSummary({
     raw: submission.billing_percentage,
     totalBeforeGst: toNumber(submission.total_before_gst),
+    usdRate,
   })
 
   /** The billed amount for Internal order details, shown under a declared percentage. */
@@ -2409,22 +2417,22 @@ function PiDraftDetailPageInner() {
     // verification, rejected payments and reversed allocations excluded — and
     // its percentage of the FULL PI total. Never added up here from the two
     // figures beside it.
-    received: formatInr(toNumber(payments.attached_amount)),
+    received: money(toNumber(payments.attached_amount)),
     receivedPercent: formatPercent(payments.attached_percent),
     receivedPercentValue: toNumber(payments.attached_percent),
     // formatInr, the page's own money format — the one the Commercial breakdown
     // and the page title already use. It prints whole rupees as whole rupees and
     // keeps paise only when there are any, so a summary reads `₹8,76,563` while
     // an odd figure still reads `₹3,50,625.20`. Nothing is rounded away.
-    confirmed: formatInr(toNumber(payments.verified_amount)),
+    confirmed: money(toNumber(payments.verified_amount)),
     // A COUNT OF ROWS Finance verified. The money is verified_amount.
     confirmedCount: paymentRowCounts.confirmed,
     required: payments.required_payment === undefined || payments.required_payment === null
       ? null
-      : formatInr(toNumber(payments.required_payment)),
+      : money(toNumber(payments.required_payment)),
     // THE ADVANCE BASE, not the Grand Total: every percentage above is a share
     // of the Total before GST, and the figure they are shares of is printed here.
-    total: formatInr(toNumber(payments.advance_base ?? payments.total_before_gst)),
+    total: money(toNumber(payments.advance_base ?? payments.total_before_gst)),
     standardPercent: payments.standard_percent === undefined || payments.standard_percent === null
       ? null
       : formatPercent(payments.standard_percent),
@@ -2435,11 +2443,11 @@ function PiDraftDetailPageInner() {
     // A COUNT OF ROWS still with Finance. The money is unverified_amount, which
     // the database summed.
     pendingCount: paymentRowCounts.awaiting,
-    pendingAmount: formatInr(toNumber(payments.unverified_amount)),
+    pendingAmount: money(toNumber(payments.unverified_amount)),
     pendingPercent: formatPercent(payments.unverified_percent),
     // REQUIRED LESS RECEIVED — the database's two figures — for "Still to reach
     // 40%" under the parts (owner, 2026-10-30). Drawn only while it is short.
-    shortfall: (shortfall => (shortfall === null ? null : formatInr(shortfall)))(
+    shortfall: (shortfall => (shortfall === null ? null : money(shortfall)))(
       advanceShortfall(toNumber(payments.required_payment), toNumber(payments.attached_amount)),
     ),
   })
@@ -3070,7 +3078,7 @@ function PiDraftDetailPageInner() {
                         </MultilineText>
                         <ProductFilesLink count={productFiles.get(p.id)} product={p.productName} />
                         <div style={{ fontSize: '12px', color: colors.secondary }}>
-                          {p.quantity ?? '—'} × {formatInr(p.costPerPiece)}
+                          {p.quantity ?? '—'} × {money(p.costPerPiece)}
                         </div>
                       </div>
                     </div>
@@ -3095,7 +3103,7 @@ function PiDraftDetailPageInner() {
                     }}>
                       <span style={{ fontSize: '12px', color: colors.muted }}>Line total</span>
                       <span style={{ fontSize: '13px', fontWeight: 600, color: colors.primary }}>
-                        {formatInr(p.lineTotal)}
+                        {money(p.lineTotal)}
                       </span>
                     </div>
 
@@ -3177,10 +3185,10 @@ function PiDraftDetailPageInner() {
                         />
                       </td>
                       <td className="pv-swap" style={{ whiteSpace: 'nowrap', textAlign: 'right', color: colors.secondary }}>
-                        {formatInr(p.costPerPiece)}
+                        {money(p.costPerPiece)}
                       </td>
                       <td className="pv-swap" style={{ whiteSpace: 'nowrap', textAlign: 'right', fontWeight: 600, color: colors.primary }}>
-                        {formatInr(p.lineTotal)}
+                        {money(p.lineTotal)}
                       </td>
                     </tr>
                   ))}
@@ -3346,8 +3354,8 @@ function PiDraftDetailPageInner() {
               sequence: line.itemSequence,
               name:     line.productName,
               quantity: line.quantity === null ? '—' : String(line.quantity),
-              rate:     formatInr(line.costPerPiece),
-              total:    formatInr(line.lineTotal),
+              rate:     money(line.costPerPiece),
+              total:    money(line.lineTotal),
             }}
             current={{
               source_product_code: line.sourceProductCode,
@@ -3424,6 +3432,8 @@ function PiDraftDetailPageInner() {
              database (edit_payment_request) is the one that decides. */
           onEdit={canAdminAmend ? (paymentId => { setPaymentDialog(null); setEditingPaymentId(paymentId) }) : null}
           paymentActivity={canViewPaymentActivity ? paymentActivity : null}
+          canSetRate={canApprovePayments || canAdminAmend}
+          onRateSaved={loadPayments}
         />
       )}
 
@@ -3448,8 +3458,9 @@ function PiDraftDetailPageInner() {
           saving={paymentSaving}
           onClose={() => setPaymentDialog(null)}
           recorderId={viewerId}
-          onSubmit={async (form, proof, handTo) => {
-            const err = await recordPayment(form, proof, handTo ?? null)
+          piUsdRate={usdRate}
+          onSubmit={async (form, proof, handTo, bankRate) => {
+            const err = await recordPayment(form, proof, handTo ?? null, bankRate ?? null)
             if (!err) setPaymentDialog(null)
             return err
           }}

@@ -155,10 +155,10 @@ describe('the page asks for the Finance record only on a press, and only then', 
       'the detail gate must not invent a role check')
   })
 
-  test('THE STARTUP READS ASK FOR THE SEVEN COLUMNS THE FIGURES NEED, AND NO MORE', () => {
+  test('THE STARTUP READS ASK FOR THE EIGHT COLUMNS THE FIGURES NEED, AND NO MORE', () => {
     const load = page.slice(page.indexOf('const loadOrder'), page.indexOf('const markUpdatesSeen'))
     assert.ok(load.includes(
-      ".select('id, client_name, amount, payment_date, payment_mode, order_number, status')"))
+      ".select('id, client_name, amount, payment_date, payment_mode, order_number, status, usd_rate')"))
     // Not one sensitive column is fetched for everybody.
     for (const column of ['proof_note', 'admin_note', 'sales_note', 'received_in',
                           'approved_at', 'rejected_at', 'clarification_requested_at',

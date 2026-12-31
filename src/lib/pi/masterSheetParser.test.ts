@@ -47,6 +47,7 @@ import {
   MONEY_EPSILON,
 } from './masterSheetParser'
 import { parseDrawingAnchors, harvestProductImages, resolveDrawingPart } from './drawingAnchors'
+import { piInRupees } from './usdMoney'
 import { openPiArchive, PI_MAX_WORKBOOK_BYTES } from './workbookReader'
 import type { PiBlockingIssueCode, PiParseResult, PiWarningCode } from './types'
 
@@ -2981,5 +2982,48 @@ describe('old orders: the oldOrder option', () => {
     assert.equal(strict.ok === false && strict.errors[0].code, 'INPUT_TOO_LARGE')
     const lenient = await old(big)
     assert.equal(lenient.ok === false && lenient.errors[0].code !== 'INPUT_TOO_LARGE', true, 'it is opened (and is not a workbook), not refused for its size')
+  })
+})
+
+// ── An export sheet: two prices, only the FOB one counts (owner, 2026-12-31) ──
+
+describe('an export sheet', () => {
+  // The invented export layout: ex-factory in H/I, FOB dollars in K/L, remarks in M.
+  const exportWorkbook = (extra: Record<string, CellSpec | null> = {}) => buildPiWorkbook({
+    products: inventProducts(2).map((p, i) => ({ ...p, quantity: 10, cost: i === 0 ? 72 : 54 })),
+    anchors: anchorsFor(2), media: { 'image1.png': fakeImage(PNG_SIG) },
+    headerOverrides: {
+      H31: 'Cost per piece (USD) Ex-Factory', I31: 'Total Cost (USD) Ex-Factory',
+      K31: 'Cost per piece USD FOB', L31: 'Total Cost USD FOB', M31: 'Remarks from BOE',
+    },
+    extraCells: {
+      K32: num(79.2), L32: num(792), K33: num(59.4), L33: num(594), M33: text('Powder coated'),
+      ...extra,
+    },
+    commercial: {
+      G115: text('Discount'), I115: num(0), I116: num(1260), L116: num(1386),
+      I117: null, I118: null, I119: null, I120: null, I121: null, I122: null,
+    },
+  })
+
+  test('is refused unless the caller asks for export sheets, so dollars are never read as rupees', async () => {
+    assert.equal((await parseBoePiWorkbook(exportWorkbook())).ok, false)
+  })
+
+  test('gives the FOB prices and total in dollars, and the remark as the customization', async () => {
+    const { data, blockingIssues } = expectOk(await parseBoePiWorkbook(exportWorkbook(), { exportSheet: true }))
+    assert.deepEqual(blockingIssues.map(i => i.code), [])
+    assert.equal(data.currency, 'USD')
+    assert.deepEqual(data.products.map(p => [p.costPerPiece, p.lineTotal]), [[79.2, 792], [59.4, 594]])
+    assert.equal(data.commercial.grandTotal.amount, 1386)
+    assert.equal(data.commercial.totalBeforeGst.amount, 1386)
+    assert.match(data.products[1].customization ?? '', /Powder coated/)
+    const stored = piInRupees(data, 93)
+    assert.deepEqual([stored.products[0].costPerPiece, stored.commercial.grandTotal.amount], [7365.6, 128898])
+  })
+
+  test('an ordinary PI reads the same with the option on', async () => {
+    const plain = () => buildPiWorkbook({ products: inventProducts(2), anchors: anchorsFor(2), media: { 'image1.png': fakeImage(PNG_SIG) } })
+    assert.deepEqual(await parseBoePiWorkbook(plain(), { exportSheet: true }), await parseBoePiWorkbook(plain()))
   })
 })

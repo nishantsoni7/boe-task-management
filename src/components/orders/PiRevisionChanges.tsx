@@ -139,7 +139,7 @@ export function PiRevisionView({ pair, previous, current, waiting: asked = null,
   const read = typeof pair === 'object' ? pair : null
   const waiting = read?.unread ? null : asked
   const latest = waiting ?? current
-  const value = read ? revisionValue(read.before.grandTotal, read.after.grandTotal) : null
+  const value = read ? revisionValue(read.before.grandTotal, read.after.grandTotal, read.after.usdRate) : null
   const rows = read ? revisionChangeRows(diffPi(read.before, read.after), previous) : []
   // The Order value follows from the lines; it is said once, last, when it moved.
   if (value?.delta) rows.push({ id: 'value', group: 'pi', product: 'Whole PI', what: 'Order value', was: value.was, now: value.now })
@@ -147,7 +147,7 @@ export function PiRevisionView({ pair, previous, current, waiting: asked = null,
   const inForce = new Map<string, string>()
   if (read?.live && waiting !== null && previous !== current) {
     for (const r of revisionChangeRows(diffPi(read.before, read.live), previous)) inForce.set(r.id, r.now)
-    inForce.set('value', revisionValue(read.before.grandTotal, read.live.grandTotal)?.now ?? '')
+    inForce.set('value', revisionValue(read.before.grandTotal, read.live.grandTotal, read.live.usdRate)?.now ?? '')
   }
   const livePictures = read?.live && inForce.size > 0 ? changedPictures(read.before, read.live) : null
   const groups: RevisionChangeRow[][] = []

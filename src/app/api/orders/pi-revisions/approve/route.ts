@@ -169,7 +169,7 @@ export async function POST(req: NextRequest) {
         const after = normalizeProposal(repriced.proposal)
         pricesChanged = {
           version_id: versionId, version_number: Number(version.version_number),
-          price_changes: repriced.changes, grand_total: after.grandTotal as number,
+          price_changes: repriced.changes, grand_total: after.grandTotal as number, ...(after.usdRate ? { usd_rate: after.usdRate } : {}),
           change_summary: summarizeChanges(diffPi(normalizePi(inForce.content), after)),
         }
       }

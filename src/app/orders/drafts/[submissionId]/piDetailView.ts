@@ -45,6 +45,7 @@ import {
   readBillingPercentage,
 } from '@/lib/orders/billingPercentage'
 import { formatInr, type PiAmountRow } from '@/lib/pi/previewView'
+import { storedMoney } from '@/lib/pi/usdMoney'
 import { describePaymentCount } from '@/lib/finance/piPaymentView'
 
 // ── Tones ─────────────────────────────────────────────────────────────────────
@@ -372,6 +373,8 @@ export function buildBillingSummary(input: {
   raw: unknown
   /** The authoritative pre-GST total, as a number. Never a formatted string. */
   totalBeforeGst: number | null
+  /** An export PI's rate: the value is then said in dollars. */
+  usdRate?: number | null
 }): BillingSummary {
   const value = readBillingPercentage(input.raw)
   const declared = value !== null
@@ -382,7 +385,7 @@ export function buildBillingSummary(input: {
     value,
     // formatInr renders a null as the em dash the rest of the card uses for a
     // figure the record does not have.
-    amount: declared ? formatInr(amount) : null,
+    amount: declared ? storedMoney(input.usdRate)(amount) : null,
     amountMissing: declared && amount === null,
     action: declared ? 'Edit' : 'Set',
   }
@@ -1415,14 +1418,15 @@ export function buildBreakdownView(
     if (key === 'discount') {
       row.deduction = true
       // A deduction reads as one: "−₹10,000". A nil discount is ₹0 — no sign.
-      if (row.kind === 'amount' && row.value !== formatInr(0)) row.value = `−${row.value}`
+      if (row.kind === 'amount' && row.value !== formatInr(0) && row.value !== '$0') row.value = `−${row.value}`
     }
     if (key === 'fabric') row.qualifier = fabricQualifier(options.fabricResponsibility)
     if (key === 'beforeGst' || key === 'grandTotal') row.divider = true
     if (key === 'grandTotal') row.emphasis = 'total'
     return row
   })
-  return { rows: shown }
+  const inRupees = rows.find(row => row.key === 'inRupees')
+  return { rows: inRupees ? [...shown, inRupees] : shown }
 }
 
 /**

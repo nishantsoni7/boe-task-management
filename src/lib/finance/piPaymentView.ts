@@ -100,6 +100,9 @@ export type PiPaymentSummaryRow = {
   allocation_id: string
   allocation_status: 'active' | 'reversed' | string
   allocated_amount: string | number
+  /** On an export PI (20271095000000): the bank's rate, and what the payment counts for in the PI's stored rupees. */
+  usd_rate?: string | number | null
+  counted_amount?: string | number | null
   payment_id: string
   request_number: string | null
   /** The Payment ID (P-AA-0021), from 20270505000000. Optional so an older summary still types. */
@@ -141,6 +144,9 @@ export type PiPaymentSummary = {
    * summary produced before the migration still types.
    */
   attached_amount?: string | number | null
+  /** The rupees received, as the bank gave them; differs from attached_amount only on an export PI. */
+  attached_rupees?: string | number | null
+  usd_rate?: string | number | null
   verified_percent: string | number | null
   unverified_percent: string | number | null
   attached_percent?: string | number | null

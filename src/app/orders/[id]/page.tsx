@@ -71,6 +71,7 @@ import {
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
 import { fetchOrderBundle, type PiReads } from '@/lib/orders/orderPageBundle'
 import {
+  isVerifiedPaymentStatus,
   mergeOrderPayments,
   type OrderAllocationRow,
 } from '@/lib/orders/orderPayments'
@@ -144,7 +145,9 @@ import {
   type PersistedItemImage,
   type PersistedProduct,
 } from '@/lib/orders/draftsView'
-import { buildImageViewerItems, formatInr, viewerNav, type PiViewerItem } from '@/lib/pi/previewView'
+import { buildImageViewerItems, viewerNav, type PiViewerItem } from '@/lib/pi/previewView'
+import { countedOnPi, parseUsdRate, storedMoney } from '@/lib/pi/usdMoney'
+import { PiMoneyProvider } from '@/components/orders/PiMoney'
 import { PiImageViewer, type PiThumbnailProps } from '@/components/orders/piPreview'
 import { noteLabeller, usePictureNotes } from '@/components/orders/PiProductGallery'
 import { PiClientDetailsModal } from '@/components/orders/piReviewModals'
@@ -1581,7 +1584,7 @@ export default function OrderDetailPage() {
         // Finance wrote about a payment is not on the startup path: see
         // loadPaymentDetail, which asks for it on a press and only for a reader
         // who may see it.
-        .select('id, client_name, amount, payment_date, payment_mode, order_number, status')
+        .select('id, client_name, amount, payment_date, payment_mode, order_number, status, usd_rate')
         .eq('order_id', id)
         .order('payment_date', { ascending: false }),
 
@@ -1593,7 +1596,7 @@ export default function OrderDetailPage() {
         // table ever gains a second reference to the ledger.
         .select('id, allocated_amount, status, ' +
                 'payment:finance_payment_requests!finance_payment_allocations_payment_fk(' +
-                'id, client_name, amount, payment_date, payment_mode, order_number, status)')
+                'id, client_name, amount, payment_date, payment_mode, order_number, status, usd_rate)')
         .eq('order_id', id)
         .eq('status', 'active'),
 
@@ -2737,7 +2740,13 @@ export default function OrderDetailPage() {
   // may not go, and hoisting it to memoise a few decimal additions would move
   // the one expression two Finance tests pin as proof that this screen adds no
   // money of its own. The guarantee is worth more than the microseconds.
-  const finance = buildOrderFinancePosition(payments, order.total_value, order.total_before_gst)
+  // An export Order's PI is in dollars; its rows, and the Order's totals, are rupees at its rate (20271095000000).
+  const usdRate = piHandoff.kind === 'ready' ? piHandoff.usdRate : null
+  const piMoney = storedMoney(usdRate)
+  // On one, a payment counts at the dollars the bank's rate gave, as in the database's 40% check.
+  const finance = buildOrderFinancePosition(usdRate
+    ? payments.map(p => ({ ...p, exactAllocatedAmount: countedOnPi(Number(p.exactAllocatedAmount), parseUsdRate(p.usd_rate), usdRate).toFixed(2) }))
+    : payments, order.total_value, order.total_before_gst)
 
   const isOverdue = order.due_date &&
     !['dispatched', 'cancelled'].includes(order.status) &&
@@ -2792,7 +2801,7 @@ export default function OrderDetailPage() {
     uploadDate: piUploadedAt,
     dueDate: order.due_date ? fmtDate(order.due_date) : null,
     isOverdue: !!isOverdue,
-    totalProductValue: productValue.amount === null ? null : fmtAmount(productValue.amount),
+    totalProductValue: productValue.amount === null ? null : usdRate ? piMoney(Number(productValue.amount)) : fmtAmount(productValue.amount),
     totalProductValueDetail: productValue.detail,
   })
 
@@ -2808,7 +2817,7 @@ export default function OrderDetailPage() {
   const orderValueAmended = piHandoff.kind === 'ready' && order.total_value != null && piGrandTotal != null
     && Number(order.total_value) !== piGrandTotal
   const commercialLinesBase = piHandoff.kind === 'ready'
-    ? orderCommercialLines(piHandoff.commercialRows, orderValueAmended ? { orderValue: formatInr(Number(order.total_value)) } : null)
+    ? orderCommercialLines(piHandoff.commercialRows, orderValueAmended ? { orderValue: piMoney(Number(order.total_value)) } : null)
     : orderStoredCommercialLines({
         productValue: fmtAmount(order.total_product_value),
         orderValue: fmtAmount(order.total_value),
@@ -3089,6 +3098,8 @@ export default function OrderDetailPage() {
     canAllocatePayment: financeCaps.canAllocatePayment,
     orderStatus: order.status,
   })
+  // The database asks again (set_payment_usd_rate): an administrator or a payment approver.
+  const mayRatePayments = !viewAsUserId && (actingAsAdmin || financeCaps.canApprovePayment)
   const mayFindBankMoney = !viewAsUserId && canFindBankMoneyForOrder({
     canAllocatePayment: financeCaps.canAllocatePayment,
     orderStatus: order.status,
@@ -3349,6 +3360,7 @@ export default function OrderDetailPage() {
   // that names the client, the dates and the pre-tax total follows it. The
   // door back to the PI belongs to the summary card and to nothing else.
   const piProductsCard = piHandoff.kind === 'ready' && (
+    <PiMoneyProvider value={piMoney}>
     <OrderPiProducts
       products={piProducts}
       orderNumber={displayOrderNumber(order.display_number)}
@@ -3378,6 +3390,7 @@ export default function OrderDetailPage() {
         },
       } : undefined}
     />
+    </PiMoneyProvider>
   )
 
   // ══ THE FACTS LINE AND THE OPEN DETAIL SECTIONS (Nitish / Operations, 24 Nov 2026; owner, 25 Nov 2026) ══
@@ -3472,6 +3485,7 @@ export default function OrderDetailPage() {
       )}
       <PaymentSummaryFigures
         finance={finance}
+        usd={usdRate ? { rate: usdRate, rupees: payments.reduce((sum, p) => (isVerifiedPaymentStatus(p.status) ? sum + Number(p.exactAllocatedAmount) : sum), 0) } : null}
         loaded={recordsReady}
         onOpenList={setPaymentList}
         advance={advance}
@@ -4079,6 +4093,7 @@ export default function OrderDetailPage() {
         <OrderPaymentListDialog
           kind={paymentList}
           rows={paymentRows}
+          usd={usdRate ? { rate: usdRate, onSaved: mayRatePayments ? loadOrder : undefined } : null}
           formatDate={fmtDate}
           formatDateTime={iso => (iso ? fmtDateTime(iso) : '—')}
           /* THE DOOR THE FINANCE RECORD LINK USED TO STAND AT. False draws the
@@ -4101,7 +4116,7 @@ export default function OrderDetailPage() {
           onEdit={actingAsAdmin ? (paymentId => { setEditingPaymentId(paymentId) }) : null}
           /* THE VERIFIED LIST'S HEADLINE: the same percentage and base the Payment card states. */
           summary={paymentList === 'verified' && finance.advanceBase !== null
-            ? { context: `${formatPercent(finance.verifiedPercent)} of ${formatMoney(finance.advanceBase)} Total before GST`, percent: finance.verifiedPercent === null ? null : Number(finance.verifiedPercent) }
+            ? { context: `${formatPercent(finance.verifiedPercent)} of ${usdRate ? piMoney(Number(finance.advanceBase)) : formatMoney(finance.advanceBase)} Total before GST`, percent: finance.verifiedPercent === null ? null : Number(finance.verifiedPercent) }
             : null}
         />
       )}
@@ -4273,7 +4288,7 @@ export default function OrderDetailPage() {
             itemId: p.id,
             code: p.orderProductCode ?? p.itemSequence ?? '—',
             name: p.productName ?? 'Product',
-            detail: [`${p.quantity ?? '—'} × ${formatInr(p.costPerPiece)}`, p.material, p.dimensions].filter(Boolean).join(' · '),
+            detail: [`${p.quantity ?? '—'} × ${piMoney(p.costPerPiece)}`, p.material, p.dimensions].filter(Boolean).join(' · '),
             thumbnail: representativeThumbnail(p.row),
           }))}
           initial={new Map((lineFlagsRead?.flags ?? [])

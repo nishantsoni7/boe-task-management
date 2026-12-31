@@ -30,6 +30,7 @@
 // second, weaker answer to a question the database already answers.
 
 import { formatPiLineCode } from './orderProductCodes'
+import { parseUsdRate, storedMoney } from '@/lib/pi/usdMoney'
 import type {
   PiAmountOrText,
   PiCommercialSummary,
@@ -281,6 +282,8 @@ export type PersistedSubmission = PersistedAdvance & PersistedFinanceVerificatio
   transportation_text: string | null
   total_before_gst: number | string | null
   gst_amount: number | string | null
+  /** Rupees per dollar of an export PI (20271095000000); null on a rupee PI. */
+  usd_rate?: number | string | null
   grand_total: number | string | null
 
   parse_warnings: unknown
@@ -364,7 +367,7 @@ export const PI_DRAFT_LIST_COLUMNS = [
   // dialog and the Order page state it; grand_total is what the client is billed
   // once fabric, packing, transport and GST are added. A row showing only one of
   // them leaves a reader to guess which.
-  'subtotal_after_discount', 'grand_total',
+  'subtotal_after_discount', 'grand_total', 'usd_rate',
   // WHO AUTHORED THE PI, AND WHEN — read out of the workbook itself, not from
   // any app user. A PI is usually written by one person and uploaded by another,
   // and a list that names only the uploader cannot answer "whose order is this?"
@@ -478,7 +481,7 @@ export const PI_DRAFT_DETAIL_COLUMNS = [
   'fabric_cost', 'fabric_cost_meaning', 'fabric_cost_text',
   'packing_cost', 'packing_cost_meaning', 'packing_cost_text',
   'transportation_amount', 'transportation_text',
-  'total_before_gst', 'gst_amount', 'grand_total',
+  'total_before_gst', 'gst_amount', 'grand_total', 'usd_rate',
   'parse_warnings', 'parse_blocking_issues', 'review_note',
   'created_at', 'updated_at',
   // Approval, the Order link and the deletion reservation. Named in
@@ -751,6 +754,8 @@ export function describeDraftListEntry(
    */
   advancePercent?: number | string | null,
 ): PiDraftListEntry {
+  const usdRate = parseUsdRate(row.usd_rate)
+  const money = usdRate ? storedMoney(usdRate) : formatMoney
   const submittedIso = text(row.submitted_at)
   return {
     id: row.id,
@@ -766,8 +771,8 @@ export function describeDraftListEntry(
     confirmedOn: formatIsoDay(row.order_confirmation_date) ?? '—',
     dueOn: formatIsoDay(row.due_date) ?? '—',
     advancePercent: formatAdvancePercent(advancePercent),
-    productValue: formatMoney(toNumber(row.subtotal_after_discount)),
-    grandTotal: toNumber(row.grand_total) === null ? GRAND_TOTAL_UNAVAILABLE : formatMoney(toNumber(row.grand_total)),
+    productValue: money(toNumber(row.subtotal_after_discount)),
+    grandTotal: toNumber(row.grand_total) === null ? GRAND_TOTAL_UNAVAILABLE : money(toNumber(row.grand_total)),
     grandTotalMissing: toNumber(row.grand_total) === null,
     reference: text(row.draft_reference ?? null) ?? '—',
     numberLine: draftNumberLine(row),
@@ -821,7 +826,7 @@ export type PersistedCommercialSource = Pick<
   | 'total_before_gst'
   | 'gst_amount'
   | 'grand_total'
->
+> & { usd_rate?: number | string | null }
 
 /**
  * The persisted header, in the parser's own shape, so buildHeaderRows decides

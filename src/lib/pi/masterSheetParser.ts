@@ -68,6 +68,7 @@ import {
   type PiSheet,
 } from './workbookReader'
 import { harvestProductImages, resolveDrawingPart, type PiImageHarvest } from './drawingAnchors'
+import { adaptExportSheet } from './exportSheet'
 import { adaptLegacySheet } from './legacySheet'
 import {
   locateLayout,
@@ -302,6 +303,8 @@ type NonNumericPolicy = 'strict' | 'wordedZero'
 export type PiParseOptions = {
   /** Read an OLD order's workbook for display (Draft Orders, never an upload): see legacySheet.ts. */
   oldOrder?: boolean
+  /** Also read an EXPORT PI: its dollar FOB prices, with `data.currency` 'USD' (exportSheet.ts). Ask only when the dollars are handled. */
+  exportSheet?: boolean
 }
 
 /**
@@ -357,7 +360,8 @@ export async function parseBoePiWorkbook(bytes: Uint8Array, options: PiParseOpti
   }
 
   const rawSheet = readSheet(sheetXml, readSharedStrings(entries))
-  const sheet = oldOrder ? adaptLegacySheet(rawSheet) : rawSheet
+  const exported = options.exportSheet === true ? adaptExportSheet(rawSheet) : null
+  const sheet = exported ?? (oldOrder ? adaptLegacySheet(rawSheet) : rawSheet)
 
   // ── The gate. Nothing below runs until every column is found by its name. ──
   const located = locateLayout(sheet)
@@ -393,7 +397,8 @@ export async function parseBoePiWorkbook(bytes: Uint8Array, options: PiParseOpti
   const footerOffset = layout.footer.rows.grandTotal - TEMPLATE_GRAND_TOTAL_ROW
 
   // ── Say what moved, so a reviewer knows the sheet was edited ──
-  if (layout.headerRowOffset !== 0 || layout.movedColumns.length > 0) {
+  // An export PI's price columns are elsewhere by design, so only a moved heading row says it was edited.
+  if (layout.headerRowOffset !== 0 || (layout.movedColumns.length > 0 && !exported)) {
     const parts: string[] = []
     if (layout.headerRowOffset !== 0) {
       parts.push(`the column names are on row ${layout.headerRow} instead of row ${HEADER_ROW}`)
@@ -557,6 +562,7 @@ export async function parseBoePiWorkbook(bytes: Uint8Array, options: PiParseOpti
     warnings,
     blockingIssues,
     data: {
+      ...(exported ? { currency: 'USD' as const } : {}),
       template: {
         sheetName: MASTER_SHEET_NAME,
         sheetPart: resolution.part,
@@ -896,7 +902,7 @@ export function readFabricResponsibilityAt(sheet: PiSheet, cells: readonly strin
 }
 
 /** The distinctive words of the BOE note, as the template prints them. */
-const TERMS_NOTE_MARKER = 'ex-factory'
+const TERMS_NOTE_MARKER = /ex-factory|^\s*fob includes/i
 
 /**
  * The commercial terms the workbook printed, or null.
@@ -919,7 +925,7 @@ export function readCommercialTermsNoteAt(sheet: PiSheet, cells: readonly string
   for (const address of cells) {
     const text = textOf(sheet.cells.get(address))
     if (text === null) continue
-    if (!text.toLowerCase().includes(TERMS_NOTE_MARKER)) continue
+    if (!TERMS_NOTE_MARKER.test(text)) continue
     const withoutHeading = text.replace(/^\s*note\s*:?\s*/i, '').trim()
     if (withoutHeading !== '') return withoutHeading
   }

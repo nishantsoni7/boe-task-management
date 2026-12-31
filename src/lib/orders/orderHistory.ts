@@ -142,7 +142,7 @@ export function describeOrderEvent(row: OrderActivityRow): string | null {
     }
     case 'pi_revision_prices_changed': {
       const v = typeof p.version_number === 'number' ? `PI V${p.version_number}` : null
-      return [v, ...(Array.isArray(p.price_changes) ? priceChangeLines(p.price_changes as PiPriceChange[]) : [])].filter(Boolean).join(' · ') || null
+      return [v, ...(Array.isArray(p.price_changes) ? priceChangeLines(p.price_changes as PiPriceChange[], p.usd_rate as number | undefined) : [])].filter(Boolean).join(' · ') || null
     }
     case 'pi_revision_rejected': {
       const v = typeof p.version_number === 'number' ? `PI V${p.version_number}` : null

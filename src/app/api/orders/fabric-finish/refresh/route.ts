@@ -98,7 +98,8 @@ export async function POST(req: NextRequest) {
 
     let parsed
     try {
-      parsed = await parseBoePiWorkbook(bytes)
+      // Only the Fabric & Finish sheets are stored, so an export sheet's dollars change nothing here.
+      parsed = await parseBoePiWorkbook(bytes, { exportSheet: true })
     } catch {
       return fail(422, 'PARSE_FAILED', 'This workbook could not be read. Please check the file and try again.')
     }

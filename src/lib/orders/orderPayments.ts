@@ -33,6 +33,8 @@ export type OrderPaymentRow = {
   payment_mode: string
   order_number: string | null
   status: string
+  /** Rupees per dollar the bank gave, on an export Order's payment. */
+  usd_rate?: number | string | null
   /**
    * How much of this payment belongs to THIS Order.
    *
@@ -59,6 +61,7 @@ export type OrderAllocationRow = {
     payment_mode: string | null
     order_number: string | null
     status: string
+    usd_rate?: number | string | null
   } | null
 }
 
@@ -104,6 +107,7 @@ export function mergeOrderPayments(
     payment_mode: string | null
     order_number: string | null
     status: string
+    usd_rate?: number | string | null
   }[],
   allocations: readonly OrderAllocationRow[],
 ): OrderPaymentRow[] {
@@ -115,6 +119,7 @@ export function mergeOrderPayments(
     payment_mode: p.payment_mode ?? '',
     order_number: p.order_number,
     status: p.status,
+    usd_rate: p.usd_rate ?? null,
     // ZERO, NOT THE LEDGER AMOUNT. This row is here because the payment names
     // this Order in a dormant column; it is not here because anything allocated
     // money to it. Crediting the full amount was the direct-link fallback, and
@@ -152,6 +157,7 @@ export function mergeOrderPayments(
       payment_mode: payment.payment_mode ?? '',
       order_number: payment.order_number,
       status: payment.status,
+      usd_rate: payment.usd_rate ?? null,
       allocatedAmount: toNumber(allocation.allocated_amount),
       viaAllocation: true,
     }
