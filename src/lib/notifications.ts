@@ -161,6 +161,8 @@ export const ORDER_NOTIFICATION_TYPES = [
   //   * the Dispatch plan was shared or changed (database, 20271027000000):
   //     Operations packs from it
   'dispatch_plan_shared',
+  //   * a repair after delivery (database, 20271098000000): reported, asked, approved, rejected, resolved. entity_id is the issue
+  'repair_notice',
 ] as const
 
 /**

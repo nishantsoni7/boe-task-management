@@ -436,6 +436,75 @@ let id
   await fails(null, 'select public.pricing_photo_queue(5)', [], /permission denied/, 'anon')
   await fails(U.nobody, 'select public.pricing_photo_facts_list()', [], /PRICING_TRAINING_FORBIDDEN/)
   ok('photo facts: every product photo held is queued once (never a draft PI), teachers keep and correct readings, a correction is never read over, the table is closed')
+
+  // 20271100000000: the automatic reading, run as the service. Quotation d1 is an unanswered draft; the rest are learned.
+  const one = async (sql, args = []) => (await db.query(sql, args)).rows[0]
+  await db.exec(`
+    do $$ begin if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if; end $$;
+    create or replace function public.pricing_quotation_answered(p uuid) returns boolean language sql stable as 'select false';
+    alter table storage.objects add column if not exists metadata jsonb;
+    insert into public.quotation_lines select (jsonb_populate_record(null::public.quotation_lines, to_jsonb(l) || jsonb_build_object('id', gen_random_uuid(), 'name', 'Auto ' || g, 'image_path', 'auto/' || g || '.jpg', 'unit_price', case when g = 0 then 0 else 5000 end))).*
+      from (select * from public.quotation_lines where image_path = 'a1/b1.jpg' limit 1) l, generate_series(0, 6) g;
+    update public.quotations set status = 'sent' where id = (select quotation_id from public.quotation_lines where name = 'Auto 0');
+  `)
+  await db.exec(mig('20271100000000_pricing_photo_auto_read.sql'))
+  const claim = async n => (await one('select public.pricing_photo_auto_claim($1) r', [n])).r
+  const finish = (results, stop = null) => db.query('select public.pricing_photo_auto_done($1, $2)', [JSON.stringify(results), stop])
+  const later = () => db.exec(`update public.pricing_photo_tries set last_try_at = now() - interval '1 hour'; update public.pricing_photo_auto set paused_until = now() - interval '1 minute' where paused_until is not null`)
+  const total = casePhotos + 7
+  let first = await claim(total - 1)
+  assert.equal(first.length, total - 1)
+  assert.ok(!first.some(p => p.key.endsWith('auto/0.jpg')), 'the photo of a line without a price is last')
+  assert.equal((await claim(20)).length, 1, 'photos already handed out are not handed out again')
+  const [a1, a2, a3] = ['1', '2', '3'].map(x => `quotation-images/auto/${x}.jpg`)
+  await rpc(U.teacher, 'pricing_photo_fact_save', a2, 'Auto 2', { ...facts, back: 'rope' }, 'by hand')
+  await finish([{ key: a1, facts, model: 'm' }, { key: a2, facts, model: 'm' }, { key: a3, error: 'Too blurred' }, { key: 'quotation-images/never/claimed.jpg', facts, model: 'm' }])
+  assert.equal((await one('select facts, read_by from public.pricing_photo_facts where image_key = $1', [a1])).read_by, null)
+  assert.equal((await one('select facts from public.pricing_photo_facts where image_key = $1', [a2])).facts.back, 'rope', 'a reading already there is never read over')
+  assert.equal((await one(`select count(*)::int n from public.pricing_photo_facts where image_key like '%never%'`)).n, 0, 'only a photo handed out is kept')
+  // the service fails: the try comes back, the job waits, and says why
+  await later()
+  await db.exec(`delete from public.pricing_photo_tries where image_key <> '${a3}'`)
+  const again = await claim(20)
+  await finish(again.map(p => ({ key: p.key, service: true })), 'No credit')
+  assert.equal((await one('select tries n from public.pricing_photo_tries where image_key = $1', [a3])).n, 1)
+  await db.exec(`update public.pricing_photo_tries set last_try_at = now() - interval '1 hour'`)
+  assert.deepEqual(await claim(20), [], 'paused')
+  assert.equal((await rpc(U.viewer, 'pricing_photo_queue', 5)).auto.pause_reason, 'No credit')
+  // three tries, then left and named on Price learning
+  for (let i = 0; i < 2; i++) { await later(); const got = await claim(20); assert.ok(got.some(p => p.key === a3)); await finish(got.map(p => ({ key: p.key, error: 'Too blurred' }))) }
+  await later()
+  assert.ok(!(await claim(20)).some(p => p.key === a3))
+  await later()
+  const shown = await rpc(U.viewer, 'pricing_photo_queue', 5)
+  assert.equal(shown.auto.pause_reason, null)
+  assert.deepEqual(shown.failed.find(f => f.key === a3), { key: a3, label: 'Auto 3', error: 'Too blurred' })
+  // rupees: Rs 100 a day and Rs 3,000 a month, a rupee kept aside for each photo; a new day or month starts at 0
+  const spend = async x => Number((await one('select public.pricing_photo_spend($1) r', [x])).r)
+  const fresh = () => db.exec('delete from public.pricing_photo_tries')
+  await fresh()
+  assert.equal(await spend(97.5), 2.5)
+  assert.equal((await claim(20)).length, 2)
+  assert.equal(await spend(2.4), 0.1 + 0) ; await fresh()
+  assert.deepEqual(await claim(20), [], 'the day is spent')
+  assert.equal(Number((await rpc(U.viewer, 'pricing_photo_queue', 5)).auto.day_spent), 99.9)
+  await db.exec(`update public.pricing_photo_auto set month_spent = 2999.5, day = case when extract(day from day) > 1 then day - 1 else day end, day_spent = 0`)
+  assert.deepEqual(await claim(20), [], 'the month is spent')
+  await db.exec(`update public.pricing_photo_auto set day = day - 40`)
+  assert.equal(await spend(0), 100)
+  // the same file again: one is read, the others copy it, free
+  await db.exec(`insert into storage.objects (bucket_id, name, metadata) select 'quotation-images', 'auto/' || g || '.jpg', '{"eTag":"same","size":9}' from generate_series(4, 6) g`)
+  await fresh()
+  const twins = (await claim(20)).filter(p => /auto\/[456]\.jpg/.test(p.key))
+  assert.equal(twins.length, 1)
+  await finish([{ key: twins[0].key, facts, model: 'm' }])
+  await claim(20)
+  assert.equal((await one(`select count(*)::int n from public.pricing_photo_facts where image_key ~ 'auto/[456].jpg'`)).n, 3)
+  await fails(U.teacher, 'select public.pricing_photo_spend(-5)', [], /permission denied/)
+  await fails(U.teacher, 'select public.pricing_photo_auto_claim(5)', [], /permission denied/)
+  await fails(U.teacher, `select public.pricing_photo_auto_done('[]'::jsonb)`, [], /permission denied/)
+  await fails(U.teacher, 'select * from public.pricing_photo_auto', [], /permission denied/)
+  ok('automatic photo reading: learned prices first, no photo twice, nothing read over, three tries, Rs 100 a day and Rs 3,000 a month, a repeated picture read once, a pause when the service fails, closed to people')
 }
 
 { // 20270830000000 + 20270906000000: upload workings (minimum order and a private sheet on a case)

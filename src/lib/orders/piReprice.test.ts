@@ -185,6 +185,18 @@ describe('approving with new prices', () => {
 })
 
 describe('what Sales is told', () => {
+  test('the approval tells them itself, and the browser’s copy does not double it', async () => {
+    await call(approveRoute, { versionId: VER, prices: { [A]: 29000 } })
+    const sentByServer = structuredClone(db.tables.notifications)
+    assert.deepEqual(sentByServer.map(n => n.user_id).sort(), [PERSON, SALES].sort())
+    assert.match(String(sentByServer[0].title), /₹30,600 → ₹29,000/, 'after the prices are saved, so it can name them')
+    assert.deepEqual(await tell(), sentByServer)
+  })
+  test('a notice that fails leaves the approval standing', async () => {
+    db.tables.order_submissions[0].client_name = 5
+    assert.equal((await call(approveRoute, { versionId: VER })).status, 200)
+    assert.equal(db.tables.notifications.length, 0)
+  })
   const tell = async () => {
     await call(notifyRoute, { event: 'pi_revision_approved', submissionId: SUB })
     return db.tables.notifications

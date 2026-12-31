@@ -31,6 +31,10 @@ export function sniffMedia(b: Uint8Array): string | null {
   return null
 }
 
+/** Did the reading service or the account fail (no credit, a bad key, too busy, down, no such model), rather than this photo? */
+export const serviceFault = (status: number, message: string) =>
+  [401, 402, 403, 404, 429].includes(status) || status >= 500 || /credit balance/i.test(message)
+
 type Result = { key: string; ok: boolean; error?: string }
 /**
  * What one batch means for the run. The photos that failed are skipped; when EVERY photo of the batch failed for the same

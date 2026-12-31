@@ -29,7 +29,7 @@ import { buildQuickActions, QuickActionList } from '@/components/layout/QuickAct
 import { useCanUseFollowUps } from '@/hooks/useCanUseFollowUps'
 import { exhibitionsQuery, readCachedExhibitions } from '@/lib/exhibitionLeads/queries'
 import { intakeState, showQuickLink } from '@/lib/exhibitionLeads/intake'
-import { Armchair, ArrowUpRight, BookOpen, Briefcase, ChartNoAxesCombined, ChevronRight, Coins, ContactRound, Factory, FileText, Image as ImageIcon, Images, Megaphone, Search, Star, Tag } from 'lucide-react'
+import { Armchair, ArrowUpRight, BookOpen, Briefcase, ChartNoAxesCombined, ChevronRight, Coins, ContactRound, Factory, FileText, Image as ImageIcon, Images, Megaphone, Search, Star, Tag, Wrench } from 'lucide-react'
 import {
   TaskIcon, BoxIcon, CalIcon, AssetIcon, MembersIcon, ControlCenterIcon, FinanceIcon,
   OrdersIcon, ReviewOutreachIcon, MeetingsIcon, ShowroomIcon,
@@ -684,6 +684,15 @@ export default function BoeOsHomePage() {
       description: 'Resume bank: every job applicant, sorted by department and role, searchable for years.',
       href: '/hiring',
       icon: <Briefcase size={26} strokeWidth={1.8} />,
+      notificationCount: null,
+    }] : []),
+    ...(canOpenModule('repairs') ? [{
+      key: 'repairs',
+      title: 'Repairs',
+      // The registered module description, verbatim.
+      description: 'Problems after delivery, and repair vendors by city.',
+      href: '/repairs',
+      icon: <Wrench size={26} strokeWidth={1.8} />,
       notificationCount: null,
     }] : []),
     ...(canOpenModule('portfolio') ? [{

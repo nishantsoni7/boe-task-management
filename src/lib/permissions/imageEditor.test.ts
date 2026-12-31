@@ -169,7 +169,7 @@ describe('the administrator convention is preserved', () => {
 describe('registration', () => {
   test('the module is engine-gated', () => {
     assert.ok((ENGINE_GATED_MODULE_KEYS as readonly string[]).includes(IMAGE_EDITOR_MODULE_KEY))
-    assert.equal(ENGINE_GATED_MODULE_KEYS.length, 22) // + inventory (20270313000000), vendors (20270426000000), sales, marketing, pricing (20270515000000), seo (20270518000000), quotations (20270614000000), incentives (20270831000000), hiring (20271034000000)
+    assert.equal(ENGINE_GATED_MODULE_KEYS.length, 23) // + inventory (20270313000000), vendors (20270426000000), sales, marketing, pricing (20270515000000), seo (20270518000000), quotations (20270614000000), incentives (20270831000000), hiring (20271034000000)
   })
 
   test('the key is spelled once and shared', () => {
@@ -369,7 +369,7 @@ describe('the /modules launcher card', () => {
     assert.deepEqual(keys, [
       'assets', 'attendance_payroll', 'catalog_manager', 'control_center', 'customer_reviews', 'exhibition_leads',
       'finance', 'hiring', 'image_editor', 'incentives', 'inventory', 'marketing', 'meetings', 'members', 'orders',
-      'portfolio', 'pricing', 'quotations', 'sales', 'samples', 'seo', 'showroom', 'tasks', 'vendors',
+      'portfolio', 'pricing', 'quotations', 'repairs', 'sales', 'samples', 'seo', 'showroom', 'tasks', 'vendors',
     ])
     // Exactly one Image Editor card. It no longer carries an accent colour of
     // its own: the launcher draws every module in one neutral palette (see

@@ -56,6 +56,10 @@
     {
       "path": "/api/orders/clickup-drafts/convert",
       "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/pricing/photo-facts/auto",
+      "schedule": "5-59/10 * * * *"
     }
   ]
 }
