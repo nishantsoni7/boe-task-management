@@ -12,7 +12,7 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
 import { effective, type FabricFinishData } from '@/lib/orders/fabricFinishCost'
 import {
-  ALL_APPROVED, CLIENT_CHOOSES, CLIENT_SENDS, MATERIAL_LABEL, asksSales, byFinish, clientChooses, countsOf, day, dayTime, draftsFromPi, draftsOf, many, opsMustAnswer, optionCodes, optionNames, piSays, piWords, picturePaths, pieces, roundNo, rowForSeq, sameSupply, shownOption, toReceive, where,
+  ALL_APPROVED, CLIENT_CHOOSES, CLIENT_SENDS, MATERIAL_LABEL, asksSales, byFinish, clientChooses, countsOf, day, dayTime, draftsFromPi, draftsOf, many, onlyToReceive, opsMustAnswer, optionCodes, optionNames, piSays, piWords, picturePaths, pieces, roundNo, rowForSeq, sameSupply, shownOption, where,
   type FinishItem, type FinishOption, type FinishRead, type Material, type ProductStage,
 } from '@/lib/orders/finishApprovals'
 import { acceptFinishes, finishWorkKey, linkAction, salesAction, saveFinishes, signFinishPictures, supplyFinishes } from '@/lib/orders/finishApprovalsApi'
@@ -73,7 +73,8 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
   const sheet = read.sheet, c = countsOf(read), sales = read.can_sales
   const fromPi = !sheet && piData ? draftsFromPi(piData.lines, new Set(read.products.map(p => p.seq))) : []
   const todo = sales ? read.items.filter(i => ['change', 'sample', 'ops_problem'].includes(i.state) || asksSales(i)) : []
-  const opsTodo = read.can_ops ? read.items.filter(i => opsMustAnswer(i, productOf(i)?.qty ?? null) || toReceive(i)) : []
+  const qtyOf = (i: FinishItem) => productOf(i)?.qty ?? null
+  const opsLists: [string, FinishItem[]][] = read.can_ops ? [['For Operations to answer', read.items.filter(i => opsMustAnswer(i, qtyOf(i)))], ['Waiting for the client’s material', read.items.filter(i => onlyToReceive(i, qtyOf(i)))]] : []
   const edit = (i: FinishItem) => setOpen({ kind: 'edit', seq: i.item_sequence, itemId: i.id })
   const openSales = sales && !sheet?.accepted_at
   const out = read.items.filter(i => i.state === 'with_client'), yes = out.filter(i => i.client_ok).length
@@ -151,14 +152,14 @@ export function FinishApprovals({ submissionId, query, rows, piData, onChanged }
         </div>
       )}
 
-      {opsTodo.length > 0 && (
-        <div className={s.box}>
-          <h3 style={{ paddingBottom: 8 }}>For Operations to answer</h3>
-          {opsTodo.map(i => <div key={i.id} className={s.todo}><Shade small option={shownOption(i)} urls={urls} />
-            <div className={s.todoText}><b>{where(productOf(i)?.name, i.part)}: {optionNames(i)}</b><div>{pieces(productOf(i)?.qty ?? null)} · {opsLine(i, productOf(i)?.qty ?? null)}</div></div>
-            <OpsActions item={i} product={productOf(i)?.name ?? null} qty={productOf(i)?.qty ?? null} submissionId={submissionId} onDone={refresh} /></div>)}
+      {opsLists.map(([title, items]) => items.length > 0 && (
+        <div key={title} className={s.box}>
+          <h3 style={{ paddingBottom: 8 }}>{title}</h3>
+          {items.map(i => <div key={i.id} className={s.todo}><Shade small option={shownOption(i)} urls={urls} />
+            <div className={s.todoText}><b>{where(productOf(i)?.name, i.part)}: {optionNames(i)}</b><div>{pieces(qtyOf(i))} · {opsLine(i, qtyOf(i))}</div></div>
+            <OpsActions item={i} product={productOf(i)?.name ?? null} qty={qtyOf(i)} submissionId={submissionId} onDone={refresh} /></div>)}
         </div>
-      )}
+      ))}
 
       <div className={s.bar}>
         {(!sheet || view === 'product') && <input className={cx(s.in, s.search)} type="search" aria-label="Search product name or code" placeholder="Search product name or code" value={q} onChange={e => setQ(e.target.value)} />}
