@@ -1699,6 +1699,8 @@ describe('the applied migrations are frozen', () => {
       '20271098000000_repairs.sql',
       // 20271099000000 (the other PI alerts): that notification trigger, replaced by one for every PI alert. No finance object, amount or grant.
       '20271099000000_order_submission_activity_notices.sql',
+      // 20271100000000 (Pricing reads new photos by itself): two closed tables and four server-only functions; pricing_photo_queue gains two keys. No finance or order object.
+      '20271100000000_pricing_photo_auto_read.sql',
     ])
   })
 
@@ -2562,6 +2564,8 @@ describe('the applied migrations are frozen', () => {
       '20271098000000_repairs.sql',
       // 20271099000000 (the other PI alerts): that notification trigger, replaced by one for every PI alert. No finance object, amount or grant.
       '20271099000000_order_submission_activity_notices.sql',
+      // 20271100000000 (Pricing reads new photos by itself): two closed tables and four server-only functions; pricing_photo_queue gains two keys. No finance or order object.
+      '20271100000000_pricing_photo_auto_read.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
