@@ -13,7 +13,7 @@ arranging and the PDF, phone for looking things up.
 **Live since 30 Dec 2026 (#1464). Migration `20271091000000` APPLIED 30 Dec 2026 (verified in the migration list).** The Hotel Catalog moved in on 30 Dec 2026 (#1467, live; migration `20271092000000` APPLIED 30 Dec 2026, verified in the migration list; section 5a). Twelve reference chairs were loaded on 30 Dec 2026 (all sections and families created); the owner's designers add the rest with new photos.
 **Tables catalogues (section 5b): live since 30 Dec 2026 (#1478); migration `20271094000000` APPLIED 30 Dec 2026 (verified in the migration list).** "Tables Catalog 2026" was loaded on 30 Dec 2026 with twelve reference tables (29 sizes, 27 photos) and the old catalogue's 60 swatches; the owner's designers add the rest with new photos.
 
-**Chairs catalogue, simpler look (section 5c): branch `feat/catalog-chairs-look`, 31 Dec 2026, no SQL.**
+**Chairs catalogue, simpler look (section 5c): live (#1481, 31 Dec 2026), no SQL; signed-in try-out owed.**
 
 ## 3. Pages
 - `/catalog-manager` (Products): search, family and status filters (in the URL), Add product, the product dialog
