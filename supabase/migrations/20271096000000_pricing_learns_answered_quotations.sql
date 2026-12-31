@@ -29,7 +29,7 @@ CREATE OR REPLACE FUNCTION public.pricing_pool(p_words text[], p_exclude uuid DE
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
+ SET search_path = public, pg_temp
 AS $function$
 begin
   if auth.uid() is null or not (public.module_section_open('quotations', 'use_quotations') or public.module_entry_open('pricing')) then
@@ -95,7 +95,7 @@ CREATE OR REPLACE FUNCTION public.pricing_all_points(p_exclude uuid)
  RETURNS TABLE(name text, w text[], p numeric, at timestamp with time zone, k text, q numeric)
  LANGUAGE sql
  STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
+ SET search_path = public, pg_temp
 AS $function$
   select i.product_name, public.quotation_name_words(i.product_name), i.cost_per_piece::numeric, s.approved_at, 'order', i.quantity::numeric
   from public.order_submission_items i join public.order_submissions s on s.id = i.submission_id
