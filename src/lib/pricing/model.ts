@@ -17,7 +17,7 @@ import { roundPrice, type Confidence, type PricePoint } from './suggest'
 import { FACT_KEYS, FACT_LABEL, factText, type FactKey } from './photoFacts'
 
 export type ModelPoint = Omit<PricePoint, 'k'> & {
-  /** The pool also answers 'approved' (a desk-approved quotation) and 'taught' (a submitted Training case, 20270826000000). */
+  /** The pool also answers 'approved' (a quotation the desk approved, or a senior priced for sales, 20271096000000) and 'taught' (a submitted Training case, 20270826000000). */
   k: PricePoint['k'] | 'approved' | 'taught'
   name: string; dims?: string | null; material?: string | null; finish?: string | null; client_type?: string | null
   /** The photo facts of the price's product, when its photo has been read (20270826000000). */

@@ -44,7 +44,7 @@ export function HowPricesAreMade({ supabase }: { supabase: Supabase }) {
               <tbody>{effects.map(e => <tr key={e.label} style={{ cursor: 'default' }}><td>{e.label}</td><td className={s.right}><b>{e.pct > 0 ? '+' : ''}{e.pct}%</b></td></tr>)}</tbody>
             </table></div>
           )}
-          <div className={`${s.small} ${s.muted}`}>Learned again each time from approved PIs (full weight), won quotations, prices the desk approved and open quotes (less weight). Lost quotations are not learned from.
+          <div className={`${s.small} ${s.muted}`}>Learned again each time from approved PIs (full weight), won quotations, quotations a senior priced or approved, and open quotes (less weight). Lost quotations are not learned from.
             {fit.facts && ' The new engine prices this type, because it priced it closer on the blind test: it also learns what each product photo shows, and the cases taught in Training (full weight).'}</div>
         </>
       )}

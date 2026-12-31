@@ -345,4 +345,35 @@ let fbId
   ok('engine v3: the pool carries each price\'s photo facts and the submitted selling-price Training cases; facts_for answers read photos only, behind the pool\'s door')
 }
 
+// ── 20271096000000: a quotation a senior priced for sales is learned while it is still a draft ──
+{
+  await db.exec(`
+    alter table public.pricing_training_cases add column moq integer;
+    create table public.quotation_requests (id uuid primary key default gen_random_uuid(), quotation_id uuid references public.quotations(id) on delete cascade, status text not null);
+    create function public.module_section_open(p text, s text) returns boolean language sql stable security definer as
+      $$ select public.module_entry_open(p) and s = 'use_quotations' $$;`)
+  const Q = n => `00000000-0000-0000-0000-0000000d000${n}`
+  const QUOTES = [['Unasked', 'draft', []], ['Answered', 'draft', ['answered']], ['Pending', 'draft', ['pending']], ['Reopened', 'draft', ['answered', 'pending']],
+    ['Withdrawn', 'draft', ['withdrawn']], ['Sent', 'sent', ['answered']], ['Plain sent', 'sent', []], ['Won', 'confirmed', ['answered']], ['Lost', 'lost', ['answered']]]
+  for (const [i, [name, status, asks]] of QUOTES.entries()) {
+    await db.query('insert into public.quotations (id, quote_no, status, client_name, owner_id, created_by) values ($1, $2, $3, $4, $5, $5)', [Q(i), `QT-A-0000${i}`, status, 'Answer test', U.sales])
+    await db.query("insert into public.quotation_lines (quotation_id, position, name, unit_price, qty_fixed) values ($1, 0, $2, 5000, 10)", [Q(i), `${name} ottoman`])
+    for (const a of asks) await db.query('insert into public.quotation_requests (quotation_id, status) values ($1, $2)', [Q(i), a])
+  }
+  await db.query("insert into public.quotation_lines (quotation_id, position, name, unit_price, qty_fixed, internal_note, is_optional) values ($1, 1, 'Echo ottoman', 4000, 10, '[Used suggestion 4000]', false), ($1, 2, 'Optional ottoman', 4000, 10, null, true), ($1, 3, 'Unpriced ottoman', null, 10, null, false)", [Q(1)])
+  const kinds = async (who = U.sales, exclude = null) => Object.fromEntries((await rpc(who, 'pricing_pool', ['ottoman'], exclude)).map(p => [p.name.replace(' ottoman', ''), p.k]))
+  assert.deepEqual(await kinds(), { Sent: 'quote', 'Plain sent': 'quote', Won: 'won', Lost: 'lost' }, 'before: no draft is learned')
+  await db.exec(mig('20271096000000_pricing_learns_answered_quotations.sql'))
+  await db.exec(mig('20271096000000_pricing_learns_answered_quotations.sql'))
+  const want = { Answered: 'approved', Sent: 'approved', 'Plain sent': 'quote', Won: 'won', Lost: 'lost' }
+  assert.deepEqual(await kinds(), want, 'an answered draft counts; unasked, waiting, asked again and withdrawn ones do not; nor does an echo, an option or a blank price')
+  delete want.Answered
+  assert.deepEqual(await kinds(U.sales, Q(1)), want, 'the quotation being priced never learns from itself')
+  const points = (await db.query("select name, k from public.pricing_all_points(null) where name like '%ottoman' order by name")).rows.map(r => [r.name, r.k])
+  assert.deepEqual(points, [['Answered ottoman', 'quote'], ['Lost ottoman', 'lost'], ['Plain sent ottoman', 'quote'], ['Sent ottoman', 'quote'], ['Won ottoman', 'won']])
+  await fails(U.sales, 'select public.pricing_quotation_answered($1)', [Q(1)], /permission denied/)
+  await fails(U.nobody, "select public.pricing_pool(array['ottoman'], null)", [], /PRICING_FORBIDDEN/)
+  ok('a quotation a senior priced for sales is learned at once, still a draft; one waiting for an answer is not; the door is unchanged')
+}
+
 console.log(`all ${checks} checks passed`)
