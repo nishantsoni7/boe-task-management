@@ -1093,7 +1093,7 @@ No buffer area, buffer menu moves, buffer target, meter hatch or "Buffer for" fi
 - **Trap:** PI sizes are free text, often in millimetres: never label them inches.
 - **Tests:** `src/lib/orders/packaging.test.ts`. **Open:** not tried on a PI draft or a phone; the Excel file not opened.
 
-## Export orders in dollars (2026-12-31, owner; mock-up agreed first; branch `feat/export-order-sheets`; migration `20271095000000_order_submission_usd_rate.sql`, NOT applied yet)
+## Export orders in dollars (2026-12-31, owner; mock-up agreed first; branch `feat/export-order-sheets`; migration `20271095000000_order_submission_usd_rate.sql`, APPLIED 31 Dec 2026, a little after the merge; PR #1485, live 14:00 IST)
 - **Owner decisions.** FOB is the only price of an export order. Dollars are the main amount; the typed rate and its rupees are shown beside. A payment keeps the rupees received and its own rate, so the two can be compared.
 - **What is stored.** Every amount column, `PiContent` and a proposal's payload stay RUPEES (dollars x `order_submissions.usd_rate`); null = a rupee PI. So dashboards, incentives and every SQL reader work unchanged. `PiEditState`, `PricedEdit`, `NormalizedPi` and `PiDiff` are in the PI's own currency: `fromStored()` out, `storedAmounts()` back (`piEdit.ts`).
 - **Formatters** (`src/lib/pi/usdMoney.ts`). `storedMoney(rate)` divides a database amount; `ownMoney(rate)` does not. Mixing them prints a figure 93 times wrong.
