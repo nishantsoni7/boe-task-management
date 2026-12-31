@@ -95,6 +95,7 @@ import {
   type PiViewerItem,
   type PiViewerNav,
 } from '@/lib/pi/previewView'
+import { formatUsd, parseUsdRate, rupeesBeside, toRupees } from '@/lib/pi/usdMoney'
 import type { PiWorkbook } from '@/lib/pi/types'
 import {
   SAVE_STAGES,
@@ -232,6 +233,8 @@ function NewOrderPiImportPageInner() {
   const [saveStage, setSaveStage] = useState<SaveStageKey | null>(null)
   const [saveFailure, setSaveFailure] = useState<SaveFailure | null>(null)
   const [saveSuccess, setSaveSuccess] = useState<SaveSuccess | null>(null)
+  /** Rupees per dollar, typed for an export sheet. */
+  const [rateText, setRateText] = useState('')
   /**
    * ATTEMPT STATE. In memory only — never localStorage, sessionStorage,
    * IndexedDB or a cookie.
@@ -506,6 +509,7 @@ function NewOrderPiImportPageInner() {
     // own path; the superseded original is removed by the server once the new
     // one has been parsed and saved.
     workbookFileRef.current = null
+    setRateText('')
     if (draftRef.current) draftRef.current.workbookPath = null
     setSaveSuccess(null)
     setSaveFailure(null)
@@ -525,7 +529,7 @@ function NewOrderPiImportPageInner() {
       // Dynamic, so the parser and fflate stay out of the bundle for every
       // Orders page that never opens a workbook.
       const { parseBoePiWorkbook } = await import('@/lib/pi/masterSheetParser')
-      const result = await parseBoePiWorkbook(bytes)
+      const result = await parseBoePiWorkbook(bytes, { exportSheet: true })
 
       if (!mountedRef.current) return
 
@@ -595,6 +599,8 @@ function NewOrderPiImportPageInner() {
     if (savingRef.current) return
     if (stage.kind !== 'ready' || stage.preview.groups.blocking.length > 0) return
     if (!workbookFileRef.current) return
+    const usdRate = stage.preview.data.currency === 'USD' ? parseUsdRate(rateText) : null
+    if (stage.preview.data.currency === 'USD' && usdRate === null) return
     // A replacement that could not be adopted must not fall through to creating
     // a NEW submission — that is how somebody ends up with two records for one
     // PI, one of which management is waiting on.
@@ -664,6 +670,7 @@ function NewOrderPiImportPageInner() {
           body: JSON.stringify({
             submissionId: draft.submissionId,
             sourceWorkbookPath: draft.workbookPath,
+            ...(usdRate ? { usdRate } : {}),
           }),
         })
       } catch {
@@ -715,7 +722,7 @@ function NewOrderPiImportPageInner() {
       savingRef.current = false
       setSaveStage(null)
     }
-  }, [stage, supabase, router, replaceTarget, discardDraft])
+  }, [stage, supabase, router, replaceTarget, discardDraft, rateText])
 
   const acceptFile = useCallback((file: File | null | undefined) => {
     if (!file || parsing) return
@@ -1010,6 +1017,10 @@ function NewOrderPiImportPageInner() {
       return { key, props: thumbnailFor(key, url) }
     })
 
+  const isExport = preview?.data.currency === 'USD'
+  const typedRate = isExport ? parseUsdRate(rateText) : null
+  const money = isExport ? formatUsd : formatInr
+
   const previewBlock = preview && (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
 
@@ -1144,6 +1155,23 @@ function NewOrderPiImportPageInner() {
                     </div>
                   )}
 
+                  {/* An export sheet: its FOB prices are the prices, and the rate turns them into the rupees the app keeps. */}
+                  {isExport && (
+                    <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '4px', maxWidth: '340px' }}>
+                      <label htmlFor="pi-usd-rate" style={{ fontSize: '12px', fontWeight: 600, color: colors.primary }}>
+                        Rupees per dollar *
+                      </label>
+                      <input id="pi-usd-rate" className="boe-input" inputMode="decimal" value={rateText} disabled={saving}
+                        onChange={e => setRateText(e.target.value)} aria-describedby="pi-usd-rate-note" />
+                      <div id="pi-usd-rate-note" style={{ fontSize: '12px', color: colors.secondary, lineHeight: 1.5 }}>
+                        {typedRate !== null
+                          ? `${money(preview.data.commercial.grandTotal.amount)} is ${rupeesBeside(toRupees(preview.data.commercial.grandTotal.amount ?? 0, typedRate), typedRate)}.`
+                          : rateText.trim() !== '' ? 'Type a number between 1 and 1,000.'
+                            : 'Export sheet: only the FOB dollar prices are used. Type the conversion rate to save it.'}
+                      </div>
+                    </div>
+                  )}
+
                   <div style={{ marginTop: '10px' }}>
                     <button
                       className="boe-btn boe-btn-primary"
@@ -1151,7 +1179,7 @@ function NewOrderPiImportPageInner() {
                       // first thing under the heading.
                       style={isMobile ? { width: '100%', justifyContent: 'center' } : undefined}
                       onClick={saveDraft}
-                      disabled={replaceBlocked || !canSaveDraft({
+                      disabled={replaceBlocked || (isExport && typedRate === null) || !canSaveDraft({
                         hasPreview: true,
                         blockingCount: preview.groups.blocking.length,
                         saving,
@@ -1216,6 +1244,7 @@ function NewOrderPiImportPageInner() {
               // The workbook's own subtotal after discount — what Product value
               // means once the draft is saved. Stated, never recomputed.
               productSubtotal: preview.data.commercial.subtotalAfterDiscount,
+              money,
               upload: { by: profile?.full_name ?? null, at: preview.readAt },
             })
             const byKey = (key: string) => rows.find(row => row.key === key)
@@ -1339,7 +1368,7 @@ function NewOrderPiImportPageInner() {
                       {orDash(p.productName)}
                     </MultilineText>
                     <div style={{ fontSize: '12px', color: colors.secondary }}>
-                      {p.quantity ?? '—'} × {formatInr(p.costPerPiece)}
+                      {p.quantity ?? '—'} × {money(p.costPerPiece)}
                     </div>
                   </div>
                 </div>
@@ -1368,7 +1397,7 @@ function NewOrderPiImportPageInner() {
                 }}>
                   <span style={{ fontSize: '12px', color: colors.muted }}>Line total</span>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: colors.primary }}>
-                    {formatInr(p.lineTotal)}
+                    {money(p.lineTotal)}
                   </span>
                 </div>
               </div>
@@ -1425,10 +1454,10 @@ function NewOrderPiImportPageInner() {
                       />
                     </td>
                     <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', textAlign: 'right', color: colors.secondary }}>
-                      {formatInr(p.costPerPiece)}
+                      {money(p.costPerPiece)}
                     </td>
                     <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', textAlign: 'right', fontWeight: 600, color: colors.primary }}>
-                      {formatInr(p.lineTotal)}
+                      {money(p.lineTotal)}
                     </td>
                   </tr>
                 ))}
@@ -1444,7 +1473,7 @@ function NewOrderPiImportPageInner() {
           phone, capped on a desktop so the labels and their figures stay close
           enough to read as pairs. The ROWS are unchanged — buildCommercialRows
           decides every label, figure and emphasis, here as on the saved draft. */}
-      <PiCommercialSummary rows={buildCommercialRows(preview.data.commercial)} />
+      <PiCommercialSummary rows={buildCommercialRows(preview.data.commercial, money)} />
 
       {/* The standing promise of this screen, repeated where the eye ends up. */}
       <div style={{ fontSize: '12px', color: colors.muted, lineHeight: 1.6, padding: '0 4px' }}>

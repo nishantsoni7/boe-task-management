@@ -869,6 +869,7 @@ describe('20270505000000 adds the Payment ID and changes nothing else', () => {
       .filter(f => f > '20270505000000_pi_payment_summary_payment_id.sql')
       .filter(f => /function\s+public\.pi_submission_payment_summary\(/i
         .test(readFileSync(join(process.cwd(), 'supabase/migrations', f), 'utf8')))
-    assert.deepEqual(later, [])
+    // 20271095000000 restates it with the dollar figures of an export PI.
+    assert.deepEqual(later, ['20271095000000_order_submission_usd_rate.sql'])
   })
 })

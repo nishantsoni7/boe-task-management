@@ -1461,15 +1461,15 @@ describe('the top summary answers four questions and repeats none of them', () =
 
   test('the payment figures are the database’s; only a row count and bar widths are derived', () => {
     for (const figure of [
-      'received: formatInr(toNumber(payments.attached_amount))',
+      'received: money(toNumber(payments.attached_amount))',
       'receivedPercent: formatPercent(payments.attached_percent)',
       'receivedPercentValue: toNumber(payments.attached_percent)',
-      'confirmed: formatInr(toNumber(payments.verified_amount))',
+      'confirmed: money(toNumber(payments.verified_amount))',
       'pendingPercent: formatPercent(payments.unverified_percent)',
-      'total: formatInr(toNumber(payments.advance_base ?? payments.total_before_gst))',
-      'formatInr(toNumber(payments.required_payment))',
+      'total: money(toNumber(payments.advance_base ?? payments.total_before_gst))',
+      'money(toNumber(payments.required_payment))',
       'verifiedPercent: formatPercent(payments.verified_percent)',
-      'pendingAmount: formatInr(toNumber(payments.unverified_amount))',
+      'pendingAmount: money(toNumber(payments.unverified_amount))',
       'meetsStandard: payments.meets_standard',
     ]) {
       assert.ok(page.includes(figure), `${figure} must come straight off the summary`)
@@ -2088,7 +2088,7 @@ describe('the advance requirement is shown to everybody and decided by few', () 
     // keeps history, which is a different question.
     assert.ok(source.includes('const advanceBand = advanceActions.isPending ? ('),
       'the band is gated on a pending decision and nothing else')
-    assert.ok(source.includes('commercialBreakdownRows(buildCommercialRows('),
+    assert.ok(source.includes('commercialBreakdownRows(piCommercialRows('),
       'and the required-advance row is filtered out of the breakdown')
   })
 
@@ -2142,7 +2142,7 @@ describe('the advance requirement is shown to everybody and decided by few', () 
     // the same component, opened from a different control.
     assert.ok(source.includes('<AddPiPaymentModal'))
     // 20270413000000: the dialog also passes who the money was handed to.
-    assert.ok(source.includes('const err = await recordPayment(form, proof, handTo ?? null)'))
+    assert.ok(source.includes('const err = await recordPayment(form, proof, handTo ?? null, bankRate ?? null)'))
     assert.ok(source.includes("{paymentDialog === 'add' && canAddPayment && ("),
       'and the gate is re-checked at the point the form is drawn')
   })

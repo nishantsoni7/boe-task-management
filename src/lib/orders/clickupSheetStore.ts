@@ -16,7 +16,7 @@ import {
 import { thumbnailJpeg } from './clickupPiThumbnails'
 
 /** Raise this when the readers learn a new layout: the job then reads every order again (a picked Excel stays picked). */
-export const CLICKUP_READER_VERSION = 2
+export const CLICKUP_READER_VERSION = 3
 
 const UPLOADS_AT_ONCE = 6
 

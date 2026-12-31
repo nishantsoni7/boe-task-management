@@ -37,6 +37,9 @@ import { moneyNowError, type MoneyNow } from '@/lib/finance/cashJourney'
 import { CanaraAccountFields } from '@/app/finance/components/CanaraAccountFields'
 import { EMPTY_CANARA_ACCOUNT, canaraAccountProblems, composeCanaraNote, isCanaraMode, type CanaraAccount } from '@/lib/finance/canaraAccount'
 import type { PaymentDecision } from '@/lib/finance/paymentDecision'
+import { formatInr } from '@/lib/pi/previewView'
+import { formatUsd, parseUsdRate, storedMoney, toDollars } from '@/lib/pi/usdMoney'
+import { PaymentUsdRate } from './PaymentUsdRate'
 import { AvailableMoneyPanel } from '@/components/finance/AvailableMoneyPanel'
 import type { AvailablePayment } from '@/lib/finance/availableMoney'
 import { BankMoneyPanel } from '@/components/finance/BankMoneyPanel'
@@ -208,12 +211,14 @@ export const NEW_PAYMENT_LABEL = 'New payment'
 export const ALREADY_IN_BANK_LABEL = 'Already in the bank'
 export const PUT_ON_THIS_PI_LABEL = 'Put on this PI'
 
-export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorderId = null, availableMoney, bankMoney }: {
+export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorderId = null, availableMoney, bankMoney, piUsdRate = null }: {
   todayIso: string
   saving: boolean
   onClose: () => void
   /** handTo: for PNB, Paytm and Canara, who the recorder handed the money to (null = still with them). */
-  onSubmit: (form: PiPaymentFormState, proof: File | null, handTo?: string | null) => Promise<string | null>
+  onSubmit: (form: PiPaymentFormState, proof: File | null, handTo?: string | null, usdRate?: number | null) => Promise<string | null>
+  /** An export PI's rate: the form then also asks the rate the bank gave. */
+  piUsdRate?: number | null
   /** Who is recording it (the default holder of the money). */
   recorderId?: string | null
   /**
@@ -256,6 +261,9 @@ export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorde
   const isCanara = isCanaraMode(form.paymentMode)
   const canaraProblems = isCanara ? canaraAccountProblems(canara) : {}
   const canaraBlocked = Object.keys(canaraProblems).length > 0
+  const [rateText, setRateText] = useState('')
+  const bankRate = parseUsdRate(rateText)
+  const rateBlocked = piUsdRate !== null && rateText.trim() !== '' && bankRate === null
   const formRef = useRef<HTMLDivElement>(null)
   // Belt and braces alongside `saving`: a second click that lands in the same
   // tick, before the parent's saving state has propagated, is still refused.
@@ -278,7 +286,7 @@ export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorde
   // is sent.
   const submit = async () => {
     if (submittedRef.current || saving) return
-    if (!allowed || moneyNowProblem || canaraBlocked) {
+    if (!allowed || moneyNowProblem || canaraBlocked || rateBlocked) {
       setTouched(true)
       scrollToFirstProblem(formRef.current)
       return
@@ -290,6 +298,7 @@ export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorde
       { ...form, remarks: composeCanaraNote(form.paymentMode, canara, form.remarks) },
       proof,
       tracked && moneyNow.choice === 'handed_to' ? moneyNow.recipientId : null,
+      piUsdRate !== null ? bankRate : null,
     )
     if (err) {
       // A failure returns the form to the user with what they typed intact.
@@ -416,6 +425,18 @@ export function AddPiPaymentModal({ todayIso, saving, onClose, onSubmit, recorde
             modeHintId="pi-payment-mode-hint"
           />
           <FieldProblem message={touched ? errors.paymentMode ?? null : null} />
+          {piUsdRate !== null && (
+            <div>
+              <label htmlFor="pi-payment-usd-rate" style={LABEL}>Rupees per dollar the bank gave</label>
+              <input id="pi-payment-usd-rate" className="boe-input" inputMode="decimal" style={{ width: '100%' }} value={rateText} disabled={busy}
+                onChange={e => setRateText(e.target.value)} aria-describedby="pi-payment-usd-rate-note" />
+              <div id="pi-payment-usd-rate-note" style={{ fontSize: '12px', color: colors.secondary, marginTop: '4px' }}>
+                {rateBlocked ? 'Type a number between 1 and 1,000.'
+                  : isValidAmount(form.amount) ? `Counts as ${formatUsd(toDollars(Number(form.amount), bankRate ?? piUsdRate))}${bankRate === null ? ` at the PI’s rate, ${formatInr(piUsdRate)}` : ''}.`
+                    : `Type the amount above in rupees. Left empty, the PI’s rate of ${formatInr(piUsdRate)} is used.`}
+              </div>
+            </div>
+          )}
         </FormStep>
 
         {availableMoney && (
@@ -675,10 +696,12 @@ function ChevronIcon({ up }: { up: boolean }) {
  * rows as its continuation (globals.css, .pi-pay-table).
  */
 export function PiPaymentRow({
-  row, armed, note, busy, error, open = false, onToggle, activity = null,
+  row, armed, note, busy, error, open = false, onToggle, activity = null, usd = null,
   onOpenProof, onArm, onNote, onCancel, onConfirm, onEdit,
 }: {
   row: PiPaymentRowView
+  /** An export PI: this payment's dollars, and the line with its rupees and rate. */
+  usd?: { amount: string; line: React.ReactNode } | null
   /** The decision started on THIS row, or null. */
   armed: PaymentDecision | null
   note: string
@@ -731,7 +754,8 @@ export function PiPaymentRow({
           {row.tracksCash && <div className="pi-pay-cash"><PaymentCashLine paymentId={row.paymentId} /></div>}
         </td>
         <td className="pi-pay-cell pi-pay-amount">
-          <span className="pi-pay-amount-value">{row.amount}</span>
+          <span className="pi-pay-amount-value">{usd?.amount ?? row.amount}</span>
+          {usd?.line}
           {/* The state sits beside the amount on a phone card; on a wide
               screen the Verification column carries it instead. */}
           <span className="pi-pay-status-narrow">{pill}</span>
@@ -933,9 +957,12 @@ export function PiPaymentRow({
  */
 export function PiPaymentDetailsModal({
   summary, status, loading, onOpenProof, onClose, canVerify, onDecide, ownPaymentIds, onEdit, initialFilter = 'all',
-  paymentActivity = null,
+  paymentActivity = null, canSetRate = false, onRateSaved,
 }: {
   summary: PiPaymentSummary | null
+  /** An export PI: the viewer may set any payment's rate. Their own waiting payment they always may. */
+  canSetRate?: boolean
+  onRateSaved?: () => void | Promise<void>
   /** The page's own status figures, so the dialog and the card cannot disagree. */
   status: PiPaymentStatusFigures | null
   loading: boolean
@@ -978,6 +1005,16 @@ export function PiPaymentDetailsModal({
   const decisionsAllowed = canVerify && onDecide !== null
   const allRows = summary?.payments ?? []
   const counts = countPiPaymentRows(allRows)
+  const piRate = parseUsdRate(summary?.usd_rate)
+  const usdOf = (row: PiPaymentRowView) => {
+    const raw = piRate ? allRows.find(r => r.allocation_id === row.key) : undefined
+    if (!piRate || !raw) return null
+    const maySet = !row.reversed && (canSetRate || (isAwaitingVerification(row.status) && (ownPaymentIds?.has(row.paymentId) ?? false)))
+    return {
+      amount: storedMoney(piRate)(Number(raw.counted_amount ?? raw.allocated_amount)),
+      line: <PaymentUsdRate paymentId={row.paymentId} rupees={Number(raw.allocated_amount)} rate={parseUsdRate(raw.usd_rate)} piRate={piRate} onSaved={maySet ? onRateSaved : undefined} />,
+    }
+  }
   const rows = filterPiPaymentRows(allRows, filter).map(row => describePiPaymentRow(row, {
     canVerify: decisionsAllowed,
     ownPayment: ownPaymentIds?.has(row.payment_id) ?? false,
@@ -1092,6 +1129,7 @@ export function PiPaymentDetailsModal({
             />
             <div style={{ fontSize: '12px', color: colors.tertiary, fontVariantNumeric: 'tabular-nums' }}>
               {status.receivedPercent} received of {status.total} · {status.percent} confirmed
+              {piRate && ` · ${formatInr(Number(summary?.attached_rupees ?? 0))} received in rupees`}
             </div>
           </div>
         )}
@@ -1153,6 +1191,7 @@ export function PiPaymentDetailsModal({
                     <PiPaymentRow
                       key={row.key}
                       row={row}
+                      usd={usdOf(row)}
                       armed={mine ? armed.decision : null}
                       note={mine ? note : ''}
                       busy={busy}

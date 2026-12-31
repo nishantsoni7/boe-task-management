@@ -290,8 +290,11 @@ describe('re-uploading a workbook does not overwrite an answer', () => {
     for (const file of ALL) {
       const sql = lf(readFileSync(join(MIGRATIONS, file), 'utf8'))
       if (!sql.includes('create or replace function public.replace_order_submission_parse')) continue
+      // Its own body only: 20271095000000 also restates the withdrawal, which does put these back.
+      const from = sql.indexOf('create or replace function public.replace_order_submission_parse')
+      const body = sql.slice(from, sql.indexOf('$$;', from))
       for (const column of ['fabric_responsibility', 'commercial_terms_note', 'client_city']) {
-        assert.ok(!new RegExp(`^\\s*${column}\\s*=`, 'm').test(sql),
+        assert.ok(!new RegExp(`^\\s*${column}\\s*=`, 'm').test(body),
           `${file} makes the parse writer assign ${column}, which would undo an edit on re-upload`)
       }
     }

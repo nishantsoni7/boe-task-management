@@ -206,3 +206,21 @@ describe('the PDF choice while a version waits for Operations', () => {
     assert.equal(PI_PDF_ACCEPTED_LABEL(1), 'PI V1 · accepted')
   })
 })
+
+describe('an export PI', () => {
+  test('every price the client reads is in dollars, with the rupees and rate once beside the total', () => {
+    const at = (n: number) => String(Math.round(n * 93 * 100) / 100)
+    const doc = build({
+      submission: { ...SUBMISSION, usd_rate: '93', gross_product_amount: at(240), discount_amount: '0', subtotal_after_discount: at(240),
+        fabric_cost: null, fabric_cost_meaning: 'notApplicable', packing_cost: null, packing_cost_meaning: 'notApplicable', transportation_amount: null,
+        total_before_gst: at(240), gst_amount: '0', grand_total: at(240) },
+      items: [{ ...ITEMS[0], quantity: 12, cost_per_piece: at(20), total_amount: at(240) }],
+    })
+    assert.equal(doc.totals!.grand, 240)
+    const html = text(render(doc))
+    assert.match(html, /\$20\b/)
+    assert.match(html, /\$240\b/)
+    assert.equal(html.split('₹22,320 at ₹93 per dollar').length - 1, 1)
+    assert.equal(html.replace('₹22,320 at ₹93 per dollar', '').includes('₹'), false)
+  })
+})

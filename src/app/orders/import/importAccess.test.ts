@@ -556,7 +556,7 @@ describe('replacing the PI on a record that already exists', () => {
   test('a refused target can never fall through to creating a second record', () => {
     assert.ok(source.includes("if (replaceTarget.kind === 'checking' || replaceTarget.kind === 'unavailable') return"),
       'the save handler refuses outright')
-    assert.ok(source.includes('disabled={replaceBlocked || !canSaveDraft({'),
+    assert.ok(source.includes('disabled={replaceBlocked || (isExport && typedRate === null) || !canSaveDraft({'),
       'and the button is disabled, so it is not merely a silent no-op')
   })
 
@@ -614,9 +614,10 @@ describe('the preview is read-only', () => {
   const source = read(IMPORT_PAGE)
 
   test('no editable field is offered for commercial or product data', () => {
-    // The one input on the screen is the file picker.
+    // The file picker, and an export sheet's rupees per dollar, which no workbook states.
     const inputs = source.match(/<input/g) ?? []
-    assert.equal(inputs.length, 1, 'the only input is the file picker')
+    assert.equal(inputs.length, 2, 'only the file picker and the rate')
+    assert.ok(source.includes('id="pi-usd-rate"'))
     assert.ok(source.includes('type="file"'))
     assert.ok(!source.includes('<textarea'), 'no free-text editing of workbook content')
     assert.ok(!source.includes('<select'), 'nothing about the PI is chosen on this screen')
@@ -921,7 +922,7 @@ describe('the commercial summary renders worded zeroes distinctly', () => {
     // summary repeats two of them beside the payment and must not be able to
     // disagree with the breakdown — so the filter and the builder are asserted
     // where they are composed rather than inline in the JSX.
-    assert.ok(detail.includes('const commercialRows = commercialBreakdownRows(buildCommercialRows('),
+    assert.ok(detail.includes('const commercialRows = commercialBreakdownRows(piCommercialRows('),
       'the detail page runs the same builder through the same named filter')
     // The detail page's breakdown is a card of its own now — the preview's
     // component is untouched — and it is handed a SELECTION of exactly those
@@ -1351,7 +1352,7 @@ describe('the product code outranks the product name', () => {
     assert.ok(!source.includes('.sort(') && !source.includes('.reverse()'),
       'the product rows are rendered in the order the workbook carries them')
     for (const column of ['{p.quantity ?? ', '{orDash(p.dimensions)}', '{orDash(p.material)}',
-                          '{formatInr(p.costPerPiece)}', '{formatInr(p.lineTotal)}']) {
+                          '{money(p.costPerPiece)}', '{money(p.lineTotal)}']) {
       assert.ok(source.includes(column), `${column} is still rendered`)
     }
   })
@@ -1416,7 +1417,7 @@ describe('the Upload PI preview renders its sections in the approved order', () 
 
   test('the Save Draft card keeps its gate, its loading state and its failure note', () => {
     assert.ok(block.includes('preview.groups.readyToSubmit && ('))
-    assert.ok(block.includes('disabled={replaceBlocked || !canSaveDraft({'))
+    assert.ok(block.includes('disabled={replaceBlocked || (isExport && typedRate === null) || !canSaveDraft({'))
     assert.ok(block.includes("{saving ? 'Saving…' : SAVE_BUTTON_LABEL}"))
     assert.ok(block.includes('{saveFailure.message}'))
     assert.ok(block.includes('{READY_NOTE}'))

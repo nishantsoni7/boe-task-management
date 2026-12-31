@@ -20,6 +20,9 @@ import { useState } from 'react'
 import { AlertTriangle, MapPin, Phone } from 'lucide-react'
 import { colors } from '@/lib/tokens'
 import { formatMoney, formatPercent } from '@/lib/finance/piPaymentView'
+import { formatInr } from '@/lib/pi/previewView'
+import { countedOnPi, rupeesBeside, storedMoney } from '@/lib/pi/usdMoney'
+import { PaymentUsdRate } from '@/components/orders/PaymentUsdRate'
 import { type OrderFinancePosition } from '@/lib/finance/orderFinancePosition'
 import { EDIT_PAYMENT_LABEL } from '@/components/orders/PiPaymentCard'
 import { PAYMENT_MODE_LABEL, customerDisplayName } from '@/lib/finance/paymentEntry'
@@ -212,8 +215,6 @@ export const ADD_PAYMENT_ACTION_LABEL = 'Add payment'
 /** Money already in the bank, put on this Order (20271025000000). */
 export const ALREADY_IN_BANK_ACTION_LABEL = 'Already in the bank'
 
-const wholeRupees = (v: Parameters<typeof formatMoney>[0]) => withoutZeroPaise(formatMoney(v))
-
 /**
  * THE ONLY PAYMENT FIGURES ON THE PAGE (owner-approved mock-up, 29 Dec 2026): received on the left, what is left to
  * collect on the right, and one bar measured on the whole Order value, so its empty part IS the balance. The 40%
@@ -222,8 +223,10 @@ const wholeRupees = (v: Parameters<typeof formatMoney>[0]) => withoutZeroPaise(f
  * EVERY FIGURE IS buildOrderFinancePosition'S or the advance readiness's. Nothing here adds money up, and the
  * payments behind each figure are one click away, for an empty set too when something was recorded.
  */
-export function PaymentSummaryFigures({ finance, loaded, onOpenList, advance, gate, terms = null, children }: {
+export function PaymentSummaryFigures({ finance, usd = null, loaded, onOpenList, advance, gate, terms = null, children }: {
   finance: OrderFinancePosition
+  /** An export Order: figures print in dollars at its PI's rate, with the verified rupees beside. */
+  usd?: { rate: number; rupees: number } | null
   /** False while the payment reads are still in flight. */
   loaded: boolean
   onOpenList: (kind: OrderPaymentListKind) => void
@@ -245,6 +248,7 @@ export function PaymentSummaryFigures({ finance, loaded, onOpenList, advance, ga
     )
   }
   const { counts, fullyPaid } = finance
+  const wholeRupees = (v: Parameters<typeof formatMoney>[0]) => (usd ? storedMoney(usd.rate)(v == null ? null : Number(v)) : withoutZeroPaise(formatMoney(v)))
   const required = advance && advance.value_known !== false ? advance.required : null
   const bar = paymentBar({ orderValue: finance.orderValue, verified: finance.verified, awaiting: finance.awaitingVerification, required: fullyPaid ? null : required })
   const threshold = advance ? percentText(advance.threshold_percent) : ''
@@ -286,6 +290,12 @@ export function PaymentSummaryFigures({ finance, loaded, onOpenList, advance, ga
               {finance.advanceBase === null ? 'Total before GST not available' : `${formatPercent(finance.verifiedPercent)} of ${wholeRupees(finance.advanceBase)} before GST`}
               {gate.chip && <span className={styles.pill} data-tone={gate.chip.tone}>{gate.chip.text}</span>}
             </dd>
+          </div>
+        )}
+        {usd && (
+          <div className={styles.row}>
+            <dt>In rupees</dt>
+            <dd>{formatInr(usd.rupees)} verified · Order value {rupeesBeside(finance.orderValue === null ? null : Number(finance.orderValue), usd.rate) ?? '—'}</dd>
           </div>
         )}
         <div className={styles.row}>
@@ -339,9 +349,11 @@ export function PaymentSummaryFigures({ finance, loaded, onOpenList, advance, ga
  */
 export function OrderPaymentListDialog({
   kind, rows, formatDate, formatDateTime,
-  canViewDetails, openId, detail, onOpen, onBack, onClose, onEdit, summary,
+  canViewDetails, openId, detail, onOpen, onBack, onClose, onEdit, summary, usd = null,
 }: {
   kind: OrderPaymentListKind
+  /** An export Order: each payment prints its dollars, the rupees received and the rate. */
+  usd?: { rate: number; onSaved?: () => void | Promise<void> } | null
   rows: readonly OrderPaymentListRow[]
   /** The page's own date formatting, so one date reads the same everywhere. */
   formatDate: (iso: string | null) => string
@@ -489,6 +501,10 @@ export function OrderPaymentListDialog({
   }
 
   const { count, totalPaise } = paymentListSummary(rows)
+  const inDollars = (row: OrderPaymentListRow) => storedMoney(usd?.rate)(countedOnPi(Number(row.allocated), row.usdRate, usd?.rate))
+  const total = usd
+    ? storedMoney(usd.rate)(rows.reduce((sum, row) => sum + countedOnPi(Number(row.allocated), row.usdRate, usd.rate), 0))
+    : formatMoney((totalPaise / 100).toFixed(2))
   const payer = commonPayer(rows)
   const subtitle = [payer, `${count} payment${count === 1 ? '' : 's'}`].filter(Boolean).join(' · ')
 
@@ -508,7 +524,7 @@ export function OrderPaymentListDialog({
           {/* THE HEADLINE: the sum of this Order's shares, then — for the verified list — where that stands against the Total before GST. */}
           <div className="order-pay-sum">
             <div className="order-pay-sum-row">
-              <span className="order-pay-sum-total">{formatMoney((totalPaise / 100).toFixed(2))}</span>
+              <span className="order-pay-sum-total">{total}</span>
               {summary?.context && <span className="order-pay-sum-context">{summary.context}</span>}
             </div>
             {summary?.percent != null && (
@@ -522,7 +538,8 @@ export function OrderPaymentListDialog({
             {rows.map(row => (
               <li key={row.id} className="order-pay-list-row">
                 <div className="order-pay-list-main">
-                  <div className="order-pay-list-amount">{formatMoney(row.allocated)}</div>
+                  <div className="order-pay-list-amount">{usd ? inDollars(row) : formatMoney(row.allocated)}</div>
+                  {usd && <PaymentUsdRate paymentId={row.id} rupees={Number(row.allocated)} rate={row.usdRate ?? null} piRate={usd.rate} onSaved={usd.onSaved} />}
                   {/* ONLY WHEN THE TWO GENUINELY DIFFER. Saying "of X" under
                       every row would be noise on the ordinary case, where the
                       whole payment is this Order's. */}

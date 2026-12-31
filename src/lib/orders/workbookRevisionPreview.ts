@@ -76,6 +76,8 @@ export async function previewWorkbookRevision(
   workbook: PiWorkbook,
   current: PiContent,
   hash: (bytes: Uint8Array) => Promise<string> = sha256Hex,
+  /** The rate the workbook's dollars were converted at; null for a rupee workbook. */
+  usdRate: number | null = null,
 ): Promise<WorkbookRevisionPreview> {
   const h = workbook.header
   const c = workbook.commercial
@@ -111,6 +113,7 @@ export async function previewWorkbookRevision(
     total_before_gst: amount(c.totalBeforeGst),
     gst_amount: amount(c.gst),
     grand_total: amount(c.grandTotal),
+    usd_rate: usdRate,
   }
   for (const key of WORKBOOK_REVISION_KEPT_FIELDS) submission[key] = cur[key] ?? null
 

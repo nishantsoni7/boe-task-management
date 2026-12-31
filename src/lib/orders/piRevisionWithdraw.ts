@@ -8,7 +8,7 @@
 // withdraw_order_pi_revision() re-derives every rule; this only says them.
 
 import type { PiDiff } from './piEdit'
-import { formatInr } from '@/lib/pi/previewView'
+import { ownMoney, type MoneyFormat } from '@/lib/pi/usdMoney'
 
 export type WithdrawMode = 'withdraw' | 'to_sales'
 
@@ -84,11 +84,11 @@ export type RevisionChangeRow = { id: string; group: string; product: string; wh
 
 /** Totals that follow from the lines; the notice states the Order value once instead. */
 const FOLLOWS_FROM_LINES = new Set(['gross_product_amount', 'total_before_gst', 'gst_amount', 'grand_total'])
-const money = (n: number | null) => (n === null ? '—' : formatInr(n))
-const piece = (q: number | null, rate: number | null) => `${q ?? '—'} × ${money(rate)}`
+const piece = (money: MoneyFormat, q: number | null, rate: number | null) => `${q ?? '—'} × ${money(rate)}`
 
 /** One row per change asked of Operations: product, what changed, what it was, what it is now. */
 export function revisionChangeRows(diff: PiDiff, previous: number): RevisionChangeRow[] {
+  const money = ownMoney(diff.usdRate)
   const rows: RevisionChangeRow[] = []
   for (const c of diff.changed) {
     for (const x of c.changes) {
@@ -104,10 +104,10 @@ export function revisionChangeRows(diff: PiDiff, previous: number): RevisionChan
     }
   }
   for (const l of diff.added) {
-    rows.push({ id: `a:${l.id}`, group: `a:${l.id}`, product: l.name, what: 'New product', was: `Not in PI V${previous}`, now: piece(l.quantity, l.rate) })
+    rows.push({ id: `a:${l.id}`, group: `a:${l.id}`, product: l.name, what: 'New product', was: `Not in PI V${previous}`, now: piece(money, l.quantity, l.rate) })
   }
   for (const l of diff.removed) {
-    rows.push({ id: `r:${l.id}`, group: `r:${l.id}`, product: l.name, what: 'Removed', was: piece(l.quantity, l.rate), now: 'Removed' })
+    rows.push({ id: `r:${l.id}`, group: `r:${l.id}`, product: l.name, what: 'Removed', was: piece(money, l.quantity, l.rate), now: 'Removed' })
   }
   for (const f of diff.fields) {
     if (FOLLOWS_FROM_LINES.has(f.key)) continue
@@ -117,8 +117,9 @@ export function revisionChangeRows(diff: PiDiff, previous: number): RevisionChan
 }
 
 /** The Order value before and after, and the difference ("−₹44,840"); null when either is unknown. */
-export function revisionValue(before: number | null, after: number | null): { was: string; now: string; delta: string | null } | null {
+export function revisionValue(before: number | null, after: number | null, usdRate?: number | null): { was: string; now: string; delta: string | null } | null {
   if (before === null || after === null) return null
-  const delta = after - before
+  const money = ownMoney(usdRate)
+  const delta = Math.round((after - before) * 100) / 100
   return { was: money(before), now: money(after), delta: delta === 0 ? null : `${delta > 0 ? '+' : '−'}${money(Math.abs(delta))}` }
 }

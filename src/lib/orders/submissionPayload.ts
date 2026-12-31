@@ -491,6 +491,8 @@ export function buildSubmissionPlan(input: {
   warnings: readonly PiWarning[]
   blockingIssues: readonly PiBlockingIssue[]
   source: SubmissionSource
+  /** An export PI's rate, stored beside its rupee amounts; none on a rupee PI. */
+  usdRate?: number | null
 }): SubmissionPlan {
   const { submissionId, workbook, source } = input
 
@@ -632,6 +634,7 @@ export function buildSubmissionPlan(input: {
       total_before_gst: commercial.totalBeforeGst.amount,
       gst_amount: commercial.gst.amount,
       grand_total: commercial.grandTotal.amount,
+      ...(input.usdRate ? { usd_rate: input.usdRate } : {}),
     },
     source: {
       workbook_path: source.workbookPath,

@@ -29,6 +29,7 @@
 // belong to the other list.
 
 import { isVerifiedPaymentStatus } from './orderPayments'
+import { parseUsdRate } from '@/lib/pi/usdMoney'
 import { isAwaitingVerification } from '@/lib/finance/piPaymentView'
 import type { OrderFinancePaymentRow } from '@/lib/finance/orderFinancePosition'
 
@@ -94,6 +95,8 @@ export type OrderPaymentListRow = {
   full: string
   /** True only when the two genuinely differ. */
   isPartialShare: boolean
+  /** Rupees per dollar the bank gave, on an export Order's payment. */
+  usdRate?: number | null
   /** The stored mode key; the shared label map turns it into words. */
   mode: string | null
   /** The payment's own reference, where it carries one. */
@@ -170,6 +173,7 @@ const asRow = (row: OrderFinancePaymentRow): OrderPaymentListRow => ({
   allocated: row.exactAllocatedAmount,
   full: row.exactAmount,
   isPartialShare: row.isPartialShare,
+  usdRate: parseUsdRate(row.usd_rate),
   mode: row.payment_mode ?? null,
   reference: row.order_number ?? null,
   status: row.status,

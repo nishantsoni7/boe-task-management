@@ -73,6 +73,7 @@ const ROLE: Record<string, { role: CommercialRole; label?: string }> = {
   beforeGst:      { role: 'running' },
   gst:            { role: 'addition' },
   grandTotal:     { role: 'final',     label: 'Order value' },
+  inRupees:       { role: 'running' },
 }
 
 export const PRODUCT_VALUE_LABEL = ROLE.gross.label as string
@@ -96,7 +97,7 @@ export const ORDER_VALUE_AMENDED_NOTE = 'Amended on the Order; the PI above keep
 
 /** `₹0` exactly — what formatInr prints for a nil amount. A nil factor takes no
  *  sign: `− ₹0` reads as a deduction that is not one. */
-const isNil = (value: string): boolean => value.trim() === '₹0'
+const isNil = (value: string): boolean => value.trim() === '₹0' || value.trim() === '$0'
 
 function signOf(role: CommercialRole, row: PiAmountRow): '−' | '+' | null {
   if (role !== 'deduction' && role !== 'addition') return null

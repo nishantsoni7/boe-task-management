@@ -176,7 +176,7 @@ export const INCLUDED_TEXT = 'Included'
  * document the client was sent, so they render as their own distinct strings
  * and the source wording stays on the record for audit.
  */
-export function formatPiValue(value: PiAmountOrText | null | undefined): PiValueDisplay {
+export function formatPiValue(value: PiAmountOrText | null | undefined, money: typeof formatInr = formatInr): PiValueDisplay {
   if (!value) return { kind: 'missing', display: '—', amount: null }
   if (value.zeroMeaning === 'notApplicable') {
     return { kind: 'notApplicable', display: NOT_APPLICABLE_TEXT, amount: value.amount ?? 0 }
@@ -184,7 +184,7 @@ export function formatPiValue(value: PiAmountOrText | null | undefined): PiValue
   if (value.zeroMeaning === 'included') {
     return { kind: 'included', display: INCLUDED_TEXT, amount: value.amount ?? 0 }
   }
-  if (value.amount !== null) return { kind: 'amount', display: formatInr(value.amount), amount: value.amount }
+  if (value.amount !== null) return { kind: 'amount', display: money(value.amount), amount: value.amount }
   if (value.text !== null && value.text !== '') return { kind: 'text', display: value.text, amount: null }
   return { kind: 'missing', display: '—', amount: null }
 }
@@ -343,9 +343,11 @@ export function buildOrderInformationRows(input: {
   header: PiHeader
   /** commercial.subtotalAfterDiscount, passed through unchanged. */
   productSubtotal: PiAmountOrText | null
+  /** How it is written; ₹ unless the PI is an export one. */
+  money?: typeof formatInr
   upload: PiUploadIdentity
 }): PiSummaryRow[] {
-  const { header, productSubtotal, upload } = input
+  const { header, productSubtotal, money, upload } = input
   // A BLANK DATE IS NOT SHOWN AT ALL (2026-09-27). Sales normally leaves both
   // out of the client-facing PI and enters them in the app at submission, so
   // two em dashes under "Confirmed date" and "Due date" read as a gap in a
@@ -360,7 +362,7 @@ export function buildOrderInformationRows(input: {
   ]
   return [
     { key: 'client',       label: 'Client name',    value: orDash(header.billToName) },
-    { key: 'productValue', label: 'Product value',  value: formatPiValue(productSubtotal).display },
+    { key: 'productValue', label: 'Product value',  value: formatPiValue(productSubtotal, money).display },
     { key: 'location',     label: 'Location',       value: orDash(piLocationName(header)) },
     ...dates,
     { key: 'salesperson',  label: 'Salesperson',    value: orDash(header.createdBy) },
@@ -448,12 +450,12 @@ export function computeRequiredAdvance(totalBeforeGst: PiAmountOrText | null | u
  * ones that disagree with each other, which the warnings panel reports
  * separately rather than this function silently reconciling.
  */
-export function buildCommercialRows(commercial: PiCommercialSummary): PiAmountRow[] {
+export function buildCommercialRows(commercial: PiCommercialSummary, money: typeof formatInr = formatInr): PiAmountRow[] {
   const rows: PiAmountRow[] = [
     {
       key: 'gross',
       label: 'Gross product amount',
-      value: formatInr(commercial.grossProductAmount),
+      value: money(commercial.grossProductAmount),
       kind: 'amount',
     },
     {
@@ -467,7 +469,7 @@ export function buildCommercialRows(commercial: PiCommercialSummary): PiAmountRo
       // parser keeps `discountLabel` for audit; the screen states the meaning.
       key: 'discount',
       label: 'Discount',
-      value: formatInr(commercial.discount),
+      value: money(commercial.discount),
       kind: 'amount',
     },
   ]
@@ -481,7 +483,7 @@ export function buildCommercialRows(commercial: PiCommercialSummary): PiAmountRo
     { key: 'gst',            label: 'GST',                     value: commercial.gst },
   ]
   for (const cell of cells) {
-    const shown = formatPiValue(cell.value)
+    const shown = formatPiValue(cell.value, money)
     rows.push({
       key: cell.key,
       label: cell.label,
@@ -494,7 +496,7 @@ export function buildCommercialRows(commercial: PiCommercialSummary): PiAmountRo
     })
   }
 
-  const grand = formatPiValue(commercial.grandTotal)
+  const grand = formatPiValue(commercial.grandTotal, money)
   rows.push({
     key: 'grandTotal',
     label: 'Grand Total',
@@ -507,7 +509,7 @@ export function buildCommercialRows(commercial: PiCommercialSummary): PiAmountRo
   rows.push({
     key: 'advance',
     label: `Required advance (${PI_ADVANCE_PERCENT}%)`,
-    value: advance === null ? '—' : formatInr(advance),
+    value: advance === null ? '—' : money(advance),
     kind: advance === null ? 'missing' : 'amount',
     emphasis: 'advance',
     note: ADVANCE_NOT_A_PAYMENT_NOTE,

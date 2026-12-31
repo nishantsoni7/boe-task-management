@@ -556,6 +556,8 @@ export type PiTermsFromWorkbook = {
 }
 
 export type PiWorkbook = {
+  /** 'USD' for an export PI, whose every price is then in dollars; absent for a rupee PI. */
+  currency?: 'USD'
   template: PiTemplateInfo
   header: PiHeader
   products: readonly PiProduct[]

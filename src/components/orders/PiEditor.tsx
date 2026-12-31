@@ -28,6 +28,7 @@ import { FileSpreadsheet, ImagePlus, Paperclip, Plus, RefreshCw, RotateCcw, Tras
 import { askBeforeLeaving } from '@/lib/navigation/leaveGuard'
 import { colors } from '@/lib/tokens'
 import { formatInr } from '@/lib/pi/previewView'
+import { ownMoney, rupeesBeside, toRupees } from '@/lib/pi/usdMoney'
 import { parseClientFabric } from '@/lib/orders/clientFabric'
 import { FABRIC_RESPONSIBILITY_OPTIONS, fabricResponsibilityLabel } from '@/lib/orders/piTerms'
 import {
@@ -38,6 +39,8 @@ import {
   PI_EDIT_TERMS_FIELDS,
   clientFabricLeft,
   diffPi,
+  contentUsdRate,
+  editUsdRate,
   editStateFromProposal,
   editChangesSomething,
   editQuantities,
@@ -48,6 +51,7 @@ import {
   editProductFigures,
   piSaveFailureText,
   priceEdit,
+  storedAmounts,
   withClientFabric,
   withTypedCosts,
   withFabricResponsibility,
@@ -266,15 +270,22 @@ export function PiEditor({
 
   const problems = useMemo(() => (state ? validateEdit(state) : []), [state])
   const sheetCosts = useMemo(() => {
-    if (!state || !sheetLines || sheetLines.length === 0) return null
+    // An export PI's FOB price already includes them, and the sheet is in rupees.
+    if (!state || !sheetLines || sheetLines.length === 0 || contentUsdRate(current)) return null
     const costs = sheetCostsForEdit(sheetLines, editQuantities(state), clientFabricLeft(current, state))
     return costs.hasSheet ? { fabric: costs.fabric, packing: costs.packing, boeFabric: costs.boeFabric } : null
   }, [current, state, sheetLines])
   // The products the sheet charges fabric for, when BOE supplies it.
   const withFabric = useMemo(() => (state?.items ?? []).filter(i => (sheetCosts?.boeFabric.get(i.item_sequence.trim()) ?? 0) > 0).map(i => i.key), [state, sheetCosts])
   const priced = useMemo(() => (current && state && problems.length === 0 ? priceEdit(current, state, sheetCosts) : null), [current, state, problems, sheetCosts])
+  // An export PI is edited in dollars; its rate is typed below the figures.
+  const usdRate = editUsdRate(current, state)
+  const money = ownMoney(usdRate)
+  const unit = usdRate ? '$' : '₹'
+  const inRupees = usdRate && priced?.commercial.grand_total != null ? rupeesBeside(toRupees(priced.commercial.grand_total, usdRate), usdRate) : null
   const diff = useMemo(() => {
     if (!current || !state || !priced) return null
+    const rate = editUsdRate(current, state)
     const lines = priced.lines.map((l, i) => ({
       id: l.item.id ?? l.item.key, product_name: l.item.product_name, source_product_code: l.item.source_product_code,
       dimensions: l.item.dimensions, material: l.item.material, customization: l.item.customization,
@@ -295,9 +306,9 @@ export function PiEditor({
         storage_path: p.storage_path, mime_type: p.mime_type, sha256: p.sha256, anchor_row: 1 }))
     })
     return diffPi(normalizePi(current), normalizePi({
-      submission: { ...current.submission, ...state.header, ...state.terms, ...priced.commercial,
-        client_city: state.header.client_city },
-      items: lines as PiContentItem[], images: [...images, ...pictureRows], clientFabric: priced.client_fabric,
+      submission: { ...current.submission, ...state.header, ...state.terms, ...storedAmounts(priced.commercial, rate),
+        ...(rate ? { usd_rate: rate } : {}), client_city: state.header.client_city },
+      items: lines.map(l => storedAmounts(l, rate)) as PiContentItem[], images: [...images, ...pictureRows], clientFabric: priced.client_fabric,
     }))
   }, [current, state, priced])
 
@@ -520,7 +531,7 @@ export function PiEditor({
     ].filter(Boolean).join(' · ') || null,
     products: [`${live.length} line${live.length === 1 ? '' : 's'}`, added ? `${added} new` : null, removed ? `${removed} to remove` : null]
       .filter(Boolean).join(' · '),
-    commercial: priced?.commercial.grand_total != null ? `Grand total ${formatInr(priced.commercial.grand_total)}` : null,
+    commercial: priced?.commercial.grand_total != null ? `Grand total ${money(priced.commercial.grand_total)}` : null,
   } : null
 
   const nav = [
@@ -667,7 +678,7 @@ export function PiEditor({
                       className={item.removed ? 'pi-edit-product pi-edit-product--removed' : item.id === null ? 'pi-edit-product pi-edit-product--new' : 'pi-edit-product'}>
                     <div className="pi-edit-product-head">
                       <strong className="pi-edit-product-title">{label}</strong>
-                      {line && !item.removed && <span className="pi-edit-product-total">{formatInr(line.total_amount)}</span>}
+                      {line && !item.removed && <span className="pi-edit-product-total">{money(line.total_amount)}</span>}
                       {mode === 'apply' && (
                         <button type="button" className="boe-btn boe-btn-ghost pi-edit-product-toggle"
                           aria-label={`Insert a product after product ${n + 1}`}
@@ -720,7 +731,7 @@ export function PiEditor({
                             <input value={item.product_name} maxLength={300} className="boe-input" onChange={e => setItem(item.key, { product_name: e.target.value })} /></label>
                           <label className="pi-edit-field pi-edit-f2"><span>Qty *</span>
                             <input inputMode="decimal" value={item.quantity} className="boe-input" onChange={e => setItem(item.key, { quantity: e.target.value })} /></label>
-                          <label className="pi-edit-field pi-edit-f3"><span>Price per piece (₹) *</span>
+                          <label className="pi-edit-field pi-edit-f3"><span>Price per piece ({unit}) *</span>
                             <input inputMode="decimal" value={item.cost_per_piece} className="boe-input" onChange={e => setItem(item.key, { cost_per_piece: e.target.value })} /></label>
                           <label className="pi-edit-field pi-edit-f6"><span>Dimensions</span>
                             <textarea rows={2} value={item.dimensions} maxLength={500} className="boe-input" onChange={e => setItem(item.key, { dimensions: e.target.value })} /></label>
@@ -739,7 +750,7 @@ export function PiEditor({
                                   ? boeCost === null ? 'No fabric cost is recorded for this product. Check the Fabric cost below.' : `${formatInr(boeCost)} comes off the fabric cost.`
                                   : `BOE supplies it: ${formatInr(boeCost ?? 0)} in the fabric cost.`}</small>
                                 {client && (
-                                  <label className="pi-edit-field"><span>If BOE still supplies part of it, its cost (₹)</span>
+                                  <label className="pi-edit-field"><span>If BOE still supplies part of it, its cost ({unit})</span>
                                     <input inputMode="decimal" value={client.left} placeholder="0" className="boe-input" onChange={e => change({ left: e.target.value })} /></label>
                                 )}
                               </div>
@@ -766,8 +777,8 @@ export function PiEditor({
 
           <Section id="pi-edit-commercial" title="Commercial figures" summary={summaries.commercial}>
             <div className="pi-edit-grid">
-              {([['discount_amount', 'Discount (₹)'], ['fabric_cost', 'Fabric cost (₹)'], ['packing_cost', 'Packing cost (₹)'],
-                 ['transportation_amount', 'Transportation (₹)'], ['gst_percent', 'GST %']] as const).map(([key, label]) => {
+              {([['discount_amount', `Discount (${unit})`], ['fabric_cost', `Fabric cost (${unit})`], ['packing_cost', `Packing cost (${unit})`],
+                 ['transportation_amount', `Transportation (${unit})`], ['gst_percent', 'GST %']] as const).map(([key, label]) => {
                 // A figure the Fabric & Finish sheet gives is THE figure on a PI draft.
                 // On a confirmed Order it can be typed over, and goes for approval.
                 const fromSheet = key === 'fabric_cost' ? (sheetCosts?.fabric ?? null)
@@ -807,14 +818,23 @@ export function PiEditor({
                 )
               })}
             </div>
+            {usdRate !== null && (
+              <div className="pi-edit-grid">
+                <label className="pi-edit-field"><span>Rupees per dollar *</span>
+                  <input inputMode="decimal" value={state.commercial.usd_rate ?? ''} className="boe-input"
+                    onChange={e => { const v = e.target.value; set(s => ({ ...s, commercial: { ...s.commercial, usd_rate: v } })) }} />
+                </label>
+              </div>
+            )}
             {priced && (
               <dl className="pi-edit-figures">
                 {editProductFigures(priced.commercial).map(figure => (
-                  <div key={figure.key}><dt>{figure.label}</dt><dd>{figure.amount === null ? 'Not stated' : formatInr(figure.amount)}</dd></div>
+                  <div key={figure.key}><dt>{figure.label}</dt><dd>{figure.amount === null ? 'Not stated' : money(figure.amount)}</dd></div>
                 ))}
-                <div><dt>Total before GST</dt><dd>{priced.commercial.total_before_gst === null ? 'Not stated' : formatInr(priced.commercial.total_before_gst)}</dd></div>
-                <div><dt>GST</dt><dd>{priced.commercial.gst_amount === null ? 'Not stated' : formatInr(priced.commercial.gst_amount)}</dd></div>
-                <div className="pi-edit-figures-total"><dt>Grand total</dt><dd>{priced.commercial.grand_total === null ? 'Not stated' : formatInr(priced.commercial.grand_total)}</dd></div>
+                <div><dt>Total before GST</dt><dd>{priced.commercial.total_before_gst === null ? 'Not stated' : money(priced.commercial.total_before_gst)}</dd></div>
+                <div><dt>GST</dt><dd>{priced.commercial.gst_amount === null ? 'Not stated' : money(priced.commercial.gst_amount)}</dd></div>
+                <div className="pi-edit-figures-total"><dt>Grand total</dt><dd>{priced.commercial.grand_total === null ? 'Not stated' : money(priced.commercial.grand_total)}</dd></div>
+                {inRupees && <div><dt>In rupees</dt><dd>{inRupees}</dd></div>}
               </dl>
             )}
             {priced && (
@@ -869,7 +889,7 @@ export function PiEditor({
           </Section>
 
           <Section id="pi-edit-review" title="Review changes"
-            summary={diff && changed ? summarizeChanges(diff, v => formatInr(v)).join(' · ') : 'No changes yet'}>
+            summary={diff && changed ? summarizeChanges(diff, money).join(' · ') : 'No changes yet'}>
             <label className="pi-edit-field pi-edit-field--wide">
               <span>{reasonRequired ? 'Why is the PI being revised? *' : 'Reason (needed only once the PI is under review)'}</span>
               <textarea rows={2} maxLength={500} value={reason} className="boe-input" onChange={e => setReason(e.target.value)} />
@@ -932,11 +952,11 @@ export function PiEditor({
 /** The comparison, as a reader takes it in: fields, then products, then money. */
 const MONEY_FIELDS = new Set(['gross_product_amount', 'total_before_gst', 'gst_amount', 'grand_total', 'discount_amount'])
 const MONEY_LINE_LABELS = new Set(['Price', 'Line total'])
-/** A stored figure, shown as money; anything else exactly as written. */
-const asMoney = (v: string) => (v !== '' && Number.isFinite(Number(v)) ? formatInr(Number(v)) : v)
 
 export function PiDiffView({ diff }: { diff: ReturnType<typeof diffPi> }) {
-  const money = (n: number | null) => (n === null ? '' : `${n > 0 ? '+' : '−'}${formatInr(Math.abs(n))}`)
+  const plain = ownMoney(diff.usdRate)
+  const asMoney = (v: string) => (v !== '' && Number.isFinite(Number(v)) ? plain(Number(v)) : v)
+  const money = (n: number | null) => (n === null ? '' : `${n > 0 ? '+' : '−'}${plain(Math.abs(n))}`)
   const fieldValue = (key: string, v: string) => (MONEY_FIELDS.has(key) ? asMoney(v) : v)
   const lineValue = (label: string, v: string) => (MONEY_LINE_LABELS.has(label) ? asMoney(v) : v)
   if (!editChangesSomething(diff)) return <div style={{ fontSize: '12.5px', color: colors.muted }}>No changes.</div>
@@ -957,10 +977,10 @@ export function PiDiffView({ diff }: { diff: ReturnType<typeof diffPi> }) {
         </table>
       )}
       {diff.added.map(l => (
-        <div key={l.id} style={{ color: '#276247' }}>+ Added <strong>{l.name}</strong> · {l.quantity} × {l.rate === null ? '' : formatInr(l.rate)} = {l.total === null ? '' : formatInr(l.total)}</div>
+        <div key={l.id} style={{ color: '#276247' }}>+ Added <strong>{l.name}</strong> · {l.quantity} × {l.rate === null ? '' : plain(l.rate)} = {l.total === null ? '' : plain(l.total)}</div>
       ))}
       {diff.removed.map(l => (
-        <div key={l.id} style={{ color: colors.red }}>− Removed <strong>{l.name}</strong>{l.total === null ? '' : ` (${formatInr(l.total)})`}</div>
+        <div key={l.id} style={{ color: colors.red }}>− Removed <strong>{l.name}</strong>{l.total === null ? '' : ` (${plain(l.total)})`}</div>
       ))}
       {diff.changed.map(c => (
         <div key={c.id}>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { adminClient, type AdminSupabaseClient } from '@/lib/supabase/admin'
 import { parseBoePiWorkbook } from '@/lib/pi/masterSheetParser'
+import { parseUsdRate, piInRupees } from '@/lib/pi/usdMoney'
 import { matchFabricFinishSheets } from '@/lib/pi/fabricFinishSheets'
 import { PI_MAX_WORKBOOK_BYTES } from '@/lib/pi/workbookReader'
 import { sniffImageFormat } from '@/lib/xlsxMediaOptimizer'
@@ -75,6 +76,8 @@ type ProcessRequest = {
    * checked here as well so an employee is told before a 10 MB download.
    */
   changeReason?: unknown
+  /** Rupees per dollar, typed for an EXPORT sheet (20271095000000). Ignored for a rupee PI. */
+  usdRate?: unknown
 }
 
 /** Matches assert_order_submission_workbook_editor. Kept in one place. */
@@ -268,6 +271,7 @@ export async function processDraftFor(userId: string, body: ProcessRequest): Pro
     return await processUnderLease({
       service, submissionId, workbookPath, actorId: user.id, processingToken,
       afterSubmission,
+      usdRate: parseUsdRate(body.usdRate),
       changeReason: afterSubmission ? changeReason : null,
       submissionStatus: String(submission.status),
       priorWorkbookPath: typeof submission.source_workbook_path === 'string'
@@ -381,6 +385,8 @@ export async function processUnderLease(ctx: {
   priorWorkbookPath: string | null
   /** The pending order_pi_versions row this parse approves, if any. */
   revisionVersionId?: string | null
+  /** The rate typed for an export sheet, if any. */
+  usdRate?: number | null
   /**
    * The admin's matching of a revised workbook's ambiguous lines to the lines
    * in force ({new item id: old item id | 'new'}), when the database asked for
@@ -416,7 +422,7 @@ export async function processUnderLease(ctx: {
   // ── 11. THE TRUSTED PARSE ──
   let parsed
   try {
-    parsed = await parseBoePiWorkbook(bytes)
+    parsed = await parseBoePiWorkbook(bytes, { exportSheet: true })
   } catch {
     // The thrown value is not read: it can quote cell contents.
     return fail(422, 'PARSE_FAILED', 'The PI could not be read on the server. Please check the file and try again.')
@@ -441,6 +447,21 @@ export async function processUnderLease(ctx: {
     })
   }
 
+  // ── 13a. An export sheet is in dollars: valued at the rate typed for it, or at the one this PI already has ──
+  let usdRate: number | null = null
+  if (parsed.data.currency === 'USD') {
+    usdRate = ctx.usdRate ?? null
+    if (usdRate === null) {
+      const { data: held } = await service.from('order_submissions').select('usd_rate').eq('id', submissionId).maybeSingle()
+      usdRate = parseUsdRate((held as { usd_rate?: unknown } | null)?.usd_rate)
+    }
+    if (usdRate === null) {
+      return fail(422, 'USD_RATE_REQUIRED', ctx.revisionVersionId
+        ? 'This sheet is in dollars, but the PI on this Order is in rupees, so it has no conversion rate. Nothing was changed.'
+        : 'This is an export sheet in dollars. Type the rupees per dollar and save again.')
+    }
+  }
+
   // ── 13b. What the workbook did not say, and the system already knows ──
   //
   // Resolved AFTER the parse, because both answers depend on what the document
@@ -452,7 +473,8 @@ export async function processUnderLease(ctx: {
   // ── 14. Deterministic ids, so image keys are known before the rows exist ──
   const plan = buildSubmissionPlan({
     submissionId,
-    workbook: parsed.data,
+    workbook: usdRate ? piInRupees(parsed.data, usdRate) : parsed.data,
+    usdRate,
     warnings: parsed.warnings,
     blockingIssues: parsed.blockingIssues,
     source: {

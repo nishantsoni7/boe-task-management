@@ -452,7 +452,7 @@ describe('no Order fact is stated twice', () => {
     for (const forbidden of ['total_value', 'OrderCommercialBreakdown', 'finance.']) {
       assert.equal(summary.includes(forbidden), false, forbidden)
     }
-    assert.ok(page.includes('totalProductValue: productValue.amount === null ? null : fmtAmount(productValue.amount)'))
+    assert.ok(page.includes('totalProductValue: productValue.amount === null ? null : usdRate ? piMoney(Number(productValue.amount)) : fmtAmount(productValue.amount)'))
     assert.ok(page.includes('const productValue = orderProductValue({'))
   })
 
@@ -464,7 +464,7 @@ describe('no Order fact is stated twice', () => {
     // The page hands the section rows — and, only for an AMENDED Order, the
     // Order's own stored value, formatted by the PI rows' own formatter so the
     // two read alike (walkthrough O-1). No net, no arithmetic on either figure.
-    assert.ok(page.includes('orderCommercialLines(piHandoff.commercialRows, orderValueAmended ? { orderValue: formatInr(Number(order.total_value)) } : null)'))
+    assert.ok(page.includes('orderCommercialLines(piHandoff.commercialRows, orderValueAmended ? { orderValue: piMoney(Number(order.total_value)) } : null)'))
     for (const combined of ['Number(order.total_value) -', 'Number(order.total_value) +', '- piGrandTotal', '+ piGrandTotal']) {
       assert.equal(page.includes(combined), false, `the two figures are compared, never combined: ${combined}`)
     }
@@ -558,7 +558,7 @@ describe('the payment section states a position and opens its rows', () => {
     // That put Finance's notes about every payment into every reader's browser.
     const load = page.slice(page.indexOf('const loadOrder'), page.indexOf('const markUpdatesSeen'))
     assert.ok(load.includes(
-      ".select('id, client_name, amount, payment_date, payment_mode, order_number, status')"))
+      ".select('id, client_name, amount, payment_date, payment_mode, order_number, status, usd_rate')"))
     for (const column of ['proof_note', 'admin_note', 'sales_note', 'received_in',
                           'approved_at', 'human_payment_id']) {
       assert.equal(load.includes(column), false, column + ' is fetched for every reader')
@@ -571,6 +571,9 @@ describe('the payment section states a position and opens its rows', () => {
 })
 
 // ══ NO SUPPORTING DETAIL LEAVES THIS PAGE ════════════════════════════════════
+
+// An export Order's payments count at their dollars first (owner, 2026-12-31); a rupee Order's go in as they are.
+const FINANCE_POSITION = /buildOrderFinancePosition\(usdRate\s*\? payments\.map\([^\n]*countedOnPi\([^\n]*\)\s*: payments, order\.total_value, order\.total_before_gst\)/
 
 describe('every supporting record opens over the Order, not in another module', () => {
   test('the content area builds no route into Finance or a PI screen', () => {
@@ -660,7 +663,7 @@ describe('every supporting record opens over the Order, not in another module', 
 
 describe('the business rules this pass must not touch', () => {
   test('every payment figure still comes from the one shared builder', () => {
-    assert.ok(page.includes('buildOrderFinancePosition(payments, order.total_value, order.total_before_gst)'))
+    assert.ok(FINANCE_POSITION.test(page))
     assert.ok(page.includes('withExactAmounts('))
     // No money is added, subtracted or percentaged on the page.
     assert.equal(/\(order\.total_value \?\? 0\) -/.test(page), false)
@@ -707,8 +710,8 @@ describe('the business rules this pass must not touch', () => {
     // component from the same position, with the control added beside it.
     const figures = page.slice(page.indexOf('<PaymentSummaryFigures'))
     // Whitespace-insensitive since the card moved into the rail (2026-10-19).
-    assert.match(figures, /^<PaymentSummaryFigures\s+finance=\{finance\}\s+loaded=\{recordsReady\}\s+onOpenList=\{setPaymentList\}\s+advance=\{advance\}\s+gate=\{barGates\.advance\}\s+terms=/)
-    assert.ok(page.includes('buildOrderFinancePosition(payments, order.total_value, order.total_before_gst)'))
+    assert.match(figures, /^<PaymentSummaryFigures\s+finance=\{finance\}\s+usd=\{[^\n]*\}\s+loaded=\{recordsReady\}\s+onOpenList=\{setPaymentList\}\s+advance=\{advance\}\s+gate=\{barGates\.advance\}\s+terms=/)
+    assert.ok(FINANCE_POSITION.test(page))
   })
 
   test('the writing path is Finance’s, and the refresh is the page’s own', () => {
@@ -917,7 +920,7 @@ describe('a narrow write does not re-read the whole page', () => {
     // Deliberately NOT memoised: it sits after the early returns where a hook
     // may not go, and moving it would move the expression two Finance tests
     // read as proof that this screen adds no money of its own.
-    assert.ok(page.includes('buildOrderFinancePosition(payments, order.total_value, order.total_before_gst)'))
+    assert.ok(FINANCE_POSITION.test(page))
   })
   test('nothing on this page reloads the browser', () => {
     for (const forbidden of ['window.location.reload', 'location.href =', 'router.refresh()']) {

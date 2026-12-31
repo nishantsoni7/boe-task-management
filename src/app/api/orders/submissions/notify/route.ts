@@ -2,6 +2,7 @@ import { createClient as createServerClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { formatRupees, PI_PRICES_CHANGED_EVENT, priceChangeLines, pricesSetAtApproval } from '@/lib/orders/piEdit'
+import { ownMoney } from '@/lib/pi/usdMoney'
 
 // PI-submission notifications for the reduced-payment exception.
 //
@@ -175,7 +176,7 @@ export async function POST(req: NextRequest) {
     const repriced = set?.price_changes ?? []
     const more = repriced.length > 3 ? ` and ${repriced.length - 3} more` : ''
     const text = repriced.length > 0
-      ? `New price for ${clientName}: ${priceChangeLines(repriced.slice(0, 3)).join(', ')}${more}. New grand total ${formatRupees(set?.grand_total ?? 0)}. The revised PI is in force; share it with the client. Operations has it too.`
+      ? `New price for ${clientName}: ${priceChangeLines(repriced.slice(0, 3), set?.usd_rate).join(', ')}${more}. New grand total ${(set?.usd_rate ? ownMoney(set.usd_rate) : formatRupees)(set?.grand_total ?? 0)}. The revised PI is in force; share it with the client. Operations has it too.`
       : event === 'pi_revision_approved'
       ? `The revised PI for ${clientName} was approved by an admin and is now the PI in force. Operations has been sent it for review.`
       : `The revised PI for ${clientName} was rejected.`

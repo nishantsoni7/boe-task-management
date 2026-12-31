@@ -16,14 +16,13 @@
 
 import { useState } from 'react'
 import { colors } from '@/lib/tokens'
-import { formatInr } from '@/lib/pi/previewView'
+import { ownMoney, type MoneyFormat } from '@/lib/pi/usdMoney'
+import { PiMoneyProvider, usePiMoney } from './PiMoney'
 import { DIFF_FIELD_LABELS, parseAmount, type NormalizedLine, type NormalizedPi, type PiCharge, type PiDiff } from '@/lib/orders/piEdit'
 import { changedProductCode } from '@/lib/orders/orderProductCodes'
 import styles from './PiFullReview.module.css'
 
 const RED = { fg: '#A12438' }
-
-const money = (n: number | null) => (n === null ? '—' : formatInr(n))
 
 export type PiReviewMode = 'revised' | 'changes' | 'current'
 
@@ -58,6 +57,7 @@ export type PiPricing = {
 export const badPrice = (typed: string | undefined): boolean => typed !== undefined && !((parseAmount(typed) ?? 0) > 0)
 
 function RateInput({ line, pricing }: { line: NormalizedLine; pricing: PiPricing }) {
+  const money = usePiMoney()
   const typed = pricing.typed[line.id]
   const sent = pricing.sent[line.id] ?? null
   const bad = badPrice(typed)
@@ -77,7 +77,7 @@ const TAG = { changed: 'Changed', added: 'New', removed: 'Removed', same: 'No ch
 type Change = PiDiff['changed'][number]['changes'][number]
 
 const CHANGE_LABELS: Record<string, string> = { Code: 'Code in the PI', Price: 'Price per piece' }
-const changeText = (label: string, v: string) => (v === '' ? '—' : label === 'Price' || label === 'Line total' ? formatInr(Number(v)) : v)
+const changeText = (label: string, v: string, money: MoneyFormat) => (v === '' ? '—' : label === 'Price' || label === 'Line total' ? money(Number(v)) : v)
 
 /** Earlier on the left, changed on the right. */
 function ChangeTable({ title, rows, currentLabel, revisedLabel }: {
@@ -108,13 +108,14 @@ function ProductCard({ line, orderCode, other = null, kind, mode, photoUrls, cha
   revisedLabel: string
   pricing?: PiPricing
 }) {
+  const money = usePiMoney()
   const listed = mode === 'changes' ? changes : []
   // A changed fact is said once, in the two columns; the rest of the card is what stays.
   const stays = (label: string) => !listed.some(c => c.label === label)
   const rows = [...listed].sort((a, b) => Number(b.label === 'Photo') - Number(a.label === 'Photo')).map(c => ({
     label: CHANGE_LABELS[c.label] ?? c.label,
-    was: c.label === 'Photo' ? <Photo path={other?.photo ?? null} urls={photoUrls} /> : changeText(c.label, c.before),
-    now: c.label === 'Photo' ? <Photo path={line.photo} urls={photoUrls} /> : <>{changeText(c.label, c.after)}{c.before === c.after && ' (reworded or replaced)'}</>,
+    was: c.label === 'Photo' ? <Photo path={other?.photo ?? null} urls={photoUrls} /> : changeText(c.label, c.before, money),
+    now: c.label === 'Photo' ? <Photo path={line.photo} urls={photoUrls} /> : <>{changeText(c.label, c.after, money)}{c.before === c.after && ' (reworded or replaced)'}</>,
   }))
   return (
     <div data-card-kind={kind} className={styles.card}>
@@ -144,9 +145,9 @@ const FIGURES: { label: string; always: boolean; read: (pi: NormalizedPi) => { a
   { label: DIFF_FIELD_LABELS.gross_product_amount, always: true, read: pi => ({ amount: field(pi, 'gross_product_amount') }) },
   // Taken off, so it counts as a minus: the differences add up to the last one.
   { label: DIFF_FIELD_LABELS.discount_amount, always: false, read: pi => { const d = field(pi, 'discount_amount'); return { amount: d === null ? null : 0 - d } } },
-  { label: 'Fabric', always: true, read: pi => ({ amount: pi.charges?.fabric.amount ?? null, text: [pi.fields.fabric_responsibility, chargeText(pi.charges?.fabric)].filter(Boolean).join(', ') }) },
-  { label: 'Packing', always: false, read: pi => ({ amount: pi.charges?.packing.amount ?? null, text: chargeText(pi.charges?.packing) }) },
-  { label: 'Transportation', always: false, read: pi => ({ amount: pi.charges?.transportation.amount ?? null, text: chargeText(pi.charges?.transportation) }) },
+  { label: 'Fabric', always: true, read: pi => ({ amount: pi.charges?.fabric.amount ?? null, text: [pi.fields.fabric_responsibility, chargeText(pi.charges?.fabric, ownMoney(pi.usdRate))].filter(Boolean).join(', ') }) },
+  { label: 'Packing', always: false, read: pi => ({ amount: pi.charges?.packing.amount ?? null, text: chargeText(pi.charges?.packing, ownMoney(pi.usdRate)) }) },
+  { label: 'Transportation', always: false, read: pi => ({ amount: pi.charges?.transportation.amount ?? null, text: chargeText(pi.charges?.transportation, ownMoney(pi.usdRate)) }) },
   { label: DIFF_FIELD_LABELS.total_before_gst, always: true, read: pi => ({ amount: field(pi, 'total_before_gst') }) },
   { label: DIFF_FIELD_LABELS.gst_amount, always: true, read: pi => ({ amount: field(pi, 'gst_amount') }) },
   { label: DIFF_FIELD_LABELS.grand_total, always: true, read: pi => ({ amount: pi.grandTotal }) },
@@ -157,15 +158,16 @@ function field(pi: NormalizedPi, key: string): number | null {
   const v = pi.fields[key] ?? ''
   return v === '' || !Number.isFinite(Number(v)) ? null : Number(v)
 }
-function chargeText(c: PiCharge | undefined): string {
-  return !c ? '' : c.amount === null ? c.text : formatInr(c.amount)
+function chargeText(c: PiCharge | undefined, money: MoneyFormat): string {
+  return !c ? '' : c.amount === null ? c.text : money(c.amount)
 }
 
 /** How the total is reached; in the changes view, earlier beside changed with the difference. */
 function Figures({ current, revised, mode, currentLabel, revisedLabel }: {
   current: NormalizedPi; revised: NormalizedPi; mode: PiReviewMode; currentLabel: string; revisedLabel: string
 }) {
-  const say = (v: { amount: number | null; text?: string }) => (v.text ?? (v.amount === null ? '' : formatInr(v.amount))) || '—'
+  const money = usePiMoney()
+  const say = (v: { amount: number | null; text?: string }) => (v.text ?? (v.amount === null ? '' : money(v.amount))) || '—'
   const both = mode === 'changes'
   const rows = FIGURES.map(f => {
     const was = f.read(current), now = f.read(revised)
@@ -189,7 +191,7 @@ function Figures({ current, revised, mode, currentLabel, revisedLabel }: {
             <th scope="row">{r.label}</th>
             {both ? <>
               <td>{r.was}</td><td className={r.was === r.now ? undefined : styles.now}>{r.now}</td>
-              <td className={styles.delta}>{r.delta === 0 ? '—' : `${r.delta > 0 ? '+' : '−'}${formatInr(Math.abs(r.delta))}`}</td>
+              <td className={styles.delta}>{r.delta === 0 ? '—' : `${r.delta > 0 ? '+' : '−'}${money(Math.abs(r.delta))}`}</td>
             </> : <td>{mode === 'current' ? r.was : r.now}</td>}
           </tr>
         ))}
@@ -223,6 +225,7 @@ export function PiFullReview({ current, revised, diff, codes, currentLabel, revi
       style={{ border: 0, borderRadius: 0, background: mode === m ? '#1F4E8C' : '#fff', color: mode === m ? '#fff' : undefined, fontWeight: 600 }}>{text}</button>
   )
   return (
+    <PiMoneyProvider value={ownMoney(diff.usdRate)}>
     <div style={{ border: `1px solid ${colors.border}`, borderRadius: 10, overflow: 'hidden' }} aria-label="Revised PI in full">
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '10px 16px', borderBottom: `1px solid ${colors.border}`, flexWrap: 'wrap' }}>
         <span style={{ color: colors.muted }}>Showing:</span>
@@ -249,5 +252,6 @@ export function PiFullReview({ current, revised, diff, codes, currentLabel, revi
             {mode === 'changes' && diff.removed.map(l => <ProductCard key={l.id} {...card} line={l} orderCode={codeOf(l)} kind="removed" />)}
           </>}
     </div>
+    </PiMoneyProvider>
   )
 }

@@ -3484,7 +3484,7 @@ describe('the products section: the preview’s columns, with fabric and packing
   test('the phone cards keep their parts', () => {
     for (const part of [
       'isMobile ? (', 'label="Dimensions"', 'label="Material"', 'Line total',
-      'formatInr(p.lineTotal)', 'formatInr(p.costPerPiece)',
+      'money(p.lineTotal)', 'money(p.costPerPiece)',
     ]) {
       assert.ok(products.includes(part), `${part} must be on the phone card`)
     }

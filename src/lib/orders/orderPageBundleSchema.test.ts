@@ -25,12 +25,16 @@ const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8').replace(/\r/
 const RAW = read('supabase/migrations/20270406000000_order_page_bundle.sql')
 // code only: no comments, one line, single spaces
 const CODE = RAW.replace(/--.*$/gm, '').replace(/\s+/g, ' ')
+// The definition in force: 20271095000000 restates it with the dollar rates.
+const LATEST = read('supabase/migrations/20271095000000_order_submission_usd_rate.sql').replace(/--.*$/gm, '').replace(/\s+/g, ' ')
+const IN_FORCE = LATEST.slice(LATEST.indexOf('create or replace function public.order_page_bundle('), LATEST.indexOf('$$;', LATEST.indexOf('create or replace function public.order_page_bundle(')))
 const PAGE = read('src/app/orders/[id]/page.tsx')
 
 describe('the function', () => {
   test('is SECURITY INVOKER, stable, search_path pinned, and never a definer', () => {
     assert.match(CODE, /create or replace function public\.order_page_bundle\(p_order_id uuid\) returns jsonb language plpgsql stable security invoker set search_path = public, pg_temp/)
     assert.equal(/security definer/i.test(CODE), false)
+    assert.match(IN_FORCE, /returns jsonb language plpgsql stable security invoker set search_path = public, pg_temp/)
   })
 
   test('is closed to anon and open to signed-in users', () => {
@@ -61,14 +65,14 @@ describe('the function', () => {
       ['the operations handoffs', ORDER_OPERATIONS_HANDOFF_COLUMNS, 'order_operations_handoffs'],
     ]
     for (const [what, cols, table] of lists) {
-      assert.ok(CODE.includes(`select ${cols} from public.${table}`), `${what}: the SQL must select exactly the page's columns from ${table}`)
+      assert.ok(IN_FORCE.includes(`select ${cols} from public.${table}`), `${what}: the SQL must select exactly the page's columns from ${table}`)
     }
   })
 
   test('the parts the page maps by name are all returned, under those names', () => {
     for (const name of ['advance', 'submission', 'items', 'images', 'codes', 'versions', 'trail', 'handoffs', 'commission',
       'commission_readable', 'payments', 'allocations', 'active_totals', 'activity', 'approvals', 'change_requests', 'people']) {
-      assert.ok(CODE.includes(`'${name}', v_`), `the answer carries ${name}`)
+      assert.ok(IN_FORCE.includes(`'${name}', v_`), `the answer carries ${name}`)
     }
   })
 

@@ -38,6 +38,7 @@ import {
 } from './draftsView'
 import { billingValue, readBillingPercentage } from './billingPercentage'
 import { clientDeductionRows } from './discountWording'
+import { parseUsdRate, piCommercialRows } from '@/lib/pi/usdMoney'
 import {
   buildClientDetails,
   buildDateSummary,
@@ -51,7 +52,6 @@ import {
   type SummaryFigure,
 } from '@/app/orders/drafts/[submissionId]/piDetailView'
 import {
-  buildCommercialRows,
   buildHeaderRows,
   formatPiDate,
   type PiAmountRow,
@@ -100,7 +100,7 @@ export const ORDER_PI_HANDOFF_COLUMNS = [
   'fabric_cost', 'fabric_cost_meaning', 'fabric_cost_text',
   'packing_cost', 'packing_cost_meaning', 'packing_cost_text',
   'transportation_amount', 'transportation_text',
-  'total_before_gst', 'gst_amount', 'grand_total',
+  'total_before_gst', 'gst_amount', 'grand_total', 'usd_rate',
   // What the PI says about itself as a commercial document (20261225000000):
   // what the price covers, and who provides the fabric. Both are printed — the
   // terms under the totals, the fabric answer beside the fabric cost.
@@ -201,6 +201,8 @@ export type OrderPiHandoff =
       billing: BillingSummary
       /** The full breakdown, minus the advance row. Same rows the PI shows. */
       commercialRows: readonly PiAmountRow[]
+      /** Rupees per dollar of an export PI; null on a rupee PI. */
+      usdRate: number | null
       /** The uploaded workbook's filename, for the download control's label. */
       workbookName: string | null
     }
@@ -255,7 +257,7 @@ export function buildOrderPiHandoff(row: OrderPiRow, order: OrderCommercialFacts
   // and the next line reads "Subtotal"; a real one reads "Discount" and
   // "Subtotal after discount" — the same rule as the PI screen and the PDFs.
   const commercialRows = clientDeductionRows(
-    commercialBreakdownRows(buildCommercialRows(persistedCommercial(row))),
+    commercialBreakdownRows(piCommercialRows(persistedCommercial(row), parseUsdRate(row.usd_rate))),
     { amount: row.discount_amount },
   )
 
@@ -288,7 +290,9 @@ export function buildOrderPiHandoff(row: OrderPiRow, order: OrderCommercialFacts
       // FROM THE COLUMN, NOT THE ROW. commercialRows carries FORMATTED strings,
       // and arithmetic on those is how a figure quietly loses its paise.
       totalBeforeGst: numeric(row.total_before_gst),
+      usdRate: parseUsdRate(row.usd_rate),
     }),
+    usdRate: parseUsdRate(row.usd_rate),
     commercialRows,
     workbookName: cleanText(row.source_workbook_name),
   }

@@ -25,7 +25,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { colors } from '@/lib/tokens'
 import { OrderModalShell } from '@/app/orders/[id]/OrderStatusWorkspace'
-import { formatInr } from '@/lib/pi/previewView'
+import { ownMoney, piInRupees, toRupees } from '@/lib/pi/usdMoney'
 import { notifyPiSubmission } from '@/lib/notify'
 import {
   diffPi,
@@ -35,6 +35,7 @@ import {
   PI_PRICES_CHANGED_EVENT,
   priceChangeLines,
   pricesSetAtApproval,
+  contentUsdRate,
   repriceProposal,
   type NormalizedPi,
   type PiContentImage,
@@ -173,7 +174,7 @@ export function piHistoryCards(versions: readonly PiVersionRow[], names: Record<
         statusLabel: versionStatusLabel(v),
         merged: mergedIntoVersion(v) !== null,
         isCurrent: v.status === 'approved',
-        chips: (priced ? [...priced.change_summary, ...priceChangeLines(priced.price_changes).map(l => `Price set at approval: ${l}`)] : versionChanges(v)).map(changeChip),
+        chips: (priced ? [...priced.change_summary, ...priceChangeLines(priced.price_changes, priced.usd_rate).map(l => `Price set at approval: ${l}`)] : versionChanges(v)).map(changeChip),
         reason: v.version_number > 1 && v.revision_reason ? v.revision_reason : null,
         rejection: v.status === 'rejected' && mergedIntoVersion(v) === null ? (v.operations_reason ?? v.decision_reason ?? null) : null,
         editedNote: v.source_kind === 'edit' && v.status === 'approved' ? PI_EDITED_VERSION_WORKBOOK_NOTE(v.version_number) : null,
@@ -495,9 +496,13 @@ function PiVersionDialog({ supabase, version, orderId, orderNumber, submissionId
           const [{ parseBoePiWorkbook }, { previewWorkbookRevision }] = await Promise.all([
             import('@/lib/pi/masterSheetParser'), import('@/lib/orders/workbookRevisionPreview'),
           ])
-          const parsed = await parseBoePiWorkbook(bytes)
+          const parsed = await parseBoePiWorkbook(bytes, { exportSheet: true })
           if (!parsed.ok) throw new Error('unreadable')
-          const preview = await previewWorkbookRevision(parsed.data, live$)
+          // An export workbook is valued at the PI's own rate, as its approval does.
+          const rate = contentUsdRate(live$)
+          if (parsed.data.currency === 'USD' && !rate) throw new Error('no rate')
+          const preview = await previewWorkbookRevision(parsed.data.currency === 'USD' ? piInRupees(parsed.data, rate as number) : parsed.data, live$,
+            undefined, parsed.data.currency === 'USD' ? rate : null)
           if (!live) return
           setContent(preview.pi); setLinesToMatch(preview.needsReview); setWorkbookPreview('ready')
           return
@@ -620,7 +625,7 @@ function PiVersionDialog({ supabase, version, orderId, orderNumber, submissionId
             </div>
           )}
           {open && content && (() => {
-            const note = approvalAdvanceNote(verified, shown?.grandTotal ?? null)
+            const note = approvalAdvanceNote(verified, shown?.grandTotal == null ? null : shown.usdRate ? toRupees(shown.grandTotal, shown.usdRate) : shown.grandTotal)
             return note ? (
               <div role="note" style={{ fontSize: '12px', color: '#805B0D', background: colors.amberTint, borderRadius: '8px', padding: '8px 10px' }}>{note}</div>
             ) : null
@@ -653,14 +658,14 @@ function PiVersionDialog({ supabase, version, orderId, orderNumber, submissionId
                     <tr key={l.id} style={{ borderTop: `1px solid ${colors.border}` }}>
                       <td style={{ padding: '5px 6px 5px 0' }}><strong>{l.name}</strong>{l.description ? <div style={{ color: colors.muted, fontSize: '12px' }}>{l.description}</div> : null}</td>
                       <td>{l.quantity ?? ''}</td>
-                      <td>{l.rate === null ? '' : formatInr(l.rate)}</td>
-                      <td style={{ textAlign: 'right' }}>{l.total === null ? '' : formatInr(l.total)}</td>
+                      <td>{l.rate === null ? '' : ownMoney(content.usdRate)(l.rate)}</td>
+                      <td style={{ textAlign: 'right' }}>{l.total === null ? '' : ownMoney(content.usdRate)(l.total)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <div style={{ textAlign: 'right', fontWeight: 700, marginTop: '6px' }}>
-                Grand total {content.grandTotal === null ? 'not recorded' : formatInr(content.grandTotal)}
+                Grand total {content.grandTotal === null ? 'not recorded' : ownMoney(content.usdRate)(content.grandTotal)}
               </div>
             </div>
           )}

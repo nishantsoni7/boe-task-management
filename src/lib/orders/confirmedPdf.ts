@@ -47,13 +47,12 @@ import {
   fabricResponsibilityStatement,
 } from './piTerms'
 import {
-  buildCommercialRows,
-  formatInr,
   orDash,
   type PiAmountRow,
 } from '@/lib/pi/previewView'
 import { commercialBreakdownRows } from '@/app/orders/drafts/[submissionId]/piDetailView'
 import { clientDeductionRows, hasDeduction } from './discountWording'
+import { parseUsdRate, piCommercialRows, storedMoney, type MoneyFormat } from '@/lib/pi/usdMoney'
 import { PRODUCT_VALUE_BEFORE_DISCOUNT_LABEL } from './orderCommercial'
 
 // ── Text ──────────────────────────────────────────────────────────────────────
@@ -255,9 +254,10 @@ export function buildConfirmedPdfModel(input: ConfirmedPdfInput): ConfirmedPdfMo
   // before discount". Only the caption changes: the same stored figures, the
   // discount printed once, and the Grand Total exactly as stored. With no
   // discount the line keeps its "Gross product amount" caption.
+  const usdRate = parseUsdRate(sub.usd_rate)
   const discounted = hasDeduction(sub.discount_amount)
   const rows = clientDeductionRows(
-    commercialBreakdownRows(buildCommercialRows(persistedCommercial(sub))),
+    commercialBreakdownRows(piCommercialRows(persistedCommercial(sub), usdRate)),
     { amount: sub.discount_amount },
   ).map(row => (discounted && row.key === 'gross' ? { ...row, label: PRODUCT_VALUE_BEFORE_DISCOUNT_LABEL } : row))
 
@@ -293,7 +293,7 @@ export function buildConfirmedPdfModel(input: ConfirmedPdfInput): ConfirmedPdfMo
       clean(sub.client_city)),
     shipTo: party(clean(sub.ship_to_name), clean(sub.shipping_address), clean(sub.ship_to_phone)),
     meta,
-    products: products.map(p => productRow(p, input.imageRows, input.productCodes)),
+    products: products.map(p => productRow(p, storedMoney(usdRate), input.imageRows, input.productCodes)),
     commercial: rows.map(commercialRow),
     // The sentence, never the stored code: a PDF must not print “client”.
     fabricResponsibility: (() => {
@@ -335,6 +335,7 @@ function party(name: string, address: string, phone: string, city = ''): PdfFiel
 
 function productRow(
   p: PersistedProduct,
+  money: MoneyFormat,
   imageRows?: ReadonlySet<number>,
   productCodes?: ReadonlyMap<string, string>,
 ): PdfProductRow {
@@ -346,8 +347,8 @@ function productRow(
     dimensions: toPdfText(orDash(p.dimensions)),
     material: toPdfText(orDash(p.material)),
     customization: toPdfText(orDash(p.customization)),
-    rate: pdfAmount(formatInr(p.costPerPiece)),
-    lineTotal: pdfAmount(formatInr(p.lineTotal)),
+    rate: pdfAmount(money(p.costPerPiece)),
+    lineTotal: pdfAmount(money(p.lineTotal)),
     height: 0,
     hasImage: imageRows?.has(p.row) ?? false,
   }
