@@ -5,11 +5,15 @@
 // A tables catalogue has its own pages (design, tiles, guide, finishes and its opener), drawn to the version 3 mock-up
 // the owner approved the same day ("Build it"): one grid on every page, a 272 px text column and a 667 px picture
 // column, no bands, tabs or boxes. Their numbers are that artwork's too.
+//
+// A chairs catalogue's opener, highlight page and family page follow the "improved C" mock-up he approved after it
+// ("Build improved C"): three chairs to a page, tall photos, a code tag on each. The mock-up's dark band is left out: he
+// wants one colour on a page ("I'm not liking the dual colour"), so these pages are the light paper from edge to edge.
 
 import type { CSSProperties, ReactNode } from 'react'
 import {
-  FRAMES, PAGE_COLOUR, SIZE_PHOTO_WIDTH, benchOf, cm, cropOf, cropStyle, dims, extraSpecs, fitCrop, pageNo, photoOf, sizePhoto, sizesText, tableSizes, topText,
-  type FrameKey, type PagePlan, type Pair, type Photo, type Plan, type Product, type SectionPlan, type Settings, type Size,
+  FRAMES, PAGE_COLOUR, SIZE_PHOTO_WIDTH, benchOf, cm, cropOf, cropStyle, dims, extraSpecs, fitCrop, pageNo, photoOf, sizePhoto, sizesText, tableSizes, topText, widenCrop, widest,
+  type Crop, type FrameKey, type PagePlan, type Pair, type Photo, type Plan, type Product, type SectionPlan, type Settings, type Size,
 } from '@/lib/catalogManager/catalog'
 import c from './pages.module.css'
 
@@ -72,16 +76,8 @@ function Footer({ section, page, left = 56, right = 56 }: { section: string; pag
   )
 }
 
-const Tab = ({ text }: { text: string }) => (
-  <div style={st(`position: absolute; right: 0; top: 96px; width: 28px; padding: 16px 0; background: ${TERRA}; color: #fff; writing-mode: vertical-rl; font-size: 12px; line-height: 28px; letter-spacing: .18em; text-transform: uppercase; font-weight: 500`)}>{text}</div>
-)
-
 const Dot = ({ colour, size = 24 }: { colour: string; size?: number }) =>
   <span style={st(`width: ${size}px; height: ${size}px; border-radius: 50%; background: ${colour}; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); display: block`)} />
-
-const Swatches = ({ title, list, size = 24 }: { title: string; list: Pair[]; size?: number }) => (
-  <div><Lb css={`color: ${MUTE}`}>{title}</Lb><div style={st('display: flex; gap: 8px; margin-top: 9px')}>{list.map(([colour], i) => <Dot key={i} colour={colour} size={size} />)}</div></div>
-)
 
 function SpecRows({ pairs, thWidth = 44, label = MUTE }: { pairs: Pair[]; thWidth?: number; label?: string }) {
   return (
@@ -152,6 +148,48 @@ const PlainFooter = ({ section, page }: { section: string; page: number }) => (
 
 /** "Ø 36 in" in the heading face, whose own Ø is a different letter: the sign is set in the text face. */
 const inches = (text: string) => text.startsWith('Ø') ? <><span style={st("font-family: 'BOE Doc Poppins', Poppins, sans-serif; font-size: .76em")}>Ø</span>{text.slice(1)}</> : text
+
+// ── chairs ──
+
+/** The height a chair's photo is shown at is its card frame's; a box wider than the frame shows more backdrop, never a larger chair. */
+const inBox = (photo: Photo, ratio: number) => {
+  const card = cropOf(photo, 'card')
+  return ratio > FRAMES.card.w / FRAMES.card.h ? widenCrop(card, photo, ratio) : fitCrop(card, photo, ratio)
+}
+
+function ChairPhoto({ ctx, photo, crop, w, h, tag, alt }: { ctx: PageContext; photo?: Photo; crop?: Crop; w: number; h: number; tag?: string; alt: string }) {
+  const src = photo && ctx.url(photo.path, true)
+  return (
+    <div style={{ position: 'relative', overflow: 'hidden', background: '#E0D7CB', width: w, height: h }}>
+      {photo && crop && src
+        ? <Img src={src} alt={alt} style={cropStyle(crop)} />
+        : ctx.settings.draft && <span style={st(`position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: ${MUTE}`)}>[PHOTO]</span>}
+      {tag && <span style={st(`position: absolute; left: 0; top: 0; background: ${DARK}; color: ${IVORY}; font-size: 10px; line-height: 14px; letter-spacing: .16em; font-weight: 500; padding: 7px 10px 6px`)}>{tag}</span>}
+    </div>
+  )
+}
+
+/** The words under a photo: a number, a name, something at the right, and a line under them. */
+const Caption = ({ n, name, right, note, size = 26 }: { n: number; name: string; right?: string; note?: string; size?: number }) => (
+  <div style={st(`margin-top: 14px; padding-bottom: 10px; border-bottom: 1px solid ${RULE_T}; color: ${INK}`)}>
+    <div style={st('display: flex; justify-content: space-between; align-items: baseline; gap: 10px')}>
+      <span><span className={c.sf} style={st(`font-size: 15px; color: ${TERRA}; margin-right: 10px`)}>{pageNo(n)}</span><span className={c.sf} style={st(`font-size: ${size}px; line-height: ${size + 6}px`)}>{name}</span></span>
+      {right && <span style={st(`font-size: 12px; line-height: 19px; color: ${MUTE}; white-space: nowrap`)}>{right}</span>}
+    </div>
+    {note && <div style={{ ...st(`font-size: 12px; line-height: 19px; color: ${MUTE}; margin-top: 2px; overflow: hidden; display: -webkit-box`), WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{note}</div>}
+  </div>
+)
+
+const ChairFooter = ({ ctx, section, page }: { ctx: PageContext; section: string; page: number }) => (
+  <div style={st(`position: absolute; left: 64px; right: 64px; bottom: 36px; display: flex; align-items: center; color: ${MUTE}`)}>
+    <span className={c.lb}>Best of Exports</span><span style={st(`flex: 1; height: 1px; background: ${RULE_T}; margin: 0 20px`)} />
+    <span className={c.lb}>{ctx.settings.whatsapp ? `Enquire with the code · WhatsApp ${ctx.settings.whatsapp}` : section}</span>
+    <span style={st(`width: 24px; height: 1px; background: ${TERRA}; margin: 0 12px`)} /><span className={c.lb}>{pageNo(page)}</span>
+  </div>
+)
+
+/** What the section's Arrange choice adds to "on page NN": which colours there are to choose. */
+const CHOICES: Record<SectionPlan['options'], string> = { frame: 'Colours', weave: 'Frame and weave colours', upholstery: 'Colours and fabrics' }
 
 const COUNT = ['', 'One size', 'Two sizes', 'Three sizes', 'Four sizes', 'Five sizes', 'Six sizes']
 
@@ -266,6 +304,7 @@ export function CatalogPage({ page, number: i, ctx }: { page: PagePlan; number: 
     }
 
     case 'contents': {
+      const head = plan.sections.length > 3 ? 20 : 26 // a fourth column leaves less room for the names
       const line = (text: string, pg: number) => pg > 0 && (
         <div key={text} style={st('display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #c9c1b6; font-size: 13px')}>
           <span>{text}</span><span style={{ color: MUTE }}>{pageNo(pg)}</span>
@@ -291,7 +330,7 @@ export function CatalogPage({ page, number: i, ctx }: { page: PagePlan; number: 
                   ? <Wide ctx={ctx} photo={photoOf(leadOf(s), 'front')} css="width: 100%" alt={s.name} />
                   : <Framed ctx={ctx} photo={photoOf(leadOf(s), 'front')} frame="card" ratio={4 / 5} css="width: 100%; aspect-ratio: 4 / 5" alt={s.name} />}
               <div style={st('display: flex; align-items: baseline; gap: 10px; margin-top: 16px')}>
-                <span className={c.sf} style={st(`font-size: 26px; color: ${TERRA_T}`)}>{s.num}</span><span className={c.sf} style={st('font-size: 26px; line-height: 1.15')}>{s.name}</span>
+                <span className={c.sf} style={st(`font-size: ${head}px; color: ${TERRA_T}`)}>{s.num}</span><span className={c.sf} style={st(`font-size: ${head}px; line-height: 1.15`)}>{s.name}</span>
               </div>
               <Lb css={`color: ${MUTE}; margin: 8px 0 6px`}>{s.count} designs · p. {pageNo(s.page)}</Lb>
               {s.groups.map(g => line(g.name, g.page))}
@@ -336,103 +375,93 @@ export function CatalogPage({ page, number: i, ctx }: { page: PagePlan; number: 
         <div style={st('position: absolute; left: 64px; bottom: 36px; color: #A9A39A')}><span className={c.lb}>Best of Exports</span></div>
         <div style={st(`position: absolute; right: 64px; bottom: 36px; color: ${MUTE}`)}><span className={c.lb}>Section {s.num}<span style={st(`display: inline-block; width: 24px; height: 1px; background: ${TERRA}; vertical-align: middle; margin: 0 14px`)} />{pageNo(i)}</span></div>
       </>)
-      const fact = (k: string, v: ReactNode) => <div><Lb css="color: #B9B2A8">{k}</Lb><div style={st('font-size: 14px; margin-top: 6px')}>{v}</div></div>
-      return sheet(DARK, <>
-        <div style={st(`width: 517px; box-sizing: border-box; padding: 56px 48px 48px 56px; display: flex; flex-direction: column; color: ${IVORY}`)}>
-          <Lb css="color: #B9B2A8">Collection</Lb>
-          <div style={st('margin-top: auto')}>
-            <div className={c.sf} style={st('font-size: 96px; line-height: 1; color: #E08A75')}>{s.num}</div>
-            <h1 className={c.sf} style={st('margin: 12px 0 0; font-size: 54px; line-height: 1.08')}>{s.name}</h1>
-            <Rule css="width: 56px; margin: 22px 0 18px" />
-            <p style={st('margin: 0 0 18px; font-size: 15px; line-height: 1.6; color: #D8D1C7; max-width: 350px')}>{s.intro}</p>
-            {s.groups.map(g => (
-              <div key={g.id} style={st('display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #565b5e; font-size: 14px; color: #D8D1C7')}><span>{g.name}</span><span>{pageNo(g.page)}</span></div>
-            ))}
-          </div>
-          <div style={st('margin-top: 34px; display: flex; gap: 48px; white-space: nowrap')}>{fact('Designs', s.count)}{fact('Pages', `${pageNo(s.page + 1)} – ${pageNo(s.last)}`)}</div>
+      return sheet(paper, <>
+        <div style={st(`position: absolute; left: 64px; top: 64px; width: 330px`)}>
+          <div className={c.sf} style={st(`font-size: 150px; line-height: 150px; color: ${TERRA}; margin-left: -6px`)}>{s.num}</div>
+          <h1 className={c.sf} style={st('margin: 124px 0 0; font-size: 50px; line-height: 56px')}>{s.name}</h1>
+          <p style={st(`margin: 20px 0 0; font-size: 14px; line-height: 24px; color: ${MUTE}`)}>{s.intro}</p>
+          <Lb css={`margin-top: 30px; color: ${MUTE}`}>{s.count} designs · pages {pageNo(s.page + 1)} to {pageNo(s.last)}</Lb>
         </div>
-        <div style={st('flex: 1; position: relative')}>
+        <div style={st('position: absolute; right: 0; top: 0; width: 653px; height: 794px')}>
           {s.photo_path
             ? <Fill src={ctx.url(s.photo_path, true)} css="width: 100%; height: 100%" alt={s.name} />
-            : <Framed ctx={ctx} photo={photo} frame="card" ratio={606 / 794} big css="width: 100%; height: 100%" alt={s.name} />}
+            : <ChairPhoto ctx={ctx} photo={photo} crop={photo && inBox(photo, 653 / 794)} w={653} h={794} alt={lead.name} />}
         </div>
-      </>, true)
+        <div style={st(`position: absolute; left: 64px; bottom: 36px; color: ${MUTE}`)}><span className={c.lb}>Best of Exports</span></div>
+      </>)
     }
 
     case 'hero': {
       const { product: r, section: s, group } = page
-      const d = dims(r)
-      const spec: Pair[] = ([
-        ['Size W × D × H', d ? `${d.join(' × ')} in` : ph('SIZE TO CONFIRM')], ['Metric', d ? `${d.map(cm).join(' × ')} cm` : ''],
-        ['Seat height', r.seat_height_in ? `${Number(r.seat_height_in)} in` : ph('00 in')], ['Frame', r.frame], [s.options === 'weave' ? 'Weave' : 'Material', r.material],
-        ...extraSpecs(r.extra_spec),
-        ['Weight', r.weight_kg ? `${Number(r.weight_kg)} kg` : ph('00 kg')], ['Stacking', r.stackable === null ? ph('YES / NO') : r.stackable ? 'Yes' : 'No'],
+      const d = dims(r), seat = Number(r.seat_height_in)
+      const facts = ([
+        ['Code', r.code], ['Size W × D × H', d ? `${d.join(' × ')} in` : ph('SIZE TO CONFIRM')], ['In cm', d ? `${d.map(cm).join(' × ')} cm` : ''],
+        ['Seat height', seat ? `${seat} in · ${cm(seat)} cm` : ''], ['Frame', r.frame], [s.options === 'weave' ? 'Weave' : 'Material', r.material],
+        ...extraSpecs(r.extra_spec), ['Stackable', r.stackable === null ? '' : r.stackable ? 'Yes' : 'No'], ['Colours', `Made to order · page ${pageNo(plan.orderPage)}`],
       ] as Pair[]).filter(([, v]) => v)
-      const angle = photoOf(r, 'angle')
+      const front = photoOf(r, 'front'), angle = photoOf(r, 'angle')
+      // with one photo it fills both places, or as much of them as an upright photo can
+      const alone = front && !angle ? Math.min(667, Math.round(549 * widest(cropOf(front, 'card'), front))) : 0
       return sheet(paper, <>
-        <Framed ctx={ctx} photo={photoOf(r, 'front')} frame="tall" ratio={470 / 794} big css="position: absolute; left: 0; top: 0; width: 470px; height: 794px" alt={`${r.name} Chair, front view`} />
-        <div style={st('position: absolute; left: 526px; top: 56px; width: 513px; display: flex; flex-direction: column')}>
-          <div style={st(`display: flex; justify-content: space-between; color: ${MUTE}`)}><span className={c.lb}>{s.num} · {s.name}</span><span className={c.lb}>{group.name}</span></div>
-          <Lb css={`color: ${TERRA_T}; margin-top: 32px; font-size: 13px`}>{r.code}</Lb>
-          <h1 className={c.sf} style={st('margin: 6px 0 0; font-size: 56px; line-height: 1.05')}>{r.name} Chair</h1>
-          <p style={st(`margin: 10px 0 0; font-size: 14px; line-height: 1.6; color: ${MUTE}`)}>{r.description}</p>
-          <div style={st('display: flex; gap: 28px; margin-top: 22px; align-items: flex-start')}>
-            <table className={c.sp} style={st('width: 322px')}><SpecRows pairs={spec} /></table>
-            {angle && (
-              <div style={st('width: 163px')}>
-                <Framed ctx={ctx} photo={angle} frame="card" ratio={163 / 207} css="width: 163px; height: 207px" alt={`${r.name} Chair, three-quarter view`} />
-                <div style={st(`font-size: 12px; color: ${MUTE}; margin-top: 6px`)}>Three-quarter view</div>
-              </div>
-            )}
-          </div>
-          <div style={st('display: flex; gap: 36px; margin-top: 30px; align-items: flex-end')}>
-            {s.options === 'weave'
-              ? <><Swatches title="Frame colour" list={S.frame_colours.slice(0, 4)} /><Swatches title="Weave" list={S.weave_colours.slice(0, 4)} /></>
-              : <Swatches title="Frame colour" list={S.frame_colours} />}
-            <div style={st(`flex: 1; font-size: 12px; line-height: 1.5; color: ${MUTE}`)}>Made to order in your colours. See Finishes, p. {pageNo(plan.orderPage)}.</div>
-          </div>
-          <div style={st(`margin-top: 30px; background: ${DARK}; color: ${IVORY}; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 13px`)}>
-            <span>To quote, send <strong>{r.code}</strong> + quantity</span><span style={st('font-weight: 500; white-space: nowrap')}>WhatsApp {S.whatsapp}</span>
-          </div>
+        <div style={st('position: absolute; left: 64px; top: 64px; width: 264px')}>
+          <Lb css={`color: ${TERRA_T}`}>Section {s.num} · {s.name}</Lb>
+          <h1 className={c.sf} style={st('margin: 14px 0 0; font-size: 60px; line-height: 66px')}>{r.name}</h1>
+          <Rule css="width: 44px; margin-top: 10px" />
+          <div style={st('font-size: 13px; line-height: 20px; margin-top: 16px')}>{group.name}</div>
+          {r.description && <p style={st(`margin: 12px 0 0; font-size: 13px; line-height: 22px; color: ${MUTE}`)}>{r.description}</p>}
+          <Facts pairs={facts} top={26} />
         </div>
-        <Tab text={`${s.num} ${s.name}`} />
-        <Footer section={s.name} page={i} left={526} />
+        <div style={st('position: absolute; left: 392px; top: 64px; width: 667px; display: flex; justify-content: space-between')}>
+          {alone > 0 && front
+            ? <div><ChairPhoto ctx={ctx} photo={front} crop={inBox(front, alone / 549)} w={alone} h={549} tag={r.code} alt={r.name} /><Caption n={1} name="Front view" size={18} /></div>
+            : <>
+              <div><ChairPhoto ctx={ctx} photo={front} crop={front && cropOf(front, 'tall')} w={325} h={549} tag={r.code} alt={`${r.name}, front view`} /><Caption n={1} name="Front view" size={18} /></div>
+              {angle && <div><ChairPhoto ctx={ctx} photo={angle} crop={cropOf(angle, 'tall')} w={325} h={549} alt={`${r.name}, three-quarter view`} /><Caption n={2} name="Three-quarter view" size={18} /></div>}
+            </>}
+        </div>
+        <ChairFooter ctx={ctx} section={s.name} page={i} />
       </>)
     }
 
     case 'range': {
       const { section: s, group } = page
-      const size = (r: Product) => {
-        const d = dims(r)
-        if (!d) return <div style={{ color: MUTE }}>{ph('SIZE TO CONFIRM')}</div>
-        return d.map((x, j) => <div key={j}><span style={st(`display: inline-block; width: 18px; color: ${MUTE}`)}>{'WDH'[j]}</span>{x} in · {cm(x)} cm</div>)
-      }
+      const range = group.items.filter(r => !r.hero)
+      const same = (k: 'frame' | 'material') => range.every(r => r[k] === range[0][k]) ? range[0][k] : ''
+      const frame = same('frame'), material = same('material')
+      // what the whole family shares is said once, at the top; a chair's own line is its description, or what sets it apart
+      const note = (r: Product) => r.description || [!frame && r.frame, !material && r.material].filter(Boolean).join(' · ')
+      const only = page.items.length === 1 ? page.items[0] : undefined
+      const angle = only && photoOf(only, 'angle')
+      const shots = [...page.items.map(r => photoOf(r, 'front')), ...(angle ? [angle] : [])]
+      // one or two photos stand in wider boxes, so a short page is not left half empty (an upright photo cannot fill one)
+      const w = shots.length < 3 && shots.every(p => p && widest(cropOf(p, 'card'), p) >= 487 / 420) ? 487 : FRAMES.card.w
       return sheet(paper, <>
-        <div style={st('position: absolute; left: 56px; top: 44px; width: 983px; display: flex; justify-content: space-between; align-items: flex-end')}>
-          <div><Lb css={`color: ${MUTE}`}>{s.num} · {s.name}</Lb><h1 className={c.sf} style={st('margin: 6px 0 0; font-size: 28px; line-height: 34px')}>{group.name}</h1></div>
-          <span className={c.lb} style={st(`color: ${MUTE}; padding-bottom: 6px`)}>{page.of > 1 && `${page.n} of ${page.of} · `}Overall size · W × D × H</span>
+        <div style={st('position: absolute; left: 64px; top: 56px; max-width: 600px')}>
+          <Lb css={`color: ${TERRA_T}`}>Section {s.num} · {s.name}{page.of > 1 && ` · ${page.n} of ${page.of}`}</Lb>
+          <h1 className={c.sf} style={st('margin: 12px 0 0; font-size: 44px; line-height: 50px; white-space: nowrap')}>{group.name}</h1>
+          <Rule css="width: 44px; margin-top: 10px" />
         </div>
-        <div style={st('position: absolute; left: 56px; top: 116px; width: 983px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px')}>
-          {page.items.map(r => (
-            <div key={r.id} style={st('display: flex; gap: 16px')}>
-              <Framed ctx={ctx} photo={photoOf(r, 'front')} frame="card" ratio={180 / 229} css="width: 180px; height: 229px; flex: none" alt={`${r.name} Chair`} />
-              <div>
-                <Lb css={`color: ${TERRA_T}`}>{r.code}</Lb><div className={c.sf} style={st('font-size: 24px; line-height: 30px; margin-top: 4px')}>{r.name}</div>
-                <div style={st('font-size: 12px; line-height: 19px; margin-top: 10px')}>{size(r)}</div>
-                <div style={st(`font-size: 12px; line-height: 18px; color: ${MUTE}; margin-top: 10px`)}>{lines([r.frame && `${r.frame} frame`, r.material].filter(Boolean))}</div>
+        <div style={st(`position: absolute; right: 64px; bottom: ${794 - 138}px; text-align: right; font-size: 12px; line-height: 19px; color: ${MUTE}`)}>
+          {[frame && `${frame} frames`, material].filter(Boolean).join(' · ')}<br />Sizes are width × depth × height<br />{CHOICES[s.options]} on page {pageNo(plan.orderPage)}
+        </div>
+        <div style={st(`position: absolute; left: 64px; top: 172px; width: 995px; display: grid; grid-template-columns: repeat(${w === 487 ? 2 : 3}, ${w}px); justify-content: space-between`)}>
+          {page.items.map((r, j) => {
+            const d = dims(r), photo = shots[j]
+            return (
+              <div key={r.id}>
+                <ChairPhoto ctx={ctx} photo={photo} crop={photo && inBox(photo, w / FRAMES.card.h)} w={w} h={FRAMES.card.h} tag={r.code} alt={r.name} />
+                <Caption n={range.indexOf(r) + 1} name={r.name} right={d ? `${d.join(' × ')} in` : ph('SIZE TO CONFIRM')} note={note(r)} />
               </div>
+            )
+          })}
+          {only && angle && (
+            <div>
+              <ChairPhoto ctx={ctx} photo={angle} crop={inBox(angle, w / FRAMES.card.h)} w={w} h={FRAMES.card.h} alt={`${only.name}, three-quarter view`} />
+              <div style={st(`margin-top: 20px; font-size: 12px; line-height: 19px; color: ${MUTE}`)}>Three-quarter view</div>
             </div>
-          ))}
+          )}
         </div>
-        <div style={st('position: absolute; left: 56px; top: 628px; width: 983px; box-sizing: border-box; background: #E0D7CB; padding: 16px 24px; display: flex; align-items: center; gap: 40px')}>
-          <div style={st('width: 250px')}><div className={c.sf} style={st('font-size: 22px; line-height: 1.2')}>Options for this family</div><div style={st(`font-size: 12px; color: ${MUTE}; margin-top: 4px`)}>Made-to-order colours. See p. {pageNo(plan.orderPage)}.</div></div>
-          <Swatches title="Frame colour" list={S.frame_colours} size={26} />
-          {s.options === 'weave' && <Swatches title="Weave" list={S.weave_colours} size={26} />}
-          {s.options === 'upholstery' && <div style={st('width: 190px')}><Lb css={`color: ${MUTE}`}>Upholstery</Lb><div style={st('font-size: 12px; line-height: 1.5; margin-top: 8px')}>Fabrics to your specification.</div></div>}
-          <div style={st('margin-left: auto; text-align: right')}><Lb css={`color: ${TERRA_T}`}>Enquire</Lb><div style={st('font-size: 14px; font-weight: 500; margin-top: 6px; white-space: nowrap')}>{S.whatsapp}</div></div>
-        </div>
-        <Tab text={`${s.num} ${s.name}`} />
-        <Footer section={s.name} page={i} />
+        <ChairFooter ctx={ctx} section={s.name} page={i} />
       </>)
     }
 

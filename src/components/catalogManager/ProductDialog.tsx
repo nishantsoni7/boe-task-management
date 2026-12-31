@@ -128,7 +128,6 @@ export function ProductDialog({ cat, data, id, onOpen, onClose }: ScreenProps & 
           </> : (
             <div className={form.fields}>
               {size('width_in', 'Width')}{size('depth_in', 'Depth')}{size('height_in', 'Height')}{size('seat_height_in', 'Seat height')}
-              <label>Weight (kg)<input className="boe-input" name="weight_kg" type="number" inputMode="decimal" min={0} step="0.01" defaultValue={product?.weight_kg ?? ''} /></label>
               <label>Stackable
                 <select className="boe-input" name="stackable" defaultValue={product?.stackable == null ? '' : product.stackable ? 'yes' : 'no'}>
                   <option value="">Not filled</option><option value="yes">Yes</option><option value="no">No</option>
@@ -140,7 +139,7 @@ export function ProductDialog({ cat, data, id, onOpen, onClose }: ScreenProps & 
             <label className={form.chip}><input type="checkbox" name="hero" defaultChecked={product?.hero} />★ {tables ? 'A page of its own (a table with more than one size always gets one)' : 'Highlight: a full page of its own'}</label>
             <label className={form.chip}><input type="checkbox" name="hidden" defaultChecked={product ? !product.visible : false} />Hidden: keep it here, leave it out of the catalogue</label>
           </div>
-          <label>Description (printed on {tables ? 'its own page' : 'a highlight page'})
+          <label>Description ({tables ? 'printed on its own page' : 'one short line under the chair on its family page; in full on a highlight page'})
             <textarea className="boe-input" name="description" maxLength={600} rows={2} defaultValue={product?.description} />
           </label>
           <label>More specifications ({tables ? 'its own page' : 'highlight page'}), as Label: value; Label: value
@@ -175,8 +174,8 @@ type Block = { role: Photo['role']; title: string; hint: string; frames: FrameKe
 /** The photos a product can have. A table: its main photo, and one for each size when it has more than one. */
 function photoBlocks(product: Product, tables: boolean): Block[] {
   if (!tables) return [
-    { role: 'front', title: 'Front photo', hint: 'Straight from the front. Used on every page the product appears on.', frames: product.hero ? ['card', 'tall'] : ['card'] },
-    { role: 'angle', title: 'Three-quarter photo', hint: 'Turned about 45°. Used on a highlight page and on the cover.', frames: ['card'] },
+    { role: 'front', title: 'Front photo', hint: 'Used on every page the product appears on. Turn every chair the same way, by the same amount.', frames: product.hero ? ['card', 'tall'] : ['card'] },
+    { role: 'angle', title: 'Three-quarter photo', hint: 'Turned about 45°. Used on a highlight page and on the cover.', frames: product.hero ? ['card', 'tall'] : ['card'] },
   ]
   const tops = tableSizes(product)
   return [

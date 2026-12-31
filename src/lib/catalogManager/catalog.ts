@@ -10,9 +10,9 @@ export const smallPath = (path: string) => path.replace(/\.jpg$/, '-s.jpg')
 
 /**
  * The frames a product photo is shown in, in page pixels. The page is 1123 x 794: A4 landscape at 96 per inch.
- * A chair uses card and tall; a table uses wide, on every page it appears on.
+ * A chair uses card (its family page, the largest place) and tall (its highlight page); a table uses wide, on every page.
  */
-export const FRAMES = { card: { w: 180, h: 229 }, tall: { w: 470, h: 794 }, wide: { w: 667, h: 400 } } as const
+export const FRAMES = { card: { w: 318, h: 420 }, tall: { w: 325, h: 549 }, wide: { w: 667, h: 400 } } as const
 export type FrameKey = keyof typeof FRAMES
 /** What a catalogue holds. It is chosen when the catalogue is created and decides the product form, the frames and the pages. */
 export const KINDS = [['chairs', 'Chairs'], ['tables', 'Tables']] as const
@@ -53,7 +53,6 @@ export type Product = {
   depth_in: number | null
   height_in: number | null
   seat_height_in: number | null
-  weight_kg: number | null
   stackable: boolean | null
   frame: string
   material: string
@@ -166,7 +165,11 @@ export function cropAt(photo: Pick<Photo, 'width' | 'height'>, frame: FrameKey, 
   const c = cropFor(photo.width, photo.height, FRAMES[frame], zoom, at)
   return { x: c.x / photo.width, y: c.y / photo.height, w: c.w / photo.width, h: c.h / photo.height }
 }
-export const cropOf = (photo: Photo, frame: FrameKey): Crop => photo.crop[frame] ?? cropAt(photo, frame)
+/** The part of the photo a frame shows. A saved crop is cut to the frame's shape: one framed before 30 Dec 2026 was for a slightly wider card. */
+export const cropOf = (photo: Photo, frame: FrameKey): Crop => {
+  const saved = photo.crop[frame]
+  return saved ? fitCrop(saved, photo, FRAMES[frame].w / FRAMES[frame].h) : cropAt(photo, frame)
+}
 
 /** The zoom and place a crop was made with, so the framing tool opens where it was left. */
 export function cropState(photo: Photo, frame: FrameKey) {
@@ -182,6 +185,14 @@ export function fitCrop(c: Crop, photo: Pick<Photo, 'width' | 'height'>, ratio: 
   const h = (c.h * own) / ratio
   return { ...c, y: c.y + (c.h - h) / 2, h }
 }
+
+/** The same height of the photo in a wider box (width / height), so the chair keeps its size and the backdrop fills the rest. */
+export function widenCrop(c: Crop, photo: Pick<Photo, 'width' | 'height'>, ratio: number): Crop {
+  const w = Math.min(1, (c.h * photo.height * ratio) / photo.width)
+  return { ...c, x: Math.min(Math.max(c.x + c.w / 2 - w / 2, 0), 1 - w), w }
+}
+/** The widest box (width / height) the photo can fill at that height. */
+export const widest = (c: Crop, photo: Pick<Photo, 'width' | 'height'>) => photo.width / (c.h * photo.height)
 
 /** How to place an <img> in a frame (overflow hidden, position relative) so the frame shows exactly the crop. */
 export const cropStyle = (c: Crop) =>
@@ -208,7 +219,7 @@ export function photoIssues(p: Product, kind: Kind = 'chairs'): string[] {
   return out
 }
 
-/** The details a printed page shows as [BRACKETS] in a draft. */
+/** The details a page needs that are not filled in yet. */
 export function missingDetails(p: Product, kind: Kind = 'chairs'): string[] {
   if (kind === 'tables') {
     const tops = tableSizes(p)
@@ -218,8 +229,6 @@ export function missingDetails(p: Product, kind: Kind = 'chairs'): string[] {
   if (!dims(p)) out.push('size')
   if (p.hero) {
     if (!p.seat_height_in) out.push('seat height')
-    if (!p.weight_kg) out.push('weight')
-    if (p.stackable === null) out.push('stacking')
     if (!p.description) out.push('description')
   }
   return out
@@ -277,7 +286,7 @@ export function toRow(form: FormData) {
     code: text('code'), name: text('name'), group_id: text('group_id') || null,
     hero: form.get('hero') === 'on', visible: form.get('hidden') !== 'on',
     width_in: num('width_in'), depth_in: num('depth_in'), height_in: num('height_in'),
-    seat_height_in: num('seat_height_in'), weight_kg: num('weight_kg'),
+    seat_height_in: num('seat_height_in'),
     stackable: text('stackable') ? text('stackable') === 'yes' : null,
     frame: text('frame'), material: text('material'), description: text('description'), extra_spec: text('extra_spec'),
     sizes: toSizes(text('sizes') || '[]'),
@@ -309,7 +318,7 @@ export function filterProducts(products: Product[], f: ListFilters, kind: Kind =
 /** Full pages first, and a family never ends on a page with one lonely product. */
 export function chunks<T>(list: T[], cap = 6): T[][] {
   const sizes = [...Array(Math.floor(list.length / cap)).fill(cap), ...(list.length % cap ? [list.length % cap] : [])]
-  if (sizes.length > 1 && sizes.at(-1) === 1) sizes.splice(-2, 2, cap - 2, 3)
+  if (sizes.length > 1 && sizes.at(-1) === 1) sizes.splice(-2, 2, Math.max(cap - 2, 2), Math.min(3, cap - 1))
   let at = 0
   return sizes.map(n => list.slice(at, (at += n)))
 }
@@ -391,7 +400,7 @@ export function planBook(sections: Section[], groups: Group[], products: Product
         pages.push({ kind: tables ? 'design' : 'hero', product, section, group })
         pageOf[product.id] = pages.length
       }
-      const range = chunks(group.items.filter(p => !fullPage(p, settings.kind)))
+      const range = chunks(group.items.filter(p => !fullPage(p, settings.kind)), tables ? 6 : 3)
       range.forEach((items, i) => {
         pages.push({ kind: tables ? 'tiles' : 'range', items, section, group, n: i + 1, of: range.length })
         for (const p of items) pageOf[p.id] = pages.length
