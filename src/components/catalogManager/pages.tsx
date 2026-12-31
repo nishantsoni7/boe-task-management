@@ -7,9 +7,9 @@
 // column, no bands, tabs or boxes. Their numbers are that artwork's too.
 //
 // A chairs catalogue's opener, highlight page and family page follow the "improved C" mock-up he approved after it
-// ("Build improved C"): three chairs to a page, tall photos, a code tag on each. The mock-up's dark band is left out: he
-// wants one colour on a page ("I'm not liking the dual colour"), so these pages are the light paper from edge to edge, and
-// since "make the cover and How to order one colour too" so are those two. A tables catalogue keeps its dark panels.
+// ("Build improved C"): three chairs to a page, tall photos, a code tag on each. His colour rule (31 Dec 2026): a page
+// that shows products is the light paper from edge to edge; only the cover, the openers and "How to order" have a dark
+// panel, "to break that monotonous" run of light pages.
 
 import type { CSSProperties, ReactNode } from 'react'
 import {
@@ -249,27 +249,23 @@ export function CatalogPage({ page, number: i, ctx }: { page: PagePlan; number: 
   const tables = S.kind === 'tables'
   // a tables catalogue is on the paper its photos are stored on, so no picture shows a box
   const paper = tables ? PAGE_COLOUR : BEIGE
-  // the cover's and "How to order"'s words: on a dark panel in a tables catalogue, on the paper in a chairs catalogue
-  const panel = tables
-    ? { background: DARK, ink: IVORY, text: '#D8D1C7', label: '#B9B2A8', accent: '#E08A75', rule: '#565b5e', logo: 'light' }
-    : { background: paper, ink: INK, text: MUTE, label: MUTE, accent: TERRA_T, rule: '#c9c1b6', logo: 'dark' }
 
   switch (page.kind) {
     case 'cover': {
       const cover = plan.ordered.find(p => p.code === S.cover_code) ?? plan.ordered[0]
       const photo = cover && (photoOf(cover, 'angle') ?? photoOf(cover, 'front'))
-      return sheet(panel.background, <>
-        <div style={st(`width: 517px; box-sizing: border-box; padding: 56px 48px 48px 56px; display: flex; flex-direction: column; color: ${panel.ink}`)}>
-          <Img src={`/catalog-manager/logo-${panel.logo}.svg`} alt="Best of Exports" style={st('width: 190px; height: auto')} />
+      return sheet(DARK, <>
+        <div style={st(`width: 517px; box-sizing: border-box; padding: 56px 48px 48px 56px; display: flex; flex-direction: column; color: ${IVORY}`)}>
+          <Img src="/catalog-manager/logo-light.svg" alt="Best of Exports" style={st('width: 190px; height: auto')} />
           <div style={st('margin-top: auto')}>
-            <Lb css={`color: ${panel.accent}`}>{S.year} Product Catalogue</Lb>
+            <Lb css="color: #E08A75">{S.year} Product Catalogue</Lb>
             <h1 className={c.sf} style={st('margin: 18px 0 0; font-size: 66px; line-height: 1.05')}>{S.title || ph('TITLE')}</h1>
             <Rule css="width: 56px; margin: 26px 0 22px" />
-            <p style={st(`margin: 0; font-size: 15px; line-height: 1.6; color: ${panel.text}; max-width: 350px`)}>{S.tagline}</p>
+            <p style={st('margin: 0; font-size: 15px; line-height: 1.6; color: #D8D1C7; max-width: 350px')}>{S.tagline}</p>
           </div>
-          <div style={st(`margin-top: 52px; display: flex; justify-content: space-between; border-top: 1px solid ${panel.rule}; padding-top: 18px`)}>
-            <div><Lb css={`color: ${panel.label}`}>Range</Lb><div style={st('font-size: 14px; margin-top: 6px')}>{plan.ordered.length} designs · {plan.sections.length} collections</div></div>
-            <div><Lb css={`color: ${panel.label}`}>Made in</Lb><div style={st('font-size: 14px; margin-top: 6px')}>Jodhpur, India</div></div>
+          <div style={st('margin-top: 52px; display: flex; justify-content: space-between; border-top: 1px solid #565b5e; padding-top: 18px')}>
+            <div><Lb css="color: #B9B2A8">Range</Lb><div style={st('font-size: 14px; margin-top: 6px')}>{plan.ordered.length} designs · {plan.sections.length} collections</div></div>
+            <div><Lb css="color: #B9B2A8">Made in</Lb><div style={st('font-size: 14px; margin-top: 6px')}>Jodhpur, India</div></div>
           </div>
         </div>
         <div style={st(tables ? `flex: 1; position: relative; background: ${PAGE_COLOUR}; display: flex; align-items: center; padding: 0 40px` : 'flex: 1; position: relative')}>
@@ -364,35 +360,29 @@ export function CatalogPage({ page, number: i, ctx }: { page: PagePlan; number: 
     case 'opener': {
       const s = page.section, lead = leadOf(s)
       const photo = photoOf(lead, 'angle') ?? photoOf(lead, 'front')
-      // a table photo is stored on the page colour, so the picture has the light half of the page and the words the dark half
-      if (tables) return sheet(DARK, <>
+      return sheet(DARK, <>
         <div style={st(`position: absolute; left: 64px; top: 64px; width: 330px; color: ${IVORY}`)}>
           <div className={c.sf} style={st(`font-size: 150px; line-height: 150px; color: ${TERRA}; margin-left: -6px`)}>{s.num}</div>
           <h1 className={c.sf} style={st('margin: 124px 0 0; font-size: 50px; line-height: 56px')}>{s.name}</h1>
           <p style={st('margin: 20px 0 0; font-size: 14px; line-height: 24px; color: #BDB6AC')}>{s.intro}</p>
           <Lb css="margin-top: 30px; color: #A9A39A">{s.count} designs · pages {pageNo(s.page + 1)} to {pageNo(s.last)}</Lb>
         </div>
-        <div style={st(`position: absolute; left: 456px; top: 0; width: 667px; height: 794px; background: ${PAGE_COLOUR}; display: flex; flex-direction: column; justify-content: center; align-items: center`)}>
-          {s.photo_path
-            ? <Fill src={ctx.url(s.photo_path, true)} css="width: 100%; height: 100%" alt={s.name} />
-            : <><Wide ctx={ctx} photo={photoOf(lead, 'front')} big css="width: 560px" alt={lead.name} /><Lb css={`margin-top: 18px; text-align: center; color: ${MUTE}`}>{lead.name} · page {pageNo(plan.pageOf[lead.id])}</Lb></>}
-        </div>
+        {tables ? (
+          // a table photo is stored on the page colour, so the picture has the light half of the page and the words the dark half
+          <div style={st(`position: absolute; left: 456px; top: 0; width: 667px; height: 794px; background: ${PAGE_COLOUR}; display: flex; flex-direction: column; justify-content: center; align-items: center`)}>
+            {s.photo_path
+              ? <Fill src={ctx.url(s.photo_path, true)} css="width: 100%; height: 100%" alt={s.name} />
+              : <><Wide ctx={ctx} photo={photoOf(lead, 'front')} big css="width: 560px" alt={lead.name} /><Lb css={`margin-top: 18px; text-align: center; color: ${MUTE}`}>{lead.name} · page {pageNo(plan.pageOf[lead.id])}</Lb></>}
+          </div>
+        ) : (
+          <div style={st('position: absolute; right: 0; top: 0; width: 653px; height: 794px')}>
+            {s.photo_path
+              ? <Fill src={ctx.url(s.photo_path, true)} css="width: 100%; height: 100%" alt={s.name} />
+              : <ChairPhoto ctx={ctx} photo={photo} crop={photo && inBox(photo, 653 / 794)} w={653} h={794} alt={lead.name} />}
+          </div>
+        )}
         <div style={st('position: absolute; left: 64px; bottom: 36px; color: #A9A39A')}><span className={c.lb}>Best of Exports</span></div>
-        <div style={st(`position: absolute; right: 64px; bottom: 36px; color: ${MUTE}`)}><span className={c.lb}>Section {s.num}<span style={st(`display: inline-block; width: 24px; height: 1px; background: ${TERRA}; vertical-align: middle; margin: 0 14px`)} />{pageNo(i)}</span></div>
-      </>)
-      return sheet(paper, <>
-        <div style={st(`position: absolute; left: 64px; top: 64px; width: 330px`)}>
-          <div className={c.sf} style={st(`font-size: 150px; line-height: 150px; color: ${TERRA}; margin-left: -6px`)}>{s.num}</div>
-          <h1 className={c.sf} style={st('margin: 124px 0 0; font-size: 50px; line-height: 56px')}>{s.name}</h1>
-          <p style={st(`margin: 20px 0 0; font-size: 14px; line-height: 24px; color: ${MUTE}`)}>{s.intro}</p>
-          <Lb css={`margin-top: 30px; color: ${MUTE}`}>{s.count} designs · pages {pageNo(s.page + 1)} to {pageNo(s.last)}</Lb>
-        </div>
-        <div style={st('position: absolute; right: 0; top: 0; width: 653px; height: 794px')}>
-          {s.photo_path
-            ? <Fill src={ctx.url(s.photo_path, true)} css="width: 100%; height: 100%" alt={s.name} />
-            : <ChairPhoto ctx={ctx} photo={photo} crop={photo && inBox(photo, 653 / 794)} w={653} h={794} alt={lead.name} />}
-        </div>
-        <div style={st(`position: absolute; left: 64px; bottom: 36px; color: ${MUTE}`)}><span className={c.lb}>Best of Exports</span></div>
+        {tables && <div style={st(`position: absolute; right: 64px; bottom: 36px; color: ${MUTE}`)}><span className={c.lb}>Section {s.num}<span style={st(`display: inline-block; width: 24px; height: 1px; background: ${TERRA}; vertical-align: middle; margin: 0 14px`)} />{pageNo(i)}</span></div>}
       </>)
     }
 
@@ -622,23 +612,22 @@ export function CatalogPage({ page, number: i, ctx }: { page: PagePlan; number: 
             {group('04', 'Size', 'Project orders', <div style={st('font-size: 13px; line-height: 1.6; max-width: 400px')}>Custom sizes on request for project orders.</div>)}
           </>}
         </div>
-        {!tables && <div style={st(`position: absolute; left: 683px; top: 56px; bottom: 92px; width: 1px; background: ${panel.rule}`)} />}
-        <div style={st(`width: 440px; box-sizing: border-box; background: ${panel.background}; color: ${panel.ink}; padding: ${tables ? '56px 48px 48px' : '56px 56px 92px 40px'}; display: flex; flex-direction: column`)}>
-          <Lb css={`color: ${panel.accent}`}>How to order</Lb>
+        <div style={st(`width: 440px; box-sizing: border-box; background: ${DARK}; color: ${IVORY}; padding: 56px 48px 48px; display: flex; flex-direction: column`)}>
+          <Lb css="color: #E08A75">How to order</Lb>
           <h2 className={c.sf} style={st('margin: 14px 0 8px; font-size: 30px; line-height: 1.15')}>From shortlist to delivery.</h2>
           {S.order_steps.map(([title, text], j) => (
             <div key={j} style={st('display: flex; gap: 16px; align-items: baseline; margin-top: 12px')}>
-              <span className={c.sf} style={st(`font-size: 22px; color: ${panel.accent}; width: 18px`)}>{j + 1}</span>
-              <div style={st('font-size: 13px; line-height: 1.5')}><strong>{title}.</strong> <span style={{ color: panel.text }}>{text}</span></div>
+              <span className={c.sf} style={st('font-size: 22px; color: #E08A75; width: 18px')}>{j + 1}</span>
+              <div style={st('font-size: 13px; line-height: 1.5')}><strong>{title}.</strong> <span style={{ color: '#D8D1C7' }}>{text}</span></div>
             </div>
           ))}
-          <table className={tables ? `${c.sp} ${c.dk}` : c.sp} style={st('width: 100%; margin-top: 26px')}><SpecRows pairs={terms} thWidth={46} label={panel.label} /></table>
+          <table className={`${c.sp} ${c.dk}`} style={st('width: 100%; margin-top: 26px')}><SpecRows pairs={terms} thWidth={46} label="#B9B2A8" /></table>
           <div style={st('margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px')}>
-            <div style={st('font-size: 13px; line-height: 1.7')}><Lb css={`color: ${panel.label}; margin-bottom: 6px`}>Sales enquiries</Lb>{contacts}</div>
+            <div style={st('font-size: 13px; line-height: 1.7')}><Lb css="color: #B9B2A8; margin-bottom: 6px">Sales enquiries</Lb>{contacts}</div>
             <Qr ctx={ctx} />
           </div>
         </div>
-        <Footer section="How to order" page={i} right={tables ? 496 : 56} />
+        <Footer section="How to order" page={i} right={496} />
       </>, true)
     }
 
