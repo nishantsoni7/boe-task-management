@@ -1691,6 +1691,8 @@ describe('the applied migrations are frozen', () => {
       '20271094000000_catalog_manager_tables.sql',
       // 20271095000000 (export orders in dollars): two rate columns; a payment on a dollar PI counts at its dollars. order_linked_payment_total keeps its reader check.
       '20271095000000_order_submission_usd_rate.sql',
+      // 20271096000000 (Pricing learns answered quotations): one new internal function and two read-only pricing functions re-created. No finance or order object.
+      '20271096000000_pricing_learns_answered_quotations.sql',
       // 20271097000000 (PI exception alert): one notification trigger on the PI activity log. No finance object, amount or grant.
       '20271097000000_order_submission_exception_request_notice.sql',
     ])
@@ -2548,6 +2550,8 @@ describe('the applied migrations are frozen', () => {
       '20271094000000_catalog_manager_tables.sql',
       // 20271095000000 (export orders in dollars): two rate columns; a payment on a dollar PI counts at its dollars. order_linked_payment_total keeps its reader check.
       '20271095000000_order_submission_usd_rate.sql',
+      // 20271096000000 (Pricing learns answered quotations): one new internal function and two read-only pricing functions re-created. No finance or order object.
+      '20271096000000_pricing_learns_answered_quotations.sql',
       // 20271097000000 (PI exception alert): one notification trigger on the PI activity log. No finance object, amount or grant.
       '20271097000000_order_submission_exception_request_notice.sql',
     ])
