@@ -6,6 +6,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   changeRequestCard,
+  finishCards,
   flaggedCard,
   isOpenForOperations,
   operationsCard,
@@ -187,5 +188,19 @@ describe('a PI flagged by Operations', () => {
 
   test('a long reason is cut to one line on the card', () => {
     assert.ok(flaggedCard({ ...flagged, reason: 'x'.repeat(900) }).detail.length < 220)
+  })
+})
+
+describe('finish approvals for Operations', () => {
+  const finish = (o: object) => ({ id: 'f', material: 'fabric', options: [{ source: 'library', name: 'Solara' }], picked: 0, state: 'approved', qty: 50, approved_qty: 50, received_at: null, client_supplies_at: '2026-12-29', display_number: '0556', updated_at: '2026-12-29', ...o }) as never
+  const label = (...ops: never[]) => finishCards({ sales: [], ops, ready: [] }).map(c => c.label)
+
+  test('material the client is still sending is not an approval to check', () => {
+    assert.deepEqual(label(finish({})), [])
+    assert.deepEqual(label(finish({ state: 'draft', options: [] })), [])
+  })
+  test('it still counts while Operations has something to answer on it', () => {
+    assert.deepEqual(label(finish({}), finish({ state: 'ops_check' })), ['1 approval for Operations to check'])
+    assert.deepEqual(label(finish({ options: [{ source: 'client', name: 'Own' }], qty: 60 })), ['1 approval for Operations to check'])
   })
 })

@@ -11,7 +11,7 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { OrdersLayout } from '@/components/layout/OrdersLayout'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
-import { MATERIAL_LABEL, many, optionCodes, optionNames, picturePaths, pieces, shownOption, where } from '@/lib/orders/finishApprovals'
+import { MATERIAL_LABEL, many, onlyToReceive, optionCodes, optionNames, picturePaths, pieces, shownOption, where } from '@/lib/orders/finishApprovals'
 import { acceptFinishes, finishWorkKey, readFinishWork, signFinishPictures, type OpsWorkItem } from '@/lib/orders/finishApprovalsApi'
 import { OpsActions, opsLine } from '@/components/orders/finishes/OpsActions'
 import { cx, Shade } from '@/components/orders/finishes/parts'
@@ -25,7 +25,7 @@ export default function OperationsFinishesPage() {
   const paths = useMemo(() => picturePaths(work.data?.ops ?? []), [work.data])
   const pics = useQuery({ queryKey: ['order-finish-pictures', 'ops', paths], enabled: paths.length > 0, staleTime: 45 * 60_000, queryFn: () => signFinishPictures(supabase, paths), placeholderData: old => old })
   const ops = work.data?.ops ?? [], ready = work.data?.ready ?? []
-  const check = ops.filter(i => i.state !== 'ops_problem'), raised = ops.filter(i => i.state === 'ops_problem')
+  const arriving = ops.filter(i => onlyToReceive(i, i.qty)), check = ops.filter(i => i.state !== 'ops_problem' && !arriving.includes(i)), raised = ops.filter(i => i.state === 'ops_problem')
   const orderHref = (id: string) => `/orders/${id}?view=approvals`
   const row = (i: OpsWorkItem) => (
     <div key={i.id} className={s.todo}>
@@ -49,6 +49,7 @@ export default function OperationsFinishesPage() {
             <div className={s.box}><h3 style={{ paddingBottom: 8 }}>To answer</h3>{check.length ? check.map(row) : <p className={s.mut}>Nothing waits for you.</p>}</div>
             {ready.length > 0 && <div className={s.box}><h3 style={{ paddingBottom: 8 }}>{many(ready.length, 'order')} fully approved by the client</h3>
               {ready.map(o => <ReadyRow key={o.submission_id} href={orderHref(o.order_id)} label={`Order ${formatOrderOperationalNumber(o.number)}`} client={o.client} accept={async () => { await acceptFinishes(supabase, o.submission_id); await work.refetch() }} />)}</div>}
+            {arriving.length > 0 && <div className={s.box}><h3 style={{ paddingBottom: 8 }}>Waiting for the client’s material</h3>{arriving.map(row)}</div>}
             {raised.length > 0 && <div className={s.box}><h3 style={{ paddingBottom: 8 }}>Problems you raised</h3>{raised.map(row)}</div>}
           </>}
       </div>

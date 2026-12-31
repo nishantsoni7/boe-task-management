@@ -4,17 +4,13 @@
 
 import { useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { CLIENT_CHOOSES, MATERIAL_LABEL, clientChooses, needsStockCheck, shownOption, where, type FinishItem, type FinishOption } from '@/lib/orders/finishApprovals'
+import { CLIENT_CHOOSES, MATERIAL_LABEL, clientChooses, needsStockCheck, shownOption, toReceive, where, type FinishItem, type FinishOption } from '@/lib/orders/finishApprovals'
 import { opsAction, type OpsAct } from '@/lib/orders/finishApprovalsApi'
 import { FinishChooser } from './FinishChooser'
 import { cx, Dialog, SayDialog } from './parts'
 import s from './finishes.module.css'
 
 const REASONS = ['Not enough stock', 'Cannot match the shade', 'Not right for outdoor use', 'Need more detail'] as const
-
-/** Something here waits for Operations' answer. */
-export const opsMustAnswer = (i: FinishItem, qty: number | null) => i.state === 'ops_check' || i.state === 'reopen' || needsStockCheck(i, qty)
-export const toReceive = (i: FinishItem) => !i.received_at && (!!i.client_supplies_at || i.options.some(o => o.source === 'client')) && (i.state === 'approved' || i.state === 'ops_check' || clientChooses(i))
 
 export function opsLine(i: FinishItem, qty: number | null): string {
   if (i.state === 'reopen') return `Sales asks to change it: ${i.client_note ?? ''}`
