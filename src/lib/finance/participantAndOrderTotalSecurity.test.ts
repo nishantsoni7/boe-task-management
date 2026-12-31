@@ -1691,6 +1691,8 @@ describe('the applied migrations are frozen', () => {
       '20271094000000_catalog_manager_tables.sql',
       // 20271095000000 (export orders in dollars): two rate columns; a payment on a dollar PI counts at its dollars. order_linked_payment_total keeps its reader check.
       '20271095000000_order_submission_usd_rate.sql',
+      // 20271097000000 (PI exception alert): one notification trigger on the PI activity log. No finance object, amount or grant.
+      '20271097000000_order_submission_exception_request_notice.sql',
     ])
   })
 
@@ -2546,6 +2548,8 @@ describe('the applied migrations are frozen', () => {
       '20271094000000_catalog_manager_tables.sql',
       // 20271095000000 (export orders in dollars): two rate columns; a payment on a dollar PI counts at its dollars. order_linked_payment_total keeps its reader check.
       '20271095000000_order_submission_usd_rate.sql',
+      // 20271097000000 (PI exception alert): one notification trigger on the PI activity log. No finance object, amount or grant.
+      '20271097000000_order_submission_exception_request_notice.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
