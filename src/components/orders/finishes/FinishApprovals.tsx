@@ -12,7 +12,7 @@ import { AppLink as Link } from '@/components/ui/AppLink'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
 import { effective, type FabricFinishData } from '@/lib/orders/fabricFinishCost'
 import {
-  ALL_APPROVED, CLIENT_CHOOSES, CLIENT_SENDS, MATERIAL_LABEL, asksSales, byFinish, clientChooses, countsOf, day, dayTime, draftsFromPi, draftsOf, many, optionCodes, optionNames, piSays, piWords, picturePaths, pieces, roundNo, rowForSeq, sameSupply, shownOption, where,
+  ALL_APPROVED, CLIENT_CHOOSES, CLIENT_SENDS, MATERIAL_LABEL, asksSales, byFinish, clientChooses, countsOf, day, dayTime, draftsFromPi, draftsOf, many, opsMustAnswer, optionCodes, optionNames, piSays, piWords, picturePaths, pieces, roundNo, rowForSeq, sameSupply, shownOption, toReceive, where,
   type FinishItem, type FinishOption, type FinishRead, type Material, type ProductStage,
 } from '@/lib/orders/finishApprovals'
 import { acceptFinishes, finishWorkKey, linkAction, salesAction, saveFinishes, signFinishPictures, supplyFinishes } from '@/lib/orders/finishApprovalsApi'
@@ -24,7 +24,7 @@ import { FinishMany, type ManyStart } from './FinishMany'
 import { FinishRounds } from './FinishRounds'
 import { FinishSupply } from './FinishSupply'
 import { RecordDialog, SendDialog } from './FinishSend'
-import { OpsActions, opsLine, opsMustAnswer, toReceive } from './OpsActions'
+import { OpsActions, opsLine } from './OpsActions'
 import { cx, matClass, SayDialog, Shade } from './parts'
 import s from './finishes.module.css'
 

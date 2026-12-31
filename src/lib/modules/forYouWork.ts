@@ -12,6 +12,7 @@
 // Pure, so the test runner can execute it.
 
 import type { FinishWork } from '@/lib/orders/finishApprovalsApi'
+import { onlyToReceive } from '@/lib/orders/finishApprovals'
 import { formatOrderOperationalNumber } from '@/lib/orders/orderProductCodes'
 import { formatINR } from '@/lib/currency'
 import { isTrackedPaymentMode } from '@/lib/finance/cashJourney'
@@ -45,7 +46,7 @@ export function ratesDueCard(due: readonly DueRate[]): WorkCard[] {
 /** The reader's finish approvals: one card per Order that waits for them as Sales, and one for all of Operations' checks. */
 export function finishCards(w: Pick<FinishWork, 'sales' | 'ops' | 'ready'>): WorkCard[] {
   const no = (n: string | null) => formatOrderOperationalNumber(n) ?? ''
-  const waiting = w.ops.filter(i => i.state !== 'ops_problem')
+  const waiting = w.ops.filter(i => i.state !== 'ops_problem' && !onlyToReceive(i, i.qty))
   return [
     ...w.sales.map(o => ({
       key: itemKeys.work('order-finishes', o.submission_id, `${o.since}:${o.n}`),
