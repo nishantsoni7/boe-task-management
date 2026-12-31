@@ -8,7 +8,7 @@ furniture (owner's request, 31 Dec 2026; "very minimal and functional"). Salespe
 the owner or a named approver approves.
 
 ## 2. Status
-Built, NOT live. `20271098000000` must be applied by the owner BEFORE the merge. Then grant access per person (section 5).
+Built (#1491), not merged yet. `20271098000000` APPLIED by the owner 2026-12-31. After the merge, grant access per person (section 5).
 
 ## 3. Pages
 - `/repairs`: Open / Waiting on you / Resolved, search. What waits on the reader comes first, then the oldest.
@@ -63,7 +63,7 @@ migration. On 2026-12-31 every page was also used, at phone and desktop size, on
 uploads, a dropped upload and its retry, the video, every step from report to resolved, and what each role can see.
 
 ## 11. Open items
-Owner: apply the migration, give access, first try-out on real phones. Not tried: a video near 50 MB on mobile data, an iPhone.
+Owner: give access, first try-out on real phones. Not tried: a video near 50 MB on mobile data, an iPhone.
 For you reads repairs with its own request; move it into `for_you_bundle` when that function is next changed.
 
 ## 12. Recheck before changing
