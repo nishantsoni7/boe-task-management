@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { adminClient } from '@/lib/supabase/admin'
 import { isUuid, isWorkbookPathFor, sha256Hex } from '@/lib/orders/submissionPayload'
 import { processUnderLease } from '@/app/api/orders/import/process-draft/route'
+import { tellRevisionApproved } from '@/app/api/orders/submissions/notify/tellRevisionApproved'
 import { diffPi, normalizePi, normalizeProposal, PI_PRICES_CHANGED_EVENT, repriceProposal, summarizeChanges, type PiPricesChanged, type StoredProposal } from '@/lib/orders/piEdit'
 import { loadPiContent } from '@/lib/orders/piEditServer'
 
@@ -195,6 +196,7 @@ export async function POST(req: NextRequest) {
         .insert({ order_id: version.order_id, actor_id: user.id, event_type: PI_PRICES_CHANGED_EVENT, payload: pricesChanged })
       if (logErr) console.error('[orders/pi-revisions/approve] price change not recorded', { code: logErr.code, message: logErr.message, pricesChanged })
     }
+    await tellRevisionApproved(req, submissionId)
     return NextResponse.json({ ok: true, ...(data as object) })
   }
 
@@ -215,7 +217,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    return await processUnderLease({
+    const res = await processUnderLease({
       service, submissionId, workbookPath, actorId: user.id, processingToken,
       afterSubmission: true,
       changeReason: reason.slice(0, 500),
@@ -226,6 +228,8 @@ export async function POST(req: NextRequest) {
       revisionVersionId: versionId,
       lineMap,
     })
+    if (res.ok) await tellRevisionApproved(req, submissionId)
+    return res
   } finally {
     await service.rpc('finish_order_submission_processing', {
       p_submission_id: submissionId,
