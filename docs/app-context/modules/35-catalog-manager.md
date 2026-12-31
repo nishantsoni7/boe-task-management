@@ -13,7 +13,8 @@ arranging and the PDF, phone for looking things up.
 **Live since 30 Dec 2026 (#1464). Migration `20271091000000` APPLIED 30 Dec 2026 (verified in the migration list).** The Hotel Catalog moved in on 30 Dec 2026 (#1467, live; migration `20271092000000` APPLIED 30 Dec 2026, verified in the migration list; section 5a). Twelve reference chairs were loaded on 30 Dec 2026 (all sections and families created); the owner's designers add the rest with new photos.
 **Tables catalogues (section 5b): live since 30 Dec 2026 (#1478); migration `20271094000000` APPLIED 30 Dec 2026 (verified in the migration list).** "Tables Catalog 2026" was loaded on 30 Dec 2026 with twelve reference tables (29 sizes, 27 photos) and the old catalogue's 60 swatches; the owner's designers add the rest with new photos.
 
-**Chairs catalogue, simpler look (section 5c): live (#1481, 31 Dec 2026), no SQL; signed-in try-out owed.**
+**Chairs catalogue, simpler look (section 5c): live (#1481, 31 Dec 2026), no SQL; signed-in try-out owed. Dark section openers: branch
+`feat/catalog-one-colour`, 31 Dec 2026, no SQL.**
 
 ## 3. Pages
 - `/catalog-manager` (Products): search, family and status filters (in the URL), Add product, the product dialog
@@ -98,9 +99,11 @@ the pages; the screens, access and data layer are the same. A chairs catalogue i
 The owner chose it over many mock-ups on 30 Dec 2026 ("Build improved C"); his rules, so they are not undone:
 - **Three chairs to a family page.** Six were too small to read on a phone, four in two rows left too much empty space.
 - **Sizes are ordinary lines**, width × depth × height. No large size row, no weight, no colour circles on a product page.
-- **One colour on a page.** The mock-up had a dark band behind the lower half of the photos; he turned it down ("I'm not
-  liking the dual colour ... not going with my way of minimalistic thing"). The opener, highlight and family pages are the
-  light paper from edge to edge. The cover and "How to order" keep their dark panel (not raised; ask before changing).
+- **A page that shows products is one colour**, the light paper from edge to edge. The mock-up had a dark band behind the
+  lower half of the photos; he turned it down ("I'm not liking the dual colour").
+- **A few pages have a dark panel, for rhythm:** the cover, each section's opener and "How to order". He first asked for
+  the cover and "How to order" in one colour too, then settled it the same day: "majority of the pages should be single
+  color and few pages can be dual coloured just to ... break that monotonous impact and create a more designer look".
 - **Not flat either:** the code tag on the photo, the short accent rule, the numbered names with a thin line and the lined
   footer are the design. Do not strip them.
 - **Photos:** a grey cement studio, every chair at the same angle, height and floor line. The guide lines in the framing

@@ -7,8 +7,9 @@
 // column, no bands, tabs or boxes. Their numbers are that artwork's too.
 //
 // A chairs catalogue's opener, highlight page and family page follow the "improved C" mock-up he approved after it
-// ("Build improved C"): three chairs to a page, tall photos, a code tag on each. The mock-up's dark band is left out: he
-// wants one colour on a page ("I'm not liking the dual colour"), so these pages are the light paper from edge to edge.
+// ("Build improved C"): three chairs to a page, tall photos, a code tag on each. His colour rule (31 Dec 2026): a page
+// that shows products is the light paper from edge to edge; only the cover, the openers and "How to order" have a dark
+// panel, "to break that monotonous" run of light pages.
 
 import type { CSSProperties, ReactNode } from 'react'
 import {
@@ -359,35 +360,29 @@ export function CatalogPage({ page, number: i, ctx }: { page: PagePlan; number: 
     case 'opener': {
       const s = page.section, lead = leadOf(s)
       const photo = photoOf(lead, 'angle') ?? photoOf(lead, 'front')
-      // a table photo is stored on the page colour, so the picture has the light half of the page and the words the dark half
-      if (tables) return sheet(DARK, <>
+      return sheet(DARK, <>
         <div style={st(`position: absolute; left: 64px; top: 64px; width: 330px; color: ${IVORY}`)}>
           <div className={c.sf} style={st(`font-size: 150px; line-height: 150px; color: ${TERRA}; margin-left: -6px`)}>{s.num}</div>
           <h1 className={c.sf} style={st('margin: 124px 0 0; font-size: 50px; line-height: 56px')}>{s.name}</h1>
           <p style={st('margin: 20px 0 0; font-size: 14px; line-height: 24px; color: #BDB6AC')}>{s.intro}</p>
           <Lb css="margin-top: 30px; color: #A9A39A">{s.count} designs · pages {pageNo(s.page + 1)} to {pageNo(s.last)}</Lb>
         </div>
-        <div style={st(`position: absolute; left: 456px; top: 0; width: 667px; height: 794px; background: ${PAGE_COLOUR}; display: flex; flex-direction: column; justify-content: center; align-items: center`)}>
-          {s.photo_path
-            ? <Fill src={ctx.url(s.photo_path, true)} css="width: 100%; height: 100%" alt={s.name} />
-            : <><Wide ctx={ctx} photo={photoOf(lead, 'front')} big css="width: 560px" alt={lead.name} /><Lb css={`margin-top: 18px; text-align: center; color: ${MUTE}`}>{lead.name} · page {pageNo(plan.pageOf[lead.id])}</Lb></>}
-        </div>
+        {tables ? (
+          // a table photo is stored on the page colour, so the picture has the light half of the page and the words the dark half
+          <div style={st(`position: absolute; left: 456px; top: 0; width: 667px; height: 794px; background: ${PAGE_COLOUR}; display: flex; flex-direction: column; justify-content: center; align-items: center`)}>
+            {s.photo_path
+              ? <Fill src={ctx.url(s.photo_path, true)} css="width: 100%; height: 100%" alt={s.name} />
+              : <><Wide ctx={ctx} photo={photoOf(lead, 'front')} big css="width: 560px" alt={lead.name} /><Lb css={`margin-top: 18px; text-align: center; color: ${MUTE}`}>{lead.name} · page {pageNo(plan.pageOf[lead.id])}</Lb></>}
+          </div>
+        ) : (
+          <div style={st('position: absolute; right: 0; top: 0; width: 653px; height: 794px')}>
+            {s.photo_path
+              ? <Fill src={ctx.url(s.photo_path, true)} css="width: 100%; height: 100%" alt={s.name} />
+              : <ChairPhoto ctx={ctx} photo={photo} crop={photo && inBox(photo, 653 / 794)} w={653} h={794} alt={lead.name} />}
+          </div>
+        )}
         <div style={st('position: absolute; left: 64px; bottom: 36px; color: #A9A39A')}><span className={c.lb}>Best of Exports</span></div>
-        <div style={st(`position: absolute; right: 64px; bottom: 36px; color: ${MUTE}`)}><span className={c.lb}>Section {s.num}<span style={st(`display: inline-block; width: 24px; height: 1px; background: ${TERRA}; vertical-align: middle; margin: 0 14px`)} />{pageNo(i)}</span></div>
-      </>)
-      return sheet(paper, <>
-        <div style={st(`position: absolute; left: 64px; top: 64px; width: 330px`)}>
-          <div className={c.sf} style={st(`font-size: 150px; line-height: 150px; color: ${TERRA}; margin-left: -6px`)}>{s.num}</div>
-          <h1 className={c.sf} style={st('margin: 124px 0 0; font-size: 50px; line-height: 56px')}>{s.name}</h1>
-          <p style={st(`margin: 20px 0 0; font-size: 14px; line-height: 24px; color: ${MUTE}`)}>{s.intro}</p>
-          <Lb css={`margin-top: 30px; color: ${MUTE}`}>{s.count} designs · pages {pageNo(s.page + 1)} to {pageNo(s.last)}</Lb>
-        </div>
-        <div style={st('position: absolute; right: 0; top: 0; width: 653px; height: 794px')}>
-          {s.photo_path
-            ? <Fill src={ctx.url(s.photo_path, true)} css="width: 100%; height: 100%" alt={s.name} />
-            : <ChairPhoto ctx={ctx} photo={photo} crop={photo && inBox(photo, 653 / 794)} w={653} h={794} alt={lead.name} />}
-        </div>
-        <div style={st(`position: absolute; left: 64px; bottom: 36px; color: ${MUTE}`)}><span className={c.lb}>Best of Exports</span></div>
+        {tables && <div style={st(`position: absolute; right: 64px; bottom: 36px; color: ${MUTE}`)}><span className={c.lb}>Section {s.num}<span style={st(`display: inline-block; width: 24px; height: 1px; background: ${TERRA}; vertical-align: middle; margin: 0 14px`)} />{pageNo(i)}</span></div>}
       </>)
     }
 
