@@ -226,6 +226,19 @@ describe('the page: a count on every tile that has one', () => {
     assert.match(PAGE, /enabled: mayOpenQuotations && !viewMode/)
   })
 
+  test('Order Management counts the PIs WAITING for an approver, and unread notices only when none is', () => {
+    assert.ok(PAGE.includes('notificationCount: pisWaiting || orderCount.count'))
+    assert.ok(PAGE.includes("countLabel: pisWaiting ? 'waiting' as const : undefined"))
+    assert.match(PAGE, /const mayApprovePis = mayOpenOrders && !viewMode && deriveOrdersCapabilities\([\s\S]*?\)\.canApproveOrderSubmission/)
+  })
+
+  test('that number is the For you card\'s own read, asked whatever the For you settings say', () => {
+    const work = read('src/hooks/queries/useForYouWork.ts')
+    assert.ok(PAGE.includes('usePisWaitingApproval(userId, mayApprovePis).data?.total'))
+    assert.ok(work.includes("const piApprovals = usePisWaitingApproval(userId, wanted('pi_waiting_approval'))"))
+    assert.equal(work.split("('pi_waiting_approval', userId, enabled").length, 2, 'one read, one cache entry')
+  })
+
   test('a failed Sample Tracking count is "not known", never "No alerts"', () => {
     assert.ok(PAGE.includes('notificationCount: counts.sample ?? undefined'))
   })

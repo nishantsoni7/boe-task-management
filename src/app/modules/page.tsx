@@ -16,11 +16,13 @@ import {
   PERMISSION_GC_MS,
 } from '@/hooks/queries/usePermissionContext'
 import { useUnreadCountState } from '@/hooks/queries/useUnreadNotifications'
+import { usePisWaitingApproval } from '@/hooks/queries/useForYouWork'
 import { useOwnRowExtras } from '@/hooks/queries/useOwnRowExtras'
 import { batchedCountGet } from '@/lib/notifications/batchedCounts'
 import { canAccessManagementModule } from '@/lib/permissions/moduleVisibility'
 import { deriveCustomerReviewCapabilities } from '@/lib/permissions/customerReviewOutreach'
 import { deriveFinanceCapabilities } from '@/lib/permissions/finance'
+import { deriveOrdersCapabilities } from '@/lib/permissions/orders'
 import { mayOpenPage } from '@/lib/permissions/sections'
 import { useDisplaySubject } from '@/hooks/queries/useDisplaySubject'
 import { buildQuickActions, QuickActionList } from '@/components/layout/QuickActions'
@@ -103,7 +105,8 @@ type ModuleDef = {
   // 0         = confirmed zero → hover "Nothing new".  >0 = the red chip.
   notificationCount?: number | null
   // What the chip calls the number. Unread notifications unless said otherwise;
-  // Quotations counts requests WAITING for the person, which is not an inbox.
+  // Quotations counts requests WAITING for the person, which is not an inbox;
+  // Orders counts PIs waiting for an approver, and unread only when none is.
   countLabel?: 'unread' | 'waiting'
 }
 
@@ -485,6 +488,16 @@ export default function BoeOsHomePage() {
   const financeCount = useUnreadCountState('finance', mayOpenFinance)
   const orderCount   = useUnreadCountState('order',   mayOpenOrders)
 
+  // PIs WAITING FOR THIS APPROVER (owner, 2026-12-31): on the Order Management
+  // tile until each is decided. Reading a notice, Clear all and the For you
+  // settings never take it off. Not while previewing somebody else: the rows
+  // are read under the administrator's own rights.
+  const mayApprovePis = mayOpenOrders && !viewMode && deriveOrdersCapabilities(
+    subjectRole,
+    subjectPermissions.get('orders') ?? [],
+  ).canApproveOrderSubmission
+  const pisWaiting = usePisWaitingApproval(userId, mayApprovePis).data?.total ?? 0
+
   // THE OTHER MODULES THAT ALREADY HAVE A FEED (2026-11-23). Each reads the same
   // category count its own sidebar reads, through the same hook, so the two cannot
   // disagree and TanStack serves both from one entry. Every one keeps the rule
@@ -567,7 +580,9 @@ export default function BoeOsHomePage() {
       description: 'Track confirmed orders from request through production and dispatch.',
       href: '/orders',
       icon: <OrdersIcon />,
-      notificationCount: orderCount.count,
+      // Waiting work comes before unread notices: one chip, and the PI is what needs the person.
+      notificationCount: pisWaiting || orderCount.count,
+      countLabel: pisWaiting ? 'waiting' as const : undefined,
     }] : []),
     ...(canOpenModule('sample_tracking') ? [{
       key: 'samples',
