@@ -25,6 +25,7 @@ import { draftDetailHref } from '@/lib/orders/draftsView'
 import { flaggedBrief, flaggedHref, flaggedLabel, reasonLine, type FlaggedPi } from '@/lib/orders/flaggedPis'
 import { OPERATIONS_REVIEW_ANCHOR } from '@/lib/orders/operationsHandoff'
 import { UNSENT_DRAFT_NEXT, draftAgeSeconds, draftClient, isDraftOverdue, type UnsentDraftRow } from '@/lib/orders/unsentDrafts'
+import type { Waiting as RepairWaiting } from '@/lib/repairs/repairs'
 import { dueText, REVIEW_DAYS, type DueRate } from '@/lib/pricing/rateReview'
 import { timeAgo } from '@/lib/ui'
 
@@ -59,6 +60,31 @@ export function finishCards(w: Pick<FinishWork, 'sales' | 'ops' | 'ready'>): Wor
       label: waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'approval' : 'approvals'} for Operations to check` : `${w.ready.length} ${w.ready.length === 1 ? 'order has' : 'orders have'} everything approved`,
       brief: waiting.length ? `Oldest: Order ${no(waiting[0].display_number)}` : 'Accept the final list',
       detail: 'Sales and the client wait for your answer.', action: 'Open approvals', href: '/orders/finishes',
+    }] : []),
+  ]
+}
+
+/** Repairs (repair_waiting): one card for each approval and question, and ONE for everything still to plan or check. */
+export function repairCards(rows: readonly RepairWaiting[]): WorkCard[] {
+  const own = rows.filter(r => r.why === 'approve' || r.why === 'asked')
+  const handle = rows.filter(r => r.why === 'plan' || r.why === 'check')
+  return [
+    ...own.map(r => ({
+      key: itemKeys.work('repair', r.id, `${r.why}:${r.version}:${r.since}`),
+      label: r.why === 'approve' ? `Repair to approve${r.cost ? ` · ${formatINR(r.cost)}` : ''}` : `${r.who} asks you`,
+      brief: r.label,
+      detail: r.note ?? '',
+      action: 'Open the repair',
+      href: `/repairs/${r.id}`,
+      urgent: r.why === 'approve',
+    })),
+    ...(handle.length ? [{
+      key: itemKeys.work('repair', 'handle', handle.map(r => `${r.id}:${r.version}`).sort().join('|')),
+      label: `${handle.length} ${handle.length === 1 ? 'repair' : 'repairs'} to plan or check`,
+      brief: `Oldest: ${handle[0].label}`,
+      detail: 'Not planned yet, or the finish date has come.',
+      action: 'Open repairs',
+      href: '/repairs?tab=mine',
     }] : []),
   ]
 }
@@ -149,7 +175,7 @@ export const FOR_YOU_READ_LIMIT = 20
 
 export type WorkItemKey = Extract<ForYouItemKey,
   'payment_request' | 'payment_sent_back' | 'pi_waiting_approval' | 'order_change_request' | 'pi_waiting_operations' | 'pi_flagged_by_operations'
-  | 'pi_draft_unsent' | 'dispatch_plan_changed' | 'dispatch_plan_close_month' | 'dispatch_plan_sheet_old' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting' | 'incentive_offer' | 'hiring_interviews' | 'order_finishes'>
+  | 'pi_draft_unsent' | 'dispatch_plan_changed' | 'dispatch_plan_close_month' | 'dispatch_plan_sheet_old' | 'pricing_rates_due' | 'incentive_details_needed' | 'incentive_help_asked' | 'incentive_approvals_waiting' | 'incentive_offer' | 'hiring_interviews' | 'order_finishes' | 'repairs'>
 
 export type WorkCard = {
   /** Clear all's key: the record and its version. */

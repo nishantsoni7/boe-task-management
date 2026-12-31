@@ -10,6 +10,7 @@ import type { ForYouAccess, ForYouItemKey } from '@/lib/modules/forYouCatalogue'
 import { itemApplies } from '@/lib/modules/forYouCatalogue'
 import { readFlaggedPis, type FlaggedPi } from '@/lib/orders/flaggedPis'
 import { bundledRead } from '@/lib/modules/forYouBundle'
+import type { Waiting as RepairWaiting } from '@/lib/repairs/repairs'
 import type { WaitingAnswer, WaitingPart } from '@/lib/incentive/waiting'
 import { isDashboardFunctionMissing } from '@/lib/orders/salespersonDashboard'
 import { unsentDraftsQuery, type UnsentDraftRow } from '@/lib/orders/unsentDrafts'
@@ -30,7 +31,7 @@ import {
   piDraftCard,
   ratesDueCard,
   dispatchPlanCard,
-  finishCards, hiringInterviewCards,
+  finishCards, hiringInterviewCards, repairCards,
   type MyRoundRow,
   closeMonthCard,
   sheetOldCard,
@@ -216,6 +217,20 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
     refetchInterval: 5 * 60_000,
   })
 
+  // Repairs (20271098000000). shortcut: its own request, move into for_you_bundle when that function is next changed.
+  const repairs = useQuery<RepairWaiting[]>({
+    queryKey: ['for-you', 'work', 'repairs', userId ?? null],
+    enabled: wanted('repairs'),
+    queryFn: async () => {
+      const { data, error } = await createClient().rpc('repair_waiting')
+      if (isDashboardFunctionMissing(error)) return []
+      if (error) throw new Error(error.message || 'Could not read the repairs waiting for you.')
+      return data as RepairWaiting[]
+    },
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  })
+
   // The Dispatch plan (20271027000000, reminders 20271028000000): ONE read answers its three cards. The database says
   // whether this person has a shared change they have not opened, a month to close, or a sheet over 7 days old.
   // A database without the function answers nothing.
@@ -355,6 +370,15 @@ export function useForYouWork(on: (key: ForYouItemKey) => boolean, access: ForYo
       moreLabel: n => `${n} more orders →`,
       failed: finishes.isError,
       failedLabel: 'Fabric and finish approvals',
+    },
+    {
+      item: 'repairs',
+      cards: repairCards(repairs.data ?? []),
+      unread: 0,
+      moreHref: '/repairs?tab=mine',
+      moreLabel: n => `${n} more repairs →`,
+      failed: repairs.isError,
+      failedLabel: 'Repairs waiting for you',
     },
     {
       item: 'hiring_interviews',
