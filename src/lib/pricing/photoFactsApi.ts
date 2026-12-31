@@ -7,7 +7,7 @@ type Supabase = ReturnType<typeof createClient>
 export const photoKeys = { queue: ['pricing', 'photos', 'queue'] as const, list: ['pricing', 'photos', 'list'] as const }
 
 export type PhotoQueue = { total: number; read: number; waiting: { key: string; source: 'quotation' | 'pi' | 'training'; label: string | null }[]
-  /** The automatic reading (20271099000000); absent until that migration is applied. */
+  /** The automatic reading (20271100000000); absent until that migration is applied. */
   auto?: { last_run_at: string | null; pause_reason: string | null; day_spent: number; month_spent: number }
   failed?: { key: string; label: string | null; error: string | null }[] }
 export type PhotoFactRow = { key: string; label: string | null; facts: Facts; corrected: boolean; read_at: string; model: string | null; by_name: string | null }

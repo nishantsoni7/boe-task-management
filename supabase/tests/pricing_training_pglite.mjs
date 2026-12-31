@@ -437,7 +437,7 @@ let id
   await fails(U.nobody, 'select public.pricing_photo_facts_list()', [], /PRICING_TRAINING_FORBIDDEN/)
   ok('photo facts: every product photo held is queued once (never a draft PI), teachers keep and correct readings, a correction is never read over, the table is closed')
 
-  // 20271099000000: the automatic reading, run as the service. Quotation d1 is an unanswered draft; the rest are learned.
+  // 20271100000000: the automatic reading, run as the service. Quotation d1 is an unanswered draft; the rest are learned.
   const one = async (sql, args = []) => (await db.query(sql, args)).rows[0]
   await db.exec(`
     do $$ begin if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if; end $$;
@@ -447,7 +447,7 @@ let id
       from (select * from public.quotation_lines where image_path = 'a1/b1.jpg' limit 1) l, generate_series(0, 6) g;
     update public.quotations set status = 'sent' where id = (select quotation_id from public.quotation_lines where name = 'Auto 0');
   `)
-  await db.exec(mig('20271099000000_pricing_photo_auto_read.sql'))
+  await db.exec(mig('20271100000000_pricing_photo_auto_read.sql'))
   const claim = async n => (await one('select public.pricing_photo_auto_claim($1) r', [n])).r
   const finish = (results, stop = null) => db.query('select public.pricing_photo_auto_done($1, $2)', [JSON.stringify(results), stop])
   const later = () => db.exec(`update public.pricing_photo_tries set last_try_at = now() - interval '1 hour'; update public.pricing_photo_auto set paused_until = now() - interval '1 minute' where paused_until is not null`)

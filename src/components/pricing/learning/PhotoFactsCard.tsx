@@ -1,7 +1,7 @@
 'use client'
 
 // Price learning: photo facts (Price Brain v2, phase 3B). Every product photo BOE One holds is read once into facts from a
-// fixed list, by itself (a job every 10 minutes, 20271099000000) or at once with the button. Any reading can be corrected. Phase 3C's engine uses the facts to tell products apart.
+// fixed list, by itself (a job every 10 minutes, 20271100000000) or at once with the button. Any reading can be corrected. Phase 3C's engine uses the facts to tell products apart.
 // Reading needs Pricing create (the server and the database both check); the facts never carry a price.
 
 import { useRef, useState } from 'react'

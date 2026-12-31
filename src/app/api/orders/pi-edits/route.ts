@@ -37,6 +37,7 @@ import {
 import { describePiEditFailure, loadPiContent } from '@/lib/orders/piEditServer'
 import { loadSheetCostsForEdit } from '@/lib/orders/fabricFinishServer'
 import { isCanonicalPiImageKey, proposalImagesAreCanonical } from '@/lib/orders/piImageKey'
+import { tellRevisionApproved } from '@/app/api/orders/submissions/notify/tellRevisionApproved'
 
 export const runtime = 'nodejs'
 
@@ -277,6 +278,7 @@ async function saveSteps(req: NextRequest, mark: (step: string) => void) {
           p_version_id: versionId, p_actor_id: user.id, p_payload: proposal.payload,
         })
         if (!approved.error) {
+          await tellRevisionApproved(req, submissionId)
           return NextResponse.json({ ok: true, mode, ...(data as object), status: 'approved', auto_approved: true, change_summary: proposal.change_summary })
         }
       }

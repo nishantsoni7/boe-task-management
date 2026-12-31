@@ -1,4 +1,4 @@
-// Pricing: read new product photos by itself (owner, 31 Dec 2026; migration 20271099000000).
+// Pricing: read new product photos by itself (owner, 31 Dec 2026; migration 20271100000000).
 //
 //   GET  Vercel Cron, every 10 minutes (see `crons` in vercel.json), with `Authorization: Bearer $CRON_SECRET`. It reads
 //        up to 20 photos, five at a time; the next run carries on. The database hands them out (photos behind learned
