@@ -521,6 +521,19 @@ registerModule({
 })
 
 registerModule({
+  moduleKey: 'repairs',
+  displayName: 'Repairs',
+  description: 'Problems after delivery, and repair vendors by city.',
+  actions: [
+    // Registered by 20271098000000; off for everybody until an administrator grants it to a person.
+    { actionKey: 'view', displayName: 'View' },
+    { actionKey: 'create', displayName: 'Create' },
+    { actionKey: 'edit', displayName: 'Edit' },
+    { actionKey: 'approve', displayName: 'Approve' },
+  ],
+})
+
+registerModule({
   moduleKey: 'portfolio',
   displayName: 'Portfolio',
   description: 'Past and running projects with their city, category and photos.',

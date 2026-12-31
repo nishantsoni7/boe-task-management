@@ -31,6 +31,7 @@ import {
 } from './OrderWorkspace'
 import { OrderReferenceCard, OrderStatusStrip } from './OrderRedesign'
 import { OrderPiChangesCard } from './OrderPiChangesCard'
+import { OrderRepairs } from '@/components/repairs/OrderRepairs'
 import styles from './orderPage.module.css'
 import { activityTone, heldByLabel, lastAcceptedVersion, orderTermRows } from '@/lib/orders/orderPageLayout'
 import { PackagingCard } from '@/components/orders/packaging/PackagingCard'
@@ -284,6 +285,7 @@ import { mergeOrderHistory } from '@/lib/orders/orderHistory'
 import {
   orderProductCodesByItemId,
   type OrderProductCodeRecord,
+  formatOrderOperationalNumber,
 } from '@/lib/orders/orderProductCodes'
 import { notifyFinance, notifyOrderUpdate, notifyPiSubmission } from '@/lib/notify'
 import type { OrderUpdateEvent } from '@/lib/orders/orderUpdateNotifications'
@@ -3754,6 +3756,9 @@ export default function OrderDetailPage() {
             )}
           </OrderPiChangesCard>
         )}
+
+        {/* Problems after delivery (Repairs module): one row, for people with Repairs access. */}
+        <OrderRepairs supabase={supabase} orderId={order.id} orderNumber={formatOrderOperationalNumber(order.display_number) ?? order.display_number} />
 
         {/* ══ 3. FILES ══ one row. */}
         <OrderDocumentsPanel

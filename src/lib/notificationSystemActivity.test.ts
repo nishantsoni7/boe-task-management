@@ -421,6 +421,9 @@ describe('the read side excludes system types too', () => {
     // 20271089000000 (owner, 29 Dec 2026): withdraw_order_pi_revision restated to allow a later revision to wait. Same one notice.
     const PI_WITHDRAW_WAITING = '20271089000000_order_submission_pi_withdraw_while_later_waits.sql'
     const DISPATCH_PLAN = '20271027000000_dispatch_plan.sql'
+    // 20271098000000, Repairs: one helper insert (repair_tell), called when a PERSON reports, asks, comments, plans, decides,
+    // resolves or opens again. Its triggers are on its own tables. The one new type; nothing scheduled.
+    const REPAIRS = '20271098000000_repairs.sql'
     // 20271039000000 (owner, 19 Dec 2026): the revision handoff trigger function restated from 20270401000000 with one
     // sentence added to the SAME reviewer notice (the version just replaced is closed). The same two inserts, the one
     // Orders type; no trigger installed; nothing scheduled.
@@ -672,6 +675,15 @@ describe('the read side excludes system types too', () => {
       for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${DISPATCH_PLAN} must not write ${t}`)
     }
     {
+      const sql = read(join(dir, REPAIRS))
+      assert.equal((sql.match(/insert\s+into\s+public\.notifications/gi) ?? []).length, 1, `${REPAIRS}: one insert`)
+      assert.deepEqual([...sql.matchAll(/'(\w+)'::notification_type/g)].map(m => m[1]), ['repair_notice'])
+      assert.ok(sql.includes('u.id is distinct from auth.uid()'), `${REPAIRS}: nobody is told about their own action`)
+      assert.equal(/create\s+(or\s+replace\s+)?trigger[\s\S]{0,200}on\s+(public\.)?notifications/i.test(sql), false)
+      assert.equal(/cron\.schedule|pg_net|http_post/i.test(sql), false, `${REPAIRS}: nothing is scheduled`)
+      for (const t of SYSTEM_GENERATED_NOTIFICATION_TYPES) assert.equal(sql.includes(`'${t}'`), false, `${REPAIRS} must not write ${t}`)
+    }
+    {
       const sql = read(join(dir, PI_CHANGE_CHAIN))
       assert.deepEqual([...sql.matchAll(/'(\w+)'::notification_type/g)].map(m => m[1]),
         ['order_operations_review_requested', 'order_operations_review_requested'], `${PI_CHANGE_CHAIN}: the two notices the trigger already sent`)
@@ -696,7 +708,7 @@ describe('the read side excludes system types too', () => {
       assert.deepEqual([...sql.matchAll(/create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s+(\w+)/gi)].map(m => m[1]), ['finance_payment_requests_usd_rate_by_function'])
       assert.equal(/cron\.schedule|pg_net|http_post/i.test(sql), false, `${EXPORT_RATE}: nothing is scheduled`)
     }
-    for (const f of inserters.filter(name => name !== EXPORT_RATE && name !== FINAL_OFFER && name !== PI_CHANGE_CHAIN && name !== DISPATCH_PLAN && name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD && name !== PI_WITHDRAW && name !== PI_WITHDRAW_WAITING)) {
+    for (const f of inserters.filter(name => name !== REPAIRS && name !== EXPORT_RATE && name !== FINAL_OFFER && name !== PI_CHANGE_CHAIN && name !== DISPATCH_PLAN && name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD && name !== PI_WITHDRAW && name !== PI_WITHDRAW_WAITING)) {
       const rpc = read(join(dir, f))
       assert.ok(rpc.includes('v_uid        uuid := auth.uid()'), `${f}: it acts as a signed-in person`)
       assert.ok(rpc.includes('transition_task_review'), `${f}: and it is that one function`)

@@ -318,6 +318,17 @@ export const FOR_YOU_ITEMS = [
     applies: a => a.orders,
   },
   {
+    // Repairs (20271098000000): the database answers only with what the reader may act on (repair_waiting): a plan to approve,
+    // a question to answer, and for whoever handles repairs, one to plan or whose finish date has come.
+    key: 'repairs',
+    label: 'Repairs waiting for you',
+    meaning: 'A repair needs your approval, your answer, or a plan.',
+    audience: 'People who approve or handle repairs, and whoever is asked',
+    forWhom: 'for people who approve or handle repairs, and whoever is asked',
+    defaultMode: 'optional',
+    applies: everyone,
+  },
+  {
     // Hiring piece 4b (owner, 19 Dec 2026): an interviewer needs no Hiring access, so this is for everyone; the
     // database answers only with the rounds the reader sits on (my_hiring_interviews, 20271037000000).
     key: 'hiring_interviews',
