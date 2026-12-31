@@ -130,7 +130,7 @@ Launch-time control surfaces live elsewhere: Control Center (`/admin/control-cen
 | `[id]/delete` | POST | Admin Order delete: `delete_confirmed_order(order, typed number)` then storage sweep; `PREVIEW_WRITE_REFUSED` guard on preview hosts |
 | `[id]` | DELETE | **Always 403** with a stale message ("Confirmed Orders are permanent ... cannot be deleted"); see trap T-9 |
 | `submissions/delete` | POST | PI delete claim protocol: begin -> storage sweep -> finalize (`begin_order_submission_deletion`, `finalize_order_submission_deletion`, `release_order_submission_deletion`) |
-| `submissions/notify` | POST | Events `pi_exception_requested/approved/rejected`, `pi_correction_*`, `pi_revision_*`; recipients by `users_with_module_permission(...)` plus active admins. `pi_exception_requested` is also written by the database (20271097000000) |
+| `submissions/notify` | POST | Events `pi_exception_requested/approved/rejected`, `pi_correction_*`, `pi_revision_*`; recipients by `users_with_module_permission(...)` plus active admins. All but `pi_revision_approved` are also written by the database (20271097000000, 20271099000000); that one is sent by the approving routes |
 | `pi-format` | GET | Serves the approved PI template workbook from `order-files`; admin or `orders.view` |
 | `test-data-cleanup`, `test-data-reset` | POST | Admin only (`users.role = 'admin'`, re-checked in route and RPC); durable claim protocols (see 4.6) |
 
