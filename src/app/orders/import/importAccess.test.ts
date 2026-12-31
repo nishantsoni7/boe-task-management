@@ -26,6 +26,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { deriveOrdersCapabilities } from '@/lib/permissions/orders'
 import type { EffectivePermission } from '@/lib/permissions/types'
+import { mayUploadOldOrderPi } from '@/lib/orders/submissionWorkflow'
 
 const ROOT = process.cwd()
 
@@ -215,6 +216,12 @@ describe('no Upload PI: a new PI starts from Lead Management (owner, 2026-12-15)
     const page = read(IMPORT_PAGE)
     assert.ok(page.includes("setAccess('from_leads')"))
     assert.ok(page.includes("if (access === 'from_leads')"))
+    // One exception (owner, 2026-12-31): an administrator, from an old order's page.
+    assert.ok(page.includes('} else if (!mayUploadOldOrderPi((me as UserProfile).role, searchParams.get(OLD_ORDER_PARAM))) {'))
+    assert.equal(mayUploadOldOrderPi('admin', '531'), true)
+    for (const [role, param] of [['member', '531'], ['manager', '531'], [null, '531'], ['admin', null], ['admin', ' ']] as const) {
+      assert.equal(mayUploadOldOrderPi(role, param), false, `${role} ${param}`)
+    }
     assert.ok(page.includes('router.push(LEAD_BOARD_PATH)'))
     // Changing the workbook of an existing PI still opens the screen.
     assert.ok(page.includes('readChangePiTarget(searchParams.get(CHANGE_PI_PARAM))'))

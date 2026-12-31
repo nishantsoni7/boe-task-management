@@ -66,6 +66,13 @@ describe('what can be done on a draft order', () => {
     assert.ok(waiting.includes('once the products are saved') && !waiting.includes('Start payments and dispatch'))
   })
 
+  test('an open order without a plan offers its PI upload; one already run as a BDPI or closed does not', () => {
+    const link = 'href="/orders/import?oldOrder=535"'
+    assert.ok(pay({ sheet: saved, bdpi: null }).includes(link))
+    assert.equal(pay({ sheet: saved, bdpi: null, order_no: null }).includes('/orders/import'), false)
+    assert.equal(pay({ sheet: saved, bdpi: null, status: 'dispatched' }).includes('/orders/import'), false)
+  })
+
   test('an order whose Excel cannot be read says what to do, with its number', () => {
     const t = text(pay({ sheet: { state: 'not_read', subtotal: null, line_count: 0 }, bdpi: null }))
     assert.ok(t.includes('Correct the PI and upload it') && t.includes('order number 535'))

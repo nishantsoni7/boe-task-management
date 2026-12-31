@@ -612,6 +612,14 @@ export function describeSubmissionBanner(input: SubmissionBannerInput): Submissi
  */
 export const CHANGE_PI_PARAM = 'submissionId'
 
+/**
+ * THE ONE UPLOAD WITHOUT A LEAD (owner, 2026-12-31): an old ClickUp order's PI, by an administrator, from that order's
+ * page. Everybody else still starts from Convert. The number only says which order it is; nothing is saved from it.
+ */
+export const OLD_ORDER_PARAM = 'oldOrder'
+export const oldOrderPiHref = (orderNo: string): string => `/orders/import?${OLD_ORDER_PARAM}=${encodeURIComponent(orderNo)}`
+export const mayUploadOldOrderPi = (role: string | null | undefined, param: string | null): boolean => role === 'admin' && !!param?.trim()
+
 export function changePiHref(submissionId: string): string {
   return `/orders/import?${CHANGE_PI_PARAM}=${encodeURIComponent(submissionId)}`
 }

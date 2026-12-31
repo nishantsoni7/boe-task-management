@@ -114,7 +114,7 @@ import {
   type SaveSuccess,
 } from '@/lib/orders/saveDraftFlow'
 import { draftDetailHref, draftSavedHref, formatSavedAt } from '@/lib/orders/draftsView'
-import { CHANGE_PI_PARAM, LEAD_BOARD_BUTTON_LABEL, LEAD_BOARD_PATH, NEW_PI_FROM_LEADS_TEXT, NEW_PI_FROM_LEADS_TITLE, canReplaceSubmissionPi, readChangePiTarget } from '@/lib/orders/submissionWorkflow'
+import { CHANGE_PI_PARAM, LEAD_BOARD_BUTTON_LABEL, LEAD_BOARD_PATH, NEW_PI_FROM_LEADS_TEXT, NEW_PI_FROM_LEADS_TITLE, OLD_ORDER_PARAM, canReplaceSubmissionPi, mayUploadOldOrderPi, readChangePiTarget } from '@/lib/orders/submissionWorkflow'
 
 // ── Screen state ──────────────────────────────────────────────────────────────
 
@@ -465,7 +465,7 @@ function NewOrderPiImportPageInner() {
           draftRef.current = { submissionId: record.id, workbookPath: null }
           setReplaceTarget({ kind: 'ready', submissionId: record.id, client: record.client_name })
         }
-      } else {
+      } else if (!mayUploadOldOrderPi((me as UserProfile).role, searchParams.get(OLD_ORDER_PARAM))) {
         setProfile(me as UserProfile)
         setAccess('from_leads')
         return
