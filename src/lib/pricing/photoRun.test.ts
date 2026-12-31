@@ -49,8 +49,9 @@ describe('the route and the card', () => {
   test('the route keeps the service\'s own message and reads the type from the bytes', () => {
     const route = readFileSync('src/app/api/pricing/photo-facts/read/route.ts', 'utf8')
     assert.match(route, /const rateLimited = photoRateLimiter\(\)/)
-    assert.match(route, /detail\?\.error\?\.message/)
-    assert.match(route, /const media = sniffMedia\(bytes\)/)
+    const reader = readFileSync('src/lib/pricing/readPhoto.ts', 'utf8')
+    assert.match(reader, /detail\?\.error\?\.message/)
+    assert.match(reader, /const media = sniffMedia\(bytes\)/)
     assert.doesNotMatch(route, /^export (const|function) (?!POST|runtime|maxDuration)/m) // a route file exports route names only
   })
   test('the card paces itself, waits out "too many", stops on a shared failure, says why, and names the stall', () => {

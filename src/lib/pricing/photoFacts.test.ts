@@ -36,12 +36,14 @@ describe('the reading route and the card', () => {
     const route = readFileSync('src/app/api/pricing/photo-facts/read/route.ts', 'utf8')
     const post = route.slice(route.indexOf('export async function POST'))
     const access = post.indexOf("rpc('pricing_training_access')")
-    assert.ok(access > 0 && access < post.indexOf('adminClient()') && access < post.indexOf('readOne('), 'access is checked first')
+    assert.ok(access > 0 && access < post.indexOf('adminClient()') && access < post.indexOf('readStoredPhoto('), 'access is checked first')
     assert.match(route, /asUser\.rpc\('pricing_photo_fact_save'/)
-    assert.match(route, /admin\.client\.storage\.from\(where\.bucket\)\.download\(where\.path\)/)
-    assert.doesNotMatch(route, /admin\.client\.(from|rpc)\(/)
-    assert.doesNotMatch(route, /tool_choice/)
-    assert.match(route, /parseFacts\(/)
+    assert.doesNotMatch(route, /admin\.client\.(from\(|rpc\((?!'pricing_photo_spend'))/) // besides the photo, only the rupees spent
+    assert.ok(post.indexOf("rpc('pricing_photo_spend', { p_inr: 0 })") < post.indexOf('readStoredPhoto('), 'the limit is asked first')
+    const reader = readFileSync('src/lib/pricing/readPhoto.ts', 'utf8')
+    assert.match(reader, /client\.storage\.from\(where\.bucket\)\.download\(where\.path\)/)
+    assert.doesNotMatch(reader, /tool_choice|sonnet-5-5'|opus/) // the cheapest reader, no dearer one behind it
+    assert.match(reader, /parseFacts\(/)
   })
   test('the card reads five at a time and lets a person correct any reading', () => {
     const card = readFileSync('src/components/pricing/learning/PhotoFactsCard.tsx', 'utf8')
