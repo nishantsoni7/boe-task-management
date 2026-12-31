@@ -41,7 +41,7 @@ export type Loaded = {
   url: (path: string, big?: boolean) => string | undefined
 }
 
-const PRODUCT = 'id,group_id,position,code,name,hero,visible,width_in,depth_in,height_in,seat_height_in,weight_kg,stackable,frame,material,description,extra_spec,sizes,removed_at,catalog_photos(id,role,path,width,height,crop)'
+const PRODUCT = 'id,group_id,position,code,name,hero,visible,width_in,depth_in,height_in,seat_height_in,stackable,frame,material,description,extra_spec,sizes,removed_at,catalog_photos(id,role,path,width,height,crop)'
 
 /** The signed-in person, which buttons to show, the catalogues and the open one with everything in it. The database re-checks every write. */
 export function useCatalog() {

@@ -133,9 +133,9 @@ export function Arrange({ cat, data }: ScreenProps) {
                 <input className="boe-input" maxLength={300} defaultValue={sec.intro} key={sec.intro} disabled={!can}
                   onBlur={e => { if (e.target.value.trim() !== sec.intro) run(() => saveSection(supabase, sec.id, { intro: e.target.value.trim() })) }} />
               </label>
-              {/* a table page has no options band: its tops are on the swatch pages */}
+              {/* a tables catalogue has nothing to choose here: its tops are on the swatch pages */}
               {kind === 'tables' ? <span /> : (
-                <label>Options band on its pages
+                <label>Choices named on its pages
                   <select className="boe-input" value={sec.options} disabled={!can || busy} onChange={e => run(() => saveSection(supabase, sec.id, { options: e.target.value as Section['options'] }))}>
                     {OPTIONS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>

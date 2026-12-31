@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs'
 import {
   FRAMES, benchOf, between, chunks, cm, cropAt, cropOf, cropState, cropStyle, extraSpecs, filterProducts, finishPages, fitCrop, fullPage, inGroup,
   mainFrame, missingDetails, photoIssues, placeIn, planBook, positionFor, printDpi, settingsOf, sizePhoto, sizesText, smallPath, stepPosition,
-  tableSizes, toRow, toSizes, topText,
+  tableSizes, toRow, toSizes, topText, widenCrop, widest,
   type Finish, type Group, type Pair, type Photo, type Product, type Section, type Size,
 } from './catalog'
 
 const photo = (over: Partial<Photo> = {}): Photo => ({ id: 'ph', role: 'front', path: 'p/a.jpg', width: 2400, height: 1600, crop: {}, ...over })
 const product = (over: Partial<Product>): Product => ({
   id: 'x', group_id: 'g1', position: 1, code: 'C-1', name: 'A', hero: false, visible: true,
-  width_in: 22, depth_in: 23, height_in: 31, seat_height_in: null, weight_kg: null, stackable: null,
+  width_in: 22, depth_in: 23, height_in: 31, seat_height_in: null, stackable: null,
   frame: 'Mild steel', material: 'Rope', description: '', extra_spec: '', sizes: [], removed_at: null, catalog_photos: [photo()], ...over,
 })
 
@@ -53,7 +53,12 @@ describe('a photo in its frame', () => {
     // the part shown has the frame's own shape
     assert.ok(Math.abs((card.w * p.width) / (card.h * p.height) - FRAMES.card.w / FRAMES.card.h) < 1e-9)
     assert.ok(Math.abs(card.x + card.w / 2 - 0.5) < 1e-9)
-    assert.deepEqual(cropOf(photo({ crop: { card: { x: 0, y: 0, w: 0.5, h: 0.5 } } }), 'card'), { x: 0, y: 0, w: 0.5, h: 0.5 })
+    // a crop saved for the old, slightly wider card keeps its height and its middle, and takes the new card's shape
+    const old = { x: 0.28, y: 0.1, w: (0.84 * 832 * (180 / 229)) / 1248, h: 0.84 }
+    const now = cropOf({ ...p, crop: { card: old } }, 'card')
+    assert.ok(Math.abs((now.w * p.width) / (now.h * p.height) - FRAMES.card.w / FRAMES.card.h) < 1e-9)
+    assert.deepEqual([now.y, now.h], [0.1, 0.84])
+    assert.ok(Math.abs(now.x + now.w / 2 - (old.x + old.w / 2)) < 1e-9)
     assert.deepEqual(cropStyle({ x: 0.25, y: 0, w: 0.5, h: 1 }), { position: 'absolute', maxWidth: 'none', width: '200%', height: '100%', left: '-50%', top: '0%' })
   })
 
@@ -63,6 +68,17 @@ describe('a photo in its frame', () => {
     assert.deepEqual(fitCrop(square, p, 0.5), { x: 0.35, y: 0.2, w: 0.3, h: 0.6 })
     assert.deepEqual(fitCrop(square, p, 2), { x: 0.2, y: 0.35, w: 0.6, h: 0.3 })
     assert.deepEqual(fitCrop(square, p, 1), square)
+  })
+
+  test('a wider box shows more backdrop at the same height, up to the edges of the photo', () => {
+    const p = photo({ width: 1500, height: 1000 })
+    const c = { x: 0.3, y: 0.1, w: 0.4, h: 0.8 }
+    const wide = widenCrop(c, p, 1.2)
+    assert.ok(Math.abs(wide.w - 0.64) < 1e-9 && Math.abs(wide.x - 0.18) < 1e-9)
+    assert.deepEqual([wide.y, wide.h], [0.1, 0.8])
+    assert.equal(widenCrop({ ...c, x: 0 }, p, 1.2).x, 0) // never past the photo's edge
+    assert.equal(widest(c, p), 1.875)
+    assert.ok(widest(cropAt(photo({ width: 1600, height: 2400 }), 'card'), { width: 1600, height: 2400 }) < 0.8) // an upright photo has no more to show
   })
 
   test('the framing tool opens where a saved crop was left', () => {
@@ -90,7 +106,7 @@ describe('words and filters', () => {
     for (const [k, v] of Object.entries({ code: ' BOE-CM-083 ', name: 'Alina', width_in: '22.5', depth_in: '', stackable: 'no', hidden: 'on' })) form.set(k, v)
     assert.deepEqual(toRow(form), {
       code: 'BOE-CM-083', name: 'Alina', group_id: null, hero: false, visible: false,
-      width_in: 22.5, depth_in: null, height_in: null, seat_height_in: null, weight_kg: null, stackable: false, sizes: [],
+      width_in: 22.5, depth_in: null, height_in: null, seat_height_in: null, stackable: false, sizes: [],
       frame: '', material: '', description: '', extra_spec: '',
     })
   })
@@ -99,7 +115,7 @@ describe('words and filters', () => {
     assert.equal(cm(22), 56)
     assert.deepEqual(extraSpecs('Arm height: 26 in; nonsense; Seat: deep: 19'), [['Arm height', '26 in'], ['Seat', 'deep: 19']])
     assert.deepEqual(missingDetails(product({})), [])
-    assert.deepEqual(missingDetails(product({ hero: true, depth_in: null })), ['size', 'seat height', 'weight', 'stacking', 'description'])
+    assert.deepEqual(missingDetails(product({ hero: true, depth_in: null })), ['size', 'seat height', 'description'])
   })
 
   test('every filter narrows, and removed products are a list of their own', () => {
@@ -130,6 +146,7 @@ describe('words and filters', () => {
 describe('the plan of the pages', () => {
   test('full pages first, and never a page with one lonely product', () => {
     assert.deepEqual([0, 1, 9, 13, 14].map(n => chunks(Array(n).fill(0)).map(c => c.length)), [[], [1], [6, 3], [6, 4, 3], [6, 6, 2]])
+    assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(n => chunks(Array(n).fill(0), 3).map(c => c.length)), [[1], [2], [3], [2, 2], [3, 2], [3, 3], [3, 2, 2]]) // chairs
   })
 
   const section = (id: string, position: number): Section => ({ id, name: id, intro: '', options: 'frame', photo_path: null, position })
@@ -147,25 +164,25 @@ describe('the plan of the pages', () => {
   test('cover, about, contents, index, sections, how to order, codes, back', () => {
     assert.deepEqual(plan.pages.map(p => p.kind), [
       'cover', 'about', 'contents', 'index',
-      'opener', 'hero', 'range', 'range', 'range', // s1: g1 = highlight page, then 4 + 3; g2 = 2
+      'opener', 'hero', 'range', 'range', 'range', 'range', // s1: g1 = highlight page, then 3 + 2 + 2; g2 = 2
       'opener', 'range',
       'order', 'codes', 'back',
     ])
     assert.equal(plan.ordered.length, 11)
-    assert.deepEqual([plan.indexPage, plan.orderPage, plan.codesPage], [4, 12, 13])
+    assert.deepEqual([plan.indexPage, plan.orderPage, plan.codesPage], [4, 13, 14])
   })
 
   test('hidden, removed and unplaced products are left out, and so is a section with nothing to print', () => {
-    assert.deepEqual(plan.sections.map(s => [s.id, s.num, s.count, s.page, s.last]), [['s1', '01', 10, 5, 9], ['s2', '02', 1, 10, 11]])
+    assert.deepEqual(plan.sections.map(s => [s.id, s.num, s.count, s.page, s.last]), [['s1', '01', 10, 5, 10], ['s2', '02', 1, 11, 12]])
     for (const id of ['hidden', 'gone', 'loose']) assert.equal(plan.pageOf[id], undefined)
   })
 
   test('every product knows its page, and a family the page it starts on', () => {
     assert.equal(plan.pageOf.star, 6)
     assert.equal(plan.pageOf['g1-0'], 7)
-    assert.equal(plan.pageOf['g1-6'], 8)
-    assert.equal(plan.pageOf['g2-0'], 9)
-    assert.deepEqual(plan.sections[0].groups.map(g => [g.id, g.page]), [['g1', 6], ['g2', 9]])
+    assert.equal(plan.pageOf['g1-6'], 9)
+    assert.equal(plan.pageOf['g2-0'], 10)
+    assert.deepEqual(plan.sections[0].groups.map(g => [g.id, g.page]), [['g1', 6], ['g2', 10]])
     const codes = plan.pages.find(p => p.kind === 'codes')
     assert.equal(codes?.kind === 'codes' && codes.items[0].code, 'A-STAR') // the code index is in code order
   })

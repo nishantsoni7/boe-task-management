@@ -7,7 +7,7 @@
 .plain { text-transform: none; }
 
 /* a product photo in its card frame, as the catalogue shows it */
-.thumb { position: relative; display: block; flex: none; overflow: hidden; aspect-ratio: 180 / 229; background: var(--boe-surface-sunken); border-radius: 4px; }
+.thumb { position: relative; display: block; flex: none; overflow: hidden; aspect-ratio: 318 / 420; background: var(--boe-surface-sunken); border-radius: 4px; }
 
 /* ── product list ── */
 .rows { display: grid; border: 1px solid var(--boe-border); border-radius: var(--boe-radius-panel); background: var(--boe-surface); overflow: hidden; }
@@ -47,7 +47,7 @@
 .frame:active { cursor: grabbing; }
 .frame img { pointer-events: none; }
 /* where every chair should sit: head under the top line, feet on the floor line, centred on the middle line */
-.frame::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: 8%; bottom: 8%; border-top: 1px dashed rgba(189, 75, 55, .8); border-bottom: 1px dashed rgba(189, 75, 55, .8); pointer-events: none; }
+.frame::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: var(--guide-top, 8%); bottom: var(--guide-floor, 8%); border-top: 1px dashed rgba(189, 75, 55, .8); border-bottom: 1px dashed rgba(189, 75, 55, .8); pointer-events: none; }
 .frame::after { content: ''; position: absolute; z-index: 1; top: 0; bottom: 0; left: 50%; border-left: 1px dashed rgba(189, 75, 55, .45); pointer-events: none; }
 .frameBox input[type='range'] { width: 150px; accent-color: var(--boe-brand); }
 .file { position: relative; overflow: hidden; }

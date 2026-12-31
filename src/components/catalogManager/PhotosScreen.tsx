@@ -5,7 +5,7 @@ import { FRAMES, PRINT_EDGE, PRINT_MIN_DPI, mainFrame, photoIssues, type Kind } 
 import form from '@/components/portfolio/portfolio.module.css'
 import { CatalogScreen, type ScreenProps } from './CatalogLayout'
 import { ProductDialog } from './ProductDialog'
-import { Thumb } from './parts'
+import { Thumb, guideStyle } from './parts'
 import s from './catalogManager.module.css'
 
 export default function PhotosScreen() {
@@ -22,13 +22,14 @@ const WORDS: Record<Kind, { shoot: Rows; alike: Rows; lines: string[] }> = {
     shoot: [
       ['Shots per product', <>Two. <strong>Front</strong>: straight on. <strong>Three-quarter</strong>: the chair turned about 45°.</>],
       ['File', FILE],
-      ['Background', 'The same plain light-grey backdrop and floor for every product. Nothing else in the picture.'],
+      ['Background', 'The same grey cement studio wall and floor for every chair. Nothing else in the picture.'],
+      ['Angle', 'The same for every chair: turned by the same amount and facing the same way, so three chairs side by side look like one shoot.'],
       ['Light', LIGHT],
       ['Camera', 'Level, at seat height, far enough back that the whole chair is in the picture with clear space on all four sides.'],
       ['Shape', 'Upright or sideways both work. The catalogue cuts its own frames out of the photo.'],
     ],
     alike: [
-      ['Two fixed frames', `Product card, ${FRAMES.card.w} × ${FRAMES.card.h} on the page (index, family pages, the small view on a highlight page). Highlight page, ${FRAMES.tall.w} × ${FRAMES.tall.h}: the full-height panel. No photo is ever stretched.`],
+      ['Two fixed frames', `Product card, ${FRAMES.card.w} × ${FRAMES.card.h} on a family page, three chairs to a page; smaller in the index. Highlight page, ${FRAMES.tall.w} × ${FRAMES.tall.h}, for each of its two photos. No photo is ever stretched.`],
       ['Framing', 'Open a product, drag its photo and zoom until the chair sits on the three guide lines. Every chair then stands at the same height and size on the page.'],
     ],
     lines: ['Top of the chair on the upper line,', 'feet on the lower line,', 'centred on the middle line.'],
@@ -68,7 +69,7 @@ export function Photos({ cat, data }: ScreenProps) {
         <div className={s.guideCols}>
           {table(words.shoot)}
           <div className={s.frameBox}>
-            <div className={s.frame} style={{ aspectRatio: `${FRAMES[frame].w} / ${FRAMES[frame].h}`, cursor: 'default', ...(kind === 'tables' && { width: 260 }) }} role="img"
+            <div className={s.frame} style={{ aspectRatio: `${FRAMES[frame].w} / ${FRAMES[frame].h}`, cursor: 'default', ...guideStyle(frame), ...(kind === 'tables' && { width: 260 }) }} role="img"
               aria-label="A frame with a line near the top, a line near the bottom and a line down the middle" />
             <span>{words.lines.map((line, i) => <span key={i}>{i > 0 && <br />}{line}</span>)}</span>
           </div>

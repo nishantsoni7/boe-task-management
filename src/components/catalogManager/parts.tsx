@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   FRAMES, PRINT_MIN_DPI, cropAt, cropOf, cropState, cropStyle, photoOf, printDpi,
   type Crop, type FrameKey, type Photo, type Product,
@@ -68,6 +68,9 @@ export function FileButton({ label, disabled, onFile, onFiles }: { label: string
 const FRAME_WORDS: Record<FrameKey, string> = { card: 'Product card', tall: 'Highlight page', wide: 'Table picture' }
 // on screen, a frame's width; a table's is wider than it is tall, so it is drawn larger
 const FRAME_WIDTH: Record<FrameKey, number> = { card: 150, tall: 150, wide: 260 }
+/** Where the product stands in each frame: [top line, floor line], in per cent from the top and from the bottom. */
+const GUIDES: Record<FrameKey, [number, number]> = { card: [17.6, 8.6], tall: [26, 14], wide: [8, 8] }
+export const guideStyle = (frame: FrameKey) => ({ '--guide-top': `${GUIDES[frame][0]}%`, '--guide-floor': `${GUIDES[frame][1]}%` }) as CSSProperties
 
 /**
  * One photo in one of the catalogue's frames. Drag the photo (or use the arrow keys) and zoom until the chair sits on
@@ -99,7 +102,7 @@ export function FrameCrop({ photo, frame, src, disabled, onSave }: {
     <div className={s.frameBox}>
       <span>{FRAME_WORDS[frame]}</span>
       <div
-        className={s.frame} style={{ aspectRatio: `${FRAMES[frame].w} / ${FRAMES[frame].h}`, width: FRAME_WIDTH[frame] }}
+        className={s.frame} style={{ aspectRatio: `${FRAMES[frame].w} / ${FRAMES[frame].h}`, width: FRAME_WIDTH[frame], ...guideStyle(frame) }}
         role="group" aria-label={`${FRAME_WORDS[frame]} frame. Drag the photo or use the arrow keys.`} tabIndex={disabled ? -1 : 0}
         onPointerDown={e => { if (disabled) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, at: latest.current.at } }}
         onPointerMove={e => {
