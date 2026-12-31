@@ -246,6 +246,15 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
       approve: { label: 'Manage departments and roles', meaning: 'Add, rename and switch off the departments and roles people are hired for.' },
     },
   },
+  repairs: {
+    blurb: 'Problems after delivery, and repair vendors by city.',
+    open: 'See the repairs they reported, the repairs on orders they can see, and the vendors',
+    ticks: {
+      create: { label: 'Report repairs', meaning: 'Report a problem on an order, old ClickUp orders included, and save repair vendors.' },
+      edit: { label: 'Handle repairs', meaning: 'Customer service: see every repair, plan it, start it and mark it resolved.' },
+      approve: { label: 'Approve repairs', meaning: 'See every repair, and approve or reject its plan and cost.' },
+    },
+  },
   portfolio: {
     blurb: 'Past and running projects with their city, category and photos.',
     open: 'See every project and its photos',

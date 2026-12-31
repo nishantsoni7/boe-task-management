@@ -89,6 +89,7 @@ export const ENGINE_GATED_MODULE_KEYS = [
   'vendors',
   'hiring',
   'portfolio',
+  'repairs',
   'catalog_manager',
   'sales',
   'marketing',

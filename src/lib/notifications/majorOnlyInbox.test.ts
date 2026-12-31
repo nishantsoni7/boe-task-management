@@ -64,6 +64,7 @@ describe('the approved split', () => {
       'pi_review_decided',
       'order_change_requested', 'order_change_decided',
       'dispatch_plan_shared',
+      'repair_notice',
     ]))
   })
 

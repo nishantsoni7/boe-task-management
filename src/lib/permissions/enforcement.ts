@@ -157,6 +157,12 @@ export const MODULE_ENFORCEMENT: Record<string, ModuleEnforcement> = {
     detail: 'Product catalogues: View, Create and Edit are enforced by the table and photo storage policies. Hotel Catalog: the section, its paid action and Lock designs are enforced in the screen and in the API.',
   },
 
+  // Table and storage RLS call repairs_can() and module_entry_open('repairs'); planning, approving and resolving happen only in
+  // database functions that ask it again (20271098000000). Entry: src/app/repairs/layout.tsx.
+  repairs: {
+    state: 'enforced',
+    detail: 'View, Create, Edit and Approve are enforced in the database. A repair with a waiting or refused approval cannot be started, and nothing is deleted.',
+  },
   // Table and storage RLS call portfolio_can() and module_entry_open('portfolio'). Entry: src/app/portfolio/layout.tsx.
   portfolio: {
     state: 'enforced',

@@ -1695,6 +1695,8 @@ describe('the applied migrations are frozen', () => {
       '20271096000000_pricing_learns_answered_quotations.sql',
       // 20271097000000 (PI exception alert): one notification trigger on the PI activity log. No finance object, amount or grant.
       '20271097000000_order_submission_exception_request_notice.sql',
+      // 20271098000000 (Repairs): four new tables, their functions and a private bucket. No finance or order object is changed.
+      '20271098000000_repairs.sql',
       // 20271099000000 (the other PI alerts): that notification trigger, replaced by one for every PI alert. No finance object, amount or grant.
       '20271099000000_order_submission_activity_notices.sql',
       // 20271100000000 (Pricing reads new photos by itself): two closed tables and four server-only functions; pricing_photo_queue gains two keys. No finance or order object.
@@ -2558,6 +2560,8 @@ describe('the applied migrations are frozen', () => {
       '20271096000000_pricing_learns_answered_quotations.sql',
       // 20271097000000 (PI exception alert): one notification trigger on the PI activity log. No finance object, amount or grant.
       '20271097000000_order_submission_exception_request_notice.sql',
+      // 20271098000000 (Repairs): four new tables, their functions and a private bucket. No finance or order object is changed.
+      '20271098000000_repairs.sql',
       // 20271099000000 (the other PI alerts): that notification trigger, replaced by one for every PI alert. No finance object, amount or grant.
       '20271099000000_order_submission_activity_notices.sql',
       // 20271100000000 (Pricing reads new photos by itself): two closed tables and four server-only functions; pricing_photo_queue gains two keys. No finance or order object.
