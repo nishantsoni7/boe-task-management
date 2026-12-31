@@ -7,6 +7,7 @@
 import { useState } from 'react'
 import { AppLink } from '@/components/ui/AppLink'
 import { DRAFT_STATUS_TABS, isOpenDraft, type DraftOrder } from '@/lib/orders/clickupDrafts'
+import { oldOrderPiHref } from '@/lib/orders/submissionWorkflow'
 import OrderPaymentPlan from '../[id]/OrderPaymentPlan'
 import { callDrafts } from './callDrafts'
 import styles from './clickupDrafts.module.css'
@@ -89,6 +90,12 @@ export function PaymentSection({ order, onStarted }: { order: DraftOrder; onStar
       )}
       {saved && (
         <div><button type="button" className="boe-btn boe-btn-primary" disabled={busy} onClick={() => void start()}>{busy ? 'Starting…' : 'Start payments and dispatch'}</button></div>
+      )}
+      {order.order_no && (
+        <>
+          <p className="opp-note">Or run it as a Confirmed Order: upload its PI here. Once it is approved, use Change Order number to make it {order.order_no}.</p>
+          <div><AppLink href={oldOrderPiHref(order.order_no)} className="boe-btn boe-btn-secondary">Upload its PI</AppLink></div>
+        </>
       )}
     </section>
   )

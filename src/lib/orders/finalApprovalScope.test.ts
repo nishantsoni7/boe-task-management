@@ -498,7 +498,7 @@ function withoutUploadTimestamp(src: string): string {
  * Takes out exactly those two pieces; any other drift in the guarded regions still fails.
  */
 function withoutNewPiFromLeads(src: string): string {
-  const elseBranch = " else {\n        setProfile(me as UserProfile)\n        setAccess('from_leads')\n        return\n      }"
+  const elseBranch = " else if (!mayUploadOldOrderPi((me as UserProfile).role, searchParams.get(OLD_ORDER_PARAM))) {\n        setProfile(me as UserProfile)\n        setAccess('from_leads')\n        return\n      }"
   assert.ok(src.includes(elseBranch), 'the from-leads branch is where it was left')
   let out = src.replace(elseBranch, '')
   const start = out.indexOf("  if (access === 'from_leads') {")

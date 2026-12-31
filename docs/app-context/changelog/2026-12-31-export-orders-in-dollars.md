@@ -1,4 +1,4 @@
-## 2026-12-31: Export orders in dollars (branch `feat/export-order-sheets`; migration `20271095000000_order_submission_usd_rate.sql`, NOT applied yet: apply it before the merge)
+## 2026-12-31: Export orders in dollars (branch `feat/export-order-sheets`; migration `20271095000000_order_submission_usd_rate.sql`, APPLIED 31 Dec 2026; PR #1485, live 14:00 IST)
 
 - **Upload PI** accepts an export price sheet. Only the FOB dollar prices are read; ex-factory prices are ignored. The person types the rupees per dollar before saving.
 - **Dollars are the main amount** on the PI, Edit PI, the PI versions, the client's PDF and the Order's PI and payment figures. The rupees and the rate stand beside the total.
