@@ -34,6 +34,8 @@ export type SalesLead = {
   /** Why it is Premium, read from what the client wrote ("250 seats", "₹20 lakh"); null when it is not. */
   /** Why this lead needs somebody now, or null (sales_lead_urgent, 20271103000000). */
   urgent?: UrgentKey | null
+  /** The client wrote on the company WhatsApp at this time, and nobody has replied there or posted an update since. */
+  chat_waiting_since?: string | null
   /** From ClickUp and never worked since. */
   old?: boolean
   premium?: string | null
@@ -270,7 +272,11 @@ export type Activity = {
   files?: LeadFile[]
 }
 
+/** One message of the chat on the company WhatsApp number. */
+export type ChatLine = { id: string; from: 'client' | 'us'; kind: 'text' | 'photo' | 'video' | 'voice' | 'file' | 'other'; text: string | null; file?: string | null; at: string }
+
 export type WorkDetail = {
+  chat?: ChatLine[]
   /** What ClickUp held for this lead, as exported. Empty for a lead added in BOE One. */
   clickup: Record<string, string>[]
   lead: WorkLead
