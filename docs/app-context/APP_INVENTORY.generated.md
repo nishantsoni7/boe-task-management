@@ -5,7 +5,7 @@
 
 ## Snapshot
 
-- Pages (`page.tsx`): 279   API routes (`route.ts`): 284
+- Pages (`page.tsx`): 280   API routes (`route.ts`): 285
 - Migrations: 645 (first `20260530_create_positions.sql`, latest `20271102000000_salary_advances.sql`)
 - Tables ever created: 351 (dropped at some point: 8)   SQL functions: 1388   Enums: 0
 - Next.js 16.2.6, React 19.2.4
@@ -44,7 +44,7 @@
 - **my-payroll** (2): `/my-payroll`, `/my-payroll/[periodId]`
 - **notifications** (1): `/notifications`
 - **orders** (30): `/orders`, `/orders/[id]`, `/orders/[id]/client-pdf/[versionId]`, `/orders/[id]/dispatch/[lotId]`, `/orders/[id]/edit-pi`, `/orders/[id]/payment-plan`, `/orders/all`, `/orders/bdpi`, `/orders/bdpi/[id]`, `/orders/clickup`, `/orders/clickup/[id]`, `/orders/clickup/import`, `/orders/customize-learning`, `/orders/dispatch-plan`, `/orders/drafts`, `/orders/drafts/[submissionId]`, `/orders/drafts/[submissionId]/edit-pi`, `/orders/fabric-sheet/[submissionId]`, `/orders/finish-sheet/[submissionId]`, `/orders/finishes`, `/orders/import`, `/orders/notifications`, `/orders/packaging`, `/orders/packaging/[submissionId]`, `/orders/packaging/[submissionId]/fill`, `/orders/pod`, `/orders/pod/[id]`, `/orders/requests`, `/orders/requests/[id]`, `/orders/sales-performance`
-- **payroll** (11): `/payroll`, `/payroll/advances`, `/payroll/credits`, `/payroll/how-it-works`, `/payroll/monthly-review`, `/payroll/monthly-review/[userId]`, `/payroll/notifications`, `/payroll/results/[periodId]`, `/payroll/results/[periodId]/[employeeId]`, `/payroll/results/[periodId]/salary-report`, `/payroll/settings`
+- **payroll** (12): `/payroll`, `/payroll/advances`, `/payroll/credits`, `/payroll/how-it-works`, `/payroll/monthly-review`, `/payroll/monthly-review/[userId]`, `/payroll/notifications`, `/payroll/results/[periodId]`, `/payroll/results/[periodId]/[employeeId]`, `/payroll/results/[periodId]/pay`, `/payroll/results/[periodId]/salary-report`, `/payroll/settings`
 - **performance** (2): `/performance`, `/performance/team`
 - **phone** (1): `/phone/[[...screen]]`
 - **portfolio** (2): `/portfolio`, `/portfolio/[id]`
@@ -102,7 +102,7 @@
 - **notify-status-update** (1): ` [POST]`
 - **objections** (2): ` [GET,POST]`, `/review [POST]`
 - **orders** (37): `/[id] [DELETE]`, `/[id]/delete [POST]`, `/[id]/dispatch/read-paper [POST]`, `/[id]/documents [POST]`, `/[id]/notify [POST]`, `/[id]/number [POST]`, `/[id]/payment-plan/pdf [GET]`, `/bdpi/[id]/delete [POST]`, `/bdpi/[id]/pdf [GET]`, `/bdpi/[id]/pictures [GET]`, `/bdpi/import [POST]`, `/clickup-drafts [GET]`, `/clickup-drafts/[id] [GET]`, `/clickup-drafts/[id]/files/[fileId] [GET]`, `/clickup-drafts/[id]/payment-plan [POST]`, `/clickup-drafts/[id]/pi-sheet [POST]`, `/clickup-drafts/[id]/status [POST]`, `/clickup-drafts/convert [GET]`, `/clickup-drafts/import [POST]`, `/customize-learning/attempts [GET,PATCH]`, `/customize-learning/examples [GET,PATCH,POST]`, `/customize-learning/rules [GET,PATCH,POST]`, `/fabric-finish/image [POST]`, `/fabric-finish/refresh [POST]`, `/import/process-draft [POST]`, `/packaging/[submissionId]/pdf [GET]`, `/pi-edits [POST]`, `/pi-edits/customization-feedback [POST]`, `/pi-edits/interpret-customization [POST]`, `/pi-edits/photo [POST]`, `/pi-edits/regenerate-image [POST]`, `/pi-format [GET]`, `/pi-revisions/approve [POST]`, `/submissions/delete [POST]`, `/submissions/notify [POST]`, `/test-data-cleanup [POST]`, `/test-data-reset [POST]`
-- **payroll** (22): `/adjustments [GET,POST]`, `/adjustments/[id] [DELETE]`, `/advances [GET,POST]`, `/advances/[id] [PATCH]`, `/ask [POST]`, `/attendance-correction [POST]`, `/delete [GET,POST]`, `/generate [POST]`, `/lock [POST]`, `/monthly-review [GET]`, `/monthly-review/detail [GET]`, `/my-result [GET]`, `/my-result/review [POST]`, `/participation [GET,PATCH]`, `/periods [GET,POST]`, `/results [GET]`, `/results/detail [GET]`, `/rules [GET]`, `/salary-report [GET]`, `/settings [GET,PUT]`, `/settlement [PATCH]`, `/unlock [POST]`
+- **payroll** (23): `/adjustments [GET,POST]`, `/adjustments/[id] [DELETE]`, `/advances [GET,POST]`, `/advances/[id] [PATCH]`, `/ask [POST]`, `/attendance-correction [POST]`, `/delete [GET,POST]`, `/generate [POST]`, `/lock [POST]`, `/monthly-review [GET]`, `/monthly-review/detail [GET]`, `/my-result [GET]`, `/my-result/review [POST]`, `/participation [GET,PATCH]`, `/payments [POST]`, `/periods [GET,POST]`, `/results [GET]`, `/results/detail [GET]`, `/rules [GET]`, `/salary-report [GET]`, `/settings [GET,PUT]`, `/settlement [PATCH]`, `/unlock [POST]`
 - **performance** (2): ` [GET,POST]`, `/app-open [POST]`
 - **performance-audit** (1): ` [POST]`
 - **performance-metrics** (2): ` [GET]`, `/team [GET]`
@@ -159,7 +159,7 @@
 - `src/lib/navigation` — 7 source, 10 test
 - `src/lib/notifications` — 9 source, 27 test
 - `src/lib/orders` — 142 source, 197 test
-- `src/lib/payroll` — 40 source, 42 test
+- `src/lib/payroll` — 42 source, 43 test
 - `src/lib/performance` — 0 source, 1 test
 - `src/lib/permissions` — 22 source, 35 test
 - `src/lib/phone` — 3 source, 1 test

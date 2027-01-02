@@ -94,7 +94,7 @@ describe('payroll row actions', () => {
     // …absent as reading matter in the cell.
     assert.doesNotMatch(visibleText(html), /Unlock Payroll/)
     // A locked row carries no Lock or Regenerate control at all, not even disabled.
-    assert.doesNotMatch(html, /aria-label="Lock Payroll"/)
+    assert.doesNotMatch(html, /aria-label="Pay and close"/)
     assert.doesNotMatch(html, /aria-label="Regenerate Payroll"/)
     assert.equal(buttonsOf('locked').length, 2)
   })
@@ -102,16 +102,16 @@ describe('payroll row actions', () => {
   test('a generated row shows Regenerate and Lock as icons', () => {
     const html = bar('generated')
     assert.match(html, /aria-label="Regenerate Payroll"/)
-    assert.match(html, /aria-label="Lock Payroll"/)
+    assert.match(html, /aria-label="Pay and close"/)
     assert.doesNotMatch(visibleText(html), /Regenerate Payroll/)
-    assert.doesNotMatch(visibleText(html), /Lock Payroll/)
+    assert.doesNotMatch(visibleText(html), /Pay and close/)
   })
 
   test('no full-text Regenerate, Lock or Unlock button remains in any row', () => {
     for (const status of ['draft', 'generated', 'locked'] as const) {
       const text = visibleText(bar(status))
       assert.doesNotMatch(text, /Regenerate Payroll/, status)
-      assert.doesNotMatch(text, /Lock Payroll/,       status)
+      assert.doesNotMatch(text, /Pay and close/,       status)
       assert.doesNotMatch(text, /Unlock Payroll/,     status)
     }
   })
@@ -153,7 +153,7 @@ describe('payroll row actions', () => {
 
     press('generated', 'View Payroll')
     press('generated', 'Regenerate Payroll')
-    press('generated', 'Lock Payroll')
+    press('generated', 'Pay and close')
     press('locked',    'Unlock Payroll')
     press('draft',     'Generate Payroll')
 
@@ -167,7 +167,7 @@ describe('payroll row actions', () => {
     const busy = buttonsOf('generated', { isBusy: true })
     const byTitle = Object.fromEntries(busy.map(b => [b.props.title, b.props.disabled]))
     assert.equal(byTitle['Regenerate Payroll'], true)
-    assert.equal(byTitle['Lock Payroll'],       false)
+    assert.equal(byTitle['Pay and close'],       false)
     assert.equal(byTitle['View Payroll'],       false)
   })
 })
@@ -209,7 +209,7 @@ describe('the Delete Payroll control', () => {
 
   test('it sits last, after the actions that are not destructive', () => {
     const titles = buttonsOf('generated', { onDelete }).map(b => b.props.title)
-    assert.deepEqual(titles, ['View Payroll', 'Regenerate Payroll', 'Lock Payroll', 'Delete Payroll'])
+    assert.deepEqual(titles, ['View Payroll', 'Regenerate Payroll', 'Pay and close', 'Delete Payroll'])
   })
 
   test('pressing it calls the delete handler and nothing else', () => {
@@ -332,7 +332,7 @@ describe('attention popup', () => {
     const text = visibleText(html)
     assert.match(text, /Payroll has attendance changes/)
     assert.match(text, /Attendance records were updated after this payroll was locked\./)
-    assert.match(text, /Unlock payroll.*Regenerate payroll.*Review results.*Lock payroll again/)
+    assert.match(text, /Unlock payroll.*Regenerate payroll.*Review results.*Pay and close again/)
     assert.match(html, /<ol/)
     assert.match(text, /Unlock Payroll/)
     assert.match(text, /Close/)

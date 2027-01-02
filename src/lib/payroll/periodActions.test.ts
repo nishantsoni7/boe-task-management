@@ -34,10 +34,10 @@ describe('payrollRowActions', () => {
     assert.deepEqual(secondary, ['unlock'])
   })
 
-  test('a generated (unlocked) row offers Regenerate Payroll and Lock Payroll', () => {
+  test('a generated (unlocked) row offers Regenerate Payroll and Pay and close', () => {
     const labels = labelsOf('generated')
     assert.ok(labels.includes('Regenerate Payroll'), 'Regenerate Payroll must be offered')
-    assert.ok(labels.includes('Lock Payroll'), 'Lock Payroll must be offered')
+    assert.ok(labels.includes('Pay and close'), 'Pay and close must be offered')
   })
 
   test('a generated row leads with View Payroll', () => {
@@ -49,7 +49,7 @@ describe('payrollRowActions', () => {
   test('a locked row never offers Regenerate or Lock — not even disabled', () => {
     const labels = labelsOf('locked')
     assert.ok(!labels.includes('Regenerate Payroll'))
-    assert.ok(!labels.includes('Lock Payroll'))
+    assert.ok(!labels.includes('Pay and close'))
     // The status badge says "Locked"; a greyed-out Lock button said it twice.
     assert.equal(labels.length, 2)
   })
@@ -60,10 +60,10 @@ describe('payrollRowActions', () => {
 
   test('an unlocked period offers exactly what it offered before it was locked', () => {
     // Unlock returns the period to 'generated', so this is the guarantee that
-    // "Regenerate Payroll and Lock Payroll become available again" holds by
+    // "Regenerate Payroll and Pay and close become available again" holds by
     // construction rather than by a separate code path.
     assert.deepEqual(payrollRowActions('generated'), payrollRowActions('generated'))
-    assert.deepEqual(labelsOf('generated'), ['View Payroll', 'Regenerate Payroll', "Regenerate with today's rules", 'Lock Payroll', 'Delete Payroll'])
+    assert.deepEqual(labelsOf('generated'), ['View Payroll', 'Regenerate Payroll', "Regenerate with today's rules", 'Pay and close', 'Delete Payroll'])
   })
 
   test('every action has a label, and the labels are the standard wording', () => {
@@ -72,7 +72,7 @@ describe('payrollRowActions', () => {
       generate:   'Generate Payroll',
       regenerate: 'Regenerate Payroll',
       regenerate_today: "Regenerate with today's rules",
-      lock:       'Lock Payroll',
+      lock:       'Pay and close',
       unlock:     'Unlock Payroll',
       delete:     'Delete Payroll',
     })
@@ -135,7 +135,7 @@ describe('payrollAttention', () => {
       'Unlock payroll',
       'Regenerate payroll',
       'Review results',
-      'Lock payroll again',
+      'Pay and close again',
     ])
     // Regeneration is impossible while locked, so the popup must not offer it.
     assert.equal(a?.action, 'unlock')

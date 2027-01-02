@@ -13,8 +13,6 @@ import { LoadingScreen } from '@/components/ui/atoms'
 import { ObjectionQueue } from '@/components/objections/ObjectionQueue'
 import { useObjections } from '@/components/objections/useObjections'
 import { employeeStatusLabel, statusTone as objectionTone } from '@/lib/objections'
-import { runLockFlow } from '@/lib/attendance/lockWarning'
-import { heldDaysLockNote } from '@/components/dayClose/heldDaysLockNote'
 import { Badge, Notice, StateBlock, ui, type Tone } from '@/components/attendancePayroll/ui'
 import { HeaderActions } from '@/components/attendancePayroll/HeaderActions'
 import styles from './results.module.css'
@@ -83,8 +81,6 @@ export default function PayrollResultsPage() {
   const [loading,     setLoading]     = useState(true)
   const [error,       setError]       = useState<string | null>(null)
   const [token,       setToken]       = useState('')
-  const [locking,     setLocking]     = useState(false)
-  const [lockError,   setLockError]   = useState<string | null>(null)
   // Salaries stay masked until asked for: this page is often open in front of staff.
   const [showAmounts, setShowAmounts] = useState(false)
 
@@ -136,29 +132,6 @@ export default function PayrollResultsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodId])
 
-  const handleLock = async () => {
-    if (locking) return
-    const label = period
-      ? `${MONTHS[period.payroll_month - 1]} ${period.payroll_year}`
-      : 'this period'
-    // No longer claims the lock is permanent: an admin can reopen a locked
-    // period from the Payroll dashboard, with a recorded reason.
-    setLocking(true)
-    setLockError(null)
-    try {
-      // Open attendance-review items need a stated acknowledgement the server
-      // checks and records (src/lib/payroll/lockPeriod.ts).
-      // Day Close held days still undecided are named, never blocking (owner, 2026-11-18).
-      const heldNote = period ? await heldDaysLockNote(period.payroll_year, period.payroll_month) : ''
-      const outcome = await runLockFlow(token, periodId,
-        `Lock payroll for ${label}?\n\nEmployees who have not yet reviewed will no longer be able to do so. An admin can reopen the period later with a stated reason.` + heldNote)
-      if (outcome.status === 'error') setLockError(outcome.error ?? 'Lock failed')
-      else if (outcome.status === 'locked') await loadData(token)
-    } finally {
-      setLocking(false)
-    }
-  }
-
   const handleSignOut = async () => {
     await supabase.auth.signOut()
     router.replace('/login')
@@ -169,7 +142,7 @@ export default function PayrollResultsPage() {
   const isLocked    = period?.status === 'locked'
   // Locking a period is admin work even for someone Control Center granted the
   // Payroll module to — /api/payroll/lock enforces the same line, so showing
-  // the button to anyone else would only ever produce a 403.
+  // the way there to anyone else would only ever produce a 403.
   const canLock     = period?.status === 'generated' && profile?.role === 'admin'
   const periodLabel = period
     ? `${MONTHS[period.payroll_month - 1]} ${period.payroll_year}`
@@ -259,8 +232,6 @@ export default function PayrollResultsPage() {
           </Notice>
         )}
 
-        {lockError && <Notice kind="error">{lockError}</Notice>}
-
         {/* The state of this saved run. */}
         {period && (
           <div className={`${ui.surface} ${ui.surfaceBody} ${styles.runState}`}>
@@ -276,7 +247,7 @@ export default function PayrollResultsPage() {
                 ) : canLock ? (
                   <>
                     <span className={`${styles.runStateLine} ${styles.desktopText}`}>
-                      Lock this payroll period to finalise it. Generation and employee review will be disabled.
+                      Record the payments, then close the month. Closing ends generation and employee review.
                     </span>
                     {/* Phone: the review count takes the sentence's place. */}
                     {totalCount > 0 && (
@@ -297,16 +268,10 @@ export default function PayrollResultsPage() {
                 </div>
               )}
             </div>
-            {canLock && (
-              <button
-                type="button"
-                onClick={handleLock}
-                disabled={locking}
-                className={`boe-btn boe-btn-primary ${ui.btn}`}
-                style={{ whiteSpace: 'nowrap' }}
-              >
-                {locking ? 'Locking…' : 'Lock Payroll'}
-              </button>
+            {(canLock || (isLocked && profile?.role === 'admin')) && (
+              <Link href={`/payroll/results/${periodId}/pay`} className={`boe-btn ${canLock ? 'boe-btn-primary' : 'boe-btn-ghost'} ${ui.btn}`} style={{ whiteSpace: 'nowrap' }}>
+                {canLock ? 'Pay and close' : 'Payments'}
+              </Link>
             )}
           </div>
         )}

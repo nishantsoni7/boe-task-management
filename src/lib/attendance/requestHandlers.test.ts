@@ -521,6 +521,8 @@ describe('item 2 — the lock checks open attendance items on the server and rec
     }
     db.tables.payroll_lock_attendance_acknowledgements = []
     db.tables.payroll_period_status_events = []
+    // Locking needs every payslip's payment recorded; ₹0 is a recorded payment.
+    db.tables.payroll_settlements = db.rows('users').map(u => ({ payroll_period_id: PERIOD, employee_id: u.id, amount_paid: 0 }))
   }
   const period = () => db.rows('payroll_periods')[0]
 
@@ -533,6 +535,29 @@ describe('item 2 — the lock checks open attendance items on the server and rec
     assert.equal(period().status, 'locked')
     assert.equal(db.rows('payroll_lock_attendance_acknowledgements').length, 0)
     assert.equal(db.rows('payroll_period_status_events').length, 1)
+  })
+
+  test('a payment not recorded yet: the lock is refused before anything else, and says how many', async () => {
+    emulateLockFunction()
+    await generateDraft(EMP)
+    await generateDraft(OTHER)
+    db.rows('payroll_settlements').find(s => s.employee_id === EMP)!.amount_paid = null
+    db.tables.payroll_settlements = db.rows('payroll_settlements').filter(s => s.employee_id !== OTHER)
+    const r = await lock({ attendance_acknowledgement: { fingerprint: 'x', reason: 'skip it' } })
+    assert.equal(r.status, 422)
+    assert.equal(r.body.code, 'payments_not_recorded')
+    assert.match(String(r.body.error), /^2 payments are not recorded yet/)
+    assert.equal(period().status, 'generated')
+  })
+
+  test('payments that cannot be read refuse the lock instead of passing it', async () => {
+    emulateLockFunction()
+    await generateDraft(OTHER)
+    db.failOn.set('payroll_settlements:select', 'connection reset by peer')
+    const r = await lock({})
+    db.failOn.clear()
+    assert.equal(r.status, 503)
+    assert.equal(period().status, 'generated')
   })
 
   test('open items: a direct lock call without an acknowledgement is refused and nothing is locked', async () => {

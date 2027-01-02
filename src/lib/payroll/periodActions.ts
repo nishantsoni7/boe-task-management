@@ -28,7 +28,8 @@ export const PAYROLL_ACTION_LABELS: Record<PayrollPeriodAction, string> = {
   // A month keeps the Payroll Rules it was first generated under, so Regenerate
   // never picks up a rule changed since. This one does, and says so (owner, 2026-12-07).
   regenerate_today: "Regenerate with today's rules",
-  lock:       'Lock Payroll',
+  // Opens the screen that records the month's payments and then locks it.
+  lock:       'Pay and close',
   unlock:     'Unlock Payroll',
   // Not "Remove" and not "Discard". The word has to match what happens, which
   // is that the month's salary records stop existing.
@@ -141,7 +142,7 @@ export function payrollAttention(input: {
         body: input.adjustmentsWaiting
           ? 'An adjustment for this month is not in the locked payslips.'
           : 'Attendance records were updated after this payroll was locked.',
-        steps: ['Unlock payroll', 'Regenerate payroll', 'Review results', 'Lock payroll again'],
+        steps: ['Unlock payroll', 'Regenerate payroll', 'Review results', 'Pay and close again'],
         action: 'unlock',
       }
     }
