@@ -10,14 +10,15 @@ import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { useSalesAccess } from '@/hooks/useSalesAccess'
 import { fetchMyDay, SALES_KEY, type WorkLead } from '@/lib/salesLeads/api'
 import { lastLabel, rankMyDay, whyFirst } from '@/lib/salesLeads/board'
-import { dayLabelLong, plural } from '@/lib/salesLeads/format'
-import { Due, Flag, LeadChips, leadTitle, StepLine, TempChip, ValueChip } from './LeadBits'
+import { dayLabelLong, plural, receivedLabel } from '@/lib/salesLeads/format'
+import { Due, Flag, LeadChips, leadTitle, StepLine, TempChip, UrgentWhy, ValueChip } from './LeadBits'
 import { SalesFrame } from './SalesFrame'
 import { useLeadWork } from './useLeadWork'
 import { WorkPanel } from './WorkPanel'
 import s from './leadBoard.module.css'
 
-// My day: who to follow up next. One lead at a time, with the reason it is first, and the rest in order behind it. The
+// My day: who to follow up next. It opens on "Needs you now" (owner, 2 Jan 2027), the few leads that are being lost, and leads from
+// ClickUp nobody has ever worked wait in a list of their own at the end. One lead at a time, with the reason it is first, and the rest in order behind it. The
 // only big button on the screen is the call to that lead (Call came back, owner 2026-11-13). Saving anything takes the lead off
 // the list and the next one comes up.
 
@@ -25,11 +26,13 @@ const HINT_KEY = 'sales-my-day-hint-seen'
 
 type View = { key: string; label: string; test: (l: WorkLead, today: string) => boolean }
 const VIEWS: readonly View[] = [
-  { key: 'all', label: 'All', test: () => true },
-  { key: 'new', label: 'New', test: l => !l.first_attempt_at },
-  { key: 'overdue', label: 'Overdue', test: (l, today) => !!l.next_due_on && l.next_due_on < today },
-  { key: 'today', label: 'Today', test: (l, today) => l.next_due_on === today },
-  { key: 'hot', label: 'Hot', test: l => l.temperature === 'hot' },
+  { key: 'need', label: 'Needs you now', test: l => !!l.urgent },
+  { key: 'new', label: 'New', test: l => !l.old && !l.first_attempt_at },
+  { key: 'overdue', label: 'Overdue', test: (l, today) => !l.old && !!l.next_due_on && l.next_due_on < today },
+  { key: 'today', label: 'Today', test: (l, today) => !l.old && l.next_due_on === today },
+  { key: 'hot', label: 'Hot', test: l => !l.old && l.temperature === 'hot' },
+  { key: 'all', label: 'All', test: l => !l.old },
+  { key: 'old', label: 'Old leads', test: l => !!l.old },
 ]
 
 const hintChanges = (changed: () => void) => {
@@ -56,7 +59,7 @@ export function MyDayScreen() {
   const { readOnly } = useSalesAccess()
   const work = useLeadWork()
   const hint = useFirstDayHint()
-  const [view, setView] = useState('all')
+  const [view, setView] = useState('need')
   const [open, setOpen] = useState<{ id: string; log: boolean } | null>(null)
   const today = work.today
   // The clocks move on with every refresh (once a minute), which is as exact as "Waiting 12 min" needs.
@@ -76,11 +79,18 @@ export function MyDayScreen() {
   const now = Math.max(openedAt, day.dataUpdatedAt)
   const ranked = useMemo(() => rankMyDay(day.data?.rows ?? []), [day.data])
   const shown = ranked.filter(l => VIEWS.find(v => v.key === view)?.test(l, today))
+  const count = (key: string) => ranked.filter(l => VIEWS.find(v => v.key === key)?.test(l, today)).length
+  const need = view === 'need'
+  // Old leads are a list to pick from, so none of them is put forward as the next one.
+  const old = view === 'old'
   const held = pinned ? shown.findIndex(l => l.id === pinned) : -1
-  const [first, ...rest] = held > 0 ? [shown[held], ...shown.slice(0, held), ...shown.slice(held + 1)] : shown
+  const ordered = held > 0 ? [shown[held], ...shown.slice(0, held), ...shown.slice(held + 1)] : shown
+  const first = old ? undefined : ordered[0]
+  const rest = old ? shown : ordered.slice(1)
   if (first && first.id !== pinned && held < 0) setPinned(first.id)
   const done = day.data?.done_today ?? 0
-  const total = done + ranked.length
+  const needs = count('need')
+  const others = count('all') - needs
 
   let body: React.ReactNode
   if (!ready || (day.isPending && !day.data)) {
@@ -98,8 +108,8 @@ export function MyDayScreen() {
     body = (
       <div className={s.day}>
         <div className={s.progress}>
-          <span className={s.progressText}><b>{done}</b> of {total} done</span>
-          <span className={s.progressTrack} aria-hidden="true"><span className={s.progressFill} style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} /></span>
+          <span className={s.progressText}><b>{done}</b> done today, <b>{needs}</b> {needs === 1 ? 'needs' : 'need'} you now</span>
+          <span className={s.progressTrack} aria-hidden="true"><span className={s.progressFill} style={{ width: `${done + needs ? Math.round((done / (done + needs)) * 100) : 0}%` }} /></span>
         </div>
 
         {hint.show && first && (
@@ -111,16 +121,27 @@ export function MyDayScreen() {
 
         <div className={s.views} role="group" aria-label="Lists">
           {VIEWS.map(v => (
-            <button key={v.key} type="button" className={s.view} aria-pressed={view === v.key} onClick={() => setView(v.key)}>
-              {v.label} <span className={s.count}>{ranked.filter(l => v.test(l, today)).length}</span>
+            <button key={v.key} type="button" className={`${s.view}${v.key === 'need' ? ` ${s.viewNeed}` : v.key === 'old' ? ` ${s.viewOld}` : ''}`} aria-pressed={view === v.key} onClick={() => setView(v.key)}>
+              {v.label} <span className={s.count}>{count(v.key)}</span>
             </button>
           ))}
         </div>
 
+        {old && shown.length > 0 && (
+          <div className={s.note}><span><b>Brought over from ClickUp and never worked in BOE One.</b> They are kept apart so they do not hide live leads. Update one and it joins your normal list.</span></div>
+        )}
+
         {first ? (
           <Hero lead={first} today={today} now={now} canWork={!readOnly} busy={work.busy}
             onOpen={log => setOpen({ id: first.id, log })} onWhatsApp={() => work.openWhatsApp(first)} onNoAnswer={() => work.noAnswer(first)} />
-        ) : (
+        ) : need ? (
+          <section className={s.done}>
+            <Check aria-hidden="true" />
+            <h2>Nobody is waiting for you</h2>
+            <p>{others > 0 ? `${plural(others, 'other follow-up is', 'other follow-ups are')} due today or earlier.` : `${plural(day.data?.coming_up ?? 0, 'lead comes', 'leads come')} up in the next 7 days.`}</p>
+            {others > 0 && <button type="button" className="boe-btn boe-btn-secondary" onClick={() => setView('all')}>Show them</button>}
+          </section>
+        ) : shown.length === 0 && (
           <section className={s.done}>
             <Check aria-hidden="true" />
             <h2>{view === 'all' ? 'All done for now' : 'Nothing in this list'}</h2>
@@ -130,11 +151,18 @@ export function MyDayScreen() {
 
         {rest.length > 0 && (
           <>
-            <h2 className={s.then}>Then, in this order</h2>
-            <div className={s.rows}>
+            {!old && <h2 className={s.then}>Then, in this order</h2>}
+            <div className={`${s.rows}${need ? ` ${s.rowsNeed}` : ''}`}>
               {rest.map(lead => <Row key={lead.id} lead={lead} today={today} now={now} onOpen={() => setOpen({ id: lead.id, log: false })} />)}
             </div>
           </>
+        )}
+
+        {need && first && others > 0 && (
+          <div className={s.note}>
+            <span>{plural(others, 'other follow-up is', 'other follow-ups are')} also due today or earlier. Finish this list first.</span>
+            <button type="button" className="boe-btn boe-btn-secondary" onClick={() => setView('all')}>Show all</button>
+          </div>
         )}
 
         <Link className={s.more} href="/sales/board">Coming up in the next 7 days<b>{day.data?.coming_up ?? 0}</b></Link>
@@ -160,7 +188,7 @@ function Hero({ lead, today, now, canWork, busy, onOpen, onWhatsApp, onNoAnswer 
     <section className={`${s.hero}${lead.stuck ? ` ${s.heroStuck}` : ''}`} aria-label="Next lead" onClick={() => onOpen(false)}>
       <div className={s.heroTop}>
         <span className={s.heroTag}>Next lead</span>
-        <span className={s.heroWhy}>{whyFirst(lead, today)}</span>
+        {lead.urgent ? <UrgentWhy lead={lead} today={today} now={now} /> : <span className={s.heroWhy}>{whyFirst(lead, today)}</span>}
         <Due lead={lead} today={today} />
       </div>
       <div className={s.heroMain}>
@@ -197,8 +225,8 @@ function Row({ lead, today, now, onOpen }: { lead: WorkLead; today: string; now:
         <TempChip value={lead.temperature} />
         <ValueChip paise={lead.expected_value_paise} />
       </div>
-      <div className={s.rowWhat}><StepLine step={lead.next_step} /></div>
-      <div className={s.rowFlag}><Flag lead={lead} now={now} /></div>
+      <div className={s.rowWhat}><UrgentWhy lead={lead} today={today} now={now} /><StepLine step={lead.next_step} /></div>
+      <div className={s.rowFlag}>{lead.old ? <span className={s.flag}>{receivedLabel(lead.received_on, today)}</span> : !lead.urgent && <Flag lead={lead} now={now} />}</div>
       <div className={s.rowDue}><Due lead={lead} today={today} /></div>
       <a className={s.rowCall} href={telHref(lead.phone)} aria-label={`Call ${leadTitle(lead)}`} onClick={e => e.stopPropagation()}><Phone aria-hidden="true" /></a>
     </article>
