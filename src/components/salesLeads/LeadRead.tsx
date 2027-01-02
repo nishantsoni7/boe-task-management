@@ -16,6 +16,13 @@ export function ScoreChip({ read }: { read: LeadRead | null | undefined }) {
   return <span className={`${s.chip} ${s[r.tone]}`} title={WORD[r.tone]}><b>{r.score}</b>/10</span>
 }
 
+/** The same words as the chip, for a card whose label a screen reader hears instead of its contents. */
+export function scoreWords(read: LeadRead | null | undefined): string {
+  if (!read) return ''
+  const r = scoreLead(read)
+  return r.kind === 'score' ? `score ${r.score} out of 10` : r.kind === 'ask' ? 'ask first, no score yet' : 'not a buyer'
+}
+
 export function AiTag() {
   return <span className={s.ai} title="Filled in by AI from the enquiry. Edit details to change it."><Sparkles aria-hidden="true" />AI</span>
 }
