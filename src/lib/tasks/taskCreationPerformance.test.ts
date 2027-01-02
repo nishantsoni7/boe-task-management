@@ -141,10 +141,10 @@ describe('attachment-bearing creation screens compress at most twice per submiss
 // ── 3. Every creation screen's only follow-up write is its activity row ───
 //
 // These screens used to run the activity insert and an assignment-notification
-// request side by side. A new task is silent now (taskNotificationPolicy.ts),
-// so the request — and the round trip it cost on every creation — is gone.
+// request side by side. The alert (on again since 2 Jan 2027, taskNotificationPolicy.ts) is now asked for AFTER the
+// activity row and never waited for, so it costs the creation no round trip.
 
-describe('every creation screen writes its activity row and requests no notification', () => {
+describe('every creation screen writes its activity row, then asks for the alert without waiting', () => {
   const SCREENS = [
     'src/app/tasks/assigned-by-me/page.tsx',
     'src/components/meetings/MeetingTaskModal.tsx',
@@ -152,11 +152,11 @@ describe('every creation screen writes its activity row and requests no notifica
   ]
 
   for (const path of SCREENS) {
-    test(`${path} writes the created activity row and nothing to the notification route`, () => {
+    test(`${path} writes the created activity row before it asks for the alert`, () => {
       const src = codeOf(read(path))
       assert.ok(src.includes("const { error: logErr } = await supabase.from('task_activity_log').insert({"))
-      assert.equal(src.includes('requestAssignmentNotification'), false)
-      assert.equal(src.includes('notify-assignment'), false)
+      assert.ok(src.indexOf('void requestAssignmentNotification(task.id)') > src.indexOf('if (logErr)'))
+      assert.equal(src.includes('await requestAssignmentNotification'), false)
     })
   }
 })

@@ -34,7 +34,8 @@ test('rows the inbox hides never push', () => {
   for (const type of ['escalation', 'overdue', 'stale_flag', 'morning_digest', 'evening_digest']) {
     assert.equal(shouldPushNotification(row({ type: type as PushSourceRow['type'], task_id: 't1' })), false, type)
   }
-  assert.equal(shouldPushNotification(row({ type: 'task_assigned' as PushSourceRow['type'], task_id: 't1' })), false)
+  // A new task is in the inbox again (owner, 2 Jan 2027), so it reaches the phone too.
+  assert.equal(shouldPushNotification(row({ type: 'task_assigned' as PushSourceRow['type'], task_id: 't1' })), true)
   assert.equal(shouldPushNotification(row({ is_digest: true })), false)
   assert.equal(shouldPushNotification(row({ type: 'not_a_real_type' as PushSourceRow['type'] })), false)
   assert.equal(shouldPushNotification(row()), true)

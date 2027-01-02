@@ -122,11 +122,11 @@ describe('assignmentNotified is accurate for every outcome', () => {
     assert.ok(ROUTE.includes("assignmentNotificationPending: notified.status === 'error'"))
   })
 
-  test('a copied task writes no notification, and the copy is reported as clean', async () => {
+  test('a copied task alerts its new person, and the copy is reported as clean', async () => {
     const store = stubStore()
     const outcome = await createAssignmentNotification(store, { taskId: NEW_TASK, callerId: ADMIN })
-    assert.equal(outcome.status, 'skipped_acknowledgment')
-    assert.equal(store.written.length, 0)
+    assert.equal(outcome.status, 'created')
+    assert.equal(store.written.length, 1)
     // Not 'error', so no "they were not notified" warning and nothing pending.
     assert.ok(ROUTE.includes("assignmentNotificationPending: notified.status === 'error'"))
     assert.equal(/'skipped_acknowledgment'/.test(FIELD), false, 'and no row is claimed to exist')

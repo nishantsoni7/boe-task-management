@@ -9,7 +9,8 @@ import type { Notification, UserProfile } from '@/lib/types'
 import { MAJOR_ONLY_NOTE, type NotificationCategory } from '@/lib/notifications'
 import { AppLink } from '@/components/ui/AppLink'
 import { getNotificationMeta } from '@/lib/notificationMeta'
-import { withTaskReturnTo } from '@/lib/tasks/taskReturnPath'
+import { onSimpleScreen, withTaskReturnTo } from '@/lib/tasks/taskReturnPath'
+import { useCanUseSimpleTasks } from '@/hooks/useCanUseSimpleTasks'
 import { colors, font } from '@/lib/tokens'
 import { Bell, CheckCheck, Trash2, AlertTriangle, ChevronDown, Info } from 'lucide-react'
 import { useSignedInUserId } from '@/hooks/queries/usePermissionContext'
@@ -116,6 +117,8 @@ export function NotificationsView({ category, Layout, loginRedirectPath = '/logi
   // This notifications page, handed to Task Detail as `returnTo` so Submit for
   // Approval comes back here. Only task links carry it (withTaskReturnTo).
   const pathname = usePathname()
+  /** Switched on for the simple task screen: a task opens there. */
+  const simpleTasks = useCanUseSimpleTasks()
 
   // All list/count cache work lives in this hook: optimistic update, snapshot,
   // rollback on any failure, per-id pending locks, and narrow reconciliation.
@@ -326,7 +329,8 @@ export function NotificationsView({ category, Layout, loginRedirectPath = '/logi
 
   const openNotif = (n: Notification) => {
     if (!n.is_read) markRead(n.id)
-    const href = withTaskReturnTo(getNotificationMeta(n).href, pathname)
+    const own = getNotificationMeta(n).href
+    const href = simpleTasks ? onSimpleScreen(own) : withTaskReturnTo(own, pathname)
     if (href) router.push(href)
   }
 
@@ -530,6 +534,7 @@ export function NotificationsView({ category, Layout, loginRedirectPath = '/logi
                 busy={busyTaskId === item.taskId || markingAll || deletingBulk || deletingAll}
                 viewerId={userId ?? null}
                 returnTo={pathname}
+                simpleTasks={simpleTasks}
                 isMobile={isMobile}
                 onToggleSelect={toggleSelect}
                 onMarkGroupRead={handleMarkGroupRead}

@@ -165,12 +165,11 @@ describe('retry sends only the notification request', () => {
 
 // ── The creation screens ─────────────────────────────────────────────────────
 //
-// A new task is silent (taskNotificationPolicy.ts), so no creation screen asks
-// for an assignment notification and outcome B cannot arise there any more.
-// What is left is A and C. The notice itself is still used by the task detail
-// page for a copied task — see copyTaskNotification.test.ts.
+// A new task alerts the person it was given to (owner, 2 Jan 2027). The screens ask for it after the task is saved and never
+// wait for it, so a failed alert can neither fail nor delay the task. The notice itself is used by the task detail page for
+// a copied task — see copyTaskNotification.test.ts.
 
-describe('every creation screen distinguishes A and C, and has no outcome B', () => {
+describe('every creation screen saves the task first and asks for the alert after', () => {
   for (const { name, path } of SCREENS) {
     const src = read(path)
 
@@ -182,12 +181,12 @@ describe('every creation screen distinguishes A and C, and has no outcome B', ()
       assert.ok(insertFail > 0, 'the task insert error is handled')
     })
 
-    test(`${name}: no "not notified" notice exists`, () => {
+    test(`${name}: the alert is asked for once, never waited for, and never for a task for oneself`, () => {
       assert.equal(outcomeBBranches(src).length, 0)
-      // No creation screen asks for a notice any more (the quotation request form left Tasks, 20 Nov 2026).
-      assert.equal(src.includes('requestAssignmentNotification'), false)
+      assert.equal(src.match(/requestAssignmentNotification\(task\.id\)/g)?.length, 1)
+      assert.equal(/await requestAssignmentNotification/.test(src), false)
+      assert.ok(/if \(!isSelf\) void requestAssignmentNotification|if \(task\.assigned_to === actorId\) return\n\s*void requestAssignmentNotification/.test(src.replace(/\r\n/g, '\n')))
       assert.equal(src.includes('AssignmentNotificationNotice'), false)
-      assert.equal(src.includes(ASSIGNMENT_NOTIFICATION_FAILED_MESSAGE), false)
     })
 
     test(`${name}: C — the ordinary success path is untouched`, () => {

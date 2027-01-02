@@ -216,10 +216,10 @@ describe('createAssignmentNotification and quotation requests', () => {
     assert.deepEqual(await createAssignmentNotification(store, { taskId: 'task-q', callerId: STRANGER }), { status: 'forbidden' })
   })
 
-  test('an ordinary delegated task writes no notification either — see the new-task rule', async () => {
+  test('an ordinary delegated task is announced too — see the new-task rule', async () => {
     const { store, inserted } = fakeStore({ ...base, id: 'task-g', title: 'Ship samples', task_type: 'general' })
-    assert.deepEqual(await createAssignmentNotification(store, { taskId: 'task-g', callerId: CREATOR }), { status: 'skipped_acknowledgment' })
-    assert.equal(inserted.length, 0)
+    assert.deepEqual(await createAssignmentNotification(store, { taskId: 'task-g', callerId: CREATOR }), { status: 'created' })
+    assert.equal(inserted.length, 1)
   })
 
   test('a new quotation request is announced whatever the new-task rule says', async () => {
@@ -228,11 +228,12 @@ describe('createAssignmentNotification and quotation requests', () => {
   })
 })
 
-// ── 4b. A new task is silent: the acknowledgment section announces it ──────
+// ── 4b. A new task tells the person somebody else gave it to (owner, 2 Jan 2027) ──
 
 describe('shouldNotifyTaskAssignment', () => {
-  test('no newly created or assigned task notifies its assignee', () => {
-    for (const task of [delegated, selfTask, quotation, { task_type: null, created_by: null, assigned_to: ASSIGNEE }]) {
+  test('only an ordinary task given by somebody else notifies its assignee', () => {
+    assert.equal(shouldNotifyTaskAssignment(delegated), true)
+    for (const task of [selfTask, quotation, { task_type: null, created_by: null, assigned_to: ASSIGNEE }]) {
       assert.equal(shouldNotifyTaskAssignment(task), false, JSON.stringify(task))
     }
   })

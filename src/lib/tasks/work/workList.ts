@@ -8,6 +8,11 @@ export type WorkTask = Pick<Task,
   | 'assigned_to' | 'created_by' | 'is_urgent'
 > & {
   task_type: string | null
+  /** null: nobody said, so it is read from the title. '': somebody said "no order". */
+  order_number: string | null
+  completed_at: string | null
+  cancelled_at: string | null
+  waiting_on_text: string | null
   /** The newest words somebody wrote, if any: a comment, or the reason with a status change. */
   last: { actor_id: string; note: string | null; created_at: string }[]
   reads: { user_id: string; read_at: string; reply_not_needed_at: string | null }[]
@@ -18,13 +23,13 @@ export type WorkView = 'my' | 'by'
 export type Tone = 'plain' | 'red' | 'green' | 'blue' | 'amber' | 'outline'
 
 // ── The order number ─────────────────────────────────────────────────────────
-// Tasks have no order column yet, so it is read from how people type it: "335- Repair", "547-BE0007", "Order no -531", "PI 544".
+// What somebody chose (tasks.order_number) wins. Otherwise it is read from how people type it: "335- Repair", "547-BE0007", "Order no -531", "PI 0544".
 // Sizes, money, rooms and quantities ("550 mm", "Rs 550", "room 335") are not orders.
 
 const NOT_AN_ORDER_AFTER = /^\s*(\/-|%|rs\b|rupees|mm|cm|inch|in\b|ft|feet|"|x\s*\d|×|pcs|pieces|nos\b|kg|days|sq|[.,]\d)/i
 const QUANTITY_AFTER = /^\s*(chairs?|tables?|sofas?|beds?|stools?|units?|sets?|rolls?|sheets?|met(er|re)s?|boxes|rooms?|people)\b/i
-const AT_START = /^\s*(\d{3})(?!\d)(?:-(BE\d+))?\s*[:\-–]?\s*/i
-const AFTER_WORD = /\b(?:order|orders|pi)\s*(?:no\.?|number|#)?\s*[:\-–#]?\s*(\d{3})(?!\d)/i
+const AT_START = /^\s*0?(\d{3})(?!\d)(?:-(BE\d+))?\s*[:\-–]?\s*/i
+const AFTER_WORD = /\b(?:order|orders|pi)\s*(?:no\.?|number|#)?\s*[:\-–#]?\s*0?(\d{3})(?!\d)/i
 
 export type OrderTag = { no: string; item: string; text: string }
 
@@ -44,6 +49,14 @@ export function orderTag(title: string): OrderTag {
   return { no: '', item: '', text: title.trim() }
 }
 
+export function taskOrder(t: Pick<WorkTask, 'title' | 'order_number'>): OrderTag {
+  const read = orderTag(t.title)
+  return t.order_number === null || t.order_number === read.no ? read : { no: t.order_number, item: '', text: t.title.trim() }
+}
+
+/** As it is stored: digits without the leading zero the Orders module shows ("0557" is order 557). */
+export const plainOrderNo = (typed: string): string => typed.replace(/\D/g, '').replace(/^0+/, '').slice(0, 6)
+
 // ── Who still has to answer ──────────────────────────────────────────────────
 
 const JUST_OK = /^(?:(?:ok|okay|done|noted|sure|yes|thanks|thank you|received|sir|ji|(?:photo|file|drawing|pi)s? sent|will (?:do|send|check|share|update)(?: (?:it|you|photos?|today|tomorrow|soon))*)(?:[\s,.!]+|$))+$/i
@@ -51,7 +64,7 @@ const JUST_OK = /^(?:(?:ok|okay|done|noted|sure|yes|thanks|thank you|received|si
 /** The last comment is the other person's, it asks for something, and I have not said it needs no answer. */
 export function needsMyReply(t: WorkTask, me: string): boolean {
   const last = t.last[0]
-  if (!last || last.actor_id === me || t.status === 'pending_approval') return false
+  if (!last || last.actor_id === me || t.status === 'pending_approval' || isFinished(t)) return false
   const notNeeded = t.reads.find(r => r.user_id === me)?.reply_not_needed_at
   if (notNeeded && notNeeded >= last.created_at) return false
   return !last.note || /\?/.test(last.note) || !JUST_OK.test(last.note.trim())
@@ -123,17 +136,62 @@ const byDue = (today: string) => (a: WorkTask, b: WorkTask) =>
   || (daysLate(b, today) ?? 0) - (daysLate(a, today) ?? 0)
   || a.created_at.localeCompare(b.created_at)
 
-/** Ready to check (Assigned by me), Late, Today, Later, and last what waits for somebody else's approval (My tasks). Empty groups are left out. */
-export function workGroups(tasks: WorkTask[], me: string, view: WorkView, today: string): WorkGroup[] {
+export type WorkFilter = { person: string; priority: '' | 'high' | 'medium' | 'low'; status: '' | 'reply' | 'unopened' | 'hold' }
+export const NO_FILTER: WorkFilter = { person: '', priority: '', status: '' }
+
+/** The other person on a task; on a task for oneself, oneself. */
+export const otherOn = (t: WorkTask, me: string): string => (t.assigned_to === me ? t.created_by : t.assigned_to) ?? ''
+
+export function passes(t: WorkTask, f: WorkFilter, me: string): boolean {
+  return (!f.person || otherOn(t, me) === f.person)
+    && (!f.priority || t.priority === f.priority)
+    && (!f.status || (f.status === 'reply' ? needsMyReply(t, me) : workStatus(t, me).label === (f.status === 'hold' ? 'On hold' : 'Not opened')))
+}
+
+/** Everybody with an open task from me, the latest first. Work waiting for MY approval is not theirs to be late with. */
+export function whoIsLate(tasks: WorkTask[], me: string, today: string) {
+  const rows = new Map<string, { id: string; open: number; late: number; unopened: number; last: string | null }>()
+  for (const t of tasks) {
+    if (!inView(t, me, 'by')) continue
+    const id = t.assigned_to
+    const row = rows.get(id) ?? { id, open: 0, late: 0, unopened: 0, last: null }
+    row.open++
+    if (t.status !== 'pending_approval' && (daysLate(t, today) ?? 0) > 0) row.late++
+    if (!wasOpened(t)) row.unopened++
+    // Only what THEY wrote says anything about them; my own reminder does not.
+    if (t.last[0]?.actor_id === id && (!row.last || t.last[0].created_at > row.last)) row.last = t.last[0].created_at
+    rows.set(id, row)
+  }
+  return [...rows.values()].sort((a, b) => b.late - a.late || b.unopened - a.unopened || b.open - a.open)
+}
+
+/** The words of a search, safe to put in a database filter: letters and numbers only. */
+export const searchWords = (typed: string): string[] => (typed.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).slice(0, 5)
+
+/** Ready to check (Assigned by me), Pinned (My tasks), Late, Today, Later, and last what waits for somebody else's approval (My tasks). Empty groups are left out. */
+export function workGroups(tasks: WorkTask[], me: string, view: WorkView, today: string, pinned: ReadonlySet<string> = new Set()): WorkGroup[] {
   const mine = tasks.filter(t => inView(t, me, view)).sort(byDue(today))
   const review = mine.filter(t => t.status === 'pending_approval')
-  const open = mine.filter(t => t.status !== 'pending_approval')
+  const isPinned = (t: WorkTask) => view === 'my' && pinned.has(t.id)
+  const open = mine.filter(t => t.status !== 'pending_approval' && !isPinned(t))
   const late = (t: WorkTask) => daysLate(t, today)
   return [
     { key: 'check', label: 'Ready to check', tone: 'green' as Tone, tasks: view === 'by' ? review : [] },
+    { key: 'pinned', label: 'Pinned', tone: 'plain' as Tone, tasks: mine.filter(t => t.status !== 'pending_approval' && isPinned(t)) },
     { key: 'late', label: 'Late', tone: 'red' as Tone, tasks: open.filter(t => (late(t) ?? 0) > 0) },
     { key: 'today', label: 'Today', tone: 'plain' as Tone, tasks: open.filter(t => late(t) === 0) },
     { key: 'later', label: 'Later', tone: 'plain' as Tone, tasks: open.filter(t => (late(t) ?? -1) < 0) },
     { key: 'approval', label: 'Waiting for approval', tone: 'blue' as Tone, tasks: view === 'my' ? review : [] },
+  ].filter(g => g.tasks.length > 0)
+}
+
+export const isFinished = (t: Pick<WorkTask, 'status'>): boolean => t.status === 'completed' || t.status === 'cancelled'
+
+/** What a search found: open tasks by date, then finished ones, the newest first. */
+export function searchGroups(tasks: WorkTask[], today: string): WorkGroup[] {
+  const closed = (t: WorkTask) => t.completed_at ?? t.cancelled_at ?? ''
+  return [
+    { key: 'open', label: 'Open', tone: 'plain' as Tone, tasks: tasks.filter(t => !isFinished(t)).sort(byDue(today)) },
+    { key: 'finished', label: 'Finished', tone: 'green' as Tone, tasks: tasks.filter(isFinished).sort((a, b) => closed(b).localeCompare(closed(a))) },
   ].filter(g => g.tasks.length > 0)
 }

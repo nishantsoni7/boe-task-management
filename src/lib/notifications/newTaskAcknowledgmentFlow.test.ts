@@ -1,8 +1,7 @@
 /**
- * A NEW TASK IS SILENT; ITS ACKNOWLEDGMENT IS NOT.
+ * A NEW TASK TELLS THE PERSON IT WAS GIVEN TO (owner, 2 Jan 2027), AND ITS ACKNOWLEDGMENT TELLS THE GIVER.
  *
- * Creating or assigning a task writes no notification to the assignee — the
- * task already waits in their acknowledgment section. Acknowledging it still
+ * It also still waits in their acknowledgment section. Acknowledging it
  * stamps `acknowledged_at`, moves it to Working, and notifies the creator.
  * See src/lib/notifications/taskNotificationPolicy.ts.
  *
@@ -32,7 +31,7 @@ const CREATOR  = 'bbbbbbbb-0000-4000-8000-000000000001'
 const ASSIGNEE = 'bbbbbbbb-0000-4000-8000-000000000002'
 const TASK     = 'bbbbbbbb-0000-4000-8000-000000000003'
 
-/** Records every store call, so "nothing written" also means "nothing read for it". */
+/** Records every store call. */
 function recordingStore(task: AssignmentTaskRow) {
   const calls: string[] = []
   const store: AssignmentNotificationStore = {
@@ -51,15 +50,14 @@ describe('a newly assigned task', () => {
     created_by: CREATOR, assigned_to: ASSIGNEE,
   }
 
-  test('writes no notification, and is reported as a success', async () => {
+  test('writes one notification', async () => {
     const { store, calls } = recordingStore(newTask)
     const outcome = await createAssignmentNotification(store, { taskId: TASK, callerId: CREATOR })
-    assert.deepEqual(outcome, { status: 'skipped_acknowledgment' })
-    assert.equal(calls.includes('insert'), false, 'no row: nothing in the feed, the unread count or a push')
-    assert.deepEqual(calls, ['fetchTask'], 'only the task is read; no duplicate check, no activity lookup')
+    assert.deepEqual(outcome, { status: 'created' })
+    assert.equal(calls.filter(c => c === 'insert').length, 1)
   })
 
-  test('still waits in the assignee\'s acknowledgment section', () => {
+  test('and waits in the assignee\'s acknowledgment section', () => {
     // As every delegated creation screen inserts it: not acknowledged, pending.
     assert.equal(isUnacknowledged({ ...newTask, status: 'pending', acknowledged_at: null }), true)
   })

@@ -58,3 +58,9 @@ export function withTaskReturnTo(href: string | null, returnTo: string | null | 
   const match = TASK_DETAIL_PATH.exec(href)
   return match ? taskDetailHref(match[1], returnTo) : href
 }
+
+/** The same task on the simple task screen, for a person it is switched on for. Every other href passes through. */
+export function onSimpleScreen(href: string | null): string | null {
+  const match = href && TASK_DETAIL_PATH.exec(href)
+  return match ? `/tasks/work?task=${match[1]}` : href
+}

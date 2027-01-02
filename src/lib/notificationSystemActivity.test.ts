@@ -284,10 +284,11 @@ describe('the read side excludes system types too', () => {
     // already created, and the app drops every system type
     // (src/lib/push/pushPolicy.ts). It is allowed to install a trigger and an
     // outbound call, and nothing else.
-    const PHONE_PUSH = '20270425000000_phone_push_notifications.sql'
+    // 20271108000000 replaces that same function (a new task may reach a phone too) and is held to the same rule.
+    const PHONE_PUSH = ['20270425000000_phone_push_notifications.sql', '20271108000000_simple_task_screen_step_2.sql']
     for (const f of files) {
       const sql = read(join(dir, f))
-      if (f === PHONE_PUSH) {
+      if (PHONE_PUSH.includes(f)) {
         assert.equal(/insert\s+into\s+(public\.)?notifications/i.test(sql), false,
           'the phone-alerts trigger reads notifications and must never write one')
         continue
@@ -763,15 +764,15 @@ describe('one rule, one place', () => {
 
     // The four browser task creators. These are the paths whose direct insert
     // the database refused — a notifications row addressed to somebody else.
-    // A new task is silent now, so they ask for nothing and touch the table nowhere.
+    // They ask the server for the alert and touch the table nowhere.
     for (const path of [
       'src/app/tasks/create/page.tsx',
       'src/app/tasks/assigned-by-me/page.tsx',
       'src/components/meetings/MeetingTaskModal.tsx',
     ]) {
       const src = read(path)
-      assert.equal(src.includes('requestAssignmentNotification'), false,
-        `${path}: a new task asks for no assignment notice`)
+      assert.equal(src.includes('requestAssignmentNotification'), true,
+        `${path}: a new task asks the server for its alert`)
       assert.equal(/\.from\(['"]notifications['"]\)/.test(src), false,
         `${path} must not touch the notifications table at all`)
     }

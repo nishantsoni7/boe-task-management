@@ -235,22 +235,22 @@ describe('4-5. who may cause a notification', () => {
 // ── 6–8. One row, retry-safe, and the self-task rule ─────────────────────────
 
 describe('6-8. exactly one notification, and only when there is somebody to tell', () => {
-  test('6. a valid assignment writes NO notification — the acknowledgment section announces it', async () => {
+  test('6. a valid assignment writes one notification', async () => {
     const store = stubStore()
     const outcome = await createAssignmentNotification(store, { taskId: TASK, callerId: CREATOR })
-    assert.equal(outcome.status, 'skipped_acknowledgment')
-    assert.equal(store.written.length, 0, 'nothing reaches the feed, the unread count or a push')
-    assert.equal(ASSIGNMENT_OUTCOME_STATUS.skipped_acknowledgment, 200, 'a success, never a warning')
+    assert.equal(outcome.status, 'created')
+    assert.equal(store.written.length, 1)
+    assert.equal(ASSIGNMENT_OUTCOME_STATUS.skipped_acknowledgment, 200, 'the rule saying no is a success, never a warning')
   })
 
-  test('6a. an admin assigning on the creator\'s behalf writes nothing either', async () => {
+  test('6a. so does an admin assigning on the creator\'s behalf', async () => {
     const store = stubStore({ admins: [ADMIN] })
     const outcome = await createAssignmentNotification(store, { taskId: TASK, callerId: ADMIN })
-    assert.equal(outcome.status, 'skipped_acknowledgment')
-    assert.equal(store.written.length, 0)
+    assert.equal(outcome.status, 'created')
+    assert.equal(store.written.length, 1)
   })
 
-  test('6b. the dormant write path still writes exactly one row', async () => {
+  test('6b. the write path writes exactly one row, with one line', async () => {
     const store = stubStore()
     const outcome = await createAssignmentNotification(store, { taskId: TASK, callerId: CREATOR }, WRITE_PATH)
     assert.equal(outcome.status, 'created')
@@ -329,14 +329,13 @@ describe('9-10. every creation path goes through the trusted operation', () => {
     'src/components/meetings/MeetingTaskModal.tsx',
   ]
 
-  // A new task is silent (taskNotificationPolicy.ts), so no creation screen
-  // asks the route any more — the request could only ever come back
-  // `skipped_acknowledgment`. The route stays for tabs still on an older build.
+  // A new task alerts its person (taskNotificationPolicy.ts): each screen asks the route, through the one browser helper.
   // The quotation request form left Tasks (20 Nov 2026); its old page only redirects.
   for (const path of [...CLIENT_PATHS, 'src/components/meetings/DiscussionTaskModal.tsx', 'src/app/tasks/quotation-requests/new/page.tsx']) {
-    test(`9. ${path} no longer requests an assignment notification`, () => {
+    const asks = !path.includes('quotation-requests')
+    test(`9. ${path} ${asks ? 'asks for the alert through the helper' : 'asks for no alert'}`, () => {
       const src = read(path)
-      assert.equal(src.includes('requestAssignmentNotification'), false)
+      assert.equal(src.includes('requestAssignmentNotification'), asks)
       assert.equal(src.includes('AssignmentNotificationNotice'), false, 'nor shows the "not notified" notice')
       assert.equal(src.includes('notify-assignment'), false)
     })

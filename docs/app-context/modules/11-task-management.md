@@ -39,14 +39,21 @@ API routes: `/api/tasks/[id]/copy` (POST, admin-only Copy & Assign), `/api/tasks
 (PATCH/DELETE own entry), `/api/admin-tasks` (GET admin), `/api/admin-delete-tasks` (POST admin hard delete), `/api/daily-log` (GET/POST EOD),
 `/api/eod-logs/team` (GET). RPCs called from the browser: `transition_task_review`, `change_task_status`, `acknowledge_task`.
 
-**The simple task screen (2 Jan 2027, step 1 of 5, branch `feat/simple-task-screen`, migration `20271106000000`).** `/tasks/work`: one list (My tasks: Late / Today / Later / Waiting for
+**The simple task screen (2 Jan 2027, step 1 of 5, PR #1502, migration `20271106000000` APPLIED).** `/tasks/work`: one list (My tasks: Late / Today / Later / Waiting for
 approval; Assigned by me: Ready to check first) with the open task beside it: facts, photos, comments, history, a reply box, Mark done, Approve, Send back (a reason is required). Gate: the protected
-`task_management.use_simple_tasks`, explicit grant only, granted to the owner account; off under View As. It picks the SCREEN only: same tasks, same RPCs, same rules. The old pages are untouched and
-nothing redirects yet (step 2). The address holds the view and the open task (`?view=by&task=`), so Back closes a task. **Undo is waiting, not reversing:** Mark done, Approve and Send back are held 5 s
+`task_management.use_simple_tasks`, explicit grant only, granted to the owner account; off under View As. It picks the SCREEN only: same tasks, same RPCs, same rules. The old pages are untouched. The address holds the view and the open task (`?view=by&task=`), so Back closes a task. **Undo is waiting, not reversing:** Mark done, Approve and Send back are held 5 s
 (`heldActions.ts`) before anything is sent, and sent at once when the page is left, hidden or closed. "Mark done" on a given task acknowledges first, then submits; when the day-close rule wants proof the task
-reopens with the reply box asking for one line. Order numbers are READ FROM THE TITLE (`orderTag`: 3 digits at the start or after order/PI; not sizes, money, rooms or quantities) until step 2 adds a field.
+reopens with the reply box asking for one line. An order number nobody chose is READ FROM THE TITLE (`orderTag`: 3 digits at the start or after order/PI; not sizes, money, rooms or quantities).
 "Not opened" = no `task_reads` row of the assignee, not acknowledged, still pending, and no word from them. "Reply needed" = the newest words are the other person's (a comment, or the reason on a status change)
-and are not a bare OK. Code: `src/lib/tasks/work`, `src/components/tasks/work`, `useWorkTasks` (one request, re-read every minute). The plan's later steps: one-line New task and controls, Messages, the Operations screen.
+and are not a bare OK. Code: `src/lib/tasks/work`, `src/components/tasks/work`, `useWorkTasks` (one request, re-read every minute). The plan's later steps: Messages, the Operations screen, everyone else.
+
+**The simple task screen, step 2 (2 Jan 2027, branch `feat/simple-task-screen-2`, migration `20271108000000`, apply BEFORE the merge: the screen selects the new column).** One-line **New task** (`NewTaskBox`, `work/newTask.ts`, same `runTaskCreation`
+and rows as `/tasks/create`; due today and Medium unless changed; the similar-task question is asked in the page). Half-written tasks, replies and their files live outside the component, per person, so moving around loses nothing; a page reload does.
+**`tasks.order_number`:** null = nobody said, read the title; `''` = somebody said "no order"; else digits without the leading zero (order `0557` is `557`). Both people of a task may change it; changing it writes no history line (the enum has no word for it). A chosen
+order is also put in front of a new title, so the older pages show it. **Changing the person:** `reassign_unopened_task()` only, by the giver, only while the person has not opened, acknowledged, answered or started it; `tasks_enforce_review_path()` lets exactly that one
+change through (transaction-local `boe.task_reassign_context` = the task id), every other change of person or giver is still refused. The first person's alerts and pin for the task are deleted. **Also:** files in a reply (`useReplyFiles` over `commentAttachments`), the three-dot menu (edit text, pin = Top 3 Focus, on hold = `waiting`
+with words, copy, meeting, full page, cancel), follow-up button, filter, "Who is late" (`?view=by&late=1`; work waiting for MY approval is not counted late; "last reply" is the newest words on a task when they are that person's), and search over title, details, order, person and comments, finished tasks too (60 newest;
+all words must be in the task, or all in one comment). Cancel is held for Undo like the other answers; on hold is saved at once. For people switched on, the Task Management tile and task notifications open this screen; phone alerts still open the full page. The menu's "Full task pages" leads to everything else.
 
 **Follow-ups (3 Dec 2026, migration `20270910000000`, APPLIED; PR #1108).** `/tasks/follow-ups`: a PRIVATE list of points to raise with people, grouped per person
 (most open first), with dated discussion notes, "Talk" mode, hide until a date (India date; no job: the page filters), done, and soft delete (`deleted_at`) with Undo. Gate: the protected
@@ -229,7 +236,7 @@ Cancelled pages (Oct 2026): `/tasks/cancelled` and `/tasks/assigned-by-me/cancel
 - One read per page (2026-11-12):
   - Task Details takes "Add to Meeting" (`meetings.view`) from `usePermissionContext().permissionsByModule`, which the module shell already resolved, instead of a separate `resolve_permission` call. It still denies until that is known.
   - The Cancelled archives, All Tasks and New quotation request reuse the cached profile row through `profileQueryOptions` instead of reading it again.
-- Approval is silent; submit still notifies the creator, return/reopen still notifies the assignee; a new task is silent (acknowledgement section already shows it); quotation
+- Approval is silent; submit still notifies the creator, return/reopen still notifies the assignee; a new task alerts the person it was given to (owner, 2 Jan 2027: "Yes Alerts should be sent"; silent from Sept 2026 until then); quotation
   requests are silent except that completion (and an admin's cancellation) tells their creator (Sept 2026 owner rules, amended Oct 2026; `taskNotificationPolicy.ts`).
 - Task Management holds task work only; Performance, Settings, Super Admin moved out of its sidebar.
 - `change_task_status` and `acknowledge_task` exist because browser-side UPDATE + INSERT were two non-transactional calls (a changed task could have no history row).
@@ -264,7 +271,7 @@ Cancelled pages (Oct 2026): `/tasks/cancelled` and `/tasks/assigned-by-me/cancel
 
 ## 10. Tests that guard it
 
-Simple task screen: `src/lib/tasks/work/work.test.ts` (rules, held actions, what is sent), `src/components/tasks/work/WorkScreen.dom.test.tsx` (the screen in jsdom), `supabase/tests/simple_task_screen_pglite.mjs` (19 checks; not in `npm test`).
+Simple task screen: `src/lib/tasks/work/work.test.ts` (rules, held actions, what is sent), `src/components/tasks/work/WorkScreen.dom.test.tsx` (the screen in jsdom), `supabase/tests/simple_task_screen_pglite.mjs` (19 checks) and `simple_task_screen_step_2_pglite.mjs` (35 checks; neither is in `npm test`).
 Pure: `src/lib/tasks/{taskDetailAccess,myTaskTabs,taskReporting,reviewTransitions,taskReturnPath,activityHeadings,statusChange,acknowledgeTask,taskGallery,attachmentStorage,commentAttachments,quotationSend,quotationWait}.test.ts`; `src/app/dashboard/quotationRequests.render.test.tsx` (the Quotation table: columns, priority bars, wait text and bands, the 8-row cap, click / Enter / Space, what the page keeps).
 Source-contract/shape: `taskNavigationPerformance.test.ts`, `taskCreationPerformance.test.ts`, `taskDetailOpenFromDrawer.test.ts`, `myTasksLoadState.test.ts`, `myTasksRuntimeShape.test.ts`, `myTasksOpenWorkOnly.test.ts` (open-work list, completed bookmark, Top 3 in one request),
 `myTasksQuickAction.test.ts`, `dashboardViewAsReadOnly.test.ts`, `taskCreateFlow.test.ts`, `taskCreateActions.test.ts`, `assignmentWriteAuthority.test.ts`, `assignmentServerBoundary.test.ts`,

@@ -1,5 +1,5 @@
 // The simple task screen, run for real in jsdom: typing is kept, a double click is one action, Undo sends nothing,
-// Send back needs a reason, and Back closes a task.
+// Send back needs a reason, Back closes a task, and a new task is saved once and its person alerted.
 // Run: npm run test:file -- src/components/tasks/work/WorkScreen.dom.test.tsx
 import { mount } from '@/lib/testing/domHarness'
 import '@/lib/testing/cssModuleStub'
@@ -24,12 +24,24 @@ process.env.NEXT_PUBLIC_SUPABASE_URL ??= 'http://127.0.0.1:9'
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= 'test'
 
 const sent: string[] = []
-globalThis.fetch = (async (input: RequestInfo | URL) => { sent.push(String(input instanceof Request ? input.url : input)); return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }) }) as typeof fetch
+/** What was written, by table or address. */
+const posted: { to: string; body: Record<string, unknown> }[] = []
+/** Answers other than an empty list, by a piece of the address. */
+const answers = new Map<string, unknown>()
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = String(input instanceof Request ? input.url : input)
+  sent.push(url)
+  const body = init?.method && init.method !== 'GET' && typeof init.body === 'string' ? JSON.parse(init.body) : null
+  if (body) posted.push({ to: new URL(url, 'http://x').pathname, body })
+  const single = new Headers(init?.headers).get('accept')?.includes('pgrst.object')
+  const answer = [...answers].find(([piece]) => url.includes(piece))?.[1] ?? (single ? { id: 'new-id' } : [])
+  return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+}) as typeof fetch
 const writes = () => sent.filter(u => /rpc\/(?!mark_task_read)|rest\/v1\/tasks|notify/.test(u))
 
 const task = (id: string, title: string, over: Partial<WorkTask> = {}): WorkTask => ({
   id, title, note: null, status: 'working', priority: 'medium', is_urgent: false, due_date: istToday(), acknowledged_at: '2027-01-01T05:00:00Z',
-  created_at: '2027-01-01T05:00:00Z', last_update_at: null, assigned_to: ME, created_by: OTHER, task_type: 'general', last: [], reads: [], files: [], ...over,
+  created_at: '2027-01-01T05:00:00Z', last_update_at: null, assigned_to: ME, created_by: OTHER, task_type: 'general', order_number: null, completed_at: null, cancelled_at: null, waiting_on_text: null, last: [], reads: [], files: [], ...over,
 })
 const TASKS = [
   task('a', '547-BE0007: send the photo', { last: [{ actor_id: OTHER, note: 'Any update?', created_at: '2027-01-01T06:00:00Z' }] }),
@@ -37,6 +49,7 @@ const TASKS = [
   task('c', 'Chair picture', { created_by: ME, assigned_to: OTHER, status: 'pending_approval' }),
 ]
 
+const PANEL = '[aria-label="Open task"]'
 let cleanup: (() => void) | null = null
 const clients: QueryClient[] = []
 afterEach(async () => {
@@ -45,6 +58,8 @@ afterEach(async () => {
   await new Promise(done => setTimeout(done, 50))
   for (const client of clients.splice(0)) client.clear()
   sent.length = 0
+  posted.length = 0
+  answers.clear()
 })
 
 // The sign-in library renews on a timer, which would keep the file running for ever.
@@ -55,6 +70,8 @@ function open(query = '') {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, gcTime: Infinity, retry: false } } })
   client.setQueryData(workTasksKey(ME), TASKS)
   client.setQueryData(['user-names', 'all'], { [ME]: 'Ashok', [OTHER]: 'Mahendra Singh' })
+  client.setQueryData(['users', 'active'], [{ id: ME, full_name: 'Ashok', team: 'sales' }, { id: OTHER, full_name: 'Mahendra Singh', team: 'operations' }])
+  client.setQueryData(['top-tasks', ME], { pinnedIds: new Set(), tasks: [] })
   const router = { push() {}, replace() {}, prefetch() {}, back() {}, forward() {}, refresh() {} }
   const tree = () => createElement(AppRouterContext.Provider, { value: router as never },
     createElement(SearchParamsContext.Provider, { value: new URLSearchParams(window.location.search) as never },
@@ -64,7 +81,12 @@ function open(query = '') {
   cleanup = () => ui.unmount()
   /** Next gives useSearchParams the new address after pushState; here it is handed over. */
   const follow = async () => { ui.render(tree()); await ui.settle() }
-  return { ui, follow, row: (id: string) => ui.one(`#work-row-${id}`), box: () => ui.one<HTMLTextAreaElement>('textarea') }
+  return { ui, follow, row: (id: string) => ui.one(`#work-row-${id}`), box: () => ui.one<HTMLTextAreaElement>(`${PANEL} textarea`) }
+}
+
+async function submit(form: HTMLFormElement) {
+  const { act } = await import('react')
+  act(() => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
 }
 
 test('a half-written reply is still there after opening another task', async () => {
@@ -107,9 +129,7 @@ test('Send back asks for the reason first, and holds it until Undo has passed', 
   assert.match(t.ui.text(), /What should Mahendra Singh change\?/)
   assert.equal(t.ui.button('Send back').disabled, true)
   t.ui.type(t.box(), 'Seat colour is wrong')
-  const form = t.ui.one<HTMLFormElement>('form')
-  const { act } = await import('react')
-  act(() => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+  await submit(t.ui.one<HTMLFormElement>(`${PANEL} form`))
   assert.match(t.ui.text(), /Sent back to Mahendra\.Undo/)
   assert.equal(t.ui.all('button[aria-label^="Approve"]').length, 0, 'one answer at a time')
   t.ui.click(t.ui.button('Undo')); await t.follow()
@@ -122,8 +142,76 @@ test('Send back asks for the reason first, and holds it until Undo has passed', 
 test('opening a task is a step in the address, so Back closes it', async () => {
   const t = open()
   t.ui.click(t.row('a')); await t.follow()
-  assert.equal(window.location.search, '?task=a')
-  assert.ok(t.ui.one('textarea'))
+  assert.equal(window.location.search, '?view=my&task=a')
+  assert.ok(t.box())
   window.history.replaceState(null, '', '/tasks/work'); await t.follow()
-  assert.equal(t.ui.all('textarea').length, 0)
+  assert.equal(t.ui.all(PANEL).length, 0)
+})
+
+const field = (t: ReturnType<typeof open>, label: string) => t.ui.one<HTMLInputElement>(`form[data-on] [aria-label="${label}"]`)
+const addForm = (t: ReturnType<typeof open>) => t.ui.one<HTMLFormElement>('form[data-on]')
+
+test('one line adds a task for me: the order is read from the title, and nobody is alerted', async () => {
+  const t = open()
+  t.ui.type(field(t, 'New task'), '557: send the fabric photo')
+  assert.equal(field(t, 'Order number').value, '557')
+  await submit(addForm(t)); await submit(addForm(t))
+  await t.ui.settle()
+  const made = posted.filter(p => p.to === '/rest/v1/tasks')
+  assert.equal(made.length, 1, 'pressing Enter twice is one task')
+  const { title, assigned_to, created_by, order_number, priority, status } = made[0].body
+  assert.deepEqual({ title, assigned_to, created_by, order_number, priority, status },
+    { title: '557: send the fabric photo', assigned_to: ME, created_by: ME, order_number: '557', priority: 'medium', status: 'working' })
+  assert.equal(sent.some(u => u.includes('notify-assignment')), false)
+  assert.match(t.ui.text(), /Task added\./)
+  assert.equal(field(t, 'New task').value, '')
+})
+
+test('a task for somebody else needs a person, asks about a similar one, and alerts them', async () => {
+  const t = open('?view=by')
+  t.ui.type(field(t, 'New task'), 'Send the packing photos')
+  await submit(addForm(t)); await t.ui.settle()
+  assert.match(t.ui.text(), /Choose who it is for\./)
+  assert.equal(posted.length, 0)
+
+  const person = t.ui.one<HTMLSelectElement>('#work-new-person')
+  const { act } = await import('react')
+  act(() => { person.value = OTHER; person.dispatchEvent(new Event('change', { bubbles: true })) })
+  answers.set('/rest/v1/tasks?select=id%2Ctitle&', [{ id: 'z', title: 'Send the packing photos' }])
+  await submit(addForm(t)); await t.ui.settle()
+  assert.match(t.ui.text(), /A similar task is already open/)
+  assert.equal(posted.length, 0)
+
+  answers.set('notify-assignment', { status: 'created' })
+  t.ui.click(t.ui.button('Add anyway')); await t.ui.settle()
+  const made = posted.filter(p => p.to === '/rest/v1/tasks')
+  assert.deepEqual([made.length, made[0].body.assigned_to, made[0].body.status], [1, OTHER, 'pending'])
+  assert.ok(sent.some(u => u.includes('/api/tasks/new-id/notify-assignment')), sent.join('\n'))
+  assert.match(t.ui.text(), /Task sent to Mahendra\./)
+})
+
+test('a new task being written survives a change of list, and Copy does not write over it', async () => {
+  const t = open()
+  t.ui.type(field(t, 'New task'), 'Half a task')
+  t.ui.click(t.ui.all('nav button')[1]); await t.follow()
+  assert.equal(field(t, 'New task').value, 'Half a task')
+  t.ui.click(t.row('c')); await t.follow()
+  t.ui.click(t.ui.one('button[aria-label^="More actions"]')); await t.ui.settle()
+  t.ui.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(b => b.textContent?.includes('Copy'))!); await t.follow()
+  assert.match(t.ui.text(), /already writing a new task/)
+  assert.equal(field(t, 'New task').value, 'Half a task')
+  t.ui.click(t.ui.button('Clear'))
+})
+
+test('Put on hold asks what it waits for, and saves it', async () => {
+  answers.set('change_task_status', { status: 'waiting', acknowledged_at: '2027-01-01T05:00:00Z', last_update_at: '2027-01-02T05:00:00Z' })
+  const t = open('?task=a')
+  await t.ui.settle()
+  t.ui.click(t.ui.one('button[aria-label^="More actions"]')); await t.ui.settle()
+  t.ui.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(b => b.textContent?.includes('hold'))!)
+  assert.match(t.ui.text(), /What is it waiting for\?/)
+  t.ui.type(t.box(), 'Fabric from the client')
+  await submit(t.ui.one<HTMLFormElement>(`${PANEL} form`)); await t.ui.settle()
+  const change = posted.find(p => p.to.endsWith('/change_task_status'))
+  assert.ok(change && JSON.stringify(change.body).includes('Fabric from the client'), JSON.stringify(posted))
 })

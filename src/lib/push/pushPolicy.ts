@@ -118,13 +118,12 @@ export function pushCategoryFor(row: Pick<PushSourceRow, 'task_id' | 'type'>): N
 
 /**
  * Whether a row gets a phone alert. Mirrors what the inbox hides, so a banner
- * never promises something the inbox then fails to show: system-generated rows,
- * digests, and `task_assigned` (the inbox hides it by owner decision).
+ * never promises something the inbox then fails to show: system-generated rows
+ * and digests.
  */
 export function shouldPushNotification(row: PushSourceRow, mutedCategories: readonly string[] = []): boolean {
   if (row.is_digest) return false
   if (isSystemGeneratedNotificationType(row.type)) return false
-  if (row.type === 'task_assigned') return false
   const category = pushCategoryFor(row)
   if (!category) return false
   return !mutedCategories.includes(category)

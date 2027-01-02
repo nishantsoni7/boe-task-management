@@ -3,15 +3,16 @@
 import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { dayLabel, hasNewComment, momentLabel, needsMyReply, orderTag, workGroups, workStatus, type WorkTask } from './workList'
+import { NO_FILTER, dayLabel, hasNewComment, momentLabel, needsMyReply, orderTag, passes, plainOrderNo, searchGroups, searchWords, taskOrder, whoIsLate, workGroups, workStatus, type WorkTask } from './workList'
 import { createHeldActions } from './heldActions'
 import { approveTask, finishTask, sendBackTask } from './workActions'
+import { orderOf, savedTitle } from './newTask'
 
 const ME = 'me', OTHER = 'other', TODAY = '2027-01-02'
 const task = (over: Partial<WorkTask> = {}): WorkTask => ({
   id: 't', title: 'A task', note: null, status: 'pending', priority: 'medium', is_urgent: false, due_date: `${TODAY}T00:00:00+00:00`,
   acknowledged_at: null, created_at: '2027-01-01T05:00:00+00:00', last_update_at: null, assigned_to: ME, created_by: OTHER,
-  task_type: 'general', last: [], reads: [], files: [], ...over,
+  task_type: 'general', order_number: null, completed_at: null, cancelled_at: null, waiting_on_text: null, last: [], reads: [], files: [], ...over,
 })
 const said = (actor_id: string, note: string | null, created_at = '2027-01-01T10:00:00+00:00') => [{ actor_id, note, created_at }]
 
@@ -37,6 +38,7 @@ test('a reply is needed when the other person asked last, and not for a bare OK 
   for (const ok of ['Ok', 'ok sir, thank you.', 'Done', 'Will share tomorrow']) assert.equal(needs({ last: said(OTHER, ok) }), false, ok)
   assert.equal(needs({ last: said(ME, 'Any update?') }), false)
   assert.equal(needs({ last: [] }), false)
+  assert.equal(needs({ last: said(OTHER, 'Any update?'), status: 'completed' }), false)
   const mark = (at: string) => [{ user_id: ME, read_at: at, reply_not_needed_at: at }]
   assert.equal(needs({ last: said(OTHER, 'Any update?'), reads: mark('2027-01-01T11:00:00+00:00') }), false)
   assert.equal(needs({ last: said(OTHER, 'Any update?'), reads: mark('2027-01-01T09:00:00+00:00') }), true, 'asked again since')
@@ -162,4 +164,57 @@ test('what is sent for Mark done, Approve and Send back', async () => {
     const late = database({ approve: { message: 'TASK_REVIEW_FORBIDDEN: Only the task creator can approve this task', code: '42501' } })
     assert.deepEqual(await approveTask(late.client, task(), ME, 'Good'), { ok: false, message: 'Only the task creator can approve this task', commentSent: true })
   } finally { globalThis.fetch = realFetch; console.error = realError }
+})
+
+test('a chosen order number wins over the title, and "no order" stays no order', () => {
+  const order = (title: string, order_number: string | null) => taskOrder(task({ title, order_number }))
+  assert.deepEqual(order('547-BE0007: send the photo', null), { no: '547', item: 'BE0007', text: 'Send the photo' })
+  assert.deepEqual(order('547-BE0007: send the photo', '547'), { no: '547', item: 'BE0007', text: 'Send the photo' })
+  assert.deepEqual(order('547: send the photo', '552'), { no: '552', item: '', text: '547: send the photo' })
+  assert.deepEqual(order('547: send the photo', ''), { no: '', item: '', text: '547: send the photo' })
+  assert.equal(orderTag('0557: fabric').no, '557', 'as the Orders pages show it')
+  assert.equal(plainOrderNo('No. 0557'), '557')
+})
+
+test('a new task keeps the order in its title only when the words do not say it', () => {
+  assert.equal(orderOf({ title: '547: photo', order: null }), '547')
+  assert.equal(savedTitle({ title: ' 547: photo ', order: null }), '547: photo')
+  assert.equal(savedTitle({ title: '547: photo', order: '547' }), '547: photo')
+  assert.equal(savedTitle({ title: 'Send the photo', order: '547' }), '547: Send the photo')
+  assert.equal(savedTitle({ title: '547: photo', order: '' }), '547: photo')
+})
+
+test('pinned tasks lead My tasks and are not listed twice', () => {
+  const tasks = [task({ id: 'late', due_date: '2026-12-30' }), task({ id: 'pin', due_date: '2027-01-09' }), task({ id: 'now' })]
+  const groups = workGroups(tasks, ME, 'my', TODAY, new Set(['pin']))
+  assert.deepEqual(groups.map(g => [g.key, g.tasks.map(t => t.id)]), [['pinned', ['pin']], ['late', ['late']], ['today', ['now']]])
+})
+
+test('the filter matches person, priority and status together', () => {
+  const held = task({ status: 'waiting', priority: 'high' })
+  assert.equal(passes(held, NO_FILTER, ME), true)
+  assert.equal(passes(held, { person: OTHER, priority: 'high', status: 'hold' }, ME), true)
+  assert.equal(passes(held, { person: 'third', priority: 'high', status: 'hold' }, ME), false)
+  assert.equal(passes(held, { ...NO_FILTER, status: 'reply' }, ME), false)
+  assert.equal(passes(task({ created_by: ME, assigned_to: OTHER }), { ...NO_FILTER, status: 'unopened' }, ME), true)
+})
+
+test('"Who is late" counts what I gave, not what waits for my approval, and "last reply" is theirs', () => {
+  const gave = (over: Partial<WorkTask>) => task({ created_by: ME, assigned_to: OTHER, due_date: '2026-12-30', ...over })
+  const rows = whoIsLate([
+    gave({ last: said(OTHER, 'Tomorrow') }), gave({ status: 'pending_approval', last: said(ME, 'Any update?', '2027-01-02T10:00:00+00:00') }), gave({ last: [] }),
+    gave({ assigned_to: 'third', due_date: TODAY, acknowledged_at: TODAY }), task({ due_date: '2026-12-01' }),
+  ], ME, TODAY)
+  assert.deepEqual(rows, [
+    { id: OTHER, open: 3, late: 2, unopened: 1, last: '2027-01-01T10:00:00+00:00' },
+    { id: 'third', open: 1, late: 0, unopened: 0, last: null },
+  ])
+})
+
+test('a search is cut into plain words, so nothing typed can change the question asked of the database', () => {
+  assert.deepEqual(searchWords('  Chair, 547%)or(id.eq.1 '), ['chair', '547', 'or', 'id', 'eq'])
+  assert.deepEqual(searchWords('कुर्सी'), ['कुर्सी'])
+  assert.deepEqual(searchWords('%*,()'), [])
+  const groups = searchGroups([task({ id: 'old', status: 'completed', completed_at: '2026-12-01' }), task({ id: 'new', status: 'cancelled', cancelled_at: '2026-12-20' }), task({ id: 'open' })], TODAY)
+  assert.deepEqual(groups.map(g => g.tasks.map(t => t.id)), [['open'], ['new', 'old']])
 })

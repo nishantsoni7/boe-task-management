@@ -1713,6 +1713,8 @@ describe('the applied migrations are frozen', () => {
       '20271106000000_simple_task_screen.sql',
       // 20271107000000 (what AI reads in a lead): one server-only Sales table, three functions, three triggers on the lead tables, and two Sales functions replaced. No finance or order object.
       '20271107000000_sales_lead_reads.sql',
+      // 20271108000000 (simple task screen, step 2): tasks.order_number, one function that gives an unopened task to somebody else, the one exception for it in tasks_enforce_review_path(), and new-task alerts reaching a phone. No finance or order object.
+      '20271108000000_simple_task_screen_step_2.sql',
     ])
   })
 
@@ -2590,6 +2592,8 @@ describe('the applied migrations are frozen', () => {
       '20271106000000_simple_task_screen.sql',
       // 20271107000000 (what AI reads in a lead): one server-only Sales table, three functions, three triggers on the lead tables, and two Sales functions replaced. No finance or order object.
       '20271107000000_sales_lead_reads.sql',
+      // 20271108000000 (simple task screen, step 2): tasks.order_number, one function that gives an unopened task to somebody else, the one exception for it in tasks_enforce_review_path(), and new-task alerts reaching a phone. No finance or order object.
+      '20271108000000_simple_task_screen_step_2.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

@@ -7,7 +7,7 @@ import type { Notification } from '@/lib/types'
 import { colors, font } from '@/lib/tokens'
 import { timeAgo } from '@/lib/ui'
 import { getNotificationMeta } from '@/lib/notificationMeta'
-import { withTaskReturnTo } from '@/lib/tasks/taskReturnPath'
+import { onSimpleScreen, withTaskReturnTo } from '@/lib/tasks/taskReturnPath'
 import {
   orderGroupEvents,
   type NotificationFilter,
@@ -125,6 +125,7 @@ function NotificationTaskGroupImpl({
   onDeleteOne,
   onRowClick,
   returnTo,
+  simpleTasks = false,
   isMobile = false,
 }: {
   group: TaskGroup
@@ -161,6 +162,8 @@ function NotificationTaskGroupImpl({
   onRowClick: (n: Notification) => void
   /** The page this card is on, handed to Task Detail so Submit for Approval returns there. */
   returnTo?: string
+  /** This reader works on the simple task screen, so the task opens there. */
+  simpleTasks?: boolean
   isMobile?: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -179,7 +182,7 @@ function NotificationTaskGroupImpl({
   const assignee = assigneeLabel(rowHeader)
   const href = getNotificationMeta(group.latest).href
   // The same destination, carrying this page as `returnTo`.
-  const taskHref = withTaskReturnTo(href, returnTo)
+  const taskHref = simpleTasks ? onSimpleScreen(href) : withTaskReturnTo(href, returnTo)
 
   // One loaded event is not a group. The count is what decides, not the filter:
   // hiding read events under "Unread" must not turn a three-event task into a

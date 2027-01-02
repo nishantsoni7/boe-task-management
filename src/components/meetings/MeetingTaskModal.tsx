@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { assignedByMeKey } from '@/hooks/queries/useAssignedByMe'
+import { requestAssignmentNotification } from '@/lib/tasks/assignmentNotification'
 import { colors } from '@/lib/tokens'
 import type { UserProfile } from '@/lib/types'
 import { MeetingModal, MeetingField, MeetingModalActions, MeetingModalError } from './MeetingModal'
@@ -130,8 +131,7 @@ export function MeetingTaskModal({
     invalidateTaskLists(assigneeId, profile.id)
 
     // The same activity entry /tasks/create writes, so a meeting-born task is
-    // indistinguishable from any other once it reaches Task Management. No
-    // assignee notification: the acknowledgment section announces a new task.
+    // indistinguishable from any other once it reaches Task Management.
     const { error: logErr } = await supabase.from('task_activity_log').insert({
       task_id: task.id,
       actor_id: profile.id,
@@ -139,6 +139,7 @@ export function MeetingTaskModal({
       note: `Task created from meeting: ${meeting.title}`,
     })
     if (logErr) console.error('[meetings:create-task] activity log insert failed:', logErr.message)
+    if (!isSelf) void requestAssignmentNotification(task.id).then(r => { if (!r.ok) console.error('[meetings:create-task] assignee not notified:', r.reason) })
 
     // Record the relationship last. If this fails the task still exists and is
     // reported — losing the task would be far worse than losing the link, and
