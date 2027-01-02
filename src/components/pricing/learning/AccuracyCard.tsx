@@ -37,7 +37,7 @@ export function AccuracyCard({ supabase }: { supabase: Supabase }) {
               Each price was priced by a model that had not seen it, and compared with the real price. {exam.floor.spread === null
                 ? 'No product has been priced three times yet, so how much your own prices vary is not known.'
                 : `Your own prices for the same product vary by about ${exam.floor.spread}% (${exam.floor.products} product${exam.floor.products === 1 ? '' : 's'} priced three times or more), so no model can be more exact than that.`}
-              {' '}Prices set with a suggestion&apos;s Use button are left out, so it never learns its own guess.{exam.untyped > 0 && ` ${exam.untyped} price${exam.untyped === 1 ? ' has' : 's have'} a name it cannot place in a product type.`}
+              {' '}Your quantity standard is not in this test, because past prices were not set by it. Prices set with a suggestion&apos;s Use button are left out, so it never learns its own guess.{exam.untyped > 0 && ` ${exam.untyped} price${exam.untyped === 1 ? ' has' : 's have'} a name it cannot place in a product type.`}
             </p>
             <p className={s.small} style={{ margin: 0 }}>
               <b>With photos</b> is the new engine: it also learns what each product photo shows and the cases taught in Training, and is tested on the same prices.

@@ -61,11 +61,10 @@ describe('the chain closes on the price the estimator shows', () => {
     assert.match(written.label, /^Its size against a typical chair$/)
   })
 
-  test('the quantity step says what it compares and what it learned from', () => {
-    const qty = priceLine(POINTS, LINES[0], NOW)!.why!().steps.find(st => st.key === 'qty')!
-    assert.equal(qty.label, 'Its quantity against 1 piece')
-    assert.equal(qty.behind, 'learned from the pieces on all 60 chair prices')
-    assert.ok(qty.c < 0, 'the bulk orders were cheaper')
+  test('the quantity step is the set standard; the normal quantity has no step', () => {
+    const qty = priceLine(POINTS, LINES[1], NOW)!.why!().steps.find(st => st.key === 'qty')!
+    assert.deepEqual([qty.label, qty.behind, qty.pct], ['Under 12 pieces instead of 20 to 49 pieces', 'your quantity standard', 25])
+    assert.ok(!priceLine(POINTS, LINES[0], NOW)!.why!().steps.some(st => st.key === 'qty'), '37 chairs are the normal quantity')
   })
 
   test('the starting point is the typical product: its usual material, finish and size', () => {
