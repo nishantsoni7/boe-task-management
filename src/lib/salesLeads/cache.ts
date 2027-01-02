@@ -21,6 +21,8 @@ const CLOSED: readonly Stage[] = ['converted', 'dead']
  */
 export function leavesMyDay(lead: WorkLead, today: string): boolean {
   if (CLOSED.includes(lead.stage)) return true
+  // Silent in Negotiation, or the client opened the quotation: it stays whatever its date.
+  if (lead.urgent) return false
   return !!lead.next_due_on && lead.next_due_on > today && (lead.stage === 'follow_up_later' || !!lead.first_attempt_at)
 }
 

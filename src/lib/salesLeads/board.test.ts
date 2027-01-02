@@ -9,9 +9,10 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { istAddDays } from '@/lib/istDate'
 import {
   activityTag, bigQuantity, BOQ_STEP, boqFollowUp, CONTACT_ROLES, roleLabel, checklistFor, nameWithoutPhone, countryOf, DEAD_REASONS, dueAfterUpdate, dueOf, flagOf, followUpChoices, isSunday, lastLabel, lastOf, marketLabel, nextStepOf, nextWorkingDay, parseValue,
-  PATH_STAGES, QUICK_NOTES, quickMessages, rankMyDay, stageLabel, STAGES, valueLabel, whatsAppLink, whyFirst,
+  PATH_STAGES, QUICK_NOTES, quickMessages, rankMyDay, stageLabel, STAGES, URGENT, urgentText, valueLabel, whatsAppLink, whyFirst,
 } from './board'
 import { dayHeading, dayShort, istDayOf, timeLabel } from './format'
 
@@ -212,6 +213,25 @@ describe('the order of My day', () => {
       lead('uncalled-hot', { temperature: 'hot', first_attempt_at: null }),
     ]
     assert.deepEqual(rankMyDay(rows).map(r => r.id), ['uncalled-hot', 'uncalled-cold', 'hot-big', 'hot-small', 'warm-small', 'warm-old', 'cold'])
+  })
+  test('what needs somebody now comes before everything, in the order of the six reasons', () => {
+    const rows = [lead('uncalled', { first_attempt_at: null }), ...[...URGENT].reverse().map(u => ({ ...lead(u.key, {}), urgent: u.key }))]
+    assert.deepEqual(rankMyDay(rows).map(r => r.id), ['again', 'new', 'opened', 'negotiation', 'hot', 'no_answer', 'uncalled'])
+  })
+  test('the reason says how long it has been', () => {
+    const say = (urgent: typeof URGENT[number]['key'], over: object = {}) =>
+      urgentText({ ...base, received_on: TODAY, no_answer_streak: 4, next_due_on: istAddDays(TODAY, -9), ...over, urgent }, TODAY, NOW)
+    assert.equal(say('hot'), 'Hot and 9 days late')
+    assert.equal(say('hot', { next_due_on: istAddDays(TODAY, -1) }), 'Hot and 1 day late')
+    assert.equal(say('no_answer'), 'No answer 4 times, 9 days late')
+    assert.equal(say('new', { assigned_at: hoursAgo(5.5) }), 'New lead, not tried for 5 hours')
+    assert.equal(say('new', { assigned_at: hoursAgo(1), received_on: istAddDays(TODAY, -8) }), 'New lead, not tried for 8 days')
+    assert.equal(say('negotiation', { last_activity_at: hoursAgo(24 * 5 + 2) }), 'In Negotiation, silent for 5 days')
+  })
+  test('the database has the same six reasons in the same order', () => {
+    const sql = readFileSync('supabase/migrations/20271103000000_sales_needs_you_now.sql', 'utf8')
+    const body = sql.slice(sql.indexOf('function public.sales_lead_urgent('), sql.indexOf('function public.sales_urgent_summary('))
+    assert.deepEqual([...body.matchAll(/return '([a-z_]+)'/g)].map(m => m[1]), URGENT.map(u => u.key))
   })
   test('does not disturb the list it was given', () => {
     const rows = [lead('a', {}), lead('b', { temperature: 'hot' })]

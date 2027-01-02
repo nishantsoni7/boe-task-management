@@ -3,21 +3,22 @@
 import { AppLink as Link } from '@/components/ui/AppLink'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BellRing, UserRoundPen } from 'lucide-react'
+import { UserRoundPen } from 'lucide-react'
 import { ModulePageSkeleton } from '@/components/layout/ModulePageSkeleton'
 import { PhoneFilterSheet } from '@/components/ui/PhoneFilters'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { useSalesAccess } from '@/hooks/useSalesAccess'
 import { istAddDays, istToday } from '@/lib/istDate'
 import {
-  allotLead, fetchPeople, fetchPremiumMisplaced, fetchTeam, reassignDue, remindLead, SALES_KEY,
+  allotLead, fetchPeople, fetchPremiumMisplaced, fetchTeam, giveUrgent, reassignDue, remindLead, remindPerson, SALES_KEY,
   type MisplacedPremium, type Person, type TeamData, type TeamPersonRow, type TeamRisk, type WorkLead,
 } from '@/lib/salesLeads/api'
-import { deadReasonLabel, MARKETS, valueLabel } from '@/lib/salesLeads/board'
+import { deadReasonLabel, MARKETS } from '@/lib/salesLeads/board'
 import { initialsOf, plural } from '@/lib/salesLeads/format'
 import { createClient } from '@/lib/supabase/client'
-import { Due, Flag, leadTitle } from './LeadBits'
+import { leadTitle } from './LeadBits'
 import { SalesFrame } from './SalesFrame'
+import { OldLeads, TeamUrgent, updatesLabel } from './TeamUrgent'
 import { useDialogFocus } from './useDialogFocus'
 import { useLeadWork } from './useLeadWork'
 import { useToast } from './useToast'
@@ -25,7 +26,7 @@ import { WorkPanel } from './WorkPanel'
 import b from './leadBoard.module.css'
 import s from './salesPages.module.css'
 
-// Team: the one page a manager opens. What could be lost today comes first, because that is the part somebody can still
+// Team: the one page a manager opens. The leads that need somebody now come first (TeamUrgent.tsx), because that is the part somebody can still
 // do something about. The numbers below it answer where leads drop off, why they die and who is keeping up.
 
 // Visit / Meeting counts with Under Process (20270710000000: same rank).
@@ -55,7 +56,7 @@ export function TeamScreen() {
   const [market, setMarket] = useState('')
   const [holder, setHolder] = useState('')
   const [open, setOpen] = useState<string | null>(null)
-  const [choosing, setChoosing] = useState<{ title: string; sub: string; exclude: string | null; pick: (to: Person) => Promise<void> } | null>(null)
+  const [choosing, setChoosing] = useState<{ title: string; sub: string; exclude: string | null; pick: (to: Person) => Promise<void>; note?: (p: Person) => string; first?: (p: Person) => number } | null>(null)
   const today = istToday()
   const [now] = useState(() => Date.now())
   const from = fromDate(period, today)
@@ -91,6 +92,34 @@ export function TeamScreen() {
     },
   })
 
+  async function remindAll(who: TeamPersonRow) {
+    try {
+      const r = await remindPerson(supabase, who.id)
+      toast.show(r.status === 'sent' ? `${who.name} has been reminded` : r.status === 'already' ? `${who.name} was already reminded today` : `${who.name} has nothing urgent left`)
+      if (r.status === 'nothing') void refresh()
+    } catch (e) { toast.show((e as Error).message, true) }
+  }
+
+  const undoGive = async (ids: string[], from: string, to: string) => {
+    try { await giveUrgent(supabase, ids, from, to, true); toast.show('Put back') } catch (e) { toast.show((e as Error).message, true) }
+    void refresh()
+  }
+
+  const giveAll = (who: TeamPersonRow, leads: TeamRisk[]) => setChoosing({
+    title: `Who takes ${plural(leads.length, 'lead')} from ${who.name}?`, sub: `Only the leads that need action now will move. The rest stay with ${who.name}.`, exclude: who.id,
+    note: p => {
+      const row = data?.people.find(x => x.id === p.id)
+      return row ? `${plural(data?.at_risk.filter(l => l.assigned_to === p.id).length ?? 0, 'urgent lead')} · ${updatesLabel(row)}` : ''
+    },
+    // Whoever works most in BOE One comes first: the leads are moving because somebody does not.
+    first: p => data?.people.find(x => x.id === p.id)?.updates ?? 0,
+    pick: async to => {
+      const r = await giveUrgent(supabase, leads.map(l => l.id), who.id, to.id)
+      if (r.moved === 0) toast.show('Nothing moved: these leads have just been handled')
+      else toast.show(`${plural(r.moved, 'lead')} moved to ${to.full_name}`, false, { label: 'Undo', run: () => void undoGive(r.ids, to.id, who.id) })
+    },
+  })
+
   const coverFor = (who: { id: string; name: string; due: number }) => setChoosing({
     title: `Who covers for ${who.name}?`, sub: `${plural(who.due, 'lead')} due today or earlier will move. The rest stays with ${who.name}.`, exclude: who.id,
     pick: async to => {
@@ -117,7 +146,9 @@ export function TeamScreen() {
     const peopleOptions = people.data ?? data.people.map(p => ({ id: p.id, full_name: p.name }))
     body = (
       <div className={s.team}>
-        <RiskCard data={data} premium={premium.data ?? []} today={today} now={now} canAssign={canAssign && !readOnly} readOnly={readOnly} onOpen={setOpen} onRemind={remind} onChange={changeHolder} onCover={coverFor} />
+        <TeamUrgent data={data} today={today} now={Math.max(now, team.dataUpdatedAt)} canAssign={canAssign && !readOnly} readOnly={readOnly} onOpen={setOpen} onRemind={remind} onRemindAll={remindAll} onChange={changeHolder} onGive={giveAll} />
+        <Notices data={data} premium={premium.data ?? []} canAssign={canAssign && !readOnly} onOpen={setOpen} onChange={changeHolder} onCover={coverFor} />
+        <OldLeads people={data.people} />
 
         {/* A phone: one line saying what is shown, and one Filter button for period, market and salesperson. */}
         <div className={s.phoneFilterRow}>
@@ -191,7 +222,7 @@ export function TeamScreen() {
   return (
     <SalesFrame title="Team" subtitle="What could be lost today, where leads drop off, who is keeping up">
       {body}
-      {open && <WorkPanel leadId={open} work={work} focusLog={false} closeAfterPost={false} onClose={() => setOpen(null)} />}
+      {open && <WorkPanel leadId={open} work={work} focusLog={false} closeAfterPost={false} onClose={() => { setOpen(null); if (team.isStale) void team.refetch() }} />}
       {choosing && (
         <PersonSheet {...choosing} people={people.data ?? []} onClose={() => setChoosing(null)}
           onPick={async to => {
@@ -219,16 +250,15 @@ function Bar({ label, n, max }: { label: string; n: number; max: number }) {
   )
 }
 
-function RiskCard({ data, premium, today, now, canAssign, readOnly, onOpen, onRemind, onChange, onCover }: {
-  data: TeamData; premium: MisplacedPremium[]; today: string; now: number; canAssign: boolean; readOnly: boolean
-  onOpen: (id: string) => void; onRemind: (lead: TeamRisk) => void; onChange: (lead: WorkLead) => void
+/** Somebody is away with work due, or a Premium lead sits with a Junior: nothing is drawn on a day with neither. */
+function Notices({ data, premium, canAssign, onOpen, onChange, onCover }: {
+  data: TeamData; premium: MisplacedPremium[]; canAssign: boolean
+  onOpen: (id: string) => void; onChange: (lead: WorkLead) => void
   onCover: (who: { id: string; name: string; due: number }) => void
 }) {
-  const shown = data.at_risk.length
+  if (data.absent.length === 0 && premium.length === 0) return null
   return (
-    <section className={s.card} aria-labelledby="team-risk">
-      <h2 id="team-risk">At risk now</h2>
-      <p>{data.at_risk_total === 0 ? 'Nothing is slipping today.' : `${plural(data.at_risk_total, 'lead')} could be lost if nobody acts${data.at_risk_total > shown ? `. The ${shown} that matter most are here` : ''}`}</p>
+    <div>
       {data.absent.map(a => (
         <div key={a.id} className={s.absent}>
           <span><b>{a.name} has not punched in today.</b> {plural(a.due, 'lead')} due.</span>
@@ -244,26 +274,7 @@ function RiskCard({ data, premium, today, now, canAssign, readOnly, onOpen, onRe
           {canAssign && <button type="button" className="boe-btn boe-btn-secondary" onClick={() => onChange(l)}><UserRoundPen aria-hidden="true" />Change holder</button>}
         </div>
       ))}
-      {shown > 0 && (
-        <table className={`${s.table} ${s.risk}`}>
-          <thead><tr><th scope="col">Lead</th><th scope="col">Held by</th><th scope="col">Problem</th><th scope="col">Value</th><th scope="col"><span className="boe-sr-only">Actions</span></th></tr></thead>
-          <tbody>
-            {data.at_risk.map(l => (
-              <tr key={l.id}>
-                <td><button type="button" className={s.leadLink} onClick={() => onOpen(l.id)}>{leadTitle(l)}</button></td>
-                <td data-l="Held by"><span className={s.person}><span className={b.avatar}>{initialsOf(l.holder_name ?? '?')}</span>{l.holder_name}</span></td>
-                <td data-l="Problem">{l.problem === 'overdue' ? <Due lead={l} today={today} /> : <Flag lead={l} now={now} />}</td>
-                <td data-l="Value">{l.expected_value_paise ? valueLabel(l.expected_value_paise) : '–'}</td>
-                <td className={s.riskActs}>
-                  <button type="button" className="boe-btn boe-btn-secondary" disabled={readOnly} onClick={() => onRemind(l)}><BellRing aria-hidden="true" />Remind</button>
-                  {canAssign && <button type="button" className="boe-btn boe-btn-secondary" onClick={() => onChange(l)}><UserRoundPen aria-hidden="true" />Change holder</button>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
+    </div>
   )
 }
 
@@ -281,8 +292,8 @@ function PersonRow({ p }: { p: TeamPersonRow }) {
   )
 }
 
-function PersonSheet({ title, sub, exclude, people, onClose, onPick }: {
-  title: string; sub: string; exclude: string | null; people: Person[]; onClose: () => void; onPick: (to: Person) => Promise<void>
+function PersonSheet({ title, sub, exclude, people, note, first, onClose, onPick }: {
+  title: string; sub: string; exclude: string | null; people: Person[]; note?: (p: Person) => string; first?: (p: Person) => number; onClose: () => void; onPick: (to: Person) => Promise<void>
 }) {
   const ref = useDialogFocus<HTMLDivElement>(onClose)
   const [busy, setBusy] = useState(false)
@@ -292,8 +303,8 @@ function PersonSheet({ title, sub, exclude, people, onClose, onPick }: {
       <div ref={ref} className={b.sheet} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <h2 className={b.sheetTitle}>{title}</h2>
         <p className={b.sheetSub}>{sub}</p>
-        {people.filter(p => p.id !== exclude).map(p => (
-          <button key={p.id} type="button" className={b.sheetOption} disabled={busy} onClick={() => { setBusy(true); void onPick(p) }}>{p.full_name}</button>
+        {people.filter(p => p.id !== exclude).sort((x, y) => (first ? first(y) - first(x) : 0)).map(p => (
+          <button key={p.id} type="button" className={b.sheetOption} disabled={busy} onClick={() => { setBusy(true); void onPick(p) }}>{p.full_name}{note && <small>{note(p)}</small>}</button>
         ))}
       </div>
     </>

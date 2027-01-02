@@ -34,6 +34,9 @@ describe('leavesMyDay: only says yes when it is sure', () => {
     assert.equal(leavesMyDay(lead('a', { next_due_on: TODAY, first_attempt_at: 'x' }), TODAY), false)
     assert.equal(leavesMyDay(lead('a', { next_due_on: '2026-11-01', first_attempt_at: 'x' }), TODAY), false)
   })
+  test('a lead that needs somebody now stays whatever its date', () => {
+    assert.equal(leavesMyDay(lead('a', { stage: 'negotiation', next_due_on: '2026-11-30', first_attempt_at: 'x', urgent: 'negotiation' }), TODAY), false)
+  })
   test('a lead nobody has tried stays even with a later day: it may have come from ClickUp, which this screen cannot see', () => {
     assert.equal(leavesMyDay(lead('a', { next_due_on: '2026-11-30', first_attempt_at: null }), TODAY), false)
   })
