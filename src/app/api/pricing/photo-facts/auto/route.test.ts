@@ -88,6 +88,12 @@ describe('the automatic photo reading', () => {
     assert.equal(done[0].p_stop, 'Reading took too long.')
     assert.deepEqual(done[0].p_results.map(r => r.service), [true, true])
   })
+  test('every update in its database functions has a where: the live API refuses one without (2 Jan 2027, the job never ran)', () => {
+    const sql = readFileSync('supabase/migrations/20271101000000_pricing_photo_auto_where.sql', 'utf8').replace(/--.*$/gm, '')
+    const updates = sql.match(/^\s*update public\.[^;$]+/gm) ?? []
+    assert.equal(updates.length, 7)
+    for (const u of updates) assert.match(u, /\bwhere\b/, u)
+  })
   test('scheduled every 10 minutes, and the batch in hand can finish', () => {
     const { crons } = JSON.parse(readFileSync('vercel.json', 'utf8')) as { crons: { path: string; schedule: string }[] }
     assert.deepEqual(crons.filter(c => c.path.includes('photo-facts')), [{ path: '/api/pricing/photo-facts/auto', schedule: '5-59/10 * * * *' }])

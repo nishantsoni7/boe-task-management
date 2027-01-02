@@ -448,6 +448,7 @@ let id
     update public.quotations set status = 'sent' where id = (select quotation_id from public.quotation_lines where name = 'Auto 0');
   `)
   await db.exec(mig('20271100000000_pricing_photo_auto_read.sql'))
+  await db.exec(mig('20271101000000_pricing_photo_auto_where.sql'))
   const claim = async n => (await one('select public.pricing_photo_auto_claim($1) r', [n])).r
   const finish = (results, stop = null) => db.query('select public.pricing_photo_auto_done($1, $2)', [JSON.stringify(results), stop])
   const later = () => db.exec(`update public.pricing_photo_tries set last_try_at = now() - interval '1 hour'; update public.pricing_photo_auto set paused_until = now() - interval '1 minute' where paused_until is not null`)

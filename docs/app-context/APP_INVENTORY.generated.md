@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 278   API routes (`route.ts`): 281
-- Migrations: 643 (first `20260530_create_positions.sql`, latest `20271100000000_pricing_photo_auto_read.sql`)
+- Migrations: 644 (first `20260530_create_positions.sql`, latest `20271101000000_pricing_photo_auto_where.sql`)
 - Tables ever created: 350 (dropped at some point: 8)   SQL functions: 1385   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -598,7 +598,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271071000000_attendance_issue_decisions.sql`
 - `20271072000000_hotel_catalog_categories.sql`
 - `20271073000000_hotel_catalog_business_from_photos.sql`
 - `20271074000000_fabric_catalog_specs.sql`
@@ -628,6 +627,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271098000000_repairs.sql`
 - `20271099000000_order_submission_activity_notices.sql`
 - `20271100000000_pricing_photo_auto_read.sql`
+- `20271101000000_pricing_photo_auto_where.sql`
 
 ## All SQL function names
 
