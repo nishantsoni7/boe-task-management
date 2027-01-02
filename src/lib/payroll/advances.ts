@@ -101,6 +101,18 @@ export function nextSalaryMonth(latestRun: number, today: string): number {
   return latestRun >= 0 ? latestRun + 1 : monthIndex(year, month) - 1
 }
 
+/** The warning when one employee already has this amount on this date; null when they do not. Cancelled ones do not count. */
+export function duplicateWarning(
+  name: string,
+  own: readonly { status: AdvanceLedger['status']; amount: number; given_on: string }[],
+  amount: number,
+  givenOn: string,
+): string | null {
+  return own.some(a => a.status !== 'cancelled' && a.amount === amount && a.given_on === givenOn)
+    ? `${name} already has an advance of ${formatRupees(amount)} given on ${formatAdvanceDate(givenOn)}. Saving again would deduct both.`
+    : null
+}
+
 type DueEmis = { employee_id: string; emis: readonly ScheduledEmi[] }
 
 /**

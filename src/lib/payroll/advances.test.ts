@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { advanceLedger, emiWarning, eventText, fromMonthIndex, monthIndex, myAdvance, nextSalaryMonth, settledOutside, splitEmis, type AdvanceEmi } from './advances'
+import { advanceLedger, duplicateWarning, emiWarning, eventText, fromMonthIndex, monthIndex, myAdvance, nextSalaryMonth, settledOutside, splitEmis, type AdvanceEmi } from './advances'
 import { fetchAdvanceEmiNotes } from './advancesStore'
 
 const emi = (payroll_year: number, payroll_month: number, status: AdvanceEmi['status'] = 'pending', amount = 2500): AdvanceEmi =>
@@ -90,6 +90,15 @@ describe('emiWarning', () => {
   test('no salary set, before an amount is even typed', () => {
     for (const monthly_salary of [null, 0]) assert.match(emiWarning({ id: 'e1', monthly_salary }, [], dec, []) ?? '', /No salary is set/)
   })
+})
+
+test('the same person, amount and date is a duplicate, unless the first was cancelled', () => {
+  const a = { status: 'running' as const, amount: 7000, given_on: '2027-01-02' }
+  assert.equal(duplicateWarning('Employee A', [a], 7000, '2027-01-02'), 'Employee A already has an advance of ₹7,000 given on 2 Jan 2027. Saving again would deduct both.')
+  assert.ok(duplicateWarning('Employee A', [{ ...a, status: 'settled' }], 7000, '2027-01-02'))
+  for (const own of [[], [{ ...a, status: 'cancelled' as const }], [{ ...a, amount: 7001 }], [{ ...a, given_on: '2027-01-03' }]]) {
+    assert.equal(duplicateWarning('Employee A', own, 7000, '2027-01-02'), null)
+  }
 })
 
 test('the history reads as sentences', () => {

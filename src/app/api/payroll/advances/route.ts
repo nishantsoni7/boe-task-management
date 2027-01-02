@@ -1,10 +1,11 @@
 // GET  /api/payroll/advances   every salary advance with its EMIs, and who one can be given to
-// POST /api/payroll/advances   record an advance and schedule its EMIs
+// POST /api/payroll/advances   record an advance and schedule its EMIs; 409 { duplicate: true } when the same
+//                              person, amount and date is already there, unless allow_duplicate is sent
 // Admin only.
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, isResponse } from '@/lib/security/attendancePayrollApiAuth'
-import { splitEmis } from '@/lib/payroll/advances'
+import { duplicateWarning, splitEmis } from '@/lib/payroll/advances'
 import { advanceFailure, listAdvances, listPayrollPeople } from '@/lib/payroll/advancesStore'
 import { fetchEmployeesForGeneration } from '@/lib/payroll/store'
 
@@ -47,6 +48,17 @@ export async function POST(req: NextRequest) {
     }
   } catch (e) {
     return advanceFailure('employee lookup', e)
+  }
+
+  // A slow save looks like one that failed, and is entered again. Asked of the database, because the page may not know it was saved.
+  if (body.allow_duplicate !== true) {
+    try {
+      const { advances } = await listAdvances(auth.svc, body.employee_id)
+      const warning = duplicateWarning(advances[0]?.employee_name ?? '', advances, body.amount, body.given_on)
+      if (warning) return NextResponse.json({ error: warning, duplicate: true }, { status: 409 })
+    } catch (e) {
+      return advanceFailure('duplicate check', e)
+    }
   }
 
   const { data, error } = await auth.svc.rpc('create_salary_advance', {
