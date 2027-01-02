@@ -31,7 +31,7 @@ Verified against checkout `852e0493`. Part of "Attendance & Payroll" (03 Attenda
 | Half a paid leave stored on a payslip (11-15 days present) | Engine always did it; the DATABASE could not hold it until `20270604000000` (columns now `numeric(3,1)`). Apply state: see CHANGELOG |
 | Ask About Your Salary (LLM Q&A on How Payroll Works) | Shipped; needs `ANTHROPIC_API_KEY` else reports `configured:false` |
 | Per-result locking, payslip approval workflow, payroll audit history | NOT BUILT (roadmap; `payroll_results.status` is always written `'draft'`; period-level lock is the only lock) |
-| Salary advances recovered in monthly EMIs (`/payroll/advances`) | LIVE 2027-01-02 (#1497), `20271102000000` applied. See "Salary advances" at the end |
+| Salary advances recovered in monthly EMIs (`/payroll/advances`) | LIVE 2027-01-02 (#1497), `20271102000000` applied. Settling a balance, the history and the employee's own balance: branch `feat/payroll-advances-settle`, `20271105000000`. See "Salary advances" at the end |
 | Overtime, tax/PF, bonuses calculation | Deliberately NOT calculated (bonuses arrive as adjustments) |
 
 ## 3. Pages and API routes
@@ -230,16 +230,22 @@ Below 768px only; desktop and tablet unchanged. Shared pieces in `src/components
 - **The shell no longer reads it again (2026-11-12, branch `perf/context-reuses-profile`, no SQL).** These pages are not behind a ModuleGuard, so the page reads the profile first; the shell's permission context now reuses that row on its first resolve instead of reading it again (see dossier 08).
 - **One read of your own row (2026-11-12, #711 merged as `72c57977`, no SQL).** The Payroll layout guard, `/payroll`, credits, how-it-works, monthly-review (list and `[userId]`), results (`[periodId]`, `[employeeId]`, salary-report), settings and `/my-payroll` (list and `[periodId]`) read the profile through `profileQueryOptions`. The layout still reads `app_modules` itself, because `resolveManagementAccess` needs it. The cached copy is the one the module shell already loaded through `usePermissionContext`. Before this, each screen read the signed-in person's `users` row again, mostly with `USER_PROFILE_COLUMNS`. No screen used a field outside the 8 shared columns.
 
-## Salary advances (2027-01-02, owner; migration `20271102000000`)
+## Salary advances (2027-01-02, owner; migrations `20271102000000`, `20271105000000`)
 Owner request: advances were paid with nowhere to record them, and should come back in EMIs the employee can see.
 - **An EMI is an ordinary adjustment.** `salary_advances` holds the advance (employee, amount, given on, reason). Each EMI is a `payroll_pending_adjustments` row (`deduction`, `advance_recovery`) for one salary month with `advance_id` set, so the engine, settlement, salary report and WhatsApp text needed no change. Generating the month deducts it.
 - **Recovered, balance, EMI number and status are worked out, never stored** (`advanceLedger`, `src/lib/payroll/advances.ts`). "Not deducted" = its month is generated but the EMI was not applied; such an EMI is never picked up by a later month, so Skip it forward.
-- **Writes are three server-only functions** (`create_salary_advance`, `skip_salary_advance_emi`, `cancel_salary_advance`): a `P0001` message is shown to the admin as it is. First month must be after every generated month; 1 to 24 whole-rupee EMIs, the last takes the difference. Skip moves the EMI past the last one; a deducted EMI cannot be skipped. Cancel only before any EMI is deducted. Who skipped an EMI is not recorded.
-- **The table has no policy and no browser grant.** Employees see their EMI only on their payslip: `result.adjustments[].advance` (`fetchAdvanceEmiNotes`), worded by `adjustmentLine` in `PayrollDetailView.tsx` so Hide amounts masks it.
+- **Writes are four server-only functions** (`create_salary_advance`, `skip_salary_advance_emi`, `settle_salary_advance`, `cancel_salary_advance`): a `P0001` message is shown to the admin as it is. First month must be after every generated month; 1 to 24 whole-rupee EMIs, the last takes the difference. Skip moves the EMI past the last one; a deducted EMI cannot be skipped. Cancel only before any EMI is deducted.
+- **Settling is always the whole balance**, with a note, and cannot be undone from the screen. `settle_salary` turns the EMIs still due into one, in the next salary not generated yet; `paid_back` and `written_off` cancel them. Only those two lower the balance without an EMI row, so **balance = amount - EMIs deducted - `settledOutside(events)`**; status `settled` means that is how it ended.
+- **`salary_advance_events` is the history** (who skipped or settled, when, from and to which month). The server can add to it, never change or delete it. Giving and cancelling are on the advance and its EMI rows, not here.
+- **"On payroll" decides, not "active".** Generation reads `payroll_active` (the participation switch) and `is_deleted`; making somebody inactive does NOT stop their payroll or their EMIs. So a leaver's last salary must be generated before they are excluded from payroll; after that only the two outside-salary choices are offered. "Left, balance due" shows for either.
+- **Warnings, never a block** (`emiWarning`): a month's EMIs above `users.monthly_salary`, counting the employee's other advances, or no salary set. Same check when settling from salary.
+- The form starts on the month after the newest generated one (`nextSalaryMonth`), even when that month is already over.
+- **Employees see their own balance on My Payroll** (`AdvanceCard`): `my-result` returns one figure for their running advances (`myAdvance`), without reason, note or history; nothing shows without a running advance. A failed read says so and the payslips still list.
+- **The tables have no policy and no browser grant.** On a payslip an EMI is `result.adjustments[].advance` (`fetchAdvanceEmiNotes`), worded by `adjustmentLine` in `PayrollDetailView.tsx` so Hide amounts masks it.
 - `DELETE /adjustments/[id]` refuses an EMI (it would leave the advance short of its total).
 - An EMI larger than the month's pay takes Salary Payable below zero, like any recovery.
-- Not built: interest, requests and approvals, early cash repayment, a link to bank entries, a settlement for leavers.
-- Tests: `advances.test.ts`; the executed proof is `supabase/tests/salary_advances_pglite.mjs` (by hand).
+- Not built: interest, requests and approvals, part repayments, a link to bank entries.
+- Tests: `advances.test.ts`, `SettleForm.render.test.tsx`; the executed proof is `supabase/tests/salary_advances_pglite.mjs` (by hand).
 
 ## One Salary Payable on every screen (2027-01-02, owner; no SQL)
 Before this, lists ended at `net_salary` and the payslip at Salary Payable, so they differed wherever a previous balance or BOE Credits applied (10 of 51 payslips).
