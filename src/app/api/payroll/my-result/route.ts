@@ -11,6 +11,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { buildResultDetailPayload } from '@/lib/payroll/resultDetailPayload'
 import { computeSettlement, listFigures, type SettlementResultInput } from '@/lib/payroll/settlement'
 import { fetchSettlementInputs } from '@/lib/payroll/settlementStore'
+import { myAdvance } from '@/lib/payroll/advances'
+import { listAdvances } from '@/lib/payroll/advancesStore'
 
 export async function GET(req: NextRequest) {
   const token = (req.headers.get('authorization') ?? '').replace('Bearer ', '').trim()
@@ -97,5 +99,11 @@ export async function GET(req: NextRequest) {
     }
   })
 
-  return NextResponse.json({ results: rows })
+  // Their own advance, as one figure: no reason, history or names. Payslips still show if it cannot be read.
+  const advance = await listAdvances(svc, caller.id).then(l => myAdvance(l.advances)).catch((e: unknown) => {
+    console.error('[payroll/my-result] advance:', e)
+    return 'unavailable' as const
+  })
+
+  return NextResponse.json({ results: rows, advance })
 }

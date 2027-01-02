@@ -18,18 +18,19 @@ import { LoadingScreen } from '@/components/ui/atoms'
 import { Badge, Notice, ui, type Tone } from '@/components/attendancePayroll/ui'
 import { formatRupees } from '@/lib/payroll/money'
 import { periodLabel } from '@/lib/payroll/months'
-import { formatAdvanceDate, fromMonthIndex, monthIndex, splitEmis, type ScheduledEmi } from '@/lib/payroll/advances'
-import type { AdvanceView } from '@/lib/payroll/advancesStore'
-import { istToday } from '@/lib/istDate'
+import { emiWarning, eventText, formatAdvanceDate, fromMonthIndex, nextSalaryMonth, splitEmis, type ScheduledEmi } from '@/lib/payroll/advances'
+import type { AdvanceView, PayrollPerson } from '@/lib/payroll/advancesStore'
+import { istDateOf, istToday } from '@/lib/istDate'
+import { SettleForm, type Settlement } from './SettleForm'
 import styles from './advances.module.css'
 
-type Employee = { id: string; full_name: string; employee_code: string | null }
-type Ledger = { advances: AdvanceView[]; latest_run: number; employees: Employee[] }
+type Ledger = { advances: AdvanceView[]; latest_run: number; employees: PayrollPerson[] }
 type Confirming = { advanceId: string; emi: ScheduledEmi | null }
 
 const STATUS: Record<AdvanceView['status'], { label: string; tone: Tone }> = {
   running:   { label: 'Running',        tone: 'info' },
   closed:    { label: 'Fully recovered', tone: 'good' },
+  settled:   { label: 'Settled',        tone: 'good' },
   cancelled: { label: 'Cancelled',      tone: 'neutral' },
 }
 const EMI_STATE: Record<ScheduledEmi['state'], { label: string; tone: Tone }> = {
@@ -59,6 +60,7 @@ export default function SalaryAdvancesPage() {
   const [busy,    setBusy]    = useState(false)
   const [openId,  setOpenId]  = useState<string | null>(null)
   const [confirming, setConfirming] = useState<Confirming | null>(null)
+  const [settlingId, setSettlingId] = useState<string | null>(null)
 
   const [employeeId, setEmployeeId] = useState('')
   const [amount,     setAmount]     = useState('')
@@ -92,19 +94,23 @@ export default function SalaryAdvancesPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Salary months still open for a first EMI: the next twelve not generated yet.
+  // Salary months still open for a first EMI: the next twelve not generated yet. The first is the next salary due.
+  const nextMonth = nextSalaryMonth(ledger?.latest_run ?? -1, istToday())
   const monthOptions = useMemo(() => {
     if (!ledger) return []
-    const [y, m] = istToday().split('-').map(Number)
-    const from = Math.max(ledger.latest_run + 1, monthIndex(y, m) - 1)
+    const from = nextMonth
     return Array.from({ length: 12 }, (_, i) => {
       const { year, month } = fromMonthIndex(from + i)
-      return { value: String(from + i), label: `${periodLabel(month, year)} salary`, current: year === y && month === m }
+      return { value: String(from + i), label: `${periodLabel(month, year)} salary` }
     })
-  }, [ledger])
-  const chosenMonth = firstMonth || (monthOptions.find(o => o.current) ?? monthOptions[0])?.value || ''
+  }, [ledger, nextMonth])
+  const chosenMonth = monthOptions.some(o => o.value === firstMonth) ? firstMonth : monthOptions[0]?.value ?? ''
 
   const split = splitText(Number(amount), Number(count))
+  const person = ledger?.employees.find(e => e.id === employeeId)
+  const warning = person && ledger
+    ? emiWarning(person, splitEmis(Number(amount), Number(count)) ?? [], Number(chosenMonth), ledger.advances)
+    : null
 
   /** Sends one change, then reloads. Returns whether it was saved. */
   const send = async (url: string, method: string, body: unknown, done: string): Promise<boolean> => {
@@ -133,7 +139,7 @@ export default function SalaryAdvancesPage() {
     if (busy) return
     if (!split) { setOkMsg(''); setError('Enter the amount in whole rupees, and 1 to 24 EMIs.'); return }
     const first = fromMonthIndex(Number(chosenMonth))
-    const name  = ledger?.employees.find(e => e.id === employeeId)?.full_name ?? 'the employee'
+    const name  = person?.full_name ?? 'the employee'
     const saved = await send('/api/payroll/advances', 'POST', {
       employee_id: employeeId, amount: Number(amount), emi_count: Number(count),
       first_year: first.year, first_month: first.month, given_on: givenOn, reason,
@@ -148,6 +154,18 @@ export default function SalaryAdvancesPage() {
       emi ? { action: 'skip', emi_id: emi.id } : { action: 'cancel' },
       emi ? `${emiMonth(emi)} skipped. That EMI is now the last one.` : 'Advance cancelled.')
     if (ok) setConfirming(null)
+  }
+
+  const settle = async (a: AdvanceView, s: Settlement) => {
+    if (busy) return
+    const how = {
+      settle_salary: `will be deducted from the ${periodLabel(s.month, s.year)} salary`,
+      paid_back:     'recorded as paid back',
+      written_off:   'written off',
+    }[s.kind]
+    const ok = await send(`/api/payroll/advances/${a.id}`, 'PATCH', { action: 'settle', ...s },
+      `${a.employee_name}: ${formatRupees(a.balance)} ${how}.`)
+    if (ok) setSettlingId(null)
   }
 
   const handleSignOut = async () => {
@@ -223,6 +241,7 @@ export default function SalaryAdvancesPage() {
                 <input id="adv-reason" type="text" required maxLength={200} className={ui.input} value={reason} onChange={e => setReason(e.target.value)} />
               </div>
             </div>
+            {warning && <div className={styles.warning}><Notice kind="warning">{warning}</Notice></div>}
             <div className={styles.formFoot}>
               <span className={styles.split} aria-live="polite">{split}</span>
               <button type="submit" disabled={busy || !ledger} className={`boe-btn boe-btn-primary ${ui.btn}`}>
@@ -258,10 +277,11 @@ export default function SalaryAdvancesPage() {
                       type="button"
                       className={styles.summary}
                       aria-expanded={open}
-                      onClick={() => { setOpenId(open ? null : a.id); setConfirming(null) }}
+                      onClick={() => { setOpenId(open ? null : a.id); setConfirming(null); setSettlingId(null) }}
                     >
                       <span className={styles.who}>
                         <span className={ui.strong}>{a.employee_name}</span>{' '}
+                        {a.status === 'running' && a.has_left && <Badge tone="warn">Left, balance due</Badge>}
                         {a.status !== 'running' && <Badge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Badge>}
                         <span className={ui.sub} style={{ display: 'block' }}>Given {formatAdvanceDate(a.given_on)}</span>
                       </span>
@@ -304,7 +324,7 @@ export default function SalaryAdvancesPage() {
                                           disabled={busy}
                                           aria-label={`Skip ${emiMonth(e)}`}
                                           className={`boe-btn boe-btn-ghost ${ui.btnSm}`}
-                                          onClick={() => setConfirming({ advanceId: a.id, emi: e })}
+                                          onClick={() => { setSettlingId(null); setConfirming({ advanceId: a.id, emi: e }) }}
                                         >
                                           Skip
                                         </button>
@@ -328,11 +348,39 @@ export default function SalaryAdvancesPage() {
                             </button>
                             <button type="button" disabled={busy} className={`boe-btn boe-btn-ghost ${ui.btnSm}`} onClick={() => setConfirming(null)}>Keep as it is</button>
                           </div>
-                        ) : a.status === 'running' && a.recovered === 0 && (
+                        ) : settlingId === a.id ? (
+                          <SettleForm
+                            advance={a}
+                            person={ledger.employees.find(e => e.id === a.employee_id)}
+                            others={ledger.advances.filter(o => o.id !== a.id)}
+                            nextMonth={nextMonth}
+                            busy={busy}
+                            onSettle={s => void settle(a, s)}
+                            onClose={() => setSettlingId(null)}
+                          />
+                        ) : a.status === 'running' && (
                           <div className={styles.confirm}>
-                            <button type="button" disabled={busy} className={`boe-btn boe-btn-ghost ${ui.btnSm}`} onClick={() => setConfirming({ advanceId: a.id, emi: null })}>
-                              Cancel this advance
+                            <button type="button" disabled={busy} className={`boe-btn boe-btn-ghost ${ui.btnSm}`} onClick={() => setSettlingId(a.id)}>
+                              Settle the balance
                             </button>
+                            {a.recovered === 0 && (
+                              <button type="button" disabled={busy} className={`boe-btn boe-btn-ghost ${ui.btnSm}`} onClick={() => setConfirming({ advanceId: a.id, emi: null })}>
+                                Cancel this advance
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {a.history.length > 0 && (
+                          <div className={styles.history}>
+                            <h3 className={ui.label}>History</h3>
+                            <ul>
+                              {a.history.map(h => (
+                                <li key={h.id}>
+                                  {eventText(h)}
+                                  <span className={ui.sub}> · {h.by}, {formatAdvanceDate(istDateOf(h.created_at))}</span>
+                                </li>
+                              ))}
+                            </ul>
                           </div>
                         )}
                       </div>
