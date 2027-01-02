@@ -3,7 +3,7 @@
 import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { NO_FILTER, dayLabel, hasNewComment, momentLabel, needsMyReply, orderTag, passes, plainOrderNo, searchGroups, searchWords, taskOrder, whoIsLate, workGroups, workStatus, type WorkTask } from './workList'
+import { NO_FILTER, dayLabel, hasNewComment, isUnread, operationsTab, momentLabel, needsMyReply, orderTag, passes, plainOrderNo, searchGroups, searchWords, taskOrder, whoIsLate, workGroups, workStatus, type WorkTask } from './workList'
 import { createHeldActions } from './heldActions'
 import { approveTask, finishTask, sendBackTask } from './workActions'
 import { orderOf, savedTitle } from './newTask'
@@ -55,6 +55,25 @@ test('status: "Not opened" is the giver\'s, and ends with any sign the person sa
   assert.equal(workStatus(task({ status: 'pending_approval' }), ME).label, 'Waiting for approval')
   assert.equal(workStatus(task({ status: 'blocked' }), ME).label, 'On hold')
   assert.equal(workStatus(task(), ME).label, 'In progress')
+})
+
+test('the Operations lists: what I handed in is finished for me and needs review for the giver', () => {
+  const handedIn = task({ status: 'pending_approval', assigned_to: ME, created_by: OTHER })
+  assert.equal(operationsTab(handedIn, ME), 'done')
+  assert.equal(operationsTab(handedIn, OTHER), 'review')
+  assert.equal(operationsTab(task({ status: 'waiting' }), ME), 'progress')
+  assert.equal(operationsTab(task({ status: 'completed' }), OTHER), 'done')
+})
+
+test('unread: given and never opened, marked as unread, or answered since; never my own untouched task', () => {
+  const given = task({ status: 'pending', acknowledged_at: null, assigned_to: ME, created_by: OTHER, created_at: '2027-01-01T05:00:00+00:00' })
+  const read = (read_at: string) => [{ user_id: ME, read_at, reply_not_needed_at: null }]
+  assert.equal(isUnread(given, ME), true)
+  assert.equal(isUnread(given, OTHER), false, 'not to the person who gave it')
+  assert.equal(isUnread({ ...given, reads: read('2027-01-01T06:00:00+00:00') }, ME), false)
+  assert.equal(isUnread({ ...given, reads: read('1970-01-01T00:00:00+00:00') }, ME), true, 'Mark as Unread')
+  assert.equal(isUnread({ ...given, reads: read('2027-01-01T06:00:00+00:00'), last: said(OTHER, 'Any update?') }, ME), true)
+  assert.equal(isUnread(task({ assigned_to: ME, created_by: ME, status: 'working' }), ME), false)
 })
 
 test('a comment is new only after the task was opened once', () => {

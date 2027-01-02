@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useQueryClient } from '@tanstack/react-query'
-import { ListTodo, Paperclip, Search, Send, X } from 'lucide-react'
+import { ListTodo, MessageSquare, Paperclip, Search, Send, X } from 'lucide-react'
 import { TaskImageViewer } from '@/components/tasks/TaskImageViewer'
 import { useChat, useChats, useMessageFile, useMessagePeople } from '@/hooks/queries/useMessages'
 import { useDragAndPaste } from '@/hooks/useDragAndPaste'
@@ -31,12 +31,17 @@ type Props = {
   reading: string | null
   mayReadAll: boolean
   other: string | null
+  /**
+   * Set on the Operations screen: everybody in the company. There, as in the app Operations used before, everybody is listed,
+   * a message starts as a task, and somebody without Messages can still be given one.
+   */
+  everyone?: readonly string[]
   go: (next: { reading?: string | null; other?: string | null }) => void
   onOpenTask: (id: string) => void
   onSay: (text: string, bad?: boolean) => void
 }
 
-export function MessagesView({ me, today, team, names, supabase, reading, mayReadAll, other, go, onOpenTask, onSay }: Props) {
+export function MessagesView({ me, today, team, names, supabase, reading, mayReadAll, other, everyone, go, onOpenTask, onSay }: Props) {
   const own = reading === null
   const person = own ? me : reading || null
   const chats = useChats(person)
@@ -45,7 +50,7 @@ export function MessagesView({ me, today, team, names, supabase, reading, mayRea
 
   const list = chats.data ?? []
   const nameOf = (id: string) => list.find(c => c.other_id === id)?.other_name ?? names[id] ?? 'Team member'
-  const rest = own ? (people.data ?? []).filter(id => !list.some(c => c.other_id === id)).sort((a, b) => nameOf(a).localeCompare(nameOf(b))) : []
+  const rest = own ? (everyone ?? people.data ?? []).filter(id => id !== me && !list.some(c => c.other_id === id)).sort((a, b) => nameOf(a).localeCompare(nameOf(b))) : []
   const wanted = find.trim().toLowerCase()
   const rows = [...list.map(c => ({ id: c.other_id, chat: c })), ...rest.map(id => ({ id, chat: null }))].filter(r => nameOf(r.id).toLowerCase().includes(wanted))
 
@@ -59,7 +64,7 @@ export function MessagesView({ me, today, team, names, supabase, reading, mayRea
             ? (
               <label className={s.search}>
                 <Search aria-hidden="true" />
-                <input type="search" aria-label="Find a person" placeholder="Find a person" autoComplete="off" value={find} onChange={e => setFind(e.target.value)} />
+                <input type="search" aria-label="Find a person" placeholder={everyone ? 'Jump to...' : 'Find a person'} autoComplete="off" value={find} onChange={e => setFind(e.target.value)} />
               </label>
             )
             : (
@@ -91,7 +96,8 @@ export function MessagesView({ me, today, team, names, supabase, reading, mayRea
       <section className={s.panel} aria-label="Chat">
         {other && person
           ? <Chat key={`${person}:${other}`} me={me} person={person} other={other} name={nameOf(other)} personName={own ? 'Me' : names[person] ?? 'Team member'} own={own}
-              open={!own || !people.data || people.data.includes(other)} today={today} team={team} supabase={supabase} onClose={() => go({ other: null })} onOpenTask={onOpenTask} onSay={onSay} />
+              open={!own || !people.data || people.data.includes(other)} everyone={everyone} today={today} team={team} supabase={supabase} onClose={() => go({ other: null })} onOpenTask={onOpenTask} onSay={onSay} />
+          : everyone ? <div className={s.welcome}><MessageSquare aria-hidden="true" /><h2>Your Messages</h2><p>Select a conversation from the sidebar.</p></div>
           : <p className={s.empty}>{person ? 'Choose a person to see the messages.' : ''}</p>}
       </section>
     </div>
@@ -103,8 +109,8 @@ const dayOrClock = (iso: string, today: string) => {
   return day === 'Today' ? clock : day
 }
 
-function Chat({ me, person, other, name, personName, own, open, today, team, supabase, onClose, onOpenTask, onSay }: {
-  me: string; person: string; other: string; name: string; personName: string; own: boolean; open: boolean; today: string; team: string
+function Chat({ me, person, other, name, personName, own, open, everyone, today, team, supabase, onClose, onOpenTask, onSay }: {
+  me: string; person: string; other: string; name: string; personName: string; own: boolean; open: boolean; everyone?: readonly string[]; today: string; team: string
   supabase: SupabaseClient; onClose: () => void; onOpenTask: (id: string) => void; onSay: (text: string, bad?: boolean) => void
 }) {
   const queryClient = useQueryClient()
@@ -123,6 +129,7 @@ function Chat({ me, person, other, name, personName, own, open, today, team, sup
     <>
       <div className={s.bar}>
         <button type="button" className={s.icon} aria-label="Close" title="Close" onClick={onClose}><X aria-hidden="true" /></button>
+        {everyone && <i className={s.face} aria-hidden="true">{initials(name)}</i>}
         <h2 className={s.who}>{own ? name : `${personName} and ${name}`}</h2>
       </div>
       {/* Drawn from the bottom up: the newest message is in view, and stays there, without scrolling by hand. */}
@@ -135,19 +142,19 @@ function Chat({ me, person, other, name, personName, own, open, today, team, sup
           {byDay(messages).map(d => (
             <section key={d.day} aria-label={dayLabel(d.day, today)}>
               <p className={s.day}>{dayLabel(d.day, today)}</p>
-              {d.messages.map(m => <Bubble key={m.id} m={m} mine={m.sender_id === person} from={own ? null : m.sender_id === person ? personName : name} today={today} onOpenTask={onOpenTask} />)}
+              {d.messages.map(m => <Bubble key={m.id} m={m} mine={m.sender_id === person} from={own ? null : m.sender_id === person ? personName : name} openLabel={everyone ? 'View details in Tasks' : 'Open task'} today={today} onOpenTask={onOpenTask} />)}
             </section>
           ))}
         </div>
       </div>
       {!own ? <p className={s.ended}>You are only reading. It does not show as seen.</p>
-        : open ? <Composer me={me} other={other} name={name} today={today} team={team} supabase={supabase} onSay={onSay} />
+        : open || everyone?.includes(other) ? <Composer me={me} other={other} name={name} operations={!!everyone} tasksOnly={!open} today={today} team={team} supabase={supabase} onSay={onSay} />
           : <p className={s.ended}>{name} cannot get messages here at the moment.</p>}
     </>
   )
 }
 
-function Bubble({ m, mine, from, today, onOpenTask }: { m: DirectMessage; mine: boolean; from: string | null; today: string; onOpenTask: (id: string) => void }) {
+function Bubble({ m, mine, from, openLabel, today, onOpenTask }: { m: DirectMessage; mine: boolean; from: string | null; openLabel: string; today: string; onOpenTask: (id: string) => void }) {
   const clock = momentLabel(m.created_at, today).split(', ')[1]
   return (
     <div className={s.bubble} data-mine={mine}>
@@ -155,7 +162,7 @@ function Bubble({ m, mine, from, today, onOpenTask }: { m: DirectMessage; mine: 
       <div>
         {m.body.trim() && <p className={s.words}>{m.body}</p>}
         {m.file_path && m.file_name && <MessageFile path={m.file_path} name={m.file_name} />}
-        {m.task_id && <button type="button" className={s.button} onClick={() => onOpenTask(m.task_id!)}><ListTodo aria-hidden="true" />Open task</button>}
+        {m.task_id && <button type="button" className={s.button} onClick={() => onOpenTask(m.task_id!)}><ListTodo aria-hidden="true" />{openLabel}</button>}
       </div>
       <small>{clock}{mine && (m.read_at ? ', seen' : ', sent')}</small>
     </div>
@@ -180,12 +187,14 @@ function MessageFile({ path, name }: { path: string; name: string }) {
   )
 }
 
-function Composer({ me, other, name, today, team, supabase, onSay }: {
-  me: string; other: string; name: string; today: string; team: string; supabase: SupabaseClient; onSay: (text: string, bad?: boolean) => void
+function Composer({ me, other, name, operations, tasksOnly, today, team, supabase, onSay }: {
+  me: string; other: string; name: string; operations: boolean; /** They have no Messages: a task reaches them, a message would not. */ tasksOnly: boolean; today: string; team: string; supabase: SupabaseClient; onSay: (text: string, bad?: boolean) => void
 }) {
   const queryClient = useQueryClient()
   const key = `${me}:${other}`
-  const [draft, setShown] = useState(() => drafts.get(key) ?? blankMessage(today))
+  /** Operations: no date until one is chosen, and the Task switch stays as it was left. */
+  const blank = (task: boolean): MessageDraft => ({ ...blankMessage(today), ...(operations && { task, due: '' }) })
+  const [draft, setShown] = useState(() => drafts.get(key) ?? blank(true))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [similar, setSimilar] = useState<string | null>(null)
@@ -195,6 +204,7 @@ function Composer({ me, other, name, today, team, supabase, onSay }: {
   const fileInput = useRef<HTMLInputElement>(null)
   const empty = !draft.text.trim() && draft.files.length === 0
   const first = name.split(' ')[0]
+  const asTask = tasksOnly || draft.task
 
   const setDraft = (next: MessageDraft) => {
     if (next.text || next.files.length > 0) drafts.set(key, next)
@@ -215,8 +225,8 @@ function Composer({ me, other, name, today, team, supabase, onSay }: {
     if (made.kind === 'similar') { setSimilar(made.title); return }
     if (made.kind === 'failed') { setError(made.message); return }
     if (made.kind === 'busy') return
-    setDraft(blankMessage(today))
-    const shown = await sendMessage(supabase, me, other, { id: draft.id, body: draft.text.trim(), taskId: made.id })
+    setDraft(blank(true))
+    const shown = tasksOnly ? null : await sendMessage(supabase, me, other, { id: draft.id, body: draft.text.trim(), taskId: made.id })
     onSay(shown ? `The task is with ${first}, but it is not shown in this chat.` : `Task sent to ${first}.`, !!shown)
     void made.trouble.then(text => { if (text) onSay(text, true) })
     void queryClient.invalidateQueries({ queryKey: ['tasks'] })
@@ -227,7 +237,7 @@ function Composer({ me, other, name, today, team, supabase, onSay }: {
       const why = await sendMessage(supabase, me, other, part)
       if (why) { setError(why); return }
       left = afterFirstPart(left)
-      setDraft(left.files.length > 0 ? left : blankMessage(today))
+      setDraft(left.files.length > 0 ? left : blank(false))
     }
   }
   const send = async (evenIfSimilar = false) => {
@@ -236,7 +246,7 @@ function Composer({ me, other, name, today, team, supabase, onSay }: {
     setSending(true)
     setError(null)
     setSimilar(null)
-    await (draft.task ? sendAsTask(evenIfSimilar) : sendAsMessage())
+    await (asTask ? sendAsTask(evenIfSimilar) : sendAsMessage())
       .catch(e => { console.error('[messages] send failed:', e); setError('The message was not sent. Please try again.') })
     // Not waited for: with the connection down it would hold the box shut.
     void queryClient.invalidateQueries({ queryKey: ['messages'] })
@@ -244,6 +254,15 @@ function Composer({ me, other, name, today, team, supabase, onSay }: {
     setSending(false)
     box.current?.focus()
   }
+
+  const choices = asTask && (
+    <>
+      <DateField label="Due date" value={draft.due} today={today} empty={operations ? 'Due' : undefined} disabled={sending} onChange={due => setDraft({ ...draft, due })} />
+      {operations
+        ? <button type="button" className={s.field} disabled={sending} aria-label={`Priority: ${draft.high ? 'High' : 'Medium'}. Press to change.`} onClick={() => setDraft({ ...draft, high: !draft.high })}>{draft.high ? 'High' : 'Medium'}</button>
+        : <button type="button" className={s.field} aria-pressed={draft.high} disabled={sending} onClick={() => setDraft({ ...draft, high: !draft.high })}>High</button>}
+    </>
+  )
 
   return (
     <form className={s.reply} onSubmit={e => { e.preventDefault(); void send() }} {...drop}>
@@ -259,26 +278,22 @@ function Composer({ me, other, name, today, team, supabase, onSay }: {
           {draft.files.map(f => <Chip key={f.id} name={f.file.name} onRemove={() => { if (!sending) setDraft({ ...draft, files: draft.files.filter(x => x !== f) }) }} />)}
         </div>
       )}
-      {draft.task && (
-        <div className={s.waiting}>
-          <DateField label="Due date" value={draft.due} today={today} disabled={sending} onChange={due => setDraft({ ...draft, due })} />
-          <button type="button" className={s.field} aria-pressed={draft.high} disabled={sending} onClick={() => setDraft({ ...draft, high: !draft.high })}>High</button>
-        </div>
-      )}
+      {!operations && choices && <div className={s.waiting}>{choices}</div>}
       <div className={s.box} data-drop={dropActive}>
         <button type="button" className={s.icon} aria-label="Attach photos or files" title="Attach photos or files" disabled={sending} onClick={() => fileInput.current?.click()}><Paperclip aria-hidden="true" /></button>
         <input ref={fileInput} type="file" multiple hidden accept={ACCEPTED_ATTACHMENT_TYPES.join(',')} onChange={e => { addFiles([...e.target.files ?? []]); e.target.value = '' }} />
-        <textarea ref={box} rows={1} value={draft.text} readOnly={sending} maxLength={MESSAGE_MAX} aria-label={`Message ${name}`} placeholder={draft.task ? `What should ${first} do?` : `Message ${first}`}
+        <textarea ref={box} rows={1} value={draft.text} readOnly={sending} maxLength={MESSAGE_MAX} aria-label={`Message ${name}`} placeholder={operations ? (asTask ? `Describe the task for ${first}...` : `Message ${first}...`) : asTask ? `What should ${first} do?` : `Message ${first}`}
           onChange={e => { setSimilar(null); setDraft(withText(draft, e.target.value)) }}
           onKeyDown={e => {
             if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || window.matchMedia('(pointer: coarse)').matches) return
             e.preventDefault()
             void send()
           }} />
-        <button type="button" className={`${s.quiet} ${s.asTask}`} aria-pressed={draft.task} disabled={sending} title="Make it a task" onClick={() => { setSimilar(null); setDraft({ ...draft, task: !draft.task }) }}><ListTodo aria-hidden="true" />Task</button>
+        <button type="button" className={`${s.quiet} ${s.asTask}`} aria-pressed={asTask} disabled={sending || tasksOnly} title="Make it a task" onClick={() => { setSimilar(null); setDraft({ ...draft, task: !draft.task }) }}><ListTodo aria-hidden="true" />Task</button>
+        {operations && choices}
         <button type="submit" className={`${s.main} ${s.icon}`} disabled={sending || empty} aria-label={sending ? 'Sending' : 'Send'}><Send aria-hidden="true" /></button>
       </div>
-      <p className={s.note}>The admin can read messages here.</p>
+      <p className={s.note}>{tasksOnly ? `${first} does not have Messages yet. What you write goes to them as a task.` : 'The admin can read messages here.'}</p>
     </form>
   )
 }

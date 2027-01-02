@@ -173,6 +173,7 @@ export const PROTECTED_ACTION_WORDS: Record<string, string> = {
   receive_quotations:    'Receive quotation requests',
   use_follow_ups:        'Use Follow-ups',
   use_simple_tasks:      'Use the simple task screen',
+  use_operations_screen: 'Use the Operations screen',
   read_all_messages:     'Read everybody\'s messages',
   // Assets & Access. Named in full because "manage access records" on its own
   // does not tell an administrator that they are about to hand over — or take

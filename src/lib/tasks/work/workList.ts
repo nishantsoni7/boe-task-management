@@ -77,6 +77,21 @@ export function hasNewComment(t: WorkTask, me: string): boolean {
   return !!last && last.actor_id !== me && !!read && last.created_at > read
 }
 
+// ── The Operations screen's lists ────────────────────────────────────────────
+
+export type OperationsTab = 'progress' | 'review' | 'done'
+
+/** A task I handed in is finished for me; for the person who gave it, it needs review. */
+export const operationsTab = (t: WorkTask, me: string): OperationsTab =>
+  isFinished(t) ? 'done' : t.status !== 'pending_approval' ? 'progress' : t.assigned_to === me ? 'done' : 'review'
+
+/** New to me: given and never opened, marked as unread, or answered since I opened it. */
+export function isUnread(t: WorkTask, me: string): boolean {
+  const read = t.reads.find(r => r.user_id === me)?.read_at
+  if (!read) return t.assigned_to === me && given(t) && !wasOpened(t)
+  return t.created_at > read || hasNewComment(t, me)
+}
+
 // ── One status, worked out in one place ──────────────────────────────────────
 
 const given = (t: Pick<WorkTask, 'created_by' | 'assigned_to'>) => t.created_by !== t.assigned_to

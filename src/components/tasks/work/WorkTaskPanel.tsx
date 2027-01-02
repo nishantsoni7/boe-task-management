@@ -2,7 +2,7 @@
 
 // One open task: what it is, what was said, and the answer.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -14,21 +14,18 @@ import { TaskImageViewer } from '@/components/tasks/TaskImageViewer'
 import { TaskRowMenu } from '@/components/tasks/TaskRowMenu'
 import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { useCanUseFollowUps } from '@/hooks/useCanUseFollowUps'
-import { useDragAndPaste } from '@/hooks/useDragAndPaste'
-import { ACCEPTED_ATTACHMENT_TYPES, filterAcceptedFiles } from '@/lib/attachment-utils'
+import { ACCEPTED_ATTACHMENT_TYPES } from '@/lib/attachment-utils'
 import { canOfferAddToMeeting } from '@/lib/tasks/addToMeetingAccess'
-import { attachmentStatusLabel, failureSummary, type AttachmentQueue } from '@/lib/tasks/commentAttachments'
+import { attachmentStatusLabel, type AttachmentQueue } from '@/lib/tasks/commentAttachments'
 import { formatLogAction } from '@/lib/ui'
-import { readTaskSecondary } from '@/lib/tasks/taskDetailLoad'
 import { taskDetailHref } from '@/lib/tasks/taskReturnPath'
 import { buildGalleryEntries, type GalleryEntry } from '@/lib/tasks/taskGallery'
 import { signAttachmentThumbnailUrls, signAttachmentUrls } from '@/lib/tasks/attachmentStorage'
 import { RETURN_REASON_MAX_LENGTH } from '@/lib/tasks/taskDetailAccess'
-import { editTask, giveTaskTo, holdTask, postComment, resumeTask, type TaskEdit, type WorkResult } from '@/lib/tasks/work/workActions'
+import { editTask, giveTaskTo, holdTask, resumeTask, type TaskEdit, type WorkResult } from '@/lib/tasks/work/workActions'
 import { dayLabel, daysLate, dueDay, isFinished, momentLabel, needsMyReply, plainOrderNo, taskOrder, wasOpened, workStatus, type Tone, type WorkTask } from '@/lib/tasks/work/workList'
-import type { LogEntry } from '@/lib/types'
 import { Chip, DateField, SelectField } from './fields'
-import { useReplyFiles } from './useReplyFiles'
+import { useReply, useTaskTalk } from './useTaskTalk'
 import s from './work.module.css'
 
 const TONE: Record<Tone, string> = { plain: '', red: s.red, green: s.green, blue: s.blue, amber: s.amber, outline: s.outline }
@@ -50,25 +47,19 @@ type Props = {
   onSay: (text: string, bad?: boolean) => void
 }
 
-/** A line somebody wrote, as opposed to a change the system recorded. A reason on a status change is something they wrote. */
-const isComment = (e: LogEntry) =>
-  (e.action === 'note_added' && e.note !== 'Description updated.') || e.action === 'comment_added' || (e.action === 'status_changed' && !!e.note?.trim())
-
 export function WorkTaskPanel({ task, me, today, names, supabase, people, draft, onDraft, notice, pinned, onPin, onClose, onCopy, onNotNeeded, onAnswer, onSay }: Props) {
   const queryClient = useQueryClient()
   const router = useRouter()
   const { profile, permissionsByModule } = usePermissionContext()
   const canFollowUp = useCanUseFollowUps()
-  const files = useReplyFiles(supabase, me, task.id)
+  const reply = useReply({ supabase, me, task, draft, onDraft, onSent: () => { countAtSend.current = comments.length } })
+  const { files, waiting: waitingFiles, addFiles, drop, dropActive, posting } = reply
   const fileInput = useRef<HTMLInputElement>(null)
   const [showHistory, setShowHistory] = useState(false)
   const [asking, setAsking] = useState<'back' | 'hold' | 'cancel' | null>(null)
   const [editing, setEditing] = useState<{ title: string; note: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [meeting, setMeeting] = useState(false)
-  const [posting, setPosting] = useState(false)
-  const postingRef = useRef(false)
-  const [error, setError] = useState<string | null>(null)
   const replyRef = useRef<HTMLTextAreaElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const talkRef = useRef<HTMLDivElement>(null)
@@ -101,19 +92,7 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
     staleTime: 10 * 60 * 1000,
   })
 
-  // Keyed by what moves when anybody does something, so the list's own refresh brings new comments here too.
-  const activity = useQuery({
-    queryKey: ['tasks', 'work-activity', task.id, task.last_update_at, task.last[0]?.created_at ?? null],
-    queryFn: async () => {
-      const read = await readTaskSecondary(supabase, task.id)
-      if (read.status === 'error') throw new Error(read.message)
-      return read
-    },
-    placeholderData: old => old,
-    staleTime: 30 * 1000,
-  })
-  const comments = useMemo(() => (activity.data?.log ?? []).filter(isComment).reverse(), [activity.data])
-  const history = useMemo(() => (activity.data?.log ?? []).filter(e => !isComment(e) || e.action === 'status_changed').reverse(), [activity.data])
+  const { activity, comments, history } = useTaskTalk(supabase, task)
 
   // Ready to write on a computer. On a phone the keyboard would cover the task, so the cursor goes to Close.
   useEffect(() => {
@@ -148,14 +127,6 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
     if (await save({ title, note }, 'Saved.')) setEditing(null)
   }
 
-  const addFiles = (incoming: File[]) => {
-    const { accepted, rejectedNames } = filterAcceptedFiles(incoming)
-    setError(rejectedNames.length ? `This kind of file cannot be added: ${rejectedNames.join(', ')}` : null)
-    files.add(accepted)
-  }
-  const { dropActive, ...drop } = useDragAndPaste(addFiles)
-  const waitingFiles = files.items()
-
   const answerWith = (kind: 'back' | 'hold' | 'cancel') => {
     if (!draft.trim()) { setAsking(kind); return }
     if (kind !== 'hold') { onAnswer(kind, draft, files); return }
@@ -163,23 +134,7 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
   }
   const send = async () => {
     if (asking) { answerWith(asking); return }
-    if (postingRef.current || (!draft.trim() && waitingFiles.length === 0)) return
-    postingRef.current = true
-    setPosting(true)
-    setError(null)
-    const words = draft
-    const result = await postComment(supabase, task, me, words, files).catch(() => ({ ok: false as const, commentSent: false, message: 'Your reply was not sent. Please try again.' }))
-    if (result.ok) {
-      countAtSend.current = comments.length
-      onDraft('')
-      await queryClient.invalidateQueries({ queryKey: ['tasks', 'work'] })
-      await queryClient.invalidateQueries({ queryKey: ['tasks', 'work-activity', task.id] })
-    } else {
-      if (result.commentSent) onDraft('')
-      setError(result.message)
-    }
-    postingRef.current = false
-    setPosting(false)
+    await reply.send()
     requestAnimationFrame(() => replyRef.current?.focus())
   }
 
@@ -294,7 +249,7 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
         <p className={s.ended}>This task is finished. To open it again, use <AppLink href={taskDetailHref(task.id, '/tasks/work')} className={s.link}>its full page</AppLink>.</p>
       ) : (
       <form className={s.reply} onSubmit={e => { e.preventDefault(); void send() }} {...drop}>
-        {(error || notice || failureSummary(waitingFiles)) && <p className={s.lateText} role="alert">{error ?? notice ?? failureSummary(waitingFiles)}</p>}
+        {(reply.trouble || notice) && <p className={s.lateText} role="alert">{reply.error ?? notice ?? reply.trouble}</p>}
         {ask
           ? <p className={s.ask}>{ask.question}<button type="button" className={s.quiet} onClick={() => setAsking(null)}>Not now</button></p>
           : needsMyReply(task, me) && <p className={s.ask}>{other} needs a reply<button type="button" className={s.quiet} onClick={onNotNeeded}>Not needed</button></p>}
@@ -315,7 +270,7 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
           {ask
             ? <button type="submit" className={s.main} disabled={!draft.trim()}>{ask.button}</button>
-            : <button type="submit" className={`${s.main} ${s.icon}`} disabled={posting || (!draft.trim() && waitingFiles.length === 0)} aria-label={posting ? 'Sending' : 'Send'}><Send aria-hidden="true" /></button>}
+            : <button type="submit" className={`${s.main} ${s.icon}`} disabled={posting || reply.empty} aria-label={posting ? 'Sending' : 'Send'}><Send aria-hidden="true" /></button>}
         </div>
       </form>
       )}
@@ -345,7 +300,7 @@ function OrderInput({ value, disabled, onSave }: { value: string; disabled: bool
 }
 
 /** Photos as small pictures that open large; anything else as a link. Signed with the viewer's own session, freshly on each open. */
-function Files({ entries, supabase }: { entries: GalleryEntry[]; supabase: SupabaseClient }) {
+export function Files({ entries, supabase }: { entries: GalleryEntry[]; supabase: SupabaseClient }) {
   const images = entries.filter(e => e.isImage)
   const key = images.map(i => i.path).join('\n')
   const [viewer, setViewer] = useState<{ at: number; urls: Map<string, string> } | null>(null)

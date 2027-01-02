@@ -12,7 +12,7 @@ import type { PhoneRequest as Data } from '@/lib/phone/types'
 import { PhoneRequest } from './PhoneRequest'
 
 const data = (over: Partial<Data> = {}): Data => ({
-  me: { id: 'a1', firstName: 'Admin', isAdmin: true, tabs: { attendance: true, tasks: true, money: true, orders: true } },
+  me: { id: 'a1', firstName: 'Admin', isAdmin: true, operations: false, tabs: { attendance: true, tasks: true, money: true, orders: true } },
   request: {
     id: 'r1', employee_id: 'e1', request_type: 'early_departure', start_date: '2026-03-04', end_date: '2026-03-04',
     expected_arrival_time: null, departure_time: '14:00:00', return_time: null, half_session: null, work_kind: null,

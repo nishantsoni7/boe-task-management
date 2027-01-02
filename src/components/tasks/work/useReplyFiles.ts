@@ -36,6 +36,9 @@ function waitingFor(supabase: SupabaseClient, me: string, taskId: string): Waiti
   return made
 }
 
+/** The same queue, outside the open task: for an answer given from the list. */
+export const replyFiles = (supabase: SupabaseClient, me: string, taskId: string): AttachmentQueue => waitingFor(supabase, me, taskId).queue
+
 export function useReplyFiles(supabase: SupabaseClient, me: string, taskId: string): AttachmentQueue {
   const { queue, listen } = waitingFor(supabase, me, taskId)
   useSyncExternalStore(listen, queue.items, queue.items)

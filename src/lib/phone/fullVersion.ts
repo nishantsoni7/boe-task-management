@@ -14,9 +14,10 @@ const onPhone = {
   permanent: false,
 }
 
-/** For next.config.ts. Where the app opens, and where an attendance alert points; the query (?request=) is carried over. */
+/** For next.config.ts. Where the app opens, and where an attendance alert points; the query (?request=) is carried over.
+ * `start`: the app was opened, so somebody on the Operations screen goes on to it (PhoneApp). */
 export const PHONE_REDIRECTS = [
-  { ...onPhone, source: '/', destination: '/phone' },
+  { ...onPhone, source: '/', destination: '/phone?start=1' },
   { ...onPhone, source: '/modules', destination: '/phone' },
   {
     ...onPhone,

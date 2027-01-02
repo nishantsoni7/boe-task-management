@@ -22,13 +22,13 @@ export function SelectField({ id, label, value, options, onChange, disabled }: {
  * Says "Today" or "12 Jan" and opens the calendar. The date is picked, never typed: half a typed date is already a valid,
  * wrong one.
  */
-export function DateField({ label, value, today, onChange, disabled }: {
-  label: string; value: string; today: string; onChange: (day: string) => void; disabled?: boolean
+export function DateField({ label, value, today, onChange, disabled, empty = 'No date' }: {
+  label: string; value: string; today: string; /** What it says while no day is chosen. */ empty?: string; onChange: (day: string) => void; disabled?: boolean
 }) {
   const openCalendar = (input: HTMLInputElement) => { try { input.showPicker?.() } catch { /* already open, or not allowed here */ } }
   return (
     <label className={`${s.field} ${s.date}`} title={label}>
-      <span aria-hidden="true">{dayLabel(value || null, today)}</span><ChevronDown aria-hidden="true" />
+      <span aria-hidden="true">{value ? dayLabel(value, today) : empty}</span><ChevronDown aria-hidden="true" />
       <input type="date" aria-label={`${label}: ${dayLabel(value || null, today)}`} value={value} min={today} disabled={disabled}
         onClick={e => openCalendar(e.currentTarget)}
         onKeyDown={e => {

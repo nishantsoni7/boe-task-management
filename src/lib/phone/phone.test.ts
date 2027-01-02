@@ -76,6 +76,7 @@ test('only a phone browser is sent to the phone version, and the full version sw
     assert.deepEqual(rule.has[0], { type: 'header', key: 'user-agent', value: PHONE_USER_AGENT })
     assert.deepEqual(rule.missing, [{ type: 'cookie', key: 'boe_full_version', value: '1' }])
   }
+  assert.equal(PHONE_REDIRECTS.find(r => r.source === '/')!.destination, '/phone?start=1', 'opening the app can go on to the Operations screen')
   // Without a request named, the full list stays reachable on a phone.
   assert.ok(PHONE_REDIRECTS.find(r => r.source === '/attendance/requests')!.has.some(h => h.type === 'query' && h.key === 'request'))
   assert.equal(choseFullVersion('a=1; boe_full_version=1'), true)

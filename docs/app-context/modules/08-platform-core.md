@@ -32,7 +32,7 @@ System roles (`UserRole` in `src/lib/types.ts`): `'admin' | 'manager' | 'member'
 
 ## 3. Pages and API routes
 
-Pages (this module): `/phone` (+ `/attendance`, `/tasks`, `/money`, `/orders`, `/request`: the phone version, see the section "The phone version"), `/` (server redirect to `/modules`; a phone goes to `/phone`), `/login`, `/forgot-password`, `/reset-password`, `/modules`,
+Pages (this module): `/phone` (+ `/attendance`, `/tasks`, `/money`, `/orders`, `/request`: the phone version, see the section "The phone version"), `/` (server redirect to `/modules?start=1`; a phone goes to `/phone?start=1`; `start` sends people on the Operations screen on to `/tasks/work`), `/login`, `/forgot-password`, `/reset-password`, `/modules`,
 `/dashboard`, `/account`, `/coming-soon` (shared "not available" landing for denied module entry), `/quick-start-guide`,
 `/settings` (+ `/settings/roles`, `/settings/positions`: no longer in any navigation, still routable; see module 10).
 
@@ -297,7 +297,7 @@ Modules launcher (`src/app/modules/page.tsx`):
   "Follow-ups" (owner, 14 Dec 2026, no SQL) is the last action, a link to `/tasks/follow-ups`, gated by
   `useCanUseFollowUps` (the explicit `task_management.use_follow_ups` grant, off while previewing); the gates passed
   to `buildQuickActions` are now four (`expenseSurfaces.test.ts` names them).
-- The Task Management sidebar (`DashboardLayout`) starts with "New task screen" (`/tasks/work`) for people with the explicit `task_management.use_simple_tasks` grant (2 Jan 2027); that screen has its own small menu, not this sidebar. For them the Task Management tile on `/modules` and task notifications open it too (`onSimpleScreen`).
+- The Task Management sidebar (`DashboardLayout`) starts with "New task screen" (`/tasks/work`) for people with the explicit `task_management.use_simple_tasks` grant (2 Jan 2027); that screen has its own small menu, not this sidebar. For them the Task Management tile on `/modules` and task notifications open it too (`onSimpleScreen`). `task_management.use_operations_screen` gives the same address the Operations look, and the app opens there (module 11).
 - The Task Management tile on `/modules` adds unread private messages to its count for those same people (2 Jan 2027). Nobody else makes that read.
 - "For you" panel (`src/app/modules/AttentionPanel.tsx`; #481, #483, focused 2026-10-29): a 280 px column docked to
   the window's RIGHT EDGE holding ONLY what the owner asked for, each as ONE brief card (`.card`: label · age, bold
