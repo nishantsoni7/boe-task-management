@@ -5,6 +5,7 @@ import { BellRing, ChevronDown, UserRoundPen } from 'lucide-react'
 import type { TeamData, TeamPersonRow, TeamRisk, WorkLead } from '@/lib/salesLeads/api'
 import { URGENT, type UrgentKey, valueLabel } from '@/lib/salesLeads/board'
 import { initialsOf, plural } from '@/lib/salesLeads/format'
+import { matchesSize, readOf, SIZES } from '@/lib/salesLeads/score'
 import { leadTitle, URGENT_ICONS, UrgentWhy } from './LeadBits'
 import b from './leadBoard.module.css'
 import s from './teamUrgent.module.css'
@@ -33,7 +34,10 @@ export function TeamUrgent({ data, today, now, canAssign, readOnly, onOpen, onRe
   onRemindAll: (who: TeamPersonRow) => void; onGive: (who: TeamPersonRow, leads: TeamRisk[]) => void
 }) {
   const [open, setOpen] = useState<{ id: string; why: UrgentKey | null } | null>(null)
-  const all = data.at_risk
+  const [size, setSize] = useState('')
+  // Only this table follows the size: AI reads open leads, so the closed ones counted further down the page have none.
+  const all = size ? data.at_risk.filter(l => matchesSize(readOf(l), size)) : data.at_risk
+  const total = size ? all.length : data.at_risk_total
   const held: Held[] = data.people
     .map(p => ({ ...p, urgent: all.filter(l => l.assigned_to === p.id) }))
     .filter(p => p.urgent.length > 0)
@@ -48,7 +52,7 @@ export function TeamUrgent({ data, today, now, canAssign, readOnly, onOpen, onRe
   const withFew = few.reduce((n, p) => n + p.urgent.length, 0)
   const press = (id: string, why: UrgentKey | null) => setOpen(o => (o?.id === id && o.why === why ? null : { id, why }))
 
-  if (all.length === 0) {
+  if (data.at_risk.length === 0) {
     return (
       <section className={s.card} aria-labelledby="team-urgent">
         <h2 id="team-urgent">No lead needs anyone right now</h2>
@@ -60,14 +64,18 @@ export function TeamUrgent({ data, today, now, canAssign, readOnly, onOpen, onRe
   return (
     <section className={s.card} aria-labelledby="team-urgent">
       <div className={s.head}>
-        <b className={s.big}>{data.at_risk_total}</b>
+        <b className={s.big}>{total}</b>
         <div>
-          <h2 id="team-urgent">{data.at_risk_total === 1 ? 'lead needs' : 'leads need'} someone now</h2>
-          <p className={s.sub}>{withFew > 0 && `${withFew} of them ${withFew === 1 ? 'is' : 'are'} with people who have made few updates in the last 14 days. `}Press any number to see those leads.</p>
+          <h2 id="team-urgent">{total === 1 ? 'lead needs' : 'leads need'} someone now</h2>
+          <p className={s.sub}>{withFew > 0 && `${withFew} of them ${withFew === 1 ? 'is' : 'are'} with people who have made few updates in the last 14 days. `}{all.length > 0 ? 'Press any number to see those leads.' : 'Nothing urgent is of this size. Leads marked “Ask first” have no size yet, so they are not counted.'}</p>
         </div>
+        <select className={`${b.filter} ${s.size}${size ? ` ${b.filterSet}` : ''}`} aria-label="Size (read by AI)" value={size} onChange={e => setSize(e.target.value)}>
+          <option value="">Any size</option>
+          {SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
       </div>
 
-      <div className={s.table} style={{ '--cols': columns.length } as React.CSSProperties}>
+      {all.length > 0 && <div className={s.table} style={{ '--cols': columns.length } as React.CSSProperties}>
         <div className={s.cols}>
           <span>Salesperson</span>
           <span>Needs action</span>
@@ -108,7 +116,7 @@ export function TeamUrgent({ data, today, now, canAssign, readOnly, onOpen, onRe
                     <div className={s.act}>
                       {give
                         ? <button type="button" className={`boe-btn boe-btn-secondary ${s.give}`} onClick={() => onGive(p, p.urgent)}>Give to someone else</button>
-                        : <button type="button" className="boe-btn boe-btn-secondary" disabled={readOnly || !p.active} onClick={() => onRemindAll(p)}><BellRing aria-hidden="true" />Remind</button>}
+                        : <button type="button" className="boe-btn boe-btn-secondary" disabled={readOnly || !p.active} onClick={() => onRemindAll(p)}><BellRing aria-hidden="true" />{/* The reminder always covers every urgent lead of the person. */}{size ? `Remind of all ${data.at_risk.filter(l => l.assigned_to === p.id).length}` : 'Remind'}</button>}
                       <button type="button" className={s.more} aria-expanded={isOpen} aria-label={`${isOpen ? 'Hide' : 'Show'} the leads of ${p.name}`} onClick={() => setOpen(isOpen ? null : { id: p.id, why: null })}><ChevronDown aria-hidden="true" /></button>
                     </div>
                   </div>
@@ -145,7 +153,7 @@ export function TeamUrgent({ data, today, now, canAssign, readOnly, onOpen, onRe
             {columns.map(c => <div key={c.key} className={s.cell}><b>{all.filter(l => l.problem === c.key).length}</b></div>)}
           </div>
         )}
-      </div>
+      </div>}
     </section>
   )
 }

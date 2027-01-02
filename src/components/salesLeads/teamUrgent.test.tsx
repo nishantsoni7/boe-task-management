@@ -1,5 +1,6 @@
 import { mount } from '@/lib/testing/domHarness'
 import '@/lib/testing/cssModuleStub'
+import { act } from 'react'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import type { TeamData, TeamPersonRow, TeamRisk } from '@/lib/salesLeads/api'
@@ -59,6 +60,34 @@ describe('leads that need someone now', () => {
     assert.equal((calls[0][2] as unknown[]).length, 3)
     view.click(buttons('Remind')[0])
     assert.deepEqual([calls[1][0], (calls[1][1] as TeamPersonRow).name], ['remindAll', 'Prerna'])
+    view.unmount()
+  })
+  test('a size narrows the table, the numbers and what Give hands over; the reminder still says it covers everything', () => {
+    const read = (rooms: number) => ({ read: { summary: '', project: 'hotel', seats: 0, pieces: 0, rooms, city: '', products: [], days: 0, asker: 'unknown', buyer: 'yes' } })
+    const [a1, a2, a3, p1, m1] = DATA.at_risk
+    const { calls, buttons, root, view } = show({ ...DATA, at_risk: [{ ...a1, ...read(40) }, { ...a2, ...read(12) }, a3, { ...p1, ...read(30) }, m1, { ...p1, id: 'p2' }] as TeamRisk[], at_risk_total: 6 })
+    const pick = (value: string) => act(() => {
+      const select = root.querySelector<HTMLSelectElement>('select[aria-label^=Size]')!
+      select.value = value
+      select.dispatchEvent(new window.Event('change', { bubbles: true }))
+    })
+    pick('big_medium')
+    assert.match(root.textContent ?? '', /^3leads need someone now/)
+    assert.ok(!/Mohit/.test(root.textContent ?? ''))
+    view.click(buttons('Give to someone else')[0])
+    assert.deepEqual((calls[0][2] as TeamRisk[]).map(l => l.id), [a1.id, a2.id])
+    assert.equal(buttons('Remind of all 2').length, 1)
+    pick('big')
+    assert.equal(buttons('Ashok: 1 Hot and late').length, 1)
+    pick('')
+    assert.match(root.textContent ?? '', /^6leads need someone now/)
+    view.unmount()
+  })
+  test('a size with nothing urgent keeps the choice on the page', () => {
+    const { root, view } = show()
+    act(() => { const select = root.querySelector('select')!; select.value = 'big'; select.dispatchEvent(new window.Event('change', { bubbles: true })) })
+    assert.match(root.textContent ?? '', /Nothing urgent is of this size/)
+    assert.ok(root.querySelector('select'))
     view.unmount()
   })
   test('without the assign right nobody is offered Give or Change holder, and an inactive account cannot be reminded', () => {
