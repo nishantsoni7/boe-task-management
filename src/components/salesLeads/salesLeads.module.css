@@ -234,7 +234,7 @@ textarea.input { height: auto; min-height: 88px; padding: 10px 12px; line-height
   .addCol textarea.input { min-height: 96px; }
   .filesGrow { flex: 0 0 auto; }
 }
-.toast { position: fixed; left: 50%; bottom: 92px; transform: translate(-50%, 12px); background: #303536; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; opacity: 0; pointer-events: none; transition: all .18s; z-index: 80; box-shadow: var(--boe-shadow-float); }
+.toast { position: fixed; left: 50%; bottom: 92px; transform: translate(-50%, 12px); background: #303536; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; opacity: 0; pointer-events: none; transition: all .18s; z-index: 130; box-shadow: var(--boe-shadow-float); }
 .toast.toastOn { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toastAction { margin-left: 12px; border: 0; background: none; color: #F5C9B8; font: 600 13px var(--boe-font-body); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; padding: 0; }
 

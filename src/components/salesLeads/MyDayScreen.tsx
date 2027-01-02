@@ -12,6 +12,7 @@ import { fetchMyDay, SALES_KEY, type WorkLead } from '@/lib/salesLeads/api'
 import { lastLabel, rankMyDay, whyFirst } from '@/lib/salesLeads/board'
 import { dayLabelLong, plural, receivedLabel } from '@/lib/salesLeads/format'
 import { Due, Flag, LeadChips, leadTitle, StepLine, TempChip, UrgentWhy, ValueChip } from './LeadBits'
+import { ChatWaiting } from './LeadChat'
 import { SalesFrame } from './SalesFrame'
 import { useLeadWork } from './useLeadWork'
 import { WorkPanel } from './WorkPanel'
@@ -212,7 +213,7 @@ function Hero({ lead, today, now, canWork, busy, onOpen, onWhatsApp, onNoAnswer 
       <div className={s.heroMain}>
         <div>
           <h2 className={`${s.heroName}${lead.name ? '' : ` ${s.phoneName}`}`}>{leadTitle(lead)}</h2>
-          <LeadChips lead={lead} />
+          <LeadChips lead={lead} now={now} />
         </div>
         <div className={s.heroDo}>
           <StepLine step={lead.next_step}><Flag lead={lead} now={now} /></StepLine>
@@ -243,6 +244,7 @@ function Row({ lead, today, now, onOpen }: { lead: WorkLead; today: string; now:
         <ScoreChip read={readOf(lead)} />
         <TempChip value={lead.temperature} />
         <ValueChip paise={lead.expected_value_paise} />
+        <ChatWaiting since={lead.chat_waiting_since} now={now} />
       </div>
       <div className={s.rowWhat}><UrgentWhy lead={lead} today={today} now={now} /><StepLine step={lead.next_step} /></div>
       <div className={s.rowFlag}>{lead.old ? <span className={s.flag}>{receivedLabel(lead.received_on, today)}</span> : !lead.urgent && <Flag lead={lead} now={now} />}</div>

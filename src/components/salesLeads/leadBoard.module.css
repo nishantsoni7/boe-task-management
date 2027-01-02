@@ -155,10 +155,11 @@
    the top (what you act on), then two cards, the client and the activity. Capital labels over values, thin lines, no boxes inside
    boxes. Sizes are variables set on .modal (see the end of this file): a phone's larger ones by default, a screen's growing with
    the height of the window. */
-.scrim { position: fixed; inset: 0; background: rgba(48, 53, 54, 0.45); z-index: 60; }
+/* Layers: above the side menu (100), below the shared dialogs (200); the sheets and the toast (130) open on top of the popup. */
+.scrim { position: fixed; inset: 0; background: rgba(48, 53, 54, 0.45); z-index: 110; }
 .modal {
   --g: 12px; --sp: 14px; --padY: 16px; --padX: 16px; --cg: 14px; --name: 21px; --ctl: 48px; --btn: 46px; --stripY: 13px; --fgap: 14px;
-  position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1180px, calc(100vw - 48px)); height: min(800px, calc(100vh - 48px));
+  position: fixed; z-index: 111; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1180px, calc(100vw - 48px)); height: min(800px, calc(100vh - 48px));
   background: #F7F5F1; border-radius: 16px; box-shadow: var(--boe-shadow-dialog); display: flex; flex-direction: column; overflow: hidden; outline: none; font-size: 13px; line-height: 1.45; color: #303536;
 }
 .mBar { flex: 0 0 auto; height: 54px; display: flex; align-items: center; gap: 14px; padding: 0 12px 0 14px; background: #fff; border-bottom: 1px solid #E4DED7; }
@@ -319,6 +320,8 @@
 .mSeg button { height: 30px; padding: 0 12px; border: 0; background: none; font: 500 12.5px var(--boe-font-body); color: #4C5352; cursor: pointer; }
 .mSeg button + button { border-left: 1px solid #E4DED7; }
 .mSeg button[aria-pressed="true"] { background: #303536; color: #fff; font-weight: 600; }
+.mRight[hidden] { display: none; }
+.mWaiting { display: inline-block; width: 8px; height: 8px; margin-left: 7px; border-radius: 50%; background: #C98A1E; }
 .mSearch { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 18px 0; }
 .mSearch input { flex: 1; height: 36px; border: 1px solid #CFC8BF; border-radius: 9px; padding: 0 12px; font: 400 13px var(--boe-font-body); background: #fff; color: #303536; }
 .mCompose { flex: 0 0 auto; margin: 14px 18px; background: #FBFAF8; border: 1px solid #E4DED7; border-radius: 12px; position: relative; }
@@ -486,8 +489,8 @@ textarea.input { height: auto; min-height: 66px; padding: 10px 12px; line-height
 .cvSteps .cvStepNow { color: #303536; font-weight: 600; }
 .cvSteps .cvStepNow svg { color: #B9472E; animation: mSpin .9s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .cvSteps .cvStepNow svg { animation: none; } }
-.sheetScrim { position: fixed; inset: 0; background: rgba(48,53,54,.32); z-index: 70; }
-.sheet { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(480px, 100%); z-index: 71; background: #fff; border-radius: 16px 16px 0 0; padding: 8px 0 18px; box-shadow: var(--boe-shadow-dialog); outline: none; max-height: 85vh; overflow-y: auto; }
+.sheetScrim { position: fixed; inset: 0; background: rgba(48,53,54,.32); z-index: 120; }
+.sheet { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(480px, 100%); z-index: 121; background: #fff; border-radius: 16px 16px 0 0; padding: 8px 0 18px; box-shadow: var(--boe-shadow-dialog); outline: none; max-height: 85vh; overflow-y: auto; }
 .grab { width: 36px; height: 4px; border-radius: 2px; background: #CFC8BF; margin: 4px auto 8px; }
 .sheetTitle { margin: 4px 16px 2px; font: 600 15px var(--boe-font-heading); color: #303536; }
 .sheetSub { margin: 0 16px 8px; font-size: 12.5px; line-height: 1.4; color: #686D6C; }
@@ -632,13 +635,14 @@ textarea.input { height: auto; min-height: 66px; padding: 10px 12px; line-height
   .modal { left: 0; top: 0; transform: none; width: 100%; height: 100%; border-radius: 0; }
   .mCrumb, .mEsc, .mKbd { display: none; }
   .mBar { justify-content: space-between; }
-  .mTabs { display: grid; grid-template-columns: 1fr 1fr; background: #fff; border-bottom: 1px solid #ECE7E0; flex: 0 0 auto; }
+  .mTabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: #fff; border-bottom: 1px solid #ECE7E0; flex: 0 0 auto; }
   /* Details: the strip and the client scroll together. Activity: its own scroller fills the screen. */
   .mBody { padding: 0; gap: 0; }
   .modal[data-tab="details"] .mBody { display: block; overflow-y: auto; }
-  .modal[data-tab="details"] .mCols, .modal[data-tab="activity"] .mCols { display: block; }
-  .modal[data-tab="details"] .mRight, .modal[data-tab="activity"] .strip, .modal[data-tab="activity"] .mLeft { display: none; }
-  .modal[data-tab="activity"] .mRight { height: 100%; }
+  .modal[data-tab="details"] .mCols, .modal:not([data-tab="details"]) .mCols { display: block; }
+  .modal[data-tab="details"] .mRight, .modal:not([data-tab="details"]) .strip, .modal:not([data-tab="details"]) .mLeft, .mOnlyTabs { display: none; }
+  .modal[data-tab="details"] .mCols > :nth-child(2) { display: none; }
+  .modal:not([data-tab="details"]) .mRight { height: 100%; }
   .mRight { border: 0; border-radius: 0; box-shadow: none; }
   .mRHead .mH3, .mRHead .mPill { display: none; }
   .mLeft { padding: 12px 12px 28px; overflow: visible; }

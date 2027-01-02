@@ -34,8 +34,8 @@ export const MAX_ROWS = 100
 /** A client whose number WhatsApp hides (a username): there is only WhatsApp's own id for them, so no lead can be made. */
 export type HiddenRow = { key: string; user: string; name: string | null; message: string | null }
 
-/** Message kinds that say nothing a salesperson needs: a reaction is not a client writing in. */
-const SKIPPED_KINDS = new Set(['reaction', 'system'])
+/** Message kinds that say nothing a salesperson needs: a reaction, or changing an earlier message, is not a client writing in. */
+const SKIPPED_KINDS = new Set(['reaction', 'system', 'edit', 'revoke'])
 /**
  * "unsupported" is how Meta delivers a message it cannot pass on. A client's FIRST message to a number that stays in the
  * WhatsApp Business app can arrive this way (error 131060), so it is kept, with these words in place of the client's.
@@ -143,6 +143,71 @@ export function readDelivery(body: unknown): { rows: ChatRow[]; hidden: HiddenRo
     }
   }
   return { rows: out, hidden, unread }
+}
+
+/** What save_sales_lead_chat takes: one message of either side, or a change to one that was sent before. */
+export type ChatLineRow = {
+  do: 'message' | 'edit' | 'delete'; key: string; phone?: string; from?: 'client' | 'us'
+  kind?: 'text' | 'photo' | 'video' | 'voice' | 'file' | 'other'; text?: string | null; file?: string | null; at?: string | null
+}
+
+const LINE_KIND: Record<string, ChatLineRow['kind']> = {
+  text: 'text', button: 'text', interactive: 'text', unsupported: 'text', image: 'photo', sticker: 'photo', video: 'video', audio: 'voice', document: 'file',
+}
+
+/** The field that carries what was typed on the company phone. */
+const ECHOES = 'smb_message_echoes'
+
+/**
+ * Every message in a delivery as the lead's chat shows it: from the client (`messages`) and from the company phone
+ * (`smb_message_echoes`). The database keeps only those of a number that is a lead.
+ */
+export function readChatLines(body: unknown): ChatLineRow[] {
+  const out: ChatLineRow[] = []
+  for (const entry of list(obj(body).entry)) {
+    for (const change of list(obj(entry).changes)) {
+      const c = obj(change)
+      const us = c.field === ECHOES
+      if (!us && c.field !== 'messages') continue
+      for (const raw of list(us ? obj(c.value).message_echoes : obj(c.value).messages)) {
+        const m = obj(raw)
+        const type = text(m.type, 40) ?? ''
+        if (type === 'edit' || type === 'revoke') {
+          const change = obj(m[type])
+          const key = text(change.original_message_id, 200)
+          if (!key) continue
+          const now = obj(change.message)
+          const kind = text(now.type, 40) ?? ''
+          out.push(type === 'revoke' ? { do: 'delete', key } : { do: 'edit', key, text: lineText(now, kind) })
+          continue
+        }
+        const unreadable = type === 'unsupported' || type === 'unknown'
+        if (!type || SKIPPED_KINDS.has(type) || (unreadable && SKIPPED_UNSUPPORTED.has(text(obj(m.unsupported).type, 40) ?? ''))) continue
+        const kind = unreadable ? 'unsupported' : type
+        const id = text(m.id, 200)
+        const phone = text(us ? m.to : m.from, 40)?.replace(/^\+/, '')
+        // A client whose number is hidden cannot be matched to a lead.
+        if (!id || !phone || !/^[0-9]{8,15}$/.test(phone)) continue
+        out.push({
+          do: 'message', key: unreadable ? `${id}:unreadable` : id, phone: `+${phone}`, from: us ? 'us' : 'client', kind: LINE_KIND[kind] ?? 'other',
+          text: lineText(m, kind), file: kind === 'document' ? text(obj(m.document).filename, 200) : null, at: text(m.timestamp, 20),
+        })
+      }
+    }
+  }
+  return out
+}
+
+/** The words alone: a picture without a caption has none (the chat names its kind beside it). */
+const lineText = (m: Record<string, unknown>, kind: string): string | null => {
+  const words = wordsOf(m, kind)
+  return words === `[${kind}]` ? null : words
+}
+
+/** Only what was typed on the company phone: nothing in it can be a lead, so the delivery itself is not kept. */
+export function onlyOurReplies(body: unknown): boolean {
+  const fields = list(obj(body).entry).flatMap(e => list(obj(e).changes).map(c => obj(c).field))
+  return fields.length > 0 && fields.every(f => f === ECHOES)
 }
 
 /** The chats in a delivery that can become leads (see readDelivery). */

@@ -7,6 +7,7 @@ import { bigQuantity, cameBack, nameWithoutPhone, dueOf, flagOf, marketLabel, st
 import { dayShort, editedFields } from '@/lib/salesLeads/format'
 import { readOf } from '@/lib/salesLeads/score'
 import { ScoreChip } from './LeadRead'
+import { ChatWaiting } from './LeadChat'
 import s from './leadBoard.module.css'
 
 // The small pieces of a lead that look the same on My day, the board and the lead panel.
@@ -34,7 +35,7 @@ export function PremiumChip({ reason }: { reason: string | null | undefined }) {
   return reason ? <span className={`${s.chip} ${s.chipPremium}`} title={`Premium: ${reason}`}><Crown aria-hidden="true" />Premium · {reason}</span> : null
 }
 
-export function LeadChips({ lead }: { lead: WorkLead }) {
+export function LeadChips({ lead, now }: { lead: WorkLead; now?: number }) {
   return (
     <div className={s.chips}>
       <ScoreChip read={readOf(lead)} />
@@ -43,6 +44,7 @@ export function LeadChips({ lead }: { lead: WorkLead }) {
       <ValueChip paise={lead.expected_value_paise} />
       {!lead.premium && bigQuantity(lead) && <span className={s.chip}>Big quantity</span>}
       {lead.market === 'export' && <span className={`${s.chip} ${s.chipExport}`}>{marketLabel(lead)}</span>}
+      {now !== undefined && <ChatWaiting since={lead.chat_waiting_since} now={now} />}
       {cameBack(lead) && <span className={`${s.chip} ${s.chipAgain}`}><Bell aria-hidden="true" />Enquired again</span>}
     </div>
   )
