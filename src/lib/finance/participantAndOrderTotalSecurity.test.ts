@@ -1711,6 +1711,8 @@ describe('the applied migrations are frozen', () => {
       '20271105000000_salary_advance_settlement.sql',
       // 20271106000000 (simple task screen): one protected Task Management action, one table (task_reads) and its one function. No finance or order object.
       '20271106000000_simple_task_screen.sql',
+      // 20271107000000 (what AI reads in a lead): one server-only Sales table, three functions, three triggers on the lead tables, and two Sales functions replaced. No finance or order object.
+      '20271107000000_sales_lead_reads.sql',
     ])
   })
 
@@ -2586,6 +2588,8 @@ describe('the applied migrations are frozen', () => {
       '20271105000000_salary_advance_settlement.sql',
       // 20271106000000 (simple task screen): one protected Task Management action, one table (task_reads) and its one function. No finance or order object.
       '20271106000000_simple_task_screen.sql',
+      // 20271107000000 (what AI reads in a lead): one server-only Sales table, three functions, three triggers on the lead tables, and two Sales functions replaced. No finance or order object.
+      '20271107000000_sales_lead_reads.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

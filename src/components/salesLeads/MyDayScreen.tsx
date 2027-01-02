@@ -15,6 +15,8 @@ import { Due, Flag, LeadChips, leadTitle, StepLine, TempChip, UrgentWhy, ValueCh
 import { SalesFrame } from './SalesFrame'
 import { useLeadWork } from './useLeadWork'
 import { WorkPanel } from './WorkPanel'
+import { readOf } from '@/lib/salesLeads/score'
+import { ScoreChip } from './LeadRead'
 import s from './leadBoard.module.css'
 
 // My day: who to follow up next. It opens on "Needs you now" (owner, 2 Jan 2027), the few leads that are being lost, and leads from
@@ -198,7 +200,7 @@ function Hero({ lead, today, now, canWork, busy, onOpen, onWhatsApp, onNoAnswer 
         </div>
         <div className={s.heroDo}>
           <StepLine step={lead.next_step}><Flag lead={lead} now={now} /></StepLine>
-          <p>{lead.requirement ?? lastLabel(lead, today)}</p>
+          <p>{lead.read?.summary || (lead.requirement ?? lastLabel(lead, today))}</p>
         </div>
       </div>
       <div className={s.heroActs}>
@@ -222,6 +224,7 @@ function Row({ lead, today, now, onOpen }: { lead: WorkLead; today: string; now:
     >
       <div className={s.rowWho}>
         <h3 className={`${s.name}${lead.name ? '' : ` ${s.phoneName}`}`}>{leadTitle(lead)}</h3>
+        <ScoreChip read={readOf(lead)} />
         <TempChip value={lead.temperature} />
         <ValueChip paise={lead.expected_value_paise} />
       </div>

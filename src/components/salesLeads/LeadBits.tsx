@@ -5,6 +5,8 @@ import { formatPhone } from '@/lib/exhibitionLeads/phone'
 import type { LeadEvent, WorkLead } from '@/lib/salesLeads/api'
 import { bigQuantity, cameBack, nameWithoutPhone, dueOf, flagOf, marketLabel, stageLabel, type Temperature, TEMPERATURES, type UrgentKey, urgentText, valueLabel } from '@/lib/salesLeads/board'
 import { dayShort, editedFields } from '@/lib/salesLeads/format'
+import { readOf } from '@/lib/salesLeads/score'
+import { ScoreChip } from './LeadRead'
 import s from './leadBoard.module.css'
 
 // The small pieces of a lead that look the same on My day, the board and the lead panel.
@@ -35,6 +37,7 @@ export function PremiumChip({ reason }: { reason: string | null | undefined }) {
 export function LeadChips({ lead }: { lead: WorkLead }) {
   return (
     <div className={s.chips}>
+      <ScoreChip read={readOf(lead)} />
       <PremiumChip reason={lead.premium} />
       <TempChip value={lead.temperature} />
       <ValueChip paise={lead.expected_value_paise} />

@@ -31,7 +31,7 @@ type Answer = { content?: { type: string; text?: string }[]; stop_reason?: strin
 
 /** The JSON the model answered, or undefined when it was cut short, declined, or is not JSON. */
 export function answerJson(answer: Answer): unknown {
-  if (!answer || answer.stop_reason === 'max_tokens' || answer.stop_reason === 'refusal') return undefined
+  if (!answer || answer.stop_reason === 'max_tokens' || answer.stop_reason === 'refusal' || answer.stop_reason === 'schema_enforcement_failed') return undefined
   const text = (answer.content ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join('')
   try { return JSON.parse(text) } catch { return undefined }
 }

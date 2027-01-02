@@ -60,6 +60,10 @@
     {
       "path": "/api/pricing/photo-facts/auto",
       "schedule": "5-59/10 * * * *"
+    },
+    {
+      "path": "/api/sales/leads/read",
+      "schedule": "*/2 * * * *"
     }
   ]
 }

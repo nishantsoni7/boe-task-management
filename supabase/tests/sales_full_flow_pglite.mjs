@@ -1950,6 +1950,99 @@ await step('Browser users cannot fire the alert job', () =>
   })
 }
 
+// What AI reads in a lead (20271107000000): the queue, the reading on the row, and the client's next messages.
+{
+  await db.exec('reset role')
+  const openNow = await scalar(`select count(*)::int from public.sales_leads l where l.stage not in ('converted', 'dead') and not l.is_history and not public.sales_lead_is_old(l)`)
+  await step('READ: the migration applies and queues the open leads that are not old', async () => {
+    await db.exec(mig('20271107000000_sales_lead_reads.sql'))
+    must(await scalar('select count(*)::int from public.sales_lead_reads') === openNow && openNow > 0, 'queued ' + openNow)
+  })
+  const service = async (sql, params = []) => { await db.exec('reset role; set role service_role'); try { return Object.values((await db.query(sql, params)).rows[0])[0] } finally { await db.exec('reset role') } }
+  const claim = (k = 20) => service('select public.sales_lead_reads_claim($1)', [k])
+  const done = rows => service('select public.sales_lead_reads_done($1::jsonb)', [JSON.stringify(rows)])
+  const q = id => db.query('select * from public.sales_lead_reads where lead_id = $1', [id]).then(r => r.rows[0])
+  const later = () => db.exec(`update public.sales_lead_reads set tried_at = tried_at - interval '5 minutes'`)
+  const settle = () => db.exec('update public.sales_lead_reads set read_version = version')
+  const READ = { summary: 'Wants chairs.', project: 'cafe', seats: 60 }
+  let n = 0
+  const add = async () => {
+    const L = (await one(U.leadmgr, `select public.create_sales_lead($1, 'website')`, [`+91 97444 ${String(10000 + ++n)}`])).lead.id
+    await one(U.leadmgr, `select public.allot_sales_lead($1, $2, null)`, [L, U.ashok])
+    return L
+  }
+
+  await step('READ: a new lead is queued, handed out once, and its reading shows on the lead', async () => {
+    await settle()
+    const L = await add()
+    const got = await claim()
+    must(got.length === 1 && got[0].id === L && got[0].version === 1, JSON.stringify(got))
+    must((await claim()).length === 0, 'not handed out twice')
+    must((await one(U.ashok, 'select public.get_sales_lead($1)', [L])).lead.read === null, 'nothing read yet')
+    await done([{ id: L, version: 1, read: READ, model: 'm' }])
+    must((await one(U.ashok, 'select public.get_sales_lead($1)', [L])).lead.read.seats === 60, 'on the lead')
+    await later()
+    must((await claim()).length === 0, 'read, so nothing waits')
+  })
+  await step('READ: facts and updates queue it again, No answer and a new date do not, and undo does', async () => {
+    const L = await add(); await settle()
+    const v = async () => (await q(L)).version - (await q(L)).read_version
+    await one(U.ashok, `select public.add_sales_lead_comment($1, 'Rang twice.', 'not_responding')`, [L]); must(await v() === 0, 'no answer')
+    await one(U.ashok, `select public.change_sales_lead_due($1, $2::date)`, [L, day(8)]); must(await v() === 0, 'date')
+    await one(U.ashok, `select public.update_sales_lead_facts($1, '{"temperature": "hot"}')`, [L]); must(await v() === 0, 'temperature')
+    await one(U.ashok, `select public.update_sales_lead_facts($1, '{"quantity": "80 seats"}')`, [L]); must(await v() === 1, 'quantity')
+    const a = await one(U.ashok, `select public.add_sales_lead_comment($1, 'It is for a hotel in Jaipur.')`, [L]); must(await v() === 2, 'update')
+    const got = await claim(); must(got[0].quantity === '80 seats' && got[0].notes.join() === 'Rang twice.,It is for a hotel in Jaipur.', JSON.stringify(got))
+    await one(U.ashok, 'select public.undo_sales_lead_activity($1)', [a.activity_id]); must(await v() === 3, 'undo')
+  })
+  await step('READ: something said while it was being read is not lost', async () => {
+    const L = await add(); await settle(); await db.exec(`update public.sales_lead_reads set version = version + 1 where lead_id = '${L}'`)
+    const [c] = await claim()
+    await one(U.ashok, `select public.add_sales_lead_comment($1, '250 seats.')`, [L])
+    await done([{ id: L, version: c.version, read: READ, model: 'm' }])
+    await later()
+    must((await claim())[0]?.id === L, 'read again')
+  })
+  await step('READ: three tries and it waits for a change; a failed service costs no try; a bad reading is refused', async () => {
+    const L = await add(); await settle(); await db.exec(`update public.sales_lead_reads set version = version + 1, tries = 0 where lead_id = '${L}'`)
+    for (let i = 0; i < 4; i++) { await later(); must((await claim()).length === 1, 'service ' + i); await done([{ id: L, service: true }]) }
+    for (let i = 0; i < 3; i++) { await later(); const [c] = await claim(); await done([i ? { id: L, service: false } : { id: L, version: c.version, read: { summary: 'x'.repeat(7000) }, model: 'm' }]) }
+    await later(); must((await claim()).length === 0 && (await q(L)).read === null, 'gave up')
+    await one(U.ashok, `select public.add_sales_lead_comment($1, 'Now we know more.')`, [L]); must((await claim()).length === 1, 'a change tries again')
+  })
+  await step('READ: closed leads wait, and 800 in a day is the most', async () => {
+    const L = await add(); await settle()
+    await db.exec(`update public.sales_lead_reads set version = version + 1, tried_at = null where lead_id = '${L}'`)
+    await one(U.ashok, `select public.add_sales_lead_comment($1, 'Not for us.')`, [L])
+    await db.exec(`update public.sales_leads set stage = 'dead', dead_reason = 'other', dead_note = 'x', next_step = null, next_due_on = null, closed_at = now() where id = '${L}'`)
+    must((await claim()).length === 0, 'dead')
+    const O = await add()
+    await db.exec(`alter table public.sales_lead_reads drop constraint sales_lead_reads_lead_id_fkey; insert into public.sales_lead_reads (lead_id, tried_at, read_version) select gen_random_uuid(), now(), 1 from generate_series(1, 800)`)
+    must((await claim()).length === 0, 'the day is full')
+    await db.exec(`delete from public.sales_lead_reads r where not exists (select 1 from public.sales_leads l where l.id = r.lead_id); alter table public.sales_lead_reads add constraint sales_lead_reads_lead_id_fkey foreign key (lead_id) references public.sales_leads (id) on delete cascade`)
+    must((await claim()).some(x => x.id === O), 'and carries on')
+  })
+  await step('READ: a broken queue never stops a lead or an update from being saved', async () => {
+    const L = await add()
+    await db.exec('alter table public.sales_lead_reads rename column version to version_x')
+    try { await add(); await one(U.ashok, `select public.add_sales_lead_comment($1, 'Saved all the same.')`, [L]) } finally { await db.exec('reset role; alter table public.sales_lead_reads rename column version_x to version') }
+  })
+  await step('READ: nobody signed in can read or run the queue', async () => {
+    for (const s of ['select count(*) from public.sales_lead_reads', 'select public.sales_lead_reads_claim(1)', `select public.sales_lead_reads_done('[]')`]) await expectErr(U.leadmgr, s, /permission denied/)
+  })
+  await step('READ: a client\'s next messages in the first 3 days are kept once, small talk and later chat are not', async () => {
+    const say = (key, message) => service('select public.capture_sales_chats($1::jsonb)', [JSON.stringify([{ key, phone: '+91 97555 10001', message, verdict: { kind: 'lead', reason: 'x' } }])])
+    const row = async () => (await db.query(`select * from public.sales_leads where phone_e164 = '+919755510001'`)).rows[0]
+    await say('r1', 'I want furniture for my hotel'); await settle()
+    await say('r2', 'ok thanks'); await say('r3', '250 seats, Jaipur'); await say('r4', '250 seats, Jaipur')
+    must((await row()).requirement === 'I want furniture for my hotel\n\n250 seats, Jaipur', (await row()).requirement)
+    must((await q((await row()).id)).version === 2, 'queued once more')
+    await db.exec(`alter table public.sales_leads disable trigger user; update public.sales_leads set created_at = now() - interval '4 days', enquired_again_at = null where phone_e164 = '+919755510001'; alter table public.sales_leads enable trigger user`)
+    await say('r5', 'Can you do 4500 each?')
+    must(!(await row()).requirement.includes('4500'), 'the chat after 3 days stays on WhatsApp')
+  })
+}
+
 console.log(results.join('\n'))
 if (fail) { console.log(`\n${fail} of ${pass + fail} checks FAILED`); process.exit(1) }
 console.log(`\nall ${pass} checks passed`)
