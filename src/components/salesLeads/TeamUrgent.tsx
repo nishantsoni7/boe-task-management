@@ -51,7 +51,7 @@ export function TeamUrgent({ data, today, now, canAssign, readOnly, onOpen, onRe
   if (all.length === 0) {
     return (
       <section className={s.card} aria-labelledby="team-urgent">
-        <h2 id="team-urgent" className={s.calm}>No lead needs anyone right now</h2>
+        <h2 id="team-urgent">No lead needs anyone right now</h2>
         <p className={s.sub}>Nothing is slipping today.</p>
       </section>
     )
