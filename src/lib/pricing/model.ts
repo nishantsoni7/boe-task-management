@@ -69,16 +69,18 @@ const LAMBDA = 0.5
 const YEAR = 365.25 * 86_400_000
 /**
  * A sampling order is quoted at the sampling price, with the price of a big order in Remarks ("Production Price: 7900/-"; owner, 2 Jan 2027).
- * It is learned as a second price, for 50 pieces (BOE's usual minimum order). A figure outside 30-100% of the line's own price is
+ * It is learned as a second price, for the pieces that price starts at. A figure outside 30-100% of the line's own price is
  * something else ("after 45 days", "for 100 pieces") and is left out.
  */
 const PRODUCTION_PRICE = /\b(?:production|bulk)\s*(?:price|rate)\D{0,20}(\d[\d,]*)/i
-const PRODUCTION_QTY = 50
+/** The pieces a production price starts at, by product type; every other type 5 (owner, 2 Jan 2027). */
+const PRODUCTION_QTY: Record<string, number> = { chair: 50, lounge_chair: 10 }
+const OTHER_PRODUCTION_QTY = 5
 /**
  * The most a quantity may take off: 50 pieces at half the price of one (his production prices are 23-47% below the sampling price), and a
  * bigger order is never dearer. Without it single sofas, mostly the big ones, taught "ten times the pieces, 63% less".
  */
-const QTY_FLOOR = Math.log(0.5) / Math.log(PRODUCTION_QTY)
+const QTY_FLOOR = Math.log(0.5) / Math.log(50)
 export function productionPrice(pt: Pick<ModelPoint, 'p' | 'finish'>): number | null {
   const v = Number(PRODUCTION_PRICE.exec(String(pt.finish ?? ''))?.[1].replace(/,/g, ''))
   return v >= 0.3 * Number(pt.p) && v <= Number(pt.p) ? v : null
@@ -113,7 +115,7 @@ function rowsFor(points: readonly ModelPoint[], type: string, now: number, withF
     if (f.type !== type) return []
     const years = Math.max(0, (now - (Date.parse(pt.at) || now)) / YEAR)
     const row = { f, y: Math.log(p), w, years }, bulk = productionPrice(pt)
-    return bulk ? [row, { ...row, f: { ...f, qty: PRODUCTION_QTY }, y: Math.log(bulk) }] : [row]
+    return bulk ? [row, { ...row, f: { ...f, qty: PRODUCTION_QTY[type] ?? OTHER_PRODUCTION_QTY }, y: Math.log(bulk) }] : [row]
   })
 }
 

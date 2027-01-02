@@ -106,16 +106,17 @@ describe('the model learns how prices are made', () => {
     assert.ok(Math.abs(Math.pow(50, at(q => (q > 1 ? 0.2 : 1))) - 0.5) < 1e-9)
   })
 
-  test('a production price in Remarks is learned as the price of 50 pieces (owner, 2 Jan 2027); another number there is not', () => {
+  test('a production price in Remarks is learned for the pieces it starts at: chairs 50, armchairs 10, others 5 (owner, 2 Jan 2027)', () => {
     const said = (finish: string, p = 10_400) => productionPrice({ p, finish })
     assert.equal(said('Production Price: 7900/-'), 7900)
     assert.equal(said('PU matt Production price will be 13,500/- ', 22_300), 13_500)
     for (const other of ['Production price after 45 days', 'bulk price for 100 pieces', 'Production Price: 79000', 'PU matt', '']) assert.equal(said(other), null, other)
-    const sampled = points.map(p => ({ ...p, q: 1, finish: `PU matt Production Price: ${Math.round(p.p * 0.7)}/-` }))
-    const f = fitType(sampled, 'bed', NOW)!
-    assert.equal(f.n, 80)
-    const at = (qty: number) => predict(f, lineFeatures({ name: 'King bed', size: '72 x 78', material: 'Mango', finish: 'PU', qty })).price
-    assert.ok(Math.abs(at(50) / at(1) - 0.7) < 0.02, `${at(50)} / ${at(1)}`)
+    for (const [name, type, from] of [['Chair', 'chair', 50], ['Arm chair', 'lounge_chair', 10], ['Sofa', 'sofa', 5], ['Table', 'table', 5]] as const) {
+      const f = fitType(points.map(p => ({ ...p, name, q: 1, finish: `PU matt Production Price: ${Math.round(p.p * 0.8)}/-` })), type, NOW)!
+      assert.deepEqual([f.n, f.maxQty], [80, from], name)
+      const at = (qty: number) => predict(f, lineFeatures({ name, size: '72 x 78', material: 'Mango', finish: 'PU', qty })).price
+      assert.ok(Math.abs(at(from) / at(1) - 0.8) < 0.02, `${name}: ${at(from)} / ${at(1)}`)
+    }
   })
 
   test('other product types are not mixed in', () => {
