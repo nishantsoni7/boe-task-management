@@ -20,6 +20,7 @@ import { allotStep } from '@/lib/salesLeads/allot'
 import { LEAD_SOURCES, LEAD_SOURCE_VALUES, PAGE_SIZE, PERIODS, PERIOD_KEYS } from '@/lib/salesLeads/constants'
 import { hasDays, leadWhen, NO_DAYS, rangeLabel, whenWords } from '@/lib/salesLeads/dateRange'
 import { plural } from '@/lib/salesLeads/format'
+import { SIZES } from '@/lib/salesLeads/score'
 import { istToday } from '@/lib/istDate'
 import { createClient } from '@/lib/supabase/client'
 import { ConfirmChange } from './AllotParts'
@@ -49,6 +50,7 @@ const LIST_PARAMS = {
   to: dateParam(),
   holder: holderParam,
   source: optionParam(LEAD_SOURCE_VALUES),
+  size: optionParam(SIZES.map(x => x.value)),
   q: textParam(),
 }
 
@@ -108,9 +110,9 @@ export function LeadMasterScreen() {
   const heldLabel = `Filtered chats${held.data?.rows.length ? ` (${held.data.rows.length})` : ''}`
 
   const list = useInfiniteQuery({
-    queryKey: [SALES_KEY, 'list', when.period, when.from, when.to, state.holder, state.source, state.q],
+    queryKey: [SALES_KEY, 'list', when.period, when.from, when.to, state.holder, state.source, state.size, state.q],
     queryFn: ({ pageParam }) => fetchLeadPage(supabase, {
-      period: when.period, from: when.from, to: when.to, holder: state.holder, source: state.source, q: state.q, limit: PAGE_SIZE, offset: pageParam,
+      period: when.period, from: when.from, to: when.to, holder: state.holder, source: state.source, size: state.size, q: state.q, limit: PAGE_SIZE, offset: pageParam,
     }),
     initialPageParam: 0,
     getNextPageParam: (last: LeadPage, all: LeadPage[]) => {
@@ -183,7 +185,7 @@ export function LeadMasterScreen() {
     else if (step === 'confirm') setPending({ lead, toId })
   }
 
-  const hasFilters = state.q !== '' || state.holder !== '' || state.source !== ''
+  const hasFilters = state.q !== '' || state.holder !== '' || state.source !== '' || state.size !== ''
   const periods = first?.periods
   const words = whenWords(when)
   const dayChip = rangeLabel(days, today)
@@ -249,17 +251,21 @@ export function LeadMasterScreen() {
               {/* A phone: one Filter button holds Source and the dates (the dates button, the select and the count are hidden there). */}
               <PhoneFilterSheet
                 triggerClassName="boe-phone-only p3-filter" sheetClassName="p3-sheet"
-                activeCount={(state.source ? 1 : 0) + (rangeOn ? 1 : 0)}
+                activeCount={(state.source ? 1 : 0) + (state.size ? 1 : 0) + (rangeOn ? 1 : 0)}
                 groups={[{
                   id: 'source', label: 'Source', value: state.source,
                   options: [{ value: '', label: 'All sources' }, ...LEAD_SOURCES.map(o => ({ value: o.value, label: o.label }))],
                   onChange: v => setState({ source: v as typeof state.source }),
                 }, {
+                  id: 'size', label: 'Size (read by AI)', value: state.size,
+                  options: [{ value: '', label: 'Any size' }, ...SIZES],
+                  onChange: v => setState({ size: v as typeof state.size }),
+                }, {
                   id: 'received', label: 'Received on',
                   content: <div className={s.sheetDates}><DatesFields variant="sheet" days={days} today={today} onChange={d => setState(d)} /></div>,
                 }]}
                 applyLabel={first ? `Show ${plural(first.total, 'lead')}` : 'Show leads'}
-                onClearAll={() => setState({ source: '', ...NO_DAYS })}
+                onClearAll={() => setState({ source: '', size: '', ...NO_DAYS })}
               />
               <DatesChip className={s.phoneHide} days={days} today={today} active={!searching} onChange={d => setState(d)} />
               <select
@@ -287,6 +293,16 @@ export function LeadMasterScreen() {
             <WhoChip kind="all" label="Everyone" count={first?.everyone ?? null} pressed={state.holder === ''} onClick={() => setState({ holder: '' })} />
             <WhoChip kind="none" label="Not allotted" count={first?.unallotted ?? null} pressed={state.holder === 'none'} onClick={() => setState({ holder: 'none' })} />
             <PersonChip people={chips} holder={state.holder} onPick={id => setState({ holder: id })} />
+            {/* In this row, not beside Source: that one is full with the buttons at laptop width. */}
+            <select
+              className={`${s.sourceSelect} ${s.sizeSelect} ${s.phoneHide}${state.size ? ` ${s.sourceSet}` : ''}`}
+              aria-label="Size (read by AI)"
+              value={state.size}
+              onChange={e => setState({ size: e.target.value as typeof state.size })}
+            >
+              <option value="">Any size</option>
+              {SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
             {isAdmin && <span style={{ marginLeft: 'auto' }}><AutoAllotSwitch readOnly={readOnly} /></span>}
             {canAssign && state.holder === 'none' && (first?.unallotted ?? 0) > 0 && (
               <button type="button" className="boe-btn boe-btn-secondary" style={{ marginLeft: isAdmin ? 0 : 'auto' }} disabled={allotting} onClick={() => void allotAllWaiting()}>
@@ -311,7 +327,7 @@ export function LeadMasterScreen() {
           {rows.length === 0 && (
             <div className={s.empty} style={{ display: 'block' }}>
               {hasFilters
-                ? <>No lead matches. <button type="button" className="boe-btn boe-btn-secondary" onClick={() => { setSearchInput(''); setState({ holder: '', source: '', q: '' }) }}>Clear the filters</button></>
+                ? <>No lead matches. {state.size && 'The cards above show which days have leads of this size. '}<button type="button" className="boe-btn boe-btn-secondary" onClick={() => { setSearchInput(''); setState({ holder: '', source: '', size: '', q: '' }) }}>Clear the filters</button></>
                 : <>{when.from || when.to ? `No leads received ${words}.` : `No leads ${words} yet.`}{canCreate && <> <Link className="boe-btn boe-btn-secondary" href="/sales/lead-master/new">Add a lead</Link></>}</>}
             </div>
           )}

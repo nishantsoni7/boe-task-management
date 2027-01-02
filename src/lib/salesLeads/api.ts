@@ -152,6 +152,8 @@ export type LeadFilter = {
   holder: string
   /** '' = every source. */
   source: string
+  /** One of SIZES in score.ts; nothing = every size. */
+  size?: string
   q: string
   limit: number
   offset: number
@@ -167,6 +169,7 @@ export const fetchLeadPage = (s: Supabase, f: LeadFilter) =>
     p_offset: f.offset,
     // Only when days were chosen: a call without them is the one every database version understands.
     ...(f.from || f.to ? { p_from: f.from || null, p_to: f.to || null } : {}),
+    ...(f.size ? { p_size: f.size } : {}),
   }))
 
 export const fetchLead = (s: Supabase, id: string) =>

@@ -6,7 +6,7 @@
 ## Snapshot
 
 - Pages (`page.tsx`): 281   API routes (`route.ts`): 286
-- Migrations: 652 (first `20260530_create_positions.sql`, latest `20271110000000_sales_board_size_filter.sql`)
+- Migrations: 653 (first `20260530_create_positions.sql`, latest `20271111000000_sales_lead_master_size_filter.sql`)
 - Tables ever created: 355 (dropped at some point: 8)   SQL functions: 1405   Enums: 0
 - Next.js 16.2.6, React 19.2.4
 
@@ -603,7 +603,6 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 
 ## Last 30 migrations
 
-- `20271080000000_portfolio_projects.sql`
 - `20271081000000_hiring_reject_reasons.sql`
 - `20271082000000_portfolio_on_website.sql`
 - `20271083000000_fabric_verification.sql`
@@ -633,6 +632,7 @@ Names only — values live in `.env.local` (git-ignored) and in Vercel. See `03_
 - `20271108000000_simple_task_screen_step_2.sql`
 - `20271109000000_direct_messages.sql`
 - `20271110000000_sales_board_size_filter.sql`
+- `20271111000000_sales_lead_master_size_filter.sql`
 
 ## All SQL function names
 

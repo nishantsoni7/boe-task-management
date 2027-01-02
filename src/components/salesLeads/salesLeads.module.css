@@ -294,6 +294,7 @@ textarea.input { height: auto; min-height: 88px; padding: 10px 12px; line-height
 
 /* The Source filter: a quiet dashed select that turns solid once a source is chosen (same look as the date chip). */
 .sourceSelect { height: 32px; padding: 0 8px; border-radius: 8px; border: 1px dashed #CFC8BF; background: #fff; font: 500 12px var(--boe-font-body); color: #4C5352; cursor: pointer; max-width: 160px; }
+.sizeSelect { max-width: none; }
 .sourceSelect:hover { background: #FAF8F5; }
 .sourceSet { border-style: solid; border-color: #303536; background: #F3F0EB; color: #303536; }
 
