@@ -15,7 +15,7 @@ import { Due, Flag, LeadChips, leadTitle, StepLine, TempChip, UrgentWhy, ValueCh
 import { SalesFrame } from './SalesFrame'
 import { useLeadWork } from './useLeadWork'
 import { WorkPanel } from './WorkPanel'
-import { readOf } from '@/lib/salesLeads/score'
+import { matchesSize, readOf, SIZES } from '@/lib/salesLeads/score'
 import { ScoreChip } from './LeadRead'
 import s from './leadBoard.module.css'
 
@@ -62,6 +62,7 @@ export function MyDayScreen() {
   const work = useLeadWork()
   const hint = useFirstDayHint()
   const [view, setView] = useState('need')
+  const [size, setSize] = useState('')
   const [open, setOpen] = useState<{ id: string; log: boolean } | null>(null)
   const today = work.today
   // The clocks move on with every refresh (once a minute), which is as exact as "Waiting 12 min" needs.
@@ -80,8 +81,10 @@ export function MyDayScreen() {
 
   const now = Math.max(openedAt, day.dataUpdatedAt)
   const ranked = useMemo(() => rankMyDay(day.data?.rows ?? []), [day.data])
-  const shown = ranked.filter(l => VIEWS.find(v => v.key === view)?.test(l, today))
-  const count = (key: string) => ranked.filter(l => VIEWS.find(v => v.key === key)?.test(l, today)).length
+  // The lists and their counts follow the size; the day's progress on top stays the whole day's.
+  const sized = size ? ranked.filter(l => matchesSize(readOf(l), size)) : ranked
+  const shown = sized.filter(l => VIEWS.find(v => v.key === view)?.test(l, today))
+  const count = (key: string) => sized.filter(l => VIEWS.find(v => v.key === key)?.test(l, today)).length
   const need = view === 'need'
   // Old leads are a list to pick from, so none of them is put forward as the next one.
   const old = view === 'old'
@@ -91,8 +94,9 @@ export function MyDayScreen() {
   const rest = old ? shown : ordered.slice(1)
   if (first && first.id !== pinned && held < 0) setPinned(first.id)
   const done = day.data?.done_today ?? 0
-  const needs = count('need')
-  const others = count('all') - needs
+  const needs = ranked.filter(l => l.urgent).length
+  const others = count('all') - count('need')
+  const pickSize = (value: string) => { setSize(value); setPinned(null) }
 
   let body: React.ReactNode
   if (!ready || (day.isPending && !day.data)) {
@@ -121,12 +125,18 @@ export function MyDayScreen() {
           </div>
         )}
 
+        <div className={s.viewsBar}>
         <div className={s.views} role="group" aria-label="Lists">
           {VIEWS.map(v => (
             <button key={v.key} type="button" className={`${s.view}${v.key === 'need' ? ` ${s.viewNeed}` : v.key === 'old' ? ` ${s.viewOld}` : ''}`} aria-pressed={view === v.key} onClick={() => setView(v.key)}>
               {v.label} <span className={s.count}>{count(v.key)}</span>
             </button>
           ))}
+        </div>
+        <select className={`${s.filter} ${s.sizePick}${size ? ` ${s.filterSet}` : ''}`} aria-label="Size (read by AI)" value={size} onChange={e => pickSize(e.target.value)}>
+          <option value="">Any size</option>
+          {SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
         </div>
 
         {old && shown.length > 0 && (
@@ -136,6 +146,12 @@ export function MyDayScreen() {
         {first ? (
           <Hero lead={first} today={today} now={now} canWork={!readOnly} busy={work.busy}
             onOpen={log => setOpen({ id: first.id, log })} onWhatsApp={() => work.openWhatsApp(first)} onNoAnswer={() => work.noAnswer(first)} />
+        ) : size && shown.length === 0 ? (
+          <section className={s.done}>
+            <h2>No leads of this size in this list</h2>
+            <p>Leads marked “Ask first” have no size yet, so they are not shown here.</p>
+            <button type="button" className="boe-btn boe-btn-secondary" onClick={() => pickSize('')}>Show every size</button>
+          </section>
         ) : need ? (
           <section className={s.done}>
             <Check aria-hidden="true" />
