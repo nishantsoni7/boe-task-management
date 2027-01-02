@@ -125,6 +125,8 @@ export function payrollAttention(input: {
   status: PeriodStatus
   /** Attendance for the month was touched after the last generation. */
   outOfDate: boolean
+  /** …or an adjustment was added that the saved payslips do not include. */
+  adjustmentsWaiting?: boolean
   /** The period has been reopened at least once after being locked. */
   reopened: boolean
 }): PayrollAttentionDetail | null {
@@ -135,8 +137,10 @@ export function payrollAttention(input: {
     if (input.status === 'locked') {
       return {
         tone: 'amber',
-        title: 'Payroll has attendance changes',
-        body: 'Attendance records were updated after this payroll was locked.',
+        title: input.adjustmentsWaiting ? 'Payroll is missing an adjustment' : 'Payroll has attendance changes',
+        body: input.adjustmentsWaiting
+          ? 'An adjustment for this month is not in the locked payslips.'
+          : 'Attendance records were updated after this payroll was locked.',
         steps: ['Unlock payroll', 'Regenerate payroll', 'Review results', 'Lock payroll again'],
         action: 'unlock',
       }
@@ -144,7 +148,9 @@ export function payrollAttention(input: {
     return {
       tone: 'amber',
       title: 'Payroll needs regeneration',
-      body: 'Attendance records were updated after payroll generation.',
+      body: input.adjustmentsWaiting
+        ? 'An adjustment was added after payroll generation. The saved payslips do not include it yet.'
+        : 'Attendance records were updated after payroll generation.',
       steps: [],
       action: 'regenerate',
     }

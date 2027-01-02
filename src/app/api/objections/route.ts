@@ -22,6 +22,8 @@ import {
 } from '@/lib/objections'
 import { validateIssueDetails } from '@/lib/attendance/issues'
 import { istClockOf, istToday } from '@/lib/istDate'
+import { computeSettlement } from '@/lib/payroll/settlement'
+import { fetchSettlementInputs } from '@/lib/payroll/settlementStore'
 
 const OBJECTION_COLUMNS =
   'id, employee_id, attendance_date, payroll_result_id, reason, subject_snapshot, ' +
@@ -162,7 +164,7 @@ export async function POST(req: NextRequest) {
     // honest without a second round trip.
     const { data: result, error: lookupErr } = await svc
       .from('payroll_results')
-      .select('id, employee_id, gross_salary, total_deductions, net_salary, period:payroll_period_id ( payroll_month, payroll_year )')
+      .select('id, employee_id, payroll_period_id, gross_salary, total_deductions, pending_adjustment_total, days_present, period:payroll_period_id ( payroll_month, payroll_year )')
       .eq('id', target.payrollResultId)
       .maybeSingle()
 
@@ -187,12 +189,21 @@ export async function POST(req: NextRequest) {
       ? `${String(period.payroll_month).padStart(2, '0')}/${period.payroll_year}`
       : 'this period'
 
+    // The figure the employee is looking at when they raise it: Salary Payable.
+    let inputs: Awaited<ReturnType<typeof fetchSettlementInputs>>
+    try {
+      inputs = await fetchSettlementInputs(svc, 'employee_id', caller.id)
+    } catch (e) {
+      return NextResponse.json({ error: String(e) }, { status: 500 })
+    }
+    const s = inputs.get(result.payroll_period_id)
+
     snapshot = payrollSnapshot({
       payroll_month:    period?.payroll_month ?? null,
       payroll_year:     period?.payroll_year  ?? null,
       gross_salary:     result.gross_salary,
       total_deductions: result.total_deductions,
-      net_salary:       result.net_salary,
+      salary_payable:   computeSettlement(result, s?.settlement ?? null, s?.credits ?? null).salary_payable,
     })
     insert = { employee_id: caller.id, payroll_result_id: target.payrollResultId, reason, subject_snapshot: snapshot }
   }

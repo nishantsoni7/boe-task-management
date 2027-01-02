@@ -140,7 +140,7 @@ describe('snapshots describe, they do not compute', () => {
   test('a payroll snapshot carries the three figures the employee saw', () => {
     const s = payrollSnapshot({
       payroll_month: 7, payroll_year: 2026,
-      gross_salary: 18000, total_deductions: 2036.2, net_salary: 15963.8,
+      gross_salary: 18000, total_deductions: 2036.2, salary_payable: 15963.8,
     })
     assert.match(s, /07\/2026/)
     assert.match(s, /18,000\.00/)
@@ -151,7 +151,7 @@ describe('snapshots describe, they do not compute', () => {
   test('missing figures render as a dash rather than a zero', () => {
     const s = payrollSnapshot({
       payroll_month: null, payroll_year: null,
-      gross_salary: null, total_deductions: null, net_salary: null,
+      gross_salary: null, total_deductions: null, salary_payable: null,
     })
     assert.match(s, /period unknown/)
     assert.match(s, /—/)

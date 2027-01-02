@@ -66,6 +66,8 @@ type AdjustmentRow = {
   adjustment_type: 'addition' | 'deduction'
   amount:          number
   description:     string
+  is_emi:          boolean
+  can_delete:      boolean
 }
 
 type Summary = {
@@ -82,8 +84,10 @@ type Summary = {
   short_hours_deduction:     number
   missing_punch_hours:       number
   total_deductions:          number
-  adjustment_total:          number
-  net_salary:                number
+  previous_balance:          number
+  net_adjustments:           number
+  boe_credit_addition:       number
+  salary_payable:            number
 }
 
 type EmployeeInfo = {
@@ -96,6 +100,8 @@ type EmployeeInfo = {
 type DetailData = {
   employee:        EmployeeInfo
   skipped:         false
+  period_status:   'draft' | 'generated' | 'locked' | null
+  in_progress:     boolean
   summary:         Summary
   deduction_lines: DeductionLine[]
   adjustments:     AdjustmentRow[]
@@ -342,13 +348,17 @@ function AdjustmentsPanel({
                   }}>
                     {fmtSignedAmount(signed)}
                   </span>
-                  <button
-                    onClick={() => handleDelete(a.id)}
-                    disabled={deleting === a.id}
-                    className={`boe-btn boe-btn-ghost ${ui.btnSm}`}
-                  >
-                    {deleting === a.id ? '…' : 'Delete'}
-                  </button>
+                  {a.can_delete ? (
+                    <button
+                      onClick={() => handleDelete(a.id)}
+                      disabled={deleting === a.id}
+                      className={`boe-btn boe-btn-ghost ${ui.btnSm}`}
+                    >
+                      {deleting === a.id ? '…' : 'Delete'}
+                    </button>
+                  ) : (
+                    <span style={{ fontSize: 12, color: '#686D6C' }}>{a.is_emi ? 'Advance EMI' : 'In payslip'}</span>
+                  )}
                 </div>
               </div>
             )
@@ -616,8 +626,15 @@ export default function PayrollMonthlyReviewDetailPage() {
 
                     {/* One row per adjustment, each with its own reason — an
                         unexplained figure on a payslip is never acceptable. */}
-                    {data.adjustments.length > 0 && (
+                    {(data.adjustments.length > 0 || summary.previous_balance !== 0) && (
                       <div style={{ marginTop: 6 }}>
+                        {summary.previous_balance !== 0 && (
+                          <SettlementRow
+                            label="Previous Balance"
+                            value={fmtSignedAmount(summary.previous_balance)}
+                            tone={signTone(summary.previous_balance)}
+                          />
+                        )}
                         {data.adjustments.map(a => {
                           const signed = a.adjustment_type === 'addition' ? a.amount : -a.amount
                           return (
@@ -631,11 +648,18 @@ export default function PayrollMonthlyReviewDetailPage() {
                         })}
                         <SettlementRow
                           label="Net Adjustments"
-                          value={fmtSignedAmount(summary.adjustment_total)}
-                          tone={signTone(summary.adjustment_total)}
+                          value={fmtSignedAmount(summary.net_adjustments)}
+                          tone={signTone(summary.net_adjustments)}
                           strong
                         />
                       </div>
+                    )}
+                    {summary.boe_credit_addition > 0 && (
+                      <SettlementRow
+                        label="BOE Credit Addition"
+                        value={fmtSignedAmount(summary.boe_credit_addition)}
+                        tone={signTone(summary.boe_credit_addition)}
+                      />
                     )}
 
                     {/* The result, under a rule, as the strongest row here. The
@@ -649,13 +673,13 @@ export default function PayrollMonthlyReviewDetailPage() {
                         fontSize: 12, fontWeight: 700, textTransform: 'uppercase',
                         letterSpacing: '0.08em', color: '#4C5352',
                       }}>
-                        Net Payable
+                        Salary Payable
                       </span>
                       <span style={{
                         fontSize: 17, fontWeight: 700, color: '#303536',
                         fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
                       }}>
-                        {fmt(summary.net_salary)}
+                        {fmt(summary.salary_payable)}
                       </span>
                     </div>
                   </div>
@@ -796,9 +820,12 @@ export default function PayrollMonthlyReviewDetailPage() {
                 )}
 
                 <div style={{ fontSize: 12, color: '#686D6C', lineHeight: 1.6 }}>
-                  <strong style={{ color: '#686D6C' }}>Preview only</strong> — adjustments are
-                  included in net payable above, but payroll for this month has not been generated
-                  or locked yet.
+                  <strong style={{ color: '#686D6C' }}>Preview only</strong> — {
+                    data.period_status === 'locked' ? 'this month is locked. The saved payslip is the final figure.'
+                    : data.period_status === 'generated' ? 'this month has been generated. Regenerate it to bring later changes into the saved payslip.'
+                    : data.in_progress ? 'the month is still running. Last month’s balance is added once it has ended.'
+                    : 'payroll for this month has not been generated yet.'
+                  }
                 </div>
               </div>
 
@@ -818,11 +845,18 @@ export default function PayrollMonthlyReviewDetailPage() {
                         value={summary.total_deductions > 0.005 ? `−${fmt(summary.total_deductions)}` : fmt(0)}
                         tone={summary.total_deductions > 0.005 ? '#B42332' : undefined}
                       />
-                      {summary.adjustment_total !== 0 && (
+                      {summary.net_adjustments !== 0 && (
                         <SummaryLine
                           label="Adjustments"
-                          value={fmtSignedAmount(summary.adjustment_total)}
-                          tone={signTone(summary.adjustment_total)}
+                          value={fmtSignedAmount(summary.net_adjustments)}
+                          tone={signTone(summary.net_adjustments)}
+                        />
+                      )}
+                      {summary.boe_credit_addition > 0 && (
+                        <SummaryLine
+                          label="BOE Credits"
+                          value={fmtSignedAmount(summary.boe_credit_addition)}
+                          tone={signTone(summary.boe_credit_addition)}
                         />
                       )}
 
@@ -835,13 +869,13 @@ export default function PayrollMonthlyReviewDetailPage() {
                           fontSize: 12, fontWeight: 700, textTransform: 'uppercase',
                           letterSpacing: '0.09em', color: '#686D6C',
                         }}>
-                          Net Payable
+                          Salary Payable
                         </span>
                         <span style={{
                           fontSize: 27, fontWeight: 700, lineHeight: 1.05, color: '#303536',
                           fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
                         }}>
-                          {fmt(summary.net_salary)}
+                          {fmt(summary.salary_payable)}
                         </span>
                       </div>
                       <div style={{ fontSize: 12, color: '#686D6C', marginTop: 5 }}>

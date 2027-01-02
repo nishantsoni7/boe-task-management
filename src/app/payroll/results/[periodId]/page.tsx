@@ -36,8 +36,9 @@ type ResultRow = {
   working_days_in_month: number | null
   gross_salary: number | null
   total_deductions: number | null
-  pending_adjustment_total: number | null
-  net_salary: number | null
+  /** Adjustments, previous balance and BOE Credits together. */
+  total_adjustments: number
+  salary_payable: number
   status: 'draft' | 'locked'
   employee_reviewed_at: string | null
 }
@@ -182,8 +183,8 @@ export default function PayrollResultsPage() {
   const totals = results.length > 0 ? {
     gross:       results.reduce((s, r) => s + (r.gross_salary             ?? 0), 0),
     deductions:  results.reduce((s, r) => s + (r.total_deductions         ?? 0), 0),
-    adjustments: results.reduce((s, r) => s + (r.pending_adjustment_total ?? 0), 0),
-    net:         results.reduce((s, r) => s + (r.net_salary               ?? 0), 0),
+    adjustments: results.reduce((s, r) => s + r.total_adjustments, 0),
+    net:         results.reduce((s, r) => s + r.salary_payable, 0),
   } : null
 
   const statusTone: Tone = isLocked ? 'info' : period?.status === 'generated' ? 'good' : 'neutral'
@@ -334,7 +335,7 @@ export default function PayrollResultsPage() {
                       <th className={ui.num} style={{ textAlign: 'right' }}>Gross salary</th>
                       <th className={ui.num} style={{ textAlign: 'right' }}>Deductions</th>
                       <th className={ui.num} style={{ textAlign: 'right' }}>Adjustments</th>
-                      <th className={ui.num} style={{ textAlign: 'right' }}>Net salary</th>
+                      <th className={ui.num} style={{ textAlign: 'right' }}>Salary payable</th>
                       <th>Employee review</th>
                       <th><span className={ui.srOnly}>Details</span></th>
                     </tr>
@@ -349,8 +350,8 @@ export default function PayrollResultsPage() {
                         <td className={ui.num}>{r.working_days_in_month ?? '—'}</td>
                         <td className={ui.num}>{money(r.gross_salary)}</td>
                         <td className={`${ui.num} ${r.total_deductions ? styles.neg : ''}`}>{money(r.total_deductions)}</td>
-                        <td className={ui.num}>{money(r.pending_adjustment_total)}</td>
-                        <td className={`${ui.num} ${ui.strong}`}>{money(r.net_salary)}</td>
+                        <td className={ui.num}>{money(r.total_adjustments)}</td>
+                        <td className={`${ui.num} ${ui.strong}`}>{money(r.salary_payable)}</td>
                         <td>{reviewCell(r)}</td>
                         <td className={ui.nowrap}>
                           <Link href={`/payroll/results/${periodId}/${r.employee_id}`} className={ui.link}>
@@ -403,12 +404,12 @@ export default function PayrollResultsPage() {
                       </Link>
                       {r.employee_code && <span className={ui.muted} style={{ fontSize: 12, marginLeft: 6 }}>{r.employee_code}</span>}
                     </div>
-                    <div className={`${styles.cardNet} ${ui.strong}`}>{money(r.net_salary)}</div>
+                    <div className={`${styles.cardNet} ${ui.strong}`}>{money(r.salary_payable)}</div>
                   </div>
                   <div className={styles.factLine}>
                     {r.working_days_in_month ?? '—'} days · gross {money(r.gross_salary)}
                     {' · '}<span className={r.total_deductions ? styles.neg : ''}>ded. {money(r.total_deductions)}</span>
-                    {r.pending_adjustment_total ? <> · adj. {money(r.pending_adjustment_total)}</> : null}
+                    {r.total_adjustments ? <> · adj. {money(r.total_adjustments)}</> : null}
                   </div>
                   {reviewCell(r)}
                 </li>

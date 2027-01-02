@@ -45,7 +45,6 @@ export type ReportResultRow = {
   employee_code: string | null
   gross_salary: number | null
   total_deductions: number | null
-  net_salary: number | null
   /**
    * The present-day count. NOT stated on the report — it is read only to apply
    * the absence floor, which is an attendance RULE and not an attendance figure.
@@ -102,7 +101,6 @@ export type ReportEmployee = {
   attendance_deduction: number
   /** Only the categories that actually carry an amount, in report order. */
   adjustment_lines: ReportLine[]
-  net_payable: number
   /**
    * Gross minus the attendance deduction — what the Payroll Result Detail page
    * calls Salary After Attendance.
@@ -127,7 +125,6 @@ export type SalaryReport = {
   totals: {
     gross_salary: number
     attendance_deduction: number
-    net_payable: number
     amount_payable: number
   }
 }
@@ -258,10 +255,6 @@ export function buildSalaryReport(
       gross_salary:         n(row.gross_salary),
       attendance_deduction: n(row.total_deductions),
       adjustment_lines,
-      // The STORED net, not a re-derivation. If this recomputed
-      // gross − deductions + adjustments it would drift from the payslip the
-      // moment either changed for a reason this module does not model.
-      net_payable: n(row.net_salary),
       salary_to_be_booked: figures.salary_after_attendance,
       advance:             figures.net_adjustments,
       boe_credit_addition: figures.boe_credit_addition,
@@ -276,7 +269,6 @@ export function buildSalaryReport(
     totals: {
       gross_salary:         sumRupees(employees.map(e => e.gross_salary)),
       attendance_deduction: sumRupees(employees.map(e => e.attendance_deduction)),
-      net_payable:          sumRupees(employees.map(e => e.net_payable)),
       amount_payable:       sumRupees(employees.map(e => e.amount_payable)),
     },
   }
@@ -315,19 +307,18 @@ export function renderReportText(report: SalaryReport): string {
       const sign = line.amount < 0 ? '-' : '+'
       lines.push(`  ${line.label}: ${sign}${formatRupees(Math.abs(line.amount))}`)
     }
-    lines.push(`  Net payable: ${formatRupees(e.net_payable)}`)
-    // The BOE Credits addition (Phase 1D) sits outside net_salary by design —
-    // it is a Settlement line — so it is printed after it, with the payable
-    // it produces, whenever one applies.
-    if (e.boe_credit_addition !== 0) {
-      lines.push(`  BOE Credits: +${formatRupees(e.boe_credit_addition)}`)
-      lines.push(`  Amount payable: ${formatRupees(e.amount_payable)}`)
+    // Whatever the adjustments above do not account for came from last month.
+    const previous = e.advance - sumRupees(e.adjustment_lines.map(line => line.amount))
+    if (previous !== 0) {
+      lines.push(`  Previous balance: ${previous < 0 ? '-' : '+'}${formatRupees(Math.abs(previous))}`)
     }
+    if (e.boe_credit_addition !== 0) lines.push(`  BOE Credits: +${formatRupees(e.boe_credit_addition)}`)
+    lines.push(`  Salary payable: ${formatRupees(e.amount_payable)}`)
     lines.push('')
   }
 
   lines.push(`Employees: ${report.employees.length}`)
-  lines.push(`Total net payable: ${formatRupees(report.totals.net_payable)}`)
+  lines.push(`Total salary payable: ${formatRupees(report.totals.amount_payable)}`)
 
   return lines.join('\n')
 }

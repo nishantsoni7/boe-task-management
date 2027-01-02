@@ -9,6 +9,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { buildResultDetailPayload } from '@/lib/payroll/resultDetailPayload'
+import { computeSettlement, listFigures, type SettlementResultInput } from '@/lib/payroll/settlement'
+import { fetchSettlementInputs } from '@/lib/payroll/settlementStore'
 
 export async function GET(req: NextRequest) {
   const token = (req.headers.get('authorization') ?? '').replace('Bearer ', '').trim()
@@ -55,7 +57,7 @@ export async function GET(req: NextRequest) {
   // ─── List view ────────────────────────────────────────────────────────────────
   const { data: results, error: resultsErr } = await svc
     .from('payroll_results')
-    .select('id, payroll_period_id, gross_salary, total_deductions, net_salary, status, employee_reviewed_at, generated_at')
+    .select('id, payroll_period_id, gross_salary, total_deductions, pending_adjustment_total, days_present, status, employee_reviewed_at, generated_at')
     .eq('employee_id', caller.id)
     .order('created_at', { ascending: false })
 
@@ -69,7 +71,17 @@ export async function GET(req: NextRequest) {
 
   const periodMap = new Map((periods ?? []).map((p: Record<string, unknown>) => [p.id as string, p]))
 
+  // Each month ends at its payslip's own Salary Payable, from the same arithmetic.
+  let inputs: Awaited<ReturnType<typeof fetchSettlementInputs>>
+  try {
+    inputs = await fetchSettlementInputs(svc, 'employee_id', caller.id)
+  } catch (e) {
+    console.error('[payroll/my-result] settlements:', e)
+    return NextResponse.json({ error: 'Could not load your salary balances. Please try again.' }, { status: 500 })
+  }
+
   const rows = (results ?? []).map((r: Record<string, unknown>) => {
+    const s = inputs.get(r.payroll_period_id as string)
     const p = periodMap.get(r.payroll_period_id as string)
     return {
       id:                   r.id,
@@ -78,7 +90,7 @@ export async function GET(req: NextRequest) {
       payroll_year:         p ? (p as Record<string, unknown>).payroll_year  : null,
       gross_salary:         r.gross_salary,
       total_deductions:     r.total_deductions,
-      net_salary:           r.net_salary,
+      ...listFigures(computeSettlement(r as SettlementResultInput, s?.settlement ?? null, s?.credits ?? null)),
       status:               r.status,
       employee_reviewed_at: r.employee_reviewed_at,
       generated_at:         r.generated_at,

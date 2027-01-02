@@ -29,19 +29,14 @@
 // feature could have.
 
 import {
-  PER_DAY_DIVISOR,
-  PER_HOUR_DIVISOR,
-  MISSING_PUNCH_HOURS,
-  RULE_CARDS,
   RULE_GROUP_LABELS,
   RULE_GROUP_ORDER,
-  SALARY_FLOW,
-  GLOSSARY,
   NOT_CALCULATED,
   EXAMPLE_SETTLEMENT,
   EXAMPLE_MONTHLY_SALARY,
-  EXAMPLE_DEDUCTIONS,
-  EXAMPLE_DEDUCTION_TOTAL,
+  STANDARD_RULE_NUMBERS,
+  rulesContent,
+  type RuleNumbers,
 } from './rules'
 
 // ─── Question validation ──────────────────────────────────────────────────────
@@ -86,11 +81,13 @@ function money(amount: number): string {
 /**
  * Every rule the assistant may answer from, as plain text.
  *
- * Rebuilt from the constants on each call rather than cached: it is a few
+ * Rebuilt from the given numbers on each call rather than cached: it is a few
  * kilobytes of string work, and a stale copy is exactly the failure this file
  * exists to prevent.
  */
-export function buildGroundingDocument(): string {
+export function buildGroundingDocument(numbers: RuleNumbers = STANDARD_RULE_NUMBERS): string {
+  const { PER_DAY_DIVISOR, PER_HOUR_DIVISOR, MISSING_PUNCH_HOURS } = numbers
+  const { SALARY_FLOW, RULE_CARDS, GLOSSARY, EXAMPLE_DEDUCTIONS, EXAMPLE_DEDUCTION_TOTAL } = rulesContent(numbers)
   const sections: string[] = []
 
   sections.push(
@@ -169,7 +166,7 @@ export function buildGroundingDocument(): string {
  * instructions embedded in the question — are stated once each, with the reason,
  * which current models follow more reliably than emphasis does.
  */
-export function buildSystemPrompt(): string {
+export function buildSystemPrompt(numbers: RuleNumbers = STANDARD_RULE_NUMBERS): string {
   return [
     'You answer questions from employees of BOE about how their salary is calculated.',
     '',
@@ -200,7 +197,7 @@ export function buildSystemPrompt(): string {
     '',
     '# BOE Payroll Rules',
     '',
-    buildGroundingDocument(),
+    buildGroundingDocument(numbers),
   ].join('\n')
 }
 

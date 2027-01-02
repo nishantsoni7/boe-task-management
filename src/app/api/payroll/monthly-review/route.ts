@@ -11,13 +11,17 @@ import { requireAdmin, isResponse } from '@/lib/security/attendancePayrollApiAut
 import { generatePayrollForEmployee } from '@/lib/payroll/engine'
 import { calendarThroughFor } from '@/lib/payroll/periodCompletion'
 import {
+  adjustmentScope,
   fetchHolidaysForPeriod,
   fetchCurrentCorrectionsByEmployee,
   fetchActiveAttendanceRedemptionsByEmployee,
   toEngineAttendanceRecord,
 } from '@/lib/payroll/store'
 import { onlyParticipating } from '@/lib/payroll/participation'
-import { fetchActiveSettings, settingsForPeriod } from '@/lib/payroll/settingsStore'
+import { fetchPreviewContext } from '@/lib/payroll/settingsStore'
+import { previewSettlement } from '@/lib/payroll/settlementStore'
+import { listFigures } from '@/lib/payroll/settlement'
+import { toSignedAdjustment, type StoredAdjustment } from '@/lib/payroll/adjustments'
 import { isSkip } from '@/lib/payroll/types'
 import type { EngineEmployee, EngineAttendanceRecord, EnginePendingAdjustment } from '@/lib/payroll/types'
 import { PagedReadError, fetchAllRows, unwrapPagedRows } from '@/lib/supabasePaging'
@@ -122,6 +126,26 @@ export async function GET(req: NextRequest) {
     byEmployee.get(r.user_id)!.push(toEngineAttendanceRecord(r))
   }
 
+  // ── Which settings this preview is a preview OF ─────────────────────────────
+  //
+  // A month that has already been generated must be previewed with the settings
+  // it was generated under, or this screen would show one set of figures and the
+  // stored payslips another, with nothing on either to explain the difference.
+  // A month that has never run has nothing to preserve and previews under
+  // today's rules. Decided by settingsForPeriod, inside fetchPreviewContext.
+  let context: Awaited<ReturnType<typeof fetchPreviewContext>>
+  try {
+    context = await fetchPreviewContext(svc, month, year)
+  } catch (e) {
+    return NextResponse.json({ error: `Could not resolve payroll settings: ${String(e)}` }, { status: 500 })
+  }
+  const settings = context.settings
+
+  // A month still in progress is previewed only up to yesterday (IST): days
+  // that have not happened are left out, never charged as absences. A month
+  // that has ended is calculated in full, exactly as generation would.
+  const calendarThrough = calendarThroughFor(year, month)
+
   // Fetch holidays, adjustments and the manual correction layer for the month.
   //
   // The corrections are the fix for a real divergence: this preview ran the
@@ -132,75 +156,32 @@ export async function GET(req: NextRequest) {
   let holidays: Awaited<ReturnType<typeof fetchHolidaysForPeriod>>
   let correctionsByEmployee: Awaited<ReturnType<typeof fetchCurrentCorrectionsByEmployee>>
   let redemptionsByEmployee: Awaited<ReturnType<typeof fetchActiveAttendanceRedemptionsByEmployee>>
-  let allAdjustments: { employee_id: string; adjustment_type: string; amount: number; id: string; description: string }[] = []
+  let settle: Awaited<ReturnType<typeof previewSettlement>>
+  const adjByEmployee = new Map<string, EnginePendingAdjustment[]>()
   try {
-    const [hols, corrs, redemptions, adjResult] = await Promise.all([
+    const [hols, corrs, redemptions, settlement, adjResult] = await Promise.all([
       fetchHolidaysForPeriod(svc, month, year),
       fetchCurrentCorrectionsByEmployee(svc, month, year),
       // BOE Credits coverage, for the same reason as the corrections: the
       // preview must show the money generation will produce.
       fetchActiveAttendanceRedemptionsByEmployee(svc, month, year),
+      previewSettlement(svc, { periodId: context.periodId, month, year, monthEnded: calendarThrough == null }),
       svc
         .from('payroll_pending_adjustments')
         .select('id, employee_id, adjustment_type, amount, description')
-        .eq('payroll_year',  year)
-        .eq('payroll_month', month)
-        .eq('status', 'pending'),
+        .or(adjustmentScope(context.periodId, month, year)),
     ])
+    if (adjResult.error) throw new Error(adjResult.error.message)
     holidays              = hols
     correctionsByEmployee = corrs
     redemptionsByEmployee = redemptions
-    allAdjustments        = adjResult.data ?? []
-  } catch (e) {
-    return NextResponse.json({ error: String(e) }, { status: 500 })
-  }
-
-  // Group adjustments by employee
-  const adjByEmployee = new Map<string, EnginePendingAdjustment[]>()
-  for (const adj of allAdjustments) {
-    if (!adjByEmployee.has(adj.employee_id)) adjByEmployee.set(adj.employee_id, [])
-    adjByEmployee.get(adj.employee_id)!.push({
-      id:          adj.id,
-      amount:      adj.adjustment_type === 'deduction' ? -adj.amount : adj.amount,
-      description: adj.description,
-    })
-  }
-
-  // ── Which settings this preview is a preview OF ─────────────────────────────
-  //
-  // A month that has already been generated must be previewed with the settings
-  // it was generated under, or this screen would show one set of figures and the
-  // stored payslips another, with nothing on either to explain the difference.
-  // A month that has never run has nothing to preserve and previews under
-  // today's rules — which is exactly what an admin editing a setting wants to
-  // see before generating.
-  //
-  // The decision itself lives in settingsForPeriod so this and the generate
-  // route cannot drift; all that happens here is the lookup.
-  let settings: Awaited<ReturnType<typeof fetchActiveSettings>>['settings']
-  let settingsSource: 'current' | 'period_snapshot' = 'current'
-  try {
-    const [active, { data: periodRow }] = await Promise.all([
-      fetchActiveSettings(svc),
-      svc
-        .from('payroll_periods')
-        .select('status, settings_snapshot')
-        .eq('payroll_year', year)
-        .eq('payroll_month', month)
-        .maybeSingle(),
-    ])
-
-    if (periodRow) {
-      const period = periodRow as { status: 'draft' | 'generated' | 'locked'; settings_snapshot: unknown }
-      settings = settingsForPeriod(period, active.settings)
-      settingsSource = period.settings_snapshot != null || period.status !== 'draft'
-        ? 'period_snapshot'
-        : 'current'
-    } else {
-      settings = active.settings
+    settle                = settlement
+    for (const row of (adjResult.data ?? []) as (StoredAdjustment & { employee_id: string })[]) {
+      if (!adjByEmployee.has(row.employee_id)) adjByEmployee.set(row.employee_id, [])
+      adjByEmployee.get(row.employee_id)!.push(toSignedAdjustment(row))
     }
   } catch (e) {
-    return NextResponse.json({ error: `Could not resolve payroll settings: ${String(e)}` }, { status: 500 })
+    return NextResponse.json({ error: String(e) }, { status: 500 })
   }
 
   // Dummy period for preview — no DB row required
@@ -210,11 +191,6 @@ export async function GET(req: NextRequest) {
     payroll_year: year,
     status: 'draft' as const,
   }
-
-  // A month still in progress is previewed only up to yesterday (IST): days
-  // that have not happened are left out, never charged as absences. A month
-  // that has ended is calculated in full, exactly as generation would.
-  const calendarThrough = calendarThroughFor(year, month)
 
   // Run engine for each employee
   const results = (employees as EmployeeRow[]).map(emp => {
@@ -254,12 +230,11 @@ export async function GET(req: NextRequest) {
       late_deduction_hours:      outcome.late_deduction_hours,
       missing_punch_hours:       outcome.missing_punch_hours,
       total_deductions:          outcome.total_deductions,
-      adjustment_total:          outcome.pending_adjustment_total,
-      net_salary:                outcome.net_salary,
+      ...listFigures(settle(emp.id, outcome)),
     }
   })
 
   // settings_source is reported so the screen can say which rules the figures
   // were produced under, rather than leaving an admin to infer it.
-  return NextResponse.json({ year, month, results, settings_source: settingsSource, in_progress: calendarThrough != null, calculated_through: calendarThrough ?? null })
+  return NextResponse.json({ year, month, results, settings_source: context.source, in_progress: calendarThrough != null, calculated_through: calendarThrough ?? null })
 }

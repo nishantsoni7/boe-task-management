@@ -221,7 +221,8 @@ describe('the API route', () => {
   test('never accepts a system prompt or rules from the client', () => {
     // Grounding comes from the module; a caller-supplied prompt would be the
     // whole feature's boundary handed to the attacker.
-    assert.match(ROUTE, /buildSystemPrompt\(\)/)
+    // Its one argument is the saved settings, read on the server.
+    assert.match(ROUTE, /buildSystemPrompt\(ruleNumbers\(settings\)\)/)
     for (const forbidden of ['body.system', 'body.rules', 'body.prompt', 'body.grounding']) {
       assert.equal(ROUTE.includes(forbidden), false, `the route reads "${forbidden}" from the request`)
     }

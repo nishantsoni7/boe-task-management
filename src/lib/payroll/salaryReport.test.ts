@@ -52,7 +52,6 @@ function result(
     gross_salary: 26_000,
     total_deductions: 1_000,
     days_present: 24,
-    net_salary: 25_000,
     ...over,
   }
 }
@@ -71,8 +70,8 @@ function settlement(employee_id: string, carry_forward_amount: number): ReportSe
 }
 
 const AMIT  = result('1', 'Amit Sharma')
-const PRIYA = result('2', 'Priya Nair', { gross_salary: 30_000, total_deductions: 0, net_salary: 30_000 })
-const RAVI  = result('3', 'Ravi Kumar', { gross_salary: 18_000, total_deductions: 500,  net_salary: 17_500 })
+const PRIYA = result('2', 'Priya Nair', { gross_salary: 30_000, total_deductions: 0 })
+const RAVI  = result('3', 'Ravi Kumar', { gross_salary: 18_000, total_deductions: 500 })
 
 // ─── Selection ────────────────────────────────────────────────────────────────
 
@@ -90,14 +89,14 @@ describe('selection', () => {
   test('selecting nobody produces an empty report, not the whole period', () => {
     const r = buildSalaryReport(7, 2026, [AMIT, PRIYA, RAVI], [], [])
     assert.equal(r.employees.length, 0)
-    assert.equal(r.totals.net_payable, 0)
+    assert.equal(r.totals.amount_payable, 0)
   })
 
   test('totals cover the selected employees ONLY', () => {
     const r = buildSalaryReport(7, 2026, [AMIT, PRIYA, RAVI], [], ['1', '3'])
-    assert.equal(r.totals.net_payable, 25_000 + 17_500)
+    assert.equal(r.totals.amount_payable, 25_000 + 17_500)
     assert.equal(r.totals.gross_salary, 26_000 + 18_000)
-    assert.notEqual(r.totals.net_payable, 25_000 + 30_000 + 17_500)
+    assert.notEqual(r.totals.amount_payable, 25_000 + 30_000 + 17_500)
   })
 
   test('a selected employee with no stored result is skipped, not invented', () => {
@@ -212,7 +211,7 @@ describe('zero values are omitted', () => {
 describe('whole-rupee formatting', () => {
   test('no rendered figure contains a decimal point', () => {
     const r = buildSalaryReport(7, 2026, [
-      result('1', 'Amit Sharma', { gross_salary: 26_000.4, total_deductions: 1_000.6, net_salary: 24_999.5 }),
+      result('1', 'Amit Sharma', { gross_salary: 26_000.4, total_deductions: 1_000.6 }),
     ], [adj('1', 'addition', 'incentive', 1_500.5)], ['1'])
 
     for (const text of [renderReportText(r), renderWhatsAppText(r)]) {
@@ -222,17 +221,17 @@ describe('whole-rupee formatting', () => {
 
   test('every assembled amount is a whole rupee', () => {
     const r = buildSalaryReport(7, 2026, [
-      result('1', 'Amit', { gross_salary: 26_000.4, total_deductions: 1_000.6, net_salary: 24_999.5 }),
+      result('1', 'Amit', { gross_salary: 26_000.4, total_deductions: 1_000.6 }),
     ], [adj('1', 'addition', 'incentive', 1_500.5)], ['1'])
     const e = r.employees[0]!
-    for (const v of [e.gross_salary, e.attendance_deduction, e.net_payable, ...e.adjustment_lines.map(l => l.amount)]) {
+    for (const v of [e.gross_salary, e.attendance_deduction, e.amount_payable, ...e.adjustment_lines.map(l => l.amount)]) {
       assert.ok(Number.isInteger(v), `${v} is not whole`)
     }
-    assert.ok(Number.isInteger(r.totals.net_payable))
+    assert.ok(Number.isInteger(r.totals.amount_payable))
   })
 
   test('Indian digit grouping is used', () => {
-    const r = buildSalaryReport(7, 2026, [result('1', 'Amit', { net_salary: 123_456 })], [], ['1'])
+    const r = buildSalaryReport(7, 2026, [result('1', 'Amit', { gross_salary: 123_456, total_deductions: 0 })], [], ['1'])
     assert.match(renderReportText(r), /₹1,23,456/)
   })
 })
@@ -240,22 +239,20 @@ describe('whole-rupee formatting', () => {
 // ─── The report uses STORED figures ───────────────────────────────────────────
 
 describe('figures come from stored payroll, not a re-derivation', () => {
-  test('net payable is the stored net, even when it disagrees with the arithmetic', () => {
-    // Deliberately inconsistent input. A report that recomputed
-    // gross − deductions + adjustments would "fix" this and drift from the
-    // payslip; it must report what payroll actually stored.
-    const r = buildSalaryReport(7, 2026, [
-      result('1', 'Amit', { gross_salary: 26_000, total_deductions: 1_000, net_salary: 99_999 }),
-    ], [], ['1'])
-    assert.equal(r.employees[0]!.net_payable, 99_999)
+  test('the copied text ends at the payslip’s Salary Payable, last month’s balance included', () => {
+    const r = buildSalaryReport(7, 2026, [AMIT], [adj('1', 'deduction', 'advance_recovery', 2_500)], ['1'], [settlement('1', -1_000)])
+    assert.equal(r.employees[0]!.amount_payable, 21_500)
+    const text = renderReportText(r)
+    assert.match(text, /Advance recovery: -₹2,500\n {2}Previous balance: -₹1,000\n {2}Salary payable: ₹21,500/)
+    assert.match(text, /Total salary payable: ₹21,500/)
   })
 
   test('a null stored figure reads as zero rather than crashing the report', () => {
     const r = buildSalaryReport(7, 2026, [
-      result('1', 'Amit', { gross_salary: null, total_deductions: null, net_salary: null }),
+      result('1', 'Amit', { gross_salary: null, total_deductions: null }),
     ], [], ['1'])
-    assert.equal(r.employees[0]!.net_payable, 0)
-    assert.equal(r.totals.net_payable, 0)
+    assert.equal(r.employees[0]!.amount_payable, 0)
+    assert.equal(r.totals.amount_payable, 0)
   })
 })
 
@@ -276,7 +273,7 @@ describe('preview and copy', () => {
     const text = renderReportText(r)
     assert.match(text, /July 2026/)
     assert.match(text, /Employees: 2/)
-    assert.match(text, /Total net payable: ₹55,000/)
+    assert.match(text, /Total salary payable: ₹55,000/)
   })
 
   test('monthLabel names every month', () => {
@@ -343,7 +340,6 @@ describe('the WhatsApp salary summary', () => {
     gross_salary:  25_000,
     total_deductions: 2_943,
     days_present:        22,
-    net_salary:      22_057,
   })
   const EXAMPLE_ADVANCE = adj('1', 'deduction', 'advance_recovery', 3_433)
 
@@ -621,7 +617,7 @@ describe('WhatsApp preparation', () => {
 
   test('an over-long report is REFUSED, with no URL and no truncation', () => {
     const many = Array.from({ length: 400 }, (_, i) =>
-      result(String(i), `Employee Number ${i} With A Long Name`, { net_salary: 25_000 + i }))
+      result(String(i), `Employee Number ${i} With A Long Name`, { gross_salary: 26_000 + i }))
     const r = buildSalaryReport(7, 2026, many, [], many.map(m => m.employee_id))
     const prep = prepareWhatsApp(r)
 
@@ -695,13 +691,12 @@ describe('WhatsApp preparation', () => {
 describe('the BOE Credits salary addition', () => {
   const withCredits: ReportSettlementRow = { employee_id: '2', carry_forward_amount: 0, boe_credit_addition: 500 }
 
-  test('Amount Payable carries the stored addition; Net payable (the stored engine figure) does not', () => {
+  test('Amount Payable carries the stored addition', () => {
     const r = buildSalaryReport(7, 2026, [PRIYA], [], ['2'], [withCredits])
     const e = r.employees[0]!
     assert.equal(e.boe_credit_addition, 500)
     assert.equal(e.salary_to_be_booked, 30_000)
     assert.equal(e.amount_payable, 30_500, 'above gross — no cap')
-    assert.equal(e.net_payable, 30_000)
     assert.equal(r.totals.amount_payable, 30_500)
   })
 
@@ -716,7 +711,7 @@ describe('the BOE Credits salary addition', () => {
     const r = buildSalaryReport(7, 2026, [AMIT, PRIYA], [], ['1', '2'], [withCredits])
     const text = renderReportText(r)
     assert.match(text, /BOE Credits: \+₹500/)
-    assert.match(text, /Amount payable: ₹30,500/)
+    assert.match(text, /Salary payable: ₹30,500/)
     const wa = renderWhatsAppText(r)
     assert.match(wa, /BOE Credits: \+₹500/)
     assert.match(wa, /Amount Payable: ₹30,500/)
@@ -736,7 +731,7 @@ describe('the BOE Credits salary addition', () => {
 
 describe('the department salary CSV', () => {
   const ONE = result('1', 'Test One', { employee_code: '286' })
-  const TWO = result('2', 'Test Two', { employee_code: '285', gross_salary: 30_000, total_deductions: 0, net_salary: 30_000 })
+  const TWO = result('2', 'Test Two', { employee_code: '285', gross_salary: 30_000, total_deductions: 0 })
 
   function csvFor(rows: ReportResultRow[], selected: string[], month = 10, year = 2026,
                   adjustments: ReportAdjustmentRow[] = [], settlements: ReportSettlementRow[] = []) {
@@ -774,7 +769,7 @@ describe('the department salary CSV', () => {
     // gross 26,000 − deduction 1,000 = 25,000 booked. Net is stored as 24,000 on
     // purpose (it must not be used), and an advance of −3,433 and a credit of
     // +500 move Amount Payable away from the booked figure.
-    const row = result('1', 'Test One', { employee_code: '286', net_salary: 24_000 })
+    const row = result('1', 'Test One', { employee_code: '286' })
     const { csv } = csvFor(
       [row], ['1'], 10, 2026,
       [adj('1', 'deduction', 'advance_recovery', 3_433)],

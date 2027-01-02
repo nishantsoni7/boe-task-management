@@ -31,7 +31,7 @@ Verified against checkout `852e0493`. Part of "Attendance & Payroll" (03 Attenda
 | Half a paid leave stored on a payslip (11-15 days present) | Engine always did it; the DATABASE could not hold it until `20270604000000` (columns now `numeric(3,1)`). Apply state: see CHANGELOG |
 | Ask About Your Salary (LLM Q&A on How Payroll Works) | Shipped; needs `ANTHROPIC_API_KEY` else reports `configured:false` |
 | Per-result locking, payslip approval workflow, payroll audit history | NOT BUILT (roadmap; `payroll_results.status` is always written `'draft'`; period-level lock is the only lock) |
-| Salary advances recovered in monthly EMIs (`/payroll/advances`) | Built 2027-01-02, needs `20271102000000` applied BEFORE the code. See "Salary advances" at the end |
+| Salary advances recovered in monthly EMIs (`/payroll/advances`) | LIVE 2027-01-02 (#1497), `20271102000000` applied. See "Salary advances" at the end |
 | Overtime, tax/PF, bonuses calculation | Deliberately NOT calculated (bonuses arrive as adjustments) |
 
 ## 3. Pages and API routes
@@ -56,6 +56,7 @@ Verified against checkout `852e0493`. Part of "Attendance & Payroll" (03 Attenda
 | `settings` | GET, PUT | `requireAdmin` |
 | `participation` | GET, PATCH | admin only (returns salaries) |
 | `results`, `results/detail`, `monthly-review`, `monthly-review/detail`, `salary-report` | GET | `requireAdmin` |
+| `rules` | GET | any signed-in employee; the saved rule numbers alone (no author, no history, nobody's pay) |
 | `my-result` | GET | any authenticated user, pinned to own rows (caller id from token; no employee_id parameter) |
 | `my-result/review` | POST | own result; 422 when the period is locked |
 | `ask` | POST | any authenticated user; reads NO payroll record (rules-only grounding) |
@@ -119,7 +120,7 @@ closing_balance         = salary_payable - amount_paid     (NULL until a payment
 - Carry-forward is materialised during generation; manual override (reason required, proposed amount kept) and recorded payment survive regeneration. Recording a payment never reruns attendance.
 - List columns "Net Payable" (My Payroll / Payroll Runs) stay the engine figure; Salary Payable is stated on the payslip, settlement route, report/WhatsApp.
 - **Review credits on the payslip (display only).** The detail payload (`buildResultDetailPayload`, both readers) carries `review_credits` from `src/lib/payroll/reviewCredits.ts`: the employee's approved reviews of the PAYROLL month (`boe_credit_review_rewards.review_month`, the IST month of submission), one row each with its credit, then earned / applied to this salary / spendable now and the month's target sentence. `ReviewCreditsCard` renders it under Salary Calculation and Adjustments for admin AND employee. Null (no card) when the month has no review credit or the read fails (logged, the payslip still opens). It never feeds `computeSettlement`: the addition is still only the stored application, and credits reach salary only when the employee applies them (06). TRAP: the block deliberately holds no "applied" figure. The employee page refreshes `settlement` and `credits` in place after Apply / Change / Remove but not the rest of the payload, so the card reads "Applied" from `settlement.credits` and the live balance via `withLiveSpendable(block, data.credits?.spendable_credits)`; a copy inside the block would go stale until a reload. The pure code is `reviewCredits.ts`; the database read is `reviewCreditsStore.ts` (the settlement / settlementStore split, so the browser bundle imports no credits service).
-- WhatsApp text prints Gross, Attendance Deduction, Salary to be Booked, Advance, Amount Payable (no day counts, never `amount_paid`). Advance = signed sum of the report's own itemised adjustment lines (`pending_adjustment_total` is a generation-time SNAPSHOT, stale after later adjustments). Known inconsistency left: Preview/Copy text ends at "Net payable" from `net_salary` while WhatsApp ends at Salary Payable.
+- WhatsApp text prints Gross, Attendance Deduction, Salary to be Booked, Advance, Amount Payable (no day counts, never `amount_paid`). Advance = signed sum of the report's own itemised adjustment lines (`pending_adjustment_total` is a generation-time SNAPSHOT, stale after later adjustments). Preview/Copy text ends at Salary payable too (2027-01-02).
 
 ### Adjustments
 - Categories: additions `previous_salary_pending, incentive, bonus, reimbursement, other_addition`; deductions `advance_recovery, other_deduction`; direction enforced by API and a DB CHECK. Amount stored positive; `toSignedAdjustment` converts. Month-scoped (`payroll_month/year`) and stamped `applied_in_period_id` on generation; a second run re-reads rows applied by the same period.
@@ -132,11 +133,11 @@ closing_balance         = salary_payable - amount_paid     (NULL until a payment
 
 ### Generation behaviour
 - Per-employee fetches in parallel; skipped reasons `period_locked`, `employee_inactive`, `no_salary_configured`; `payroll_active = false` employees never reach the engine ("every employee named is excluded" -> 422). Settlement materialised non-fatally; credits coverage reconciled before the result is written.
-- `GET /periods` `out_of_date` = MAX(`attendance_records.updated_at`) in the month > last generation `completed_at` (paged reads). Employee count comes from `payroll_results`, not the last run (a one-employee correction regeneration once showed 1 instead of 12).
+- `GET /periods` `out_of_date` = MAX(`attendance_records.updated_at`) in the month > last generation `completed_at` (paged reads), OR `adjustments_waiting`: a `pending` adjustment for that month belongs to somebody who already has a payslip (`periodsMissingAdjustments`, 2027-01-02). Employee count comes from `payroll_results`, not the last run (a one-employee correction regeneration once showed 1 instead of 12).
 
 ## 7. Key components & lib files
 - `src/lib/payroll/`: `engine.ts` (972 lines; `generatePayrollForEmployee`, `classifySingleDay`, `applyLeaveAbsorption`, `buildFinalDeductionLines`), `rules.ts`, `settings.ts`, `settingsStore.ts`, `store.ts`, `settlement.ts`, `settlementStore.ts`, `money.ts`, `adjustments.ts`, `adjustmentCategories.ts`, `corrections` (`correctionRules.ts`, `correctionContext.ts`, `attendanceCorrectionService.ts`), `lockGuard.ts`, `lockPeriod.ts`, `periodCompletion.ts`, `unlockRules.ts`, `deletionRules.ts`, `periodActions.ts`, `creditCoverage.ts`, `halfDayHoliday.ts`, `participation.ts`, `paidLeaveBands.ts`, `resultDetailPayload.ts`, `reviewCredits.ts` + `reviewCreditsStore.ts` (+ `src/components/payroll/ReviewCreditsCard.tsx`), `resultTabs.ts`, `deductionExplanation.ts`, `salaryReport.ts`, `askGrounding.ts`.
-- Pages/components: `src/app/payroll/{page.tsx,CreatePeriodModal,DeletePayrollModal,ParticipationModal,UnlockPayrollModal,PayrollRowActions}`, `src/app/payroll/how-it-works/{page,guideContent.ts,GuideVisuals}` (every number imported from engine constants), `src/components/payroll/PayrollModal.tsx`, `src/components/layout/attendancePayrollNav.tsx`.
+- Pages/components: `src/app/payroll/{page.tsx,CreatePeriodModal,DeletePayrollModal,ParticipationModal,UnlockPayrollModal,PayrollRowActions}`, `src/app/payroll/how-it-works/{page,guideContent.ts,GuideVisuals}` (every number from the saved settings through `GET /api/payroll/rules`), `src/components/payroll/PayrollModal.tsx`, `src/components/layout/attendancePayrollNav.tsx`.
 
 ## 8. Decisions made and why
 - Settings are data pinned to the period so an edit never restates a closed month; legacy periods use the historical constants.
@@ -185,7 +186,6 @@ Run all: `npx tsx --test "src/**/*.test.ts" "src/**/*.test.tsx"`; payroll only: 
 - No bulk way to record company-duty days (for example an exhibition trip): each day is a one-day "full day" correction with a remark. October 2026 needed 42 for five people.
 - Owner decision on the 2-5 h threshold strategy (section 8).
 - Per-result locking, payslip approval workflow, audit history (roadmap order).
-- Resolve Preview/Copy vs WhatsApp "Net payable" vs "Salary Payable" inconsistency.
 - Final-settlement rule for leavers.
 - Denormalised `attendance_last_changed_at` on periods was explicitly REJECTED for now (scale tens of employees); revisit only on measured latency.
 - Confirm owner sign-off on the lock-acknowledgement step and prod apply of `20270215000000`.
@@ -239,3 +239,13 @@ Owner request: advances were paid with nowhere to record them, and should come b
 - An EMI larger than the month's pay takes Salary Payable below zero, like any recovery.
 - Not built: interest, requests and approvals, early cash repayment, a link to bank entries, a settlement for leavers.
 - Tests: `advances.test.ts`; the executed proof is `supabase/tests/salary_advances_pglite.mjs` (by hand).
+
+## One Salary Payable on every screen (2027-01-02, owner; no SQL)
+Before this, lists ended at `net_salary` and the payslip at Salary Payable, so they differed wherever a previous balance or BOE Credits applied (10 of 51 payslips).
+- **`listFigures(computeSettlement(...))`** (`settlement.ts`) gives a list row `total_adjustments` (adjustments + previous balance + BOE Credits) and `salary_payable`. Used by `results`, `my-result` (list), `monthly-review`; the inputs come from `fetchSettlementInputs` (`settlementStore.ts`), which throws instead of answering with part of it. `net_salary` is no longer sent to any list.
+- **Both previews resolve the month the same way**: `fetchPreviewContext` (period + `settingsForPeriod`), `adjustmentScope` (`store.ts`, the filter generation uses: pending for the month plus applied by this period) and `previewSettlement` (the stored balance, or for a month not generated yet the one generation would bring forward). The detail used to run on built-in defaults and both lost their adjustments once the month was generated.
+- A month still running brings no balance forward; the screen says so.
+- A preview of an old month uses the employee's salary TODAY, so it can differ from a payslip generated under an earlier salary. That is what regenerating would give, not a fault.
+- **How Payroll Works and its assistant state the saved rules.** `rulesContent(n)` / `guideFor(n)` take `RuleNumbers`; `ruleNumbers(settings)` fills them. If the saved rules cannot be read the page says it is showing the standard ones. A half day is still written as "half" and the weekly off as "Sunday".
+- An issue raised on a payslip now snapshots `payable`, not `net`; older issues keep their text.
+- Test: `src/lib/payroll/salaryPayableEverywhere.test.ts`.

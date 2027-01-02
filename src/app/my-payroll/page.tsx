@@ -32,7 +32,7 @@ type MyResultRow = {
   payroll_year: number | null
   gross_salary: number | null
   total_deductions: number | null
-  net_salary: number | null
+  salary_payable: number
   status: 'draft' | 'locked'
   employee_reviewed_at: string | null
   generated_at: string | null
@@ -256,7 +256,7 @@ export default function MyPayrollPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620 }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid #E4DED7' }}>
-                  {['Month', 'Gross Salary', 'Deductions', 'Net Payable', 'Review Status', ''].map(h => (
+                  {['Month', 'Gross Salary', 'Deductions', 'Salary Payable', 'Review Status', ''].map(h => (
                     <th key={h} style={{
                       padding: '11px 16px', textAlign: 'left',
                       fontSize: 12, fontWeight: 700,
@@ -287,7 +287,7 @@ export default function MyPayrollPage() {
                       {fmt(r.total_deductions)}
                     </td>
                     <td style={{ padding: '12px 16px', fontSize: 13.5, fontWeight: 600, color: '#303536', fontVariantNumeric: 'tabular-nums' }}>
-                      {fmt(r.net_salary)}
+                      {fmt(r.salary_payable)}
                     </td>
                     <td style={{ padding: '12px 16px' }}>
                       <ReviewBadge reviewedAt={r.employee_reviewed_at} />
@@ -325,7 +325,7 @@ export default function MyPayrollPage() {
                   type="button"
                   className={styles.payRow}
                   onClick={() => router.push(`/my-payroll/${r.period_id}`)}
-                  aria-label={`View and review ${monthLabel(r)}, net payable ${fmt(r.net_salary)}`}
+                  aria-label={`View and review ${monthLabel(r)}, salary payable ${fmt(r.salary_payable)}`}
                 >
                   <span className={styles.payMonth}>
                     {monthLabel(r)}
@@ -334,7 +334,7 @@ export default function MyPayrollPage() {
                     </span>
                   </span>
                   <span className={styles.payNet}>
-                    {fmt(r.net_salary)}
+                    {fmt(r.salary_payable)}
                     <ReviewBadge reviewedAt={r.employee_reviewed_at} />
                   </span>
                   <span aria-hidden="true" className={styles.payChevron}>›</span>
@@ -353,7 +353,7 @@ export default function MyPayrollPage() {
         <RaiseIssueModal
           subject={{
             title: `${issueResult.payroll_month ? MONTHS[issueResult.payroll_month - 1] : ''} ${issueResult.payroll_year ?? ''}`.trim(),
-            summary: `Gross ${fmt(issueResult.gross_salary)} · Deductions ${fmt(issueResult.total_deductions)} · Net payable ${fmt(issueResult.net_salary)}`,
+            summary: `Gross ${fmt(issueResult.gross_salary)} · Deductions ${fmt(issueResult.total_deductions)} · Salary payable ${fmt(issueResult.salary_payable)}`,
           }}
           onClose={() => setIssueResult(null)}
           onSubmit={reason => submitIssue(issueResult.id, reason)}

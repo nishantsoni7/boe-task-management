@@ -391,14 +391,24 @@ export async function fetchPendingAdjustments(
     .from('payroll_pending_adjustments')
     .select('id, adjustment_type, adjustment_category, amount, description')
     .eq('employee_id', employeeId)
-    .or(
-      `and(status.eq.pending,applied_in_period_id.eq.${periodId}),` +
-      `and(status.eq.pending,applied_in_period_id.is.null,payroll_year.eq.${year},payroll_month.eq.${month}),` +
-      `and(status.eq.applied,applied_in_period_id.eq.${periodId})`,
-    )
+    .or(adjustmentScope(periodId, month, year))
 
   if (error) throw new Error(`fetchPendingAdjustments: ${error.message}`)
   return toSignedAdjustments((data ?? []) as StoredAdjustment[])
+}
+
+/**
+ * The adjustments a month owns, as a PostgREST `or` filter: see
+ * fetchPendingAdjustments. Shared with the previews, which used to read only
+ * 'pending' rows and so lost every one the moment the month was generated.
+ * `periodId` is null for a month that has no payroll period yet.
+ */
+export function adjustmentScope(periodId: string | null, month: number, year: number): string {
+  const unscheduled = `and(status.eq.pending,applied_in_period_id.is.null,payroll_year.eq.${year},payroll_month.eq.${month})`
+  if (!periodId) return unscheduled
+  return `and(status.eq.pending,applied_in_period_id.eq.${periodId}),` +
+    `${unscheduled},` +
+    `and(status.eq.applied,applied_in_period_id.eq.${periodId})`
 }
 
 // ─── payroll_generation row ───────────────────────────────────────────────────

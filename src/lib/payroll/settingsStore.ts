@@ -237,3 +237,34 @@ export async function pinSettingsToPeriod(
   if (error) throw new Error(`pinSettingsToPeriod: ${error.message}`)
   return active
 }
+
+/**
+ * Which period and which settings a PREVIEW of this month is of. Both previews
+ * call this, so the list and the page behind it cannot use different rules.
+ */
+export async function fetchPreviewContext(svc: Svc, month: number, year: number): Promise<{
+  periodId: string | null
+  status: PeriodSettingsContext['status'] | null
+  settings: PayrollSettings
+  source: 'current' | 'period_snapshot'
+}> {
+  const [active, { data, error }] = await Promise.all([
+    fetchActiveSettings(svc),
+    svc
+      .from('payroll_periods')
+      .select('id, status, settings_snapshot')
+      .eq('payroll_year', year)
+      .eq('payroll_month', month)
+      .maybeSingle(),
+  ])
+  if (error) throw new Error(`fetchPreviewContext: ${error.message}`)
+  if (!data) return { periodId: null, status: null, settings: active.settings, source: 'current' }
+
+  const period = data as PeriodSettingsContext & { id: string }
+  return {
+    periodId: period.id,
+    status:   period.status,
+    settings: settingsForPeriod(period, active.settings),
+    source:   period.settings_snapshot != null || period.status !== 'draft' ? 'period_snapshot' : 'current',
+  }
+}
