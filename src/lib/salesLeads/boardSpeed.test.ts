@@ -138,19 +138,20 @@ describe('a card is drawn once', () => {
   })
 })
 
-describe('the card (owner, 2026-11-14): name, number, Hot / Warm / Cold, next follow-up, and nothing to press', () => {
+describe('the card (owner, 2026-11-14; the score, 2027-01-02): name, number, score, Hot / Warm / Cold, next follow-up, and nothing to press', () => {
   const card = board.slice(board.indexOf('const Card = memo('))
 
-  test('it shows the four things', () => {
+  test('it shows the five things', () => {
     assert.ok(card.includes('<h3 className={`${s.name}'), 'the name')
     assert.ok(card.includes('formatPhone(lead.phone)') && card.includes('s.cardPhone'), 'the number')
+    assert.ok(card.includes('<ScoreChip read={read} />') && card.includes('const read = readOf(lead)') && card.includes('scoreWords(read)'), 'the score, seen and heard')
     assert.ok(card.includes('<TempChip value={lead.temperature} />'), 'Hot / Warm / Cold in words')
     assert.ok(card.includes('<Due lead={lead} today={today} plain />') && card.includes('title="Next follow-up"'), 'the follow-up')
   })
 
   test('a lead with no name has its number as the title, so the number is not written twice', () => {
     assert.ok(card.includes('const named = title !== formatPhone(lead.phone)'))
-    assert.ok(card.includes('{named && <div className={s.cardPhone}>'))
+    assert.ok(card.includes('{(named || read) && <div className={s.cardPhone}>{named && formatPhone(lead.phone)}'))
   })
 
   test('it has no step line, chips, flag or buttons, and dragging still moves it on a desktop', () => {
