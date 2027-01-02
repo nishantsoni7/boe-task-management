@@ -25,7 +25,7 @@ export const WRITTEN_BY_SOMEBODY =
  * Every open task I gave or was given, with its newest comment, its "opened" marks and whether it has files. ONE request
  * for both lists. Quotation requests live in the Quotations module, as on My Tasks.
  *
- * Re-read on focus and every minute: nothing else tells this screen that the other person did something.
+ * Re-read every minute while the window is in view: nothing else tells this screen that the other person did something.
  */
 export function useWorkTasks(userId: string | null | undefined) {
   return useQuery<WorkTask[]>({
@@ -48,7 +48,6 @@ export function useWorkTasks(userId: string | null | undefined) {
     enabled: isValidUUID(userId),
     staleTime: 10 * 1000,
     gcTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: true,
     refetchInterval: 60 * 1000,
   })
 }
