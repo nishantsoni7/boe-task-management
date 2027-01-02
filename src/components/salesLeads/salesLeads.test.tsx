@@ -213,6 +213,16 @@ describe('the duplicate warning', () => {
   })
 })
 
+describe('the Size choice on My day', () => {
+  test('the lists and their counts follow it, the day\'s progress does not, and an empty list offers the way back', () => {
+    const src = read('src/components/salesLeads/MyDayScreen.tsx')
+    assert.ok(src.includes('ranked.filter(l => matchesSize(readOf(l), size))'), 'the same rule as the board')
+    assert.ok(src.includes('const shown = sized.filter(') && src.includes('const count = (key: string) => sized.filter('))
+    assert.ok(src.includes('const needs = ranked.filter(l => l.urgent).length'))
+    assert.ok(src.includes("onClick={() => pickSize('')}>Show every size<"))
+  })
+})
+
 describe('the routes', () => {
   test('the module is guarded and a refused person goes back to Modules', () => {
     assert.ok(read('src/app/sales/layout.tsx').includes('<ModuleGuardStartsEarly moduleKey="sales" deniedRoute="/modules" checking={<SalesCheckingFrame />}>'))
