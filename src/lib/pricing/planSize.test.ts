@@ -125,7 +125,7 @@ describe('the footprint of a size as PIs write it', () => {
 
   test('the line the model reads uses it', () => {
     assert.equal(lineFeatures({ name: 'Reception Table', size: 'Length - 72 Breadth - 24 Height - 30' }).area, 72 * 24)
-    assert.equal(lineFeatures({ name: 'Sofa', size: 'Length - 56 Standard Seating Height - 18' }).area, null)
+    assert.equal(lineFeatures({ name: 'Chair', size: 'Length - 56 Standard Seating Height - 18' }).area, null)
   })
 })
 
@@ -154,5 +154,22 @@ describe('the reason for a kind the model has not seen says what it was priced a
 
   test('a line the model has seen everything about adds no such sentence', () => {
     assert.equal(line({}).reasons.filter(x => /not seen before/.test(x)).length, 0)
+  })
+})
+
+describe('a sofa or bench written with its length only (2 Jan 2027)', () => {
+  const area = (name: string, size: string) => lineFeatures({ name, size }).area
+  test('the usual depth of the type completes the footprint', () => {
+    near(area('Indoor Sofa', `72"Length rest standard Dimensions, Seating height at 18"`), 72 * 32)
+    near(area('Sofa', 'Length - 56 Standard Seating Height - 18'), 56 * 32)
+    near(area('Bench', `Running length 90" seating height 18"`), 90 * 18)
+    near(area('Sofa', 'Length 6 ft, Seating Height 18'), 72 * 32)
+    near(area('Sofa', 'Length 1800 mm'), (1800 / 25.4) * 32)
+  })
+  test('a written footprint wins, other types and unclear sizes stay unread', () => {
+    near(area('Sofa', 'Length - 72 Depth - 30'), 72 * 30)
+    assert.equal(area('Table', 'Length - 60 Seating Height 18'), null)
+    assert.equal(area('Sofa', 'Standard dimensions Seating Height 18"'), null)
+    assert.equal(area('Sofa', `7'.6" Length Should Be divided -3'+4'.6"`), null)
   })
 })
