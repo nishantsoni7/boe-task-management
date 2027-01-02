@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { createClient } from '@/lib/supabase/client'
 import { PRODUCT_TYPES, TYPE_LABEL } from '@/lib/pricing/features'
 import { explainFit, fitType } from '@/lib/pricing/model'
+import { normalStep } from '@/lib/pricing/quantityStandard'
 import { fetchPool, poolWords } from '@/lib/pricing/pool'
 import { compareEngines } from '@/lib/pricing/exam'
 import s from '@/components/quotations/quotations.module.css'
@@ -37,7 +38,7 @@ export function HowPricesAreMade({ supabase }: { supabase: Supabase }) {
             <div className={s.kpi}><div className={`${s.small} ${s.muted}`}>Typical error</div><div className={s.kpiValue}>±{Math.round((Math.exp(fit.sigma) - 1) * 100)}%</div></div>
             <div className={s.kpi}><div className={`${s.small} ${s.muted}`}>How much it explains</div><div className={s.kpiValue}>{Math.max(0, Math.round(fit.r2 * 100))}%</div></div>
           </div>
-          <div className={s.small}>Compared with a typical {TYPE_LABEL[type].toLowerCase()} in {fit.ref.material === 'unknown' ? 'an unnamed material' : fit.ref.material}, finish {fit.ref.finish === 'unknown' ? 'not named' : fit.ref.finish}, 1 piece:</div>
+          <div className={s.small}>Compared with a typical {TYPE_LABEL[type].toLowerCase()} in {fit.ref.material === 'unknown' ? 'an unnamed material' : fit.ref.material}, finish {fit.ref.finish === 'unknown' ? 'not named' : fit.ref.finish}, {normalStep(type).label}:</div>
           {effects.length === 0 ? <div className={s.empty}>All prices so far look alike: no parameter moves them yet.</div> : (
             <div className={s.tableWrap}><table className={s.table}>
               <thead><tr><th>What changes</th><th className={s.right}>Effect on the price</th></tr></thead>

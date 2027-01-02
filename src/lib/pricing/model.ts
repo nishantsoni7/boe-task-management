@@ -14,6 +14,7 @@
 
 import { lineFeatures, TYPE_LABEL, type LineFeatures } from './features'
 import { roundPrice, type Confidence, type PricePoint } from './suggest'
+import { normalStep, quantityStandard, quantityStep } from './quantityStandard'
 import { FACT_KEYS, FACT_LABEL, factText, type FactKey } from './photoFacts'
 
 export type ModelPoint = Omit<PricePoint, 'k'> & {
@@ -230,7 +231,7 @@ export function explainFit(fit: Fit): Effect[] {
     if (col === '1' || col === 'noArea') return
     if (col === 'logArea') out.push({ label: 'Twice the plan area', pct: pctOf(c * Math.LN2) })
     else if (col === 'years') out.push({ label: 'Price change per year', pct: pctOf(-c) })
-    else if (col === 'logQty') out.push({ label: 'Ten times the pieces', pct: pctOf(c * Math.LN10) })
+    else if (col === 'logQty') quantityStandard(fit.type).steps.filter(s => s.pct).forEach(s => out.push({ label: `${s.label} (your standard)`, pct: s.pct }))
     else {
       const [k, v] = col.split(':')
       out.push({ label: effectLabel(k, v, fit.ref[k]), pct: pctOf(c) })
@@ -239,8 +240,11 @@ export function explainFit(fit: Fit): Effect[] {
   return out
 }
 
-/** The line as the fit sees it: a value it has not seen is priced as the usual one (and said so), then each column's weight. */
-function prepare(fit: Fit, f: Features, yearsAgo: number) {
+/**
+ * The line as the fit sees it: a value it has not seen is priced as the usual one (and said so), then what each column adds to the log price.
+ * `standard`: the owner's quantity standard. The fit's own quantity effect then only brings the price to the normal quantity, and his step is added to it.
+ */
+function prepare(fit: Fit, f: Features, yearsAgo: number, standard: boolean) {
   const unseen: string[] = []
   const g: Features = { ...f }
   for (const k of Object.keys(fit.seen)) {
@@ -253,20 +257,28 @@ function prepare(fit: Fit, f: Features, yearsAgo: number) {
     }
   }
   const x = design(g, Math.max(0, yearsAgo), fit)
-  const yhat = x.reduce((s, v, i) => s + v * fit.coef[i], 0)
-  return { unseen, x, yhat }
+  const effects = x.map((v, i) => v * fit.coef[i])
+  if (standard) {
+    const q = fit.columns.indexOf('logQty')
+    effects[0] += fit.coef[q] * Math.log(Math.min(quantityStandard(fit.type).normal, fit.maxQty))
+    effects[q] = Math.log(1 + quantityStep(fit.type, f.qty).pct / 100)
+  }
+  return { unseen, effects, yhat: effects.reduce((s, v) => s + v, 0) }
 }
 
-/** `yearsAgo` prices the line as of an earlier date (the blind test of an old PI); a quotation line is priced for today (0). */
-export function predict(fit: Fit, f: Features, yearsAgo = 0): ModelSuggestion {
-  const { unseen, x, yhat } = prepare(fit, f, yearsAgo)
+/**
+ * `yearsAgo` prices the line as of an earlier date (the blind test of an old PI); a quotation line is priced for today (0), by the owner's quantity
+ * `standard`. The blind tests leave the standard out: they ask how well past prices are known, and those were not priced by it.
+ */
+export function predict(fit: Fit, f: Features, yearsAgo = 0, standard = false): ModelSuggestion {
+  const { unseen, effects, yhat } = prepare(fit, f, yearsAgo, standard)
   // Reasons: the biggest effects of THIS line against the typical product of the type.
   const parts: Effect[] = []
   fit.columns.forEach((col, i) => {
-    const c = fit.coef[i] * x[i]
+    const c = effects[i]
     if (col === '1' || col === 'years' || col === 'noArea' || Math.abs(c) < 0.02) return
     if (col === 'logArea') parts.push({ label: `its size against a typical ${TYPE_LABEL[fit.type]?.toLowerCase() ?? 'one'}`, pct: pctOf(c) })
-    else if (col === 'logQty') parts.push({ label: `${f.qty.toLocaleString('en-IN')} pieces (volume)`, pct: pctOf(c) })
+    else if (col === 'logQty') parts.push({ label: standard ? `${quantityStep(fit.type, f.qty).label.toLowerCase()} (your standard)` : `${f.qty.toLocaleString('en-IN')} pieces (volume)`, pct: pctOf(c) })
     else {
       const [k, v] = col.split(':')
       parts.push({ label: effectLabel(k, v, fit.ref[k]), pct: pctOf(c) })
@@ -307,7 +319,7 @@ export function priceLine(points: readonly ModelPoint[], line: Parameters<typeof
   let fit = fits?.get(key)
   if (fit === undefined) { fit = fitType(points, type, now, withFacts); fits?.set(key, fit) }
   if (!fit) return null
-  const s = predict(fit, f)
+  const s = predict(fit, f, 0, true)
   const used = fit
   // Not enumerable: the plain suggestion stays exactly what it was (it is copied, compared and sent as feedback); "Why this price" asks.
   Object.defineProperties(s, { why: { value: () => explain(used, f) }, closest: { value: () => closestPrices(points, plain) } })
@@ -315,11 +327,11 @@ export function priceLine(points: readonly ModelPoint[], line: Parameters<typeof
 }
 
 /** The column's step in words, and how many prices stand behind it. */
-function stepOf(fit: Fit, col: string): { key: string; label: string; behind: string } | null {
+function stepOf(fit: Fit, col: string, qty: number): { key: string; label: string; behind: string } | null {
   const n = fit.n, c = fit.counts[col] ?? 0, kind = TYPE_LABEL[fit.type]?.toLowerCase() ?? 'product'
   if (col === 'noArea') return { key: 'size', label: 'Size not written', behind: `${c} of the ${n} ${kind} prices are also written without a size` }
   if (col === 'logArea') return { key: 'size', label: `Its size against a typical ${kind}`, behind: `${c} of the ${n} prices have a size to learn from` }
-  if (col === 'logQty') return { key: 'qty', label: 'Its quantity against 1 piece', behind: `learned from the pieces on all ${n} ${kind} prices` }
+  if (col === 'logQty') return { key: 'qty', label: `${quantityStep(fit.type, qty).label} instead of ${normalStep(fit.type).label.toLowerCase()}`, behind: 'your quantity standard' }
   if (col === '1' || col === 'years') return null
   const [k, v] = col.split(':')
   const of = c === 1 ? '1 price says' : `${c} prices say`
@@ -335,11 +347,11 @@ function stepOf(fit: Fit, col: string): { key: string; label: string; behind: st
  * `predict` gives.
  */
 export function explain(fit: Fit, f: Features): PriceChain {
-  const { unseen, x, yhat } = prepare(fit, f, 0)
+  const { unseen, effects, yhat } = prepare(fit, f, 0, true)
   const steps: ChainStep[] = []
   let rest = 0
   fit.columns.forEach((col, i) => {
-    const c = fit.coef[i] * x[i], info = stepOf(fit, col)
+    const c = effects[i], info = stepOf(fit, col, f.qty)
     if (!info || c === 0) return
     if (Math.abs(c) < 0.005) { rest += c; return }
     steps.push({ ...info, c, pct: pctOf(c) })
@@ -347,7 +359,7 @@ export function explain(fit: Fit, f: Features): PriceChain {
   steps.sort((a, b) => Math.abs(b.c) - Math.abs(a.c))
   if (rest !== 0) steps.push({ key: 'rest', label: 'Smaller effects together', c: rest, pct: pctOf(rest), behind: '' })
   return {
-    base: Math.exp(fit.coef[0]), price: roundPrice(Math.exp(yhat)), low: roundPrice(Math.exp(yhat - fit.sigma)), high: roundPrice(Math.exp(yhat + fit.sigma)),
+    base: Math.exp(effects[0]), price: roundPrice(Math.exp(yhat)), low: roundPrice(Math.exp(yhat - fit.sigma)), high: roundPrice(Math.exp(yhat + fit.sigma)),
     sigma: fit.sigma, n: fit.n, typical: { area: fit.areaMean !== null ? Math.exp(fit.areaMean) : null, material: fit.ref.material, finish: fit.ref.finish }, steps, notes: unseen,
   }
 }

@@ -165,7 +165,7 @@
 - `src/lib/phone` — 3 source, 1 test
 - `src/lib/pi` — 13 source, 9 test
 - `src/lib/portfolio` — 1 source, 1 test
-- `src/lib/pricing` — 38 source, 32 test
+- `src/lib/pricing` — 39 source, 32 test
 - `src/lib/push` — 3 source, 2 test
 - `src/lib/queryPersist` — 1 source, 1 test
 - `src/lib/quotations` — 41 source, 38 test

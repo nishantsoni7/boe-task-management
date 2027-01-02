@@ -46,18 +46,19 @@ describe('the model learns how prices are made', () => {
   const points = bedPoints(40)
   const fit = fitType(points, 'bed', NOW)!
 
-  test('it recovers the rule: teak about +20%, twice the area about +41%, a big order cheaper, about +5% a year', () => {
+  test('it recovers the rule: teak about +20%, twice the area about +41%, the quantity standard, about +5% a year', () => {
     const eff = Object.fromEntries(explainFit(fit).map(e => [e.label, e.pct]))
     assert.ok(Math.abs(eff['Teak instead of Mango'] - 20) <= 3, JSON.stringify(eff))
     assert.ok(Math.abs(eff['Twice the plan area'] - 41) <= 6, JSON.stringify(eff))
-    // 6% less from 4 to 60 pieces is 5.1% less for every ten times the pieces
-    assert.ok(Math.abs(eff['Ten times the pieces'] + 5) <= 2, JSON.stringify(eff))
+    assert.deepEqual([eff['1 piece (your standard)'], eff['5 or more pieces (your standard)']], [25, -15])
+    // learned all the same, so the normal price is right: 6% less from 4 to 60 pieces
+    assert.ok(Math.abs(Math.pow(60 / 4, fit.coef[fit.columns.indexOf('logQty')]) - 0.94) < 0.02)
     assert.ok(Math.abs(eff['Price change per year'] - 5) <= 3, JSON.stringify(eff))
     assert.ok(fit.r2 > 0.9)
   })
 
   test('it prices a bed BOE never sold in exactly that form, with reasons, close to the rule', () => {
-    const s = priceLine(points, { name: 'Queen bed', size: `5'6" x 6'6"`, material: 'Teak', finish: 'PU', qty: 2 }, NOW)!
+    const s = priceLine(points, { name: 'Queen bed', size: `5'6" x 6'6"`, material: 'Teak', finish: 'PU', qty: 4 }, NOW)!
     const truth = 40000 * Math.sqrt((66 * 78) / 6000) * 1.2
     assert.ok(Math.abs(s.price - truth) / truth < 0.05, `${s.price} vs ${Math.round(truth)}`)
     assert.equal(s.confidence, 'high')
@@ -104,6 +105,18 @@ describe('the model learns how prices are made', () => {
     const at = (rule: (q: number) => number) => { const f = fitType(points.map((p, i) => ({ ...p, q: i % 2 ? 1 : 50, p: Math.round(p.p * rule(i % 2 ? 1 : 50)) })), 'bed', NOW)!; return f.coef[f.columns.indexOf('logQty')] }
     assert.equal(at(q => (q > 1 ? 1.5 : 1)), 0)
     assert.ok(Math.abs(Math.pow(50, at(q => (q > 1 ? 0.2 : 1))) - 0.5) < 1e-9)
+  })
+
+  test('a line is priced by the quantity standard: one step, one price, and the exam still prices what was really charged', () => {
+    const named = (name: string) => points.map(p => ({ ...p, name }))
+    const price = (name: string, qty: number) => priceLine(named(name), { name, size: '72 x 78', material: 'Mango', finish: 'PU', qty }, NOW)!.price
+    for (const [name, normal, steps] of [
+      ['Chair', 20, [[1, 1.25], [11, 1.25], [12, 1.1], [19, 1.1], [49, 1], [50, 0.85], [500, 0.85]]],
+      ['Arm chair', 3, [[2, 1.25], [9, 1], [10, 0.85]]],
+      ['Sofa', 2, [[1, 1.25], [4, 1], [5, 0.85]]],
+    ] as const) for (const [qty, times] of steps) assert.ok(Math.abs(price(name, qty) / price(name, normal) - times) < 0.01, `${name} ${qty}: ${price(name, qty)} against ${price(name, normal)}`)
+    const s = priceLine(named('Chair'), { name: 'Chair', size: '72 x 78', material: 'Mango', qty: 6 }, NOW)!
+    assert.ok(s.reasons.includes('+25% under 12 pieces (your standard)'), s.reasons.join(' | '))
   })
 
   test('a production price in Remarks is learned for the pieces it starts at: chairs 50, armchairs 10, others 5 (owner, 2 Jan 2027)', () => {
