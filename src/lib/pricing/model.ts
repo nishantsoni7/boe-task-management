@@ -1,5 +1,5 @@
 // Pricing model v2 (owner approved 2026-11-12): for each product type, learn from every recorded price how each
-// parameter moves the price (size, material, finish, quantity band, client type, and time), then price a line for its
+// parameter moves the price (size, material, finish, quantity, client type, and time), then price a line for its
 // own parameters, with a range, a confidence and the reasons. It is refitted from the points every time it is used,
 // so each new approved PI, won or lost quotation and desk approval changes it: nothing is stored that could go stale.
 //
@@ -52,6 +52,8 @@ export type Fit = {
   type: string; n: number; sigma: number; r2: number
   columns: string[]; coef: number[]
   areaMean: number | null; ref: Record<string, string>
+  /** The most pieces any learned price had: a bigger order is priced as this many, never guessed lower. */
+  maxQty: number
   seen: Record<string, Set<string>>
   /** Engine v3: the photo facts are effects too. */
   facts: boolean
@@ -65,10 +67,27 @@ const KIND_WEIGHT: Record<string, number> = { order: 1, taught: 1, won: 0.8, app
 const MIN_POINTS = 8
 const LAMBDA = 0.5
 const YEAR = 365.25 * 86_400_000
-const QTY_LABEL: Record<string, string> = { q1: '1–10 pieces', q11: '11–50 pieces', q51: '51+ pieces' }
+/**
+ * A sampling order is quoted at the sampling price, with the price of a big order in Remarks ("Production Price: 7900/-"; owner, 2 Jan 2027).
+ * It is learned as a second price, for the pieces that price starts at. A figure outside 30-100% of the line's own price is
+ * something else ("after 45 days", "for 100 pieces") and is left out.
+ */
+const PRODUCTION_PRICE = /\b(?:production|bulk)\s*(?:price|rate)\D{0,20}(\d[\d,]*)/i
+/** The pieces a production price starts at, by product type; every other type 5 (owner, 2 Jan 2027). */
+const PRODUCTION_QTY: Record<string, number> = { chair: 50, lounge_chair: 10 }
+const OTHER_PRODUCTION_QTY = 5
+/**
+ * The most a quantity may take off: 50 pieces at half the price of one (his production prices are 23-47% below the sampling price), and a
+ * bigger order is never dearer. Without it single sofas, mostly the big ones, taught "ten times the pieces, 63% less".
+ */
+const QTY_FLOOR = Math.log(0.5) / Math.log(50)
+export function productionPrice(pt: Pick<ModelPoint, 'p' | 'finish'>): number | null {
+  const v = Number(PRODUCTION_PRICE.exec(String(pt.finish ?? ''))?.[1].replace(/,/g, ''))
+  return v >= 0.3 * Number(pt.p) && v <= Number(pt.p) ? v : null
+}
 /** The photo facts that are effects (the kind of product types the price instead). */
 const PHOTO_KEYS: readonly FactKey[] = FACT_KEYS.filter(k => k !== 'kind')
-const BASE_KEYS = ['material', 'finish', 'qtyBand', 'clientType'] as const
+const BASE_KEYS = ['material', 'finish', 'clientType'] as const
 const SEEN_KEYS = ['material', 'finish', 'clientType'] as const
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ')
 const pctOf = (c: number) => Math.round((Math.exp(c) - 1) * 100)
@@ -95,7 +114,8 @@ function rowsFor(points: readonly ModelPoint[], type: string, now: number, withF
     const f = pointFeatures(pt, withFacts)
     if (f.type !== type) return []
     const years = Math.max(0, (now - (Date.parse(pt.at) || now)) / YEAR)
-    return [{ f, y: Math.log(p), w, years }]
+    const row = { f, y: Math.log(p), w, years }, bulk = productionPrice(pt)
+    return bulk ? [row, { ...row, f: { ...f, qty: PRODUCTION_QTY[type] ?? OTHER_PRODUCTION_QTY }, y: Math.log(bulk) }] : [row]
   })
 }
 
@@ -123,12 +143,13 @@ function solve(A: number[][], b: number[]): number[] | null {
   return M.map((r, i) => r[n] / r[i])
 }
 
-function design(f: Features, years: number, fit: Pick<Fit, 'columns' | 'areaMean'>): number[] {
+function design(f: Features, years: number, fit: Pick<Fit, 'columns' | 'areaMean' | 'maxQty'>): number[] {
   return fit.columns.map(col => {
     if (col === '1') return 1
     if (col === 'logArea') return f.area && fit.areaMean !== null ? Math.log(f.area) - fit.areaMean : 0
     if (col === 'noArea') return f.area ? 0 : 1
     if (col === 'years') return years
+    if (col === 'logQty') return Math.log(Math.min(f.qty, fit.maxQty))
     const [k, v] = col.split(':')
     return (f as unknown as Record<string, string>)[k] === v ? 1 : 0
   })
@@ -142,19 +163,20 @@ export function fitType(points: readonly ModelPoint[], type: string, now = Date.
   const keys: string[] = [...BASE_KEYS, ...(withFacts ? PHOTO_KEYS : [])]
   const valueOf = (r: Row, k: string) => (r.f as unknown as Record<string, string>)[k]
   // The reference of a photo fact is "unknown" when any price lacks it, so an unread photo changes nothing.
-  const ref: Record<string, string> = { qtyBand: 'q1' }
-  for (const k of keys) if (k !== 'qtyBand') ref[k] = PHOTO_KEYS.includes(k as FactKey) && rows.some(r => valueOf(r, k) === 'unknown') ? 'unknown' : mostCommon(rows.map(r => valueOf(r, k)))
+  const ref: Record<string, string> = {}
+  for (const k of keys) ref[k] = PHOTO_KEYS.includes(k as FactKey) && rows.some(r => valueOf(r, k) === 'unknown') ? 'unknown' : mostCommon(rows.map(r => valueOf(r, k)))
   const levels = (k: string) => [...new Set(rows.map(r => valueOf(r, k)))].filter(v => v !== ref[k]).sort().map(v => `${k}:${v}`)
   const columns = ['1',
     ...(areaMean !== null ? ['logArea'] : []), ...(areaMean !== null && withArea.length < rows.length ? ['noArea'] : []),
     ...(new Set(rows.map(r => Math.round(r.years * 4))).size > 2 ? ['years'] : []),
+    'logQty',
     ...keys.flatMap(levels)]
-  const shape = { columns, areaMean }
+  const shape = { columns, areaMean, maxQty: Math.max(...rows.map(r => r.f.qty)) }
   const X = rows.map(r => design(r.f, r.years, shape))
   const k = columns.length
-  // The ridge penalty holds back yes/no effects seen only a few times (a material on two lines); size and time are
+  // The ridge penalty holds back yes/no effects seen only a few times (a material on two lines), and quantity; size and time are
   // left free, since their values are small numbers and a penalty would flatten them.
-  const A = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => (i === j && columns[i].includes(':') ? LAMBDA : 0)))
+  const A = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j): number => (i === j && (columns[i].includes(':') || columns[i] === 'logQty') ? LAMBDA : 0)))
   const b = new Array(k).fill(0)
   rows.forEach((r, n) => {
     for (let i = 0; i < k; i++) {
@@ -162,7 +184,14 @@ export function fitType(points: readonly ModelPoint[], type: string, now = Date.
       for (let j = 0; j < k; j++) A[i][j] += r.w * X[n][i] * X[n][j]
     }
   })
-  const coef = solve(A, b)
+  let coef = solve(A, b)
+  const q = columns.indexOf('logQty')
+  if (coef && (coef[q] > 0 || coef[q] < QTY_FLOOR)) {
+    // Held at the limit, and the other effects fitted again around it.
+    b[q] = Math.min(0, Math.max(QTY_FLOOR, coef[q]))
+    A[q] = A[q].map((_, j) => (j === q ? 1 : 0))
+    coef = solve(A, b)
+  }
   if (!coef) return null
   const W = rows.reduce((s, r) => s + r.w, 0)
   const yMean = rows.reduce((s, r) => s + r.w * r.y, 0) / W
@@ -178,18 +207,17 @@ export function fitType(points: readonly ModelPoint[], type: string, now = Date.
   for (const col of columns) {
     if (col === 'noArea') counts[col] = rows.length - withArea.length
     else if (col === 'logArea') counts[col] = withArea.length
-    else if (col === '1' || col === 'years') counts[col] = rows.length
+    else if (col === '1' || col === 'years' || col === 'logQty') counts[col] = rows.length
     else { const [key, v] = col.split(':'); counts[col] = rows.filter(r => valueOf(r, key) === v).length }
   }
   return {
     type, n: rows.length, sigma: Math.sqrt(ssRes / W), r2: ssTot > 0 ? 1 - ssRes / ssTot : 0,
-    columns, coef, areaMean, ref, seen, facts: withFacts, counts,
+    columns, coef, areaMean, maxQty: shape.maxQty, ref, seen, facts: withFacts, counts,
   }
 }
 
-/** A column's effect in words: "Teak instead of Mango", "51+ pieces instead of 1–10 pieces", "Back cane instead of unknown". */
+/** A column's effect in words: "Teak instead of Mango", "Back cane instead of unknown". */
 function effectLabel(k: string, v: string, ref: string): string {
-  if (k === 'qtyBand') return `${QTY_LABEL[v]} instead of ${QTY_LABEL[ref]}`
   if (PHOTO_KEYS.includes(k as FactKey)) return `${FACT_LABEL[k as FactKey]} ${factText(k as FactKey, v)} instead of ${factText(k as FactKey, ref)} (photo)`
   return `${cap(v)} instead of ${cap(ref)}`
 }
@@ -202,6 +230,7 @@ export function explainFit(fit: Fit): Effect[] {
     if (col === '1' || col === 'noArea') return
     if (col === 'logArea') out.push({ label: 'Twice the plan area', pct: pctOf(c * Math.LN2) })
     else if (col === 'years') out.push({ label: 'Price change per year', pct: pctOf(-c) })
+    else if (col === 'logQty') out.push({ label: 'Ten times the pieces', pct: pctOf(c * Math.LN10) })
     else {
       const [k, v] = col.split(':')
       out.push({ label: effectLabel(k, v, fit.ref[k]), pct: pctOf(c) })
@@ -237,9 +266,10 @@ export function predict(fit: Fit, f: Features, yearsAgo = 0): ModelSuggestion {
     const c = fit.coef[i] * x[i]
     if (col === '1' || col === 'years' || col === 'noArea' || Math.abs(c) < 0.02) return
     if (col === 'logArea') parts.push({ label: `its size against a typical ${TYPE_LABEL[fit.type]?.toLowerCase() ?? 'one'}`, pct: pctOf(c) })
+    else if (col === 'logQty') parts.push({ label: `${f.qty.toLocaleString('en-IN')} pieces (volume)`, pct: pctOf(c) })
     else {
       const [k, v] = col.split(':')
-      parts.push({ label: k === 'qtyBand' ? `${QTY_LABEL[v]} (volume)` : effectLabel(k, v, fit.ref[k]), pct: pctOf(c) })
+      parts.push({ label: effectLabel(k, v, fit.ref[k]), pct: pctOf(c) })
     }
   })
   parts.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))
@@ -289,10 +319,10 @@ function stepOf(fit: Fit, col: string): { key: string; label: string; behind: st
   const n = fit.n, c = fit.counts[col] ?? 0, kind = TYPE_LABEL[fit.type]?.toLowerCase() ?? 'product'
   if (col === 'noArea') return { key: 'size', label: 'Size not written', behind: `${c} of the ${n} ${kind} prices are also written without a size` }
   if (col === 'logArea') return { key: 'size', label: `Its size against a typical ${kind}`, behind: `${c} of the ${n} prices have a size to learn from` }
+  if (col === 'logQty') return { key: 'qty', label: 'Its quantity against 1 piece', behind: `learned from the pieces on all ${n} ${kind} prices` }
   if (col === '1' || col === 'years') return null
   const [k, v] = col.split(':')
   const of = c === 1 ? '1 price says' : `${c} prices say`
-  if (k === 'qtyBand') return { key: 'qty', label: `${QTY_LABEL[v]} (volume)`, behind: `${c} of the ${n} prices are in this band` }
   if (PHOTO_KEYS.includes(k as FactKey)) return { key: `photo:${k}`, label: effectLabel(k, v, fit.ref[k]), behind: `${c} of the ${n} photos show this` }
   const word = k === 'clientType' ? 'Client type' : cap(k)
   return { key: k, label: `${word}: ${cap(v)} instead of ${cap(fit.ref[k])}`, behind: of + ` ${cap(v)}` }

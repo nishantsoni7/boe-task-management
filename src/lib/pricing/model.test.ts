@@ -1,11 +1,11 @@
 // Pricing model v2 against data made from a KNOWN rule, so the test can say what the model should have learned:
-// bed price = 40,000 × (plan area / 6,000 sq in)^0.5 × 1.20 for teak × 0.94 for 51+ pieces × 1.05 per year newer,
+// bed price = 40,000 × (plan area / 6,000 sq in)^0.5 × 1.20 for teak × 0.94 for 60 pieces instead of 4 × 1.05 per year newer,
 // with a little noise. Names, sizes and materials are written the ways real PIs write them.
 
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dimensionsInches, lineFeatures, productType } from './features'
-import { explainFit, fitType, predict, priceLine, type ModelPoint } from './model'
+import { explainFit, fitType, predict, priceLine, productionPrice, type ModelPoint } from './model'
 
 const NOW = Date.parse('2026-11-12T06:00:00Z')
 let seed = 7
@@ -46,11 +46,12 @@ describe('the model learns how prices are made', () => {
   const points = bedPoints(40)
   const fit = fitType(points, 'bed', NOW)!
 
-  test('it recovers the rule: teak about +20%, twice the area about +41%, 51+ pieces about −6%, about +5% a year', () => {
+  test('it recovers the rule: teak about +20%, twice the area about +41%, a big order cheaper, about +5% a year', () => {
     const eff = Object.fromEntries(explainFit(fit).map(e => [e.label, e.pct]))
     assert.ok(Math.abs(eff['Teak instead of Mango'] - 20) <= 3, JSON.stringify(eff))
     assert.ok(Math.abs(eff['Twice the plan area'] - 41) <= 6, JSON.stringify(eff))
-    assert.ok(Math.abs(eff['51+ pieces instead of 1–10 pieces'] + 6) <= 3, JSON.stringify(eff))
+    // 6% less from 4 to 60 pieces is 5.1% less for every ten times the pieces
+    assert.ok(Math.abs(eff['Ten times the pieces'] + 5) <= 2, JSON.stringify(eff))
     assert.ok(Math.abs(eff['Price change per year'] - 5) <= 3, JSON.stringify(eff))
     assert.ok(fit.r2 > 0.9)
   })
@@ -91,6 +92,31 @@ describe('the model learns how prices are made', () => {
     assert.equal(priceLine(bedPoints(5), a, NOW, few), null)
     assert.equal(few.get('bed'), null)
     assert.equal(priceLine(points, a, NOW, few), null)
+  })
+
+  test('the exact quantity counts: 50 pieces are cheaper each than 12, and a huge order is priced as the biggest one learned', () => {
+    const at = (qty: number) => predict(fit, lineFeatures({ name: 'King bed', size: '72 x 78', material: 'Mango', finish: 'PU', qty })).price
+    assert.ok(at(1) > at(12) && at(12) > at(50), [at(1), at(12), at(50)].join(' '))
+    assert.equal(at(60), at(5000))
+  })
+
+  test('quantity never makes a product dearer, nor 50 pieces less than half the price of one', () => {
+    const at = (rule: (q: number) => number) => { const f = fitType(points.map((p, i) => ({ ...p, q: i % 2 ? 1 : 50, p: Math.round(p.p * rule(i % 2 ? 1 : 50)) })), 'bed', NOW)!; return f.coef[f.columns.indexOf('logQty')] }
+    assert.equal(at(q => (q > 1 ? 1.5 : 1)), 0)
+    assert.ok(Math.abs(Math.pow(50, at(q => (q > 1 ? 0.2 : 1))) - 0.5) < 1e-9)
+  })
+
+  test('a production price in Remarks is learned for the pieces it starts at: chairs 50, armchairs 10, others 5 (owner, 2 Jan 2027)', () => {
+    const said = (finish: string, p = 10_400) => productionPrice({ p, finish })
+    assert.equal(said('Production Price: 7900/-'), 7900)
+    assert.equal(said('PU matt Production price will be 13,500/- ', 22_300), 13_500)
+    for (const other of ['Production price after 45 days', 'bulk price for 100 pieces', 'Production Price: 79000', 'PU matt', '']) assert.equal(said(other), null, other)
+    for (const [name, type, from] of [['Chair', 'chair', 50], ['Arm chair', 'lounge_chair', 10], ['Sofa', 'sofa', 5], ['Table', 'table', 5]] as const) {
+      const f = fitType(points.map(p => ({ ...p, name, q: 1, finish: `PU matt Production Price: ${Math.round(p.p * 0.8)}/-` })), type, NOW)!
+      assert.deepEqual([f.n, f.maxQty], [80, from], name)
+      const at = (qty: number) => predict(f, lineFeatures({ name, size: '72 x 78', material: 'Mango', finish: 'PU', qty })).price
+      assert.ok(Math.abs(at(from) / at(1) - 0.8) < 0.02, `${name}: ${at(from)} / ${at(1)}`)
+    }
   })
 
   test('other product types are not mixed in', () => {
