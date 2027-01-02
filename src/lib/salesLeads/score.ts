@@ -68,6 +68,25 @@ export function matchesSize(r: LeadRead | null | undefined, size: string): boole
   return (points === 4 && size !== 'medium') || (points === 3 && size !== 'big')
 }
 
+/** What a size is counted in, as a salesperson writes it ("60 seats"); readOf and sales_lead_size both read these words. */
+export const SIZE_UNITS = ['seats', 'rooms', 'pieces'] as const
+export type SizeUnit = (typeof SIZE_UNITS)[number]
+
+/** A size already written in an update ("client wants 28 rooms"), so the person does not type it twice. */
+export function sizeInWords(text: string): { n: string; unit: SizeUnit } | null {
+  const m = /(?:^|[^\d,.])([1-9]\d{0,4})\s*\+?\s*(rooms?|keys|suites?|seats?|seater|covers|pax|guests|chairs|pieces|pcs)\b/i.exec(text)
+  return m && { n: m[1], unit: /^(room|key|suite)/i.test(m[2]) ? 'rooms' : /^(piece|pcs)/i.test(m[2]) ? 'pieces' : 'seats' }
+}
+
+/** What "Not known yet" adds to the update. While one is newer than SIZE_QUIET_DAYS, the question is not asked again. */
+export const SIZE_NOT_KNOWN = 'Asked the size: not known yet.'
+const SIZE_QUIET_DAYS = 7
+
+export function asksSize(l: Facts, updates: readonly { at: string; note: string | null }[], now: number): boolean {
+  const read = readOf(l)
+  return !!read && scoreLead(read).kind === 'ask' && !updates.some(u => u.note?.includes(SIZE_NOT_KNOWN) && now - Date.parse(u.at) < SIZE_QUIET_DAYS * 86_400_000)
+}
+
 /** The shortest time BOE takes for an order, in days. */
 const OUR_DAYS = 60
 

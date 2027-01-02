@@ -1,0 +1,22 @@
+/* "How big is the project?" in the update box of the lead window (SizeAsk.tsx). */
+.ask { margin: 0 14px 11px; padding: 10px 12px 11px; border: 1px solid #E8D5A6; border-radius: 10px; background: #FDF7E6; }
+.ask[data-missing] { border-color: #A12438; background: #FBE9EC; }
+.q { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 8px; font: 400 12px/1.4 var(--boe-font-body); color: #5E5130; }
+.q b { font-weight: 600; font-size: 13px; color: #303536; }
+.ask[data-missing] .q { color: #7A2A36; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.n { width: 84px; height: 34px; padding: 0 10px; box-sizing: border-box; border: 1px solid #CFC8BF; border-radius: 8px; background: #fff; font: 500 13.5px var(--boe-font-body); color: #303536; font-variant-numeric: tabular-nums; }
+.units { display: inline-flex; border: 1px solid #CFC8BF; border-radius: 8px; overflow: hidden; background: #fff; }
+.units button { height: 32px; padding: 0 12px; border: 0; background: none; font: 500 12.5px var(--boe-font-body); color: #4C5352; cursor: pointer; }
+.units button + button { border-left: 1px solid #E4DED7; }
+.units button[aria-pressed='true'] { background: #303536; color: #fff; font-weight: 600; }
+.unknown { height: 34px; padding: 0 12px; border: 1px solid #CFC8BF; border-radius: 8px; background: #fff; font: 500 12.5px var(--boe-font-body); color: #4C5352; cursor: pointer; }
+.unknown[aria-pressed='true'] { border-color: #303536; background: #303536; color: #fff; font-weight: 600; }
+.units button:focus-visible { outline: 2px solid #B9472E; outline-offset: -2px; }
+.err { margin: 8px 0 0; font: 500 12px/1.4 var(--boe-font-body); color: #7A2A36; }
+@media (max-width: 767px) {
+  .n { width: 92px; height: 44px; font-size: 16px; }
+  .units { flex: 1 1 auto; }
+  .units button { flex: 1 1 0; height: 42px; padding: 0 8px; }
+  .unknown { flex: 1 1 100%; height: 44px; }
+}

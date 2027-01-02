@@ -25,8 +25,9 @@ import { LeadQuotes } from './LeadQuotes'
 import { useDialogFocus } from './useDialogFocus'
 import { useLeadFiles, type QueuedFile } from './useLeadFiles'
 import type { LeadWork } from './useLeadWork'
-import { readOf } from '@/lib/salesLeads/score'
+import { asksSize, readOf, scoreLead, SIZE_NOT_KNOWN, sizeInWords } from '@/lib/salesLeads/score'
 import { AiTag, LeadReadCard } from './LeadRead'
+import { SizeAsk, type SizeAnswer } from './SizeAsk'
 import s from './leadBoard.module.css'
 
 // One lead in a popup in the middle of the page (owner, 2026-11-13, after a clickable preview, on the lines of ClickUp):
@@ -560,6 +561,7 @@ function ActivitySide({ detail, work, canWrite, focusLog, onPosted, filling, loa
   const [q, setQ] = useState('')
   const [all, setAll] = useState(false)
   const query = q.trim().toLowerCase()
+  const [now] = useState(() => Date.now())
 
   // A comment and the move it caused share a moment; the move is the later of the two, so it comes first.
   const rank = (e: Entry) => (e.type === 'system' ? 0 : 1)
@@ -606,7 +608,7 @@ function ActivitySide({ detail, work, canWrite, focusLog, onPosted, filling, loa
           {query && <span className={s.mNone}>{shown.length} found</span>}
         </div>
       )}
-      {canWrite && <Composer lead={detail.lead} work={work} focus={focusLog} onPosted={onPosted} />}
+      {canWrite && <Composer lead={detail.lead} work={work} focus={focusLog} onPosted={onPosted} askSize={!filling && asksSize(detail.lead, detail.activities, now)} />}
       <LeadQuotes lead={detail.lead} work={work} canMake={canWrite} filling={filling} />
       <div className={s.mFeed}>
         {filling && !loadFailed && <p className={s.mNone} role="status">Loading the activity…</p>}
@@ -668,8 +670,8 @@ function ActivitySide({ detail, work, canWrite, focusLog, onPosted, filling, loa
  * chip with its state. Post waits for the uploads, and a failed one has to be retried or removed. An update that is only files
  * says "Shared 2 files." The follow-up is changed at the top of the popup, so the box has no date of its own.
  */
-function Composer({ lead, work, focus, onPosted }: {
-  lead: WorkLead; work: LeadWork; focus: boolean; onPosted: () => void
+function Composer({ lead, work, focus, onPosted, askSize }: {
+  lead: WorkLead; work: LeadWork; focus: boolean; onPosted: () => void; askSize: boolean
 }) {
   const [text, setText] = useState('')
   // A quick note the person tapped; two of them carry a meaning the database keeps (a try nobody answered, a quotation).
@@ -689,6 +691,13 @@ function Composer({ lead, work, focus, onPosted }: {
   const waitingBoq = tag === 'boq'
   const due = waitingBoq ? boqFollowUp(work.today) : dueAfterUpdate(lead, work.today)
   const notResponding = tag === 'not_responding'
+  // The size is asked with every real update until it is known (owner, 2027-01-02); nobody can be asked when nobody answered.
+  const [answer, setAnswer] = useState<SizeAnswer | null>(null)
+  const [missing, setMissing] = useState(false)
+  const sizeBox = useRef<HTMLInputElement>(null)
+  const asking = askSize && !notResponding
+  const found = answer ? null : sizeInWords(text)
+  const size: SizeAnswer = answer ?? { n: found?.n ?? '', unit: found?.unit ?? (/^(hotel|resort)$/.test(readOf(lead)?.project ?? '') ? 'rooms' : 'seats'), unknown: false }
   // What posting does besides saving the words, when it is not obvious.
   const hint = notResponding
     ? `Counts as a try, not a contact.${lead.stage === 'new' ? ' The lead moves from New to Under Process.' : ''}`
@@ -714,16 +723,22 @@ function Composer({ lead, work, focus, onPosted }: {
 
   async function post() {
     if (!ready) return
+    const count = asking ? Number(size.n) : 0
+    if (asking && !count && !size.unknown) { setMissing(true); sizeBox.current?.focus(); return }
     setSaving(true)
     try {
+      if (count) await updateFacts(work.supabase, lead.id, { quantity: `${count} ${size.unit}` })
+      const words = text.trim() || noteForFiles(files.ready.length)
       const r = await addComment(work.supabase, lead.id, {
-        note: text.trim() || noteForFiles(files.ready.length), tag, nextDue: due, files: files.ready,
+        note: asking && size.unknown ? `${words}\n${SIZE_NOT_KNOWN}` : words, tag, nextDue: due, files: files.ready,
       })
       // The answer is shown at once and only what may have changed is read again, in the background: nothing here waits for it.
       work.settle([{ lead: r.lead, from: lead.stage }])
-      work.said(`Saved. Next follow-up ${dayShort(r.lead.next_due_on ?? due)}.`, r.activity_id)
+      const read = count ? readOf(r.lead) : null
+      const scored = read && scoreLead(read)
+      work.said(`Saved.${scored?.kind === 'score' ? ` Score ${scored.score} out of 10.` : ''} Next follow-up ${dayShort(r.lead.next_due_on ?? due)}.`, r.activity_id)
       if (notResponding && (r.streak ?? 0) >= 3) work.threeTries(r.lead)
-      setText(''); setQuick(null); setTag(null)
+      setText(''); setQuick(null); setTag(null); setAnswer(null); setMissing(false)
       files.finish()
       onPosted()
     } catch (e) {
@@ -760,6 +775,7 @@ function Composer({ lead, work, focus, onPosted }: {
           <button key={n.key} type="button" className={s.mChip} aria-pressed={quick === n.key} onClick={() => tap(n)}>{n.label}</button>
         ))}
       </div>
+      {asking && <SizeAsk value={size} found={!!found} missing={missing} inputRef={sizeBox} onChange={v => { setAnswer(v); setMissing(false) }} />}
       <FileChips items={files.items} onRetry={files.retry} onRemove={files.remove} />
       {files.refusal && (
         <p className={s.mFileErr} role="alert">{files.refusal}<button type="button" className={s.linkBtn} onClick={files.dismissRefusal}>OK</button></p>
