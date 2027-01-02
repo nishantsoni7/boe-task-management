@@ -2124,6 +2124,79 @@ await step('Browser users cannot fire the alert job', () =>
   })
 }
 
+// The company number's chat beside the lead (20271113000000).
+{
+  await db.exec('reset role')
+  const before = {}
+  for (const w of ['ashok', 'leadmgr']) before[w] = await one(U[w], 'select public.sales_my_day()')
+  await step('CHAT: the migration applies, and My day is as before with nobody waiting', async () => {
+    await db.exec(mig('20271113000000_sales_lead_chat.sql'))
+    for (const w of Object.keys(before)) {
+      const now = await one(U[w], 'select public.sales_my_day()')
+      must(now.rows.every(r => r.chat_waiting_since === null), 'somebody waits')
+      for (const r of now.rows) delete r.chat_waiting_since
+      must(JSON.stringify(now) === JSON.stringify(before[w]), w)
+    }
+  })
+  const asService = async (sql, args) => { await db.exec('reset role; set role service_role;'); try { return (await db.query(sql, args)).rows[0]?.r } finally { await db.exec('reset role;') } }
+  const save = rows => asService('select public.save_sales_lead_chat($1::jsonb) as r', [JSON.stringify(rows)])
+  const { rows: [lead] } = await db.query(`select id, phone_e164 from public.sales_leads where assigned_to = $1 and stage = 'new' order by lead_no desc limit 1`, [U.ashok])
+  await db.exec(`alter table public.sales_leads disable trigger user; update public.sales_leads set last_activity_at = now() - interval '5 days' where id = '${lead.id}'; alter table public.sales_leads enable trigger user`)
+  const ago = min => String(Math.floor(Date.now() / 1000) - min * 60)
+  const msg = (key, from, text, min, more = {}) => ({ do: 'message', key, phone: lead.phone_e164, from, kind: 'text', text, at: ago(min), ...more })
+  const read = async (uid = U.ashok) => one(uid, 'select public.get_sales_lead($1)', [lead.id])
+  await step('CHAT: both sides are kept in order and once, and the client waits from the first unanswered message', async () => {
+    must(await save([msg('c1', 'client', 'Need furniture for a hotel', 300), msg('c2', 'us', 'Here is our catalogue', 290), msg('c3', 'us', null, 289, { kind: 'file', file: 'Hotel.pdf' })]) === 3, 'three')
+    must((await read()).lead.chat_waiting_since === null, 'answered')
+    must(await save([msg('c4', 'client', 'Thanks \u{1F64F}', 280), msg('c5', 'client', '60 rooms, Jaisalmer', 60), msg('c6', 'client', 'Can you visit?', 50), msg('c5', 'client', '60 rooms, Jaisalmer', 60)]) === 3, 'the same message twice')
+    const d = await read()
+    must(d.chat.map(c => c.id).join() === 'c1,c2,c3,c4,c5,c6', d.chat.map(c => c.id).join())
+    must(JSON.stringify([d.chat[2].from, d.chat[2].kind, d.chat[2].text, d.chat[2].file]) === '["us","file",null,"Hotel.pdf"]', JSON.stringify(d.chat[2]))
+    must(Math.abs(Date.parse(d.lead.chat_waiting_since) - Number(ago(60)) * 1000) < 120000, 'since ' + d.lead.chat_waiting_since)
+  })
+  await step('CHAT: a reply from the company phone ends the wait; so does an update; "ok" does not start one', async () => {
+    await save([msg('c7', 'us', 'Yes, on Tuesday', 40), msg('c8', 'client', 'Ok, thank you sir', 39)])
+    must((await read()).lead.chat_waiting_since === null, 'answered')
+    await save([msg('c9', 'client', null, 30, { kind: 'voice' })])
+    must((await read()).lead.chat_waiting_since !== null, 'a voice message')
+    await one(U.ashok, `select public.add_sales_lead_comment($1, 'Called the client back.')`, [lead.id])
+    must((await read()).lead.chat_waiting_since === null, 'after the update')
+  })
+  await step('CHAT: what wants an answer and what does not', async () => {
+    const need = async t => (await db.query('select public.sales_chat_needs_reply($1, $2) as r', ['text', t])).rows[0].r
+    for (const t of ['Price', 'ok?', 'Yes', '250', 'ok send the rates', '\u0915\u0940\u092E\u0924 \u092C\u0924\u093E\u0907\u090F']) must(await need(t), t)
+    for (const t of ['ok', 'Okay.', 'OK thanks!', '\u{1F44D}', 'Thank you so much', 'thanks ji \u{1F64F}\u{1F3FD}', "great, noted"]) must(!(await need(t)), t)
+  })
+  await step('CHAT: an edit and a delete follow, and the words that came late replace the stand-in', async () => {
+    await save([{ do: 'edit', key: 'c2', text: 'Here is our new catalogue' }, { do: 'delete', key: 'c9' }, { do: 'edit', key: 'nobody', text: 'x' }])
+    await save([msg('c10:unreadable', 'client', '[WhatsApp could not pass this message on.]', 20)]); await save([msg('c10', 'client', 'Need beds too', 20)])
+    const ids = (await read()).chat
+    must(ids.find(c => c.id === 'c2').text === 'Here is our new catalogue' && !ids.some(c => c.id === 'c9' || c.id.includes('unreadable')) && ids.some(c => c.id === 'c10'), JSON.stringify(ids))
+  })
+  await step('CHAT: a number that is not a lead, an empty message and a bad time are safe', async () => {
+    must(await save([{ ...msg('p1', 'us', 'See you at home', 5), phone: '+919700011122' }, msg('p2', 'client', ' ', 5), { ...msg('p3', 'client', 'odd', 5), at: 'soon', kind: 'hologram' }]) === 1, 'one')
+    must((await db.query(`select count(*)::int as n from public.sales_lead_chat where key in ('p1', 'p2')`)).rows[0].n === 0, 'kept a personal chat')
+    await expectErr(null, `select public.save_sales_lead_chat('[]'::jsonb)`, /permission denied|not authenticated|SALES_FORBIDDEN/i)
+  })
+  await step('CHAT: only who may open the lead reads it, and nobody reads the table', async () => {
+    must((await read(U.leadmgr)).chat.length > 5, 'the lead manager')
+    await expectErr(U.mohit, 'select public.get_sales_lead($1)', /SALES_NOT_FOUND/, [lead.id])
+    for (const s of ['select count(*) from public.sales_lead_chat', `select public.save_sales_lead_chat('[]'::jsonb)`, `select public.sales_chat_needs_reply('text', 'x')`]) await expectErr(U.leadmgr, s, /permission denied/)
+  })
+  await step('CHAT: a closed lead does not wait, and a long chat shows its last 200', async () => {
+    await save([msg('z1', 'client', 'Are you there?', 1)])
+    must((await read()).lead.chat_waiting_since !== null, 'open')
+    await db.exec('begin')
+    await db.exec(`alter table public.sales_leads disable trigger user; update public.sales_leads set stage = 'dead', dead_reason = 'other', dead_note = 'x', next_step = null, next_due_on = null, closed_at = now() where id = '${lead.id}'`)
+    must((await db.query(`select public.sales_lead_chat_waiting(l) as r from public.sales_leads l where id = '${lead.id}'`)).rows[0].r === null, 'closed')
+    await db.exec('rollback')
+    await save([{ do: 'delete', key: 'p3' }])
+    for (let i = 0; i < 3; i++) await save(Array.from({ length: 80 }, (_, n) => msg(`m${i}-${n}`, 'client', 'm ' + n, 1)))
+    const c = (await read()).chat
+    must(c.length === 200 && c.at(-1).id === 'm2-79', c.length + ' ' + c.at(-1).id)
+  })
+}
+
 console.log(results.join('\n'))
 if (fail) { console.log(`\n${fail} of ${pass + fail} checks FAILED`); process.exit(1) }
 console.log(`\nall ${pass} checks passed`)

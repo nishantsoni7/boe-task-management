@@ -278,7 +278,7 @@ describe('the popup, as approved on the clickable previews (owner, 2026-11-14 an
   })
 
   test('the activity card has a count beside its heading, and its days and updates are headings and rows, not bubbles', () => {
-    assert.ok(panel.includes('{!filling && <span className={s.mPill}>{detail.activities.length + detail.events.length}</span>}'))
+    assert.ok(panel.includes('{!filling && !tabs && <span className={s.mPill}>{detail.activities.length + detail.events.length}</span>}'))
     assert.ok(/\.mDay \{ position: sticky; top: 0;/.test(css))
     assert.ok(/\.mBubble \{ flex: 1; min-width: 0; \}/.test(css), 'no border, fill or corner on an update')
     assert.ok(/\.mEntry \{[^}]*border-bottom: 1px solid #F1EEE9;/.test(css), 'a thin line under each update')
@@ -339,10 +339,10 @@ describe('the popup, as approved on the clickable previews (owner, 2026-11-14 an
     assert.ok(/\.nReach \{ flex: 1 1 100%; margin-left: 0; \}/.test(css))
   })
 
-  test('on a phone the two sides are two tabs, the strip scrolls with the client, and its cells stack', () => {
+  test('on a phone the sides are tabs (the WhatsApp chat is a third when there is one), the strip scrolls with the client, and its cells stack', () => {
     const phone = css.slice(css.indexOf('/* The lead popup fills the screen'))
     assert.ok(phone.includes('.modal[data-tab="details"] .mBody { display: block; overflow-y: auto; }'))
-    assert.ok(phone.includes('.modal[data-tab="details"] .mRight, .modal[data-tab="activity"] .strip, .modal[data-tab="activity"] .mLeft { display: none; }'))
+    assert.ok(phone.includes('.modal[data-tab="details"] .mRight, .modal:not([data-tab="details"]) .strip, .modal:not([data-tab="details"]) .mLeft, .mOnlyTabs { display: none; }'))
     assert.ok(phone.includes('.mPop { width: min(300px, calc(100vw - 48px)); }'), 'the date menu stays inside the screen')
     assert.ok(/\.stCell:nth-child\(n\+3\) \{ grid-column: 1 \/ -1;/.test(css), 'status and temperature each have a row')
     assert.ok(/\.stHeat \{ height: 48px; \}/.test(css) && /\.nReach > \* \{ flex: 1; height: 46px; \}/.test(css), 'finger-sized controls')

@@ -22,12 +22,16 @@
 //         message WhatsApp could not pass on is held and becomes a Check lead if no readable one follows; a client whose
 //         number is hidden cannot be a lead, so the allotters are told. sales_whatsapp_watch raises the alarms.
 //
+//         THE CHAT BESIDE THE LEAD (20271113000000). Both sides of a lead's chat are kept with the lead: the client's messages,
+//         and what is typed on the company phone (Meta's smb_message_echoes). A delivery of only our own replies is not kept
+//         as it arrived, because it may be a personal chat; the database takes the messages of leads from it and nothing else.
+//
 // With either Meta setting missing the route answers 503 and does nothing. It never logs a number, a name or a message.
 
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { FALLBACK, FROM_AD, UNREADABLE, judgeChat, type Verdict } from '@/lib/salesLeads/classify'
-import { deliveryHash, MAX_ROWS, mergeByPhone, readDelivery, safeEqual, signatureMatches, type CaptureRow } from '@/lib/salesLeads/whatsapp'
+import { deliveryHash, MAX_ROWS, mergeByPhone, onlyOurReplies, readChatLines, readDelivery, safeEqual, signatureMatches, type CaptureRow } from '@/lib/salesLeads/whatsapp'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -77,6 +81,21 @@ export async function POST(req: Request) {
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
   )
 
+  const lines = readChatLines(body)
+  /** False when the chat could not be saved: Meta is asked to send it again, and what was saved counts once. */
+  const saveChat = async () => {
+    for (let i = 0; i < lines.length; i += MAX_ROWS) {
+      const { error } = await svc.rpc('save_sales_lead_chat', { p_rows: lines.slice(i, i + MAX_ROWS) })
+      if (error) {
+        console.error('[sales/capture/whatsapp] saving the chat failed:', error.message)
+        return false
+      }
+    }
+    return true
+  }
+  const notSaved = () => NextResponse.json({ error: 'The chats could not be saved.' }, { status: 500 })
+  if (onlyOurReplies(body)) return (await saveChat()) ? NextResponse.json({ received: 0, ours: true }) : notSaved()
+
   // Kept before it is read. A failure to keep it does not stop the chat from being saved: the store is the safety net.
   const hash = deliveryHash(raw)
   const kept = await svc.rpc('sales_whatsapp_delivery_in', { p_hash: hash, p_body: body })
@@ -91,6 +110,7 @@ export async function POST(req: Request) {
   // Delivery receipts, reactions and the like arrive here too: they are answered 200 and need nothing more.
   const { rows, hidden, unread } = readDelivery(body)
   if (rows.length === 0 && hidden.length === 0) {
+    if (!(await saveChat())) return notSaved()
     await finish({ received: 0, unread }, unread > 0)
     return NextResponse.json({ received: 0 })
   }
@@ -158,6 +178,8 @@ export async function POST(req: Request) {
     total.promoted += r.promoted ?? 0
     total.failed += r.failed.length
   }
+  // After the leads are made, so a new client's first message finds its lead.
+  if (!(await saveChat())) return notSaved()
   await finish({ ...total, hidden: told, unread }, total.failed > 0 || unread > 0)
   return NextResponse.json({ ...total, hidden: told })
 }

@@ -12,7 +12,7 @@ import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FALLBACK, UNREADABLE } from './classify'
-import { chatRows, deliveryHash, mergeByPhone, readDelivery, safeEqual, signatureMatches, UNREADABLE_WORDS } from './whatsapp'
+import { chatRows, deliveryHash, mergeByPhone, onlyOurReplies, readChatLines, readDelivery, safeEqual, signatureMatches, UNREADABLE_WORDS } from './whatsapp'
 
 const SECRET = 'not-a-real-app-secret'
 const sign = (body: Buffer, secret = SECRET) => `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`
@@ -181,6 +181,54 @@ describe('one chat per client', () => {
   test('the merged words are cut to what the database takes', () => {
     const chats = mergeByPhone(chatRows(delivery([text('a', '919811100050', 'x'.repeat(3000)), text('b', '919811100050', 'y'.repeat(3000))])))
     assert.equal(chats[0].row.message?.length, 4000)
+  })
+})
+
+describe('the chat beside the lead (20271113000000)', () => {
+  const echo = (messages: unknown[]) => ({ entry: [{ id: 'W', changes: [{ field: 'smb_message_echoes', value: { message_echoes: messages } }] }] })
+  const ours = { from: '918769100000', to: '919811100050', timestamp: '1798909583' }
+
+  test('both sides: the client by their number, the company phone by whom it wrote to', () => {
+    assert.deepEqual(readChatLines(delivery([{ ...text('wamid.A', '919811100050', 'Need 40 chairs'), timestamp: '1798909000' }])), [
+      { do: 'message', key: 'wamid.A', phone: '+919811100050', from: 'client', kind: 'text', text: 'Need 40 chairs', file: null, at: '1798909000' },
+    ])
+    assert.deepEqual(readChatLines(echo([
+      { ...ours, id: 'wamid.B', type: 'text', text: { body: 'Hello' } },
+      { ...ours, to: '+919811100050', id: 'wamid.C', type: 'document', document: { filename: 'Hotel.pdf' } },
+      { ...ours, id: 'wamid.D', type: 'image', image: { caption: 'This one' } },
+    ])).map(l => [l.key, l.from, l.phone, l.kind, l.text, l.file]), [
+      ['wamid.B', 'us', '+919811100050', 'text', 'Hello', null],
+      ['wamid.C', 'us', '+919811100050', 'file', null, 'Hotel.pdf'],
+      ['wamid.D', 'us', '+919811100050', 'photo', 'This one', null],
+    ])
+  })
+
+  test('an edit and a delete name the message they change, and never count as a client writing in', () => {
+    const changes = [
+      { ...ours, id: 'wamid.E', type: 'edit', edit: { original_message_id: 'wamid.B', message: { type: 'text', text: { body: 'Hello sir' } } } },
+      { ...ours, id: 'wamid.F', type: 'revoke', revoke: { original_message_id: 'wamid.C' } },
+    ]
+    const want = [{ do: 'edit', key: 'wamid.B', text: 'Hello sir' }, { do: 'delete', key: 'wamid.C' }]
+    assert.deepEqual(readChatLines(echo(changes)), want)
+    assert.deepEqual(readChatLines(delivery(changes)), want)
+    assert.deepEqual(readDelivery(delivery(changes)), { rows: [], hidden: [], unread: 0 })
+  })
+
+  test('hidden numbers, reactions, receipts and junk are left out', () => {
+    assert.deepEqual(readChatLines(echo([{ from: '918769100000', to_user_id: 'IN.1', id: 'x', type: 'text', text: { body: 'Hi' } }, { ...ours, id: 'y', type: 'reaction', reaction: {} }, { ...ours, type: 'text', text: { body: 'no id' } }, null])), [])
+    for (const junk of [null, 'x', {}, { entry: 'x' }, { entry: [{ changes: [{ field: 'history', value: { history: [] } }] }] }]) assert.deepEqual(readChatLines(junk), [])
+  })
+
+  test('a delivery of only our own replies makes no lead and is not kept as it arrived', () => {
+    const body = echo([{ ...ours, id: 'wamid.B', type: 'text', text: { body: 'Hello' } }])
+    assert.deepEqual(readDelivery(body), { rows: [], hidden: [], unread: 0 })
+    assert.equal(onlyOurReplies(body), true)
+    assert.equal(onlyOurReplies({ entry: [...body.entry, ...delivery([text('a', '919811100050', 'Hi')]).entry] }), false)
+    assert.equal(onlyOurReplies({}), false)
+    const route = readFileSync(join(process.cwd(), 'src/app/api/sales/capture/whatsapp/route.ts'), 'utf8')
+    const post = route.slice(route.indexOf('export async function POST'))
+    assert.ok(post.indexOf('signatureMatches(') < post.indexOf('onlyOurReplies(body)') && post.indexOf('onlyOurReplies(body)') < post.indexOf("rpc('sales_whatsapp_delivery_in'"))
+    assert.ok(post.indexOf("rpc('capture_sales_chats'") < post.lastIndexOf('await saveChat()') && post.lastIndexOf('await saveChat()') < post.indexOf('await finish({ ...total'))
   })
 })
 

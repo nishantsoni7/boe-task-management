@@ -21,6 +21,7 @@ import { sourceLabel } from '@/lib/salesLeads/constants'
 import { dayHeading, dayLabelLong, dayShort, initialsOf, istDayOf, timeLabel } from '@/lib/salesLeads/format'
 import { eventBy, eventLine, leadTitle } from './LeadBits'
 import { FileList, KindIcon, useFileLinks } from './LeadFileList'
+import { LeadChat, SideTabs } from './LeadChat'
 import { LeadQuotes } from './LeadQuotes'
 import { useDialogFocus } from './useDialogFocus'
 import { useLeadFiles, type QueuedFile } from './useLeadFiles'
@@ -59,7 +60,7 @@ import s from './leadBoard.module.css'
 
 /** Only one menu is open at a time; Escape closes it before it closes the popup. */
 type Menu = 'status' | 'due' | null
-type Tab = 'details' | 'activity'
+type Tab = 'details' | 'activity' | 'chat'
 
 /**
  * The list the lead was opened from, so Previous and Next can walk it. `peek` hands back what that list already holds of a
@@ -120,11 +121,15 @@ export function WorkPanel({ leadId, work, nav, onNavigate, focusLog = false, clo
     return () => document.removeEventListener('keydown', listen)
   }, [])
 
+  const waiting = !!detail.data?.lead.chat_waiting_since
+  const hasChat = waiting || (detail.data?.chat?.length ?? 0) > 0
+  // Another lead may have no chat: its activity is shown then.
+  const shownTab: Tab = tab === 'chat' && !hasChat && !filling ? 'activity' : tab
   const count = detail.data && !filling ? detail.data.activities.length + detail.data.events.length : null
   return (
     <>
       <div className={s.scrim} onClick={onClose} />
-      <div ref={ref} className={s.modal} data-tab={tab} role="dialog" aria-modal="true" aria-label={detail.data ? `Lead ${leadTitle(detail.data.lead)}` : 'Lead'} tabIndex={-1}>
+      <div ref={ref} className={s.modal} data-tab={shownTab} role="dialog" aria-modal="true" aria-label={detail.data ? `Lead ${leadTitle(detail.data.lead)}` : 'Lead'} tabIndex={-1}>
         <header className={s.mBar}>
           <div className={s.mNav}>
             {nav && onNavigate && at >= 0 && (
@@ -146,16 +151,22 @@ export function WorkPanel({ leadId, work, nav, onNavigate, focusLog = false, clo
 
         {/* A phone shows one side at a time. */}
         <div className={s.mTabs} role="tablist" aria-label="Lead">
-          <button type="button" role="tab" aria-selected={tab === 'details'} onClick={() => setTab('details')}>Details</button>
-          <button type="button" role="tab" aria-selected={tab === 'activity'} onClick={() => setTab('activity')}>
+          <button type="button" role="tab" aria-selected={shownTab === 'details'} onClick={() => setTab('details')}>Details</button>
+          <button type="button" role="tab" aria-selected={shownTab === 'activity'} onClick={() => setTab('activity')}>
             Activity{count !== null && <span className={s.mCount}>{count}</span>}
           </button>
+          {hasChat && (
+            <button type="button" role="tab" aria-selected={shownTab === 'chat'} onClick={() => setTab('chat')}>
+              WhatsApp chat{waiting && <i className={s.mWaiting} role="img" aria-label="waiting for a reply" />}
+            </button>
+          )}
         </div>
 
         {detail.data ? (
           <PanelBody
             key={leadId} detail={detail.data} work={work} focusLog={focusLog} closeAfterPost={closeAfterPost} menu={menu} setMenu={setMenu} onClose={onClose}
             filling={filling} loadFailed={filling && detail.isError} reload={() => void detail.refetch()}
+            hasChat={hasChat} showChat={hasChat && (shownTab === 'chat' || (shownTab === 'details' && waiting))} pickChat={on => setTab(on ? 'chat' : 'activity')}
           />
         ) : (
           <div className={s.mLoading}>
@@ -174,12 +185,17 @@ export function WorkPanel({ leadId, work, nav, onNavigate, focusLog = false, clo
   )
 }
 
-function PanelBody({ detail, work, focusLog, closeAfterPost, menu, setMenu, onClose, filling, loadFailed, reload }: {
+function PanelBody({ detail, work, focusLog, closeAfterPost, menu, setMenu, onClose, filling, loadFailed, reload, hasChat, showChat, pickChat }: {
   detail: WorkDetail; work: LeadWork; focusLog: boolean; closeAfterPost: boolean; menu: Menu; setMenu: (m: Menu) => void; onClose: () => void
   /** The lead is drawn from the list while its record is read: history and activity are not here yet. */
   filling: boolean; loadFailed: boolean; reload: () => void
+  /** The company WhatsApp chat shares the right side with the activity; a client who is waiting is shown first. */
+  hasChat: boolean; showChat: boolean; pickChat: (on: boolean) => void
 }) {
   const { lead } = detail
+  const [now] = useState(() => Date.now())
+  const [writing, setWriting] = useState(false)
+  const tabs = hasChat && <SideTabs chat={showChat} activity={filling ? null : detail.activities.length + detail.events.length} waiting={!!lead.chat_waiting_since} onPick={pickChat} />
   const canWork = detail.can_work && !work.readOnly
   const closed = lead.stage === 'converted' || lead.stage === 'dead'
   return (
@@ -195,8 +211,16 @@ function PanelBody({ detail, work, focusLog, closeAfterPost, menu, setMenu, onCl
           )}
           <ClientCard lead={lead} work={work} canWork={canWork} closed={closed} />
         </div>
+        {showChat && (
+          <LeadChat
+            lines={detail.chat ?? []} waitingSince={lead.chat_waiting_since} now={now} today={work.today}
+            head={<div className={`${s.mRHead} ${s.mOnlyTabs}`}>{tabs}</div>}
+            onUpdate={canWork && !closed ? () => { setWriting(true); pickChat(false) } : undefined}
+          />
+        )}
         <ActivitySide
-          detail={detail} work={work} canWrite={canWork && !closed} focusLog={focusLog}
+          hidden={showChat} tabs={tabs}
+          detail={detail} work={work} canWrite={canWork && !closed} focusLog={focusLog || writing}
           onPosted={() => { if (closeAfterPost) onClose() }} filling={filling} loadFailed={loadFailed} reload={reload}
         />
       </div>
@@ -551,9 +575,11 @@ function Marked({ text, q }: { text: string; q: string }) {
   return <>{parts.map((p, i) => (i % 2 === 1 ? <mark key={i}>{p}</mark> : <Fragment key={i}>{p}</Fragment>))}</>
 }
 
-function ActivitySide({ detail, work, canWrite, focusLog, onPosted, filling, loadFailed, reload }: {
+function ActivitySide({ detail, work, canWrite, focusLog, onPosted, filling, loadFailed, reload, hidden, tabs }: {
   detail: WorkDetail; work: LeadWork; canWrite: boolean; focusLog: boolean; onPosted: () => void
   filling: boolean; loadFailed: boolean; reload: () => void
+  /** Hidden, not removed, while the chat is read: a half-written update stays in its box. */
+  hidden: boolean; tabs: React.ReactNode
 }) {
   // Updates only is what is read first (owner, 2026-11-14): "Updates only" is the first button and is on when the popup opens.
   const [updatesOnly, setUpdatesOnly] = useState(true)
@@ -587,10 +613,11 @@ function ActivitySide({ detail, work, canWrite, focusLog, onPosted, filling, loa
   const links = useFileLinks(work.supabase, detail.lead.id, paths, !filling)
 
   return (
-    <div className={s.mRight} aria-label="Activity">
+    <div className={s.mRight} aria-label="Activity" hidden={hidden}>
       <div className={s.mRHead}>
-        <h3 className={s.mH3}>Activity</h3>
-        {!filling && <span className={s.mPill}>{detail.activities.length + detail.events.length}</span>}
+        {tabs}
+        {!tabs && <h3 className={s.mH3}>Activity</h3>}
+        {!filling && !tabs && <span className={s.mPill}>{detail.activities.length + detail.events.length}</span>}
         <div className={s.mTools}>
           <div className={s.mSeg} role="group" aria-label="Show">
             <button type="button" aria-pressed={updatesOnly} onClick={() => setUpdatesOnly(true)}>Updates only</button>
