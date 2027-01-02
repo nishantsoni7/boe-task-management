@@ -435,6 +435,9 @@ describe('the read side excludes system types too', () => {
     // 20271095000000, export orders in dollars: withdraw_order_pi_revision restated to put the dollar rate back too. The same
     // send-back notice; its one trigger guards the payment's rate; nothing scheduled.
     const EXPORT_RATE = '20271095000000_order_submission_usd_rate.sql'
+    // 20271109000000, private messages: an AFTER trigger on direct_messages - not on notifications - alerts the other person when a
+    // PERSON writes to them, without the words, at most once in ten minutes per sender. Its one new type; nothing scheduled.
+    const MESSAGES = '20271109000000_direct_messages.sql'
     assertNamedSuccessors(inserters, [
       '20260833000000_task_creator_approval.sql',
       '20261016000000_notifications_link_activity_log.sql',
@@ -709,7 +712,15 @@ describe('the read side excludes system types too', () => {
       assert.deepEqual([...sql.matchAll(/create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s+(\w+)/gi)].map(m => m[1]), ['finance_payment_requests_usd_rate_by_function'])
       assert.equal(/cron\.schedule|pg_net|http_post/i.test(sql), false, `${EXPORT_RATE}: nothing is scheduled`)
     }
-    for (const f of inserters.filter(name => name !== REPAIRS && name !== EXPORT_RATE && name !== FINAL_OFFER && name !== PI_CHANGE_CHAIN && name !== DISPATCH_PLAN && name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD && name !== PI_WITHDRAW && name !== PI_WITHDRAW_WAITING)) {
+    {
+      const sql = read(join(dir, MESSAGES))
+      const types = [...(sql.match(/'(\w+)'::notification_type/g) ?? [])].map(s => s.replace(/'|::notification_type/g, ''))
+      assert.deepEqual(types, ['direct_message'], `${MESSAGES}: the one message alert`)
+      assert.equal(isSystemGeneratedNotificationType('direct_message'), false)
+      assert.equal((sql.match(/insert\s+into\s+public\.notifications/gi) ?? []).length, 1, `${MESSAGES}: exactly one notification write`)
+      assert.doesNotMatch(sql, /new\.body/, `${MESSAGES}: the alert never carries the words`)
+    }
+    for (const f of inserters.filter(name => name !== MESSAGES && name !== REPAIRS && name !== EXPORT_RATE && name !== FINAL_OFFER && name !== PI_CHANGE_CHAIN && name !== DISPATCH_PLAN && name !== SALES_GO_LIVE && name !== BANK_PROOF && name !== COMPANY_CASH && name !== REVIEW_PHASE && name !== REVIEW_TRAIL_REPAIR && name !== REVIEW_EDIT && name !== REVIEW_DUPLICATE && name !== REVIEW_ADMIN_REJECT && name !== INVENTORY_BOOKINGS && name !== ADVANCE_ON_BASE && name !== OPERATIONS_HANDOFF && name !== ORDER_0524_HANDOFF && name !== DOCUMENT_SUBMISSIONS && name !== REVISED_PI_PROMOTION && name !== REVISION_IN_FORCE && name !== ADMIN_DECISIONS && name !== ORDERS_NOTIFICATIONS && name !== OPERATIONS_DASHBOARD && name !== INCENTIVE_NOTIFY && name !== REVIEW_ON_HOLD && name !== PI_WITHDRAW && name !== PI_WITHDRAW_WAITING)) {
       const rpc = read(join(dir, f))
       assert.ok(rpc.includes('v_uid        uuid := auth.uid()'), `${f}: it acts as a signed-in person`)
       assert.ok(rpc.includes('transition_task_review'), `${f}: and it is that one function`)

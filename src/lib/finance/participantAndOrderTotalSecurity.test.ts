@@ -1715,6 +1715,8 @@ describe('the applied migrations are frozen', () => {
       '20271107000000_sales_lead_reads.sql',
       // 20271108000000 (simple task screen, step 2): tasks.order_number, one function that gives an unopened task to somebody else, the one exception for it in tasks_enforce_review_path(), and new-task alerts reaching a phone. No finance or order object.
       '20271108000000_simple_task_screen_step_2.sql',
+      // 20271109000000 (messages between two people): one table, its functions and policies, one private file bucket, one protected Task Management action, one alert type. No finance or order object.
+      '20271109000000_direct_messages.sql',
     ])
   })
 
@@ -2594,6 +2596,8 @@ describe('the applied migrations are frozen', () => {
       '20271107000000_sales_lead_reads.sql',
       // 20271108000000 (simple task screen, step 2): tasks.order_number, one function that gives an unopened task to somebody else, the one exception for it in tasks_enforce_review_path(), and new-task alerts reaching a phone. No finance or order object.
       '20271108000000_simple_task_screen_step_2.sql',
+      // 20271109000000 (messages between two people): one table, its functions and policies, one private file bucket, one protected Task Management action, one alert type. No finance or order object.
+      '20271109000000_direct_messages.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

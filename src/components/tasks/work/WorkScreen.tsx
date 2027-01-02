@@ -5,11 +5,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bell, Check, ChevronDown, ChevronRight, CircleCheckBig, House, ListFilter, ListTodo, Paperclip, PanelsTopLeft, Search, Send, X } from 'lucide-react'
+import { Bell, Check, ChevronDown, ChevronRight, CircleCheckBig, House, ListFilter, ListTodo, MessageSquare, Paperclip, PanelsTopLeft, Search, Send, X } from 'lucide-react'
 import { AppLink } from '@/components/ui/AppLink'
 import { createClient } from '@/lib/supabase/client'
 import { istDateOf, istToday } from '@/lib/istDate'
 import { useActiveUsers, useAllUserNames } from '@/hooks/queries/useMyTasks'
+import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
+import { useUnreadMessages } from '@/hooks/queries/useMessages'
 import { useTopTasks } from '@/hooks/queries/useTopTasks'
 import { useUnreadNotifications } from '@/hooks/queries/useUnreadNotifications'
 import { useWorkSearch, useWorkTask, useWorkTasks, workTasksKey } from '@/hooks/queries/useWorkTasks'
@@ -23,6 +25,7 @@ import {
 } from '@/lib/tasks/work/workList'
 import { taskDetailHref } from '@/lib/tasks/taskReturnPath'
 import { SelectField } from './fields'
+import { MessagesView } from './MessagesView'
 import { NewTaskBox } from './NewTaskBox'
 import { Pill, WorkTaskPanel, type Answer } from './WorkTaskPanel'
 import s from './work.module.css'
@@ -69,6 +72,21 @@ export function WorkScreen({ me }: { me: string }) {
   const view: WorkView = asked ? (asked === 'by' ? 'by' : 'my') : open && !inView(open, me, 'my') ? 'by' : 'my'
   const lateOpen = view === 'by' && !openId && params.get('late') === '1'
   const unread = useUnreadNotifications()
+
+  // Messages are another page of this screen: ?view=messages, and ?view=team-messages for the admin's reading.
+  const { permissionsByModule } = usePermissionContext()
+  const mayReadAll = (permissionsByModule.get('task_management') ?? []).some(p => p.actionKey === 'read_all_messages' && p.allowed)
+  const readingTeam = asked === 'team-messages' && mayReadAll
+  const inMessages = !openId && (asked === 'messages' || readingTeam)
+  const newMessages = useUnreadMessages(me)
+  const goMessages = ({ reading, other }: { reading?: string | null; other?: string | null }) => {
+    const q = new URLSearchParams()
+    const whose = reading === undefined ? (readingTeam ? params.get('person') ?? '' : null) : reading
+    q.set('view', whose === null ? 'messages' : 'team-messages')
+    if (whose) q.set('person', whose)
+    if (other) q.set('with', other)
+    window.history.pushState(null, '', `/tasks/work?${q}`)
+  }
   const today = istToday()
 
   const [, redraw] = useState(0)
@@ -257,7 +275,7 @@ export function WorkScreen({ me }: { me: string }) {
   const heldText = held.length > 1 ? `${held.length} tasks changed.` : held[0]?.label
 
   const navItem = (v: WorkView, label: string, short: string, Icon: typeof Send) => (
-    <button type="button" aria-current={view === v ? 'page' : undefined} onClick={() => { setFilter(NO_FILTER); setTyped(''); go({ view: v, task: null }) }}>
+    <button type="button" aria-current={!inMessages && view === v ? 'page' : undefined} onClick={() => { setFilter(NO_FILTER); setTyped(''); go({ view: v, task: null }) }}>
       <Icon aria-hidden="true" /><span className={s.long}>{label}</span><span className={s.short}>{short}</span>
       {waiting(v) > 0 && <i className={s.dot} role="img" aria-label={`${waiting(v)} waiting for your reply`} title={`${waiting(v)} waiting for your reply`} />}
       {count(v) > 0 && <em>{count(v)}</em>}
@@ -273,6 +291,10 @@ export function WorkScreen({ me }: { me: string }) {
         </div>
         {navItem('my', 'My tasks', 'My tasks', ListTodo)}
         {navItem('by', 'Assigned by me', 'Assigned', Send)}
+        <button type="button" aria-current={inMessages ? 'page' : undefined} onClick={() => goMessages({ reading: null })}>
+          <MessageSquare aria-hidden="true" /><span>Messages</span>
+          {newMessages > 0 && <em className={s.red} aria-label={`${newMessages} new`}>{newMessages}</em>}
+        </button>
         <AppLink href="/notifications">
           <Bell aria-hidden="true" /><span className={s.long}>Notifications</span><span className={s.short}>Alerts</span>
           {unread > 0 && <em className={s.red}>{unread}</em>}
@@ -284,7 +306,12 @@ export function WorkScreen({ me }: { me: string }) {
         <AppLink href="/modules"><House aria-hidden="true" /><span className={s.long}>All modules</span><span className={s.short}>Modules</span></AppLink>
       </nav>
 
-      <div className={s.body} data-open={!!openId || lateOpen}>
+      {inMessages && (
+        <MessagesView me={me} today={today} team={people.find(p => p.id === me)?.team ?? 'sales'} names={names} supabase={supabase}
+          reading={readingTeam ? params.get('person') ?? '' : null} mayReadAll={mayReadAll} other={params.get('with')}
+          go={goMessages} onOpenTask={id => window.history.pushState(null, '', `/tasks/work?task=${id}`)} onSay={(text, bad) => setMessage({ text, bad })} />
+      )}
+      {!inMessages && <div className={s.body} data-open={!!openId || lateOpen}>
         <section className={`${s.list} ${view === 'by' && !searching ? s.by : ''}`} aria-label={view === 'my' ? 'My tasks' : 'Assigned by me'}>
           <header className={s.head}>
             <h1>{view === 'my' ? 'My tasks' : 'Assigned by me'}</h1>
@@ -408,7 +435,7 @@ export function WorkScreen({ me }: { me: string }) {
               )}
           </section>
         )}
-      </div>
+      </div>}
 
       <div className={s.toast} role="status" aria-live="polite" hidden={!heldText && !message}>
         {heldText

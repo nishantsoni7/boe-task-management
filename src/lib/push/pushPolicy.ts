@@ -102,6 +102,8 @@ const TYPE_TO_CATEGORY: ReadonlyMap<string, NotificationCategory> = (() => {
   add('inventory', INVENTORY_NOTIFICATION_TYPES)
   add('sales', SALES_NOTIFICATION_TYPES)
   add('incentive', INCENTIVE_NOTIFICATION_TYPES)
+  // A private message (20271109000000). No inbox lists it: the tap opens the chat itself, and Messages counts it.
+  add('task', ['direct_message'])
   return map
 })()
 
@@ -151,7 +153,7 @@ export function buildPushPayload(row: PushSourceRow): PushPayload {
     }
   }
   return {
-    title: HEADLINE[category],
+    title: row.type === 'direct_message' ? 'New message' : HEADLINE[category],
     body: GENERIC_BODY,
     url: href ?? INBOX_PATH[category],
     tag: `boe-${category}`,

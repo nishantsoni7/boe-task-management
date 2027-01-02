@@ -298,6 +298,7 @@ Modules launcher (`src/app/modules/page.tsx`):
   `useCanUseFollowUps` (the explicit `task_management.use_follow_ups` grant, off while previewing); the gates passed
   to `buildQuickActions` are now four (`expenseSurfaces.test.ts` names them).
 - The Task Management sidebar (`DashboardLayout`) starts with "New task screen" (`/tasks/work`) for people with the explicit `task_management.use_simple_tasks` grant (2 Jan 2027); that screen has its own small menu, not this sidebar. For them the Task Management tile on `/modules` and task notifications open it too (`onSimpleScreen`).
+- The Task Management tile on `/modules` adds unread private messages to its count for those same people (2 Jan 2027). Nobody else makes that read.
 - "For you" panel (`src/app/modules/AttentionPanel.tsx`; #481, #483, focused 2026-10-29): a 280 px column docked to
   the window's RIGHT EDGE holding ONLY what the owner asked for, each as ONE brief card (`.card`: label · age, bold
   brief, optional muted line) with ONE button (Read / Accept / Review), in this order. No notification previews, no

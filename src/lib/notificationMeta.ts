@@ -427,6 +427,18 @@ export function getNotificationMeta(n: Notification): NotificationMeta {
     }
   }
 
+  // A private message: entity_id is the sender, and the link opens the chat.
+  if (type === 'direct_message') {
+    return {
+      category: 'other',
+      heading: 'Messages',
+      headingIsActor: false,
+      badge: NEUTRAL_BADGE,
+      href: n.entity_id ? `/tasks/work?view=messages&with=${n.entity_id}` : '/tasks/work?view=messages',
+      actionLabel: 'Open',
+    }
+  }
+
   // ── Review Workflow ────────────────────────────────────────────────────────
   // A custom review waiting for a decision. entity_id is the SUBMISSION, and
   // the link opens it inside Custom Submissions, where the proof, the
