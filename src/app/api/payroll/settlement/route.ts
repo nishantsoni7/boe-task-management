@@ -33,6 +33,7 @@ import { periodLockStateById, isLocked, LOCKED_PERIOD_MESSAGE } from '@/lib/payr
 import {
   ensureSettlement,
   logSettlementEvent,
+  recordPayment,
   SETTLEMENT_COLS,
   type SettlementRow,
 } from '@/lib/payroll/settlementStore'
@@ -40,7 +41,7 @@ import {
   buildSettlementBlock,
   type SettlementResultFigures,
 } from '@/lib/payroll/resultDetailPayload'
-import { sameMoney, type SettlementCreditInput } from '@/lib/payroll/settlement'
+import { type SettlementCreditInput } from '@/lib/payroll/settlement'
 import { fetchActivePayrollCreditApplication } from '@/lib/payroll/store'
 
 /**
@@ -399,39 +400,11 @@ async function handlePayment(
     return NextResponse.json({ error: 'payment_date must be a YYYY-MM-DD date' }, { status: 400 })
   }
 
-  const { data: row, error } = await svc
-    .from('payroll_settlements')
-    .update({
-      amount_paid:         amountPaid,
-      payment_date:        paymentDate,
-      payment_remark:      remark,
-      payment_recorded_by: actor.id,
-      payment_recorded_at: new Date().toISOString(),
-      updated_at:          new Date().toISOString(),
-    })
-    .eq('id', settlement.id)
-    .select(SETTLEMENT_COLS)
-    .single()
-
-  if (error) return serverFailure('payment record', error)
-
-  // 'recorded' the first time, 'changed' thereafter — so the trail distinguishes
-  // "this is what we paid" from "we corrected what we said we paid".
-  const isFirst = previous == null
-  await logSettlementEvent(
-    svc,
-    settlement.id,
-    isFirst ? 'payment_recorded' : 'payment_changed',
-    {
-      previousAmount: previous,
-      newAmount:      amountPaid,
-      remark:         remark ?? (isFirst || previous == null || sameMoney(previous, amountPaid)
-        ? null
-        : 'Recorded payment corrected'),
-      actorId:        actor.id,
-      actorName:      actor.name,
-    },
-  )
-
+  let row: SettlementRow | null
+  try {
+    row = await recordPayment(svc, settlement, { amount: amountPaid, date: paymentDate, remark }, actor)
+  } catch (e) {
+    return serverFailure('payment record', e)
+  }
   return confirmed(ctx, row as SettlementRow, { amount_paid: amountPaid })
 }

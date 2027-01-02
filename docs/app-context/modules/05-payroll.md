@@ -37,7 +37,7 @@ Verified against checkout `852e0493`. Part of "Attendance & Payroll" (03 Attenda
 ## 3. Pages and API routes
 
 ### Pages (admin, `PayrollGuard` in `src/app/payroll/layout.tsx`)
-`/payroll` (Payroll Runs; create period, generate, lock/unlock/delete, participation), `/payroll/results/[periodId]` (run), `/payroll/results/[periodId]/[employeeId]` (payslip detail; page not popup; correction + settlement + issue review), `/payroll/results/[periodId]/salary-report`, `/payroll/monthly-review` + `/[userId]` (Payroll Monthly Preview, read-only engine run), `/payroll/settings`, `/payroll/advances`, `/payroll/credits` (06), `/payroll/how-it-works`, `/payroll/notifications`. Guard states: manager / guide_only / denied / unknown; guide-only users are bounced to `/my-payroll` from every route except `PAYROLL_GUIDE_PATH`.
+`/payroll` (Payroll Runs; create period, generate, lock/unlock/delete, participation), `/payroll/results/[periodId]` (run), `/payroll/results/[periodId]/pay` (Pay and close), `/payroll/results/[periodId]/[employeeId]` (payslip detail; page not popup; correction + settlement + issue review), `/payroll/results/[periodId]/salary-report`, `/payroll/monthly-review` + `/[userId]` (Payroll Monthly Preview, read-only engine run), `/payroll/settings`, `/payroll/advances`, `/payroll/credits` (06), `/payroll/how-it-works`, `/payroll/notifications`. Guard states: manager / guide_only / denied / unknown; guide-only users are bounced to `/my-payroll` from every route except `PAYROLL_GUIDE_PATH`.
 ### Pages (employee) `/my-payroll`, `/my-payroll/[periodId]`.
 
 ### API (`src/app/api/payroll/`)
@@ -51,7 +51,8 @@ Verified against checkout `852e0493`. Part of "Attendance & Payroll" (03 Attenda
 | `advances` | GET, POST | `requireAdmin`; the ledger and the payroll people; records an advance and its EMIs |
 | `advances/[id]` | PATCH | `requireAdmin`; `skip` one EMI, or `cancel` before any EMI is deducted |
 | `settlement` | PATCH | `requireAdmin`; actions `carry_forward` (override/reset) and `payment` (record/correct/clear); never calls the engine; locked -> 422 and DB trigger |
-| `lock`, `unlock` | POST | admin; unlock needs a non-blank `reason` |
+| `payments` | POST | `requireAdmin`; records several unrecorded payments on one date (`recordPayments.ts`); per-person `problems` in the answer; locked -> 422 |
+| `lock`, `unlock` | POST | admin; lock refuses while a payment is unrecorded; unlock needs a non-blank `reason` |
 | `delete` | GET (facts), POST | `requireAdmin` |
 | `settings` | GET, PUT | `requireAdmin` |
 | `participation` | GET, PATCH | admin only (returns salaries) |
@@ -128,7 +129,7 @@ closing_balance         = salary_payable - amount_paid     (NULL until a payment
 ### Period lifecycle
 - `draft -> generated -> locked`; `locked -> generated` via Unlock (reason mandatory; status moved FIRST, audit row second, revert to locked if the audit write fails; conditional `.eq('status','locked')` makes double-submit a 409). Lock only from `generated`. Locked period: no regeneration, no correction, no adjustment/settlement write (route 422 + DB trigger for settlements), no employee review, no credit changes.
 - **Month-end rule** (`periodCompletion.ts`): generate, correct, or lock only from 00:00 IST on the 1st of the next month (`422 payroll_month_in_progress`). Payroll Monthly Preview trims the in-progress month to yesterday via engine option `calendarThrough`. Write paths never pass it.
-- **Lock gate** (`lockPeriod.ts`): no open attendance items -> plain lock. Open items -> 409 `attendance_unresolved` (counts, employees, sha-256 fingerprint of open events); retry with `attendance_acknowledgement:{fingerprint, reason}`; stale -> 409 `attendance_ack_stale`; unreadable review -> 503 `attendance_review_unavailable` (retryable, nothing locked); blank reason -> 400.
+- **Lock gate** (`lockPeriod.ts`): a payslip with no recorded payment -> 422 `payments_not_recorded` (2027-01-02). Then: no open attendance items -> plain lock. Open items -> 409 `attendance_unresolved` (counts, employees, sha-256 fingerprint of open events); retry with `attendance_acknowledgement:{fingerprint, reason}`; stale -> 409 `attendance_ack_stale`; unreadable review -> 503 `attendance_review_unavailable` (retryable, nothing locked); blank reason -> 400.
 - Deletion refused while credits are in use against the period.
 
 ### Generation behaviour
@@ -249,3 +250,13 @@ Before this, lists ended at `net_salary` and the payslip at Salary Payable, so t
 - **How Payroll Works and its assistant state the saved rules.** `rulesContent(n)` / `guideFor(n)` take `RuleNumbers`; `ruleNumbers(settings)` fills them. If the saved rules cannot be read the page says it is showing the standard ones. A half day is still written as "half" and the weekly off as "Sunday".
 - An issue raised on a payslip now snapshots `payable`, not `net`; older issues keep their text.
 - Test: `src/lib/payroll/salaryPayableEverywhere.test.ts`.
+
+## Pay and close (2027-01-02, owner; no SQL)
+Step 2 of the payroll review: payments were recorded on 9 of 51 payslips and no month was ever locked, so balances rarely moved forward.
+- **`/payroll/results/[periodId]/pay`** (`page.tsx`, `PaymentsList.tsx`) lists the month's payslips with Salary Payable, amount paid and what that leaves. It is the only place a month is locked from: the row action in Payroll Runs (still `lock` in code) and the button on the run page both lead here. A locked month opens read-only.
+- **Recording is one function**, `recordPayment` (`settlementStore.ts`), used by the payslip's dialog and by `recordPayments.ts` behind `POST /api/payroll/payments`. The list only fills in unrecorded payments; a recorded one is corrected on the payslip ("Change"), where the remark is.
+- **Each payment carries the Salary Payable on screen.** If it has changed, that payment is not saved and its row says so; the others are saved. Nothing overwrites a payment somebody else recorded first.
+- **Closing needs every payment recorded**, ₹0 included; the server refuses otherwise. The attendance acknowledgement and the Day Close held-days note are unchanged.
+- **Where a balance goes** (`payAndClose.ts`): "goes to December" only while the next payroll month is not generated. Carry-forward is written by generation, so once it is generated the screen says "still owed" and that the month must be generated again.
+- It records payments; it never sends money. Not built: bank file, payment slips, part payments on different dates.
+- Tests: `recordPayments.test.ts`, `PaymentsList.render.test.tsx`, the lock gate in `requestHandlers.test.ts`.

@@ -90,10 +90,11 @@ describe('the lock button follows the server', () => {
     assert.deepEqual((bodies[2].attendance_acknowledgement as { fingerprint: string }).fingerprint, 'fp-2')
   })
 
-  test('both Lock buttons use the server-checked flow', () => {
-    for (const p of ['src/app/payroll/page.tsx', 'src/app/payroll/results/[periodId]/page.tsx']) {
+  test('a month is locked from one screen only, through the server-checked flow', () => {
+    assert.ok(read('src/app/payroll/results/[periodId]/pay/page.tsx').includes('runLockFlow('))
+    for (const p of ['src/app/payroll/page.tsx', 'src/app/payroll/results/[periodId]/page.tsx', 'src/app/payroll/results/[periodId]/pay/page.tsx']) {
       const src = read(p)
-      assert.ok(src.includes('runLockFlow('), p)
+      if (!p.includes('/pay/')) assert.ok(!src.includes('runLockFlow(') && src.includes('/pay`'), `${p} must lead to Pay and close`)
       assert.equal(src.includes("fetch('/api/payroll/lock'"), false, `${p} must not call the lock API around the acknowledgement`)
     }
     assert.ok(read('src/app/api/payroll/lock/route.ts').includes('lockPayrollPeriod('))

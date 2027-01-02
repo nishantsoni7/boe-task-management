@@ -97,6 +97,22 @@ export async function lockPayrollPeriod(
     return { status: 422, body: { code: MONTH_IN_PROGRESS_CODE, error: monthInProgressMessage(period.payroll_year, period.payroll_month, 'locked') } }
   }
 
+  // Every payslip needs its payment recorded first (₹0 counts): a locked month
+  // takes no payments, and an unrecorded one carries no balance forward.
+  const [slips, settled] = await Promise.all([
+    svc.from('payroll_results').select('employee_id').eq('payroll_period_id', periodId),
+    svc.from('payroll_settlements').select('employee_id, amount_paid').eq('payroll_period_id', periodId),
+  ])
+  if (slips.error || settled.error) {
+    console.error('[payroll/lock] payments unreadable:', slips.error ?? settled.error)
+    return { status: 503, body: { retryable: true, error: 'The recorded payments could not be checked, so the month was not closed. Try again in a moment.' } }
+  }
+  const paid = new Set((settled.data ?? []).filter((s: { amount_paid: number | null }) => s.amount_paid != null).map((s: { employee_id: string }) => s.employee_id))
+  const unpaid = (slips.data ?? []).filter((r: { employee_id: string }) => !paid.has(r.employee_id)).length
+  if (unpaid > 0) {
+    return { status: 422, body: { code: 'payments_not_recorded', error: `${unpaid} payment${unpaid === 1 ? ' is' : 's are'} not recorded yet. Record every payment before closing the month.` } }
+  }
+
   const state = await attendanceLockState(svc, period.payroll_year, period.payroll_month, today)
   const ack = (body.attendance_acknowledgement ?? null) as Ack | null
   const reason = typeof ack?.reason === 'string' ? ack.reason.trim() : ''

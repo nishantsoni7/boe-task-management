@@ -190,7 +190,7 @@ export async function previousClosingBalance(
 
 // ─── Many payslips at once ────────────────────────────────────────────────────
 
-type SettlementInputs = { settlement: SettlementRecordInput; credits: SettlementCreditInput }
+type SettlementInputs = { settlement: (NonNullable<SettlementRecordInput> & { payment_date?: string | null }) | null; credits: SettlementCreditInput }
 
 /**
  * What settlement adds to the stored results, for a whole period (keyed by
@@ -206,7 +206,7 @@ export async function fetchSettlementInputs(
 ): Promise<Map<string, SettlementInputs>> {
   const key = by === 'payroll_period_id' ? 'employee_id' : 'payroll_period_id'
   const [settlements, credits] = await Promise.all([
-    svc.from('payroll_settlements').select('employee_id, payroll_period_id, carry_forward_amount, amount_paid').eq(by, id),
+    svc.from('payroll_settlements').select('employee_id, payroll_period_id, carry_forward_amount, amount_paid, payment_date').eq(by, id),
     svc.from('boe_credit_payroll_applications')
       .select('employee_id, payroll_period_id, credits_used, credit_value_snapshot, credit_amount_snapshot')
       .eq(by, id)
@@ -460,4 +460,48 @@ export async function ensureSettlement(
 
   if (error) throw new Error(`ensureSettlement: ${error.message}`)
   return data as SettlementRow
+}
+
+/**
+ * Record what was paid, and log it: one payslip's dialog and the whole month's
+ * list both end here. Null when `onlyIfUnrecorded` and somebody recorded it first.
+ */
+export async function recordPayment(
+  svc: Svc,
+  settlement: SettlementRow,
+  payment: { amount: number; date: string | null; remark: string | null },
+  actor: Actor,
+  onlyIfUnrecorded = false,
+): Promise<SettlementRow | null> {
+  const previous = settlement.amount_paid == null ? null : Number(settlement.amount_paid)
+  const now = new Date().toISOString()
+  let write = svc
+    .from('payroll_settlements')
+    .update({
+      amount_paid:         payment.amount,
+      payment_date:        payment.date,
+      payment_remark:      payment.remark,
+      payment_recorded_by: actor.id,
+      payment_recorded_at: now,
+      updated_at:          now,
+    })
+    .eq('id', settlement.id)
+  if (onlyIfUnrecorded) write = write.is('amount_paid', null)
+  const { data: row, error } = await write.select(SETTLEMENT_COLS).maybeSingle()
+  if (error) throw new Error(`recordPayment: ${error.message}`)
+  if (!row) {
+    if (onlyIfUnrecorded) return null
+    throw new Error('recordPayment: the settlement row is gone')
+  }
+
+  // 'recorded' the first time, 'changed' thereafter — so the trail distinguishes
+  // "this is what we paid" from "we corrected what we said we paid".
+  await logSettlementEvent(svc, settlement.id, previous == null ? 'payment_recorded' : 'payment_changed', {
+    previousAmount: previous,
+    newAmount:      payment.amount,
+    remark:         payment.remark ?? (previous == null || sameMoney(previous, payment.amount) ? null : 'Recorded payment corrected'),
+    actorId:        actor.id,
+    actorName:      actor.name,
+  })
+  return row as SettlementRow
 }

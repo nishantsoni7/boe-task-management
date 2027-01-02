@@ -92,7 +92,7 @@ Then run the SQL in §7 to prove history, currency and raw-data safety.
 
 | # | Step | Expected |
 |---|------|----------|
-| 37 | `/payroll/results/<periodId>` → **Lock Payroll** → confirm | Period locks |
+| 37 | `/payroll/results/<periodId>` → **Pay and close** → record every payment → **Close month** → confirm | Period locks |
 | 38 | Reopen Payroll Result Detail | Amber banner: *Payroll for this period is locked. Attendance can no longer be corrected.* |
 | 39 | Every Edit button | Disabled, with the lock reason as tooltip |
 | 40 | API directly (below) while locked | `422` and the same message — the UI is not the only guard |

@@ -67,7 +67,7 @@
   .runStateText { flex: 1 1 auto; }
   .runStateText > div { flex-wrap: nowrap; min-width: 0; }
   .runStateLine { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-  .runState > button { flex: none; padding: 0 14px; }
+  .runState > :is(button, a) { flex: none; padding: 0 14px; }
   .resultCard { position: relative; gap: 4px; }
   .resultLink { color: #303536; text-decoration: none; }
   .resultLink::after { content: ''; position: absolute; inset: 0; border-radius: 12px; }
