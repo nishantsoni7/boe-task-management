@@ -18,7 +18,9 @@ import {
 } from '@/lib/salesLeads/board'
 import { LEAD_SOURCES, LEAD_SOURCE_VALUES } from '@/lib/salesLeads/constants'
 import { initialsOf } from '@/lib/salesLeads/format'
+import { readOf } from '@/lib/salesLeads/score'
 import { Due, leadTitle, TempChip } from './LeadBits'
+import { ScoreChip, scoreWords } from './LeadRead'
 import { SkeletonCards } from './SalesCheckingFrame'
 import { SalesFrame } from './SalesFrame'
 import { useLeadWork, type LeadWork } from './useLeadWork'
@@ -31,8 +33,8 @@ import s from './leadBoard.module.css'
 // cannot drag and nothing may depend on dragging alone. Each column is in the order the database gives it: overdue first,
 // then today, then the rest, Hot before Warm before Cold, so nobody orders a board by hand.
 //
-// A card is small on purpose (owner, 2026-11-14) and has no buttons: the client's name, the number, Hot / Warm / Cold and the
-// next follow-up. Anything else is one click away, in the popup. A click opens the popup at once: the URL is changed with
+// A card is small on purpose (owner, 2026-11-14) and has no buttons: the client's name, the number, the score
+// (owner, 2027-01-02), Hot / Warm / Cold and the next follow-up. Anything else is one click away, in the popup. A click opens the popup at once: the URL is changed with
 // the browser's own history call (see useListUrlState's `shallow`), not through the router, which would ask the server for
 // the whole page again each time; and a card is a memoized component, so opening or closing the popup draws one lead, not
 // every card on the board.
@@ -446,8 +448,8 @@ function TrailLine({ row }: { row: TrailRow }) {
 }
 
 /**
- * A card, small on purpose and with no buttons (owner, 2026-11-14): the client's name, their number, Hot / Warm / Cold and the
- * next follow-up. Memoized, and given only values and handlers that stay the same between draws, so a draw of the board
+ * A card, small on purpose and with no buttons (owner, 2026-11-14): the client's name, their number, the score, Hot / Warm /
+ * Cold and the next follow-up. Memoized, and given only values and handlers that stay the same between draws, so a draw of the board
  * leaves every card that did not change alone.
  */
 const Card = memo(function Card({ lead, today, canWork, showHolder, open, dragged, trail, onOpen, onDrag, onDragEnd }: {
@@ -460,12 +462,13 @@ const Card = memo(function Card({ lead, today, canWork, showHolder, open, dragge
   const title = leadTitle(lead)
   // A lead with no name has its number as the title, so the number is not written twice.
   const named = title !== formatPhone(lead.phone)
+  const read = readOf(lead)
   const heat = lead.temperature === 'hot' ? 'Hot' : lead.temperature === 'warm' ? 'Warm' : 'Cold'
   return (
     <article
       className={cls}
       tabIndex={0}
-      aria-label={`${title}${named ? `, ${formatPhone(lead.phone)}` : ''}, ${stageLabel(lead.stage)}, ${heat}, follow-up ${dueOf(lead, today).label}`}
+      aria-label={`${title}${named ? `, ${formatPhone(lead.phone)}` : ''}, ${stageLabel(lead.stage)}, ${heat}, ${read ? `${scoreWords(read)}, ` : ''}follow-up ${dueOf(lead, today).label}`}
       draggable={canWork}
       onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; onDrag(lead) }}
       onDragEnd={onDragEnd}
@@ -476,7 +479,7 @@ const Card = memo(function Card({ lead, today, canWork, showHolder, open, dragge
         <h3 className={`${s.name}${named ? '' : ` ${s.phoneName}`}`}>{title}</h3>
         {showHolder && lead.holder_name && <span className={s.avatar} title={lead.holder_name}>{initialsOf(lead.holder_name)}</span>}
       </div>
-      {named && <div className={s.cardPhone}>{formatPhone(lead.phone)}</div>}
+      {(named || read) && <div className={s.cardPhone}>{named && formatPhone(lead.phone)}<ScoreChip read={read} /></div>}
       <div className={s.cardMid}>
         <TempChip value={lead.temperature} />
         <span className={s.cardDue} title="Next follow-up"><CalendarDays aria-hidden="true" /><Due lead={lead} today={today} plain /></span>
