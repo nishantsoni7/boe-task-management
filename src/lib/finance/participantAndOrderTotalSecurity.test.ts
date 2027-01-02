@@ -1723,6 +1723,8 @@ describe('the applied migrations are frozen', () => {
       '20271111000000_sales_lead_master_size_filter.sql',
       // 20271112000000 (the Operations screen): one protected Task Management action granted to nobody, messages_open_for() accepting it too, and a function that marks my own task as unread. No finance or order object.
       '20271112000000_operations_screen.sql',
+      // 20271113000000 (the company WhatsApp chat beside each lead): one Sales table for the service role only, its functions, and the lead row and lead record with one more field each. Nothing of finance.
+      '20271113000000_sales_lead_chat.sql',
     ])
   })
 
@@ -2610,6 +2612,8 @@ describe('the applied migrations are frozen', () => {
       '20271111000000_sales_lead_master_size_filter.sql',
       // 20271112000000 (the Operations screen): one protected Task Management action granted to nobody, messages_open_for() accepting it too, and a function that marks my own task as unread. No finance or order object.
       '20271112000000_operations_screen.sql',
+      // 20271113000000 (the company WhatsApp chat beside each lead): one Sales table for the service role only, its functions, and the lead row and lead record with one more field each. Nothing of finance.
+      '20271113000000_sales_lead_chat.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600
