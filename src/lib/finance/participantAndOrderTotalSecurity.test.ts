@@ -1719,6 +1719,8 @@ describe('the applied migrations are frozen', () => {
       '20271109000000_direct_messages.sql',
       // 20271110000000 (the Lead Board's Size filter): one internal read-only function, and two read-only Sales functions with one more parameter. Nothing of finance.
       '20271110000000_sales_board_size_filter.sql',
+      // 20271111000000 (the same Size filter on Lead Master): one read-only Sales function with one more parameter. Nothing of finance.
+      '20271111000000_sales_lead_master_size_filter.sql',
     ])
   })
 
@@ -2602,6 +2604,8 @@ describe('the applied migrations are frozen', () => {
       '20271109000000_direct_messages.sql',
       // 20271110000000 (the Lead Board's Size filter): one internal read-only function, and two read-only Sales functions with one more parameter. Nothing of finance.
       '20271110000000_sales_board_size_filter.sql',
+      // 20271111000000 (the same Size filter on Lead Master): one read-only Sales function with one more parameter. Nothing of finance.
+      '20271111000000_sales_lead_master_size_filter.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

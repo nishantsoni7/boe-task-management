@@ -278,7 +278,7 @@ describe('the routes', () => {
 
   test('the list is cut by what leadWhen says and by nothing else, and pressing a card drops chosen days', () => {
     const screen = read('src/components/salesLeads/LeadMasterScreen.tsx')
-    assert.ok(screen.includes("queryKey: [SALES_KEY, 'list', when.period, when.from, when.to, state.holder, state.source, state.q]"), 'a new range is a new list')
+    assert.ok(screen.includes("queryKey: [SALES_KEY, 'list', when.period, when.from, when.to, state.holder, state.source, state.size, state.q]"), 'a new range is a new list')
     assert.ok(screen.includes('period: when.period, from: when.from, to: when.to,'))
     assert.ok(screen.includes('setState({ period: p.key, ...NO_DAYS })'))
     assert.ok(screen.includes('from: dateParam(),') && screen.includes('to: dateParam(),'), 'the days live in the URL as real dates')
@@ -288,8 +288,8 @@ describe('the routes', () => {
     const screen = read('src/components/salesLeads/LeadMasterScreen.tsx')
     assert.ok(screen.includes("id: 'received', label: 'Received on'"))
     assert.ok(screen.includes('<DatesChip className={s.phoneHide}'), 'the desktop button is hidden on a phone')
-    assert.ok(screen.includes('activeCount={(state.source ? 1 : 0) + (rangeOn ? 1 : 0)}'))
-    assert.ok(screen.includes("onClearAll={() => setState({ source: '', ...NO_DAYS })}"))
+    assert.ok(screen.includes('activeCount={(state.source ? 1 : 0) + (state.size ? 1 : 0) + (rangeOn ? 1 : 0)}'))
+    assert.ok(screen.includes("onClearAll={() => setState({ source: '', size: '', ...NO_DAYS })}"))
     assert.ok(screen.includes('className={`fin-stat ${s.rangeChip} ${s.phoneOnly}`}'))
   })
 

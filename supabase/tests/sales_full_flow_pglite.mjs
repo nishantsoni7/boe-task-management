@@ -2096,6 +2096,28 @@ await step('Browser users cannot fire the alert job', () =>
     must((await one(U.mohit, `select public.sales_board_summary(p_size => 'big')`)).stats.open === 0, 'mohit sees none of them')
     return JSON.stringify(n)
   })
+  await step('SIZE: Lead Master applies, answers as before without a size, and with one shows those leads on the cards, by person and in the list', async () => {
+    const master = (uid, more = '') => one(uid, `select public.sales_leads_page(p_period => 'all', p_limit => 100${more})`)
+    const who = ['ashok', 'senior', 'manager', 'leadmgr'], before = {}
+    for (const w of who) before[w] = JSON.stringify([await master(U[w]), await master(U[w], `, p_holder => 'none'`), await master(U[w], `, p_q => '98'`)])
+    await db.exec('reset role')
+    await db.exec(mig('20271111000000_sales_lead_master_size_filter.sql'))
+    for (const w of who) must(JSON.stringify([await master(U[w]), await master(U[w], `, p_holder => 'none'`), await master(U[w], `, p_q => '98'`)]) === before[w], w)
+    await db.exec('reset role')
+    const sized = (await db.query(`select id, public.sales_lead_size(l) as s from public.sales_leads l where public.sales_lead_size(l) is not null`)).rows
+    const n = {}
+    for (const size of ['big', 'medium', 'big_medium', 'nonsense']) {
+      const p = await master(U.leadmgr, `, p_size => '${size}'`), want = sized.filter(x => size === 'big_medium' || x.s === size).map(x => x.id).sort()
+      must(p.total === want.length && p.periods.all === want.length && p.everyone === want.length, size + ' ' + p.total + ' of ' + want.length)
+      must(JSON.stringify(p.rows.map(r => r.id).sort()) === JSON.stringify(want), size + ' rows')
+      must(p.holders.reduce((a, h) => a + h.n, 0) + p.unallotted === want.length, size + ' by person')
+      n[size] = p.total
+    }
+    must(n.big > 0 && n.medium > 0 && n.nonsense === 0, JSON.stringify(n))
+    must((await master(U.mohit, `, p_size => 'big'`)).total === 0, 'mohit sees none of them')
+    await expectErr(null, `select public.sales_leads_page(p_size => 'big')`, /SALES_FORBIDDEN|not authenticated|permission denied/i)
+    return JSON.stringify(n)
+  })
   await step('SIZE: nobody can ask for the size of a lead directly, and a visitor cannot read the board', async () => {
     must(!(await scalar(`select has_function_privilege('authenticated', 'public.sales_lead_size(public.sales_leads)', 'EXECUTE')`)), 'open')
     await expectErr(null, `select public.sales_board_summary(p_size => 'big')`, /SALES_FORBIDDEN|not authenticated|permission denied/i)
