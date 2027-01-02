@@ -1719,6 +1719,8 @@ describe('the applied migrations are frozen', () => {
       '20271109000000_direct_messages.sql',
       // 20271110000000 (the Lead Board's Size filter): one internal read-only function, and two read-only Sales functions with one more parameter. Nothing of finance.
       '20271110000000_sales_board_size_filter.sql',
+      // 20271111000000 (the same Size filter on Lead Master): one read-only Sales function with one more parameter. Nothing of finance.
+      '20271111000000_sales_lead_master_size_filter.sql',
       // 20271112000000 (the Operations screen): one protected Task Management action granted to nobody, messages_open_for() accepting it too, and a function that marks my own task as unread. No finance or order object.
       '20271112000000_operations_screen.sql',
     ])
@@ -2604,6 +2606,8 @@ describe('the applied migrations are frozen', () => {
       '20271109000000_direct_messages.sql',
       // 20271110000000 (the Lead Board's Size filter): one internal read-only function, and two read-only Sales functions with one more parameter. Nothing of finance.
       '20271110000000_sales_board_size_filter.sql',
+      // 20271111000000 (the same Size filter on Lead Master): one read-only Sales function with one more parameter. Nothing of finance.
+      '20271111000000_sales_lead_master_size_filter.sql',
       // 20271112000000 (the Operations screen): one protected Task Management action granted to nobody, messages_open_for() accepting it too, and a function that marks my own task as unread. No finance or order object.
       '20271112000000_operations_screen.sql',
     ])

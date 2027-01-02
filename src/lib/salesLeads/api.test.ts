@@ -59,6 +59,14 @@ describe('the calls', () => {
     await fetchLeadPage(supabase, { period: 'month', from: '', to: '', holder: 'none', source: 'website', q: '98765', limit: 50, offset: 100 })
     assert.deepEqual(calls[0].args, { p_period: 'month', p_holder: 'none', p_source: 'website', p_q: '98765', p_limit: 50, p_offset: 100 })
   })
+  test('the list: a size is asked for only when one is chosen', async () => {
+    const { supabase, calls } = fake({ data: { rows: [] } })
+    const base = { period: 'all' as const, from: '', to: '', holder: '', source: '', q: '', limit: 50, offset: 0 }
+    await fetchLeadPage(supabase, { ...base, size: 'big' })
+    await fetchLeadPage(supabase, { ...base, size: '' })
+    assert.equal(calls[0].args.p_size, 'big')
+    assert.ok(!('p_size' in calls[1].args))
+  })
   test('the list: chosen days are sent, a missing side as nothing; with no days the call is the one every database version knows', async () => {
     const { supabase, calls } = fake({ data: { rows: [] } })
     const base = { period: 'all' as const, holder: '', source: '', q: '', limit: 50, offset: 0 }

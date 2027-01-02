@@ -35,6 +35,7 @@ const BOARD_SQL = read('supabase/migrations/20270525000000_sales_lead_board.sql'
   + read('supabase/migrations/20271103000000_sales_needs_you_now.sql')
   + read('supabase/migrations/20271107000000_sales_lead_reads.sql')
   + read('supabase/migrations/20271110000000_sales_board_size_filter.sql')
+  + read('supabase/migrations/20271111000000_sales_lead_master_size_filter.sql')
 const API = read('src/lib/salesLeads/api.ts')
 
 // The six functions a browser may call, and the two internals it may not.
