@@ -35,6 +35,8 @@ registerModule({
     { actionKey: 'receive_quotations', displayName: 'Receive Quotation Requests' },
     // A private follow-up list. Protected, explicit grant only (20270910000000).
     { actionKey: 'use_follow_ups', displayName: 'Use Follow-ups' },
+    // The simple task screen, switched on person by person. Protected, explicit grant only (20271106000000).
+    { actionKey: 'use_simple_tasks', displayName: 'Use the simple task screen' },
   ],
 })
 

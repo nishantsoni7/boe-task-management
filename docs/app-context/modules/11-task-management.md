@@ -39,6 +39,15 @@ API routes: `/api/tasks/[id]/copy` (POST, admin-only Copy & Assign), `/api/tasks
 (PATCH/DELETE own entry), `/api/admin-tasks` (GET admin), `/api/admin-delete-tasks` (POST admin hard delete), `/api/daily-log` (GET/POST EOD),
 `/api/eod-logs/team` (GET). RPCs called from the browser: `transition_task_review`, `change_task_status`, `acknowledge_task`.
 
+**The simple task screen (2 Jan 2027, step 1 of 5, branch `feat/simple-task-screen`, migration `20271106000000`).** `/tasks/work`: one list (My tasks: Late / Today / Later / Waiting for
+approval; Assigned by me: Ready to check first) with the open task beside it: facts, photos, comments, history, a reply box, Mark done, Approve, Send back (a reason is required). Gate: the protected
+`task_management.use_simple_tasks`, explicit grant only, granted to the owner account; off under View As. It picks the SCREEN only: same tasks, same RPCs, same rules. The old pages are untouched and
+nothing redirects yet (step 2). The address holds the view and the open task (`?view=by&task=`), so Back closes a task. **Undo is waiting, not reversing:** Mark done, Approve and Send back are held 5 s
+(`heldActions.ts`) before anything is sent, and sent at once when the page is left, hidden or closed. "Mark done" on a given task acknowledges first, then submits; when the day-close rule wants proof the task
+reopens with the reply box asking for one line. Order numbers are READ FROM THE TITLE (`orderTag`: 3 digits at the start or after order/PI; not sizes, money, rooms or quantities) until step 2 adds a field.
+"Not opened" = no `task_reads` row of the assignee, not acknowledged, still pending, and no word from them. "Reply needed" = the newest words are the other person's (a comment, or the reason on a status change)
+and are not a bare OK. Code: `src/lib/tasks/work`, `src/components/tasks/work`, `useWorkTasks` (one request, re-read every minute). The plan's later steps: one-line New task and controls, Messages, the Operations screen.
+
 **Follow-ups (3 Dec 2026, migration `20270910000000`, APPLIED; PR #1108).** `/tasks/follow-ups`: a PRIVATE list of points to raise with people, grouped per person
 (most open first), with dated discussion notes, "Talk" mode, hide until a date (India date; no job: the page filters), done, and soft delete (`deleted_at`) with Undo. Gate: the protected
 `task_management.use_follow_ups`, explicit grant only (no admin branch), granted to the owner account; hidden under View As. "Add to follow-up" sits on Task Detail and the preview drawer (not on
@@ -54,6 +63,8 @@ Layout (14 Dec, no SQL; owner picked the mockup): no "Talk to … first" banner 
 
 ## 4. Database
 
+- `task_reads` (`20271106000000`): when each of a task's two people last opened it, and `reply_not_needed_at`. Read: own rows, and the rows of tasks I gave. Written only by `mark_task_read(task, reply_not_needed)`,
+  for oneself on one's own task. Task Detail calls it too. It is separate from `acknowledged` on purpose: an acknowledgement counts as an active day in Team Performance; opening a task must not.
 - `tasks`, `task_activity_log`, `notifications`, `users` pre-date migrations (no CREATE in `supabase/migrations`; see module 08). Columns (from `src/lib/types.ts`
   and migrations): id, title, note, status, priority (`high|medium|low`), type (`completion|daily_update`), is_urgent, due_date (date), acknowledged_at, created_at,
   last_update_at, completed_at, assigned_to, created_by, delegated_by, copied_from_task_id (`20260693000000`), blocker_reason, waiting_on_type
@@ -253,6 +264,7 @@ Cancelled pages (Oct 2026): `/tasks/cancelled` and `/tasks/assigned-by-me/cancel
 
 ## 10. Tests that guard it
 
+Simple task screen: `src/lib/tasks/work/work.test.ts` (rules, held actions, what is sent), `src/components/tasks/work/WorkScreen.dom.test.tsx` (the screen in jsdom), `supabase/tests/simple_task_screen_pglite.mjs` (19 checks; not in `npm test`).
 Pure: `src/lib/tasks/{taskDetailAccess,myTaskTabs,taskReporting,reviewTransitions,taskReturnPath,activityHeadings,statusChange,acknowledgeTask,taskGallery,attachmentStorage,commentAttachments,quotationSend,quotationWait}.test.ts`; `src/app/dashboard/quotationRequests.render.test.tsx` (the Quotation table: columns, priority bars, wait text and bands, the 8-row cap, click / Enter / Space, what the page keeps).
 Source-contract/shape: `taskNavigationPerformance.test.ts`, `taskCreationPerformance.test.ts`, `taskDetailOpenFromDrawer.test.ts`, `myTasksLoadState.test.ts`, `myTasksRuntimeShape.test.ts`, `myTasksOpenWorkOnly.test.ts` (open-work list, completed bookmark, Top 3 in one request),
 `myTasksQuickAction.test.ts`, `dashboardViewAsReadOnly.test.ts`, `taskCreateFlow.test.ts`, `taskCreateActions.test.ts`, `assignmentWriteAuthority.test.ts`, `assignmentServerBoundary.test.ts`,

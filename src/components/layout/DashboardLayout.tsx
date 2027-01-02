@@ -6,7 +6,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import {
   LayoutDashboard, ClipboardList, CheckSquare,
   ChevronRight,
-  Home, Bell, RefreshCw, Plus, UsersRound, Trophy, MessagesSquare,
+  Home, Bell, RefreshCw, Plus, UsersRound, Trophy, MessagesSquare, Sparkles,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import type { UserProfile } from '@/lib/types'
@@ -28,6 +28,7 @@ import { shouldShowTaskCreateActions } from '@/lib/tasks/taskCreateActions'
 import { offersTeamToday } from '@/lib/dayClose/access'
 import { PhoneHeaderMenu } from './PhoneHeaderMenu'
 import { useCanUseFollowUps } from '@/hooks/useCanUseFollowUps'
+import { useCanUseSimpleTasks } from '@/hooks/useCanUseSimpleTasks'
 
 // ─── DashboardLayout ──────────────────────────────────────────────────────────
 
@@ -106,6 +107,7 @@ export function DashboardLayout({
 
   const inViewMode  = !!viewAsUserId
   const showFollowUps = useCanUseFollowUps()
+  const showSimpleTasks = useCanUseSimpleTasks()
   const showTaskCreateActions = shouldShowTaskCreateActions({ pathname, inViewMode, hideTaskCreateActions })
 
   // System Adoption: record that Task Management was opened. Fires at most once
@@ -207,6 +209,15 @@ export function DashboardLayout({
 
         {/* Main nav */}
         <div className="boe-sidebar-section">
+          {/* The simple task screen, switched on person by person (20271106000000). */}
+          {showSimpleTasks && (
+            <NavLeaf
+              label="New task screen"
+              icon={<Sparkles size={15} strokeWidth={1.8} />}
+              active={false}
+              onClick={() => navTo('/tasks/work')}
+            />
+          )}
           {/* 1. Dashboard */}
           <NavLeaf
             label="Dashboard"

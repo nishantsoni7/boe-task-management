@@ -1,4 +1,4 @@
-// Approve and Cancel from the Assigned By Me row.
+// Approve and Cancel from the Assigned By Me row; every review step from the simple task screen.
 //
 // The same two writes Task Detail sends, with the same rules for a failure: the
 // database's refusal is shown, a lost answer is read back rather than sent again,
@@ -11,6 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Task } from '@/lib/types'
 import {
   classifyWriteFailure, isStateConflict, reconcileSavedStatus, recoveryMessage, WRITE_TIMEOUT_MS,
+  REVIEW_RESULT_STATUS, type ReviewAction,
 } from '@/lib/tasks/taskDetailLoad'
 
 type ListTask = Pick<Task, 'id' | 'status' | 'created_at' | 'last_update_at'>
@@ -31,17 +32,26 @@ const specFor = (task: ListTask, actorId: string, expectedStatus: string) => ({
   since: task.last_update_at ?? task.created_at,
 })
 
-export async function approveTaskFromList(
+const REVIEW_WORDS: Record<ReviewAction, { failed: string; unsure: string }> = {
+  submit:  { failed: 'Failed to send this task for approval. Please try again.', unsure: 'was sent for approval' },
+  approve: { failed: 'Failed to approve this task. Please try again.',           unsure: 'was approved' },
+  return:  { failed: 'Failed to send this task back. Please try again.',         unsure: 'was sent back' },
+}
+
+/** One review step, sent ONCE. `note` is the reason a return needs. */
+export async function reviewTaskFromList(
   supabase: SupabaseClient,
   task: ListTask,
   actorId: string,
+  action: ReviewAction,
+  note: string | null = null,
 ): Promise<ListActionResult> {
   let rpc: { error: { message: string; code?: string | null } | null }
   try {
     rpc = await supabase.rpc('transition_task_review', {
       p_task_id: task.id,
-      p_action:  'approve',
-      p_note:    null,
+      p_action:  action,
+      p_note:    note,
     }).abortSignal(AbortSignal.timeout(WRITE_TIMEOUT_MS))
   } catch (e) {
     rpc = { error: { message: e instanceof Error ? e.message : 'Network error', code: null } }
@@ -49,20 +59,20 @@ export async function approveTaskFromList(
   const { error } = rpc
   if (!error) return { kind: 'done' }
 
-  console.error('[approveTaskFromList] rpc failed:', error.message)
+  console.error(`[reviewTaskFromList] ${action} failed:`, error.message)
   const readable = (error.message.includes(':')
     ? error.message.slice(error.message.indexOf(':') + 1).trim()
-    : error.message) || 'Failed to approve this task. Please try again.'
+    : error.message) || REVIEW_WORDS[action].failed
   const decided = classifyWriteFailure(error) === 'rejected'
   if (decided && !isStateConflict(error)) return { kind: 'stopped', message: readable, refresh: false }
 
-  const settled = await reconcileSavedStatus(supabase, task.id, specFor(task, actorId, 'completed'))
+  const settled = await reconcileSavedStatus(supabase, task.id, specFor(task, actorId, REVIEW_RESULT_STATUS[action]))
   if (settled.outcome === 'unknown') {
     return decided
       ? { kind: 'stopped', message: readable, refresh: false }
       : {
           kind: 'stopped',
-          message: 'The connection dropped and we could not confirm whether this task was approved. Open the task to check before trying again.',
+          message: `The connection dropped and we could not confirm whether this task ${REVIEW_WORDS[action].unsure}. Open the task to check before trying again.`,
           refresh: true,
         }
   }
@@ -70,6 +80,10 @@ export async function approveTaskFromList(
     return { kind: 'stopped', message: recoveryMessage('not_applied', task.status), refresh: false }
   }
   return { kind: 'stopped', message: recoveryMessage(settled.outcome, settled.saved.status), refresh: true }
+}
+
+export function approveTaskFromList(supabase: SupabaseClient, task: ListTask, actorId: string): Promise<ListActionResult> {
+  return reviewTaskFromList(supabase, task, actorId, 'approve')
 }
 
 export async function cancelTaskFromList(

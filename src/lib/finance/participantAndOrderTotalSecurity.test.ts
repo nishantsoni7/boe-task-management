@@ -1707,6 +1707,8 @@ describe('the applied migrations are frozen', () => {
       '20271102000000_salary_advances.sql',
       // 20271103000000 (Needs you now): nine Sales lead functions, five new and four replaced. No table, and no finance or order object.
       '20271103000000_sales_needs_you_now.sql',
+      // 20271106000000 (simple task screen): one protected Task Management action, one table (task_reads) and its one function. No finance or order object.
+      '20271106000000_simple_task_screen.sql',
     ])
   })
 
@@ -2578,6 +2580,8 @@ describe('the applied migrations are frozen', () => {
       '20271102000000_salary_advances.sql',
       // 20271103000000 (Needs you now): nine Sales lead functions, five new and four replaced. No table, and no finance or order object.
       '20271103000000_sales_needs_you_now.sql',
+      // 20271106000000 (simple task screen): one protected Task Management action, one table (task_reads) and its one function. No finance or order object.
+      '20271106000000_simple_task_screen.sql',
     ])
     // 115, 116, 20261105000000 and 20270921000000 are deliberately absent: all have been
     // pushed, so they belong in FROZEN and not here. 2026101500 and 2026101600

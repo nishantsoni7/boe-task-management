@@ -47,6 +47,8 @@ import { noteListReturn } from '@/hooks/useListScrollRestore'
 import { useActiveUsers, useAllUserNames } from '@/hooks/queries/useMyTasks'
 import { ASSIGNED_BY_ME_KEY } from '@/hooks/queries/useAssignedByMe'
 import { assignedByMeReturnPath, defaultTaskListPath, returnPathFromSearch } from '@/lib/tasks/taskReturnPath'
+import { useViewAs } from '@/hooks/useViewAs'
+import { markTaskRead } from '@/lib/tasks/work/workActions'
 import { resolveAttachmentPath, signAttachmentUrl, canonicalAttachmentRef, SIGNED_URL_TTL_SECONDS } from '@/lib/tasks/attachmentStorage'
 import { commentHeadingRest, type ActivityAttachmentInfo } from '@/lib/tasks/activityHeadings'
 import { buildGalleryEntries } from '@/lib/tasks/taskGallery'
@@ -169,6 +171,7 @@ export default function TaskDetailPage() {
   const { data: signedInUserId, isPending: idPending } = useSignedInUserId()
   const { data: profile = null, isPending: profilePending } = useProfile(signedInUserId)
   const currentUserId = signedInUserId ?? ''
+  const { viewAsUserId } = useViewAs()
 
   const [_selectedStatus,   setSelectedStatus]  = useState<string>('')
   const [waitingOnType,    setWaitingOnType]   = useState<'team_member' | 'external'>('team_member')
@@ -450,6 +453,11 @@ export default function TaskDetailPage() {
 
     return () => { active = false }
   }, [taskId, loadAttempt, idPending, signedInUserId, router, supabase, activityGate])
+
+  // Opening a task here counts as opened too, or the giver's new screen would say "Not opened" about it (task_reads, 20271106000000).
+  // Only the two people on the task, and never while previewing somebody else.
+  const openedByParty = !!task && !viewAsUserId && (task.assigned_to === signedInUserId || task.created_by === signedInUserId) ? task.id : null
+  useEffect(() => { if (openedByParty) void markTaskRead(supabase, openedByParty) }, [openedByParty, supabase])
 
   // Re-reads the activity feed and attachments. Never throws, never blocks the
   // caller (nothing awaits it on a user's path), and a result that has been
