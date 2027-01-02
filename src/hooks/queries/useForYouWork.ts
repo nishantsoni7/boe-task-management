@@ -62,7 +62,7 @@ async function read<T>(query: PromiseLike<Answer>): Promise<WorkRead<T>> {
   return { rows, total: count ?? rows.length }
 }
 
-function useWorkRead<T>(item: WorkItemKey, userId: string | null | undefined, enabled: boolean, ask: () => PromiseLike<Answer>) {
+function useWorkRead<T>(item: WorkItemKey | 'pi_revision_waiting', userId: string | null | undefined, enabled: boolean, ask: () => PromiseLike<Answer>) {
   return useQuery<WorkRead<T>>({
     queryKey: ['for-you', 'work', item, userId ?? null],
     enabled,
@@ -83,6 +83,15 @@ export function usePisWaitingApproval(userId: string | null | undefined, enabled
     .eq('status', 'submitted')
     .order('submitted_at', { ascending: true })
     .limit(FOR_YOU_READ_LIMIT) as unknown as PromiseLike<Answer>)
+}
+
+// Revised PIs on running Orders waiting for an approver: the tile adds them to the PIs above. The same rule as Orders'
+// "Needs your decision" (splitRevisionQueue, `pending`); once approved it waits on Operations, not on the approver. A count only.
+export function useRevisedPisWaiting(userId: string | null | undefined, enabled: boolean) {
+  return useWorkRead<never>('pi_revision_waiting', userId, enabled, () => createClient()
+    .from('order_pi_versions')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'pending') as unknown as PromiseLike<Answer>)
 }
 
 export type WorkGroup = {
