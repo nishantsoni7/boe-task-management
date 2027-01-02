@@ -293,6 +293,13 @@ describe('the routes', () => {
     assert.ok(screen.includes('className={`fin-stat ${s.rangeChip} ${s.phoneOnly}`}'))
   })
 
+  test('the lead popup covers the side menu, and what opens from it is on top of the popup', () => {
+    const z = (file: string, rule: string) => Number(new RegExp(`^\\${rule} \\{[^}]*?z-index: (\\d+)`, 'm').exec(read(file).replace(/\r/g, ''))?.[1])
+    const board = 'src/components/salesLeads/leadBoard.module.css'
+    const layers = [z('src/app/globals.css', '.boe-sidebar'), ...['.scrim', '.modal', '.sheetScrim', '.sheet'].map(r => z(board, r)), z('src/components/salesLeads/salesLeads.module.css', '.toast'), z('src/app/globals.css', '.boe-modal-overlay')]
+    assert.ok(layers.every((n, i) => n > (i ? layers[i - 1] : 0)), layers.join(' < '))
+  })
+
   test('the Allotted to row is Everyone, Not allotted and one Person button, never a chip per person', () => {
     const screen = read('src/components/salesLeads/LeadMasterScreen.tsx')
     assert.ok(screen.includes('<PersonChip people={chips} holder={state.holder}'))
