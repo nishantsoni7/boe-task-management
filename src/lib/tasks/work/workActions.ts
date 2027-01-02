@@ -119,6 +119,13 @@ export async function markTaskRead(supabase: SupabaseClient, taskId: string, rep
   return !error
 }
 
+/** "Mark as Unread" on the Operations screen: shown as new again to me; the giver still sees it was opened. */
+export async function markTaskUnread(supabase: SupabaseClient, taskId: string): Promise<boolean> {
+  const { error } = await supabase.rpc('mark_task_unread', { p_task_id: taskId })
+  if (error) console.error('[work] mark_task_unread failed:', error.message)
+  return !error
+}
+
 async function setStatus(supabase: SupabaseClient, task: WorkTask, me: string, change: Pick<StatusChangeRequest, 'status' | 'waiting'>): Promise<WorkResult> {
   const now = await acknowledged(supabase, task, me)
   if ('message' in now) return { ok: false, message: now.message }

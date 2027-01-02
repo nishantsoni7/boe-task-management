@@ -147,6 +147,7 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
       receive_quotations: { label: 'Receive quotation requests', meaning: 'Appears in Send to on the request form and makes the quotations sent to them.' },
       use_follow_ups: { label: 'Use Follow-ups', meaning: 'A private list of things to follow up with people, with discussion notes. Administrators do not get it by role.' },
       use_simple_tasks: { label: 'Use the simple task screen', meaning: 'Offers the new, simpler task screen, with Messages. The tasks and who may see them stay the same.' },
+      use_operations_screen: { label: 'Use the Operations screen', meaning: 'Opens a smaller screen with only messages, tasks and the team, straight after sign-in. The tasks and who may see them stay the same.' },
       read_all_messages: { label: 'Read everybody\'s messages', meaning: 'Reads every private message between two people on the simple task screen. Administrators do not get it by role.' },
     },
   },

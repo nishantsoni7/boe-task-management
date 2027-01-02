@@ -69,6 +69,20 @@ export function useWorkTask(userId: string, taskId: string | null) {
   })
 }
 
+/** The newest finished tasks I gave or was given. Older ones are found by searching. */
+export function useFinishedTasks(userId: string, wanted: boolean) {
+  return useQuery<WorkTask[]>({
+    queryKey: ['tasks', 'work-finished', userId],
+    queryFn: async () => {
+      const { data, error } = await workTasks(userId).eq('status', 'completed').neq('task_type', 'quotation_request').order('completed_at', { ascending: false, nullsFirst: false }).limit(100)
+      if (error) throw error
+      return (data ?? []) as unknown as WorkTask[]
+    },
+    enabled: wanted,
+    staleTime: 10 * 1000,
+  })
+}
+
 const MOST_FOUND = 60
 
 /**

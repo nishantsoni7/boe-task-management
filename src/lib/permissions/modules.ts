@@ -37,6 +37,8 @@ registerModule({
     { actionKey: 'use_follow_ups', displayName: 'Use Follow-ups' },
     // The simple task screen, switched on person by person. Protected, explicit grant only (20271106000000).
     { actionKey: 'use_simple_tasks', displayName: 'Use the simple task screen' },
+    // The same tasks laid out for Operations. Protected, explicit grant only (20271112000000).
+    { actionKey: 'use_operations_screen', displayName: 'Use the Operations screen' },
     // Protected, explicit grant only (20271109000000).
     { actionKey: 'read_all_messages', displayName: 'Read everybody\'s messages' },
   ],

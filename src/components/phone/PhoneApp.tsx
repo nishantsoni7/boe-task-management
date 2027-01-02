@@ -3,7 +3,7 @@
 // BOE One on a phone (owner, 2026-12-30): five buttons and only what is needed at a glance. The desktop pages are
 // untouched; whatever is not here opens in the full version.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Clock, House, IndianRupee, Package, Settings, SquareCheckBig, type LucideIcon } from 'lucide-react'
@@ -34,6 +34,8 @@ const TABS: { key: keyof PhoneMe['tabs'] | 'home'; label: string; href: string; 
 export function PhoneApp() {
   const screen = usePathname().split('/')[2] ?? 'home'
   const params = useSearchParams()
+  const toOperations = (usePhoneMe()?.operations ?? false) && params.has('start')
+  useEffect(() => { if (toOperations) window.location.replace('/tasks/work') }, [toOperations])
   return (
     <div className={`${styles.app} boe-phone`}>
       <main className={styles.main}>

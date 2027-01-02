@@ -3,7 +3,7 @@
 // The simple task screen: one list, and the open task beside it.
 
 import { useEffect, useMemo, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { Bell, Check, ChevronDown, ChevronRight, CircleCheckBig, House, ListFilter, ListTodo, MessageSquare, Paperclip, PanelsTopLeft, Search, Send, X } from 'lucide-react'
 import { AppLink } from '@/components/ui/AppLink'
@@ -14,11 +14,9 @@ import { usePermissionContext } from '@/hooks/queries/usePermissionContext'
 import { useUnreadMessages } from '@/hooks/queries/useMessages'
 import { useTopTasks } from '@/hooks/queries/useTopTasks'
 import { useUnreadNotifications } from '@/hooks/queries/useUnreadNotifications'
-import { useWorkSearch, useWorkTask, useWorkTasks, workTasksKey } from '@/hooks/queries/useWorkTasks'
-import type { AttachmentQueue } from '@/lib/tasks/commentAttachments'
-import { createHeldActions, type Held } from '@/lib/tasks/work/heldActions'
+import { useWorkSearch, useWorkTasks, workTasksKey } from '@/hooks/queries/useWorkTasks'
 import { blankTask, type NewTask } from '@/lib/tasks/work/newTask'
-import { approveTask, cancelTask, finishTask, markTaskRead, sendBackTask, togglePin, type WorkResult } from '@/lib/tasks/work/workActions'
+import { markTaskRead, togglePin } from '@/lib/tasks/work/workActions'
 import {
   NO_FILTER, dayLabel, daysLate, dueDay, hasNewComment, inView, isFinished, needsMyReply, otherOn, passes, searchGroups, searchWords, taskOrder, whoIsLate, workGroups, workStatus,
   type WorkFilter, type WorkTask, type WorkView,
@@ -27,21 +25,17 @@ import { taskDetailHref } from '@/lib/tasks/taskReturnPath'
 import { SelectField } from './fields'
 import { MessagesView } from './MessagesView'
 import { NewTaskBox } from './NewTaskBox'
-import { Pill, WorkTaskPanel, type Answer } from './WorkTaskPanel'
+import { useOpenedTask, useTaskAnswers } from './useTaskAnswers'
+import { Pill, WorkTaskPanel } from './WorkTaskPanel'
 import s from './work.module.css'
 
-/** Half-written replies, by person and task. Outside the component: nothing typed is lost by moving around the app. */
-const drafts = new Map<string, string>()
 /** The task being written, by person. Kept the same way. */
 const newTasks = new Map<string, NewTask>()
-
-type Message = { text: string; action?: { label: string; run: () => void }; bad?: boolean }
 
 export function WorkScreen({ me }: { me: string }) {
   const supabase = useMemo(() => createClient(), [])
   const queryClient = useQueryClient()
   const params = useSearchParams()
-  const router = useRouter()
   const openId = params.get('task')
 
   const query = useWorkTasks(me)
@@ -60,13 +54,7 @@ export function WorkScreen({ me }: { me: string }) {
   const searching = searchWords(typed).length > 0
   const search = useWorkSearch(me, searched, names)
 
-  const listed = tasks.find(t => t.id === openId) ?? null
-  /** Opened from a link or a search, and not in the open list: a finished task, or a quotation request. */
-  const one = useWorkTask(me, query.data && openId && !listed ? openId : null)
-  const open = listed ?? (openId ? one.data ?? null : null)
-  // A quotation request has its own page; a notification about one should not stop here.
-  const quotationId = open?.task_type === 'quotation_request' ? open.id : null
-  useEffect(() => { if (quotationId) router.replace(taskDetailHref(quotationId)) }, [quotationId, router])
+  const { open, one, quotationId } = useOpenedTask(supabase, me, query.data, openId)
   // A link names only the task; the menu then follows whose task it is.
   const asked = params.get('view')
   const view: WorkView = asked ? (asked === 'by' ? 'by' : 'my') : open && !inView(open, me, 'my') ? 'by' : 'my'
@@ -93,23 +81,11 @@ export function WorkScreen({ me }: { me: string }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set())
   const [filter, setFilter] = useState<WorkFilter>(NO_FILTER)
   const [filterOpen, setFilterOpen] = useState(false)
-  const [message, setMessage] = useState<Message | null>(null)
-  /** Why a task did not go through, shown inside that task. */
-  const [notice, setNotice] = useState<{ taskId: string; text: string } | null>(null)
-  const [held, setHeld] = useState<Held[]>([])
-  const [actions] = useState(() => createHeldActions(setHeld))
-  /** Sent, and waiting for the list to be read again. */
-  const [sending, setSending] = useState<readonly string[]>([])
-
   const nameOf = (id: string | null) => (id && names[id]) || 'Team member'
   const firstName = (id: string | null) => nameOf(id).split(' ')[0]
-  const draftKey = (taskId: string) => `${me}:${taskId}`
-  const draftOf = (taskId: string) => drafts.get(draftKey(taskId)) ?? ''
-  const setDraft = (taskId: string, text: string) => {
-    if (text) drafts.set(draftKey(taskId), text)
-    else drafts.delete(draftKey(taskId))
-    redraw(n => n + 1)
-  }
+  const { answer, refresh, draftOf, setDraft, setMessage, noticeOf, going, toast } = useTaskAnswers({
+    supabase, me, nameOf, onAnswered: taskId => { if (openId === taskId) close() },
+  })
 
   const newTask = newTasks.get(me) ?? blankTask(today)
   const setNewTask = (next: NewTask | null) => {
@@ -135,48 +111,8 @@ export function WorkScreen({ me }: { me: string }) {
     if (row) row.focus({ preventScroll: true })
   }
 
-  // ── Held actions are never dropped ─────────────────────────────────────────
-  const busy = held.length > 0 || sending.length > 0
   useEffect(() => {
-    const onHide = () => { if (document.visibilityState === 'hidden') actions.sendAll() }
-    document.addEventListener('visibilitychange', onHide)
-    return () => { document.removeEventListener('visibilitychange', onHide); actions.sendAll() }
-  }, [actions])
-  useEffect(() => {
-    if (!busy) return
-    const onLeave = (e: BeforeUnloadEvent) => { actions.sendAll(); e.preventDefault() }
-    window.addEventListener('beforeunload', onLeave)
-    return () => window.removeEventListener('beforeunload', onLeave)
-  }, [busy, actions])
-
-  useEffect(() => {
-    if (!message) return
-    const timer = setTimeout(() => setMessage(null), message.bad ? 9000 : 5000)
-    return () => clearTimeout(timer)
-  }, [message])
-
-  // ── Opening a task marks it opened ─────────────────────────────────────────
-  const openTaskId = open?.id
-  const lastCommentAt = open?.last[0]?.created_at
-  useEffect(() => {
-    if (!openTaskId) return
-    void markTaskRead(supabase, openTaskId).then(ok => {
-      if (!ok) return
-      const now = new Date().toISOString()
-      queryClient.setQueryData<WorkTask[]>(workTasksKey(me), old => old?.map(t => t.id !== openTaskId ? t : {
-        ...t,
-        reads: [...t.reads.filter(r => r.user_id !== me), {
-          user_id: me,
-          // Never behind the comment on screen, whatever this computer's clock says.
-          read_at: lastCommentAt && lastCommentAt > now ? lastCommentAt : now,
-          reply_not_needed_at: t.reads.find(r => r.user_id === me)?.reply_not_needed_at ?? null,
-        }],
-      }))
-    })
-  }, [openTaskId, lastCommentAt, me, supabase, queryClient])
-
-  useEffect(() => {
-    if (!openTaskId && !lateOpen) return
+    if (!open && !lateOpen) return
     const onKey = (e: KeyboardEvent) => {
       // The photo viewer, a menu and the meeting window close first; typing in the search or the new task is not "close".
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[aria-modal="true"], [role="menu"]')) return
@@ -186,44 +122,6 @@ export function WorkScreen({ me }: { me: string }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
-
-  // ── The answers that can be undone ──────────────────────────────────────────────────────
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ['nav-counts'] })
-    void queryClient.invalidateQueries({ queryKey: ['top-tasks'] })
-    return queryClient.invalidateQueries({ queryKey: ['tasks'] })
-  }
-  const act = (task: WorkTask, label: string, send: (words: string) => Promise<WorkResult>, words: string) => {
-    if (sending.includes(task.id)) return
-    const started = actions.hold(task.id, label, () => {
-      setSending(ids => [...ids, task.id])
-      void send(words)
-        .catch((e): WorkResult => { console.error('[work] action failed:', e); return { ok: false, message: 'Something went wrong. Please try again.' } })
-        .then(async result => {
-          // Only the words that were sent are cleared: something newer may have been typed since.
-          if ((result.ok || result.commentSent) && drafts.get(draftKey(task.id))?.trim() === words.trim()) setDraft(task.id, '')
-          if (!result.ok) {
-            setMessage({ text: result.needsNote ? 'This task is not finished yet. Say in one line what you did, then press Mark done.' : result.message, bad: true })
-            setNotice({ taskId: task.id, text: result.needsNote ? 'Say in one line what you did, then press Mark done.' : result.message })
-          }
-          await refresh()
-          setSending(ids => ids.filter(id => id !== task.id))
-        })
-    })
-    if (!started) return
-    setNotice(null)
-    setMessage(null)
-    if (openId === task.id) close()
-  }
-  const answer = (t: WorkTask, kind: Answer, words = '', files?: AttachmentQueue) => {
-    const [label, send] = {
-      finish: [t.created_by === me ? 'Done.' : `Done. ${firstName(t.created_by)} will check it.`, (w: string) => finishTask(supabase, t, me, w, files)],
-      approve: ['Approved.', (w: string) => approveTask(supabase, t, me, w, files)],
-      back: [`Sent back to ${firstName(t.assigned_to)}.`, (w: string) => sendBackTask(supabase, t, me, w, files)],
-      cancel: ['Cancelled.', (w: string) => cancelTask(supabase, t, me, w, nameOf(me))],
-    }[kind] as [string, (words: string) => Promise<WorkResult>]
-    act(t, label, send, words)
-  }
 
   const notNeeded = async (t: WorkTask) => {
     if (!await markTaskRead(supabase, t.id, true)) { setMessage({ text: 'That was not saved. Please try again.', bad: true }); return }
@@ -271,8 +169,6 @@ export function WorkScreen({ me }: { me: string }) {
   const others = [...new Set([...mine.map(t => otherOn(t, me)), ...(filter.person ? [filter.person] : [])])].sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
   const team = view === 'by' ? whoIsLate(tasks, me, today) : []
   const teamLate = team.filter(p => p.late > 0).length
-  const going = new Set([...held.map(h => h.taskId), ...sending])
-  const heldText = held.length > 1 ? `${held.length} tasks changed.` : held[0]?.label
 
   const navItem = (v: WorkView, label: string, short: string, Icon: typeof Send) => (
     <button type="button" aria-current={!inMessages && view === v ? 'page' : undefined} onClick={() => { setFilter(NO_FILTER); setTyped(''); go({ view: v, task: null }) }}>
@@ -423,7 +319,7 @@ export function WorkScreen({ me }: { me: string }) {
           <section className={s.panel} aria-label="Open task">
             {open && !quotationId && !going.has(open.id)
               ? <WorkTaskPanel key={open.id} task={open} me={me} today={today} names={names} supabase={supabase} people={people}
-                  draft={draftOf(open.id)} onDraft={text => setDraft(open.id, text)} notice={notice?.taskId === open.id ? notice.text : null}
+                  draft={draftOf(open.id)} onDraft={text => setDraft(open.id, text)} notice={noticeOf(open.id)}
                   pinned={pinned.has(open.id)} onPin={() => void pin(open)} onSay={(text, bad) => setMessage({ text, bad })}
                   onClose={close} onCopy={() => copy(open)} onAnswer={(kind, words, files) => answer(open, kind, words, files)} onNotNeeded={() => void notNeeded(open)} />
               : query.data && !one.isLoading && !open && (
@@ -437,11 +333,7 @@ export function WorkScreen({ me }: { me: string }) {
         )}
       </div>}
 
-      <div className={s.toast} role="status" aria-live="polite" hidden={!heldText && !message}>
-        {heldText
-          ? <>{heldText}<button type="button" onClick={() => actions.undoAll()}>Undo</button></>
-          : message && <>{message.text}{message.action && <button type="button" onClick={() => { message.action?.run(); setMessage(null) }}>{message.action.label}</button>}</>}
-      </div>
+      {toast}
     </div>
   )
 }

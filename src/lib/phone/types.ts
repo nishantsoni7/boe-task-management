@@ -35,6 +35,8 @@ export type PhoneMe = {
   id: string
   firstName: string
   isAdmin: boolean
+  /** Works on the Operations screen: opening the app goes there. */
+  operations: boolean
   /** Which buttons the bottom bar offers. The records themselves are decided by the database. */
   tabs: { attendance: boolean; tasks: boolean; money: boolean; orders: boolean }
 }

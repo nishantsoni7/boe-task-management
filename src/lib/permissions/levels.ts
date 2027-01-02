@@ -170,6 +170,8 @@ export const PROTECTED_ACTIONS: ReadonlySet<string> = new Set([
   'use_follow_ups',
   // Which task screen a person is offered while the new one is tried person by person (20271106000000).
   'use_simple_tasks',
+  // The same, for Operations: a smaller screen like the app they use today (20271112000000).
+  'use_operations_screen',
   // Other people's private messages: the owner's, granted per person and never by a preset (20271109000000).
   'read_all_messages',
   // Reading every expense in the company and its bills. Protected: it is sight

@@ -64,6 +64,7 @@ async function readAccess(caller: Caller, user: SupabaseClient): Promise<Access>
       id: caller.id,
       firstName: String(profile.data?.full_name ?? '').trim().split(' ')[0],
       isAdmin: caller.isAdmin,
+      operations: held('task_management').some(p => p.actionKey === 'use_operations_screen' && p.allowed),
       tabs: {
         attendance: caller.isAdmin || (!!profile.data && participatesInPayroll(profile.data)),
         tasks: opens('task_management'),

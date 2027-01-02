@@ -15,7 +15,7 @@ import {
   PERMISSION_STALE_MS,
   PERMISSION_GC_MS,
 } from '@/hooks/queries/usePermissionContext'
-import { useCanUseSimpleTasks } from '@/hooks/useCanUseSimpleTasks'
+import { useTaskScreen } from '@/hooks/useCanUseSimpleTasks'
 import { useUnreadCountState } from '@/hooks/queries/useUnreadNotifications'
 import { useUnreadMessages } from '@/hooks/queries/useMessages'
 import { usePisWaitingApproval, useRevisedPisWaiting } from '@/hooks/queries/useForYouWork'
@@ -486,7 +486,11 @@ export default function BoeOsHomePage() {
   const mayOpenFinance = readsMayStart && canOpenModule('finance')
   const mayOpenOrders  = readsMayStart && canOpenModule('orders')
 
-  const simpleTasks  = useCanUseSimpleTasks()
+  const taskScreen   = useTaskScreen()
+  const simpleTasks  = taskScreen !== null
+  // Operations people start on their own screen (owner, 2 Jan 2027). Only when the app is opened: All modules stays reachable.
+  const toOperations = taskScreen === 'operations' && mayOpenTask && new URLSearchParams(window.location.search).has('start')
+  useEffect(() => { if (toOperations) router.replace('/tasks/work') }, [toOperations, router])
   const taskCount    = useUnreadCountState('task',    mayOpenTask)
   // Messages live on that screen, so its tile counts them too. Nobody else asks.
   const newMessages  = useUnreadMessages(simpleTasks && mayOpenTask ? userId : null)
@@ -1044,7 +1048,7 @@ export default function BoeOsHomePage() {
   // What DECIDES still waits for `permsReady` (an answer from this visit): the redirect to /login, the quick-add
   // and customer-review cards. The reads for the cards drawn here (every count, every For you read) start from the
   // same copy (`readsMayStart`, 2026-11-28), and a module's own guard re-checks access when it opens.
-  const loading = !permsDisplayReady || modVisPending || orderLoading
+  const loading = !permsDisplayReady || modVisPending || orderLoading || toOperations
 
   return (
     <DailyQuoteLoader>
