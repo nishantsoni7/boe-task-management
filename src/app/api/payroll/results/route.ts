@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, isResponse } from '@/lib/security/attendancePayrollApiAuth'
 import { computeSettlement, listFigures, type SettlementResultInput } from '@/lib/payroll/settlement'
 import { fetchSettlementInputs } from '@/lib/payroll/settlementStore'
+import { nextMonthOf } from '@/lib/payroll/payAndClose'
 
 export async function GET(req: NextRequest) {
   const periodId = req.nextUrl.searchParams.get('period_id')
@@ -52,6 +53,10 @@ export async function GET(req: NextRequest) {
 
   if (resultsErr) return NextResponse.json({ error: resultsErr.message }, { status: 500 })
 
+  // Where this month's unpaid balances go, for the Pay and close screen.
+  const { data: periods, error: periodsErr } = await svc.from('payroll_periods').select('payroll_month, payroll_year, status')
+  if (periodsErr) return NextResponse.json({ error: periodsErr.message }, { status: 500 })
+
   // The list ends at the payslip's own Salary Payable, from the same arithmetic.
   let inputs: Awaited<ReturnType<typeof fetchSettlementInputs>>
   try {
@@ -73,6 +78,8 @@ export async function GET(req: NextRequest) {
       gross_salary: r.gross_salary,
       total_deductions: r.total_deductions,
       ...listFigures(computeSettlement(r as SettlementResultInput, s?.settlement ?? null, s?.credits ?? null)),
+      amount_paid:          s?.settlement?.amount_paid ?? null,
+      payment_date:         s?.settlement?.payment_date ?? null,
       status:               r.status,
       employee_reviewed_at: r.employee_reviewed_at ?? null,
     }
@@ -85,6 +92,7 @@ export async function GET(req: NextRequest) {
       status:        period.status,
       locked_at:     period.locked_at ?? null,
     },
+    next_month: nextMonthOf(periods ?? [], period.payroll_month, period.payroll_year),
     results: rows,
   })
 }

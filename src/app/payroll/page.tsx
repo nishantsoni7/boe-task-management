@@ -27,8 +27,6 @@ import { UnlockPayrollModal } from './UnlockPayrollModal'
 import { DeletePayrollModal, type DeletePayrollPreview } from './DeletePayrollModal'
 import { ParticipationModal, type ParticipationMember } from './ParticipationModal'
 import { ISSUE_PARAM, payrollObjectionHref, type AdminObjectionRow } from '@/lib/objections'
-import { runLockFlow } from '@/lib/attendance/lockWarning'
-import { heldDaysLockNote } from '@/components/dayClose/heldDaysLockNote'
 import { Badge, Notice, StateBlock, ui, type Tone } from '@/components/attendancePayroll/ui'
 import { HeaderActions } from '@/components/attendancePayroll/HeaderActions'
 import styles from './page.module.css'
@@ -291,32 +289,6 @@ function PayrollPeriodsPage() {
     if (ok) void handleGenerate(period, true)
   }
 
-  const handleLock = async (period: PayrollPeriodRow) => {
-    if (busy[period.id]) return
-    const label = periodLabel(period.payroll_month, period.payroll_year)
-    setBusy(b => ({ ...b, [period.id]: true }))
-    setError(null)
-    setSuccess(null)
-    try {
-      // The server checks the month's attendance review; open items need a
-      // stated acknowledgement it records (src/lib/attendance/lockWarning.ts,
-      // src/lib/payroll/lockPeriod.ts). Deliberately no longer says "this
-      // cannot be undone": an admin can reopen the month through Unlock Payroll.
-      // Day Close held days still undecided are named, never blocking (owner, 2026-11-18).
-      const heldNote = await heldDaysLockNote(period.payroll_year, period.payroll_month)
-      const outcome = await runLockFlow(token, period.id,
-        `Lock payroll for ${label}?\n\n` +
-        'Regeneration, attendance correction and employee review are disabled while a period is locked. ' +
-        'An admin can reopen it later with a stated reason.' + heldNote)
-      if (outcome.status === 'cancelled') return
-      if (outcome.status === 'error') { setError(outcome.error ?? 'Lock failed'); return }
-      await loadPeriods(token)
-      setSuccess(`${label} payroll is locked.`)
-    } finally {
-      setBusy(b => ({ ...b, [period.id]: false }))
-    }
-  }
-
   const handleUnlock = async (reason: string) => {
     const period = unlockTarget
     // `unlocking` is what blocks a second submission, so the dialog cannot fire
@@ -574,7 +546,8 @@ function PayrollPeriodsPage() {
     onGenerate: () => handleGenerate(p),
     // Admins only, like Delete: the route refuses anyone else.
     onRegenerateToday: isPayrollAdmin ? () => handleRegenerateToday(p) : undefined,
-    onLock: () => handleLock(p),
+    // Payments first, then the lock: one screen does both.
+    onLock: () => router.push(`/payroll/results/${p.id}/pay`),
     onUnlock: () => { setUnlockError(null); setUnlockTarget(p) },
     onViewResults: () => router.push(`/payroll/results/${p.id}`),
     // Admins only. PayrollRowActionBar drops the control
