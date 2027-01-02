@@ -291,7 +291,7 @@ describe('the popup, as approved on the clickable previews (owner, 2026-11-14 an
     assert.ok(composer.includes('accept={LEAD_FILE_ACCEPT}') && composer.includes('multiple') && composer.includes('picker.current?.click()'), 'Attach files')
     assert.ok(composer.includes('files.add(Array.from(e.dataTransfer.files))') && composer.includes('onDrop='), 'drop')
     assert.ok(composer.includes("i.kind === 'file'") && composer.includes('onPaste=') && composer.includes('e.preventDefault()'), 'paste, with no file name pasted as text')
-    assert.ok(composer.includes('note: text.trim() || noteForFiles(files.ready.length)'), 'only files')
+    assert.ok(composer.includes('const words = text.trim() || noteForFiles(files.ready.length)'), 'only files')
     assert.ok(composer.includes('(text.trim() !== \'\' || withFiles) && !files.uploading && !files.failed && !saving'), 'Post waits for the uploads and for a retry or a removal')
     assert.ok(composer.includes('files.finish()'), 'a saved update keeps its files')
   })
