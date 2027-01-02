@@ -84,7 +84,7 @@ describe('asking the database for a page', () => {
     const calls: [string, Record<string, unknown>][] = []
     return { calls, client: { rpc: (name: string, args: Record<string, unknown>) => { calls.push([name, args]); return Promise.resolve(answer) } } }
   }
-  const filter = { holder: '', market: '', segment: '', temperature: 'hot', source: '', q: '' }
+  const filter = { holder: '', market: '', segment: '', temperature: 'hot', source: '', size: '', q: '' }
 
   test('it names the stage and the place, and an empty filter means "everyone, anything"', async () => {
     const f = fake({ data: page(1, 'a'), error: null })
@@ -93,6 +93,12 @@ describe('asking the database for a page', () => {
     assert.deepEqual(f.calls, [['sales_board_page', {
       p_stage: 'under_process', p_offset: 80, p_limit: 40, p_holder: 'all', p_market: null, p_segment: null, p_temperature: 'hot', p_source: null, p_q: null,
     }]])
+  })
+
+  test('a size is asked for only when one is chosen', async () => {
+    const f = fake({ data: page(1, 'a'), error: null })
+    await fetchBoardPage(f.client as never, 'new', 0, 40, { ...filter, size: 'big_medium' })
+    assert.equal(f.calls[0][1].p_size, 'big_medium')
   })
 
   test('a refusal reads as a sentence, not as a database message', async () => {

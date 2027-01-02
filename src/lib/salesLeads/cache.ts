@@ -1,6 +1,7 @@
 import type { InfiniteData, Query, QueryClient } from '@tanstack/react-query'
 import { SALES_KEY, type BoardFilter, type BoardPage, type MyDay, type WorkDetail, type WorkLead } from './api'
 import type { Stage } from './board'
+import { matchesSize, readOf } from './score'
 
 // What a saved action does to the screens that are already showing (2026-11-23, page speed). Every action the database accepts
 // answers with the lead as it is now, so My day, the board's columns and the open popup are corrected from that answer at once,
@@ -44,6 +45,7 @@ export function matchesFilter(lead: WorkLead, f: BoardFilter): boolean {
     && (!f.segment || lead.segment === f.segment)
     && (!f.temperature || lead.temperature === f.temperature)
     && (!f.source || lead.source === f.source)
+    && (!f.size || matchesSize(readOf(lead), f.size))
 }
 
 /**

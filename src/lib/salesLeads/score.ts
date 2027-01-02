@@ -56,6 +56,18 @@ export function scoreRank(r: LeadRead | null | undefined): number {
   return !s || s.kind === 'ask' ? 3.5 : s.kind === 'score' ? s.score : -1
 }
 
+/** The Lead Board's Size filter. The database holds the same rule (sales_lead_size, 20271110000000): change the two together. */
+export const SIZES = [
+  { value: 'big_medium', label: 'Big and medium' },
+  { value: 'big', label: 'Big: 200+ seats or 25+ rooms' },
+  { value: 'medium', label: 'Medium: 50+ seats or 10+ rooms' },
+] as const
+
+export function matchesSize(r: LeadRead | null | undefined, size: string): boolean {
+  const points = r && r.buyer !== 'no' ? sizeOf(r)?.points : 0
+  return (points === 4 && size !== 'medium') || (points === 3 && size !== 'big')
+}
+
 /** The shortest time BOE takes for an order, in days. */
 const OUR_DAYS = 60
 
