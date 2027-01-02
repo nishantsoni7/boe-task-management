@@ -8,7 +8,7 @@ import type { Stage } from './board'
 // What a saved action does to the screens already showing (cache.ts). Run: npx tsx --test src/lib/salesLeads/cache.test.ts
 
 const TODAY = '2026-11-23'
-const NONE: BoardFilter = { holder: '', market: '', segment: '', temperature: '', source: '', q: '' }
+const NONE: BoardFilter = { holder: '', market: '', segment: '', temperature: '', source: '', size: '', q: '' }
 
 function lead(id: string, over: Partial<WorkLead> = {}): WorkLead {
   return {
@@ -65,6 +65,11 @@ describe('matchesFilter', () => {
     assert.equal(matchesFilter(lead('a'), { ...NONE, holder: 'u1', market: 'domestic', temperature: 'warm', source: 'website' }), true)
     assert.equal(matchesFilter(lead('a'), { ...NONE, holder: 'u2' }), false)
     assert.equal(matchesFilter(lead('a'), { ...NONE, temperature: 'hot' }), false)
+    const read = { summary: '', project: 'hotel', seats: 0, pieces: 0, rooms: 40, city: '', products: [], days: 0, asker: 'unknown', buyer: 'yes' } as const
+    for (const [over, big, medium] of [[{ read }, true, false], [{ read, quantity: '60 chairs' }, false, true], [{ read: { ...read, buyer: 'no' } }, false, false], [{}, false, false]] as const) {
+      const l = lead('a', over as never)
+      assert.deepEqual(['big', 'medium', 'big_medium'].map(size => matchesFilter(l, { ...NONE, size })), [big, medium, big || medium], JSON.stringify(over))
+    }
     assert.equal(matchesFilter(lead('a'), { ...NONE, q: 'anna' }), false)
   })
 })

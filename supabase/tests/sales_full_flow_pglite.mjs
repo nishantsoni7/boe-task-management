@@ -2043,6 +2043,65 @@ await step('Browser users cannot fire the alert job', () =>
   })
 }
 
+// The Lead Board's Size filter (20271110000000): the same rule as the score, and a board without it as it was.
+{
+  await db.exec('reset role')
+  const OLD = {}, all = ['new', 'under_process', 'visit_meeting', 'potential', 'negotiation', 'follow_up_later', 'converted', 'dead']
+  const boardOf = async (uid, size) => {
+    const extra = size === undefined ? '' : `, p_size => '${size}'`
+    const out = { summary: await one(uid, `select public.sales_board_summary(p_holder => 'all'${extra})`) }
+    for (const s of all) out[s] = await one(uid, `select public.sales_board_page(p_stage => '${s}', p_limit => 100${extra})`)
+    return out
+  }
+  for (const who of ['ashok', 'senior', 'manager']) OLD[who] = await boardOf(U[who])
+  await step('SIZE: the migration applies, and a board without a size is exactly as before', async () => {
+    await db.exec(mig('20271110000000_sales_board_size_filter.sql'))
+    for (const who of Object.keys(OLD)) must(JSON.stringify(await boardOf(U[who])) === JSON.stringify(OLD[who]), who)
+  })
+  await step('SIZE: the database and the score agree on every size, whoever wrote it', async () => {
+    const { matchesSize, readOf } = await import('../../src/lib/salesLeads/score.ts')
+    const leads = (await db.query(`select id from public.sales_leads where stage = 'new' and assigned_to = $1 order by lead_no limit 60`, [U.ashok])).rows.map(r => r.id)
+    const none = { summary: 'x', project: 'hotel', seats: 0, pieces: 0, rooms: 0, buyer: 'yes' }
+    const cases = [[none], [{ ...none, seats: 200 }], [{ ...none, seats: 199 }], [{ ...none, pieces: 50 }], [{ ...none, seats: 49 }], [{ ...none, seats: 10, pieces: 900 }], [{ ...none, rooms: 25 }], [{ ...none, rooms: 24 }], [{ ...none, rooms: 10 }],
+      [{ ...none, rooms: 9 }], [{ ...none, rooms: 12, seats: 300 }], [{ ...none, seats: 500, buyer: 'no' }], [null, '500 chairs'],
+      ...['60 rooms', '12 Keys', '20 suites', '8 rooms', '60', '1,200 chairs', '100 to 200 chairs', '50-60 pcs.', '250+ seats', 'about 45 chairs', 'approx. 80', '2 sofas and 60 chairs', 'many', '250 seats\n', '5 rooms, 300 seats', '0'].map(t => [{ ...none, rooms: 30 }, t])]
+    must(leads.length >= cases.length, 'too few leads: ' + leads.length)
+    await db.exec('alter table public.sales_leads disable trigger user')
+    for (const [i, [read, quantity]] of cases.entries()) {
+      await db.query('update public.sales_leads set quantity = $2 where id = $1', [leads[i], quantity ?? null])
+      await db.query('insert into public.sales_lead_reads (lead_id, read) values ($1, $2) on conflict (lead_id) do update set read = excluded.read', [leads[i], read && JSON.stringify(read)])
+    }
+    await db.exec('alter table public.sales_leads enable trigger user')
+    let sized = 0
+    for (const [i, [read, quantity]] of cases.entries()) {
+      const got = (await db.query('select public.sales_lead_size(l) as s from public.sales_leads l where id = $1', [leads[i]])).rows[0].s
+      const r = readOf({ read, quantity }), want = matchesSize(r, 'big') ? 'big' : matchesSize(r, 'medium') ? 'medium' : null
+      must(got === want, JSON.stringify([read, quantity]) + ' database ' + got + ', screen ' + want)
+      if (got) sized++
+    }
+    return `${cases.length} leads, ${sized} with a size`
+  })
+  await step('SIZE: the columns and the counts show only that size, and only the leads the person may see', async () => {
+    const n = {}
+    for (const size of ['big', 'medium', 'big_medium', 'nonsense']) {
+      const b = await boardOf(U.ashok, size)
+      n[size] = 0
+      for (const s of all) {
+        must(b[s].n === (b.summary.stages[s]?.n ?? 0) && b[s].rows.length === Math.min(b[s].n, 100), size + ' ' + s)
+        must(b[s].rows.every(r => r.assigned_to === U.ashok), 'somebody else\'s lead')
+        n[size] += b[s].n
+      }
+    }
+    must(n.big > 0 && n.medium > 0 && n.big + n.medium === n.big_medium && n.nonsense === 0, JSON.stringify(n))
+    must((await one(U.mohit, `select public.sales_board_summary(p_size => 'big')`)).stats.open === 0, 'mohit sees none of them')
+    return JSON.stringify(n)
+  })
+  await step('SIZE: nobody can ask for the size of a lead directly, and a visitor cannot read the board', async () => {
+    must(!(await scalar(`select has_function_privilege('authenticated', 'public.sales_lead_size(public.sales_leads)', 'EXECUTE')`)), 'open')
+    await expectErr(null, `select public.sales_board_summary(p_size => 'big')`, /SALES_FORBIDDEN|not authenticated|permission denied/i)
+  })
+}
+
 console.log(results.join('\n'))
 if (fail) { console.log(`\n${fail} of ${pass + fail} checks FAILED`); process.exit(1) }
 console.log(`\nall ${pass} checks passed`)

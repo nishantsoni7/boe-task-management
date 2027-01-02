@@ -18,7 +18,7 @@ import {
 } from '@/lib/salesLeads/board'
 import { LEAD_SOURCES, LEAD_SOURCE_VALUES } from '@/lib/salesLeads/constants'
 import { initialsOf } from '@/lib/salesLeads/format'
-import { readOf } from '@/lib/salesLeads/score'
+import { readOf, SIZES } from '@/lib/salesLeads/score'
 import { Due, leadTitle, TempChip } from './LeadBits'
 import { ScoreChip, scoreWords } from './LeadRead'
 import { SkeletonCards } from './SalesCheckingFrame'
@@ -45,6 +45,7 @@ const LIST_PARAMS = {
   segment: optionParam(SEGMENT_VALUES),
   temperature: optionParam(TEMPERATURE_VALUES),
   source: optionParam(LEAD_SOURCE_VALUES),
+  size: optionParam(SIZES.map(x => x.value)),
   q: textParam(),
   stage: optionParam(STAGE_KEYS),
   /** Opens one lead: the Lead Master links here. */
@@ -122,7 +123,7 @@ export function BoardScreen() {
   const current: Stage = state.stage || 'new'
   const today = work.today
 
-  const filter: BoardFilter = { holder: state.holder, market: state.market, segment: state.segment, temperature: state.temperature, source: state.source, q: state.q }
+  const filter: BoardFilter = { holder: state.holder, market: state.market, segment: state.segment, temperature: state.temperature, source: state.source, size: state.size, q: state.q }
   const board = useQuery({
     queryKey: [SALES_KEY, 'board', filter],
     queryFn: () => fetchBoard(work.supabase, filter),
@@ -159,13 +160,13 @@ export function BoardScreen() {
   })
   const endDrag = useCallback(() => { setDragging(null); setOver(null) }, [])
 
-  const filtersSet = [state.market, state.segment, state.temperature, state.source].filter(Boolean).length
+  const filtersSet = [state.market, state.segment, state.temperature, state.source, state.size].filter(Boolean).length
   const count = (stage: Stage) => data?.stages[stage]?.n ?? 0
   const allTabs: readonly Stage[] = [...BOARD_STAGES, ...CLOSED]
   const holder = data?.holders.find(h => h.id === state.holder)
 
-  const clearFilters = () => { setSearchInput(''); setState({ market: '', segment: '', temperature: '', source: '', q: '' }) }
-  const select = (key: 'market' | 'segment' | 'temperature' | 'source', label: string, options: readonly { value: string; label: string }[]) => (
+  const clearFilters = () => { setSearchInput(''); setState({ market: '', segment: '', temperature: '', source: '', size: '', q: '' }) }
+  const select = (key: 'market' | 'segment' | 'temperature' | 'source' | 'size', label: string, options: readonly { value: string; label: string }[]) => (
     <div className={s.menuField}>
       <label htmlFor={`board-${key}`}>{label}</label>
       <select id={`board-${key}`} value={state[key]} onChange={e => setState({ [key]: e.target.value } as never)}>
@@ -237,6 +238,7 @@ export function BoardScreen() {
           >
             {() => (
               <>
+                {select('size', 'Size (read by AI)', SIZES)}
                 {select('segment', 'Segment', SEGMENTS)}
                 {select('market', 'Market', MARKETS)}
                 {select('temperature', 'Hot / Warm / Cold', TEMPERATURES)}

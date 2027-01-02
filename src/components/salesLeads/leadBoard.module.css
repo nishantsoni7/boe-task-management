@@ -59,7 +59,7 @@
 .queue:hover { background: #FAF0DA; }
 .queue svg { width: 14px; height: 14px; }
 
-.menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 230px; max-width: calc(100vw - 24px); max-height: min(70vh, 420px); overflow-y: auto; background: #fff; border: 1px solid #E4DED7; border-radius: 12px; box-shadow: var(--boe-shadow-float); padding: 6px; }
+.menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 300px; max-width: calc(100vw - 24px); max-height: min(70vh, 420px); overflow-y: auto; background: #fff; border: 1px solid #E4DED7; border-radius: 12px; box-shadow: var(--boe-shadow-float); padding: 6px; }
 .menuHead { margin: 6px 8px 4px; font-size: 11px; font-weight: 600; color: #686D6C; text-transform: uppercase; letter-spacing: .05em; }
 .menuItem { width: 100%; min-height: 34px; padding: 0 8px; border: 0; background: none; border-radius: 7px; display: flex; align-items: center; gap: 8px; font: 500 13px var(--boe-font-body); color: #303536; cursor: pointer; text-align: left; }
 .menuItem:hover { background: #F5F2ED; }

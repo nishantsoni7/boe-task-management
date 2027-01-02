@@ -18,7 +18,7 @@ const hook = read('src/hooks/useListUrlState.ts')
 const sql = read('supabase/migrations/20270716000000_sales_board_summary.sql')
 
 describe('the totals come from the light function; the old one answers only until it is in the database', () => {
-  const none = { filter: { holder: '', market: '', segment: '', temperature: '', source: '', q: '' } }
+  const none = { filter: { holder: '', market: '', segment: '', temperature: '', source: '', size: '', q: '' } }
   const totals = { stats: { open: 1, value_paise: 0, overdue: 0, due_today: 0, stuck: 0 }, stages: {}, holders: [], waiting_allotment: null }
   const fake = (answers: { data: unknown; error: unknown }[]) => {
     const calls: { fn: string; args: Record<string, unknown> }[] = []

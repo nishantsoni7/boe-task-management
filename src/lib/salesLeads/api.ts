@@ -289,7 +289,7 @@ export type BoardData = {
   waiting_allotment: number | null
 }
 
-export type BoardFilter = { holder: string; market: string; segment: string; temperature: string; source: string; q: string }
+export type BoardFilter = { holder: string; market: string; segment: string; temperature: string; source: string; size: string; q: string }
 
 export type WorkResult = { status: 'saved'; activity_id?: string; streak?: number; lead: WorkLead }
 export type MoveResult =
@@ -313,7 +313,7 @@ const missingFunction = (e: Raw) => e?.code === 'PGRST202' || /could not find th
 export async function fetchBoard(s: Supabase, f: BoardFilter): Promise<BoardData> {
   const args = {
     p_holder: f.holder || 'all', p_market: f.market || null, p_segment: f.segment || null,
-    p_temperature: f.temperature || null, p_source: f.source || null, p_q: f.q || null,
+    p_temperature: f.temperature || null, p_source: f.source || null, p_q: f.q || null, ...(f.size ? { p_size: f.size } : {}),
   }
   if (summaryInDatabase) {
     let res: RpcResult<BoardData>
@@ -336,7 +336,7 @@ export const fetchBoardPage = (s: Supabase, stage: Stage, offset: number, limit:
   call<BoardPage>(() => s.rpc('sales_board_page', {
     p_stage: stage, p_offset: offset, p_limit: limit,
     p_holder: f.holder || 'all', p_market: f.market || null, p_segment: f.segment || null,
-    p_temperature: f.temperature || null, p_source: f.source || null, p_q: f.q || null,
+    p_temperature: f.temperature || null, p_source: f.source || null, p_q: f.q || null, ...(f.size ? { p_size: f.size } : {}),
   }))
 
 export const fetchWorkLead = (s: Supabase, id: string) =>
