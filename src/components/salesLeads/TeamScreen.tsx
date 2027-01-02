@@ -106,7 +106,7 @@ export function TeamScreen() {
   }
 
   const giveAll = (who: TeamPersonRow, leads: TeamRisk[]) => setChoosing({
-    title: `Who takes ${plural(leads.length, 'lead')} from ${who.name}?`, sub: `Only the leads that need action now will move. The rest stay with ${who.name}.`, exclude: who.id,
+    title: `Who takes ${plural(leads.length, 'lead')} from ${who.name}?`, sub: `Only the leads ${leads.length < (data?.at_risk.filter(l => l.assigned_to === who.id).length ?? 0) ? 'of the size you chose' : 'that need action now'} will move. The rest stay with ${who.name}.`, exclude: who.id,
     note: p => {
       const row = data?.people.find(x => x.id === p.id)
       return row ? `${plural(data?.at_risk.filter(l => l.assigned_to === p.id).length ?? 0, 'urgent lead')} · ${updatesLabel(row)}` : ''
