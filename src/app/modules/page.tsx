@@ -17,6 +17,7 @@ import {
 } from '@/hooks/queries/usePermissionContext'
 import { useCanUseSimpleTasks } from '@/hooks/useCanUseSimpleTasks'
 import { useUnreadCountState } from '@/hooks/queries/useUnreadNotifications'
+import { useUnreadMessages } from '@/hooks/queries/useMessages'
 import { usePisWaitingApproval, useRevisedPisWaiting } from '@/hooks/queries/useForYouWork'
 import { useOwnRowExtras } from '@/hooks/queries/useOwnRowExtras'
 import { batchedCountGet } from '@/lib/notifications/batchedCounts'
@@ -487,6 +488,8 @@ export default function BoeOsHomePage() {
 
   const simpleTasks  = useCanUseSimpleTasks()
   const taskCount    = useUnreadCountState('task',    mayOpenTask)
+  // Messages live on that screen, so its tile counts them too. Nobody else asks.
+  const newMessages  = useUnreadMessages(simpleTasks && mayOpenTask ? userId : null)
   const financeCount = useUnreadCountState('finance', mayOpenFinance)
   const orderCount   = useUnreadCountState('order',   mayOpenOrders)
 
@@ -574,7 +577,7 @@ export default function BoeOsHomePage() {
       // Switched on for the simple task screen: Task Management opens there. Its menu leads to the full pages.
       href: simpleTasks ? '/tasks/work' : '/dashboard',
       icon: <TaskIcon />,
-      notificationCount: taskCount.count,
+      notificationCount: newMessages + (taskCount.count ?? 0) || taskCount.count,
     }] : []),
     // Order Management sits beside Task Management so the default Essentials
     // row reads Task, Order, Finance. Its gate, route and count are unchanged;

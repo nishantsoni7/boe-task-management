@@ -41,6 +41,15 @@ test('rows the inbox hides never push', () => {
   assert.equal(shouldPushNotification(row()), true)
 })
 
+test('a private message alerts without a name or a word of it, and opens the chat', () => {
+  const message = row({ type: 'direct_message', task_id: null, entity_id: 'p1', title: 'Ashok sent you a message' })
+  assert.equal(shouldPushNotification(message), true)
+  assert.equal(shouldPushNotification(message, ['task']), false)
+  const alert = buildPushPayload(message)
+  assert.deepEqual([alert.title, alert.url], ['New message', '/tasks/work?view=messages&with=p1'])
+  assert.doesNotMatch(alert.body, /Ashok/)
+})
+
 test('a muted category does not push, the others still do', () => {
   assert.equal(shouldPushNotification(row(), ['finance']), false)
   assert.equal(shouldPushNotification(row(), ['order', 'task']), true)
