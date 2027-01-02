@@ -3,10 +3,10 @@
 import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { NO_FILTER, dayLabel, hasNewComment, isUnread, operationsTab, momentLabel, needsMyReply, orderTag, passes, plainOrderNo, searchGroups, searchWords, taskOrder, whoIsLate, workGroups, workStatus, type WorkTask } from './workList'
+import { NO_FILTER, dayLabel, hasNewComment, isUnread, operationsTab, momentLabel, needsMyReply, orderTag, passes, searchGroups, searchWords, taskName, taskOrder, whoIsLate, workGroups, workStatus, type WorkTask } from './workList'
 import { createHeldActions } from './heldActions'
 import { approveTask, finishTask, sendBackTask } from './workActions'
-import { orderOf, savedTitle } from './newTask'
+import { savedTitle } from './newTask'
 
 const ME = 'me', OTHER = 'other', TODAY = '2027-01-02'
 const task = (over: Partial<WorkTask> = {}): WorkTask => ({
@@ -51,7 +51,7 @@ test('status: "Not opened" is the giver\'s, and ends with any sign the person sa
   assert.equal(gave({ reads: [{ user_id: ME, read_at: TODAY, reply_not_needed_at: null }] }), 'Not opened', 'my own opening does not count')
   assert.equal(gave({ last: said(OTHER, 'Seen') }), 'In progress')
   assert.equal(gave({ acknowledged_at: TODAY }), 'In progress')
-  assert.equal(gave({ status: 'pending_approval' }), 'Ready to check')
+  assert.equal(gave({ status: 'pending_approval' }), 'Ready to approve')
   assert.equal(workStatus(task({ status: 'pending_approval' }), ME).label, 'Waiting for approval')
   assert.equal(workStatus(task({ status: 'blocked' }), ME).label, 'On hold')
   assert.equal(workStatus(task(), ME).label, 'In progress')
@@ -192,11 +192,18 @@ test('a chosen order number wins over the title, and "no order" stays no order',
   assert.deepEqual(order('547: send the photo', '552'), { no: '552', item: '', text: '547: send the photo' })
   assert.deepEqual(order('547: send the photo', ''), { no: '', item: '', text: '547: send the photo' })
   assert.equal(orderTag('0557: fabric').no, '557', 'as the Orders pages show it')
-  assert.equal(plainOrderNo('No. 0557'), '557')
+})
+
+test('the order number stands in front of the name, once', () => {
+  const name = (title: string, order_number: string | null = null) => taskName(task({ title, order_number }))
+  assert.equal(name('335- repair of 4 chairs'), '335: Repair of 4 chairs')
+  assert.equal(name('547-BE0007: send the photo'), '547-BE0007: Send the photo')
+  assert.equal(name('Order no -531 pending approval'), 'Order no -531 pending approval')
+  assert.equal(name('Send the photo', '552'), '552: Send the photo')
+  assert.equal(name('Call the client'), 'Call the client')
 })
 
 test('a new task keeps the order in its title only when the words do not say it', () => {
-  assert.equal(orderOf({ title: '547: photo', order: null }), '547')
   assert.equal(savedTitle({ title: ' 547: photo ', order: null }), '547: photo')
   assert.equal(savedTitle({ title: '547: photo', order: '547' }), '547: photo')
   assert.equal(savedTitle({ title: 'Send the photo', order: '547' }), '547: Send the photo')

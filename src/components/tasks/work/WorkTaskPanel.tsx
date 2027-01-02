@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarPlus, Copy, ExternalLink, Paperclip, Pause, Pencil, Pin, PinOff, Play, Send, X } from 'lucide-react'
+import { Ban, CalendarPlus, Copy, ExternalLink, ChevronDown, ListChecks, Paperclip, Pause, Pencil, Pin, PinOff, Play, X } from 'lucide-react'
 import { AppLink } from '@/components/ui/AppLink'
 import { AddToFollowUp } from '@/components/followUps/AddToFollowUp'
 import { AddToMeetingModal } from '@/components/tasks/AddToMeetingModal'
@@ -23,12 +23,13 @@ import { buildGalleryEntries, type GalleryEntry } from '@/lib/tasks/taskGallery'
 import { signAttachmentThumbnailUrls, signAttachmentUrls } from '@/lib/tasks/attachmentStorage'
 import { RETURN_REASON_MAX_LENGTH } from '@/lib/tasks/taskDetailAccess'
 import { editTask, giveTaskTo, holdTask, resumeTask, type TaskEdit, type WorkResult } from '@/lib/tasks/work/workActions'
-import { dayLabel, daysLate, dueDay, isFinished, momentLabel, needsMyReply, plainOrderNo, taskOrder, wasOpened, workStatus, type Tone, type WorkTask } from '@/lib/tasks/work/workList'
-import { Chip, DateField, SelectField } from './fields'
+import { dayLabel, daysLate, dueDay, isFinished, momentLabel, needsMyReply, orderTag, orderWords, taskName, taskOrder, wasOpened, workStatus, type Tone, type WorkTask } from '@/lib/tasks/work/workList'
+import { savedTitle } from '@/lib/tasks/work/newTask'
+import { Chip, DateField, PriorityFlag, SelectField } from './fields'
 import { useReply, useTaskTalk } from './useTaskTalk'
 import s from './work.module.css'
 
-const TONE: Record<Tone, string> = { plain: '', red: s.red, green: s.green, blue: s.blue, amber: s.amber, outline: s.outline }
+const TONE: Record<Tone, string> = { plain: '', red: s.red, green: s.green, blue: s.blue, amber: s.amber, outline: s.outline, brand: s.brandTag }
 
 export function Pill({ children, tone = 'plain' }: { children: React.ReactNode; tone?: Tone }) {
   return <span className={`${s.pill} ${TONE[tone]}`}>{children}</span>
@@ -55,6 +56,7 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
   const reply = useReply({ supabase, me, task, draft, onDraft, onSent: () => { countAtSend.current = comments.length } })
   const { files, waiting: waitingFiles, addFiles, drop, dropActive, posting } = reply
   const fileInput = useRef<HTMLInputElement>(null)
+  const followUp = useRef<HTMLSpanElement>(null)
   const [showHistory, setShowHistory] = useState(false)
   const [asking, setAsking] = useState<'back' | 'hold' | 'cancel' | null>(null)
   const [editing, setEditing] = useState<{ title: string; note: string } | null>(null)
@@ -66,15 +68,23 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
   /** How many comments there were when I sent one; the list scrolls to mine once it is there. */
   const countAtSend = useRef<number | null>(null)
 
-  const order = taskOrder(task)
+  const order = taskOrder(task), name = taskName(task)
+  /** The words to edit: a number linked without being in them stands in front. */
+  const written = savedTitle({ title: task.title, order: task.order_number })
+  /** The number at the front of the name is the way to its order. */
+  const no = orderWords(task).replace(/:$/, '')
   const finished = isFinished(task)
-  const status = workStatus(task, me)
+  /** Somebody waits for my answer: that leads, and finishing steps back. */
+  const reply1st = needsMyReply(task, me)
+  const status = reply1st ? { label: 'Reply needed', tone: 'brand' as Tone } : workStatus(task, me)
   const mineToDo = task.assigned_to === me
   const gave = task.created_by === me
   const self = mineToDo && gave
   const review = task.status === 'pending_approval'
   const nameOf = (id: string | null) => (id === me ? 'Me' : (id && names[id]) || 'Team member')
   const other = nameOf(mineToDo ? task.created_by : task.assigned_to)
+  /** Short enough for one line on a phone. */
+  const called = other === 'Team member' ? other : other.split(' ')[0]
   const late = daysLate(task, today) ?? 0
   const onHold = task.status === 'waiting' || task.status === 'blocked'
   const ASK = {
@@ -123,8 +133,10 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
   }, `Given to ${nameOf(person)}.`)
   const saveText = async () => {
     const title = editing?.title.trim(), note = editing?.note.trim() || null
-    if (!title || (title === task.title && note === (task.note ?? null))) { setEditing(null); return }
-    if (await save({ title, note }, 'Saved.')) setEditing(null)
+    if (!title || (title === written && note === (task.note ?? null))) { setEditing(null); return }
+    // The number in the name is the link to the order.
+    const { no } = orderTag(title)
+    if (await save({ title, note, ...(no !== order.no && { order_number: no }) }, 'Saved.')) setEditing(null)
   }
 
   const answerWith = (kind: 'back' | 'hold' | 'cancel') => {
@@ -142,15 +154,18 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
     hasMeetingAccess: profile?.role === 'admin' || (permissionsByModule.get('meetings') ?? []).some(p => p.actionKey === 'view' && p.allowed),
     isCreator: gave, isAssignee: mineToDo, isAdmin: profile?.role === 'admin', isQuotation: false,
   })
+  const resume = () => void change(() => resumeTask(supabase, task, me), 'In progress again.')
   const menu = [
-    ...(gave && !finished ? [{ key: 'edit', text: 'Edit text', Icon: Pencil, run: () => setEditing({ title: task.title, note: task.note ?? '' }) }] : []),
+    ...(gave && !finished ? [{ key: 'edit', text: 'Edit text', Icon: Pencil, run: () => setEditing({ title: written, note: task.note ?? '' }) }] : []),
     ...(mineToDo && !finished && !review ? [
       { key: 'pin', text: pinned ? 'Unpin' : 'Pin to top', Icon: pinned ? PinOff : Pin, run: onPin },
       onHold
-        ? { key: 'resume', text: 'Take off hold', Icon: Play, run: () => void change(() => resumeTask(supabase, task, me), 'In progress again.') }
+        ? { key: 'resume', text: 'Take off hold', Icon: Play, run: resume }
         // Always asked: a half-written reply is not what the task is waiting for.
         : { key: 'hold', text: 'Put on hold', Icon: Pause, run: () => setAsking('hold') },
     ] : []),
+    // Its own button, kept out of sight, opens the window.
+    ...(canFollowUp && !finished ? [{ key: 'follow', text: 'Add to my follow-ups', Icon: ListChecks, run: () => followUp.current?.querySelector('button')?.click() }] : []),
     { key: 'copy', text: 'Copy to a new task', Icon: Copy, run: onCopy },
     ...(canMeet ? [{ key: 'meeting', text: 'Add to a meeting', Icon: CalendarPlus, run: () => setMeeting(true) }] : []),
     { key: 'page', text: 'Open full page', Icon: ExternalLink, run: () => router.push(taskDetailHref(task.id, gave && !self ? '/tasks/work?view=by' : '/tasks/work')) },
@@ -161,12 +176,13 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
     <>
       <header className={s.bar}>
         <button type="button" ref={closeRef} className={s.icon} onClick={onClose} aria-label="Close" title="Close (Esc)"><X aria-hidden="true" /></button>
-        <TaskRowMenu label={`More actions: ${order.text}`} items={menu} size={36} />
-        {mineToDo && !review && !finished && <button type="button" className={s.main} disabled={posting} onClick={() => onAnswer('finish', draft, files)}>Mark done</button>}
+        {canFollowUp && !finished && <span ref={followUp} className={s.followUp}><AddToFollowUp task={task} userId={me} compact /></span>}
+        <TaskRowMenu label={`More actions: ${name}`} items={menu} size={36} />
+        {mineToDo && !review && !finished && <button type="button" className={reply1st ? s.button : s.main} disabled={posting} onClick={() => onAnswer('finish', draft, files)}>Mark done</button>}
         {gave && !self && review && (
           <>
             {!asking && <button type="button" className={s.button} disabled={posting} onClick={() => answerWith('back')}>Send back</button>}
-            <button type="button" className={s.main} disabled={posting} onClick={() => onAnswer('approve', draft, files)}>Approve</button>
+            <button type="button" className={asking ? s.button : s.main} disabled={posting} onClick={() => onAnswer('approve', draft, files)}>Approve</button>
           </>
         )}
       </header>
@@ -182,38 +198,36 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
               <button type="button" className={s.button} onClick={() => setEditing(null)}>Cancel</button>
             </form>
           )
-          : <h2>{order.text}</h2>}
+          : <h2>{orderId && no ? <><AppLink href={`/orders/${orderId}`} className={s.link} title={`Open order ${order.no}`}>{no}</AppLink>{name.slice(no.length)}</> : name}</h2>}
         <dl className={s.facts}>
-          <dt>Status</dt><dd><Pill tone={status.tone}>{status.label}</Pill>{onHold && task.waiting_on_text && <span>{task.waiting_on_text}</span>}</dd>
-          <dt>{mineToDo ? 'From' : 'To'}</dt>
+          <div><dt>Status</dt><dd>{mineToDo && !review && !finished
+            // The same label as in the list, with the choice lying over it.
+            ? <span className={`${s.pill} ${TONE[status.tone]} ${s.pick}`}><span aria-hidden="true">{status.label}</span><ChevronDown aria-hidden="true" />
+                <select aria-label="Status" title="Status" value={onHold ? 'hold' : 'go'} disabled={saving} onChange={e => { if (e.target.value === 'hold') setAsking('hold'); else resume() }}>
+                  <option value="go">In progress</option><option value="hold">On hold</option>
+                </select></span>
+            : <Pill tone={status.tone}>{status.label}</Pill>}{onHold && task.waiting_on_text && <span>{task.waiting_on_text}</span>}</dd></div>
+          <div><dt>{mineToDo ? 'From' : 'To'}</dt>
           <dd>{gave && !self && task.status === 'pending' && !wasOpened(task)
             ? <SelectField label="Give it to somebody else" value={task.assigned_to} disabled={saving} onChange={giveTo}
                 options={[[task.assigned_to, other], ...people.filter(p => p.id !== me && p.id !== task.assigned_to).map(p => [p.id, p.full_name] as const)]} />
-            : other}</dd>
-          <dt>Order</dt>
-          <dd>
-            {finished
-              ? order.no ? <Pill>{order.no}</Pill> : 'None'
-              : <OrderInput key={order.no} value={order.no} disabled={saving} onSave={no => void save({ order_number: no }, no ? `Linked to order ${no}.` : 'Order removed.')} />}
-            {order.item && <Pill>{order.item}</Pill>}
-            {orderId && <AppLink href={`/orders/${orderId}`} className={s.link}>Open order</AppLink>}
-          </dd>
+            : other}</dd></div>
           {finished
-            ? <><dt>Closed</dt><dd>{momentLabel(task.completed_at ?? task.cancelled_at ?? task.last_update_at ?? task.created_at, today)}</dd></>
+            ? <div><dt>Closed</dt><dd>{momentLabel(task.completed_at ?? task.cancelled_at ?? task.last_update_at ?? task.created_at, today)}</dd></div>
             : (
-              <>
+              <div>
                 <dt>Due</dt>
                 <dd>{gave
                   ? <DateField label="Due date" value={dueDay(task) ?? ''} today={today} disabled={saving} onChange={day => void save({ due_date: day || null }, `Due date: ${dayLabel(day || null, today)}.`)} />
                   : dayLabel(dueDay(task), today)}{late > 0 && !review && <span className={s.lateText}>{late} day{late > 1 ? 's' : ''} late</span>}</dd>
-              </>
+              </div>
             )}
-          <dt>Priority</dt>
-          <dd>{gave && !finished
+          <div><dt>Priority</dt>
+          <dd>{task.priority === 'high' && <PriorityFlag priority="high" />}{gave && !finished
             ? <SelectField label="Priority" value={task.priority} disabled={saving} onChange={v => void save({ priority: v as WorkTask['priority'] }, 'Priority changed.')}
                 options={[['high', 'High'], ['medium', 'Medium'], ...(task.priority === 'low' ? [['low', 'Low'] as const] : [])]} />
-            : task.priority === 'high' ? <Pill tone="amber">High</Pill> : task.priority === 'low' ? 'Low' : 'Medium'}</dd>
-          {canFollowUp && !finished && <><dt>Follow-up</dt><dd><AddToFollowUp task={task} userId={me} /></dd></>}
+            : task.priority === 'high' ? 'High' : task.priority === 'low' ? 'Low' : 'Medium'}</dd></div>
+          {orderId && !no && <div><dt>Order</dt><dd><AppLink href={`/orders/${orderId}`} className={s.link}>Open order {order.no}</AppLink></dd></div>}
         </dl>
         {!editing && task.note?.trim() && <p className={s.words}>{task.note}</p>}
         <Files entries={buildGalleryEntries(null, activity.data?.taskLevelAttachments ?? [])} supabase={supabase} />
@@ -252,7 +266,7 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
         {(reply.trouble || notice) && <p className={s.lateText} role="alert">{reply.error ?? notice ?? reply.trouble}</p>}
         {ask
           ? <p className={s.ask}>{ask.question}<button type="button" className={s.quiet} onClick={() => setAsking(null)}>Not now</button></p>
-          : needsMyReply(task, me) && <p className={s.ask}>{other} needs a reply<button type="button" className={s.quiet} onClick={onNotNeeded}>Not needed</button></p>}
+          : reply1st && <p className={`${s.ask} ${s.owed}`}>{called} needs a reply<button type="button" className={s.quiet} onClick={onNotNeeded}>No reply needed</button></p>}
         {waitingFiles.length > 0 && (
           <div className={s.waiting}>
             {waitingFiles.map(f => (
@@ -265,12 +279,14 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
           <input ref={fileInput} type="file" multiple hidden accept={ACCEPTED_ATTACHMENT_TYPES.join(',')} onChange={e => { addFiles([...e.target.files ?? []]); e.target.value = '' }} />
           <textarea ref={replyRef} rows={1} value={draft} readOnly={posting} maxLength={ask ? RETURN_REASON_MAX_LENGTH : undefined}
             aria-label={ask ? ask.question : 'Write a reply'}
-            placeholder={ask ? ask.hint : self ? 'Add a note' : `Reply to ${other}`}
+            placeholder={ask ? ask.hint : self ? 'Add a note' : `Reply to ${called}`}
             onChange={e => onDraft(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
           {ask
             ? <button type="submit" className={s.main} disabled={!draft.trim()}>{ask.button}</button>
-            : <button type="submit" className={`${s.main} ${s.icon}`} disabled={posting || reply.empty} aria-label={posting ? 'Sending' : 'Send'}><Send aria-hidden="true" /></button>}
+            : reply1st
+            ? <button type="submit" className={s.main} disabled={posting || reply.empty}>{posting ? 'Sending' : 'Send reply'}</button>
+            : <button type="submit" className={`${s.button} ${s.send}`} disabled={posting || reply.empty}>{posting ? 'Sending' : 'Send'}</button>}
         </div>
       </form>
       )}
@@ -280,22 +296,6 @@ export function WorkTaskPanel({ task, me, today, names, supabase, people, draft,
           onClose={() => setMeeting(false)} onDone={text => { setMeeting(false); onSay(text) }} onOpenMeeting={id => router.push(`/meetings/${id}`)} />
       )}
     </>
-  )
-}
-
-/** Saved on Enter or on leaving the box, only when it changed. */
-function OrderInput({ value, disabled, onSave }: { value: string; disabled: boolean; onSave: (no: string) => void }) {
-  const [typed, setTyped] = useState(value)
-  return (
-    <label className={s.field}>
-      <input type="text" inputMode="numeric" size={5} aria-label="Order number" placeholder="None" autoComplete="off" disabled={disabled}
-        value={typed} onChange={e => setTyped(plainOrderNo(e.target.value))}
-        onKeyDown={e => {
-          if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() }
-          if (e.key === 'Escape') setTyped(value)
-        }}
-        onBlur={() => { if (typed !== value) onSave(typed) }} />
-    </label>
   )
 }
 

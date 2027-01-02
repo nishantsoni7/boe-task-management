@@ -2,7 +2,7 @@
 
 // The simple task screen: one list, and the open task beside it.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { Bell, Check, ChevronDown, ChevronRight, CircleCheckBig, House, ListFilter, ListTodo, MessageSquare, Paperclip, PanelsTopLeft, Search, Send, X } from 'lucide-react'
@@ -18,11 +18,11 @@ import { useWorkSearch, useWorkTasks, workTasksKey } from '@/hooks/queries/useWo
 import { blankTask, type NewTask } from '@/lib/tasks/work/newTask'
 import { markTaskRead, togglePin } from '@/lib/tasks/work/workActions'
 import {
-  NO_FILTER, dayLabel, daysLate, dueDay, hasNewComment, inView, isFinished, needsMyReply, otherOn, passes, searchGroups, searchWords, taskOrder, whoIsLate, workGroups, workStatus,
+  NO_FILTER, dayLabel, daysLate, dueDay, hasNewComment, inView, isFinished, needsMyReply, otherOn, passes, searchGroups, searchWords, taskName, orderWords, orderTag, whoIsLate, workGroups, workStatus,
   type WorkFilter, type WorkTask, type WorkView,
 } from '@/lib/tasks/work/workList'
 import { taskDetailHref } from '@/lib/tasks/taskReturnPath'
-import { SelectField } from './fields'
+import { Chip, PriorityFlag, SelectField } from './fields'
 import { MessagesView } from './MessagesView'
 import { NewTaskBox } from './NewTaskBox'
 import { useOpenedTask, useTaskAnswers } from './useTaskAnswers'
@@ -81,6 +81,13 @@ export function WorkScreen({ me }: { me: string }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set())
   const [filter, setFilter] = useState<WorkFilter>(NO_FILTER)
   const [filterOpen, setFilterOpen] = useState(false)
+  const filterBox = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!filterOpen) return
+    const onClick = (e: MouseEvent) => { if (filterBox.current && !e.composedPath().includes(filterBox.current)) setFilterOpen(false) }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [filterOpen])
   const nameOf = (id: string | null) => (id && names[id]) || 'Team member'
   const firstName = (id: string | null) => nameOf(id).split(' ')[0]
   const { answer, refresh, draftOf, setDraft, setMessage, noticeOf, going, toast } = useTaskAnswers({
@@ -140,10 +147,14 @@ export function WorkScreen({ me }: { me: string }) {
 
   const copy = (t: WorkTask) => {
     if (newTask.title.trim() || newTask.files.length > 0) { setMessage({ text: 'You are already writing a new task. Add it or clear it first.', bad: true }); return }
-    setNewTask({ ...blankTask(today), title: t.title, note: t.note ?? '', to: '', order: t.order_number, high: t.priority === 'high' })
+    setNewTask({ ...blankTask(today), title: t.title, note: t.note ?? '', to: '', order: orderTag(t.title).no === t.order_number ? null : t.order_number, high: t.priority === 'high' })
     setTyped('')
     go({ task: null })
-    setTimeout(() => document.getElementById('work-new-person')?.focus())
+    // The title first: it opens the box the person is in.
+    setTimeout(() => {
+      document.getElementById('work-new-title')?.focus()
+      setTimeout(() => document.getElementById('work-new-person')?.focus())
+    })
   }
 
   const created = (id: string, to: string, trouble: Promise<string | null>) => {
@@ -158,8 +169,8 @@ export function WorkScreen({ me }: { me: string }) {
   }
 
   // ── Drawing ────────────────────────────────────────────────────────────────
-  const count = (v: WorkView) => tasks.filter(t => inView(t, me, v) && (v === 'by' || t.status !== 'pending_approval')).length
-  const waiting = (v: WorkView) => tasks.filter(t => inView(t, me, v) && needsMyReply(t, me)).length
+  /** What needs me there: a reply, or my approval. */
+  const waiting = (v: WorkView) => tasks.filter(t => inView(t, me, v) && (needsMyReply(t, me) || (v === 'by' && t.status === 'pending_approval'))).length
   const mine = tasks.filter(t => inView(t, me, view))
   const replies = mine.filter(t => needsMyReply(t, me))
   const filtering = filter.person || filter.priority || filter.status
@@ -173,8 +184,7 @@ export function WorkScreen({ me }: { me: string }) {
   const navItem = (v: WorkView, label: string, short: string, Icon: typeof Send) => (
     <button type="button" aria-current={!inMessages && view === v ? 'page' : undefined} onClick={() => { setFilter(NO_FILTER); setTyped(''); go({ view: v, task: null }) }}>
       <Icon aria-hidden="true" /><span className={s.long}>{label}</span><span className={s.short}>{short}</span>
-      {waiting(v) > 0 && <i className={s.dot} role="img" aria-label={`${waiting(v)} waiting for your reply`} title={`${waiting(v)} waiting for your reply`} />}
-      {count(v) > 0 && <em>{count(v)}</em>}
+      {waiting(v) > 0 && <em className={s.fresh} title={v === 'by' ? 'Waiting for your approval or reply' : 'Waiting for your reply'}>{waiting(v)}</em>}
     </button>
   )
 
@@ -189,16 +199,16 @@ export function WorkScreen({ me }: { me: string }) {
         {navItem('by', 'Assigned by me', 'Assigned', Send)}
         <button type="button" aria-current={inMessages ? 'page' : undefined} onClick={() => goMessages({ reading: null })}>
           <MessageSquare aria-hidden="true" /><span>Messages</span>
-          {newMessages > 0 && <em className={s.red} aria-label={`${newMessages} new`}>{newMessages}</em>}
+          {newMessages > 0 && <em className={s.fresh} aria-label={`${newMessages} new`}>{newMessages}</em>}
         </button>
         <AppLink href="/notifications">
-          <Bell aria-hidden="true" /><span className={s.long}>Notifications</span><span className={s.short}>Alerts</span>
-          {unread > 0 && <em className={s.red}>{unread}</em>}
+          <Bell aria-hidden="true" /><span>Alerts</span>
+          {unread > 0 && <em className={s.fresh}>{unread}</em>}
         </AppLink>
         <AppLink href={view === 'by' ? '/tasks/assigned-by-me/completed' : '/tasks/my/completed'} className={s.wide}>
           <CircleCheckBig aria-hidden="true" /><span>Completed</span>
         </AppLink>
-        <AppLink href="/dashboard" className={`${s.wide} ${s.foot}`}><PanelsTopLeft aria-hidden="true" /><span>Full task pages</span></AppLink>
+        <AppLink href="/dashboard" className={`${s.wide} ${s.foot}`}><PanelsTopLeft aria-hidden="true" /><span>Old task pages</span></AppLink>
         <AppLink href="/modules"><House aria-hidden="true" /><span className={s.long}>All modules</span><span className={s.short}>Modules</span></AppLink>
       </nav>
 
@@ -213,7 +223,7 @@ export function WorkScreen({ me }: { me: string }) {
             <h1>{view === 'my' ? 'My tasks' : 'Assigned by me'}</h1>
             {(replies.length > 0 || filter.status === 'reply') && (
               <button type="button" className={s.quiet} aria-pressed={!searching && filter.status === 'reply'} onClick={() => { setTyped(''); setFilter({ ...filter, status: filter.status === 'reply' ? '' : 'reply' }) }}>
-                Reply needed <b>{replies.length}</b>
+                Reply needed <b data-tone="brand">{replies.length}</b>
               </button>
             )}
             {view === 'by' && team.length > 0 && (
@@ -226,16 +236,25 @@ export function WorkScreen({ me }: { me: string }) {
               <input type="search" aria-label="Search all tasks" placeholder="Search" title="Title, order number, person or comment; finished tasks too" autoComplete="off"
                 value={typed} onChange={e => setTyped(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setTyped('') }} />
             </label>
-            <button type="button" className={`${s.quiet} ${s.icon}`} aria-label="Filter" title="Filter" aria-expanded={filterOpen && !searching} aria-pressed={!searching && !!filtering} onClick={() => { setTyped(''); setFilterOpen(searching || !filterOpen) }}><ListFilter aria-hidden="true" /></button>
-          </header>
-
-          {filterOpen && !searching && (
-            <div className={s.filter}>
+            <div className={s.filtering} ref={filterBox} onKeyDown={e => { if (e.key === 'Escape' && filterOpen) { setFilterOpen(false); document.getElementById('work-filter')?.focus() } }}>
+            <button type="button" id="work-filter" className={s.quiet} title="Filter" aria-expanded={filterOpen && !searching} aria-pressed={!searching && !!filtering} onClick={() => { setTyped(''); setFilterOpen(searching || !filterOpen) }}><ListFilter aria-hidden="true" /><span>Filter</span></button>
+            {filterOpen && !searching && (
+            <div className={s.filter} role="group" aria-label="Filter">
               <SelectField label="Person" value={filter.person} onChange={person => setFilter({ ...filter, person })} options={[['', 'Anyone'], ...others.map(id => [id, id === me ? 'Me' : nameOf(id)] as const)]} />
               <SelectField label="Priority" value={filter.priority} onChange={v => setFilter({ ...filter, priority: v as WorkFilter['priority'] })} options={[['', 'Any priority'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]} />
               <SelectField label="Status" value={filter.status} onChange={v => setFilter({ ...filter, status: v as WorkFilter['status'] })}
                 options={[['', 'Any status'], ['reply', 'Reply needed'], ...(view === 'by' ? [['unopened', 'Not opened'] as const] : []), ['hold', 'On hold']]} />
-              {filtering && <button type="button" className={s.quiet} onClick={() => setFilter(NO_FILTER)}>Clear</button>}
+            </div>
+            )}
+            </div>
+          </header>
+
+          {filtering && !searching && (
+            <div className={s.only}>
+              <span>Only</span>
+              {filter.person && <Chip name={filter.person === me ? 'Me' : nameOf(filter.person)} onRemove={() => setFilter({ ...filter, person: '' })} />}
+              {filter.priority && <Chip name={{ high: 'High', medium: 'Medium', low: 'Low' }[filter.priority]} onRemove={() => setFilter({ ...filter, priority: '' })} />}
+              {filter.status && <Chip name={{ reply: 'Reply needed', unopened: 'Not opened', hold: 'On hold' }[filter.status]} onRemove={() => setFilter({ ...filter, status: '' })} />}
             </div>
           )}
 
@@ -256,21 +275,21 @@ export function WorkScreen({ me }: { me: string }) {
             {query.isPending && !searching && <p className={s.empty} role="status">Loading your tasks…</p>}
             {groups.length > 0 && (
               <div className={`${s.row} ${s.titles}`} aria-hidden="true">
-                {(searching || view === 'my') && <span />}<span>Task</span><span className={s.cOrder}>Order</span><span className={s.cWho}>{searching ? 'Person' : view === 'my' ? 'From' : 'To'}</span>
-                {!searching && view === 'by' && <span className={s.cLast}>Last update</span>}<span className={s.cDue}>{searching ? 'Date' : 'Due'}</span>{!searching && view === 'by' && <span className={s.cAct} />}
+                {(searching || view === 'my') && <span />}<span>Task</span><span>{searching ? 'Person' : view === 'my' ? 'From' : 'To'}</span>
+                <span>{searching ? 'Date' : 'Due'}</span><span>Status</span>{!searching && view === 'by' && <span className={s.cLast}>Last update</span>}
               </div>
             )}
             {groups.map(g => {
               const shut = folded.has(view + g.key)
               return (
-                <section key={g.key}>
+                <section key={g.key} data-group={g.key}>
                   <h2 className={s.group}>
                     <button type="button" aria-expanded={!shut} onClick={() => setFolded(old => {
                       const next = new Set(old)
                       if (!next.delete(view + g.key)) next.add(view + g.key)
                       return next
                     })}>
-                      <Pill tone={g.tone}>{g.label}</Pill><span>{g.tasks.length}</span>{shut ? <ChevronRight aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+                      <b data-tone={g.tone}>{g.label}</b><span>{g.tasks.length}</span>{shut ? <ChevronRight aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
                     </button>
                   </h2>
                   {!shut && g.tasks.map(t => (
@@ -288,6 +307,7 @@ export function WorkScreen({ me }: { me: string }) {
                   ? <div className={s.empty}><p>No task matches this filter.</p><button type="button" className={s.button} onClick={() => setFilter(NO_FILTER)}>Show all</button></div>
                   : <p className={s.empty}>{view === 'my' ? 'You have no open tasks.' : 'Nobody has an open task from you.'}</p>
               )}
+            {!searching && query.data && <AppLink href={view === 'by' ? '/tasks/assigned-by-me/completed' : '/tasks/my/completed'} className={`${s.quiet} ${s.ending}`}><CircleCheckBig aria-hidden="true" />Completed tasks</AppLink>}
           </div>
         </section>
 
@@ -304,7 +324,7 @@ export function WorkScreen({ me }: { me: string }) {
                 <tbody>
                   {team.map(p => (
                     <tr key={p.id}>
-                      <td><button type="button" onClick={() => { setTyped(''); setFilter({ ...NO_FILTER, person: p.id }); setFilterOpen(true); go({ task: null }) }}>{nameOf(p.id)}</button></td>
+                      <td><button type="button" onClick={() => { setTyped(''); setFilter({ ...NO_FILTER, person: p.id }); go({ task: null }) }}>{nameOf(p.id)}</button></td>
                       <td>{p.late > 0 ? <span className={s.lateText}>{p.late}</span> : 0}</td><td>{p.open}</td><td>{p.unopened}</td>
                       <td>{p.last ? dayLabel(istDateOf(p.last), today) : 'None'}</td>
                     </tr>
@@ -347,36 +367,42 @@ type RowProps = {
 }
 
 function Row({ task, me, view, today, person, open, going, draft, onOpen, onFinish, onApprove }: RowProps) {
-  const order = taskOrder(task)
+  const name = taskName(task)
+  const no = orderWords(task)
   const status = workStatus(task, me)
   const review = task.status === 'pending_approval'
   const finished = isFinished(task)
+  /** The open task has its own Approve; here it says its state instead. */
+  const canApprove = view === 'by' && review && !going && !open
+  /** Its group heading says the same. */
+  const said = view !== 'found' && review
   const canTick = !review && !finished && task.assigned_to === me
   const closedAt = task.completed_at ?? task.cancelled_at
   const [first, ...rest] = person.split(' ')
   const late = daysLate(task, today) ?? 0
   const due = finished ? (closedAt ? dayLabel(istDateOf(closedAt), today) : '') : late > 0 && !review ? <span className={s.lateText}>{late} day{late > 1 ? 's' : ''} late</span> : dayLabel(dueDay(task), today)
-  const tag = order.no ? <Pill>{order.no}{order.item && <span className={s.item}> {order.item}</span>}</Pill> : null
+  const reply = needsMyReply(task, me)
+  const state = <Pill tone={reply ? 'brand' : status.tone}>{reply ? 'Reply needed' : status.label}</Pill>
+  const who = <>{first}{rest.length > 0 && <span className={s.lastName}> {rest.join(' ')}</span>}</>
   return (
     <div className={s.row} data-open={open} data-going={going}>
       {view !== 'by' && (!canTick ? <span /> : (
-        <button type="button" className={s.tick} aria-pressed={going} disabled={going} onClick={onFinish} aria-label={`Mark done: ${order.text}`} title="Mark done"><i><Check aria-hidden="true" /></i></button>
+        <button type="button" className={s.tick} aria-pressed={going} disabled={going} onClick={onFinish} aria-label={`Mark done: ${name}`} title="Mark done"><i><Check aria-hidden="true" /></i></button>
       ))}
       <button type="button" id={`work-row-${task.id}`} className={s.open} disabled={going} onClick={onOpen} data-new={hasNewComment(task, me)}>
-        <span className={s.title}>{order.text}</span>
-        {task.priority === 'high' && <Pill tone="amber">High</Pill>}
+        <span className={s.title} title={name}>{no && <span className={s.orderNo}>{no}</span>}{name.slice(no.length)}</span>
+        {hasNewComment(task, me) && <i className={s.news} role="img" aria-label="New comment" title="New comment" />}
         {task.is_urgent && <Pill tone="amber">Important</Pill>}
-        {(finished || (view === 'found' && review) || status.label === 'Not opened' || status.label === 'On hold') && <Pill tone={status.tone}>{status.label}</Pill>}
-        {needsMyReply(task, me) && <Pill tone="blue">Reply needed</Pill>}
         {draft && !going && <Pill>Draft</Pill>}
         {task.files.length > 0 && <Paperclip className={s.clip} role="img" aria-label="Has files" />}
+        <PriorityFlag priority={task.priority} />
       </button>
-      <span className={s.cOrder}>{tag}</span>
-      <span className={s.cWho} title={person}>{first}{rest.length > 0 && <span className={s.lastName}> {rest.join(' ')}</span>}</span>
-      {view === 'by' && <span className={s.cLast}>{task.last_update_at && task.last_update_at !== task.created_at ? dayLabel(istDateOf(task.last_update_at), today) : 'None'}</span>}
+      <span className={s.cWho} title={person}>{who}</span>
       <span className={s.cDue}>{due}</span>
-      {view === 'by' && <span className={s.cAct}>{review && !going && <button type="button" className={s.button} onClick={onApprove} aria-label={`Approve: ${order.text}`}>Approve</button>}</span>}
-      <span className={s.meta}>{tag}<span>{person}</span><span>{due}</span></span>
+      <span className={s.cState}>{canApprove ? <button type="button" className={s.button} onClick={onApprove} aria-label={`Approve: ${name}`}>Approve</button> : !said && state}</span>
+      {view === 'by' && <span className={s.cLast}>{task.last_update_at && task.last_update_at !== task.created_at ? dayLabel(istDateOf(task.last_update_at), today) : 'None'}</span>}
+      {/* The same facts in one line, for a phone and for the list beside an open task. */}
+      <span className={s.meta}><span>{who}</span><span className={s.metaDue}>{due}</span>{!said && !canApprove && state}</span>
     </div>
   )
 }

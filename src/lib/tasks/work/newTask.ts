@@ -22,8 +22,6 @@ export type NewTask = {
 
 export const blankTask = (today: string): NewTask => ({ title: '', note: '', to: null, order: null, due: today, high: false, files: [] })
 
-export const orderOf = (d: Pick<NewTask, 'title' | 'order'>): string => d.order ?? orderTag(d.title).no
-
 /** The title as saved. A chosen order goes in front when the words do not say it, so the older task pages show it too. */
 export function savedTitle(d: Pick<NewTask, 'title' | 'order'>): string {
   const title = d.title.trim()

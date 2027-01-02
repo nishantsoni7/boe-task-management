@@ -20,7 +20,7 @@ export type WorkTask = Pick<Task,
 }
 
 export type WorkView = 'my' | 'by'
-export type Tone = 'plain' | 'red' | 'green' | 'blue' | 'amber' | 'outline'
+export type Tone = 'plain' | 'red' | 'green' | 'blue' | 'amber' | 'outline' | 'brand'
 
 // ── The order number ─────────────────────────────────────────────────────────
 // What somebody chose (tasks.order_number) wins. Otherwise it is read from how people type it: "335- Repair", "547-BE0007", "Order no -531", "PI 0544".
@@ -54,8 +54,15 @@ export function taskOrder(t: Pick<WorkTask, 'title' | 'order_number'>): OrderTag
   return t.order_number === null || t.order_number === read.no ? read : { no: t.order_number, item: '', text: t.title.trim() }
 }
 
-/** As it is stored: digits without the leading zero the Orders module shows ("0557" is order 557). */
-export const plainOrderNo = (typed: string): string => typed.replace(/\D/g, '').replace(/^0+/, '').slice(0, 6)
+/** "547-BE0007:", "PI 544:" or "Order no -531" when the name starts with it; empty otherwise. */
+export const orderWords = (t: WorkTask): string =>
+  (taskOrder(t).no && taskName(t).match(/^(?:(?:orders?|pi)\s*(?:no\.?|number|#)?\s*[:\-–#]?\s*)?\d{3,6}(?:-BE\d+)?:?(?!\S)/i)?.[0]) || ''
+
+/** The name to show: the order number in front, written one way however it was typed, unless the words already say it. */
+export function taskName(t: Pick<WorkTask, 'title' | 'order_number'>): string {
+  const { no, item, text } = taskOrder(t)
+  return no && !text.includes(no) ? `${no}${item && `-${item}`}: ${text}` : text
+}
 
 // ── Who still has to answer ──────────────────────────────────────────────────
 
@@ -104,10 +111,10 @@ export function wasOpened(t: WorkTask): boolean {
 export function workStatus(t: WorkTask, me: string): { label: string; tone: Tone } {
   if (t.status === 'completed') return { label: 'Completed', tone: 'green' }
   if (t.status === 'cancelled') return { label: 'Cancelled', tone: 'plain' }
-  if (t.status === 'pending_approval') return t.created_by === me ? { label: 'Ready to check', tone: 'green' } : { label: 'Waiting for approval', tone: 'blue' }
-  if (t.status === 'waiting' || t.status === 'blocked') return { label: 'On hold', tone: 'blue' }
+  if (t.status === 'pending_approval') return t.created_by === me ? { label: 'Ready to approve', tone: 'green' } : { label: 'Waiting for approval', tone: 'plain' }
+  if (t.status === 'waiting' || t.status === 'blocked') return { label: 'On hold', tone: 'amber' }
   if (t.created_by === me && given(t) && !wasOpened(t)) return { label: 'Not opened', tone: 'outline' }
-  return { label: 'In progress', tone: 'plain' }
+  return { label: 'In progress', tone: 'blue' }
 }
 
 // ── Dates (India time) ───────────────────────────────────────────────────────
@@ -183,7 +190,7 @@ export function whoIsLate(tasks: WorkTask[], me: string, today: string) {
 /** The words of a search, safe to put in a database filter: letters and numbers only. */
 export const searchWords = (typed: string): string[] => (typed.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).slice(0, 5)
 
-/** Ready to check (Assigned by me), Pinned (My tasks), Late, Today, Later, and last what waits for somebody else's approval (My tasks). Empty groups are left out. */
+/** Ready to approve (Assigned by me), Pinned (My tasks), Late, Today, Later, and last what waits for somebody else's approval (My tasks). Empty groups are left out. */
 export function workGroups(tasks: WorkTask[], me: string, view: WorkView, today: string, pinned: ReadonlySet<string> = new Set()): WorkGroup[] {
   const mine = tasks.filter(t => inView(t, me, view)).sort(byDue(today))
   const review = mine.filter(t => t.status === 'pending_approval')
@@ -191,7 +198,7 @@ export function workGroups(tasks: WorkTask[], me: string, view: WorkView, today:
   const open = mine.filter(t => t.status !== 'pending_approval' && !isPinned(t))
   const late = (t: WorkTask) => daysLate(t, today)
   return [
-    { key: 'check', label: 'Ready to check', tone: 'green' as Tone, tasks: view === 'by' ? review : [] },
+    { key: 'check', label: 'Ready to approve', tone: 'green' as Tone, tasks: view === 'by' ? review : [] },
     { key: 'pinned', label: 'Pinned', tone: 'plain' as Tone, tasks: mine.filter(t => t.status !== 'pending_approval' && isPinned(t)) },
     { key: 'late', label: 'Late', tone: 'red' as Tone, tasks: open.filter(t => (late(t) ?? 0) > 0) },
     { key: 'today', label: 'Today', tone: 'plain' as Tone, tasks: open.filter(t => late(t) === 0) },
