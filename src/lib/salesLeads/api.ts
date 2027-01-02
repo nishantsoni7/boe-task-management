@@ -1,3 +1,4 @@
+import type { LeadRead } from './score'
 import type { createClient } from '@/lib/supabase/client'
 import type { ClientType, CommentTag, ContactRole, NeededFact, Segment, Stage, Temperature, UrgentKey } from './board'
 import type { HistoryRow, ImportRow } from './clickup'
@@ -246,6 +247,8 @@ export type WorkLead = SalesLead & {
   dead_note: string | null
   closed_at: string | null
   stuck: boolean
+  /** What AI read in the enquiry and the updates; absent or null until it has been read. */
+  read?: LeadRead | null
 }
 
 /** A file on an update (migration 20270722000000): where it is stored, what it is called and how big it is. */

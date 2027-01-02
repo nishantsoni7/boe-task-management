@@ -25,6 +25,8 @@ import { LeadQuotes } from './LeadQuotes'
 import { useDialogFocus } from './useDialogFocus'
 import { useLeadFiles, type QueuedFile } from './useLeadFiles'
 import type { LeadWork } from './useLeadWork'
+import { readOf } from '@/lib/salesLeads/score'
+import { AiTag, LeadReadCard } from './LeadRead'
 import s from './leadBoard.module.css'
 
 // One lead in a popup in the middle of the page (owner, 2026-11-13, after a clickable preview, on the lines of ClickUp):
@@ -442,7 +444,8 @@ function ClientCard({ lead, work, canWork, closed }: { lead: WorkLead; work: Lea
   }
 
   // The rows that have nothing yet, counted at the top of the card (the Source is always known).
-  const notSet = [lead.requirement, lead.expected_value_paise, lead.timeline, lead.location, lead.email].filter(v => v === null || v === undefined || v === '').length
+  const read = readOf(lead)
+  const notSet = [lead.requirement, lead.expected_value_paise, lead.timeline || read?.days || null, lead.location || read?.city, lead.email].filter(v => v === null || v === undefined || v === '').length
   const text = (key: 'name' | 'email' | 'location' | 'quantity' | 'timeline', label: string) => (
     <div className={s.field}><label className={s.eyebrow} htmlFor={`fact-${key}`}>{label}</label><input id={`fact-${key}`} className={s.input} value={form[key]} onChange={e => set({ [key]: e.target.value })} /></div>
   )
@@ -499,8 +502,9 @@ function ClientCard({ lead, work, canWork, closed }: { lead: WorkLead; work: Lea
         </div>
       ) : (
         <>
+          {read && <LeadReadCard key={lead.id} read={read} />}
           <div className={s.cSec}>
-            <div className={s.eyebrow}>Requirement</div>
+            <div className={s.eyebrow}>{read ? 'In their own words' : 'Requirement'}</div>
             {lead.requirement
               ? lead.requirement.split(/\n{2,}/).map((p, i) => <p key={i} className={s.cReq}>{p}</p>)
               : <p className={s.cNone}>The client has not said what they need yet.</p>}
@@ -513,8 +517,8 @@ function ClientCard({ lead, work, canWork, closed }: { lead: WorkLead; work: Lea
                   ? <dd>{valueLabel(lead.expected_value_paise)}</dd>
                   : <dd className={s.cWarn}>Not set<small>Needed for Negotiation.</small></dd>}
               </div>
-              <div className={s.cFact}><dt className={s.eyebrow}>Needed by</dt><dd className={lead.timeline ? undefined : s.cNone}>{lead.timeline || 'Not shared'}</dd></div>
-              <div className={s.cFact}><dt className={s.eyebrow}>Location</dt><dd className={lead.location ? undefined : s.cNone}>{lead.location || 'Not shared'}</dd></div>
+              <div className={s.cFact}><dt className={s.eyebrow}>Needed by</dt><dd className={lead.timeline || read?.days ? undefined : s.cNone}>{lead.timeline || (read?.days ? <>In {read.days} days <AiTag /></> : 'Not shared')}</dd></div>
+              <div className={s.cFact}><dt className={s.eyebrow}>Location</dt><dd className={lead.location || read?.city ? undefined : s.cNone}>{lead.location || (read?.city ? <>{read.city} <AiTag /></> : 'Not shared')}</dd></div>
               <div className={s.cFact}><dt className={s.eyebrow}>Source</dt><dd>{sourceLabel(lead.source)}</dd></div>
               <div className={`${s.cFact} ${s.cFull}`}>
                 <dt className={s.eyebrow}>Email</dt>

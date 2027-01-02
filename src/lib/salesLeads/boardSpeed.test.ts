@@ -223,7 +223,7 @@ describe('the popup, as approved on the clickable previews (owner, 2026-11-14 an
 
   test('the client card: name, who holds it and the market, the number with Copy, the requirement, then the facts with a label over each', () => {
     const at = (x: string) => card.indexOf(x)
-    assert.ok(at('<h2 className={s.mName}>') < at('Held by') && at('Held by') < at('className={s.cReach}') && at('className={s.cReach}') < at('<div className={s.eyebrow}>Requirement</div>'))
+    assert.ok(at('<h2 className={s.mName}>') < at('Held by') && at('Held by') < at('className={s.cReach}') && at('className={s.cReach}') < at('<LeadReadCard') && at('<LeadReadCard') < at("{read ? 'In their own words' : 'Requirement'}</div>"))
     for (const [a, b] of [['Project value', 'Needed by'], ['Needed by', 'Location'], ['Location', 'Source'], ['Source', 'Email']]) assert.ok(at(`<dt className={s.eyebrow}>${a}</dt>`) < at(`<dt className={s.eyebrow}>${b}</dt>`), `${a} before ${b}`)
     assert.ok(card.includes('aria-label="Copy number"') && card.includes('<span className={s.cTag}>{marketLabel(lead)}{roleLabel(lead.contact_role)'))
     assert.ok(!card.includes('<dt>Phone') && !card.includes('Type of client</dt>') && !card.includes('Quantity</dt>'), 'no Phone, Type of client or Quantity row')

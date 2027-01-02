@@ -1,3 +1,4 @@
+import { type LeadRead, readOf, scoreRank } from './score'
 import { istAddDays } from '@/lib/istDate'
 
 // Sales, Lead Board: the words and the small rules My day, the board and the lead panel share. The database is the
@@ -381,7 +382,7 @@ export function urgentText(lead: Urgent, today: string, now: number): string {
   }
 }
 
-type Ranked = Clocked & { temperature: string; expected_value_paise: number | null; next_due_on: string | null; enquired_again_at: string | null; urgent?: UrgentKey | null }
+type Ranked = Clocked & { temperature: string; expected_value_paise: number | null; next_due_on: string | null; enquired_again_at: string | null; urgent?: UrgentKey | null; read?: LeadRead | null }
 
 const urgentRank = (l: { urgent?: UrgentKey | null }) => { const at = URGENT.findIndex(u => u.key === l.urgent); return at < 0 ? URGENT.length : at }
 const TEMPERATURE_RANK: Record<string, number> = { hot: 0, warm: 1, cold: 2 }
@@ -394,12 +395,13 @@ export const bigQuantity = (l: { requirement: string | null }) => /quantity:\s*a
 export const cameBack = (l: { enquired_again_at: string | null; last_activity_at: string | null }) =>
   !!l.enquired_again_at && (!l.last_activity_at || l.enquired_again_at > l.last_activity_at)
 
-/** My day's order: what needs somebody now, in the order of URGENT; then a lead that came back, a lead nobody has called, then Hot, then the biggest value, then the longest overdue. */
+/** My day's order: what needs somebody now, in the order of URGENT; then a lead that came back, a lead nobody has called, then the best score, then Hot, then the biggest value, then the longest overdue. */
 export function rankMyDay<T extends Ranked>(rows: readonly T[]): T[] {
   return [...rows].sort((a, b) =>
     urgentRank(a) - urgentRank(b)
     || Number(cameBack(b)) - Number(cameBack(a))
     || Number(notTried(b)) - Number(notTried(a))
+    || scoreRank(readOf(b)) - scoreRank(readOf(a))
     || (TEMPERATURE_RANK[a.temperature] ?? 3) - (TEMPERATURE_RANK[b.temperature] ?? 3)
     || (b.expected_value_paise ?? 0) - (a.expected_value_paise ?? 0)
     || (a.next_due_on ?? '').localeCompare(b.next_due_on ?? ''))
