@@ -172,6 +172,7 @@ export const PROTECTED_ACTION_WORDS: Record<string, string> = {
   manage_quotations:     'Manage quotations',
   receive_quotations:    'Receive quotation requests',
   use_follow_ups:        'Use Follow-ups',
+  use_simple_tasks:      'Use the simple task screen',
   // Assets & Access. Named in full because "manage access records" on its own
   // does not tell an administrator that they are about to hand over — or take
   // back — every employee's login records.

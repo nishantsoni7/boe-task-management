@@ -146,6 +146,7 @@ export const MODULE_WORDS: Record<string, ModuleWords> = {
       manage_quotations: { label: 'Submit quotation requests', meaning: 'Create and send quotation requests.' },
       receive_quotations: { label: 'Receive quotation requests', meaning: 'Appears in Send to on the request form and makes the quotations sent to them.' },
       use_follow_ups: { label: 'Use Follow-ups', meaning: 'A private list of things to follow up with people, with discussion notes. Administrators do not get it by role.' },
+      use_simple_tasks: { label: 'Use the simple task screen', meaning: 'Offers the new, simpler task screen. The tasks and who may see them stay the same.' },
     },
   },
   meetings: {

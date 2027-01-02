@@ -1,0 +1,165 @@
+// The simple task screen's rules: order numbers, replies, groups, the held actions, and what is sent for each answer.
+// Run: npm run test:file -- src/lib/tasks/work/work.test.ts
+import { test, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { dayLabel, hasNewComment, momentLabel, needsMyReply, orderTag, workGroups, workStatus, type WorkTask } from './workList'
+import { createHeldActions } from './heldActions'
+import { approveTask, finishTask, sendBackTask } from './workActions'
+
+const ME = 'me', OTHER = 'other', TODAY = '2027-01-02'
+const task = (over: Partial<WorkTask> = {}): WorkTask => ({
+  id: 't', title: 'A task', note: null, status: 'pending', priority: 'medium', is_urgent: false, due_date: `${TODAY}T00:00:00+00:00`,
+  acknowledged_at: null, created_at: '2027-01-01T05:00:00+00:00', last_update_at: null, assigned_to: ME, created_by: OTHER,
+  task_type: 'general', last: [], reads: [], files: [], ...over,
+})
+const said = (actor_id: string, note: string | null, created_at = '2027-01-01T10:00:00+00:00') => [{ actor_id, note, created_at }]
+
+test('the order number is read the way people type it, and sizes, money, rooms and quantities are not orders', () => {
+  const no = (title: string) => orderTag(title).no
+  assert.deepEqual(orderTag('335- Repair of chair'), { no: '335', item: '', text: 'Repair of chair' })
+  assert.deepEqual(orderTag('547-BE0007: send the photo'), { no: '547', item: 'BE0007', text: 'Send the photo' })
+  assert.equal(no('Order no -531 pending'), '531')
+  assert.equal(no('Check PI 544 once'), '544')
+  assert.equal(no('513 Bharghav'), '513')
+  assert.deepEqual(orderTag('547'), { no: '547', item: '', text: '547' })
+  for (const title of ['550 mm table top', '550/- to pay', '335 chairs for the lobby', '120 kg foam', 'Room 335 curtain', 'Rs 550 advance', 'Call 9876543210', '2027 plan', '12 tables', 'Order 550 mm sheets', '550.50 paid']) {
+    assert.equal(no(title), '', title)
+  }
+  assert.equal(no('335: chairs for the lobby'), '335')
+})
+
+test('a reply is needed when the other person asked last, and not for a bare OK or one marked not needed', () => {
+  const needs = (over: Partial<WorkTask>) => needsMyReply(task(over), ME)
+  assert.equal(needs({ last: said(OTHER, 'Any update?') }), true)
+  assert.equal(needs({ last: said(OTHER, null) }), true, 'a photo with no words')
+  assert.equal(needs({ last: said(OTHER, 'Ok, but tell me the date') }), true)
+  for (const ok of ['Ok', 'ok sir, thank you.', 'Done', 'Will share tomorrow']) assert.equal(needs({ last: said(OTHER, ok) }), false, ok)
+  assert.equal(needs({ last: said(ME, 'Any update?') }), false)
+  assert.equal(needs({ last: [] }), false)
+  const mark = (at: string) => [{ user_id: ME, read_at: at, reply_not_needed_at: at }]
+  assert.equal(needs({ last: said(OTHER, 'Any update?'), reads: mark('2027-01-01T11:00:00+00:00') }), false)
+  assert.equal(needs({ last: said(OTHER, 'Any update?'), reads: mark('2027-01-01T09:00:00+00:00') }), true, 'asked again since')
+})
+
+test('status: "Not opened" is the giver\'s, and ends with any sign the person saw it', () => {
+  const gave = (over: Partial<WorkTask> = {}) => workStatus(task({ created_by: ME, assigned_to: OTHER, ...over }), ME).label
+  assert.equal(gave(), 'Not opened')
+  assert.equal(gave({ reads: [{ user_id: OTHER, read_at: TODAY, reply_not_needed_at: null }] }), 'In progress')
+  assert.equal(gave({ reads: [{ user_id: ME, read_at: TODAY, reply_not_needed_at: null }] }), 'Not opened', 'my own opening does not count')
+  assert.equal(gave({ last: said(OTHER, 'Seen') }), 'In progress')
+  assert.equal(gave({ acknowledged_at: TODAY }), 'In progress')
+  assert.equal(gave({ status: 'pending_approval' }), 'Ready to check')
+  assert.equal(workStatus(task({ status: 'pending_approval' }), ME).label, 'Waiting for approval')
+  assert.equal(workStatus(task({ status: 'blocked' }), ME).label, 'On hold')
+  assert.equal(workStatus(task(), ME).label, 'In progress')
+})
+
+test('a comment is new only after the task was opened once', () => {
+  const read = (at: string) => [{ user_id: ME, read_at: at, reply_not_needed_at: null }]
+  assert.equal(hasNewComment(task({ last: said(OTHER, 'hi') }), ME), false)
+  assert.equal(hasNewComment(task({ last: said(OTHER, 'hi'), reads: read('2027-01-01T09:00:00+00:00') }), ME), true)
+  assert.equal(hasNewComment(task({ last: said(OTHER, 'hi'), reads: read('2027-01-01T12:00:00+00:00') }), ME), false)
+})
+
+test('groups: every task once, late first, what waits for approval apart', () => {
+  const due = (id: string, day: string | null, over: Partial<WorkTask> = {}) => task({ id, due_date: day, ...over })
+  const list = [
+    due('later', '2027-01-09'), due('none', null), due('today', TODAY), due('late', '2026-12-30'),
+    due('sent', '2026-12-30', { status: 'pending_approval' }), due('given', TODAY, { created_by: ME, assigned_to: OTHER }),
+    due('check', '2026-12-30', { created_by: ME, assigned_to: OTHER, status: 'pending_approval' }),
+  ]
+  const shape = (view: 'my' | 'by') => workGroups(list, ME, view, TODAY).map(g => [g.key, g.tasks.map(t => t.id)])
+  assert.deepEqual(shape('my'), [['late', ['late']], ['today', ['today']], ['later', ['later', 'none']], ['approval', ['sent']]])
+  assert.deepEqual(shape('by'), [['check', ['check']], ['today', ['given']]])
+  const sameDay = [due('a', TODAY), due('b', TODAY, { priority: 'high' })]
+  assert.deepEqual(workGroups(sameDay, ME, 'my', TODAY)[0].tasks.map(t => t.id), ['b', 'a'], 'High first within a day')
+})
+
+test('days and times are India\'s', () => {
+  assert.equal(dayLabel('2027-01-03', TODAY), 'Tomorrow')
+  assert.equal(dayLabel('2026-12-28', TODAY), '28 Dec')
+  assert.equal(dayLabel('2025-12-28', TODAY), '28 Dec 2025')
+  assert.equal(momentLabel('2027-01-01T20:00:00Z', TODAY), 'Today, 1:30 AM')
+})
+
+test('held actions: undo sends nothing, a second click is not a second action, leaving sends at once, each only once', () => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  try {
+    const ran: string[] = []
+    const h = createHeldActions(() => {}, 5000)
+    assert.equal(h.hold('a', 'Done.', () => ran.push('a')), true)
+    assert.equal(h.hold('a', 'Done.', () => ran.push('a again')), false)
+    h.hold('b', 'Done.', () => ran.push('b'))
+    mock.timers.tick(4999)
+    assert.equal(ran.length, 0)
+    h.undoAll()
+    mock.timers.tick(10_000)
+    assert.equal(ran.length, 0)
+    h.hold('c', 'Done.', () => ran.push('c'))
+    h.sendAll()
+    mock.timers.tick(10_000)
+    assert.deepEqual(ran, ['c'])
+    h.hold('d', 'Done.', () => ran.push('d'))
+    mock.timers.tick(5000)
+    assert.deepEqual(ran, ['c', 'd'])
+    assert.deepEqual(h.list(), [])
+  } finally { mock.timers.reset() }
+})
+
+/** Records every call in order. `fail` maps a function name to the database's refusal. */
+function database(fail: Record<string, { message: string; code: string }> = {}) {
+  const calls: string[] = []
+  const chain = (result: unknown) => {
+    const c: Record<string, unknown> = {}
+    for (const m of ['select', 'eq', 'gt', 'limit', 'abortSignal']) c[m] = () => c
+    c.single = () => Promise.resolve(result)
+    c.then = (ok: (v: unknown) => unknown) => Promise.resolve(result).then(ok)
+    return c
+  }
+  const client = {
+    rpc(name: string, args: Record<string, unknown>) {
+      const key = name === 'transition_task_review' ? String(args.p_action) : name
+      calls.push(args.p_note ? `${key}: ${args.p_note}` : key)
+      const error = fail[key] ?? null
+      return { abortSignal: () => Promise.resolve({ error, data: error ? null : { status: args.p_status ?? 'working', acknowledged_at: 'now', last_update_at: 'now' } }) }
+    },
+    from: (table: string) => ({
+      insert: (row: { note: string }) => { calls.push(`comment: ${row.note}`); return chain({ data: { id: 'c1', created_at: 'now' }, error: null }) },
+      update: () => { calls.push(`update ${table}`); return chain({ error: null }) },
+      select: () => chain({ data: null, error: { message: 'unreadable' } }),
+    }),
+  }
+  return { client: client as unknown as SupabaseClient, calls }
+}
+
+test('what is sent for Mark done, Approve and Send back', async () => {
+  const realFetch = globalThis.fetch, realError = console.error
+  globalThis.fetch = (async () => new Response('{}')) as typeof fetch
+  console.error = () => {}
+  try {
+    const given = database()
+    assert.deepEqual(await finishTask(given.client, task(), ME, ''), { ok: true })
+    assert.deepEqual(given.calls, ['acknowledge_task', 'submit'], 'acknowledged first, then sent for approval')
+
+    const seen = database()
+    await finishTask(seen.client, task({ acknowledged_at: 'x', status: 'working' }), ME, ' Photo taken ')
+    assert.deepEqual(seen.calls, ['comment: Photo taken', 'update tasks', 'submit'])
+
+    const own = database()
+    await finishTask(own.client, task({ created_by: ME }), ME, '')
+    assert.deepEqual(own.calls, ['change_task_status'], 'my own task needs nobody')
+
+    const proof = database({ change_task_status: { message: 'DAY_CLOSE_PROOF_REQUIRED: Add proof before finishing this task: post an update.', code: 'P0001' } })
+    const refused = await finishTask(proof.client, task({ created_by: ME }), ME, '')
+    assert.equal(refused.ok, false)
+    assert.equal(!refused.ok && refused.needsNote, true)
+
+    const back = database()
+    await sendBackTask(back.client, task({ status: 'pending_approval', created_by: ME, assigned_to: OTHER }), ME, ' Wrong colour ')
+    assert.deepEqual(back.calls, ['return: Wrong colour'], 'the typed words are the reason')
+
+    const late = database({ approve: { message: 'TASK_REVIEW_FORBIDDEN: Only the task creator can approve this task', code: '42501' } })
+    assert.deepEqual(await approveTask(late.client, task(), ME, 'Good'), { ok: false, message: 'Only the task creator can approve this task', commentSent: true })
+  } finally { globalThis.fetch = realFetch; console.error = realError }
+})
