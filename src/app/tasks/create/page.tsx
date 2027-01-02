@@ -17,6 +17,7 @@ import { Target, CalendarDays, FileText, Paperclip, X } from 'lucide-react'
 import { prepareFiles, getExt, getFileTypeLabel, filterAcceptedFiles, ACCEPTED_ATTACHMENT_TYPES, mapWithConcurrency, ATTACHMENT_UPLOAD_CONCURRENCY } from '@/lib/attachment-utils'
 import { useDragAndPaste } from '@/hooks/useDragAndPaste'
 import { canonicalAttachmentRef } from '@/lib/tasks/attachmentStorage'
+import { ASSIGNMENT_NOTIFICATION_FAILED_MESSAGE, requestAssignmentNotification } from '@/lib/tasks/assignmentNotification'
 import { createDuplicateCandidateCache, findSimilarTitle, runTaskCreation, SESSION_EXPIRED_MESSAGE } from '@/lib/tasks/taskCreateFlow'
 import { perfTrack } from '@/lib/perf'
 
@@ -137,7 +138,7 @@ export default function CreateTaskPage() {
 
     // What the click waits for is decided in src/lib/tasks/taskCreateFlow.ts:
     // the similar-task check (normally read before the click), the task insert
-    // and its `created` activity row. NOT the assignee notification.
+    // and its `created` activity row. NOT the assignee notification, which follows by itself.
     let actorId = ''
     const perf: { current: ReturnType<typeof perfTrack> | null } = { current: null }
     const outcome = await runTaskCreation<CreatedTask, File>({
@@ -197,8 +198,10 @@ export default function CreateTaskPage() {
         })
         if (logErr) console.error('[tasks create] activity log insert failed:', logErr.message)
       },
-      // No assignee notification: a new task is announced by the assignee's
-      // acknowledgment section. See src/lib/notifications/taskNotificationPolicy.ts.
+      notifyAssignee: task => {
+        if (task.assigned_to === actorId) return
+        void requestAssignmentNotification(task.id).then(r => { if (!r.ok) setSubmitError(ASSIGNMENT_NOTIFICATION_FAILED_MESSAGE) })
+      },
       // Files go up a few at a time; `readyAttachments` is the already-compressed
       // set from the preparation step, not a second compression pass.
       uploadAttachments: async (task, readyAttachments) => {

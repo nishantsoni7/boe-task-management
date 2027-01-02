@@ -8,7 +8,7 @@ import { NOTIFICATION_PAGE_SIZE, NOTIFICATION_MAX_ROWS } from '@/lib/notificatio
 import { attachRowContext, enrichNotificationPage } from '@/lib/notifications/pageEnrichment'
 import { resolveViewAsSubject, isPreviewRequest, PREVIEW_WRITE_REFUSED } from '@/lib/viewAs'
 import {
-  APPROVAL_NOTIFICATION_TITLE_PATTERN, NEW_TASK_NOTIFICATION_TYPE, QUOTATION_TASK_TYPE, TASK_FEED_TASK_EMBED, TASK_FEED_TASK_TYPE_COLUMN,
+  APPROVAL_NOTIFICATION_TITLE_PATTERN, NEW_TASK_ALERT_FILTER, QUOTATION_TASK_TYPE, TASK_FEED_TASK_EMBED, TASK_FEED_TASK_TYPE_COLUMN,
   QUOTATION_NOTICE_TITLE_FILTER, mergeNewestFirst,
   mutateInChunks, selectVisibleTaskNotificationIds, stripTaskFeedEmbed,
 } from '@/lib/notifications/taskNotificationPolicy'
@@ -130,7 +130,7 @@ export async function GET(req: NextRequest) {
       countQuery = countQuery
         .neq(TASK_FEED_TASK_TYPE_COLUMN, QUOTATION_TASK_TYPE)
         .not('title', 'like', APPROVAL_NOTIFICATION_TITLE_PATTERN)
-        .neq('type', NEW_TASK_NOTIFICATION_TYPE)
+        .or(NEW_TASK_ALERT_FILTER)
     }
     // The quotation completion/cancel notices, counted beside the ordinary rows
     // (a row is in exactly one set). Task feed only.
@@ -177,7 +177,7 @@ export async function GET(req: NextRequest) {
     listQuery = listQuery
       .neq(TASK_FEED_TASK_TYPE_COLUMN, QUOTATION_TASK_TYPE)
       .not('title', 'like', APPROVAL_NOTIFICATION_TITLE_PATTERN)
-      .neq('type', NEW_TASK_NOTIFICATION_TYPE)
+      .or(NEW_TASK_ALERT_FILTER)
   }
   // DETERMINISTIC TIEBREAK. `created_at` is not unique — a batch insert
   // (every admin notified of one objection, the warranty sweep) writes many

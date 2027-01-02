@@ -20,7 +20,7 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import {
+import { onSimpleScreen,
   MAX_RETURN_PATH_LENGTH, assignedByMeReturnPath, defaultTaskListPath, pathWithSearch, returnPathFromSearch,
   safeReturnPath, taskDetailHref, withTaskReturnTo,
 } from './taskReturnPath'
@@ -305,11 +305,17 @@ describe('every entry point passes its own view (8–12)', () => {
     // No warm-up any more: a task page loads on click (2026-11-12,
     // src/lib/navigation/noBackgroundPrefetch.test.ts).
     const view = codeOf(read('src/components/notifications/NotificationsView.tsx'))
-    assert.ok(view.includes('const href = withTaskReturnTo(getNotificationMeta(n).href, pathname)'))
+    assert.ok(view.includes('simpleTasks ? onSimpleScreen(own) : withTaskReturnTo(own, pathname)'))
     assert.ok(view.includes('returnTo={pathname}'))
     const group = codeOf(read('src/components/notifications/NotificationTaskGroup.tsx'))
-    assert.ok(group.includes('const taskHref = withTaskReturnTo(href, returnTo)'))
+    assert.ok(group.includes('const taskHref = simpleTasks ? onSimpleScreen(href) : withTaskReturnTo(href, returnTo)'))
     assert.ok(group.includes('href={taskHref}'))
+  })
+
+  test('a reader switched on for the simple task screen gets the task there; other links pass through', () => {
+    assert.equal(onSimpleScreen('/tasks/11111111-1111-4111-8111-111111111111'), '/tasks/work?task=11111111-1111-4111-8111-111111111111')
+    assert.equal(onSimpleScreen('/orders/1'), '/orders/1')
+    assert.equal(onSimpleScreen(null), null)
   })
 
   test('list pages read their view from the URL they are showing', () => {

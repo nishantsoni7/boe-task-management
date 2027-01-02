@@ -133,8 +133,7 @@ export type AssignmentNotificationStore = {
 export async function createAssignmentNotification(
   store: AssignmentNotificationStore,
   args: { taskId: string; callerId: string },
-  // The new-task rule. Production callers never pass it; tests do, so the
-  // write path below — dormant while the rule says no — stays verified.
+  // The new-task rule. Production callers never pass it; tests do.
   notifyAssignee: (task: AssignmentTaskRow) => boolean = shouldNotifyTaskAssignment,
 ): Promise<AssignmentNotificationOutcome> {
   const { taskId, callerId } = args
@@ -154,9 +153,7 @@ export async function createAssignmentNotification(
   if (!task.assigned_to) return { status: 'skipped_self' }
   if (task.assigned_to === task.created_by) return { status: 'skipped_self' }
 
-  // A new task is announced by the assignee's acknowledgment section, not by a
-  // notification. Nothing is read or written past this point while the rule
-  // holds. See src/lib/notifications/taskNotificationPolicy.ts.
+  // See src/lib/notifications/taskNotificationPolicy.ts.
   if (!quotation && !notifyAssignee(task)) return { status: 'skipped_acknowledgment' }
 
   // Independent reads, run together: the duplicate check and the activity-log

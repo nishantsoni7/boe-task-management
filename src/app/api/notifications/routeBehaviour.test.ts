@@ -134,6 +134,8 @@ function compare(op: string, value: string, cell: unknown): boolean {
   switch (op) {
     case 'eq': return text === value
     case 'neq': return text !== value
+    // ISO moments, as these rows hold them, sort as text.
+    case 'gte': return text >= value
     case 'in': return splitTopLevel(unwrap(value)).map(v => v.replace(/^"(.*)"$/, '$1')).includes(text)
     case 'like':
     case 'ilike': {
@@ -431,6 +433,13 @@ describe('filtering and counts — the Task feed', () => {
     assert.equal(body.hasMore, false)
     assert.equal(body.unreadCount, 1)
     for (const row of body.notifications as Row[]) assert.equal('tasks' in row, false)
+  })
+
+  test('a new task given since 2027 is shown and counted; the ones from before the silent rule stay hidden', async () => {
+    db.notifications.push(note('new-task', { type: 'task_assigned', title: 'Admin assigned you a task', created_at: '2027-01-02T10:00:00.000Z' }))
+    const { body } = await send(GET, U1, '/api/notifications?category=task&limit=50')
+    assert.deepEqual(listIds(body), ['new-task', ...U1_VISIBLE])
+    assert.equal(body.unreadCount, 2)
   })
 
   test('the unread badge counts only what the feed shows', async () => {

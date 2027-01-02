@@ -15,6 +15,7 @@ import {
   PERMISSION_STALE_MS,
   PERMISSION_GC_MS,
 } from '@/hooks/queries/usePermissionContext'
+import { useCanUseSimpleTasks } from '@/hooks/useCanUseSimpleTasks'
 import { useUnreadCountState } from '@/hooks/queries/useUnreadNotifications'
 import { usePisWaitingApproval, useRevisedPisWaiting } from '@/hooks/queries/useForYouWork'
 import { useOwnRowExtras } from '@/hooks/queries/useOwnRowExtras'
@@ -484,6 +485,7 @@ export default function BoeOsHomePage() {
   const mayOpenFinance = readsMayStart && canOpenModule('finance')
   const mayOpenOrders  = readsMayStart && canOpenModule('orders')
 
+  const simpleTasks  = useCanUseSimpleTasks()
   const taskCount    = useUnreadCountState('task',    mayOpenTask)
   const financeCount = useUnreadCountState('finance', mayOpenFinance)
   const orderCount   = useUnreadCountState('order',   mayOpenOrders)
@@ -569,7 +571,8 @@ export default function BoeOsHomePage() {
       key: 'tasks',
       title: 'Task Management',
       description: 'Create, assign, and track tasks across your team.',
-      href: '/dashboard',
+      // Switched on for the simple task screen: Task Management opens there. Its menu leads to the full pages.
+      href: simpleTasks ? '/tasks/work' : '/dashboard',
       icon: <TaskIcon />,
       notificationCount: taskCount.count,
     }] : []),

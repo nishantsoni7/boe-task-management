@@ -2,6 +2,8 @@
    4 text sizes (13, 15, 22, 28), 4 px spacing steps, 36 px controls (44 on a phone). */
 .app {
   --line: #ebeae8; --ink: #31302e; --soft: #6a6561; --clay: #b9472e; --late: #a8392a; --g: 32px;
+  /* The app's field edge, softer: 3.3:1 on white, still over the 3:1 its rule asks for. */
+  --boe-border-input: #918c87;
   display: grid; grid-template-columns: 232px minmax(0, 1fr); height: 100dvh;
   background: #fff; color: var(--ink); font: 400 15px/22px var(--font-body);
 }
@@ -28,8 +30,8 @@
 .list, .panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .panel { border-left: 1px solid var(--line); }
 .list > * { width: 100%; max-width: 1400px; padding-inline: var(--g); }
-.head { display: flex; align-items: center; gap: 8px; padding-block: 24px 16px; }
-.head h1 { flex: 1; min-width: 0; margin: 0; font: 600 28px/36px var(--font-body); letter-spacing: -.02em; white-space: nowrap; }
+.head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-block: 24px 16px; }
+.head h1 { flex: 1 0 auto; margin: 0; font: 600 28px/36px var(--font-body); letter-spacing: -.02em; white-space: nowrap; }
 .app .scroll { flex: 1; max-width: none; min-height: 0; padding-right: max(var(--g), calc(100% - 1400px + var(--g))); padding-bottom: 64px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #d6d3d0 transparent; }
 
 .app :is(.button, .main, .quiet, .icon) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: 6px; font-weight: 500; text-decoration: none; white-space: nowrap; }
@@ -44,6 +46,47 @@
 .quiet b { color: var(--clay); font-weight: 600; }
 .app .icon { width: 36px; padding: 0; }
 .app .icon:not(.main):hover { background: #f1f0ee; }
+
+/* search, filter and the new task line. Every box has the app's field edge (globals.css, FORM CONTROL BOUNDARIES). */
+.search { display: flex; align-items: center; gap: 8px; flex: 100 1 120px; max-width: 220px; height: 36px; padding: 0 10px; border: 1px solid var(--boe-border-input); border-radius: 6px; color: var(--soft); }
+.search:focus-within { box-shadow: 0 0 0 3px #e9e7e4; }
+.app :is(.search, .write, .field) :is(input, textarea) { min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; }
+.app :is(.search, .write, .field) :is(input, textarea):focus-visible { outline: 0 !important; }
+.app :is(.search, .write, .field) :is(input, textarea)::placeholder { color: #736e6a; opacity: 1; }
+.search input { flex: 1; }
+.filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
+.app .field { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 0 10px; border: 1px solid var(--boe-border-input); border-radius: 6px; background: #fff; color: var(--ink); font: 500 15px/22px var(--font-body); white-space: nowrap; cursor: pointer; }
+.app .field:hover { background: #f9f9f8; }
+.app .field:focus-within { box-shadow: 0 0 0 3px #e9e7e4; }
+.app .field[aria-pressed='true'] { border-color: #f3d998; background: #fff0cf; color: #704b00; }
+.field > span { color: var(--soft); font-weight: 400; }
+.app .field input { width: 52px; cursor: text; }
+.select { appearance: none; padding-right: 30px !important; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236a6561' stroke-width='1.6' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center !important; text-overflow: ellipsis; }
+.date { position: relative; }
+.date > span { color: var(--ink); font-weight: 500; }
+.app .date svg { width: 16px; height: 16px; color: var(--soft); }
+/* The date box lies over its words, unseen: a click anywhere opens the calendar. */
+.app .date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.write { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 0 12px; padding: 0 12px; border: 1px solid var(--boe-border-input); border-radius: 8px; color: var(--soft); }
+.write[data-on='true'] { padding-bottom: 12px; box-shadow: 0 0 0 3px #e9e7e4; }
+.write > input { height: 42px; }
+.app .write > textarea { grid-column: 2; max-height: 130px; margin-bottom: 12px; resize: none; field-sizing: content; }
+.choices { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; }
+.choices > .main { min-height: 32px; margin-left: auto; }
+.app .choices > .quiet { min-height: 32px; margin-left: auto; }
+.choices > .quiet + .main { margin-left: 0; }
+.app .choices > .icon { width: 32px; min-height: 32px; }
+.app .quick { padding-bottom: 12px; }
+.quick > .trouble { padding: 8px 0 0; }
+.write[data-drop='true'], .box[data-drop='true'] { border-color: #2f6fb0; background: #f3f8fd; }
+.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; min-height: 28px; padding-left: 8px; border-radius: 6px; background: #f1f0ee; color: var(--ink); font-size: 13px; }
+.chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip small { color: var(--soft); font-size: 13px; white-space: nowrap; }
+.app .chip button { display: grid; place-items: center; min-width: 28px; min-height: 28px; padding: 0; border-radius: 6px; }
+.app .chip button:hover { background: #e4e2df; }
+.app .chip .retry { padding: 0 6px; color: var(--late); font-weight: 500; white-space: nowrap; }
+.app .chip svg { width: 14px; height: 14px; }
+.waiting { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 
 .pill { display: inline-block; padding: 0 8px; border-radius: 6px; background: #eeecea; color: #494744; font-size: 13px; font-weight: 500; line-height: 22px; white-space: nowrap; }
 .pill.red { background: #fde8e4; color: #93261a; }
@@ -90,7 +133,20 @@
 .facts { display: grid; grid-template-columns: 104px minmax(0, 1fr); margin: 0; line-height: 24px; }
 .facts :is(dt, dd) { margin: 0; padding: 6px 0; }
 .facts dt { color: var(--soft); }
+/* A box is 8 px taller than a line of text: same row height either way. */
+.facts dd:has(.field) { padding: 2px 0; }
 .facts dd { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.link { color: inherit; font-weight: 500; text-decoration: underline; text-decoration-color: #c9c4bf; text-underline-offset: 3px; }
+.edit { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.app .edit textarea { width: 100%; padding: 9px 12px; border: 1px solid #d3cfcb; border-radius: 6px; background: #fff; color: inherit; font: inherit; resize: none; field-sizing: content; }
+.ended { margin: 0; padding: 16px var(--g) 20px; border-top: 1px solid var(--line); color: var(--soft); }
+.team { width: 100%; margin-top: 16px; border-collapse: collapse; }
+.team :is(th, td) { padding: 0 12px 0 0; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.team th { height: 32px; color: var(--soft); font-size: 13px; font-weight: 400; }
+.team td { height: 44px; }
+.team :is(th, td):first-child { width: 100%; white-space: normal; }
+.app .team button { min-height: 44px; padding: 0; font-weight: 500; text-align: left; }
+.app .team button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .words { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .detail > .words { margin-top: 16px; }
 .soft { margin: 0; color: var(--soft); }
@@ -112,8 +168,8 @@
 .reply { padding: 8px var(--g) 20px; }
 .reply > .lateText { margin-bottom: 8px; }
 .ask { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 4px; font-weight: 600; }
-.box { display: flex; align-items: flex-end; gap: 8px; padding: 5px 5px 5px 12px; border: 1px solid #d3cfcb; border-radius: 8px; }
-.box:focus-within { border-color: #a39e98; box-shadow: 0 0 0 3px #f1f0ee; }
+.box { display: flex; align-items: flex-end; gap: 8px; padding: 5px; border: 1px solid var(--boe-border-input); border-radius: 8px; }
+.box:focus-within { box-shadow: 0 0 0 3px #e9e7e4; }
 .box textarea { flex: 1; min-width: 0; min-height: 36px; max-height: 130px; padding: 7px 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; resize: none; field-sizing: content; }
 /* The box around it shows the focus; the app-wide ring is !important. */
 .app .box textarea:focus-visible { outline: 0 !important; }
@@ -145,11 +201,14 @@
   .body[data-open='true'] { grid-template-columns: minmax(0, 1fr); }
   .body[data-open='true'] .list { display: none; }
   .panel { border: 0; }
-  .head { flex-wrap: wrap; padding-block: 16px 12px; }
-  .head h1 { min-width: max-content; }
-  .app .head .quiet { order: 1; margin-left: -10px; }
-  .app :is(.button, .main, .quiet, .icon), .app .group button, .app .switch button { min-height: 44px; }
-  .app .icon { width: 44px; }
+  .head { padding-block: 16px 12px; }
+  .app :is(.button, .main, .quiet, .icon, .field), .app .group button, .app .switch button, .app .choices > :is(.main, .quiet, .icon), .app .chip, .app .chip button { min-height: 44px; }
+  .app :is(.icon, .choices > .icon) { width: 44px; }
+  .app .chip button { min-width: 44px; }
+  .app .head .search { order: 1; flex: 1 1 100%; max-width: none; height: 44px; }
+  /* 16 px, or an iPhone zooms in on the box. */
+  .app :is(.search, .write, .field, .edit) :is(input, textarea), .app .select { font-size: 16px; }
+  .write > input { height: 48px; }
   .titles { display: none; }
   .row, .by .row { --c: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 8px; }
   .row:has(.tick) { --c: 28px minmax(0, 1fr); }
@@ -164,6 +223,7 @@
   .bar { padding-block: 8px 4px; }
   .bar .icon { margin-left: -13px; }
   .facts { grid-template-columns: 88px minmax(0, 1fr); }
+  .facts dt:has(+ dd .field) { padding-top: 12px; }
   .box textarea { min-height: 44px; padding: 11px 0; font-size: 16px; }
   .reply { padding-block: 8px; }
   .toast { right: 16px; bottom: 72px; left: 16px; max-width: none; }

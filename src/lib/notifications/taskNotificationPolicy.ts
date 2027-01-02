@@ -21,11 +21,9 @@
 //   simply complete; nobody is notified. Submitting for approval still notifies
 //   the creator, and returning or reopening still notifies the assignee.
 //
-//   A NEW TASK IS SILENT. Creating or assigning a task writes no notification
-//   to its assignee (September 2026): the task already waits in their
-//   acknowledgment section until they acknowledge it, so a "New task assigned
-//   to you" row only repeated it. Acknowledging, and everything after it —
-//   comments, waiting, blocked, completion — notifies exactly as before.
+//   A NEW TASK TELLS THE PERSON IT WAS GIVEN TO (owner, 2 Jan 2027: "Yes Alerts should be sent", reversing the silent
+//   rule of September 2026). Only an ordinary task somebody ELSE gave them; a task for oneself tells nobody. The rows
+//   written before the silent rule stay hidden: NEW_TASK_ALERT_FILTER lets through only what was written since the change.
 //
 // ENFORCED TWICE, NEITHER A SUBSTITUTE FOR THE OTHER.
 //
@@ -65,13 +63,12 @@ export function isQuotationTask(task: Pick<TaskFacts, 'task_type'> | null | unde
 }
 
 /**
- * May a newly created, copied or assigned task notify its assignee? Never —
- * see "A NEW TASK IS SILENT" above. Asked by createAssignmentNotification, the
- * one writer every creation screen and the copy route go through, so this is
- * the single place the rule would be reversed.
+ * May a newly created, copied or assigned task notify its assignee? Yes, when somebody else gave it to them. Asked by
+ * createAssignmentNotification, the one writer every creation screen and the copy route go through. A quotation request
+ * is announced by its own rule there.
  */
-export function shouldNotifyTaskAssignment(_task: TaskFacts): boolean {
-  return false
+export function shouldNotifyTaskAssignment(task: TaskFacts): boolean {
+  return !isQuotationTask(task) && !!task.assigned_to && !!task.created_by && task.assigned_to !== task.created_by
 }
 
 /**
@@ -129,11 +126,8 @@ export const TASK_FEED_TASK_TYPE_COLUMN = 'tasks.task_type'
  */
 export const APPROVAL_NOTIFICATION_TITLE_PATTERN = `*${TASK_REVIEW_NOTIFICATION_SUFFIXES.approve}`
 
-/**
- * The "New task assigned to you" row. Only that one event writes this type, so
- * it is what hides the rows written before the new-task rule.
- */
-export const NEW_TASK_NOTIFICATION_TYPE = TASK_ASSIGNMENT_NOTIFICATION_TYPE
+/** The "New task assigned to you" rows written since they are sent again; the 99 from before September 2026 stay hidden. */
+export const NEW_TASK_ALERT_FILTER = `type.neq.${TASK_ASSIGNMENT_NOTIFICATION_TYPE},created_at.gte.2027-01-01T00:00:00Z`
 
 /**
  * The notices a quotation request IS allowed to leave behind, by title, as
@@ -285,7 +279,7 @@ export async function selectVisibleTaskNotificationIds(
         .or(getNotificationCategoryFilter('task'))
         .not('type', 'in', SYSTEM_TYPE_EXCLUSION)
         .not('title', 'like', APPROVAL_NOTIFICATION_TITLE_PATTERN)
-        .neq('type', NEW_TASK_NOTIFICATION_TYPE)
+        .or(NEW_TASK_ALERT_FILTER)
       query = quotationNotices
         ? query.eq(TASK_FEED_TASK_TYPE_COLUMN, QUOTATION_TASK_TYPE).or(QUOTATION_NOTICE_TITLE_FILTER)
         : query.neq(TASK_FEED_TASK_TYPE_COLUMN, QUOTATION_TASK_TYPE)

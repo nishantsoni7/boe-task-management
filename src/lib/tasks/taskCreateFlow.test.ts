@@ -276,10 +276,10 @@ describe('wiring: /tasks/create and /tasks/create-self', () => {
     })
   }
 
-  test('the delegate screen asks for no notification either — a new task is silent', () => {
+  test('the delegate screen asks for the alert as the flow\'s own step, so the task is saved first', () => {
     const code = codeOf(read(DELEGATE))
-    assert.equal(code.includes('requestAssignmentNotification'), false)
-    assert.equal(code.includes('notifyAssignee:'), false)
+    const step = code.indexOf('notifyAssignee:')
+    assert.ok(step > 0 && code.indexOf('requestAssignmentNotification(task.id)') > step)
   })
 
   test('the self screen asks for no notification', () => {

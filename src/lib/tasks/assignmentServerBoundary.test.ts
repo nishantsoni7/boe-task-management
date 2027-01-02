@@ -225,7 +225,7 @@ describe('the split is real, and points one way only', () => {
     assert.equal(/^\s*['"]use client['"]/m.test(writerSrc.slice(0, 400)), false)
   })
 
-  test('the creation screens import neither half — a new task is silent', () => {
+  test('the creation screens import the browser half only', () => {
     for (const path of [
       'src/app/tasks/create/page.tsx',
       'src/app/tasks/assigned-by-me/page.tsx',
@@ -233,7 +233,7 @@ describe('the split is real, and points one way only', () => {
       'src/components/meetings/DiscussionTaskModal.tsx',
     ]) {
       const text = readFileSync(join(ROOT, path), 'utf8')
-      assert.equal(text.includes("from '@/lib/tasks/assignmentNotification'"), false, `${path} requests no notification`)
+      assert.equal(text.includes("from '@/lib/tasks/assignmentNotification'"), true, `${path} asks the server for the alert`)
       assert.equal(/assignmentNotificationWriter/.test(text), false,
         `${path} must not import the writer`)
     }

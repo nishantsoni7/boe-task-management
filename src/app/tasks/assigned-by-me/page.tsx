@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import type { Task, UserProfile } from '@/lib/types'
+import { requestAssignmentNotification } from '@/lib/tasks/assignmentNotification'
 import { colors } from '@/lib/tokens'
 import { getTaskAging, statusBadgeClass, taskStatusLabel } from '@/lib/ui'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
@@ -406,13 +407,12 @@ function DelegateTaskModal({
       return
     }
 
-    // No assignee notification: a new task is announced by the assignee's
-    // acknowledgment section. See src/lib/notifications/taskNotificationPolicy.ts.
     const { error: logErr } = await supabase.from('task_activity_log').insert({
       task_id: task.id, actor_id: session.user.id,
       action: 'created', note: isSelf ? 'Task created for self' : 'Task created and assigned',
     })
     if (logErr) console.error('[assigned-by-me] activity log insert failed:', logErr.message)
+    if (!isSelf) void requestAssignmentNotification(task.id).then(r => { if (!r.ok) console.error('[assigned-by-me] assignee not notified:', r.reason) })
 
     // Upload attachments and link to the new task
     let attachUploadFailed = false

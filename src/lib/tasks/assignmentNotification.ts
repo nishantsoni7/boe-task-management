@@ -97,7 +97,7 @@ export type AssignmentNotificationOutcome =
   | { status: 'skipped_duplicate' }
   /** A quotation request — quotation events write no notification. */
   | { status: 'skipped_quotation' }
-  /** A new task is shown in the assignee's acknowledgment section instead. */
+  /** The new-task rule said no (taskNotificationPolicy.ts). */
   | { status: 'skipped_acknowledgment' }
   | { status: 'not_found' }
   | { status: 'forbidden' }
