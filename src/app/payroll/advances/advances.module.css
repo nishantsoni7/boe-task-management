@@ -32,7 +32,18 @@
 .reason { font-size: 13px; color: #4C5352; margin: 0 0 10px; line-height: 1.5; overflow-wrap: anywhere; }
 .confirm { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: #4C5352; }
 
+.warning { margin-top: 16px; }
+.settle { margin-top: 12px; max-width: 520px; }
+.choices { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+.choices legend { padding: 0; margin-bottom: 6px; font-size: 14px; }
+.choice { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
+.history { margin-top: 16px; }
+.history h3 { margin: 0 0 4px; }
+.history ul { list-style: none; margin: 0; padding: 0; font-size: 13px; color: #303536; line-height: 1.5; }
+.history li { padding: 3px 0; overflow-wrap: anywhere; }
+
 @media (max-width: 767px) {
+  .choice { min-height: 44px; }
   .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 14px; gap: 8px 12px; }
   .who { grid-column: 1 / -1; }
   .figure { text-align: left; }

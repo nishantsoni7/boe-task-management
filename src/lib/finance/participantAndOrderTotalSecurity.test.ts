@@ -1707,6 +1707,8 @@ describe('the applied migrations are frozen', () => {
       '20271102000000_salary_advances.sql',
       // 20271103000000 (Needs you now): nine Sales lead functions, five new and four replaced. No table, and no finance or order object.
       '20271103000000_sales_needs_you_now.sql',
+      // 20271105000000 (settling an advance): one server-only history table and two server-only functions. No finance or order object.
+      '20271105000000_salary_advance_settlement.sql',
       // 20271106000000 (simple task screen): one protected Task Management action, one table (task_reads) and its one function. No finance or order object.
       '20271106000000_simple_task_screen.sql',
     ])
@@ -2580,6 +2582,8 @@ describe('the applied migrations are frozen', () => {
       '20271102000000_salary_advances.sql',
       // 20271103000000 (Needs you now): nine Sales lead functions, five new and four replaced. No table, and no finance or order object.
       '20271103000000_sales_needs_you_now.sql',
+      // 20271105000000 (settling an advance): one server-only history table and two server-only functions. No finance or order object.
+      '20271105000000_salary_advance_settlement.sql',
       // 20271106000000 (simple task screen): one protected Task Management action, one table (task_reads) and its one function. No finance or order object.
       '20271106000000_simple_task_screen.sql',
     ])

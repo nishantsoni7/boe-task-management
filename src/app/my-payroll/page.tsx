@@ -13,6 +13,8 @@ import { RaiseIssueModal } from '@/components/objections/RaiseIssueModal'
 import { IssueHistoryModal } from '@/components/objections/IssueHistoryModal'
 import { CreditsSummaryCard } from '@/components/boeCredits/CreditsSummaryCard'
 import { ui } from '@/components/attendancePayroll/ui'
+import type { MyAdvance } from '@/lib/payroll/advances'
+import { AdvanceCard } from './AdvanceCard'
 import styles from './myPayroll.module.css'
 import {
   employeeStatusLabel,
@@ -80,6 +82,7 @@ function ReviewBadge({ reviewedAt }: { reviewedAt: string | null }) {
 export default function MyPayrollPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [results, setResults] = useState<MyResultRow[]>([])
+  const [advance, setAdvance] = useState<MyAdvance | 'unavailable' | null>(null)
   const [loading, setLoading] = useState(true)
   const [error,   setError]   = useState<string | null>(null)
   const [objections,  setObjections]  = useState<ObjectionRow[]>([])
@@ -111,7 +114,7 @@ export default function MyPayrollPage() {
 
       const json = await res.json()
       if (!res.ok) setError(json.error ?? 'Failed to load payroll data')
-      else setResults(json.results ?? [])
+      else { setResults(json.results ?? []); setAdvance(json.advance ?? null) }
 
       if (objRes.ok) {
         const { objections } = await objRes.json()
@@ -237,6 +240,8 @@ export default function MyPayrollPage() {
       <div className={styles.credits}>
         <CreditsSummaryCard token={token} />
       </div>
+
+      <AdvanceCard advance={advance} />
 
       <div className={styles.results} style={{
         background: '#fff', borderRadius: 12,
