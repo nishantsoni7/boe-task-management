@@ -16,7 +16,7 @@ import {
   PERMISSION_GC_MS,
 } from '@/hooks/queries/usePermissionContext'
 import { useUnreadCountState } from '@/hooks/queries/useUnreadNotifications'
-import { usePisWaitingApproval } from '@/hooks/queries/useForYouWork'
+import { usePisWaitingApproval, useRevisedPisWaiting } from '@/hooks/queries/useForYouWork'
 import { useOwnRowExtras } from '@/hooks/queries/useOwnRowExtras'
 import { batchedCountGet } from '@/lib/notifications/batchedCounts'
 import { canAccessManagementModule } from '@/lib/permissions/moduleVisibility'
@@ -488,7 +488,7 @@ export default function BoeOsHomePage() {
   const financeCount = useUnreadCountState('finance', mayOpenFinance)
   const orderCount   = useUnreadCountState('order',   mayOpenOrders)
 
-  // PIs WAITING FOR THIS APPROVER (owner, 2026-12-31): on the Order Management
+  // PIs WAITING FOR THIS APPROVER, new and revised (owner, 2026-12-31): on the Order Management
   // tile until each is decided. Reading a notice, Clear all and the For you
   // settings never take it off. Not while previewing somebody else: the rows
   // are read under the administrator's own rights.
@@ -496,7 +496,9 @@ export default function BoeOsHomePage() {
     subjectRole,
     subjectPermissions.get('orders') ?? [],
   ).canApproveOrderSubmission
-  const pisWaiting = usePisWaitingApproval(userId, mayApprovePis).data?.total ?? 0
+  const newPis = usePisWaitingApproval(userId, mayApprovePis)
+  const revisedPis = useRevisedPisWaiting(userId, mayApprovePis)
+  const pisWaiting = (newPis.data?.total ?? 0) + (revisedPis.data?.total ?? 0)
 
   // THE OTHER MODULES THAT ALREADY HAVE A FEED (2026-11-23). Each reads the same
   // category count its own sidebar reads, through the same hook, so the two cannot

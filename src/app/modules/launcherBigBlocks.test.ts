@@ -234,9 +234,17 @@ describe('the page: a count on every tile that has one', () => {
 
   test('that number is the For you card\'s own read, asked whatever the For you settings say', () => {
     const work = read('src/hooks/queries/useForYouWork.ts')
-    assert.ok(PAGE.includes('usePisWaitingApproval(userId, mayApprovePis).data?.total'))
+    assert.ok(PAGE.includes('const newPis = usePisWaitingApproval(userId, mayApprovePis)'))
     assert.ok(work.includes("const piApprovals = usePisWaitingApproval(userId, wanted('pi_waiting_approval'))"))
     assert.equal(work.split("('pi_waiting_approval', userId, enabled").length, 2, 'one read, one cache entry')
+  })
+
+  test('revised PIs waiting for the approver are added to it, by the rule Orders itself uses', () => {
+    assert.ok(PAGE.includes('const revisedPis = useRevisedPisWaiting(userId, mayApprovePis)'))
+    assert.ok(PAGE.includes('const pisWaiting = (newPis.data?.total ?? 0) + (revisedPis.data?.total ?? 0)'))
+    const work = read('src/hooks/queries/useForYouWork.ts')
+    assert.match(work, /\.from\('order_pi_versions'\)\s+\.select\('id', \{ count: 'exact', head: true \}\)\s+\.eq\('status', 'pending'\)/)
+    assert.match(read('src/lib/orders/orderPiVersions.ts'), /if \(r\.status === 'pending' && viewer\.isAdmin\) needsYou\.push\(r\)/)
   })
 
   test('a failed Sample Tracking count is "not known", never "No alerts"', () => {
