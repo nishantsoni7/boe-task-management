@@ -57,6 +57,7 @@ export default function SalaryAdvancesPage() {
   const [ledger,  setLedger]  = useState<Ledger | null>(null)
   const [error,   setError]   = useState('')
   const [okMsg,   setOkMsg]   = useState('')
+  const [duplicate, setDuplicate] = useState('')
   const [busy,    setBusy]    = useState(false)
   const [openId,  setOpenId]  = useState<string | null>(null)
   const [confirming, setConfirming] = useState<Confirming | null>(null)
@@ -114,7 +115,7 @@ export default function SalaryAdvancesPage() {
 
   /** Sends one change, then reloads. Returns whether it was saved. */
   const send = async (url: string, method: string, body: unknown, done: string): Promise<boolean> => {
-    setBusy(true); setError(''); setOkMsg('')
+    setBusy(true); setError(''); setOkMsg(''); setDuplicate('')
     try {
       const res  = await fetch(url, {
         method,
@@ -122,6 +123,7 @@ export default function SalaryAdvancesPage() {
         body: JSON.stringify(body),
       })
       const json = await res.json().catch(() => ({}))
+      if (json.duplicate) { setDuplicate(json.error); return false }
       if (!res.ok) { setError(json.error ?? 'The advance could not be saved. Please try again.'); return false }
       setOkMsg(done)
       await load(token)
@@ -134,8 +136,7 @@ export default function SalaryAdvancesPage() {
     }
   }
 
-  const save = async (ev: React.FormEvent) => {
-    ev.preventDefault()
+  const save = async (allowDuplicate = false) => {
     if (busy) return
     if (!split) { setOkMsg(''); setError('Enter the amount in whole rupees, and 1 to 24 EMIs.'); return }
     const first = fromMonthIndex(Number(chosenMonth))
@@ -143,6 +144,7 @@ export default function SalaryAdvancesPage() {
     const saved = await send('/api/payroll/advances', 'POST', {
       employee_id: employeeId, amount: Number(amount), emi_count: Number(count),
       first_year: first.year, first_month: first.month, given_on: givenOn, reason,
+      allow_duplicate: allowDuplicate,
     }, `Advance of ${formatRupees(Number(amount))} saved for ${name}: ${split}.`)
     if (saved) { setEmployeeId(''); setAmount(''); setCount('1'); setReason('') }
   }
@@ -207,7 +209,7 @@ export default function SalaryAdvancesPage() {
 
         <section aria-labelledby="give-heading" className={ui.surface}>
           <div className={ui.surfaceHead}><h2 id="give-heading" className={ui.surfaceTitle}>Give an advance</h2></div>
-          <form className={ui.surfaceBody} onSubmit={e => void save(e)}>
+          <form className={ui.surfaceBody} onSubmit={e => { e.preventDefault(); void save() }} onChange={() => setDuplicate('')}>
             <div className={ui.fieldGrid}>
               <div className={ui.field}>
                 <label htmlFor="adv-employee" className={ui.label}>Employee</label>
@@ -242,6 +244,16 @@ export default function SalaryAdvancesPage() {
               </div>
             </div>
             {warning && <div className={styles.warning}><Notice kind="warning">{warning}</Notice></div>}
+            {duplicate && (
+              <div className={styles.warning}>
+                <Notice
+                  kind="warning"
+                  action={<button type="button" disabled={busy} className={`boe-btn boe-btn-ghost ${ui.btnSm}`} onClick={() => void save(true)}>Save a second advance</button>}
+                >
+                  {duplicate}
+                </Notice>
+              </div>
+            )}
             <div className={styles.formFoot}>
               <span className={styles.split} aria-live="polite">{split}</span>
               <button type="submit" disabled={busy || !ledger} className={`boe-btn boe-btn-primary ${ui.btn}`}>
