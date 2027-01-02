@@ -72,7 +72,7 @@ export async function DELETE(
 
   const { data: existing } = await svc
     .from('payroll_pending_adjustments')
-    .select('id, status, payroll_month, payroll_year')
+    .select('id, status, payroll_month, payroll_year, advance_id')
     .eq('id', id)
     .single()
 
@@ -80,6 +80,10 @@ export async function DELETE(
 
   if (existing.status === 'cancelled') {
     return NextResponse.json({ error: 'This adjustment has already been removed' }, { status: 409 })
+  }
+  // Voiding one EMI would leave the advance short of its total.
+  if (existing.advance_id) {
+    return NextResponse.json({ error: 'This is an advance EMI. Skip it from Payroll, Advances.' }, { status: 409 })
   }
   if (existing.status !== 'pending') {
     return NextResponse.json(

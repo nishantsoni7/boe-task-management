@@ -145,6 +145,7 @@ export const ATTENDANCE_PAYROLL_ADMIN_SECTIONS: AttendancePayrollSection[] = [
       { label: 'Monthly Preview', path: '/payroll/monthly-review' },
       // A generated run and its per-employee payslips live under /payroll/results.
       { label: 'Payroll Runs',    path: '/payroll', exact: true, alsoActiveFor: ['/payroll/results'] },
+      { label: 'Advances',        path: '/payroll/advances' },
       { label: 'BOE Credits',     path: '/payroll/credits' },
     ],
     help: { label: 'How Payroll Works', path: PAYROLL_GUIDE_PATH },
