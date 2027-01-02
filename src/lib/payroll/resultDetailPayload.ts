@@ -45,6 +45,7 @@ import {
 } from '@/lib/payroll/settlement'
 import { fetchSettlement, fetchPrecedingPeriod, type SettlementRow, type PeriodRef } from '@/lib/payroll/settlementStore'
 import { fetchPayslipReviewCredits } from '@/lib/payroll/reviewCreditsStore'
+import { fetchAdvanceEmiNotes, type AdvanceEmiNote } from '@/lib/payroll/advancesStore'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Svc = any
@@ -258,7 +259,7 @@ export async function buildResultDetailPayload(
     // payroll and must not appear as though it were.
     svc
       .from('payroll_pending_adjustments')
-      .select('id, description, amount, adjustment_type, status')
+      .select('id, description, amount, adjustment_type, status, advance_id')
       .eq('payroll_result_id', result.id)
       .neq('status', 'cancelled'),
   ])
@@ -266,7 +267,15 @@ export async function buildResultDetailPayload(
   if (linesErr) return { ok: false, status: 500, error: linesErr.message }
   if (adjErr)   return { ok: false, status: 500, error: adjErr.message }
 
-  type SignedAdjustment = { id: string; description: string; amount: number; status: string }
+  // Which EMI of which advance. Display only: without it the line keeps its plain description.
+  const advanceNotes = await fetchAdvanceEmiNotes(svc, adjustments ?? []).catch((e: unknown) => {
+    console.error('[payroll/detail] advance EMIs unavailable:', e)
+    return new Map<string, AdvanceEmiNote>()
+  })
+
+  type SignedAdjustment = {
+    id: string; description: string; amount: number; status: string; advance: AdvanceEmiNote | null
+  }
 
   const signedAdjustments: SignedAdjustment[] = (adjustments ?? []).map(
     (row: StoredAdjustment & { status: string }) => ({
@@ -274,6 +283,7 @@ export async function buildResultDetailPayload(
       description: row.description ?? '',
       amount:      toSignedAdjustment(row).amount,
       status:      row.status,
+      advance:     advanceNotes.get(row.id) ?? null,
     }),
   )
 

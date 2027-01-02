@@ -31,12 +31,13 @@ Verified against checkout `852e0493`. Part of "Attendance & Payroll" (03 Attenda
 | Half a paid leave stored on a payslip (11-15 days present) | Engine always did it; the DATABASE could not hold it until `20270604000000` (columns now `numeric(3,1)`). Apply state: see CHANGELOG |
 | Ask About Your Salary (LLM Q&A on How Payroll Works) | Shipped; needs `ANTHROPIC_API_KEY` else reports `configured:false` |
 | Per-result locking, payslip approval workflow, payroll audit history | NOT BUILT (roadmap; `payroll_results.status` is always written `'draft'`; period-level lock is the only lock) |
+| Salary advances recovered in monthly EMIs (`/payroll/advances`) | Built 2027-01-02, needs `20271102000000` applied BEFORE the code. See "Salary advances" at the end |
 | Overtime, tax/PF, bonuses calculation | Deliberately NOT calculated (bonuses arrive as adjustments) |
 
 ## 3. Pages and API routes
 
 ### Pages (admin, `PayrollGuard` in `src/app/payroll/layout.tsx`)
-`/payroll` (Payroll Runs; create period, generate, lock/unlock/delete, participation), `/payroll/results/[periodId]` (run), `/payroll/results/[periodId]/[employeeId]` (payslip detail; page not popup; correction + settlement + issue review), `/payroll/results/[periodId]/salary-report`, `/payroll/monthly-review` + `/[userId]` (Payroll Monthly Preview, read-only engine run), `/payroll/settings`, `/payroll/credits` (06), `/payroll/how-it-works`, `/payroll/notifications`. Guard states: manager / guide_only / denied / unknown; guide-only users are bounced to `/my-payroll` from every route except `PAYROLL_GUIDE_PATH`.
+`/payroll` (Payroll Runs; create period, generate, lock/unlock/delete, participation), `/payroll/results/[periodId]` (run), `/payroll/results/[periodId]/[employeeId]` (payslip detail; page not popup; correction + settlement + issue review), `/payroll/results/[periodId]/salary-report`, `/payroll/monthly-review` + `/[userId]` (Payroll Monthly Preview, read-only engine run), `/payroll/settings`, `/payroll/advances`, `/payroll/credits` (06), `/payroll/how-it-works`, `/payroll/notifications`. Guard states: manager / guide_only / denied / unknown; guide-only users are bounced to `/my-payroll` from every route except `PAYROLL_GUIDE_PATH`.
 ### Pages (employee) `/my-payroll`, `/my-payroll/[periodId]`.
 
 ### API (`src/app/api/payroll/`)
@@ -47,6 +48,8 @@ Verified against checkout `852e0493`. Part of "Attendance & Payroll" (03 Attenda
 | `attendance-correction` | POST | admin (shared `applyAttendanceCorrection` service) |
 | `adjustments` | GET, POST | admin; refuses locked month |
 | `adjustments/[id]` | DELETE | admin; VOIDS (status `cancelled`+reason/actor/time), refuses locked month |
+| `advances` | GET, POST | `requireAdmin`; the ledger and the payroll people; records an advance and its EMIs |
+| `advances/[id]` | PATCH | `requireAdmin`; `skip` one EMI, or `cancel` before any EMI is deducted |
 | `settlement` | PATCH | `requireAdmin`; actions `carry_forward` (override/reset) and `payment` (record/correct/clear); never calls the engine; locked -> 422 and DB trigger |
 | `lock`, `unlock` | POST | admin; unlock needs a non-blank `reason` |
 | `delete` | GET (facts), POST | `requireAdmin` |
@@ -225,3 +228,14 @@ Below 768px only; desktop and tablet unchanged. Shared pieces in `src/components
 
 - **The shell no longer reads it again (2026-11-12, branch `perf/context-reuses-profile`, no SQL).** These pages are not behind a ModuleGuard, so the page reads the profile first; the shell's permission context now reuses that row on its first resolve instead of reading it again (see dossier 08).
 - **One read of your own row (2026-11-12, #711 merged as `72c57977`, no SQL).** The Payroll layout guard, `/payroll`, credits, how-it-works, monthly-review (list and `[userId]`), results (`[periodId]`, `[employeeId]`, salary-report), settings and `/my-payroll` (list and `[periodId]`) read the profile through `profileQueryOptions`. The layout still reads `app_modules` itself, because `resolveManagementAccess` needs it. The cached copy is the one the module shell already loaded through `usePermissionContext`. Before this, each screen read the signed-in person's `users` row again, mostly with `USER_PROFILE_COLUMNS`. No screen used a field outside the 8 shared columns.
+
+## Salary advances (2027-01-02, owner; migration `20271102000000`)
+Owner request: advances were paid with nowhere to record them, and should come back in EMIs the employee can see.
+- **An EMI is an ordinary adjustment.** `salary_advances` holds the advance (employee, amount, given on, reason). Each EMI is a `payroll_pending_adjustments` row (`deduction`, `advance_recovery`) for one salary month with `advance_id` set, so the engine, settlement, salary report and WhatsApp text needed no change. Generating the month deducts it.
+- **Recovered, balance, EMI number and status are worked out, never stored** (`advanceLedger`, `src/lib/payroll/advances.ts`). "Not deducted" = its month is generated but the EMI was not applied; such an EMI is never picked up by a later month, so Skip it forward.
+- **Writes are three server-only functions** (`create_salary_advance`, `skip_salary_advance_emi`, `cancel_salary_advance`): a `P0001` message is shown to the admin as it is. First month must be after every generated month; 1 to 24 whole-rupee EMIs, the last takes the difference. Skip moves the EMI past the last one; a deducted EMI cannot be skipped. Cancel only before any EMI is deducted. Who skipped an EMI is not recorded.
+- **The table has no policy and no browser grant.** Employees see their EMI only on their payslip: `result.adjustments[].advance` (`fetchAdvanceEmiNotes`), worded by `adjustmentLine` in `PayrollDetailView.tsx` so Hide amounts masks it.
+- `DELETE /adjustments/[id]` refuses an EMI (it would leave the advance short of its total).
+- An EMI larger than the month's pay takes Salary Payable below zero, like any recovery.
+- Not built: interest, requests and approvals, early cash repayment, a link to bank entries, a settlement for leavers.
+- Tests: `advances.test.ts`; the executed proof is `supabase/tests/salary_advances_pglite.mjs` (by hand).

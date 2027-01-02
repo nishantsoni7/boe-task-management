@@ -139,7 +139,7 @@ describe('the admin sidebar is exactly six sections', () => {
     const tabs = (key: string) =>
       ATTENDANCE_PAYROLL_ADMIN_SECTIONS.find(s => s.key === key)?.tabs?.map(t => t.label)
     assert.deepEqual(tabs('attendance'), ['Month', 'Today', 'Records', 'Upload', 'Monthly Review', 'Holidays', 'Requests'])
-    assert.deepEqual(tabs('payroll'), ['Monthly Preview', 'Payroll Runs', 'BOE Credits'])
+    assert.deepEqual(tabs('payroll'), ['Monthly Preview', 'Payroll Runs', 'Advances', 'BOE Credits'])
     assert.deepEqual(tabs('issues'), ['Attendance Sync', 'Incoming Minop data'])
     for (const key of ['overview', 'employees', 'settings']) assert.equal(tabs(key), undefined, key)
   })
@@ -282,7 +282,7 @@ describe('active state', () => {
       '/attendance/monthly-review/user-1', '/attendance/requests', '/attendance/minop', '/attendance/minop/incoming',
       '/attendance/holidays', '/attendance/correction-log',
       '/payroll', '/payroll/monthly-review', '/payroll/monthly-review/user-1',
-      '/payroll/how-it-works', '/payroll/settings', '/payroll/credits',
+      '/payroll/how-it-works', '/payroll/settings', '/payroll/credits', '/payroll/advances',
       '/payroll/results/p1', '/payroll/results/p1/e1', '/payroll/results/p1/salary-report',
     ]) {
       const owners = ATTENDANCE_PAYROLL_ADMIN_SECTIONS.filter(s => adminSectionFor(pathname)?.key === s.key)

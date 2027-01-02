@@ -1,0 +1,55 @@
+/* Salary advances: page-local rules on top of ui.module.css. */
+
+.formFoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.split { font-size: 14px; font-weight: 600; color: #303536; font-variant-numeric: tabular-nums; }
+
+.list { list-style: none; margin: 0; padding: 0; }
+.item + .item { border-top: 1px solid #E4DED7; }
+
+.summary {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)) 20px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 11px 18px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: #303536;
+  text-align: left;
+  cursor: pointer;
+}
+.summary:hover { background: #FBFAF8; }
+.summary:focus-visible { outline: 2px solid #B9472E; outline-offset: -2px; }
+.figure { text-align: right; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.figureLabel { display: block; font-size: 12px; color: #686D6C; }
+.chevron { color: #686D6C; transition: transform 150ms; }
+.chevronOpen { transform: rotate(180deg); }
+
+.detail { padding: 0 18px 16px; }
+.reason { font-size: 13px; color: #4C5352; margin: 0 0 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.confirm { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: #4C5352; }
+
+@media (max-width: 767px) {
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 14px; gap: 8px 12px; }
+  .who { grid-column: 1 / -1; }
+  .figure { text-align: left; }
+  .chevron { display: none; }
+  .detail { padding: 0 14px 14px; }
+  /* One EMI per block: month and amount, then status and balance, then Skip. */
+  .detail thead { display: none; }
+  .detail table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #E4DED7; }
+  .detail table tr:last-child { border-bottom: 0; }
+  .detail table td { padding: 0; border: 0; }
+  .detail table td:nth-child(3) { order: 1; color: #686D6C; }
+  .detail table td:nth-child(3)::before { content: 'Balance after '; }
+  .detail table td:nth-child(5) { order: 2; grid-column: 1 / -1; }
+  .detail table td:nth-child(5):empty { display: none; }
+  .formFoot > button { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron { transition: none; }
+}

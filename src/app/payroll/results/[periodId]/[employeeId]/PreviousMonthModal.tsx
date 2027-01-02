@@ -19,6 +19,7 @@ import { previousMonthVerdict } from '@/lib/payroll/previousMonth'
 import { PAYMENT_NOT_RECORDED_LABEL } from '@/lib/payroll/settlement'
 import {
   SettlementRow,
+  adjustmentLine,
   SettlementRule,
   fmt,
   fmtDayDate,
@@ -161,7 +162,7 @@ export function PreviousMonthModal({
           {data.result.adjustments.map(adj => (
             <SettlementRow
               key={adj.id}
-              label={adj.description || 'Adjustment'}
+              {...adjustmentLine(adj)}
               value={fmtSignedAmount(adj.amount ?? 0)}
               tone={signTone(adj.amount ?? 0)}
             />

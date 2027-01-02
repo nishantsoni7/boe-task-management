@@ -332,7 +332,7 @@ export const PARAMETERS: ParameterRow[] = [
   },
   {
     rule: 'Advance recovery',
-    condition: 'Money already received — a negative previous balance, or a recovery entered for this month.',
+    condition: 'Money already received — a negative previous balance, an EMI of a salary advance, or a recovery entered for this month.',
     effect: 'Subtracted from Salary Payable. Can take it below zero.',
     adminCanChange: 'Entered and corrected by an admin',
   },

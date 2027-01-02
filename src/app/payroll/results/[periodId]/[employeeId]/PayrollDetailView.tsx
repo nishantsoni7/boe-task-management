@@ -35,6 +35,8 @@ import { AttendanceDecisionsCard } from '@/components/payroll/AttendanceDecision
 import type { AttendanceDecisionLine } from '@/lib/attendance/issues'
 import { withLiveSpendable, type PayslipReviewCreditsBlock } from '@/lib/payroll/reviewCredits'
 import { periodLabel, formatGeneratedAt } from '@/lib/payroll/months'
+import { formatAdvanceDate } from '@/lib/payroll/advances'
+import type { AdvanceEmiNote } from '@/lib/payroll/advancesStore'
 import { Avatar } from '@/components/ui/atoms'
 import phone from '../../payrollResultsPhone.module.css'
 import type { DayTreatment } from '@/lib/attendance/corrections'
@@ -73,6 +75,8 @@ type Adjustment = {
   description: string
   amount: number | null
   status: string
+  /** Set when the line is an EMI of a salary advance. */
+  advance?: AdvanceEmiNote | null
 }
 
 export type DetailResult = {
@@ -827,6 +831,16 @@ function PayrollSummaryCard({
 // Signs are explicit on every signed figure. Colour is a second signal only:
 // read this in greyscale and the direction is still unambiguous.
 
+/** How one adjustment reads on a payslip: an advance EMI says which one it is and what is left. */
+export function adjustmentLine(adj: Adjustment): { label: string; remark?: string } {
+  const a = adj.advance
+  if (!a) return { label: adj.description || 'Adjustment' }
+  return {
+    label: `Advance EMI ${a.number} of ${a.of}`,
+    remark: `${fmt(a.advance_amount)} taken on ${formatAdvanceDate(a.given_on)} · ${fmt(a.balance_after)} left after this`,
+  }
+}
+
 export function SettlementRow({
   label, value, tone, remark, strong, muted,
 }: {
@@ -987,7 +1001,7 @@ export function AdjustmentsAndSettlement({
             {adjustments.map(adj => (
               <SettlementRow
                 key={adj.id}
-                label={adj.description || 'Adjustment'}
+                {...adjustmentLine(adj)}
                 value={fmtSignedAmount(adj.amount ?? 0)}
                 tone={signTone(adj.amount ?? 0)}
               />
