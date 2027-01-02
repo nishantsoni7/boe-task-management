@@ -2,9 +2,15 @@
 
 // The small choices on the task screen. Native controls, drawn to match: they work from the keyboard and on a phone as they are.
 
-import { ChevronDown, X } from 'lucide-react'
+import { ChevronDown, Flag, X } from 'lucide-react'
 import { dayLabel } from '@/lib/tasks/work/workList'
 import s from './work.module.css'
+
+/** Red, amber or an empty grey flag. The word is there for the pointer and for a screen reader. */
+export function PriorityFlag({ priority }: { priority: 'high' | 'medium' | 'low' }) {
+  const name = `${priority[0].toUpperCase()}${priority.slice(1)} priority`
+  return <span className={s.flag} data-priority={priority} role="img" aria-label={name} title={name}><Flag aria-hidden="true" /></span>
+}
 
 type Option = readonly [value: string, label: string]
 

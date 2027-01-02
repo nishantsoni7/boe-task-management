@@ -148,13 +148,19 @@ test('opening a task is a step in the address, so Back closes it', async () => {
   assert.equal(t.ui.all(PANEL).length, 0)
 })
 
+test('the order number in front of a name has its own colour, and the name still reads whole', () => {
+  const t = open()
+  assert.equal(t.ui.one('#work-row-a .orderNo').textContent, '547-BE0007:')
+  assert.equal(t.ui.one('#work-row-a .title').textContent, '547-BE0007: Send the photo')
+  assert.equal(t.ui.all('#work-row-b .orderNo').length, 0)
+})
+
 const field = (t: ReturnType<typeof open>, label: string) => t.ui.one<HTMLInputElement>(`form[data-on] [aria-label="${label}"]`)
 const addForm = (t: ReturnType<typeof open>) => t.ui.one<HTMLFormElement>('form[data-on]')
 
 test('one line adds a task for me: the order is read from the title, and nobody is alerted', async () => {
   const t = open()
   t.ui.type(field(t, 'New task'), '557: send the fabric photo')
-  assert.equal(field(t, 'Order number').value, '557')
   await submit(addForm(t)); await submit(addForm(t))
   await t.ui.settle()
   const made = posted.filter(p => p.to === '/rest/v1/tasks')
@@ -165,6 +171,16 @@ test('one line adds a task for me: the order is read from the title, and nobody 
   assert.equal(sent.some(u => u.includes('notify-assignment')), false)
   assert.match(t.ui.text(), /Task added\./)
   assert.equal(field(t, 'New task').value, '')
+})
+
+test('the number in the name is the link to the order: editing the name changes it', async () => {
+  const t = open('?view=by')
+  t.ui.click(t.row('c')); await t.follow()
+  t.ui.click(t.ui.one(`${PANEL} button[aria-label^="More actions"]`))
+  t.ui.click(t.ui.all('[role="menuitem"]').find(b => /Edit text/.test(b.textContent ?? ''))!)
+  t.ui.type(t.ui.one<HTMLTextAreaElement>(`${PANEL} textarea[aria-label="Task"]`), '552: chair picture')
+  await submit(t.ui.one<HTMLFormElement>(`${PANEL} form`)); await t.ui.settle()
+  assert.deepEqual(posted.find(p => p.to === '/rest/v1/tasks')?.body, { title: '552: chair picture', note: null, order_number: '552' })
 })
 
 test('a task for somebody else needs a person, asks about a similar one, and alerts them', async () => {
@@ -200,7 +216,45 @@ test('a new task being written survives a change of list, and Copy does not writ
   t.ui.click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(b => b.textContent?.includes('Copy'))!); await t.follow()
   assert.match(t.ui.text(), /already writing a new task/)
   assert.equal(field(t, 'New task').value, 'Half a task')
+  t.ui.type(field(t, 'New task'), 'Half a task!')
   t.ui.click(t.ui.button('Clear'))
+  assert.equal(field(t, 'New task').value, '')
+})
+
+test('opening a task folds the new task box: one line, marked, with the words kept', async () => {
+  const t = open('?view=by')
+  t.ui.type(field(t, 'New task'), 'Send the packing photos')
+  assert.equal(t.ui.button('Add').disabled, false)
+  t.ui.click(t.row('c')); await t.follow()
+  assert.equal(t.ui.all('[aria-label="Who it is for"]').length, 0)
+  assert.match(t.ui.text(), /Not added yet/)
+  t.ui.type(field(t, 'New task'), '')
+  assert.equal(t.ui.button('Add').disabled, true, 'nothing to add, so no strong button')
+})
+
+test('the filters are in a menu; what is chosen stays in sight and is taken off one by one', async () => {
+  const t = open('?view=by')
+  assert.equal(t.ui.all('[aria-label="Priority"]').length, 0)
+  t.ui.click(t.ui.one('#work-filter'))
+  const pick = t.ui.one<HTMLSelectElement>('[role="group"] [aria-label="Priority"]')
+  const { act } = await import('react')
+  act(() => { pick.value = 'low'; pick.dispatchEvent(new Event('change', { bubbles: true })) })
+  assert.match(t.ui.text(), /No task matches this filter/)
+  t.ui.click(t.ui.one('h1'))
+  assert.equal(t.ui.all('[aria-label="Priority"]').length, 0, 'a click elsewhere closes the menu')
+  t.ui.click(t.ui.one('button[aria-label="Remove Low"]'))
+  assert.doesNotMatch(t.ui.text(), /No task matches this filter/)
+})
+
+test('the Status of a task I have is a choice: On hold asks what it waits for first', async () => {
+  const t = open('?task=a')
+  await t.ui.settle()
+  const status = () => t.ui.one<HTMLSelectElement>(`${PANEL} [aria-label="Status"]`)
+  const { act } = await import('react')
+  act(() => { status().value = 'hold'; status().dispatchEvent(new Event('change', { bubbles: true })) })
+  assert.match(t.ui.text(), /What is it waiting for\?/)
+  assert.equal(status().value, 'go', 'nothing is saved before the reason')
+  assert.ok(!posted.some(p => p.to.endsWith('/change_task_status')))
 })
 
 test('Put on hold asks what it waits for, and saves it', async () => {
@@ -214,4 +268,10 @@ test('Put on hold asks what it waits for, and saves it', async () => {
   await submit(t.ui.one<HTMLFormElement>(`${PANEL} form`)); await t.ui.settle()
   const change = posted.find(p => p.to.endsWith('/change_task_status'))
   assert.ok(change && JSON.stringify(change.body).includes('Fabric from the client'), JSON.stringify(posted))
+})
+
+test('a number in the menu is what needs me: a reply owed, or work to approve', () => {
+  const t = open()
+  const numbers = t.ui.all('nav button').slice(0, 2).map(b => b.querySelector('em')?.textContent)
+  assert.deepEqual(numbers, ['1', '1'])
 })

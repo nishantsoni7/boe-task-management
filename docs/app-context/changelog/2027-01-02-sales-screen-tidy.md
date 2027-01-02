@@ -1,0 +1,22 @@
+## 2027-01-02: The simple task screen for Sales, tidied (branch `feat/sales-screen-tidy`; no SQL)
+
+- **Why:** the owner looked at the design with everything open at once and asked for a score: the list, the thing the screen is for, had about a third of the height. No control is removed.
+- **One thing open at a time.** The New task box is one line until it is clicked, and folds again on a click anywhere else. Half-written words stay, marked "Not added yet". Details open from "Add details"; priority is a choice, Medium or High.
+- **Filters are a menu under the Filter button.** What is chosen shows as chips under the heading, each removed by itself.
+- **The list is even rows (owner's second request, with a picture of the old task table):** plain column names, one box to a task, and Status in a column of its own. Approve stands in the Status column. "Last update" shows on wider windows (over 1,320 px). The whole box opens the task.
+- **Priority is a coloured flag after the name (owner's third request):** red High, ochre Medium, grey Low; the word is read aloud and shows on hover.
+- **The order number is part of the name**, not a field (owner): "547-BE0007: Send the photo", written one way however it was typed (`taskName`). The Order column and both order boxes are gone. The number still does its work: it is saved in `tasks.order_number`, finds the task in search, and in the heading of the open task it is the link to the order. Editing the name changes the link. So only the giver, who may edit the name, can change it now; before, the receiver could too.
+- **Smaller text:** 14 px with 12 px labels and a 22 px heading (was 15, 13 and 28). Named sizes (`--t`, `--s`, `--h1`, `--h2`), so a phone keeps 15/13 and the Operations screen keeps all of its own.
+- **Space before the person (owner):** a name that runs the full width stops 40 px short of the next column.
+- **The name leads (owner):** task names are 15 px and near black, the order number in front is blue, and person, date and last update are 13 px grey. Bold still means a new comment.
+- **With a task open** each row is the name with its facts in one line under it; the date stays. Titles are cut at two lines; the open task shows all of it.
+- **The open task** shows its facts two to a line, each under its own word, so the comments stand higher. Status is a choice for the person who has the task: On hold asks what it waits for. What can be chosen is words with an arrow; its outline comes with the pointer. Photos there are a little smaller.
+- **Reply first.** While somebody waits for an answer the open task says "Reply needed", the question stands in a tinted strip over the box, Send reply is the strong button and Mark done steps back.
+- **The brand colours of My Tasks (owner, with a picture of that page):** the values are the app's own (`--boe-*` in globals.css), nothing typed by hand but the cream of a pinned row and the ochre flag. Warm canvas, white rows and menu. Terracotta: your move, and the one main button. Crimson: late, or High. Blue: In progress. Amber: On hold. Green: ready to approve. A blue main button was tried the same day and refused.
+- **One word for one thing.** "Ready to check" is now "Ready to approve"; Notifications is "Alerts" on the computer too; "Full task pages" is "Old task pages"; "Not needed" is "No reply needed".
+- **A comment not read yet** has a terracotta dot beside the bold name.
+- **Nothing twice.** The open task's Approve is in the open task only, not in its row too. A number in the menu always means "needs you": replies owed on My tasks; approvals and replies on Assigned by me; unread messages. Totals stand beside the groups. A task under "Waiting for approval" or "Ready to approve" does not repeat it as its status. Adding to follow-ups is in the three-dot menu of the open task.
+- **On a phone** search is an icon until it is tapped, names may take three lines, the menu shows one mark to a button, and "Completed tasks" ends the list.
+- **The edges of Search and New task are light until they are used**, lighter than the app's 3:1 for fields; each carries its icon and its words.
+- **One strong button.** Send is pale and says its name, and Add is grey until there is something to add.
+- **Not touched:** Messages (only its text size and colours follow), the Operations screen, the old task pages, permissions, the rules for who may do what.
