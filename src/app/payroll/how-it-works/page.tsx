@@ -13,14 +13,13 @@
 // THE RULE THIS PAGE LIVES BY
 // ---------------------------
 // Not one number is typed into this file. Every threshold, rate, divisor and
-// worked figure comes from ./guideContent, which derives them from the constants
-// engine.ts and classification.ts calculate with. The only way to change what
-// this page says is to change what the engine does.
+// worked figure comes from ./guideContent, filled in with the saved payroll
+// settings — the same numbers the next payroll will be calculated with.
 //
 // It reads no payroll record for anybody, which is what lets every employee see
 // it (see PayrollGuard in ../layout.tsx).
 
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AppLink as Link } from '@/components/ui/AppLink'
 import {
@@ -35,30 +34,23 @@ import { AttendancePayrollLayout } from '@/components/layout/AttendancePayrollLa
 import { LoadingScreen } from '@/components/ui/atoms'
 import { colors } from '@/lib/tokens'
 import {
-  RULE_CARDS,
   RULE_GROUP_LABELS,
   RULE_GROUP_ORDER,
   NOT_CALCULATED,
-  GLOSSARY,
-  SALARY_FLOW,
   EXAMPLE_SETTLEMENT,
-  EXAMPLE_DEDUCTIONS,
-  EXAMPLE_DEDUCTION_TOTAL,
   EXAMPLE_MONTHLY_SALARY,
-  PER_DAY_DIVISOR,
+  type RuleNumbers,
 } from '@/lib/payroll/rules'
 import { fmtMoney, fmtSigned } from '@/lib/payroll/settlement'
 import {
-  ATTENDANCE_STATES,
   FORMULA_STRIP,
   ISSUE_FLOW,
-  JOURNEY,
-  KEY_NUMBERS,
   LEGACY_STATE_NOTE,
-  PARAMETERS,
   SECTIONS,
+  STANDARD_GUIDE,
   WHAT_CHANGES_PAY,
   guideActionsFor,
+  guideFor,
   type GuideAction,
   type JourneyStep,
 } from './guideContent'
@@ -67,6 +59,9 @@ import { AskAboutSalary } from './AskAboutSalary'
 import phone from './guidePhone.module.css'
 
 const ACCENT = '#335A86'
+
+/** The guide's text with the saved rule numbers in it. */
+const Guide = createContext(STANDARD_GUIDE)
 
 /** One icon per journey step, from the module's existing icon library. */
 const STEP_ICONS = [
@@ -77,6 +72,9 @@ export default function HowPayrollWorksPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [token,   setToken]   = useState('')
   const [loading, setLoading] = useState(true)
+  /** Null when the saved rules could not be read; the page then says so. */
+  const [numbers, setNumbers] = useState<RuleNumbers | null>(null)
+  const guide = useMemo(() => (numbers ? guideFor(numbers) : STANDARD_GUIDE), [numbers])
 
   const router   = useRouter()
   const supabase = useMemo(() => createClient(), [])
@@ -89,8 +87,14 @@ export default function HowPayrollWorksPage() {
 
       setToken(session.access_token)
 
-      const { data: prof } = await queryClient.ensureQueryData(profileQueryOptions(queryClient, session.user.id)).then(data => ({ data }))
+      const [prof, saved] = await Promise.all([
+        queryClient.ensureQueryData(profileQueryOptions(queryClient, session.user.id)),
+        fetch('/api/payroll/rules', { headers: { Authorization: `Bearer ${session.access_token}` } })
+          .then(res => (res.ok ? res.json() as Promise<RuleNumbers> : null))
+          .catch(() => null),
+      ])
 
+      setNumbers(saved)
       setProfile(prof ?? null)
       setLoading(false)
     }
@@ -109,8 +113,10 @@ export default function HowPayrollWorksPage() {
   // guards, the route handlers and RLS are what actually refuse access.
   const isAdmin = profile?.role === 'admin'
   const actions = guideActionsFor(!!isAdmin)
+  const { JOURNEY, GLOSSARY } = guide
 
   return (
+    <Guide.Provider value={guide}>
     <AttendancePayrollLayout
       profile={profile}
       title="How Payroll Works"
@@ -124,6 +130,13 @@ export default function HowPayrollWorksPage() {
             otherwise be the same words twice — puts the section h2s under a
             heading rather than starting the outline at level 2. */}
         <h1 className="payroll-guide-sr-only">How Payroll Works</h1>
+
+        {!numbers && (
+          <p role="status" style={{ margin: '0 0 12px', fontSize: 12.5, color: '#8A5A00', lineHeight: 1.55 }}>
+            The saved payroll rules could not be loaded, so the numbers below are the standard ones and may
+            differ. Reload the page to try again.
+          </p>
+        )}
 
         <Hero />
 
@@ -222,6 +235,7 @@ export default function HowPayrollWorksPage() {
         <AskAboutSalary token={token} />
       </div>
     </AttendancePayrollLayout>
+    </Guide.Provider>
   )
 }
 
@@ -355,6 +369,7 @@ function JourneyStepRow({
  * from what would actually be charged.
  */
 function DeductionRates() {
+  const { EXAMPLE_DEDUCTIONS, EXAMPLE_DEDUCTION_TOTAL, PER_DAY_DIVISOR } = useContext(Guide)
   return (
     <div style={{ border: `1px solid ${colors.border}`, borderRadius: 8, overflow: 'hidden', background: '#fff' }}>
       <div style={{
@@ -430,6 +445,7 @@ function IoBox({ label, value, accent }: { label: string; value: string; accent?
  * reads naturally — a recap rather than a preamble.
  */
 function GuideRail({ actions }: { actions: GuideAction[] }) {
+  const { SALARY_FLOW, KEY_NUMBERS } = useContext(Guide)
   return (
     <aside style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
 
@@ -486,7 +502,7 @@ function GuideRail({ actions }: { actions: GuideAction[] }) {
           </div>
         ))}
         <p style={{ margin: '8px 0 0', fontSize: 12, color: '#686D6C', lineHeight: 1.5 }}>
-          The standard rules. A month already generated keeps the rules it was calculated with.
+          The rules in force now. A month already generated keeps the rules it was calculated with.
         </p>
       </RailCard>
 
@@ -684,6 +700,7 @@ function ExampleLine({
 // ─── Attendance states ────────────────────────────────────────────────────────
 
 function AttendanceStateTable() {
+  const { ATTENDANCE_STATES } = useContext(Guide)
   return (
     <>
       <div style={{ background: '#fff', border: `1px solid ${colors.border}`, borderRadius: 8 }}>
@@ -737,6 +754,7 @@ function AttendanceStateTable() {
 // ─── Parameters ───────────────────────────────────────────────────────────────
 
 function ParameterTable() {
+  const { PARAMETERS } = useContext(Guide)
   return (
     <div style={{ background: '#fff', border: `1px solid ${colors.border}`, borderRadius: 8 }}>
       <div className={`payroll-guide-scroll ${phone.stack}`}>
@@ -845,6 +863,7 @@ function ActionRow({ actions }: { actions: GuideAction[] }) {
 // ─── Reference ────────────────────────────────────────────────────────────────
 
 function RuleReference() {
+  const { RULE_CARDS } = useContext(Guide)
   return (
     <>
       {RULE_GROUP_ORDER.map(group => {

@@ -41,8 +41,9 @@ type EmployeeResult = {
   late_deduction_hours:      number
   missing_punch_hours:       number
   total_deductions:          number
-  adjustment_total:          number
-  net_salary:                number
+  /** Adjustments, previous balance and BOE Credits together. */
+  total_adjustments:         number
+  salary_payable:            number
 }
 
 type SkippedResult = {
@@ -101,12 +102,12 @@ function deductionText(r: EmployeeResult): string {
 }
 
 function adjustmentText(r: EmployeeResult): string {
-  const a = r.adjustment_total ?? 0
+  const a = r.total_adjustments
   return a !== 0 ? `${a > 0 ? '+' : '−'}${fmtExact(Math.abs(a))}` : '—'
 }
 
 function adjustmentClass(r: EmployeeResult): string {
-  const a = r.adjustment_total ?? 0
+  const a = r.total_adjustments
   return a > 0 ? styles.pos : a < 0 ? styles.neg : styles.dim
 }
 
@@ -239,13 +240,13 @@ function PayrollMonthlyPreview({ initial }: { initial: { year: number; month: nu
     totalEmployees:   active.length,
     totalGross:       active.reduce((s, r) => s + r.gross_salary,      0),
     totalDeductions:  active.reduce((s, r) => s + r.total_deductions,  0),
-    totalAdjustments: active.reduce((s, r) => s + (r.adjustment_total ?? 0), 0),
-    totalNet:         active.reduce((s, r) => s + r.net_salary,        0),
+    totalAdjustments: active.reduce((s, r) => s + (r.total_adjustments), 0),
+    totalNet:         active.reduce((s, r) => s + r.salary_payable,        0),
     totalAbsent:      active.reduce((s, r) => s + r.days_absent,       0),
     leaveAbsorbed:    active.filter(r => r.leave_absorbed_deductions).length,
   } : null
 
-  const sorted = active ? [...active].sort((a, b) => b.net_salary - a.net_salary) : null
+  const sorted = active ? [...active].sort((a, b) => b.salary_payable - a.salary_payable) : null
 
   const zeroAttendanceCount = active
     ? active.filter(r => r.days_present === 0 && r.working_days_in_month > 0).length
@@ -305,8 +306,8 @@ function PayrollMonthlyPreview({ initial }: { initial: { year: number; month: nu
           <div className={styles.desktopNotice}>
             <Notice kind="warning">
               This month is still in progress. The preview covers days up to {calculatedThrough} only; days after it
-              have not happened and are not counted or charged. Payroll for the month can be generated and locked
-              once it has ended.
+              have not happened and are not counted or charged. Last month&apos;s balance is added once the month has
+              ended, which is also when its payroll can be generated and locked.
             </Notice>
           </div>
         )}
@@ -345,8 +346,8 @@ function PayrollMonthlyPreview({ initial }: { initial: { year: number; month: nu
           {calculatedThrough && shown && (
             <p className={styles.phoneNotesWarn}>
               This month is still in progress. The preview covers days up to {calculatedThrough} only; days after it
-              have not happened and are not counted or charged. Payroll for the month can be generated and locked
-              once it has ended.
+              have not happened and are not counted or charged. Last month&apos;s balance is added once the month has
+              ended, which is also when its payroll can be generated and locked.
             </p>
           )}
           {zeroAttendanceCount > 0 && (
@@ -370,7 +371,7 @@ function PayrollMonthlyPreview({ initial }: { initial: { year: number; month: nu
               {' · '}adjustments <strong className={kpi.totalAdjustments > 0 ? styles.pos : kpi.totalAdjustments < 0 ? styles.neg : undefined}>
                 {(kpi.totalAdjustments >= 0 ? '+' : '−') + fmt(Math.abs(kpi.totalAdjustments))}
               </strong>
-              {' · '}net <strong>{fmt(kpi.totalNet)}</strong>
+              {' · '}payable <strong>{fmt(kpi.totalNet)}</strong>
               {' · '}{kpi.totalAbsent} absent day{kpi.totalAbsent !== 1 ? 's' : ''}
               {' · '}{kpi.leaveAbsorbed} with leave absorbed
             </p>
@@ -383,7 +384,7 @@ function PayrollMonthlyPreview({ initial }: { initial: { year: number; month: nu
                   <div className={ui.surfaceHead}>
                     <div>
                       <h2 className={ui.surfaceTitle}>Preview — {MONTH_NAMES[context.month - 1]} {context.year}</h2>
-                      <p className={ui.surfaceSub}>Highest net salary first. Not saved.</p>
+                      <p className={ui.surfaceSub}>Highest salary payable first. Not saved.</p>
                     </div>
                   </div>
                   <div className={ui.tableWrap}>
@@ -399,7 +400,7 @@ function PayrollMonthlyPreview({ initial }: { initial: { year: number; month: nu
                           <th className={ui.num} style={{ textAlign: 'right' }}>Gross</th>
                           <th className={ui.num} style={{ textAlign: 'right' }}>Deductions</th>
                           <th className={ui.num} style={{ textAlign: 'right' }}>Adjustments</th>
-                          <th className={ui.num} style={{ textAlign: 'right' }}>Net salary</th>
+                          <th className={ui.num} style={{ textAlign: 'right' }}>Salary payable</th>
                           <th><span className={ui.srOnly}>Detail</span></th>
                         </tr>
                       </thead>
@@ -424,7 +425,7 @@ function PayrollMonthlyPreview({ initial }: { initial: { year: number; month: nu
                             <td className={ui.num}>{fmtExact(r.gross_salary)}</td>
                             <td className={`${ui.num} ${r.total_deductions > 0 ? styles.negBold : styles.dim}`}>{deductionText(r)}</td>
                             <td className={`${ui.num} ${adjustmentClass(r)}`}>{adjustmentText(r)}</td>
-                            <td className={`${ui.num} ${ui.strong}`}>{fmtExact(r.net_salary)}</td>
+                            <td className={`${ui.num} ${ui.strong}`}>{fmtExact(r.salary_payable)}</td>
                             <td className={ui.nowrap}>
                               <Link href={detailHref(r.employee_id)} className={ui.link} aria-label={`Detail for ${r.employee_name}`}>
                                 Detail →
@@ -449,8 +450,8 @@ function PayrollMonthlyPreview({ initial }: { initial: { year: number; month: nu
                           </div>
                         </div>
                         <div className={styles.cardNet}>
-                          <div className={ui.strong} style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtExact(r.net_salary)}</div>
-                          <div className={ui.sub}>Net salary</div>
+                          <div className={ui.strong} style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtExact(r.salary_payable)}</div>
+                          <div className={ui.sub}>Salary payable</div>
                         </div>
                       </div>
                       {r.leave_absorbed_deductions && <div><Badge tone="info">PL absorbed</Badge></div>}
@@ -508,9 +509,8 @@ function PayrollMonthlyPreview({ initial }: { initial: { year: number; month: nu
             )}
 
             <p className={styles.footnote}>
-              <strong>Preview</strong>{' '}— computed live from attendance records using V1 engine rules.
-              Per-day rate = salary ÷ 26. Paid leave: 0.5d if present &gt;10 days, 1d if &gt;15 days.
-              Adjustments are included in net salary. Click Detail to manage adjustments per employee.
+              <strong>Preview</strong>{' '}— calculated live from attendance with the saved payroll rules. Salary payable includes
+              adjustments, last month&apos;s balance and BOE Credits. Click Detail to manage adjustments per employee.
             </p>
 
             {/* What employees reported about the payroll run for THIS month.

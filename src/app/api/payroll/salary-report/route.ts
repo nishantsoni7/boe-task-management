@@ -82,7 +82,6 @@ export async function GET(req: NextRequest) {
       gross_salary,
       total_deductions,
       days_present,
-      net_salary,
       users:employee_id ( full_name, employee_code, payroll_active, is_deleted )
     `)
     .eq('payroll_period_id', periodId)
@@ -107,7 +106,6 @@ export async function GET(req: NextRequest) {
     gross_salary: number | null
     total_deductions: number | null
     days_present: number | null
-    net_salary: number | null
     users: JoinedUser | JoinedUser[] | null
   }
 
@@ -140,7 +138,6 @@ export async function GET(req: NextRequest) {
       gross_salary:     raw.gross_salary,
       total_deductions: raw.total_deductions,
       days_present:     raw.days_present,
-      net_salary:       raw.net_salary,
     })
   }
 

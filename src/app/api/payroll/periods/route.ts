@@ -126,6 +126,23 @@ export function computeOutOfDate(
   return outOfDate
 }
 
+/**
+ * Periods holding an adjustment their saved payslips do not include yet: still
+ * 'pending' for somebody who already has a result. Generation turns it
+ * 'applied', so the mark clears itself and needs no timestamps.
+ */
+export function periodsMissingAdjustments(
+  periods: Array<{ id: string; payroll_month: number; payroll_year: number }>,
+  results: Array<{ payroll_period_id: string; employee_id: string }>,
+  pending: Array<{ employee_id: string; payroll_month: number | null; payroll_year: number | null }>,
+): Set<string> {
+  const hasResult = new Set(results.map(r => `${r.payroll_period_id}:${r.employee_id}`))
+  return new Set(periods
+    .filter(p => pending.some(a =>
+      a.payroll_month === p.payroll_month && a.payroll_year === p.payroll_year && hasResult.has(`${p.id}:${a.employee_id}`)))
+    .map(p => p.id))
+}
+
 export async function GET(req: NextRequest) {
   const auth = await requireAdmin(req)
   if (isResponse(auth)) return auth
@@ -154,13 +171,23 @@ export async function GET(req: NextRequest) {
   // Paged: PostgREST silently caps a response at 1000 rows, and results grow as
   // employees × months, so an unpaged read would quietly start under-counting
   // the oldest periods once the table passes that mark.
-  const resultRowsRead = await fetchAllRows<{ payroll_period_id: string }>((from, to) =>
-    svc
-      .from('payroll_results')
-      .select('id, payroll_period_id')
-      .order('id', { ascending: true })
-      .range(from, to),
-  )
+  const [resultRowsRead, pendingRead] = await Promise.all([
+    fetchAllRows<{ payroll_period_id: string; employee_id: string }>((from, to) =>
+      svc
+        .from('payroll_results')
+        .select('id, payroll_period_id, employee_id')
+        .order('id', { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllRows<{ employee_id: string; payroll_month: number | null; payroll_year: number | null }>((from, to) =>
+      svc
+        .from('payroll_pending_adjustments')
+        .select('id, employee_id, payroll_month, payroll_year')
+        .eq('status', 'pending')
+        .order('id', { ascending: true })
+        .range(from, to),
+    ),
+  ])
 
   if (!resultRowsRead.ok || resultRowsRead.truncated) {
     const detail = resultRowsRead.ok ? 'exceeded the paged read cap' : resultRowsRead.error
@@ -168,7 +195,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to read payroll results' }, { status: 500 })
   }
 
+  if (!pendingRead.ok || pendingRead.truncated) {
+    console.error('[payroll/periods] adjustments read failed:', pendingRead.ok ? 'exceeded the paged read cap' : pendingRead.error)
+    return NextResponse.json({ error: 'Failed to read payroll adjustments' }, { status: 500 })
+  }
+
   const resultCounts = countResultsByPeriod(resultRowsRead.rows)
+  const missingAdjustments = periodsMissingAdjustments(periods ?? [], resultRowsRead.rows, pendingRead.rows)
 
   // Keep only the first (latest) done generation per period
   const latestGen: Record<string, { employee_count: number; completed_at: string }> = {}
@@ -249,7 +282,9 @@ export async function GET(req: NextRequest) {
 
   const result = (periods ?? []).map(p => ({
     ...p,
-    out_of_date: outOfDate[p.id] ?? false,
+    out_of_date: (outOfDate[p.id] ?? false) || missingAdjustments.has(p.id),
+    /** True when the reason is an adjustment the saved payslips do not include. */
+    adjustments_waiting: missingAdjustments.has(p.id),
     // The period's headcount: employees it currently holds a result for.
     employee_count: resultCounts[p.id] ?? 0,
     // Run metadata, kept because it is genuinely useful when diagnosing a

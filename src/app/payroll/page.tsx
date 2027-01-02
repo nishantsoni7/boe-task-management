@@ -64,6 +64,7 @@ type PayrollPeriodRow = {
   last_run_employee_count: number | null
   last_generated_at: string | null
   out_of_date: boolean
+  adjustments_waiting: boolean
   /** The most recent lock/unlock, for Last Activity. Null until one happens. */
   last_status_event: StatusEvent | null
   /** The most recent reopening after finalisation, for Attention. */
@@ -925,6 +926,7 @@ function attentionOf(period: PayrollPeriodRow) {
   return payrollAttention({
     status:     period.status,
     outOfDate:  period.out_of_date,
+    adjustmentsWaiting: period.adjustments_waiting,
     reopened:   period.last_unlock != null,
   })
 }

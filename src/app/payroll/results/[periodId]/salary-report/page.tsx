@@ -94,6 +94,15 @@ export default function SalaryProcessingReportPage() {
     [period, results, adjustments, settlements, selected],
   )
 
+  // Every row's own Salary Payable, selected or not.
+  const payableOf = useMemo(
+    () => new Map(period
+      ? buildSalaryReport(period.month, period.year, results, adjustments, results.map(r => r.employee_id), settlements)
+          .employees.map(e => [e.employee_id, e.amount_payable])
+      : []),
+    [period, results, adjustments, settlements],
+  )
+
   const reportText = useMemo(() => (report ? renderReportText(report) : ''), [report])
   const whatsapp   = useMemo(() => (report ? prepareWhatsApp(report) : null), [report])
 
@@ -226,7 +235,7 @@ export default function SalaryProcessingReportPage() {
                     <th style={th}>Employee</th>
                     <th style={{ ...th, textAlign: 'right' }}>Salary</th>
                     <th style={{ ...th, textAlign: 'right' }}>Deductions</th>
-                    <th style={{ ...th, textAlign: 'right' }}>Net payable</th>
+                    <th style={{ ...th, textAlign: 'right' }}>Salary payable</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -258,7 +267,7 @@ export default function SalaryProcessingReportPage() {
                         </td>
                         <td style={{ ...td, textAlign: 'right' }}>{formatRupees(r.gross_salary ?? 0)}</td>
                         <td style={{ ...td, textAlign: 'right' }}>{formatRupees(r.total_deductions ?? 0)}</td>
-                        <td style={{ ...td, textAlign: 'right', fontWeight: 650 }}>{formatRupees(r.net_salary ?? 0)}</td>
+                        <td style={{ ...td, textAlign: 'right', fontWeight: 650 }}>{formatRupees(payableOf.get(r.employee_id) ?? 0)}</td>
                       </tr>
                     )
                   })}
@@ -277,7 +286,7 @@ export default function SalaryProcessingReportPage() {
                         {formatRupees(report.totals.attendance_deduction)}
                       </td>
                       <td style={{ ...td, textAlign: 'right', fontWeight: 650 }}>
-                        {formatRupees(report.totals.net_payable)}
+                        {formatRupees(report.totals.amount_payable)}
                       </td>
                     </tr>
                   </tfoot>

@@ -5,6 +5,8 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, isResponse } from '@/lib/security/attendancePayrollApiAuth'
+import { computeSettlement, listFigures, type SettlementResultInput } from '@/lib/payroll/settlement'
+import { fetchSettlementInputs } from '@/lib/payroll/settlementStore'
 
 export async function GET(req: NextRequest) {
   const periodId = req.nextUrl.searchParams.get('period_id')
@@ -34,10 +36,10 @@ export async function GET(req: NextRequest) {
       id,
       employee_id,
       working_days_in_month,
+      days_present,
       gross_salary,
       total_deductions,
       pending_adjustment_total,
-      net_salary,
       status,
       employee_reviewed_at,
       users!payroll_results_employee_id_fkey (
@@ -50,7 +52,17 @@ export async function GET(req: NextRequest) {
 
   if (resultsErr) return NextResponse.json({ error: resultsErr.message }, { status: 500 })
 
+  // The list ends at the payslip's own Salary Payable, from the same arithmetic.
+  let inputs: Awaited<ReturnType<typeof fetchSettlementInputs>>
+  try {
+    inputs = await fetchSettlementInputs(svc, 'payroll_period_id', periodId)
+  } catch (e) {
+    console.error('[payroll/results] settlements:', e)
+    return NextResponse.json({ error: 'Could not load the salary balances. Please try again.' }, { status: 500 })
+  }
+
   const rows = (results ?? []).map((r: Record<string, unknown>) => {
+    const s = inputs.get(r.employee_id as string)
     const u = r.users as { full_name: string; employee_code: string | null } | null
     return {
       id: r.id,
@@ -60,8 +72,7 @@ export async function GET(req: NextRequest) {
       working_days_in_month: r.working_days_in_month,
       gross_salary: r.gross_salary,
       total_deductions: r.total_deductions,
-      pending_adjustment_total: r.pending_adjustment_total,
-      net_salary:           r.net_salary,
+      ...listFigures(computeSettlement(r as SettlementResultInput, s?.settlement ?? null, s?.credits ?? null)),
       status:               r.status,
       employee_reviewed_at: r.employee_reviewed_at ?? null,
     }

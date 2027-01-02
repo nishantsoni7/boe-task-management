@@ -9,7 +9,10 @@
 // carry-forward must not rerun attendance, and the way to guarantee that is for
 // this file to have no path to it.
 
-import { computeSettlement, proposedCarryForwardFrom, sameMoney } from './settlement'
+import {
+  computeSettlement, proposedCarryForwardFrom, sameMoney,
+  type SettlementCreditInput, type SettlementFigures, type SettlementRecordInput, type SettlementResultInput,
+} from './settlement'
 import { fetchActivePayrollCreditApplication } from './store'
 
 // Callers pass a service-role client; we accept any schema parameterisation.
@@ -182,6 +185,85 @@ export async function previousClosingBalance(
   return {
     amount:   proposedCarryForwardFrom(figures.closing_balance),
     resolved: figures.closing_balance != null,
+  }
+}
+
+// ─── Many payslips at once ────────────────────────────────────────────────────
+
+type SettlementInputs = { settlement: SettlementRecordInput; credits: SettlementCreditInput }
+
+/**
+ * What settlement adds to the stored results, for a whole period (keyed by
+ * employee) or for one employee's every month (keyed by period).
+ *
+ * Throws rather than answering with part of it: a list missing a balance would
+ * not look wrong, it would quietly disagree with the payslip behind it.
+ */
+export async function fetchSettlementInputs(
+  svc: Svc,
+  by: 'payroll_period_id' | 'employee_id',
+  id: string,
+): Promise<Map<string, SettlementInputs>> {
+  const key = by === 'payroll_period_id' ? 'employee_id' : 'payroll_period_id'
+  const [settlements, credits] = await Promise.all([
+    svc.from('payroll_settlements').select('employee_id, payroll_period_id, carry_forward_amount, amount_paid').eq(by, id),
+    svc.from('boe_credit_payroll_applications')
+      .select('employee_id, payroll_period_id, credits_used, credit_value_snapshot, credit_amount_snapshot')
+      .eq(by, id)
+      .is('reversal_transaction_id', null),
+  ])
+  if (settlements.error) throw new Error(`fetchSettlementInputs: ${settlements.error.message}`)
+  if (credits.error)     throw new Error(`fetchSettlementInputs: ${credits.error.message}`)
+
+  const out = new Map<string, SettlementInputs>()
+  for (const row of settlements.data ?? []) out.set(row[key], { settlement: row, credits: null })
+  for (const row of credits.data ?? []) {
+    out.set(row[key], { settlement: out.get(row[key])?.settlement ?? null, credits: row })
+  }
+  return out
+}
+
+/** The balance generating this month would bring forward, per employee: previousClosingBalance for everybody. */
+async function proposedCarryForwards(svc: Svc, month: number, year: number): Promise<Map<string, number>> {
+  const previous = await fetchPrecedingPeriod(svc, month, year)
+  if (!previous) return new Map()
+
+  const [results, inputs] = await Promise.all([
+    svc.from('payroll_results')
+      .select('employee_id, gross_salary, total_deductions, pending_adjustment_total, days_present')
+      .eq('payroll_period_id', previous.id),
+    fetchSettlementInputs(svc, 'payroll_period_id', previous.id),
+  ])
+  if (results.error) throw new Error(`proposedCarryForwards: ${results.error.message}`)
+
+  return new Map((results.data ?? []).map((r: SettlementResultInput & { employee_id: string }) => {
+    const i = inputs.get(r.employee_id)
+    return [r.employee_id, proposedCarryForwardFrom(computeSettlement(r, i?.settlement ?? null, i?.credits ?? null).closing_balance)]
+  }))
+}
+
+/**
+ * Settlement for a PREVIEW. A month with a stored settlement uses it; otherwise
+ * the balance generation would bring forward is used.
+ *
+ * `monthEnded` false brings nothing forward: the month before may not have been
+ * generated yet, and the balance of an older one would be shown in its place.
+ */
+export async function previewSettlement(
+  svc: Svc,
+  args: { periodId: string | null; month: number; year: number; monthEnded: boolean },
+): Promise<(employeeId: string, result: SettlementResultInput) => SettlementFigures> {
+  const [stored, proposed] = await Promise.all([
+    args.periodId ? fetchSettlementInputs(svc, 'payroll_period_id', args.periodId) : new Map<string, SettlementInputs>(),
+    args.monthEnded ? proposedCarryForwards(svc, args.month, args.year) : new Map<string, number>(),
+  ])
+  return (employeeId, result) => {
+    const s = stored.get(employeeId)
+    return computeSettlement(
+      result,
+      s?.settlement ?? { carry_forward_amount: proposed.get(employeeId) ?? 0, amount_paid: null },
+      s?.credits ?? null,
+    )
   }
 }
 

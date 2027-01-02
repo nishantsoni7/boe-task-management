@@ -12,38 +12,23 @@
 // classifier's own thresholds, so a settings or threshold change that this file
 // has not kept up with breaks a test rather than quietly misinforming somebody.
 //
-// WHY THE PAGE IS STATIC
-// ----------------------
-// Payroll parameters are configurable (payroll_settings), but that table is
-// admin-read-only under RLS and /api/payroll/settings refuses a non-admin. An
-// employee therefore cannot be shown live settings, so the guide states the
-// STANDARD rules — the defaults, which the seeded settings row matches field for
-// field (settingsMigrationSeed.test.ts). A month that has already been generated
-// was calculated with the settings pinned to it, which is what its own payslip
-// reflects; the page says so rather than implying otherwise.
+// WHICH NUMBERS
+// -------------
+// guideFor() takes the numbers, and the page passes the SAVED payroll settings,
+// read from /api/payroll/rules (any signed-in employee may read those). The
+// constants exported at the foot of this file are the same text with the
+// built-in defaults. A month that has already been generated was calculated with
+// the settings pinned to it, and the page says so.
 
 import {
-  SCHEDULED_IN_MINUTES,
-  GRACE_END_MINUTES,
-  SCHEDULED_OUT_MINUTES,
-  LUNCH_HOURS,
-  PRESENCE_THRESHOLD_HOURS,
-  ROUNDING_BLOCK_MINUTES,
-  ROUNDING_BLOCK_HOURS,
-} from '@/lib/attendance/scheduleRules'
-import {
-  PER_DAY_DIVISOR,
-  PER_HOUR_DIVISOR,
-  MISSING_PUNCH_HOURS,
-  PAID_LEAVE_TIERS,
-  HALF_DAYS_PER_PAID_LEAVE,
-  HOURS_PER_PAID_LEAVE,
+  STANDARD_RULE_NUMBERS,
+  earningBands,
+  rulesContent,
+  type RuleNumbers,
 } from '@/lib/payroll/rules'
 import { minutesToClock } from '@/lib/payroll/settings'
 import { payableDayValue } from '@/lib/payroll/resultTabs'
 import type { DayClassification } from '@/lib/payroll/types'
-
-const GRACE_MINUTES = GRACE_END_MINUTES - SCHEDULED_IN_MINUTES
 
 // ─── The formula strip ────────────────────────────────────────────────────────
 
@@ -92,7 +77,7 @@ export type JourneyStep = {
  * asserted in the test, because the point of the section is that each step
  * consumes the one above it.
  */
-export const JOURNEY: JourneyStep[] = [
+const journey = ({ PER_DAY_DIVISOR, PER_HOUR_DIVISOR, PAID_LEAVE_TIERS }: RuleNumbers): JourneyStep[] => [
   {
     id: 'recorded',
     title: 'Attendance is recorded',
@@ -134,7 +119,7 @@ export const JOURNEY: JourneyStep[] = [
   {
     id: 'paid-leave',
     title: 'Paid leave absorbs the first thing it can',
-    summary: `Attendance in the same month earns an allowance — ${PAID_LEAVE_TIERS[0].min_days_present}+ days present earns ${PAID_LEAVE_TIERS[0].leave} day, ${PAID_LEAVE_TIERS[1].min_days_present}–${PAID_LEAVE_TIERS[0].min_days_present - 1} earns ${PAID_LEAVE_TIERS[1].leave} — and it is spent on the earliest item of the month it can cover.`,
+    summary: `Attendance in the same month earns an allowance — ${earningBands(PAID_LEAVE_TIERS).map(b => `${b.days} days present earns ${b.leave} day`).join(', ')} — and it is spent on the earliest item of the month it can cover.`,
     input: 'The deduction lines, and your days present',
     result: 'The covered line charged ₹0, still listed, so the month adds up',
     why: 'The allowance is earned per month and does not carry forward. It is recalculated on every payroll run, so correcting a date can never spend it twice.',
@@ -204,7 +189,7 @@ function state(
  * half-day band was widened to the presence floor. It is called out separately
  * as something older payslips can still show — see LEGACY_STATE_NOTE.
  */
-export const ATTENDANCE_STATES: AttendanceState[] = [
+const attendanceStates = ({ SCHEDULED_OUT_MINUTES, PRESENCE_THRESHOLD_HOURS, MISSING_PUNCH_HOURS }: RuleNumbers): AttendanceState[] => [
   state('full_present', 'Full Present',
     `In within the grace period and out at or after ${minutesToClock(SCHEDULED_OUT_MINUTES)}, or ${PRESENCE_THRESHOLD_HOURS.full_present} effective hours or more.`,
     'No deduction for the day itself.',
@@ -251,15 +236,19 @@ export type KeyNumber = { label: string; value: string; note?: string }
  *
  * Every value is formatted from the constant, never retyped.
  */
-export const KEY_NUMBERS: KeyNumber[] = [
+const keyNumbers = ({
+  PER_DAY_DIVISOR, PER_HOUR_DIVISOR, SCHEDULED_IN_MINUTES, SCHEDULED_OUT_MINUTES, GRACE_END_MINUTES,
+  PRESENCE_THRESHOLD_HOURS, LUNCH_HOURS, ROUNDING_BLOCK_HOURS, ROUNDING_BLOCK_MINUTES,
+  MISSING_PUNCH_HOURS, PAID_LEAVE_TIERS,
+}: RuleNumbers): KeyNumber[] => [
   { label: 'A day’s pay',    value: `Monthly salary ÷ ${PER_DAY_DIVISOR}` },
   { label: 'An hour’s pay',  value: `A day’s pay ÷ ${PER_HOUR_DIVISOR}` },
   { label: 'Office hours',   value: `${minutesToClock(SCHEDULED_IN_MINUTES)} – ${minutesToClock(SCHEDULED_OUT_MINUTES)}` },
-  { label: 'Arrival grace',  value: `${GRACE_MINUTES} minutes`, note: `until ${minutesToClock(GRACE_END_MINUTES)}` },
+  { label: 'Arrival grace',  value: `${GRACE_END_MINUTES - SCHEDULED_IN_MINUTES} minutes`, note: `until ${minutesToClock(GRACE_END_MINUTES)}` },
   { label: 'Full day needs', value: `${PRESENCE_THRESHOLD_HOURS.full_present} effective hours`, note: `after the ${LUNCH_HOURS}h lunch break` },
   { label: 'Late is charged', value: `${ROUNDING_BLOCK_HOURS}h per ${ROUNDING_BLOCK_MINUTES} min`, note: 'rounded up to the next block' },
   { label: 'Missing punch',  value: `${MISSING_PUNCH_HOURS} hours` },
-  { label: 'Paid leave',     value: `${PAID_LEAVE_TIERS[0].leave} day at ${PAID_LEAVE_TIERS[0].min_days_present}+ days present`, note: `${PAID_LEAVE_TIERS[1].leave} day at ${PAID_LEAVE_TIERS[1].min_days_present}–${PAID_LEAVE_TIERS[0].min_days_present - 1}` },
+  { label: 'Paid leave',     value: earningBands(PAID_LEAVE_TIERS).map(b => `${b.leave} day at ${b.days}`).join(', ') || 'None', note: 'days present in the month' },
 ]
 
 // ─── The parameter table ──────────────────────────────────────────────────────
@@ -281,10 +270,13 @@ export type ParameterRow = {
  * automatically became a deduction. Three of these are waivable outright, and
  * any day can be restated, so a flag is a proposal until the month is generated.
  */
-export const PARAMETERS: ParameterRow[] = [
+const parameters = ({
+  SCHEDULED_IN_MINUTES, GRACE_END_MINUTES, SCHEDULED_OUT_MINUTES, ROUNDING_BLOCK_MINUTES, ROUNDING_BLOCK_HOURS,
+  MISSING_PUNCH_HOURS, PRESENCE_THRESHOLD_HOURS, HALF_DAYS_PER_PAID_LEAVE, HOURS_PER_PAID_LEAVE,
+}: RuleNumbers): ParameterRow[] => [
   {
     rule: 'Late arrival',
-    condition: `In after ${minutesToClock(GRACE_END_MINUTES)}. The first ${GRACE_MINUTES} minutes past ${minutesToClock(SCHEDULED_IN_MINUTES)} cost nothing.`,
+    condition: `In after ${minutesToClock(GRACE_END_MINUTES)}. The first ${GRACE_END_MINUTES - SCHEDULED_IN_MINUTES} minutes past ${minutesToClock(SCHEDULED_IN_MINUTES)} cost nothing.`,
     effect: `Rounds up to the next ${ROUNDING_BLOCK_MINUTES} minutes and costs ${ROUNDING_BLOCK_HOURS}h of pay per block.`,
     adminCanChange: 'Can be waived with a reason',
   },
@@ -337,6 +329,22 @@ export const PARAMETERS: ParameterRow[] = [
     adminCanChange: 'Entered and corrected by an admin',
   },
 ]
+
+// ─── Everything the page states, with one set of numbers ─────────────────────
+
+export function guideFor(n: RuleNumbers) {
+  return {
+    ...rulesContent(n),
+    PER_DAY_DIVISOR:   n.PER_DAY_DIVISOR,
+    JOURNEY:           journey(n),
+    ATTENDANCE_STATES: attendanceStates(n),
+    KEY_NUMBERS:       keyNumbers(n),
+    PARAMETERS:        parameters(n),
+  }
+}
+
+export const STANDARD_GUIDE = guideFor(STANDARD_RULE_NUMBERS)
+export const { JOURNEY, ATTENDANCE_STATES, KEY_NUMBERS, PARAMETERS } = STANDARD_GUIDE
 
 // ─── What can change my salary ────────────────────────────────────────────────
 

@@ -28,6 +28,7 @@ import {
   WEEKLY_OFF_DAY,
 } from '../attendance/scheduleRules'
 import { roundRupees, sumRupees } from './money'
+import type { PayrollSettings } from './settings'
 
 export {
   SCHEDULED_IN_MINUTES,
@@ -83,6 +84,71 @@ export const HALF_DAYS_PER_PAID_LEAVE = 2
 
 /** Hourly deductions one full paid leave can absorb instead. */
 export const HOURS_PER_PAID_LEAVE = FULL_DAY_HOURS
+
+// ─── The numbers the explanations state ───────────────────────────────────────
+
+/**
+ * Every number the written rules mention, under the name of the constant it
+ * stands in for. The lists below take one of these, so the same sentences can be
+ * read with the SAVED payroll settings instead of the built-in defaults.
+ *
+ * shortcut: a half day is written as "half" and the weekly off as "Sunday";
+ * add both here if either setting is ever changed.
+ */
+export type RuleNumbers = {
+  SCHEDULED_IN_MINUTES: number
+  GRACE_END_MINUTES: number
+  SCHEDULED_OUT_MINUTES: number
+  LUNCH_HOURS: number
+  PRESENCE_THRESHOLD_HOURS: { full_present: number; present_with_shortfall: number; short_present: number }
+  ROUNDING_BLOCK_MINUTES: number
+  ROUNDING_BLOCK_HOURS: number
+  PER_DAY_DIVISOR: number
+  PER_HOUR_DIVISOR: number
+  MISSING_PUNCH_HOURS: number
+  PAID_LEAVE_TIERS: ReadonlyArray<{ min_days_present: number; leave: number }>
+  HALF_DAYS_PER_PAID_LEAVE: number
+  HOURS_PER_PAID_LEAVE: number
+}
+
+export const STANDARD_RULE_NUMBERS: RuleNumbers = {
+  SCHEDULED_IN_MINUTES, GRACE_END_MINUTES, SCHEDULED_OUT_MINUTES, LUNCH_HOURS,
+  PRESENCE_THRESHOLD_HOURS, ROUNDING_BLOCK_MINUTES, ROUNDING_BLOCK_HOURS,
+  PER_DAY_DIVISOR, PER_HOUR_DIVISOR, MISSING_PUNCH_HOURS,
+  PAID_LEAVE_TIERS, HALF_DAYS_PER_PAID_LEAVE, HOURS_PER_PAID_LEAVE,
+}
+
+export function ruleNumbers(s: PayrollSettings): RuleNumbers {
+  return {
+    SCHEDULED_IN_MINUTES:  s.scheduled_in_minutes,
+    GRACE_END_MINUTES:     s.grace_end_minutes,
+    SCHEDULED_OUT_MINUTES: s.scheduled_out_minutes,
+    LUNCH_HOURS:           s.lunch_hours,
+    PRESENCE_THRESHOLD_HOURS: {
+      full_present:           s.threshold_full_present_hours,
+      present_with_shortfall: s.threshold_present_with_shortfall_hours,
+      short_present:          s.threshold_short_present_hours,
+    },
+    ROUNDING_BLOCK_MINUTES:   s.rounding_block_minutes,
+    ROUNDING_BLOCK_HOURS:     s.rounding_block_hours,
+    PER_DAY_DIVISOR:          s.per_day_divisor,
+    PER_HOUR_DIVISOR:         s.full_day_hours,
+    MISSING_PUNCH_HOURS:      s.missing_punch_hours,
+    PAID_LEAVE_TIERS:         s.paid_leave_tiers,
+    HALF_DAYS_PER_PAID_LEAVE: s.half_days_per_paid_leave,
+    HOURS_PER_PAID_LEAVE:     s.hours_per_paid_leave,
+  }
+}
+
+/** The bands that earn leave, in words: "16+" → 1, "11–15" → 0.5. Any number of bands. */
+export function earningBands(tiers: RuleNumbers['PAID_LEAVE_TIERS']): Array<{ days: string; leave: number }> {
+  return tiers
+    .map((t, i) => ({
+      days: i === 0 ? `${t.min_days_present}+` : `${t.min_days_present}–${tiers[i - 1].min_days_present - 1}`,
+      leave: t.leave,
+    }))
+    .filter(t => t.leave > 0)
+}
 
 // ─── The rule catalogue ───────────────────────────────────────────────────────
 
@@ -142,7 +208,7 @@ export type SalaryStep = {
   emphasis?: boolean
 }
 
-export const SALARY_FLOW: SalaryStep[] = [
+const salaryFlow = ({ PER_DAY_DIVISOR, PER_HOUR_DIVISOR }: RuleNumbers): SalaryStep[] => [
   {
     key: 'gross_salary',
     label: 'Gross Salary',
@@ -220,9 +286,6 @@ export const SALARY_FLOW: SalaryStep[] = [
  */
 export const EXAMPLE_MONTHLY_SALARY = 18_000
 
-const EXAMPLE_PER_DAY  = EXAMPLE_MONTHLY_SALARY / PER_DAY_DIVISOR
-const EXAMPLE_PER_HOUR = EXAMPLE_PER_DAY / PER_HOUR_DIVISOR
-
 export type ExampleDeduction = { label: string; detail: string; amount: number }
 
 /**
@@ -233,7 +296,10 @@ export type ExampleDeduction = { label: string; detail: string; amount: number }
  * demonstrate the rule it is explaining, or an employee checking the arithmetic
  * on this page against their payslip would find the two disagreeing by a rupee.
  */
-export const EXAMPLE_DEDUCTIONS: ExampleDeduction[] = [
+function exampleDeductions({ PER_DAY_DIVISOR, PER_HOUR_DIVISOR, ROUNDING_BLOCK_HOURS }: RuleNumbers): ExampleDeduction[] {
+  const EXAMPLE_PER_DAY  = EXAMPLE_MONTHLY_SALARY / PER_DAY_DIVISOR
+  const EXAMPLE_PER_HOUR = EXAMPLE_PER_DAY / PER_HOUR_DIVISOR
+  return [
   {
     label:  'Late Arrival',
     detail: `${ROUNDING_BLOCK_HOURS}h × per-hour rate`,
@@ -249,9 +315,8 @@ export const EXAMPLE_DEDUCTIONS: ExampleDeduction[] = [
     detail: 'Half a day × per-day rate',
     amount: roundRupees(EXAMPLE_PER_DAY / 2),
   },
-]
-
-export const EXAMPLE_DEDUCTION_TOTAL = sumRupees(EXAMPLE_DEDUCTIONS.map(line => line.amount))
+  ]
+}
 
 // ─── The worked example, as one settlement ────────────────────────────────────
 
@@ -295,7 +360,7 @@ export const EXAMPLE_SETTLEMENT = (() => {
 // ─── Glossary ─────────────────────────────────────────────────────────────────
 
 /** One line each, for the terms the payslip uses. Same wording as the UI labels. */
-export const GLOSSARY: Array<{ term: string; meaning: string }> = [
+const glossary = ({ PER_DAY_DIVISOR }: RuleNumbers): Array<{ term: string; meaning: string }> => [
   { term: 'Gross Salary',            meaning: 'Your agreed monthly salary, before anything is added or taken off.' },
   { term: 'Working Days',            meaning: `The days payroll counts for the month — everything except Sundays, company holidays and dates before you joined. Your daily rate is the monthly salary ÷ ${PER_DAY_DIVISOR}.` },
   { term: 'Attendance Deductions',   meaning: 'The total taken off for late arrivals, early departures, half days, absences and missing punches.' },
@@ -328,7 +393,12 @@ export const NOT_CALCULATED = [
  * punched and no admin corrected is an absence, and an absence beyond the paid
  * leave allowance is what unpaid time off looks like in BOE payroll.
  */
-export const RULE_CARDS: RuleCard[] = [
+const ruleCards = ({
+  SCHEDULED_IN_MINUTES, GRACE_END_MINUTES, SCHEDULED_OUT_MINUTES, LUNCH_HOURS,
+  PRESENCE_THRESHOLD_HOURS, ROUNDING_BLOCK_MINUTES, ROUNDING_BLOCK_HOURS,
+  PER_DAY_DIVISOR, PER_HOUR_DIVISOR, MISSING_PUNCH_HOURS,
+  PAID_LEAVE_TIERS, HALF_DAYS_PER_PAID_LEAVE, HOURS_PER_PAID_LEAVE,
+}: RuleNumbers): RuleCard[] => [
   // ── How a day is classified ────────────────────────────────────────────────
   {
     key: 'working_day',
@@ -448,7 +518,7 @@ export const RULE_CARDS: RuleCard[] = [
     key: 'paid_leave',
     group: 'leave',
     title: 'Paid Leave',
-    body: `Earned by attendance in the same month: ${PAID_LEAVE_TIERS[0].min_days_present}+ days present earns ${PAID_LEAVE_TIERS[0].leave} day, ${PAID_LEAVE_TIERS[1].min_days_present}–${PAID_LEAVE_TIERS[0].min_days_present - 1} days earns ${PAID_LEAVE_TIERS[1].leave}, below that none.`,
+    body: `Earned by attendance in the same month: ${earningBands(PAID_LEAVE_TIERS).map(b => `${b.days} days present earns ${b.leave} day`).join(', ')}, below that none.`,
     detail: 'The allowance is per payroll month and does not carry forward.',
   },
   {
@@ -456,7 +526,7 @@ export const RULE_CARDS: RuleCard[] = [
     group: 'leave',
     title: 'First paid leave is on the company',
     body: 'The allowance is spent on the EARLIEST item of the month it can cover, and that item is charged ₹0 — it stays visible in Deductions so the month still adds up.',
-    detail: `Earliest by attendance date, never by when the record was imported or edited. In order of what it covers: one absent day, then ${HALF_DAYS_PER_PAID_LEAVE} half days; a ${PAID_LEAVE_TIERS[1].leave}-day allowance covers one half day, or else takes half off the earliest absent day (the other half is still deducted); and only when none of those exist, up to ${HOURS_PER_PAID_LEAVE}h of late / early / missing-punch deductions.`,
+    detail: `Earliest by attendance date, never by when the record was imported or edited. In order of what it covers: one absent day, then ${HALF_DAYS_PER_PAID_LEAVE} half days; a half-day allowance covers one half day, or else takes half off the earliest absent day (the other half is still deducted); and only when none of those exist, up to ${HOURS_PER_PAID_LEAVE}h of late / early / missing-punch deductions.`,
   },
   {
     key: 'unpaid_leave',
@@ -522,6 +592,23 @@ export const RULE_CARDS: RuleCard[] = [
     body: 'Locking freezes the month: no regeneration and no corrections. The figures and these explanations stay readable, and an admin can reopen the month by unlocking it.',
   },
 ]
+
+/** The written rules, with these numbers in them. */
+export function rulesContent(n: RuleNumbers) {
+  const EXAMPLE_DEDUCTIONS = exampleDeductions(n)
+  return {
+    SALARY_FLOW: salaryFlow(n),
+    GLOSSARY:    glossary(n),
+    RULE_CARDS:  ruleCards(n),
+    EXAMPLE_DEDUCTIONS,
+    EXAMPLE_DEDUCTION_TOTAL: sumRupees(EXAMPLE_DEDUCTIONS.map(line => line.amount)),
+  }
+}
+
+/** The same, with the built-in defaults. */
+export const {
+  SALARY_FLOW, GLOSSARY, RULE_CARDS, EXAMPLE_DEDUCTIONS, EXAMPLE_DEDUCTION_TOTAL,
+} = rulesContent(STANDARD_RULE_NUMBERS)
 
 export const RULE_GROUP_LABELS: Record<RuleGroup, string> = {
   day:        'How the day is classified',

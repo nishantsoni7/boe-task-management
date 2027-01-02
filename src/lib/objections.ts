@@ -479,7 +479,7 @@ export function payrollSnapshot(result: {
   payroll_year: number | null
   gross_salary: number | null
   total_deductions: number | null
-  net_salary: number | null
+  salary_payable: number | null
 }): string {
   const period = result.payroll_month && result.payroll_year
     ? `${String(result.payroll_month).padStart(2, '0')}/${result.payroll_year}`
@@ -488,6 +488,6 @@ export function payrollSnapshot(result: {
     period,
     `gross ${money(result.gross_salary)}`,
     `deductions ${money(result.total_deductions)}`,
-    `net ${money(result.net_salary)}`,
+    `payable ${money(result.salary_payable)}`,
   ].join(' · ')
 }

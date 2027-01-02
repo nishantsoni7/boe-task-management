@@ -209,6 +209,14 @@ export function computeSettlement(
   }
 }
 
+/**
+ * What a one-line-per-person list states: the payslip's own Salary Payable, and
+ * everything between the deductions and it as one figure.
+ */
+export function listFigures(f: SettlementFigures): { total_adjustments: number; salary_payable: number } {
+  return { total_adjustments: f.net_adjustments + f.boe_credit_addition, salary_payable: f.salary_payable }
+}
+
 // ─── Carry forward ────────────────────────────────────────────────────────────
 
 /**

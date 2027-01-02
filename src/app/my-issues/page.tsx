@@ -65,7 +65,7 @@ type MyResultRow = {
   payroll_year: number | null
   gross_salary: number | null
   total_deductions: number | null
-  net_salary: number | null
+  salary_payable: number
 }
 
 /** What the picker, or a re-raise, has settled on. */
@@ -454,7 +454,7 @@ function RaiseIssueDialog({
     : 'Choose the record this is about'
 
   const summary = !initial && kind === 'payroll' && chosenResult
-    ? `Gross ${money(chosenResult.gross_salary)} · Deductions ${money(chosenResult.total_deductions)} · Net payable ${money(chosenResult.net_salary)}`
+    ? `Gross ${money(chosenResult.gross_salary)} · Deductions ${money(chosenResult.total_deductions)} · Salary payable ${money(chosenResult.salary_payable)}`
     : ''
 
   return (

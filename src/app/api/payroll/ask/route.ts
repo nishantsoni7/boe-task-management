@@ -41,6 +41,8 @@ import {
   buildSystemPrompt,
   buildUserPrompt,
 } from '@/lib/payroll/askGrounding'
+import { ruleNumbers } from '@/lib/payroll/rules'
+import { fetchActiveSettings } from '@/lib/payroll/settingsStore'
 
 /** Answers are short by instruction; this is a ceiling, not a target. */
 const MAX_ANSWER_TOKENS = 700
@@ -127,6 +129,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const { settings } = await fetchActiveSettings(svc)
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -137,7 +140,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         model:      'claude-opus-5',
         max_tokens: MAX_ANSWER_TOKENS,
-        system:     buildSystemPrompt(),
+        system:     buildSystemPrompt(ruleNumbers(settings)),
         messages:   [{ role: 'user', content: buildUserPrompt(validation.question) }],
       }),
     })

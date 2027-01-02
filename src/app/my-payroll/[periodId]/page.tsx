@@ -427,7 +427,7 @@ export default function MyPayrollDetailPage() {
         <RaiseIssueModal
           subject={{
             title: `${data ? `${String(data.period.payroll_month).padStart(2, '0')}/${data.period.payroll_year}` : ''}`,
-            summary: `Gross ${formatRupees(Number(result.gross_salary ?? 0))} · Deductions ${formatRupees(Number(result.total_deductions ?? 0))} · Net payable ${formatRupees(Number(result.net_salary ?? 0))}`,
+            summary: `Gross ${formatRupees(Number(result.gross_salary ?? 0))} · Deductions ${formatRupees(Number(result.total_deductions ?? 0))} · Salary payable ${formatRupees(Number(data?.settlement?.figures.salary_payable ?? result.net_salary ?? 0))}`,
           }}
           onClose={() => setIssueOpen(false)}
           onSubmit={submitIssue}
