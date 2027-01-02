@@ -1,9 +1,9 @@
 'use client'
 
-import { Bell, CalendarDays, Clock, Crown, Flame, Hourglass, Mail, MessageCircle, Phone, Snowflake, Sun, TriangleAlert } from 'lucide-react'
+import { Bell, CalendarDays, Clock, Crown, Eye, Flame, Hourglass, Mail, MessageCircle, Phone, PhoneMissed, Snowflake, Sun, TriangleAlert } from 'lucide-react'
 import { formatPhone } from '@/lib/exhibitionLeads/phone'
 import type { LeadEvent, WorkLead } from '@/lib/salesLeads/api'
-import { bigQuantity, cameBack, nameWithoutPhone, dueOf, flagOf, marketLabel, stageLabel, type Temperature, TEMPERATURES, valueLabel } from '@/lib/salesLeads/board'
+import { bigQuantity, cameBack, nameWithoutPhone, dueOf, flagOf, marketLabel, stageLabel, type Temperature, TEMPERATURES, type UrgentKey, urgentText, valueLabel } from '@/lib/salesLeads/board'
 import { dayShort, editedFields } from '@/lib/salesLeads/format'
 import s from './leadBoard.module.css'
 
@@ -100,6 +100,18 @@ export function Due({ lead, today, plain = false }: { lead: WorkLead; today: str
   const d = dueOf(lead, today)
   const tone = d.tone === 'over' ? ` ${s.dueOver}` : d.tone === 'today' ? ` ${s.dueToday}` : ''
   return <span className={`${s.due}${tone}`}>{!plain && <Clock aria-hidden="true" />}{d.label}</span>
+}
+
+export const URGENT_ICONS: Record<UrgentKey, typeof Flame> = {
+  again: Bell, new: Hourglass, opened: Eye, negotiation: MessageCircle, hot: Flame, no_answer: PhoneMissed,
+}
+const NOT_LATE: readonly UrgentKey[] = ['again', 'new', 'opened']
+
+/** Why this lead needs somebody now: the same line on My day and on the Team page. */
+export function UrgentWhy({ lead, today, now }: { lead: WorkLead; today: string; now: number }) {
+  if (!lead.urgent) return null
+  const Icon = URGENT_ICONS[lead.urgent]
+  return <span className={`${s.why}${NOT_LATE.includes(lead.urgent) ? ` ${s.whyAmber}` : ''}`}><Icon aria-hidden="true" />{urgentText(lead, today, now)}</span>
 }
 
 export function Flag({ lead, now, plain = false }: { lead: WorkLead; now: number; plain?: boolean }) {

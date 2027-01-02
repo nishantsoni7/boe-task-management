@@ -1,5 +1,5 @@
 import type { createClient } from '@/lib/supabase/client'
-import type { ClientType, CommentTag, ContactRole, NeededFact, Segment, Stage, Temperature } from './board'
+import type { ClientType, CommentTag, ContactRole, NeededFact, Segment, Stage, Temperature, UrgentKey } from './board'
 import type { HistoryRow, ImportRow } from './clickup'
 import type { SheetRow } from './sheets'
 import type { LeadSource, Period, WaTag } from './constants'
@@ -31,6 +31,10 @@ export type SalesLead = {
   /** An old lead from the sheets, kept for the record: on nobody's board and not in the Not allotted queue. */
   is_history?: boolean
   /** Why it is Premium, read from what the client wrote ("250 seats", "₹20 lakh"); null when it is not. */
+  /** Why this lead needs somebody now, or null (sales_lead_urgent, 20271103000000). */
+  urgent?: UrgentKey | null
+  /** From ClickUp and never worked since. */
+  old?: boolean
   premium?: string | null
   /** A WhatsApp chat BOE One judged (20270613000000); null for every other lead. */
   wa_tag?: WaTag | null
@@ -392,10 +396,15 @@ export const importSheet = (s: Supabase, rows: SheetRow[]) =>
 export const importHistory = (s: Supabase, rows: HistoryRow[]) =>
   call<HistoryOutcome>(() => s.rpc('import_sales_lead_history', { p_rows: rows }))
 
-export type TeamRisk = WorkLead & { problem: 'not_called' | 'stuck' | 'overdue' }
+export type TeamRisk = WorkLead & { problem: UrgentKey }
 export type TeamPersonRow = {
   id: string
   name: string
+  active: boolean
+  /** Updates written in the last 14 days, at most one per lead per day. */
+  updates: number
+  /** Open leads from ClickUp nobody has worked. */
+  old: number
   leads: number
   open: number
   first_call_on_time: number
@@ -420,6 +429,14 @@ export const fetchTeam = (s: Supabase, from: string, market: string, holder: str
 
 export const remindLead = (s: Supabase, id: string) =>
   call<{ status: 'sent' | 'already' }>(() => s.rpc('sales_lead_remind', { p_id: id }))
+
+/** One alert to a person about every lead of theirs that needs somebody now, once a day. */
+export const remindPerson = (s: Supabase, holder: string) =>
+  call<{ status: 'sent' | 'already' | 'nothing' }>(() => s.rpc('sales_urgent_remind', { p_holder: holder }))
+
+/** Move the urgent leads shown beside one person to another. `undo` puts back what the same manager just moved. */
+export const giveUrgent = (s: Supabase, ids: string[], from: string, to: string, undo = false) =>
+  call<{ moved: number; ids: string[] }>(() => s.rpc('sales_urgent_give', { p_ids: ids, p_from: from, p_to: to, p_undo: undo }))
 
 export const reassignDue = (s: Supabase, from: string, to: string) =>
   call<{ moved: number }>(() => s.rpc('reassign_due_sales_leads', { p_from: from, p_to: to }))

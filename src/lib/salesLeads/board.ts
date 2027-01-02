@@ -342,8 +342,48 @@ export function flagOf(lead: Clocked, now: number): { kind: 'waiting' | 'stuck';
   return { kind: 'stuck', label: since ? `Stuck ${Math.max(1, Math.floor((now - Date.parse(since)) / DAY))} d` : 'Stuck', red: true }
 }
 
-type Ranked = Clocked & { temperature: string; expected_value_paise: number | null; next_due_on: string | null; enquired_again_at: string | null }
+/**
+ * Why a lead needs somebody now. The database decides which one it is (sales_lead_urgent, 20271103000000, the same six in the same
+ * order); this is their order on My day and their words.
+ */
+export const URGENT = [
+  { key: 'again', label: 'Enquired again', sub: 'nobody has replied' },
+  { key: 'new', label: 'New, not tried', sub: 'over 4 hours' },
+  { key: 'opened', label: 'Opened quotation', sub: 'no follow-up since' },
+  { key: 'negotiation', label: 'Negotiation silent', sub: '3 days or more' },
+  { key: 'hot', label: 'Hot and late', sub: 'date passed' },
+  { key: 'no_answer', label: 'No answer', sub: '3 times, late' },
+] as const
+export type UrgentKey = typeof URGENT[number]['key']
 
+type Urgent = Clocked & { urgent?: UrgentKey | null; received_on: string; next_due_on: string | null; no_answer_streak: number }
+
+/** The reason in one line, with how long it has been. */
+export function urgentText(lead: Urgent, today: string, now: number): string {
+  const late = lead.next_due_on ? daysBetween(lead.next_due_on, today) : 0
+  const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`
+  switch (lead.urgent) {
+    case 'again': return 'Enquired again, nobody has replied'
+    case 'new': {
+      const since = daysBetween(lead.received_on, today)
+      if (since > 0) return `New lead, not tried for ${days(since)}`
+      const hours = lead.assigned_at ? Math.floor((now - Date.parse(lead.assigned_at)) / HOUR) : 0
+      return hours > 1 ? `New lead, not tried for ${hours} hours` : 'New lead, not tried yet'
+    }
+    case 'opened': return 'Client opened the quotation, no follow-up since'
+    case 'negotiation': {
+      const last = lead.last_activity_at ?? lead.assigned_at
+      return last ? `In Negotiation, silent for ${days(Math.max(3, Math.floor((now - Date.parse(last)) / DAY)))}` : 'In Negotiation, silent'
+    }
+    case 'hot': return `Hot and ${days(late)} late`
+    case 'no_answer': return `No answer ${lead.no_answer_streak} times, ${days(late)} late`
+    default: return ''
+  }
+}
+
+type Ranked = Clocked & { temperature: string; expected_value_paise: number | null; next_due_on: string | null; enquired_again_at: string | null; urgent?: UrgentKey | null }
+
+const urgentRank = (l: { urgent?: UrgentKey | null }) => { const at = URGENT.findIndex(u => u.key === l.urgent); return at < 0 ? URGENT.length : at }
 const TEMPERATURE_RANK: Record<string, number> = { hot: 0, warm: 1, cold: 2 }
 const notTried = (l: Ranked) => !l.first_attempt_at
 
@@ -354,10 +394,11 @@ export const bigQuantity = (l: { requirement: string | null }) => /quantity:\s*a
 export const cameBack = (l: { enquired_again_at: string | null; last_activity_at: string | null }) =>
   !!l.enquired_again_at && (!l.last_activity_at || l.enquired_again_at > l.last_activity_at)
 
-/** My day's order: a lead that came back, a lead nobody has called, then Hot, then the biggest value, then the longest overdue. */
+/** My day's order: what needs somebody now, in the order of URGENT; then a lead that came back, a lead nobody has called, then Hot, then the biggest value, then the longest overdue. */
 export function rankMyDay<T extends Ranked>(rows: readonly T[]): T[] {
   return [...rows].sort((a, b) =>
-    Number(cameBack(b)) - Number(cameBack(a))
+    urgentRank(a) - urgentRank(b)
+    || Number(cameBack(b)) - Number(cameBack(a))
     || Number(notTried(b)) - Number(notTried(a))
     || (TEMPERATURE_RANK[a.temperature] ?? 3) - (TEMPERATURE_RANK[b.temperature] ?? 3)
     || (b.expected_value_paise ?? 0) - (a.expected_value_paise ?? 0)

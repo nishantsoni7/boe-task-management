@@ -1835,6 +1835,121 @@ await step('Browser users cannot fire the alert job', () =>
   })
 }
 
+// "Needs you now" (20271103000000): one rule behind My day, the Team page and the morning alert.
+{
+  await db.exec(`reset role;
+    create table if not exists public.quotations (id uuid primary key default gen_random_uuid(), lead_id uuid, status text);
+    create table if not exists public.quotation_events (id uuid primary key default gen_random_uuid(), quotation_id uuid, actor_id uuid, kind text, at timestamptz not null default now());`)
+  await step('NEEDS: the migration applies, its grant checks included', async () => { await db.exec(mig('20271103000000_sales_needs_you_now.sql')) })
+  let n = 0
+  // A lead Ashok holds and has worked today, due in 3 days: nothing about it is urgent. `set` then makes one thing wrong.
+  const calm = async (set = '') => {
+    const L = await one(U.leadmgr, `select public.create_sales_lead($1, 'website')`, [`+91 97333 ${String(10000 + ++n)}`])
+    await one(U.leadmgr, `select public.allot_sales_lead($1, $2, null)`, [L.lead.id, U.ashok])
+    await db.exec(`reset role; update public.sales_leads set first_attempt_at = now() - interval '9 days', last_activity_at = now(), stage = 'under_process',
+      temperature = 'warm', next_due_on = (now() at time zone 'Asia/Kolkata')::date + 3, no_answer_streak = 0 where id = '${L.lead.id}'`)
+    // created_at never changes on a real lead (a trigger holds it), so the test steps around that to make an older one.
+    if (set) await db.exec(`alter table public.sales_leads disable trigger user; update public.sales_leads set ${set} where id = '${L.lead.id}'; alter table public.sales_leads enable trigger user`)
+    return L.lead.id
+  }
+  const why = id => scalar(`select public.sales_lead_urgent(l) from public.sales_leads l where id = $1`, [id])
+  const late = `next_due_on = (now() at time zone 'Asia/Kolkata')::date - 2`
+  const untried = `stage = 'new', first_attempt_at = null, last_activity_at = null`
+  const old = `imported_at = now() - interval '60 days', last_activity_at = now() - interval '200 days', temperature = 'hot', ${late}`
+
+  await step('NEEDS: each of the six reasons fires on its own, and a calm lead has none', async () => {
+    const want = {
+      [await calm()]: null,
+      [await calm(`enquired_again_at = now() + interval '1 second'`)]: 'again',
+      [await calm(`${untried}, assigned_at = now() - interval '5 hours'`)]: 'new',
+      [await calm(`${untried}, assigned_at = now() - interval '3 hours'`)]: null,
+      [await calm(`${untried}, assigned_at = now(), created_at = now() - interval '2 days'`)]: 'new',
+      [await calm(`stage = 'negotiation', last_activity_at = now() - interval '4 days', stage_changed_at = now() - interval '9 days'`)]: 'negotiation',
+      [await calm(`stage = 'negotiation', last_activity_at = now() - interval '2 days', stage_changed_at = now() - interval '9 days'`)]: null,
+      [await calm(`temperature = 'hot', ${late}`)]: 'hot',
+      [await calm(`temperature = 'hot', next_due_on = (now() at time zone 'Asia/Kolkata')::date`)]: null,
+      [await calm(`no_answer_streak = 3, ${late}`)]: 'no_answer',
+      [await calm(`no_answer_streak = 2, ${late}`)]: null,
+      [await calm(`${late}`)]: null,
+      [await calm(`temperature = 'hot', ${late}, stage = 'dead', dead_reason = 'other', dead_note = 'x', next_step = null, next_due_on = null, closed_at = now()`.replace(`${late}, `, ''))]: null,
+    }
+    for (const [id, w] of Object.entries(want)) { const got = await why(id); must(got === w, `wanted ${w}, got ${got}`) }
+  })
+  await step('NEEDS: the client opening the quotation counts, our own person opening it does not', async () => {
+    const a = await calm(`last_activity_at = now() - interval '1 hour'`)
+    await db.exec(`insert into public.quotations (id, lead_id, status) values ('00000000-0000-0000-0000-00000000f001', '${a}', 'sent');
+      insert into public.quotation_events (quotation_id, actor_id, kind) values ('00000000-0000-0000-0000-00000000f001', '${U.ashok}', 'opened')`)
+    must(await why(a) === null, 'opened by Ashok')
+    await db.exec(`insert into public.quotation_events (quotation_id, kind) values ('00000000-0000-0000-0000-00000000f001', 'opened')`)
+    must(await why(a) === 'opened', 'opened by the client')
+    await one(U.ashok, `select public.add_sales_lead_comment($1, 'Talked about the price.')`, [a])
+    must(await why(a) === null, 'handled')
+  })
+  await step('NEEDS: an old ClickUp lead is never urgent until somebody works it or the client comes back', async () => {
+    const a = await calm(old), b = await calm(old)
+    must(await why(a) === null, 'old')
+    await db.exec(`update public.sales_leads set enquired_again_at = now() where id = '${b}'`)
+    must(await why(b) === 'again', 'came back: ' + await why(b))
+    const r = await one(U.ashok, `select public.sales_my_day()`)
+    must(r.rows.find(x => x.id === a).old === true && r.rows.find(x => x.id === b).old === false, 'the row says which')
+    const w = await one(U.ashok, `select public.add_sales_lead_comment($1, 'Still wants it.')`, [a])
+    must(w.lead.old === false && w.lead.urgent === null, 'worked: it joins the normal leads')
+  })
+  await step('NEEDS: My day brings an urgent lead whatever its date, and does not also count it as coming up', async () => {
+    const before = await one(U.ashok, `select public.sales_my_day()`)
+    const a = await calm(`stage = 'negotiation', last_activity_at = now() - interval '4 days', stage_changed_at = now() - interval '9 days'`)
+    const after = await one(U.ashok, `select public.sales_my_day()`)
+    must(after.rows.some(x => x.id === a && x.urgent === 'negotiation'), 'on the list')
+    must(after.coming_up === before.coming_up, 'not coming up')
+  })
+  const team = (uid = U.manager) => one(uid, `select public.sales_team_overview('2025-01-01'::date)`)
+  await step('NEEDS: the Team page lists every urgent lead with its reason, and each person\'s updates and old leads', async () => {
+    const t = await team()
+    must(t.at_risk_total === t.at_risk.length && t.at_risk_total > 0, 'count is the list')
+    must(t.at_risk.every(l => l.problem && l.problem === l.urgent && !l.old), 'reasons')
+    const a = t.people.find(p => p.id === U.ashok)
+    must(a.active === true && a.updates > 0 && Number.isInteger(a.old), JSON.stringify(a))
+  })
+  await step('NEEDS: Remind goes once a day, never to an inactive account, and a salesperson cannot send it', async () => {
+    await expectErr(U.ashok, `select public.sales_urgent_remind($1)`, /SALES_FORBIDDEN/, [U.ashok])
+    must((await one(U.manager, `select public.sales_urgent_remind($1)`, [U.ashok])).status === 'sent', 'sent')
+    must((await one(U.manager, `select public.sales_urgent_remind($1)`, [U.ashok])).status === 'already', 'already')
+    const m = (await db.query(`select title, body from public.notifications where user_id = $1 and entity_id is null and type::text = 'sales_lead_reminder' order by created_at desc limit 1`, [U.ashok])).rows[0]
+    must(/^\d+ leads need you now$/.test(m.title) && /hot and late/.test(m.body) && /Open My day\.$/.test(m.body), JSON.stringify(m))
+    await db.exec(`update public.users set is_active = false where id = '${U.ashok}'`)
+    await expectErr(U.manager, `select public.sales_urgent_remind($1)`, /inactive/, [U.ashok])
+    await db.exec(`update public.users set is_active = true where id = '${U.ashok}'`)
+  })
+  const give = (uid, ids, from, to, undo = false) => one(uid, `select public.sales_urgent_give($1::uuid[], $2, $3, $4)`, [ids, from, to, undo])
+  await step('NEEDS: Give moves only the urgent leads that were shown, tells the new person once, and a new lead stays urgent', async () => {
+    const hot = await calm(`temperature = 'hot', ${late}`), quiet = await calm()
+    const fresh = await calm(`${untried}, assigned_at = now() - interval '2 days', created_at = now() - interval '2 days'`)
+    await expectErr(U.manager, `select public.sales_urgent_give($1::uuid[], $2, $3)`, /SALES_FORBIDDEN/, [[hot], U.ashok, U.mohit])
+    await expectErr(U.leadmgr, `select public.sales_urgent_give($1::uuid[], $2, $3)`, /Sales job/, [[hot], U.ashok, U.nobody])
+    const told = () => scalar(`select count(*)::int from public.notifications where user_id = $1 and title = 'Leads moved to you'`, [U.mohit])
+    const was = await told()
+    const r = await give(U.leadmgr, [hot, quiet, fresh], U.ashok, U.mohit)
+    must(r.moved === 2 && r.ids.length === 2 && !r.ids.includes(quiet), JSON.stringify(r))
+    must((await leadRow(hot)).assigned_to === U.mohit && (await leadRow(quiet)).assigned_to === U.ashok, 'holders')
+    must(await why(fresh) === 'new' && await why(hot) === 'hot', 'still urgent with the new person')
+    must(await told() === was + 1, 'one alert')
+    must((await give(U.leadmgr, [hot], U.ashok, U.mohit)).moved === 0, 'no longer with Ashok: nothing moves')
+    await expectErr(U.leadmgr, `select public.sales_urgent_give($1::uuid[], $2, $3, true)`, /too late/, [[quiet], U.mohit, U.ashok])
+    const back = await give(U.leadmgr, r.ids, U.mohit, U.ashok, true)
+    must(back.moved === 2 && (await leadRow(hot)).assigned_to === U.ashok && await told() === was + 1, 'undone, and nobody told again')
+  })
+  await step('NEEDS: the morning alert leads with the urgent ones, and says nothing about old leads', async () => {
+    await db.exec(`delete from public.notifications where type::text = 'sales_followups_due'`)
+    await calm(`${late}`)
+    await db.exec(`set role service_role`)
+    const sent = (await db.query(`select public.sales_lead_send_alerts('morning') as n`)).rows[0].n
+    await db.exec(`reset role`)
+    if (new Date(`${today}T00:00:00Z`).getUTCDay() === 0) { must(sent === 0, 'Sunday'); return }
+    const m = (await db.query(`select title, body from public.notifications where user_id = $1 and type::text = 'sales_followups_due'`, [U.ashok])).rows
+    must(m.length === 1 && /leads need you now$/.test(m[0].title) && /other follow-ups? can wait until these are done\.$/.test(m[0].body), JSON.stringify(m))
+  })
+}
+
 console.log(results.join('\n'))
 if (fail) { console.log(`\n${fail} of ${pass + fail} checks FAILED`); process.exit(1) }
 console.log(`\nall ${pass} checks passed`)

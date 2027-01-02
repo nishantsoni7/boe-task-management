@@ -510,6 +510,17 @@ textarea.input { height: auto; min-height: 66px; padding: 10px 12px; line-height
 .view { flex: 0 0 auto; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #CFC8BF; background: #fff; font: 500 13px var(--boe-font-body); color: #4C5352; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
 .view:hover { background: #FAF8F5; }
 .view[aria-pressed="true"] { border-color: #303536; background: #F3F0EB; color: #303536; }
+.viewNeed { border-color: #E8C4B8; color: #963B27; font-weight: 600; }
+.viewNeed .count { min-width: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #B9472E; color: #fff; font-size: 12px; font-weight: 600; line-height: 19px; text-align: center; }
+.viewNeed[aria-pressed="true"] { border-color: #B9472E; background: #F8EAE4; color: #963B27; }
+.viewOld { margin-left: auto; }
+.why { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600; color: #A12438; }
+.why svg { width: 14px; height: 14px; flex-shrink: 0; }
+.whyAmber { color: #805B0D; }
+.heroTop .why { font-size: 15px; }
+.note { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 12px 16px; border: 1px solid var(--boe-border); border-radius: 12px; background: #fff; font-size: 13.5px; line-height: 1.45; color: #4C5352; }
+.note > span { flex: 1 1 260px; }
+.note b { color: #303536; }
 .hero { background: #fff; border: 1px solid var(--boe-border); border-radius: var(--boe-radius-panel); box-shadow: var(--boe-shadow-panel); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; cursor: pointer; }
 .heroStuck { border-left: 3px solid #B42332; }
 .heroTop { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -527,7 +538,8 @@ textarea.input { height: auto; min-height: 66px; padding: 10px 12px; line-height
 .heroActs svg { width: 15px; height: 15px; flex-shrink: 0; }
 .then { margin: 4px 0 -2px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #686D6C; }
 .done { background: #fff; border: 1px solid var(--boe-border); border-radius: var(--boe-radius-panel); padding: 36px 20px; text-align: center; }
-.done svg { width: 28px; height: 28px; color: #276247; }
+.done svg { display: block; width: 28px; height: 28px; margin: 0 auto; color: #276247; }
+.done :global(.boe-btn) { margin-top: 14px; }
 .done h2 { margin: 8px 0 4px; font: 600 18px var(--boe-font-heading); color: #303536; }
 .done p { margin: 0; font-size: 14px; color: #4C5352; }
 .hint { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid #E6D2A0; background: #FFFCF4; font-size: 13.5px; line-height: 1.45; color: #5F4709; }
@@ -541,6 +553,9 @@ textarea.input { height: auto; min-height: 66px; padding: 10px 12px; line-height
 .rowWho { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
 .row .name { flex: 0 1 auto; font-size: 14px; margin-right: 4px; }
 .rowWhat { min-width: 0; }
+.rowsNeed .row { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.35fr) 104px 40px; padding-block: 10px; }
+.rowsNeed .rowFlag { display: none; }
+.rowsNeed .step { margin-top: 2px; font-weight: 400; color: #4C5352; }
 .rowCall { width: 40px; height: 40px; border-radius: 10px; border: 1px solid #E4DED7; color: #963B27; background: #fff; display: inline-flex; align-items: center; justify-content: center; }
 .rowCall:hover { background: #F8EAE4; border-color: #E8C4B8; }
 .rowCall svg { width: 16px; height: 16px; }
@@ -598,6 +613,9 @@ textarea.input { height: auto; min-height: 66px; padding: 10px 12px; line-height
   .rowDue { grid-area: due; text-align: right; }
   .rowWhat { grid-area: what; }
   .rowFlag { grid-area: flag; text-align: right; }
+  .rowsNeed .row { grid-template-columns: minmax(0, 1fr) auto 44px; grid-template-areas: 'who due call' 'what what call'; }
+  .viewOld { margin-left: 0; }
+  .note :global(.boe-btn) { width: 100%; min-height: 44px; }
   .row .chip { display: none; }
   .progress { padding: 12px 14px; gap: 10px; }
   .view { min-height: 44px; }
